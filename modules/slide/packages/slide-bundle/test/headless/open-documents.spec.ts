@@ -50,7 +50,7 @@ import {
   NEW_SLIDE_COMMAND,
 } from "../../src/object-model";
 import { hasOldLabels } from "../../src/preset-migration";
-import { deleteMutation, readSlides } from "../../src/slides-model";
+import { readSlides } from "../../src/slides-model";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
 
@@ -130,15 +130,14 @@ describe("two open decks", () => {
     editing.dispose();
   }, 180_000);
 
-  it("New slide asked for just before a switch adds none to the deck shown", async () => {
+  it("a new or deleted slide asked for just before a switch goes to its own deck", async () => {
     const { h, host, a, b } = await twoDecks("placeholders");
     const before = await pageCount(host);
-    const asked = Promise.resolve(
-      h.objects.invoke(NEW_SLIDE_COMMAND, {}),
-    ).catch(() => null);
+    const asked = Promise.resolve(h.objects.invoke(NEW_SLIDE_COMMAND, {}));
     await h.documents.show(b);
     await asked;
     expect(await pageCount(host)).toBe(before);
+    expect(await pageCount(host.forDocument!(a)!)).toBe(before + 1);
 
     // The palette's delete reads the page order before it deletes.
     await h.documents.show(a);
@@ -159,7 +158,7 @@ describe("two open decks", () => {
     await h.documents.show(b);
     await deleting;
     expect(await pageCount(host)).toBe(before);
-    expect(await pageCount(host.forDocument!(a)!)).toBe(before - 1);
+    expect(await pageCount(host.forDocument!(a)!)).toBe(before);
   }, 120_000);
 
   it("an export begun before a switch is the deck it was asked for", async () => {
@@ -170,7 +169,10 @@ describe("two open decks", () => {
     const copy = await exported();
     await h.documents.show(a);
     const { pageId } = (await readSlides(host))!.at(-1)!;
-    await host.document.mutate(deleteMutation(pageId));
+    await host.document.mutate({
+      op: "deleteSlides",
+      args: { slides: [pageId] },
+    });
     const own = await exported();
     expect(own.equals(copy)).toBe(false);
     const asked = exported();

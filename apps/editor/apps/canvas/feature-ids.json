@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 4,
-    "command": 1068,
+    "command": 1069,
     "keybinding": 259,
     "menu": 747,
     "panel": 141,
@@ -3552,6 +3552,11 @@
     },
     {
       "id": "command:media.paged.slide.removeAnimation",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "command:media.paged.slide.renameCustomShow",
       "kind": "command",
       "owner": "media.paged.slide"
     },

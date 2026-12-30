@@ -92,7 +92,7 @@ describe("the SmartArt text panel on a point its layout hides", () => {
         r.getAttribute("data-smartart-row"),
       ),
     ).toEqual(["1", "1.1", "1.2", "2"]);
-    const store = new SmartArtStore(d.host);
+    const store = new SmartArtStore(d.host, d.model);
     await store.refresh([group]);
     expect(
       store.current()!.points.map((p) => [p.text, p.depth, p.shown]),

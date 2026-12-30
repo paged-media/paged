@@ -189,32 +189,6 @@ fn new_placeholder(role: &str) -> Option<(&'static str, [f32; 4])> {
     })
 }
 
-/// A section's id in PowerPoint's form that none of `taken` has. It is made
-/// from what is asked, so the same edit of the same deck gives the same one.
-fn section_id(slide: &str, name: &str, taken: &BTreeSet<&str>) -> String {
-    let hash = |seed: u64| {
-        let bytes = slide.bytes().chain([0]).chain(name.bytes());
-        bytes.fold(0xcbf2_9ce4_8422_2325 ^ seed, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        })
-    };
-    let made = |n: u64| {
-        let (a, b) = (hash(2 * n), hash((2 * n + 1) << 32));
-        format!(
-            "{{{:08X}-{:04X}-4{:03X}-{:04X}-{:012X}}}",
-            a >> 32,
-            (a >> 16) & 0xffff,
-            a & 0xfff,
-            0x8000 | ((b >> 48) & 0x3fff),
-            b & 0xffff_ffff_ffff
-        )
-    };
-    (0..)
-        .map(made)
-        .find(|id| !taken.contains(id.as_str()))
-        .expect("the numbers do not run out")
-}
-
 impl CanvasModel {
     /// The operations an edit of a slide deck is made of; `None` for another
     /// mutation.
@@ -473,9 +447,11 @@ impl CanvasModel {
                     return Ok(Vec::new());
                 }
                 let all = starts(&slides);
-                let taken = all.iter().map(String::as_str).collect();
+                let taken: BTreeSet<&str> = all.iter().map(String::as_str).collect();
                 let id = kept.map(|(id, _)| id);
-                let id = id.unwrap_or_else(|| section_id(&s.slide.0, name, &taken));
+                let id = id.unwrap_or_else(|| {
+                    paged_deck::guid(&[&s.slide.0, name], |id| taken.contains(id))
+                });
                 label.insert("section".into(), json!({ "id": id, "name": name }));
             }
         }

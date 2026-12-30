@@ -30,14 +30,8 @@ import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { activate } from "../src/activate";
 import { slideEngine } from "../src/engine";
-import {
-  deleteMutation,
-  duplicateMutation,
-  moveMutation,
-  parseState,
-  setStateMutation,
-  type PluginMetadataEntry,
-} from "../src/slides-model";
+import { DeckModel, pageOfSlide } from "../src/model";
+import { parseState, type PluginMetadataEntry } from "../src/slides-model";
 import { fileURLToPath } from "node:url";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.
@@ -111,26 +105,25 @@ describe("PPTX export", () => {
 
       // Duplicate slide 1, move the last first, delete what was slide 2,
       // hide slide 1, notes on the duplicate.
-      await host.document.mutate(duplicateMutation(ids[0]));
-      let now = (await pages(host)).map((p) => p.selfId);
-      const copy = now.find((p) => !ids.includes(p))!;
-      await host.document.mutate(moveMutation(now, ids[ids.length - 1], 0)!);
-      if (ids.length > 2) await host.document.mutate(deleteMutation(ids[1]));
-      const first = (await pages(host)).find((p) => p.selfId === ids[0])!;
-      await host.document.mutate(
-        setStateMutation(ids[0], {
-          ...parseState(first.pluginMetadata),
-          hidden: true,
-        }),
-      );
-      const dup = (await pages(host)).find((p) => p.selfId === copy)!;
-      await host.document.mutate(
-        setStateMutation(copy, {
-          ...parseState(dup.pluginMetadata),
-          notes: "Copy & notes\nline two",
-        }),
-      );
-      now = (await pages(host)).map((p) => p.selfId);
+      const model = new DeckModel(host, {
+        engine: slideEngine,
+        activePage: () => null,
+      });
+      const made = await model.run<{ slide: string }>("duplicateSlide", {
+        slide: ids[0],
+      });
+      const copy = pageOfSlide(made.slide);
+      await model.write([{ slide: ids.at(-1)!, path: "index", value: 1 }]);
+      if (ids.length > 2)
+        await host.document.mutate({
+          op: "deleteSlides",
+          args: { slides: [ids[1]!] },
+        });
+      await model.write([
+        { slide: ids[0]!, path: "hidden", value: true },
+        { slide: copy, path: "notes", value: "Copy & notes\nline two" },
+      ]);
+      const now = (await pages(host)).map((p) => p.selfId);
 
       const out = await exporter.export();
       expect(out).not.toBeNull();

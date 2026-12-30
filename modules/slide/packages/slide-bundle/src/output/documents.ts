@@ -67,7 +67,21 @@ export interface PdfRequest {
   includeHidden?: boolean;
   /** 1-based slide numbers to print (absent: all). */
   slides?: readonly number[];
-  title?: string;
+}
+
+/** What a PDF holds, as the deck's model answers it. */
+export interface PdfPlan {
+  slides: { page: string; number: number; notes: string }[];
+  dpi: number;
+  paper: Paper;
+  fileName: string;
+  options: Omit<PdfOptions, "paper">;
+}
+
+/** The slides a file of the deck holds, by page, and its name. */
+export interface FilePlan {
+  slides: string[];
+  fileName: string;
 }
 
 export interface Exported {
@@ -76,7 +90,7 @@ export interface Exported {
   mimeType: string;
 }
 
-/** The slides a request covers, in deck order. */
+/** The slides a video covers, in deck order. */
 export function chosenSlides(
   slides: readonly Slide[],
   opts: { includeHidden?: boolean; slides?: readonly number[] },
@@ -126,57 +140,34 @@ export interface WrittenPdfExport extends Exported {
   replaced: number;
 }
 
-/** The PDF of `slides` as `req` asks. */
+/** Draw and write the PDF `plan` says. */
 export async function exportPdf(
   host: BundleHost,
   engine: SlideEngine,
-  slides: readonly Slide[],
-  req: PdfRequest,
+  plan: PdfPlan,
   hooks: {
     onProgress?(done: number, total: number): void;
     signal?: AbortSignal;
   } = {},
 ): Promise<WrittenPdfExport> {
-  const chosen = chosenSlides(slides, req);
-  if (chosen.length === 0) throw new Error("no slide to print");
-  const size = chosen[0]!.sizePt;
-  const options: PdfOptions = {
-    layout: req.layout,
-    perPage: req.perPage ?? 6,
-    paper: [...PAPER[req.paper ?? "letter"]] as [number, number],
-    slideSize: [size[0], size[1]],
-    title: req.title ?? "",
-    frame: true,
+  const [width, height] = PAPER[plan.paper];
+  const options = {
+    ...plan.options,
+    paper: [width, height] as [number, number],
   };
-  if (
-    req.layout === "handouts" &&
-    !HANDOUT_COUNTS.includes(options.perPage as 1)
-  )
-    throw new Error(
-      `handouts take 1, 2, 3, 4, 6 or 9 slides a page, not ${options.perPage}`,
-    );
   const pdf = pdfBuilder(engine, options);
   try {
-    for (const [i, s] of chosen.entries()) {
+    for (const [i, s] of plan.slides.entries()) {
       if (hooks.signal?.aborted)
         throw Object.assign(new Error("cancelled"), { name: "AbortError" });
-      const px = await pixels(host, s.pageId, req.dpi ?? 150);
+      const px = await pixels(host, s.page, plan.dpi);
       if (!px) throw new Error(`slide ${s.number} could not be drawn`);
-      pdf.addSlide(px.rgba, px.width, px.height, s.number, s.state.notes ?? "");
-      hooks.onProgress?.(i + 1, chosen.length);
+      pdf.addSlide(px.rgba, px.width, px.height, s.number, s.notes);
+      hooks.onProgress?.(i + 1, plan.slides.length);
     }
-    const out = pdf.finish();
-    const suffix =
-      req.layout === "slides"
-        ? ""
-        : req.layout === "notes"
-          ? " (notes)"
-          : " (handouts)";
     return {
-      bytes: out.bytes,
-      pages: out.pages,
-      replaced: out.replaced,
-      fileName: `${req.title || "presentation"}${suffix}.pdf`,
+      ...pdf.finish(),
+      fileName: plan.fileName,
       mimeType: "application/pdf",
     };
   } finally {
@@ -199,22 +190,15 @@ export function containerNow(host: BundleHost): Promise<Uint8Array> | null {
 export async function exportOutlineFile(
   container: Promise<Uint8Array> | null,
   engine: SlideEngine,
-  slides: readonly Slide[],
+  plan: FilePlan,
   format: "rtf" | "txt",
-  title: string,
 ): Promise<Exported> {
   if (!container)
     throw new Error("this host cannot hand the document to the outline export");
   const doc = await container;
-  const bytes = exportOutline(
-    engine,
-    doc,
-    slides.map((s) => s.pageId),
-    format,
-  );
   return {
-    bytes,
-    fileName: `${title || "presentation"}.${format}`,
+    bytes: exportOutline(engine, doc, plan.slides, format),
+    fileName: plan.fileName,
     mimeType: format === "rtf" ? "application/rtf" : "text/plain;charset=utf-8",
   };
 }

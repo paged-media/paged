@@ -148,6 +148,7 @@ const EXPORT_PDF = "media.paged.slide.exportPdf";
 const EXPORT_OUTLINE = "media.paged.slide.exportOutline";
 const EXPORT_VIDEO = "media.paged.slide.exportVideo";
 const SET_CUSTOM_SHOW = "media.paged.slide.setCustomShow";
+const RENAME_CUSTOM_SHOW = "media.paged.slide.renameCustomShow";
 const DELETE_CUSTOM_SHOW = "media.paged.slide.deleteCustomShow";
 const PLAY_CUSTOM_SHOW = "media.paged.slide.playCustomShow";
 const SECTIONS = "media.paged.slide.sections";
@@ -324,6 +325,7 @@ const DECLARED = {
     EXPORT_OUTLINE,
     EXPORT_VIDEO,
     SET_CUSTOM_SHOW,
+    RENAME_CUSTOM_SHOW,
     DELETE_CUSTOM_SHOW,
     PLAY_CUSTOM_SHOW,
     SECTIONS,

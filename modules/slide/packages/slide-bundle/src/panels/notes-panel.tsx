@@ -78,7 +78,7 @@ export function makeNotesPanel(
   store: SlidesStore,
   // A draft outlives the panel's mount, and its registration: the bundle
   // gives every registration the one draft store.
-  drafts: NotesDrafts = new NotesDrafts(host, store),
+  drafts: NotesDrafts,
 ): React.ComponentType<PanelProps> {
   const Component: React.FC<PanelProps> = () => {
     // The store as a render value (react-live, editor ADR 229): a new view

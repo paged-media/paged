@@ -40,7 +40,7 @@ import {
   SHOW_CMD,
   showSlides,
   showTypedCommands,
-  timingsMutation,
+  timedSlides,
 } from "../src/show/contribute";
 import {
   registerTransitionRenderer,
@@ -378,30 +378,16 @@ describe("the show's slides and timings [plugin-slide.slideshow]", () => {
     expect(slides[1]).toMatchObject({ hidden: true, advanceAfterMs: 2500 });
   });
 
-  it("writes rehearsed timings into the slides' transitions as one batch", () => {
-    const m = timingsMutation(
-      [
-        page(1, { transition: { kind: "push", xml: "<p:transition/>" } }),
-        page(2),
-      ],
-      new Map([
-        ["p1", 3004],
-        ["p2", 1996],
-      ]),
-    ) as { op: string; args: { ops: Array<{ args: { value: string } }> } };
-    expect(m.op).toBe("batch");
-    const values = m.args.ops.map((o) => JSON.parse(o.args.value).data);
-    expect(values[0].transition).toEqual({
-      kind: "push",
-      xml: "<p:transition/>",
-      advanceOnClick: true,
-      advanceAfterMs: 3000,
-    });
-    expect(values[1].transition).toEqual({
-      advanceOnClick: true,
-      advanceAfterMs: 2000,
-    });
-    expect(timingsMutation([page(1)], new Map())).toBeNull();
+  it("times each rehearsed slide to the nearest 10 ms", () => {
+    const timings = new Map([
+      ["p1", 3004],
+      ["p2", 1996],
+    ]);
+    expect(timedSlides(timings)).toEqual([
+      { slide: "p1", path: "advanceAfter", value: 3000 },
+      { slide: "p2", path: "advanceAfter", value: 2000 },
+    ]);
+    expect(timedSlides(new Map())).toEqual([]);
   });
 
   it("gives each palette command a typed twin that answers whether it presented", async () => {

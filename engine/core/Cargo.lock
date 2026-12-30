@@ -4631,6 +4631,7 @@ name = "paged-deck"
 version = "0.0.0"
 dependencies = [
  "paged-model",
+ "paged-pixel",
  "paged-scene",
  "serde_json",
 ]
@@ -4776,6 +4777,7 @@ dependencies = [
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",
+ "paged-deck",
  "paged-fmt",
  "paged-gen",
  "paged-host-api",
@@ -4796,6 +4798,8 @@ dependencies = [
  "paged-test-resources",
  "paged-wire",
  "pdf-import",
+ "pptx-core",
+ "pptx-export",
  "pptx-import",
  "regress",
  "serde",
@@ -4803,6 +4807,8 @@ dependencies = [
  "sha2",
  "sheet-file",
  "slide-file",
+ "slide-model",
+ "slide-output",
  "tempfile",
  "ttf-parser",
  "zip",
@@ -7156,11 +7162,27 @@ dependencies = [
  "slide-anim",
  "slide-chart",
  "slide-file",
+ "slide-model",
  "slide-native",
  "slide-output",
  "slide-resolve",
  "slide-sheet",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "slide-model"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-deck",
+ "pptx-core",
+ "pptx-import",
+ "serde",
+ "serde_json",
+ "slide-anim",
+ "slide-native",
+ "slide-resolve",
 ]
 
 [[package]]

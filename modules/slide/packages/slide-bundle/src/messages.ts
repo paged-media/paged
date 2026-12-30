@@ -459,6 +459,7 @@ export const OUTPUT_MODEL = defineMessages("slide.outputModel", {
   exportOutline: "Export the outline",
   exportVideo: "Create a video (MP4)",
   setCustomShow: "Set a custom show",
+  renameCustomShow: "Rename a custom show",
   deleteCustomShow: "Delete a custom show",
   playCustomShow: "Play a custom show",
   sections: "List the sections",

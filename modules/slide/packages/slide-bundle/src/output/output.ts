@@ -19,21 +19,14 @@
 // The deck's outputs as one service (slide ADR 720): PDF, outline,
 // template and video, with the progress of the job that runs, so the
 // Export view, the palette and the typed commands share one runner and one
-// cancel. Also the custom shows and sections a script edits.
+// cancel. What a file holds and is called is the deck's model's (slide ADR
+// 729); here it is drawn and written.
 
 import { hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
-import { CustomShows } from "../custom-shows.js";
 import type { ImportReport, SlideEngine } from "../engine.js";
-import {
-  addSectionMutation,
-  moveSectionMutation,
-  newSectionId,
-  removeSectionMutation,
-  renameSectionMutation,
-  sectionsOf,
-} from "../sections.js";
+import type { DeckModel } from "../model.js";
 import { createFrameSource } from "../show/frames.js";
 import {
   attachAnimations,
@@ -41,7 +34,7 @@ import {
   showSlides,
 } from "../show/contribute.js";
 import { drawScene } from "../show/scene-source.js";
-import { readSlides, type Slide, type SlidesStore } from "../slides-model.js";
+import { readSlides, type Slide } from "../slides-model.js";
 import {
   chosenSlides,
   containerNow,
@@ -49,14 +42,16 @@ import {
   exportPdf,
   paperFor,
   type Exported,
+  type FilePlan,
+  type PdfPlan,
   type PdfRequest,
   type WrittenPdfExport,
 } from "./documents.js";
 import { renderVideo, type Video, type VideoOptions } from "./video/runner.js";
 
 export interface OutputDeps {
-  store(): SlidesStore | null;
   engine(): Promise<SlideEngine>;
+  model: DeckModel;
   /** The deck written as a template (`.potx`), or null when it was not
    *  opened from a deck. */
   exportTemplate(): Promise<{
@@ -65,7 +60,8 @@ export interface OutputDeps {
     diagnostics: string[];
   } | null>;
   readReport(host: BundleHost): Promise<ImportReport | null>;
-  deckName(host: BundleHost): Promise<string>;
+  /** The document's own name, or "". */
+  documentName(host: BundleHost): Promise<string>;
   playCustomShow?(): ((name: string) => Promise<boolean>) | null;
 }
 
@@ -89,7 +85,6 @@ export interface VideoRequest {
 }
 
 export class Output {
-  readonly shows: CustomShows;
   private job: Job | null = null;
   private abort: AbortController | null = null;
   private readonly listeners = new Set<() => void>();
@@ -98,7 +93,6 @@ export class Output {
     private readonly host: BundleHost,
     private readonly deps: OutputDeps,
   ) {
-    this.shows = new CustomShows(host);
     // How an export ended is said in the document it was made of.
     host.document.onDidOpen(() => {
       if (this.job?.result || this.job?.error) this.set(null);
@@ -186,24 +180,17 @@ export class Output {
   // An export reads the deck it was asked for to its end, whichever document
   // is on screen meanwhile.
 
-  async pdf(req: Omit<PdfRequest, "title">): Promise<WrittenPdfExport> {
+  async pdf(req: PdfRequest): Promise<WrittenPdfExport> {
     const here = hostHere(this.host);
-    const slides = await this.slides(here);
     const engine = await this.deps.engine();
-    const title = await this.deps.deckName(here);
+    const plan = await this.plan<PdfPlan>("pdfPlan", here, {
+      paper: this.defaultPaper(),
+      ...req,
+    });
     return this.run(
       "pdf",
-      (progress, signal) =>
-        exportPdf(
-          here,
-          engine,
-          slides,
-          { paper: this.defaultPaper(), ...req, title },
-          {
-            onProgress: progress,
-            signal,
-          },
-        ),
+      (onProgress, signal) =>
+        exportPdf(here, engine, plan, { onProgress, signal }),
       (r) => (r.replaced > 0 ? `${r.replaced}` : undefined),
     );
   }
@@ -211,12 +198,17 @@ export class Output {
   async outline(format: "rtf" | "txt"): Promise<Exported> {
     const here = hostHere(this.host);
     const container = containerNow(this.host);
-    const slides = await this.slides(here);
     const engine = await this.deps.engine();
-    const title = await this.deps.deckName(here);
+    const plan = await this.plan<FilePlan>("filePlan", here, { format });
     return this.run("outline", () =>
-      exportOutlineFile(container, engine, slides, format, title),
+      exportOutlineFile(container, engine, plan, format),
     );
+  }
+
+  /** What a file of the deck of `here` holds and is called. */
+  private async plan<T>(command: string, here: BundleHost, args: object) {
+    const title = await this.deps.documentName(here);
+    return this.deps.model.run<T>(command, { ...args, title }, here);
   }
 
   async template(): Promise<{
@@ -275,7 +267,9 @@ export class Output {
     } catch {
       // Without them the posters show and the video is silent.
     }
-    const title = await this.deps.deckName(here);
+    const { fileName } = await this.plan<FilePlan>("filePlan", here, {
+      format: "mp4",
+    });
     const opts: VideoOptions = {
       height: height as VideoOptions["height"],
       fps: fps as VideoOptions["fps"],
@@ -307,7 +301,7 @@ export class Output {
             return { scene, player };
           },
         });
-        return { ...v, fileName: `${title || "presentation"}.mp4` };
+        return { ...v, fileName };
       } finally {
         frames.dispose();
       }
@@ -328,127 +322,9 @@ export class Output {
     });
   }
 
-  // ---- custom shows and sections, by slide number (scripts)
-
-  private pageOf(slides: readonly Slide[], n: number): string {
-    const s = slides[n - 1];
-    if (!s) throw new Error(`unknownAddress: the deck has no slide ${n}`);
-    return s.pageId;
-  }
-
-  async customShows(): Promise<
-    { id: number; name: string; slides: number[] }[]
-  > {
-    const here = hostHere(this.host);
-    const slides = await this.slides(here);
-    const num = new Map(slides.map((s) => [s.pageId, s.number]));
-    return (await this.shows.list(here)).map((c) => ({
-      id: c.id,
-      name: c.name,
-      slides: c.pages.flatMap((p) => (num.has(p) ? [num.get(p)!] : [])),
-    }));
-  }
-
-  async setCustomShow(
-    name: string,
-    numbers: readonly number[],
-  ): Promise<number> {
-    if (name.trim() === "")
-      throw new Error("invalid: a custom show needs a name");
-    const here = hostHere(this.host);
-    const slides = await this.slides(here);
-    const pages = numbers.map((n) => this.pageOf(slides, n));
-    const out = await this.shows.set(name, pages, here);
-    if (!out) throw new Error("failed: the deck refused the custom show");
-    return out.id;
-  }
-
-  async deleteCustomShow(name: string): Promise<void> {
-    if (!(await this.shows.remove(name)))
-      throw new Error(`unknownAddress: the deck has no custom show "${name}"`);
-  }
-
   async playCustomShow(name: string): Promise<boolean> {
     const play = this.deps.playCustomShow?.();
     if (!play) throw new Error("unavailable: this host cannot present");
     return play(name);
-  }
-
-  async sections(): Promise<{ id: string; name: string; slides: number[] }[]> {
-    const slides = await this.slides();
-    return sectionsOf(slides).map((s) => ({
-      id: s.id,
-      name: s.name,
-      slides: s.pageIds.map((p) => slides.find((x) => x.pageId === p)!.number),
-    }));
-  }
-
-  private async apply(
-    here: BundleHost,
-    m: Parameters<BundleHost["document"]["mutate"]>[0] | null,
-    what: string,
-  ) {
-    if (!m) throw new Error(`failed: ${what}`);
-    const out = await here.document.mutate(m);
-    if (!out.applied) throw new Error(`failed: ${what} was refused`);
-  }
-
-  private async sectionNamed(here: BundleHost, name: string) {
-    const s = sectionsOf(await this.slides(here)).find((x) => x.name === name);
-    if (!s)
-      throw new Error(`unknownAddress: the deck has no section "${name}"`);
-    return s;
-  }
-
-  async addSection(name: string, slide?: number): Promise<string> {
-    const here = hostHere(this.host);
-    const active = this.deps.store()?.activePage() ?? null;
-    const slides = await this.slides(here);
-    const pageId =
-      slide !== undefined
-        ? this.pageOf(slides, slide)
-        : (active ?? slides[0]!.pageId);
-    const id =
-      slides.find((s) => s.pageId === pageId)?.state.section?.id ??
-      newSectionId();
-    await this.apply(
-      here,
-      addSectionMutation(slides, pageId, name, id),
-      "the section could not be added",
-    );
-    return id;
-  }
-
-  async renameSection(name: string, to: string): Promise<void> {
-    const here = hostHere(this.host);
-    const s = await this.sectionNamed(here, name);
-    if (s.name === to) return;
-    await this.apply(
-      here,
-      renameSectionMutation(await this.slides(here), s.id, to),
-      "the rename",
-    );
-  }
-
-  async moveSection(name: string, by: "up" | "down"): Promise<void> {
-    const here = hostHere(this.host);
-    const s = await this.sectionNamed(here, name);
-    await this.apply(
-      here,
-      moveSectionMutation(await this.slides(here), s.id, by === "up" ? -1 : 1),
-      `the section cannot move ${by}`,
-    );
-  }
-
-  async deleteSection(name: string, withSlides = false): Promise<void> {
-    const here = hostHere(this.host);
-    const s = await this.sectionNamed(here, name);
-    await this.apply(
-      here,
-      removeSectionMutation(await this.slides(here), s.id, withSlides),
-      withSlides
-        ? "a deck keeps at least one slide"
-        : "the section could not be removed",
-    );
   }
 }

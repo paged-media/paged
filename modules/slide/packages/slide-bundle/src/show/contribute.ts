@@ -27,7 +27,6 @@ import type {
   BundleHost,
   Disposable,
   ElementId,
-  MutationInput,
   PresentationContext,
   TypedCommandContribution,
   ValueType,
@@ -35,14 +34,15 @@ import type {
 import { t } from "@paged-media/strings";
 
 import { hasAnimations } from "../anim/model.js";
+import { customShows } from "../custom-shows.js";
 import { pageMedia, showMediaOf } from "../media.js";
 import { pageShapes } from "../anim/shapes.js";
 import type { ImportReport, SlideEngine } from "../engine.js";
 import { SHOW } from "../messages.js";
 import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
+import type { DeckModel } from "../model.js";
 import {
   deckHere,
-  setStateMutation,
   type DeckHere,
   type Slide,
   type SlidesStore,
@@ -139,13 +139,9 @@ export const PREVIEW_BEAT_MS = 400;
  *  page, in the show's order (a page that is gone is left out). */
 export function customShowSlides(
   all: readonly ShowSlide[],
-  pages: readonly string[],
+  numbers: readonly number[],
 ): ShowSlide[] {
-  const byPage = new Map(all.map((s) => [s.pageId, s]));
-  return pages.flatMap((p) => {
-    const s = byPage.get(p);
-    return s ? [s] : [];
-  });
+  return numbers.flatMap((n) => all[n - 1] ?? []);
 }
 
 /** The deck's slides as the show plays them: hidden flags, notes, the
@@ -185,30 +181,14 @@ export function showSlides(
   });
 }
 
-/** Rehearsed timings as one batch (one undo step): each timed slide
- *  advances after the time spent on it, rounded to 10 ms, and still on a
- *  click. Null when nothing was timed. */
-export function timingsMutation(
-  slides: readonly Slide[],
-  timings: ReadonlyMap<string, number>,
-): MutationInput | null {
-  const ops: MutationInput[] = [];
-  for (const s of slides) {
-    const ms = timings.get(s.pageId);
-    if (ms === undefined) continue;
-    ops.push(
-      setStateMutation(s.pageId, {
-        ...s.state,
-        transition: {
-          ...(s.state.transition ?? {}),
-          advanceOnClick: s.state.transition?.advanceOnClick ?? true,
-          advanceAfterMs: Math.round(ms / 10) * 10,
-        },
-      }),
-    );
-  }
-  if (ops.length === 0) return null;
-  return { op: "batch", args: { ops } } as MutationInput;
+/** Rehearsed timings as writes of the slides: each timed one goes on after
+ *  the time spent on it, rounded to 10 ms. */
+export function timedSlides(timings: ReadonlyMap<string, number>) {
+  return [...timings].map(([slide, ms]) => ({
+    slide,
+    path: "advanceAfter",
+    value: Math.round(ms / 10) * 10,
+  }));
 }
 
 /** Give each animated slide its effects, its build clicks and how its page
@@ -297,9 +277,7 @@ export interface ShowDeps {
   /** The import report (the deck's own timings), if the deck of `host` (the
    *  open one's without) kept one. */
   readReport(host?: BundleHost): Promise<ImportReport | null>;
-  /** A custom show's pages by name, or null when the deck of `host` has
-   *  none so named (slide ADR 720). */
-  customShowPages?(name: string, host?: BundleHost): Promise<string[] | null>;
+  model: DeckModel;
 }
 
 const NO_ARGS: ValueType = { kind: "struct", fields: {} } as ValueType;
@@ -385,15 +363,8 @@ export function contributeShow(
   let deck: DeckHere | null = null;
 
   /** Write the times a rehearsal of `of` measured into its slides. */
-  async function keepTimings(
-    of: DeckHere,
-    timings: ReadonlyMap<string, number>,
-  ): Promise<void> {
-    const m = timingsMutation(await of.slides(), timings);
-    if (!m) return;
-    const out = await of.host.document.mutate(m);
-    if (!out.applied) log(`the timings were refused (${String(out.error)})`);
-  }
+  const keepTimings = (of: DeckHere, timings: ReadonlyMap<string, number>) =>
+    deps.model.write(timedSlides(timings), of.host);
 
   function renderShow(el: HTMLElement, ctx: PresentationContext): () => void {
     const opts = ctx.options as ShowOptions;
@@ -486,12 +457,13 @@ export function contributeShow(
     const list = store.list();
     let played = showSlides(list, await deps.readReport(here));
     if (opts.customShow !== undefined) {
-      const pages = await deps.customShowPages?.(opts.customShow, here);
-      if (!pages) {
+      const shows = await customShows(deps.model, here);
+      const show = shows.find((s) => s.name === opts.customShow);
+      if (!show) {
         log(`the deck has no custom show "${opts.customShow}"`);
         return false;
       }
-      played = customShowSlides(played, pages);
+      played = customShowSlides(played, show.slides);
       if (played.length === 0) {
         log(`the custom show "${opts.customShow}" has no slides`);
         return false;

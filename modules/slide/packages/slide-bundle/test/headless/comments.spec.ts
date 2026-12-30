@@ -154,9 +154,8 @@ describe("[plugin-slide.comments] comments, headless", () => {
       text: "Done",
       author: "Ben Ode",
     })) as { reply: string };
-    // The engine's own id (the comments door made it); the PowerPoint
-    // writer turns any id into a GUID on export.
-    expect(reply).toMatch(/^comment-/);
+    // PowerPoint's form of an id, from the start.
+    expect(reply).toMatch(/^\{[0-9A-F-]{36}\}$/);
     await d.h.objects.invoke(RESOLVE_COMMENT_COMMAND, { slide, comment });
     await d.h.objects.invoke(DELETE_COMMENT_COMMAND, { slide, comment });
     await expect(

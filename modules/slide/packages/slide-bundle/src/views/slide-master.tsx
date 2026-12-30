@@ -36,18 +36,10 @@ import * as React from "react";
 
 import { Checkbox, color, FieldSelect } from "@paged-media/panel-kit";
 
-import {
-  deleteLayoutMutation,
-  deletePlaceholderMutation,
-  insertPlaceholderMutation,
-  placeholderStyleMutation,
-  PLACEHOLDER_TYPES,
-  preserveMutation,
-  readMasters,
-  renameMutation,
-  type MasterSpread,
-} from "../masters-model.js";
+import { edit } from "../edit.js";
+import { PLACEHOLDER_TYPES, type Master } from "../masters-model.js";
 import { MASTERS } from "../messages.js";
+import type { DeckModel } from "../model.js";
 
 const PH_LABEL: Record<string, keyof typeof MASTERS> = {
   body: "phBody",
@@ -111,36 +103,37 @@ class Thumbs {
 
 export function makeSlideMaster(
   host: BundleHost,
+  model: DeckModel,
 ): React.ComponentType<ViewProps> {
-  const mutate = (m: MutationInput | null, of = host) => {
-    if (!m) return;
-    void of.document
-      .mutate(m)
-      .then((out) => {
-        if (!out.applied)
-          host.log.warn(
-            `paged.slide master view: refused (${JSON.stringify(out.error)})`,
-          );
-      })
-      .catch((e) => host.log.warn(`paged.slide master view: ${String(e)}`));
+  const run = (command: string, args: object) =>
+    void model.attempt(command, args);
+  const mutate = (m: MutationInput) =>
+    void edit(hostHere(host), m).catch((e: unknown) =>
+      host.log.warn(`paged.slide master view: ${String(e)}`),
+    );
+  const read = async (): Promise<Master[]> => {
+    const out = await model
+      .run<{ masters: Master[] }>("masters", {}, host)
+      .catch(() => null); // no deck
+    return out?.masters ?? [];
   };
 
   const View: React.FC<ViewProps> = ({ close }) => {
     const { t } = useStrings();
-    const [masters, setMasters] = React.useState<MasterSpread[] | null>(null);
+    const [masters, setMasters] = React.useState<Master[] | null>(null);
     const [selected, setSelected] = React.useState<string | null>(null);
     const [phType, setPhType] = React.useState<string>("body");
     const [size, setSize] = React.useState<number | null>(null);
     const NumericField = host.widgets.NumericField;
     const [fontStyle, setFontStyle] = React.useState<string>("");
-    const [styled, setStyled] = React.useState<string | null>(null);
+    const [styled, setStyled] = React.useState<unknown>(null);
     const [, repaint] = React.useReducer((n: number) => n + 1, 0);
     const [thumbs] = React.useState(() => new Thumbs(host, repaint));
 
     React.useEffect(() => {
       let live = true;
       const load = () =>
-        void readMasters(host).then((m) => {
+        void read().then((m) => {
           if (live) setMasters(m);
         });
       load();
@@ -163,12 +156,12 @@ export function makeSlideMaster(
         </div>
       );
     const current =
-      masters.find((m) => m.masterId === selected) ??
+      masters.find((m) => m.id === selected) ??
       masters.find((m) => m.kind === "layout") ??
       masters[0]!;
-    const deletable = deleteLayoutMutation(current, masters);
+    const layout = current.id;
     const ph =
-      current.placeholders.find((p) => p.shape === styled) ??
+      current.placeholders.find((p) => p.item.id === styled) ??
       current.placeholders[0] ??
       null;
     const [w, h] = current.sizePt;
@@ -201,23 +194,23 @@ export function makeSlideMaster(
             type="button"
             data-master="insert-placeholder"
             disabled={current.kind !== "layout"}
-            onClick={() => mutate(insertPlaceholderMutation(current, phType))}
+            onClick={() => run("insertPlaceholder", { layout, type: phType })}
           >
             {t(MASTERS.insertPlaceholder)}
           </button>
           <Checkbox
             label={t(MASTERS.preserve)}
             checked={current.preserve}
-            onChange={(on) => mutate(preserveMutation(current, on))}
+            onChange={(preserve) => run("setPreserve", { layout, preserve })}
             labelProps={{ style: { fontSize: "var(--dock-text, 14px)" } }}
             inputProps={{ "data-master": "preserve" }}
           />
           <button
             type="button"
             data-master="delete"
-            disabled={typeof deletable === "string"}
-            title={typeof deletable === "string" ? deletable : undefined}
-            onClick={() => typeof deletable !== "string" && mutate(deletable)}
+            disabled={current.needed !== null}
+            title={current.needed ?? undefined}
+            onClick={() => run("deleteLayout", { layout })}
           >
             {t(MASTERS.deleteLayout)}
           </button>
@@ -235,18 +228,18 @@ export function makeSlideMaster(
           >
             {masters.map((m) => (
               <div
-                key={m.masterId}
+                key={m.id}
                 role="option"
-                aria-selected={m.masterId === current.masterId}
-                data-master-row={m.masterId}
+                aria-selected={m.id === current.id}
+                data-master-row={m.id}
                 data-master-kind={m.kind}
-                onClick={() => setSelected(m.masterId)}
+                onClick={() => setSelected(m.id)}
                 style={{
                   marginLeft: m.kind === "layout" ? 24 : 0,
                   marginBottom: 8,
                   cursor: "pointer",
                   outline:
-                    m.masterId === current.masterId
+                    m.id === current.id
                       ? "3px solid var(--overlay-selection, #e0218a)"
                       : `1px solid ${color.border}`,
                 }}
@@ -286,7 +279,7 @@ export function makeSlideMaster(
           </div>
           <div style={{ flex: 1, overflow: "auto", padding: 16 }}>
             <input
-              key={`${current.masterId}:${current.name}`}
+              key={`${current.id}:${current.name}`}
               aria-label={t(MASTERS.rename)}
               data-master="name"
               defaultValue={current.name}
@@ -296,12 +289,13 @@ export function makeSlideMaster(
                 if (e.key === "Enter") (e.target as HTMLInputElement).blur();
               }}
               onBlur={(e) => {
-                if (e.target.value.trim() !== current.name)
-                  mutate(renameMutation(current.masterId, e.target.value));
+                const name = e.target.value.trim();
+                if (name !== current.name)
+                  run("renameLayout", { layout, name });
               }}
             />
             <div
-              data-master-preview={current.masterId}
+              data-master-preview={current.id}
               style={{
                 maxWidth: 800,
                 aspectRatio: w > 0 && h > 0 ? `${w} / ${h}` : "16 / 9",
@@ -331,7 +325,7 @@ export function makeSlideMaster(
             >
               {current.placeholders.map((p) => (
                 <li
-                  key={p.shape || p.elements[0]!.id}
+                  key={JSON.stringify(p.item)}
                   data-placeholder={p.type}
                   style={{
                     display: "flex",
@@ -344,7 +338,7 @@ export function makeSlideMaster(
                 >
                   <span
                     style={{ cursor: "pointer", flex: 1 }}
-                    onClick={() => setStyled(p.shape)}
+                    onClick={() => setStyled(p.item.id)}
                   >
                     {t(MASTERS[PH_LABEL[p.type] ?? "phBody"])} · {p.name}
                   </span>
@@ -353,7 +347,10 @@ export function makeSlideMaster(
                     data-placeholder-delete
                     title={t(MASTERS.deletePlaceholder)}
                     onClick={() =>
-                      mutate(deletePlaceholderMutation(current, p))
+                      mutate({
+                        op: "deletePlaceholder",
+                        args: { item: p.item },
+                      })
                     }
                   >
                     ×
@@ -401,13 +398,15 @@ export function makeSlideMaster(
                   type="button"
                   data-master="style-apply"
                   disabled={size === null && fontStyle === ""}
-                  onClick={() => {
-                    const here = hostHere(host);
-                    void placeholderStyleMutation(here, current, ph, {
+                  onClick={() =>
+                    run("setPlaceholderStyle", {
+                      layout,
+                      type: ph.type,
+                      idx: ph.idx ?? undefined,
                       ...(size !== null && size > 0 ? { size } : {}),
                       ...(fontStyle !== "" ? { fontStyle } : {}),
-                    }).then((m) => mutate(m, here));
-                  }}
+                    })
+                  }
                 >
                   {t(MASTERS.apply)}
                 </button>

@@ -136,6 +136,21 @@ impl LossEntry {
     }
 }
 
+impl LossEntry {
+    /// The entry as a sentence for a reader: its message, else its code, and
+    /// how often it happened when it was more than once.
+    pub fn sentence(&self) -> String {
+        let what = match self.message.as_str() {
+            "" => &self.code,
+            said => said,
+        };
+        match self.count {
+            0 | 1 => what.to_string(),
+            n => format!("{what} ({n}×)"),
+        }
+    }
+}
+
 impl fmt::Display for LossEntry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} x {}", self.count, self.code)?;

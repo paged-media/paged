@@ -31,11 +31,11 @@ import type {
   ElementId,
   MediaItem,
   MediaRead,
-  MutationInput,
 } from "@paged-media/plugin-api";
 
 import type { Box, EffectInfo } from "./anim/model.js";
 import { idOf, type PageShapes } from "./anim/shapes.js";
+import type { DeckModel } from "./model.js";
 
 /** What Insert ▸ Video… asks the picker for. */
 export const VIDEO_ACCEPT: readonly string[] = [
@@ -59,34 +59,6 @@ export const AUDIO_ACCEPT: readonly string[] = [
   ".weba",
   "audio/*",
 ];
-
-/** The media type of a file by its name (the picker gives the bytes and
- *  the name), or null when it is no medium the browser plays. */
-export function mediaType(
-  name: string,
-): { mime: string; kind: "movie" | "sound" } | null {
-  const ext = name.toLowerCase().split(".").pop() ?? "";
-  const video: Record<string, string> = {
-    mp4: "video/mp4",
-    m4v: "video/x-m4v",
-    mov: "video/quicktime",
-    webm: "video/webm",
-    ogv: "video/ogg",
-  };
-  const audio: Record<string, string> = {
-    mp3: "audio/mpeg",
-    m4a: "audio/mp4",
-    wav: "audio/wav",
-    aac: "audio/aac",
-    ogg: "audio/ogg",
-    oga: "audio/ogg",
-    flac: "audio/flac",
-    weba: "audio/webm",
-  };
-  if (video[ext]) return { mime: video[ext]!, kind: "movie" };
-  if (audio[ext]) return { mime: audio[ext]!, kind: "sound" };
-  return null;
-}
 
 /** A medium's first frame and length, read by the browser: a PNG of the
  *  first frame (a video) and the duration. Nulls where there is no DOM or
@@ -156,9 +128,9 @@ export async function probeMedia(
   }
 }
 
-/** A sound's icon when no poster is given: a 96 × 96 PNG, a speaker in
- *  PowerPoint's blue (a plain square without a canvas). */
-export async function soundIcon(): Promise<Uint8Array> {
+/** A sound's icon: a 96 × 96 PNG, a speaker in PowerPoint's blue; null
+ *  without a canvas. */
+async function soundIcon(): Promise<Uint8Array | null> {
   if (typeof document !== "undefined") {
     try {
       const c = document.createElement("canvas");
@@ -188,125 +160,51 @@ export async function soundIcon(): Promise<Uint8Array> {
         if (blob) return new Uint8Array(await blob.arrayBuffer());
       }
     } catch {
-      // fall through to the plain square
+      // no canvas after all
     }
   }
-  return PLAIN_POSTER;
+  return null;
 }
 
-/** A 1 × 1 grey PNG: the poster of last resort. */
-const PLAIN_POSTER = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49,
-  0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02,
-  0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44,
-  0x41, 0x54, 0x78, 0x9c, 0x63, 0x68, 0x68, 0x68, 0x00, 0x00, 0x03, 0x04, 0x01,
-  0x81, 0x4b, 0xd3, 0xc3, 0x45, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
-  0xae, 0x42, 0x60, 0x82,
-]);
-
 export interface InsertMediaArgs {
-  bytes: Uint8Array;
-  /** The file's name: its type, and the medium's name. */
-  name: string;
-  pageId: string;
-  pageSize: [number, number];
-  /** The poster, PNG (default: the video's first frame, a sound's icon). */
-  poster?: Uint8Array;
-  center?: [number, number];
+  /** The slide (default: the active one). */
+  slide?: string;
+  /** Its centre on the slide and its size, pt. */
+  x?: number;
+  y?: number;
   w?: number;
   h?: number;
   /** When it plays in the show (default: on click). */
   play?: "onClick" | "auto";
 }
 
-/** Insert the medium `args.bytes` on `args.pageId` as a movie or sound
- *  frame: its id, or null with the reason logged. The medium is stored in
- *  the document first (not undoable, like any part); the frame, its poster
- *  and its medium are one undo step. */
+/** Insert the movie or sound file `name` with the content `bytes`: its
+ *  frame's address. The medium is stored in the document first (not
+ *  undoable, like any part); the frame, its poster and its medium are one
+ *  undo step. */
 export async function insertMedia(
   host: BundleHost,
+  model: DeckModel,
+  bytes: Uint8Array,
+  name: string,
   args: InsertMediaArgs,
-): Promise<ElementId | null> {
-  const type = mediaType(args.name);
-  if (!type) {
-    host.log.warn(
-      `paged.slide insert media: ${args.name} is no video or audio`,
-    );
-    return null;
-  }
-  const probe = await probeMedia(args.bytes, type.mime, type.kind);
-  const poster =
-    args.poster ??
-    probe.poster ??
-    (type.kind === "sound" ? await soundIcon() : PLAIN_POSTER);
-  let source: MediaItem["source"];
-  try {
-    source = await host.media.store(args.bytes, {
-      mime: type.mime,
-      kind: type.kind,
-    });
-  } catch (err) {
-    host.log.warn(`paged.slide insert media: ${String(err)}`);
-    return null;
-  }
-  // A video at its own size (96 pixels an inch) fitted to the slide; a
-  // sound's icon at 0.5 in.
-  let [w, h] =
-    type.kind === "sound"
-      ? [36, 36]
-      : probe.width > 0
-        ? [probe.width * 0.75, probe.height * 0.75]
-        : [480, 270];
-  if (args.w && args.h) [w, h] = [args.w, args.h];
-  const k = Math.min(1, args.pageSize[0] / w, args.pageSize[1] / h);
-  [w, h] = [w * k, h * k];
-  const [cx, cy] = args.center ?? [args.pageSize[0] / 2, args.pageSize[1] / 2];
-  const media: MediaItem = {
-    kind: type.kind,
-    source,
-    mime: type.mime,
-    name: args.name.split(/[\\/]/).pop() ?? args.name,
-    durationMs: probe.durationMs ?? undefined,
-    play: args.play ?? "onClick",
-  } as MediaItem;
-  const handle = { kind: "rectangle", id: "$h:media" } as unknown as ElementId;
-  const batch = {
-    op: "batch",
-    args: {
-      ops: [
-        {
-          op: "insertFrame",
-          args: {
-            pageId: args.pageId,
-            bounds: [cy - h / 2, cx - w / 2, cy + h / 2, cx + w / 2],
-          },
-        },
-        { op: "bindCreated", args: { handle: "media" } },
-        { op: "replaceImageBytes", args: { elementId: "$h:media", bytes: [] } },
-        {
-          op: "setElementProperty",
-          args: {
-            elementId: handle,
-            path: "frameMedia",
-            value: { type: "media", value: media },
-          },
-        },
-      ],
-    },
-  } as MutationInput;
-  const out = await host.document.mutateWithBytes(batch, poster);
-  if (!out.applied) {
-    host.log.warn(
-      `paged.slide insert media: the engine refused (${JSON.stringify(out.error)})`,
-    );
-    return null;
-  }
-  const id =
-    out.minted?.find((m) => m.handle === "media")?.element ??
-    out.minted?.[0]?.element ??
-    out.createdId ??
-    null;
-  return (id as ElementId | null) ?? null;
+): Promise<string> {
+  type MediaType = { mime: string; kind: "movie" | "sound" };
+  const type = await model.run<MediaType>("mediaType", { name }, host);
+  const { poster: frame, ...probe } = await probeMedia(
+    bytes,
+    type.mime,
+    type.kind,
+  );
+  const poster = frame ?? (type.kind === "sound" ? await soundIcon() : null);
+  const source = await host.media.store(bytes, type);
+  const { media } = await model.run<{ media: string }>(
+    "insertMedia",
+    { ...args, ...probe, name, source, poster: poster !== null },
+    host,
+    poster ?? undefined,
+  );
+  return media;
 }
 
 // ------------------------------------------------------------ the show

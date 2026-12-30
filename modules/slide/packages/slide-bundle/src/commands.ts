@@ -33,24 +33,17 @@
 // slide (the layout's placeholders, emptied; the copy right after its
 // source), each one undo step.
 
-import type {
-  BundleHost,
-  Disposable,
-  MutationInput,
-} from "@paged-media/plugin-api";
+import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { documentStays, hostHere } from "@paged-media/helpers";
 import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
+import { edit } from "./edit.js";
 import type { ImportReport } from "./engine.js";
 import { COMMANDS } from "./messages.js";
+import type { DeckModel } from "./model.js";
 import { DUPLICATE_SLIDE_COMMAND, NEW_SLIDE_COMMAND } from "./object-model.js";
-import {
-  deleteMutation,
-  moveMutation,
-  type Slide,
-  type SlidesStore,
-} from "./slides-model.js";
+import type { Slide, SlidesStore } from "./slides-model.js";
 
 export const COMMAND_PREFIX = "media.paged.slide.command";
 export const CMD = {
@@ -149,6 +142,7 @@ export interface SlideCommandDeps {
   /** The deck's slides and the active one; null on a host without the
    *  page doors, where only the file verbs are contributed. */
   store: SlidesStore | null;
+  model: DeckModel;
   /** The typed commands are live (`host.objects` routes to them). */
   objectModel: boolean;
   /** The Shapes panel's id, where it is contributed (Insert ▸ Shapes…). */
@@ -267,16 +261,6 @@ export function contributeSlideCommands(
       if (!slide) log(verb, "no slide is active");
       return slide;
     };
-    const mutate = async (
-      verb: string,
-      m: MutationInput | null,
-      of: BundleHost,
-    ) => {
-      if (!m) return false;
-      const out = await of.document.mutate(m);
-      if (!out.applied) log(verb, `the engine refused (${String(out.error)})`);
-      return out.applied;
-    };
     /** The page order as the document has it now (the store re-reads it
      *  after a change, so it can trail an edit that just landed). */
     const order = async (of: BundleHost) =>
@@ -336,16 +320,12 @@ export function contributeSlideCommands(
           const slide = need("deleteSlide");
           if (!slide) return;
           const here = hostHere(host);
-          const slides = store.list();
           if ((await order(here)).length < 2) {
             log("deleteSlide", "the last slide cannot be deleted");
             return;
           }
-          await mutate(
-            "deleteSlide",
-            deleteMutation(slide.pageId, slides),
-            here,
-          );
+          const slides = [slide.pageId];
+          await edit(here, { op: "deleteSlides", args: { slides } });
         }),
       }),
     );
@@ -418,8 +398,8 @@ export function contributeSlideCommands(
           return;
         }
         // The viewport follows the slide to its new place.
-        const moved = moveMutation(now, slide.pageId, to);
-        if ((await mutate(verb, moved, here)) && stays())
+        const place = { slide: slide.pageId, path: "index", value: to + 1 };
+        if ((await deps.model.write([place], here)) && stays())
           await goTo(slide.pageId);
       });
     handles.push(

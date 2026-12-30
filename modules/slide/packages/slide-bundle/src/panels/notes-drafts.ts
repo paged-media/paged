@@ -29,7 +29,8 @@
 import { perDocument, type PerDocument } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
-import { setStateMutation, type SlidesStore } from "../slides-model.js";
+import type { DeckModel } from "../model.js";
+import type { SlidesStore } from "../slides-model.js";
 
 export type DraftState = "editing" | "saving" | "failed";
 
@@ -53,6 +54,7 @@ export class NotesDrafts {
   constructor(
     private readonly host: BundleHost,
     private readonly store: SlidesStore,
+    private readonly model: DeckModel,
   ) {
     this.held = perDocument(host, (): Held => ({
       drafts: new Map(),
@@ -135,10 +137,8 @@ export class NotesDrafts {
     this.emit();
     let ok = false;
     try {
-      const out = await this.host.document.mutate(
-        setStateMutation(pageId, { ...slide.state, notes: text }),
-      );
-      ok = out.applied;
+      await this.model.write([{ slide: pageId, path: "notes", value: text }]);
+      ok = true;
     } catch (e) {
       this.host.log.warn(`paged.slide notes: ${String(e)}`);
     }

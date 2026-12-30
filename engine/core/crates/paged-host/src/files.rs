@@ -212,6 +212,21 @@ pub(crate) fn presentation_bytes(
     format: ExportFormat,
     kind: slide_file::Format,
 ) -> Result<Vec<u8>> {
+    let out = presentation(session, kind)?;
+    for notice in lost(format, out.diagnostics) {
+        session.notice(notice);
+    }
+    for notice in lost(format, out.not_exported) {
+        session.notice(notice);
+    }
+    Ok(out.bytes)
+}
+
+/// The session's document as a PowerPoint file, with what it cannot carry.
+pub(crate) fn presentation(
+    session: &mut DocSession,
+    kind: slide_file::Format,
+) -> Result<slide_file::Exported> {
     let paged = crate::export::export_paged(session)?;
     if !slide_file::is_deck(&paged) {
         return Err(Error::invalid(slide_file::NOT_FROM_A_DECK));
@@ -232,13 +247,7 @@ pub(crate) fn presentation_bytes(
         }
         out = export(&rasters)?;
     }
-    for notice in lost(format, out.diagnostics) {
-        session.notice(notice);
-    }
-    for notice in lost(format, out.not_exported) {
-        session.notice(notice);
-    }
-    Ok(out.bytes)
+    Ok(out)
 }
 
 /// The session's document as a Word file. What the file cannot carry is

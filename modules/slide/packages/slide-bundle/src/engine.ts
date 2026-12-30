@@ -42,7 +42,6 @@ import type {
   PlayerFrame,
   PlayerInput,
   Timing,
-  TimingEdit,
 } from "./anim/model.js";
 import { readLosses } from "./losses.js";
 
@@ -67,13 +66,6 @@ export interface GalleryTheme {
   name: string;
   theme: ThemeIr;
   variants: ThemeIr[];
-}
-
-/** A theme swatch's colour under a theme (0–255 channels). */
-export interface ThemeSwatch {
-  id: string;
-  name: string | null;
-  rgb: [number, number, number];
 }
 
 /** A DrawingML transition as the deck wrote it (pptx-core `Transition`). */
@@ -255,18 +247,6 @@ export interface RasterNeed {
   dpi: number;
 }
 
-/** What a picture file is (pptx-core `media`). */
-export interface PictureInfo {
-  /** The format's extension (`png`, `jpeg`, `svg`, `webp`, …). */
-  format: string;
-  mime: string;
-  /** PowerPoint holds it as it is (PNG, JPEG, GIF, BMP, TIFF). */
-  inDeck: boolean;
-  /** Pixels (an SVG's in CSS pixels); null when the header does not say. */
-  width: number | null;
-  height: number | null;
-}
-
 /** A written deck and what it could not carry (slide-js `ExportedDeck`). */
 export interface ExportedDeck {
   bytes: Uint8Array;
@@ -291,12 +271,6 @@ export interface PresetLift {
   preset?: Record<string, unknown>;
   presetText?: string;
   label: string | null;
-}
-
-/** A preset drawn as a new shape: the paste door's snippet. */
-export interface NewShape {
-  snippet: string;
-  elements: number;
 }
 
 /** One gallery entry: a preset, its Insert ▸ Shapes category and a 40 × 30
@@ -376,7 +350,8 @@ export interface SlideWasmModule extends WasmBindgenGlue {
   LiveCharts: new (pptx: Uint8Array) => LiveCharts;
   importPptx(bytes: Uint8Array, name: string): WasmImported;
   live(request: string): string;
-  theme(request: string): string;
+  readThemes(bytes: Uint8Array): string;
+  model(request: string): string;
   anim(request: string): string;
   AnimPlayer: new (input: string) => WasmAnimPlayer;
   embeddedFonts(deck: Uint8Array): WasmDeckFonts;
@@ -440,34 +415,17 @@ export class SlideEngine {
     }
   }
 
-  /** The live theme (slide ADR 713): one JSON request to the Rust side,
-   *  which knows the theme keys and the gallery. */
-  private theme<T>(request: object): T {
-    return JSON.parse(this.mod.theme(JSON.stringify(request))) as T;
-  }
-
-  /** The Design gallery's themes, each with its four variants. */
-  themeGallery(): GalleryTheme[] {
-    return this.theme({ op: "gallery" });
-  }
-
-  /** A theme's four variants (as it is, dark, shifted accents, muted). */
-  themeVariants(theme: ThemeIr): ThemeIr[] {
-    return this.theme({ op: "variants", theme });
-  }
-
-  /** The colour each theme swatch among `ids` takes under `theme`. */
-  themeSwatches(theme: ThemeIr, ids: readonly string[]): ThemeSwatch[] {
-    return this.theme({ op: "swatches", theme, ids });
+  /** One step of the deck's model (model.ts). */
+  model<T>(request: object): T {
+    return JSON.parse(this.mod.model(JSON.stringify(request))) as T;
   }
 
   /** The themes of a `.thmx`, `.potx` or `.pptx` (Browse for Themes). */
   readThemes(bytes: Uint8Array): GalleryTheme[] {
-    return this.theme({ op: "read", data: bytesToBase64(bytes) });
+    return JSON.parse(this.mod.readThemes(bytes)) as GalleryTheme[];
   }
 
-  /** Presets and pictures (slide ADR 717): one JSON request to the Rust
-   *  side. A preset on the document is the engine's live shape (engine ADR
+  /** Presets (slide ADR 717): one JSON request to the Rust side. A preset on the document is the engine's live shape (engine ADR
    *  1096): it refits, routes and serves its handles itself. */
   private live<T>(request: object): T {
     return JSON.parse(this.mod.live(JSON.stringify(request))) as T;
@@ -479,18 +437,13 @@ export class SlideEngine {
     return this.live({ op: "migrate", paged: bytesToBase64(paged) });
   }
 
-  /** Preset `prst` drawn as a new `w` × `h` shape keyed `key`. */
-  newShape(prst: string, w: number, h: number, key: string): NewShape | null {
-    return this.live({ op: "newShape", prst, w, h, key });
-  }
-
   /** Every preset by Insert ▸ Shapes category, with a thumbnail. */
   gallery(): GalleryItem[] {
     return this.live({ op: "gallery" });
   }
 
   /** Animations (slide ADR 714): one JSON request to the Rust side, which
-   *  reads, edits and evaluates timings. */
+   *  reads and evaluates timings. */
   private anim<T>(request: object): T {
     return JSON.parse(this.mod.anim(JSON.stringify(request))) as T;
   }
@@ -506,12 +459,6 @@ export class SlideEngine {
     return this.anim({ op: "gallery" });
   }
 
-  /** `timing` with `edit` made; null when no effect is left. */
-  editTiming(timing: Timing | null, edit: TimingEdit): Timing | null {
-    return this.anim<{ timing: Timing | null }>({ op: "edit", timing, edit })
-      .timing;
-  }
-
   /** A motion path as segments the canvas editor shows (absolute slide
    *  fractions from where the shape stands), and back (slide ADR 714). */
   pathSegments(path: string): PathSeg[] {
@@ -525,18 +472,6 @@ export class SlideEngine {
   /** A player for one slide's timing: compiled once, evaluated per frame. */
   animPlayer(input: PlayerInput): AnimPlayer {
     return new AnimPlayer(new this.mod.AnimPlayer(JSON.stringify(input)));
-  }
-
-  /** What a picture file is, from its first bytes; null for a format the
-   *  engine does not read. */
-  picture(bytes: Uint8Array): PictureInfo | null {
-    const head = bytes.subarray(0, 64 * 1024);
-    return this.live({ op: "picture", head: bytesToBase64(head) });
-  }
-
-  /** Every picture format the engine reads (the picker's types). */
-  pictureFormats(): { format: string; mime: string }[] {
-    return this.live({ op: "pictureFormats" });
   }
 
   /** Write the deck the `.paged` document describes (slide ADR 728): its

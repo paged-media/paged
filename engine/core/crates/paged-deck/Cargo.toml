@@ -12,5 +12,6 @@ workspace = true
 
 [dependencies]
 paged-model = { path = "../paged-model" }
+paged-pixel = { path = "../paged-pixel" }
 paged-scene = { path = "../paged-scene" }
 serde_json = "1"

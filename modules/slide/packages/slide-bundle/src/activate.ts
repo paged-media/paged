@@ -49,7 +49,6 @@ import type {
   BundleHost,
   Diagnostic,
 } from "@paged-media/plugin-api";
-import { fromElementId } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import {
@@ -58,7 +57,7 @@ import {
   type AnimBinding,
 } from "./anim/contribute.js";
 import { ChartEditing, contributeCharts } from "./charts.js";
-import { CommentsStore } from "./comments-model.js";
+import { CommentsLift } from "./comments-model.js";
 import { contributeSlideCommands, DECK_CONTEXT } from "./commands.js";
 import { documentBytes, exportDiagnostics } from "./deck-export.js";
 import {
@@ -71,11 +70,8 @@ import { lossLines, slideLossDiagnostics } from "./losses.js";
 import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import { contributeMenu } from "./menu.js";
 import { DECK, ICONS_MSG, MASTERS, NOTES, SHAPES, SLIDES } from "./messages.js";
-import {
-  contributeSlideObjectModel,
-  parseLabel,
-  type DeckLabel,
-} from "./object-model.js";
+import { DeckModel } from "./model.js";
+import { contributeSlideObjectModel } from "./object-model.js";
 import { slidePanels } from "./panels.js";
 import {
   contributeSlidePanelCommands,
@@ -105,7 +101,7 @@ import { liftOldLabels } from "./preset-migration.js";
 import { makeShapesPanel } from "./panels/shapes-panel.js";
 import { makeIconsPanel } from "./panels/icons-panel.js";
 import { ICONS_PANEL_ID } from "./icons.js";
-import { insertShape, SHAPES_PANEL_ID } from "./shapes.js";
+import { SHAPES_PANEL_ID } from "./shapes.js";
 import { renderRasters } from "./pictures.js";
 import {
   contentTypedCommands,
@@ -125,6 +121,7 @@ import {
   type OutputUi,
 } from "./output/commands.js";
 import { makeExportView } from "./output/export-view.js";
+import type { FilePlan } from "./output/documents.js";
 import { Output } from "./output/output.js";
 import { makeCustomShowsPanel } from "./panels/custom-shows-panel.js";
 import { OUTPUT } from "./messages.js";
@@ -228,7 +225,7 @@ function renders(host: BundleHost, what: string): boolean {
 export function activate(host: BundleHost): BundleHandle {
   const disposers: Array<() => void> = [];
   // The deck's comments, held by the engine as comment threads (ADR 1055).
-  const comments = new CommentsStore(host);
+  const comments = new CommentsLift(host);
   disposers.push(() => comments.dispose());
   /** An import is opening its own document (which gets its fonts there). */
   let importing = false;
@@ -307,21 +304,6 @@ export function activate(host: BundleHost): BundleHandle {
     return report;
   }
 
-  // Insert ▸ Shapes and the typed insertShape command (ADR 717).
-  async function insertPreset(args: {
-    prst: string;
-    pageId: string;
-    center: [number, number];
-    w?: number;
-    h?: number;
-  }) {
-    const here = hostHere(host);
-    const id = await insertShape(here, await slideEngine(), args);
-    return id
-      ? { address: fromElementId(id) }
-      : { refused: `the preset ${args.prst} could not be inserted` };
-  }
-
   /** The import report the deck kept (its own timings), or null. */
   async function readReport(from = host): Promise<ImportReport | null> {
     try {
@@ -337,6 +319,12 @@ export function activate(host: BundleHost): BundleHandle {
   // The slides store is made below (it needs the page doors); the object
   // model's navigation reads it when a command runs.
   let store: SlidesStore | null = null;
+  // The deck as its Rust model reads and edits it (slide ADR 729).
+  const deck = new DeckModel(host, {
+    engine: slideEngine,
+    activePage: () => store?.activePage() ?? null,
+    themes: () => design.browsed,
+  });
   const step = async (by: -1 | 1): Promise<string | null> => {
     const slide = store?.isDeck() ? store.activeSlide() : null;
     const target = slide ? store!.list()[slide.number - 1 + by] : undefined;
@@ -355,12 +343,12 @@ export function activate(host: BundleHost): BundleHandle {
   // Slide W4's content verbs: pictures and icons, the format painter, the
   // SmartArt text pane (content-commands.ts).
   const clipboard = new FormatClipboard();
-  const smartArt = new SmartArtStore(host);
+  const smartArt = new SmartArtStore(host, deck);
   disposers.push(() => smartArt.dispose());
   let textPane = false;
   // Presentations ▸ Themes (slide ADR 713): the gallery, applying a theme in one
   // undo step, and the theme's missing references (slide ADR 719).
-  const design = new DesignStore(host, slideEngine);
+  const design = new DesignStore(host, slideEngine, deck);
   disposers.push(() => design.dispose());
   let designPanel = false;
   const designDeps: DesignDeps = {
@@ -372,7 +360,7 @@ export function activate(host: BundleHost): BundleHandle {
     },
   };
   const content: ContentDeps = {
-    engine: slideEngine,
+    model: deck,
     activePage: () => store?.activePage() ?? null,
     openTextPane: () => {
       if (!textPane || !host.supports("shell.openPanel@1")) return false;
@@ -392,7 +380,8 @@ export function activate(host: BundleHost): BundleHandle {
     // Set once the Slide Master view is registered (below).
     views: false,
   };
-  const model = contributeSlideObjectModel(host, {
+  const objects = contributeSlideObjectModel(host, {
+    model: deck,
     openDeck,
     exportDeck,
     extraCommands: showTypedCommands((id) =>
@@ -402,24 +391,23 @@ export function activate(host: BundleHost): BundleHandle {
     // bound below) and the content verbs', in the manifest's order.
     outputCommands: [
       ...outputTypedCommands(
+        deck,
         () => output,
         () => outputUi,
       ),
-      ...animationTypedCommands(() => animBinding),
+      ...animationTypedCommands(deck, () => animBinding),
       // Pictures, icons, the format painter and SmartArt text (slide ADR
       // 717 amendment).
       ...contentTypedCommands(host, content, clipboard),
       // Presentations ▸ Themes (slide ADR 713).
-      ...designTypedCommands(host, () => designDeps),
+      ...designTypedCommands(host, designDeps, deck),
       // Masters and layouts (slide ADR 712), last in the manifest.
-      ...masterTypedCommands(host, masterDeps),
+      ...masterTypedCommands(host, masterDeps, deck),
     ],
-    comments: () => comments,
+    comments,
     step,
-    activePage: () => store?.activePage() ?? null,
-    insertShape: insertPreset,
   });
-  if (model) disposers.push(() => model.dispose());
+  if (objects) disposers.push(() => objects.dispose());
 
   // A deck document opened another way (File ▸ Open of a saved document,
   // or already open when the bundle activates) gets its embedded fonts
@@ -452,17 +440,11 @@ export function activate(host: BundleHost): BundleHandle {
     }).dispose,
   );
 
-  // The deck's own name (the document label's `deck.name`): an opened deck
-  // document can have no name, since the native open door carries none.
-  async function deckName(of = host): Promise<string> {
-    try {
-      const label = parseLabel<DeckLabel>(
-        await of.document.getDocumentMetadata(),
-      );
-      return (label?.deck?.name ?? "").replace(/[\\/:*?"<>|]/g, "").trim();
-    } catch {
-      return "";
-    }
+  /** The document's own name: an opened deck can have none, since the native
+   *  open door carries none. */
+  async function documentTitle(of: BundleHost): Promise<string> {
+    const meta = (await of.document.meta()) as { documentName?: string };
+    return meta.documentName?.trim() ?? "";
   }
 
   // PPTX export: the deck the document was imported from, rewritten for
@@ -496,14 +478,14 @@ export function activate(host: BundleHost): BundleHandle {
     }
     if (stays())
       host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));
-    const meta = await here.document.meta();
-    const name =
-      (meta as { documentName?: string }).documentName?.trim() ||
-      (await deckName(here)) ||
-      "presentation";
+    const { fileName } = await deck.run<FilePlan>(
+      "filePlan",
+      { format, title: await documentTitle(here) },
+      here,
+    );
     return {
       bytes: out.bytes,
-      fileName: `${name}.${format}`,
+      fileName,
       diagnostics: lossLines([...out.diagnostics, ...out.notExported]),
       notExported: lossLines(out.notExported),
     };
@@ -536,16 +518,11 @@ export function activate(host: BundleHost): BundleHandle {
     disposers.push(() => s.dispose());
   }
   output = new Output(host, {
-    store: () => store,
     engine: slideEngine,
+    model: deck,
     exportTemplate: () => exportDeck("potx"),
     readReport,
-    deckName: async (of) => {
-      const meta = (await of.document.meta()) as { documentName?: string };
-      return (
-        meta.documentName?.trim() || (await deckName(of)) || "presentation"
-      );
-    },
+    documentName: documentTitle,
     playCustomShow: () => playCustom,
   });
 
@@ -610,11 +587,12 @@ export function activate(host: BundleHost): BundleHandle {
 
   const commands = contributeSlideCommands(host, {
     store,
-    objectModel: model !== null,
+    model: deck,
+    objectModel: objects !== null,
     openDeck,
     exportDeck,
     scopedKeys: deckContext,
-    ...(comments && host.supports("shell.openPanel@1")
+    ...(host.supports("shell.openPanel@1")
       ? { openComments: () => host.shell.openPanel(COMMENTS_PANEL_ID) }
       : {}),
     shapesPanel: store ? SHAPES_PANEL_ID : undefined,
@@ -645,16 +623,13 @@ export function activate(host: BundleHost): BundleHandle {
         store,
         engine: slideEngine,
         readReport,
-        customShowPages: async (name, of) => {
-          const shows = (await output?.shows.list(of)) ?? [];
-          return shows.find((c) => c.name === name)?.pages ?? null;
-        },
+        model: deck,
       },
       () =>
         host.contribute.view({
           id: SORTER_VIEW,
           title: t(SHOW.slideSorter),
-          render: makeSlideSorter(host, store),
+          render: makeSlideSorter(host, store, deck),
         }),
     );
     runShow = show.run;
@@ -683,12 +658,12 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.view({
           id: MASTER_VIEW,
           title: t(MASTERS.slideMaster),
-          render: makeSlideMaster(host),
+          render: makeSlideMaster(host, deck),
         }).dispose,
       );
       masterDeps.views = true;
     }
-    const cmds = contributeMasterCommands(host, masterDeps);
+    const cmds = contributeMasterCommands(host, masterDeps, deck);
     disposers.push(() => cmds.dispose());
   }
 
@@ -711,7 +686,7 @@ export function activate(host: BundleHost): BundleHandle {
       host.contribute.panel({
         id: CUSTOM_SHOWS_PANEL,
         title: t(OUTPUT.showsTitle),
-        component: makeCustomShowsPanel(host, s, o),
+        component: makeCustomShowsPanel(host, s, o, deck),
         defaultDock: "right",
         rail: false,
         // A play triangle over a list.
@@ -729,6 +704,7 @@ export function activate(host: BundleHost): BundleHandle {
     };
     const cmds = contributeOutputCommands(
       host,
+      deck,
       o,
       outputUi,
       () => s.isDeck() && s.list().length > 0,
@@ -744,7 +720,7 @@ export function activate(host: BundleHost): BundleHandle {
     const s = store;
     // What is typed in the Speaker notes is the document's before it is
     // saved, and before another document is shown.
-    const notes = new NotesDrafts(host, s);
+    const notes = new NotesDrafts(host, s, deck);
     disposers.push(host.document.onWillSave(() => notes.flush()).dispose, () =>
       notes.dispose(),
     );
@@ -761,7 +737,7 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: SLIDES_PANEL_ID,
           title: t(SLIDES.title),
-          component: makeSlidesPanel(host, s),
+          component: makeSlidesPanel(host, s, deck),
           defaultDock: "left",
           rail,
           // Three stacked slides.
@@ -773,7 +749,7 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: SHAPES_PANEL_ID,
           title: t(SHAPES.title),
-          component: makeShapesPanel(host, store, slideEngine),
+          component: makeShapesPanel(host, store, slideEngine, deck),
           defaultDock: "right",
           // A square, a circle and a triangle.
           iconSvg:
@@ -784,7 +760,7 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: ICONS_PANEL_ID,
           title: t(ICONS_MSG.title),
-          component: makeIconsPanel(host, store, slideEngine, (at) =>
+          component: makeIconsPanel(host, store, deck, (at) =>
             pickAndPlace(host, content, true, at).catch((e: unknown) =>
               host.log.warn(`paged.slide icons: ${String(e)}`),
             ),
@@ -861,7 +837,7 @@ export function activate(host: BundleHost): BundleHandle {
   // Slide ADR 714 — the Animations pane, Preview on the canvas, the
   // Animation Painter and their commands.
   if (store) {
-    const anims = contributeAnimations(host, store, slideEngine, {
+    const anims = contributeAnimations(host, store, slideEngine, deck, {
       overlay: renders(host, "overlay"),
     });
     animBinding = anims.binding;
@@ -882,7 +858,7 @@ export function activate(host: BundleHost): BundleHandle {
   // the object model the rows address). The Notes panel above owns the
   // notes panel id where it is contributed; the notes property row is the
   // fallback for hosts without the page doors.
-  if (model) {
+  if (objects) {
     // DL-28.03–28.06: what the panels say beyond a value, and their two
     // commands (Move to position; the deck's fonts in Fonts).
     const published = publishSlidePanelBindings(host);

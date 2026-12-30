@@ -22,6 +22,7 @@
 
 mod app;
 mod data_merge;
+mod decks;
 mod files;
 mod font_soak;
 mod fonts;

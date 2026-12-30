@@ -16,10 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide masters and layouts, UNIT (slide ADR 712): the reading of the
-// engine's master pages, the mutations the Slide Master view and the slide
-// verbs build, and the palette commands over a stub host. The same verbs
-// on the real engine: test/headless/masters.spec.ts.
+// Slide masters and layouts, UNIT (slide ADR 712): the deck's model reading
+// the engine's master pages, and the commands over a stub host. The same
+// verbs on the real engine: test/headless/masters.spec.ts.
 
 import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -32,17 +31,9 @@ import {
   MASTER_VIEW,
   masterTypedCommands,
 } from "../src/masters-commands";
-import {
-  bare,
-  deleteLayoutMutation,
-  fills,
-  insertPlaceholderMutation,
-  newSlideMutation,
-  placeholdersOf,
-  preserveMutation,
-  readMasters,
-  type MasterSpread,
-} from "../src/masters-model";
+import type { Master } from "../src/masters-model";
+import { DeckModel } from "../src/model";
+import { slideEngine } from "../src/engine";
 import { SLIDE_KEY } from "../src/slides-model";
 
 const ph = (type: string, idx: number | null, shape: string) => ({
@@ -50,84 +41,16 @@ const ph = (type: string, idx: number | null, shape: string) => ({
   value: JSON.stringify({ v: 1, data: { shape, placeholder: { type, idx } } }),
 });
 
-const layout = (over: Partial<MasterSpread> = {}): MasterSpread => ({
-  masterId: "m1",
-  pageId: "m1pg",
-  name: "Title Slide",
-  kind: "layout",
-  part: "ppt/slideLayouts/slideLayout1.xml",
-  preserve: false,
-  basedOn: "M1",
-  overrides: [],
-  sizePt: [960, 540],
-  placeholders: [
-    {
-      type: "title",
-      idx: null,
-      name: "Title 1",
-      shape: "L#2",
-      elements: [
-        { kind: "polygon", id: "u5p" },
-        { kind: "textFrame", id: "u5t" },
-      ],
-    },
-    {
-      type: "dt",
-      idx: 10,
-      name: "Date",
-      shape: "L#4",
-      elements: [{ kind: "textFrame", id: "u7t" }],
-    },
-  ],
-  slides: 0,
-  ...over,
-});
+const modelOf = (host: BundleHost, activePage: string | null = null) =>
+  new DeckModel(host, { engine: slideEngine, activePage: () => activePage });
 
 describe("masters and layouts", () => {
-  it("groups a placeholder's elements by its shape key", () => {
-    const rows = placeholdersOf([
-      {
-        id: { kind: "polygon", id: "a" },
-        kind: "Polygon",
-        pluginMetadata: [ph("title", null, "L#2")],
-      },
-      {
-        id: { kind: "textFrame", id: "b" },
-        kind: "TextFrame",
-        pluginMetadata: [ph("title", null, "L#2")],
-      },
-      {
-        id: { kind: "textFrame", id: "c" },
-        kind: "TextFrame",
-        pluginMetadata: [ph("body", 1, "L#3")],
-      },
-      { id: { kind: "polygon", id: "d" }, kind: "Polygon", pluginMetadata: [] },
-    ]);
-    expect(
-      rows.map((r) => [r.type, r.idx, r.elements.map((e) => e.id)]),
-    ).toEqual([
-      ["title", null, ["a", "b"]],
-      ["body", 1, ["c"]],
-    ]);
-  });
-
-  it("matches placeholders by index, else by type", () => {
-    expect(fills({ type: "body", idx: 1 }, { type: "obj", idx: 1 })).toBe(true);
-    expect(fills({ type: "body", idx: 2 }, { type: "body", idx: 1 })).toBe(
-      false,
-    );
-    expect(
-      fills({ type: "title", idx: null }, { type: "title", idx: null }),
-    ).toBe(true);
-    expect(bare("MasterSpread/m3")).toBe("m3");
-    expect(bare("n")).toBeNull();
-  });
-
   it("reads masters first, each with its layouts, from the engine's master pages", async () => {
     const label = (d: unknown) => [
       { key: SLIDE_KEY, value: JSON.stringify({ v: 1, data: { master: d } }) },
     ];
     const host = {
+      supports: () => false,
       document: {
         collection: async (name: string) =>
           name === "masterPages"
@@ -173,69 +96,23 @@ describe("masters and layouts", () => {
                 { selfId: "p1", appliedMaster: "m1" },
                 { selfId: "p2", appliedMaster: "m1" },
               ],
+        getDocumentMetadata: async () => ({ v: 1, data: {} }),
+        tree: async () => [],
       },
     } as unknown as BundleHost;
-    const ms = await readMasters(host);
-    expect(ms.map((m) => [m.masterId, m.kind, m.slides])).toEqual([
+    const { masters } = await modelOf(host).run<{ masters: Master[] }>(
+      "masters",
+      {},
+      host,
+    );
+    expect(masters.map((m) => [m.id, m.kind, m.slides])).toEqual([
       ["M1", "master", 0],
       ["m1", "layout", 2],
       ["m2", "layout", 0],
     ]);
-    expect(ms[1]!.preserve).toBe(true);
-    expect(ms[2]!.type).toBe("blank");
-  });
-
-  it("builds the view's mutations", () => {
-    const l = layout();
-    expect(deleteLayoutMutation({ ...l, slides: 2 }, [l])).toBe(
-      "Title Slide is used by 2 slides",
-    );
-    expect(deleteLayoutMutation(l, [l])).toEqual({
-      op: "deleteMaster",
-      args: { master: "m1" },
-    });
-    const pres = preserveMutation(l, true) as {
-      op: string;
-      args: { mutation: { args: { value: string } } };
-    };
-    expect(pres.op).toBe("onMaster");
-    expect(JSON.parse(pres.args.mutation.args.value).data.master.preserve).toBe(
-      true,
-    );
-    const ins = insertPlaceholderMutation(l, "body") as unknown as {
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    };
-    expect(ins.args.ops.map((o) => o.op)).toEqual([
-      "onMaster",
-      "bindCreated",
-      "insertText",
-      "onMaster",
-    ]);
-    // The first free index is 1 (the date has 10).
-    const meta = (ins.args.ops[3]!.args.mutation as { args: { value: string } })
-      .args.value;
-    expect(JSON.parse(meta).data.placeholder).toEqual({ type: "body", idx: 1 });
-  });
-
-  it("makes a new slide of the layout's placeholders, footers left out, in one batch", () => {
-    const m = newSlideMutation(layout(), "p1") as unknown as {
-      op: string;
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    };
-    expect(m.op).toBe("batch");
-    expect(m.args.ops.map((o) => o.op)).toEqual([
-      "insertPage",
-      "bindCreated",
-      "overrideMasterItems",
-      "setPageOverrides",
-      "setPageMetadata",
-    ]);
-    expect(m.args.ops[2]!.args).toEqual({
-      page: "$h:slide",
-      items: ["u5p", "u5t"],
-      emptyText: true,
-    });
-    expect(m.args.ops[3]!.args.overrides).toEqual(["u5p", "u5t", "u7t"]);
+    expect(masters.map((m) => m.preserve)).toEqual([false, true, false]);
+    expect(masters[1]!.needed).toBe("Title is used by 2 slides");
+    expect(masters[2]!.needed).toBeNull();
   });
 
   it("offers View ▸ Slide Master and Reset Slide as palette commands", () => {
@@ -265,11 +142,8 @@ describe("masters and layouts", () => {
       },
       log: { warn() {}, info() {} },
     } as unknown as BundleHost;
-    const c = contributeMasterCommands(host, {
-      activePage: () => null,
-      deckOpen: () => true,
-      views: true,
-    });
+    const deps = { activePage: () => null, deckOpen: () => true, views: true };
+    const c = contributeMasterCommands(host, deps, modelOf(host));
     expect([...c.ids]).toEqual([MASTER_CMD.slideMaster, MASTER_CMD.resetSlide]);
     const master = commands.find((x) => x.id === MASTER_CMD.slideMaster)!;
     expect(master.when()).toBe(true);
@@ -305,8 +179,9 @@ describe("masters and layouts", () => {
     });
     const sent: { op: string; args: Record<string, unknown> }[] = [];
     const host = {
-      supports: () => true,
+      supports: () => false,
       document: {
+        getDocumentMetadata: async () => ({ v: 1, data: {} }),
         collection: async (name: string) => {
           if (name === "masterPages")
             return [
@@ -380,11 +255,11 @@ describe("masters and layouts", () => {
       },
     } as unknown as BundleHost;
     const cmds = new Map(
-      masterTypedCommands(host, {
-        activePage: () => "p1",
-        deckOpen: () => true,
-        views: false,
-      }).map((c) => [c.id, c]),
+      masterTypedCommands(
+        host,
+        { activePage: () => "p1", deckOpen: () => true, views: false },
+        modelOf(host, "p1"),
+      ).map((c) => [c.id, c]),
     );
     const run = (id: string, args: object) =>
       (cmds.get(id)!.handler as (ctx: unknown, a: object) => Promise<unknown>)(
@@ -425,9 +300,9 @@ describe("masters and layouts", () => {
       "renameMaster",
       "onMaster",
       "deleteMaster",
-      "batch",
-      "batch",
-      "batch",
+      "insertPlaceholder",
+      "setPlaceholderStyle",
+      "setSlideLayout",
     ]);
     expect(sent[0]!.args).toEqual({ master: "m2", name: "Empty" });
     // Preserve is the layout's own label, written on its master page.
@@ -442,37 +317,16 @@ describe("masters and layouts", () => {
       kind: "layout",
       preserve: true,
     });
-    expect(sent[2]!.args).toEqual({ master: "m2" });
-    // The picture placeholder: a frame on the layout, labelled as one.
-    const placed = sent[3]!.args.ops as {
-      op: string;
-      args: { mutation?: { op: string; args: { value?: string } } };
-    }[];
-    expect(placed.map((o) => o.args.mutation?.op ?? o.op)).toEqual([
-      "insertTextFrame",
-      "bindCreated",
-      "insertText",
-      "setPluginMetadata",
-    ]);
-    expect(
-      JSON.parse(placed[3]!.args.mutation!.args.value!).data.placeholder,
-    ).toEqual({ type: "pic", idx: 1 });
-    // The title placeholder's style: its text at the new size.
-    expect(sent[4]!.args.ops).toEqual([
+    expect(sent.slice(2).map((m) => m.args)).toEqual([
+      { master: "m2" },
+      { layout: "m2", role: "pic", bounds: null },
       {
-        op: "setElementProperty",
-        args: {
-          elementId: {
-            kind: "storyRange",
-            id: { story_id: "Story/1", start: 0, end: 5 },
-          },
-          path: "characterFontSize",
-          value: { type: "length", value: 60 },
-        },
+        item: { kind: "textFrame", id: "u5t" },
+        writes: [
+          { path: "characterFontSize", value: { type: "length", value: 60 } },
+        ],
       },
+      { slides: ["p1"], layout: "m2" },
     ]);
-    const change = sent[5]!.args.ops as { op: string }[];
-    expect(change[0]!.op).toBe("applyMasterToPage");
-    expect(change.at(-2)!.op).toBe("setPageOverrides");
   });
 });

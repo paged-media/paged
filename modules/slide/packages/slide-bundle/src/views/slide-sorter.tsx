@@ -25,6 +25,7 @@
 // 720) head their slides: add one at the selection, rename it in place,
 // move it with its slides, remove it (its slides join the one before).
 
+import { hostHere } from "@paged-media/helpers";
 import type {
   BundleHost,
   MutationInput,
@@ -36,22 +37,12 @@ import * as React from "react";
 
 import { color, FieldSelect } from "@paged-media/panel-kit";
 
+import { edit } from "../edit.js";
 import { OUTPUT, SHOW } from "../messages.js";
-import {
-  addSectionMutation,
-  moveSectionMutation,
-  removeSectionMutation,
-  renameSectionMutation,
-  sectionsOf,
-  type Section,
-} from "../sections.js";
+import type { DeckModel } from "../model.js";
+import { sectionsOf, type Section } from "../sections.js";
 import { transitionName } from "../effect-names.js";
-import {
-  setStateMutation,
-  type Slide,
-  type SlideState,
-  type SlidesStore,
-} from "../slides-model.js";
+import type { Slide, SlidesStore } from "../slides-model.js";
 
 /** The transitions the bar offers (PowerPoint's names). */
 export const SORTER_TRANSITIONS = [
@@ -113,31 +104,6 @@ export function moveManyMutation(
   return { op: "batch", args: { ops } } as MutationInput;
 }
 
-/** A slide's state with `kind` as its transition (null: none). A changed
- *  kind drops the deck's own element, which no longer describes it. */
-export function withTransition(
-  state: SlideState,
-  kind: string | null,
-): SlideState {
-  const prev = state.transition ?? {};
-  const { xml: _xml, kind: _kind, dir: _dir, ...keep } = prev;
-  if (kind === null) {
-    const advance =
-      keep.advanceAfterMs !== undefined || keep.advanceOnClick !== undefined;
-    return {
-      ...state,
-      transition: advance
-        ? {
-            advanceOnClick: keep.advanceOnClick,
-            advanceAfterMs: keep.advanceAfterMs,
-          }
-        : undefined,
-    };
-  }
-  if (prev.kind === kind) return state;
-  return { ...state, transition: { ...keep, kind } };
-}
-
 const bar: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -153,20 +119,31 @@ const bar: React.CSSProperties = {
 export function makeSlideSorter(
   host: BundleHost,
   store: SlidesStore,
+  model: DeckModel,
 ): React.ComponentType<ViewProps> {
+  const logged = (done: Promise<unknown>) =>
+    void done.catch((e: unknown) =>
+      host.log.warn(`paged.slide sorter: ${String(e)}`),
+    );
   const mutate = (m: MutationInput | null) => {
-    if (!m) return;
-    void host.document
-      .mutate(m)
-      .catch((e) => host.log.warn(`paged.slide sorter: ${String(e)}`));
+    if (m) logged(edit(hostHere(host), m));
   };
-  const batch = (ops: MutationInput[]) =>
-    mutate(
-      ops.length === 0
-        ? null
-        : ops.length === 1
-          ? ops[0]
-          : ({ op: "batch", args: { ops } } as MutationInput),
+  /** Name the section that starts at a slide; without a name it ends, and
+   *  its slides join the one before. */
+  const setSection = (slide: string, name?: string) =>
+    mutate({ op: "setSlideSection", args: { slide, name } });
+  /** Set `path` of every slide of `slides` to `value`. */
+  const set = (slides: readonly Slide[], values: Record<string, unknown>) =>
+    logged(
+      model.write(
+        slides.flatMap(({ pageId: slide }) =>
+          Object.entries(values).map(([path, value]) => ({
+            slide,
+            path,
+            value,
+          })),
+        ),
+      ),
     );
 
   const Thumb: React.FC<{ slide: Slide }> = ({ slide }) => {
@@ -196,10 +173,9 @@ export function makeSlideSorter(
 
   const SectionHeader: React.FC<{
     section: Section;
-    slides: readonly Slide[];
     first: boolean;
     last: boolean;
-  }> = ({ section: sec, slides, first, last }) => {
+  }> = ({ section: sec, first, last }) => {
     const { t } = useStrings();
     return (
       <div
@@ -226,7 +202,7 @@ export function makeSlideSorter(
           }}
           onBlur={(e) => {
             const name = e.target.value.trim();
-            if (name) mutate(renameSectionMutation(slides, sec.id, name));
+            if (name && name !== sec.name) setSection(sec.pageIds[0]!, name);
           }}
         />
         <span style={{ opacity: 0.6 }}>
@@ -238,7 +214,9 @@ export function makeSlideSorter(
           data-section-up
           title={t(OUTPUT.sectionUp)}
           disabled={first}
-          onClick={() => mutate(moveSectionMutation(slides, sec.id, -1))}
+          onClick={() =>
+            logged(model.run("moveSection", { section: sec.id, by: "up" }))
+          }
         >
           ↑
         </button>
@@ -247,7 +225,9 @@ export function makeSlideSorter(
           data-section-down
           title={t(OUTPUT.sectionDown)}
           disabled={last}
-          onClick={() => mutate(moveSectionMutation(slides, sec.id, 1))}
+          onClick={() =>
+            logged(model.run("moveSection", { section: sec.id, by: "down" }))
+          }
         >
           ↓
         </button>
@@ -255,7 +235,7 @@ export function makeSlideSorter(
           type="button"
           data-section-remove
           title={t(OUTPUT.removeSection)}
-          onClick={() => mutate(removeSectionMutation(slides, sec.id))}
+          onClick={() => setSection(sec.pageIds[0]!)}
         >
           ×
         </button>
@@ -313,12 +293,9 @@ export function makeSlideSorter(
             type="button"
             data-sorter="add-section"
             onClick={() =>
-              mutate(
-                addSectionMutation(
-                  slides,
-                  chosen[0]?.pageId ?? slides[0]!.pageId,
-                  t(OUTPUT.untitledSection),
-                ),
+              setSection(
+                chosen[0]?.pageId ?? slides[0]!.pageId,
+                t(OUTPUT.untitledSection),
               )
             }
           >
@@ -329,16 +306,7 @@ export function makeSlideSorter(
             data-sorter="hide"
             disabled={chosen.length === 0}
             aria-pressed={allHidden}
-            onClick={() =>
-              batch(
-                chosen.map((s) =>
-                  setStateMutation(s.pageId, {
-                    ...s.state,
-                    hidden: !allHidden,
-                  }),
-                ),
-              )
-            }
+            onClick={() => set(chosen, { hidden: !allHidden })}
           >
             {t(allHidden ? SHOW.unhide : SHOW.hide)}
           </button>
@@ -349,12 +317,21 @@ export function makeSlideSorter(
               disabled={chosen.length === 0}
               value={kind}
               onChange={(e) => {
-                const k = e.target.value || null;
-                batch(
-                  chosen
-                    .map((s) => ({ s, next: withTransition(s.state, k) }))
-                    .filter(({ s, next }) => next !== s.state)
-                    .map(({ s, next }) => setStateMutation(s.pageId, next)),
+                const kind = e.target.value;
+                // What a transition says of itself is another one's no more;
+                // when the slide goes on is the slide's own.
+                set(
+                  chosen.filter(
+                    (s) => (s.state.transition?.kind ?? "") !== kind,
+                  ),
+                  kind
+                    ? { transitionKind: kind, transitionDirection: null }
+                    : {
+                        transitionKind: "none",
+                        transitionDirection: null,
+                        transitionSpeed: null,
+                        transitionDuration: null,
+                      },
                 );
               }}
             >
@@ -386,7 +363,6 @@ export function makeSlideSorter(
                 {k !== undefined && (
                   <SectionHeader
                     section={sections[k]!}
-                    slides={slides}
                     first={k === 0}
                     last={k === sections.length - 1}
                   />

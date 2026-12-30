@@ -30,7 +30,7 @@
 // the slide previews where the next one lands. Width and height are typed
 // in the host's numeric field.
 
-import { documentStays, hostHere } from "@paged-media/helpers";
+import { documentStays } from "@paged-media/helpers";
 import type {
   BundleHost,
   OverlayLayer,
@@ -42,6 +42,7 @@ import * as React from "react";
 
 import type { GalleryItem, SlideEngine } from "../engine.js";
 import { SHAPES } from "../messages.js";
+import { itemOf, type DeckModel } from "../model.js";
 import {
   shapeFamily,
   shapeLooks,
@@ -49,7 +50,7 @@ import {
   shapeName,
   shortShapeName,
 } from "../shape-names.js";
-import { DEFAULT_SIZE, insertShape } from "../shapes.js";
+import { DEFAULT_SIZE } from "../shapes.js";
 import type { SlidesStore } from "../slides-model.js";
 
 /** The category headings, in PowerPoint's order. */
@@ -80,6 +81,7 @@ export function makeShapesPanel(
   host: BundleHost,
   store: SlidesStore,
   engine: () => Promise<SlideEngine>,
+  model: DeckModel,
 ): React.ComponentType<PanelProps> {
   let cached: GalleryItem[] | null = null;
   // Consecutive inserts by slide: each steps from the one before.
@@ -144,20 +146,16 @@ export function makeShapesPanel(
       ]);
     };
     const insert = async (prst: string) => {
-      const here = hostHere(host);
       const stays = documentStays(host);
-      const id = await insertShape(here, await engine(), {
-        prst,
-        pageId: slide.pageId,
-        center: nextCenter(slide.pageId, sizePt),
-        w: size[0],
-        h: size[1],
-      });
-      if (!id || !stays()) return;
+      const [x, y] = nextCenter(slide.pageId, sizePt);
+      const [w, h] = size;
+      const args = { prst, slide: slide.pageId, x, y, w, h };
+      const made = await model.attempt<{ shape: string }>("insertShape", args);
+      if (!made || !stays()) return;
       cascade.set(slide.pageId, (cascade.get(slide.pageId) ?? 0) + 1);
       setSaid(t(SHAPES.inserted, { name: shapeName(prst) }));
       showPreview();
-      await host.selection.set([id]);
+      await host.selection.set([itemOf(made.shape)]);
     };
     const shown = (items ?? []).filter((i) => shapeMatches(i.prst, query));
     const buttons = () => [

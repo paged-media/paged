@@ -44,6 +44,7 @@ import type {
   OverlayContribution,
   OverlayProps,
 } from "@paged-media/plugin-api";
+import { hostHere } from "@paged-media/helpers";
 import {
   evalCubic,
   splitSegmentDeCasteljau,
@@ -497,12 +498,12 @@ export class MotionPathModel implements Disposable {
     this.dragging = false;
     const { pageId, index } = this.state;
     if (!pageId || index === null) return false;
-    const deck = this.authoring.here();
+    const here = hostHere(this.host);
     const path = (await this.engine()).pathWrite(segs);
     const out = await this.authoring.edit(
       pageId,
       { kind: "path", index, path },
-      deck,
+      here,
     );
     if (!out.ok) this.host.log.warn(`paged.slide motion path: ${out.reason}`);
     return out.ok;

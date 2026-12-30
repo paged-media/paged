@@ -10,5 +10,109 @@
       "media.paged.publish.preflight": "everywhere"
     },
     "kinds": {}
+  },
+  "media.paged.slide": {
+    "commands": {
+      "media.paged.slide.addAnimation": "everywhere",
+      "media.paged.slide.applyTheme": "everywhere",
+      "media.paged.slide.changeLayout": "everywhere",
+      "media.paged.slide.command.addComment": "everywhere",
+      "media.paged.slide.command.addSection": "everywhere",
+      "media.paged.slide.command.browseThemes": "everywhere",
+      "media.paged.slide.command.copyFormat": {
+        "editorOnly": "the editor's painter keeps the look of what is selected until it is pasted; a program reads an item's properties and sets them on another"
+      },
+      "media.paged.slide.command.customShows": "everywhere",
+      "media.paged.slide.command.deleteComment": "everywhere",
+      "media.paged.slide.command.design": {
+        "editorOnly": "it opens a view of the editor"
+      },
+      "media.paged.slide.command.export": {
+        "editorOnly": "it opens a view of the editor"
+      },
+      "media.paged.slide.command.insertAudio": "everywhere",
+      "media.paged.slide.command.insertIcon": "everywhere",
+      "media.paged.slide.command.insertPicture": "everywhere",
+      "media.paged.slide.command.insertVideo": "everywhere",
+      "media.paged.slide.command.nextSlide": {
+        "editorOnly": "it moves the editor's view; a program names the slide it works on"
+      },
+      "media.paged.slide.command.pasteFormat": {
+        "editorOnly": "it pastes what the editor's painter keeps; a program sets an item's properties"
+      },
+      "media.paged.slide.command.presenterView": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.command.previousSlide": {
+        "editorOnly": "it moves the editor's view; a program names the slide it works on"
+      },
+      "media.paged.slide.command.rehearseTimings": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.command.replyComment": "everywhere",
+      "media.paged.slide.command.resetSlide": "everywhere",
+      "media.paged.slide.command.resolveComment": "everywhere",
+      "media.paged.slide.command.saveAsTemplate": "everywhere",
+      "media.paged.slide.command.slideMaster": {
+        "editorOnly": "it opens a view of the editor"
+      },
+      "media.paged.slide.command.slideShowFromBeginning": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.command.slideShowFromCurrent": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.command.slideSorter": {
+        "editorOnly": "it opens a view of the editor"
+      },
+      "media.paged.slide.command.smartArtText": {
+        "editorOnly": "it opens a view of the editor"
+      },
+      "media.paged.slide.deleteCustomShow": "everywhere",
+      "media.paged.slide.deleteLayout": "everywhere",
+      "media.paged.slide.deleteSection": "everywhere",
+      "media.paged.slide.duplicateSlide": "everywhere",
+      "media.paged.slide.exportOutline": "everywhere",
+      "media.paged.slide.exportPdf": "everywhere",
+      "media.paged.slide.exportPptx": "everywhere",
+      "media.paged.slide.exportVideo": {
+        "editorOnly": "the browser's own encoder writes the video"
+      },
+      "media.paged.slide.importPptx": {
+        "editorOnly": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+      },
+      "media.paged.slide.insertPlaceholder": "everywhere",
+      "media.paged.slide.insertShape": "everywhere",
+      "media.paged.slide.layouts": "everywhere",
+      "media.paged.slide.listAnimations": "everywhere",
+      "media.paged.slide.moveAnimation": "everywhere",
+      "media.paged.slide.moveSection": "everywhere",
+      "media.paged.slide.newSlide": "everywhere",
+      "media.paged.slide.playCustomShow": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.previewAnimations": {
+        "editorOnly": "it presents on the screen"
+      },
+      "media.paged.slide.remapThemeReference": "everywhere",
+      "media.paged.slide.removeAnimation": "everywhere",
+      "media.paged.slide.renameCustomShow": "everywhere",
+      "media.paged.slide.renameLayout": "everywhere",
+      "media.paged.slide.renameSection": "everywhere",
+      "media.paged.slide.sections": "everywhere",
+      "media.paged.slide.setAnimationTiming": "everywhere",
+      "media.paged.slide.setCustomShow": "everywhere",
+      "media.paged.slide.setPlaceholderStyle": "everywhere",
+      "media.paged.slide.setPreserve": "everywhere",
+      "media.paged.slide.setSmartArtText": "everywhere",
+      "media.paged.slide.smartArtPoints": "everywhere",
+      "media.paged.slide.themes": "everywhere"
+    },
+    "kinds": {
+      "deck": "everywhere",
+      "layout": "everywhere",
+      "placeholder": "everywhere",
+      "slide": "everywhere"
+    }
   }
 }

@@ -23,7 +23,7 @@
 import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 
 import {
   CONTENT_CMD,
@@ -35,8 +35,8 @@ import {
   FORMAT_KEYS,
   type ContentDeps,
 } from "../src/content-commands";
-import type { SlideEngine } from "../src/engine";
 import { pasteOps } from "../src/format-painter";
+import { fakeDeck, type Mutation } from "./deck";
 
 type Cmd = { id: string; when?: () => boolean; handler: () => Promise<void> };
 
@@ -49,10 +49,9 @@ function fakeHost(opts: { selection?: ElementId[] } = {}) {
     scope?: unknown;
     when?: () => boolean;
   }[] = [];
-  const mutations: unknown[] = [];
-  const host = {
-    supports: () => true,
-    log: { info() {}, warn() {}, debug() {}, error() {} },
+  const mutations: Mutation[] = [];
+  const files: Uint8Array[] = [];
+  const more = {
     selection: { get: () => opts.selection ?? [] },
     text: { selection: () => null },
     contribute: {
@@ -75,57 +74,42 @@ function fakeHost(opts: { selection?: ElementId[] } = {}) {
         path: `paged/core/media/abc.${o.mime.startsWith("audio") ? "m4a" : "mp4"}`,
       }),
     },
+  };
+  const minted = { element: { kind: "rectangle", id: "r1" } };
+  const deck = fakeDeck({
+    label: { deck: {} },
+    host: more,
+    activePage: "p1",
     document: {
       activeId: () => "doc-1",
-      onDidOpen: () => ({ dispose() {} }),
-      collection: async () => [{ selfId: "p1", sizePt: [960, 540] }],
-      mutateWithBytes: async (m: unknown) => {
+      mutateWithBytes: async (m: Mutation, bytes: Uint8Array) => {
+        mutations.push(m);
+        files.push(bytes);
+        return {
+          applied: true,
+          createdId: null,
+          pageIds: [],
+          minted: [minted],
+        };
+      },
+      mutate: async (m: Mutation) => {
         mutations.push(m);
         return {
           applied: true,
           createdId: null,
           pageIds: [],
-          minted: [
-            {
-              handle: "pic",
-              element: { kind: "rectangle", id: "r1" },
-              storyId: null,
-            },
-          ],
+          minted: [minted],
         };
       },
     },
-  } as unknown as BundleHost;
-  return { host, commands, menus, keys, mutations };
+  });
+  const deps: ContentDeps = {
+    model: deck.model,
+    activePage: () => "p1",
+    openTextPane: () => true,
+  };
+  return { host: deck.host, deps, commands, menus, keys, mutations, files };
 }
-
-const engine = {
-  picture: (b: Uint8Array) =>
-    b[0] === 0x3c
-      ? {
-          format: "svg",
-          mime: "image/svg+xml",
-          inDeck: false,
-          width: 64,
-          height: 32,
-        }
-      : b[0] === 0x89
-        ? {
-            format: "png",
-            mime: "image/png",
-            inDeck: true,
-            width: 400,
-            height: 200,
-          }
-        : null,
-} as unknown as SlideEngine;
-
-const deps = (over: Partial<ContentDeps> = {}): ContentDeps => ({
-  engine: async () => engine,
-  activePage: () => "p1",
-  openTextPane: () => true,
-  ...over,
-});
 
 describe("slide W4 content commands", () => {
   it("registers the palette commands, their menu entries and the painter's keys", () => {
@@ -139,7 +123,7 @@ describe("slide W4 content commands", () => {
       selection: [{ kind: "polygon", id: "a" } as ElementId],
     });
     const clip = new FormatClipboard();
-    const h = contributeContentCommands(f.host, deps(), clip, {
+    const h = contributeContentCommands(f.host, f.deps, clip, {
       deckOpen: () => true,
       scopedKeys: true,
       deckContext: "slideDeck",
@@ -171,14 +155,14 @@ describe("slide W4 content commands", () => {
     expect(f.commands.size + f.menus.length + f.keys.length).toBe(0);
   });
 
-  it("the typed twins insert a video and a sound: the medium stored, poster and medium in one batch", async () => {
+  it("the typed twins insert a video and a sound: the medium stored, then one operation puts it on the slide", async () => {
     covers(
       "command:media.paged.slide.command.insertVideo",
       "command:media.paged.slide.command.insertAudio",
     );
     const f = fakeHost();
     const cmds = new Map(
-      contentTypedCommands(f.host, deps(), new FormatClipboard()).map((c) => [
+      contentTypedCommands(f.host, f.deps, new FormatClipboard()).map((c) => [
         c.id,
         c,
       ]),
@@ -196,38 +180,27 @@ describe("slide W4 content commands", () => {
         play: "auto",
       }),
     ).toEqual({ media: expect.stringContaining("r1") });
-    const batch = f.mutations[0] as {
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    };
-    expect(batch.args.ops.map((o) => o.op)).toEqual([
-      "insertFrame",
-      "bindCreated",
-      "replaceImageBytes",
-      "setElementProperty",
-    ]);
-    const set = batch.args.ops[3]!.args as {
-      path: string;
-      value: { type: string; value: Record<string, unknown> };
-    };
-    expect(set.path).toBe("frameMedia");
-    expect(set.value.value).toMatchObject({
-      kind: "movie",
-      mime: "video/mp4",
-      play: "auto",
-      source: { type: "part", path: "paged/core/media/abc.mp4" },
+    const insert = (m: Mutation) =>
+      m.op === "batch" ? (m.args.ops as Mutation[])[0]! : m;
+    const video = insert(f.mutations[0]!);
+    expect(video.op).toBe("insertMedia");
+    expect(video.args).toMatchObject({
+      pageId: "p1",
+      media: {
+        kind: "movie",
+        mime: "video/mp4",
+        name: "clip.mp4",
+        play: "auto",
+        source: { type: "part", path: "paged/core/media/abc.mp4" },
+      },
     });
     expect(
       await run(CONTENT_CMD.insertAudio, { data, name: "tone.m4a" }),
     ).toHaveProperty("media");
-    const sound = (
-      f.mutations[1] as {
-        args: { ops: { args: { value?: { value: { kind: string } } } }[] };
-      }
-    ).args.ops[3]!.args.value!.value;
-    expect(sound.kind).toBe("sound");
+    expect(insert(f.mutations[1]!).args.media.kind).toBe("sound");
     await expect(
       run(CONTENT_CMD.insertVideo, { data, name: "notes.txt" }),
-    ).rejects.toThrow(/could not be inserted/);
+    ).rejects.toThrow(/notes\.txt is no video or audio file/);
   });
 
   it("the typed twins insert a picture, refuse a raster icon and answer the pane", async () => {
@@ -242,7 +215,7 @@ describe("slide W4 content commands", () => {
     );
     const f = fakeHost();
     const cmds = new Map(
-      contentTypedCommands(f.host, deps(), new FormatClipboard()).map((c) => [
+      contentTypedCommands(f.host, f.deps, new FormatClipboard()).map((c) => [
         c.id,
         c,
       ]),
@@ -263,17 +236,18 @@ describe("slide W4 content commands", () => {
         null,
         a,
       );
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
+    // A PNG's header: 400 × 200 px.
+    const header = [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13];
+    const size = [0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0x90, 0, 0, 0, 200];
+    const png = Buffer.from([...header, ...size]).toString("base64");
     expect(await run(CONTENT_CMD.insertPicture, { data: png })).toEqual({
       picture: expect.stringContaining("r1"),
     });
     // 400 × 200 px at 96 dpi: 300 × 150 pt, centred on the slide.
-    const batch = f.mutations[0] as {
-      args: { ops: { op: string; args: { bounds?: number[] } }[] };
-    };
-    expect(batch.args.ops[0]!.args.bounds).toEqual([195, 330, 345, 630]);
-    expect(batch.args.ops.map((o) => o.op)).toEqual([
-      "insertFrame",
+    const [frame, ...others] = f.mutations[0]!.args.ops as Mutation[];
+    expect(frame!.args.bounds).toEqual([195, 330, 345, 630]);
+    expect(frame!.op).toBe("insertFrame");
+    expect(others.map((o) => o.op)).toEqual([
       "bindCreated",
       "replaceImageBytes",
     ]);

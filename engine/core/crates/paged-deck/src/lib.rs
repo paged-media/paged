@@ -33,6 +33,7 @@
 
 use paged_model::theme::THEME_SLOTS;
 use paged_model::{FrameRef, Spread, ThemeRef};
+use paged_pixel::{fnv1a_64_update, FNV1A_64_OFFSET};
 use paged_scene::Document;
 use serde_json::{Map, Value};
 
@@ -107,6 +108,29 @@ pub fn is_deck(doc: &Document) -> bool {
 /// A text of `data`, `None` when it is empty.
 pub fn text<'a>(data: &'a Data, key: &str) -> Option<&'a str> {
     data.get(key)?.as_str().filter(|text| !text.is_empty())
+}
+
+/// An id in PowerPoint's form (`{GUID}`) that is not `taken`. It is made from
+/// what it is `of`, so the same edit of the same deck gives the same one.
+pub fn guid(of: &[&str], taken: impl Fn(&str) -> bool) -> String {
+    let hash = |seed: u64| {
+        of.iter().fold(FNV1A_64_OFFSET ^ seed, |h, part| {
+            fnv1a_64_update(fnv1a_64_update(h, part.as_bytes()), &[0])
+        })
+    };
+    let made = |n: u64| {
+        let (a, b) = (hash(2 * n), hash((2 * n + 1) << 32));
+        format!(
+            "{{{:08X}-{:04X}-4{:03X}-{:04X}-{:012X}}}",
+            a >> 32,
+            (a >> 16) & 0xffff,
+            a & 0xfff,
+            0x8000 | ((b >> 48) & 0x3fff),
+            b & 0xffff_ffff_ffff
+        )
+    };
+    let mut ids = (0..).map(made);
+    ids.find(|id| !taken(id)).unwrap_or_default()
 }
 
 /// The theme colour a swatch stands for, when its id is one: `Color/accent1
@@ -251,6 +275,15 @@ mod tests {
         for other in ["", "[]", r#"{"v":1}"#, r#"{"data":[1]}"#] {
             assert_eq!(data(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_guid_is_the_same_for_the_same_and_avoids_the_taken() {
+        let first = guid(&["p1", "Intro"], |_| false);
+        assert_eq!(first, guid(&["p1", "Intro"], |_| false));
+        assert_eq!((first.len(), &first[15..16]), (38, "4"));
+        assert_ne!(first, guid(&["p1I", "ntro"], |_| false));
+        assert_ne!(first, guid(&["p1", "Intro"], |id| id == first));
     }
 
     #[test]

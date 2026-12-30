@@ -25,7 +25,7 @@ import { describe, expect, it } from "bun:test";
 import type { MediaItem } from "@paged-media/plugin-api";
 
 import type { EffectInfo } from "../src/anim/model";
-import { mediaStart, mediaType, showMediaOf } from "../src/media";
+import { mediaStart, showMediaOf } from "../src/media";
 import { mediaMoment } from "../src/output/video/runner";
 import {
   audioSpecificConfig,
@@ -34,6 +34,7 @@ import {
   parseBoxes,
 } from "../src/output/video/mp4";
 import { volumeAt } from "../src/show/media-player";
+import { fakeDeck } from "./deck";
 
 const movie = (over: Partial<MediaItem> = {}): MediaItem =>
   ({
@@ -142,11 +143,18 @@ describe("a medium as it plays", () => {
 });
 
 describe("Insert ▸ Video and Audio", () => {
-  it("knows a medium by its file name", () => {
-    expect(mediaType("Clip.MP4")).toEqual({ mime: "video/mp4", kind: "movie" });
-    expect(mediaType("tone.m4a")).toEqual({ mime: "audio/mp4", kind: "sound" });
-    expect(mediaType("x.mp3")?.kind).toBe("sound");
-    expect(mediaType("picture.png")).toBeNull();
+  it("knows a medium by its file name", async () => {
+    const { model } = fakeDeck();
+    const type = (name: string) => model.run("mediaType", { name });
+    expect(await type("Clip.MP4")).toEqual({
+      mime: "video/mp4",
+      kind: "movie",
+    });
+    expect(await type("tone.m4a")).toEqual({
+      mime: "audio/mp4",
+      kind: "sound",
+    });
+    await expect(type("picture.png")).rejects.toThrow(/picture\.png/);
   });
 });
 

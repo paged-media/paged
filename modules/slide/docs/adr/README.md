@@ -33,3 +33,4 @@ Range 700–749.
 | [726](726-a-duplicated-slide-owns-its-parts.md) | A duplicated slide owns its parts: its chart with the workbook, its diagram parts and its tags are copied as PowerPoint copies them; a shared one is a fault of a written deck | Accepted 2026-11-29 |
 | [727](727-the-deck-has-a-control-bar.md) | The deck has a control bar: the slide in view, its layout, its transition (one slide's, one step) and a preview of it that starts on the slide before and comes back | Accepted 2026-12-18 |
 | [728](728-a-deck-is-a-whole-document.md) | A PowerPoint file as a whole Paged document, and back: one crate, `slide-file`, for the editor and every other surface | Accepted 2026-12-29 |
+| [729](729-a-deck-is-edited-without-an-editor.md) | A deck is edited without an editor: one planner, `slide-model`, for the bundle's commands and panels and for every native surface | Accepted 2026-12-30 |

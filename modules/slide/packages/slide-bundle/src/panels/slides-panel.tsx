@@ -28,28 +28,26 @@
 // slide. Every action is one engine mutation, so one undo step. Display
 // glue only: what a slide is comes from SlidesStore.
 
-import { documentStays } from "@paged-media/helpers";
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { subscribeOf, useLive, useNearViewport } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import {
-  deleteMutation,
-  duplicateMutation,
-  layouts,
-  moveMutation,
-  newSlide,
-  setStateMutation,
-  type Layout,
-  type Slide,
-  type SlidesStore,
-} from "../slides-model.js";
 import { color, FieldSelect } from "@paged-media/panel-kit";
 
-import { changeLayout, resetSlide } from "../masters-commands.js";
+import { edit } from "../edit.js";
 import { MASTERS, SLIDES } from "../messages.js";
+import { pageOfSlide, type DeckModel } from "../model.js";
+import type { Slide, SlidesStore } from "../slides-model.js";
 import { MovePicker } from "./slide-move.js";
+
+/** A slide master or a layout, as the `layouts` command lists them. */
+interface Layout {
+  layout: string;
+  name: string;
+  kind: "master" | "layout";
+}
 
 const list: React.CSSProperties = {
   display: "flex",
@@ -107,11 +105,17 @@ const Action: React.FC<
 export function makeSlidesPanel(
   host: BundleHost,
   store: SlidesStore,
+  model: DeckModel,
 ): React.ComponentType<PanelProps> {
-  const mutate = (m: Parameters<BundleHost["document"]["mutate"]>[0]) =>
-    void host.document
-      .mutate(m)
-      .catch((e) => host.log.warn(`paged.slide: ${String(e)}`));
+  const logged = (done: Promise<unknown>) =>
+    void done.catch((e: unknown) => host.log.warn(`paged.slide: ${String(e)}`));
+  const deleteSlide = (slide: Slide) =>
+    logged(
+      edit(hostHere(host), {
+        op: "deleteSlides",
+        args: { slides: [slide.pageId] },
+      }),
+    );
 
   const Thumb: React.FC<{ slide: Slide; near: boolean }> = ({
     slide,
@@ -155,25 +159,34 @@ export function makeSlidesPanel(
     const key = slides
       .map((s) => `${s.pageId}:${s.state.layout ?? ""}`)
       .join(",");
-    // The layouts are read for the slides of the render the effect runs
-    // after; it runs when their pages or layouts change, not when the list
-    // is handed again with the same ones.
-    const layoutsOfSlides = React.useEffectEvent(() => layouts(host, slides));
+    // The layouts are read again when the slides or their layouts change,
+    // not when the list is handed again with the same ones.
     React.useEffect(() => {
       let live = true;
-      void layoutsOfSlides().then((ls) => {
-        if (!live) return;
-        setOptions(ls);
-        setChosen((c) =>
-          ls.some((l) => l.masterId === c) ? c : (ls[0]?.masterId ?? ""),
-        );
-      });
+      void model
+        .run<{ layouts: Layout[] }>("layouts", {}, host)
+        .then((read) => {
+          if (!live) return;
+          const ls = read.layouts.filter((l) => l.kind === "layout");
+          setOptions(ls);
+          setChosen((c) =>
+            ls.some((l) => l.layout === c) ? c : (ls[0]?.layout ?? ""),
+          );
+        })
+        .catch(() => {}); // no deck
       return () => {
         live = false;
       };
     }, [key]);
     if (options.length === 0) return null;
-    const layout = options.find((l) => l.masterId === chosen) ?? options[0];
+    const { layout } = options.find((l) => l.layout === chosen) ?? options[0];
+    /** Run a command on the active slide, the buttons off until it is done. */
+    const run = async (command: string, args: object) => {
+      setBusy(true);
+      const out = await model.attempt<{ slide?: string }>(command, args);
+      setBusy(false);
+      return out;
+    };
     return (
       <div
         style={{
@@ -186,14 +199,14 @@ export function makeSlidesPanel(
       >
         <FieldSelect
           aria-label={t(SLIDES.layout)}
-          value={layout.masterId}
+          value={layout}
           onChange={(e) => setChosen(e.target.value)}
           // A line of its own: beside three buttons it had no width left.
           className="pg-select"
           style={{ flex: "1 1 100%", minWidth: 0 }}
         >
           {options.map((l) => (
-            <option key={l.masterId} value={l.masterId}>
+            <option key={l.layout} value={l.layout}>
               {l.name}
             </option>
           ))}
@@ -202,14 +215,12 @@ export function makeSlidesPanel(
           type="button"
           disabled={busy}
           onClick={() => {
-            setBusy(true);
             const stays = documentStays(host);
-            void newSlide(host, layout, store.activePage())
-              .then((id) =>
-                id && stays() ? host.viewport.goToPage(id) : false,
-              )
-              .catch((e) => host.log.warn(`paged.slide: ${String(e)}`))
-              .finally(() => setBusy(false));
+            const after = store.activePage() ?? undefined;
+            void run("newSlide", { after, layout }).then((made) => {
+              if (made?.slide && stays())
+                void host.viewport.goToPage(pageOfSlide(made.slide));
+            });
           }}
         >
           {t(SLIDES.newSlide)}
@@ -219,14 +230,7 @@ export function makeSlidesPanel(
           data-change-layout
           disabled={busy || !store.activePage()}
           title={t(MASTERS.changeLayout)}
-          onClick={() => {
-            const page = store.activePage();
-            if (!page) return;
-            setBusy(true);
-            void changeLayout(host, page, layout.masterId)
-              .catch((e) => host.log.warn(`paged.slide: ${String(e)}`))
-              .finally(() => setBusy(false));
-          }}
+          onClick={() => void run("changeLayout", { layout })}
         >
           {t(MASTERS.changeLayout)}
         </button>
@@ -235,14 +239,7 @@ export function makeSlidesPanel(
           data-reset-slide
           disabled={busy || !store.activePage()}
           title={t(MASTERS.resetSlide)}
-          onClick={() => {
-            const page = store.activePage();
-            if (!page) return;
-            setBusy(true);
-            void resetSlide(host, page)
-              .catch((e) => host.log.warn(`paged.slide: ${String(e)}`))
-              .finally(() => setBusy(false));
-          }}
+          onClick={() => void run("resetSlide", {})}
         >
           ↺
         </button>
@@ -287,17 +284,12 @@ export function makeSlidesPanel(
     }, [refocus, at]);
     const moveTo = (slide: Slide, position: number) => {
       setMoving(null);
-      const m = moveMutation(order, slide.pageId, position - 1);
-      if (!m) return;
+      if (position === slide.number) return;
       const stays = documentStays(host);
-      void host.document
-        .mutate(m)
-        .then((out) => {
+      void model
+        .write([{ slide: slide.pageId, path: "index", value: position }])
+        .then(() => {
           if (!stays()) return;
-          if (!out.applied) {
-            setSaid(t(SLIDES.moveRefused));
-            return;
-          }
           setSaid(
             t(SLIDES.moved, {
               from: slide.number,
@@ -381,10 +373,12 @@ export function makeSlidesPanel(
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (dragging) {
-                  const m = moveMutation(order, dragging, i);
-                  if (m) mutate(m);
-                }
+                if (dragging)
+                  logged(
+                    model.write([
+                      { slide: dragging, path: "index", value: i + 1 },
+                    ]),
+                  );
                 setDragging(null);
                 setOver(null);
               }}
@@ -425,7 +419,7 @@ export function makeSlidesPanel(
                     e.stopPropagation();
                     if (slides.length < 2) return;
                     const next = slides[i + 1] ?? slides[i - 1];
-                    mutate(deleteMutation(slide.pageId, slides));
+                    deleteSlide(slide);
                     if (next) void host.viewport.goToPage(next.pageId);
                   }}
                   style={{
@@ -459,14 +453,18 @@ export function makeSlidesPanel(
                     draw="duplicate"
                     label={t(SLIDES.duplicate)}
                     title={t(SLIDES.duplicateTitle)}
-                    onClick={() => mutate(duplicateMutation(slide.pageId))}
+                    onClick={() =>
+                      void model.attempt("duplicateSlide", {
+                        slide: slide.pageId,
+                      })
+                    }
                   />
                   <Action
                     draw="delete"
                     label={t(SLIDES.delete)}
                     title={t(SLIDES.deleteTitle)}
                     disabled={slides.length < 2}
-                    onClick={() => mutate(deleteMutation(slide.pageId, slides))}
+                    onClick={() => deleteSlide(slide)}
                   />
                   <Action
                     draw={slide.state.hidden ? "show" : "hide"}
@@ -478,11 +476,14 @@ export function makeSlidesPanel(
                     aria-pressed={!!slide.state.hidden}
                     title={t(slide.state.hidden ? SLIDES.show : SLIDES.hide)}
                     onClick={() =>
-                      mutate(
-                        setStateMutation(slide.pageId, {
-                          ...slide.state,
-                          hidden: !slide.state.hidden,
-                        }),
+                      logged(
+                        model.write([
+                          {
+                            slide: slide.pageId,
+                            path: "hidden",
+                            value: !slide.state.hidden,
+                          },
+                        ]),
                       )
                     }
                   />

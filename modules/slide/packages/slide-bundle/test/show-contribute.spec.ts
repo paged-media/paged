@@ -44,6 +44,7 @@ import {
   SORTER_VIEW,
 } from "../src/show/contribute";
 import type { Slide, SlidesStore } from "../src/slides-model";
+import { fakeDeck } from "./deck";
 
 function fakeStore(deck = true, active = 2) {
   const slides: Slide[] = [1, 2, 3].map((n) => ({
@@ -140,6 +141,7 @@ const when = (w: VisibilityPredicate | undefined): boolean =>
 const deps = (store: SlidesStore) => ({
   store,
   readReport: async () => null,
+  model: fakeDeck().model,
 });
 
 describe("the slide show's commands, keys and menus [plugin-slide.slideshow]", () => {

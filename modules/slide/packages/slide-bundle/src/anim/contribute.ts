@@ -30,15 +30,16 @@ import type {
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
-import { parseAddress, toElementId } from "@paged-media/plugin-sdk";
+import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import type { SlideEngine } from "../engine.js";
 import { ANIM, ANIM_MODEL } from "../messages.js";
 import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
+import type { DeckModel } from "../model.js";
 import type { SlidesStore } from "../slides-model.js";
+import { modelled, typed } from "../typed.js";
 import { AnimationAuthoring } from "./authoring.js";
-import type { EffectStart } from "./model.js";
 import { ANIMATIONS_PANEL_ID, makeAnimationsPanel } from "./pane.js";
 import { PreviewModel, previewOverlay } from "./preview.js";
 import { MotionPathModel, motionPathOverlay } from "./motion-path.js";
@@ -119,297 +120,103 @@ function pageOf(ref: string | undefined, store: SlidesStore): string {
   return id;
 }
 
-/** An element address (`polygon:u12`) or bare id as an ElementId. */
-function elementOf(ref: string): ElementId {
-  const a = parseAddress(ref);
-  const id = a ? toElementId(a) : null;
-  if (id) return id;
-  return { kind: "polygon", id: ref } as ElementId;
-}
-
 /** Everything the typed twins need, bound once the store exists. */
 export interface AnimBinding {
-  authoring: AnimationAuthoring;
   store: SlidesStore;
   preview(pageId: string): void;
 }
 
 export function animationTypedCommands(
+  model: DeckModel,
   binding: () => AnimBinding | null,
 ): TypedCommandContribution[] {
-  const need = () => {
-    const b = binding();
-    if (!b) throw new Error("unavailable: no slide deck is open");
-    return b;
-  };
-  const ok = async (p: Promise<{ ok: boolean; reason?: string }>) => {
-    const out = await p;
-    if (!out.ok) throw new Error(`failed: ${out.reason}`);
-  };
-  const add: TypedCommandContribution<
-    {
-      slide?: string;
-      shape: string;
-      effect?: string;
-      presetClass?: string;
-      presetId?: number;
-      direction?: string;
-      start?: string;
-      durationMs?: number;
-      delayMs?: number;
-      byParagraph?: boolean;
-    },
-    { index: number }
-  > = {
-    id: ANIM_TYPED.add,
-    title: t(ANIM_MODEL.addAnimation),
-    args: struct({
-      slide: { ...SLIDE_REF, optional: true },
-      shape: text(),
-      effect: text(true),
-      presetClass: text(true),
-      presetId: num(true),
-      direction: text(true),
-      start: text(true),
-      durationMs: num(true),
-      delayMs: num(true),
-      byParagraph: { kind: "bool", optional: true },
-    }),
-    result: struct({ index: num() }),
-    async handler(_ctx, args) {
-      const b = need();
-      const pageId = pageOf(args.slide, b.store);
-      const deck = b.authoring.here();
-      const gallery = await b.authoring.presets();
-      const name = args.effect?.toLowerCase();
-      const preset = gallery.find((g) =>
-        name
-          ? g.name.toLowerCase() === name &&
-            (!args.presetClass || g.class === args.presetClass)
-          : g.class === args.presetClass && g.presetId === args.presetId,
-      );
-      if (!preset)
-        throw new Error(
-          `failed: no effect ${args.effect ?? `${args.presetClass} ${args.presetId}`}`,
-        );
-      const dir = args.direction?.toLowerCase();
-      const subtype = dir
-        ? preset.subtypes.find((s) => s.label.toLowerCase() === dir)?.subtype
-        : preset.defaultSubtype;
-      if (dir && subtype === undefined)
-        throw new Error(
-          `failed: ${preset.name} has no direction ${args.direction}`,
-        );
-      const out = await b.authoring.add(
-        pageId,
-        elementOf(args.shape),
-        {
-          presetClass: preset.class,
-          presetId: preset.presetId,
-          presetSubtype: subtype,
-          start: args.start as EffectStart | undefined,
-          durationMs: args.durationMs,
-          delayMs: args.delayMs,
-          byParagraph: args.byParagraph,
-        },
-        deck,
-      );
-      if (!out.ok) throw new Error(`failed: ${out.reason}`);
-      return { index: out.index ?? 0 };
-    },
-  };
-  const remove: TypedCommandContribution<
-    { slide?: string; index: number },
-    Record<string, never>
-  > = {
-    id: ANIM_TYPED.remove,
-    title: t(ANIM_MODEL.removeAnimation),
-    args: struct({ slide: { ...SLIDE_REF, optional: true }, index: num() }),
-    result: EMPTY,
-    async handler(_ctx, args) {
-      const b = need();
-      await ok(
-        b.authoring.edit(pageOf(args.slide, b.store), {
-          kind: "remove",
-          index: args.index,
-        }),
-      );
-      return {};
-    },
-  };
-  const timing: TypedCommandContribution<
-    {
-      slide?: string;
-      index: number;
-      start?: string;
-      durationMs?: number;
-      delayMs?: number;
-      repeat?: string;
-      rewind?: boolean;
-      trigger?: string;
-    },
-    Record<string, never>
-  > = {
-    id: ANIM_TYPED.timing,
-    title: t(ANIM_MODEL.setAnimationTiming),
-    args: struct({
-      slide: { ...SLIDE_REF, optional: true },
-      index: num(),
-      start: text(true),
-      durationMs: num(true),
-      delayMs: num(true),
-      repeat: text(true),
-      rewind: { kind: "bool", optional: true },
-      trigger: text(true),
-    }),
-    result: EMPTY,
-    async handler(_ctx, args) {
-      const b = need();
-      const pageId = pageOf(args.slide, b.store);
-      const deck = b.authoring.here();
-      let trigger = undefined;
-      if (args.trigger !== undefined) {
-        trigger =
-          args.trigger === ""
-            ? null
-            : (await b.authoring.target(pageId, elementOf(args.trigger), deck))
-                .target;
-      }
-      await ok(
-        b.authoring.edit(
-          pageId,
-          {
-            kind: "timing",
-            index: args.index,
-            ...(args.start ? { start: args.start as EffectStart } : {}),
-            ...(args.durationMs !== undefined
-              ? { durationMs: args.durationMs }
-              : {}),
-            ...(args.delayMs !== undefined ? { delayMs: args.delayMs } : {}),
-            ...(args.repeat !== undefined
-              ? {
-                  repeat:
-                    args.repeat === ""
-                      ? null
-                      : args.repeat === "indefinite"
-                        ? "indefinite"
-                        : Number(args.repeat),
-                }
-              : {}),
-            // PowerPoint's Rewind: back to as it was when done playing.
-            ...(args.rewind !== undefined
-              ? { rewindWhenDone: args.rewind }
-              : {}),
-            ...(trigger !== undefined ? { trigger } : {}),
-          },
-          deck,
-        ),
-      );
-      return {};
-    },
-  };
-  const move: TypedCommandContribution<
-    { slide?: string; from: number; to: number },
-    Record<string, never>
-  > = {
-    id: ANIM_TYPED.move,
-    title: t(ANIM_MODEL.moveAnimation),
-    args: struct({
-      slide: { ...SLIDE_REF, optional: true },
-      from: num(),
-      to: num(),
-    }),
-    result: EMPTY,
-    async handler(_ctx, args) {
-      const b = need();
-      await ok(
-        b.authoring.edit(pageOf(args.slide, b.store), {
-          kind: "move",
-          from: args.from,
-          to: args.to,
-        }),
-      );
-      return {};
-    },
-  };
-  const list: TypedCommandContribution<
-    { slide?: string },
-    {
-      clicks: number;
-      effects: {
-        index: number;
-        name: string;
-        presetClass: string;
-        shape: string;
-        start: string;
-        delayMs: number;
-        durationMs: number;
-        click: number;
-        paragraph: number;
-      }[];
-    }
-  > = {
-    id: ANIM_TYPED.list,
-    title: t(ANIM_MODEL.listAnimations),
-    args: struct({ slide: { ...SLIDE_REF, optional: true } }),
-    result: struct({
-      clicks: num(),
-      effects: {
-        kind: "list",
-        of: struct({
-          index: num(),
-          name: text(),
-          presetClass: text(),
-          shape: text(),
-          start: text(),
-          delayMs: num(),
-          durationMs: num(),
-          click: num(),
-          paragraph: num(),
-        }),
-      },
-    }),
-    async handler(_ctx, args) {
-      const b = need();
-      const l = await b.authoring.effects(pageOf(args.slide, b.store));
-      return {
-        clicks: l.clicks,
-        effects: l.effects.map((e) => ({
-          index: e.index,
-          name: e.name,
-          presetClass: e.presetClass,
-          shape: e.target.item ?? e.target.key ?? e.target.spid,
-          start: e.start,
-          delayMs: e.delayMs,
-          durationMs: e.durationMs,
-          click: e.clickGroup,
-          paragraph: e.paragraph ?? -1,
-        })),
-      };
-    },
-  };
-  const preview: TypedCommandContribution<
-    { slide?: string },
-    Record<string, never>
-  > = {
-    id: ANIM_TYPED.preview,
-    title: t(ANIM_MODEL.previewAnimations),
-    args: struct({ slide: { ...SLIDE_REF, optional: true } }),
-    result: EMPTY,
-    async handler(_ctx, args) {
-      const b = need();
-      b.preview(pageOf(args.slide, b.store));
-      return {};
-    },
-  };
+  const slide = { ...SLIDE_REF, optional: true };
+  const flag = { kind: "bool", optional: true };
   return [
-    add,
-    remove,
-    timing,
-    move,
-    list,
-    preview,
-  ] as unknown as TypedCommandContribution[];
+    modelled(
+      model,
+      ANIM_TYPED.add,
+      t(ANIM_MODEL.addAnimation),
+      struct({
+        slide,
+        shape: text(),
+        effect: text(true),
+        presetClass: text(true),
+        presetId: num(true),
+        direction: text(true),
+        start: text(true),
+        durationMs: num(true),
+        delayMs: num(true),
+        byParagraph: flag,
+      }),
+      struct({ index: num() }),
+    ),
+    modelled(
+      model,
+      ANIM_TYPED.remove,
+      t(ANIM_MODEL.removeAnimation),
+      struct({ slide, index: num() }),
+      EMPTY,
+    ),
+    modelled(
+      model,
+      ANIM_TYPED.timing,
+      t(ANIM_MODEL.setAnimationTiming),
+      struct({
+        slide,
+        index: num(),
+        start: text(true),
+        durationMs: num(true),
+        delayMs: num(true),
+        repeat: text(true),
+        rewind: flag,
+        trigger: text(true),
+      }),
+      EMPTY,
+    ),
+    modelled(
+      model,
+      ANIM_TYPED.move,
+      t(ANIM_MODEL.moveAnimation),
+      struct({ slide, from: num(), to: num() }),
+      EMPTY,
+    ),
+    modelled(
+      model,
+      ANIM_TYPED.list,
+      t(ANIM_MODEL.listAnimations),
+      struct({ slide }),
+      struct({
+        clicks: num(),
+        effects: {
+          kind: "list",
+          of: struct({
+            index: num(),
+            name: text(),
+            presetClass: text(),
+            shape: text(),
+            start: text(),
+            delayMs: num(),
+            durationMs: num(),
+            click: num(),
+            paragraph: num(),
+          }),
+        },
+      }),
+    ),
+    typed(
+      ANIM_TYPED.preview,
+      t(ANIM_MODEL.previewAnimations),
+      struct({ slide }),
+      EMPTY,
+      (args: { slide?: string }) => {
+        const b = binding();
+        if (!b) throw new Error("unavailable: no slide deck is open");
+        b.preview(pageOf(args.slide, b.store));
+        return {};
+      },
+    ),
+  ];
 }
 
 export interface AnimHandle extends Disposable {
@@ -423,11 +230,12 @@ export function contributeAnimations(
   host: BundleHost,
   store: SlidesStore,
   engine: () => Promise<SlideEngine>,
+  model: DeckModel,
   opts: { overlay: boolean },
 ): AnimHandle {
   const handles: Disposable[] = [];
   const ids = new Set<string>();
-  const authoring = new AnimationAuthoring(host, store, engine);
+  const authoring = new AnimationAuthoring(host, store, engine, model);
   const preview = new PreviewModel();
   const log = (why: string) => host.log.info(`paged.slide animations: ${why}`);
 
@@ -571,7 +379,7 @@ export function contributeAnimations(
     );
 
   return {
-    binding: { authoring, store, preview: startPreview },
+    binding: { store, preview: startPreview },
     ids,
     dispose() {
       for (const h of handles.splice(0).reverse()) h.dispose();

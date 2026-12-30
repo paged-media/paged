@@ -70,7 +70,7 @@ describe("the SmartArt text panel (Direct Layout 28.11)", () => {
         r.getAttribute("data-smartart-row"),
       ),
     ).toEqual(["1", "1.1", "1.2", "1.3", "1.4"]);
-    const store = new SmartArtStore(d.host);
+    const store = new SmartArtStore(d.host, d.model);
     await store.refresh([OUTLINE]);
     const before = store.current()!.points.map((p) => p.text);
     expect(before).toEqual(["Core", "Draw", "Sheet", "Slide", "Web"]);

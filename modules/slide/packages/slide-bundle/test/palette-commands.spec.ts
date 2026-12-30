@@ -47,7 +47,9 @@ import {
   SLIDE_NORMAL_VIEW_KEYS,
   contributeSlideCommands,
 } from "../src/commands";
+import { slideEngine } from "../src/engine";
 import { contributeMenu, MENU_ENTRIES } from "../src/menu";
+import { DeckModel } from "../src/model";
 import { ANIM_CMD, ANIM_MENU } from "../src/anim/contribute";
 import { SHOW_CMD, SHOW_MENU } from "../src/show/contribute";
 import { isDeckRow, OUTPUT_CMD, OUTPUT_MENU } from "../src/output/commands";
@@ -126,7 +128,10 @@ function recordingHost(
     selection: { get: () => selected },
     document: inertSurface({
       activeId: () => "doc-1",
-      collection: async () => pageIds().map((selfId) => ({ selfId })),
+      collection: async (name: string) =>
+        name === "pages" ? pageIds().map((selfId) => ({ selfId })) : [],
+      getDocumentMetadata: async () => ({ v: 1, data: { deck: {} } }),
+      tree: async () => [],
       async mutate(m: MutationInput) {
         mutations.push(m);
         return { applied: true };
@@ -221,6 +226,10 @@ function setup(
   const opened: string[] = [];
   const handle = contributeSlideCommands(r.host, {
     store: opts.withStore === false ? null : store,
+    model: new DeckModel(r.host, {
+      engine: slideEngine,
+      activePage: () => store.activeSlide()?.pageId ?? null,
+    }),
     objectModel: true,
     ...(opts.scopedKeys ? { scopedKeys: true } : {}),
     ...(opts.openComments ? { openComments: opts.openComments } : {}),
@@ -509,7 +518,9 @@ describe("paged.slide palette commands", () => {
     covers("command:media.paged.slide.command.deleteSlide");
     const s = setup({ active: 3 });
     await s.run(CMD.deleteSlide);
-    expect(s.mutations).toEqual([{ op: "deletePage", args: { pageId: "p3" } }]);
+    expect(s.mutations).toEqual([
+      { op: "deleteSlides", args: { slides: ["p3"] } },
+    ]);
   });
 
   it("Move slide up / down move the active slide past its neighbour and follow it", async () => {

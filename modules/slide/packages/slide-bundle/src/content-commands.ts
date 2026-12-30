@@ -29,17 +29,10 @@ import type {
   Disposable,
   ElementId,
   TypedCommandContribution,
-  ValueType,
 } from "@paged-media/plugin-api";
 import { base64ToBytes, documentStays, hostHere } from "@paged-media/helpers";
-import {
-  fromElementId,
-  parseAddress,
-  toElementId,
-} from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
-import type { SlideEngine } from "./engine.js";
 import {
   copyFormat,
   pasteFormat,
@@ -48,9 +41,15 @@ import {
 } from "./format-painter.js";
 import { CONTENT } from "./messages.js";
 import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
-import { insertPicture, PICTURE_ACCEPT } from "./pictures.js";
-import { AUDIO_ACCEPT, insertMedia, VIDEO_ACCEPT } from "./media.js";
-import { setPointText, smartArtAt } from "./smartart.js";
+import {
+  AUDIO_ACCEPT,
+  insertMedia,
+  VIDEO_ACCEPT,
+  type InsertMediaArgs,
+} from "./media.js";
+import { itemOf, pictureHead, type DeckModel } from "./model.js";
+import { PICTURE_ACCEPT } from "./pictures.js";
+import { modelled, typed } from "./typed.js";
 
 import insertPictureArgs from "../schema/insert-picture.args.json" with { type: "json" };
 import insertPictureResult from "../schema/insert-picture.result.json" with { type: "json" };
@@ -162,7 +161,7 @@ export const FORMAT_KEYS: readonly [string, string][] = [
 export const ICON_ACCEPT: readonly string[] = [".svg", "image/svg+xml"];
 
 export interface ContentDeps {
-  engine: () => Promise<SlideEngine>;
+  model: DeckModel;
   /** The active slide's page id, or null. */
   activePage(): string | null;
   /** Raise the SmartArt text pane; false where there is no panel door. */
@@ -176,84 +175,35 @@ export class FormatClipboard {
   copied: CopiedFormat | null = null;
 }
 
-const typed = <A, R>(
-  id: string,
-  title: string,
-  args: unknown,
-  result: unknown,
-  handler: (a: A) => Promise<R> | R,
-): TypedCommandContribution =>
-  ({
-    id,
-    title,
-    args: args as ValueType,
-    result: result as ValueType,
-    handler: (_ctx: unknown, a: A) => handler(a ?? ({} as A)),
-  }) as TypedCommandContribution;
-
-/** A text value as a page id: a slide or page address, or a bare id. */
-function pageIdOf(ref: string): string {
-  const a = parseAddress(ref) as {
-    kind: string;
-    id?: string;
-    objectKind?: string;
-  } | null;
-  if (a && (a.kind === "page" || a.kind === "plugin") && a.id) return a.id;
-  return ref;
-}
-
 /** A text value as an element id: an element address. */
 function elementOf(ref: string | undefined): ElementId | undefined {
-  if (!ref) return undefined;
-  const a = parseAddress(ref);
-  const id = a ? toElementId(a) : null;
-  if (!id) throw new Error(`unknownAddress: ${ref} is no page item`);
-  return id;
+  return ref ? itemOf(ref) : undefined;
 }
 
-async function pageSize(
-  host: BundleHost,
-  pageId: string,
-): Promise<[number, number]> {
-  const page = (
-    await host.document.collection<{
-      selfId: string;
-      sizePt?: [number, number];
-    }>("pages")
-  ).find((p) => p.selfId === pageId);
-  if (!page) throw new Error(`unknownAddress: no slide ${pageId}`);
-  return page.sizePt ?? [960, 540];
+interface PictureArgs {
+  slide?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
 }
 
 /** Insert `bytes` on the slide `slide` (default: the active one) of the
  *  document `host` is kept on. */
-async function placePicture(
+export async function placePicture(
   host: BundleHost,
-  deps: ContentDeps,
+  model: DeckModel,
   bytes: Uint8Array,
-  a: { slide?: string; x?: number; y?: number; w?: number; h?: number },
-  svgOnly = false,
+  a: PictureArgs,
+  icon = false,
 ): Promise<string> {
-  const pageId = a.slide ? pageIdOf(a.slide) : deps.activePage();
-  if (!pageId) throw new Error("failed: no slide is active");
-  const engine = await deps.engine();
-  const info = engine.picture(bytes);
-  if (!info) throw new Error("failed: not a picture format the engine reads");
-  if (svgOnly && info.format !== "svg")
-    throw new Error("failed: an icon is an SVG");
-  const size = await pageSize(host, pageId);
-  const center: [number, number] | undefined =
-    a.x !== undefined && a.y !== undefined ? [a.x, a.y] : undefined;
-  const id = await insertPicture(host, engine, {
+  const { picture } = await model.run<{ picture: string }>(
+    icon ? "insertIcon" : "insertPicture",
+    { ...a, data: undefined, head: pictureHead(bytes) },
+    host,
     bytes,
-    pageId,
-    pageSize: size,
-    center,
-    w: a.w,
-    h: a.h,
-  });
-  if (!id) throw new Error("failed: the picture could not be inserted");
-  return fromElementId(id);
+  );
+  return picture;
 }
 
 /** Pick a file and insert it (the palette's Insert ▸ Pictures / Icons),
@@ -277,46 +227,11 @@ export async function pickAndPlace(
   if (!file) return null; // cancelled
   return placePicture(
     here,
-    deps,
+    deps.model,
     file.bytes,
     { slide, ...(at ? { x: at[0], y: at[1] } : {}) },
     icon,
   );
-}
-
-/** Insert the medium `bytes` (named `name`) on the slide `slide`
- *  (default: the active one), slide ADR 718. */
-async function placeMedia(
-  host: BundleHost,
-  deps: ContentDeps,
-  bytes: Uint8Array,
-  name: string,
-  a: {
-    slide?: string;
-    x?: number;
-    y?: number;
-    w?: number;
-    h?: number;
-    play?: "onClick" | "auto";
-  },
-): Promise<string> {
-  const pageId = a.slide ? pageIdOf(a.slide) : deps.activePage();
-  if (!pageId) throw new Error("failed: no slide is active");
-  const size = await pageSize(host, pageId);
-  const center: [number, number] | undefined =
-    a.x !== undefined && a.y !== undefined ? [a.x, a.y] : undefined;
-  const id = await insertMedia(host, {
-    bytes,
-    name,
-    pageId,
-    pageSize: size,
-    center,
-    w: a.w,
-    h: a.h,
-    play: a.play,
-  });
-  if (!id) throw new Error("failed: the medium could not be inserted");
-  return fromElementId(id);
 }
 
 /** Pick a video or audio file and insert it (Insert ▸ Video / Audio). */
@@ -334,7 +249,7 @@ async function pickAndPlaceMedia(
     multiple: false,
   });
   if (!file) return null; // cancelled
-  return placeMedia(here, deps, file.bytes, file.name, { slide });
+  return insertMedia(here, deps.model, file.bytes, file.name, { slide });
 }
 
 /** The typed commands of slide W4's content verbs. */
@@ -343,40 +258,29 @@ export function contentTypedCommands(
   deps: ContentDeps,
   clipboard: FormatClipboard,
 ): TypedCommandContribution[] {
-  type PictureArgs = {
-    data?: string;
-    slide?: string;
-    x?: number;
-    y?: number;
-    w?: number;
-    h?: number;
-  };
-  const picture = (icon: boolean) => async (a: PictureArgs) => {
-    const address = a.data
-      ? await placePicture(hostHere(host), deps, base64ToBytes(a.data), a, icon)
+  type FileArgs = PictureArgs & { data?: string };
+  const picture = (icon: boolean) => async (a: FileArgs) => {
+    const bytes = a.data ? base64ToBytes(a.data) : null;
+    const address = bytes
+      ? await placePicture(hostHere(host), deps.model, bytes, a, icon)
       : await pickAndPlace(host, deps, icon);
     if (!address) throw new Error("cancelled: no file was chosen");
     return { picture: address };
   };
-  type MediaArgs = PictureArgs & { name?: string; play?: "onClick" | "auto" };
+  type MediaArgs = InsertMediaArgs & { data?: string; name?: string };
   const medium = (kind: "video" | "audio") => async (a: MediaArgs) => {
-    const address = a.data
-      ? await placeMedia(
+    const { data, name, ...args } = a;
+    const address = data
+      ? await insertMedia(
           hostHere(host),
-          deps,
-          base64ToBytes(a.data),
-          a.name ?? (kind === "video" ? "video.mp4" : "audio.m4a"),
-          a,
+          deps.model,
+          base64ToBytes(data),
+          name ?? (kind === "video" ? "video.mp4" : "audio.m4a"),
+          args,
         )
       : await pickAndPlaceMedia(host, deps, kind);
     if (!address) throw new Error("cancelled: no file was chosen");
     return { media: address };
-  };
-  const diagram = async (ref: string, here = host) => {
-    const id = elementOf(ref);
-    const art = id ? await smartArtAt(here, id) : null;
-    if (!art) throw new Error(`unknownAddress: ${ref} is no SmartArt diagram`);
-    return art;
   };
   return [
     typed(
@@ -443,31 +347,19 @@ export function contentTypedCommands(
       presentedResult,
       () => ({ presented: deps.openTextPane() }),
     ),
-    typed(
+    modelled(
+      deps.model,
       CONTENT_TYPED.smartArtPoints,
       t(CONTENT.smartArtPoints),
       smartArtArgs,
       smartArtResult,
-      async (a: { diagram: string }) => ({
-        points: (await diagram(a.diagram)).points,
-      }),
     ),
-    typed(
+    modelled(
+      deps.model,
       CONTENT_TYPED.setSmartArtText,
       t(CONTENT.setSmartArtText),
       setSmartArtTextArgs,
       appliedResult,
-      async (a: { diagram: string; point: string; text: string }) => {
-        const here = hostHere(host);
-        const art = await diagram(a.diagram, here);
-        const pt = art.points.find((p) => p.id === a.point);
-        if (!pt) throw new Error(`unknownAddress: no point ${a.point}`);
-        if (!pt.shown)
-          throw new Error(
-            "failed: no shape of the diagram shows this point (there is no SmartArt layout engine)",
-          );
-        return { applied: await setPointText(here, art, a.point, a.text) };
-      },
     ),
   ];
 }

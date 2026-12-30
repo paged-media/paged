@@ -94,19 +94,11 @@ impl Module for Publish {
                 let base = base.filter(|b| !b.is_empty()).map(str::to_string);
                 let idml = export::export_idml(doc, base).map_err(failed)?;
                 let rows = idml.lost.iter().map(|loss| {
-                    let times = match loss.count {
-                        0 | 1 => String::new(),
-                        n => format!(" ({n}×)"),
-                    };
                     let info = loss.severity.as_str() == "info";
-                    let what = match loss.message.as_str() {
-                        "" => &loss.code,
-                        said => said,
-                    };
                     let mut row = json!({
                         "severity": if info { "info" } else { "warning" },
                         "code": loss.code,
-                        "message": format!("{what}{times}"),
+                        "message": loss.sentence(),
                         "page": loss.pages.first().map_or(0, |p| p + 1),
                     });
                     if !loss.items.is_empty() {

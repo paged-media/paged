@@ -16,10 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide ADRs 713 and 719 without the document engine: the theme state of a
-// deck label, the one batch that applies a theme, the missing references
-// and their remap, and what the Design commands register. The theme
-// arithmetic is the real slide wasm's.
+// Slide ADRs 713 and 719 without the document engine: the deck's model over
+// a deck label and the document's resources (the missing references and
+// their remap), and what the Design commands register and ask of the
+// engine, which applies a theme (engine ADR 1580).
 
 import { readFileSync } from "node:fs";
 
@@ -29,21 +29,17 @@ import { covers } from "@paged-media/test-kit";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import {
-  applyThemeOps,
-  engineThemeSpec,
   contributeDesignCommands,
   DESIGN_CMD,
   DESIGN_MENU,
   DESIGN_TYPED,
   designTypedCommands,
   DesignStore,
-  missingThemeReferences,
-  remapOp,
   sameLook,
-  themeState,
   type DocLists,
 } from "../src/design";
 import { slideEngine, type ThemeIr } from "../src/engine";
+import { DeckModel } from "../src/model";
 
 const MANIFEST = JSON.parse(
   readFileSync(new URL("../manifest.json", import.meta.url), "utf8"),
@@ -111,147 +107,17 @@ const lists = (): DocLists => ({
 
 const label = () => ({ deck: { name: "d" }, theme: office, deckTheme: office });
 
-describe("[plugin-slide.import-native] the theme as document resources", () => {
-  it("reads the theme the deck label holds", () => {
-    const s = themeState(label());
-    expect(s.theme?.name).toBe("Office");
-    expect(s.deckTheme?.major).toBe("Aptos Display");
-    expect(s.remap).toEqual({});
-    expect(themeState(null)).toEqual({
-      theme: null,
-      deckTheme: null,
-      remap: {},
-    });
-    expect(
-      themeState({
-        theme: { ...office, remap: { "Color/accent6": "Color/X" } },
-      }).remap,
-    ).toEqual({ "Color/accent6": "Color/X" });
-  });
-
-  it("builds the engine's theme over what it holds besides the gallery's", () => {
-    const dark = {
-      name: "Paper",
-      colors: [
-        ["dk1", "111111"],
-        ["lt1", "FEFEFE"],
-        ["accent1", "FF0000"],
-      ],
-      major: "Georgia",
-      minor: "Verdana",
-      variant: "Dark",
-    } as unknown as ThemeIr;
-    const t = engineThemeSpec(dark, {
-      colorSchemeName: "Office",
-      fontSchemeName: "Office",
-      colors: [
-        { slot: "dk1", value: "000000", system: "windowText" },
-        { slot: "lt1", value: "FEFEFE", system: "window" },
-      ],
-      major: { latin: "Aptos Display", scripts: [["Jpan", "Yu Gothic"]] },
-      minor: { latin: "Aptos" },
-    });
-    expect(t.name).toBe("Paper");
-    expect(t.colorSchemeName).toBe("Office");
-    // A system colour is kept only while its slot keeps its value.
-    expect(t.colors).toEqual([
-      { slot: "dk1", value: "111111", system: null },
-      { slot: "lt1", value: "FEFEFE", system: "window" },
-      { slot: "accent1", value: "FF0000", system: null },
-    ]);
-    expect(t.major).toMatchObject({
-      latin: "Georgia",
-      scripts: [{ script: "Jpan", typeface: "Yu Gothic" }],
-    });
-    expect(t.minor.latin).toBe("Verdana");
-    // No current theme: just the gallery's.
-    expect(engineThemeSpec(dark, null).major.scripts).toEqual([]);
-  });
-
-  it("applies a theme as one batch: every theme swatch, the fonts, the label", async () => {
-    const engine = await slideEngine();
-    const paper = engine.themeGallery().find((g) => g.id === "paper")!;
-    const dark = paper.variants[1]!;
-    const ops = applyThemeOps(engine, dark, label(), lists());
-    const edits = ops.filter((o) => o.op === "editSwatch") as unknown as {
-      args: {
-        swatchId: string;
-        spec: { value: number[]; space: string; name: string };
-      };
-    }[];
-    // The twelve slots and the tint; never a plain colour or None.
-    expect(edits.map((e) => e.args.swatchId)).toHaveLength(13);
-    expect(edits.some((e) => e.args.swatchId === "Color/R102030")).toBe(false);
-    const lt1 = edits.find((e) => e.args.swatchId === "Color/lt1")!;
-    expect(lt1.args.spec).toMatchObject({
-      space: "RGB",
-      value: [0x1b, 0x1b, 0x1b],
-      name: "lt1",
-    });
-    const fonts = ops.filter((o) => o.op === "setStyleProperty") as unknown as {
-      args: { collection: string; styleId: string; value: { value: string } };
-    }[];
-    expect(fonts.map((f) => [f.args.styleId, f.args.value.value])).toEqual([
-      ["ParagraphStyle/Title", "Georgia"],
-      ["ParagraphStyle/Body", "Verdana"],
-      ["CharacterStyle/Headings font", "Georgia"],
-      ["CharacterStyle/Body font", "Verdana"],
-    ]);
-    // The engine's theme goes first (swatches that follow a slot take their
-    // colours from it); the edits stay for the ones that do not.
-    expect(ops[0]!.op).toBe("setTheme");
-    const last = ops.at(-1)! as unknown as {
-      op: string;
-      args: { value: string };
-    };
-    expect(last.op).toBe("setDocumentMetadata");
-    const data = JSON.parse(last.args.value).data;
-    expect(data.theme.name).toBe("Paper");
-    expect(data.theme.variant).toBe("Dark");
-    expect(data.deckTheme.name).toBe("Office");
-    expect(sameLook(dark, paper.theme)).toBe(false);
-  });
-
-  it("counts the references the document lost and remaps one", async () => {
-    const l = lists();
-    l.swatch = l.swatch.filter((s) => s.id !== "Color/accent6");
-    l.paragraph = l.paragraph.filter((s) => s.id !== "ParagraphStyle/Title");
-    const state = themeState(label());
-    expect(missingThemeReferences(state, l).map((m) => m.id)).toEqual([
-      "Color/accent6",
-      "ParagraphStyle/Title",
-    ]);
-    const op = remapOp(label(), "Color/accent6", "Color/R102030")!;
-    const remapped = JSON.parse((op.args as { value: string }).value).data;
-    expect(remapped.theme.remap).toEqual({ "Color/accent6": "Color/R102030" });
-    expect(
-      missingThemeReferences(themeState(remapped), l).map((m) => m.id),
-    ).toEqual(["ParagraphStyle/Title"]);
-    // The stand-in takes the slot's colour when a theme is applied.
-    const engine = await slideEngine();
-    const ops = applyThemeOps(engine, office, remapped, l);
-    const standIn = ops.find(
-      (o) =>
-        o.op === "editSwatch" &&
-        (o.args as { swatchId: string }).swatchId === "Color/R102030",
-    ) as unknown as { args: { spec: { value: number[] } } };
-    expect(standIn.args.spec.value).toEqual([0x4e, 0xa7, 0x2e]);
-    // The lost style is not written.
-    expect(
-      ops.some(
-        (o) =>
-          (o.args as { styleId?: string }).styleId === "ParagraphStyle/Title",
-      ),
-    ).toBe(false);
-  });
+it("two variants of a theme are not the same look", () => {
+  expect(sameLook(office, { ...office, name: "Other" })).toBe(true);
+  expect(sameLook(office, { ...office, major: "Georgia" })).toBe(false);
 });
 
 type Cmd = { id: string; when?: () => boolean; handler: () => Promise<void> };
 
-function fakeHost() {
+function fakeHost(l = lists()) {
   const commands = new Map<string, Cmd>();
   const menus: { path: string; command: string }[] = [];
-  const mutations: unknown[] = [];
+  const mutations: { op: string; args: Record<string, any> }[] = [];
   let env: unknown = { v: 1, data: label() };
   const host = {
     supports: () => true,
@@ -271,31 +137,27 @@ function fakeHost() {
       onDidOpen: () => ({ dispose() {} }),
       getDocumentMetadata: async () => env,
       collection: async (name: string) => {
-        const l = lists();
         const of = (rows: { id: string; name: string }[]) =>
           rows.map((r) => ({ selfId: r.id, name: r.name }));
         if (name === "swatches") return of(l.swatch);
         if (name === "paragraphStyles") return of(l.paragraph);
-        return of(l.character);
+        return name === "characterStyles" ? of(l.character) : [];
       },
-      mutate: async (m: {
-        op: string;
-        args: {
-          value?: string;
-          ops?: { op: string; args: { value: string } }[];
-        };
-      }) => {
+      tree: async () => [],
+      mutate: async (m: (typeof mutations)[number]) => {
         mutations.push(m);
-        const set =
-          m.op === "setDocumentMetadata"
-            ? (m as { op: string; args: { value: string } })
-            : m.args.ops?.find((o) => o.op === "setDocumentMetadata");
-        if (set) env = JSON.parse(set.args.value);
-        return { applied: true };
+        if (m.op === "setDocumentMetadata") env = JSON.parse(m.args.value);
+        return { applied: true, createdId: null, pageIds: [] };
       },
     },
   } as unknown as BundleHost;
-  return { host, commands, menus, mutations };
+  const model: DeckModel = new DeckModel(host, {
+    engine: slideEngine,
+    activePage: () => null,
+    themes: () => store.browsed,
+  });
+  const store = new DesignStore(host, slideEngine, model);
+  return { host, commands, menus, mutations, model, store };
 }
 
 describe("[plugin-slide.object-model] the Design commands", () => {
@@ -305,10 +167,9 @@ describe("[plugin-slide.object-model] the Design commands", () => {
       "menu:Presentations/Browse for Themes…",
     );
     const f = fakeHost();
-    const store = new DesignStore(f.host, slideEngine);
     const h = contributeDesignCommands(
       f.host,
-      { store, openPanel: () => true },
+      { store: f.store, openPanel: () => true },
       () => true,
     );
     expect([...f.commands.keys()].sort()).toEqual(
@@ -324,7 +185,7 @@ describe("[plugin-slide.object-model] the Design commands", () => {
     expect(f.commands.size + f.menus.length).toBe(0);
   });
 
-  it("the typed twins list the themes, apply one in one batch and remap", async () => {
+  it("the typed twins list the themes, apply one by one operation and remap", async () => {
     covers(
       "command:media.paged.slide.command.design",
       "command:media.paged.slide.command.browseThemes",
@@ -332,17 +193,20 @@ describe("[plugin-slide.object-model] the Design commands", () => {
       "command:media.paged.slide.applyTheme",
       "command:media.paged.slide.remapThemeReference",
     );
-    const f = fakeHost();
-    const store = new DesignStore(f.host, slideEngine);
+    const held = lists();
+    held.swatch = held.swatch.filter((s) => s.id !== "Color/accent6");
+    held.paragraph = held.paragraph.filter((s) => s.name !== "Title");
+    const f = fakeHost(held);
     let raised = 0;
+    const deps = {
+      store: f.store,
+      openPanel: () => {
+        raised++;
+        return true;
+      },
+    };
     const cmds = new Map(
-      designTypedCommands(f.host, () => ({
-        store,
-        openPanel: () => {
-          raised++;
-          return true;
-        },
-      })).map((c) => [c.id, c]),
+      designTypedCommands(f.host, deps, f.model).map((c) => [c.id, c]),
     );
     const typed = new Set(
       MANIFEST.contributes.objectModel.commands.map((c) => c.id),
@@ -372,7 +236,7 @@ describe("[plugin-slide.object-model] the Design commands", () => {
       "Muted",
     ]);
     expect(listed.current).toBe("Office");
-    expect(listed.missing).toEqual([]);
+    expect(listed.missing).toEqual(["Color/accent6", "ParagraphStyle/Title"]);
 
     expect(
       await run(DESIGN_TYPED.applyTheme, {
@@ -383,19 +247,11 @@ describe("[plugin-slide.object-model] the Design commands", () => {
       applied: true,
     });
     expect(f.mutations).toHaveLength(1);
-    const batch = f.mutations[0] as {
-      op: string;
-      args: { ops: { op: string }[] };
-    };
-    expect(batch.op).toBe("batch");
-    expect(batch.args.ops.filter((o) => o.op === "editSwatch")).toHaveLength(
-      13,
-    );
-    const after = (await run(DESIGN_TYPED.themes, {})) as {
-      current: string;
-      variant: string;
-    };
-    expect([after.current, after.variant]).toEqual(["Harbour", "Muted"]);
+    expect(f.mutations[0]!.op).toBe("applySlideTheme");
+    expect(f.mutations[0]!.args.theme).toMatchObject({
+      name: "Harbour",
+      variant: "Muted",
+    });
     await expect(
       run(DESIGN_TYPED.applyTheme, { theme: "nope" }),
     ).rejects.toThrow(/no theme nope/);
@@ -406,6 +262,14 @@ describe("[plugin-slide.object-model] the Design commands", () => {
         to: "Color/R102030",
       }),
     ).toEqual({ applied: true });
+    // The stand-in is the deck's: the theme no longer misses the swatch.
+    expect(JSON.parse(f.mutations.at(-1)!.args.value).data).toMatchObject({
+      deck: { name: "d" },
+      theme: { name: "Office", remap: { "Color/accent6": "Color/R102030" } },
+    });
+    expect(await run(DESIGN_TYPED.themes, {})).toMatchObject({
+      missing: ["ParagraphStyle/Title"],
+    });
     const deck = readFileSync(
       new URL("../../../slide-conformance/fixtures/text.pptx", import.meta.url),
     );
@@ -418,6 +282,6 @@ describe("[plugin-slide.object-model] the Design commands", () => {
       themes: { id: string }[];
     };
     expect(browsed.themes.at(-1)!.id).toBe("file:1");
-    store.dispose();
+    f.store.dispose();
   });
 });

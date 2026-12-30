@@ -21,7 +21,8 @@
 // it with its data model's text outline and each drawing shape with the
 // points it shows (`smartart`, `dgm`). The pane lists the points by their
 // level; an edit writes the point's new text into every shape that shows
-// it, in one undo step, keeping the formatting of the text it replaces.
+// it, in one undo step, keeping the formatting of the text it replaces
+// (engine ADR 1580).
 // Export writes the text back to the diagram's data and drawing parts
 // (pptx-export `smartart`). There is no layout engine: points are edited,
 // not added or removed, and the shapes keep their size.
@@ -30,13 +31,10 @@ import type {
   BundleHost,
   Disposable,
   ElementId,
-  MutationInput,
 } from "@paged-media/plugin-api";
+import { fromElementId } from "@paged-media/plugin-sdk";
 
-import { hostHere } from "@paged-media/helpers";
-
-import { storiesOf } from "./format-painter.js";
-import { LABEL_KEY } from "./object-model.js";
+import type { DeckModel } from "./model.js";
 
 /** The SmartArt text pane. */
 export const SMARTART_PANEL_ID = "media.paged.slide.panel.smartart";
@@ -51,219 +49,14 @@ export interface SmartArtPoint {
   /** A shape of the drawing shows it (one that none shows cannot be
    *  edited: there is no layout engine to add its shape). */
   shown: boolean;
-}
-
-/** A drawing shape's text frame and the points it shows. */
-interface Member {
-  frame: ElementId;
-  story: string;
-  points: [string, number][];
+  /** The address of the shape that shows it. */
+  shape?: string;
 }
 
 export interface SmartArt {
-  /** The diagram's group. */
-  group: ElementId;
+  /** The address of the diagram, or of an item in it. */
+  diagram: string;
   points: SmartArtPoint[];
-  members: Member[];
-}
-
-interface TreeNode {
-  id?: ElementId | null;
-  kind: string;
-  children?: TreeNode[];
-  pluginMetadata?: { key: string; value: string }[];
-}
-
-interface Label {
-  frame?: string;
-  smartart?: { points: { id: string; depth: number; text: string }[] };
-  dgm?: { shape: string; points: [string, number][] };
-}
-
-function label(n: TreeNode): Label | null {
-  const raw = n.pluginMetadata?.find((m) => m.key === LABEL_KEY)?.value;
-  if (!raw) return null;
-  try {
-    return (JSON.parse(raw) as { data?: Label }).data ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** The diagram group `id` is (or is in), with its labelled members. */
-function findDiagram(
-  tree: readonly TreeNode[],
-  id: ElementId,
-): { group: TreeNode; members: TreeNode[] } | null {
-  const target = String(id.id);
-  const walk = (
-    nodes: readonly TreeNode[],
-    diagram: TreeNode | null,
-  ): TreeNode | null => {
-    for (const n of nodes) {
-      const here =
-        label(n)?.frame === "diagram" && label(n)?.smartart ? n : diagram;
-      if (n.id && String(n.id.id) === target) return here;
-      const hit = n.children?.length ? walk(n.children, here) : null;
-      if (hit) return hit;
-    }
-    return null;
-  };
-  const group = walk(tree, null);
-  if (!group?.id) return null;
-  const members: TreeNode[] = [];
-  const collect = (nodes: readonly TreeNode[]) => {
-    for (const n of nodes) {
-      if (n.id?.kind === "textFrame" && label(n)?.dgm) members.push(n);
-      if (n.children?.length) collect(n.children);
-    }
-  };
-  collect(group.children ?? []);
-  return { group, members };
-}
-
-/** The text of each paragraph of a story. */
-async function paragraphs(host: BundleHost, story: string): Promise<string[]> {
-  const c = await host.document.storyContent(story);
-  return (c?.paragraphs ?? []).map((p) => p.runs.map((r) => r.text).join(""));
-}
-
-/** The SmartArt diagram `id` is (or is a shape of), with its points' text
- *  as the document holds it now; null when it is none. */
-export async function smartArtAt(
-  host: BundleHost,
-  id: ElementId,
-): Promise<SmartArt | null> {
-  const found = findDiagram((await host.document.tree()) as TreeNode[], id);
-  if (!found) return null;
-  const outline = label(found.group)?.smartart?.points ?? [];
-  const stories = await storiesOf(
-    host,
-    found.members.map((m) => m.id!),
-  );
-  const members: Member[] = [];
-  const text = new Map<string, string>();
-  for (const m of found.members) {
-    const st = stories.get(String(m.id!.id));
-    const pts = label(m)?.dgm?.points ?? [];
-    if (!st) continue;
-    members.push({ frame: m.id!, story: st.story, points: pts });
-    const paras = await paragraphs(host, st.story);
-    let at = 0;
-    for (const [pt, n] of pts) {
-      const mine = pts.length === 1 ? paras : paras.slice(at, at + n);
-      at += n;
-      if (!text.has(pt)) text.set(pt, mine.join("\n"));
-    }
-  }
-  return {
-    group: found.group.id!,
-    members,
-    points: outline.map((p) => ({
-      id: p.id,
-      depth: p.depth,
-      text: text.get(p.id) ?? p.text,
-      shown: text.has(p.id),
-    })),
-  };
-}
-
-const utf8 = new TextEncoder();
-const bytes = (s: string) => utf8.encode(s).length;
-
-/** The edits that give point `pointId` the text `text` (lines are
- *  paragraphs) in every shape of `art` that shows it. Each replaced range
- *  keeps the formatting of its first character: the new text goes in after
- *  it, then the old text goes. */
-export async function pointTextOps(
-  host: BundleHost,
-  art: SmartArt,
-  pointId: string,
-  text: string,
-): Promise<MutationInput[]> {
-  const ops: MutationInput[] = [];
-  for (const m of art.members) {
-    const k = m.points.findIndex(([p]) => p === pointId);
-    if (k < 0) continue;
-    const paras = await paragraphs(host, m.story);
-    // The point's paragraphs in this shape.
-    const first =
-      m.points.length === 1
-        ? 0
-        : m.points.slice(0, k).reduce((a, [, n]) => a + n, 0);
-    const count = m.points.length === 1 ? paras.length : m.points[k]![1];
-    // A shape of several points keeps each point's paragraph count.
-    let lines = text.split("\n");
-    if (m.points.length > 1) {
-      lines =
-        lines.length > count
-          ? [...lines.slice(0, count - 1), lines.slice(count - 1).join(" ")]
-          : [...lines, ...Array<string>(count - lines.length).fill("")];
-    }
-    const next = lines.join("\n");
-    // Caret offsets: UTF-8 bytes, one per paragraph boundary.
-    let start = 0;
-    for (let i = 0; i < first; i++) start += bytes(paras[i] ?? "") + 1;
-    const old = paras.slice(first, first + count).join("\n");
-    if (old === next) continue;
-    const end = start + bytes(old);
-    if (old.length === 0) {
-      ops.push({
-        op: "insertText",
-        args: { storyId: m.story, offset: start, text: next },
-      } as MutationInput);
-      continue;
-    }
-    if (next.length === 0) {
-      ops.push({
-        op: "deleteRange",
-        args: { storyId: m.story, start, end },
-      } as MutationInput);
-      continue;
-    }
-    const head = bytes(String.fromCodePoint(old.codePointAt(0)!));
-    const added = bytes(next);
-    ops.push(
-      {
-        op: "insertText",
-        args: { storyId: m.story, offset: start + head, text: next },
-      } as MutationInput,
-      {
-        op: "deleteRange",
-        args: {
-          storyId: m.story,
-          start: start + head + added,
-          end: end + added,
-        },
-      } as MutationInput,
-      {
-        op: "deleteRange",
-        args: { storyId: m.story, start, end: start + head },
-      } as MutationInput,
-    );
-  }
-  return ops;
-}
-
-/** Give point `pointId` of `art` the text `text`, in one undo step.
- *  Whether anything was written. */
-export async function setPointText(
-  host: BundleHost,
-  art: SmartArt,
-  pointId: string,
-  text: string,
-): Promise<boolean> {
-  const ops = await pointTextOps(host, art, pointId, text);
-  if (ops.length === 0) return false;
-  const out = await host.document.mutate({
-    op: "batch",
-    args: { ops },
-  } as MutationInput);
-  if (!out.applied)
-    host.log.warn(
-      `paged.slide SmartArt text: the engine refused (${JSON.stringify(out.error)})`,
-    );
-  return out.applied;
 }
 
 /** The diagram the selection is in, kept current as the selection and the
@@ -276,7 +69,10 @@ export class SmartArtStore implements Disposable {
   private seq = 0;
   private selected: readonly ElementId[] | null = null;
 
-  constructor(private readonly host: BundleHost) {}
+  constructor(
+    private readonly host: BundleHost,
+    private readonly model: DeckModel,
+  ) {}
 
   current(): SmartArt | null {
     return this.art;
@@ -315,7 +111,13 @@ export class SmartArtStore implements Disposable {
     let next: SmartArt | null = null;
     try {
       const id = (this.selected ?? this.host.selection.get())[0];
-      next = id ? await smartArtAt(this.host, id) : null;
+      if (id) {
+        const diagram = fromElementId(id);
+        type Points = { points: SmartArtPoint[] };
+        const args = { diagram };
+        const found = await this.model.run<Points>("smartArtPoints", args);
+        next = { diagram, points: found.points };
+      }
     } catch {
       next = null;
     }
@@ -326,10 +128,13 @@ export class SmartArtStore implements Disposable {
 
   async setText(pointId: string, text: string): Promise<boolean> {
     if (!this.art) return false;
-    const here = hostHere(this.host);
-    const ok = await setPointText(here, this.art, pointId, text);
+    const { diagram } = this.art;
+    const out = await this.model.attempt<{ applied: boolean }>(
+      "setSmartArtText",
+      { diagram, point: pointId, text },
+    );
     await this.refresh();
-    return ok;
+    return out?.applied ?? false;
   }
 
   dispose(): void {

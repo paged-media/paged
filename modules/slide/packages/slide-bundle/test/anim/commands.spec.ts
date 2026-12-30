@@ -17,7 +17,7 @@
  */
 
 // Slide ADR 714 — the animations' commands, without the engine: the typed
-// twins turn their arguments into the authoring calls (a preset by its
+// commands edit the slide's timing in the deck's model (a preset by its
 // PowerPoint name and direction label, a slide by address or the active
 // one) and refuse what they cannot do; the palette commands open the pane,
 // preview the slide and arm the Animation Painter, which paints the next
@@ -32,7 +32,6 @@ import type {
 } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import type { AnimationAuthoring } from "../../src/anim/authoring";
 import {
   ANIM_CMD,
   ANIM_MENU,
@@ -41,88 +40,44 @@ import {
   contributeAnimations,
   type AnimBinding,
 } from "../../src/anim/contribute";
-import type {
-  EffectInfo,
-  GalleryPreset,
-  TimingEdit,
-} from "../../src/anim/model";
-import type { SlidesStore } from "../../src/slides-model";
+import { SLIDE_KEY, type SlidesStore } from "../../src/slides-model";
+import { fakeDeck } from "../deck";
 
-const GALLERY: GalleryPreset[] = [
-  {
-    class: "entr",
-    presetId: 2,
-    name: "Fly In",
-    subtypes: [
-      { subtype: 4, label: "From Bottom" },
-      { subtype: 8, label: "From Left" },
-    ],
-    defaultSubtype: 4,
-  },
-  { class: "emph", presetId: 8, name: "Spin", subtypes: [], defaultSubtype: 0 },
+/** A shape with a text frame, as an opened deck's slide has it. */
+const placed = (kind: string, id: string, shape: string) => ({
+  id: { kind, id },
+  kind,
+  pluginMetadata: [
+    { key: SLIDE_KEY, value: JSON.stringify({ v: 1, data: { shape } }) },
+  ],
+});
+const SHAPES = [
+  placed("polygon", "u4", "ppt/slides/slide1.xml#4"),
+  placed("textFrame", "u5", "ppt/slides/slide1.xml#4"),
+  placed("polygon", "u7", "ppt/slides/slide1.xml#7"),
 ];
 
-const effect = (name: string, index: number): EffectInfo =>
-  ({
-    index,
-    name,
-    presetClass: "entr",
-    target: { spid: "4", item: "u4" },
-    start: "click",
-    delayMs: 0,
-    durationMs: 500,
-    clickGroup: index + 1,
-    paragraph: null,
-  }) as EffectInfo;
-
 function fakes() {
-  const calls: unknown[] = [];
+  const deck = fakeDeck({
+    label: { deck: { name: "D" } },
+    activePage: "p1",
+    tree: [{ kind: "Spread", children: [{ kind: "Page", children: SHAPES }] }],
+    document: {
+      elementGeometry: async (ids: ElementId[]) =>
+        ids.map((id) => ({ id, pageId: "p1", storyId: null })),
+    },
+  });
+  const active = { pageId: "p1", number: 1, sizePt: [960, 540] };
+  const slide = { ...active, state: { timing: { nodes: [{}] } } };
   const store = {
-    list: () => [
-      {
-        pageId: "p1",
-        number: 1,
-        sizePt: [960, 540],
-        state: { timing: { nodes: [{}] } },
-      },
-    ],
-    activeSlide: () => ({
-      pageId: "p1",
-      number: 1,
-      sizePt: [960, 540],
-      state: { timing: { nodes: [{}] } },
-    }),
+    list: () => [slide],
+    activeSlide: () => slide,
     isDeck: () => true,
+    refresh: async () => {},
   } as unknown as SlidesStore;
-  const authoring = {
-    here: () => null,
-    presets: async () => GALLERY,
-    add: async (pageId: string, el: ElementId, preset: unknown) => {
-      calls.push(["add", pageId, el, preset]);
-      return { ok: true, timing: { nodes: [] }, index: 0 };
-    },
-    edit: async (pageId: string, edit: TimingEdit) => {
-      calls.push(["edit", pageId, edit]);
-      return { ok: true, timing: { nodes: [] } };
-    },
-    effects: async () => ({ effects: [effect("Fly In", 0)], clicks: 1 }),
-    target: async () => ({
-      target: { spid: "7", item: "u7" },
-      paragraphs: 1,
-      hasText: false,
-    }),
-    paint: async (pageId: string, from: ElementId, to: ElementId) => {
-      calls.push(["paint", pageId, from, to]);
-      return { ok: true, timing: { nodes: [] } };
-    },
-  } as unknown as AnimationAuthoring;
   const previews: string[] = [];
-  const binding: AnimBinding = {
-    authoring,
-    store,
-    preview: (p) => previews.push(p),
-  };
-  return { calls, binding, previews, store };
+  const binding: AnimBinding = { store, preview: (p) => previews.push(p) };
+  return { deck, binding, previews, store };
 }
 
 const run = async (
@@ -148,7 +103,7 @@ describe("the animations' typed commands (slide ADR 714) [plugin-slide.animation
       "command:media.paged.slide.previewAnimations",
     );
     const f = fakes();
-    const cmds = animationTypedCommands(() => f.binding);
+    const cmds = animationTypedCommands(f.deck.model, () => f.binding);
     expect(cmds.map((c) => c.id)).toEqual(Object.values(ANIM_TYPED));
     expect(
       await run(cmds, ANIM_TYPED.add, {
@@ -158,20 +113,10 @@ describe("the animations' typed commands (slide ADR 714) [plugin-slide.animation
         start: "after",
       }),
     ).toEqual({ index: 0 });
-    expect(f.calls[0]).toEqual([
-      "add",
-      "p1",
-      { kind: "polygon", id: "u4" },
-      {
-        presetClass: "entr",
-        presetId: 2,
-        presetSubtype: 8,
-        start: "after",
-        durationMs: undefined,
-        delayMs: undefined,
-        byParagraph: undefined,
-      },
-    ]);
+    expect(f.deck.sent.map((m) => m.op)).toEqual(["setPageMetadata"]);
+    expect(await run(cmds, ANIM_TYPED.list, { slide: "p1" })).toMatchObject({
+      effects: [{ index: 0, name: "Fly In", presetClass: "entr", shape: "u4" }],
+    });
     await expect(
       run(cmds, ANIM_TYPED.add, {
         shape: "u4",
@@ -183,51 +128,26 @@ describe("the animations' typed commands (slide ADR 714) [plugin-slide.animation
       run(cmds, ANIM_TYPED.add, { shape: "u4", effect: "Nope" }),
     ).rejects.toThrow(/no effect Nope/);
     await expect(run(cmds, ANIM_TYPED.list, { slide: "p9" })).rejects.toThrow(
-      /no slide p9/,
+      /unknownAddress/,
     );
   });
 
   it("retime, move, remove, list and preview", async () => {
     const f = fakes();
-    const cmds = animationTypedCommands(() => f.binding);
+    const cmds = animationTypedCommands(f.deck.model, () => f.binding);
+    type Listed = { clicks: number; effects: Record<string, unknown>[] };
+    const list = () => run(cmds, ANIM_TYPED.list, {}) as Promise<Listed>;
+    await run(cmds, ANIM_TYPED.add, { shape: "u4", effect: "Fly In" });
+    await run(cmds, ANIM_TYPED.add, { shape: "u7", effect: "Fade" });
     await run(cmds, ANIM_TYPED.timing, {
       slide: "p1",
-      index: 0,
+      index: 1,
+      start: "with",
       durationMs: 1500,
       repeat: "indefinite",
       rewind: true,
-      trigger: "polygon:u7",
     });
-    expect(f.calls.at(-1)).toEqual([
-      "edit",
-      "p1",
-      {
-        kind: "timing",
-        index: 0,
-        durationMs: 1500,
-        repeat: "indefinite",
-        rewindWhenDone: true,
-        trigger: { spid: "7", item: "u7" },
-      },
-    ]);
-    await run(cmds, ANIM_TYPED.timing, { index: 0, trigger: "" });
-    expect((f.calls.at(-1) as unknown[])[2]).toEqual({
-      kind: "timing",
-      index: 0,
-      trigger: null,
-    });
-    await run(cmds, ANIM_TYPED.move, { from: 1, to: 0 });
-    expect((f.calls.at(-1) as unknown[])[2]).toEqual({
-      kind: "move",
-      from: 1,
-      to: 0,
-    });
-    await run(cmds, ANIM_TYPED.remove, { index: 0 });
-    expect((f.calls.at(-1) as unknown[])[2]).toEqual({
-      kind: "remove",
-      index: 0,
-    });
-    expect(await run(cmds, ANIM_TYPED.list, {})).toEqual({
+    expect(await list()).toEqual({
       clicks: 1,
       effects: [
         {
@@ -241,13 +161,39 @@ describe("the animations' typed commands (slide ADR 714) [plugin-slide.animation
           click: 1,
           paragraph: -1,
         },
+        {
+          index: 1,
+          name: "Fade",
+          presetClass: "entr",
+          shape: "u7",
+          start: "with",
+          delayMs: 0,
+          durationMs: 1500,
+          click: 1,
+          paragraph: -1,
+        },
       ],
     });
+    // Clicking a shape starts it, and then a click of the slide again.
+    const triggered = () =>
+      f.deck.sent.at(-1)!.args.value.includes("interactiveSeq");
+    await run(cmds, ANIM_TYPED.timing, { index: 0, trigger: "polygon:u7" });
+    expect(triggered()).toBe(true);
+    await run(cmds, ANIM_TYPED.timing, { index: 1, trigger: "" });
+    expect(triggered()).toBe(false);
+    const names = async () => (await list()).effects.map((e) => e.name);
+    const [first, second] = await names();
+    await run(cmds, ANIM_TYPED.move, { from: 1, to: 0 });
+    expect(await names()).toEqual([second, first]);
+    await run(cmds, ANIM_TYPED.remove, { index: 0 });
+    expect(await names()).toEqual([first]);
     await run(cmds, ANIM_TYPED.preview, {});
     expect(f.previews).toEqual(["p1"]);
-    // Without a deck, the commands say so.
-    const none = animationTypedCommands(() => null);
-    await expect(run(none, ANIM_TYPED.list, {})).rejects.toThrow(/unavailable/);
+    // Without a canvas, Preview says so.
+    const none = animationTypedCommands(f.deck.model, () => null);
+    await expect(run(none, ANIM_TYPED.preview, {})).rejects.toThrow(
+      /unavailable/,
+    );
   });
 });
 
@@ -304,7 +250,7 @@ describe("the animations' palette commands (slide ADR 714) [plugin-slide.animati
     const engine = async () => {
       throw new Error("no engine here");
     };
-    const h = contributeAnimations(host, f.store, engine, {
+    const h = contributeAnimations(host, f.store, engine, f.deck.model, {
       overlay: false,
     });
     expect([...commands.keys()]).toEqual(Object.values(ANIM_CMD));
@@ -312,21 +258,17 @@ describe("the animations' palette commands (slide ADR 714) [plugin-slide.animati
     commands.get(ANIM_CMD.pane)!.handler();
     expect(opened).toEqual(["media.paged.slide.panel.animations"]);
     expect(commands.get(ANIM_CMD.painter)!.when!()).toBe(true);
-    // Armed with u4; selecting u9 paints it (through the authoring the
-    // handle binds).
-    (h.binding.authoring as unknown as { paint: unknown }).paint = async (
-      ...a: unknown[]
-    ) => {
-      painted.push(a);
-      return { ok: true };
+    // Armed with u4; selecting u9 paints it.
+    f.deck.model.run = async (command: string, args: object) => {
+      painted.push([command, args]);
+      return {} as never;
     };
     commands.get(ANIM_CMD.painter)!.handler();
     selection = [{ kind: "polygon", id: "u9" } as ElementId];
     for (const l of listeners) l(selection);
     await Promise.resolve();
-    const once = [
-      ["p1", { kind: "polygon", id: "u4" }, { kind: "polygon", id: "u9" }],
-    ];
+    const edit = { kind: "paint", from: "u4", to: "u9" };
+    const once = [["editAnimations", { slide: "p1", edit }]];
     expect(painted).toEqual(once);
     // Armed in one document, it paints nothing in the next one shown, whose
     // selection is heard first; coming back does not arm it again.

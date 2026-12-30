@@ -17,19 +17,17 @@
  */
 
 //! Animations (slide ADR 714) across the wasm boundary: one JSON door for
-//! the pane (`list`, `gallery`, `edit`, `presets`) and a player the show
-//! keeps per slide and evaluates per frame.
+//! the pane (`list`, `gallery`, a motion path as segments) and a player the
+//! show keeps per slide and evaluates per frame. An edit is the deck's
+//! model's (`slide-model`).
 
 use pptx_core::anim::Timing;
-use slide_anim::author::{self, Edit};
 use slide_anim::{flat, presets};
 use wasm_bindgen::prelude::*;
 
 /// One JSON request, one JSON answer. `op` is
 /// - `list` (`timing`): `{effects, clicks}`, the Animation Pane's list;
 /// - `gallery`: every preset with its directions;
-/// - `edit` (`timing`, `edit`): `{timing}` after the edit (`null` when no
-///   effect is left);
 /// - `presets`: the recorded table (tests).
 #[wasm_bindgen(js_name = anim)]
 pub fn anim(request: &str) -> Result<String, JsError> {
@@ -55,13 +53,6 @@ pub fn anim_json(request: &str) -> Result<String, String> {
             serde_json::json!({ "effects": effects, "clicks": clicks })
         }
         "gallery" => serde_json::to_value(presets::gallery()).map_err(|e| e.to_string())?,
-        "edit" => {
-            let t = timing()?;
-            let edit: Edit = serde_json::from_value(v.get("edit").cloned().unwrap_or_default())
-                .map_err(|e| format!("edit: {e}"))?;
-            let after = author::apply(t.as_ref(), &edit)?;
-            serde_json::json!({ "timing": after })
-        }
         "presets" => serde_json::to_value(presets::table()).map_err(|e| e.to_string())?,
         // A motion path as the canvas editor's segments, and back (slide
         // ADR 714, amendment 2026-10-30).
@@ -121,33 +112,19 @@ mod tests {
     use super::anim_json;
 
     #[test]
-    fn the_anim_door_lists_edits_and_names_an_unknown_op() {
-        let g: serde_json::Value =
-            serde_json::from_str(&anim_json(r#"{"op":"gallery"}"#).unwrap()).unwrap();
-        assert_eq!(g.as_array().unwrap().len(), 198);
-        let e: serde_json::Value = serde_json::from_str(
-            &anim_json(
-                r#"{"op":"edit","timing":null,"edit":{"kind":"add","target":{"item":"u7","key":"k#2"},"presetClass":"entr","presetId":10}}"#,
-            )
-            .unwrap(),
-        )
-        .unwrap();
-        let t = &e["timing"];
-        assert!(t.is_object());
-        let l: serde_json::Value = serde_json::from_str(
-            &anim_json(&serde_json::json!({ "op": "list", "timing": t }).to_string()).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(l["clicks"], 1);
-        assert_eq!(l["effects"][0]["name"], "Fade");
-        assert_eq!(l["effects"][0]["target"]["item"], "u7");
-        assert_eq!(l["effects"][0]["start"], "click");
+    fn the_anim_door_lists_and_names_an_unknown_op() {
+        let answer = |request: &str| -> serde_json::Value {
+            serde_json::from_str(&anim_json(request).unwrap()).unwrap()
+        };
+        assert_eq!(answer(r#"{"op":"gallery"}"#).as_array().unwrap().len(), 198);
+        let edit = r#"{"kind":"add","target":{"item":"u7","key":"k#2"},"presetClass":"entr","presetId":10}"#;
+        let edit = serde_json::from_str(edit).unwrap();
+        let timing = slide_anim::author::apply(None, &edit).unwrap();
+        let list = answer(&serde_json::json!({ "op": "list", "timing": timing }).to_string());
+        assert_eq!(list["clicks"], 1);
+        assert_eq!(list["effects"][0]["name"], "Fade");
+        assert_eq!(list["effects"][0]["target"]["item"], "u7");
+        assert_eq!(list["effects"][0]["start"], "click");
         assert!(anim_json(r#"{"op":"nope"}"#).unwrap_err().contains("nope"));
-        let gone: serde_json::Value = serde_json::from_str(
-            &anim_json(&serde_json::json!({ "op": "edit", "timing": t, "edit": {"kind": "remove", "index": 0} }).to_string())
-                .unwrap(),
-        )
-        .unwrap();
-        assert!(gone["timing"].is_null());
     }
 }

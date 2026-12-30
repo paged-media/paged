@@ -140,6 +140,15 @@ async function memberBounds(
   return g.map((x) => x.bounds.map((v) => Math.round(v * 10) / 10));
 }
 
+/** Where an item is among its slide's objects, back to front. */
+async function placeOf(h: HeadlessHost, id: string): Promise<number> {
+  type Node = { id?: { id: string } | null; children?: Node[] };
+  const spreads = (await h.host.document.tree()) as Node[];
+  const pages = spreads.map((s) => s.children?.[0]?.children ?? []);
+  const on = pages.find((items) => items.some((n) => n.id?.id === id))!;
+  return on.findIndex((n) => n.id?.id === id);
+}
+
 describe("[plugin-slide.charts] live charts, headless", () => {
   it("keeps every chart's workbook and labels the chart frames", async () => {
     const { h } = await open();
@@ -185,6 +194,7 @@ describe("[plugin-slide.charts] live charts, headless", () => {
   it("an edited workbook redraws the chart in one undo step; export writes it and it imports back equal", async () => {
     const { h, exported, editor } = await open();
     const before = (await chartFrames(h.host)).find((f) => f.part === COL)!;
+    const place = await placeOf(h, before.groupId);
     const beforeBounds = await memberBounds(h, before.members);
 
     const editing = new ChartEditing(h.host);
@@ -211,7 +221,8 @@ describe("[plugin-slide.charts] live charts, headless", () => {
 
     const after = (await chartFrames(h.host)).find((f) => f.part === COL)!;
     expect(after.groupId).not.toBe(before.groupId);
-    expect(after.z).toBe(before.z);
+    // It is where the old one was among the slide's objects.
+    expect(await placeOf(h, after.groupId)).toBe(place);
     expect(after.box.map(Math.round)).toEqual(before.box.map(Math.round));
     const afterBounds = await memberBounds(h, after.members);
     expect(afterBounds).not.toEqual(beforeBounds);
