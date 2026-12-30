@@ -106,34 +106,41 @@ async function touch(
 test.describe("journey · fill presets on a phone (Pixel 7)", () => {
   test.use(onChromium("Pixel 7"));
 
-  test("UXI-T73 — a tall page opens whole above the sheet, and stays where a finger put it @feat:editor-shell.solo-mode @level:happy", async ({
+  test("UXI-T73 — a tall page opens at its top, as wide as the screen, and stays where a finger put it @feat:editor-shell.solo-mode @level:happy", async ({
     page,
   }) => {
     await page.goto("/demos/price-list.html");
     await ready(page);
     const fields = page.locator("[data-template-field-outline] polygon");
     await expect(fields).toHaveCount(4, { timeout: 15_000 });
-    // The sheet takes its height once the template is read; the page is
-    // fitted into what is left.
-    const inView = async () => {
-      const view = (await page.locator("canvas").first().boundingBox())!;
-      const boxes = await Promise.all(
-        (await fields.all()).map((field) => field.boundingBox()),
-      );
-      return boxes.every(
-        (b) => b && b.y >= view.y && b.y + b.height <= view.y + view.height,
-      );
-    };
-    await expect.poll(inView, { timeout: 10_000 }).toBe(true);
+    // Whole, it would be a stamp above the sheet: nobody could tap a field.
+    const view = (await page.locator("canvas").first().boundingBox())!;
+    const first = page.locator(
+      '[data-template-field-outline="accent"] polygon',
+    );
+    await expect
+      .poll(async () => {
+        const top = (await first.boundingBox())!;
+        return top.width > view.width * 0.8 && top.y >= view.y;
+      })
+      .toBe(true);
 
     // Zoomed in by its reader, the page keeps that view as the sheet grows.
     const width = async () => (await fields.first().boundingBox())!.width;
     const fitted = await width();
     await page.locator('[data-touch-zoom-command="paged.view.zoomIn"]').tap();
     await expect.poll(width).toBeGreaterThan(fitted * 1.1);
-    const zoomed = await width();
+    // The zoom glides: measured once it stands.
+    let zoomed = 0;
+    await expect
+      .poll(async () => {
+        const before = zoomed;
+        zoomed = await width();
+        return zoomed === before;
+      })
+      .toBe(true);
     await page.locator("[data-sheet-all]").tap();
-    await expect(page.locator("[data-sheet-all]")).toHaveCount(0);
+    await expect(page.locator("[data-sheet-done]")).toBeVisible();
     expect(await width()).toBeCloseTo(zoomed, 0);
   });
 

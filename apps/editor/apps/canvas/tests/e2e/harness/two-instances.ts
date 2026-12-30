@@ -58,6 +58,9 @@ export async function openTwoEditors(page: Page): Promise<TwoEditors> {
     root: (side) => host(side).locator("[data-paged-editor]"),
     field: (side, name) => host(side).locator(`[data-field-input="${name}"]`),
   };
+  // Each editor is narrow: its form is a sheet, opened here in full.
+  for (const side of [two.left, two.right])
+    await side.locator("[data-sheet-all]").click({ timeout: 15_000 });
   await expect(two.field("left", "name")).toBeVisible({ timeout: 15_000 });
   await expect(two.field("right", "name")).toBeVisible({ timeout: 15_000 });
   return two;

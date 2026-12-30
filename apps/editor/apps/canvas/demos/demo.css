@@ -67,6 +67,16 @@ body {
   min-width: 0;
   position: relative;
 }
+/* Two editors: beside each other, on a phone one above the other. */
+.demo-pair {
+  display: flex;
+}
+.demo-pair > * {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  border-right: 1px solid #d9d6cf;
+}
 .demo-aside {
   width: 320px;
   overflow: auto;
@@ -175,6 +185,15 @@ body {
   .demo-stage {
     flex: 1;
     min-height: 0;
+  }
+  .demo-pair {
+    display: block;
+    overflow-y: auto;
+  }
+  .demo-pair > * {
+    height: 90%;
+    border-right: 0;
+    border-bottom: 1px solid #d9d6cf;
   }
   .demo-aside {
     width: auto;

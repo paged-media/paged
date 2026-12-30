@@ -59,7 +59,7 @@ describe("a field's label", () => {
       "above",
       "right",
       "right",
-      "right",
+      "below",
     ]);
     expect(labels.map((l) => l?.text)).toEqual(card.map((f) => f.text));
     for (const [i, a] of labels.entries()) {
@@ -67,6 +67,24 @@ describe("a field's label", () => {
       for (const [j, b] of labels.entries())
         if (i !== j) expect(hits(a!, b!)).toBe(false);
     }
+  });
+
+  test("of a narrow field at the page's edge ends where the page does", () => {
+    const [label] = placeLabels([
+      field(200, "Show the stamp", { x: 350, w: 24 }),
+    ]);
+    expect(label).toMatchObject({ side: "above", text: "Show the stamp" });
+    expect(label!.x + label!.w).toBe(page.x + page.w);
+  });
+
+  test("stands under its field before it stands beside it", () => {
+    const labels = placeLabels([
+      field(140, "Name"),
+      field(162, "Job title", { x: 140 }),
+      field(220, "Email"),
+    ]);
+    expect(labels.map((l) => l?.side)).toEqual(["above", "below", "above"]);
+    expect(labels[1]).toMatchObject({ x: 140, text: "Job title" });
   });
 
   test("is shortened where only a part fits, and left out where nothing does", () => {

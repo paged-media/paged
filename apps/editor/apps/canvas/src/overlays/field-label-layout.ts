@@ -24,7 +24,7 @@
 // A label is 12 px on a chip of its own, above its field. Fields often
 // stand line under line (a card's name, title and phone): a label above one
 // would cover the line before it, so it goes where it covers no other field
-// and no other label, beside the field or under it, then shortened, and
+// and no other label, under the field or beside it, then shortened, and
 // where nothing is free there is none (the outline stays, and the form names
 // the field). The button stands inside the picture's frame, as an icon where
 // its words do not fit.
@@ -57,19 +57,28 @@ export interface PlacedLabel extends Box {
 const overlaps = (a: Box, b: Box): boolean =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-/** The label's box at `side` of `field`, `w` wide. */
-function at(side: PlacedLabel["side"], field: Box, w: number): Box {
+/** The label's box at `side` of `field`, `w` wide. Above and below it begins
+ *  where the field does, or ends where the page does: a narrow field at the
+ *  page's edge has a label longer than itself. */
+function at(side: PlacedLabel["side"], field: Box, page: Box, w: number): Box {
+  const along = Math.max(
+    Math.min(field.x, page.x + page.w - w),
+    Math.min(field.x, page.x),
+  );
   const beside = field.y + Math.max(0, Math.min(field.h, 24) - LABEL_H) / 2;
   const { x, y } = {
-    above: { x: field.x, y: field.y - GAP - LABEL_H },
+    above: { x: along, y: field.y - GAP - LABEL_H },
     right: { x: field.x + field.w + 2 * GAP, y: beside },
     left: { x: field.x - 2 * GAP - w, y: beside },
-    below: { x: field.x, y: field.y + field.h + GAP },
+    below: { x: along, y: field.y + field.h + GAP },
   }[side];
   return { x, y, w, h: LABEL_H };
 }
 
-const SIDES = ["above", "right", "left", "below"] as const;
+/** In the order they are tried: under the field its label still begins where
+ *  the field does; what stands beside a field is often the design's (a bar,
+ *  a logo), which the overlay does not know. */
+const SIDES = ["above", "below", "right", "left"] as const;
 
 /**
  * A place for each field's label, in the fields' order; null for one that
@@ -89,7 +98,7 @@ export function placeLabels(
       !placed.some((p) => overlaps(b, p));
     const tryText = (t: string): PlacedLabel | null => {
       for (const side of SIDES) {
-        const b = at(side, box, labelWidth(t));
+        const b = at(side, box, page, labelWidth(t));
         if (free(b, side)) return { ...b, side, text: t };
       }
       return null;

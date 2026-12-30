@@ -226,7 +226,7 @@ export function PaintControl({
           aria-hidden="true"
           className="pg-bar-chip"
           style={{
-            background:
+            backgroundColor:
               paint.kind === "swatch"
                 ? (hex ?? "var(--pg-muted)")
                 : "transparent",

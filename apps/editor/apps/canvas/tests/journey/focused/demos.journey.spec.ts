@@ -286,8 +286,11 @@ test.describe("journey · embedding demos", () => {
       })),
     ).toEqual({ html: null, style: null, body: null, canvas: false });
 
+    // Each editor is narrow: its form is a sheet under the card.
     const name = (side: typeof left) =>
       side.locator('[data-field-input="name"]');
+    await left.locator("[data-sheet-all]").click();
+    await right.locator("[data-sheet-all]").click();
     await expect(name(left)).toBeVisible({ timeout: 15_000 });
     await expect(name(right)).toBeVisible({ timeout: 15_000 });
     await name(left).fill("Ada Example");
@@ -324,6 +327,7 @@ test.describe("journey · embedding demos", () => {
     await ready(page);
     const left = page.locator('[data-demo-editor="left"]');
     const right = page.locator('[data-demo-editor="right"]');
+    await right.locator("[data-sheet-all]").click();
     await right.locator('[data-field-input="name"]').fill("Grace Example");
     await right.locator('[data-field-input="name"]').press("Enter");
 
@@ -335,6 +339,7 @@ test.describe("journey · embedding demos", () => {
     await expect(left.locator("[data-paged-editor]")).toHaveCount(1);
     await expect(page.locator("[data-paged-editor]")).toHaveCount(2);
     const name = left.locator('[data-field-input="name"]');
+    await left.locator("[data-sheet-all]").click({ timeout: 15_000 });
     await expect(name).toBeVisible({ timeout: 15_000 });
     await name.fill("Ada Again");
     await name.press("Enter");
