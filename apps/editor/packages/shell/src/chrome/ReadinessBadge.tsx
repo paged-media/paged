@@ -30,7 +30,6 @@
 import { useStrings } from "@paged-media/strings";
 
 import { usePublicationReadiness } from "../state/publication-readiness";
-import { useSaveStatusLabelShown } from "./SaveStatus";
 import { READINESS } from "./messages";
 
 const DOT = {
@@ -43,7 +42,6 @@ const DOT = {
 export function ReadinessBadge() {
   const strings = useStrings();
   const { readiness, open } = usePublicationReadiness();
-  const wide = useSaveStatusLabelShown();
   if (!readiness) return null;
   const passing = readiness.level === "ready" || readiness.level === "approved";
   const changed = passing && readiness.stale === true;
@@ -79,7 +77,7 @@ export function ReadinessBadge() {
       aria-label={label}
       title={title}
       onClick={() => open?.()}
-      style={wide ? triggerStyle : dotTriggerStyle}
+      style={triggerStyle}
     >
       <span
         aria-hidden
@@ -88,7 +86,9 @@ export function ReadinessBadge() {
           background: changed ? "var(--status-review)" : DOT[readiness.level],
         }}
       />
-      {wide && <span style={labelStyle}>{word}</span>}
+      <span data-row-words style={labelStyle}>
+        {word}
+      </span>
     </button>
   );
 }
@@ -96,8 +96,9 @@ export function ReadinessBadge() {
 const triggerStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
+  justifyContent: "center",
   gap: 6,
-  minWidth: 0,
+  minWidth: "var(--target, 28px)",
   maxWidth: 170,
   height: "var(--target, 28px)",
   padding: "0 6px",
@@ -107,13 +108,6 @@ const triggerStyle: React.CSSProperties = {
   color: "var(--pg-muted-fg)",
   fontSize: "var(--dock-text-2)",
   cursor: "pointer",
-  flexShrink: 0,
-};
-const dotTriggerStyle: React.CSSProperties = {
-  ...triggerStyle,
-  justifyContent: "center",
-  width: "var(--target, 28px)",
-  padding: 0,
 };
 const dotStyle: React.CSSProperties = {
   width: 7,

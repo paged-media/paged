@@ -69,9 +69,13 @@ import { openWorkspaceDialog } from "./workspace-dialog-store";
 export function DirectHeader({
   onFile,
   headerExtras,
+  beside = false,
 }: {
   onFile: (file: File) => void;
   headerExtras?: ReactNode;
+  /** The host's actions share its row (DirectBody): the row has the frame,
+   *  and the header the room they leave. */
+  beside?: boolean;
 }) {
   const chrome = useChromeRegions();
   const headerRegion = chrome.region("header");
@@ -84,7 +88,10 @@ export function DirectHeader({
     <header
       data-dl-region="header"
       data-header-compact={compact ? "" : undefined}
-      style={compact ? compactHeaderStyle : headerStyle}
+      style={{
+        ...(compact ? compactHeaderStyle : headerStyle),
+        ...(beside ? besideStyle : null),
+      }}
     >
       <div style={left}>
         <Brand />
@@ -322,6 +329,12 @@ const compactHeaderStyle: CSSProperties = {
   minHeight: 52,
   gap: 8,
   padding: "4px 8px",
+};
+
+const besideStyle: CSSProperties = {
+  flex: "1000 1 auto",
+  minWidth: 0,
+  borderBottom: "none",
 };
 
 const leftStyle: CSSProperties = {
