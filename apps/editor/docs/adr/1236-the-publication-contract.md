@@ -118,3 +118,6 @@ sign-off writes the label back with sorted keys. A contract written without `rev
 group confirmed. Code: `apps/canvas/src/contract/{model,actions,assess}.ts`,
 `apps/canvas/src/panels/output/contract/`; test:
 `apps/canvas/test/panels/contract-rules.dom.test.tsx` (DL-21.10).
+
+**Amendment, 2026-12-30.** The readiness shows its word at every width, as the save status does;
+the dot stands alone only beside the tabs of several documents, below 1100 px.

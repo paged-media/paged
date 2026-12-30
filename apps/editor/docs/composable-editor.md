@@ -332,7 +332,8 @@ The editor already enumerates every surface it offers, for conformance
 `menu:<path>`, `keybinding:<id>`, `setting:<id>`, `importer:<id>`, `exporter:<id>`. Those
 are the feature ids. No second vocabulary is invented. A few chrome features that are not
 registry entries get ids of the same shape: `chrome:rulers`, `chrome:guides`,
-`chrome:thumbnails`, `chrome:context-menu`, `chrome:drag-and-drop`, `chrome:keyboard`.
+`chrome:thumbnails`, `chrome:context-menu`, `chrome:drag-and-drop`, `chrome:keyboard`,
+`chrome:all-tools` (the rail's All tools) and `chrome:settings` (the rail's settings button).
 
 ```ts
 editor.features.disable("command:paged.object.delete");
