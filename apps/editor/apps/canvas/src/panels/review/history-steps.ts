@@ -101,6 +101,20 @@ const STEPS = defineMessages("app.historySteps", {
   resizeArtboard: "Resize artboard",
   makeAlternates: "Make alternates",
   repairConstraint: "Repair constraint",
+  insertSlide: "Insert slide",
+  deleteSlides: "Delete slides",
+  slideLayout: "Change layout",
+  resetSlides: "Reset slides",
+  slideSection: "Change section",
+  insertPlaceholder: "Insert placeholder",
+  deletePlaceholder: "Delete placeholder",
+  formatPlaceholder: "Format placeholder",
+  applyTheme: "Apply theme",
+  smartArtText: "Edit SmartArt text",
+  insertBreak: "Insert break",
+  pageSetup: "Page setup",
+  headersFooters: "Change headers and footers",
+  insertMedia: "Insert media",
 });
 
 const BY_KEY: Readonly<Record<string, string>> = {
@@ -172,6 +186,21 @@ const BY_KEY: Readonly<Record<string, string>> = {
   setTemplateField: STEP.templateField,
   makeAlternates: STEPS.makeAlternates,
   repairConstraint: STEPS.repairConstraint,
+  insertSlide: STEPS.insertSlide,
+  deleteSlides: STEPS.deleteSlides,
+  setSlideLayout: STEPS.slideLayout,
+  resetSlides: STEPS.resetSlides,
+  setSlideSection: STEPS.slideSection,
+  insertPlaceholder: STEPS.insertPlaceholder,
+  deletePlaceholder: STEPS.deletePlaceholder,
+  setPlaceholderStyle: STEPS.formatPlaceholder,
+  applySlideTheme: STEPS.applyTheme,
+  setSmartArtText: STEPS.smartArtText,
+  insertBreak: STEPS.insertBreak,
+  setPageSetup: STEPS.pageSetup,
+  setSectionHeaders: STEPS.headersFooters,
+  insertMedia: STEPS.insertMedia,
+  replaceItem: STEPS.replace,
 };
 
 // A property write's key is `set:<path>`; the panel translates it by the

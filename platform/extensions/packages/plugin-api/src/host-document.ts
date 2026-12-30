@@ -89,8 +89,9 @@ export interface DocumentSurface
   /**
    * Protocol 66 — the same write door as {@link mutate}, with image bytes
    * that cross as a `Uint8Array` instead of a JSON `number[]`. `bytes` goes
-   * to the FIRST `replaceImageBytes` in `mutation` whose `bytes` is `[]`
-   * (depth-first through a `batch`), so a baked image and the
+   * to the FIRST slot in `mutation` that is `[]` (depth-first through a
+   * `batch`): the `bytes` of a `replaceImageBytes` or a `relinkImage`, the
+   * `poster` of an `insertMedia`. So a baked image and the
    * `setPluginMetadata` that describes it commit as one undoable step:
    *
    * ```ts

@@ -28,21 +28,17 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import type { BundleHost, ExporterContribution } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  ExporterContribution,
+} from "@paged-media/plugin-api";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
 import { activate } from "../../src/activate";
 import { slideEngine } from "../../src/engine";
-import {
-  deleteLayoutMutation,
-  insertPlaceholderMutation,
-  placeholderStyleMutation,
-  preserveMutation,
-  readMasters,
-  renameMutation,
-  slidePlaceholders,
-} from "../../src/masters-model";
-import { changeLayout, resetSlide } from "../../src/masters-commands";
+import type { Master } from "../../src/masters-model";
+import { DeckModel } from "../../src/model";
 import { slideAddress } from "../../src/object-model";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
@@ -95,6 +91,20 @@ const pageIds = async (host: BundleHost) =>
     (p) => p.selfId,
   );
 
+const modelOf = (host: BundleHost) =>
+  new DeckModel(host, { engine: slideEngine, activePage: () => null });
+
+const readMasters = async (host: BundleHost) =>
+  (await modelOf(host).run<{ masters: Master[] }>("masters")).masters;
+
+/** A slide's title frame. */
+async function titleOf(host: BundleHost, page: string): Promise<ElementId> {
+  const [title] = await host.objects.query(
+    `${slideAddress(page)} > plugin:media.paged.slide/placeholder[type=title]`,
+  );
+  return { kind: "textFrame", id: title!.split("/").at(-1)! };
+}
+
 describe("slide masters and layouts", () => {
   it("imports each slide master and every layout based on it", async () => {
     const { host, report } = await open(
@@ -106,10 +116,6 @@ describe("slide masters and layouts", () => {
     const layouts = masters.filter((m) => m.kind === "layout");
     expect(tops.length).toBeGreaterThan(0);
     expect(layouts.length).toBeGreaterThan(1);
-    for (const l of layouts) {
-      expect(tops.some((t) => t.masterId === l.basedOn)).toBe(true);
-      expect(l.part).toMatch(/slideLayouts\/slideLayout\d+\.xml$/);
-    }
     // Layouts no slide uses are there too.
     expect(layouts.some((l) => l.slides === 0)).toBe(true);
     expect(layouts.reduce((n, l) => n + l.slides, 0)).toBe(
@@ -130,31 +136,31 @@ describe("slide masters and layouts", () => {
     const { host } = await open(fixture("placeholders"), "placeholders");
     let masters = await readMasters(host);
     const unused = masters.find((m) => m.kind === "layout" && m.slides === 0)!;
-    await mutate(host, renameMutation(unused.masterId, "My layout"));
-    await mutate(host, preserveMutation(unused, true));
+    const model = modelOf(host);
+    const layout = unused.id;
+    await model.run("renameLayout", { layout, name: "My layout" });
+    await model.run("setPreserve", { layout, preserve: true });
     masters = await readMasters(host);
-    let l = masters.find((m) => m.masterId === unused.masterId)!;
+    let l = masters.find((m) => m.id === unused.id)!;
     expect(l.name).toBe("My layout");
     expect(l.preserve).toBe(true);
 
     const before = l.placeholders.length;
-    await mutate(host, insertPlaceholderMutation(l, "pic"));
-    l = (await readMasters(host)).find((m) => m.masterId === l.masterId)!;
+    await model.run("insertPlaceholder", { layout, type: "pic" });
+    l = (await readMasters(host)).find((m) => m.id === l.id)!;
     expect(l.placeholders.length).toBe(before + 1);
     expect(l.placeholders.some((p) => p.type === "pic")).toBe(true);
 
     const used = masters.find((m) => m.kind === "layout" && m.slides > 0)!;
-    expect(typeof deleteLayoutMutation(used, masters)).toBe("string");
-    const del = deleteLayoutMutation(l, masters);
-    expect(typeof del).not.toBe("string");
-    await mutate(host, del);
-    expect(
-      (await readMasters(host)).some((m) => m.masterId === l.masterId),
-    ).toBe(false);
+    expect(used.needed).toMatch(/is used by \d+ slides?$/);
+    await expect(
+      model.run("deleteLayout", { layout: used.id }),
+    ).rejects.toThrow(used.needed!);
+    expect(l.needed).toBeNull();
+    await model.run("deleteLayout", { layout });
+    expect((await readMasters(host)).some((m) => m.id === l.id)).toBe(false);
     await host.document.undo();
-    expect(
-      (await readMasters(host)).some((m) => m.masterId === l.masterId),
-    ).toBe(true);
+    expect((await readMasters(host)).some((m) => m.id === l.id)).toBe(true);
   }, 120_000);
 
   it("a layout's title style reaches the slides that keep it", async () => {
@@ -166,22 +172,19 @@ describe("slide masters and layouts", () => {
         m.slides > 0 &&
         m.placeholders.some((p) => p.type === "title"),
     )!;
-    const ph = layout.placeholders.find((p) => p.type === "title")!;
-    const op = await placeholderStyleMutation(host, layout, ph, { size: 61 });
-    expect(op).not.toBeNull();
-    await mutate(host, op);
+    await modelOf(host).run("setPlaceholderStyle", {
+      layout: layout.id,
+      type: "title",
+      size: 61,
+    });
     // A slide of the layout: its title is 61 pt now.
     const pages = await host.document.collection<{
       selfId: string;
       appliedMaster?: string | null;
     }>("pages");
-    const slide = pages.find((p) => p.appliedMaster === layout.masterId)!;
-    const title = (await slidePlaceholders(host, slide.selfId)).find(
-      (p) => p.type === "title",
-    );
-    expect(title, "the slide has a title placeholder").toBeDefined();
-    const frame = title!.elements.find((e) => e.kind === "textFrame")!;
-    const [g] = (await host.document.elementGeometry([frame] as never)) as {
+    const slide = pages.find((p) => p.appliedMaster === layout.id)!;
+    const frame = await titleOf(host, slide.selfId);
+    const [g] = (await host.document.elementGeometry([frame])) as {
       storyId?: string;
     }[];
     const content = await host.document.storyContent(g!.storyId!);
@@ -209,7 +212,11 @@ describe("slide masters and layouts", () => {
         m.placeholders.some((p) => p.type === "title") &&
         m.slides === 0,
     )!;
-    expect(await changeLayout(host, first!, target.masterId)).toBe(true);
+    const model = modelOf(host);
+    const slide = first!;
+    expect(
+      await model.run("changeLayout", { slide, layout: target.id }),
+    ).toEqual({ applied: true });
     const page = (
       await host.document.collection<{
         selfId: string;
@@ -217,18 +224,37 @@ describe("slide masters and layouts", () => {
         overrideList?: string[];
       }>("pages")
     ).find((p) => p.selfId === first)!;
-    expect(page.appliedMaster).toBe(target.masterId);
+    expect(page.appliedMaster).toBe(target.id);
     expect(page.overrideList!.length).toBeGreaterThan(0);
-    await resetSlide(host, first!);
-    await host.document.undo();
-    await host.document.undo();
+    // A title moved off its place goes back to the layout's, in one step.
+    const title = await titleOf(host, slide);
+    const boundsOf = async () => {
+      const [g] = await host.document.elementGeometry([title]);
+      return [...(g!.itemTransform ?? []), ...g!.bounds].map(Math.round);
+    };
+    const placed = await boundsOf();
+    const [frame] = await host.document.elementGeometry([title]);
+    const transform = [...(frame!.itemTransform ?? [1, 0, 0, 1, 0, 0])];
+    transform[4]! += 40;
+    await mutate(host, {
+      op: "moveFrame",
+      args: { frameId: title.id, transform },
+    });
+    expect(await boundsOf()).not.toEqual(placed);
+    expect(await model.run("resetSlide", { slide })).toEqual({ applied: true });
+    expect(await boundsOf()).toEqual(placed);
+    // In place already: nothing to do, no step.
+    expect(await model.run("resetSlide", { slide })).toEqual({
+      applied: false,
+    });
+    for (let step = 0; step < 3; step++) await host.document.undo();
     const back = (
       await host.document.collection<{
         selfId: string;
         appliedMaster?: string | null;
       }>("pages")
     ).find((p) => p.selfId === first)!;
-    expect(back.appliedMaster).not.toBe(target.masterId);
+    expect(back.appliedMaster).not.toBe(target.id);
   }, 120_000);
 
   it("writes a renamed layout and a placeholder's text style back", async () => {
@@ -244,12 +270,16 @@ describe("slide masters and layouts", () => {
         m.slides > 0 &&
         m.placeholders.some((p) => p.type === "title"),
     )!;
-    await mutate(host, renameMutation(layout.masterId, "Renamed layout"));
-    const ph = layout.placeholders.find((p) => p.type === "title")!;
-    await mutate(
-      host,
-      await placeholderStyleMutation(host, layout, ph, { size: 61 }),
-    );
+    const model = modelOf(host);
+    await model.run("renameLayout", {
+      layout: layout.id,
+      name: "Renamed layout",
+    });
+    await model.run("setPlaceholderStyle", {
+      layout: layout.id,
+      type: "title",
+      size: 61,
+    });
     const out = await exporter.export();
     expect(out).not.toBeNull();
     // The deck PowerPoint's open check reads (slide ADR 705), when asked.

@@ -17,13 +17,13 @@
  */
 
 // Count budget for the object model (ADR 323): a 10-op batch of run writes
-// on one Word document is ONE engine commit (one undo step), ONE save-back
-// (two engine boots: patch, then lower the result) and a constant number of
-// host reads — one tree read, one story read, two part reads — never one per
-// op. Measured 2026-10-06; a pin is lowered by the commit that earns it,
-// never raised.
+// on one Word document is ONE engine commit (one undo step) of ONE question
+// to the model, and a constant number of host calls (the tree, the story and
+// the Word file read, the new file written), never one per op. Measured
+// 2026-10-06, the parts 2026-12-30; a pin is lowered by the commit that earns
+// it, never raised.
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import type { BundleHost, MutationInput } from "@paged-media/plugin-api";
 import {
@@ -32,12 +32,9 @@ import {
   type HeadlessHost,
 } from "@paged-media/plugin-sdk";
 
-import { DocEngine } from "../../src/engine";
-import {
-  createDocObjectModel,
-  docAddress,
-  PLUGIN_ID,
-} from "../../src/object-model";
+import { modelCall } from "../../src/engine";
+import { PLUGIN_ID, WordModel } from "../../src/model";
+import { createDocObjectModel, docAddress } from "../../src/object-model";
 import { docxPresent, openDoc, requireDocx, storyTexts } from "./harness";
 
 requireDocx("doc object model count budget");
@@ -90,7 +87,7 @@ describe.skipIf(!docxPresent)(
     });
     afterAll(() => h?.dispose());
 
-    it("10 run writes: 1 commit, 2 engine boots, 1 tree + 1 story + 2 part reads", async () => {
+    it("10 run writes: 1 commit, 1 tree + 1 story + 1 part read", async () => {
       const core = h.objects.core!;
       const commits: MutationInput[][] = [];
       const countedCore: CoreObjects = new Proxy(core, {
@@ -112,16 +109,17 @@ describe.skipIf(!docxPresent)(
       const registry = createObjectRegistry({ core: countedCore });
       registry.register({
         plugin: PLUGIN_ID,
-        model: createDocObjectModel(host, {
-          place: async () => null,
+        model: createDocObjectModel({
+          host,
+          model: new WordModel(host),
+          place: () => Promise.reject(new Error("not placed here")),
           exportWord: () => Promise.reject(new Error("not exported here")),
+          saveAsDocx: () => Promise.reject(new Error("not exported here")),
         }),
         parts: bundleHost.parts,
       });
-      // Warm the lowering memo (a read) so the budget counts the write alone.
-      await registry.get(docAddress("run", "docx_f0/b0/r0"), "text");
-      for (const k of Object.keys(calls)) delete calls[k];
-      const boots = vi.spyOn(DocEngine, "boot");
+      // The module's engine is there: the budget counts the write alone.
+      (await modelCall()).free();
 
       const ops = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => ({
         op: "set" as const,
@@ -143,23 +141,14 @@ describe.skipIf(!docxPresent)(
       ]);
 
       if (process.env.PERF_SHOW)
-        console.log(
-          "PERF objects.batch(10)",
-          JSON.stringify(calls),
-          boots.mock.calls.length,
-        );
+        console.log("PERF objects.batch(10)", JSON.stringify(calls));
       expect(commits).toHaveLength(1);
-      expect(boots).toHaveBeenCalledTimes(2);
       expect(calls).toEqual({
         "document.tree": 1,
         "document.storyContent": 1,
-        // The .docx, twice: once to check that the remembered lowering is
-        // this document's (an import's label names `<story>/source.docx`,
-        // which two documents can share), once to write. After its first
-        // write the part is named by its hash and the check needs no read.
-        "parts.read": 2,
+        "parts.read": 1,
+        "parts.write": 1,
       });
-      boots.mockRestore();
     });
   },
 );

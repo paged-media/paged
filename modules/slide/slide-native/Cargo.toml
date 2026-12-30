@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 bytes = { workspace = true }
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 paged-geom = { path = "../../../engine/core/crates/paged-geom" }
 pptx-core.workspace = true
 slide-resolve.workspace = true

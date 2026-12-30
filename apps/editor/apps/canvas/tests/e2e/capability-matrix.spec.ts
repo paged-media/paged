@@ -597,6 +597,34 @@ async function newFrames(
   );
 }
 
+/** The engine's snippet of page items: what Copy puts on the clipboard. */
+async function snippetOf(
+  page: Page,
+  items: Array<{ kind: string; id: string }>,
+): Promise<string | null> {
+  return page.evaluate(async (elementIds) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            send: (m: unknown) => Promise<{
+              kind: string;
+              payload?: { snippet?: string | null };
+            }>;
+          };
+        };
+      }
+    ).__canvas;
+    const reply = await c.client.send({
+      kind: "exportElements",
+      payload: { elementIds },
+    });
+    return reply.kind === "elementsExported"
+      ? (reply.payload?.snippet ?? null)
+      : null;
+  }, items);
+}
+
 /** Mint a FRAMELESS story: insertTextFrame mints a story alongside the
  *  frame (v-K1 fix), and deleting the frame leaves the story behind.
  *  attachTextToPath probes this shape (a framed story moves onto the
@@ -2481,27 +2509,7 @@ const GEOMETRY_PROBES: Probe[] = [
       const pageId = fx.pages[0].pageId;
       const made = await newFrames(page, pageId, [[10, 10, 60, 60]]);
       if (!made) return null;
-      const snippet = await page.evaluate(async (elementIds) => {
-        const c = (
-          globalThis as unknown as {
-            __canvas: {
-              client: {
-                send: (m: unknown) => Promise<{
-                  kind: string;
-                  payload?: { snippet?: string | null };
-                }>;
-              };
-            };
-          }
-        ).__canvas;
-        const reply = await c.client.send({
-          kind: "exportElements",
-          payload: { elementIds },
-        });
-        return reply.kind === "elementsExported"
-          ? (reply.payload?.snippet ?? null)
-          : null;
-      }, made);
+      const snippet = await snippetOf(page, made);
       return snippet
         ? {
             op: "pasteElements",
@@ -4450,7 +4458,7 @@ const ITEM_LINK_PROBES: Probe[] = [
 function firstPageMasterRect(
   path: string,
   pageId: string,
-): { pageId: string; rect: string } | null {
+): { pageId: string; rect: string; master: string; masterPage: string } | null {
   const src = readFileSync(path);
   const names = zipEntries(src).map((e) => e.name);
   let master: string | null = null;
@@ -4463,8 +4471,10 @@ function firstPageMasterRect(
   }
   if (!master) return null;
   const xml = readZipText(src, `MasterSpreads/MasterSpread_${master}.xml`);
-  const rect = xml ? /<Rectangle [^>]*Self="([^"]+)"/.exec(xml) : null;
-  return rect ? { pageId, rect: rect[1]! } : null;
+  const id = (tag: string) =>
+    new RegExp(`<${tag} [^>]*Self="([^"]+)"`).exec(xml ?? "")?.[1];
+  const [rect, masterPage] = [id("Rectangle"), id("Page")];
+  return rect && masterPage ? { pageId, rect, master, masterPage } : null;
 }
 
 const MASTER_PROBES: Probe[] = [
@@ -4497,6 +4507,226 @@ const MASTER_PROBES: Probe[] = [
           }
         : null;
     },
+  },
+];
+
+// ── a slide deck (engine ADR 1580) ────────────────────────────────
+// The `masters` fixture as a deck: its first page is a slide on the master it
+// applies, a layout with a title. Three steps.
+
+/** Apply `m` and answer the element it made. */
+async function make(
+  page: Page,
+  m: unknown,
+): Promise<{ kind: string; id: string } | null> {
+  return page.evaluate(async (mm) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            mutate: (x: unknown) => Promise<{
+              payload?: { createdId?: { kind: string; id: string } | null };
+            }>;
+          };
+        };
+      }
+    ).__canvas;
+    return (await c.client.mutate(mm)).payload?.createdId ?? null;
+  }, m);
+}
+
+const slideLabel = (data: object) => ({
+  key: "x-paged:media.paged.slide",
+  value: JSON.stringify({ v: 1, data }),
+});
+
+const onDeck = (
+  op: string,
+  args: (deck: {
+    slide: string;
+    layout: string;
+    title: { kind: string; id: string };
+  }) => unknown,
+  undo = 1,
+): Probe => ({
+  op,
+  build: async ({ page, fx }) => {
+    const at = firstPageMasterRect(fixturePath("masters"), fx.pages[0].pageId);
+    if (!at) return null;
+    for (const [on, data] of [
+      [at.masterPage, { master: { kind: "layout" } }],
+      [at.pageId, { layout: at.master }],
+    ] as const) {
+      const labelled = await tryMutate(page, {
+        op: "setPageMetadata",
+        args: { page: on, ...slideLabel(data) },
+      });
+      if (!labelled.ok) return null;
+    }
+    const title = await make(page, {
+      op: "insertPlaceholder",
+      args: { layout: at.master, role: "title" },
+    });
+    const deck = { slide: at.pageId, layout: at.master };
+    return title ? { op, args: args({ ...deck, title }) } : null;
+  },
+  setupUndo: 3,
+  undo,
+});
+
+const THEME_SLOTS = [
+  "dk1",
+  "lt1",
+  "dk2",
+  "lt2",
+  ...[1, 2, 3, 4, 5, 6].map((n) => `accent${n}`),
+  "hlink",
+  "folHlink",
+];
+
+const DECK_PROBES: Probe[] = [
+  onDeck("insertSlide", ({ slide, layout }) => ({
+    afterPageId: slide,
+    layout,
+  })),
+  onDeck("deleteSlides", ({ slide }) => ({ slides: [slide] })),
+  onDeck("setSlideLayout", ({ slide, layout }) => ({
+    slides: [slide],
+    layout,
+  })),
+  // The slide has no shape of its own to put back: no step.
+  onDeck("resetSlides", ({ slide }) => ({ slides: [slide] }), 0),
+  onDeck("setSlideSection", ({ slide }) => ({ slide, name: "Part" })),
+  onDeck("insertPlaceholder", ({ layout }) => ({ layout, role: "body" })),
+  onDeck("deletePlaceholder", ({ title }) => ({ item: title })),
+  onDeck("setPlaceholderStyle", ({ title }) => ({
+    item: title,
+    writes: [
+      { path: "characterFontSize", value: { type: "length", value: 31 } },
+    ],
+  })),
+  onDeck("applySlideTheme", () => ({
+    theme: {
+      name: "Probe",
+      colors: THEME_SLOTS.map((slot) => [slot, "00CC33"]),
+      major: "Georgia",
+      minor: "Verdana",
+    },
+  })),
+];
+
+/** A document's structure (engine ADR 1581), and a diagram's text. */
+const STRUCTURE_PROBES: Probe[] = [
+  {
+    op: "setSmartArtText",
+    build: async ({ page, fx }) => {
+      const frame = await make(page, {
+        op: "batch",
+        args: {
+          ops: [
+            {
+              op: "insertTextFrame",
+              args: { pageId: fx.pages[0].pageId, bounds: [40, 40, 200, 300] },
+            },
+            { op: "bindCreated", args: { handle: "shape" } },
+            {
+              op: "insertText",
+              args: { storyId: "$h:shape", offset: 0, text: "One" },
+            },
+            {
+              op: "setPluginMetadata",
+              args: {
+                elementId: { kind: "textFrame", id: "$h:shape" },
+                ...slideLabel({
+                  frame: "diagram",
+                  smartart: { points: [{ id: "a", depth: 0, text: "One" }] },
+                  dgm: { shape: "s", points: [["a", 1]] },
+                }),
+              },
+            },
+          ],
+        },
+      });
+      return frame
+        ? {
+            op: "setSmartArtText",
+            args: { item: frame, point: "a", text: "Two" },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "insertBreak",
+    build: async ({ fx }) =>
+      fx.firstStory
+        ? {
+            op: "insertBreak",
+            args: { storyId: fx.firstStory.selfId, offset: 1, kind: "page" },
+          }
+        : null,
+  },
+  {
+    op: "setPageSetup",
+    build: async ({ fx }) => ({
+      op: "setPageSetup",
+      args: {
+        page: fx.pages[0].pageId,
+        size: [500, 600],
+        margins: [30, 30, 30, 30],
+      },
+    }),
+  },
+  {
+    op: "setSectionHeaders",
+    build: async ({ page, fx }) => {
+      if (!fx.firstStory) return null;
+      const storyId = fx.firstStory.selfId;
+      for (const step of [
+        {
+          op: "createMaster",
+          args: { master: "uHead", name: "H", widthPt: 612, heightPt: 792 },
+        },
+        {
+          op: "setFlowGrowRule",
+          args: { storyId, grow: true, master: "uHead" },
+        },
+      ])
+        if (!(await tryMutate(page, step)).ok) return null;
+      return {
+        op: "setSectionHeaders",
+        args: { storyId, differentFirstPage: true },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "insertMedia",
+    build: async ({ fx }) => ({
+      op: "insertMedia",
+      args: {
+        pageId: fx.pages[0].pageId,
+        media: {
+          kind: "movie",
+          source: { type: "link", uri: "https://example.org/a.mp4" },
+        },
+      },
+    }),
+  },
+  {
+    op: "replaceItem",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const made = await newFrames(page, pageId, [
+        [10, 10, 60, 60],
+        [80, 10, 120, 60],
+      ]);
+      const snippet = made && (await snippetOf(page, made.slice(0, 1)));
+      return snippet
+        ? { op: "replaceItem", args: { item: made![1], snippet } }
+        : null;
+    },
+    setupUndo: 2,
   },
 ];
 
@@ -4563,6 +4793,7 @@ test("AC-E2E-CAPS — every wire op's engine support matches the table", async (
   const textFx = await loadFixture(page, "text");
   await runProbes(page, TEXT_PROBES, textFx, results);
   await runProbes(page, COMPOSITE_TEXT_PROBES, textFx, results);
+  await runProbes(page, STRUCTURE_PROBES, textFx, results);
 
   const geoFx = await loadFixture(page, "geometry");
   await runProbes(page, GEOMETRY_PROBES, geoFx, results);
@@ -4602,6 +4833,7 @@ test("AC-E2E-CAPS — every wire op's engine support matches the table", async (
 
   const mastersFx = await loadFixture(page, "masters");
   await runProbes(page, MASTER_PROBES, mastersFx, results);
+  await runProbes(page, DECK_PROBES, mastersFx, results);
 
   // ── report ────────────────────────────────────────────────────
   const table = results

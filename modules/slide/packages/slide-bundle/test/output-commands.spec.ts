@@ -16,10 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide ADR 720: the typed commands of File ▸ Export, custom shows and
-// sections hand their arguments to the output service and answer its
-// results in their schemas' shape; the palette commands and menu entries
-// register on a host with the command door.
+// Slide ADR 720: the typed commands of File ▸ Export hand their arguments
+// to the output service and answer its results in their schemas' shape;
+// those of custom shows and sections ask the deck's model; the palette
+// commands and menu entries register on a host with the command door.
 
 import { readFileSync } from "node:fs";
 
@@ -37,6 +37,7 @@ import {
   outputTypedCommands,
 } from "../src/output/commands";
 import type { Output } from "../src/output/output";
+import { fakeDeck } from "./deck";
 
 const MANIFEST = JSON.parse(
   readFileSync(new URL("../manifest.json", import.meta.url), "utf8"),
@@ -83,15 +84,7 @@ function fakeOutput() {
       durationMs: 3000,
       gpu: false,
     }),
-    customShows: rec("customShows", [{ id: 0, name: "A", slides: [2, 1] }]),
-    setCustomShow: rec("setCustomShow", 4),
-    deleteCustomShow: rec("deleteCustomShow", undefined),
     playCustomShow: rec("playCustomShow", true),
-    sections: rec("sections", [{ id: "{S}", name: "S", slides: [1] }]),
-    addSection: rec("addSection", "{N}"),
-    renameSection: rec("renameSection", undefined),
-    moveSection: rec("moveSection", undefined),
-    deleteSection: rec("deleteSection", undefined),
     save: rec("save", true),
   };
   return { output: o as unknown as Output, calls };
@@ -101,6 +94,7 @@ describe("[plugin-slide.output] typed commands", () => {
   it("are all declared in the manifest, with the palette's twins", () => {
     const { output } = fakeOutput();
     const ids = outputTypedCommands(
+      fakeDeck().model,
       () => output,
       () => null,
     ).map((c) => c.id);
@@ -122,6 +116,7 @@ describe("[plugin-slide.output] typed commands", () => {
       "command:media.paged.slide.exportOutline",
       "command:media.paged.slide.exportVideo",
       "command:media.paged.slide.setCustomShow",
+      "command:media.paged.slide.renameCustomShow",
       "command:media.paged.slide.deleteCustomShow",
       "command:media.paged.slide.playCustomShow",
       "command:media.paged.slide.sections",
@@ -130,10 +125,27 @@ describe("[plugin-slide.output] typed commands", () => {
       "command:media.paged.slide.deleteSection",
     );
     const { output, calls } = fakeOutput();
+    const deck = fakeDeck({
+      label: {
+        deck: { name: "D" },
+        customShows: [
+          { id: 0, name: "A", pages: ["p2", "gone", "p1"] },
+          { id: "bad", name: "B", pages: [] },
+        ],
+      },
+      slides: {
+        p1: { section: { id: "{A}", name: "Intro" } },
+        p2: {},
+        p3: { section: { id: "{B}", name: "Body" } },
+        p4: {},
+      },
+      activePage: "p2",
+    });
     let opened = 0;
     let panels = 0;
     const cmds = new Map(
       outputTypedCommands(
+        deck.model,
         () => output,
         () => ({
           openExport: () => {
@@ -158,9 +170,6 @@ describe("[plugin-slide.output] typed commands", () => {
       shows: [{ id: 0, name: "A", slides: [2, 1] }],
     });
     expect(panels).toBe(1);
-    expect(await run(OUTPUT_CMD.addSection, { name: "N", slide: 2 })).toEqual({
-      id: "{N}",
-    });
     expect(
       await run(OUTPUT_TYPED.exportPdf, { layout: "handouts", perPage: 3 }),
     ).toEqual({
@@ -178,36 +187,87 @@ describe("[plugin-slide.output] typed commands", () => {
     const v = await run(OUTPUT_TYPED.exportVideo, { height: 720, fps: 24 });
     expect(v.codec).toBe("avc1.64001f");
     expect(v.durationMs).toBe(3000);
-    expect(
-      await run(OUTPUT_TYPED.setCustomShow, { name: "B", slides: [3] }),
-    ).toEqual({ id: 4 });
-    expect(await run(OUTPUT_TYPED.deleteCustomShow, { name: "B" })).toEqual({});
     expect(await run(OUTPUT_TYPED.playCustomShow, { name: "A" })).toEqual({
       presented: true,
     });
+    expect(calls).toContainEqual(["pdf", [{ layout: "handouts", perPage: 3 }]]);
+
+    // The shows are on the deck's label, whose other keys stay.
+    const shows = () => {
+      expect(deck.sent.at(-1)!.op).toBe("setDocumentMetadata");
+      const { data } = JSON.parse(deck.sent.at(-1)!.args.value);
+      expect(data.deck).toEqual({ name: "D" });
+      return data.customShows;
+    };
+    expect(
+      await run(OUTPUT_TYPED.setCustomShow, { name: "B", slides: [3, 3] }),
+    ).toEqual({ id: 1 });
+    expect(shows()[1]).toEqual({ id: 1, name: "B", pages: ["p3", "p3"] });
+    expect(
+      await run(OUTPUT_TYPED.setCustomShow, { name: "A", slides: [4] }),
+    ).toEqual({ id: 0 });
+    expect(shows()[0]).toEqual({ id: 0, name: "A", pages: ["p4"] });
+    await run(OUTPUT_TYPED.renameCustomShow, { name: "A", to: "Short" });
+    expect(shows()[0]).toEqual({ id: 0, name: "Short", pages: ["p4"] });
+    await expect(
+      run(OUTPUT_TYPED.renameCustomShow, { name: "Short", to: "B" }),
+    ).rejects.toThrow(/already has a custom show "B"/);
+    for (const name of ["Short", "B"])
+      expect(await run(OUTPUT_TYPED.deleteCustomShow, { name })).toEqual({});
+    expect(shows()).toBeUndefined();
+
+    // The sections.
     expect(await run(OUTPUT_TYPED.sections)).toEqual({
-      sections: [{ id: "{S}", name: "S", slides: [1] }],
+      sections: [
+        { id: "{A}", name: "Intro", slides: [1, 2] },
+        { id: "{B}", name: "Body", slides: [3, 4] },
+      ],
     });
+    const section = (id: string, args: object) =>
+      run(id, args).then(() => deck.ops().at(-1));
     expect(
-      await run(OUTPUT_TYPED.renameSection, { name: "S", to: "T" }),
-    ).toEqual({});
+      await section(OUTPUT_TYPED.renameSection, { name: "Body", to: "Main" }),
+    ).toEqual({ op: "setSlideSection", args: { slide: "p3", name: "Main" } });
+    expect(await section(OUTPUT_TYPED.deleteSection, { name: "Body" })).toEqual(
+      { op: "setSlideSection", args: { slide: "p3", name: null } },
+    );
     expect(
-      await run(OUTPUT_TYPED.moveSection, { name: "T", by: "up" }),
-    ).toEqual({});
-    expect(
-      await run(OUTPUT_TYPED.deleteSection, { name: "T", withSlides: true }),
-    ).toEqual({});
-    expect(calls.map(([n, a]) => [n, a])).toContainEqual([
-      "pdf",
-      [{ layout: "handouts", perPage: 3 }],
+      await section(OUTPUT_TYPED.deleteSection, {
+        name: "Body",
+        withSlides: true,
+      }),
+    ).toEqual({ op: "deleteSlides", args: { slides: ["p3", "p4"] } });
+    await section(OUTPUT_TYPED.moveSection, { name: "Body", by: "up" });
+    expect(deck.ops().map((o) => [o.args.page, o.args.after])).toEqual([
+      ["p3", null],
+      ["p4", "p3"],
     ]);
-    expect(calls).toContainEqual(["addSection", ["N", 2]]);
-    expect(calls).toContainEqual(["deleteSection", ["T", true]]);
-    expect(calls).toContainEqual(["setCustomShow", ["B", [3]]]);
+    await expect(
+      run(OUTPUT_TYPED.moveSection, { name: "Intro", by: "up" }),
+    ).rejects.toThrow("failed: the section cannot move up");
+
+    // Without a slide the section starts at the one on screen; the fake
+    // engine changes nothing, so there is none to name then.
+    await expect(run(OUTPUT_CMD.addSection, { name: "N" })).rejects.toThrow(
+      /could not be added/,
+    );
+    expect(deck.ops().at(-1)).toEqual({
+      op: "setSlideSection",
+      args: { slide: "p2", name: "N" },
+    });
+
+    for (const [id, args] of [
+      [OUTPUT_TYPED.setCustomShow, { name: "C", slides: [9] }],
+      [OUTPUT_TYPED.renameCustomShow, { name: "Z", to: "Y" }],
+      [OUTPUT_TYPED.deleteCustomShow, { name: "Z" }],
+      [OUTPUT_TYPED.renameSection, { name: "Z", to: "Y" }],
+    ] as const)
+      await expect(run(id, args)).rejects.toThrow(/unknownAddress/);
   });
 
   it("say why when the deck's outputs are not ready", async () => {
     const [cmd] = outputTypedCommands(
+      fakeDeck().model,
       () => null,
       () => null,
     ).filter((c) => c.id === OUTPUT_TYPED.exportPdf);
@@ -252,6 +312,7 @@ describe("[plugin-slide.output] palette commands", () => {
     };
     const h = contributeOutputCommands(
       host,
+      fakeDeck().model,
       output,
       { openExport: () => (opened++, true), openCustomShows() {} },
       () => deck,

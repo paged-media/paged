@@ -438,6 +438,7 @@
   "slide.outputModel.exportOutline": "Die Gliederung exportieren",
   "slide.outputModel.exportVideo": "Ein Video erstellen (MP4)",
   "slide.outputModel.setCustomShow": "Eine zielgruppenorientierte Präsentation festlegen",
+  "slide.outputModel.renameCustomShow": "Eine zielgruppenorientierte Präsentation umbenennen",
   "slide.outputModel.deleteCustomShow": "Eine zielgruppenorientierte Präsentation löschen",
   "slide.outputModel.playCustomShow": "Eine zielgruppenorientierte Präsentation vorführen",
   "slide.outputModel.sections": "Die Abschnitte auflisten",

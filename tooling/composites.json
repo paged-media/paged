@@ -558,28 +558,6 @@
       "why": "the bindings' labels, one per element, as the session holds them"
     },
     {
-      "file": "modules/doc/packages/doc-bundle/src/files.ts",
-      "in": "pasteRtf",
-      "kind": "core",
-      "function": "paged.insertFormattedText",
-      "missing": true,
-      "why": "pastes the text the engine read from RTF at the caret: its styles, its text and its formats"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/files.ts",
-      "in": "placeFile",
-      "kind": "door",
-      "why": "hands the engine the page items it made of a Word file, one undo step with its name"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/object-model.ts",
-      "in": "typedCommands",
-      "kind": "core",
-      "function": "paged.fillMergeFields",
-      "missing": true,
-      "why": "one value per merge field name on each of its uses"
-    },
-    {
       "file": "modules/doc/packages/doc-bundle/src/story/story-model.ts",
       "in": "paragraphWrite",
       "kind": "ui",
@@ -588,48 +566,8 @@
     {
       "file": "modules/doc/packages/doc-bundle/src/template-fields.ts",
       "in": "docTemplateFields",
-      "kind": "core",
-      "function": "paged.fillMergeFields",
-      "missing": true,
-      "why": "one value per merge field name on each of its uses"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/references.ts",
-      "in": "referencesActions",
-      "kind": "core",
-      "function": "paged.setPageSetup",
-      "missing": true,
-      "why": "a section's page size, margins and columns, and its text frame with them"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/review.tsx",
-      "in": "reviewCommands",
       "kind": "ui",
-      "why": "Track Changes on, with the reviewer's name it needs"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "blankMasterLike",
-      "kind": "core",
-      "function": "paged.setSectionHeaders",
-      "missing": true,
-      "why": "a section's own first-page or even-page master, with empty header and footer frames"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "breakAtCaret",
-      "kind": "core",
-      "function": "paged.insertBreak",
-      "missing": true,
-      "why": "a new paragraph at the caret and its page, column or section break"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "toggleOddEven",
-      "kind": "core",
-      "function": "paged.setSectionHeaders",
-      "missing": true,
-      "why": "different odd and even pages: the masters and the grow rule of each section"
+      "why": "a form's value on each use of its merge field, through the form's own doors, which ask the template's policy"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",
@@ -1391,33 +1329,15 @@
     {
       "file": "modules/slide/packages/slide-bundle/src/charts-model.ts",
       "in": "redrawChart",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.redrawSlideChart",
-      "missing": true,
-      "why": "draws a chart again after its data changed, in every place it is shown"
+      "kind": "ui",
+      "why": "the chart being edited, drawn again by the module's engine, put in with paged.replaceItem in every place it is shown"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
-      "in": "CommentsStore",
-      "kind": "core",
-      "function": "paged.insertCommentThread",
-      "why": "the imported comments, and a new one, as threads on their slides"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
-      "in": "migrate",
+      "in": "lift",
       "kind": "core",
       "function": "paged.open",
       "why": "moves an older deck's comments out of the module's part when the editor opens it. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/design.ts",
-      "in": "DesignStore",
-      "kind": "core",
-      "function": "paged.applySlideTheme",
-      "missing": true,
-      "why": "the theme's colours and fonts through swatches, styles, masters and slides; paged.setTheme writes the theme only"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/format-painter.ts",
@@ -1426,74 +1346,10 @@
       "why": "the copied look on what was clicked"
     },
     {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "changeLayoutMutation",
-      "kind": "core",
-      "function": "paged.setSlideLayout",
-      "missing": true,
-      "why": "moves the slide's placeholders to the new layout's and adds the missing ones"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "deletePlaceholderMutation",
-      "kind": "core",
-      "function": "paged.deletePlaceholder",
-      "missing": true,
-      "why": "every element the placeholder is drawn as"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "insertPlaceholderMutation",
-      "kind": "core",
-      "function": "paged.insertPlaceholder",
-      "missing": true,
-      "why": "a frame, its prompt and its label on a layout"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "newSlideMutation",
-      "kind": "core",
-      "function": "paged.newSlide",
-      "missing": true,
-      "why": "a page of a layout with its placeholders ready to fill"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "placeholderStyleMutation",
-      "kind": "core",
-      "function": "paged.setPlaceholderStyle",
-      "missing": true,
-      "why": "a layout placeholder's text format, and the slides that still inherit it"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
-      "in": "resetSlideMutation",
-      "kind": "core",
-      "function": "paged.resetSlide",
-      "missing": true,
-      "why": "puts the placeholders back where the layout has them"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/media.ts",
-      "in": "insertMedia",
-      "kind": "core",
-      "function": "paged.insertMedia",
-      "missing": true,
-      "why": "a sound or video with its poster, centred at its size"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/object-model.ts",
-      "in": "contributeSlideObjectModel",
-      "kind": "core",
-      "function": "paged.duplicatePage",
-      "why": "duplicates the page and moves the copy behind its source, where the engine already puts it"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/pictures.ts",
-      "in": "insertPicture",
-      "kind": "core",
-      "function": "paged.placeFile",
-      "why": "makes the frame at the picture's size and puts the picture in it"
+      "file": "modules/slide/packages/slide-bundle/src/model.ts",
+      "in": "DeckModel",
+      "kind": "door",
+      "why": "properties of several slides, set through the deck's model (slide-model, in Rust) in one undo step"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/preset-migration.ts",
@@ -1501,42 +1357,6 @@
       "kind": "core",
       "function": "paged.open",
       "why": "lifts the shape presets of older decks out of their labels when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/sections.ts",
-      "in": "removeSectionMutation",
-      "kind": "core",
-      "function": "paged.removeSlideSection",
-      "missing": true,
-      "why": "a section with its slides; without them its slides join the section before"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/show/contribute.ts",
-      "in": "timingsMutation",
-      "kind": "ui",
-      "why": "the rehearsed time on each slide"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/slides-model.ts",
-      "in": "deleteMutation",
-      "kind": "core",
-      "function": "paged.deleteSlide",
-      "missing": true,
-      "why": "hands the section a slide starts to the next slide; paged.deletePage loses it"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/smartart.ts",
-      "in": "setPointText",
-      "kind": "core",
-      "function": "paged.setSmartArtText",
-      "missing": true,
-      "why": "one point's text in every shape that shows it, its paragraph count kept"
-    },
-    {
-      "file": "modules/slide/packages/slide-bundle/src/views/slide-sorter.tsx",
-      "in": "makeSlideSorter",
-      "kind": "ui",
-      "why": "one write per selected slide"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/views/slide-sorter.tsx",
@@ -1619,6 +1439,12 @@
       "in": "withGraphicPaint",
       "kind": "ui",
       "why": "a drawn shape takes the graphic default's paint"
+    },
+    {
+      "file": "platform/shared/helpers/src/module-model.ts",
+      "in": "ModuleModel",
+      "kind": "door",
+      "why": "applies the batch a module's Rust model planned (paged-module-model), as one undo step"
     },
     {
       "file": "platform/shared/helpers/src/sampled-style.ts",

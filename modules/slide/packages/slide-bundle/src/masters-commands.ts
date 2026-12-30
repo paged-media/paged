@@ -26,29 +26,14 @@
 import type {
   BundleHost,
   Disposable,
-  MutationInput,
   TypedCommandContribution,
-  ValueType,
 } from "@paged-media/plugin-api";
-import { hostHere } from "@paged-media/helpers";
-import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
-import {
-  changeLayoutMutation,
-  deleteLayoutMutation,
-  insertPlaceholderMutation,
-  placeholderStyleMutation,
-  preserveMutation,
-  readMasters,
-  renameMutation,
-  resetSlideMutation,
-  type MasterSpread,
-} from "./masters-model.js";
 import { MASTERS } from "./messages.js";
 import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
-import { layoutAddress } from "./object-model.js";
-import { parseState } from "./slides-model.js";
+import type { DeckModel } from "./model.js";
+import { modelled, typed } from "./typed.js";
 
 import appliedResult from "../schema/applied.result.json" with { type: "json" };
 import presentedResult from "../schema/presented.result.json" with { type: "json" };
@@ -114,107 +99,52 @@ export interface MasterDeps {
   views: boolean;
 }
 
-const typed = <A, R>(
-  id: string,
-  title: string,
-  args: unknown,
-  result: unknown,
-  handler: (a: A) => Promise<R> | R,
-): TypedCommandContribution =>
-  ({
-    id,
-    title,
-    args: args as ValueType,
-    result: result as ValueType,
-    handler: (_ctx: unknown, a: A) => handler(a ?? ({} as A)),
-  }) as TypedCommandContribution;
-
-/** A layout reference (a layout address, a `master:` address or a bare
- *  master id) as the master spread it names. */
-export async function masterOf(
-  host: BundleHost,
-  ref: string,
-): Promise<{ m: MasterSpread; all: MasterSpread[] }> {
-  const a = parseAddress(ref) as { kind: string; id?: string } | null;
-  const id =
-    a && (a.kind === "plugin" || a.kind === "master") && a.id ? a.id : ref;
-  const all = await readMasters(host);
-  const m = all.find((x) => x.masterId === id);
-  if (!m) throw new Error(`unknownAddress: no layout ${ref}`);
-  return { m, all };
-}
-
-/** A slide reference (absent: the active slide) as its page id. */
-function pageOf(deps: MasterDeps, ref: string | undefined): string {
-  if (!ref) {
-    const p = deps.activePage();
-    if (!p) throw new Error("failed: no slide is active");
-    return p;
-  }
-  const a = parseAddress(ref) as { kind: string; id?: string } | null;
-  return a && (a.kind === "plugin" || a.kind === "page") && a.id ? a.id : ref;
-}
-
-async function run(host: BundleHost, m: MutationInput): Promise<boolean> {
-  const out = await host.document.mutate(m);
-  if (!out.applied)
-    throw new Error(
-      `failed: the engine refused (${JSON.stringify(out.error)})`,
-    );
-  return true;
-}
-
-/** The slide's state and the layout it uses. */
-async function slideOf(
-  host: BundleHost,
-  pageId: string,
-): Promise<{ state: ReturnType<typeof parseState>; master: string | null }> {
-  const pages = await host.document.collection<{
-    selfId: string;
-    appliedMaster?: string | null;
-    pluginMetadata?: { key: string; value: string }[];
-  }>("pages");
-  const page = pages.find((p) => p.selfId === pageId);
-  if (!page) throw new Error(`unknownAddress: no slide ${pageId}`);
-  const state = parseState(page.pluginMetadata);
-  const master = page.appliedMaster
-    ? page.appliedMaster.slice(page.appliedMaster.lastIndexOf("/") + 1)
-    : (state.layout ?? null);
-  return { state, master };
-}
-
-/** Change Layout: `pageId` takes layout `ref`. */
-export async function changeLayout(
-  on: BundleHost,
-  pageId: string,
-  ref: string,
-): Promise<boolean> {
-  const host = hostHere(on);
-  const { m } = await masterOf(host, ref);
-  if (m.kind !== "layout")
-    throw new Error(`failed: ${m.name} is a slide master, not a layout`);
-  const { state } = await slideOf(host, pageId);
-  return run(host, await changeLayoutMutation(host, pageId, state, m));
-}
-
-/** Reset Slide: `pageId`'s placeholders go back to their layout's places. */
-export async function resetSlide(
-  on: BundleHost,
-  pageId: string,
-): Promise<boolean> {
-  const host = hostHere(on);
-  const { master } = await slideOf(host, pageId);
-  if (!master) throw new Error("failed: the slide has no layout");
-  const { m } = await masterOf(host, master);
-  const op = await resetSlideMutation(host, pageId, m);
-  return op ? run(host, op) : false;
-}
-
 /** The typed commands of masters and layouts, in the manifest's order. */
 export function masterTypedCommands(
   host: BundleHost,
   deps: MasterDeps,
+  model: DeckModel,
 ): TypedCommandContribution[] {
+  const rows: [string, string, unknown, unknown][] = [
+    [MASTER_CMD.resetSlide, t(MASTERS.resetSlide), slideRefArgs, appliedResult],
+    [MASTER_TYPED.layouts, t(MASTERS.listLayouts), emptyStruct, layoutsResult],
+    [
+      MASTER_TYPED.renameLayout,
+      t(MASTERS.renameLayout),
+      renameArgs,
+      appliedResult,
+    ],
+    [
+      MASTER_TYPED.setPreserve,
+      t(MASTERS.setPreserve),
+      preserveArgs,
+      appliedResult,
+    ],
+    [
+      MASTER_TYPED.deleteLayout,
+      t(MASTERS.deleteLayoutTyped),
+      layoutRefArgs,
+      appliedResult,
+    ],
+    [
+      MASTER_TYPED.insertPlaceholder,
+      t(MASTERS.insertPlaceholderTyped),
+      insertPlaceholderArgs,
+      appliedResult,
+    ],
+    [
+      MASTER_TYPED.setPlaceholderStyle,
+      t(MASTERS.setPlaceholderStyle),
+      placeholderStyleArgs,
+      appliedResult,
+    ],
+    [
+      MASTER_TYPED.changeLayout,
+      t(MASTERS.changeLayout),
+      changeLayoutArgs,
+      appliedResult,
+    ],
+  ];
   return [
     typed(
       MASTER_CMD.slideMaster,
@@ -228,136 +158,8 @@ export function masterTypedCommands(
         return { presented: host.shell.showView(shown ? null : MASTER_VIEW) };
       },
     ),
-    typed(
-      MASTER_CMD.resetSlide,
-      t(MASTERS.resetSlide),
-      slideRefArgs,
-      appliedResult,
-      async (a: { slide?: string }) => ({
-        applied: await resetSlide(host, pageOf(deps, a.slide)),
-      }),
-    ),
-    typed(
-      MASTER_TYPED.layouts,
-      t(MASTERS.listLayouts),
-      emptyStruct,
-      layoutsResult,
-      async () => ({
-        layouts: (await readMasters(host)).map((m) => ({
-          layout: layoutAddress(m.masterId),
-          name: m.name,
-          kind: m.kind,
-          ...(m.basedOn ? { basedOn: layoutAddress(m.basedOn) } : {}),
-          ...(m.type ? { type: m.type } : {}),
-          preserve: m.preserve,
-          slides: m.slides,
-          placeholders: m.placeholders.map((p) => ({
-            type: p.type,
-            ...(p.idx !== null ? { idx: p.idx } : {}),
-            name: p.name,
-          })),
-        })),
-      }),
-    ),
-    typed(
-      MASTER_TYPED.renameLayout,
-      t(MASTERS.renameLayout),
-      renameArgs,
-      appliedResult,
-      async (a: { layout: string; name: string }) => {
-        const here = hostHere(host);
-        const { m } = await masterOf(here, a.layout);
-        return { applied: await run(here, renameMutation(m.masterId, a.name)) };
-      },
-    ),
-    typed(
-      MASTER_TYPED.setPreserve,
-      t(MASTERS.setPreserve),
-      preserveArgs,
-      appliedResult,
-      async (a: { layout: string; preserve: boolean }) => {
-        const here = hostHere(host);
-        const { m } = await masterOf(here, a.layout);
-        return {
-          applied: await run(here, preserveMutation(m, a.preserve === true)),
-        };
-      },
-    ),
-    typed(
-      MASTER_TYPED.deleteLayout,
-      t(MASTERS.deleteLayoutTyped),
-      layoutRefArgs,
-      appliedResult,
-      async (a: { layout: string }) => {
-        const here = hostHere(host);
-        const { m, all } = await masterOf(here, a.layout);
-        const op = deleteLayoutMutation(m, all);
-        if (typeof op === "string") throw new Error(`failed: ${op}`);
-        return { applied: await run(here, op) };
-      },
-    ),
-    typed(
-      MASTER_TYPED.insertPlaceholder,
-      t(MASTERS.insertPlaceholderTyped),
-      insertPlaceholderArgs,
-      appliedResult,
-      async (a: {
-        layout: string;
-        type: string;
-        box?: [number, number, number, number];
-      }) => {
-        const here = hostHere(host);
-        const { m } = await masterOf(here, a.layout);
-        // `box` is bounds (top, left, bottom, right), as the host spells them.
-        const box = a.box
-          ? ([a.box[1], a.box[0], a.box[3] - a.box[1], a.box[2] - a.box[0]] as [
-              number,
-              number,
-              number,
-              number,
-            ])
-          : undefined;
-        return {
-          applied: await run(here, insertPlaceholderMutation(m, a.type, box)),
-        };
-      },
-    ),
-    typed(
-      MASTER_TYPED.setPlaceholderStyle,
-      t(MASTERS.setPlaceholderStyle),
-      placeholderStyleArgs,
-      appliedResult,
-      async (a: {
-        layout: string;
-        type: string;
-        idx?: number;
-        size?: number;
-        fontStyle?: string;
-      }) => {
-        const here = hostHere(host);
-        const { m } = await masterOf(here, a.layout);
-        const ph = m.placeholders.find(
-          (p) => p.type === a.type && (a.idx === undefined || p.idx === a.idx),
-        );
-        if (!ph)
-          throw new Error(
-            `unknownAddress: ${m.name} has no ${a.type} placeholder`,
-          );
-        const op = await placeholderStyleMutation(here, m, ph, {
-          ...(a.size !== undefined ? { size: a.size } : {}),
-          ...(a.fontStyle !== undefined ? { fontStyle: a.fontStyle } : {}),
-        });
-        return { applied: op ? await run(here, op) : false };
-      },
-    ),
-    typed(
-      MASTER_TYPED.changeLayout,
-      t(MASTERS.changeLayout),
-      changeLayoutArgs,
-      appliedResult,
-      async (a: { slide?: string; layout: string }) => ({
-        applied: await changeLayout(host, pageOf(deps, a.slide), a.layout),
-      }),
+    ...rows.map(([id, title, args, result]) =>
+      modelled(model, id, title, args, result),
     ),
   ];
 }
@@ -366,6 +168,7 @@ export function masterTypedCommands(
 export function contributeMasterCommands(
   host: BundleHost,
   deps: MasterDeps,
+  model: DeckModel,
 ): Disposable & { ids: ReadonlySet<string> } {
   const handles: Disposable[] = [];
   const ids = new Set<string>();
@@ -408,10 +211,7 @@ export function contributeMasterCommands(
     MASTER_CMD.resetSlide,
     t(MASTERS.resetSlide),
     () => deps.deckOpen() && deps.activePage() !== null,
-    async () => {
-      const p = deps.activePage();
-      if (p) await resetSlide(host, p);
-    },
+    () => model.run("resetSlide"),
   );
   for (const [path, command, group, order, formerPaths] of MASTER_MENU) {
     if (ids.has(command))

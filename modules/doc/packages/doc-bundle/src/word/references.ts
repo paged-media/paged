@@ -17,9 +17,9 @@
  */
 
 // The References panel's actions (doc ADR 612) over the host: each is one
-// engine mutation at the caret (`structure.ts`), or, for the page setup,
-// one batch on the caret's section page and its frame — generated pages
-// take the page's size, margins and frame options from it (ADR 026).
+// engine mutation at the caret (`structure.ts`), or, for the page setup, on
+// the page the caret's section starts on, whose size, margins and columns the
+// pages its text makes take (ADR 026).
 
 import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
@@ -211,59 +211,21 @@ export function referencesActions(
       const stories = await docStories();
       if (!stays()) return false;
       const k = Math.max(0, sel ? stories.indexOf(sel.storyId) : 0);
-      return (
-        await host.document.mutate({
-          op: "batch",
-          args: { ops: pageSetupOps(`docx_p${k}`, `docx_f${k}`, s) },
-        } as never)
-      ).applied;
+      const out = await host.document.mutate({
+        op: "setPageSetup",
+        args: {
+          page: `docx_p${k}`,
+          size: [s.widthPt, s.heightPt],
+          margins: [
+            s.marginTopPt,
+            s.marginLeftPt,
+            s.marginBottomPt,
+            s.marginRightPt,
+          ],
+          columns: Math.max(1, Math.round(s.columns)),
+        },
+      });
+      return out.applied;
     },
   };
-}
-
-/** The writes of a page setup on a Word section's page and its frame:
- *  the page's size and margins, the frame on the new margin box with the
- *  columns. */
-export function pageSetupOps(
-  pageId: string,
-  frameId: string,
-  s: PageSetup,
-): unknown[] {
-  const len = (value: number) => ({ type: "length", value });
-  const page = (path: string, value: number) => ({
-    op: "set",
-    args: { address: `page:${pageId}`, path, value: len(value) },
-  });
-  const columns = Math.max(1, Math.round(s.columns));
-  return [
-    {
-      op: "resizePage",
-      args: { pageId, bounds: [0, 0, s.heightPt, s.widthPt] },
-    },
-    page("pageMarginTop", s.marginTopPt),
-    page("pageMarginBottom", s.marginBottomPt),
-    page("pageMarginLeft", s.marginLeftPt),
-    page("pageMarginRight", s.marginRightPt),
-    page("pageColumnCount", columns),
-    {
-      op: "resizeFrame",
-      args: {
-        frameId,
-        bounds: [
-          s.marginTopPt,
-          s.marginLeftPt,
-          s.heightPt - s.marginBottomPt,
-          s.widthPt - s.marginRightPt,
-        ],
-      },
-    },
-    {
-      op: "set",
-      args: {
-        address: `frame:${frameId}`,
-        path: "textFrameColumnCount",
-        value: len(columns),
-      },
-    },
-  ];
 }

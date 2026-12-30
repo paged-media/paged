@@ -24,13 +24,15 @@ import type {
   BundleHost,
   Disposable,
   TypedCommandContribution,
-  ValueType,
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
 import { OUTPUT, OUTPUT_MODEL } from "../messages.js";
 import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
-import type { Output } from "./output.js";
+import type { DeckModel } from "../model.js";
+import { modelled, typed } from "../typed.js";
+import type { PdfRequest } from "./documents.js";
+import type { Output, VideoRequest } from "./output.js";
 
 import exportPdfArgs from "../../schema/export-pdf.args.json" with { type: "json" };
 import exportPdfResult from "../../schema/export-pdf.result.json" with { type: "json" };
@@ -46,7 +48,7 @@ import namedArgs from "../../schema/named.args.json" with { type: "json" };
 import presentedResult from "../../schema/presented.result.json" with { type: "json" };
 import addSectionArgs from "../../schema/add-section.args.json" with { type: "json" };
 import sectionResult from "../../schema/section.result.json" with { type: "json" };
-import renameSectionArgs from "../../schema/rename-section.args.json" with { type: "json" };
+import renameArgs from "../../schema/rename-section.args.json" with { type: "json" };
 import moveSectionArgs from "../../schema/move-section.args.json" with { type: "json" };
 import deleteSectionArgs from "../../schema/delete-section.args.json" with { type: "json" };
 import sectionsResult from "../../schema/sections.result.json" with { type: "json" };
@@ -69,6 +71,7 @@ export const OUTPUT_TYPED = {
   exportOutline: `${P}.exportOutline`,
   exportVideo: `${P}.exportVideo`,
   setCustomShow: `${P}.setCustomShow`,
+  renameCustomShow: `${P}.renameCustomShow`,
   deleteCustomShow: `${P}.deleteCustomShow`,
   playCustomShow: `${P}.playCustomShow`,
   sections: `${P}.sections`,
@@ -115,21 +118,6 @@ export const OUTPUT_MENU: SlideMenuRow[] = [
   ],
 ];
 
-const typed = <A, R>(
-  id: string,
-  title: string,
-  args: unknown,
-  result: unknown,
-  handler: (a: A) => Promise<R> | R,
-): TypedCommandContribution =>
-  ({
-    id,
-    title,
-    args: args as ValueType,
-    result: result as ValueType,
-    handler: (_ctx: unknown, a: A) => handler(a ?? ({} as A)),
-  }) as TypedCommandContribution;
-
 export interface OutputUi {
   /** Show the Export view; false when the host has no views. */
   openExport(): boolean;
@@ -140,6 +128,7 @@ export interface OutputUi {
 /** The typed commands, over `output` (resolved when one runs: the object
  *  model registers them before the bundle's stores exist). */
 export function outputTypedCommands(
+  model: DeckModel,
   output: () => Output | null,
   ui: () => OutputUi | null,
 ): TypedCommandContribution[] {
@@ -154,9 +143,7 @@ export function outputTypedCommands(
       t(OUTPUT.export),
       emptyStruct,
       presentedResult,
-      () => ({
-        presented: ui()?.openExport() ?? false,
-      }),
+      () => ({ presented: ui()?.openExport() ?? false }),
     ),
     typed(
       OUTPUT_CMD.saveAsTemplate,
@@ -170,76 +157,50 @@ export function outputTypedCommands(
       t(OUTPUT_MODEL.customShows),
       emptyStruct,
       customShowsResult,
-      async () => {
+      () => {
         ui()?.openCustomShows();
-        return { shows: await out().customShows() };
+        return model.run("customShows");
       },
     ),
-    typed<{ name: string; slide?: number }, { id: string }>(
+    typed(
       OUTPUT_CMD.addSection,
       t(OUTPUT.addSection),
       addSectionArgs,
       sectionResult,
-      async (a) => ({
-        id: await out().addSection(
-          a.name ?? t(OUTPUT.untitledSection),
-          a.slide,
-        ),
-      }),
+      (a: { name?: string }) =>
+        model.run("addSection", {
+          ...a,
+          name: a.name ?? t(OUTPUT.untitledSection),
+        }),
     ),
-    typed<
-      {
-        layout: "slides" | "handouts" | "notes";
-        perPage?: number;
-        paper?: "letter" | "a4";
-        dpi?: number;
-        includeHidden?: boolean;
-        slides?: number[];
-      },
-      unknown
-    >(
+    typed(
       OUTPUT_TYPED.exportPdf,
       t(OUTPUT_MODEL.exportPdf),
       exportPdfArgs,
       exportPdfResult,
-      async (a) => {
-        const r = await out().pdf(a);
-        return {
-          bytes: r.bytes,
-          fileName: r.fileName,
-          pages: r.pages,
-          replaced: r.replaced,
-        };
+      async (a: PdfRequest) => {
+        const { bytes, fileName, pages, replaced } = await out().pdf(a);
+        return { bytes, fileName, pages, replaced };
       },
     ),
-    typed<{ format: "rtf" | "txt" }, unknown>(
+    typed(
       OUTPUT_TYPED.exportOutline,
       t(OUTPUT_MODEL.exportOutline),
       exportOutlineArgs,
       exportOutlineResult,
-      async (a) => {
+      async (a: { format: "rtf" | "txt" }) => {
         if (a.format !== "rtf" && a.format !== "txt")
           throw new Error("invalid: an outline is rtf or txt");
-        const r = await out().outline(a.format);
-        return { bytes: r.bytes, fileName: r.fileName };
+        const { bytes, fileName } = await out().outline(a.format);
+        return { bytes, fileName };
       },
     ),
-    typed<
-      {
-        height?: number;
-        fps?: number;
-        secondsPerSlide?: number;
-        useTimings?: boolean;
-        codec?: "auto" | "avc" | "vp9";
-        slides?: number[];
-      },
-      unknown
-    >(
+    typed(
       OUTPUT_TYPED.exportVideo,
       t(OUTPUT_MODEL.exportVideo),
       exportVideoArgs,
       exportVideoResult,
-      async (a) => {
+      async (a: VideoRequest) => {
         const v = await out().video(a);
         return {
           bytes: v.bytes,
@@ -255,68 +216,63 @@ export function outputTypedCommands(
         };
       },
     ),
-    typed<{ name: string; slides: number[] }, { id: number }>(
+    modelled(
+      model,
       OUTPUT_TYPED.setCustomShow,
       t(OUTPUT_MODEL.setCustomShow),
       customShowArgs,
       customShowResult,
-      async (a) => ({ id: await out().setCustomShow(a.name, a.slides ?? []) }),
     ),
-    typed<{ name: string }, Record<string, never>>(
+    modelled(
+      model,
+      OUTPUT_TYPED.renameCustomShow,
+      t(OUTPUT_MODEL.renameCustomShow),
+      renameArgs,
+      emptyStruct,
+    ),
+    modelled(
+      model,
       OUTPUT_TYPED.deleteCustomShow,
       t(OUTPUT_MODEL.deleteCustomShow),
       namedArgs,
       emptyStruct,
-      async (a) => {
-        await out().deleteCustomShow(a.name);
-        return {};
-      },
     ),
-    typed<{ name: string }, { presented: boolean }>(
+    typed(
       OUTPUT_TYPED.playCustomShow,
       t(OUTPUT_MODEL.playCustomShow),
       namedArgs,
       presentedResult,
-      async (a) => ({ presented: await out().playCustomShow(a.name) }),
+      async (a: { name: string }) => ({
+        presented: await out().playCustomShow(a.name),
+      }),
     ),
-    typed(
+    modelled(
+      model,
       OUTPUT_TYPED.sections,
       t(OUTPUT_MODEL.sections),
       emptyStruct,
       sectionsResult,
-      async () => ({
-        sections: await out().sections(),
-      }),
     ),
-    typed<{ name: string; to: string }, Record<string, never>>(
+    modelled(
+      model,
       OUTPUT_TYPED.renameSection,
       t(OUTPUT_MODEL.renameSection),
-      renameSectionArgs,
+      renameArgs,
       emptyStruct,
-      async (a) => {
-        await out().renameSection(a.name, a.to);
-        return {};
-      },
     ),
-    typed<{ name: string; by: "up" | "down" }, Record<string, never>>(
+    modelled(
+      model,
       OUTPUT_TYPED.moveSection,
       t(OUTPUT_MODEL.moveSection),
       moveSectionArgs,
       emptyStruct,
-      async (a) => {
-        await out().moveSection(a.name, a.by);
-        return {};
-      },
     ),
-    typed<{ name: string; withSlides?: boolean }, Record<string, never>>(
+    modelled(
+      model,
       OUTPUT_TYPED.deleteSection,
       t(OUTPUT_MODEL.deleteSection),
       deleteSectionArgs,
       emptyStruct,
-      async (a) => {
-        await out().deleteSection(a.name, a.withSlides === true);
-        return {};
-      },
     ),
   ];
 }
@@ -324,6 +280,7 @@ export function outputTypedCommands(
 /** The palette commands and their menu entries. */
 export function contributeOutputCommands(
   host: BundleHost,
+  model: DeckModel,
   output: Output,
   ui: OutputUi,
   deckOpen: () => boolean,
@@ -375,7 +332,7 @@ export function contributeOutputCommands(
     ui.openCustomShows(),
   );
   add(OUTPUT_CMD.addSection, t(OUTPUT.addSection), async () => {
-    await output.addSection(t(OUTPUT.untitledSection));
+    await model.run("addSection", { name: t(OUTPUT.untitledSection) });
   });
   // The Direct Layout brief's 08.01: a deck ADDS Export presentation… and
   // Save as presentation template… to File ▸ Other formats. They are the

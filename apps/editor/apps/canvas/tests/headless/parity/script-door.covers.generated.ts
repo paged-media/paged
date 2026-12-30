@@ -58,6 +58,9 @@ export function coversDoor(
         case "applyOpacityMask":
           covers("script:paged.applyOpacityMask");
           return;
+        case "applySlideTheme":
+          covers("script:paged.applySlideTheme");
+          return;
         case "applyStyle":
           covers("script:paged.applyStyle");
           return;
@@ -214,11 +217,17 @@ export function coversDoor(
         case "deleteParagraphStyle":
           covers("script:paged.deleteParagraphStyle");
           return;
+        case "deletePlaceholder":
+          covers("script:paged.deletePlaceholder");
+          return;
         case "deleteRange":
           covers("script:paged.deleteRange");
           return;
         case "deleteSection":
           covers("script:paged.deleteSection");
+          return;
+        case "deleteSlides":
+          covers("script:paged.deleteSlides");
           return;
         case "deleteSwatch":
           covers("script:paged.deleteSwatch");
@@ -316,6 +325,9 @@ export function coversDoor(
         case "insertBarcode":
           covers("script:paged.insertBarcode");
           return;
+        case "insertBreak":
+          covers("script:paged.insertBreak");
+          return;
         case "insertComment":
           covers("script:paged.insertComment");
           return;
@@ -358,6 +370,9 @@ export function coversDoor(
         case "insertLine":
           covers("script:paged.insertLine");
           return;
+        case "insertMedia":
+          covers("script:paged.insertMedia");
+          return;
         case "insertNote":
           covers("script:paged.insertNote");
           return;
@@ -370,11 +385,17 @@ export function coversDoor(
         case "insertPath":
           covers("script:paged.insertPath");
           return;
+        case "insertPlaceholder":
+          covers("script:paged.insertPlaceholder");
+          return;
         case "insertPolygon":
           covers("script:paged.insertPolygon");
           return;
         case "insertSection":
           covers("script:paged.insertSection");
+          return;
+        case "insertSlide":
+          covers("script:paged.insertSlide");
           return;
         case "insertTable":
           covers("script:paged.insertTable");
@@ -598,11 +619,17 @@ export function coversDoor(
         case "replaceImageBytes":
           covers("script:paged.replaceImageBytes");
           return;
+        case "replaceItem":
+          covers("script:paged.replaceItem");
+          return;
         case "replaceMaster":
           covers("script:paged.replaceMaster");
           return;
         case "replyComment":
           covers("script:paged.replyComment");
+          return;
+        case "resetSlides":
+          covers("script:paged.resetSlides");
           return;
         case "resizeArtboard":
           covers("script:paged.resizeArtboard");
@@ -679,8 +706,14 @@ export function coversDoor(
         case "setPageOverrides":
           covers("script:paged.setPageOverrides");
           return;
+        case "setPageSetup":
+          covers("script:paged.setPageSetup");
+          return;
         case "setPerson":
           covers("script:paged.setPerson");
+          return;
+        case "setPlaceholderStyle":
+          covers("script:paged.setPlaceholderStyle");
           return;
         case "setPluginMetadata":
           covers("script:paged.setPluginMetadata");
@@ -690,6 +723,18 @@ export function coversDoor(
           return;
         case "setRowHeight":
           covers("script:paged.setRowHeight");
+          return;
+        case "setSectionHeaders":
+          covers("script:paged.setSectionHeaders");
+          return;
+        case "setSlideLayout":
+          covers("script:paged.setSlideLayout");
+          return;
+        case "setSlideSection":
+          covers("script:paged.setSlideSection");
+          return;
+        case "setSmartArtText":
+          covers("script:paged.setSmartArtText");
           return;
         case "setStyleBasedOn":
           covers("script:paged.setStyleBasedOn");

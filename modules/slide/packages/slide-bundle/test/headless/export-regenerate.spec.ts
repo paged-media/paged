@@ -34,9 +34,8 @@ import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
 import { activate } from "../../src/activate";
 import { slideEngine } from "../../src/engine";
+import { DeckModel, pageOfSlide } from "../../src/model";
 import {
-  layouts,
-  newSlide,
   parseState,
   type PluginMetadataEntry,
   type Slide,
@@ -229,10 +228,19 @@ describe("[plugin-slide.export] edit, export, import again", () => {
     const bytes = fixture("text");
     const { host, exporter, report } = await open(bytes, "text");
     const slides = await slidesOf(host);
-    const ls = await layouts(host, slides);
-    expect(ls.length).toBeGreaterThan(0);
-    const page = await newSlide(host, ls[0]!, slides[0]!.pageId);
-    expect(page).not.toBeNull();
+    const model = new DeckModel(host, {
+      engine: slideEngine,
+      activePage: () => null,
+    });
+    const { layouts } = await model.run<{
+      layouts: { layout: string; kind: string }[];
+    }>("layouts");
+    const { layout } = layouts.find((l) => l.kind === "layout")!;
+    const made = await model.run<{ slide: string }>("newSlide", {
+      layout,
+      after: slides[0]!.pageId,
+    });
+    const page = pageOfSlide(made.slide);
     const now = await slidesOf(host);
     const idx = now.findIndex((s) => s.pageId === page);
     const { story } = await firstStory(host, idx);

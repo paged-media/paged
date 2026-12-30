@@ -182,11 +182,11 @@ for (const file of files) {
 }
 
 // A parameter is `{name}` or a plural's `{name, plural, …}`; a plural
-// branch (`{Kept, though …}`) is text, not a parameter.
+// branch (`{Kept, though …}`, `one {text}`) is text, not a parameter.
+const PARAMETER =
+  /(?<!\b(?:zero|one|two|few|many|other)\s*|=\d+\s*)\{(\w+)(?:\}|,\s*plural\b)/g;
 const params = (s) =>
-  [...new Set([...s.matchAll(/\{(\w+)(?:\}|,\s*plural\b)/g)].map((m) => m[1]))]
-    .sort()
-    .join(",");
+  [...new Set([...s.matchAll(PARAMETER)].map((m) => m[1]))].sort().join(",");
 for (const [key, { value, file }] of english) {
   const de = german.get(key);
   if (!de) problems.push(`${key} (${file}) has no German text`);

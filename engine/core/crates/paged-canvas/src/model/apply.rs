@@ -1158,7 +1158,9 @@ impl CanvasModel {
             let binds_page = uses_handles
                 && matches!(
                     child,
-                    Mutation::InsertPage { .. } | Mutation::DuplicatePage { .. }
+                    Mutation::InsertPage { .. }
+                        | Mutation::DuplicatePage { .. }
+                        | Mutation::InsertSlide { .. }
                 );
             match self.apply_mutation(child) {
                 Ok(outcome) => {

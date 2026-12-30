@@ -19,14 +19,13 @@
 // The slides a deck has, as the panels show them: the document's pages in
 // order, each with its own state (speaker notes, hidden, transition) read
 // off its plugin metadata, its thumbnail, and which one the user is on.
-// Pure parts (state parsing, the mutations) are plain functions; the store
-// only talks to the host doors, so a test drives it with a fake host.
+// What it shows is written by the deck's model (model.ts). The store only
+// talks to the host doors, so a test drives it with a fake host.
 
 import { documentStays, hostHere } from "@paged-media/helpers";
-import type { BundleHost, MutationInput } from "@paged-media/plugin-api";
+import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { Timing } from "./anim/model.js";
-import { newSlideMutation, readMasters } from "./masters-model.js";
 
 /** One plugin-metadata entry as the engine reports it. */
 export interface PluginMetadataEntry {
@@ -36,9 +35,6 @@ export interface PluginMetadataEntry {
 
 /** The key a slide's state lives under on its page (written by the importer). */
 export const SLIDE_KEY = "x-paged:media.paged.slide";
-/** The plugin id the engine's caller gate checks the key against. */
-export const SLIDE_CALLER = "media.paged.slide";
-
 export interface Transition {
   kind?: string | null;
   dir?: string | null;
@@ -125,82 +121,6 @@ export function parseState(
   } catch {
     return {};
   }
-}
-
-/** The envelope for `state`, or null when there is nothing to keep. */
-export function encodeState(state: SlideState): string | null {
-  const data: Record<string, unknown> = {};
-  if (state.layout) data.layout = state.layout;
-  if (state.part) data.part = state.part;
-  if (state.notes && state.notes.trim() !== "") data.notes = state.notes;
-  if (state.hidden) data.hidden = true;
-  if (state.transition) data.transition = state.transition;
-  if (state.timing) data.timing = state.timing;
-  if (state.section) data.section = state.section;
-  return Object.keys(data).length === 0 ? null : JSON.stringify({ v: 1, data });
-}
-
-/** Write a slide's whole state (one undoable step). */
-export function setStateMutation(
-  pageId: string,
-  state: SlideState,
-): MutationInput {
-  return {
-    op: "setPageMetadata",
-    args: {
-      page: pageId,
-      key: SLIDE_KEY,
-      value: encodeState(state),
-      caller: SLIDE_CALLER,
-    },
-  };
-}
-
-/** Move `pageId` so it lands at position `to` (0-based) of `order`. */
-export function moveMutation(
-  order: readonly string[],
-  pageId: string,
-  to: number,
-): MutationInput | null {
-  const from = order.indexOf(pageId);
-  if (from < 0) return null;
-  const rest = order.filter((p) => p !== pageId);
-  const at = Math.max(0, Math.min(to, rest.length));
-  if (at === from) return null;
-  return {
-    op: "movePage",
-    args: { page: pageId, after: at === 0 ? null : rest[at - 1] },
-  };
-}
-
-export function duplicateMutation(pageId: string): MutationInput {
-  return { op: "duplicatePage", args: { page: pageId } };
-}
-
-/** Delete a slide. Given the deck's slides, a section the slide starts is
- *  handed to the slide after it (when that one starts none), so deleting
- *  a section's first slide keeps the section, as in PowerPoint. */
-export function deleteMutation(
-  pageId: string,
-  slides?: readonly Slide[],
-): MutationInput {
-  const del: MutationInput = { op: "deletePage", args: { pageId } };
-  const i = slides?.findIndex((s) => s.pageId === pageId) ?? -1;
-  const here = i >= 0 ? slides![i] : undefined;
-  const next = i >= 0 ? slides![i + 1] : undefined;
-  if (!here?.state.section || !next || next.state.section) return del;
-  return {
-    op: "batch",
-    args: {
-      ops: [
-        setStateMutation(next.pageId, {
-          ...next.state,
-          section: here.state.section,
-        }),
-        del,
-      ],
-    },
-  } as MutationInput;
 }
 
 type PageSummary = {
@@ -398,48 +318,4 @@ function defaultUrl(png: Uint8Array): string {
 
 function defaultRevoke(url: string): void {
   URL.revokeObjectURL(url);
-}
-
-/** A layout a new slide can be made from (slide ADR 712: any layout of
- *  any master, used or not). */
-export interface Layout {
-  masterId: string;
-  name: string;
-}
-
-/** The layouts new slides can be made from, in deck order: every layout
- *  of every slide master. */
-export async function layouts(
-  host: BundleHost,
-  _slides?: readonly Slide[],
-): Promise<Layout[]> {
-  return (await readMasters(host))
-    .filter((m) => m.kind === "layout")
-    .map((m) => ({ masterId: m.masterId, name: m.name }));
-}
-
-/**
- * A new slide from `layout`, after `afterPageId` (or last): a page on the
- * layout with copies of its placeholders, emptied, which keep the layout's
- * formatting (masters-model.ts, engine ADR 1026). ONE undo step. Answers
- * the new page's id, or null when the host refused.
- */
-export async function newSlide(
-  on: BundleHost,
-  layout: Layout,
-  afterPageId: string | null,
-): Promise<string | null> {
-  const host = hostHere(on);
-  const m = (await readMasters(host)).find(
-    (x) => x.masterId === layout.masterId,
-  );
-  if (!m) return null;
-  const out = await host.document.mutate(newSlideMutation(m, afterPageId));
-  if (!out.applied) {
-    host.log.warn(
-      `paged.slide new slide: refused (${JSON.stringify(out.error)})`,
-    );
-    return null;
-  }
-  return out.createdPages?.[0] ?? null;
 }

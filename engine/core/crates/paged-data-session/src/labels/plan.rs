@@ -46,21 +46,7 @@ const HOST: &str = "$host";
 /// `value` as JSON whose every character outside ASCII is a `\\uXXXX`
 /// escape: InDesign gives such a label back byte for byte.
 pub fn ascii_json(value: &Value) -> String {
-    let text = value.to_string();
-    if text.is_ascii() {
-        return text;
-    }
-    let mut out = String::with_capacity(text.len() + 16);
-    for c in text.chars() {
-        if c.is_ascii() {
-            out.push(c);
-        } else {
-            for unit in c.encode_utf16(&mut [0; 2]) {
-                out.push_str(&format!("\\u{unit:04x}"));
-            }
-        }
-    }
-    out
+    paged_fmt::json::ascii(&value.to_string())
 }
 
 /// A label to write; `value` `None` removes it.

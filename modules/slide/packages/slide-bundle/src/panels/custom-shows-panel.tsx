@@ -34,8 +34,9 @@ import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { liveShows, nextShowId, type CustomShow } from "../custom-shows.js";
+import { customShows, type CustomShow } from "../custom-shows.js";
 import { OUTPUT } from "../messages.js";
+import type { DeckModel } from "../model.js";
 import type { Output } from "../output/output.js";
 import { slideTitles } from "../slide-titles.js";
 import type { SlidesStore } from "../slides-model.js";
@@ -49,13 +50,13 @@ function freeShowName(base: string, shows: readonly CustomShow[]): string {
   return `${base} ${n}`;
 }
 
-/** Which visit of its slide each occurrence of `pages` is (1-based), for
+/** Which visit of its slide each occurrence of `slides` is (1-based), for
  *  the slides that play more than once; 0 for a slide that plays once. */
-export function visitsOf(pages: readonly string[]): number[] {
-  const total = new Map<string, number>();
-  for (const p of pages) total.set(p, (total.get(p) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return pages.map((p) => {
+export function visitsOf(slides: readonly number[]): number[] {
+  const total = new Map<number, number>();
+  for (const p of slides) total.set(p, (total.get(p) ?? 0) + 1);
+  const seen = new Map<number, number>();
+  return slides.map((p) => {
     const n = (seen.get(p) ?? 0) + 1;
     seen.set(p, n);
     return (total.get(p) ?? 0) > 1 ? n : 0;
@@ -66,6 +67,7 @@ export function makeCustomShowsPanel(
   host: BundleHost,
   store: SlidesStore,
   output: Output,
+  model: DeckModel,
 ): React.ComponentType<PanelProps> {
   /** A slide's thumbnail, small. */
   const Thumb: React.FC<{ pageId: string }> = ({ pageId }) => {
@@ -100,7 +102,7 @@ export function makeCustomShowsPanel(
     const live = useLive(store, subscribeOf);
     const slides = live.list();
     const [shows, setShows] = React.useState<CustomShow[]>([]);
-    const [picked, setPicked] = React.useState<number | null>(null);
+    const [picked, setPicked] = React.useState<string | null>(null);
     const [adding, setAdding] = React.useState("");
     const [titles, setTitles] = React.useState<Map<string, string>>(
       () => new Map(),
@@ -109,8 +111,7 @@ export function makeCustomShowsPanel(
     const [name, setName] = React.useState<string | null>(null);
     const [nameError, setNameError] = React.useState<string | null>(null);
 
-    const reload = () =>
-      void output.shows.list().then(setShows, () => setShows([]));
+    const reload = () => void customShows(model, host).then(setShows);
     React.useEffect(() => {
       reload();
       const d = host.document.onDidChange(() => reload());
@@ -131,22 +132,20 @@ export function makeCustomShowsPanel(
       };
     }, [pageKey]);
 
-    const pageIds = slides.map((s) => s.pageId);
-    const visible = liveShows(shows, pageIds);
-    const show = visible.find((s) => s.id === picked) ?? null;
-    const numberOf = new Map(slides.map((s) => [s.pageId, s.number]));
-    const titleOf = (p: string) =>
-      titles.get(p) ??
-      t(OUTPUT.untitledSlide, { number: numberOf.get(p) ?? 0 });
-    const write = (next: CustomShow[]) => {
-      setShows(next);
-      void output.shows.write(next).then(reload);
+    const show = shows.find((s) => s.name === picked) ?? null;
+    const titleOf = (n: number) =>
+      titles.get(slides[n - 1]?.pageId ?? "") ??
+      t(OUTPUT.untitledSlide, { number: n });
+    const run = (command: string, args: object) =>
+      void model.attempt(command, args).then(reload);
+    const edit = (next: number[]) => {
+      if (!show) return;
+      const { name } = show;
+      setShows(shows.map((s) => (s === show ? { ...s, slides: next } : s)));
+      run("setCustomShow", { name, slides: next });
     };
-    const edit = (pages: string[]) =>
-      show &&
-      write(visible.map((s) => (s.id === show.id ? { ...s, pages } : s)));
-    const pick = (id: number | null) => {
-      setPicked(id);
+    const pick = (name: string | null) => {
+      setPicked(name);
       setName(null);
       setNameError(null);
     };
@@ -162,20 +161,20 @@ export function makeCustomShowsPanel(
         setNameError(t(OUTPUT.nameEmpty));
         return;
       }
-      if (visible.some((s) => s.id !== show.id && s.name === next)) {
+      if (shows.some((s) => s !== show && s.name === next)) {
         setNameError(t(OUTPUT.nameTaken, { name: next }));
         return;
       }
-      setName(null);
-      setNameError(null);
-      write(visible.map((s) => (s.id === show.id ? { ...s, name: next } : s)));
+      setShows(shows.map((s) => (s === show ? { ...s, name: next } : s)));
+      pick(next);
+      run("renameCustomShow", { name: show.name, to: next });
     };
     const restoreName = () => {
       setName(null);
       setNameError(null);
     };
-    const visits = show ? visitsOf(show.pages) : [];
-    const occurrence = (p: string, i: number) => {
+    const visits = show ? visitsOf(show.slides) : [];
+    const occurrence = (n: number, i: number) => {
       const v = visits[i] ?? 0;
       const visit =
         v === 0
@@ -185,39 +184,37 @@ export function makeCustomShowsPanel(
             : v === 2
               ? t(OUTPUT.secondVisit)
               : t(OUTPUT.nthVisit, { n: v });
-      const deck = t(OUTPUT.deckSlide, { number: numberOf.get(p) ?? 0 });
+      const deck = t(OUTPUT.deckSlide, { number: n });
       return visit ? `${deck} · ${visit}` : deck;
     };
     const swap = (i: number, j: number) => {
       if (!show) return;
-      const next = [...show.pages];
+      const next = [...show.slides];
       [next[i], next[j]] = [next[j]!, next[i]!];
       edit(next);
     };
 
     return (
       <div data-custom-shows="ready" className="pg-panel-body">
-        {visible.length === 0 && (
+        {shows.length === 0 && (
           <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}>
             {t(OUTPUT.showsEmpty)}
           </div>
         )}
         <div className="pg-row">
-          {visible.length > 0 && (
+          {shows.length > 0 && (
             <label className="pg-field">
               <span className="pg-field-name">{t(OUTPUT.show)}</span>
               <FieldSelect
                 data-custom-show-pick
-                value={show ? String(show.id) : ""}
-                onChange={(e) =>
-                  pick(e.target.value === "" ? null : Number(e.target.value))
-                }
+                value={show?.name ?? ""}
+                onChange={(e) => pick(e.target.value || null)}
                 className="pg-select"
                 style={{ flex: 1, minWidth: 0 }}
               >
                 <option value="">—</option>
-                {visible.map((s) => (
-                  <option key={s.id} value={s.id} data-custom-show={s.name}>
+                {shows.map((s) => (
+                  <option key={s.id} value={s.name} data-custom-show={s.name}>
                     {s.name}
                   </option>
                 ))}
@@ -228,10 +225,9 @@ export function makeCustomShowsPanel(
             type="button"
             data-custom-show-new
             onClick={() => {
-              const id = nextShowId(visible);
-              const fresh = freeShowName(t(OUTPUT.newShow), visible);
-              write([...visible, { id, name: fresh, pages: [] }]);
-              pick(id);
+              const fresh = freeShowName(t(OUTPUT.newShow), shows);
+              run("setCustomShow", { name: fresh, slides: [] });
+              pick(fresh);
             }}
           >
             {t(OUTPUT.newShow)}
@@ -290,27 +286,27 @@ export function makeCustomShowsPanel(
                 gap: 2,
               }}
             >
-              {show.pages.map((p, i) => (
+              {show.slides.map((n, i) => (
                 <li
-                  key={`${p}-${i}`}
+                  key={`${n}-${i}`}
                   className="pg-row"
-                  data-custom-show-slide={numberOf.get(p)}
+                  data-custom-show-slide={n}
                   data-custom-show-visit={visits[i] || undefined}
                 >
-                  <Thumb pageId={p} />
+                  <Thumb pageId={slides[n - 1]?.pageId ?? ""} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span data-custom-show-title>
-                      {i + 1} · {titleOf(p)}
+                      {i + 1} · {titleOf(n)}
                     </span>
                     <span style={{ display: "block", opacity: 0.6 }}>
-                      {occurrence(p, i)}
+                      {occurrence(n, i)}
                     </span>
                   </span>
                   <button
                     type="button"
 
                     title={t(OUTPUT.moveUp)}
-                    aria-label={`${t(OUTPUT.moveUp)} · ${occurrence(p, i)}`}
+                    aria-label={`${t(OUTPUT.moveUp)} · ${occurrence(n, i)}`}
                     disabled={i === 0}
                     onClick={() => swap(i - 1, i)}
                   >
@@ -320,8 +316,8 @@ export function makeCustomShowsPanel(
                     type="button"
 
                     title={t(OUTPUT.moveDown)}
-                    aria-label={`${t(OUTPUT.moveDown)} · ${occurrence(p, i)}`}
-                    disabled={i === show.pages.length - 1}
+                    aria-label={`${t(OUTPUT.moveDown)} · ${occurrence(n, i)}`}
+                    disabled={i === show.slides.length - 1}
                     onClick={() => swap(i, i + 1)}
                   >
                     ↓
@@ -331,8 +327,8 @@ export function makeCustomShowsPanel(
 
                     data-custom-show-remove={i}
                     title={t(OUTPUT.removeFromShow)}
-                    aria-label={`${t(OUTPUT.removeFromShow)} · ${occurrence(p, i)}`}
-                    onClick={() => edit(show.pages.filter((_, k) => k !== i))}
+                    aria-label={`${t(OUTPUT.removeFromShow)} · ${occurrence(n, i)}`}
+                    onClick={() => edit(show.slides.filter((_, k) => k !== i))}
                   >
                     −
                   </button>
@@ -353,8 +349,8 @@ export function makeCustomShowsPanel(
               >
                 <option value="">—</option>
                 {slides.map((s) => (
-                  <option key={s.pageId} value={s.pageId}>
-                    {s.number} · {titleOf(s.pageId)}
+                  <option key={s.pageId} value={s.number}>
+                    {s.number} · {titleOf(s.number)}
                   </option>
                 ))}
               </FieldSelect>
@@ -363,7 +359,7 @@ export function makeCustomShowsPanel(
                 data-custom-show-add-commit
                 disabled={!adding}
                 onClick={() => {
-                  edit([...show.pages, adding]);
+                  edit([...show.slides, Number(adding)]);
                   setAdding("");
                 }}
               >
@@ -375,7 +371,7 @@ export function makeCustomShowsPanel(
                 type="button"
                 data-custom-show-delete
                 onClick={() => {
-                  write(visible.filter((s) => s.id !== show.id));
+                  run("deleteCustomShow", { name: show.name });
                   pick(null);
                 }}
               >
@@ -384,7 +380,7 @@ export function makeCustomShowsPanel(
               <button
                 type="button"
                 data-custom-show-play={show.name}
-                disabled={show.pages.length === 0}
+                disabled={show.slides.length === 0}
                 onClick={() =>
                   void output.playCustomShow(show.name).catch(() => {})
                 }

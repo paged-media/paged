@@ -17,7 +17,24 @@
  */
 
 //! A number as JavaScript writes it (`String(n)`, `JSON.stringify(n)`), for
-//! text both languages hash or compare.
+//! text both languages hash or compare, and JSON in ASCII.
+
+/// JSON text with every character beyond ASCII as a `\uXXXX` escape: labels
+/// travel through InDesign as XML attribute text, and only an ASCII one comes
+/// back byte for byte.
+pub fn ascii(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_ascii() {
+            out.push(c);
+            continue;
+        }
+        for unit in c.encode_utf16(&mut [0; 2]) {
+            out.push_str(&format!("\\u{unit:04x}"));
+        }
+    }
+    out
+}
 
 /// `v` in JavaScript's own spelling: `1` for `1.0`, `1e+21`, `1.5e-7`;
 /// `null` for a value JSON has no number for.
@@ -83,7 +100,13 @@ fn positional(scientific: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::js_number;
+    use super::{ascii, js_number};
+
+    #[test]
+    fn json_beyond_ascii_is_escaped() {
+        assert_eq!(ascii("\"Größe 𝄞\""), "\"Gr\\u00f6\\u00dfe \\ud834\\udd1e\"");
+        assert_eq!(ascii("{\"a\":1}"), "{\"a\":1}");
+    }
 
     // The tie is the case: its digits are the number.
     #[allow(clippy::excessive_precision)]

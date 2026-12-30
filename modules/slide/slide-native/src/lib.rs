@@ -40,6 +40,7 @@ use dml_native::{
     axis_start, compound_type, placement, Mapper, Picture, Placement, StrokeFields, Transparency,
     NONE_SWATCH,
 };
+use paged_fmt::json::ascii;
 use paged_model::live_shape::{PresetConnector, PresetGlue, PresetPart, PresetShape, PresetText};
 use paged_model::{
     ArrowheadType, AutoSizingReferencePoint, AutoSizingType, Bounds, CellStyleDef, CharacterRun,
@@ -302,22 +303,6 @@ pub fn deck_label_with_theme(
             .collect();
     }
     ascii(&serde_json::json!({ "v": 1, "data": data }).to_string())
-}
-
-/// JSON text with every non-ASCII character as a `\uXXXX` escape.
-pub(crate) fn ascii(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if c.is_ascii() {
-            out.push(c);
-        } else {
-            let mut units = [0u16; 2];
-            for u in c.encode_utf16(&mut units) {
-                out.push_str(&format!("\\u{u:04x}"));
-            }
-        }
-    }
-    out
 }
 
 /// The `Self` of master spread `id`'s page.

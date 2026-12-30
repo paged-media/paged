@@ -26,7 +26,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
 
-import { CustomShows } from "../../src/custom-shows";
+import { customShows } from "../../src/custom-shows";
 import { CUSTOM_SHOWS_PANEL } from "../../src/output/commands";
 import { drive, mount, openDeck, type DeckHarness } from "./harness";
 
@@ -44,8 +44,7 @@ afterEach(() => {
 describe("the Custom Shows panel", () => {
   it("makes a show, gives it slides in order, and deletes it", async () => {
     covers("panel:media.paged.slide.panel.customShows");
-    const ids = await d.pageIds();
-    const shows = new CustomShows(d.host);
+    const shows = () => customShows(d.model);
     const view = mount(d.panel(CUSTOM_SHOWS_PANEL));
     const q = (sel: string) => view.container.querySelector<HTMLElement>(sel);
     await waitFor(() =>
@@ -54,24 +53,24 @@ describe("the Custom Shows panel", () => {
     expect(view.container.textContent).toContain("No custom shows");
 
     await drive(() => fireEvent.click(q("[data-custom-show-new]")!));
-    await waitFor(async () => expect((await shows.list()).length).toBe(1));
-    const [made] = await shows.list();
+    await waitFor(async () => expect((await shows()).length).toBe(1));
+    const [made] = await shows();
     await waitFor(() =>
       expect(q(`[data-custom-show="${made!.name}"]`)).not.toBeNull(),
     );
 
     // Slide 3, then slide 1.
-    for (const id of [ids[2]!, ids[0]!]) {
+    for (const value of ["3", "1"]) {
       const add = await waitFor(() => {
         const el = q("[data-custom-show-add]") as HTMLSelectElement | null;
         expect(el).not.toBeNull();
         return el!;
       });
-      await drive(() => fireEvent.change(add, { target: { value: id } }));
+      await drive(() => fireEvent.change(add, { target: { value } }));
       await drive(() => fireEvent.click(add.nextElementSibling as HTMLElement));
     }
     await waitFor(async () =>
-      expect((await shows.list())[0]!.pages).toEqual([ids[2], ids[0]]),
+      expect((await shows())[0]!.slides).toEqual([3, 1]),
     );
     await waitFor(() =>
       expect(
@@ -82,6 +81,6 @@ describe("the Custom Shows panel", () => {
     );
 
     await drive(() => fireEvent.click(q("[data-custom-show-delete]")!));
-    await waitFor(async () => expect(await shows.list()).toEqual([]));
+    await waitFor(async () => expect(await shows()).toEqual([]));
   });
 });

@@ -16,9 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The slides store and its mutations against the real engine (headless
-// canvas-wasm): the store lists the deck's slides with their own state,
-// reorders, writes notes and hidden state, and every one of those is a
+// The slides store and the deck's model against the real engine (headless
+// canvas-wasm): the store lists the deck's slides with their own state, the
+// model reorders, writes notes and hidden state, and every one of those is a
 // single undo step; thumbnails come from the engine's renderer.
 
 import { readFileSync } from "node:fs";
@@ -29,16 +29,8 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { slideEngine } from "../src/engine";
-import {
-  encodeState,
-  layouts,
-  newSlide,
-  moveMutation,
-  parseState,
-  SLIDE_KEY,
-  setStateMutation,
-  SlidesStore,
-} from "../src/slides-model";
+import { DeckModel, pageOfSlide } from "../src/model";
+import { parseState, SLIDE_KEY, SlidesStore } from "../src/slides-model";
 import { fileURLToPath } from "node:url";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.
@@ -56,31 +48,21 @@ const until = async (ok: () => boolean, ms = 5000) => {
 };
 
 describe("slide state", () => {
-  it("round-trips through the envelope and drops what is empty", () => {
-    const value = encodeState({ notes: "one\ntwo", hidden: true });
-    expect(parseState([{ key: SLIDE_KEY, value: value! }])).toEqual({
+  it("reads its own label, and nothing from another or a broken one", () => {
+    const value = JSON.stringify({ v: 1, data: { notes: "one\ntwo" } });
+    expect(parseState([{ key: SLIDE_KEY, value }])).toEqual({
       notes: "one\ntwo",
-      hidden: true,
     });
-    expect(encodeState({ notes: "  ", hidden: false })).toBeNull();
     expect(parseState([{ key: SLIDE_KEY, value: "not json" }])).toEqual({});
-    expect(parseState([{ key: "x-paged:other", value: value! }])).toEqual({});
-  });
-
-  it("moves a slide to a position, or not at all", () => {
-    const order = ["a", "b", "c", "d"];
-    expect(moveMutation(order, "c", 0)).toEqual({
-      op: "movePage",
-      args: { page: "c", after: null },
-    });
-    expect(moveMutation(order, "a", 3)).toEqual({
-      op: "movePage",
-      args: { page: "a", after: "d" },
-    });
-    expect(moveMutation(order, "b", 1)).toBeNull();
-    expect(moveMutation(order, "zz", 0)).toBeNull();
+    expect(parseState([{ key: "x-paged:other", value }])).toEqual({});
   });
 });
+
+const modelOf = (host: BundleHost, store: SlidesStore) =>
+  new DeckModel(host, {
+    engine: slideEngine,
+    activePage: () => store.activePage(),
+  });
 
 describe("the slides store on the engine", () => {
   async function open(name: string) {
@@ -142,19 +124,20 @@ describe("the slides store on the engine", () => {
     try {
       const before = store.list().map((s) => s.pageId);
       const last = before[before.length - 1];
+      const model = modelOf(host, store);
 
-      await host.document.mutate(moveMutation(before, last, 0)!);
+      const place = { slide: last, path: "index" };
+      expect(await model.write([{ ...place, value: 1 }])).toBe(true);
       await store.refresh();
       expect(store.list()[0].pageId).toBe(last);
+      // Where it is already: nothing to do, no undo step.
+      expect(await model.write([{ ...place, value: 1 }])).toBe(false);
 
       const first = store.list()[0];
-      await host.document.mutate(
-        setStateMutation(first.pageId, {
-          ...first.state,
-          notes: "Say hello\nthen go",
-          hidden: true,
-        }),
-      );
+      await model.write([
+        { slide: last, path: "notes", value: "Say hello\nthen go" },
+        { slide: last, path: "hidden", value: true },
+      ]);
       await store.refresh();
       expect(store.list()[0].state).toMatchObject({
         notes: "Say hello\nthen go",
@@ -227,6 +210,14 @@ describe("a new slide from a layout", () => {
     return { h, host, store };
   }
 
+  type Layout = { layout: string; name: string; kind: string };
+  const layouts = async (host: BundleHost, store: SlidesStore) => {
+    const out = await modelOf(host, store).run<{ layouts: Layout[] }>(
+      "layouts",
+    );
+    return out.layouts.filter((l) => l.kind === "layout");
+  };
+
   type Node = {
     id?: { id: string } | null;
     children?: Node[];
@@ -236,12 +227,12 @@ describe("a new slide from a layout", () => {
   it("offers every layout of every master by name, used or not (slide ADR 712)", async () => {
     const { h, host, store } = await open("placeholders");
     try {
-      const ls = await layouts(host, store.list());
+      const ls = await layouts(host, store);
       expect(ls.length).toBeGreaterThan(1);
       expect(ls.every((l) => l.name.length > 0)).toBe(true);
-      const used = new Set(store.list().map((s) => s.state.layout));
+      const used = store.list().map((s) => s.state.layout);
       expect(
-        ls.some((l) => !used.has(l.masterId)),
+        ls.some((l) => !used.some((id) => l.layout.endsWith(`/${id}`))),
         "a layout no slide uses is offered too",
       ).toBe(true);
     } finally {
@@ -254,7 +245,7 @@ describe("a new slide from a layout", () => {
     const { h, host, store } = await open("geometry");
     try {
       const before = store.list();
-      const ls = await layouts(host, before);
+      const ls = await layouts(host, store);
       expect(ls.length).toBeGreaterThan(0);
       // A layout with placeholders that are not footers.
       const layout = ls.find((l) => /title/i.test(l.name)) ?? ls[0];
@@ -272,21 +263,25 @@ describe("a new slide from a layout", () => {
           },
         },
       };
-      const id = await newSlide(counted, layout, before[0].pageId);
-      expect(id).not.toBeNull();
+      const made = await modelOf(counted, store).run<{ slide: string }>(
+        "newSlide",
+        { layout: layout.layout, after: before[0].pageId },
+      );
+      const id = pageOfSlide(made.slide);
+      const master = layout.layout.split("/").at(-1)!;
       expect(mutations, "one mutation, one undo step").toBe(1);
       await store.refresh();
       const after = store.list();
       expect(after.length).toBe(before.length + 1);
       expect(after[1].pageId, "right after the first slide").toBe(id);
-      expect(after[1].state).toEqual({ layout: layout.masterId });
+      expect(after[1].state).toEqual({ layout: master });
       const pages = await host.document.collection<{
         selfId: string;
         appliedMaster?: string | null;
         overrideList?: string[];
       }>("pages");
       const page = pages.find((p) => p.selfId === id)!;
-      expect(page.appliedMaster).toBe(layout.masterId);
+      expect(page.appliedMaster).toBe(master);
       expect(
         page.overrideList?.length,
         "the slide hides its layout's placeholders",

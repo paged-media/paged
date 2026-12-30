@@ -43,6 +43,7 @@ import * as React from "react";
 
 import { boxOf } from "../anim/shapes.js";
 import { SMARTART } from "../messages.js";
+import { itemOf } from "../model.js";
 import type { SmartArt, SmartArtPoint, SmartArtStore } from "../smartart.js";
 
 /** The overlay layer of the focused point's shape. */
@@ -196,11 +197,9 @@ export function makeSmartArtPanel(
   /** Outline the shape of `art` that shows `pointId`. */
   const highlight = async (art: SmartArt, pointId: string) => {
     const stays = documentStays(host);
-    const member = art.members.find((m) =>
-      m.points.some(([id]) => id === pointId),
-    );
-    if (!member) return;
-    const [g] = await host.document.elementGeometry([member.frame]);
+    const shape = art.points.find((p) => p.id === pointId)?.shape;
+    if (!shape) return;
+    const [g] = await host.document.elementGeometry([itemOf(shape)]);
     if (!g?.pageId || !stays()) return;
     const b = boxOf(g);
     (layer ??= host.overlay.layer(POINT_LAYER_ID)).set([

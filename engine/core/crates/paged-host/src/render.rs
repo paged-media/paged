@@ -525,6 +525,24 @@ pub(crate) fn item_png(session: &mut DocSession, item: &str, dpi: f32) -> Result
     Ok(Some(encode(pixels, ImageFormat::Png, &opts)?.data))
 }
 
+/// A page's pixels at `dpi` as a finished document shows them: width, height
+/// and straight-alpha RGBA.
+pub(crate) fn page_pixels(
+    session: &mut DocSession,
+    page: &PageId,
+    dpi: f32,
+) -> Result<(u32, u32, Vec<u8>)> {
+    let handle = session.model()?.handle();
+    let at = handle.page_ids.iter().position(|id| id == page);
+    let at = at.ok_or_else(|| Error::invalid(format!("no page {}", page.0)))?;
+    let opts = RenderOptions {
+        dpi,
+        ..RenderOptions::default()
+    };
+    let drawn = draw_pages(session, &handle, &[at], dpi, &opts, None)?;
+    Ok((drawn.width, drawn.height, drawn.rgba))
+}
+
 /// The scene-tree item whose id is `self_id`.
 fn find_item(nodes: &[paged_canvas::channel::SceneTreeNode], self_id: &str) -> Option<ElementId> {
     for node in nodes {

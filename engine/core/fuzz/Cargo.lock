@@ -2451,6 +2451,7 @@ dependencies = [
  "paged-compose",
  "paged-composition",
  "paged-data-barcode",
+ "paged-deck",
  "paged-export-pdf",
  "paged-fmt",
  "paged-geom",
@@ -2606,6 +2607,17 @@ dependencies = [
  "paged-data-core",
  "paged-fmt",
  "serde",
+]
+
+[[package]]
+name = "paged-deck"
+version = "0.0.0"
+dependencies = [
+ "paged-fmt",
+ "paged-model",
+ "paged-pixel",
+ "paged-scene",
+ "serde_json",
 ]
 
 [[package]]

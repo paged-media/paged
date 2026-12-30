@@ -9,7 +9,8 @@
           "id": { "kind": "text" },
           "depth": { "kind": "number", "integer": true },
           "text": { "kind": "text", "multiline": true },
-          "shown": { "kind": "bool" }
+          "shown": { "kind": "bool" },
+          "shape": { "kind": "text", "optional": true }
         }
       }
     }

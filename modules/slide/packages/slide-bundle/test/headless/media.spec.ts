@@ -185,6 +185,40 @@ describe("video and audio (slide ADR 718)", () => {
     expect(Buffer.from(read!.bytes!).equals(tone)).toBe(true);
   });
 
+  it("the picture a browser makes for a medium is its frame's, and the export's", async () => {
+    const { host, exporter, pages } = await open();
+    const tone = zipParts(FIXTURE).get("ppt/media/media2.m4a")!;
+    const icon = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    // Only what draws the icon: no element here plays the sound.
+    const canvas = {
+      getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }),
+      toBlob: (done: (blob: Blob) => void) => done(new Blob([icon])),
+    };
+    const g = globalThis as { document?: unknown };
+    const before = Object.getOwnPropertyDescriptor(g, "document");
+    g.document = {
+      createElement(tag: string) {
+        if (tag !== "canvas") throw new Error(`no <${tag}> here`);
+        return canvas;
+      },
+    };
+    try {
+      await host.objects.invoke(CONTENT_CMD.insertAudio, {
+        data: bytesToBase64(new Uint8Array(tone)),
+        name: "tone.m4a",
+        slide: slideAddress(pages[0]!.selfId),
+      });
+    } finally {
+      if (before) Object.defineProperty(g, "document", before);
+      else delete g.document;
+    }
+    const parts = zipParts((await exporter.export())!.bytes);
+    expect([...parts.values()].some((part) => part.equals(icon))).toBe(true);
+  });
+
   it("Insert ▸ Video places a movie in one undo step, and the export writes it", async () => {
     covers("command:media.paged.slide.command.insertVideo");
     const { host, exporter, pages } = await open();

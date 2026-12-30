@@ -8585,6 +8585,299 @@
             "op",
             "args"
           ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — a slide on a layout, its placeholders ready to\nfill.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertSlide"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertSlide"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — remove slides. A section that starts at one\nstarts at the slide that stays after it.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "deleteSlides"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "slides": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/PageId"
+                  }
+                }
+              },
+              "required": [
+                "slides"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — slides take another layout.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setSlideLayout"
+            },
+            "args": {
+              "$ref": "#/$defs/SetSlideLayout"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — the slides' placeholders go back where their\nlayout has them.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "resetSlides"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "slides": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/PageId"
+                  }
+                }
+              },
+              "required": [
+                "slides"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — start a section of the deck, name or end it.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setSlideSection"
+            },
+            "args": {
+              "$ref": "#/$defs/SetSlideSection"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — a placeholder on a layout.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertPlaceholder"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertPlaceholder"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — remove the placeholder a page item belongs to,\neverything it is drawn as.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "deletePlaceholder"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "$ref": "#/$defs/ElementId"
+                }
+              },
+              "required": [
+                "item"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — a layout placeholder's text format, on its\nslides too.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setPlaceholderStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/SetPlaceholderStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — a theme on the whole deck: its colours, its\nfaces and the theme the deck keeps.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "applySlideTheme"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "theme": {
+                  "$ref": "#/$defs/SlideTheme"
+                }
+              },
+              "required": [
+                "theme"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1580) — the text of a SmartArt point.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setSmartArtText"
+            },
+            "args": {
+              "$ref": "#/$defs/SetSmartArtText"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1581) — a page, column or section break in a text.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertBreak"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertBreak"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1581) — a page's size, margins and columns, its text\nframe with them.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setPageSetup"
+            },
+            "args": {
+              "$ref": "#/$defs/SetPageSetup"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1581) — which headers and footers a section shows.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setSectionHeaders"
+            },
+            "args": {
+              "$ref": "#/$defs/SetSectionHeaders"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1581) — a movie or a sound on a page.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertMedia"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertMedia"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1581) — an item of a snippet in the place of another.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "replaceItem"
+            },
+            "args": {
+              "$ref": "#/$defs/ReplaceItem"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
         }
       ]
     },
@@ -17676,6 +17969,411 @@
           "type": "string",
           "const": "paragraphs"
         }
+      ]
+    },
+    "InsertSlide": {
+      "description": "The payload of `insertSlide`: a page on a layout, with the layout's\nplaceholders ready to fill (its date, footer and slide number left out).",
+      "type": "object",
+      "properties": {
+        "afterPageId": {
+          "description": "The slide it follows; absent: the last.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layout": {
+          "description": "The layout, a master spread; absent: that of the slide it follows.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "SetSlideLayout": {
+      "description": "The payload of `setSlideLayout`: the slides take `layout`. A placeholder\nthat fills one of its goes where that one is, the ones they lack are added\nempty, and everything else stays.",
+      "type": "object",
+      "properties": {
+        "slides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageId"
+          }
+        },
+        "layout": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slides",
+        "layout"
+      ]
+    },
+    "SetSlideSection": {
+      "description": "The payload of `setSlideSection`: a section named `name` starts at the\nslide, and the slides after it belong to it until the next one starts.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "$ref": "#/$defs/PageId"
+        },
+        "name": {
+          "description": "Absent: no section starts there, and its slides join the one before.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "slide"
+      ]
+    },
+    "InsertPlaceholder": {
+      "description": "The payload of `insertPlaceholder`: a placeholder on a layout or a slide\nmaster, with the prompt PowerPoint gives one.",
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "string"
+        },
+        "role": {
+          "description": "What it holds, as PowerPoint names it: `title`, `body`, `pic`,\n`chart`, `tbl`, `media`, `dt` (the date), `ftr` or `sldNum`.",
+          "type": "string"
+        },
+        "bounds": {
+          "description": "Where on the page (`[top, left, bottom, right]`); absent: where\nPowerPoint puts one.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "default": null
+        }
+      },
+      "required": [
+        "layout",
+        "role"
+      ]
+    },
+    "SetPlaceholderStyle": {
+      "description": "The payload of `setPlaceholderStyle`: properties of a layout\nplaceholder's text, and of the text of every slide placeholder made from\nit that still looks like it.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "Any page item of the placeholder on its layout.",
+          "$ref": "#/$defs/ElementId"
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextWrite"
+          }
+        }
+      },
+      "required": [
+        "item",
+        "writes"
+      ]
+    },
+    "SlideTheme": {
+      "description": "A theme as a deck keeps it: the twelve slots and the Latin faces.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "colors": {
+          "description": "`[slot, RRGGBB]`, each slot from `dk1` to `folHlink`.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "major": {
+          "description": "The face of the titles.",
+          "type": "string"
+        },
+        "minor": {
+          "description": "The face of everything else.",
+          "type": "string"
+        },
+        "variant": {
+          "description": "Which of the theme's variants it is.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "colors",
+        "major",
+        "minor"
+      ]
+    },
+    "SetSmartArtText": {
+      "description": "The payload of `setSmartArtText`: one point's text in every shape of its\ndiagram that shows it, in the format it has there. A line is a paragraph.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "The diagram's group, or any item in it.",
+          "$ref": "#/$defs/ElementId"
+        },
+        "point": {
+          "description": "The point's id in the diagram.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "point",
+        "text"
+      ]
+    },
+    "InsertBreak": {
+      "description": "The payload of `insertBreak`: the paragraph is split at `offset`, and the\ntext after it starts over where `kind` says.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string"
+        },
+        "offset": {
+          "description": "A caret offset, `insertText`'s.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/StoryBreak"
+        }
+      },
+      "required": [
+        "storyId",
+        "offset",
+        "kind"
+      ]
+    },
+    "StoryBreak": {
+      "description": "Where the text after a break goes on.",
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "type": "string",
+          "const": "oddPage"
+        },
+        {
+          "type": "string",
+          "const": "evenPage"
+        },
+        {
+          "type": "string",
+          "const": "column"
+        },
+        {
+          "type": "string",
+          "const": "frame"
+        },
+        {
+          "description": "Right after the text before it, whatever rule its paragraph had.",
+          "type": "string",
+          "const": "continuous"
+        }
+      ]
+    },
+    "SetPageSetup": {
+      "description": "The payload of `setPageSetup`: a page's size, margins and columns, and the\nframe its text flows in with them (one that fills the margins, or whose\nstory makes pages as it grows). What is absent stays.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "size": {
+          "description": "`[width, height]`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "margins": {
+          "description": "`[top, left, bottom, right]`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "default": null
+        },
+        "columns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "gutter": {
+          "description": "Between the columns.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "SetSectionHeaders": {
+      "description": "The payload of `setSectionHeaders`: which headers and footers the pages of\na section show, as Word's three switches say it. A section is a story that\nmakes pages as it grows; what is absent stays.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string"
+        },
+        "differentFirstPage": {
+          "description": "The section's first page has headers and footers of its own.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "differentOddEven": {
+          "description": "Even pages have headers and footers of their own, in every section of\nthe document.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "linkToPrevious": {
+          "description": "The section shows the headers and footers of the one before it.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "storyId"
+      ]
+    },
+    "InsertMedia": {
+      "description": "The payload of `insertMedia`: a movie or a sound on a page, its poster the\npicture the frame shows. One that is larger than the page is fitted to it.",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "$ref": "#/$defs/PageId"
+        },
+        "media": {
+          "$ref": "#/$defs/MediaItem"
+        },
+        "poster": {
+          "description": "The poster, a picture file; absent: a grey one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ByteBuf"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "description": "`[width, height]`; absent: half an inch for a sound, 480 × 270 pt for a\nmovie.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "center": {
+          "description": "Its centre on the page; absent: the page's.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        }
+      },
+      "required": [
+        "pageId",
+        "media"
+      ]
+    },
+    "ReplaceItem": {
+      "description": "The payload of `replaceItem`: the item of `snippet` (a copy, as\n`pasteElements` takes one) where the snippet has it, on the page of `item`\nand in its place in the stack; `item` goes.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "snippet": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "snippet"
       ]
     }
   }

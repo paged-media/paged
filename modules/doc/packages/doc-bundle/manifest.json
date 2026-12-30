@@ -11,7 +11,9 @@
       "readNative": true,
       "openNative": true
     },
-    "documents": { "export": true },
+    "documents": {
+      "export": true
+    },
     "assets": ["fonts"],
     "rendering": ["hitTest"],
     "editContext": ["wordDocument"],
@@ -22,7 +24,7 @@
         "name": "docx-engine",
         "path": "bin/docx_js_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 11534336
+        "maxBytes": 12582912
       }
     ]
   },
@@ -582,6 +584,11 @@
               },
               "fileName": {
                 "kind": "text"
+              },
+              "page": {
+                "kind": "ref",
+                "to": "page",
+                "optional": true
               }
             }
           },
@@ -654,6 +661,16 @@
             "fields": {
               "rtf": {
                 "kind": "text"
+              },
+              "story": {
+                "kind": "ref",
+                "to": "story",
+                "optional": true
+              },
+              "offset": {
+                "kind": "number",
+                "integer": true,
+                "optional": true
               }
             }
           },

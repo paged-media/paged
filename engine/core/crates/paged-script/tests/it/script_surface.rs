@@ -76,6 +76,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
         include_str!("../../src/composite_ops.rs"),
+        include_str!("../../src/composite_ops/structure.rs"),
         include_str!("../../src/text_ops.rs"),
         include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
@@ -214,10 +215,12 @@ fn the_script_surface_reaches_all_operations_but_two() {
     // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
     // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506);
     // the five operations on a set of items (engine ADR 1528) and the twenty
-    // composites (engine ADR 1529); repairConstraint (engine ADR 1533);
+    // composites (engine ADR 1529); repairConstraint (engine ADR 1533); the
+    // ten of a slide deck (engine ADR 1580) and the five of a document's
+    // structure (engine ADR 1581);
     // formatInsertedText (engine ADR 1517) has no fn.
-    assert_eq!(ops_the_bridge_names().len(), 246);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 248);
+    assert_eq!(ops_the_bridge_names().len(), 261);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 263);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -273,6 +276,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
     let items = include_str!("../../src/item_ops.rs");
     let composites = include_str!("../../src/composite_ops.rs");
+    let structure = include_str!("../../src/composite_ops/structure.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -284,6 +288,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (panel_gaps, "pub(super) fn functions("),
         (items, "pub(crate) fn functions("),
         (composites, "pub(crate) fn functions("),
+        (structure, "pub(crate) fn functions("),
     ] {
         let at = docs
             .find(anchor)

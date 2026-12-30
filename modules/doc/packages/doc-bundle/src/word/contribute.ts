@@ -29,7 +29,9 @@ import { t } from "@paged-media/strings";
 
 import { documentHere } from "../document-here.js";
 import { WORD } from "../messages.js";
+import type { WordModel } from "../model.js";
 import {
+  HEADER_BAR,
   runWordCommand,
   WORD_COMMAND,
   WORD_CONTEXT,
@@ -51,11 +53,9 @@ import {
 import { createReferencesRequest } from "../panels/references-request.js";
 import { referencesActions } from "./references.js";
 import {
-  HEADER_BAR_COMMANDS,
   CONTROL_PANEL,
   REFERENCES_PANEL,
   resolveHeaderFooter,
-  type WordStructure,
 } from "./structure.js";
 import { contributeWordBar } from "./word-bar.js";
 import { createWordStore, type WordStore } from "./word-state.js";
@@ -67,14 +67,12 @@ import {
 } from "./review.js";
 
 export interface WordDeps {
+  model: WordModel;
   /** The stories that are the open Word document(s), for the word count. */
   docStories(): Promise<string[]>;
   /** Is the open document a Word document opened as the document (its
    *  standalone label)? Asked on every document open. */
   isWordDocument(): Promise<boolean>;
-  /** Doc ADR 611 — the sections and masters of the Word document opened in
-   *  this session, for the header and footer editing; `null` otherwise. */
-  structure?(): WordStructure | null;
   /** The Word document with the edits written back, for the bar's
    *  "Export Word file…" (Direct Layout 09.60). */
   saveDocx?(): Promise<{ bytes: Uint8Array; fileName: string }>;
@@ -197,7 +195,6 @@ export function contributeWord(
     highlight: null,
     shading: null,
     focusStyleBox: () => store.requestStyleBoxFocus(),
-    structure: () => deps.structure?.() ?? null,
     openReferences: (type) => {
       if (!host.supports("shell.openPanel@1")) return false;
       const sel = host.text?.selection() ?? null;
@@ -399,19 +396,14 @@ export function contributeWord(
   disposers.push(
     host.contribute.subContextProvider({
       editContext: WORD_CONTEXT,
-      resolve: (hit) =>
-        resolveHeaderFooter(
-          host,
-          deps.structure?.() ?? null,
-          hit,
-          HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]),
-        ),
+      resolve: (hit) => resolveHeaderFooter(host, hit, HEADER_BAR),
     }).dispose,
   );
 
   // Doc ADR 613 — Word's Review: Track Changes, the markup views, the
   // changes and the comment threads (margin band, panel, status item).
   const review = contributeReview(host, {
+    model: deps.model,
     docStories: deps.docStories,
     editContext: WORD_CONTEXT,
   });

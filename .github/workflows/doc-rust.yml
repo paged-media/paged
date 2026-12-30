@@ -119,8 +119,8 @@ jobs:
           prefix-key: v0-rust-doc
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt -p doc-file -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --check
-      - run: cargo clippy -p doc-file -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --all-targets -- -D warnings
+      - run: cargo fmt -p doc-file -p doc-model -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --check
+      - run: cargo clippy -p doc-file -p doc-model -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --all-targets -- -D warnings
       - name: isolation guard (no core/plugin reach-around into docx-js wasm)
         run: |
           ! (cargo tree -p docx-js --target wasm32-unknown-unknown | grep -E 'docx-conformance|proptest')
@@ -159,7 +159,7 @@ jobs:
           # lane report marks them <skipped> in the JUnit and fails a run
           # that executed nothing (docs/development/testing.md).
           export PAGED_SKIP_LOG="$RUNNER_TEMP/paged-skips.tsv"
-          cargo nextest run -p doc-file -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --profile ci --no-tests=fail \
+          cargo nextest run -p doc-file -p doc-model -p docx-core -p docx-import -p docx-lower -p docx-export -p docx-rtf -p docx-odt -p docx-js -p docx-skeleton -p docx-conformance --profile ci --no-tests=fail \
             || echo "RUST_FAILED=1" >> "$GITHUB_ENV"
           test -s target/nextest/ci/junit.xml
           python3 ../../tooling/rust/skip-report.py --lane "doc nextest" --junit target/nextest/ci/junit.xml \

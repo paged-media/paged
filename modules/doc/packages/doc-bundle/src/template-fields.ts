@@ -49,20 +49,11 @@ import type {
   TemplateFieldRef,
   TemplateFieldWrite,
 } from "@paged-media/plugin-api";
-import type { LoweredDoc, LoweredParagraph } from "@paged-media/doc-host-model";
-
 import { documentStays, policyRefusal } from "@paged-media/helpers";
-import { t } from "@paged-media/strings";
+import { t, type Params } from "@paged-media/strings";
 
-import { discoverDocs, readLowered } from "./doc-state.js";
-import { headingLevel, styleNameById } from "./panels/outline-model.js";
 import { TEMPLATE } from "./messages.js";
-
-// The object model's own address shape (object-model.ts, which registers
-// these kinds and so cannot be imported from here).
-const PLUGIN_ID = "media.paged.doc";
-const docAddress = (kind: "block" | "mergeField", id: string) =>
-  `plugin:${PLUGIN_ID}/${kind}/${id}`;
+import { PLUGIN_ID, type WordModel } from "./model.js";
 
 export const BLOCK_TEXT_KIND = `${PLUGIN_ID}.blockText`;
 export const MERGE_FIELD_KIND = `${PLUGIN_ID}.mergeField`;
@@ -79,6 +70,23 @@ type Ctx = { objects: ObjectsSurface };
 
 /** A refused value or definition, in a sentence a form shows. */
 class Problem extends Error {}
+
+/** Why an anchor names no paragraph: the model's words for it (`doc-model`,
+ *  `anchors.rs`) are this file's messages. */
+interface Unanchored {
+  problem:
+    | "noDocument"
+    | "partsMissing"
+    | "noBookmark"
+    | "occurrence"
+    | "noParagraph"
+    | "headingLevel"
+    | "noHeading"
+    | "noBlock"
+    | "noCell"
+    | "noAnchor";
+  about: Params;
+}
 
 const ok: TemplateFieldWrite = { ok: true };
 const refuse = (problem: string): TemplateFieldWrite => ({
@@ -98,146 +106,23 @@ function frameOf(field: TemplateFieldRef): string {
   return typeof frame === "string" && frame !== "" ? frame : field.targetId;
 }
 
-/** The lowering of the document on `frame`. */
-async function loweringOf(
-  host: BundleHost,
-  frame: string,
-): Promise<LoweredDoc> {
-  const state = (await discoverDocs(host)).find(
-    (s) => (s.frame as { id: string }).id === frame,
-  );
-  if (!state) throw new Problem(t(TEMPLATE.noDocument, { frame }));
-  const ir = await readLowered(host, state);
-  if (!ir) throw new Problem(t(TEMPLATE.partsMissing));
-  return ir;
-}
+/** The paragraph an anchor names in the Word document on `frame`, or why it
+ *  names none. */
+const anchored = (model: WordModel, frame: string, anchor: unknown) =>
+  model.run<{ block: string } | Unanchored>("anchored", { frame, anchor });
 
-/** Whether `token` (a lowered `ParagraphStyle/docx-<id>`) is the style an
- *  author named by id, token or name. */
-function styleMatches(ir: LoweredDoc, token: string, named: string): boolean {
-  if (token === named) return true;
-  const id = token.replace(/^ParagraphStyle\/docx-/, "");
-  if (id === named.replace(/[^A-Za-z0-9]/g, "-")) return true;
-  const name = ir.styles.find((s) => s.id === token)?.name;
-  return name !== undefined && name.toLowerCase() === named.toLowerCase();
-}
-
-/** A paragraph a definition's anchor names: a body block, or a paragraph
- *  of a table block's cell. */
-export interface AnchoredParagraph {
-  block: number;
-  cell?: number;
-  paragraph?: number;
-}
-
-/** Every paragraph in document order: body paragraphs, and a table's cell
- *  paragraphs at the table's place. */
-function documentParagraphs(
-  ir: LoweredDoc,
-): Array<{ at: AnchoredParagraph; p: LoweredParagraph }> {
-  const out: Array<{ at: AnchoredParagraph; p: LoweredParagraph }> = [];
-  ir.story.blocks.forEach((b, block) => {
-    if (b.kind === "paragraph") out.push({ at: { block }, p: b });
-    else
-      b.cells.forEach((c, cell) =>
-        c.paragraphs.forEach((p, paragraph) =>
-          out.push({ at: { block, cell, paragraph }, p }),
-        ),
-      );
-  });
-  return out;
-}
-
-const whole = (v: unknown) =>
-  typeof v === "number" && Number.isInteger(v) && v >= 0;
-
-/** The paragraph a definition's anchor names. A bookmark and a style are
- *  looked for in document order, table cells included. */
-export function resolveAnchor(ir: LoweredDoc, def: unknown): AnchoredParagraph {
-  const anchor = record(record(def)["anchor"]);
-  const blocks = ir.story.blocks;
-  if (typeof anchor["bookmark"] === "string") {
-    const name = anchor["bookmark"];
-    const hit = documentParagraphs(ir).find((x) =>
-      (x.p.bookmarks ?? []).includes(name),
-    );
-    if (!hit) throw new Problem(t(TEMPLATE.noBookmark, { name }));
-    return hit.at;
-  }
-  if (typeof anchor["style"] === "string") {
-    const style = anchor["style"];
-    const nth = anchor["occurrence"] ?? 0;
-    if (!whole(nth)) throw new Problem(t(TEMPLATE.occurrence));
-    let seen = 0;
-    for (const { at, p } of documentParagraphs(ir)) {
-      if (p.paraStyleId && styleMatches(ir, p.paraStyleId, style)) {
-        if (seen === nth) return at;
-        seen += 1;
-      }
-    }
-    throw new Problem(
-      t(TEMPLATE.noParagraph, { n: (nth as number) + 1, style }),
-    );
-  }
-  if (anchor["heading"] !== undefined) {
-    const level = anchor["heading"];
-    const nth = anchor["occurrence"] ?? 0;
-    if (!whole(level) || (level as number) < 1)
-      throw new Problem(t(TEMPLATE.headingLevel));
-    if (!whole(nth)) throw new Problem(t(TEMPLATE.occurrence));
-    const names = styleNameById(ir);
-    let seen = 0;
-    for (const { at, p } of documentParagraphs(ir)) {
-      if (headingLevel(p.paraStyleId, names) === level) {
-        if (seen === nth) return at;
-        seen += 1;
-      }
-    }
-    throw new Problem(
-      t(TEMPLATE.noHeading, { n: (nth as number) + 1, level: String(level) }),
-    );
-  }
-  if (typeof anchor["block"] === "number") {
-    const i = anchor["block"];
-    if (!Number.isInteger(i) || i < 0 || i >= blocks.length)
-      throw new Problem(t(TEMPLATE.noBlock, { index: String(i) }));
-    const { cell, paragraph } = anchor;
-    if (cell === undefined && paragraph === undefined) return { block: i };
-    const b = blocks[i]!;
-    if (
-      !whole(cell) ||
-      !whole(paragraph) ||
-      b.kind !== "table" ||
-      !b.cells[cell as number]?.paragraphs[paragraph as number]
-    )
-      throw new Problem(
-        t(TEMPLATE.noCell, {
-          index: String(i),
-          cell: String(cell),
-          paragraph: String(paragraph),
-        }),
-      );
-    return { block: i, cell: cell as number, paragraph: paragraph as number };
-  }
-  throw new Problem(t(TEMPLATE.noAnchor));
-}
+const problemOf = ({ problem, about }: Unanchored) =>
+  new Problem(t(TEMPLATE[problem], about));
 
 /** The block address a definition's anchor names. */
 async function anchoredBlock(
-  host: BundleHost,
+  model: WordModel,
   field: TemplateFieldRef,
 ): Promise<string> {
-  const frame = frameOf(field);
-  const ir = await loweringOf(host, frame);
-  const at = resolveAnchor(ir, field.def);
-  return docAddress(
-    "block",
-    [
-      frame,
-      `b${at.block}`,
-      ...(at.cell !== undefined ? [`c${at.cell}`, `p${at.paragraph}`] : []),
-    ].join("/"),
-  );
+  const { anchor } = record(field.def);
+  const found = await anchored(model, frameOf(field), anchor);
+  if ("problem" in found) throw problemOf(found);
+  return found.block;
 }
 
 /** A value read off an object, or null. */
@@ -319,6 +204,7 @@ function oneLine(value: unknown, what: string): string {
 
 export function docTemplateFields(
   host: BundleHost,
+  model: WordModel,
 ): TemplateFieldKindContribution[] {
   const blockText: TemplateFieldKindContribution<string> = {
     kind: BLOCK_TEXT_KIND,
@@ -329,7 +215,7 @@ export function docTemplateFields(
       tolerant(async () => {
         const v = await readValue(
           ctx,
-          await anchoredBlock(host, field),
+          await anchoredBlock(model, field),
           "text",
         );
         return typeof v === "string" ? v : null;
@@ -337,7 +223,7 @@ export function docTemplateFields(
     write: (ctx, field, value) =>
       guarded(host, async (unchanged) => {
         const text = oneLine(value, t(TEMPLATE.paragraphText));
-        const block = await anchoredBlock(host, field);
+        const block = await anchoredBlock(model, field);
         if ((await readValue(ctx, block, "kind")) !== "paragraph")
           throw new Problem(t(TEMPLATE.anchorIsTable));
         unchanged();
@@ -354,16 +240,16 @@ export function docTemplateFields(
     if (typeof name !== "string" || name === "")
       throw new Problem(t(TEMPLATE.noMergeFieldName));
     const frame = frameOf(field);
-    await loweringOf(host, frame);
+    const kind = `plugin:${PLUGIN_ID}/mergeField`;
     const all = await ctx.objects.query(
-      `plugin:${PLUGIN_ID}/mergeField[name=${JSON.stringify(name)}]`,
+      `${kind}[name=${JSON.stringify(name)}]`,
     );
-    const mine = all.filter((a) =>
-      a.startsWith(docAddress("mergeField", `${frame}/`)),
-    );
-    if (mine.length === 0)
-      throw new Problem(t(TEMPLATE.noMergeField, { name }));
-    return mine;
+    const mine = all.filter((a) => a.startsWith(`${kind}/${frame}/`));
+    if (mine.length > 0) return mine;
+    const document = await anchored(model, frame, null);
+    if ("problem" in document && document.problem !== "noAnchor")
+      throw problemOf(document);
+    throw new Problem(t(TEMPLATE.noMergeField, { name }));
   }
 
   const mergeField: TemplateFieldKindContribution<string> = {
@@ -415,7 +301,7 @@ export function docTemplateFields(
       tolerant(async () => {
         const v = await readValue(
           ctx,
-          await anchoredBlock(host, field),
+          await anchoredBlock(model, field),
           "listItems",
         );
         return Array.isArray(v) ? v.map((t) => [String(t)]) : null;
@@ -431,7 +317,7 @@ export function docTemplateFields(
           oneLine(row[0], t(TEMPLATE.item, { n: i + 1 })),
         );
         if (items.length === 0) throw new Problem(t(TEMPLATE.keepOne));
-        const block = await anchoredBlock(host, field);
+        const block = await anchoredBlock(model, field);
         if ((await readValue(ctx, block, "listItems")) === null)
           throw new Problem(t(TEMPLATE.notListItem));
         unchanged();

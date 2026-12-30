@@ -17,8 +17,9 @@
  */
 
 // The typed engine FACADE + boot. The Rust wasm (docx-js over doc-file) does
-// ALL the Word work: it reads a file into a whole `.paged` document or into
-// page items, and writes a Word file from a `.paged` document (doc ADR 631).
+// ALL the Word work: it reads a file into a whole `.paged` document, writes a
+// Word file from one (doc ADR 631) and answers the module's objects and
+// commands (`ModelCall`, doc ADR 632).
 // This is a thin TS shape over it (CLAUDE.md hard rule: no DOCX semantics in
 // TS).
 //
@@ -31,6 +32,7 @@
 
 import type { Diagnostic, LoweredDoc } from "@paged-media/doc-host-model";
 import { parseLoweredDoc } from "@paged-media/doc-host-model";
+import type { ModelCall } from "@paged-media/helpers/module-model";
 import {
   wasmBindgenModule,
   type WasmBindgenGlue,
@@ -46,15 +48,7 @@ interface WasmDocEngine {
     bytes: Uint8Array,
     name: string,
   ): { readonly paged: Uint8Array; readonly report: string; free(): void };
-  place_document(
-    bytes: Uint8Array,
-    name: string,
-  ): { readonly snippet: string; readonly report: string; free(): void };
   lowered_json(): string;
-  save_object_edits(editsJson: string): Uint8Array;
-  last_save_skips(): string;
-  set_mid_page_columns(on: boolean): void;
-  set_placed(on: boolean): void;
   free(): void;
 }
 
@@ -71,7 +65,7 @@ interface DocWasmModule extends WasmBindgenGlue {
     readonly losses: string;
     free(): void;
   };
-  textCopy(bytes: Uint8Array, name: string): string;
+  ModelCall: new () => ModelCall;
   embeddedFonts(docx: Uint8Array): {
     readonly faces: string;
     readonly data: Uint8Array;
@@ -119,30 +113,12 @@ export interface DocFonts {
   data: Uint8Array;
 }
 
-/** A file's text to paste at a caret (engine ADR 1517). */
-export interface TextCopy {
-  text: string;
-  /** Its formatting, for `formatInsertedText`. */
-  formatting: string;
-  /** The styles it names, as a snippet without items. */
-  styles: string;
-  paragraphs: number;
-}
-
 /** A written Word file. */
 export interface WordFile {
   bytes: Uint8Array;
   fileName: string;
   /** What it does not say as the document does. */
   losses: Diagnostic[];
-}
-
-/** How a persisted Word document was read (doc-state.ts). */
-export interface ReadAs {
-  /** A mid-page column change is span/split columns, not a page break. */
-  midPageColumns: boolean;
-  /** It is placed in another document: its sections are one text. */
-  placed: boolean;
 }
 
 /** A stable camelCase facade the rest of the bundle codes against. */
@@ -155,11 +131,8 @@ export class DocEngine {
   }
 
   /** Load a `.docx`; throws with the engine's message on a hard failure. */
-  loadDocx(bytes: Uint8Array, as?: ReadAs): void {
+  loadDocx(bytes: Uint8Array): void {
     this.inner.load_docx(bytes);
-    if (!as) return;
-    this.inner.set_mid_page_columns(as.midPageColumns);
-    this.inner.set_placed(as.placed);
   }
 
   /** Read a file of any format paged.doc reads (doc ADR 616) into a whole
@@ -177,55 +150,9 @@ export class DocEngine {
     }
   }
 
-  /** Read such a file into page items for `pasteElements`. */
-  place(
-    bytes: Uint8Array,
-    name: string,
-  ): { snippet: string; report: PlaceReport } {
-    const out = this.inner.place_document(bytes, name);
-    try {
-      return {
-        snippet: out.snippet,
-        report: JSON.parse(out.report) as PlaceReport,
-      };
-    } finally {
-      out.free();
-    }
-  }
-
   /** The Tier-0 lowering of the document it holds. */
   lowered(): LoweredDoc {
     return parseLoweredDoc(this.inner.lowered_json());
-  }
-
-  /**
-   * The object model's writes, saved as a targeted patch: run texts and merge
-   * field results, addressed in lowered story coordinates. The engine picks
-   * the runs a merge field's result spans and never touches its field code;
-   * only the changed `w:t` are rewritten. Throws with the engine's reason
-   * (no such block / run / field, a table cell). `skips` is the patcher's
-   * refusal ledger.
-   */
-  saveObjectEdits(edits: {
-    runs?: ReadonlyArray<{ block: number; run: number; text: string }>;
-    mergeFields?: ReadonlyArray<{
-      block: number;
-      occurrence: number;
-      value: string;
-    }>;
-    /** Body paragraph blocks removed whole (a list's items taken away). */
-    deleteParagraphs?: ReadonlyArray<number>;
-    /** Paragraphs added after block `after`, each a copy of block
-     *  `source`'s paragraph and first-run properties carrying `text` (a
-     *  list's items added; a section-ending source is refused). */
-    cloneParagraphs?: ReadonlyArray<{
-      source: number;
-      after: number;
-      text: string;
-    }>;
-  }): { bytes: Uint8Array; skips: string[] } {
-    const bytes = this.inner.save_object_edits(JSON.stringify(edits));
-    return { bytes, skips: JSON.parse(this.inner.last_save_skips()) };
   }
 
   dispose(): void {
@@ -254,13 +181,10 @@ export async function writeWord(
   }
 }
 
-/** A file's text, to be pasted at a caret. */
-export async function readText(
-  bytes: Uint8Array,
-  name: string,
-): Promise<TextCopy> {
+/** A question to the Word documents' model (model.ts). */
+export async function modelCall(): Promise<ModelCall> {
   const mod = await loadModule();
-  return JSON.parse(mod.textCopy(bytes, name)) as TextCopy;
+  return new mod.ModelCall();
 }
 
 /** The faces of the Word file a document keeps, for one saved before it

@@ -155,15 +155,16 @@ describe("[plugin-slide.output] files and output (slide ADR 720), headless", () 
     );
   });
 
-  it("custom shows: set, exported, read back; played from the typed command's list", async () => {
+  it("custom shows: set, renamed, exported, read back; played from the typed command's list", async () => {
     covers(
       "command:media.paged.slide.setCustomShow",
+      "command:media.paged.slide.renameCustomShow",
       "command:media.paged.slide.deleteCustomShow",
       "command:media.paged.slide.command.customShows",
     );
     const { host } = await open(fixture("placeholders"), "placeholders");
     const id = (await host.objects.invoke(`${P}.setCustomShow`, {
-      name: "Kurz",
+      name: "Short",
       slides: [3, 1],
     })) as { id: number };
     expect(typeof id.id).toBe("number");
@@ -171,6 +172,11 @@ describe("[plugin-slide.output] files and output (slide ADR 720), headless", () 
       name: "Gone",
       slides: [2],
     });
+    const rename = `${P}.renameCustomShow`;
+    await expect(
+      host.objects.invoke(rename, { name: "Short", to: "Gone" }),
+    ).rejects.toThrow('already has a custom show "Gone"');
+    await host.objects.invoke(rename, { name: "Short", to: "Kurz" });
     await host.objects.invoke(`${P}.deleteCustomShow`, { name: "Gone" });
     const listed = (await host.objects.invoke(
       `${P}.command.customShows`,

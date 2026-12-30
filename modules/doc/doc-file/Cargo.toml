@@ -19,6 +19,7 @@ docx-lower.workspace = true
 docx-odt.workspace = true
 docx-rtf.workspace = true
 docx-skeleton.workspace = true
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 paged-model.workspace = true
 paged-mutate = { path = "../../../engine/core/crates/paged-mutate" }
 paged-ooxml = { path = "../../../platform/shared/ooxml", features = ["dom", "deflate-flate2"] }

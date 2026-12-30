@@ -434,16 +434,13 @@ impl PdfOut {
     }
 }
 
-/// Presets and pictures (slide ADR 717): one JSON request, one JSON
-/// answer. A preset on the document is the engine's live shape (engine ADR
-/// 1096), which refits, routes and serves the adjust handles itself. `op` is
+/// Presets (slide ADR 717): one JSON request, one JSON answer. A preset on
+/// the document is the engine's live shape (engine ADR 1096), which refits,
+/// routes and serves the adjust handles itself. `op` is
 /// - `migrate` (`paged`, base64): what a document saved with the earlier
 ///   live-preset labels lifts onto the engine's fields
 ///   (`slide_native::migrate`),
-/// - `newShape` (`prst`, `w`, `h`, `key`): a preset drawn as new elements,
-/// - `gallery`: every preset by Insert ▸ Shapes category with a thumbnail,
-/// - `picture` (`head`, base64): a picture's format and pixel size,
-/// - `pictureFormats`: every picture format the engine reads.
+/// - `gallery`: every preset by Insert ▸ Shapes category with a thumbnail.
 #[wasm_bindgen(js_name = live)]
 pub fn live(request: &str) -> Result<String, JsError> {
     live_json(request).map_err(|e| JsError::new(&e))
@@ -451,7 +448,6 @@ pub fn live(request: &str) -> Result<String, JsError> {
 
 /// [`live`] without the wasm boundary.
 pub fn live_json(request: &str) -> Result<String, String> {
-    use slide_native::live as l;
     let v: serde_json::Value = serde_json::from_str(request).map_err(|e| e.to_string())?;
     let op = v.get("op").and_then(|o| o.as_str()).unwrap_or("");
     let out = match op {
@@ -463,138 +459,54 @@ pub fn live_json(request: &str) -> Result<String, String> {
                 .map_err(|e| format!("paged: {e}"))?;
             serde_json::to_value(slide_native::migrate::plan_paged(&b)?)
         }
-        "newShape" => {
-            let prst = v.get("prst").and_then(|p| p.as_str()).unwrap_or("");
-            let num = |k: &str| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
-            let key = v.get("key").and_then(|k| k.as_str()).unwrap_or("new:1");
-            serde_json::to_value(l::new_shape(prst, num("w"), num("h"), key))
-        }
-        "gallery" => serde_json::to_value(l::gallery()),
-        "picture" => {
-            // A picture's format and pixel size from its first bytes
-            // (base64; the header is enough, an SVG's root tag included).
-            use base64::Engine;
-            let head = v.get("head").and_then(|h| h.as_str()).unwrap_or("");
-            let b = base64::engine::general_purpose::STANDARD
-                .decode(head)
-                .map_err(|e| format!("head: {e}"))?;
-            Ok(match pptx_core::media::sniff(&b) {
-                Some(f) => {
-                    let size = pptx_core::media::pixel_size(&b);
-                    serde_json::json!({
-                        "format": f.extension(),
-                        "mime": f.mime(),
-                        "inDeck": f.in_deck(),
-                        "width": size.map(|s| s.0),
-                        "height": size.map(|s| s.1),
-                    })
-                }
-                None => serde_json::Value::Null,
-            })
-        }
-        "pictureFormats" => Ok(serde_json::json!(pptx_core::media::PicFormat::ALL
-            .iter()
-            .map(|f| serde_json::json!({ "format": f.extension(), "mime": f.mime() }))
-            .collect::<Vec<_>>())),
+        "gallery" => serde_json::to_value(slide_native::live::gallery()),
         other => return Err(format!("unknown live op {other:?}")),
     }
     .map_err(|e| e.to_string())?;
     Ok(out.to_string())
 }
 
-/// The live theme (slide ADR 713): one JSON request, one JSON answer.
-/// `op` is
-/// - `gallery`: the Design gallery's themes, each with its four variants,
-/// - `variants` (`theme`): a theme's variants,
-/// - `swatches` (`theme`, `ids`): the colour each theme swatch among `ids`
-///   takes under `theme`, with its name (`[{id, name, rgb}]`),
-/// - `read` (`data`, base64): the themes of a `.thmx`, `.potx` or `.pptx`,
-///   as gallery themes (a `.thmx`'s own variants as its variants).
-#[wasm_bindgen(js_name = theme)]
-pub fn theme(request: &str) -> Result<String, JsError> {
-    theme_json(request).map_err(|e| JsError::new(&e))
+/// The themes of a `.thmx`, `.potx` or `.pptx` with their variants (Browse
+/// for Themes), as JSON.
+#[wasm_bindgen(js_name = readThemes)]
+pub fn read_themes(bytes: &[u8]) -> Result<String, JsError> {
+    let themes = slide_model::read_themes(bytes).map_err(|e| JsError::new(&e))?;
+    serde_json::to_string(&themes).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// [`theme`] without the wasm boundary.
-pub fn theme_json(request: &str) -> Result<String, String> {
-    use slide_resolve::theme as th;
-    let v: serde_json::Value = serde_json::from_str(request).map_err(|e| e.to_string())?;
-    let op = v.get("op").and_then(|o| o.as_str()).unwrap_or("");
-    let theme_arg = || -> Result<th::ThemeIr, String> {
-        serde_json::from_value(v.get("theme").cloned().unwrap_or_default())
-            .map_err(|e| format!("theme: {e}"))
-    };
-    let out = match op {
-        "gallery" => serde_json::to_value(th::gallery()),
-        "variants" => serde_json::to_value(th::variants(&theme_arg()?)),
-        "swatches" => {
-            let ids: Vec<String> =
-                serde_json::from_value(v.get("ids").cloned().unwrap_or_default())
-                    .map_err(|e| format!("ids: {e}"))?;
-            Ok(serde_json::Value::Array(
-                th::swatch_values(&theme_arg()?, &ids)
-                    .into_iter()
-                    .map(|(id, rgb)| {
-                        let name = th::Key::of_swatch(&id).map(|k| k.name());
-                        serde_json::json!({ "id": id, "name": name, "rgb": rgb })
-                    })
-                    .collect(),
-            ))
-        }
-        "read" => {
-            use base64::Engine;
-            let data = v.get("data").and_then(|d| d.as_str()).unwrap_or("");
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(data)
-                .map_err(|e| format!("data: {e}"))?;
-            let themes = pptx_import::themes_in(&bytes).map_err(|e| e.to_string())?;
-            serde_json::to_value(read_gallery(&themes))
-        }
-        other => return Err(format!("unknown theme op {other:?}")),
-    }
-    .map_err(|e| e.to_string())?;
-    Ok(out.to_string())
-}
+/// A question to the deck's objects and commands (`slide-model`): each step
+/// takes `{ ask, around, reads }` and answers what to read, write or say
+/// (`paged-module-model`).
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct ModelCall(paged_module_model::Call);
 
-/// A package's themes as gallery themes: a theme under `themeVariants/` is
-/// a variant of the main theme before it (a `.thmx`); every other theme is
-/// a gallery theme of its own with the derived variants.
-fn read_gallery(themes: &[pptx_core::Theme]) -> Vec<slide_resolve::theme::GalleryTheme> {
-    use slide_resolve::theme as th;
-    let mut out: Vec<th::GalleryTheme> = Vec::new();
-    let mut own_variants: Vec<Vec<th::ThemeIr>> = Vec::new();
-    for t in themes {
-        let ir = th::ThemeIr::of(t);
-        if t.part.contains("themeVariants/") {
-            if let Some(v) = own_variants.last_mut() {
-                let name = format!("Variant {}", v.len() + 1);
-                v.push(th::ThemeIr {
-                    variant: Some(name),
-                    ..ir
-                });
-                continue;
-            }
-        }
-        if out.iter().any(|g| g.theme == ir) {
-            continue;
-        }
-        out.push(th::GalleryTheme {
-            id: format!("file:{}", out.len() + 1),
-            name: ir.name.clone(),
-            variants: th::variants(&ir),
-            theme: ir.clone(),
-        });
-        own_variants.push(vec![th::ThemeIr {
-            variant: Some("Original".into()),
-            ..ir
-        }]);
+#[wasm_bindgen]
+impl ModelCall {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> ModelCall {
+        ModelCall::default()
     }
-    for (g, own) in out.iter_mut().zip(own_variants) {
-        if own.len() > 1 {
-            g.variants = own;
-        }
+
+    /// A file the model asked for.
+    pub fn file(&mut self, path: String, bytes: Vec<u8>) {
+        self.0.file(path, bytes);
     }
-    out
+
+    /// The file the command brings.
+    pub fn data(&mut self, bytes: Vec<u8>) {
+        self.0.data(bytes);
+    }
+
+    pub fn step(&mut self, request: &str) -> Result<String, JsError> {
+        let step = self.0.step(slide_model::model, request);
+        step.map_err(|e| JsError::new(&e))
+    }
+
+    /// A file it writes.
+    pub fn part(&mut self, path: &str) -> Vec<u8> {
+        self.0.part(path)
+    }
 }
 
 #[cfg(test)]
@@ -602,51 +514,10 @@ mod tests {
     use super::live_json;
 
     #[test]
-    fn the_theme_door_lists_the_gallery_recolours_and_reads_a_decks_themes() {
-        use super::theme_json;
-        let g: serde_json::Value =
-            serde_json::from_str(&theme_json(r#"{"op":"gallery"}"#).unwrap()).unwrap();
-        assert!(g.as_array().unwrap().len() >= 6);
-        let dark = g[2]["variants"][1].clone();
-        let req = serde_json::json!({
-            "op": "swatches",
-            "theme": dark,
-            "ids": ["Color/lt1", "Color/accent1 lumMod75000", "Color/R000000"],
-        });
-        let s: serde_json::Value =
-            serde_json::from_str(&theme_json(&req.to_string()).unwrap()).unwrap();
-        assert_eq!(s.as_array().unwrap().len(), 2);
-        assert_eq!(s[1]["name"], "Accent 1, Darker 25%");
-        let deck = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../slide-conformance/fixtures/text.pptx"),
-        )
-        .unwrap();
-        use base64::Engine;
-        let req = serde_json::json!({
-            "op": "read",
-            "data": base64::engine::general_purpose::STANDARD.encode(deck),
-        });
-        let r: serde_json::Value =
-            serde_json::from_str(&theme_json(&req.to_string()).unwrap()).unwrap();
-        // The deck's two masters share one theme.
-        assert_eq!(r.as_array().unwrap().len(), 1);
-        assert_eq!(r[0]["theme"]["major"], "Aptos Display");
-        assert_eq!(r[0]["variants"].as_array().unwrap().len(), 4);
-        assert!(theme_json(r#"{"op":"nope"}"#).unwrap_err().contains("nope"));
-    }
-
-    #[test]
     fn the_live_door_answers_json_and_names_an_unknown_op() {
         let g: serde_json::Value =
             serde_json::from_str(&live_json(r#"{"op":"gallery"}"#).unwrap()).unwrap();
         assert_eq!(g.as_array().unwrap().len(), 187);
-        let s: serde_json::Value = serde_json::from_str(
-            &live_json(r#"{"op":"newShape","prst":"roundRect","w":100,"h":50,"key":"new:1"}"#)
-                .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(s["elements"], 1);
         // A document with nothing to lift answers no writes.
         let bytes = std::fs::read(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

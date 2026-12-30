@@ -176,8 +176,8 @@ fn export_wire(
         ExportFormat::Pptx => crate::files::presentation_bytes(session, format, Deck::Pptx)?,
         ExportFormat::Potx => crate::files::presentation_bytes(session, format, Deck::Potx)?,
         ExportFormat::Ppsx => crate::files::presentation_bytes(session, format, Deck::Ppsx)?,
-        ExportFormat::Docx => crate::files::word_bytes(session, format, Word::Docx)?,
-        ExportFormat::Docm => crate::files::word_bytes(session, format, Word::Docm)?,
+        ExportFormat::Docx => crate::files::word(session, Some(Word::Docx), None)?.bytes,
+        ExportFormat::Docm => crate::files::word(session, Some(Word::Docm), None)?.bytes,
         ExportFormat::Xlsx | ExportFormat::Xlsm | ExportFormat::Csv | ExportFormat::Tsv => {
             crate::files::workbook_bytes(session, format)?
         }

@@ -28,6 +28,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { documentStays, perDocument } from "@paged-media/helpers";
+import { ModelRefusal } from "@paged-media/helpers/module-model";
 import { t } from "@paged-media/strings";
 
 import { documentHere } from "./document-here.js";
@@ -41,8 +42,6 @@ import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import {
   ODT_EXTENSIONS,
   ODT_MIME_TYPES,
-  pasteRtf,
-  placeFile,
   reportFile,
   reportRefusal,
   WORD_EXTENSIONS,
@@ -58,10 +57,15 @@ import {
   NO_PICKER_REASON,
   makeOutlinePanel,
 } from "./panels/outline-panel.js";
-import { discoverDocs, OPENED_FRAME, readDocBytes } from "./doc-state.js";
+import {
+  itemOf,
+  OPENED_FRAME,
+  WordModel,
+  type PlacedDoc,
+  type WordDocument,
+} from "./model.js";
 import { contributeDocObjectModel } from "./object-model.js";
 import { contributeWord, type WordContribution } from "./word/contribute.js";
-import { structureOf, type WordStructure } from "./word/structure.js";
 import {
   docPropertiesPanel,
   PROPERTIES_PANEL_ID,
@@ -79,13 +83,11 @@ interface LastDoc {
   /** The story or stories the document lives in: one when placed, one per
    *  section that starts a page when opened (ADR 029), in order. */
   storyIds: string[];
-  /** Doc ADR 611 — the sections and masters of a document opened as the
-   *  document (the header and footer editing). */
-  structure: WordStructure | null;
 }
 
 export function activate(host: BundleHost): BundleHandle {
   const disposers: Array<() => void> = [];
+  const model = new WordModel(host);
   // What was imported into each open document.
   const imported = perDocument(host, (): { last: LastDoc | null } => ({
     last: null,
@@ -111,93 +113,99 @@ export function activate(host: BundleHost): BundleHandle {
   // contributed at the end; the object model's typed twins run them.
   let story: StoryContribution | null = null;
 
-  // A file, read by the engine, as the document or as page items of it.
-  // `open` is File ▸ Open / drop (the importer): the Word document BECOMES
-  // the document. `place` is Insert Word document… (the command and the
-  // panel button): it lands IN the current document, which must survive —
-  // routing a place through the standalone open replaced the whole open
-  // document with the Word file (the annual's manuscript chapter).
-  async function ingest(
-    name: string,
-    bytes: Uint8Array,
-    mode: "open" | "place",
-    /** Where it lands: the document on screen when it was asked for, or
-     *  (`open`) the one this opens. */
-    into: Target = target(),
-  ): Promise<{ frame: ElementId; story: string | null } | null> {
+  /** File ▸ Open or a drop (the importer): the file BECOMES the document
+   *  (ADR 029), built by the engine: its pages and stories, the Word file it
+   *  came from and the faces that embeds are in it. */
+  async function open(name: string, bytes: Uint8Array): Promise<void> {
+    // Hosts without the native-open door get the placement instead.
+    if (!host.supports("document.openNative@1")) {
+      await place(name, bytes);
+      return;
+    }
     const engine = await DocEngine.boot();
     try {
-      // Hosts without the native-open door get the placement instead.
-      const opens = mode === "open" && host.supports("document.openNative@1");
-      let last: LastDoc;
-      let ir: LoweredDoc;
-      let report: FileReport;
-      if (opens) {
-        const read = readFile(into, mode, () => engine.open(bytes, name));
-        // ADR 029 — a Word document opens as the WHOLE document, built by
-        // the engine: its pages and stories, the Word file it came from and
-        // the faces that embeds are in it.
-        await host.nativeDocument.open(read.paged);
-        into = target();
-        report = read.report;
-        ir = engine.lowered();
-        last = {
-          fileName: report.saveName,
-          frameId: { kind: "textFrame", id: read.report.frame },
-          storyIds: read.report.stories,
-          structure: structureOf(ir, read.report.stories),
-        };
-        // Doc ADR 608 — the Word document IS the document: its context
-        // applies on every page, with no frame to enter.
-        if (into.stays()) word?.setDocumentContext(true);
-      } else {
-        const here = into.host;
-        const placed = await readFile(into, mode, () =>
-          placeFile(here, engine, bytes, name),
-        );
-        if (!placed) return null;
-        ({ ir, report } = placed);
-        last = {
-          fileName: report.saveName,
-          frameId: placed.frameId,
-          storyIds: placed.storyId ? [placed.storyId] : [],
-          structure: null,
-        };
-      }
-      reportFile(into.host, report);
-      into.record.last = last;
-      into.store.set({
-        fileName: last.fileName,
-        ir: { ...ir, diagnostics: report.losses },
-        frameId: last.frameId,
-        storyId: last.storyIds[0] ?? null,
-      });
-      // ADR 293's rule for a template opened as a document: say so. A
-      // Word template opens as a new document; the panel names where it
-      // came from and that saving writes a new .docx.
-      into.store.setNotice(
-        report.untitled
-          ? {
-              severity: "info",
-              message: t(FILES.newFromTemplate, {
-                template: name,
-                name: report.saveName,
-              }),
-            }
-          : null,
+      const { paged, report } = await readFile(target(), "open", () =>
+        engine.open(bytes, name),
       );
-      if (into.stays()) host.shell.openPanel(PANEL_ID);
-      return { frame: last.frameId, story: last.storyIds[0] ?? null };
+      await host.nativeDocument.open(paged);
+      const into = target();
+      // Doc ADR 608 — the Word document IS the document: its context applies
+      // on every page, with no frame to enter.
+      if (into.stays()) word?.setDocumentContext(true);
+      const item: ElementId = { kind: "textFrame", id: report.frame };
+      show(into, name, report, engine.lowered(), item, report.stories);
     } finally {
       engine.dispose();
     }
   }
 
+  /** Insert Word document… (the command and the panel button): the file
+   *  lands IN the document on screen when it was asked for, which goes on. */
+  async function place(
+    name: string,
+    bytes: Uint8Array,
+    page?: string,
+    into: Target = target(),
+  ): Promise<PlacedDoc> {
+    const placed = await readFile(into, "place", () =>
+      model.place(name, bytes, page, into.host),
+    );
+    const item = itemOf(placed.frame);
+    const { id } = item as { id: string };
+    const text = await model.lowered(id, into.host);
+    const story = placed.story.replace(/^story:/, "");
+    show(into, name, placed.report, text, item, story ? [story] : []);
+    return placed;
+  }
+
+  /** Tell the panel what the file `name` came to. */
+  function show(
+    into: Target,
+    name: string,
+    report: FileReport,
+    ir: LoweredDoc,
+    frameId: ElementId,
+    storyIds: string[],
+  ): void {
+    const fileName = report.saveName;
+    reportFile(into.host, report);
+    into.record.last = { fileName, frameId, storyIds };
+    into.store.set({
+      fileName,
+      ir: { ...ir, diagnostics: report.losses },
+      frameId,
+      storyId: storyIds[0] ?? null,
+    });
+    // ADR 293's rule for a template opened as a document: say so. A Word
+    // template opens as a new document; the panel names where it came from
+    // and that saving writes a new .docx.
+    into.store.setNotice(
+      report.untitled
+        ? {
+            severity: "info",
+            message: t(FILES.newFromTemplate, {
+              template: name,
+              name: fileName,
+            }),
+          }
+        : null,
+    );
+    if (into.stays()) host.shell.openPanel(PANEL_ID);
+  }
+
   /** What `read` makes of a file. One the engine refuses (a .doc, a damaged
    *  file) is told of, and nothing has changed. */
-  function readFile<T>(into: Target, mode: "open" | "place", read: () => T): T {
-    const refused = (err: unknown): never => {
-      const said = err instanceof Error ? err.message : String(err);
+  async function readFile<T>(
+    into: Target,
+    mode: "open" | "place",
+    read: () => T | Promise<T>,
+  ): Promise<T> {
+    try {
+      return await read();
+    } catch (err) {
+      const refusal = err instanceof ModelRefusal ? err : null;
+      const said =
+        refusal?.reason ?? (err instanceof Error ? err.message : String(err));
       // The reader says in plain words what to do with a .doc or an RTF;
       // its package error is an archive library's, kept behind Details.
       const message = said.startsWith("not a valid OPC")
@@ -209,13 +217,8 @@ export function activate(host: BundleHost): BundleHandle {
       // refusal says "Nothing changed", and a new tab would say otherwise.
       // A placement, asked for from the panel, keeps its notice there.
       if (mode === "place" && into.stays()) host.shell.openPanel(PANEL_ID);
+      if (refusal) throw new ModelRefusal(refusal.code, message);
       throw new Error(message, { cause: said === message ? undefined : err });
-    };
-    try {
-      const out = read();
-      return out instanceof Promise ? (out.catch(refused) as T) : out;
-    } catch (err) {
-      return refused(err);
     }
   }
 
@@ -229,22 +232,19 @@ export function activate(host: BundleHost): BundleHandle {
   async function exportDocx(): Promise<WordFile> {
     const { host: here, record } = target();
     const last = record.last?.frameId as { id: string } | undefined;
-    const found = discoverDocs(here).catch(() => []);
+    const found = model.documents(here).catch((): WordDocument[] => []);
     try {
       return await wordFile(
         host,
         here,
         // The one it says may be deleted since.
-        found.then((docs) =>
-          docs
-            .map((d) => (d.frame as { id: string }).id)
-            .find((id) => id === last?.id),
-        ),
+        found.then((docs) => docs.find((d) => d.frame === last?.id)?.frame),
       );
     } catch (err) {
       const docs = await found;
       const kept = docs.find((d) => !d.placed) ?? docs[0];
-      const bytes = kept ? await readDocBytes(here, kept) : null;
+      const read = kept && here.parts.read(kept.part);
+      const bytes = await read?.catch(() => null);
       if (!kept || !bytes) throw err;
       host.log.warn(
         `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
@@ -258,7 +258,7 @@ export function activate(host: BundleHost): BundleHandle {
       });
       return {
         bytes,
-        fileName: kept.data.fileName ?? "document.docx",
+        fileName: kept.fileName ?? "document.docx",
         losses: [],
       };
     }
@@ -283,16 +283,13 @@ export function activate(host: BundleHost): BundleHandle {
     });
     const file = picked[0];
     if (!file) return;
-    const failed = (message: string) => {
-      into.store.setNotice({ severity: "error", message });
-      if (into.stays()) host.shell.openPanel(PANEL_ID);
-    };
     try {
-      if (!(await ingest(file.name, file.bytes, "place", into)))
-        failed(t(OUTLINE.notInserted, { name: file.name }));
+      await place(file.name, file.bytes, undefined, into);
     } catch (err) {
       host.log.warn(`paged.doc: could not insert ${file.name}: ${String(err)}`);
-      failed(t(OUTLINE.cannotRead, { name: file.name }));
+      const message = t(OUTLINE.notInserted, { name: file.name });
+      into.store.setNotice({ severity: "error", message });
+      if (into.stays()) host.shell.openPanel(PANEL_ID);
     }
   }
 
@@ -301,10 +298,10 @@ export function activate(host: BundleHost): BundleHandle {
   async function reloadEmbeddedFonts(): Promise<void> {
     const here = documentHere(host);
     const done = new Set<string>();
-    for (const { data } of await discoverDocs(here)) {
-      if (data.carriesFonts || done.has(data.part)) continue;
-      done.add(data.part);
-      const bytes = await here.parts.read(data.part).catch(() => null);
+    for (const { carriesFonts, part } of await model.documents(here)) {
+      if (carriesFonts || done.has(part)) continue;
+      done.add(part);
+      const bytes = await here.parts.read(part).catch(() => null);
       if (bytes)
         await giveDocumentEmbeddedFonts(here, await readEmbeddedFonts(bytes));
     }
@@ -403,9 +400,7 @@ export function activate(host: BundleHost): BundleHandle {
       title: t(DOC.importer),
       extensions: [...WORD_EXTENSIONS],
       mimeTypes: [...WORD_MIME_TYPES],
-      import: async ({ name, bytes }) => {
-        await ingest(name, bytes, "open");
-      },
+      import: ({ name, bytes }) => open(name, bytes),
     }).dispose,
   );
   disposers.push(
@@ -414,9 +409,7 @@ export function activate(host: BundleHost): BundleHandle {
       title: t(FILES.odtImporter),
       extensions: [...ODT_EXTENSIONS],
       mimeTypes: [...ODT_MIME_TYPES],
-      import: async ({ name, bytes }) => {
-        await ingest(name, bytes, "open");
-      },
+      import: ({ name, bytes }) => open(name, bytes),
     }).dispose,
   );
 
@@ -483,32 +476,41 @@ export function activate(host: BundleHost): BundleHandle {
     }).dispose,
   );
   word = contributeWord(host, {
+    model,
     async docStories() {
       const { last } = imported.current;
       if (last && last.storyIds.length > 0) return last.storyIds;
-      const docs = await discoverDocs(host).catch(() => []);
-      return docs.flatMap((d) => d.data.sections ?? []);
+      return model.stories().catch(() => []);
     },
     async isWordDocument() {
-      const docs = await discoverDocs(host).catch(() => []);
-      return docs.some((d) => (d.frame as { id: string }).id === OPENED_FRAME);
+      const docs = await model.documents().catch(() => []);
+      return docs.some((d) => d.frame === OPENED_FRAME);
     },
-    structure: () => imported.current.last?.structure ?? null,
     saveDocx: () => exportDocx(),
   });
 
   // ADR 323 — the object model: the placed document, its blocks, runs and
   // mail-merge fields through `host.objects`, plus the typed commands.
   // Headless (no panel, no selection, no edit context).
-  const objectModel = contributeDocObjectModel(host, {
-    place: (name, bytes) => ingest(name, bytes, "place"),
-    exportWord: (state) =>
-      wordFile(host, documentHere(host), (state.frame as { id: string }).id),
+  const objectModel = contributeDocObjectModel({
+    host,
+    model,
+    place,
+    exportWord: async (document) => {
+      const here = documentHere(host);
+      const stays = documentStays(host);
+      const of = await model.run<{ frame: string }>(
+        "named",
+        { document },
+        here,
+      );
+      if (!stays()) throw new Error("another document is on screen now");
+      return wordFile(host, here, of.frame);
+    },
     wordCommand: (id) => (word ? word.run(id) : Promise.resolve(false)),
     reviewCommand: (id, args) =>
       word ? word.runReview(id, args) : Promise.resolve(undefined),
     saveAsDocx: () => exportDocx(),
-    pasteRtf: (rtf) => pasteRtf(documentHere(host), rtf),
     storyCommand: (id) => (story ? story.run(id) : Promise.resolve(false)),
   });
 

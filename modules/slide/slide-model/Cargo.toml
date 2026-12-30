@@ -1,0 +1,24 @@
+[package]
+name = "slide-model"
+workspace = "../../../engine/core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "paged.slide: the deck's objects and commands, for the editor and for programs."
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+paged-deck.workspace = true
+paged-module-model.workspace = true
+pptx-core.workspace = true
+pptx-import.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+slide-anim.workspace = true
+slide-native.workspace = true
+slide-resolve.workspace = true

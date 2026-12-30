@@ -31,7 +31,7 @@ import { covers } from "@paged-media/test-kit";
 
 import type { PresentationContext } from "@paged-media/plugin-api";
 
-import { CustomShows } from "../../src/custom-shows";
+import { customShows } from "../../src/custom-shows";
 import { CUSTOM_SHOWS_PANEL } from "../../src/output/commands";
 import { drive, mount, openDeck, settle, type DeckHarness } from "./harness";
 
@@ -84,14 +84,11 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
   it("DL-28.09 — moves the first visit of slide 4 down and removes its second; the show plays slide 4 once and the deck keeps its order", async () => {
     covers("panel:media.paged.slide.panel.customShows");
     const ids = await d.pageIds();
-    const shows = new CustomShows(d.host);
-    await shows.write([
-      {
-        id: 0,
-        name: "Studio visit",
-        pages: [ids[2]!, ids[3]!, ids[4]!, ids[3]!],
-      },
-    ]);
+    const shows = () => customShows(d.model);
+    await d.model.run("setCustomShow", {
+      name: "Studio visit",
+      slides: [3, 4, 5, 4],
+    });
     const view = await shown("Studio visit");
     const rows = () => [
       ...view.container.querySelectorAll<HTMLElement>(
@@ -126,12 +123,7 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
       ),
     );
     await waitFor(async () =>
-      expect((await shows.list())[0]!.pages).toEqual([
-        ids[2],
-        ids[4],
-        ids[3],
-        ids[3],
-      ]),
+      expect((await shows())[0]!.slides).toEqual([3, 5, 4, 4]),
     );
     await waitFor(() =>
       expect(rows()[2]!.textContent).toContain("first visit"),
@@ -145,7 +137,7 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
       ),
     );
     await waitFor(async () =>
-      expect((await shows.list())[0]!.pages).toEqual([ids[2], ids[4], ids[3]]),
+      expect((await shows())[0]!.slides).toEqual([3, 5, 4]),
     );
     await waitFor(() => expect(rows().length).toBe(3));
     expect(view.container.textContent).toContain(
@@ -196,12 +188,9 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
 
   it("refuses a rename to another show's name in words, and Escape restores the saved name", async () => {
     covers("panel:media.paged.slide.panel.customShows");
-    const ids = await d.pageIds();
-    const shows = new CustomShows(d.host);
-    await shows.write([
-      { id: 0, name: "Studio visit", pages: [ids[0]!] },
-      { id: 1, name: "Board review", pages: [ids[1]!] },
-    ]);
+    const shows = () => customShows(d.model);
+    for (const [i, name] of ["Studio visit", "Board review"].entries())
+      await d.model.run("setCustomShow", { name, slides: [i + 1] });
     const view = await shown("Studio visit");
     const field = () =>
       view.container.querySelector<HTMLInputElement>(
@@ -215,7 +204,7 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
       view.container.querySelector("[data-custom-show-name-error]")!
         .textContent,
     ).toContain("Another show is already named “Board review”.");
-    expect((await shows.list()).map((s) => s.name)).toEqual([
+    expect((await shows()).map((s) => s.name)).toEqual([
       "Studio visit",
       "Board review",
     ]);
@@ -230,7 +219,7 @@ describe("the Custom shows panel (Direct Layout 28.09)", () => {
     );
     await drive(() => fireEvent.keyDown(field(), { key: "Enter" }));
     await waitFor(async () =>
-      expect((await shows.list()).map((s) => s.name)).toEqual([
+      expect((await shows()).map((s) => s.name)).toEqual([
         "Open day",
         "Board review",
       ]),

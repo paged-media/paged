@@ -192,6 +192,8 @@ export const READ_CASES: readonly ReadCase[] = [
           to: "page",
         },
       },
+      // Engine ADR 1581 — the sections' headers and footers.
+      { kind: "sectionHeaders" },
       // Engine ADR 1529 — the guides and the places a composite would make.
       {
         kind: "guideGrid",

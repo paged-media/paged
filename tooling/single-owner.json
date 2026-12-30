@@ -549,9 +549,10 @@
     {
       "name": "cursor-write",
       "description": "write an element's cursor through @paged-media/shell's writeCursor / holdCursor (the cursor contract, editor ADR 1227): the canvas through its cursor controller's layers, a mode that owns every press through holdCursor",
-      "allowReason": "a test sets a cursor directly to see the code under test put it back",
+      "allowReason": "a test sets a cursor directly to see the code under test put it back; the slide show's ink layer covers its own window, which has neither the canvas nor its cursor controller, and a module cannot import the shell",
       "allow": [
-        "apps/editor/packages/shell/test/stores/pending-placement.dom.test.ts"
+        "apps/editor/packages/shell/test/stores/pending-placement.dom.test.ts",
+        "modules/slide/packages/slide-bundle/src/show/ink.ts"
       ],
       "owner": [
         "apps/editor/packages/ui/src/cursor-write.ts",
@@ -563,7 +564,7 @@
         "style\\.removeProperty\\(\\s*[\"']cursor[\"']"
       ],
       "extensions": [".ts", ".tsx"],
-      "baseline": ["modules/slide/packages/slide-bundle/src/show/ink.ts"]
+      "baseline": []
     },
     {
       "name": "a1-column-letters",

@@ -16,6 +16,8 @@ workspace = true
 
 [dependencies]
 doc-file.workspace = true
+doc-model.workspace = true
+paged-module-model.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

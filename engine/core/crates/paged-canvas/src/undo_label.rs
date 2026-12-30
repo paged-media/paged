@@ -214,6 +214,13 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "CutPathAt" => "Cut path",
         "CreateParagraphStyleFrom" => "Create paragraph style",
         "FormatText" => "Format text",
+        "SetSlideLayout" => "Change layout",
+        "SetSlideSection" => "Change section",
+        "SetPlaceholderStyle" => "Format placeholder",
+        "ApplySlideTheme" => "Apply theme",
+        "SetSmartArtText" => "Edit SmartArt text",
+        "SetPageSetup" => "Page setup",
+        "SetSectionHeaders" => "Change headers and footers",
         _ => return None,
     })
 }

@@ -39,7 +39,6 @@ import { activate } from "../../src/activate";
 import { CONTENT_CMD } from "../../src/content-commands";
 import { slideEngine } from "../../src/engine";
 import { slideAddress } from "../../src/object-model";
-import { pictureSize } from "../../src/pictures";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(
@@ -316,24 +315,6 @@ function lastPicture(parts: Map<string, Buffer>) {
 }
 
 describe("pictures in every format (slide W4)", () => {
-  it("a picture is placed at its own size, fitted to the slide", () => {
-    expect(
-      pictureSize({ format: "png", width: 400, height: 200 }, [960, 540]),
-    ).toEqual([300, 150]);
-    expect(
-      pictureSize({ format: "png", width: 4000, height: 2000 }, [960, 540]),
-    ).toEqual([960, 480]);
-    expect(
-      pictureSize({ format: "eps", width: 72, height: 36 }, [960, 540]),
-    ).toEqual([72, 36]);
-    expect(
-      pictureSize({ format: "webp", width: null, height: null }, [960, 540]),
-    ).toEqual([288, 216]);
-    expect(
-      pictureSize({ format: "png", width: 400, height: 200 }, [960, 540], 100),
-    ).toEqual([100, 50]);
-  });
-
   for (const [name, make, ext, ct] of [
     ["PNG", png, "png", "image/png"],
     ["JPEG", () => JPEG, "jpeg", "image/jpeg"],

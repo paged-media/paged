@@ -13,7 +13,6 @@
   "doc.bundle.sectionRun": "Textabschnitt",
   "doc.outline.allCarried": "Alles im Dokument wurde übernommen.",
   "doc.outline.basedOn": ", basiert auf {name}",
-  "doc.outline.cannotRead": "{name} konnte nicht als Word-Dokument gelesen werden.",
   "doc.outline.notInserted": "{name} konnte nicht eingefügt werden. Es wurde nichts geändert.",
   "doc.outline.characterStyle": "Zeichen",
   "doc.outline.diagnostics": "Meldungen ({count})",

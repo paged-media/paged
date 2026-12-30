@@ -63,11 +63,7 @@ import {
   type TextVerb,
 } from "@paged-media/helpers";
 import { LIST_PRESETS, type ListPresetId } from "./lists.js";
-import {
-  HEADER_BAR_COMMANDS,
-  runStructureCommand,
-  type WordStructure,
-} from "./structure.js";
+import { HEADER_BAR_COMMANDS, runStructureCommand } from "./structure.js";
 import { readShowHidden } from "./word-state.js";
 import { styleNamed, type Read, type StyleRow } from "./format.js";
 
@@ -284,9 +280,6 @@ export interface WordCommandState {
   shading?: string | null;
   /** Put the focus in the control bar's style box (Apply Styles). */
   focusStyleBox?: () => void;
-  /** Doc ADR 611 — the open Word document's sections and masters, for the
-   *  header and footer commands; `null` for any other document. */
-  structure?: () => WordStructure | null;
   /** Direct Layout 26.03 — open the References panel on a reference type
    *  (a note pins the caret); false where no panel can open, and the
    *  command does Word's direct insert instead. */
@@ -488,6 +481,9 @@ const doorOf = (host: BundleHost): TextDoor => ({
   format: (writes) => host.text.format(writes as never),
 });
 
+/** The ids of the commands the header and footer bar shows. */
+export const HEADER_BAR = HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]);
+
 /** Run a Word command against the selection. */
 export async function runWordCommand(
   host: BundleHost,
@@ -678,15 +674,12 @@ export async function runWordCommand(
     case "indexEntry":
     case "pageSetup":
       if (state.openReferences?.(name)) return { applied: true };
-      return runStructureCommand(host, name, state.structure ?? (() => null), [
-        ...HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]),
-      ]);
+      return runStructureCommand(host, name, HEADER_BAR);
     default:
       return runStructureCommand(
         host,
         name as Parameters<typeof runStructureCommand>[1],
-        state.structure ?? (() => null),
-        HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]),
+        HEADER_BAR,
       );
   }
 }

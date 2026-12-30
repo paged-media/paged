@@ -285,16 +285,6 @@ export function changeAt(
   );
 }
 
-/** A reviewer's initials ("Author A" → "AA"). */
-export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => [...w][0]!.toUpperCase())
-    .join("")
-    .slice(0, 3);
-}
-
 /** The store's reads. */
 export interface ReviewStore {
   get(): ReviewSnapshot;

@@ -36,7 +36,6 @@ export const OUTLINE = defineMessages("doc.outline", {
   insertStep: "Insert Word document",
   noPicker:
     "This editor has no file picker. Open the .docx with File ▸ Open, or drop it on the canvas.",
-  cannotRead: "{name} could not be read as a Word document.",
   notInserted: "{name} could not be inserted. Nothing changed.",
   error: "Error",
   warning: "Warning",

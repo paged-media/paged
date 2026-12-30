@@ -345,6 +345,9 @@ is not written yet.
 | [1546](1546-a-masked-item-is-deleted-with-its-mask.md) | A masked item is deleted with its mask, alone or in a group, in one undo step (extends C-28) | Accepted 2026-12-30 |
 | [1570](1570-the-image-modules-actions-on-every-surface.md) | The image module's actions run on every surface: scripts have them in `paged.actions`, and a data column's chain runs where its picture is placed (extends 1014 and 1015, amends 1521) | Accepted 2026-12-30 |
 | [1571](1571-the-layers-of-placed-pictures-on-every-surface.md) | The layers, masks, adjustments and smart objects of placed pictures are read and written by address in scripts, jobs, on the command line and over MCP, with the parts, the picture and the label the editor writes (extends 1539, 1540, 1570) | Accepted 2026-12-30 |
+| [1580](1580-the-engine-edits-a-slide-deck.md) | The engine edits a slide deck: slides, layouts, sections, placeholders, themes and SmartArt text as ten operations over the labels `paged-deck` reads (applies PM-0026, extends 1529) | Accepted 2026-12-30 |
+| [1581](1581-breaks-page-setup-headers-media-and-replacement.md) | Breaks, page setup, a section's headers and footers (three switches and the lookup `sectionHeaders`), a movie or a sound on a page, an item in another's place (applies PM-0026, extends 1529 and 1390) | Accepted 2026-12-30 |
+| [1582](1582-how-a-module-is-asked-without-a-document.md) | How a module's objects and commands are answered by one model: it says what it needs read and what it writes, and each host has one driver for every module (extends 1539, applies PM-0026) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

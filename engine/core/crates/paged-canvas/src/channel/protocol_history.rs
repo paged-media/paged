@@ -1084,6 +1084,15 @@
 //   - Property path `itemAltText`. Additive.
 // v93 — design constraints are measured by the engine (engine ADR 1533), riding the v93 bump:
 //   - Lookup `constraints` and Mutation `repairConstraint`. Additive.
+// v93 — operations on a slide deck (engine ADR 1580), riding the v93 bump:
+//   - Mutations `insertSlide`, `deleteSlides`, `setSlideLayout`, `resetSlides`,
+//     `setSlideSection`, `insertPlaceholder`, `deletePlaceholder`, `setPlaceholderStyle`,
+//     `applySlideTheme` and `setSmartArtText`: the engine reads the deck's labels, its layouts
+//     and placeholders. Each is one undo step, or none when it changes nothing. Additive.
+// v93 — a document's structure, media and an item in another's place (engine ADR 1581), riding
+//   the v93 bump:
+//   - Mutations `insertBreak`, `setPageSetup`, `setSectionHeaders`, `insertMedia` (its empty
+//     `poster` is a slot for the byte lane) and `replaceItem`; lookup `sectionHeaders`. Additive.
 // v93 — a group carries its name (engine ADR 1030, amendment), riding the v93 bump:
 //   - Mutation `batch { ops, label? }`: the name of its undo step, in the caller's words.
 //     Without one the step is named after what the children do together. Additive.

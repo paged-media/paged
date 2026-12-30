@@ -223,8 +223,8 @@ const pngUrl = (bytes: Uint8Array): string =>
 
 interface Staged {
   id: string;
-  variant?: number;
   name: string;
+  /** The theme, or the variant of it. */
   theme: ThemeIr;
 }
 
@@ -252,11 +252,9 @@ export function makeDesignPanel(
       );
     }
     const entry = currentEntry(snap.gallery, snap.current);
-    const stage = async (id: string, name: string, variant?: number) => {
+    const stage = async (id: string, name: string, theme: ThemeIr) => {
       const n = ++seq.current;
-      const theme = await store.resolve(id, variant);
-      if (n !== seq.current) return;
-      setStaged({ id, variant, name, theme });
+      setStaged({ id, name, theme });
       setShot(null);
       setSaid("");
       const pageId = host.viewport.activePage();
@@ -273,17 +271,17 @@ export function makeDesignPanel(
     const commit = (s: Staged) => {
       seq.current++;
       void store
-        .apply(s.id, s.variant)
-        .then((ok) => {
-          setMsg(ok ? null : t(DESIGN.refused));
-          if (!ok) return;
+        .apply(s.id, s.theme.variant)
+        .then(() => {
+          setMsg(null);
           setSaid(t(DESIGN.applied, { name: s.name, count: snap.slides }));
           setStaged(null);
           setShot(null);
         })
-        .catch((e: unknown) =>
-          setMsg(e instanceof Error ? e.message : String(e)),
-        );
+        .catch((e: unknown) => {
+          host.log.warn(`paged.slide design: ${String(e)}`);
+          setMsg(t(DESIGN.refused));
+        });
     };
     const shown = staged?.theme ?? snap.current;
     const substituted = shown
@@ -385,7 +383,7 @@ export function makeDesignPanel(
               title={g.name}
               active={entry?.id === g.id}
               data={{ "data-design-theme": g.id }}
-              onApply={() => void stage(g.id, g.name).catch(() => {})}
+              onApply={() => void stage(g.id, g.name, g.theme)}
             />
           ))}
         </div>
@@ -411,8 +409,8 @@ export function makeDesignPanel(
                     void stage(
                       entry.id,
                       `${entry.name} ${v.variant ?? ""}`.trim(),
-                      i,
-                    ).catch(() => {})
+                      v,
+                    )
                   }
                 />
               ))}

@@ -19,8 +19,8 @@
 // Live charts (slide ADR 715), the TypeScript half: where a deck
 // document keeps its chart workbooks and which page items draw them. The
 // workbooks themselves are paged.sheet's, in the slide wasm (slide-sheet):
-// this file only stores them, finds the chart frames on the pages and swaps
-// a redrawn frame in for the old one.
+// this file only stores them, finds the chart frames on the pages and has
+// the engine put a redrawn frame in the old one's place.
 //
 // Each chart part's workbook is a container part of its own,
 // `charts/<chart file>.xlsx`: the deck's embedded workbook as imported, or
@@ -34,6 +34,7 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 
+import { edit } from "./edit.js";
 import type { LiveCharts } from "./engine.js";
 import { SLIDE_KEY, type PluginMetadataEntry } from "./slides-model.js";
 
@@ -85,15 +86,12 @@ export async function writeIndex(
  *  says (the chart part, the slide shape it is, its box). */
 export interface ChartFrame {
   groupId: string;
-  pageId: string;
-  /** Its index in the page's stacking list, back to front. */
-  z: number;
   part: string;
   slidePart: string;
   shapeId: number;
   /** The frame's box when it was drawn: x, y, w, h (pt, page space). */
   box: [number, number, number, number];
-  /** The group's members (deleted when it is redrawn). */
+  /** The group's members. */
   members: { kind: string; id: string }[];
 }
 
@@ -153,27 +151,13 @@ function memberIds(
 /** Every chart frame on the document's pages (top-level groups only: a
  *  chart inside a PowerPoint group is drawn, but not redrawn). */
 export async function chartFrames(host: BundleHost): Promise<ChartFrame[]> {
-  const doc = host.document;
-  const tree = (await doc.tree()) as TreeNode[];
-  const pages = await doc.collection<{ selfId: string }>("pages");
-  const out: ChartFrame[] = [];
-  tree.forEach((spread, i) => {
-    const page = pages[i];
-    const items = spread.children?.[0]?.children ?? [];
-    items.forEach((n, z) => {
-      if (!page || !n.id || n.kind.toLowerCase() !== "group") return;
-      const label = chartLabel(n.pluginMetadata);
-      if (!label) return;
-      out.push({
-        groupId: n.id.id,
-        pageId: page.selfId,
-        z,
-        ...label,
-        members: memberIds(n),
-      });
-    });
+  const tree = (await host.document.tree()) as TreeNode[];
+  const items = tree.flatMap((spread) => spread.children?.[0]?.children ?? []);
+  return items.flatMap((n) => {
+    if (!n.id || n.kind.toLowerCase() !== "group") return [];
+    const label = chartLabel(n.pluginMetadata);
+    return label ? [{ groupId: n.id.id, ...label, members: memberIds(n) }] : [];
   });
-  return out;
 }
 
 /** The frame's box now: its box when drawn, moved and scaled by what the
@@ -188,29 +172,6 @@ export function boxNow(
   const sx = Math.hypot(a, b);
   const sy = Math.hypot(c, d);
   return [a * x + c * y + e, b * x + d * y + f, w * sx, h * sy];
-}
-
-/** The ops that swap a redrawn chart (`snippet`) in for `frame`, as ONE
- *  undo step: the old group dissolved and its members deleted (the engine
- *  has no delete for a group), the snippet pasted where the page has it,
- *  and put back at the old group's place in the stacking order. */
-export function redrawOps(frame: ChartFrame, snippet: string): MutationInput[] {
-  return [
-    { op: "dissolveGroup", args: { groupId: frame.groupId } },
-    ...frame.members.map((m): MutationInput => ({
-      op: "deleteFrame",
-      args: { frameId: m.id },
-    })),
-    { op: "pasteElements", args: { snippet, pageId: frame.pageId } },
-    { op: "bindCreated", args: { handle: "chart" } },
-    {
-      op: "reorderElement",
-      args: {
-        elementId: { kind: "group", id: "$h:chart" } as unknown as ElementId,
-        to: { index: frame.z },
-      },
-    },
-  ] as MutationInput[];
 }
 
 /** Redraw every frame of `part` from the live workbook. Answers how many
@@ -232,24 +193,12 @@ export async function redrawChart(
   }>) {
     transforms.set(g.id.id, g.itemTransform ?? null);
   }
-  const ops: MutationInput[] = [];
-  // Later frames first on a page, so the stacking indices of the earlier
-  // ones still hold when their turn comes.
-  const ordered = [...frames].sort((a, b) =>
-    a.pageId === b.pageId ? b.z - a.z : 0,
-  );
-  for (const f of ordered) {
+  const ops = frames.map((f): MutationInput => {
     const [x, y, w, h] = boxNow(f.box, transforms.get(f.groupId));
     const snippet = live.snippet(part, f.slidePart, f.shapeId, x, y, w, h);
-    ops.push({
-      op: "batch",
-      args: { ops: redrawOps(f, snippet) },
-    } as MutationInput);
-  }
-  const r = await host.document.mutate(
-    ops.length === 1
-      ? ops[0]!
-      : ({ op: "batch", args: { ops } } as MutationInput),
-  );
-  return r.applied ? frames.length : 0;
+    const item: ElementId = { kind: "group", id: f.groupId };
+    return { op: "replaceItem", args: { item, snippet } };
+  });
+  await edit(host, ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } });
+  return frames.length;
 }

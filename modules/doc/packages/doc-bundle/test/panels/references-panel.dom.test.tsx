@@ -23,6 +23,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { BundleHost } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 import * as React from "react";
 
@@ -35,7 +36,7 @@ import {
   createReferencesRequest,
   type ReferencesRequest,
 } from "../../src/panels/references-request";
-import { pageSetupOps } from "../../src/word/references";
+import { referencesActions } from "../../src/word/references";
 
 afterEach(() => cleanup());
 
@@ -211,23 +212,28 @@ describe("the References panel", () => {
   });
 });
 
-describe("a page setup's writes", () => {
-  it("size the page, set its margins and columns, and put the frame on the margin box", () => {
-    const ops = pageSetupOps("docx_p0", "docx_f0", {
-      ...SETUP,
+describe("a page setup's write", () => {
+  it("is the engine's, on the page the caret's section starts on", async () => {
+    const mutations: unknown[] = [];
+    const host = {
+      supports: () => false,
+      text: { selection: () => ({ storyId: "b", start: 0, end: 0 }) },
+      document: {
+        onDidOpen: () => ({ dispose() {} }),
+        mutate: async (m: unknown) => {
+          mutations.push(m);
+          return { applied: true };
+        },
+      },
+    } as unknown as BundleHost;
+    const { applyPageSetup } = referencesActions(host, async () => ["a", "b"]);
+    expect(await applyPageSetup({ ...SETUP, columns: 2 })).toBe(true);
+    const args = {
+      page: "docx_p1",
+      size: [612, 792],
+      margins: [72, 72, 72, 72],
       columns: 2,
-    }) as Array<{ op: string; args: Record<string, unknown> }>;
-    expect(ops[0]).toEqual({
-      op: "resizePage",
-      args: { pageId: "docx_p0", bounds: [0, 0, 792, 612] },
-    });
-    expect(ops.find((o) => o.op === "resizeFrame")!.args.bounds).toEqual([
-      72, 72, 720, 540,
-    ]);
-    expect(ops.at(-1)!.args).toMatchObject({
-      address: "frame:docx_f0",
-      path: "textFrameColumnCount",
-      value: { type: "length", value: 2 },
-    });
+    };
+    expect(mutations).toEqual([{ op: "setPageSetup", args }]);
   });
 });

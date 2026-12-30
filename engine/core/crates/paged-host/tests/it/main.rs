@@ -23,6 +23,7 @@
 mod app;
 mod data;
 mod data_merge;
+mod decks;
 mod files;
 mod font_soak;
 mod fonts;
@@ -35,5 +36,6 @@ mod render_all;
 mod sheet;
 mod sheet_comments;
 mod viewer;
+mod words;
 mod workbooks;
 mod xml;

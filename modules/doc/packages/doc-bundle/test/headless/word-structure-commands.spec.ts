@@ -304,7 +304,7 @@ describe.skipIf(!docxPresent)(
       // The header band is the first section's: it has no previous one.
       expect(await ran("linkToPrevious")).toEqual({
         applied: false,
-        error: "the first section has no previous one",
+        error: "The first section has none before it.",
       });
       covers("command:media.paged.doc.command.word.closeHeaderFooter");
       expect(await ran("closeHeaderFooter")).toEqual({ applied: true });
@@ -335,5 +335,38 @@ describe.skipIf(!docxPresent)(
         ]);
       }
     });
+
+    it("a Word document saved as .paged has its header editing in another session", async () => {
+      const { bytes } = await h.exportDocument("paged");
+      const other = await createHeadlessHost({
+        resolveFrom: ENGINE_ANCHOR,
+        console: silent,
+      });
+      try {
+        other.loadBundle(docBundle);
+        await other.load(bytes);
+        // Recognised by its label, a moment after it is open.
+        for (let i = 0; i < 400 && !other.documentContext(); i++)
+          await new Promise((done) => setTimeout(done, 5));
+        expect(other.documentContext()?.type).toBe("wordDocument");
+        const firstPage = async () => {
+          const { document } = other.host;
+          const found = await document.lookup({ kind: "sectionHeaders" });
+          return found.kind === "sectionHeaders" && found.answer[0]!.firstPage;
+        };
+        expect(other.subContext()).toBeNull();
+        await other.doubleClickPage("docx_p0", [100, 30]);
+        expect(other.subContext()?.kind).toBe("header");
+        const before = await firstPage();
+        const toggle = other.contributions.find(
+          (c) =>
+            c.kind === "command" && c.id === WORD_COMMAND.differentFirstPage,
+        )!.value as CommandContribution;
+        expect(await toggle.handler(null)).toEqual({ applied: true });
+        expect((await firstPage()) === null).toBe(before !== null);
+      } finally {
+        other.dispose();
+      }
+    }, 60_000);
   },
 );

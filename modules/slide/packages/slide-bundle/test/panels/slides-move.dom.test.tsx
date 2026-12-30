@@ -31,7 +31,7 @@ import { covers } from "@paged-media/test-kit";
 import type { ElementId, SceneTreeNode } from "@paged-media/plugin-api";
 
 import { SLIDES_PANEL_ID } from "../../src/activate";
-import { parseState, setStateMutation } from "../../src/slides-model";
+import { parseState } from "../../src/slides-model";
 import { drive, mount, openDeck, settle, type DeckHarness } from "./harness";
 
 let d: DeckHarness;
@@ -81,8 +81,7 @@ describe("the Slides panel's Move to… (Direct Layout 28.01)", () => {
     const fourth = before[3]!;
     // Slide 4 has speaker notes and its own content.
     const notes = "Pass the folded sample around.";
-    const state = await stateOf(fourth);
-    await d.host.document.mutate(setStateMutation(fourth, { ...state, notes }));
+    await d.model.write([{ slide: fourth, path: "notes", value: notes }]);
     const content = await itemsOn(fourth);
     expect(content.length).toBeGreaterThan(0);
 

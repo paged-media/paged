@@ -35,10 +35,9 @@ import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { boxOf, union } from "../anim/shapes.js";
-import type { SlideEngine } from "../engine.js";
 import { ICONS, iconBytes, iconMatch } from "../icons.js";
 import { ICONS_MSG } from "../messages.js";
-import { insertPicture } from "../pictures.js";
+import { itemOf, pictureHead, type DeckModel } from "../model.js";
 import type { SlidesStore } from "../slides-model.js";
 
 type Target = "slide" | "selection";
@@ -49,7 +48,7 @@ const ROW = 6;
 export function makeIconsPanel(
   host: BundleHost,
   store: SlidesStore,
-  engine: () => Promise<SlideEngine>,
+  model: DeckModel,
   fromFile: (at?: readonly [number, number]) => Promise<unknown>,
 ): React.ComponentType<PanelProps> {
   const Component: React.FC<PanelProps> = () => {
@@ -98,15 +97,20 @@ export function makeIconsPanel(
       const here = hostHere(host);
       const stays = documentStays(host);
       const center = await placeAt();
-      const id = await insertPicture(here, await engine(), {
+      const made = await model.attempt<{ picture: string }>(
+        "insertIcon",
+        {
+          slide: slide.pageId,
+          x: center[0],
+          y: center[1],
+          head: pictureHead(bytes),
+        },
+        here,
         bytes,
-        pageId: slide.pageId,
-        pageSize: [w, h],
-        center,
-      });
-      if (!id || !stays()) return;
+      );
+      if (!made || !stays()) return;
       setSaid(t(ICONS_MSG.inserted, { name }));
-      await host.selection.set([id]);
+      await host.selection.set([itemOf(made.picture)]);
     };
     const button = (name: string | undefined) =>
       [

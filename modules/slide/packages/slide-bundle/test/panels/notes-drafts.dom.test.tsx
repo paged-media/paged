@@ -25,10 +25,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
+import type { BundleHost } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { NOTES_PANEL_ID } from "../../src/activate";
-import { parseState, setStateMutation } from "../../src/slides-model";
+import { parseState } from "../../src/slides-model";
 import { drive, mount, openDeck, type DeckHarness } from "./harness";
 
 let d: DeckHarness;
@@ -54,6 +55,24 @@ const stateOf = async (pageId: string) =>
     )?.pluginMetadata,
   );
 
+type Mutate = BundleHost["document"]["mutate"];
+
+/** Answer every write of the document on screen with `mutate`, until the
+ *  result is called. */
+function answerWrites(mutate: Mutate): () => void {
+  const host = d.host as { forDocument?: BundleHost["forDocument"] };
+  const own = host.forDocument!;
+  host.forDocument = (id) => {
+    const here = own.call(d.host, id);
+    if (!here) return here;
+    const document = Object.create(here.document, {
+      mutate: { value: mutate },
+    });
+    return Object.create(here, { document: { value: document } });
+  };
+  return () => void (host.forDocument = own);
+}
+
 describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
   it("DL-28.02 — a draft typed on slide 4 survives a failed write on the way to slide 5, and a retry on slide 4 saves it", async () => {
     covers("panel:media.paged.slide.panel.notes");
@@ -61,9 +80,7 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
     const [four, five] = [ids[3]!, ids[4]!];
     // Slide 5 has notes of its own; slide 4 has none.
     const fiveNotes = "Slide five keeps these.";
-    await d.host.document.mutate(
-      setStateMutation(five, { ...(await stateOf(five)), notes: fiveNotes }),
-    );
+    await d.model.write([{ slide: five, path: "notes", value: fiveNotes }]);
     expect((await stateOf(four)).notes).toBeUndefined();
     d.setActivePage(four);
     expect(d.panel(NOTES_PANEL_ID).title).toBe("Speaker notes");
@@ -79,18 +96,16 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
     await drive(() => fireEvent.change(field(), { target: { value: draft } }));
 
     // Every write fails now; the canvas moves to slide 5 at once.
-    const document = d.host.document;
-    const mutate = document.mutate;
     let refused = 0;
-    (document as { mutate: typeof mutate }).mutate = async () => {
+    const answerAgain = answerWrites(async () => {
       refused++;
       throw new Error("the disk is full");
-    };
+    });
     await drive(() => d.setActivePage(five));
     await waitFor(() =>
       expect(view.container.textContent).toContain("Slide 5"),
     );
-    expect(refused).toBe(1);
+    await waitFor(() => expect(refused).toBe(1));
     // Slide 5 shows its own notes, and says slide 4's are not saved.
     expect(field().value).toBe(fiveNotes);
     await waitFor(() =>
@@ -102,7 +117,7 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
     expect((await stateOf(five)).notes).toBe(fiveNotes);
 
     // Back on slide 4 the draft is there, with the failure and Retry save.
-    (document as { mutate: typeof mutate }).mutate = mutate;
+    answerAgain();
     await drive(() => d.setActivePage(four));
     await waitFor(() =>
       expect(view.container.textContent).toContain("Slide 4"),
@@ -147,13 +162,13 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
     const field = () =>
       view.container.querySelector<HTMLTextAreaElement>("[data-notes-text]")!;
     await waitFor(() => expect(field()).not.toBeNull());
-    const document = d.host.document;
-    const mutate = document.mutate;
     // The engine refuses the write (an outcome, not a throw).
-    (document as { mutate: typeof mutate }).mutate = async () =>
-      ({ applied: false, error: { kind: "refused" } }) as unknown as Awaited<
-        ReturnType<typeof mutate>
-      >;
+    const answerAgain = answerWrites(
+      async () =>
+        ({ applied: false, error: { kind: "refused" } }) as unknown as Awaited<
+          ReturnType<Mutate>
+        >,
+    );
     await drive(() =>
       fireEvent.change(field(), { target: { value: "Lost words" } }),
     );
@@ -163,7 +178,7 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
         view.container.querySelector("[data-notes-failed]"),
       ).not.toBeNull(),
     );
-    (document as { mutate: typeof mutate }).mutate = mutate;
+    answerAgain();
     await drive(() =>
       fireEvent.click(
         view.container.querySelector<HTMLElement>("[data-notes-revert]")!,

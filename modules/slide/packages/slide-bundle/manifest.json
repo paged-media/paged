@@ -352,6 +352,12 @@
           "result": "schema/custom-show.result.json"
         },
         {
+          "id": "media.paged.slide.renameCustomShow",
+          "title": "Rename a custom show",
+          "args": "schema/rename-section.args.json",
+          "result": "schema/empty.json"
+        },
+        {
           "id": "media.paged.slide.deleteCustomShow",
           "title": "Delete a custom show",
           "args": "schema/named.args.json",

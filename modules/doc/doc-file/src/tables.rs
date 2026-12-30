@@ -26,18 +26,20 @@ use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredTable};
 use paged_model::Table;
 
 /// A table of the document now.
-pub struct Live<'a> {
+#[derive(Debug, Clone)]
+pub struct Live {
     /// The index of its story among the document's.
     pub story: usize,
     /// Its place among the tables of that story.
     pub ordinal: usize,
-    pub table: &'a Table,
+    pub rows: u32,
+    pub cols: u32,
     /// Its cells' text by (row, column).
     pub cells: BTreeMap<(u32, u32), String>,
 }
 
-impl<'a> Live<'a> {
-    pub fn new(story: usize, ordinal: usize, table: &'a Table) -> Live<'a> {
+impl Live {
+    pub(crate) fn new(story: usize, ordinal: usize, table: &Table) -> Live {
         let cells = table.cells.iter().filter_map(|c| {
             let (col, row) = c.coords()?;
             Some(((row, col), paged_wire::content::cell_text(c)))
@@ -45,14 +47,10 @@ impl<'a> Live<'a> {
         Live {
             story,
             ordinal,
-            table,
+            rows: table.header_row_count + table.body_row_count + table.footer_row_count,
+            cols: table.column_count,
             cells: cells.collect(),
         }
-    }
-
-    pub fn rows(&self) -> u32 {
-        let t = self.table;
-        t.header_row_count + t.body_row_count + t.footer_row_count
     }
 }
 
@@ -106,9 +104,9 @@ fn opened(ir: &LoweredDoc) -> Vec<Opened<'_>> {
 /// How many of the table's texts a live table still holds: cell by cell
 /// when it has the same rows, anywhere (each live cell counted once) when
 /// rows were added or removed.
-fn score(p: &Opened<'_>, l: &Live<'_>) -> usize {
+fn score(p: &Opened<'_>, l: &Live) -> usize {
     let texts = p.texts.iter().filter(|(_, t)| !t.is_empty());
-    if p.table.rows == l.rows() {
+    if p.table.rows == l.rows {
         return texts.filter(|(at, t)| l.cells.get(at) == Some(t)).count();
     }
     let mut left: BTreeMap<&str, usize> = BTreeMap::new();
@@ -134,9 +132,9 @@ fn score(p: &Opened<'_>, l: &Live<'_>) -> usize {
 /// cell of which was edited pairs by its place between the tables its
 /// neighbours became, then the nearest row count. A table with no pair is
 /// no longer in the document.
-pub fn find(ir: &LoweredDoc, live: &[Live<'_>]) -> BTreeMap<usize, usize> {
+pub fn find(ir: &LoweredDoc, live: &[Live]) -> BTreeMap<usize, usize> {
     let opened = opened(ir);
-    let fits = |p: &Opened<'_>, l: &Live<'_>| p.table.cols == l.table.column_count;
+    let fits = |p: &Opened<'_>, l: &Live| p.table.cols == l.cols;
 
     let mut candidates: Vec<(usize, usize, usize)> = Vec::new();
     for (i, p) in opened.iter().enumerate() {
@@ -192,7 +190,7 @@ pub fn find(ir: &LoweredDoc, live: &[Live<'_>]) -> BTreeMap<usize, usize> {
                 && after.is_none_or(|a| l.ordinal > a)
                 && l.ordinal < before
         });
-        let nearest = between.min_by_key(|(_, l)| (l.rows().abs_diff(p.table.rows), l.ordinal));
+        let nearest = between.min_by_key(|(_, l)| (l.rows.abs_diff(p.table.rows), l.ordinal));
         if let Some((j, _)) = nearest {
             pair[i] = Some(j);
             taken.insert(j);

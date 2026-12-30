@@ -36,7 +36,9 @@ import type {
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 import { act, render } from "@testing-library/react";
 
+import { slideEngine } from "../../src/engine";
 import slideBundle from "../../src/index";
+import { DeckModel } from "../../src/model";
 import { IMPORT_PPTX_COMMAND } from "../../src/object-model";
 import { schemaPanelComponent } from "./schema-renderer";
 
@@ -64,6 +66,8 @@ export interface DeckHarness {
   setActivePage(pageId: string | null): void;
   /** The page ids, in document order. */
   pageIds(): Promise<string[]>;
+  /** The deck's model over the engine, for what a test sets up and reads. */
+  model: DeckModel;
   /** The latest registration of a React panel. */
   panel(id: string): PanelContribution;
   /** The schema panel contribution of `id`. */
@@ -131,6 +135,10 @@ export async function openDeck(
     wentTo,
     setActivePage,
     pageIds,
+    model: new DeckModel(host, {
+      engine: slideEngine,
+      activePage: () => active,
+    }),
     panel(id) {
       const all = h.panelsContributed().filter((p) => p.id === id);
       const last = all.at(-1);

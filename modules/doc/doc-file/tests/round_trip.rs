@@ -172,6 +172,20 @@ fn a_table_s_cell_is_written_after_the_table_moved__feat__plugin_doc_save_back()
 }
 
 #[test]
+fn a_table_moved_past_a_paragraph_keeps_its_place_and_says_so__feat__plugin_doc_save_back() {
+    let (bytes, losses) = edited("price-table.docx", |doc, label| {
+        let id = label.sections.as_ref().unwrap()[0].clone();
+        let story = story(doc, &id);
+        let at = story.paragraphs.iter().position(|p| p.table.is_some());
+        let table = story.paragraphs.remove(at.unwrap());
+        story.paragraphs.push(table);
+    });
+    assert_eq!(losses.len(), 1, "{losses:?}");
+    assert!(losses[0].contains("the table was moved"));
+    assert_eq!(body(&bytes), body(&fixture("price-table.docx")));
+}
+
+#[test]
 fn a_deleted_table_keeps_its_word_text_and_says_so__feat__plugin_doc_save_back() {
     let (_, losses) = edited("price-table.docx", |doc, label| {
         let id = label.sections.as_ref().unwrap()[0].clone();

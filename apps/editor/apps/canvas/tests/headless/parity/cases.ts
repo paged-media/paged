@@ -48,6 +48,9 @@ export interface ParityCase {
    *  precondition is fixture + setup); a function reads what the steps
    *  before it minted. */
   setup?: Array<Mut | ((pre: ModelDump) => Mut)>;
+  /** The setup is saved and opened again before the case, as the command
+   *  line opens it: an id made after the setup's own depends on that. */
+  reopened?: true;
   /** The wire args; a function reads ids the setup minted off the
    *  precondition's dump, or asks the engine for what no dump holds (a
    *  snippet of an item). */
@@ -168,6 +171,45 @@ const tableArgs = (pre: ModelDump, extra: Args = {}): Args => ({
   tableId: addressId(pre, "table"),
   ...extra,
 });
+/** A slide label's value (engine ADR 1580). */
+const slideLabel = (data: object) => ({
+  key: "x-paged:media.paged.slide",
+  value: JSON.stringify({ v: 1, data }),
+});
+/** The fixture as a deck: two slides on its master, a layout. */
+const DECK_SETUP: Mut[] = [
+  {
+    op: "onMaster",
+    args: {
+      master: P.master,
+      mutation: {
+        op: "setPageMetadata",
+        args: {
+          page: P.masterPage,
+          ...slideLabel({ master: { kind: "layout" } }),
+        },
+      },
+    },
+  },
+  ...[P.page, P.page2].map((page) => ({
+    op: "setPageMetadata",
+    args: { page, ...slideLabel({ layout: P.master }) },
+  })),
+];
+const TITLE_SETUP: Mut = {
+  op: "insertPlaceholder",
+  args: { layout: P.master, role: "title" },
+};
+/** The layout's title, as the wire names it. */
+const layoutTitle = async (ask: Ask) => {
+  const reply = await ask({
+    kind: "requestLookup",
+    payload: { kind: "masterItems", pageId: P.page },
+  });
+  const found = /textFrame:([^" >]+)/.exec(q(reply.payload));
+  if (!found) throw new Error("parity case: the setup made no placeholder");
+  return E("textFrame", found[1]!);
+};
 const EMPTY_TEXT_FRAME: Mut = {
   op: "insertTextFrame",
   args: { pageId: P.page, bounds: [500, 72, 560, 200] },
@@ -1087,6 +1129,182 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.formatText(${q(a.storyId)}, 1, 1, [{ path: "characterFontSize", value: 17 }])`,
+  },
+  // ------------------------------------------ a slide deck (engine ADR 1580)
+  {
+    op: "insertSlide",
+    setup: [...DECK_SETUP, TITLE_SETUP],
+    reopened: true,
+    args: { afterPageId: P.page, layout: P.master },
+    boa: (a) =>
+      `paged.insertSlide({ after: ${q(a.afterPageId)}, layout: ${q(a.layout)} })`,
+  },
+  {
+    op: "deleteSlides",
+    setup: DECK_SETUP,
+    args: { slides: [P.page2] },
+    boa: (a) => `paged.deleteSlides(${q(a.slides)})`,
+  },
+  {
+    op: "setSlideLayout",
+    // The second slide has no layout yet.
+    setup: [...DECK_SETUP.slice(0, 2), TITLE_SETUP],
+    reopened: true,
+    args: { slides: [P.page2], layout: P.master },
+    boa: (a) => `paged.setSlideLayout(${q(a.slides)}, ${q(a.layout)})`,
+  },
+  {
+    op: "resetSlides",
+    // The second slide's title is not where its layout has it.
+    setup: [
+      ...DECK_SETUP,
+      TITLE_SETUP,
+      {
+        op: "setSlideLayout",
+        args: { slides: [P.page2], layout: P.master },
+      },
+      (pre) => ({
+        op: "resizeFrame",
+        args: {
+          frameId: mintedId(pre, "textFrame"),
+          bounds: [300, 72, 360, 300],
+        },
+      }),
+    ],
+    args: { slides: [P.page, P.page2] },
+    boa: (a) => `paged.resetSlides(${q(a.slides)})`,
+  },
+  {
+    op: "setSlideSection",
+    setup: DECK_SETUP,
+    args: { slide: P.page2, name: "Part two" },
+    boa: (a) => `paged.setSlideSection(${q(a.slide)}, ${q(a.name)})`,
+  },
+  {
+    op: "insertPlaceholder",
+    setup: DECK_SETUP,
+    args: { layout: P.master, role: "body", bounds: [40, 40, 200, 400] },
+    boa: (a) =>
+      `paged.insertPlaceholder(${q(a.layout)}, ${q(a.role)}, ${q(a.bounds)})`,
+  },
+  {
+    op: "deletePlaceholder",
+    setup: [...DECK_SETUP, TITLE_SETUP],
+    args: async (_pre, ask) => ({ item: await layoutTitle(ask) }),
+    boa: (a) =>
+      `paged.deletePlaceholder(${q(A("textFrame", (a.item as { id: string }).id))})`,
+  },
+  {
+    op: "setPlaceholderStyle",
+    setup: [...DECK_SETUP, TITLE_SETUP],
+    args: async (_pre, ask) => ({
+      item: await layoutTitle(ask),
+      writes: [
+        { path: "characterFontSize", value: { type: "length", value: 17 } },
+      ],
+    }),
+    boa: (a) =>
+      `paged.setPlaceholderStyle(${q(A("textFrame", (a.item as { id: string }).id))}, [{ path: "characterFontSize", value: 17 }])`,
+  },
+  {
+    op: "applySlideTheme",
+    setup: DECK_SETUP,
+    args: {
+      theme: {
+        name: "Parity",
+        colors: [
+          "dk1",
+          "lt1",
+          "dk2",
+          "lt2",
+          ...[1, 2, 3, 4, 5, 6].map((n) => `accent${n}`),
+          "hlink",
+          "folHlink",
+        ].map((slot) => [slot, "00CC33"]),
+        major: "Georgia",
+        minor: "Verdana",
+      },
+    },
+    boa: (a) => `paged.applySlideTheme(${q(a.theme)})`,
+  },
+  {
+    op: "setSmartArtText",
+    setup: [
+      {
+        op: "setPluginMetadata",
+        args: {
+          elementId: E("textFrame", P.textFrame2),
+          ...slideLabel({
+            frame: "diagram",
+            smartart: { points: [{ id: "a", depth: 0, text: "Thread" }] },
+            dgm: { shape: "s", points: [["a", 1]] },
+          }),
+        },
+      },
+    ],
+    args: {
+      item: E("textFrame", P.textFrame2),
+      point: "a",
+      text: "Größer",
+    },
+    boa: (a) =>
+      `paged.setSmartArtText(${q(A("textFrame", P.textFrame2))}, ${q(a.point)}, ${q(a.text)})`,
+  },
+  // ------------------------------- a document's structure (engine ADR 1581)
+  {
+    op: "insertBreak",
+    args: { storyId: P.story, offset: 5, kind: "oddPage" },
+    boa: (a) => `paged.insertBreak(${q(a.storyId)}, ${a.offset}, ${q(a.kind)})`,
+  },
+  {
+    op: "setPageSetup",
+    args: {
+      page: P.page,
+      size: [500, 700],
+      margins: [30, 40, 50, 60],
+      columns: 2,
+      gutter: 18,
+    },
+    boa: ({ page, ...setup }) => `paged.setPageSetup(${q(page)}, ${q(setup)})`,
+  },
+  {
+    op: "setSectionHeaders",
+    setup: [
+      {
+        op: "setFlowGrowRule",
+        args: { storyId: P.story, grow: true, master: P.master },
+      },
+    ],
+    args: { storyId: P.story, differentFirstPage: true },
+    boa: (a) =>
+      `paged.setSectionHeaders(${q(a.storyId)}, { differentFirstPage: true })`,
+  },
+  {
+    op: "insertMedia",
+    args: {
+      pageId: P.page,
+      media: {
+        kind: "movie",
+        source: { type: "link", uri: "https://example.org/a.mp4" },
+      },
+      size: [200, 100],
+      center: [300, 300],
+    },
+    boa: (a) =>
+      `paged.insertMedia(${q(a.pageId)}, ${q(a.media)}, { size: [200, 100], center: [300, 300] })`,
+  },
+  {
+    op: "replaceItem",
+    args: async (_pre, ask) => {
+      const reply = await ask({
+        kind: "exportElements",
+        payload: { elementIds: [E("rectangle", P.overlap)] },
+      });
+      const { snippet } = reply.payload as { snippet?: string | null };
+      return { item: E("rectangle", P.frame), snippet };
+    },
+    boa: (a) =>
+      `paged.replaceItem(${q(A("rectangle", P.frame))}, ${q(a.snippet)})`,
   },
   // ----------------------------------------------------------- groups
   {

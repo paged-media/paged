@@ -125,15 +125,15 @@ function boot(
   };
 }
 
-/** A deck of two slides; an `insertPage` mints `p3`. */
+/** A deck of two slides; an `insertSlide` mints `p3`. */
 function deck(refuseInsert = false) {
   return boot({
     documentMeta: { pluginMetadata: [DECK_LABEL] } as never,
     collections: { pages: [page("p1", 1), page("p2", 2)] },
     refuse: (m: Mutation) =>
-      refuseInsert && m.op === "insertPage" ? "no master" : null,
+      refuseInsert && m.op === "insertSlide" ? "no master" : null,
     reply: (m: MainToWorkerKind) =>
-      m.kind === "mutate" && m.payload.op === "insertPage" && !refuseInsert
+      m.kind === "mutate" && m.payload.op === "insertSlide" && !refuseInsert
         ? ({
             kind: "mutationApplied",
             payload: {
@@ -162,7 +162,7 @@ describe("media.paged.slide.newSlide (unit)", () => {
       slide: string;
     };
     expect(b.fake.mutations()).toEqual([
-      { op: "insertPage", args: { afterPageId: "p2", masterId: null } },
+      { op: "insertSlide", args: { afterPageId: "p2", layout: null } },
     ]);
     // One engine mutation: one undo step.
     expect(out.slide).toBe("plugin:media.paged.slide/slide/p3");
@@ -176,7 +176,7 @@ describe("media.paged.slide.newSlide (unit)", () => {
       after: "plugin:media.paged.slide/slide/p1",
     });
     expect(b.fake.mutations()).toEqual([
-      { op: "insertPage", args: { afterPageId: "p1", masterId: null } },
+      { op: "insertSlide", args: { afterPageId: "p1", layout: null } },
     ]);
     b.dispose();
   });
@@ -207,7 +207,7 @@ describe("media.paged.slide.newSlide (unit)", () => {
     covers("command:media.paged.slide.newSlide");
     const b = deck(true);
     await expect(b.host.objects.invoke(NEW_SLIDE_COMMAND, {})).rejects.toThrow(
-      /failed: insertPage was refused/,
+      /^failed: /,
     );
     expect(b.fake.undoDepth()).toBe(0);
     b.dispose();
@@ -221,7 +221,7 @@ function deckThatPastes() {
     documentMeta: { pluginMetadata: [DECK_LABEL] } as never,
     collections: { pages: [page("p1", 1), page("p2", 2)] },
     reply: (m: MainToWorkerKind) =>
-      m.kind === "mutate" && m.payload.op === "pasteElements"
+      m.kind === "mutate" && m.payload.op === "batch"
         ? ({
             kind: "mutationApplied",
             payload: {
@@ -268,8 +268,11 @@ describe("media.paged.slide.insertShape (unit)", () => {
       w: 200,
       h: 80,
     });
-    const muts = b.fake.mutations() as Paste[];
     // One engine mutation per insert: one undo step each.
+    const muts = b.fake
+      .mutations()
+      .flatMap((m) => (m.op === "batch" ? m.args.ops : [])) as Paste[];
+    expect(b.fake.mutations()).toHaveLength(2);
     expect(muts.map((m) => m.op)).toEqual(["pasteElements", "pasteElements"]);
     // No position: the slide's centre (its 720 × 405 pt page).
     expect(muts[0]!.args.pageId).toBe("p2");
@@ -296,7 +299,7 @@ describe("media.paged.slide.insertShape (unit)", () => {
         prst: "noSuchPreset",
         slide: "plugin:media.paged.slide/slide/p1",
       }),
-    ).rejects.toThrow(/failed: the preset noSuchPreset could not be inserted/);
+    ).rejects.toThrow(/failed: there is no preset shape noSuchPreset/);
     expect(b.fake.mutations()).toEqual([]);
     b.dispose();
   });
@@ -499,7 +502,7 @@ describe("[plugin-slide.comments] the comment commands (unit)", () => {
         slide: SLIDE("p1"),
         text: "  ",
       }),
-    ).rejects.toThrow(/invalid: a comment needs text/);
+    ).rejects.toThrow(/invalidValue: a comment needs text/);
     // No slide named and none active (no viewport): the caller must name one.
     await expect(
       b.host.objects.invoke(ADD_COMMENT_COMMAND, { text: "x" }),

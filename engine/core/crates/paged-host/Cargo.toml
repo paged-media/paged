@@ -31,9 +31,16 @@ paged-introspect = { path = "../paged-introspect", default-features = false }
 paged-sniff = { path = "../paged-sniff" }
 paged-store = { path = "../paged-store" }
 doc-file.workspace = true
+doc-model.workspace = true
 pdf-import.workspace = true
 draw-dxf.workspace = true
 slide-file.workspace = true
+slide-model.workspace = true
+# The one shape in which a module answers its objects and commands (engine
+# ADR 1582).
+paged-module-model.workspace = true
+slide-output.workspace = true
+pptx-export.workspace = true
 sheet-file.workspace = true
 # The key patterns of a module's declared maps (engine ADR 1539).
 regress = "0.12.0"
@@ -81,6 +88,7 @@ serde_json = "1"
 
 [dev-dependencies]
 # What a presentation written back holds.
+pptx-core.workspace = true
 pptx-import.workspace = true
 # The viewer's load, held to what this host renders.
 paged-sdk = { path = "../paged-sdk" }
@@ -89,5 +97,7 @@ paged-test-resources.workspace = true
 # font-id memo and the work counters it reads.
 paged-gen = { path = "../paged-gen" }
 paged-compose = { path = "../paged-compose" }
+# What a written Word file says.
+docx-lower.workspace = true
 # The application host's tests: a sandbox of temporary folders.
 tempfile = "3"

@@ -17,19 +17,11 @@
  */
 
 // Slide ADR 720, the pure parts: the MP4 muxer read back box by box, the
-// video's timeline, sections and custom shows over a deck's slides, paper
-// and slide choice for the PDF.
+// video's timeline, sections and custom shows over a deck's slides, the
+// paper of a PDF and the slides of a video.
 
 import { describe, expect, it } from "bun:test";
 
-import type { MutationInput } from "@paged-media/plugin-api";
-
-import {
-  liveShows,
-  nextShowId,
-  showsMutation,
-  showsOfLabel,
-} from "../src/custom-shows";
 import { chosenSlides, paperFor } from "../src/output/documents";
 import {
   findBox,
@@ -38,21 +30,10 @@ import {
   type ParsedBox,
 } from "../src/output/video/mp4";
 import { timeline, videoSize } from "../src/output/video/timeline";
-import {
-  addSectionMutation,
-  moveSectionMutation,
-  removeSectionMutation,
-  renameSectionMutation,
-  sectionsOf,
-} from "../src/sections";
+import { sectionsOf } from "../src/sections";
 import { customShowSlides } from "../src/show/contribute";
 import type { ShowSlide } from "../src/show/show-model";
-import {
-  deleteMutation,
-  encodeState,
-  parseState,
-  type Slide,
-} from "../src/slides-model";
+import { parseState, type Slide } from "../src/slides-model";
 
 const u32 = (b: Uint8Array, at: number) =>
   new DataView(b.buffer, b.byteOffset).getUint32(at);
@@ -243,8 +224,6 @@ const slide = (n: number, state: Slide["state"] = {}): Slide => ({
   sizePt: [960, 540],
   state,
 });
-const setState = (m: MutationInput | null) =>
-  m as { op: string; args: { page: string; value: string | null } };
 
 describe("[plugin-slide.output] sections", () => {
   const deck = [
@@ -266,101 +245,26 @@ describe("[plugin-slide.output] sections", () => {
     ).toEqual(["p2"]);
   });
 
-  it("keeps a section on its slide's label through the state codec", () => {
-    const s = parseState([
-      {
-        key: "x-paged:media.paged.slide",
-        value: encodeState({
-          hidden: true,
-          section: { id: "{A}", name: "Ä" },
-        })!,
-      },
-    ]);
-    expect(s.section).toEqual({ id: "{A}", name: "Ä" });
-  });
-
-  it("adds, renames, removes and moves sections as one write each", () => {
-    const add = setState(addSectionMutation(deck, "p2", "New", "{N}"));
-    expect(add.args.page).toBe("p2");
-    expect(JSON.parse(add.args.value!).data.section).toEqual({
-      id: "{N}",
-      name: "New",
-    });
-    const ren = setState(renameSectionMutation(deck, "{B}", "Hauptteil"));
-    expect(ren.args.page).toBe("p3");
-    expect(renameSectionMutation(deck, "{B}", "Body")).toBeNull();
-    const rm = setState(removeSectionMutation(deck, "{A}"));
-    expect(rm.args.page).toBe("p1");
-    expect(rm.args.value).toBeNull();
-    const rmAll = removeSectionMutation(deck, "{A}", true) as {
-      args: { ops: unknown[] };
-    };
-    expect(rmAll.args.ops).toHaveLength(2);
-    // Body moves up before Intro: its three slides first.
-    const up = moveSectionMutation(deck, "{B}", -1) as {
-      args: { ops: { args: { page: string; after: string | null } }[] };
-    };
-    expect(up.args.ops.map((o) => [o.args.page, o.args.after])).toEqual([
-      ["p3", null],
-      ["p4", "p3"],
-      ["p5", "p4"],
-    ]);
-    expect(moveSectionMutation(deck, "{A}", -1)).toBeNull();
-    const down = moveSectionMutation(deck, "{A}", 1) as {
-      args: { ops: { args: { page: string; after: string | null } }[] };
-    };
-    expect(down.args.ops[0]!.args.after).toBe("p5");
-  });
-
-  it("deleting a section's first slide hands the section to the next slide", () => {
-    const m = deleteMutation("p3", deck) as {
-      op: string;
-      args: { ops: { op: string; args: { page?: string; value?: string } }[] };
-    };
-    expect(m.op).toBe("batch");
-    expect(m.args.ops[0]!.args.page).toBe("p4");
-    expect(JSON.parse(m.args.ops[0]!.args.value!).data.section.name).toBe(
-      "Body",
-    );
-    expect(m.args.ops[1]!.op).toBe("deletePage");
-    expect(deleteMutation("p2", deck).op).toBe("deletePage");
+  it("reads a section from its slide's label", () => {
+    const data = { section: { id: "{A}", name: "Ä" } };
+    const value = JSON.stringify({ v: 1, data });
+    const key = "x-paged:media.paged.slide";
+    expect(parseState([{ key, value }]).section).toEqual(data.section);
   });
 });
 
 describe("[plugin-slide.output] custom shows", () => {
-  it("reads the label's shows, drops missing pages, keeps the label's other keys", () => {
-    const label = {
-      deck: { name: "D" },
-      customShows: [
-        { id: 0, name: "A", pages: ["p1", "p9", "p2"] },
-        { id: "bad", name: "B", pages: [] },
-      ],
-    };
-    const shows = showsOfLabel(label);
-    expect(shows).toEqual([{ id: 0, name: "A", pages: ["p1", "p9", "p2"] }]);
-    expect(liveShows(shows, ["p1", "p2"])[0]!.pages).toEqual(["p1", "p2"]);
-    expect(nextShowId(shows)).toBe(1);
-    const m = showsMutation(label, [{ id: 3, name: "C", pages: ["p2"] }]) as {
-      op: string;
-      args: { value: string };
-    };
-    expect(m.op).toBe("setDocumentMetadata");
-    const data = JSON.parse(m.args.value).data;
-    expect(data.deck).toEqual({ name: "D" });
-    expect(data.customShows).toEqual([{ id: 3, name: "C", pages: ["p2"] }]);
-    const none = showsMutation(label, []) as { args: { value: string } };
-    expect(JSON.parse(none.args.value).data.customShows).toBeUndefined();
-  });
-
   it("plays a custom show's slides in its order", () => {
     const all = [show(1), show(2), show(3)];
-    expect(
-      customShowSlides(all, ["p3", "p1", "p3", "gone"]).map((s) => s.pageId),
-    ).toEqual(["p3", "p1", "p3"]);
+    expect(customShowSlides(all, [3, 1, 3, 9]).map((s) => s.pageId)).toEqual([
+      "p3",
+      "p1",
+      "p3",
+    ]);
   });
 });
 
-describe("[plugin-slide.output] PDF choices", () => {
+describe("[plugin-slide.output] choices", () => {
   it("chooses Letter in the Americas' Letter countries and A4 elsewhere", () => {
     expect(paperFor("en-US")).toBe("letter");
     expect(paperFor("de-AT")).toBe("a4");
@@ -368,7 +272,7 @@ describe("[plugin-slide.output] PDF choices", () => {
     expect(paperFor(undefined)).toBe("a4");
   });
 
-  it("prints the chosen slides, hidden ones only on request", () => {
+  it("a video shows the chosen slides, hidden ones only on request", () => {
     const deck = [slide(1), slide(2, { hidden: true }), slide(3)];
     expect(chosenSlides(deck, {}).map((s) => s.number)).toEqual([1, 3]);
     expect(

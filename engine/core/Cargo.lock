@@ -1731,6 +1731,7 @@ dependencies = [
  "docx-odt",
  "docx-rtf",
  "docx-skeleton",
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-ooxml",
@@ -1740,6 +1741,19 @@ dependencies = [
  "paged-wire",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "doc-model"
+version = "0.0.0"
+dependencies = [
+ "doc-file",
+ "docx-core",
+ "docx-lower",
+ "paged-module-model",
+ "paged-wire",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -1822,6 +1836,8 @@ version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
  "doc-file",
+ "doc-model",
+ "paged-module-model",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -4722,6 +4738,7 @@ dependencies = [
  "paged-compose",
  "paged-composition",
  "paged-data-barcode",
+ "paged-deck",
  "paged-export-pdf",
  "paged-fmt",
  "paged-gen",
@@ -5113,6 +5130,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-deck"
+version = "0.0.0"
+dependencies = [
+ "paged-fmt",
+ "paged-model",
+ "paged-pixel",
+ "paged-scene",
+ "serde_json",
+]
+
+[[package]]
 name = "paged-export-pdf"
 version = "0.0.0"
 dependencies = [
@@ -5248,6 +5276,8 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "doc-file",
+ "doc-model",
+ "docx-lower",
  "draw-dxf",
  "idml-import",
  "image-engine",
@@ -5266,6 +5296,7 @@ dependencies = [
  "paged-introspect",
  "paged-merge",
  "paged-model",
+ "paged-module-model",
  "paged-mutate",
  "paged-ocf",
  "paged-pixel",
@@ -5281,6 +5312,8 @@ dependencies = [
  "paged-test-resources",
  "paged-wire",
  "pdf-import",
+ "pptx-core",
+ "pptx-export",
  "pptx-import",
  "regress",
  "serde",
@@ -5288,6 +5321,8 @@ dependencies = [
  "sha2",
  "sheet-file",
  "slide-file",
+ "slide-model",
+ "slide-output",
  "tempfile",
  "ttf-parser",
  "web-file",
@@ -5457,6 +5492,14 @@ dependencies = [
  "serde_json",
  "tsify-next",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "paged-module-model"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7744,6 +7787,7 @@ name = "slide-js"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "paged-module-model",
  "paged-ooxml",
  "pptx-core",
  "pptx-export",
@@ -7753,11 +7797,28 @@ dependencies = [
  "slide-anim",
  "slide-chart",
  "slide-file",
+ "slide-model",
  "slide-native",
  "slide-output",
  "slide-resolve",
  "slide-sheet",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "slide-model"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "paged-deck",
+ "paged-module-model",
+ "pptx-core",
+ "pptx-import",
+ "serde",
+ "serde_json",
+ "slide-anim",
+ "slide-native",
+ "slide-resolve",
 ]
 
 [[package]]
@@ -7768,6 +7829,7 @@ dependencies = [
  "dml-geom",
  "dml-native",
  "flate2",
+ "paged-fmt",
  "paged-geom",
  "paged-model",
  "paged-ooxml",

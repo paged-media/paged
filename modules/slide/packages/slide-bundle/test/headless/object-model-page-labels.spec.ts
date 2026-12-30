@@ -42,7 +42,6 @@ import {
   LABEL_KEY,
   NEW_SLIDE_COMMAND,
   PLUGIN_ID,
-  transitionRecord,
 } from "../../src/object-model";
 import { fileURLToPath } from "node:url";
 
@@ -291,7 +290,14 @@ describe("[plugin-slide.object-model] the earlier document-label layout still re
         ord: i + 1,
         hidden: i === 1 ? true : s.hidden,
         notes: i === 0 ? "legacy notes" : s.notes,
-        transition: transitionRecord(s.transition),
+        transition: s.transition && {
+          kind: s.transition.kind,
+          dir: s.transition.dir,
+          speed: s.transition.speed,
+          durationMs: s.transition.duration_ms,
+          advanceOnClick: s.transition.advance_on_click ?? true,
+          advanceAfterMs: s.transition.advance_after_ms,
+        },
       };
     });
     const ops: MutationInput[] = [

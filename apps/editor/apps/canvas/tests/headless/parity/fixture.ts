@@ -37,6 +37,7 @@ export const P = {
   page2: "pp2",
   spread: "pp1-spread",
   master: "um",
+  masterPage: "ump",
   /** A plain frame, 72–216 × 72–144. */
   frame: "ufr1",
   /** A frame overlapping `frame` (pathfinder, masks, clipping). */

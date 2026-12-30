@@ -27,12 +27,15 @@
 
 mod core;
 mod data;
+mod doc;
 mod image;
 mod manifest;
+mod model;
 mod pdf;
 mod publish;
 mod registry;
 mod sheet;
+mod slide;
 mod values;
 mod web;
 
@@ -84,6 +87,7 @@ pub(crate) enum Read {
     /// The object has no value there.
     Absent,
     /// The objects the address covers have different values.
+    #[allow(dead_code, reason = "no module here answers for several at once")]
     Mixed,
 }
 
@@ -154,6 +158,8 @@ pub(crate) fn modules() -> &'static [&'static dyn Module] {
         &data::Data,
         &image::Image,
         &web::Web,
+        &slide::Slide,
+        &doc::Doc,
     ]
 }
 

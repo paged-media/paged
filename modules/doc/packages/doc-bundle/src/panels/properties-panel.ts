@@ -37,7 +37,8 @@ import {
 import { t } from "@paged-media/strings";
 
 import { DOC } from "../messages.js";
-import { PANEL_FIELDS, PLUGIN_ID } from "../object-model.js";
+import { PLUGIN_ID } from "../model.js";
+import { PANEL_FIELDS } from "../object-model.js";
 import { holdsMark, visibleText } from "../visible-text.js";
 import { styleDisplayName } from "./outline-model.js";
 

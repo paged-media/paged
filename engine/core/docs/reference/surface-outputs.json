@@ -19,6 +19,35 @@
   ],
   "reference": "paged",
   "surfaces": {
+    "editor": {
+      "digest": "same",
+      "idml": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "package": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "paged": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "pdf": {
+        "is": "same objects",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "png": {
+        "is": "same pixels",
+        "why": "the canvas's PNG has an alpha channel, opaque throughout"
+      },
+      "preflight": {
+        "is": "same findings",
+        "why": "without a disk: a link's modification is not checked, and the face that stands in for a missing one is not named"
+      },
+      "source": "same",
+      "svg": "same"
+    },
     "paged jobs": {
       "digest": {
         "is": "none",
@@ -101,53 +130,32 @@
       "source": "same",
       "svg": "same"
     },
-    "editor": {
-      "pdf": {
-        "is": "same objects",
-        "why": "the browser's build has another deflate: the same parts, packed otherwise"
-      },
-      "png": {
-        "is": "same pixels",
-        "why": "the canvas's PNG has an alpha channel, opaque throughout"
-      },
-      "svg": "same",
-      "paged": {
-        "is": "same parts",
-        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+    "paged-node": {
+      "digest": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       },
       "idml": {
-        "is": "same parts",
-        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       },
-      "source": "same",
       "package": {
-        "is": "same parts",
-        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "paged": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "pdf": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "png": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       },
       "preflight": {
-        "is": "same findings",
-        "why": "without a disk: a link's modification is not checked, and the face that stands in for a missing one is not named"
-      },
-      "digest": "same"
-    },
-    "paged-node": {
-      "pdf": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "png": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "svg": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "paged": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "idml": {
         "is": "same",
         "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       },
@@ -155,20 +163,25 @@
         "is": "same",
         "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       },
-      "package": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "preflight": {
-        "is": "same",
-        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
-      },
-      "digest": {
+      "svg": {
         "is": "same",
         "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
       }
     },
     "viewer": {
+      "digest": "same",
+      "idml": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "package": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "paged": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
       "pdf": {
         "is": "none",
         "why": "the viewer shows a document and writes none"
@@ -177,15 +190,7 @@
         "is": "none",
         "why": "the viewer shows a document and writes none"
       },
-      "svg": {
-        "is": "none",
-        "why": "the viewer shows a document and writes none"
-      },
-      "paged": {
-        "is": "none",
-        "why": "the viewer shows a document and writes none"
-      },
-      "idml": {
+      "preflight": {
         "is": "none",
         "why": "the viewer shows a document and writes none"
       },
@@ -193,15 +198,10 @@
         "is": "none",
         "why": "the viewer shows a document and writes none"
       },
-      "package": {
+      "svg": {
         "is": "none",
         "why": "the viewer shows a document and writes none"
-      },
-      "preflight": {
-        "is": "none",
-        "why": "the viewer shows a document and writes none"
-      },
-      "digest": "same"
+      }
     }
   }
 }

@@ -4,6 +4,17 @@
 > live, tested state of every capability is the capability record,
 > [docs.paged.media/state](https://docs.paged.media/state/).
 
+## Word documents edited on every surface (2026-12-30, ADR 632)
+
+- **One model.** `doc-model` answers the document, block, run and merge field objects and the commands
+  that need no caret, for the editor and for `paged`, scripts, the MCP server, jobs and `/run`.
+- **Breaks, page setup and the header and footer options** are engine operations, so a Word document
+  that was saved as `.paged` keeps its header editing when it is opened again.
+- **Only in the editor:** the commands on a text selection, going to a change or a comment, a new
+  comment at the caret, the panels and the Story view. A script edits text, comments and changes by
+  their place or id.
+- **Only in the editor and `paged-node`:** the template field kinds.
+
 ## Word files on every surface (2026-12-30, ADR 631)
 
 - **One door.** `doc-file` opens a `.docx`, `.dotx`, `.docm`, `.dotm`, `.rtf`, `.odt` or `.ott` as a
@@ -73,6 +84,7 @@ then `wasm-opt -Oz`):
 
 |                                                           | bytes                                       |
 | --------------------------------------------------------- | ------------------------------------------- |
+| raw (2026-12-30, the object model in Rust, ADR 632)       | 11,615,787 (11.08 MiB)                      |
 | raw (2026-12-30, every Word file built natively, ADR 631) | 11,313,172 (10.79 MiB)                      |
 | raw (2026-11-08, SmartArt and Annex D, ADR 629)           | 9,105,328 (8.68 MiB)                        |
 | raw (2026-11-08, charts, ADR 628)                         | 8,529,596 (8.13 MiB)                        |
@@ -82,9 +94,9 @@ then `wasm-opt -Oz`):
 | raw                                                       | 6,879,227 (6.56 MiB)                        |
 | gzip -9                                                   | 1,876,393 (1.79 MiB)                        |
 | brotli -q 11                                              | 1,070,924 (1.02 MiB)                        |
-| manifest `maxBytes`                                       | 11,534,336 (11 MiB, ADR 631; 10 MiB before) |
+| manifest `maxBytes`                                       | 12,582,912 (12 MiB, ADR 632; 11 MiB before) |
 
-That leaves 0.21 MiB of headroom under the 11 MiB ceiling. The 8.64 MB in the editor's
+That leaves 0.92 MiB of headroom under the 12 MiB ceiling. The 8.64 MB in the editor's
 panel audit (2026-10-11) was measured before the `wasm-release` profile existed.
 That profile landed on 2026-10-14 and uses size-first codegen for `ooxmlsdk` and the
 engine model crates. The build also enforces `maxBytes`.
@@ -564,7 +576,7 @@ of 2026-10-24):
   before). A cell emptied on the canvas whose styled read holds no paragraph follows its text
   read (it was left as it was).
 - Native tables are found again by signature, not by their ordinal in the story
-  (`matchTables` in doc-host-model, `src/tables.ts`): the live tables of the document's
+  (`doc-file/src/tables.rs`): the live tables of the document's
   stories are read (`tableRowCount`, `tableColumnCount`, each cell's `text`) and paired with
   the poured ones of the same shape, most unchanged non-empty cells first, then the same story
   and the nearest ordinal; a table every cell of which was edited pairs by its place between
