@@ -28,7 +28,10 @@ import { describe, expect, test } from "bun:test";
 import {
   ALWAYS_IN_PALETTE,
   BUNDLES_ENTRY,
+  createFeatureStore,
   resolveProfile,
+  type EditorProfile,
+  type FeatureId,
 } from "@paged-media/shell";
 
 import { profileFromSearch } from "../../../src/profiles/from-url";
@@ -72,6 +75,52 @@ describe("solo presets", () => {
       expect(profile.storageScope).toBe(`.solo.${solo.bundleId}`);
     });
   }
+});
+
+/** What an editor offers with `profile`'s feature switches. */
+function featuresOf(profile: EditorProfile) {
+  const store = createFeatureStore();
+  const { features } = resolveProfile(profile, PRESETS).profile;
+  for (const [id, on] of Object.entries(features))
+    store.set(id as FeatureId, on);
+  return store;
+}
+
+describe("the presets that fill in or look at a document", () => {
+  const DESIGN: readonly FeatureId[] = [
+    "chrome:context-menu",
+    "chrome:all-tools",
+    "chrome:settings",
+    "keybinding:cmd+,→paged.settings.open",
+    "keybinding:ctrl+,→paged.settings.open",
+  ];
+
+  for (const preset of ["template-fill", "form", "viewer"]) {
+    test(`${preset} shows no inventory of design tools and no settings, until a host asks`, () => {
+      const features = featuresOf({ extends: preset });
+      for (const id of DESIGN)
+        expect([id, features.isEnabled(id)]).toEqual([id, false]);
+      // One switch brings one of them back.
+      const asked = featuresOf({
+        extends: preset,
+        features: { "chrome:all-tools": true },
+      });
+      expect(asked.isEnabled("chrome:all-tools")).toBe(true);
+      expect(asked.isEnabled("chrome:settings")).toBe(false);
+    });
+  }
+
+  test("the presets that edit a publication keep them", () => {
+    for (const preset of ["full", "embed-anonymous", "template-constrained"]) {
+      const features = featuresOf({ extends: preset });
+      for (const id of DESIGN)
+        expect([preset, id, features.isEnabled(id)]).toEqual([
+          preset,
+          id,
+          true,
+        ]);
+    }
+  });
 });
 
 describe("profileFromSearch", () => {

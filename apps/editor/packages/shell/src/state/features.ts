@@ -56,6 +56,11 @@ export const CHROME_FEATURES = [
   "rulers",
   "thumbnails",
   "context-menu",
+  // The rail's All tools (the inventory and Customize) and its Settings
+  // button: off in the presets that fill in or look at a document (editor
+  // ADR 274, amendment of 2026-12-30).
+  "all-tools",
+  "settings",
   // Several documents open in one window (editor ADR 1250, decision 8):
   // OPT-IN, unlike the rest. Only a profile's own exact key turns it on
   // (never a glob), and it is read once, when the shell mounts

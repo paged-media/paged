@@ -42,9 +42,15 @@ import {
   useFocusWorkspace,
 } from "../../cockpit/focus-workspace";
 import { ControlBar } from "../../chrome/control-bar/ControlBar";
-import { RailFillStroke } from "../../chrome/FillStrokeCluster";
+import {
+  FillStrokeCluster,
+  useRailFillStrokeShown,
+} from "../../chrome/FillStrokeCluster";
 import { ActionsBar } from "../../chrome/RegionItems";
-import { RailSettings } from "../../chrome/rail/RailSettings";
+import {
+  RailSettings,
+  useRailSettingsShown,
+} from "../../chrome/rail/RailSettings";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { DOCK_MAX_PX, fitDocks, maxDockWidth } from "../../cockpit/dock-sizing";
 import { useAdaptiveWorkspace } from "../../cockpit/adaptive-workspace";
@@ -162,6 +168,8 @@ export function DirectBody({
   const formFirst = form?.placement === "first";
   const [previewOpen, setPreviewOpen] = useState(false);
   const rail = chrome.has("tool-rail") && !railHidden && !compactLayout;
+  const wells = useRailFillStrokeShown();
+  const settings = useRailSettingsShown();
   const density = DENSITY_FACTOR[useDensity()];
   const formDock = (placement: "before" | "after") =>
     form?.placement === placement ? (
@@ -234,8 +242,8 @@ export function DirectBody({
               hostToolIds={hostToolIds}
               // The brief's rail is one column; Expanded is a preference
               // (editor ADR 1255).
-              foot={<RailFillStroke compact />}
-              footEnd={<RailSettings />}
+              foot={wells ? <FillStrokeCluster compact /> : null}
+              footEnd={settings ? <RailSettings /> : null}
             />
           </div>
         )}

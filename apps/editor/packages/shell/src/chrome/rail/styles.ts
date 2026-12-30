@@ -42,13 +42,17 @@ export const slotPitch = (touch: boolean): number =>
  *  than two rows (Selection and the tool in hand) and All tools; the foot
  *  has the rest, scrolling when that is too little for it, and never less
  *  than its first control and what ends it. Where not even that fits, the
- *  rail scrolls: nothing is out of reach in a short window. */
+ *  rail scrolls: nothing is out of reach in a short window. A rail without
+ *  a foot is the tools alone. */
 export const railRows = (
   pitch: number,
   wanted: number,
-  ended = false,
-): string =>
-  `minmax(max(${3 * pitch + DIVIDER_HEIGHT}px, min(${wanted}px, 70%)), 1fr) minmax(${(ended ? 2 : 1) * (pitch + DIVIDER_HEIGHT) + 6}px, auto)`;
+  { foot = true, end = false }: { foot?: boolean; end?: boolean } = {},
+): string => {
+  const rows = (foot ? 1 : 0) + (end ? 1 : 0);
+  if (rows === 0) return "minmax(0, 1fr)";
+  return `minmax(max(${3 * pitch + DIVIDER_HEIGHT}px, min(${wanted}px, 70%)), 1fr) minmax(${rows * (pitch + DIVIDER_HEIGHT) + 6}px, auto)`;
+};
 
 export const railStyle: CSSProperties = {
   width: `calc(2 * ${SLOT} + ${SLOT_GAP + 2 * RAIL_PAD_X + 2}px)`,

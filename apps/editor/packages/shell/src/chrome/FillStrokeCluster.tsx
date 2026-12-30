@@ -112,9 +112,9 @@ function unwrapColorRef(v: Value | null): string | null {
  * that offers only the tools you look with (a viewer's Hand and Zoom) has
  * nothing for them to colour, even when a host lets the session write (the
  * docs' scripting lab), and they are not drawn (editor ADR 274, amendment
- * of 2026-11-18).
+ * of 2026-11-18). The rail is told, so it rules off no empty foot.
  */
-export function RailFillStroke({ compact = false }: { compact?: boolean }) {
+export function useRailFillStrokeShown(): boolean {
   const registries = useRegistries();
   const tools = useRegistryView(registries.tools);
   const features = useRegistryView(registries.features);
@@ -130,7 +130,7 @@ export function RailFillStroke({ compact = false }: { compact?: boolean }) {
   // Who may fill a template's fields or look at it paints nothing.
   const role = useSessionRole();
   const paints = role !== "filler" && role !== "viewer";
-  return makes && paints ? <FillStrokeCluster compact={compact} /> : null;
+  return makes && paints;
 }
 
 /** `compact` (the Direct Layout rail, the brief's §03): the two wells
