@@ -355,6 +355,7 @@ impl CanvasModel {
             document_defaults: DocumentDefaults::default(),
             element_selection: crate::element_selection::ElementSelection::new(),
             active_gesture: None,
+            view_scale: None,
             next_gesture_handle: 0,
             applied_log: Vec::new(),
             redo_log: Vec::new(),

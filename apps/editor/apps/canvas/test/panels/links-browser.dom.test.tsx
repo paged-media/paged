@@ -26,6 +26,7 @@ import type { LinkSummary, PageSummary } from "@paged-media/client";
 import { operationFeedbackOf } from "@paged-media/shell";
 
 import type { PickedFile } from "../../src/document/shell-file-picker";
+import { relinkPlacements } from "../../src/panels/structure/links/relink-placements";
 import { LinksBrowser } from "../../src/panels/structure/links-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { rows } from "./support/structure";
@@ -125,9 +126,10 @@ async function linkOf(h: PanelHarness<unknown>, id: string) {
   return { uri: l.uri, imageTransform: l.imageTransform ?? null };
 }
 
-/** Wait (a few settles) until `ready` holds. */
+/** Wait (at most ten seconds) until `ready` holds. */
 async function until(h: PanelHarness<unknown>, ready: () => boolean) {
-  for (let i = 0; i < 40 && !ready(); i++) await h.settle();
+  const end = Date.now() + 10_000;
+  while (!ready() && Date.now() < end) await h.settle();
   expect(ready()).toBe(true);
 }
 
@@ -239,6 +241,32 @@ describe("Links browser: placements are not files", () => {
     expect((await linkOf(h, contents)).uri).toBe(ORIGINAL);
   });
 
+  // An amend renumbers the step it joins: the third placement named the
+  // step by its first number, was refused, and all three were taken back.
+  test("a file placed three times is relinked in all three as one undo step", async () => {
+    covers("panel:paged.links");
+    const { h, full, contents } = await scene();
+    const pages = (await h.client.collection("pages")) as PageSummary[];
+    const third = created(
+      await h.mutate({
+        op: "insertFrame",
+        args: { pageId: pages[2]!.selfId, bounds: [96, 72, 168, 144] },
+      } as never),
+    );
+    await h.mutate({
+      op: "relinkImage",
+      args: { elementId: third, uri: ORIGINAL, bytes: Array.from(PNG_2X2) },
+    } as never);
+    const ids = [full, contents, third];
+    const before = (await h.client.undoLog()).undoLen;
+    expect(await relinkPlacements(h.client, ids, NEW)).toBeNull();
+    for (const id of ids)
+      expect((await linkOf(h, id)).uri).toBe("file:///paper-fold-v2.png");
+    expect((await h.client.undoLog()).undoLen).toBe(before + 1);
+    await h.client.undo();
+    for (const id of ids) expect((await linkOf(h, id)).uri).toBe(ORIGINAL);
+  });
+
   test("Cancel writes nothing; a cancelled pick opens no review", async () => {
     covers("panel:paged.links");
     const { h, full, picks } = await scene();
@@ -286,6 +314,9 @@ describe("Links browser: placements are not files", () => {
     expect(log[log.length - 1]!.reason).toBe(
       "The frame is no longer in the document.",
     );
+    // The half that applied is gone for good: Redo does not offer it.
+    const steps = await h.client.undoLog();
+    expect(steps.redoLen).toBe(0);
     // Only the deletion is left to undo: it brings the frame back with
     // its original link and crop.
     await h.act(() => h.client.undo());

@@ -139,7 +139,7 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const chip = (c: Rgb | null): React.CSSProperties => ({
   width: 18,
@@ -148,16 +148,6 @@ const chip = (c: Rgb | null): React.CSSProperties => ({
   border: `1px solid ${color.border}`,
   background: c ? rgbToHex(c) : "transparent",
   flex: "none",
-});
-
-const tabStyle = (on: boolean): React.CSSProperties => ({
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 4px",
-  font: `12px ${font.sans}`,
-  fontWeight: on ? 600 : 400,
-  color: color.fg,
 });
 
 const WHEEL = 150;
@@ -327,23 +317,23 @@ export function makeRecolorPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-recolor-panel={colors.length}
         data-draw-recolor-mode={request.mode}
         data-draw-recolor-changes={targets.size}
       >
         <PanelIntro summary={s.t(M.summary)} attr="data-draw-recolor-intro" />
-        <div style={rowStyle} data-draw-recolor-count>
+        <div className="pg-row" data-draw-recolor-count>
           {colors.length === 0
             ? s.t(M.none)
             : s.t(M.colors, { n: colors.length })}
         </div>
-        <TabList label={s.t(M.mode)} style={{ ...rowStyle, paddingTop: 6 }}>
+        <TabList label={s.t(M.mode)}>
           {modes.map(([m, label]) => (
             <Tab
               key={m}
               selected={request.mode === m}
-              style={tabStyle(request.mode === m)}
+
               data-draw-recolor-mode-tab={m}
               onClick={() => set({ mode: m })}
             >
@@ -352,8 +342,8 @@ export function makeRecolorPanel(host: BundleHost): {
           ))}
         </TabList>
         <TabPanel selected={request.mode === "harmony"}>
-          <label style={rowStyle}>
-            <span style={{ flex: 1 }}>{s.t(M.rule)}</span>
+          <label className="pg-field">
+            <span className="pg-field-name">{s.t(M.rule)}</span>
             <FieldSelect
               aria-label={s.t(M.rule)}
               data-draw-recolor-rule
@@ -432,8 +422,8 @@ export function makeRecolorPanel(host: BundleHost): {
           />
         </TabPanel>
         <TabPanel selected={request.mode === "library"}>
-          <label style={rowStyle}>
-            <span style={{ flex: 1 }}>{s.t(M.group)}</span>
+          <label className="pg-field">
+            <span className="pg-field-name">{s.t(M.group)}</span>
             <FieldSelect
               aria-label={s.t(M.group)}
               data-draw-recolor-library
@@ -448,10 +438,7 @@ export function makeRecolorPanel(host: BundleHost): {
               ))}
             </FieldSelect>
           </label>
-          <div
-            style={{ ...rowStyle, flexWrap: "wrap" }}
-            data-draw-recolor-library-swatches
-          >
+          <div className="pg-row" data-draw-recolor-library-swatches>
             {libraryFor().map((l) => (
               <span
                 key={l.ref}
@@ -470,10 +457,8 @@ export function makeRecolorPanel(host: BundleHost): {
             inputProps={{ "data-draw-recolor-convert-spots": "" } as object}
           />
         )}
-        <div style={{ ...rowStyle, fontWeight: 600, paddingTop: 8 }}>
-          {s.t(M.map)}
-        </div>
-        <div style={{ ...rowStyle, opacity: 0.65 }}>
+        <div className="pg-row pg-panel-heading">{s.t(M.map)}</div>
+        <div className="pg-row pg-panel-note">
           <span style={{ flex: 1 }}>{s.t(M.current)}</span>
           <span style={{ flex: 1 }}>{s.t(M.next)}</span>
           <span style={{ width: 52, textAlign: "right" }}>{s.t(M.uses)}</span>
@@ -554,10 +539,7 @@ export function makeRecolorPanel(host: BundleHost): {
           })}
         </ChoiceGroup>
         {focusedRow && (
-          <div
-            style={{ ...rowStyle, opacity: 0.8, flexWrap: "wrap" }}
-            data-draw-recolor-detail
-          >
+          <div className="pg-row pg-panel-note" data-draw-recolor-detail>
             {describe(focusedRow.color)} →{" "}
             {locked.has(focusedRow.color.ref)
               ? s.t(M.locked)
@@ -568,7 +550,7 @@ export function makeRecolorPanel(host: BundleHost): {
           </div>
         )}
         {shared.length > 0 && (
-          <div style={{ ...rowStyle, opacity: 0.8 }} data-draw-recolor-shared>
+          <div className="pg-row pg-panel-note" data-draw-recolor-shared>
             {shared
               .map((g) =>
                 s.t(M.shared, {
@@ -580,7 +562,7 @@ export function makeRecolorPanel(host: BundleHost): {
             {s.t(M.sharedRest)}
           </div>
         )}
-        <div style={{ ...rowStyle, paddingTop: 8 }}>
+        <div className="pg-row">
           <button
             type="button"
             data-draw-recolor-reset

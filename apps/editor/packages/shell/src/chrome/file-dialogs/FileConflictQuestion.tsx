@@ -188,7 +188,12 @@ export default function ConflictQuestion({
           {conflict.detail && (
             <details style={noteStyle}>
               <summary>{strings.t(FILE_CONFLICT.details)}</summary>
-              <code style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
+              <code
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "var(--dock-text-2)",
+                }}
+              >
                 {conflict.detail}
               </code>
             </details>

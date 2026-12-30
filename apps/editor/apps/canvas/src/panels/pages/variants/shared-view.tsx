@@ -101,7 +101,7 @@ export function SharedChanges({
       {empty && (
         <p
           data-variant-shared-nothing=""
-          className="m-0 text-[11.5px]"
+          className="m-0 text-note"
           style={MUTED}
         >
           {strings.t(M.nothingShared, { name: variant.name })}
@@ -168,14 +168,14 @@ function LocalDecisions({ local }: { local: readonly LocalDecision[] }) {
       <div
         key={`${d.kind}|${key}`}
         data-variant-local={d.kind}
-        className="flex items-start gap-2 text-[12px]"
+        className="flex items-start gap-2 text-ui"
       >
         <span className="mt-[1px] shrink-0" style={MUTED}>
           <Icon name={DECISION_ICON[d.kind]} size={15} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">{name}</span>
-          <span className="truncate text-[11px]" style={MUTED}>
+          <span className="truncate text-note" style={MUTED}>
             {detail}
           </span>
         </span>
@@ -202,9 +202,9 @@ export function SharedReviewStep({
   return (
     <div
       data-variant-review={review.variant.slug}
-      className="flex flex-col gap-2 px-3.5 pb-2 text-[12px]"
+      className="flex flex-col gap-2 px-3 pb-2 text-ui"
     >
-      <h3 className="m-0 text-[12.5px] font-semibold">
+      <h3 className="m-0 text-ui font-semibold">
         {strings.t(M.reviewTitle, { name })}
       </h3>
       {plan.styles.map((s) => (
@@ -215,14 +215,14 @@ export function SharedReviewStep({
           <div className="font-medium">
             {strings.t(M.pictureChange, { name: pictureName(p.to) })}
           </div>
-          <div className="text-[11.5px]" style={MUTED}>
+          <div className="text-note" style={MUTED}>
             {pictureName(p.from)} → {pictureName(p.to)}
           </div>
         </div>
       ))}
       {review.local.length > 0 && (
         <section className="flex flex-col gap-2 pt-1">
-          <h4 className="m-0 text-[11.5px] font-medium" style={MUTED}>
+          <h4 className="pg-panel-heading m-0">
             {strings.t(M.stays, { name })}
           </h4>
           <LocalDecisions local={review.local} />
@@ -256,7 +256,7 @@ function StyleChange({ change }: { change: SharedStyle }) {
       <div className="font-medium">
         {strings.t(M.styleChange, { name: displayName(change.name) })}
       </div>
-      <ul className="m-0 list-none p-0 text-[11.5px]" style={MUTED}>
+      <ul className="m-0 list-none p-0 text-note" style={MUTED}>
         {change.entries.map((e) => (
           <li key={e.path} data-variant-review-property={e.path}>
             {strings.t(M.change, {

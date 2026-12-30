@@ -41,7 +41,7 @@ import {
   editableToolOptions,
   type ToolOptionsSpec,
 } from "../../tools/tool-options";
-import { buttonStyle, PageNote, PageSection } from "../rows";
+import { PageNote, PageSection } from "../rows";
 
 export const TOOL_OPTIONS_PAGE = defineMessages("settings.toolOptions", {
   tool: "Tool",
@@ -179,7 +179,8 @@ export function ToolOptionsPage() {
         data-tool-options-reset={set.key}
         disabled={changed === 0}
         onClick={() => settings.reset(set.key)}
-        style={{ ...buttonStyle, marginTop: 12 }}
+        className="pg-outline-button"
+        style={{ marginTop: 12 }}
       >
         {t(TOOL_OPTIONS_PAGE.reset)}
       </button>
@@ -203,7 +204,7 @@ const fieldsStyle = {
 } as const;
 
 const hintStyle = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 } as const;
 

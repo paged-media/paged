@@ -501,7 +501,7 @@ async function documentFindings(
 
 /** Preflight the active document for a PDF with `args`: what stands wrong
  *  in it, and what the exporter adds, without the bytes. */
-export async function preflight(
+async function preflightForPdf(
   host: BundleHost,
   args: PdfExportArgs,
 ): Promise<PreflightResult> {
@@ -666,7 +666,7 @@ export function contributePublishCommands(host: BundleHost): ObjectModelHandle {
       title: t(M.preflight),
       args: EXPORT_PDF_ARGS_TYPE,
       result: preflightResult as ValueType,
-      handler: (_ctx, args) => preflight(host, args as PdfExportArgs),
+      handler: (_ctx, args) => preflightForPdf(host, args as PdfExportArgs),
     },
   ];
   return host.contribute.objectModel({ kinds: [], commands });

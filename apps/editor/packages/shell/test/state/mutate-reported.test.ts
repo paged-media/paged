@@ -69,6 +69,26 @@ describe("mutateReported", () => {
     expect(feedback.snapshot().log).toHaveLength(0);
   });
 
+  // Editor ADR 285, amendment: "Undo Multiple changes" says nothing.
+  test("a group is named after what was attempted; one write is not", async () => {
+    const { client, calls } = editor(async () => applied);
+    const group = { op: "batch", args: { ops: [unlink, unlink] } } as Mutation;
+    const named = {
+      op: "batch",
+      args: { ops: [unlink], label: "Unlink" },
+    } as Mutation;
+    await mutateReported(client, group, { action: "merge the cells" });
+    await mutateReported(client, group, { action: "merge", label: "Join" });
+    await mutateReported(client, named, { action: "merge the cells" });
+    await mutateReported(client, unlink, { action: "unlink the frames" });
+    expect(calls.map((c) => c[1])).toEqual([
+      { label: "Merge the cells" },
+      { label: "Join" },
+      {},
+      {},
+    ]);
+  });
+
   test("a refusal is a toast with the engine's words behind Details, once per kind of write", async () => {
     const { feedback, client } = editor(async () => refused);
     expect((await mutateReported(client, unlink))?.kind).toBe("mutationFailed");

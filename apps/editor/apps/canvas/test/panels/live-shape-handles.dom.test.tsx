@@ -466,4 +466,54 @@ describe("live-shape widgets", () => {
     expect(h.mutations(mark)).toHaveLength(1);
     expect(value((await h.props(tf)).frameCornerRadiusTopLeft)).toBe(30);
   });
+
+  test("Escape during a drag writes nothing, and neither does the release", async () => {
+    const h = await mount();
+    const page = h.handle!.pageIds[0];
+    const oval = await created(h, {
+      op: "insertOval",
+      args: { pageId: page, bounds: [100, 100, 200, 300] },
+    });
+    await h.select([oval]);
+    await h.settle();
+    const label = () => h.root.querySelector("[data-live-shape-label]");
+    const fire = (type: string, at: [number, number], init = {}) =>
+      h.act(() => {
+        const target =
+          type === "pointerdown"
+            ? widget(h, "pie-end")!.querySelector("circle")!
+            : window;
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            clientX: at[0],
+            clientY: at[1],
+            ...init,
+          }),
+        );
+      });
+    const mark = h.mark();
+    for (const interrupt of [
+      () =>
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+      () =>
+        window.dispatchEvent(new PointerEvent("pointercancel", { button: 0 })),
+    ]) {
+      await fire("pointerdown", at(h, "pie-end"));
+      await fire("pointermove", [290, 120]);
+      await fire("pointermove", [200, 100]);
+      expect(label()).not.toBeNull();
+      // Another pointer's release is not this drag's.
+      await fire("pointerup", [200, 100], { pointerId: 9 });
+      expect(label()).not.toBeNull();
+      await h.act(() => void interrupt());
+      expect(label()).toBeNull();
+      await fire("pointerup", [200, 100]);
+      await h.settle();
+      expect(h.mutations(mark)).toEqual([]);
+    }
+  });
 });

@@ -248,10 +248,11 @@ export function renderPreviewShape(
     const size = Math.min(48, Math.max(6, p.size ?? 11));
     const anchor = p.anchor ?? "start";
     const inv = 1 / props.camera.scale;
-    // Conservative plate sizing — no measurement pass for a transient
-    // HUD: ~0.62em average advance + 4px pads (page-decorations' badge
-    // idiom). textAnchor moves the TEXT; the plate x follows it.
-    const textW = label.length * size * 0.62;
+    // No measurement pass for a transient HUD: the advances of IBM Plex
+    // Sans, a narrow one for spaces and points, + 4px pads. textAnchor
+    // moves the TEXT; the plate x follows it.
+    const narrow = label.match(/[\s.,:;'’|!()[\]ijl]/g)?.length ?? 0;
+    const textW = size * (0.62 * (label.length - narrow) + 0.3 * narrow);
     const plateW = textW + 8;
     const plateX =
       anchor === "middle" ? -plateW / 2 : anchor === "end" ? -(textW + 4) : -4;

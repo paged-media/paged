@@ -254,7 +254,7 @@ export default function AddConstraintForm({ draft }: { draft: Draft }) {
             type="button"
             data-add-constraint-cancel=""
             onClick={close}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.cancel)}
           </button>
@@ -262,7 +262,7 @@ export default function AddConstraintForm({ draft }: { draft: Draft }) {
             type="submit"
             data-add-constraint-confirm=""
             disabled={busy || kinds.length === 0}
-            style={{ ...buttonStyle, ...primaryStyle }}
+            className="pg-outline-button pg-primary-button"
           >
             {strings.t(M.add)}
           </button>
@@ -280,15 +280,19 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 14, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
 const mutedStyle: CSSProperties = {
   margin: 0,
   color: color.mutedFg,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
 };
 
 const rowStyle: CSSProperties = {
@@ -296,20 +300,4 @@ const rowStyle: CSSProperties = {
   gridTemplateColumns: "88px 1fr",
   alignItems: "center",
   gap: 8,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "4px 12px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const primaryStyle: CSSProperties = {
-  background: "var(--pg-primary)",
-  borderColor: "var(--pg-primary)",
-  color: "var(--pg-primary-fg, white)",
 };

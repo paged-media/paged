@@ -16,17 +16,17 @@
     "documents": 305
   },
   "counts": {
-    "rows": 1720,
-    "elements": 144,
-    "attributes": 772,
-    "imported": 1498,
-    "exported": 1244,
+    "rows": 1718,
+    "elements": 145,
+    "attributes": 776,
+    "imported": 1500,
+    "exported": 1240,
     "importedAndExported": 1022,
-    "importOnly": 476,
-    "exportOnly": 222,
+    "importOnly": 478,
+    "exportOnly": 218,
     "propertiesChild": 61,
-    "importerReadSites": 1124,
-    "exporterWriteSites": 1229,
+    "importerReadSites": 1127,
+    "exporterWriteSites": 1233,
     "unresolved": 0,
     "partRows": 4150,
     "misplaced": 30,
@@ -34,9 +34,9 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 138495,
+      "covered": 139143,
       "total": 633952,
-      "value": 0.218463
+      "value": 0.219485
     },
     "impactImport": {
       "covered": 28792,
@@ -68,7 +68,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2470
+        "line": 2475
       },
       "exportSource": null
     },
@@ -89,7 +89,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2454
+        "line": 2459
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -113,7 +113,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2455
+        "line": 2460
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -137,7 +137,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2460
+        "line": 2465
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -159,7 +159,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2475
+        "line": 2480
       },
       "exportSource": null
     },
@@ -178,7 +178,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2474
+        "line": 2479
       },
       "exportSource": null
     },
@@ -199,7 +199,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2456
+        "line": 2461
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -223,7 +223,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2453
+        "line": 2458
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -245,7 +245,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2477
+        "line": 2482
       },
       "exportSource": null
     },
@@ -264,7 +264,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2476
+        "line": 2481
       },
       "exportSource": null
     },
@@ -10178,15 +10178,16 @@
       "exported": true,
       "importParts": [
         "MasterSpreads",
-        "Spreads"
+        "Spreads",
+        "Stories"
       ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -13115,15 +13116,16 @@
       "exported": true,
       "importParts": [
         "MasterSpreads",
-        "Spreads"
+        "Spreads",
+        "Stories"
       ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -13881,8 +13883,8 @@
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 1154
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -15111,7 +15113,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3093
+        "line": 3095
       },
       "exportSource": null
     },
@@ -15130,7 +15132,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3094
+        "line": 3096
       },
       "exportSource": null
     },
@@ -15152,7 +15154,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3096
+        "line": 3098
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -15247,7 +15249,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3092
+        "line": 3094
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -15351,7 +15353,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -15369,7 +15371,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -15387,7 +15389,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2504
+        "line": 2509
       },
       "exportSource": null
     },
@@ -15405,7 +15407,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2486
+        "line": 2491
       },
       "exportSource": null
     },
@@ -15423,7 +15425,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -15441,7 +15443,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -15459,7 +15461,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2504
+        "line": 2509
       },
       "exportSource": null
     },
@@ -15477,7 +15479,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2486
+        "line": 2491
       },
       "exportSource": null
     },
@@ -17454,7 +17456,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/lib.rs",
-        "line": 485
+        "line": 487
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -18276,6 +18278,46 @@
         "file": "crates/idml-export/src/emit.rs",
         "line": 1215
       }
+    },
+    {
+      "element": "ObjectExportOption",
+      "attribute": "AltTextSourceType",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": "string",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "MasterSpreads",
+        "Spreads",
+        "Stories"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 66
+      },
+      "exportSource": null
+    },
+    {
+      "element": "ObjectExportOption",
+      "attribute": "CustomAltText",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": "string",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "MasterSpreads",
+        "Spreads",
+        "Stories"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 69
+      },
+      "exportSource": null
     },
     {
       "element": "ObjectStyle",
@@ -19785,50 +19827,6 @@
     },
     {
       "element": "Oval",
-      "attribute": "PDFCrop",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      }
-    },
-    {
-      "element": "Oval",
-      "attribute": "PageNumber",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      }
-    },
-    {
-      "element": "Oval",
       "attribute": "Self",
       "kind": "attr",
       "importerField": "CommonAttrs.self_id",
@@ -19837,15 +19835,16 @@
       "exported": true,
       "importParts": [
         "MasterSpreads",
-        "Spreads"
+        "Spreads",
+        "Stories"
       ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -20523,7 +20522,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -20541,7 +20540,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2489
+        "line": 2494
       },
       "exportSource": null
     },
@@ -20559,7 +20558,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2504
+        "line": 2509
       },
       "exportSource": null
     },
@@ -20577,7 +20576,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2486
+        "line": 2491
       },
       "exportSource": null
     },
@@ -29102,50 +29101,6 @@
     },
     {
       "element": "Polygon",
-      "attribute": "PDFCrop",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      }
-    },
-    {
-      "element": "Polygon",
-      "attribute": "PageNumber",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      }
-    },
-    {
-      "element": "Polygon",
       "attribute": "RightArrowHeadScale",
       "kind": "attr",
       "importerField": "LineEndAttrs.end_arrow_scale",
@@ -29198,15 +29153,16 @@
       "exported": true,
       "importParts": [
         "MasterSpreads",
-        "Spreads"
+        "Spreads",
+        "Stories"
       ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -30161,50 +30117,6 @@
     },
     {
       "element": "Rectangle",
-      "attribute": "PDFCrop",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      }
-    },
-    {
-      "element": "Rectangle",
-      "attribute": "PageNumber",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      }
-    },
-    {
-      "element": "Rectangle",
       "attribute": "ParentStory",
       "kind": "attr",
       "importerField": null,
@@ -30239,8 +30151,8 @@
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -32711,7 +32623,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2512
+        "line": 2517
       },
       "exportSource": null
     },
@@ -32731,7 +32643,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2513
+        "line": 2518
       },
       "exportSource": null
     },
@@ -32751,7 +32663,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2514
+        "line": 2519
       },
       "exportSource": null
     },
@@ -32771,7 +32683,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/story.rs",
-        "line": 2509
+        "line": 2514
       },
       "exportSource": null
     },
@@ -36112,50 +36024,6 @@
     },
     {
       "element": "TextFrame",
-      "attribute": "PDFCrop",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 53
-      }
-    },
-    {
-      "element": "TextFrame",
-      "attribute": "PageNumber",
-      "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
-      "exported": true,
-      "importParts": [],
-      "exportParts": [
-        "MasterSpreads",
-        "Spreads"
-      ],
-      "source": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      },
-      "exportSource": {
-        "file": "crates/idml-export/src/pdf_attribute.rs",
-        "line": 50
-      }
-    },
-    {
-      "element": "TextFrame",
       "attribute": "ParentStory",
       "kind": "attr",
       "importerField": "TextFrame.parent_story",
@@ -36220,8 +36088,8 @@
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-import/src/spread.rs",
-        "line": 411
+        "file": "crates/idml-import/src/alt_text.rs",
+        "line": 52
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36554,7 +36422,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3172
+        "line": 3174
       },
       "exportSource": null
     },
@@ -36573,7 +36441,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3173
+        "line": 3175
       },
       "exportSource": null
     },
@@ -36592,7 +36460,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3174
+        "line": 3176
       },
       "exportSource": null
     },
@@ -36611,7 +36479,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3170
+        "line": 3172
       },
       "exportSource": null
     },
@@ -36630,7 +36498,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3160
+        "line": 3162
       },
       "exportSource": null
     },
@@ -36649,7 +36517,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3168
+        "line": 3170
       },
       "exportSource": null
     },
@@ -36668,7 +36536,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3169
+        "line": 3171
       },
       "exportSource": null
     },
@@ -36687,7 +36555,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3167
+        "line": 3169
       },
       "exportSource": null
     },
@@ -36706,7 +36574,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3166
+        "line": 3168
       },
       "exportSource": null
     },
@@ -36725,7 +36593,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3171
+        "line": 3173
       },
       "exportSource": null
     },
@@ -36770,7 +36638,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3151
+        "line": 3153
       },
       "exportSource": null
     },
@@ -36789,7 +36657,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3154
+        "line": 3156
       },
       "exportSource": null
     },
@@ -36808,7 +36676,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3153
+        "line": 3155
       },
       "exportSource": null
     },
@@ -36827,7 +36695,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3152
+        "line": 3154
       },
       "exportSource": null
     },
@@ -38138,6 +38006,28 @@
     },
     {
       "element": "TransparencyPreference",
+      "attribute": "AltTextSourceType",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": null,
+      "imported": false,
+      "exported": true,
+      "importParts": [],
+      "exportParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "source": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 159
+      },
+      "exportSource": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 159
+      }
+    },
+    {
+      "element": "TransparencyPreference",
       "attribute": "BlendingSpace",
       "kind": "attr",
       "importerField": "TransparencyPreference.blending_space",
@@ -38158,6 +38048,28 @@
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
         "line": 535
+      }
+    },
+    {
+      "element": "TransparencyPreference",
+      "attribute": "CustomAltText",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": null,
+      "imported": false,
+      "exported": true,
+      "importParts": [],
+      "exportParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "source": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 160
+      },
+      "exportSource": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 160
       }
     },
     {
@@ -38206,6 +38118,50 @@
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
         "line": 544
+      }
+    },
+    {
+      "element": "TransparencyPreference",
+      "attribute": "SourceCustom",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": null,
+      "imported": false,
+      "exported": true,
+      "importParts": [],
+      "exportParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "source": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 155
+      },
+      "exportSource": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 155
+      }
+    },
+    {
+      "element": "TransparencyPreference",
+      "attribute": "SourceXMLStructure",
+      "kind": "attr",
+      "importerField": null,
+      "coarseType": null,
+      "imported": false,
+      "exported": true,
+      "importParts": [],
+      "exportParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "source": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 156
+      },
+      "exportSource": {
+        "file": "crates/idml-export/src/alt_text.rs",
+        "line": 156
       }
     },
     {
@@ -43593,10 +43549,10 @@
     {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"AltMetadataProperty","kind":"properties-child","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"ObjectExportOption","attribute":"AltMetadataProperty","kind":"properties-child","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Stories","element":"ObjectExportOption","attribute":"AltMetadataProperty","kind":"properties-child","docCount":2,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":231,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Spreads","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Stories","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":2,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":231,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":true},
+    {"part":"Spreads","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":91,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
+    {"part":"Stories","element":"ObjectExportOption","attribute":"AltTextSourceType","kind":"attr","docCount":2,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"ApplyTagType","kind":"attr","docCount":231,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"ApplyTagType","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"ObjectExportOption","attribute":"ApplyTagType","kind":"attr","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
@@ -43605,10 +43561,10 @@
     {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"CustomActualText","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"ObjectExportOption","attribute":"CustomActualText","kind":"attr","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Stories","element":"ObjectExportOption","attribute":"CustomActualText","kind":"attr","docCount":2,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":231,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Spreads","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Stories","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":2,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":231,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":true},
+    {"part":"Spreads","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":91,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
+    {"part":"Stories","element":"ObjectExportOption","attribute":"CustomAltText","kind":"attr","docCount":2,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"MasterSpreads","element":"ObjectExportOption","attribute":"CustomImageAlignment","kind":"attr","docCount":231,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Styles","element":"ObjectExportOption","attribute":"CustomImageAlignment","kind":"attr","docCount":266,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"ObjectExportOption","attribute":"CustomImageAlignment","kind":"attr","docCount":91,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},

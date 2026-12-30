@@ -707,32 +707,12 @@ describe("the table cell target", () => {
     ]);
   });
 
-  test("Distribute columns writes every column at the mean width, one batch", async () => {
-    const { client, mutations } = fakeClient({
-      values: {
-        tableColumnCount: 3,
-        "columns[0].width": 40,
-        "columns[1].width": 80,
-        "columns[2].width": 60,
-      },
-    });
+  test("Distribute columns is one operation on the table", async () => {
+    const { client, mutations } = fakeClient({});
     expect(await distributeColumns(client, cell)).toBeNull();
-    expect(mutations).toHaveLength(1);
-    const ops = (
-      mutations[0]!.args as {
-        ops: Array<{ args: { col: number; width: number } }>;
-      }
-    ).ops;
-    expect(ops.map((o) => [o.args.col, o.args.width])).toEqual([
-      [0, 60],
-      [1, 60],
-      [2, 60],
+    expect(mutations).toEqual([
+      { op: "distributeColumns", args: { tableId: cell.tableId } },
     ]);
-    const unreadable = fakeClient({ values: { tableColumnCount: 2 } });
-    expect(await distributeColumns(unreadable.client, cell)).toBe(
-      "The table's column widths cannot be read.",
-    );
-    expect(unreadable.mutations).toEqual([]);
   });
 
   test("Select row, column and table make the cell selection a range by the table's size and write nothing; an unread size is said", async () => {

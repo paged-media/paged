@@ -71,6 +71,7 @@ export const DROP = defineMessages("shell.drop", {
   noPlace: "Placing pictures is not available in this editor.",
   notPermitted: "This editor does not open files.",
   replacePicture: "Replace the picture in this frame",
+  lockedFrame: "The frame is locked, so the picture gets a frame of its own.",
   placeInFrame: "Place {name} in this frame",
   placeInFrameUnnamed: "Place the picture in this frame",
   place: "Place {name}",
@@ -106,6 +107,10 @@ export const RECOVERY = defineMessages("shell.recovery", {
     "this browser's storage refused it. Unsaved work is not protected against a crash until the document is saved",
   tooLargeReason:
     "the document is too large for one. Unsaved work is not protected against a crash until the document is saved",
+  draftTooLargeReason:
+    "the edits not applied to the document yet are too large for one. Apply them to protect them against a crash",
+  draftNotRestored:
+    "{name} was restored, but not the edits that were not applied to it yet. Their copy is kept for the next start.",
   unavailableReason:
     "this browser does not let Paged keep one, in a private window for example. Unsaved work is not protected against a crash until the document is saved",
 });

@@ -1,7 +1,8 @@
 # ADR 1242 — Every object answers the same verbs
 
 - **Status:** Accepted 2026-11-14. Amended 2026-12-17: §3, the verbs stay a group of every
-  object menu, see [ADR 1248](1248-direct-layout-decisions.md).
+  object menu, see [ADR 1248](1248-direct-layout-decisions.md). Amended 2026-12-29: §3, an
+  object's menu starts with editing; the verbs are one submenu at its end.
 - **Scope:** `apps/canvas/src/verb-commands.ts` (new: the verbs, their host implementations, the
   resolution to a module's), `canvas-context-menu.tsx` (the verb rows, also inside a frame
   surface), `app/mount.tsx` (registration); `packages/shell/src/index.ts` (`readEnvelope`); the
@@ -39,7 +40,7 @@ own language.
    selection into Asset Export (ADR 288), or opens it.
 3. **Shown the same everywhere.** The eight are the canvas context menu's first group, in this
    order and these words, on the page and inside a module's frame surface (after the bundle's own
-   rows), and in the palette under the same titles.
+   rows), and in the palette under the same titles. (Amended 2026-12-29, below: editing first.)
 
 ## Consequences
 
@@ -62,3 +63,31 @@ frame surface. A text range, a table cell, an empty page and the pasteboard are 
 their menus carry the rows of their own target and no verbs (the brief's 08.13, 08.16, 08.17 and
 08.18). The palette keeps the verbs under the same titles. Test:
 `apps/canvas/test/unit/commands/context-menus.test.ts`.
+
+## Amendment (2026-12-29): §3, editing first
+
+The verbs in front, an object's menu had 26 rows: Cut, Copy and Paste came after them, Copy was
+there twice, and Group, Lock and Delete lay below the window's edge. The menu of an object is now
+in this order (`apps/canvas/src/commands/context-menus.ts`):
+
+1. Cut, Copy, Paste, Duplicate, Delete;
+2. Arrange ›, Group, Ungroup, Lock, Hide (a picture's: Arrange ›, Lock frame);
+3. the target's own rows (Paste in place, Align, Add constraint, Explain selection; a picture's
+   fit, crop and file, its frame's path and wrap), then the rows modules add for it;
+4. More actions ›: the shared verbs, in the order and the words of §1. Copy is not repeated
+   there: the menu's own Copy is Edit ▸ Copy, which the verb runs unless the open context names
+   its own, and that one is among the bundle's rows.
+
+No command is in a menu twice. A text's and a table cell's menu start with Cut, Copy and Paste
+too; they act on the text ([ADR 1262](1262-text-is-edited-as-in-indesign.md)). Inside a module's
+frame surface the bundle's own rows stay first; the host's follow in the same order, without one
+the bundle has under the same name and without one that does not apply in there, then More
+actions ›. The palette keeps all eight under their titles.
+
+The menu opens below the point, above it where only that side has room, and otherwise moves up
+along the window so that every row is in view; taller than the window, it takes the window's
+height and scrolls (`packages/shell/src/chrome/context-menu-placement.ts`).
+
+Tests: `apps/canvas/test/unit/commands/context-menus.test.ts`,
+`packages/shell/test/chrome/context-menu-placement.test.ts` and the context menu check of
+`tests/e2e/uxi-module-conformance.spec.ts`.

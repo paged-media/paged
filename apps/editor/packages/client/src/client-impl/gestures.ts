@@ -24,6 +24,7 @@
 // Internal to `@paged-media/client`: not exported from the package index.
 
 import type {
+  ElementGeometryItem,
   ElementId,
   GestureAnchor,
   GestureHandle,
@@ -34,10 +35,44 @@ import type {
   SnapLine,
   WorkerToMain,
 } from "../protocol";
-import type { CanvasClient } from "../client";
 import type { GesturePressResult } from "./api";
 import type { ClientCore } from "./core";
 import { describeGestureFailure } from "./support";
+
+/** A pointer sample for the worker's gesture buffer where the page and the
+ *  worker share no memory (no cross-origin isolation): the worker writes it
+ *  into its own buffer, and its drain goes on as with a shared one. */
+export interface GesturePush {
+  kind: "gesturePush";
+  handle: GestureHandle;
+  delta: [number, number];
+  modifiers: GestureModifiers;
+}
+
+/** The worker's notice of where a running gesture's targets lie, posted
+ *  after every sample it applied. A message of the worker and this client,
+ *  not of the engine's protocol. */
+export interface GestureGeometryNotice {
+  kind: "gestureGeometry";
+  handle: GestureHandle;
+  items: ElementGeometryItem[];
+}
+
+function isShared(buffer: SharedArrayBuffer | ArrayBuffer): boolean {
+  return (
+    typeof SharedArrayBuffer !== "undefined" &&
+    buffer instanceof SharedArrayBuffer
+  );
+}
+
+/** `CanvasClient.onGestureGeometry`. */
+export function onGestureGeometry(
+  core: ClientCore,
+  listener: (items: readonly ElementGeometryItem[]) => void,
+): () => void {
+  core.gestureGeometryListeners.add(listener);
+  return () => core.gestureGeometryListeners.delete(listener);
+}
 
 /** `CanvasClient.whenGestureIdle`. */
 export function whenGestureIdle(
@@ -105,9 +140,10 @@ export async function beginGesture(
   }
   if (reply.kind === "gestureBegun") return reply.payload.handle;
   if (reply.kind === "gestureFailed") {
-    throw new Error(
-      `beginGesture failed: ${describeGestureFailure(reply.payload.error)}`,
-    );
+    const { error } = reply.payload;
+    throw new Error(`beginGesture failed: ${describeGestureFailure(error)}`, {
+      cause: error,
+    });
   }
   throw new Error(`unexpected reply: ${reply.kind}`);
 }
@@ -160,15 +196,26 @@ export async function beginGestureAt(
 
 /** `CanvasClient.updateGesture`. */
 export async function updateGesture(
-  client: CanvasClient,
+  core: ClientCore,
   handle: GestureHandle,
   delta: [number, number],
   modifiers: GestureModifiers,
   mode: "json" | "sab" = "json",
 ): Promise<{ pageIds: PageId[]; snapLines: SnapLine[] }> {
-  if (mode === "sab" && client.gestureSab.buffer instanceof SharedArrayBuffer) {
+  const client = core.client;
+  if (mode === "sab") {
     // The worker reads the camera scale from the camera buffer at drain.
-    client.gestureSab.push(BigInt(handle), delta[0], delta[1], modifiers);
+    if (isShared(client.gestureSab.buffer))
+      client.gestureSab.push(BigInt(handle), delta[0], delta[1], modifiers);
+    else {
+      const push: GesturePush = {
+        kind: "gesturePush",
+        handle,
+        delta,
+        modifiers,
+      };
+      core.worker.postMessage(push);
+    }
     return { pageIds: [], snapLines: [] };
   }
   // Protocol 79 — the scale shown now: the snap tolerance follows a zoom.

@@ -172,7 +172,12 @@ test.describe("Styleguide — cockpit chrome", () => {
   }) => {
     const classesOnFrame = () =>
       page.evaluate(() => {
-        const wanted = ["pg-label", "pg-value", "pg-ui-xs", "pg-wordmark"];
+        const wanted = [
+          "pg-section-title",
+          "pg-value",
+          "pg-ui-xs",
+          "pg-wordmark",
+        ];
         const found = new Set<string>();
         for (const el of Array.from(document.querySelectorAll("[class]"))) {
           for (const c of (el as HTMLElement).classList)
@@ -180,14 +185,14 @@ test.describe("Styleguide — cockpit chrome", () => {
         }
         return Array.from(found);
       });
-    // The docked panels draw their content after the frame: a kicker label
-    // comes with them.
+    // The docked panels draw their content after the frame: a section's
+    // title comes with them.
     await expect
-      .poll(async () => (await classesOnFrame()).includes("pg-label"))
+      .poll(async () => (await classesOnFrame()).includes("pg-section-title"))
       .toBe(true);
     const present = await classesOnFrame();
-    // The wordmark + at least the uppercase kicker label + a mono value
-    // are part of the always-present cockpit chrome.
+    // The wordmark, a section's title and a value are part of the
+    // always-present cockpit chrome.
     expect(present).toContain("pg-wordmark");
     const wordmark = page.locator(".pg-wordmark");
     await expect(wordmark).toHaveText("Paged.");
@@ -197,7 +202,7 @@ test.describe("Styleguide — cockpit chrome", () => {
       "color",
       "rgb(181, 31, 25)",
     );
-    expect(present).toContain("pg-label");
+    expect(present).toContain("pg-section-title");
     expect(present).toContain("pg-value");
   });
 });

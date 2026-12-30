@@ -126,7 +126,7 @@ is not written yet.
 | [190](190-a-placed-svg-draws-its-filters.md) | A placed SVG draws its filters | Accepted 2026-10-19 (amended 2026-10-20, 2026-10-24) |
 | [191](191-a-group-transforms-about-its-box.md) | A group transforms about its box | Accepted 2026-10-19 |
 | [192](192-a-reflection-reads-as-the-flip-with-the-smaller-turn.md) | A reflection reads as the flip with the smaller turn | Accepted 2026-10-19 |
-| [193](193-page-item-snippets.md) | Page-item snippets: what Copy takes and Paste puts back | Accepted 2026-10-19; amendment 1 2026-11-13: the Alt-drag previews the copy it commits, the press's modifiers begin the gesture; amendment 2 2026-11-13: an Alt-drag copy is all or nothing (1302) |
+| [193](193-page-item-snippets.md) | Page-item snippets: what Copy takes and Paste puts back | Accepted 2026-10-19; amendment 1 2026-11-13: the Alt-drag previews the copy it commits, the press's modifiers begin the gesture; amendment 2 2026-11-13: an Alt-drag copy is all or nothing (1302); amendment 3 2026-12-29: the copies are the selection (1518) |
 | [194](194-deleting-a-style-moves-its-text-to-the-root-style.md) | Deleting a style moves its text to the root style | Accepted 2026-10-19 |
 | [195](195-the-state-hash-covers-the-whole-model.md) | The state hash covers the whole model | Accepted 2026-10-19 |
 | [196](196-fitting-alignment-takes-idml-anchor-names.md) | Fitting alignment takes IDML's anchor point names | Accepted 2026-10-19 |
@@ -316,7 +316,7 @@ is not written yet.
 | [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
 | [1516](1516-a-new-document-has-one-layer-and-a-new-item-goes-on-a-layer.md) | A new document has one layer, "Layer 1"; a new item goes on the frontmost layer that draws, prints and is not locked, a group member on its group's, and joins the items in front of every layer when its spread holds any | Accepted 2026-12-25 |
 | [1517](1517-text-is-stepped-copied-and-undone-as-a-writer-sees-it.md) | The engine steps the caret by character, word, paragraph and story, names the text a history step changed, and carries copied text's formatting | Accepted 2026-12-29 | Accepted 2026-12-29 |
-| [1518](1518-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
+| [1518](1518-a-gesture-says-where-its-targets-are.md) | A running gesture answers with the place of its targets, its Alt-drag selects the copies, a handle dragged past the opposite one leaves a box in order, a line's ends go where they are dragged, and an item thinner than 8 screen px is hit 4 px beside its middle | Accepted 2026-12-29 |
 | [1519](1519-a-finding-has-a-key-and-the-engine-applies-exceptions.md) | A `contract` finding has a key in no language; the engine applies the contract's exceptions by key, sign-off included (extends 1384) | Accepted 2026-12-29 |
 | [1520](1520-a-document-setting-is-one-undo-step.md) | Colour, proof, ink and default settings are one undo step, by their mutation or by `Set` (amends 132) | Accepted 2026-12-29 |
 | [1521](1521-a-native-output-says-what-it-leaves-out.md) | A native output names the web frames it cannot draw; an image column with actions is not placed raw | Accepted 2026-12-29 |
@@ -334,6 +334,7 @@ is not written yet.
 | [1533](1533-the-engine-judges-a-design.md) | The engine judges a design: constraints measured by a lookup and repaired by an operation, the `design` preflight profile for small and faint text, size overrides and undescribed pictures (applies PM-0026, extends 1352) | Accepted 2026-12-29 |
 | [1534](1534-one-list-of-image-formats.md) | One list of image formats: a page renders to PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG on every surface (extends 1356, applies PM-0026) | Accepted 2026-12-29 |
 | [1535](1535-other-applications-files.md) | Other applications' files on every surface: the host reads them by their content through the module that owns them and writes them back; a document carries the fonts its source embedded (extends 1317, 1331, 1526 and 1534, applies PM-0026) | Accepted 2026-12-29 |
+| [1536](1536-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

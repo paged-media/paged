@@ -45,16 +45,22 @@ pub enum Permission {
     /// Move and scale the image inside its frame.
     #[serde(rename = "image.crop")]
     ImageCrop,
+    /// Move the item.
     #[serde(rename = "item.move")]
     ItemMove,
+    /// Resize the item.
     #[serde(rename = "item.resize")]
     ItemResize,
+    /// Rotate the item.
     #[serde(rename = "item.rotate")]
     ItemRotate,
+    /// Flip the item.
     #[serde(rename = "item.flip")]
     ItemFlip,
+    /// Delete the item.
     #[serde(rename = "item.delete")]
     ItemDelete,
+    /// Duplicate the item.
     #[serde(rename = "item.duplicate")]
     ItemDuplicate,
     /// Change z-order, layer or container.
@@ -63,12 +69,16 @@ pub enum Permission {
     /// Show or hide the item.
     #[serde(rename = "item.visibility")]
     ItemVisibility,
+    /// The item's fill.
     #[serde(rename = "appearance.fill")]
     AppearanceFill,
+    /// The item's stroke.
     #[serde(rename = "appearance.stroke")]
     AppearanceStroke,
+    /// The item's effects.
     #[serde(rename = "appearance.effects")]
     AppearanceEffects,
+    /// The item's opacity and blend mode.
     #[serde(rename = "appearance.opacity")]
     AppearanceOpacity,
     /// Every other attribute of the item: corners, text-frame options, …

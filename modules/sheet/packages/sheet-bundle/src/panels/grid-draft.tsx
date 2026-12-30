@@ -129,18 +129,8 @@ const box: CSSProperties = {
   border: "1px solid var(--pg-warning-border, var(--pg-border))",
   borderRadius: radius.sm,
   background: "var(--pg-warning-bg, var(--pg-bg))",
-  font: `12px/1.45 ${font.sans}`,
+  font: `var(--dock-text, 14px)/1.45 ${font.sans}`,
   color: "var(--pg-fg)",
-};
-
-const button: CSSProperties = {
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "2px 8px",
-  cursor: "pointer",
 };
 
 /** The question a selection change asks while a draft is open. */
@@ -166,7 +156,7 @@ export function PendingSwitch(props: {
           type="button"
           data-grid-pending-apply
           onClick={props.onApply}
-          style={button}
+          className="pg-outline-button"
         >
           {t(M.applyTo, { cell })}
         </button>
@@ -174,7 +164,7 @@ export function PendingSwitch(props: {
           type="button"
           data-grid-pending-discard
           onClick={props.onDiscard}
-          style={button}
+          className="pg-outline-button"
         >
           {t(M.discard)}
         </button>
@@ -182,7 +172,7 @@ export function PendingSwitch(props: {
           type="button"
           data-grid-pending-back
           onClick={props.onBack}
-          style={button}
+          className="pg-outline-button"
         >
           {t(M.backTo, { cell })}
         </button>

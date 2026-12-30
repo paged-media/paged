@@ -314,14 +314,14 @@ const popover: React.CSSProperties = {
 };
 
 const popoverTitle: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   color: "var(--pg-muted-fg)",
 };
 
 const lineStyle: React.CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
   whiteSpace: "pre-wrap",
 };

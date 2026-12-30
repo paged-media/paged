@@ -109,6 +109,7 @@ pub struct FindReplace {
     pub eligible_only: bool,
     /// Replace this hit and no other (engine ADR 1530).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub at: Option<FoundAt>,
     /// Put the replacement's paragraphs in this style.

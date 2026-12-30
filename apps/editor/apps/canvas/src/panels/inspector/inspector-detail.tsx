@@ -194,7 +194,7 @@ function useResolved(binding: DataBindingInfo | null): Resolved | null {
   return asks ? (out ?? { state: "reading" }) : null;
 }
 
-const term = "text-[10.5px] text-muted-foreground";
+const term = "text-note text-muted-foreground";
 
 /** The active row's detail: its standing, its source and its path. */
 export function InspectorDetail({
@@ -240,7 +240,7 @@ export function InspectorDetail({
         : local;
   return (
     <dl
-      className="mt-1 grid grid-cols-[84px_1fr] gap-x-2 gap-y-[3px] rounded-[6px] px-2 py-[6px] text-[11px]"
+      className="mt-1 grid grid-cols-[84px_1fr] gap-x-2 gap-y-[3px] rounded-[6px] px-2 py-[6px] text-note"
       style={{ background: "var(--pg-muted)" }}
       data-inspector-detail={path}
     >
@@ -251,7 +251,7 @@ export function InspectorDetail({
         <span data-inspector-source={path}>{source}</span>
         {binding && (
           <span
-            className="block text-[10.5px] text-muted-foreground"
+            className="block text-note text-muted-foreground"
             data-inspector-source-note=""
           >
             {strings.t(M.overrides)}
@@ -277,7 +277,7 @@ export function InspectorDetail({
         </code>
         <button
           type="button"
-          className="text-[10.5px] underline"
+          className="text-note underline"
           data-inspector-copy={path}
           aria-label={strings.t(M.copyPath, { path })}
           onClick={() => {

@@ -86,7 +86,7 @@ const button = (
     border: "1px solid #444",
     borderRadius: "6px",
     padding: "6px 12px",
-    font: "13px system-ui, sans-serif",
+    font: "var(--dock-text, 14px) system-ui, sans-serif",
     cursor: "pointer",
   });
   return b;
@@ -111,7 +111,7 @@ export function mountConsole(
     padding: "12px 16px",
     background: "#111",
     color: "#eee",
-    font: "14px system-ui, sans-serif",
+    font: "var(--dock-text, 14px) system-ui, sans-serif",
     boxSizing: "border-box",
   });
   el.appendChild(root);
@@ -222,7 +222,7 @@ export function mountConsole(
   Object.assign(notice.style, {
     alignSelf: "center",
     opacity: "0.7",
-    fontSize: "12px",
+    fontSize: "var(--dock-text, 14px)",
   });
   if (!deps.audience) notice.textContent = t(SHOW.noAudience);
   footer.append(prev, next, black, gridButton, laser, pen, erase, end, notice);

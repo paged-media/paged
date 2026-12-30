@@ -36,7 +36,13 @@ import type { CommandApplicability } from "../chrome/applicability";
 import { APPLICABILITY } from "../chrome/messages";
 
 export type CommandNeed =
-  "document" | "outsideContext" | "noText" | "noPathEdit" | "selection";
+  | "document"
+  | "outsideContext"
+  | "noText"
+  | "noPathEdit"
+  /** Points may be edited, but none is chosen. */
+  | "noPoint"
+  | "selection";
 
 /** The editor handle's slices the needs read, structurally (a partial
  *  handle — a standalone mount, a test — is fine). */
@@ -47,6 +53,7 @@ interface NeedState {
   selection?: {
     elementSelection?: readonly unknown[];
     pathEditMode?: boolean;
+    selectedAnchors?: readonly number[];
   } | null;
 }
 
@@ -91,6 +98,13 @@ export function unmetNeed(
         break;
       case "noPathEdit":
         if (s.selection?.pathEditMode)
+          return { state: "disabled", reason: t(APPLICABILITY.leavePathEdit) };
+        break;
+      case "noPoint":
+        if (
+          s.selection?.pathEditMode &&
+          (s.selection.selectedAnchors?.length ?? 0) > 0
+        )
           return { state: "disabled", reason: t(APPLICABILITY.leavePathEdit) };
         break;
       case "selection":

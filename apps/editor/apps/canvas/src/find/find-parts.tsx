@@ -148,8 +148,8 @@ export function ScopePick({
       ? { storyId: sel.storyId, start: sel.start, end: sel.end }
       : null;
   return (
-    <label style={inline}>
-      <span style={labelText}>{strings.t(M.scope)}</span>
+    <label className="pg-field">
+      <span className="pg-field-name">{strings.t(M.scope)}</span>
       <KitSelect
         data-find-scope=""
         value={options.scope}
@@ -266,12 +266,12 @@ export const dialog: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.35)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 export const heading: CSSProperties = {
   margin: "0 0 10px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -302,7 +302,7 @@ export const input: CSSProperties = {
   border: `1px solid ${color.border}`,
   background: color.bg,
   color: color.fg,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 export const fieldset: CSSProperties = {
@@ -317,7 +317,7 @@ export const legend: CSSProperties = { padding: "0 4px", color: color.mutedFg };
 export const status: CSSProperties = {
   minHeight: 16,
   color: color.mutedFg,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
 };
 
 export const buttons: CSSProperties = {
@@ -331,7 +331,7 @@ export const buttons: CSSProperties = {
 export const button: CSSProperties = {
   padding: "5px 10px",
   borderRadius: 6,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   border: `1px solid ${color.border}`,
   color: color.fg,

@@ -57,7 +57,7 @@ export function AboutDialog({ close }: { close: () => void }) {
       <ModalDialogTitle id="help-about-title" style={titleStyle}>
         {strings.t(M.aboutTitle)}
       </ModalDialogTitle>
-      <dl style={{ margin: 0, fontSize: 12, lineHeight: 1.6 }}>
+      <dl style={{ margin: 0, fontSize: "var(--dock-text)", lineHeight: 1.6 }}>
         {details.map((line) => (
           <dd key={line} style={{ margin: 0 }} data-help-version-line="">
             {line}
@@ -69,7 +69,7 @@ export function AboutDialog({ close }: { close: () => void }) {
           type="button"
           data-help-copy-version=""
           onClick={() => void copy(paged, versionDetails(), t(M.copied))}
-          style={secondaryButton}
+          className="pg-outline-button"
         >
           {strings.t(M.copyVersion)}
         </button>
@@ -77,7 +77,7 @@ export function AboutDialog({ close }: { close: () => void }) {
           type="button"
           data-help-close=""
           onClick={close}
-          style={primaryButton}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.close)}
         </button>
@@ -102,7 +102,13 @@ export function ReportDialog({ close }: { close: () => void }) {
       <ModalDialogTitle id="help-report-title" style={titleStyle}>
         {strings.t(M.reportTitle)}
       </ModalDialogTitle>
-      <p style={{ margin: "0 0 10px", fontSize: 12, color: color.mutedFg }}>
+      <p
+        style={{
+          margin: "0 0 10px",
+          fontSize: "var(--dock-text-2)",
+          color: color.mutedFg,
+        }}
+      >
         {strings.t(M.reportNote)}
       </p>
       <label style={labelStyle}>
@@ -111,7 +117,7 @@ export function ReportDialog({ close }: { close: () => void }) {
           data-help-report-summary=""
           value={summary}
           onChange={(e) => setSummary(e.currentTarget.value)}
-          style={fieldStyle}
+          className="pg-input"
         />
       </label>
       <label style={labelStyle}>
@@ -121,7 +127,8 @@ export function ReportDialog({ close }: { close: () => void }) {
           value={details}
           rows={5}
           onChange={(e) => setDetails(e.currentTarget.value)}
-          style={{ ...fieldStyle, resize: "vertical" }}
+          className="pg-input"
+          style={{ resize: "vertical" }}
         />
       </label>
       <div data-help-report-versions="">
@@ -141,7 +148,7 @@ export function ReportDialog({ close }: { close: () => void }) {
           type="button"
           data-help-report-cancel=""
           onClick={close}
-          style={secondaryButton}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -150,7 +157,7 @@ export function ReportDialog({ close }: { close: () => void }) {
           data-help-report-copy=""
           disabled={report === ""}
           onClick={() => void copy(paged, report, t(M.reportCopied))}
-          style={secondaryButton}
+          className="pg-outline-button"
         >
           {strings.t(M.copyReport)}
         </button>
@@ -166,7 +173,7 @@ export function ReportDialog({ close }: { close: () => void }) {
             );
             close();
           }}
-          style={primaryButton}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.openForm)} ↗
         </button>
@@ -187,7 +194,7 @@ const dialogStyle = (width: number): CSSProperties => ({
 
 const titleStyle: CSSProperties = {
   margin: "0 0 12px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -196,16 +203,7 @@ const labelStyle: CSSProperties = {
   flexDirection: "column",
   gap: 4,
   marginBottom: 10,
-  fontSize: 12,
-};
-
-const fieldStyle: CSSProperties = {
-  font: "inherit",
-  padding: "5px 8px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
+  fontSize: "var(--dock-text)",
 };
 
 const previewStyle: CSSProperties = {
@@ -213,7 +211,7 @@ const previewStyle: CSSProperties = {
   padding: 8,
   maxHeight: 120,
   overflow: "auto",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   whiteSpace: "pre-wrap",
   borderRadius: radius.sm,
   background: color.bg,
@@ -225,20 +223,4 @@ const footerStyle: CSSProperties = {
   justifyContent: "flex-end",
   gap: 8,
   marginTop: 14,
-};
-
-const secondaryButton: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const primaryButton: CSSProperties = {
-  ...secondaryButton,
-  background: color.primary,
-  color: color.primaryFg,
 };

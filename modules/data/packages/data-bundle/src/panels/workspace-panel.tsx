@@ -33,7 +33,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactElement,
 } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
@@ -115,7 +114,7 @@ export function makeWorkspacePanel(
     return (
       <div
         ref={frame}
-        style={wrap}
+        className="pg-panel-body"
         data-data-workspace={step}
         data-data-steps={narrow ? "selector" : "tabs"}
       >
@@ -141,7 +140,7 @@ export function makeWorkspacePanel(
           role={narrow ? "group" : "tabpanel"}
           id={body}
           aria-labelledby={narrow ? `${body}-selector` : `${body}-tab-${step}`}
-          style={wrap}
+          className="pg-fields"
         >
           {step === "connect" && <Sources />}
           {step === "records" && <OutputScope session={session} />}
@@ -177,10 +176,3 @@ export function makeWorkspacePanel(
   }
   return DataWorkspace;
 }
-
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 8,
-  minWidth: 0,
-};

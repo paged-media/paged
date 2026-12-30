@@ -10,7 +10,7 @@ import type { ImageSession } from "../../session";
 import { warpKindLabel } from "../../words";
 import { defineMessages, t, formatFixed } from "@paged-media/strings";
 
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.distort", {
   title: "Distort",
@@ -85,7 +85,7 @@ export function DistortSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row} role="group" aria-label={t(M.title)}>
+      <div className="pg-row" role="group" aria-label={t(M.title)}>
         {WARP_KINDS.map((k) => (
           <button
             key={k}
@@ -98,7 +98,7 @@ export function DistortSection({
           </button>
         ))}
       </div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-warp-amount">{t(M.amount)}</label>
         <Slider
           id="pg-image-warp-amount"
@@ -117,7 +117,7 @@ export function DistortSection({
         <span style={mono}>{formatFixed(amount, 2)}</span>
       </div>
       {kind === "wave" && (
-        <div style={row}>
+        <div className="pg-slider-row">
           <label htmlFor="pg-image-warp-frequency">{t(M.frequency)}</label>
           <Slider
             id="pg-image-warp-frequency"
@@ -131,7 +131,7 @@ export function DistortSection({
           <span style={mono}>{params.frequency}</span>
         </div>
       )}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-warp={kind}
@@ -149,7 +149,7 @@ export function DistortSection({
         </button>
       </div>
 
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-glass-scale">{t(M.glassScale)}</label>
         <Slider
           id="pg-image-glass-scale"
@@ -162,7 +162,7 @@ export function DistortSection({
         />
         <span style={mono}>{params.glassScale} px</span>
       </div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-glass-distortion">
           {t(M.glassDistortion)}
         </label>
@@ -177,7 +177,7 @@ export function DistortSection({
         />
         <span style={mono}>{params.glassDistortion} px</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-glass

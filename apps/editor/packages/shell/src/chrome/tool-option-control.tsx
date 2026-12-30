@@ -310,7 +310,7 @@ const inputStyle: CSSProperties = {
   padding: "2px 4px",
   border: "1px solid var(--pg-control-border)",
   borderRadius: 4,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const unitStyle: CSSProperties = { color: "var(--pg-text-secondary)" };

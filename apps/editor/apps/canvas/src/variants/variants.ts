@@ -348,9 +348,11 @@ async function writeOneStep(
     () => null,
     (err: unknown) => err,
   );
-  const group = await client.endUndoGroup();
-  if (refused === null) return;
-  if (group) await client.undo();
+  if (refused === null) {
+    await client.endUndoGroup();
+    return;
+  }
+  await client.abandonUndoGroup();
   throw refused;
 }
 

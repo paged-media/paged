@@ -65,9 +65,9 @@ async function normalGraphicsFramePaint(
 }
 
 /**
- * The paint a drawing tool gives its new shape, or `null` when the
- * document has defaults of its own (the engine paints the shape with
- * them; adding ours would override the user's choice).
+ * What a drawing tool writes on its new shape: the parts of its paint the
+ * document has no default of its own for (the engine gives the shape the
+ * others). `null` when the document names them all.
  */
 export async function graphicPaintFor(
   host: BundleHost,

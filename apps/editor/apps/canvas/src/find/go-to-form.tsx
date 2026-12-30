@@ -43,7 +43,6 @@ import {
   fieldKeys,
   heading,
   inline,
-  input,
   labelText,
   rowLabel,
 } from "./find-parts";
@@ -113,7 +112,8 @@ export default function GoToForm() {
               setChosen(null);
             }}
             onKeyDown={(e) => fieldKeys(e, go, close)}
-            style={input}
+            className="pg-input"
+            style={{ flex: 1, minWidth: 0 }}
           />
         </label>
         <p data-goto-hint="" style={hint}>
@@ -169,7 +169,7 @@ export default function GoToForm() {
 
 const hint: CSSProperties = {
   margin: "0 0 8px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
 };
 

@@ -332,6 +332,7 @@
   "doc.story.goToFrameAction": "Zum Rahmen",
   "doc.story.openStory": "Textabschnitt öffnen",
   "doc.review.showMarkup": "Markup anzeigen",
+  "doc.review.views": "Änderungen und Kommentare",
   "doc.review.yourName": "Ihr Name",
   "doc.review.authorAll": "Alle Autoren · {count}",
   "doc.review.authorOf": "{author} · {count} von {total}",

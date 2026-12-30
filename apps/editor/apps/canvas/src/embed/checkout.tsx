@@ -134,8 +134,10 @@ function Checkout({
       registries.commands.offered?.("paged.host.close") !== false;
     return (
       <div data-checkout-receipt="" role="status" style={box}>
-        <strong style={{ fontSize: 13 }}>{strings.t(CHECKOUT.added)}</strong>
-        <span className="pg-value" style={{ fontSize: 12 }}>
+        <strong style={{ fontSize: "var(--dock-text)" }}>
+          {strings.t(CHECKOUT.added)}
+        </strong>
+        <span className="pg-value" style={{ fontSize: "var(--dock-text)" }}>
           {strings.t(CHECKOUT.receipt, {
             quantity: String(ack.quantity ?? quote?.quantity ?? ""),
             unit: ack.unit ?? quote?.unit ?? strings.t(CHECKOUT.quoteUnit),
@@ -144,7 +146,7 @@ function Checkout({
           })}
         </span>
         {ack.reference && (
-          <span style={{ fontSize: 12 }}>
+          <span style={{ fontSize: "var(--dock-text)" }}>
             {strings.t(CHECKOUT.reference, { reference: ack.reference })}
           </span>
         )}
@@ -164,8 +166,10 @@ function Checkout({
 
   return (
     <div data-checkout-review="" style={box}>
-      <strong style={{ fontSize: 13 }}>{strings.t(CHECKOUT.review)}</strong>
-      <span data-checkout-proof="" style={{ fontSize: 12 }}>
+      <strong style={{ fontSize: "var(--dock-text)" }}>
+        {strings.t(CHECKOUT.review)}
+      </strong>
+      <span data-checkout-proof="" style={{ fontSize: "var(--dock-text)" }}>
         {review.proofId
           ? strings.t(CHECKOUT.proofReady)
           : revision === null
@@ -176,7 +180,7 @@ function Checkout({
         <span
           data-checkout-quote=""
           className="pg-value"
-          style={{ fontSize: 12 }}
+          style={{ fontSize: "var(--dock-text)" }}
         >
           {strings.t(CHECKOUT.quote, {
             quantity: String(quote.quantity),
@@ -188,7 +192,9 @@ function Checkout({
             : ""}
         </span>
       ) : (
-        <span style={{ fontSize: 12 }}>{strings.t(CHECKOUT.noQuote)}</span>
+        <span style={{ fontSize: "var(--dock-text)" }}>
+          {strings.t(CHECKOUT.noQuote)}
+        </span>
       )}
       {review.changed && (
         <span
@@ -298,7 +304,7 @@ const box: CSSProperties = {
 };
 
 const notice: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   padding: space[2],
   borderRadius: "var(--radius-md)",
   background: "var(--pg-warning-bed)",

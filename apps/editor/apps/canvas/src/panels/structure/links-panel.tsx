@@ -80,6 +80,7 @@ import {
   offersSearch,
   Tab,
   TabList,
+  fileNameOf,
 } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
@@ -101,7 +102,6 @@ import {
 import { LOW_PPI } from "@paged-media/helpers";
 import { LINKS as M } from "./links/messages";
 import { previewRelink, relinkPlacements } from "./links/relink-placements";
-import { buttonStyle, primaryStyle } from "./links/button-styles";
 import type { RelinkReviewState } from "./links/relink-review";
 import { placementElement, usePlacementPages } from "./links/use-link-places";
 import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
@@ -324,7 +324,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   if (read.items === null && read.error === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-links-panel="loading"
       >
         {strings.t(M.loading)}
@@ -382,7 +382,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   };
 
   const providedRows: ListRowSpec[] = extra.map((row) => {
-    const name = row.uri.split("/").pop() ?? row.uri;
+    const name = fileNameOf(row.uri);
     const missing = row.status === "missing";
     return {
       key: row.hostSelfId,
@@ -444,18 +444,13 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
       data-links-view={view}
       style={{ display: "flex", flexDirection: "column", minHeight: 0 }}
     >
-      <TabList
-        label={strings.t(M.views)}
-        className="flex gap-1 px-3 pt-2"
-        style={{ flex: "none" }}
-      >
+      <TabList label={strings.t(M.views)} className="mx-3 mt-2">
         {(["placements", "files", "issues"] as const).map((v) => (
           <Tab
             key={v}
             selected={view === v}
             data-links-tab={v}
             onClick={() => setView(v)}
-            style={tabStyle(view === v)}
           >
             {strings.t(VIEW_WORDS[v])}
             {v === "issues" && flagged.length > 0 ? ` · ${flagged.length}` : ""}
@@ -479,11 +474,11 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
                 setQuery("");
               }
             }}
-            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+            className="pg-input w-full"
           />
         </div>
       )}
-      <p data-links-target={target.ppi} style={noteStyle}>
+      <p data-links-target={target.ppi} className="pg-panel-note px-3">
         {target.label}
       </p>
 
@@ -518,7 +513,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
           }}
         />
       ) : rows.length === 0 ? (
-        <div className="p-3 text-xs text-muted-foreground" data-links-none="">
+        <div className="p-3 text-note text-muted-foreground" data-links-none="">
           {strings.t(M.noIssues)}
         </div>
       ) : (
@@ -546,7 +541,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
         </div>
       )}
       {own && review === null && (
-        <p data-link-preview-note="" style={noteStyle}>
+        <p data-link-preview-note="" className="pg-panel-note px-3">
           {folioOf(own) !== null
             ? strings.t(M.previewNote, { folio: folioOf(own)! })
             : strings.t(M.previewNoteNoPage)}
@@ -563,17 +558,17 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
         )}
       </Suspense>
       {notice !== null && (
-        <p data-link-notice="" role="status" style={noteStyle}>
+        <p data-link-notice="" role="status" className="pg-panel-note px-3">
           {notice}
         </p>
       )}
-      <div style={actionsStyle}>
+      <div className="pg-row pg-row-end flex-wrap px-3 pt-1 pb-3">
         <button
           type="button"
           data-link-action="locate"
           disabled={!own || !paged}
           onClick={() => void locate()}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.locate)}
         </button>
@@ -582,13 +577,13 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
           data-link-action="relink-document"
           disabled={!own || !paged || review !== null}
           onClick={() => void startRelink()}
-          style={primaryStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.relink)}
         </button>
       </div>
       {picked && (
-        <div data-provided-link-actions className="flex gap-2 px-3 py-1">
+        <div data-provided-link-actions className="pg-row flex-wrap px-3 py-1">
           <button
             type="button"
             data-link-action="relink"
@@ -705,38 +700,12 @@ function issueWords(
   }
 }
 
-const tabStyle = (selected: boolean): CSSProperties => ({
-  height: 26,
-  padding: "0 9px",
-  borderRadius: "var(--radius-md)",
-  border: "none",
-  background: selected ? "var(--pg-selected-ref)" : "transparent",
-  color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-  fontSize: 12,
-  fontWeight: selected ? 600 : 500,
-  whiteSpace: "nowrap",
-  cursor: selected ? "default" : "pointer",
-});
-
-const actionsStyle: CSSProperties = {
-  display: "flex",
-  gap: 6,
-  justifyContent: "flex-end",
-  padding: "4px 12px 10px",
-};
-
-const noteStyle: CSSProperties = {
-  margin: "0 12px 6px",
-  fontSize: 11,
-  color: "var(--pg-muted-fg)",
-};
-
 const detailStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "auto 1fr",
   gap: "2px 8px",
   margin: "0 12px 6px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const termStyle: CSSProperties = { color: "var(--pg-muted-fg)" };

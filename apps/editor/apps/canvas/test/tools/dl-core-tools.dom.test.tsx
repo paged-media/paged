@@ -406,11 +406,12 @@ describe("DL-10.04 — Core · Transform and cut: a cancelled rotate changes not
     const ring = preview(m).find((s) => s.kind === "handle")!;
     expect(texts(preview(m))).toEqual(["Cut here"]);
     const shownAt: [number, number] = [ring.x!, ring.y!];
-    // On the segment, where the pointer is nearest it.
+    // On the segment, where the pointer is nearest it (the engine answers in
+    // single precision).
     const cross =
       (b[0] - a[0]) * (shownAt[1] - a[1]) - (b[1] - a[1]) * (shownAt[0] - a[0]);
     expect(Math.abs(cross) / Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThan(
-      1e-6,
+      1e-4,
     );
     const pathBefore = await m.client.pathAnchors(T.path.id);
     // One open contour (no subpath starts listed: the one from 0).

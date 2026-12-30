@@ -67,7 +67,7 @@ import {
 } from "../../variants/variants";
 import { LayoutList } from "./variants/layout-list";
 import { M } from "./variants/messages";
-import { FIELD, MUTED, useLayoutCards } from "./variants/parts";
+import { MUTED, useLayoutCards } from "./variants/parts";
 import { SharedChanges, SharedReviewStep } from "./variants/shared-view";
 import { Unsaved } from "./variants/unsaved";
 
@@ -266,22 +266,18 @@ function Variants({
     <>
       <div
         data-variants-of={doc.id}
-        className="truncate px-3.5 pb-2 text-[12px]"
+        className="truncate px-3 pb-2 text-ui"
         style={MUTED}
       >
         {strings.t(M.place, { name: doc.name })}
       </div>
-      <TabList
-        label={strings.t(M.view)}
-        className="mx-3.5 mb-2 flex gap-[2px] rounded-[6px] border border-input p-[2px]"
-      >
+      <TabList label={strings.t(M.view)} className="mx-3.5 mb-2">
         {(["layouts", "compare"] as const).map((id) => (
           <Tab
             key={id}
             selected={tab === id}
             data-variants-tab={id}
             onClick={() => setTab(id)}
-            className="flex-1 rounded-[4px] border-0 px-2 py-1 text-[12px]"
           >
             {strings.t(id === "layouts" ? M.layouts : M.compare)}
           </Tab>
@@ -311,7 +307,7 @@ function Variants({
           {layouts.variants.length === 0 && (
             <p
               data-variants-none=""
-              className="m-0 px-3.5 pb-2 text-[11.5px]"
+              className="m-0 px-3 pb-2 text-note"
               style={MUTED}
             >
               {strings.t(M.none)}
@@ -345,7 +341,7 @@ function Variants({
                 <p
                   role="status"
                   data-variant-shared-reading=""
-                  className="m-0 pb-2 text-[11.5px]"
+                  className="m-0 pb-2 text-note"
                   style={MUTED}
                 >
                   {strings.t(M.reading)}
@@ -370,12 +366,11 @@ function Variants({
       {tab === "layouts" && (
         <div
           data-variants-footer=""
-          className="flex justify-end gap-2 border-t border-input px-3.5 py-2"
+          className="flex justify-end gap-2 pg-rule-top px-3 py-2"
         >
           {reviewing && review ? (
             <>
               <CockpitBtn
-                sm
                 testId="variant-review-back"
                 disabled={applying}
                 onClick={() => setReviewing(false)}
@@ -383,7 +378,6 @@ function Variants({
                 {strings.t(M.back)}
               </CockpitBtn>
               <CockpitBtn
-                sm
                 primary
                 testId="variant-apply"
                 disabled={applying || nothing}
@@ -397,7 +391,6 @@ function Variants({
           ) : (
             <>
               <CockpitBtn
-                sm
                 testId="variant-new"
                 disabled={naming}
                 onClick={() => setNaming(true)}
@@ -406,7 +399,6 @@ function Variants({
               </CockpitBtn>
               {target && (
                 <CockpitBtn
-                  sm
                   primary
                   testId="variant-review"
                   disabled={nothing}
@@ -440,7 +432,7 @@ function NameForm({
   return (
     <form
       data-variant-name-form=""
-      className="flex flex-col gap-2 border-t border-input px-3.5 py-2"
+      className="flex flex-col gap-2 pg-rule-top px-3 py-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (clean) onCreate(clean);
@@ -456,16 +448,14 @@ function NameForm({
         data-variant-name=""
         aria-label={strings.t(M.variant)}
         placeholder={strings.t(M.placeholder)}
-        className={FIELD}
+        className="pg-input w-full"
         value={name}
         maxLength={60}
         onChange={(e) => setName(e.currentTarget.value)}
       />
       <div className="flex justify-end gap-2">
-        <CockpitBtn sm onClick={onCancel}>
-          {strings.t(M.cancel)}
-        </CockpitBtn>
-        <CockpitBtn sm submit testId="variant-create" disabled={!clean}>
+        <CockpitBtn onClick={onCancel}>{strings.t(M.cancel)}</CockpitBtn>
+        <CockpitBtn submit testId="variant-create" disabled={!clean}>
           {strings.t(M.create)}
         </CockpitBtn>
       </div>
@@ -490,11 +480,11 @@ function CompareTab({
     value: string,
     set: (ref: string) => void,
   ) => (
-    <label className="flex flex-col gap-1 text-[11.5px]">
+    <label className="flex flex-col gap-1 text-note">
       {label}
       <FieldSelect
         data-variant-compare-pick={side}
-        className={FIELD}
+        className="pg-select w-full"
         value={value}
         onChange={(e) => set(e.currentTarget.value)}
       >
@@ -509,18 +499,14 @@ function CompareTab({
     </label>
   );
   return (
-    <div
-      data-variant-compare-two=""
-      className="flex flex-col gap-2 px-3.5 pb-3"
-    >
+    <div data-variant-compare-two="" className="flex flex-col gap-2 px-3 pb-3">
       {pick("a", strings.t(M.compareA), a, setA)}
       {pick("b", strings.t(M.compareB), b, setB)}
-      <p className="m-0 text-[11.5px]" style={MUTED}>
+      <p className="m-0 text-note" style={MUTED}>
         {strings.t(M.compareNote)}
       </p>
       <div className="flex justify-end">
         <CockpitBtn
-          sm
           primary
           testId="variant-compare-go"
           disabled={!a || !b || a === b}

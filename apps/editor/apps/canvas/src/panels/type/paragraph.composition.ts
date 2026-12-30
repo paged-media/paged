@@ -55,6 +55,7 @@ import {
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.paragraphComposition", {
+  alignJustify: "Justify, last line left",
   linesSuffix: "lines",
   styleDefault: "[Style default]",
   indentsAndSpacing: "Indents and spacing",
@@ -198,17 +199,33 @@ const section = (
 });
 
 /** The four alignments, as a row over the sections. */
-export function alignComposition(): CompositionNode {
+export function alignComposition(strings: Strings): CompositionNode {
   return asPropertyFields(
     {
       catalogId: PAGED_INPUT_TOGGLE_GROUP,
       props: {
         fill: true,
         options: [
-          { value: "LeftAlign", label: "ui-align-left" },
-          { value: "CenterAlign", label: "ui-align-center" },
-          { value: "RightAlign", label: "ui-align-right" },
-          { value: "LeftJustified", label: "ui-align-justify" },
+          {
+            value: "LeftAlign",
+            label: "ui-align-left",
+            title: strings.t(M.alignLeft),
+          },
+          {
+            value: "CenterAlign",
+            label: "ui-align-center",
+            title: strings.t(M.alignCenter),
+          },
+          {
+            value: "RightAlign",
+            label: "ui-align-right",
+            title: strings.t(M.alignRight),
+          },
+          {
+            value: "LeftJustified",
+            label: "ui-align-justify",
+            title: strings.t(M.alignJustify),
+          },
         ],
       },
       bindings: para("paragraphJustification"),

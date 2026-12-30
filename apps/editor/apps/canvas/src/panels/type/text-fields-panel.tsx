@@ -207,8 +207,6 @@ const setValue = (o: TextFieldOccurrence, value: string): Mutation =>
     args: { storyId: o.storyId, offset: o.offset, value },
   }) as Mutation;
 
-const INPUT =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
 const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
 
 /** The one occurrence: what it shows, and an override for it alone. */
@@ -258,13 +256,11 @@ function ThisOccurrence({
             : (sourceValue ?? strings.t(M.othersMixed))}
         </span>
       </CockpitRow>
-      <div className="px-3.5 pt-1 text-[11.5px] font-semibold">
-        {strings.t(M.override)}
-      </div>
+      <div className="pg-panel-heading px-3 pt-1">{strings.t(M.override)}</div>
       <CockpitRow label={strings.t(M.displayValue)}>
         <FieldInput
           data-field-value=""
-          className={INPUT}
+          className="pg-input w-full"
           value={value}
           onChange={(e) =>
             setDraft({ key: seedKey, value: e.currentTarget.value })
@@ -275,18 +271,17 @@ function ThisOccurrence({
         />
       </CockpitRow>
       {line !== null ? (
-        <div className="pg-ui-xs px-3.5" data-field-preview="">
+        <div className="pg-ui-xs px-3" data-field-preview="">
           {line}
         </div>
       ) : null}
       {others.length > 0 ? (
-        <div className="pg-ui-xs px-3.5" style={MUTED} data-field-keep="">
+        <div className="pg-ui-xs px-3" style={MUTED} data-field-keep="">
           {strings.t(M.keepOthers, { count: others.length })}
         </div>
       ) : null}
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn
-          sm
           testId="field-use-source"
           disabled={sourceValue === null || sourceValue === current.value}
           onClick={() => sourceValue !== null && apply(sourceValue)}
@@ -294,7 +289,6 @@ function ThisOccurrence({
           {strings.t(M.takeSource)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="field-apply-here"
           disabled={value === current.value}
@@ -340,16 +334,16 @@ function SourceRule({
   };
   return (
     <div data-field-source={current.source} className="flex flex-col gap-1">
-      <div className="px-3.5 text-[11.5px] font-semibold">
+      <div className="pg-panel-heading px-3">
         {strings.t(M.sourceRule, { name: nameOf(current) })}
       </div>
-      <div className="pg-ui-xs px-3.5" style={MUTED} data-field-source-count="">
+      <div className="pg-ui-xs px-3" style={MUTED} data-field-source-count="">
         {strings.t(M.inDocument, { count: every.length })}
       </div>
       <CockpitRow label={strings.t(M.valueForAll)}>
         <FieldInput
           data-field-source-value=""
-          className={INPUT}
+          className="pg-input w-full"
           value={value}
           onChange={(e) =>
             setDraft({ key: current.source, value: e.currentTarget.value })
@@ -357,7 +351,7 @@ function SourceRule({
         />
       </CockpitRow>
       <div
-        className="pg-ui-xs px-3.5"
+        className="pg-ui-xs px-3"
         style={MUTED}
         data-field-would-change={changing.length}
       >
@@ -365,7 +359,6 @@ function SourceRule({
       </div>
       <div className="flex justify-end px-3 pb-1 pt-1">
         <CockpitBtn
-          sm
           primary
           testId="field-set-all"
           disabled={changing.length === 0}
@@ -443,13 +436,13 @@ export function TextFieldsPanel() {
           onRetry={read.retry}
         />
       ) : read.value === null ? (
-        <div className="px-3.5 py-2 text-xs" style={MUTED}>
+        <div className="px-3 py-2 text-ui" style={MUTED}>
           {strings.t(M.reading)}
         </div>
       ) : current ? (
         <>
-          <div className="px-3.5 pb-1" data-field-current={current.id}>
-            <div className="text-[12.5px] font-semibold" data-field-name="">
+          <div className="px-3 pb-1" data-field-current={current.id}>
+            <div className="text-ui font-semibold" data-field-name="">
               {nameOf(current)} · {strings.t(KIND_LABEL[current.kind])}
             </div>
             <div className="pg-ui-xs" style={MUTED} data-field-ordinal="">
@@ -459,17 +452,13 @@ export function TextFieldsPanel() {
               })}
             </div>
           </div>
-          <TabList
-            label={strings.t(M.title)}
-            className="flex gap-[4px] px-3 pb-2"
-          >
+          <TabList label={strings.t(M.title)} className="mx-3 mb-2">
             {(["occurrence", "source"] as const).map((id) => (
               <Tab
                 key={id}
                 selected={tab === id}
                 data-field-tab={id}
                 onClick={() => setTab(id)}
-                className="rounded-[5px] border-0 px-2 py-1 text-[12px]"
               >
                 {strings.t(id === "occurrence" ? M.thisOccurrence : M.source)}
               </Tab>
@@ -482,7 +471,7 @@ export function TextFieldsPanel() {
           )}
         </>
       ) : (
-        <div className="px-3.5 pb-2">
+        <div className="px-3 pb-2">
           {key ? (
             <StatusLine tone="warn">{strings.t(M.gone)}</StatusLine>
           ) : null}
@@ -519,11 +508,7 @@ export function TextFieldsPanel() {
       {read.value !== null ? (
         <CockpitSection title={strings.t(M.inThisDocument)}>
           {all.length === 0 ? (
-            <div
-              className="px-3.5 py-1 text-xs"
-              style={MUTED}
-              data-options-empty=""
-            >
+            <div className="py-1 text-ui" style={MUTED} data-options-empty="">
               {strings.t(M.none)}
             </div>
           ) : (
@@ -535,7 +520,7 @@ export function TextFieldsPanel() {
                   data-field-row={o.id}
                   aria-current={current?.id === o.id}
                   onClick={() => setLatch({ selKey, key: keyOf(all, o) })}
-                  className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3.5 py-[3px] text-left text-[12px]"
+                  className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[3px] text-left text-ui"
                 >
                   <span className="min-w-0 flex-1 truncate">
                     {nameOf(o)} · {o.value}

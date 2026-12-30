@@ -189,22 +189,23 @@ export function RecordScrubber({
   const shown = scrub ?? index;
   return (
     <div data-testid="preview-stepper" style={column}>
-      <div style={row}>
-        <strong style={{ fontSize: 12 }}>{t(WORKFLOW.previewRecord)}</strong>
-        <span data-testid="preview-position" style={muted}>
+      <div className="pg-row">
+        <strong style={{ fontSize: "var(--dock-text, 14px)" }}>
+          {t(WORKFLOW.previewRecord)}
+        </strong>
+        <span data-testid="preview-position" className="pg-panel-note">
           {total === 0
             ? t(WORKFLOW.noRecords)
             : t(WORKFLOW.position, { n: shown + 1, total })}
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-data-scrub="previous"
           title={t(WORKFLOW.previousTitle)}
           disabled={total === 0 || index <= 0}
           onClick={() => onPreview(index - 1)}
-          style={button}
         >
           {t(WORKFLOW.previous)}
         </button>
@@ -235,7 +236,6 @@ export function RecordScrubber({
           // Before the query ran, Next runs it and shows record 1.
           disabled={total === 0 ? !canRun : index >= total - 1}
           onClick={() => onPreview(total === 0 ? 0 : index + 1)}
-          style={button}
         >
           {t(WORKFLOW.next)}
         </button>
@@ -271,21 +271,20 @@ export function RecordScrubber({
         </figure>
       ) : null}
       {onPlace ? (
-        <div style={row}>
+        <div className="pg-row">
           <button
             type="button"
             data-data-place-record=""
             title={t(WORKFLOW.placeRecordTitle)}
             disabled={total === 0}
             onClick={onPlace}
-            style={button}
           >
             {t(WORKFLOW.placeRecord)}
           </button>
         </div>
       ) : null}
       {message ? (
-        <span style={muted} data-data-step-msg="">
+        <span className="pg-panel-note" data-data-step-msg="">
           {message}
         </span>
       ) : null}
@@ -343,8 +342,10 @@ export function OutlierFinder({
   };
   return (
     <div data-data-outliers="" style={column}>
-      <div style={row}>
-        <strong style={{ fontSize: 12 }}>{t(WORKFLOW.outliers)}</strong>
+      <div className="pg-row">
+        <strong style={{ fontSize: "var(--dock-text, 14px)" }}>
+          {t(WORKFLOW.outliers)}
+        </strong>
         <span style={{ flex: 1 }} />
         <button
           type="button"
@@ -352,7 +353,6 @@ export function OutlierFinder({
           disabled={scanning}
           title={t(WORKFLOW.scanTitle)}
           onClick={onScan}
-          style={button}
         >
           {scanning ? t(WORKFLOW.scanning) : t(WORKFLOW.scan)}
         </button>
@@ -362,20 +362,27 @@ export function OutlierFinder({
           disabled={checking || !outliers || outliers.length === 0}
           title={t(WORKFLOW.renderTitle)}
           onClick={onCheckOverflow}
-          style={button}
         >
           {checking ? t(WORKFLOW.rendering) : t(WORKFLOW.render)}
         </button>
       </div>
       {unchecked && (
-        <span data-data-outliers-unchecked="" role="status" style={muted}>
+        <span
+          data-data-outliers-unchecked=""
+          role="status"
+          className="pg-panel-note"
+        >
           {t(WORKFLOW.overflowUnchecked)}
         </span>
       )}
       {outliers === null ? (
-        <span style={muted}>{t(WORKFLOW.outliersHint)}</span>
+        <span className="pg-panel-note">{t(WORKFLOW.outliersHint)}</span>
       ) : outliers.length === 0 ? (
-        <span data-data-outliers-none="" role="status" style={muted}>
+        <span
+          data-data-outliers-none=""
+          role="status"
+          className="pg-panel-note"
+        >
           {t(WORKFLOW.noOutliers)}
         </span>
       ) : (
@@ -440,7 +447,7 @@ const steps: CSSProperties = {
   listStyle: "none",
   margin: "0 0 8px",
   padding: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
 };
 const step: CSSProperties = {
   minHeight: 24,
@@ -461,16 +468,9 @@ const column: CSSProperties = {
   gap: 4,
   margin: "6px 0",
 };
-const row: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  flexWrap: "wrap",
-};
-const button: CSSProperties = { minHeight: 24 };
 const muted: CSSProperties = {
   color: "var(--pg-muted-fg, #5b5b57)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
 };
 const list: CSSProperties = {
   listStyle: "none",
@@ -489,7 +489,7 @@ const outlierRow: CSSProperties = {
   border: "none",
   background: "transparent",
   font: "inherit",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   cursor: "pointer",
   padding: "2px 4px",
   borderRadius: 4,

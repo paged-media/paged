@@ -44,10 +44,12 @@ use paged_canvas::{
 mod byte_lane;
 mod caret;
 mod documents;
+mod history;
 mod reads;
 mod session;
 use byte_lane::detach_reply_bytes;
 pub use documents::Documents;
+use history::{undo_log_reply, HistoryJump};
 mod package;
 use WorkerToMainKind as K;
 
@@ -679,19 +681,17 @@ impl WorkerCore {
                         error: WorkerError::NoDocument,
                     });
                 };
-                let log = model.undo_log(limit.map_or(usize::MAX, |l| l as usize));
-                WorkerToMainKind::UndoLog {
-                    undo: log.undo.into_iter().map(Into::into).collect(),
-                    redo: log.redo.into_iter().map(Into::into).collect(),
-                    undo_len: log.undo_len as u32,
-                    redo_len: log.redo_len as u32,
-                    depth: log.depth as u32,
-                    evicted: log.evicted.min(u32::MAX as usize) as u32,
-                }
+                undo_log_reply(model.undo_log(limit.map_or(usize::MAX, |l| l as usize)))
             }
+            MainToWorkerKind::StartHistory => self.start_history(),
             MainToWorkerKind::SetHistoryDepth { depth } => self.set_history_depth(depth),
             MainToWorkerKind::UndoTo { applied_seq } => {
-                let (kind, e) = self.history_jump(applied_seq, false, clock);
+                let (kind, e) = self.history_jump(applied_seq, HistoryJump::Undo, clock);
+                effect = e;
+                kind
+            }
+            MainToWorkerKind::WithdrawStep { applied_seq } => {
+                let (kind, e) = self.history_jump(applied_seq, HistoryJump::Withdraw, clock);
                 effect = e;
                 kind
             }
@@ -747,7 +747,7 @@ impl WorkerCore {
                 }
             }
             MainToWorkerKind::RedoTo { applied_seq } => {
-                let (kind, e) = self.history_jump(applied_seq, true, clock);
+                let (kind, e) = self.history_jump(applied_seq, HistoryJump::Redo, clock);
                 effect = e;
                 kind
             }
@@ -2261,112 +2261,6 @@ impl WorkerCore {
             },
             effect,
         )
-    }
-
-    /// v77 (engine ADR 1030) — `UndoTo` / `RedoTo`: several steps in one
-    /// round trip, answered as one `UndoApplied` / `RedoApplied` over the
-    /// union of the pages they touched.
-    fn history_jump(
-        &mut self,
-        applied_seq: u64,
-        redo: bool,
-        clock: &Clock<'_>,
-    ) -> (WorkerToMainKind, CacheEffect) {
-        let Some(model) = self.model.as_mut() else {
-            return (
-                WorkerToMainKind::MutationFailed {
-                    error: WorkerError::NoDocument,
-                },
-                CacheEffect::None,
-            );
-        };
-        let t0 = clock();
-        let pages_before = page_table(model);
-        let stepped = if redo {
-            model.redo_to(applied_seq)
-        } else {
-            model.undo_to(applied_seq)
-        };
-        match stepped {
-            Ok(outcomes) if !outcomes.is_empty() => {
-                // Several steps may touch several stories: repaint
-                // everything rather than one story's pages.
-                let effect = if outcomes.len() == 1 {
-                    cache_effect_for_story(model, outcomes[0].affected_story_id.as_deref())
-                } else {
-                    CacheEffect::ClearAll
-                };
-                let mut page_ids: Vec<PageId> = Vec::new();
-                for o in &outcomes {
-                    for p in &o.page_ids {
-                        if !page_ids.contains(p) {
-                            page_ids.push(p.clone());
-                        }
-                    }
-                }
-                let last = outcomes.last().expect("not empty");
-                let mut stats: LayoutCacheStats = model.layout_cache_stats().into();
-                stats.rebuild_ms = (clock() - t0) as f32;
-                stats = stats.with_rebuild_stats(&model.last_rebuild_stats());
-                let pages_after = page_table(model);
-                let page_structure_changed = pages_before != pages_after;
-                let (page_sizes_pt, page_origins_pt) = if page_structure_changed {
-                    let (sizes, origins) = page_grid(pages_after);
-                    (Some(sizes), Some(origins))
-                } else {
-                    (None, None)
-                };
-                let steps = Some(outcomes.len() as u32);
-                let kind = if redo {
-                    WorkerToMainKind::RedoApplied {
-                        redone_seq: last.undone_seq,
-                        applied_seq: last.applied_seq,
-                        text_selection: last.text_selection.clone(),
-                        page_ids,
-                        cache_stats: stats,
-                        // Engine ADR 1389 — filled by `stamp_revision`.
-                        doc_id: String::new(),
-                        revision: 0,
-                        steps,
-                        page_structure_changed,
-                        page_sizes_pt,
-                        page_origins_pt,
-                    }
-                } else {
-                    WorkerToMainKind::UndoApplied {
-                        undone_seq: last.undone_seq,
-                        applied_seq: last.applied_seq,
-                        text_selection: last.text_selection.clone(),
-                        page_ids,
-                        cache_stats: stats,
-                        // Engine ADR 1389 — filled by `stamp_revision`.
-                        doc_id: String::new(),
-                        revision: 0,
-                        steps,
-                        page_structure_changed,
-                        page_sizes_pt,
-                        page_origins_pt,
-                    }
-                };
-                (kind, effect)
-            }
-            Ok(_) => (
-                WorkerToMainKind::MutationFailed {
-                    error: WorkerError::NotImplemented {
-                        what: format!(
-                            "{}: no step could be {}",
-                            if redo { "redoTo" } else { "undoTo" },
-                            if redo { "redone" } else { "undone" }
-                        ),
-                    },
-                },
-                CacheEffect::None,
-            ),
-            Err(error) => (
-                WorkerToMainKind::MutationFailed { error },
-                CacheEffect::None,
-            ),
-        }
     }
 
     // ---- v66 binary doors -------------------------------------------

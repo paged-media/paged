@@ -27,9 +27,9 @@ import type { CSSProperties } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
+  assetFormat,
   formatScale,
   nameClashes,
-  RASTER_FORMATS,
   type PlannedFile,
 } from "../../../asset-export/model";
 import { pixelsAt, type AssetSizes } from "./sizes";
@@ -101,7 +101,7 @@ export function FilesToCreate({
         </thead>
         <tbody>
           {plan.map((f) => {
-            const vector = !RASTER_FORMATS.has(f.setting.format);
+            const vector = assetFormat(f.setting.format).vector;
             const size = sizes.sizes.get(f.asset.id);
             const px = size && !vector ? pixelsAt(size, f.setting.scale) : null;
             return (
@@ -145,7 +145,8 @@ export function FilesToCreate({
       </table>
       {plan.some(
         (f) =>
-          f.asset.elementIds.length > 0 && RASTER_FORMATS.has(f.setting.format),
+          f.asset.elementIds.length > 0 &&
+          !assetFormat(f.setting.format).vector,
       ) && (
         <div className="text-muted-foreground" data-asset-object-edge>
           {strings.t(M.objectEdge)}

@@ -101,6 +101,110 @@ fn frame_id(model: &mut CanvasModel) -> (String, ElementId) {
     (id.raw_id().to_string(), id)
 }
 
+/// A frame on the page, as a drawing tool makes it: inserted, then painted.
+fn painted_frame() -> Vec<Mutation> {
+    serde_json::from_value(serde_json::json!([
+        { "op": "insertFrame", "args": { "pageId": "p1", "bounds": [10.0, 10.0, 60.0, 60.0] } },
+        { "op": "setElementProperty", "args": {
+            "elementId": { "kind": "rectangle", "id": "$created" },
+            "path": "frameStrokeColor",
+            "value": { "type": "colorRef", "value": "Color/Black" } } },
+        { "op": "setElementProperty", "args": {
+            "elementId": { "kind": "rectangle", "id": "$created" },
+            "path": "frameStrokeWeight",
+            "value": { "type": "length", "value": 1.0 } } },
+    ]))
+    .expect("the wire's own shape")
+}
+
+/// Drawing a rectangle read "Multiple changes" in Edit > Undo.
+#[test]
+fn a_group_is_named_by_its_own_label_or_by_what_it_makes() {
+    let mut model = load();
+    let batch = |ops, label: Option<&str>| Mutation::Batch {
+        ops,
+        label: label.map(str::to_string),
+    };
+    for m in [
+        batch(painted_frame(), None),
+        batch(painted_frame(), Some("Draw rectangle")),
+        batch(painted_frame(), Some("  ")),
+        // A group inside a group: the outer one is the step.
+        batch(vec![batch(painted_frame(), Some("Inner"))], Some("Outer")),
+        batch(vec![batch(painted_frame(), Some("Inner"))], None),
+    ] {
+        model.apply_mutation(&m).expect("the group applies");
+    }
+    assert_eq!(
+        undo_labels(&model),
+        [
+            "Insert frame",
+            "Draw rectangle",
+            "Insert frame",
+            "Outer",
+            "Inner"
+        ]
+    );
+    // Undone and done again, a step keeps its name.
+    model.undo().expect("undo");
+    assert_eq!(redo_labels(&model), ["Inner"]);
+}
+
+#[test]
+fn a_picture_placed_in_a_frame_made_for_it_is_placed() {
+    let frame = serde_json::json!(
+        { "op": "insertFrame", "args": { "pageId": "p1", "bounds": [10.0, 10.0, 60.0, 60.0] } }
+    );
+    let linked = serde_json::json!([
+        frame,
+        { "op": "placeImage", "args": { "elementId": "$created", "uri": "a.jpg", "fit": null } },
+    ]);
+    let embedded = serde_json::json!([
+        frame,
+        { "op": "bindCreated", "args": { "handle": "frame" } },
+        { "op": "replaceImageBytes", "args": { "elementId": "$h:frame", "bytes": [1, 2] } },
+    ]);
+    for ops in [linked, embedded] {
+        let place = undo_label::for_mutation(
+            &serde_json::from_value(serde_json::json!({ "op": "batch", "args": { "ops": ops } }))
+                .expect("the wire's own shape"),
+        );
+        assert_eq!(
+            (place.text.as_str(), place.key.as_deref()),
+            ("Place", Some("placeImage"))
+        );
+    }
+}
+
+/// An op that needs a name is a group of one; refused, it says what the op
+/// alone says.
+#[test]
+fn a_group_of_one_is_refused_in_its_ops_words() {
+    let mut model = load();
+    let edit = Mutation::InsertText {
+        story_id: "no-such-story".into(),
+        offset: 0,
+        text: "x".into(),
+        cell: None,
+    };
+    let alone = model.apply_mutation(&edit).expect_err("no such story");
+    let named = model
+        .apply_mutation(&Mutation::Batch {
+            ops: vec![edit],
+            label: Some("Paste".into()),
+        })
+        .expect_err("no such story");
+    assert_eq!(format!("{named:?}"), format!("{alone:?}"));
+}
+
+/// An older caller's batch has no label, and an unnamed one writes none.
+#[test]
+fn a_groups_label_is_additive_on_the_wire() {
+    let bare = serde_json::json!({ "op": "batch", "args": { "ops": [] } });
+    let read: Mutation = serde_json::from_value(bare.clone()).expect("no label");
+    assert_eq!(serde_json::to_value(&read).unwrap(), bare);
+}
+
 #[test]
 fn each_op_kind_names_its_step__feat__plugin_platform_undo_log_labels() {
     let mut model = load();
@@ -120,6 +224,7 @@ fn each_op_kind_names_its_step__feat__plugin_platform_undo_log_labels() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![frame_at(300.0), frame_at(420.0)],
+            label: None,
         })
         .expect("batch of one kind");
     model
@@ -131,6 +236,7 @@ fn each_op_kind_names_its_step__feat__plugin_platform_undo_log_labels() {
                     transform: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
                 },
             ],
+            label: None,
         })
         .expect("mixed batch");
     assert_eq!(
@@ -245,6 +351,7 @@ fn an_amend_keeps_the_steps_name__feat__plugin_platform_undo_log_labels() {
         .apply_mutation_amending(
             &Mutation::Batch {
                 ops: vec![frame_at(300.0), frame_at(420.0)],
+                label: None,
             },
             edit.applied_seq,
         )
@@ -478,6 +585,7 @@ fn a_batch_refused_part_way_through_its_redo_changes_nothing() {
                 bounds: (20.0, 200.0, 120.0, 300.0),
             },
         ],
+        label: None,
     })
     .expect("batch");
     assert_eq!(m.applied_log_len(), 1, "one batch is one step");
@@ -534,4 +642,36 @@ fn a_walk_through_the_history_builds_once() {
     m.redo_to(last).expect("redo to the last");
     assert_eq!(builds(&m), before + 2);
     m.digest_gate_check().expect("the layout after the redos");
+}
+
+/// Engine ADR 1030, amendment — an action that failed part-way takes back
+/// what it had written, and Redo does not offer that half.
+#[test]
+fn a_withdrawn_step_is_undone_and_not_redoable() {
+    let mut model = load();
+    let mut insert = |x: f32| {
+        model.apply_mutation(&frame_at(x)).expect("insert");
+        model.applied_log_back().expect("logged").applied_seq
+    };
+    let first = insert(20.0);
+    let half = insert(200.0);
+
+    // Only the last step can be taken back.
+    assert!(matches!(
+        model.withdraw_step(first),
+        Err(paged_canvas::channel::WorkerError::NotAmendable { .. })
+    ));
+    assert_eq!(model.undo_log(usize::MAX).undo_len, 2);
+
+    let undone = model.withdraw_step(half).expect("the last step");
+    assert_eq!(undone.len(), 1);
+    let log = model.undo_log(usize::MAX);
+    assert_eq!((log.undo_len, log.redo_len), (1, 0));
+    assert!(model.redo().is_none());
+
+    // The step below is undone and redone as any other, and is no longer
+    // its maker's to take back.
+    model.undo().expect("the first insert");
+    model.redo().expect("the first insert again");
+    assert!(model.withdraw_step(first).is_err());
 }

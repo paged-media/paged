@@ -45,7 +45,11 @@ import {
   PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
 } from "./ids";
 import { M } from "./messages";
-import { notInsideAnEditContext, objectVerbApplies } from "./when";
+import {
+  notInsideAnEditContext,
+  objectKeysApply,
+  objectVerbApplies,
+} from "./when";
 
 /** Menu projection. The Object menu already had its slot in the kit's
  *  nine-menu line and its `Arrange` / `Group` rows as DISABLED seams
@@ -89,14 +93,14 @@ export const OBJECT_MENU_ITEMS: RouteContribution[] = [
   // The four single-step nudges. The ×10 four are reachable by key and
   // palette only ("Nudge left ×10") — eight rows of arrows would bury
   // the rest of the menu.
-  placed(PAGED_OBJECT_NUDGE_LEFT, { when: objectVerbApplies }),
-  placed(PAGED_OBJECT_NUDGE_RIGHT, { when: objectVerbApplies }),
-  placed(PAGED_OBJECT_NUDGE_UP, { when: objectVerbApplies }),
-  placed(PAGED_OBJECT_NUDGE_DOWN, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_NUDGE_LEFT, { when: objectKeysApply }),
+  placed(PAGED_OBJECT_NUDGE_RIGHT, { when: objectKeysApply }),
+  placed(PAGED_OBJECT_NUDGE_UP, { when: objectKeysApply }),
+  placed(PAGED_OBJECT_NUDGE_DOWN, { when: objectKeysApply }),
   // Over more than one object the row names the count, as the object
   // context menu's does (the brief's 08.04 and chapter 33).
   placed(PAGED_OBJECT_DELETE, {
-    when: objectVerbApplies,
+    when: objectKeysApply,
     labelFor: deleteLabel,
   }),
   // Illustrator's Object ▸ Clipping Mask submenu (engine ADR 1010).

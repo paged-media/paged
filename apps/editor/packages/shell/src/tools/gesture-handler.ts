@@ -71,6 +71,10 @@ export type ActivateReason = Api.ActivateReason;
 export interface CanvasPointerEvent extends Api.CanvasPointerEvent {
   /** Underlying DOM target — handlers may read `data-handle` etc. */
   target: EventTarget | null;
+  /** Over the pasteboard (`pageId` null): the page nearest to the pointer
+   *  and the pointer in its space. What a tool draws there belongs to that
+   *  page's spread. A shell-side member. */
+  nearPage?: { pageId: string; pagePoint: [number, number] };
 }
 
 /**

@@ -125,7 +125,7 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
         }
       }}
       style={{
-        font: `13px/1.5 ${font.sans}`,
+        font: `var(--dock-text)/1.5 ${font.sans}`,
         width: "min(440px, 92vw)",
         maxHeight: "82vh",
         overflow: "auto",
@@ -139,7 +139,7 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
     >
       <ModalDialogTitle
         id="consent-title"
-        style={{ margin: "0 0 4px", fontSize: 15 }}
+        style={{ margin: "0 0 4px", fontSize: "var(--dock-text)" }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -186,7 +186,9 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
                 },
               }}
             >
-              <code style={{ font: `12px ${font.mono}` }}>{origin}</code>
+              <code style={{ font: `var(--dock-text) ${font.mono}` }}>
+                {origin}
+              </code>
             </KitCheckbox>
             {reachableOrigin(origin) ? null : (
               <p
@@ -194,7 +196,7 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
                 data-origin={origin}
                 style={{
                   margin: "4px 0 0 8px",
-                  fontSize: 12,
+                  fontSize: "var(--dock-text-2)",
                   color: color.mutedFg,
                 }}
               >
@@ -285,7 +287,7 @@ function btnStyle(primary: boolean, disabled = false): CSSProperties {
   return {
     padding: "7px 14px",
     borderRadius: 7,
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     cursor: disabled ? "not-allowed" : "pointer",
     opacity: disabled ? 0.5 : 1,
     border: `1px solid ${color.border}`,

@@ -64,6 +64,12 @@ import { operationFeedbackOf } from "./operation-feedback";
 import { getOpenFileHandle } from "./open-file-handle";
 import type { PagedEditor } from "./paged-editor";
 import {
+  draftRevision,
+  putBackDraft,
+  takeDraft,
+  type ContextDoor,
+} from "./recovery-draft";
+import {
   declareNextOrigin,
   documentNeedsSave,
   saveStateOf,
@@ -117,6 +123,8 @@ interface RecoveryState {
   /** The edit mark the newest checkpoint holds, so an unchanged document
    *  is not written again. */
   checkpointMark: number | null;
+  /** The revision of the unapplied work it holds (0: none). */
+  draftMark: number;
   /** The edit mark at the document's last save (or its opening): the
    *  edits a checkpoint holds count from here. */
   baseMark: number;
@@ -163,6 +171,7 @@ const STATE = documentScoped("recovery", (scope): RecoveryState => {
   return {
     session: null,
     checkpointMark: null,
+    draftMark: 0,
     baseMark: 0,
     writing: null,
     gap: null,
@@ -310,9 +319,10 @@ export function recoveryPoint(scope: EditorScope): RecoveryPointView {
 }
 
 /** Why unsaved work has no recovery copy: this browser keeps none for the
- *  page, the document is larger than a copy may be, or the browser's storage
- *  refused the last one. */
-export type RecoveryGap = "unavailable" | "too-large" | "refused";
+ *  page, the document is larger than a copy may be, the work not applied yet
+ *  does not fit beside it, or the browser's storage refused the last one. */
+export type RecoveryGap =
+  "unavailable" | "too-large" | "draft-too-large" | "refused";
 
 /** This editor was to keep a journal and the browser does not let it (no
  *  locks, no private file system, storage refused). The user is told once,
@@ -391,10 +401,11 @@ export function resetEditBase(scope: EditorScope, mark: number): void {
 }
 
 /**
- * Keep the open document's unsaved work as a checkpoint. Nothing when no
- * journal is kept, nothing is unsaved, or the document has not changed
- * since the newest checkpoint (unless `force`). Never throws: a checkpoint
- * that cannot be written leaves the work as unsaved as it was.
+ * Keep the open document's unsaved work as a checkpoint, and beside it the
+ * work that is not applied to it yet (`recovery-draft.ts`). Nothing when no
+ * journal is kept, nothing is unsaved, or nothing has changed since the
+ * newest checkpoint (unless `force`). Never throws: a checkpoint that cannot
+ * be written leaves the work as unsaved as it was.
  */
 export async function writeCheckpoint(
   at: EditorScope,
@@ -412,7 +423,8 @@ export async function writeCheckpoint(
   const journal = scope.get(JOURNAL);
   const st = scope.get(STATE);
   const attachment = journal.attachment;
-  if (!documentNeedsSave(scope)) return null;
+  const unsaved = () => documentNeedsSave(scope) || draftRevision(scope) !== 0;
+  if (!unsaved()) return null;
   if (!attachment) {
     if (journal.unavailable && !journal.told) {
       journal.told = true;
@@ -423,17 +435,30 @@ export async function writeCheckpoint(
   const mark = client.editMark;
   const revision =
     typeof client.editsSinceOpen === "number" ? client.editsSinceOpen : null;
-  if (!input.force && st.checkpointMark === mark) return null;
+  const draftMark = draftRevision(scope);
+  const current = () => st.checkpointMark === mark;
+  if (!input.force && current() && st.draftMark === draftMark) return null;
   if (st.writing) await st.writing.catch(() => null);
   const generation = st.generation;
+  let draftLeftOut = false;
   const run = (async () => {
     const bytes = await client.exportPaged();
-    if (st.generation !== generation || !documentNeedsSave(scope)) return null;
+    let draft = await takeDraft(scope);
+    if (st.generation !== generation || !unsaved()) return null;
+    // Not to be had right now: the copy that may hold it stays.
+    if (!draft && draftRevision(scope) !== 0 && current()) return null;
     if (bytes.length > attachment.journal.maxCheckpointBytes) {
       // Not written out again until it is edited again.
       st.checkpointMark = mark;
       noCopy(scope, st, "too-large");
       return null;
+    }
+    if (
+      draft &&
+      bytes.length + draft.bytes.length > attachment.journal.maxCheckpointBytes
+    ) {
+      draftLeftOut = true;
+      draft = null;
     }
     const session = await sessionFor(journal, attachment, st);
     if (st.generation !== generation) return null;
@@ -441,11 +466,13 @@ export async function writeCheckpoint(
       document: describeOpenDocument(scope, attachment, input.name),
       bytes,
       reason: input.reason,
-      edits: Math.max(0, mark - st.baseMark),
+      edits: Math.max(0, mark - st.baseMark) + (draft ? 1 : 0),
       pages: input.pages,
+      ...(draft ? { draft } : {}),
     });
     if (checkpoint) {
       st.checkpointMark = mark;
+      st.draftMark = draftMark;
       st.point = { at: checkpoint.at, edits: checkpoint.edits, revision };
       changed(st);
       saveStateOf(scope).dispatch({ type: "checkpoint", at: checkpoint.at });
@@ -453,8 +480,9 @@ export async function writeCheckpoint(
     return checkpoint;
   })().then(
     (checkpoint) => {
+      if (checkpoint && draftLeftOut) noCopy(scope, st, "draft-too-large");
       // A copy is kept again: what the user was told of is over.
-      if (checkpoint && st.gap) {
+      else if (checkpoint && st.gap) {
         st.gap = null;
         changed(st);
         operationFeedbackOf(scope).resolve(CHECKPOINT_FAILURE);
@@ -479,6 +507,7 @@ const CHECKPOINT_FAILURE = "paged.recovery|checkpoint";
 const GAP_REASON: Record<RecoveryGap, string> = {
   unavailable: RECOVERY.unavailableReason,
   "too-large": RECOVERY.tooLargeReason,
+  "draft-too-large": RECOVERY.draftTooLargeReason,
   refused: RECOVERY.checkpointReason,
 };
 
@@ -635,6 +664,7 @@ export async function restoreCheckpoint(
   editor: PagedEditor,
   checkpoint: RecoveryCheckpoint,
   sinks: { setStatus: (s: string) => void; pushWarning: (w: string) => void },
+  door: () => ContextDoor | null = () => null,
 ): Promise<boolean> {
   const attachment = editor.scope.get(JOURNAL).attachment;
   if (!attachment) return false;
@@ -681,6 +711,14 @@ export async function restoreCheckpoint(
     return false;
   }
   await untilOpened(scope, checkpoint.at);
+  const { draft } = checkpoint;
+  if (draft) {
+    const held = await attachment.journal.readDraft(checkpoint);
+    if (!held || !(await putBackDraft(door, draft, held)))
+      sinks.pushWarning(
+        t(RECOVERY.draftNotRestored, { name: checkpoint.document.name }),
+      );
+  }
   const meta = await client.documentMeta().catch(() => null);
   await keepRestoredCopy(scope, client, checkpoint, {
     name,
@@ -695,8 +733,9 @@ export async function restoreCheckpoint(
  * (The session purged what it held for the replaced document when this one
  * opened; the new checkpoint lands after that.) When the new checkpoint is
  * not written (the export failed, the storage refused, the copy is too
- * large to keep) the old one STAYS in the journal and is offered again at
- * the next start. Resolves true when the new copy is kept.
+ * large to keep), or lacks the unapplied work the old one has, the old one
+ * STAYS in the journal and is offered again at the next start. Resolves true
+ * when the new copy is kept.
  */
 export async function keepRestoredCopy(
   scope: EditorScope,
@@ -710,7 +749,7 @@ export async function keepRestoredCopy(
     pages: input.pages,
     force: true,
   });
-  if (!kept) {
+  if (!kept || (checkpoint.draft && !kept.draft)) {
     postponeCheckpoint(scope, checkpoint);
     return false;
   }

@@ -30,6 +30,7 @@ import { useOptionalCanvasClient } from "../state/canvas-client-context";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useSelection } from "../state/selection-context";
+import { useLiveGeometry } from "../state/use-live-geometry";
 import {
   ALIGN_SCOPE,
   effectiveKeyObject,
@@ -52,9 +53,10 @@ import { applyAffine } from "./affine";
  * registry's standard `OverlayProps`.
  */
 function SelectionChromeRender(props: OverlayProps) {
+  const { elementSelection } = useSelection();
   // Placed: a pasteboard item is drawn against the nearest page of its
   // spread, in that page's space (see `spread-pages`).
-  const { placedGeometry: elementGeometry, elementSelection } = useSelection();
+  const elementGeometry = useLiveGeometry();
   // WP4.4 — Align to key object: the key is drawn with a thicker outline.
   const alignStore = useScoped(ALIGN_SCOPE);
   const alignScope = useSyncExternalStore(

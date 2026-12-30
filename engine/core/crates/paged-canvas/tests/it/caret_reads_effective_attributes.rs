@@ -203,6 +203,25 @@ fn unstyled_text_reads_the_size_it_is_set_at() {
     assert_eq!(get(&m, 2, 2, "characterLeading"), Ok(Value::Length(None)));
 }
 
+/// Text nobody gave a fill is set in black, and reads so: `None` was shown
+/// as the swatch None beside black text.
+#[test]
+fn unstyled_text_reads_the_black_it_is_set_in() {
+    let mut m = load(
+        r#"<ParagraphStyleRange><CharacterStyleRange><Content>Plain</Content></CharacterStyleRange></ParagraphStyleRange>"#,
+    );
+    let black = || Ok(Value::ColorRef(Some("Color/Black".into())));
+    assert_eq!(get(&m, 2, 2, "characterFillColor"), black());
+    // A local black next to it is one colour, not two.
+    m.apply_mutation(&Mutation::Set {
+        address: Address::parse("storyRange:st1@0..3").unwrap(),
+        path: "characterFillColor".into(),
+        value: Value::ColorRef(Some("Color/Black".into())),
+    })
+    .expect("set a local fill");
+    assert_eq!(get(&m, 0, 5, "characterFillColor"), black());
+}
+
 /// The snapshot (`RequestElementProperties`) still reports what the range
 /// itself sets: a consumer that copies a range's formatting (the data
 /// merge) must copy the overrides, not bake the style's values in.
@@ -231,6 +250,11 @@ fn the_snapshot_reports_what_the_range_itself_sets() {
         snapshot(0, 7, PropertyPath::CharacterFontSize),
         Some(Value::Length(None)),
         "the heading inherits its size"
+    );
+    assert_eq!(
+        snapshot(b, b + 5, PropertyPath::CharacterFillColor),
+        Some(Value::ColorRef(None)),
+        "the body names no fill"
     );
     assert_eq!(
         snapshot(0, 7, PropertyPath::ParagraphJustification),

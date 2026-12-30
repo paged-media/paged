@@ -349,7 +349,10 @@ fn apply(
             .map(|(_, m)| m.clone())
             .chain(ops.iter().map(|(_, _, m)| m.clone()))
             .collect();
-        let (error, typed) = match model.apply_mutation(&Mutation::Batch { ops: batch }) {
+        let (error, typed) = match model.apply_mutation(&Mutation::Batch {
+            ops: batch,
+            label: None,
+        }) {
             Ok(_) => {
                 report.applied = ops.len();
                 report.undo_steps = 1;

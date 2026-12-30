@@ -28,7 +28,13 @@
 // Shift+F10 / the context-menu key); Radix's menu gives it the roles,
 // focus and keys (arrows, Enter, Escape, typeahead).
 
-import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import type { ElementId } from "@paged-media/client";
 
@@ -151,6 +157,26 @@ export function itemsOf<R extends { submenu?: string; group: string }>(
   return items;
 }
 
+/** The height `menu` takes with every row in view, whatever it is held to;
+ *  0 before it is drawn. Followed while its rows change. */
+function useRowsHeight(menu: HTMLElement | null): number {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!menu || typeof ResizeObserver === "undefined") return;
+    const read = () =>
+      setHeight(menu.scrollHeight + menu.offsetHeight - menu.clientHeight);
+    const size = new ResizeObserver(read);
+    const rows = new MutationObserver(read);
+    size.observe(menu);
+    rows.observe(menu, { childList: true });
+    return () => {
+      size.disconnect();
+      rows.disconnect();
+    };
+  }, [menu]);
+  return menu ? height : 0;
+}
+
 export function CanvasContextMenu({
   entries,
   objects = [],
@@ -197,6 +223,10 @@ export function CanvasContextMenu({
     onPreview?.(null);
     chooser.current?.focus();
   }, [objects, onPreview]);
+  // The menu is placed by the height of all its rows, once they are drawn
+  // (`context-menu-placement.ts`).
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
+  const menuHeight = useRowsHeight(menu);
   if (!point || !features.allows("chrome", "context-menu")) return null;
   const keys = new Map<string, string[]>();
   for (const b of keybindings.list()) {
@@ -290,7 +320,7 @@ export function CanvasContextMenu({
   );
   const groupOf = (item: Item<Row>) =>
     "submenu" in item ? item.group : item.row.group;
-  const place = contextMenuPlacement(point, window.innerHeight);
+  const place = contextMenuPlacement(point, window.innerHeight, menuHeight);
   return (
     <DropdownMenu
       open
@@ -312,13 +342,14 @@ export function CanvasContextMenu({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
+        ref={setMenu}
         align="start"
-        side="bottom"
-        sideOffset={0}
+        side={place.side ?? "bottom"}
+        sideOffset={place.offset ?? 0}
         aria-label={strings.t(CONTEXT_MENU.label)}
         data-testid="canvas-context-menu"
         className="min-w-[13rem]"
-        // Held below its line, the menu scrolls rather than flip over it.
+        // Held below its line, or taller than the window, the menu scrolls.
         style={
           place.maxHeight === undefined
             ? undefined

@@ -49,13 +49,15 @@ const CELL_NAMES = [
 
 /** The mark's side in a cell of the control bar's grid, px. */
 const BAR_MARK = 6;
+/** A mark\'s side in a panel, in a target of 24 px. */
+const PANEL_MARK = 10;
 
 /** Cell indices run row-major: 0 = top-left … 8 = bottom-right. */
 export function ReferencePointGrid({
   value = 0,
   onChange,
   disabled,
-  size = 12,
+  size = 24,
   bar = false,
 }: {
   value?: number;
@@ -63,13 +65,12 @@ export function ReferencePointGrid({
   disabled?: boolean;
   /** A cell's side in px. */
   size?: number;
-  /** The control bar's grid: the cells fill the field, so each is as large
-   *  a target as its height allows, around a mark of 6 px. */
+  /** The control bar's grid: a mark of 6 px instead of 10. */
   bar?: boolean;
 }) {
   const strings = useStrings();
   const inert = disabled || onChange == null;
-  const markInset = bar ? (size - BAR_MARK) / 2 : 0;
+  const markInset = (size - (bar ? BAR_MARK : PANEL_MARK)) / 2;
   // Arrows move the choice inside the grid (a radio group's keys).
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (inert) return;
@@ -103,8 +104,6 @@ export function ReferencePointGrid({
         display: "inline-grid",
         gridTemplateColumns: `repeat(3, ${size}px)`,
         gridTemplateRows: `repeat(3, ${size}px)`,
-        gap: bar ? 0 : 2,
-        padding: bar ? 0 : 5,
         borderRadius: "var(--density-field-radius, 4px)",
         border: "1px solid var(--pg-field-outline)",
         background: "var(--pg-field)",
@@ -123,6 +122,7 @@ export function ReferencePointGrid({
             tabIndex={on ? 0 : -1}
             disabled={inert}
             data-reference-cell={i}
+            className="block"
             onClick={() => onChange?.(i)}
             style={{
               width: size,

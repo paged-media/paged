@@ -37,7 +37,7 @@ import type { ObjectCommandDeps } from "./deps";
  * wrong target and nothing said anything either way.
  */
 /** A verb's words for a report: the commands' own titles. */
-function verbText(verb: string): string {
+export function verbText(verb: string): string {
   const key = VERB_KEYS[verb];
   return key ? t(key) : verb;
 }

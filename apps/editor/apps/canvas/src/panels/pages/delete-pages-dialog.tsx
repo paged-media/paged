@@ -167,7 +167,9 @@ export function DeletePagesDialog({
         </p>
         {step === "consequences" ? (
           <>
-            <h3 style={headStyle}>{strings.t(DELETE_PAGES.affected)}</h3>
+            <h3 className="pg-panel-heading">
+              {strings.t(DELETE_PAGES.affected)}
+            </h3>
             <ul data-delete-pages-affected style={listStyle}>
               {shown.textFrames > 0 && (
                 <li data-affected="text-frames">
@@ -238,13 +240,13 @@ export function DeletePagesDialog({
             {note}
           </p>
         )}
-        <div style={actionsStyle}>
+        <div className="pg-row pg-row-end">
           {step === "review" ? (
             <button
               type="button"
               data-delete-pages-back
               onClick={() => setStep("consequences")}
-              style={secondaryStyle}
+              className="pg-outline-button"
             >
               {strings.t(DELETE_PAGES.back)}
             </button>
@@ -256,7 +258,7 @@ export function DeletePagesDialog({
               // not the deletion, keeps the focus.
               autoFocus
               onClick={onClose}
-              style={secondaryStyle}
+              className="pg-outline-button"
             >
               {strings.t(DELETE_PAGES.cancel)}
             </button>
@@ -266,7 +268,7 @@ export function DeletePagesDialog({
               type="button"
               data-delete-pages-review-story
               onClick={() => setStep("review")}
-              style={primaryStyle}
+              className="pg-outline-button pg-primary-button"
             >
               {strings.t(DELETE_PAGES.review)}
             </button>
@@ -294,12 +296,12 @@ export function DeletePagesDialog({
           {note}
         </p>
       )}
-      <div style={actionsStyle}>
+      <div className="pg-row pg-row-end">
         <button
           type="button"
           data-delete-pages-cancel
           onClick={onClose}
-          style={secondaryStyle}
+          className="pg-outline-button"
         >
           {strings.t(DELETE_PAGES.cancel)}
         </button>
@@ -312,7 +314,7 @@ export function DeletePagesDialog({
 }
 
 const dialogStyle: CSSProperties = {
-  font: `13px/1.5 ${font.sans}`,
+  font: `var(--dock-text)/1.5 ${font.sans}`,
   width: "min(400px, 92vw)",
   padding: 20,
   borderRadius: radius.lg,
@@ -321,7 +323,10 @@ const dialogStyle: CSSProperties = {
   color: color.fg,
 };
 
-const titleStyle: CSSProperties = { margin: "0 0 6px", fontSize: 15 };
+const titleStyle: CSSProperties = {
+  margin: "0 0 6px",
+  fontSize: "var(--dock-text)",
+};
 
 const bodyStyle: CSSProperties = { margin: "0 0 12px", color: color.mutedFg };
 
@@ -329,22 +334,10 @@ const noteStyle: CSSProperties = { margin: "0 0 12px", color: color.fg };
 
 const leadStyle: CSSProperties = { margin: "0 0 10px", color: color.fg };
 
-const headStyle: CSSProperties = {
-  margin: "0 0 4px",
-  fontSize: 12,
-  fontWeight: 600,
-};
-
 const listStyle: CSSProperties = {
   margin: "0 0 10px",
   paddingLeft: 18,
   fontVariantNumeric: "tabular-nums",
-};
-
-const actionsStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 8,
 };
 
 const secondaryStyle: CSSProperties = {

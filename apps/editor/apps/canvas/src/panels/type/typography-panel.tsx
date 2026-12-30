@@ -47,7 +47,7 @@ import {
   useCanvasClient,
   useEditorScope,
 } from "@paged-media/shell";
-import { FieldSelect, font, radius, space } from "@paged-media/panel-kit";
+import { FieldSelect, font, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
 
@@ -210,7 +210,7 @@ export function TypographyPanel() {
           </div>
           {selected ? (
             <section data-typography-why={lineKey(selected)} style={card}>
-              <div style={summary}>{t(M.why)}</div>
+              <div className="pg-panel-heading">{t(M.why)}</div>
               <div style={muted}>{t(tightnessLabel(selected.tightness))}</div>
               {[
                 ...whyThisBreak(selected, t),
@@ -425,7 +425,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
           });
   return (
     <section data-typography-preview style={card}>
-      <div style={summary}>{t(M.preview)}</div>
+      <div className="pg-panel-heading">{t(M.preview)}</div>
       <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
         <FieldSelect
           data-typography-change
@@ -459,6 +459,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
               setResult(null);
               setDraft({ ...draft, value: e.target.value });
             }}
+            className="pg-input"
             style={{ width: 64 }}
           />
         ) : draft.kind === "hyphenation" ? (
@@ -547,7 +548,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
 
 const panel: React.CSSProperties = {
   padding: space[3],
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text) ${font.sans}`,
   color: "var(--pg-fg)",
   display: "flex",
   flexDirection: "column",
@@ -555,15 +556,12 @@ const panel: React.CSSProperties = {
 };
 
 const kicker: React.CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text) ${font.sans}`,
   margin: `0 0 ${space[2]}`,
 };
 
 const summary: React.CSSProperties = {
-  font: `600 11px ${font.sans}`,
+  font: `600 var(--dock-text) ${font.sans}`,
 };
 
 const muted: React.CSSProperties = { color: "var(--pg-muted-fg)" };
@@ -574,9 +572,6 @@ const card: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: space[1],
-  padding: space[2],
-  border: "1px solid var(--chrome-border)",
-  borderRadius: radius.md,
 };
 
 const lineRow: React.CSSProperties = {
@@ -587,7 +582,7 @@ const lineRow: React.CSSProperties = {
   border: "none",
   background: "transparent",
   color: "inherit",
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2) ${font.sans}`,
   textAlign: "left",
   cursor: "pointer",
 };

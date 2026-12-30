@@ -29,15 +29,12 @@ import { About as KitAbout, font, radius, space } from "@paged-media/panel-kit";
 import type { WebDiagnostic } from "../../../web-model/src";
 
 export const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text, 14px) ${font.sans}`,
   margin: `${space[3]} 0 ${space[1]}`,
 };
 
 export const field: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
   background: "var(--pg-bg)",
   border: "1px solid var(--pg-border)",
@@ -50,21 +47,18 @@ export const optionRow: CSSProperties = {
   flexWrap: "wrap",
   alignItems: "center",
   gap: `${space[1]} ${space[2]}`,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
   margin: `0 0 ${space[1]}`,
 };
 
 /** The summary of a collapsed group of the panel: the kicker look. */
 export const disclosureKicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text, 14px) ${font.sans}`,
 };
 
 export const mutedNote: CSSProperties = {
-  font: `10px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 
@@ -74,7 +68,7 @@ export const rowNote: CSSProperties = { ...mutedNote, flexBasis: "100%" };
 
 /** The panel's primary button (the theme's primary fill). */
 export const primaryButton: CSSProperties = {
-  font: `500 12px ${font.sans}`,
+  font: `500 var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-primary-fg)",
   background: "var(--pg-primary)",
   border: "none",
@@ -85,7 +79,7 @@ export const primaryButton: CSSProperties = {
 
 /** A quiet bordered button (Revert, Add variable, ×). */
 export const quietButton: CSSProperties = {
-  font: `500 11px ${font.sans}`,
+  font: `500 var(--dock-text-2, 13px) ${font.sans}`,
   color: "var(--pg-fg)",
   background: "var(--pg-bg)",
   border: "1px solid var(--pg-border)",

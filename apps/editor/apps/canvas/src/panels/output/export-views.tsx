@@ -89,17 +89,9 @@ const TARGET_EXTENSIONS: Record<string, readonly string[]> = {
   package: [".zip"],
 };
 
-const groupKicker = {
-  padding: "6px 10px 2px",
-  color: "var(--pg-muted-fg)",
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  fontSize: 10.5,
-} as const;
-
 const M = defineMessages("app.cockpitExportViews", {
   outputs: "Outputs",
-  find: "Find a format or file extension",
+  find: "Find a format",
   allFormats: "All formats",
   pluginExports: "Plugin exports",
   rangeNamesNoPage: `"{range}" names no page in this {count}-page document.`,
@@ -214,7 +206,7 @@ export function OutputsPanel(_props: PanelProps) {
       }}
     >
       <CockpitPanelHeader title={strings.t(M.outputs)} />
-      <div style={{ flex: 1, overflowY: "auto", padding: "2px 8px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "2px 12px" }}>
         <input
           data-outputs-search
           type="search"
@@ -222,12 +214,12 @@ export function OutputsPanel(_props: PanelProps) {
           placeholder={strings.t(M.find)}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2.5 text-[12.5px]"
+          className="pg-input w-full"
           style={{ margin: "4px 0 8px" }}
         />
         {q === "" && <RecentJobs />}
         {q === "" && <PngSources />}
-        <div style={groupKicker}>{strings.t(M.allFormats)}</div>
+        <div className="pg-panel-heading">{strings.t(M.allFormats)}</div>
         <ChoiceGroup label={strings.t(M.outputs)}>
           {targets.map((t) => {
             const sel = selected === t.id;
@@ -266,7 +258,7 @@ export function OutputsPanel(_props: PanelProps) {
                 <span
                   style={{
                     flex: 1,
-                    fontSize: 12.5,
+                    fontSize: "var(--dock-text)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -296,9 +288,7 @@ export function OutputsPanel(_props: PanelProps) {
               style={{
                 padding: "6px 10px 2px",
                 color: "var(--pg-muted-fg)",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                fontSize: 10.5,
+                fontSize: "var(--dock-text-2)",
               }}
             >
               {strings.t(M.pluginExports)}
@@ -328,7 +318,7 @@ export function OutputsPanel(_props: PanelProps) {
                   <span
                     style={{
                       flex: 1,
-                      fontSize: 12.5,
+                      fontSize: "var(--dock-text)",
                       whiteSpace: "nowrap",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -496,7 +486,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
       style={{ overflowY: "auto", height: "100%" }}
     >
       <CockpitPanelHeader title={target.title} />
-      <div style={{ padding: "0 14px 12px" }}>
+      <div style={{ padding: "0 12px 12px" }}>
         <StatusPill
           tone={r.tone}
           testId="export-inspector-readiness"
@@ -511,10 +501,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
       {target.action === "image" && (
         <>
           <CockpitSection title={strings.t(M.settings)}>
-            <div
-              data-export-image-settings
-              style={{ display: "flex", flexDirection: "column", gap: 10 }}
-            >
+            <div data-export-image-settings className="pg-fields">
               <SettingRow label={strings.t(M.resolution)}>
                 <KitSelect
                   data-export-image-dpi
@@ -590,7 +577,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
                   <input
                     data-export-image-range
                     type="text"
-                    className="h-[30px] w-full rounded-[6px] border border-input bg-background px-2.5 text-[12.5px]"
+                    className="pg-input w-full"
                     placeholder="1-3, 5"
                     value={image.range}
                     disabled={!loaded}
@@ -652,7 +639,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
               </div>
             </div>
           </CockpitSection>
-          <div style={{ padding: 14 }}>
+          <div style={{ padding: 12 }}>
             <CockpitBtn
               full
               primary
@@ -717,16 +704,8 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <label
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        fontSize: 12.5,
-        fontFamily: "var(--font-sans)",
-      }}
-    >
-      <span style={{ width: 88, color: "var(--pg-muted-fg)" }}>{label}</span>
+    <label className="pg-field">
+      <span className="pg-field-name">{label}</span>
       {children}
     </label>
   );

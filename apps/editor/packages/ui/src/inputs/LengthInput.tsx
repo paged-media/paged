@@ -107,7 +107,7 @@ export function LengthInput(props: LengthInputProps) {
         <select
           value={unit}
           onChange={(e) => setUnit(e.target.value as LengthUnit)}
-          className="text-xs h-[28px] px-1 rounded-[6px] border border-input bg-background text-foreground"
+          className="pg-select"
           aria-label={strings.t(INPUT.unit)}
         >
           {UNITS.map((u) => (

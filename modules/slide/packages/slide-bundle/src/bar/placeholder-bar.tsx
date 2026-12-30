@@ -188,7 +188,7 @@ export function placeholderBar(host: BundleHost): {
 }
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   whiteSpace: "nowrap",
   color: "var(--pg-text-primary)",
 };

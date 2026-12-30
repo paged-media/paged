@@ -124,7 +124,7 @@ describe("paged.object.transformSelection through the registry [editor-shell.pan
     });
     expect(h.batches).toEqual([
       {
-        label: "transform selection resize",
+        label: "Resize",
         ops: transformSelectionOps(args),
       },
     ]);

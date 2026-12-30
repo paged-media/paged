@@ -86,13 +86,13 @@ describe("Preflight: states", () => {
     expect(h.root.textContent).toContain("No placed links.");
   });
 
-  test("the Links section lists each placed link by its host kind and file name", async () => {
+  test("the Links section lists each link once, by its file name", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
     const rows = [...h.root.querySelectorAll("[data-preflight-link]")].map(
       (r) => r.textContent,
     );
-    expect(rows).toEqual(["Rectanglelow-res-photo.jpg", "Rectanglecover.tif"]);
+    expect(rows).toEqual(["low-res-photo.jpg", "cover.tif"]);
   });
 });
 

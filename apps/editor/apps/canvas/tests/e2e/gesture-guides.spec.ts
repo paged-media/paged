@@ -233,15 +233,18 @@ test.describe("gestures.md GD-02 — reposition / delete a placed guide", () => 
     // Still exactly one guide (a move, not a second create); the line
     // now sits at the new y. The overlay SVG is camera-transformed, so
     // the line's `y1` attribute is in document-space pt; page 0 sits at
-    // the document origin, so doc-y == page-local y. The drag targeted
-    // 60% down the page (snapped to whole pt on release).
+    // the document origin, so doc-y == page-local y. The drag went 30% of
+    // the page further down (snapped to whole pt on release).
     await expect.poll(() => previewCount(page)).toBe(0);
     expect(await guideLineCount(page, "horizontal")).toBe(1);
     // POLL the placed line's y — the optimistic mirror repositions only
     // after the moveGuide `mutationApplied` lands (a round-trip to the
     // worker), which can arrive a frame or two after the preview clears.
     // Reading `y1` once races that update and samples the pre-move value.
-    const want = Math.round(p0.heightPt * 0.6);
+    // The guide keeps its distance to the pointer (editor ADR 1260): it
+    // stood on a whole pt, and moves by as much as the pointer did.
+    const from = Math.round(p0.heightPt * 0.3);
+    const want = Math.round(from + p0.heightPt * 0.3);
     await expect
       .poll(
         async () =>

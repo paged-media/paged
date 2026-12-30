@@ -28,31 +28,12 @@ import {
   type ReactElement,
 } from "react";
 
-import {
-  Checkbox,
-  color,
-  FieldSelect,
-  font,
-  space,
-} from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect, font } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { CatalogueMode, TemplateFieldTarget } from "../catalogue";
 import { CATALOGUE as M } from "../messages";
 import type { DataSourceSession } from "../session";
-
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  flexWrap: "wrap",
-  alignItems: "center",
-};
-
-const note: CSSProperties = {
-  color: color.mutedFg,
-  fontSize: "11px",
-  lineHeight: 1.5,
-};
 
 const mono: CSSProperties = { fontFamily: font.mono };
 
@@ -121,17 +102,17 @@ export function TemplateFieldsSection(props: {
 
   return (
     <div data-template-fields>
-      <div style={row}>
+      <div className="pg-row">
         <strong title={t(M.sectionTitle)}>{t(M.section)}</strong>
       </div>
       {targets.length === 0 ? (
-        <p style={note}>{t(M.noFields)}</p>
+        <p className="pg-panel-note">{t(M.noFields)}</p>
       ) : (
         <>
           {targets.map((target) => (
             <div
               key={target.name}
-              style={row}
+              className="pg-row"
               data-template-field={target.name}
             >
               <span style={mono} title={target.kind}>
@@ -145,7 +126,8 @@ export function TemplateFieldsSection(props: {
                 onChange={(e) =>
                   setDrafts({ ...drafts, [target.name]: e.target.value })
                 }
-                style={{ ...mono, width: 120 }}
+                className="pg-input font-mono"
+                style={{ width: 120 }}
               />
               {target.kind === "visibility" && (
                 <Checkbox
@@ -180,7 +162,7 @@ export function TemplateFieldsSection(props: {
               )}
             </div>
           ))}
-          <div style={row}>
+          <div className="pg-row">
             <FieldSelect
               data-catalogue-mode
               value={mode}
@@ -194,7 +176,8 @@ export function TemplateFieldsSection(props: {
                 data-catalogue-by
                 value={by}
                 onChange={(e) => setBy(e.target.value)}
-                style={{ ...mono, width: 100 }}
+                className="pg-input font-mono"
+                style={{ width: 100 }}
               />
             )}
             <button
@@ -211,7 +194,7 @@ export function TemplateFieldsSection(props: {
         </>
       )}
       {message && (
-        <p style={note} data-catalogue-msg>
+        <p className="pg-panel-note" data-catalogue-msg>
           {message}
         </p>
       )}

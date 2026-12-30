@@ -136,6 +136,14 @@ describe("UXI-CMD-002 — a command's applicability and its reason @uxi:UXI-PNL-
         "selection",
       ])?.reason,
     ).toBe("Not while editing points: press Esc first.");
+    const points = (selectedAnchors: number[]) =>
+      unmetNeed({ selection: { pathEditMode: true, selectedAnchors } }, [
+        "noPoint",
+      ]);
+    expect(points([])).toBeNull();
+    expect(points([2])?.reason).toBe(
+      "Not while editing points: press Esc first.",
+    );
     expect(unmetNeed(docOpen, ["document"])).toBeNull();
   });
 

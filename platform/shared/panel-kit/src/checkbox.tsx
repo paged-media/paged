@@ -114,7 +114,11 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           count: differences.length,
         })
       : strings.t(CHECKBOX.mixed);
-  const words = label == null ? null : <span>{label}</span>;
+  // It keeps beside its box and wraps there, never under it.
+  const words =
+    label == null ? null : (
+      <span style={{ flex: "0 1 auto", minWidth: 0 }}>{label}</span>
+    );
   return (
     <div data-kit-checkbox-row="" style={{ fontFamily: font.sans }}>
       <label
@@ -122,11 +126,14 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
         style={{
           display: "inline-flex",
           alignItems: "center",
+          flexWrap: "nowrap",
           gap: space[2],
+          maxWidth: "100%",
+          minHeight: 24,
           cursor: disabled ? "default" : "pointer",
           opacity: disabled ? 0.55 : 1,
           color: color.fg,
-          fontSize: 12.5,
+          fontSize: "var(--dock-text, 14px)",
           ...labelProps?.style,
         }}
       >
@@ -142,14 +149,18 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           aria-describedby={mixed || description ? `${id}-d` : undefined}
           disabled={disabled}
           onChange={() => onChange?.(mixed ? true : checked !== true)}
-          style={{ margin: 0, accentColor: color.primary }}
+          style={{ margin: 0, flexShrink: 0, accentColor: color.primary }}
         />
         {boxAfter ? null : words}
       </label>
       {mixed || description ? (
         <div
           id={`${id}-d`}
-          style={{ color: color.mutedFg, fontSize: 11, marginLeft: 22 }}
+          style={{
+            color: color.mutedFg,
+            fontSize: "var(--dock-text-2, 13px)",
+            marginLeft: 22,
+          }}
         >
           {mixed ? mixedWords : null}
           {mixed && description ? " · " : null}
@@ -170,7 +181,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
               padding: 0,
               color: color.primary,
               cursor: "pointer",
-              fontSize: 11,
+              fontSize: "var(--dock-text-2, 13px)",
             }}
           >
             {strings.t(
@@ -181,7 +192,11 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
             <ul
               id={`${id}-list`}
               data-kit-checkbox-difference-list=""
-              style={{ margin: 0, paddingLeft: space[3], fontSize: 11 }}
+              style={{
+                margin: 0,
+                paddingLeft: space[3],
+                fontSize: "var(--dock-text-2, 13px)",
+              }}
             >
               {differences.map((d, i) => (
                 <li key={`${i}:${d.name}`}>

@@ -154,12 +154,11 @@ export function EachPicture({
   const strings = useStrings();
   const names = useObjectNames(each.ids);
   const [replacing, setReplacing] = useState(false);
-  const button =
-    "h-[24px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55";
+  const button = "pg-outline-button";
   const list = (id: ElementId) => each.stacks?.get(itemKey(id));
   return (
     <div className="flex flex-col gap-1.5 pb-2" data-adjust-mixed="">
-      <div className="text-[11px]" style={{ color: "var(--pg-muted-fg)" }}>
+      <div className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
         {note}
       </div>
       <ul className="flex flex-col gap-0.5" data-adjust-each="">
@@ -169,7 +168,7 @@ export function EachPicture({
           return (
             <li
               key={itemKey(id)}
-              className="flex justify-between gap-2 text-[11px]"
+              className="flex justify-between gap-2 text-note"
               data-adjust-each-row={name}
               data-adjust-each-count={ops ? ops.length : undefined}
             >
@@ -193,7 +192,7 @@ export function EachPicture({
           style={{ background: "var(--pg-muted)" }}
           data-adjust-pending={pending.op}
         >
-          <span className="text-[11px] font-semibold">
+          <span className="text-note font-semibold">
             {strings.t(M.pending)}
           </span>
           <OpRow
@@ -208,7 +207,7 @@ export function EachPicture({
           <div className="flex justify-end gap-1.5">
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-adjust-pending-cancel=""
               onClick={() => setPending(null)}
             >
@@ -216,7 +215,7 @@ export function EachPicture({
             </button>
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-adjust-append=""
               disabled={!each.stacks}
               onClick={() => {
@@ -241,7 +240,7 @@ export function EachPicture({
         </button>
       ) : (
         <div
-          className="flex flex-col gap-1 rounded-[6px] p-2 text-[11px]"
+          className="flex flex-col gap-1 rounded-[6px] p-2 text-note"
           style={{ background: "var(--pg-muted)" }}
           data-adjust-replace-preview=""
         >
@@ -261,14 +260,14 @@ export function EachPicture({
           <div className="flex justify-end gap-1.5">
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               onClick={() => setReplacing(false)}
             >
               {strings.t(M.cancel)}
             </button>
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-adjust-replace-confirm=""
               onClick={() => {
                 each.replace(pending ? [pending] : []);

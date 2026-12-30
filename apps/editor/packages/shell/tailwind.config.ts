@@ -107,6 +107,13 @@ const config: Config = {
         sans: "var(--font-sans)",
         mono: "var(--font-mono)",
       },
+      // The editor's three text sizes (editor ADR 1251, styles/docks.css):
+      // text, a label or note, a badge. No other size is written.
+      fontSize: {
+        ui: "var(--dock-text)",
+        note: "var(--dock-text-2)",
+        badge: "var(--dock-text-3)",
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

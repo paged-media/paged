@@ -150,6 +150,7 @@ export {
   NORMAL_GRAPHICS_FRAME_STYLE,
   graphicPaintFromStyle,
   graphicPaintOps,
+  newObjectPaint,
   resolveGraphicPaint,
   withGraphicPaint,
   type GraphicDocumentDefaults,
@@ -259,3 +260,10 @@ export { IS_MAC } from "./platform.ts";
 export { snapBypassHeld } from "./snap-bypass.ts";
 export { policyRefusal, type PolicyRefusal } from "./refusal.ts";
 export { isNotAmendable } from "./amend.ts";
+export {
+  draftCopyOf,
+  packRuns,
+  unpackRuns,
+  withDraftCopy,
+  type DraftCopy,
+} from "./draft-copy.ts";

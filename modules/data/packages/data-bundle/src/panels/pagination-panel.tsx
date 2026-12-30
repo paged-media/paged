@@ -55,22 +55,6 @@ import type {
 import type { DataSourceSession } from "../session";
 import { PAGINATION as M } from "../messages";
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-
-const note: CSSProperties = {
-  color: color.mutedFg,
-  fontSize: "11px",
-  lineHeight: 1.5,
-  margin: 0,
-};
-
 const row: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -128,15 +112,15 @@ export function makePaginationPanel(
 
     if (library === null) {
       return (
-        <div style={wrap} data-data-flow-idle>
-          <p style={note}>{t(M.engineIdle)}</p>
+        <div className="pg-fields" data-data-flow-idle>
+          <p className="pg-panel-note">{t(M.engineIdle)}</p>
         </div>
       );
     }
     if (flowId === null || recipe === null) {
       return (
-        <div style={wrap} data-data-flow-empty>
-          <p style={note}>{t(M.noFlow)}</p>
+        <div className="pg-fields" data-data-flow-empty>
+          <p className="pg-panel-note">{t(M.noFlow)}</p>
           <button
             type="button"
             style={{ alignSelf: "flex-start" }}
@@ -150,10 +134,10 @@ export function makePaginationPanel(
     }
 
     return (
-      <div style={wrap}>
-        <p style={note}>{t(M.intro)}</p>
-        <label style={row}>
-          {t(M.flow)}
+      <div className="pg-fields">
+        <p className="pg-panel-note">{t(M.intro)}</p>
+        <label className="pg-field">
+          <span className="pg-field-name">{t(M.flow)}</span>
           <FieldSelect
             data-data-flow-pick
             value={flowId}
@@ -251,8 +235,8 @@ export function makePaginationPanel(
     return (
       <>
         <div style={group}>
-          <label style={row}>
-            {t(M.template)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(M.template)}</span>
             <FieldSelect
               data-data-flow-template
               value={recipe.template}
@@ -265,7 +249,7 @@ export function makePaginationPanel(
               ))}
             </FieldSelect>
           </label>
-          <label style={row}>
+          <label className="pg-row">
             {t(M.lineHeight)}
             {/* A length ("12 pt", "4.5 mm"), set when it is committed. */}
             <span data-data-flow-line-height style={{ display: "inline-flex" }}>
@@ -285,18 +269,18 @@ export function makePaginationPanel(
             </span>
           </label>
           {template && template.usedBy.length > 1 ? (
-            <p style={note}>
+            <p className="pg-panel-note">
               {t(M.lineHeightShared, { count: template.usedBy.length })}
             </p>
           ) : null}
         </div>
 
         <div style={group}>
-          <label style={row}>
-            {t(M.groupBy)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(M.groupBy)}</span>
             <input
               type="text"
-              style={mono}
+              className="pg-input font-mono"
               data-data-flow-group
               value={groupText}
               placeholder={t(M.groupByPlaceholder)}
@@ -308,7 +292,7 @@ export function makePaginationPanel(
               }}
             />
           </label>
-          <p style={note}>{t(M.groupByNote)}</p>
+          <p className="pg-panel-note">{t(M.groupByNote)}</p>
           <Checkbox
             label={t(M.repeatHeader)}
             checked={opts.repeatHeader}
@@ -350,8 +334,8 @@ export function makePaginationPanel(
           />
           {opts.footer ? (
             <>
-              <label style={row}>
-                {t(M.footerLabel)}
+              <label className="pg-field">
+                <span className="pg-field-name">{t(M.footerLabel)}</span>
                 <input
                   type="text"
                   data-data-flow-footer-label
@@ -368,13 +352,14 @@ export function makePaginationPanel(
                   }
                 />
               </label>
-              <p style={note}>{t(M.footerLabelNote)}</p>
-              <div style={row}>
-                <label style={row}>
-                  {t(M.footerField)}
+              <p className="pg-panel-note">{t(M.footerLabelNote)}</p>
+              <div className="pg-row">
+                <label className="pg-field">
+                  <span className="pg-field-name">{t(M.footerField)}</span>
                   <input
                     type="text"
-                    style={{ ...mono, width: 96 }}
+                    className="pg-input font-mono"
+                    style={{ width: 96 }}
                     data-data-flow-footer-field
                     value={footerField}
                     onChange={(e) => setFooterField(e.target.value)}
@@ -389,8 +374,8 @@ export function makePaginationPanel(
                     }
                   />
                 </label>
-                <label style={row}>
-                  {t(M.footerAgg)}
+                <label className="pg-field">
+                  <span className="pg-field-name">{t(M.footerAgg)}</span>
                   <FieldSelect
                     data-data-flow-footer-agg
                     value={opts.footer.agg ?? "sum"}
@@ -422,7 +407,7 @@ export function makePaginationPanel(
           data-data-flow-summary
           style={{ display: "flex", flexDirection: "column", gap: space[1] }}
         >
-          <strong>{t(M.summary)}</strong>
+          <div className="pg-panel-heading">{t(M.summary)}</div>
           <Summary summary={summary} />
         </section>
       </>
@@ -440,7 +425,7 @@ export function makePaginationPanel(
     const { summary } = props;
     const { t } = useStrings();
     if (summary === undefined) return null;
-    if (summary === null) return <p style={note}>{t(M.noPage)}</p>;
+    if (summary === null) return <p className="pg-panel-note">{t(M.noPage)}</p>;
     if ("error" in summary)
       return (
         <Refusal text={summary.error} attr="data-data-flow-summary-error" />
@@ -448,7 +433,7 @@ export function makePaginationPanel(
     if ("needsData" in summary)
       return (
         <>
-          <p style={note} data-data-flow-needs-data>
+          <p className="pg-panel-note" data-data-flow-needs-data>
             {t(M.needsData)}
           </p>
           <button
@@ -477,11 +462,11 @@ export function makePaginationPanel(
             counts: summary.pages.map((p) => p.records).join(", "),
           })}
         </span>
-        <span style={note}>
+        <span className="pg-panel-note">
           {t(M.frameHeight, { height: round(summary.frameHeightPt) })}
         </span>
         {continued > 0 ? (
-          <span style={note} data-data-flow-continued-count>
+          <span className="pg-panel-note" data-data-flow-continued-count>
             {t(M.continued, { count: continued })}
           </span>
         ) : null}

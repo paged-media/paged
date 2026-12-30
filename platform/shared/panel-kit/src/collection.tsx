@@ -42,7 +42,6 @@ import {
 } from "@paged-media/strings";
 
 import { useFieldName } from "./labels";
-import { color, font } from "./tokens";
 
 const M = defineMessages("panelCollection", {
   find: "Find by name or group",
@@ -190,18 +189,8 @@ export function CollectionFilter(props: {
           props.onChange("");
         }
       }}
-      style={{
-        width: "100%",
-        boxSizing: "border-box",
-        marginBottom: 4,
-        height: 26,
-        padding: "0 8px",
-        font: `12px ${font.sans}`,
-        color: color.fg,
-        background: color.bg,
-        border: `1px solid ${color.border}`,
-        borderRadius: 6,
-      }}
+      className="pg-input"
+      style={{ width: "100%", marginBottom: 4 }}
     />
   );
 }

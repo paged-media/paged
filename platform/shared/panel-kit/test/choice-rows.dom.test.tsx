@@ -55,6 +55,22 @@ const checked = (root: HTMLElement) =>
     .map((r) => r.getAttribute("data-row"));
 
 describe("ChoiceRow", () => {
+  it("shows a radio mark where nothing else says which row is chosen", () => {
+    const view = render(
+      <ChoiceGroup label="Way">
+        <ChoiceRow checked mark onChoose={() => {}}>
+          One
+        </ChoiceRow>
+        <ChoiceRow checked={false} onChoose={() => {}}>
+          Two
+        </ChoiceRow>
+      </ChoiceGroup>,
+    );
+    expect(
+      view.getAllByRole("radio").map((r) => r.hasAttribute("data-choice-mark")),
+    ).toEqual([true, false]);
+  });
+
   it("the arrows move the focus only; Space chooses the focused row", () => {
     const view = render(<Outputs onEdit={() => {}} />);
     const [print, proof] = view.getAllByRole("radio");

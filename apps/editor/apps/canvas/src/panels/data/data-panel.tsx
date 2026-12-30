@@ -52,6 +52,8 @@ import {
   radius,
   space,
   status,
+  Tab,
+  TabList,
 } from "@paged-media/panel-kit";
 import {
   DATA_FIELD_DRAG_TYPE,
@@ -131,6 +133,7 @@ const M = defineMessages("app.dataPanel", {
   noGroup: "No grouping",
   columns: "Columns",
   derived: "derived",
+  tables: "Tables",
   bound: "{count, plural, one {read by # binding} other {read by # bindings}}",
   sortHint: "Sort; shift-click to sort within",
   failed: "The table could not be read: {reason}",
@@ -189,18 +192,13 @@ const OPS: { op: FilterOp; key: keyof typeof M }[] = [
   { op: "notBlank", key: "opNotBlank" },
 ];
 
-const small: CSSProperties = { font: `11px ${font.sans}`, color: color.fg };
-const muted: CSSProperties = {
-  font: `11px ${font.sans}`,
-  color: color.mutedFg,
+const small: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.fg,
 };
-const control: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 4px",
+const muted: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.mutedFg,
 };
 const button: CSSProperties = {
   ...small,
@@ -322,36 +320,39 @@ function Start({
       data-data-start=""
       style={{ padding: space[3], display: "grid", gap: space[2] }}
     >
-      <div style={{ font: `600 13px ${font.sans}`, color: color.fg }}>
+      <div
+        style={{ font: `600 var(--dock-text) ${font.sans}`, color: color.fg }}
+      >
         {t(M.startTitle)}
       </div>
       {!hasService ? (
-        <p style={muted}>{t(M.noService)}</p>
+        <p className="pg-panel-note">{t(M.noService)}</p>
       ) : (
         <ol
           style={{
             ...small,
             margin: 0,
-            paddingLeft: 18,
+            paddingInlineStart: 20,
+            listStyle: "decimal",
             display: "grid",
-            gap: space[2],
+            gap: space[3],
           }}
         >
           <li>
-            {t(M.step1)}{" "}
+            <p style={{ margin: "0 0 6px" }}>{t(M.step1)}</p>
             <button
               type="button"
-              style={button}
+              className="pg-outline-button"
               onClick={() => open("media.paged.data.command.importData")}
             >
               {t(M.openSources)}
             </button>
           </li>
           <li>
-            {t(M.step2)}{" "}
+            <p style={{ margin: "0 0 6px" }}>{t(M.step2)}</p>
             <button
               type="button"
-              style={button}
+              className="pg-outline-button"
               onClick={() => open("media.paged.data.command.editQuery")}
             >
               {t(M.openQuery)}
@@ -365,7 +366,7 @@ function Start({
           <button
             type="button"
             data-data-sample=""
-            style={button}
+            className="pg-outline-button"
             disabled={loading}
             onClick={() => {
               setLoading(true);
@@ -690,7 +691,7 @@ function Grid({
           alignItems: "center",
         }}
       >
-        <span style={muted} data-data-count="">
+        <span className="pg-panel-note" data-data-count="">
           {t(M.rows, { count })}
         </span>
         <ViewOf table={table} onOpen={onOpen} />
@@ -728,13 +729,11 @@ function Grid({
             {t(M.asTable)}
           </span>
         )}
-        <label
-          style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
-        >
-          {t(M.groupBy)}
+        <label className="pg-field">
+          <span className="pg-field-name">{t(M.groupBy)}</span>
           <FieldSelect
             data-data-group=""
-            style={control}
+            className="pg-select"
             value={group}
             onChange={(e) => setGroup(e.target.value)}
           >
@@ -748,7 +747,7 @@ function Grid({
         </label>
         <button
           type="button"
-          style={button}
+          className="pg-outline-button"
           data-data-add-filter=""
           onClick={() =>
             setFilters([
@@ -778,7 +777,7 @@ function Grid({
           typeof service.placeRecord === "function" && (
             <button
               type="button"
-              style={button}
+              className="pg-outline-button"
               data-data-place-selection=""
               disabled={!canPlace}
               title={t(M.placeInSelectionHint)}
@@ -792,7 +791,7 @@ function Grid({
             {t(M.picked, { count: pickedKeys.size })}{" "}
             <button
               type="button"
-              style={button}
+              className="pg-outline-button"
               data-data-picked-clear=""
               onClick={() => setPicked({ table: table.name, keys: new Map() })}
             >
@@ -869,13 +868,11 @@ function Grid({
             padding: `0 ${space[2]} ${space[1]}`,
           }}
         >
-          <span
-            style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
-          >
+          <span className="pg-row">
             {t(M.matchBefore)}
             <FieldSelect
               data-data-match=""
-              style={control}
+              className="pg-select"
               value={match}
               onChange={(e) => setMatch(e.target.value as "all" | "any")}
             >
@@ -896,7 +893,7 @@ function Grid({
                 style={{ display: "flex", gap: 4 }}
               >
                 <FieldSelect
-                  style={control}
+                  className="pg-select"
                   value={f.field}
                   onChange={(e) => set({ field: e.target.value })}
                 >
@@ -907,7 +904,7 @@ function Grid({
                   ))}
                 </FieldSelect>
                 <FieldSelect
-                  style={control}
+                  className="pg-select"
                   value={f.op}
                   onChange={(e) => set({ op: e.target.value as FilterOp })}
                 >
@@ -919,14 +916,15 @@ function Grid({
                 </FieldSelect>
                 {f.op !== "blank" && f.op !== "notBlank" && (
                   <input
-                    style={{ ...control, width: 90 }}
+                    className="pg-input"
+                    style={{ width: 90 }}
                     value={f.value}
                     onChange={(e) => set({ value: e.target.value })}
                   />
                 )}
                 <button
                   type="button"
-                  style={button}
+                  className="pg-outline-button"
                   aria-label={t(M.remove)}
                   onClick={() => setFilters(filters.filter((_, j) => j !== i))}
                 >
@@ -1117,9 +1115,7 @@ function Grid({
                   <AssetColumnMarker column={assets.get(f.name)!} />
                 )}
                 {s >= 0 && (
-                  <span
-                    style={muted}
-                  >{` ${keys[s]!.desc ? "▼" : "▲"}${keys.length > 1 ? s + 1 : ""}`}</span>
+                  <span className="pg-panel-note">{` ${keys[s]!.desc ? "▼" : "▲"}${keys.length > 1 ? s + 1 : ""}`}</span>
                 )}
               </button>
             );
@@ -1158,7 +1154,7 @@ function Grid({
                   }}
                 >
                   {r.open ? "▾" : "▸"} {r.value || "—"}{" "}
-                  <span style={muted}>({r.count})</span>
+                  <span className="pg-panel-note">({r.count})</span>
                 </button>
               );
             const record = records ? recordAt(r.index) : null;
@@ -1290,7 +1286,7 @@ function StatusBar({
         <button
           type="button"
           data-data-update=""
-          style={button}
+          className="pg-outline-button"
           title={t(M.updateTitle)}
           disabled={updating}
           onClick={onUpdate}
@@ -1360,40 +1356,19 @@ export function DataPanel() {
         minHeight: 0,
       }}
     >
-      <div
-        role="tablist"
-        style={{
-          display: "flex",
-          gap: 2,
-          padding: `${space[1]} ${space[2]} 0`,
-          overflowX: "auto",
-        }}
-      >
+      <TabList label={t(M.tables)} className="mx-3 mb-2">
         {shown.map((x) => (
-          <button
+          <Tab
+            selected={x.name === table.name}
             key={x.name}
-            type="button"
-            role="tab"
             data-data-tab={x.name}
-            aria-selected={x.name === table.name}
             onClick={() => setActive(x.name)}
-            style={{
-              ...small,
-              height: 24,
-              padding: "0 10px",
-              border: `1px solid ${color.border}`,
-              borderBottom: "none",
-              borderRadius: `${radius.sm} ${radius.sm} 0 0`,
-              background: x.name === table.name ? color.bg : color.muted,
-              fontWeight: x.name === table.name ? 600 : 400,
-              cursor: "pointer",
-            }}
           >
             {x.name}
             {!x.writable && (
               <span style={{ ...muted, marginLeft: 4 }}>{t(M.derived)}</span>
             )}
-          </button>
+          </Tab>
         ))}
         {offersPipeline(service) && (
           <PipelineToggle
@@ -1401,7 +1376,7 @@ export function DataPanel() {
             onToggle={() => setPipeline(!pipeline)}
           />
         )}
-      </div>
+      </TabList>
       {pipeline && service && offersPipeline(service) && (
         <DataPipeline service={service} onSelect={setActive} />
       )}

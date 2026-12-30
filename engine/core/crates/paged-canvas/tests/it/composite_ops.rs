@@ -585,6 +585,7 @@ fn a_composite_in_a_batch_sees_what_came_before_it() {
         &mut m,
         Mutation::Batch {
             ops: vec![wide, grid],
+            label: None,
         },
     );
     assert_eq!(

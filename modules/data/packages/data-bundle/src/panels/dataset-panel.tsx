@@ -52,24 +52,14 @@ import {
   FieldTextarea,
   font,
   Refusal,
-  space,
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { DATASET as M } from "../messages";
 import type { WorkflowStepId } from "../workflow";
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-
 const note: CSSProperties = {
   color: color.mutedFg,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
 };
 
@@ -80,13 +70,6 @@ const mono: CSSProperties = {
 
 /** How many rows "Preview rows" shows. */
 const PREVIEW_ROWS = 20;
-
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  flexWrap: "wrap",
-  alignItems: "center",
-};
 
 type ModeKind = "perRecord" | "perGroup" | "oneCatalog";
 
@@ -371,10 +354,10 @@ export function makeDatasetPanel(
     if (!shows("records", "preview", "publish")) return null;
 
     return (
-      <div style={wrap}>
+      <div className="pg-fields">
         {/* §9.1 localization — the session formatting locale. */}
         {shows("records") && (
-          <label style={row}>
+          <label className="pg-row">
             {t(M.locale)}{" "}
             <FieldSelect
               value={locale}
@@ -402,7 +385,7 @@ export function makeDatasetPanel(
 
         {queries.length === 0 && !shows("records") ? null : queries.length ===
           0 ? (
-          <div style={row} data-data-dataset-empty>
+          <div className="pg-row" data-data-dataset-empty>
             <p style={{ ...note, margin: 0, flexBasis: "100%" }}>
               {snapshot.sources.length === 0
                 ? t(M.noQueriesNoSources)
@@ -429,7 +412,7 @@ export function makeDatasetPanel(
         ) : (
           <>
             {shows("records", "preview", "publish") && (
-              <label style={row}>
+              <label className="pg-row">
                 {t(M.query)}{" "}
                 <FieldSelect
                   value={selected}
@@ -453,7 +436,7 @@ export function makeDatasetPanel(
               <>
                 {/* Catalog = the §7 governed catalog; provider = the §7.1
                 data-provider publish. */}
-                <div style={row}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-data-dataset-preview
@@ -468,7 +451,7 @@ export function makeDatasetPanel(
                 </div>
 
                 {catalog && (
-                  <div style={note}>
+                  <div className="pg-panel-note">
                     {t(M.catalogColumns, {
                       count: catalog.columns.length,
                       documented,
@@ -488,7 +471,10 @@ export function makeDatasetPanel(
                   <div data-data-dataset-rows={rows.rows.length}>
                     <div style={{ overflowX: "auto", maxWidth: "100%" }}>
                       <table
-                        style={{ borderCollapse: "collapse", fontSize: 11 }}
+                        style={{
+                          borderCollapse: "collapse",
+                          fontSize: "var(--dock-text-2, 13px)",
+                        }}
                       >
                         <thead>
                           <tr>
@@ -527,7 +513,7 @@ export function makeDatasetPanel(
                         </tbody>
                       </table>
                     </div>
-                    <span style={note}>
+                    <span className="pg-panel-note">
                       {rows.rows.length === 0
                         ? t(M.noRows)
                         : rows.total !== null
@@ -546,7 +532,7 @@ export function makeDatasetPanel(
               <>
                 {/* The §10 batch plan (per-record / per-group / one-catalog
                 generation units). */}
-                <div style={row}>
+                <div className="pg-row">
                   {t(M.splitOutput)}
                   <button
                     type="button"
@@ -589,7 +575,7 @@ export function makeDatasetPanel(
                       units: plan.units.length,
                       records: plan.totalRecords,
                     })}
-                    <span style={note}>
+                    <span className="pg-panel-note">
                       {" "}
                       —{" "}
                       {plan.units
@@ -629,7 +615,7 @@ export function makeDatasetPanel(
                         return (
                           <li key={i}>
                             {r.label}
-                            <span style={note}>
+                            <span className="pg-panel-note">
                               {t(M.runDetail, {
                                 frames: flow.frames?.length ?? "?",
                                 records: flow.total ?? "?",
@@ -639,7 +625,7 @@ export function makeDatasetPanel(
                         );
                       })}
                       {runs.length > 6 && (
-                        <li style={note}>
+                        <li className="pg-panel-note">
                           {t(M.more, { count: runs.length - 6 })}
                         </li>
                       )}
@@ -647,7 +633,7 @@ export function makeDatasetPanel(
                     {/* Real pagination over the placed flow's live chain; output
                     documents materialize through the automation lane, not in
                     this editor. */}
-                    <span style={note}>{t(M.outputNote)}</span>
+                    <span className="pg-panel-note">{t(M.outputNote)}</span>
                   </div>
                 )}
               </>
@@ -659,7 +645,7 @@ export function makeDatasetPanel(
                 paged.data's own bindings). A variable IS a binding: the binding
                 id is the name and the binding kind is the trait. */}
                 <div data-data-variables>
-                  <div style={row}>
+                  <div className="pg-row">
                     {t(M.variables)}
                     <button type="button" onClick={() => void refreshPalette()}>
                       {t(M.refreshPalette)}
@@ -672,15 +658,15 @@ export function makeDatasetPanel(
                     </button>
                   </div>
                   {variables.length === 0 ? (
-                    <p style={note}>{t(M.noVariables)}</p>
+                    <p className="pg-panel-note">{t(M.noVariables)}</p>
                   ) : (
                     <ul style={{ margin: "4px 0", paddingLeft: 16 }}>
                       {variables.map((v) => (
                         <li key={v.name} style={v.bound ? undefined : note}>
                           <span style={mono}>{v.name}</span>{" "}
-                          <span style={note}>· {v.trait}</span>
+                          <span className="pg-panel-note">· {v.trait}</span>
                           {!v.bound && (
-                            <span style={note}>
+                            <span className="pg-panel-note">
                               {" "}
                               ·{" "}
                               {/* Technical detail (kept for developers): graph
@@ -696,7 +682,7 @@ export function makeDatasetPanel(
                     </ul>
                   )}
 
-                  <div style={row}>
+                  <div className="pg-row">
                     <input
                       value={setName}
                       onChange={(e) => setSetName(e.target.value)}
@@ -712,7 +698,7 @@ export function makeDatasetPanel(
                   </div>
 
                   {dataSets.length > 0 && (
-                    <div style={row}>
+                    <div className="pg-row">
                       {t(M.dataSet)}{" "}
                       <FieldSelect
                         value={activeSet}
@@ -725,7 +711,7 @@ export function makeDatasetPanel(
                           </option>
                         ))}
                       </FieldSelect>
-                      <span style={note}>
+                      <span className="pg-panel-note">
                         {t(M.setsNote, { count: dataSets.length })}
                       </span>
                     </div>
@@ -735,16 +721,13 @@ export function makeDatasetPanel(
                       {/* Technical detail (kept for developers): the missing door
                       is shell.saveFile — K-10, built upstream in plugin-sdk
                       main but not in any published contract yet. */}
-                      <span style={note}>{t(M.cannotSave)}</span>
+                      <span className="pg-panel-note">{t(M.cannotSave)}</span>
                       <FieldTextarea
                         readOnly
                         value={exportedXml}
                         rows={8}
-                        style={{
-                          width: "100%",
-                          fontFamily: font.mono,
-                          fontSize: 11,
-                        }}
+                        className="pg-input font-mono"
+                        style={{ width: "100%" }}
                         data-data-variable-library
                       />
                     </div>
@@ -766,7 +749,7 @@ export function makeDatasetPanel(
             )}
 
             {shows("records") && providerNote && (
-              <div style={note}>{providerNote}</div>
+              <div className="pg-panel-note">{providerNote}</div>
             )}
             {snapshot.message && (
               <div
@@ -809,7 +792,9 @@ export function makeDatasetPanel(
             registration rides host.dataProviders (D-09) when the host injects
             it; native server/CI batch awaits the napi-rs binding. The engine
             sides are done. */}
-        {shows("publish") && <p style={note}>{t(M.serverBatch)}</p>}
+        {shows("publish") && (
+          <p className="pg-panel-note">{t(M.serverBatch)}</p>
+        )}
       </div>
     );
   }

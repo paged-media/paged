@@ -312,7 +312,10 @@ impl CanvasModel {
         let layers = made.len() as u32;
         paint_ops.extend(ops);
         PsdPlacePlan {
-            mutation: Some(Mutation::Batch { ops: paint_ops }),
+            mutation: Some(Mutation::Batch {
+                ops: paint_ops,
+                label: None,
+            }),
             layers,
             losses,
             width: placed.width_pt,

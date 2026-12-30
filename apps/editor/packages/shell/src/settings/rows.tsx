@@ -77,7 +77,7 @@ export const rowStyle: CSSProperties = {
 
 const ownerStyle: CSSProperties = {
   display: "block",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
   marginTop: 2,
 };
@@ -236,7 +236,13 @@ export function PageNote({ children }: { children: ReactNode }) {
 /** A heading inside a page. */
 export function PageSection({ title }: { title: string }) {
   return (
-    <h3 style={{ margin: "16px 0 4px", fontSize: 12, fontWeight: 600 }}>
+    <h3
+      style={{
+        margin: "16px 0 4px",
+        fontSize: "var(--dock-text)",
+        fontWeight: 600,
+      }}
+    >
       {title}
     </h3>
   );
@@ -248,7 +254,7 @@ export const buttonStyle: CSSProperties = {
   border: "1px solid var(--pg-border)",
   background: "transparent",
   color: "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

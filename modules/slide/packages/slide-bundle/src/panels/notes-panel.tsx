@@ -138,10 +138,7 @@ export function makeNotesPanel(
 
     if (!slide) {
       return (
-        <div
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
-          data-notes-panel="empty"
-        >
+        <div className="pg-panel-body pg-panel-note" data-notes-panel="empty">
           {t(NOTES.empty)}
         </div>
       );
@@ -155,13 +152,8 @@ export function makeNotesPanel(
           : "";
     return (
       <div
-        style={{
-          padding: 10,
-          display: "flex",
-          flexDirection: "column",
-          gap: 6,
-          height: "100%",
-        }}
+        className="pg-panel-body"
+        style={{ height: "100%", gridTemplateRows: "auto minmax(120px, 1fr)" }}
         data-notes-panel="ready"
       >
         <style href="paged-slide-notes-transitions" precedence="default">
@@ -172,7 +164,7 @@ export function makeNotesPanel(
             display: "flex",
             alignItems: "center",
             gap: 4,
-            fontSize: 11,
+            fontSize: "var(--dock-text-2, 13px)",
           }}
         >
           <span style={{ flex: 1, opacity: 0.7 }}>
@@ -212,13 +204,8 @@ export function makeNotesPanel(
             placeholder={t(NOTES.placeholder)}
             onChange={(e) => drafts.edit(slide.pageId, e.target.value)}
             onBlur={commit}
-            style={{
-              flex: 1,
-              minHeight: 80,
-              resize: "vertical",
-              font: "inherit",
-              fontSize: 13,
-            }}
+            className="pg-input"
+            style={{ height: "100%", resize: "vertical" }}
           />
         </React.ViewTransition>
         {mine?.state === "failed" ? (
@@ -228,7 +215,7 @@ export function makeNotesPanel(
             style={{
               display: "grid",
               gap: 4,
-              fontSize: 11,
+              fontSize: "var(--dock-text-2, 13px)",
               color: "var(--pg-warning-fg, var(--status-warning, inherit))",
             }}
           >
@@ -261,7 +248,7 @@ export function makeNotesPanel(
               display: "flex",
               gap: 6,
               alignItems: "center",
-              fontSize: 11,
+              fontSize: "var(--dock-text-2, 13px)",
             }}
           >
             <span style={{ flex: 1 }}>
@@ -278,7 +265,12 @@ export function makeNotesPanel(
         <div
           role="status"
           data-notes-status
-          style={{ display: "flex", gap: 6, fontSize: 11, opacity: 0.7 }}
+          style={{
+            display: "flex",
+            gap: 6,
+            fontSize: "var(--dock-text-2, 13px)",
+            opacity: 0.7,
+          }}
         >
           <span style={{ flex: 1 }}>{t(NOTES.offAudience)}</span>
           <span data-notes-saved>{status}</span>

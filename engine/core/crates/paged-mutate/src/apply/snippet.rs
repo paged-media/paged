@@ -204,21 +204,33 @@ pub fn snippet_roots(op: &Operation) -> Vec<NodeId> {
     let Ok(snippet) = parse_snippet(snippet) else {
         return Vec::new();
     };
+    let copies = snippet_copies(&snippet, ids);
+    copies.into_iter().map(|(_, copy)| copy).collect()
+}
+
+/// Each root of `snippet` with the clone a paste with `ids` makes of it, in
+/// z order. Empty when `ids` does not reach every root.
+pub fn snippet_copies(snippet: &ItemSnippet, ids: &[String]) -> Vec<(NodeId, NodeId)> {
     let mut roots = Vec::new();
     let mut next = 0usize;
     for r in &snippet.spread.frames_in_order {
         let Some(id) = ids.get(next) else {
             return Vec::new();
         };
-        roots.push(match r {
-            FrameRef::TextFrame(_) => NodeId::TextFrame(id.clone()),
-            FrameRef::Rectangle(_) => NodeId::Rectangle(id.clone()),
-            FrameRef::Oval(_) => NodeId::Oval(id.clone()),
-            FrameRef::GraphicLine(_) => NodeId::GraphicLine(id.clone()),
-            FrameRef::Polygon(_) => NodeId::Polygon(id.clone()),
-            FrameRef::Group(_) => NodeId::Group(id.clone()),
-            FrameRef::Instance(_) => NodeId::Instance(id.clone()),
-        });
+        let node = |id: &str| {
+            let id = id.to_string();
+            match r {
+                FrameRef::TextFrame(_) => NodeId::TextFrame(id),
+                FrameRef::Rectangle(_) => NodeId::Rectangle(id),
+                FrameRef::Oval(_) => NodeId::Oval(id),
+                FrameRef::GraphicLine(_) => NodeId::GraphicLine(id),
+                FrameRef::Polygon(_) => NodeId::Polygon(id),
+                FrameRef::Group(_) => NodeId::Group(id),
+                FrameRef::Instance(_) => NodeId::Instance(id),
+            }
+        };
+        let source = ref_self_id(&snippet.spread, *r).unwrap_or_default();
+        roots.push((node(source), node(id)));
         let mut d = DuplicateDemand::default();
         count_subtree(&snippet.spread, &snippet.stories, *r, &mut d);
         next += d.items;

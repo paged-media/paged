@@ -25,13 +25,11 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ElementId, Mutation } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import { covers } from "@paged-media/test-kit";
 
 import { recordDocumentImport } from "../../src/panels/review/compatibility-report-store";
-import {
-  importRecordOfMeta,
-  linkFileName,
-} from "../../src/panels/review/import-record";
+import { importRecordOfMeta } from "../../src/panels/review/import-record";
 import { ImportReportPanel } from "../../src/panels/review/import-report-panel";
 import { apply, type SceneBuilder } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
@@ -250,7 +248,7 @@ describe("Compatibility report: the document's import", () => {
   });
 
   test("a link's file name is its last segment, decoded", () => {
-    expect(linkFileName(COVER)).toBe("cover photo.tif");
-    expect(linkFileName("C:\\press\\fold.tif")).toBe("fold.tif");
+    expect(fileNameOf(COVER)).toBe("cover photo.tif");
+    expect(fileNameOf("C:\\press\\fold.tif")).toBe("fold.tif");
   });
 });

@@ -50,7 +50,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { pageSize } from "@paged-media/helpers";
-import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
+import {
+  FieldSelect,
+  FieldTextarea,
+  Segment,
+  Segments,
+} from "@paged-media/panel-kit";
 import { createStrings, useStrings } from "@paged-media/strings";
 
 import {
@@ -139,32 +144,6 @@ const SIZES: Array<{
     pt: [pageSize("a4")[0], pageSize("a4")[0]],
   },
 ];
-
-const field: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: "var(--pg-bg)",
-  color: "var(--pg-fg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: "var(--radius-lg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12.5,
-  lineHeight: 1.45,
-  padding: "8px 10px",
-  resize: "vertical",
-  outline: "none",
-};
-
-const select: React.CSSProperties = {
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  minHeight: 26,
-  padding: "0 6px",
-};
 
 /** The words the request to the model is written in, whatever the
  *  editor's locale. */
@@ -339,7 +318,7 @@ export function AIAssistant() {
     startAssistantRun({
       client,
       mode: "document",
-      prompt: `${text}\n\nPage size: ${size.label} (${size.pt[0]} × ${size.pt[1]} pt). The document is open with one blank page of that size.`,
+      prompt: `${text}\n\nPage size: ${size.label} (${size.pt.map((n) => +n.toFixed(2)).join(" × ")} pt). The document is open with one blank page of that size.`,
       prepare: async () => {
         if (!(await confirmDiscard(editor, strings.t(M.creatingDocument))))
           return false;
@@ -370,30 +349,27 @@ export function AIAssistant() {
         fontFamily: "var(--font-sans)",
       }}
     >
-      <PanelHeader
-        title={strings.t(M.title)}
-        action={<PoweredByClaude size={10} />}
-      />
+      <PanelHeader title={strings.t(M.title)} action={<PoweredByClaude />} />
 
-      <div style={{ display: "flex", gap: 6, padding: "0 14px 12px" }}>
-        <Btn
-          sm
-          tone={view === "ask" ? "soft" : undefined}
-          disabled={!hasDocument || running}
-          onClick={() => setAssistantView("ask")}
-          testId="ai-view-ask"
-        >
-          {strings.t(M.ask)}
-        </Btn>
-        <Btn
-          sm
-          tone={view === "brief" ? "soft" : undefined}
-          disabled={running}
-          onClick={() => setAssistantView("brief")}
-          testId="ai-view-brief"
-        >
-          {strings.t(M.newDocument)}
-        </Btn>
+      <div style={{ padding: "0 12px 12px" }}>
+        <Segments look="views" label={strings.t(M.title)}>
+          <Segment
+            pressed={view === "ask"}
+            disabled={!hasDocument || running}
+            onClick={() => setAssistantView("ask")}
+            data-cockpit-action="ai-view-ask"
+          >
+            {strings.t(M.ask)}
+          </Segment>
+          <Segment
+            pressed={view === "brief"}
+            disabled={running}
+            onClick={() => setAssistantView("brief")}
+            data-cockpit-action="ai-view-brief"
+          >
+            {strings.t(M.newDocument)}
+          </Segment>
+        </Segments>
       </div>
 
       {proposal.phase === "consent" && (
@@ -426,7 +402,7 @@ export function AIAssistant() {
           role="status"
           data-ai-review-withdrawn
           className="pg-ui-xs"
-          style={{ padding: "0 14px 12px", color: "var(--pg-muted-fg)" }}
+          style={{ padding: "0 12px 12px", color: "var(--pg-muted-fg)" }}
         >
           {strings.t(M.reviewWithdrawn)}
         </div>
@@ -445,7 +421,7 @@ export function AIAssistant() {
               role="status"
               data-ai-checks-only
               className="pg-ui-xs"
-              style={{ padding: "0 14px 12px", color: "var(--pg-muted-fg)" }}
+              style={{ padding: "0 12px 12px", color: "var(--pg-muted-fg)" }}
             >
               {strings.t(PROPOSAL.checksOnly)}
             </div>
@@ -498,7 +474,7 @@ export function AIAssistant() {
               data-ai-status
               style={{ display: "flex", justifyContent: "flex-end" }}
             >
-              <Btn sm onClick={() => stopAssistantRun()} testId="ai-stop">
+              <Btn onClick={() => stopAssistantRun()} testId="ai-stop">
                 {strings.t(M.stop)}
               </Btn>
             </div>
@@ -509,7 +485,7 @@ export function AIAssistant() {
                 data-ai-summary
                 data-brief-summary
                 style={{
-                  fontSize: 12.5,
+                  fontSize: "var(--dock-text)",
                   lineHeight: 1.5,
                   whiteSpace: "pre-wrap",
                   marginBottom: 10,
@@ -521,19 +497,13 @@ export function AIAssistant() {
               <div style={{ display: "flex", gap: 6 }}>
                 {run.changed && (
                   <Btn
-                    sm
                     onClick={() => void undoAssistantRun(client)}
                     testId="ai-undo"
                   >
                     {strings.t(M.undo)}
                   </Btn>
                 )}
-                <Btn
-                  sm
-                  tone="soft"
-                  onClick={() => dismissAssistantRun()}
-                  testId="ai-dismiss"
-                >
+                <Btn onClick={() => dismissAssistantRun()} testId="ai-dismiss">
                   {strings.t(M.done)}
                 </Btn>
               </div>
@@ -546,19 +516,14 @@ export function AIAssistant() {
                 data-brief-error
                 role="alert"
                 style={{
-                  fontSize: 12.5,
+                  fontSize: "var(--dock-text)",
                   color: "var(--status-error)",
                   marginBottom: 10,
                 }}
               >
                 {run.message}
               </div>
-              <Btn
-                sm
-                tone="soft"
-                onClick={() => dismissAssistantRun()}
-                testId="ai-dismiss"
-              >
+              <Btn onClick={() => dismissAssistantRun()} testId="ai-dismiss">
                 {strings.t(M.done)}
               </Btn>
             </div>
@@ -589,7 +554,7 @@ function StepLine({ step }: { step: AssistantStep }) {
         display: "flex",
         alignItems: "flex-start",
         gap: 8,
-        fontSize: 12,
+        fontSize: "var(--dock-text)",
         lineHeight: 1.4,
       }}
     >
@@ -636,7 +601,7 @@ function AskView({
       ) : null}
       <LocalChecks />
 
-      <div className="pg-label" style={{ margin: "0 0 8px" }}>
+      <div className="pg-panel-heading" style={{ margin: "0 0 8px" }}>
         {strings.t(M.suggestions)}
       </div>
       <div
@@ -661,7 +626,7 @@ function AskView({
               height: 30,
               padding: "0 10px",
               borderRadius: "var(--radius-md)",
-              fontSize: 12,
+              fontSize: "var(--dock-text)",
               textAlign: "left",
               background: "transparent",
               border: "none",
@@ -701,11 +666,11 @@ function AskView({
           placeholder={strings.t(M.askPlaceholder)}
           aria-label={strings.t(M.askLabel)}
           data-ai-input
-          style={field}
+          className="pg-input"
+          style={{ width: "100%", resize: "vertical" }}
         />
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <Btn
-            sm
             primary
             disabled={blocked || !draft.trim()}
             onClick={() => ask(draft)}
@@ -758,10 +723,16 @@ function BriefView({
         placeholder={strings.t(M.briefPlaceholder)}
         aria-label={strings.t(M.briefLabel)}
         data-brief-input
-        style={field}
+        className="pg-input"
+        style={{ width: "100%", resize: "vertical" }}
       />
       <label
-        style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: "var(--dock-text)",
+        }}
       >
         <span style={{ color: "var(--pg-muted-fg)" }}>
           {strings.t(M.pageSize)}
@@ -771,7 +742,7 @@ function BriefView({
           onChange={(e) => briefSize.set(e.target.value)}
           disabled={running}
           data-brief-size
-          style={select}
+          className="pg-select"
         >
           {SIZES.map((s) => (
             <option key={s.id} value={s.id}>
@@ -782,7 +753,6 @@ function BriefView({
       </label>
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <Btn
-          sm
           primary
           disabled={running || !draft.trim() || !canBuild}
           onClick={() => onBuild(draft, sizeId)}

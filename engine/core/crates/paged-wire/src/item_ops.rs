@@ -85,11 +85,13 @@ pub struct AlignItems {
     pub to: AlignTo,
     /// `keyObject`: the item that stays; the first when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub key: Option<ElementId>,
     /// A fixed step between the distributed edges, or gap between the items,
     /// in points, in place of the even one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub spacing: Option<f32>,
 }
@@ -126,34 +128,42 @@ pub enum Reflection {
 pub struct ItemChange {
     /// `[a, b, c, d, tx, ty]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub matrix: Option<[f32; 6]>,
     /// `[horizontal, vertical]`, 1 for unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub scale: Option<[f32; 2]>,
     /// `[width, height]` the box becomes, in points; `null` keeps a side.
     /// In place of `scale`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub size: Option<[Option<f32>; 2]>,
     /// Degrees; a positive angle leans the top to the right.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub shear: Option<f32>,
     /// Degrees, counter-clockwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub rotate: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub reflect: Option<Reflection>,
     /// `[dx, dy]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub translate: Option<[f32; 2]>,
     /// `[x, y]`: where the reference point goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub move_to: Option<[f32; 2]>,
 }
@@ -234,6 +244,7 @@ pub struct TransformItems {
     pub change: ItemChange,
     /// The reference point; the top left of the box when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub about: Option<ReferencePoint>,
     /// Each item about its own point; otherwise all of them as one, about a
@@ -245,6 +256,7 @@ pub struct TransformItems {
     /// `translate`, drawn between nothing and the whole from this seed. One
     /// seed gives one result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub random: Option<u32>,
 }
@@ -259,13 +271,16 @@ pub struct TransformItems {
 pub struct ResizeItems {
     pub items: Vec<ElementId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub width: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub height: Option<f32>,
     /// The centre when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub anchor: Option<BoxAnchor>,
 }

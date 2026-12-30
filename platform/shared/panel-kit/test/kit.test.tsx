@@ -21,7 +21,7 @@
 // tokens' one-fallback rule.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { afterEach, describe, expect, it, test, vi } from "bun:test";
 
 import {
   chrome,
@@ -32,6 +32,9 @@ import {
   space,
   humanize,
   LoadFailed,
+  fileNameOf,
+  isInternalText,
+  refusalReason,
   refusalText,
   status,
   useDebouncedValue,
@@ -42,7 +45,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("fileNameOf", () => {
+  test("is the last segment of the address, decoded, without its scheme", () => {
+    for (const [uri, name] of [
+      ["file:cover.tif", "cover.tif"],
+      ["file:///a/b/paper%20fold.tif", "paper fold.tif"],
+      ["C:\\press\\fold.tif", "fold.tif"],
+      ["https://example.com/a/b.png?w=2#x", "b.png"],
+      ["100%.png", "100%.png"],
+      ["file:///", "file:///"],
+    ] as const)
+      expect(fileNameOf(uri)).toBe(name);
+  });
+});
+
 describe("refusalText", () => {
+  test("the engine's own language never reaches a sentence", () => {
+    for (const said of [
+      "Offset 20 in story Story/u0 is past its end",
+      'node not found: TextFrame("u3")',
+      "entry u1f3 not found",
+    ]) {
+      expect(isInternalText(said)).toBe(true);
+      expect(refusalReason(said)).toBeUndefined();
+      expect(refusalText(said)).toBe("The change did not apply.");
+    }
+    // What the engine cannot do has a sentence of its own.
+    const path = "PropertyPath::FrameFill";
+    expect(isInternalText(path)).toBe(true);
+    expect(refusalText(path)).toBe(
+      "This cannot be done with these objects yet.",
+    );
+    for (const said of [
+      "The file is a PDF/X-4",
+      "Prefix/suffix in both",
+      "The page (3) is locked",
+      "The union is empty",
+    ])
+      expect(refusalReason(said)).toBe(`${said}.`);
+  });
+
   it("drops a command id in front and the trailing no-op", () => {
     expect(
       refusalText(

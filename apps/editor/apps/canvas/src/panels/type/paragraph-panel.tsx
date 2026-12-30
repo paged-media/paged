@@ -57,14 +57,13 @@ import {
   CompositionRenderer,
   ObjectFieldFrame,
   PanelMenu,
-  TogglePill,
   lazyPart,
   useBarPinsAvailable,
   useObjectField,
   usePanelMenuHosted,
   type FeatureId,
 } from "@paged-media/shell";
-import { FieldGrid, SectionValue } from "@paged-media/panel-kit";
+import { FieldGrid, SectionValue, SwitchRow } from "@paged-media/panel-kit";
 import { NumberInput } from "@paged-media/ui";
 import type { ParagraphRuleSpec } from "@paged-media/client";
 
@@ -178,20 +177,17 @@ function RuleRow({
           brief={field.state.state === "mixed" ? undefined : ""}
           resting={field.state.state === "value" && !on}
         />
-        <div className="pg-check-row">
-          <span>{name}</span>
-          <TogglePill
-            checked={on}
-            mixed={field.state.state === "mixed"}
-            disabled={disabled}
-            testId={testId}
-            label={name}
-            onToggle={(next) => {
-              // On → write the spec; off → clear the whole rule (null).
-              write(next ? withDefaults(spec) : null);
-            }}
-          />
-        </div>
+        <SwitchRow
+          checked={on}
+          mixed={field.state.state === "mixed"}
+          disabled={disabled}
+          data-toggle-switch={testId}
+          label={name}
+          onChange={(next) => {
+            // On → write the spec; off → clear the whole rule (null).
+            write(next ? withDefaults(spec) : null);
+          }}
+        />
         {on && (
           <FieldGrid columns={2} gap={14} data-rule-fields={testId}>
             <div>
@@ -281,7 +277,7 @@ export function ParagraphSection({ actions = true }: { actions?: boolean }) {
     <div data-paragraph-section="">
       <ParagraphStyleRow />
       <div className="pg-paragraph-align pg-tall-only">
-        <CompositionRenderer composition={alignComposition()} />
+        <CompositionRenderer composition={alignComposition(strings)} />
       </div>
       <div data-section="Paragraph">
         {sections.map((composition) => (

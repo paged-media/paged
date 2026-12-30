@@ -335,6 +335,51 @@ export const UI_GLYPHS: Record<string, ReactNode> = {
       />
     </>
   ),
+  // text in its frame, vertically: the frame's edge and the lines at it
+  "ui-valign-top": (
+    <>
+      <path d="M4 4 H20" {...LINE} strokeWidth={1.5} />
+      <path d="M7 8 H17 M7 12 H17" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  "ui-valign-center": (
+    <>
+      <path d="M4 12 H20" {...LINE} strokeWidth={1.5} />
+      <path d="M7 7 H17 M7 17 H17" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  "ui-valign-bottom": (
+    <>
+      <path d="M4 20 H20" {...LINE} strokeWidth={1.5} />
+      <path d="M7 12 H17 M7 16 H17" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  "ui-valign-justify": (
+    <>
+      <path d="M4 4 H20 M4 20 H20" {...LINE} strokeWidth={1.5} />
+      <path d="M7 9.5 H17 M7 14.5 H17" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  "ui-superscript": (
+    <>
+      <path d="M5 19 L13 8 M5 8 L13 19" {...LINE} strokeWidth={1.5} />
+      <path
+        d="M16 6 Q18 3 20 5 Q20.5 7 16 10 L20.5 10"
+        {...LINE}
+        strokeWidth={1.5}
+      />
+    </>
+  ),
+  "ui-subscript": (
+    <>
+      <path d="M5 16 L13 5 M5 5 L13 16" {...LINE} strokeWidth={1.5} />
+      <path
+        d="M16 16 Q18 13 20 15 Q20.5 17 16 20 L20.5 20"
+        {...LINE}
+        strokeWidth={1.5}
+      />
+    </>
+  ),
   // type metrics chips
   "ui-size": (
     <>

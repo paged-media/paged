@@ -97,6 +97,7 @@ export function PropertyDraftRow(props: {
         value={expr}
         placeholder={t(M.exprPlaceholder)}
         onChange={(e) => setExpr(e.target.value)}
+        className="pg-input"
         style={{ flex: "1 1 140px", minWidth: 0 }}
       />
       <button

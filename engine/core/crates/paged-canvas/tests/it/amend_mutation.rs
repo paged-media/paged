@@ -116,6 +116,7 @@ fn the_amended_step_stays_amendable_under_its_new_seq() {
         .apply_mutation_amending(
             &Mutation::Batch {
                 ops: vec![frame_at(300.0), frame_at(420.0)],
+                label: None,
             },
             first.applied_seq,
         )

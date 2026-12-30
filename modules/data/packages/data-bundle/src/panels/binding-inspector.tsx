@@ -205,29 +205,32 @@ export function BindingInspector({
 
   const rows = found?.key === key ? found.rows : null;
   return (
-    <section style={wrap} data-data-inspector aria-label={t(M.title)}>
+    <section className="pg-fields" data-data-inspector aria-label={t(M.title)}>
       <strong title={t(M.titleHint)}>{t(M.title)}</strong>
       {key === "" ? (
-        <p style={note} data-data-inspector-empty>
+        <p className="pg-panel-note" data-data-inspector-empty>
           {t(M.noSelection)}
         </p>
       ) : rows === null ? (
-        <p style={note}>{t(M.reading)}</p>
+        <p className="pg-panel-note">{t(M.reading)}</p>
       ) : rows.length === 0 ? (
-        <p style={note} data-data-inspector-unbound>
+        <p className="pg-panel-note" data-data-inspector-unbound>
           {t(M.nothingBound)}
         </p>
       ) : (
         rows.map((b) => {
           return (
             <div key={b.id} style={card} data-data-inspected={b.id}>
-              <div style={row}>
+              <div className="pg-row">
                 <code>{b.id}</code>
-                <span style={note}>
+                <span className="pg-panel-note">
                   {b.kind} · {t(M.from, { query: b.query })}
                 </span>
                 {b.status && (
-                  <span style={note} data-data-inspected-status={b.status}>
+                  <span
+                    className="pg-panel-note"
+                    data-data-inspected-status={b.status}
+                  >
                     {t(SYNC[b.status])}
                   </span>
                 )}
@@ -239,7 +242,7 @@ export function BindingInspector({
                 expressionOnly={b.kind === "rule"}
                 onApply={(expr) => void write(b.id, "expr", expr)}
               />
-              <span style={note} data-data-inspected-value>
+              <span className="pg-panel-note" data-data-inspected-value>
                 {b.error !== null
                   ? t(M.valueError, { n: b.record, error: b.error })
                   : b.display !== null
@@ -257,8 +260,8 @@ export function BindingInspector({
                 />
               )}
               {b.missing !== null && (
-                <label style={row}>
-                  {t(M.missing)}
+                <label className="pg-field">
+                  <span className="pg-field-name">{t(M.missing)}</span>
                   <FieldSelect
                     data-data-inspected-missing
                     value={b.missing}
@@ -274,7 +277,7 @@ export function BindingInspector({
                   </FieldSelect>
                 </label>
               )}
-              <div style={row}>
+              <div className="pg-row">
                 {b.status === "pinned" ? (
                   <button
                     type="button"
@@ -335,11 +338,6 @@ export function BindingInspector({
   );
 }
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[1],
-};
 const card: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -348,14 +346,8 @@ const card: CSSProperties = {
   border: "1px solid var(--pg-border, #d0d5dd)",
   borderRadius: 6,
 };
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
 const note: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-muted-fg)",
 };

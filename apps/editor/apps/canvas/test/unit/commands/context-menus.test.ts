@@ -20,8 +20,10 @@
 // The target-typed context menus (src/commands/context-menus.ts; the
 // Direct Layout brief's 08.13–08.18): each target's rows, the counts and
 // numbers their labels carry, the page's rows naming the page under the
-// pointer, and the pasteboard's rows touching the view only. The chooser's
-// rows name an object by its name, layer and type or lock (07.09).
+// pointer, and the pasteboard's rows touching the view only. An object's
+// menu starts with editing and ends with the shared actions in one submenu
+// (ADR 1242 §3 as amended 2026-12-29). The chooser's rows name an object by
+// its name, layer and type or lock (07.09).
 
 import { describe, expect, test } from "bun:test";
 
@@ -32,11 +34,31 @@ import {
 } from "../../../src/commands/context-menus";
 import {
   describeItem,
+  frameSurfaceRows,
   pickLabel,
 } from "../../../src/commands/canvas-context-menu";
 
 const commands = (target: MenuTarget) =>
   contextRows(target).map((r) => r.command);
+
+/** What every object's menu starts with, in this order. */
+const EDITING = [
+  "paged.edit.cut",
+  "paged.edit.copy",
+  "paged.edit.paste",
+  "paged.edit.duplicate",
+  "paged.object.delete",
+];
+/** The shared actions of the submenu: Copy is the menu's own, above. */
+const SHARED = [
+  "paged.verb.inspect",
+  "paged.verb.transform",
+  "paged.verb.bindData",
+  "paged.verb.style",
+  "paged.verb.version",
+  "paged.verb.validate",
+  "paged.verb.export",
+];
 
 describe("each target builds its own menu", () => {
   test("text (08.13): explain, comment, the clipboard, the type panels, Clear local overrides, Insert reference ›", () => {
@@ -62,29 +84,83 @@ describe("each target builds its own menu", () => {
     expect(rows.some((r) => r.command.startsWith("paged.object."))).toBe(false);
   });
 
-  test("picture (08.14): the picture, the frame, the frame as an object, then Remove picture and Delete frame", () => {
+  test("an object's menu starts with editing, then Arrange, Group, Lock, and ends with the shared actions in one submenu", () => {
+    const rows = contextRows({ kind: "objects", count: 2 });
+    expect(rows.slice(0, 5).map((r) => r.command)).toEqual(EDITING);
+    expect(new Set(rows.slice(0, 5).map((r) => r.group)).size).toBe(1);
+    // What the menu itself lists, a submenu as one entry.
+    const lines = rows
+      .map((r) => (r.submenu ? `${r.submenu} ›` : r.command))
+      .filter((l, i, all) => l !== all[i - 1]);
+    expect(lines.slice(5)).toEqual([
+      "Arrange ›",
+      "paged.object.group",
+      "paged.object.ungroup",
+      "paged.object.lock",
+      "paged.object.hide",
+      "paged.edit.pasteInPlace",
+      "paged.panel.show.paged.align",
+      "paged.object.addConstraint",
+      "paged.object.explainSelection",
+      "More actions ›",
+    ]);
+    for (const kind of ["objects", "picture"] as const) {
+      const own = contextRows({ kind, count: 1 } as MenuTarget);
+      const shared = own.filter((r) => r.submenu === "More actions");
+      expect(shared.map((r) => r.command)).toEqual(SHARED);
+      expect(own.slice(-shared.length)).toEqual(shared);
+      expect(own.slice(0, 5).map((r) => r.command)).toEqual(EDITING);
+    }
+  });
+
+  test("no menu names a command twice", () => {
+    for (const target of [
+      { kind: "text" },
+      { kind: "picture" },
+      { kind: "objects", count: 2 },
+      { kind: "cell", row: 1, column: "A" },
+      { kind: "page", pageId: "p1", page: 1 },
+      { kind: "pasteboard" },
+    ] as MenuTarget[]) {
+      const all = commands(target);
+      expect(all).toEqual([...new Set(all)]);
+      expect(all).not.toContain("paged.verb.copy");
+    }
+  });
+
+  test("text and a cell's text (08.13, 08.16) start with Cut, Copy and Paste, which act on the text", () => {
+    for (const target of [
+      { kind: "text" },
+      { kind: "cell", row: 1, column: "A" },
+    ] as MenuTarget[])
+      expect(commands(target).slice(0, 3)).toEqual(EDITING.slice(0, 3));
+  });
+
+  test("picture (08.14): editing and the frame, the picture, the frame's own, then Remove picture", () => {
     const rows = contextRows({ kind: "picture" });
-    const own = rows.filter((r) => r.group !== "verbs");
+    const own = rows.filter((r) => r.group !== "shared");
     expect(own.map((r) => [r.group, r.command])).toEqual([
+      ["edit", "paged.edit.cut"],
+      ["edit", "paged.edit.copy"],
+      ["edit", "paged.edit.paste"],
+      ["edit", "paged.edit.duplicate"],
+      ["edit", "paged.object.delete"],
+      ["arrange", "paged.object.bringToFront"],
+      ["arrange", "paged.object.bringForward"],
+      ["arrange", "paged.object.sendBackward"],
+      ["arrange", "paged.object.sendToBack"],
+      ["arrange", "paged.object.lock"],
       ["picture", "paged.picture.fitImage"],
       ["picture", "paged.picture.fillFrame"],
       ["picture", "paged.picture.crop"],
       ["picture", "paged.picture.replace"],
       ["picture", "paged.picture.editImage"],
       ["picture", "paged.picture.explain"],
+      ["picture", "paged.picture.remove"],
       ["frame", "paged.object.editFramePath"],
       ["frame", "paged.panel.show.paged.text-wrap"],
       ["frame", "paged.panel.show.paged.picture-adjustments"],
       ["frame", "paged.links.showInLinks"],
-      ["object", "paged.edit.cut"],
-      ["object", "paged.edit.copy"],
-      ["object", "paged.object.bringToFront"],
-      ["object", "paged.object.bringForward"],
-      ["object", "paged.object.sendBackward"],
-      ["object", "paged.object.sendToBack"],
-      ["object", "paged.object.lock"],
-      ["delete", "paged.picture.remove"],
-      ["delete", "paged.object.delete"],
     ]);
     expect(rows.find((r) => r.command === "paged.object.lock")?.label).toBe(
       "Lock frame",
@@ -95,7 +171,7 @@ describe("each target builds its own menu", () => {
     expect(rows.filter((r) => r.submenu === "Arrange")).toHaveLength(4);
   });
 
-  test("objects (08.15): Delete names the count; the verbs stay a group (ADR 1242 §3, as amended)", () => {
+  test("objects (08.15): Delete names the count", () => {
     const rows = contextRows({ kind: "objects", count: 3 });
     expect(rows.find((r) => r.command === "paged.object.delete")?.label).toBe(
       "Delete 3 objects",
@@ -105,7 +181,6 @@ describe("each target builds its own menu", () => {
         (r) => r.command === "paged.object.delete",
       )?.label,
     ).toBe("Delete object");
-    expect(rows.some((r) => r.group === "verbs")).toBe(true);
   });
 
   test("cell (08.16): row and column named in their deletes", () => {
@@ -250,7 +325,9 @@ describe("the modules' rows and the bar's checks", () => {
       },
     } as never;
     const picture = contextMenuFor(paged, { kind: "picture" });
-    expect(picture.at(-1)).toMatchObject({
+    // One of the picture's own rows: ahead of the shared actions.
+    const shared = picture.findIndex((r) => r.group === "shared");
+    expect(picture[shared - 1]).toMatchObject({
       command: "media.paged.image.command.adjustSelected",
       label: "Edit image",
     });
@@ -293,6 +370,60 @@ describe("the modules' rows and the bar's checks", () => {
     expect(offered()).toBe(true);
     state = "disabled";
     expect(offered()).toBe(false);
+  });
+});
+
+describe("inside a module's frame surface (ADR 1242 §3 as amended)", () => {
+  const editor = (
+    own: readonly string[],
+    applies: (command: string) => boolean,
+  ) =>
+    ({
+      registries: {
+        menus: {
+          list: () => [
+            { path: "Edit/Cut", command: "paged.edit.cut" },
+            { path: "Edit/Copy", command: "paged.edit.copy" },
+            { path: "Edit/Paste", command: "paged.edit.paste" },
+            { path: "Object/Group", command: "paged.object.group" },
+            ...own.map((label, order) => ({
+              path: `Context/${label}`,
+              command: `media.paged.test.${label}`,
+              order,
+            })),
+          ],
+          routes: () => [],
+        },
+        commands: {
+          applicability: (id: string) => ({
+            state: applies(id) ? "here" : "disabled",
+          }),
+        },
+      },
+    }) as never;
+
+  test("the bundle's rows stay first; the host's follow in the same order, without one the bundle has and without one that does not apply inside", () => {
+    // Cut, Copy and Paste follow the context; the objects' rows do not
+    // apply inside one.
+    const inside = (id: string) => !id.startsWith("paged.object.");
+    const sheet = frameSurfaceRows(
+      editor(["Cut", "Copy", "Insert rows", "Group"], inside),
+    ).map((r) => r.command);
+    expect(sheet).toEqual([
+      "media.paged.test.Cut",
+      "media.paged.test.Copy",
+      "media.paged.test.Insert rows",
+      "media.paged.test.Group",
+      "paged.edit.paste",
+      "paged.edit.duplicate",
+      ...SHARED,
+    ]);
+    // A bundle with no rows of its own.
+    expect(
+      frameSurfaceRows(editor([], () => true))
+        .slice(0, 5)
+        .map((r) => r.command),
+    ).toEqual(EDITING);
   });
 });
 

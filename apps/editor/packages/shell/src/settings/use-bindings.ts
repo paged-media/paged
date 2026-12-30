@@ -57,11 +57,26 @@ function subscribeAll(scope: EditorScope, listener: () => void): () => void {
   };
 }
 
+/** What the editor remembers from use. It is shown and can be cleared on
+ *  its page, but nobody chose it, so it is no change to a setting. */
+const REMEMBERED: ReadonlySet<string> = new Set([
+  "paged.workflowMode",
+  "paged.toolRail.lastUsed",
+  "paged.palette.recents.v1",
+  "paged.inspector.disclosure.v1",
+  "paged.demoGuide.v1",
+  "paged.exportPdf.options.v1",
+  "paged.export.image.v1",
+  "paged.newDocument.v1",
+  "paged.session.lastDocument.v1",
+  "paged.modifierHints.uses",
+]);
+
 /** The directory's settings changed from their defaults in `scope`, as
  *  their ids. */
 export function changedFromDefaults(scope: EditorScope): string[] {
   return DIRECTORY_ENTRIES.filter((e) => {
-    if (!e.section) return false;
+    if (!e.section || REMEMBERED.has(e.id)) return false;
     const binding = settingBinding(e.id);
     return binding !== undefined && isChanged(binding, scope);
   }).map((e) => e.id);

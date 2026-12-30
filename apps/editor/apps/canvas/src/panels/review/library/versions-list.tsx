@@ -29,7 +29,7 @@ import type { CSSProperties } from "react";
 
 import type { CommitInfo } from "@paged-media/repository";
 import { FADE } from "@paged-media/shell";
-import { color, font, radius, status } from "@paged-media/panel-kit";
+import { color, radius, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 export const VERSIONS_WORDS = defineMessages("app.versionsList", {
@@ -95,7 +95,7 @@ export function VersionsList({
     new Date(ts).toLocaleDateString(strings.locale, { dateStyle: "medium" });
   return (
     <section data-library-saved-versions="">
-      <div style={kicker}>{strings.t(W.saved)}</div>
+      <div className="pg-panel-heading">{strings.t(W.saved)}</div>
       <ul data-library-versions style={listStyle}>
         {log.map((c, i) => {
           const n = log.length - i;
@@ -110,7 +110,7 @@ export function VersionsList({
                 data-library-milestone={milestone ?? undefined}
                 style={rowStyle}
               >
-                <div style={lineStyle}>
+                <div className="pg-row pg-row-apart">
                   <span style={{ minWidth: 0 }}>
                     <strong data-library-version-title>{title}</strong>
                     <span style={muted}> · {time(c.ts)}</span>
@@ -121,7 +121,7 @@ export function VersionsList({
                     </span>
                   )}
                 </div>
-                <div style={{ ...muted, fontSize: 11 }}>
+                <div style={{ ...muted, fontSize: "var(--dock-text-2)" }}>
                   {milestone && i > 0 ? `${strings.t(W.milestone)} · ` : ""}
                   {c.message}
                   {c.agent && (
@@ -136,7 +136,7 @@ export function VersionsList({
                     </span>
                   )}
                 </div>
-                <div style={actionsStyle}>
+                <div className="pg-row">
                   {/* Labelled for people (PN-353): the version's number
                       and who made it; the hash is only the tooltip. */}
                   <span
@@ -152,7 +152,7 @@ export function VersionsList({
                       type="button"
                       data-library-restore
                       aria-expanded={confirming === c.hash}
-                      style={button}
+                      className="pg-outline-button"
                       title={strings.t(W.restoreTitle)}
                       onClick={() =>
                         setConfirming(confirming === c.hash ? null : c.hash)
@@ -164,7 +164,7 @@ export function VersionsList({
                   <button
                     type="button"
                     data-library-download
-                    style={button}
+                    className="pg-outline-button"
                     onClick={() => onDownload(c)}
                   >
                     {strings.t(W.download)}
@@ -172,7 +172,7 @@ export function VersionsList({
                   <button
                     type="button"
                     data-library-release
-                    style={button}
+                    className="pg-outline-button"
                     title={strings.t(W.releaseTitle)}
                     aria-expanded={releasing === c.hash}
                     onClick={() => {
@@ -186,14 +186,14 @@ export function VersionsList({
                 {confirming === c.hash && (
                   <div data-library-restore-confirm style={confirmStyle}>
                     <span>{strings.t(W.restoreConfirm, { name: title })}</span>
-                    <span style={{ ...muted, fontSize: 11 }}>
+                    <span style={{ ...muted, fontSize: "var(--dock-text-2)" }}>
                       {strings.t(W.restoreNote)}
                     </span>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         type="button"
                         data-library-restore-go
-                        style={button}
+                        className="pg-outline-button"
                         onClick={() => {
                           setConfirming(null);
                           onRestore(c, title, n);
@@ -205,7 +205,7 @@ export function VersionsList({
                         type="button"
                         // The safe choice takes the focus (ADR 233 §1).
                         autoFocus
-                        style={button}
+                        className="pg-outline-button"
                         onClick={() => setConfirming(null)}
                       >
                         {strings.t(W.cancel)}
@@ -240,19 +240,20 @@ export function VersionsList({
                       onKeyDown={(e) => {
                         if (e.key === "Escape") setReleasing(null);
                       }}
-                      style={{ ...button, flex: 1, minWidth: 0 }}
+                      className="pg-input"
+                      style={{ flex: 1, minWidth: 0 }}
                     />
                     <button
                       type="submit"
                       data-library-release-confirm
-                      style={button}
+                      className="pg-outline-button"
                       disabled={!releaseName.trim()}
                     >
                       {strings.t(W.release)}
                     </button>
                     <button
                       type="button"
-                      style={button}
+                      className="pg-outline-button"
                       onClick={() => setReleasing(null)}
                     >
                       {strings.t(W.cancel)}
@@ -265,7 +266,10 @@ export function VersionsList({
         })}
       </ul>
       {log.length > 1 && (
-        <p data-library-restore-note style={{ ...muted, fontSize: 11 }}>
+        <p
+          data-library-restore-note
+          style={{ ...muted, fontSize: "var(--dock-text-2)" }}
+        >
           {strings.t(W.restoreNote)}
         </p>
       )}
@@ -273,27 +277,12 @@ export function VersionsList({
   );
 }
 
-const mono = { fontFamily: font.mono, fontSize: 11 } as const;
+const mono = {
+  fontVariantNumeric: "tabular-nums",
+  fontSize: "var(--dock-text-2)",
+} as const;
 
 const muted: CSSProperties = { color: "var(--pg-muted-fg)" };
-
-const kicker: CSSProperties = {
-  fontSize: 10,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: "12px 0 6px",
-};
-
-const button: CSSProperties = {
-  ...mono,
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "1px 6px",
-};
 
 const listStyle: CSSProperties = { listStyle: "none", margin: 0, padding: 0 };
 
@@ -302,20 +291,6 @@ const rowStyle: CSSProperties = {
   borderTop: `1px solid ${color.border}`,
   display: "grid",
   gap: 2,
-};
-
-const lineStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 8,
-};
-
-const actionsStyle: CSSProperties = {
-  display: "flex",
-  gap: 6,
-  marginTop: 3,
-  alignItems: "center",
-  flexWrap: "wrap",
 };
 
 const confirmStyle: CSSProperties = {

@@ -259,7 +259,7 @@ export function MergeSection({
         </KitSelect>
       </CockpitRow>
       <div
-        className="pg-ui-xs px-3.5 pb-1"
+        className="pg-ui-xs pb-1"
         data-merge-note={refusal === null ? keep : "refused"}
         style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
       >
@@ -268,7 +268,6 @@ export function MergeSection({
       </div>
       <div className="flex flex-wrap gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn
-          sm
           testId="merge-cancel"
           disabled={
             proposal.rows === current.rows &&
@@ -279,7 +278,6 @@ export function MergeSection({
           {strings.t(M.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="merge-cells"
           disabled={refusal !== null || busy}
@@ -290,7 +288,7 @@ export function MergeSection({
           })}
         </CockpitBtn>
         {merged ? (
-          <CockpitBtn sm testId="split-cells" onClick={onSplit}>
+          <CockpitBtn testId="split-cells" onClick={onSplit}>
             {strings.t(M.split)}
           </CockpitBtn>
         ) : null}

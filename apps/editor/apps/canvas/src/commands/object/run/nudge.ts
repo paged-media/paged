@@ -25,6 +25,8 @@ import type { ObjectCommandDeps } from "../deps";
 import { blockedByEditContext, refusalOf, refused } from "../report";
 import { elementKey, isPageItem } from "../plans/tree";
 import { moveItems, nudgeDelta } from "../plans/move";
+import { STEP } from "../../step-names";
+import { t } from "@paged-media/strings";
 
 /** One selection's worth of pending movement. */
 interface PendingNudge {
@@ -117,7 +119,9 @@ async function drainNudges(queue: NudgeQueue): Promise<void> {
 async function applyNudge(nudge: PendingNudge): Promise<void> {
   const { deps, selection, dx, dy } = nudge;
   const refusal = refusalOf(
-    await deps.client.mutate(moveItems(selection, dx, dy)),
+    await deps.client.mutate(moveItems(selection, dx, dy), {
+      label: t(STEP.move),
+    }),
   );
   if (refusal) {
     deps.report("error", refused("Nudge", refusal));

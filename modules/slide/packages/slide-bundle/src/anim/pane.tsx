@@ -45,7 +45,7 @@ import type {
   ElementId,
   PanelProps,
 } from "@paged-media/plugin-api";
-import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect, Tab, TabList } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings, formatFixed } from "@paged-media/strings";
 import * as React from "react";
@@ -175,7 +175,7 @@ export function makeAnimationsPanel(
       return (
         <div
           data-animations-panel="empty"
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
+          className="pg-panel-body pg-panel-note"
         >
           {t(ANIM.empty)}
         </div>
@@ -247,22 +247,15 @@ export function makeAnimationsPanel(
     return (
       <div
         data-animations-panel=""
-        style={{
-          padding: 8,
-          fontSize: 12,
-          overflowY: "auto",
-          overflowX: "hidden",
-        }}
+        className="pg-panel-body"
+        style={{ overflowX: "hidden" }}
       >
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-            marginBottom: 6,
-          }}
-        >
-          <strong data-animations-heading="" style={{ flex: 1 }}>
+        <div className="pg-row flex-wrap">
+          <strong
+            data-animations-heading=""
+            className="pg-panel-heading"
+            style={{ flex: "1 0 100%" }}
+          >
             {t(ANIM.heading, {
               number: slide.number,
               count: list.effects.length,
@@ -287,55 +280,39 @@ export function makeAnimationsPanel(
           </button>
         </div>
 
-        <section data-animations-gallery="">
-          <h3 style={{ fontSize: 11, margin: "6px 0", opacity: 0.7 }}>
-            {t(ANIM.add)}
-          </h3>
-          <div
-            role="tablist"
-            style={{ display: "flex", gap: 2, marginBottom: 4 }}
-          >
+        <section className="pg-fields" data-animations-gallery="">
+          <h3 className="pg-panel-heading">{t(ANIM.add)}</h3>
+          <TabList label={t(ANIM.add)}>
             {CLASSES.map(([c, label, colour]) => (
-              <button
+              <Tab
+                selected={cls === c}
                 key={c}
-                type="button"
-                role="tab"
-                aria-selected={cls === c}
                 data-animations-class={c}
                 onClick={() => setCls(c)}
-                style={{
-                  borderBottom: `2px solid ${cls === c ? colour : "transparent"}`,
-                  background: "transparent",
-                  color: "inherit",
-                  padding: "2px 6px",
-                }}
               >
+                <span aria-hidden="true" style={{ color: colour }}>
+                  ●
+                </span>
                 {t(ANIM[label])}
-              </button>
+              </Tab>
             ))}
-          </div>
+          </TabList>
           <input
             type="search"
             data-animations-search=""
             placeholder={t(ANIM.search)}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ width: "100%", marginBottom: 4 }}
+            className="pg-input"
           />
           <Checkbox
             label={t(ANIM.byParagraph)}
             checked={byParagraph}
             onChange={setByParagraph}
-            labelProps={{
-              style: { display: "flex", gap: 4, alignItems: "center" },
-            }}
             inputProps={{ "data-animations-by-paragraph": "" }}
           />
           {!target ? (
-            <div
-              data-animations-hint=""
-              style={{ opacity: 0.7, margin: "4px 0" }}
-            >
+            <div data-animations-hint="" className="pg-panel-note">
               {t(ANIM.selectShape)}
             </div>
           ) : null}
@@ -343,8 +320,8 @@ export function makeAnimationsPanel(
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: 2,
-              maxHeight: 160,
+              gap: 4,
+              maxHeight: 176,
               overflowY: "auto",
             }}
           >
@@ -365,11 +342,6 @@ export function makeAnimationsPanel(
                     }),
                   ).then((ok) => ok && setPicked(list.effects.length))
                 }
-                style={{
-                  borderLeft: `3px solid ${classColour(g.class)}`,
-                  padding: "2px 6px",
-                  fontSize: 11,
-                }}
               >
                 {effectName(g.name)}
               </button>
@@ -377,12 +349,10 @@ export function makeAnimationsPanel(
           </div>
         </section>
 
-        <section data-animations-list="" style={{ marginTop: 8 }}>
-          <h3 style={{ fontSize: 11, margin: "6px 0", opacity: 0.7 }}>
-            {t(ANIM.timeline)}
-          </h3>
+        <section className="pg-fields" data-animations-list="">
+          <h3 className="pg-panel-heading">{t(ANIM.timeline)}</h3>
           {list.effects.length === 0 ? (
-            <div data-animations-none="" style={{ opacity: 0.7 }}>
+            <div data-animations-none="" className="pg-panel-note">
               {t(ANIM.none)}
             </div>
           ) : null}
@@ -420,7 +390,7 @@ export function makeAnimationsPanel(
               />
             ))}
           </ol>
-          <div id={hintId} style={{ opacity: 0.6, marginTop: 2 }}>
+          <div id={hintId} className="pg-panel-note">
             {t(ANIM.reorderHint)}
           </div>
           <div role="status" data-animations-status="">
@@ -687,7 +657,13 @@ function EffectOptions(props: {
   const shapes = props.page?.shapes.filter((s) => s.key) ?? [];
   return (
     <section data-animation-options={e.index} style={{ marginTop: 8 }}>
-      <h3 style={{ fontSize: 11, margin: "6px 0", opacity: 0.7 }}>
+      <h3
+        style={{
+          fontSize: "var(--dock-text-2, 13px)",
+          margin: "6px 0",
+          opacity: 0.7,
+        }}
+      >
         {t(ANIM.effectOptions)} · {effectName(e.name)}
       </h3>
       <div

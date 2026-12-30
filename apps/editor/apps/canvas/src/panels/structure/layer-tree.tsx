@@ -483,7 +483,7 @@ export function LayerTree(props: LayerTreeProps) {
         {
           id: "new",
           label: strings.t(M.newLayer),
-          run: () => props.invoke(LAYERS_ADD_COMMAND),
+          run: () => props.invoke(LAYERS_ADD_COMMAND, id),
         },
       ];
     }

@@ -34,6 +34,8 @@ import type {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { STEP } from "./step-names";
+
 import {
   ALIGN_ARGS,
   ALIGN_COMMAND,
@@ -73,8 +75,8 @@ const NOTHING: ShellObjectWriteResult = { applied: true, undoSteps: 0 };
 export function buildTransformCommands(
   objects: TransformCommandObjects,
 ): CommandContribution[] {
-  const commit = async (ops: readonly ShellObjectOp[], label: string) =>
-    ops.length === 0 ? NOTHING : objects.batch(ops, { label });
+  const commit = async (ops: readonly ShellObjectOp[], step: string) =>
+    ops.length === 0 ? NOTHING : objects.batch(ops, { label: t(step) });
   return [
     {
       id: ALIGN_COMMAND,
@@ -85,7 +87,8 @@ export function buildTransformCommands(
       args: ALIGN_ARGS,
       handler: (_paged: unknown, payload?: unknown) => {
         const args = payload as AlignArgs;
-        return commit(alignOps(args), `align ${args.kind}`);
+        const spaced = /^(distribute|space)/.test(args.kind);
+        return commit(alignOps(args), spaced ? STEP.distribute : STEP.align);
       },
     },
     {
@@ -98,7 +101,7 @@ export function buildTransformCommands(
       handler: (_paged: unknown, payload?: unknown) =>
         commit(
           transformEachOps(payload as TransformEachArgs),
-          "transform each",
+          STEP.transformEach,
         ),
     },
     {
@@ -112,10 +115,7 @@ export function buildTransformCommands(
         const args = payload as TransformSelectionArgs;
         const refused = transformSelectionRefusal(args);
         if (refused) throw new Error(`invalidValue: ${refused}`);
-        return commit(
-          transformSelectionOps(args),
-          `transform selection ${args.transform}`,
-        );
+        return commit(transformSelectionOps(args), STEP[args.transform]);
       },
     },
   ];

@@ -95,6 +95,7 @@ const M = defineMessages("web.properties", {
     "The source draft uses a different overflow setting. Review it before saving.",
   reviewDraft: "Review draft",
   documentValues: "Document values",
+  value: "Value",
   documentValuesNote:
     "The values behind {{doc.…}} and {{data.…}}; edit a frame's variables in Web source.",
   cssVariables: "CSS variables",
@@ -149,9 +150,14 @@ export const webPropertiesPanel = (): PanelSchema => ({
           },
         },
         list(BIND.templateVars, BIND.templateVar),
-        ...propertyRows(TEMPLATE_VAR, paths(TEMPLATE_VAR, "Document values"), {
-          bind: BIND.templateVar,
-        }),
+        ...propertyRows(
+          TEMPLATE_VAR,
+          paths(TEMPLATE_VAR, "Document values"),
+          {
+            bind: BIND.templateVar,
+          },
+          { labels: { value: t(M.value) } },
+        ),
       ],
     },
     {

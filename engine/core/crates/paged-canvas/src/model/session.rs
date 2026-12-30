@@ -193,7 +193,9 @@ impl CanvasModel {
                 value: paged_mutate::Value::PluginMetadata { key, value, .. },
                 ..
             } => gate(key, value.as_deref()),
-            Mutation::Batch { ops } => ops.iter().try_for_each(|m| self.refuse_foreign_label(m)),
+            Mutation::Batch { ops, .. } => {
+                ops.iter().try_for_each(|m| self.refuse_foreign_label(m))
+            }
             _ => Ok(()),
         }
     }

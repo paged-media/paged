@@ -223,8 +223,6 @@ export function printed(
 }
 
 const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
-const INPUT =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
 
 /** A printed use as a line: "Page 6 · FIELDWORK", or not placed. */
 function usePageLabel() {
@@ -298,10 +296,10 @@ function InsertTab({
   };
   return (
     <div data-variables-insert="" className="flex flex-col gap-1">
-      <div className="px-3.5">
+      <div className="px-3">
         <FieldInput
           data-variables-search=""
-          className={INPUT}
+          className="pg-input w-full"
           placeholder={strings.t(M.find)}
           aria-label={strings.t(M.find)}
           value={search}
@@ -309,7 +307,7 @@ function InsertTab({
         />
       </div>
       {shown.length === 0 ? (
-        <div className="pg-ui-xs px-3.5" style={MUTED} data-variables-none="">
+        <div className="pg-ui-xs px-3" style={MUTED} data-variables-none="">
           {strings.t(M.noMatch)}
         </div>
       ) : (
@@ -323,7 +321,7 @@ function InsertTab({
                 data-variable-row={v.id}
                 aria-current={picked?.id === v.id}
                 onClick={() => onPick(v.id)}
-                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3.5 py-[3px] text-left text-[12px]"
+                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-[3px] text-left text-ui"
               >
                 <span className="min-w-0 flex-1 truncate font-semibold">
                   {displayName(v.name)}
@@ -338,7 +336,7 @@ function InsertTab({
       )}
       {picked ? (
         <CockpitSection title={strings.t(M.resolved)}>
-          <div data-variable-uses={picked.id} className="px-3.5">
+          <div data-variable-uses={picked.id}>
             {mine.length === 0 ? (
               <div className="pg-ui-xs" style={MUTED}>
                 {strings.t(M.noUses)}
@@ -372,12 +370,11 @@ function InsertTab({
           </div>
         </CockpitSection>
       ) : null}
-      <div className="pg-ui-xs px-3.5" style={MUTED} data-variables-caret="">
+      <div className="pg-ui-xs px-3" style={MUTED} data-variables-caret="">
         {strings.t(caret ? M.insertHere : M.noCaret)}
       </div>
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn
-          sm
           testId="variable-edit-definition"
           disabled={!picked}
           onClick={onEdit}
@@ -385,7 +382,6 @@ function InsertTab({
           {strings.t(M.editDefinition)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="variable-insert"
           disabled={!picked || !caret || !texts.value}
@@ -451,7 +447,7 @@ function DefinitionsTab({
     <CockpitRow label={strings.t(title)}>
       <FieldInput
         data-variable-field={k}
-        className={INPUT}
+        className="pg-input w-full"
         value={draft[k]}
         onChange={(e) => patch({ [k]: e.currentTarget.value })}
       />
@@ -462,7 +458,7 @@ function DefinitionsTab({
       <CockpitRow label={strings.t(M.variable)}>
         <FieldSelect
           data-variables-picker=""
-          className={INPUT}
+          className="pg-select w-full"
           value={picked.id}
           onChange={(e) => onPick(e.target.value)}
         >
@@ -482,14 +478,14 @@ function DefinitionsTab({
       {field("contents", M.contents)}
       {field("textBefore", M.textBefore)}
       {field("textAfter", M.textAfter)}
-      <div className="pg-ui-xs px-3.5" style={MUTED}>
+      <div className="pg-ui-xs px-3" style={MUTED}>
         {strings.t(M.shared)}
       </div>
       {mutation ? (
-        <div className="px-3.5 pt-1" data-variable-preview={preview.state}>
+        <div className="px-3 pt-1" data-variable-preview={preview.state}>
           {preview.state === "ready" ? (
             <>
-              <div className="text-[11.5px] font-semibold">
+              <div className="pg-panel-heading">
                 {strings.t(M.preview, { count: preview.uses.length })}
               </div>
               <div className="pg-ui-xs" style={MUTED}>
@@ -519,7 +515,6 @@ function DefinitionsTab({
       ) : null}
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn
-          sm
           testId="variable-cancel"
           disabled={!mutation}
           onClick={() => setState({ key: seedKey, draft: seed })}
@@ -527,7 +522,6 @@ function DefinitionsTab({
           {strings.t(M.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="variable-apply"
           disabled={!mutation || draft.name.trim() === ""}
@@ -563,7 +557,7 @@ export function TextVariablesPanel() {
     >
       <CockpitPanelHeader title={strings.t(M.title)} />
       <div
-        className="flex flex-wrap gap-[5px] px-3.5 pb-2"
+        className="flex flex-wrap gap-[5px] px-3 pb-2"
         data-options-actions="textVariable"
       >
         <CoreCommandButton
@@ -587,30 +581,22 @@ export function TextVariablesPanel() {
           onRetry={read.retry}
         />
       ) : read.value === null ? (
-        <div className="px-3.5 py-2 text-xs" style={MUTED}>
+        <div className="px-3 py-2 text-ui" style={MUTED}>
           {strings.t(M.reading)}
         </div>
       ) : picked === null ? (
-        <div
-          className="px-3.5 pb-3 text-xs"
-          style={MUTED}
-          data-options-empty=""
-        >
+        <div className="px-3 pb-3 text-ui" style={MUTED} data-options-empty="">
           {strings.t(M.empty)}
         </div>
       ) : (
         <>
-          <TabList
-            label={strings.t(M.title)}
-            className="flex gap-[4px] px-3 pb-2"
-          >
+          <TabList label={strings.t(M.title)} className="mx-3 mb-2">
             {(["insert", "definitions"] as const).map((id) => (
               <Tab
                 key={id}
                 selected={tab === id}
                 data-variables-tab={id}
                 onClick={() => setTab(id)}
-                className="rounded-[5px] border-0 px-2 py-1 text-[12px]"
               >
                 {strings.t(id === "insert" ? M.insertTab : M.definitions)}
               </Tab>

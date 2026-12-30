@@ -68,8 +68,6 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
-  button,
-  field,
   folioOf,
   heading,
   line,
@@ -298,8 +296,8 @@ function ArticleEdits({
     <button
       key={attr}
       type="button"
-      className={button}
-      style={line}
+      className="pg-outline-button"
+
       disabled={onClick === null}
       title={onClick === null ? reason : undefined}
       onClick={onClick ?? undefined}
@@ -388,8 +386,8 @@ function ArticleEdits({
     <div className={section} style={line} data-article-edits="article">
       <div className="flex gap-2">
         <input
-          className={field}
-          style={line}
+          className="pg-input w-full"
+
           aria-label={strings.t(M.articleName, { name: article.name })}
           value={shownName}
           onChange={(e) => setName(e.target.value)}
@@ -460,8 +458,8 @@ function NewArticle({
       <div className={heading}>{strings.t(M.newArticle)}</div>
       <div className="flex gap-2">
         <input
-          className={field}
-          style={line}
+          className="pg-input w-full"
+
           aria-label={strings.t(M.newArticleName)}
           placeholder={strings.t(M.newArticleName)}
           value={name}
@@ -470,8 +468,8 @@ function NewArticle({
         />
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           disabled={!name.trim()}
           onClick={() => {
             void run({
@@ -576,7 +574,7 @@ export function ArticlesPanel() {
             <div className={`${heading} px-3 pt-2`}>{strings.t(M.title)}</div>
             {items.length === 0 ? (
               <div
-                className="p-3 text-xs text-muted-foreground"
+                className="p-3 text-note text-muted-foreground"
                 data-empty-articles
               >
                 {strings.t(M.empty)}
@@ -649,7 +647,7 @@ export function ArticlesPanel() {
             )}
             <Outcome text={outcome?.text ?? null} ok={outcome?.ok ?? true} />
             <NewArticle canvasItems={canvasItems} run={run} />
-            <div className="px-3 pb-3 text-[10.5px] italic text-muted-foreground">
+            <div className="px-3 pb-3 text-note text-muted-foreground">
               {strings.t(M.readingOrder)}
             </div>
           </div>

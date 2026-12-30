@@ -1240,7 +1240,7 @@ export const BRIEF_GROUP_RENAMES: readonly MenuMove[] = [
  *  decision gives it. */
 export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   // The Settings window (editor ADR 1252; the brief's 12.01).
-  row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
+  row("Edit/Settings…", "paged.settings.open", "Edit/Settings/All settings…"),
   // The Direct Layout body's workspace rows (SH-1, SH-2), set into the
   // chooser the brief's chapter 33 makes of Window ▸ Workspace: Find
   // panel… replaces the Panels heading, Reset current workspace… sits at

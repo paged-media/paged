@@ -96,10 +96,10 @@ async function polygonAnchors(
     .tool(() => createPolygonHandler())
     .drag({ from: [100, 100], to: [300, 300] })
     .settle();
-  // Engine ADR 1047: the insert is the plain polygon and the engine draws
-  // the star from the sides and inset written with it; the shape the
-  // tool makes is the one it previewed, which these tests read.
-  const insert = leaves(fake).find((m) => m.op === "insertPath");
+  // The engine draws the polygon or star from its sides and inset (engine
+  // ADR 1529); the shape the tool makes is the one it previewed, which
+  // these tests read.
+  const insert = leaves(fake).find((m) => m.op === "insertPolygon");
   expect(insert).toBeTruthy();
   const shown = previews(fake).at(-1) as { points: number[][] };
   return shown.points.map((anchor) => ({ anchor }));
@@ -224,8 +224,8 @@ describe("setting paged.tool.polygon.sides", () => {
     fake.setToolSetting("paged.tool.polygon", "sides", 4);
     await dsl.drag({ from: [320, 100], to: [520, 300] }).settle();
     const all = leaves(fake)
-      .filter((m) => m.op === "insertPath")
-      .map((m) => (m.args as { anchors: unknown[] }).anchors.length);
+      .filter((m) => m.op === "insertPolygon")
+      .map((m) => (m.args as { sides: number }).sides);
     expect(all).toEqual([6, 4]);
   });
 });

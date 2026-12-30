@@ -195,7 +195,7 @@ export function makeDataBar(
               type="button"
               data-data-bar-chooser-cancel
               onClick={close}
-              style={button}
+              className="pg-outline-button"
             >
               {tr(BAR.cancel)}
             </button>
@@ -219,7 +219,7 @@ export function makeDataBar(
             if (!done) self.current?.focus();
           })
         }
-        style={button}
+        className="pg-outline-button"
       >
         {tr(BAR.file)}
       </button>
@@ -234,7 +234,7 @@ export function makeDataBar(
         data-data-bar-datasets
         title={tr(BAR.datasetsTitle)}
         onClick={() => showStep("records")}
-        style={button}
+        className="pg-outline-button"
       >
         {tr(BAR.datasets)}
       </button>
@@ -265,7 +265,7 @@ export function makeDataBar(
         data-data-bar-workflow={step}
         title={tr(BAR.stepTitle, { n, total, step: tr(WORKFLOW[step]) })}
         onClick={() => showStep(step)}
-        style={button}
+        className="pg-outline-button"
       >
         {tr(BAR.stepOf, { n, total })}
       </button>
@@ -280,7 +280,7 @@ export function makeDataBar(
         data-data-bar-help
         title={tr(BAR.fieldMappingTitle)}
         onClick={() => showStep("bind")}
-        style={button}
+        className="pg-outline-button"
       >
         {tr(BAR.fieldMapping)}
       </button>
@@ -297,7 +297,7 @@ export function makeDataBar(
         type="button"
         data-data-bar-source={v.source ?? ""}
         onClick={() => showStep("connect")}
-        style={button}
+        className="pg-outline-button"
       >
         {v.source ?? "—"}
       </button>
@@ -322,7 +322,7 @@ export function makeDataBar(
             : undefined
         }
         onClick={() => showStep("records")}
-        style={button}
+        className="pg-outline-button"
       >
         {v.query ?? "—"}
       </button>
@@ -355,7 +355,8 @@ export function makeDataBar(
             data-data-bar-stale
             title={tr(BAR.recordsChangedTitle, v.stale)}
             onClick={() => showStep("records")}
-            style={warn}
+            className="pg-outline-button"
+            style={{ color: "var(--pg-warning-fg)" }}
           >
             {tr(BAR.recordsChanged)}
           </button>
@@ -376,7 +377,8 @@ export function makeDataBar(
           title={tr(BAR.previous)}
           disabled={v.total === 0 || v.record === 0}
           onClick={() => void view.step(-1)}
-          style={iconButton}
+          className="pg-outline-button"
+          style={{ width: "var(--bar-control-h, 32px)" }}
         >
           ‹
         </button>
@@ -387,7 +389,8 @@ export function makeDataBar(
           title={tr(BAR.next)}
           disabled={v.total === 0 || v.record >= v.total - 1}
           onClick={() => void view.step(1)}
-          style={iconButton}
+          className="pg-outline-button"
+          style={{ width: "var(--bar-control-h, 32px)" }}
         >
           ›
         </button>
@@ -445,7 +448,8 @@ export function makeDataBar(
         data-data-bar-issue={count}
         title={tr(BAR.oversetTitle)}
         onClick={() => void view.inspect()}
-        style={warn}
+        className="pg-outline-button"
+        style={{ color: "var(--pg-warning-fg)" }}
       >
         {tr(BAR.overset, { count })}
       </button>
@@ -463,7 +467,7 @@ export function makeDataBar(
           title={tr(BAR.nextIssueTitle)}
           disabled={v.total === 0 || v.busy}
           onClick={() => void view.nextIssue()}
-          style={button}
+          className="pg-outline-button"
         >
           {tr(BAR.nextIssue)}
         </button>
@@ -632,14 +636,14 @@ const row: CSSProperties = {
 const anchor: CSSProperties = { position: "relative", display: "inline-flex" };
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };
 
 const muted: CSSProperties = {
-  fontSize: 13,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -650,7 +654,7 @@ const button: CSSProperties = {
   borderRadius: "var(--density-field-radius, 4px)",
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 };
@@ -666,14 +670,6 @@ const pressed: CSSProperties = {
   ...button,
   background: "var(--pg-selected-ref)",
   color: "var(--pg-selected-ref-fg)",
-};
-
-const warn: CSSProperties = { ...button, color: "var(--pg-warning-fg)" };
-
-const iconButton: CSSProperties = {
-  ...button,
-  width: "var(--bar-control-h, 32px)",
-  padding: 0,
 };
 
 const option: CSSProperties = {

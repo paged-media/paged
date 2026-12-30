@@ -339,3 +339,43 @@ test("a start sweeps the journal in one pass and reads no checkpoint's bytes", a
   assert.deepEqual(reads, [`${first.id}/meta.json`]);
   assert.deepEqual(lists, ["", first.id]);
 });
+
+test("work not applied to the document is kept beside it, counted with it, and goes with it", async () => {
+  const fs = memoryFs();
+  const a = crashableLocks();
+  const first = tab(fs, a.locks, { keepPerSession: 1, maxCheckpointBytes: 40 });
+  const session = await first.begin();
+  const write = (draft: number, document = 10) =>
+    session.write({
+      document: doc,
+      bytes: bytes(document, 1),
+      reason: "idle",
+      edits: 1,
+      pages: 2,
+      draft: {
+        context: "rasterImage",
+        element: { kind: "rectangle", id: "u7" },
+        bytes: bytes(draft, 9),
+      },
+    });
+  // Too large together: nothing is written.
+  assert.equal(await write(31), null);
+  assert.deepEqual(await fs.list(session.id), []);
+
+  const older = (await write(20))!;
+  const newer = (await write(30))!;
+  assert.deepEqual(newer.draft, {
+    context: "rasterImage",
+    element: { kind: "rectangle", id: "u7" },
+    bytes: 30,
+  });
+  assert.deepEqual(await first.readDraft(newer), bytes(30, 9));
+  assert.equal(await first.readDraft(older), null);
+  assert.equal((await fs.list(session.id)).length, 3);
+
+  a.crash();
+  // Its bytes count: 10 + 30 do not fit in 39.
+  const second = tab(fs, memoryLiveness(), { maxBytes: 39 });
+  assert.deepEqual(await second.sweep(), []);
+  assert.deepEqual(await fs.list(session.id), []);
+});

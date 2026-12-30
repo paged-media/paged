@@ -723,7 +723,7 @@ describe("History: grouped steps, chosen before they are returned to", () => {
     await h.user.type(find, "sheet folded");
     expect(rows(h).map((r) => r.text)).toEqual([
       "Typing",
-      "Change character font family",
+      "Change font",
       "Move",
       "Thread text frames",
     ]);

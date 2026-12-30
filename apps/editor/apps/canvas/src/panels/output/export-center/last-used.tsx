@@ -81,8 +81,11 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
     void registries.commands.invoke(`paged.panel.show.${panel}`);
   return (
     <section data-export-job style={cardStyle}>
-      <div style={kicker}>{strings.t(M.lastUsed)}</div>
-      <div data-export-job-name style={{ fontSize: 14, fontWeight: 600 }}>
+      <div className="pg-panel-heading">{strings.t(M.lastUsed)}</div>
+      <div
+        data-export-job-name
+        style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}
+      >
         {strings.t(M.job, {
           name: outputJobName(job),
           standard: formStandardLabel(form.form),
@@ -145,7 +148,7 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
       </div>
       {others.length > 0 && (
         <div data-export-other-jobs style={{ display: "grid", gap: 4 }}>
-          <div style={kicker}>{strings.t(M.otherJobs)}</div>
+          <div className="pg-panel-heading">{strings.t(M.otherJobs)}</div>
           {others.map((p) => (
             <div
               key={p.id}
@@ -160,7 +163,6 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
                 })}
               </span>
               <CockpitBtn
-                sm
                 testId={`export-use-job-${p.id}`}
                 onClick={() => chooseOutputJob(scope, p.id, t, colour)}
               >
@@ -177,18 +179,11 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
 const cardStyle: CSSProperties = {
   display: "grid",
   gap: 8,
-  padding: "12px 14px",
+  padding: "12px 12px",
   marginBottom: 16,
   borderRadius: "var(--radius-xl)",
   border: "1px solid var(--pg-border)",
   background: "var(--elevated)",
-};
-
-const kicker: CSSProperties = {
-  fontSize: 10.5,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  color: "var(--pg-muted-fg)",
 };
 
 const lines: CSSProperties = {

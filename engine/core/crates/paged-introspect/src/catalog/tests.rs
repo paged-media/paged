@@ -242,7 +242,9 @@ fn catalog_resolves_and_is_complete() {
     //
     // 298 -> 299: ADR 1501 — the side a wrap keeps its text to
     // (`frameTextWrapSide`).
-    assert_eq!(cat.settable_paths.len(), 299, "settable path count drifted");
+    //
+    // 299 -> 300: ADR 1532 — an item's alternative text (`itemAltText`).
+    assert_eq!(cat.settable_paths.len(), 300, "settable path count drifted");
     assert!(cat.host_functions.len() >= 20);
     assert!(!cat.elements.is_empty(), "elements section is empty");
     // representative + alias mappings

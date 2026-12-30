@@ -64,10 +64,7 @@ export function makeIconsPanel(
     const slide = slides.activeSlide();
     if (!slide) {
       return (
-        <div
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
-          data-icons-panel="empty"
-        >
+        <div className="pg-panel-body pg-panel-note" data-icons-panel="empty">
           {t(ICONS_MSG.empty)}
         </div>
       );
@@ -153,7 +150,7 @@ export function makeIconsPanel(
       if (!placed) button(back)?.focus();
     };
     return (
-      <div data-icons-panel="" style={{ padding: 8, overflowY: "auto" }}>
+      <div data-icons-panel="" className="pg-panel-body">
         <input
           type="search"
           data-icons-search=""
@@ -161,7 +158,8 @@ export function makeIconsPanel(
           placeholder={t(ICONS_MSG.find)}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          style={{ width: "100%", boxSizing: "border-box", marginBottom: 6 }}
+          className="pg-input"
+          style={{ width: "100%", marginBottom: 6 }}
         />
         <div
           ref={gallery}
@@ -180,33 +178,37 @@ export function makeIconsPanel(
               tabIndex={icon === current?.icon ? 0 : -1}
               onFocus={() => setCursor(icon.name)}
               onClick={() => void insert(icon.name)}
-              style={{
-                width: 36,
-                height: 36,
-                padding: 4,
-                border: "1px solid transparent",
-                background: "#fff",
-                cursor: "pointer",
-              }}
+              className="pg-outline-button pg-square-button"
             >
-              <img
-                alt=""
-                width={26}
-                height={26}
-                src={`data:image/svg+xml,${encodeURIComponent(icon.svg)}`}
+              {/* The icon's shape in the button's own colour. */}
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 22,
+                  height: 22,
+                  background: "currentColor",
+                  mask: `url("data:image/svg+xml,${encodeURIComponent(icon.svg)}") center / contain no-repeat`,
+                }}
               />
             </button>
           ))}
         </div>
         {shown.length === 0 ? (
-          <div data-icons-none="" style={{ fontSize: 12, opacity: 0.7 }}>
+          <div
+            data-icons-none=""
+            style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}
+          >
             {t(ICONS_MSG.noMatch, { query: query.trim() })}
           </div>
         ) : null}
         <div
           data-icons-focused=""
           aria-live="polite"
-          style={{ fontSize: 12, margin: "6px 0", minHeight: 16 }}
+          style={{
+            fontSize: "var(--dock-text, 14px)",
+            margin: "6px 0",
+            minHeight: 16,
+          }}
         >
           {current ? (
             <>
@@ -217,16 +219,9 @@ export function makeIconsPanel(
             </>
           ) : null}
         </div>
-        <label
-          style={{
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-            fontSize: 12,
-          }}
-        >
-          {t(ICONS_MSG.placeAt)}
-          <span data-icons-target={target} style={{ flex: 1, minWidth: 0 }}>
+        <label className="pg-field">
+          <span className="pg-field-name">{t(ICONS_MSG.placeAt)}</span>
+          <span data-icons-target={target}>
             <Select
               value={target}
               ariaLabel={t(ICONS_MSG.placeAt)}
@@ -246,10 +241,20 @@ export function makeIconsPanel(
         >
           {t(ICONS_MSG.fromFile)}
         </button>
-        <div role="status" data-icons-status="" style={{ fontSize: 11 }}>
+        <div
+          role="status"
+          data-icons-status=""
+          style={{ fontSize: "var(--dock-text-2, 13px)" }}
+        >
           {said}
         </div>
-        <p style={{ fontSize: 11, opacity: 0.6, margin: "6px 0 0" }}>
+        <p
+          style={{
+            fontSize: "var(--dock-text-2, 13px)",
+            opacity: 0.6,
+            margin: "6px 0 0",
+          }}
+        >
           {t(ICONS_MSG.licence)}
         </p>
       </div>

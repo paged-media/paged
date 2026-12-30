@@ -381,7 +381,7 @@ function ObjectRowContent(props: {
   const n = row.node;
   if (n.id === null)
     return (
-      <span className="flex min-w-0 items-center gap-1 text-xs">
+      <span className="flex min-w-0 items-center gap-1 text-ui">
         <span className="min-w-0 flex-1 truncate font-medium" title={n.label}>
           {n.label}
         </span>
@@ -390,7 +390,7 @@ function ObjectRowContent(props: {
     );
   const words = itemWords(n, f, ctx, strings);
   return (
-    <span className="flex min-w-0 items-center gap-1 text-xs">
+    <span className="flex min-w-0 items-center gap-1 text-ui">
       <span className="shrink-0">{kindWord(n.kind, strings)}</span>
       {words.name ? (
         <>
@@ -412,7 +412,7 @@ function ObjectRowContent(props: {
       {f?.page ? (
         <span
           aria-hidden="true"
-          className="pg-value shrink-0 text-[10px] text-muted-foreground"
+          className="pg-value shrink-0 text-note text-muted-foreground"
         >
           {ctx.folios.get(f.page) ?? f.page}
         </span>
@@ -564,7 +564,7 @@ export function A11yObjectTree() {
 
   if (!handle) {
     return (
-      <div className="p-3 text-sm text-muted-foreground" data-tree="empty">
+      <div className="p-3 text-note text-muted-foreground" data-tree="empty">
         {strings.t(M.noDocument)}
       </div>
     );
@@ -578,7 +578,7 @@ export function A11yObjectTree() {
       className="relative flex h-full min-h-0 flex-col"
       data-tree={scene ? "ready" : "loading"}
     >
-      <p className="px-2 py-1 pg-ui-xs" data-object-tree-hint>
+      <p className="pg-panel-note px-3 pb-1 pt-2" data-object-tree-hint>
         {strings.t(M.hint)}
       </p>
       <input
@@ -588,17 +588,13 @@ export function A11yObjectTree() {
         data-object-tree-filter=""
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        className="mx-2 mb-1 h-6 rounded border border-input bg-background px-2 text-xs"
+        className="pg-input mx-3 mb-2"
       />
       {!scene && (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          {strings.t(M.loading)}
-        </p>
+        <p className="pg-panel-note px-3 py-1">{strings.t(M.loading)}</p>
       )}
       {scene && items.length === 0 && (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          {strings.t(M.empty)}
-        </p>
+        <p className="pg-panel-note px-3 py-1">{strings.t(M.empty)}</p>
       )}
       <VirtualTree<ObjectTreeItem>
         label={strings.t(M.label)}

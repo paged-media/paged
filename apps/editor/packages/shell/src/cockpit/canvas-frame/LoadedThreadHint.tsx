@@ -66,7 +66,7 @@ const hintStyle: CSSProperties = {
   background: "var(--elevated, var(--pg-bg))",
   color: "var(--pg-fg)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",

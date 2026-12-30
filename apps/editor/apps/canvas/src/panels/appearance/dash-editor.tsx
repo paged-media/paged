@@ -40,13 +40,10 @@
 //     edit waits for the one before it and changes the pattern the item
 //     then has, so quick edits all count.
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { useRef, useState } from "react";
 
-import {
-  TogglePill,
-  useObjectBinding,
-  type ObjectField,
-} from "@paged-media/shell";
+import { useObjectBinding, type ObjectField } from "@paged-media/shell";
 import {
   DASH_PRESET_LENGTHS,
   MAX_DASH_PAIRS,
@@ -162,10 +159,10 @@ export function DashEditor() {
 
   return (
     <div
-      className="mt-2 flex flex-col gap-[6px] border-t border-input pt-2"
+      className="mt-2 flex flex-col gap-[6px] pg-rule-top pt-2"
       data-dash-editor={dashed ? "dashed" : "solid"}
     >
-      <div className="pg-label">{strings.t(M.title)}</div>
+      <div className="pg-panel-heading">{strings.t(M.title)}</div>
       <div className="flex flex-wrap gap-1">
         {presets.map((p) => (
           <button
@@ -176,25 +173,22 @@ export function DashEditor() {
             onClick={() =>
               p.lengths.length === 0 ? solid() : write(() => [...p.lengths])
             }
-            className="h-[24px] rounded border border-input px-2 text-xs disabled:opacity-40"
+            className="pg-outline-button"
           >
             {strings.t(p.label)}
           </button>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <TogglePill
-          checked={dashed}
-          mixed={mixed}
-          disabled={disabled}
-          testId="dash-dashed"
-          label={strings.t(M.dashed)}
-          onToggle={(on) =>
-            on ? write(() => dashLengthsFromPairs(kept)) : solid()
-          }
-        />
-        {strings.t(M.dashed)}
-      </label>
+      <SwitchRow
+        checked={dashed}
+        mixed={mixed}
+        disabled={disabled}
+        data-toggle-switch="dash-dashed"
+        label={strings.t(M.dashed)}
+        onChange={(on) =>
+          on ? write(() => dashLengthsFromPairs(kept)) : solid()
+        }
+      />
       {pairs.map((pair, i) => (
         <div key={i} className="grid grid-cols-2 gap-2">
           <NumberInput
@@ -221,7 +215,7 @@ export function DashEditor() {
       ))}
       {read && read.hiddenPairs > 0 && (
         <div
-          className="text-xs"
+          className="text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-dash-hidden=""
         >

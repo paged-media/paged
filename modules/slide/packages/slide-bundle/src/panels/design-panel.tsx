@@ -48,27 +48,9 @@ import { DESIGN } from "../messages.js";
 
 const note: React.CSSProperties = {
   margin: "4px 0 0",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
   color: "var(--pg-muted-fg)",
-};
-
-const heading: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  margin: "8px 0 4px",
-  color: "var(--pg-muted-fg)",
-};
-
-const button: React.CSSProperties = {
-  font: "inherit",
-  fontSize: 12,
-  padding: "3px 8px",
-  color: "var(--pg-fg)",
-  background: "var(--pg-muted)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: 4,
-  cursor: "pointer",
 };
 
 const link: React.CSSProperties = {
@@ -202,13 +184,16 @@ function Missing(props: {
               marginTop: 4,
             }}
           >
-            <span style={note}>{t(DESIGN.remapTo, { id: m.id })}</span>
+            <span className="pg-panel-note">
+              {t(DESIGN.remapTo, { id: m.id })}
+            </span>
             <FieldSelect
               data-design-remap-select={m.id}
               aria-label={t(DESIGN.remapTo, { id: m.id })}
               value={to[m.id] ?? ""}
               onChange={(e) => setTo((r) => ({ ...r, [m.id]: e.target.value }))}
-              style={{ font: "inherit", fontSize: 11, minWidth: 0 }}
+              className="pg-select"
+              style={{ minWidth: 0 }}
             >
               <option value="">{t(DESIGN.none)}</option>
               {props.options(m.kind).map((o) => (
@@ -220,7 +205,7 @@ function Missing(props: {
             <button
               type="button"
               data-design-remap-apply={m.id}
-              style={button}
+              className="pg-outline-button"
               disabled={!to[m.id]}
               onClick={() => void props.store.remap(m.id, to[m.id]!)}
             >
@@ -261,11 +246,8 @@ export function makeDesignPanel(
     const seq = React.useRef(0);
     if (!snap.deck) {
       return (
-        <div
-          data-design-panel="empty"
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
-        >
-          {t(DESIGN.empty)}
+        <div data-design-panel="empty" className="pg-panel-body">
+          <p className="pg-panel-note">{t(DESIGN.empty)}</p>
         </div>
       );
     }
@@ -315,9 +297,12 @@ export function makeDesignPanel(
       gap: 6,
     };
     return (
-      <div data-design-panel="ready" style={{ padding: 10, fontSize: 12 }}>
+      <div data-design-panel="ready" className="pg-panel-body">
         {snap.current && (
-          <div data-design-current style={{ fontSize: 12 }}>
+          <div
+            data-design-current
+            style={{ fontSize: "var(--dock-text, 14px)" }}
+          >
             <strong>{t(DESIGN.current, { name: snap.current.name })}</strong>
             {snap.current.variant && snap.current.variant !== "Original" && (
               <span style={{ opacity: 0.7 }}>
@@ -325,7 +310,7 @@ export function makeDesignPanel(
                 {t(DESIGN.variant, { name: snap.current.variant })}
               </span>
             )}
-            <div style={note}>
+            <div className="pg-panel-note">
               {t(DESIGN.fonts, {
                 major: snap.current.major,
                 minor: snap.current.minor,
@@ -333,11 +318,11 @@ export function makeDesignPanel(
             </div>
           </div>
         )}
-        <div data-design-scope style={note}>
+        <div data-design-scope className="pg-panel-note">
           {t(DESIGN.scope, { count: snap.slides })}
         </div>
         {shown && (
-          <div data-design-fonts style={note}>
+          <div data-design-fonts className="pg-panel-note">
             {t(DESIGN.themeFonts, { major: shown.major, minor: shown.minor })}
             {substituted.map((f) => (
               <div key={f} data-design-substituted={f}>
@@ -352,7 +337,7 @@ export function makeDesignPanel(
             aria-label={t(DESIGN.previewing, { name: staged.name })}
             style={{ marginTop: 8 }}
           >
-            <div style={heading}>
+            <div className="pg-panel-heading">
               {t(DESIGN.previewing, { name: staged.name })}
             </div>
             {shot ? (
@@ -367,14 +352,14 @@ export function makeDesignPanel(
                 }}
               />
             ) : shot === "" ? (
-              <div style={note}>{t(DESIGN.noPreview)}</div>
+              <div className="pg-panel-note">{t(DESIGN.noPreview)}</div>
             ) : null}
-            <div style={note}>{t(DESIGN.previewNote)}</div>
+            <div className="pg-panel-note">{t(DESIGN.previewNote)}</div>
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
               <button
                 type="button"
                 data-design-cancel
-                style={button}
+                className="pg-outline-button"
                 onClick={cancel}
               >
                 {t(DESIGN.cancel)}
@@ -382,7 +367,7 @@ export function makeDesignPanel(
               <button
                 type="button"
                 data-design-apply
-                style={button}
+                className="pg-outline-button"
                 onClick={() => commit(staged)}
               >
                 {t(DESIGN.applyDeck, { count: snap.slides })}
@@ -390,7 +375,7 @@ export function makeDesignPanel(
             </div>
           </section>
         )}
-        <div style={heading}>{t(DESIGN.themes)}</div>
+        <div className="pg-panel-heading">{t(DESIGN.themes)}</div>
         <div data-design-gallery style={grid}>
           {snap.gallery.map((g) => (
             <ThemeCard
@@ -406,7 +391,7 @@ export function makeDesignPanel(
         </div>
         {entry && entry.variants.length > 0 && (
           <>
-            <div style={heading}>{t(DESIGN.variants)}</div>
+            <div className="pg-panel-heading">{t(DESIGN.variants)}</div>
             <div data-design-variants style={grid}>
               {entry.variants.map((v, i) => (
                 <ThemeCard
@@ -438,7 +423,7 @@ export function makeDesignPanel(
           <button
             type="button"
             data-design-browse
-            style={button}
+            className="pg-outline-button"
             onClick={() => void browse()}
           >
             {t(DESIGN.browse)}
@@ -454,10 +439,10 @@ export function makeDesignPanel(
             {msg}
           </p>
         )}
-        <div role="status" data-design-status style={note}>
+        <div role="status" data-design-status className="pg-panel-note">
           {said}
         </div>
-        <p style={note}>{t(DESIGN.note)}</p>
+        <p className="pg-panel-note">{t(DESIGN.note)}</p>
       </div>
     );
   };

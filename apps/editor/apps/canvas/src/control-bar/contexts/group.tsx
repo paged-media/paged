@@ -334,7 +334,7 @@ const trailStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
   whiteSpace: "nowrap",
 };

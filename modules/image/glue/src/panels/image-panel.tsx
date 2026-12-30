@@ -244,7 +244,12 @@ function NumRow({ label, children }: { label: string; children: ReactNode }) {
 function NumHead({ children }: { children: ReactNode }) {
   return (
     <span
-      style={{ fontSize: 10, opacity: 0.6, minWidth: 0, textAlign: "center" }}
+      style={{
+        fontSize: "var(--dock-text-2, 13px)",
+        opacity: 0.6,
+        minWidth: 0,
+        textAlign: "center",
+      }}
     >
       {children}
     </span>
@@ -276,7 +281,7 @@ function Gate({
           display: "flex",
           alignItems: "center",
           gap: 6,
-          font: `12px ${font.sans}`,
+          font: `var(--dock-text, 14px) ${font.sans}`,
         },
       }}
       inputProps={testAttr ? { [testAttr]: "" } : undefined}
@@ -712,8 +717,10 @@ export function BrushSection({
         disabled={disabled}
         onChange={(spacing) => onChange({ spacing })}
       />
-      <div style={row}>
-        <label htmlFor="pg-image-brush-blend">{t(BRUSH.blend)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-brush-blend">
+          {t(BRUSH.blend)}
+        </label>
         <FieldSelect
           id="pg-image-brush-blend"
           data-image-brush-blend
@@ -734,7 +741,7 @@ export function BrushSection({
           )}
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-brush-color">{t(BRUSH.colour)}</label>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <span style={swatch(stopCss(brush.color))} aria-hidden="true" />
@@ -757,8 +764,10 @@ export function BrushSection({
           </FieldSelect>
         </span>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-brush-pressure">{t(BRUSH.pressure)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-brush-pressure">
+          {t(BRUSH.pressure)}
+        </label>
         <FieldSelect
           id="pg-image-brush-pressure"
           data-image-brush-pressure
@@ -776,7 +785,7 @@ export function BrushSection({
         </FieldSelect>
       </div>
       {strokeActive ? (
-        <div style={row}>
+        <div className="pg-row">
           <span>{t(BRUSH.stroke)}</span>
           <span style={mono} data-image-brush-stats>
             {strokeStats
@@ -866,8 +875,10 @@ export function WarpTextSection({
   const pct = (v: number) => Math.round(v * 100);
   return (
     <Section title={t(TYPE.warpTitle)} data-image-warp-section>
-      <div style={row}>
-        <label htmlFor="pg-image-warp-style">{t(TYPE.warpStyle)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-warp-style">
+          {t(TYPE.warpStyle)}
+        </label>
         <FieldSelect
           id="pg-image-warp-style"
           data-image-warp-style
@@ -945,11 +956,14 @@ export function TypeSection({
 }) {
   return (
     <Section title={t(TYPE.title)} data-image-type-section>
-      <div style={row}>
-        <label htmlFor="pg-image-type-text">{t(TYPE.text)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-type-text">
+          {t(TYPE.text)}
+        </label>
         <input
           id="pg-image-type-text"
           type="text"
+          className="pg-input w-full"
           data-image-type-text
           value={type.text}
           disabled={disabled}
@@ -957,11 +971,14 @@ export function TypeSection({
           onChange={(e) => onChange({ text: e.target.value })}
         />
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-type-family">{t(TYPE.face)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-type-family">
+          {t(TYPE.face)}
+        </label>
         <input
           id="pg-image-type-family"
           type="text"
+          className="pg-input w-full"
           data-image-type-family
           value={type.family}
           disabled={disabled}
@@ -1036,7 +1053,7 @@ export function RetouchSection({
 }) {
   return (
     <Section title={t(RETOUCH.title)} data-image-retouch-section>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(RETOUCH.cloneSource)}</span>
         <span style={mono} data-image-clone-source>
           {source
@@ -1044,7 +1061,7 @@ export function RetouchSection({
             : t(RETOUCH.notSet)}
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-clone-aligned">{t(RETOUCH.aligned)}</label>
         <Checkbox
           label={null}
@@ -1062,7 +1079,7 @@ export function RetouchSection({
         <p>{t(RETOUCH.alignedAbout)}</p>
         <p data-image-heal-limit>{t(RETOUCH.healLimit)}</p>
       </About>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-content-aware-fill
@@ -1138,7 +1155,7 @@ export function PathsSection({
         disabled={disabled}
         onChange={onThreshold}
       />
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-selection-to-path
@@ -1211,7 +1228,7 @@ export function ChannelsSection({
         <>
           <div data-image-channels>
             {channels.map((c) => (
-              <div key={c.name} style={row}>
+              <div key={c.name} className="pg-row">
                 <button
                   type="button"
                   data-image-channel={c.name}
@@ -1552,16 +1569,7 @@ export function LayersSection({
                 data-image-layer-select={l.index}
                 disabled={disabled}
                 onClick={() => onSelect(l.index)}
-                style={{
-                  font: `12px ${font.sans}`,
-                  fontWeight: l.index === active ? 600 : 400,
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  cursor: "pointer",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
+                className="pg-text-button"
               >
                 {l.name}
                 {l.link !== null ? " ⛓" : ""}
@@ -1577,10 +1585,8 @@ export function LayersSection({
                 disabled={disabled || blendModes.length === 0}
                 title={t(LAYERS.blendMode)}
                 onChange={(e) => onBlend(l.index, e.target.value)}
-                style={{
-                  font: `11px ${font.sans}`,
-                  maxWidth: 96,
-                }}
+                className="pg-select"
+                style={{ maxWidth: 96 }}
               >
                 {(blendModes.length > 0 ? blendModes : [l.blend]).map((m) => (
                   <option key={m} value={m}>
@@ -1636,12 +1642,6 @@ export function LayersSection({
                           : "mask",
                       )
                     }
-                    style={{
-                      fontWeight:
-                        l.index === active && editTarget === "mask"
-                          ? 700
-                          : undefined,
-                    }}
                   >
                     M
                   </button>
@@ -2311,10 +2311,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
 
     return (
       <ImageWidgets host={host}>
-        <div
-          style={{ padding: space[2], fontSize: "12px" }}
-          data-image-tasks-root
-        >
+        <div className="pg-panel-body" data-image-tasks-root>
           <div style={panelTitle}>{t(P.title)}</div>
 
           {/* THE COMMIT BAR — sticky, so Apply, Reset and the status line
@@ -2416,7 +2413,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
           </StickyBar>
 
           {s.source ? (
-            <div style={row}>
+            <div className="pg-row">
               <span>{t(P.image)}</span>
               <span style={{ ...mono, textAlign: "right" }}>
                 {`${s.source.name} · ${s.source.width}×${s.source.height} px`}
@@ -2643,7 +2640,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             no profile) and a colour-critical user needs to see it, so it
             is stated rather than defaulted silently. */}
               {s.source ? (
-                <div style={row}>
+                <div className="pg-row">
                   <span>{t(P.colour)}</span>
                   <span
                     style={mono}
@@ -2670,7 +2667,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             16-bit source is REDUCED to 8 here. Shown only when it
             happened — an 8-bit file needs no announcement. */}
               {s.source?.depthReduced ? (
-                <div style={row}>
+                <div className="pg-row">
                   <span>{t(P.depth)}</span>
                   <span style={mono} data-image-depth-reduced>
                     {t(P.depthReduced)}
@@ -2714,14 +2711,14 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               <div style={sectionTitle}>{t(P.selection)}</div>
               {s.selection ? (
                 <>
-                  <div style={row}>
+                  <div className="pg-row">
                     <span>{t(P.bounds)}</span>
                     <span style={mono} data-image-selection-bounds>
                       {`${Math.round(s.selection.x)},${Math.round(s.selection.y)} ` +
                         `${Math.round(s.selection.w)}×${Math.round(s.selection.h)}`}
                     </span>
                   </div>
-                  <div style={row}>
+                  <div className="pg-row">
                     <span>{t(P.coverage)}</span>
                     <span style={mono} data-image-selection-coverage>
                       {formatFixed(s.selection.coverage * 100, 1)}%
@@ -2942,8 +2939,10 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               <div style={{ ...kicker, marginTop: space[2] }}>
                 {t(P.photoFilter)}
               </div>
-              <div style={row}>
-                <label htmlFor="pg-image-photofilter">{t(P.gel)}</label>
+              <div className="pg-field">
+                <label className="pg-field-name" htmlFor="pg-image-photofilter">
+                  {t(P.gel)}
+                </label>
                 <FieldSelect
                   id="pg-image-photofilter"
                   data-image-photo-filter
@@ -3146,7 +3145,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               <div style={sectionTitle}>
                 {t(s.selection ? P.generateSelection : P.generateImage)}
               </div>
-              <div style={row}>
+              <div className="pg-row">
                 <label htmlFor="pg-image-gradient">{t(P.gradient)}</label>
                 <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   <FieldSelect
@@ -3218,9 +3217,9 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   </button>
                 </span>
               </div>
-              <div style={row}>
+              <div className="pg-slider-row">
                 <label htmlFor="pg-image-noise">{t(P.noise)}</label>
-                <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                <span className="pg-slider-value">
                   <KitSlider
                     id="pg-image-noise"
                     data-image-noise-amount
@@ -3231,11 +3230,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                     disabled={disabled}
                     onChange={setNoiseAmount}
                   />
-                  <span
-                    style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}
-                  >
-                    {formatFixed(noiseAmount, 2)}
-                  </span>
+                  <span>{formatFixed(noiseAmount, 2)}</span>
                   <button
                     type="button"
                     data-image-fill-noise
@@ -3378,7 +3373,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    font: `12px ${font.sans}`,
+                    font: `var(--dock-text, 14px) ${font.sans}`,
                   },
                 }}
                 inputProps={{ "data-image-invert": true }}
@@ -3417,7 +3412,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               />
 
               <div style={sectionTitle}>{t(P.stylize)}</div>
-              <div style={row}>
+              <div className="pg-row">
                 {FIRST_FAMILIES.filter((f) => !RANK_FILTERS.has(f.id)).map(
                   (f) => (
                     <button
@@ -3743,7 +3738,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               {/* Image Size, Trim and Arbitrary rotation open their dialogs
             (shown on top of the panel). */}
               <div style={sectionTitle}>{t(P.resize)}</div>
-              <div style={row}>
+              <div className="pg-row">
                 <button
                   type="button"
                   data-image-open-image-size
@@ -3784,7 +3779,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                         display: "flex",
                         alignItems: "center",
                         gap: 6,
-                        font: `12px ${font.sans}`,
+                        font: `var(--dock-text, 14px) ${font.sans}`,
                         padding: "1px 0",
                       }}
                     >
@@ -3831,7 +3826,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                     data-image-psd-note
                     style={{
                       margin: "2px 0 0",
-                      font: `10px/1.5 ${font.sans}`,
+                      font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
                       color: "var(--pg-muted-fg)",
                     }}
                   >
@@ -3897,8 +3892,10 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             <TaskSection id="crop" task="output">
               {/* Crop + straighten */}
               <div style={sectionTitle}>{t(P.crop)}</div>
-              <div style={row}>
-                <label htmlFor="pg-image-aspect">{t(P.aspect)}</label>
+              <div className="pg-field">
+                <label className="pg-field-name" htmlFor="pg-image-aspect">
+                  {t(P.aspect)}
+                </label>
                 <FieldSelect
                   id="pg-image-aspect"
                   value={aspect}
@@ -3987,7 +3984,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               </div>
               {s.saveBack ? (
                 <>
-                  <div style={row}>
+                  <div className="pg-row">
                     <span>{t(P.ready)}</span>
                     <span style={mono} data-image-saveback-file>
                       {s.saveBack.fileName} · {s.saveBack.bytes.length} B
@@ -4012,18 +4009,18 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 style={{ ...note, marginTop: space[3] }}
                 data-image-diagnostics
               >
-                <div style={row}>
+                <div className="pg-row">
                   <span>{t(P.bundle)}</span>
                   <span style={mono}>
                     {manifest.id}@{manifest.version}
                   </span>
                 </div>
-                <div style={row}>
+                <div className="pg-row">
                   <span>{t(P.engine)}</span>
                   <span style={{ textAlign: "right" }}>{engineLine}</span>
                 </div>
                 {s.engineDetail ? <div>{s.engineDetail}</div> : null}
-                <div style={row}>
+                <div className="pg-row">
                   <span>{t(P.source)}</span>
                   <span style={{ ...mono, textAlign: "right" }}>
                     {s.source

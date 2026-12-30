@@ -34,7 +34,7 @@ import type {
   LibraryClient,
 } from "@paged-media/repository";
 import { useEditorScope, usePaged, useScoped } from "@paged-media/shell";
-import { color, ConfirmButton, font, radius } from "@paged-media/panel-kit";
+import { color, ConfirmButton, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { openCompare } from "../compare/compare-dialog";
@@ -167,20 +167,21 @@ export function CheckpointTimeline({
             onKeyDown={(e) => {
               if (e.key === "Escape") setNaming(false);
             }}
-            style={{ ...buttonStyle, flex: 1, minWidth: 0 }}
+            className="pg-input"
+            style={{ flex: 1, minWidth: 0 }}
           />
           <button
             type="submit"
             data-checkpoint-keep=""
             disabled={!name.trim()}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.keep)}
           </button>
           <button
             type="button"
             onClick={() => setNaming(false)}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.cancel)}
           </button>
@@ -253,7 +254,7 @@ export function CheckpointTimeline({
                   },
                 })
               }
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.preview)}
             </button>
@@ -272,7 +273,7 @@ export function CheckpointTimeline({
                   b: { kind: "current", label: strings.t(M.current) },
                 })
               }
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.compare)}
             </button>
@@ -280,7 +281,7 @@ export function CheckpointTimeline({
               type="button"
               data-checkpoint-restore=""
               onClick={() => setConfirming(true)}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.restore)}
             </button>
@@ -314,14 +315,14 @@ export function CheckpointTimeline({
                     setConfirming(false);
                     void restoreCheckpointAsNew(paged, chosen).then(refresh);
                   }}
-                  style={buttonStyle}
+                  className="pg-outline-button"
                 >
                   {strings.t(M.restore)}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
-                  style={buttonStyle}
+                  className="pg-outline-button"
                 >
                   {strings.t(M.cancel)}
                 </button>
@@ -334,7 +335,10 @@ export function CheckpointTimeline({
   );
 }
 
-const mono: CSSProperties = { fontFamily: font.mono, fontSize: 11 };
+const mono: CSSProperties = {
+  fontVariantNumeric: "tabular-nums",
+  fontSize: "var(--dock-text-2)",
+};
 
 const headStyle: CSSProperties = {
   display: "flex",
@@ -344,10 +348,8 @@ const headStyle: CSSProperties = {
 };
 
 const kickerStyle: CSSProperties = {
-  fontSize: 10,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
 };
 
 const buttonStyle: CSSProperties = {
@@ -363,7 +365,7 @@ const buttonStyle: CSSProperties = {
 const mutedStyle: CSSProperties = {
   margin: "6px 0 0",
   color: "var(--pg-muted-fg)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
 };
 
 const chainStyle: CSSProperties = {
@@ -395,12 +397,14 @@ const chipSelectedStyle: CSSProperties = {
   color: "var(--pg-primary)",
 };
 
-const arrowStyle: CSSProperties = { color: "var(--pg-muted-fg)", fontSize: 11 };
+const arrowStyle: CSSProperties = {
+  color: "var(--pg-muted-fg)",
+  fontSize: "var(--dock-text-2)",
+};
 
 const currentStyle: CSSProperties = {
   ...mono,
   color: "var(--pg-muted-fg)",
-  fontStyle: "italic",
 };
 
 const detailStyle: CSSProperties = {

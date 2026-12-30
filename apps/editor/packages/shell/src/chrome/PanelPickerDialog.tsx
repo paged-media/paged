@@ -199,10 +199,14 @@ const dialogStyle: CSSProperties = {
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-floating)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
 const queryStyle: CSSProperties = {
   height: "var(--density-control-h)",
@@ -212,13 +216,13 @@ const queryStyle: CSSProperties = {
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const countStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const listStyle: CSSProperties = {
@@ -247,11 +251,11 @@ const nameStyle: CSSProperties = { gridColumn: 1, fontWeight: 500 };
 
 const metaStyle: CSSProperties = {
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const hintStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };

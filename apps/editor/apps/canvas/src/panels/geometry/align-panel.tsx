@@ -44,6 +44,7 @@
 // written) and says how many objects would move and whether the key stays
 // put.
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { useState, useSyncExternalStore } from "react";
 
 import {
@@ -280,8 +281,8 @@ export function AlignPanel() {
       disabled={!on}
       title={strings.t(btn.hint)}
       aria-label={strings.t(btn.hint)}
-      className="flex h-[30px] w-[32px] items-center justify-center rounded-[6px] border border-input bg-background hover:bg-muted/60 disabled:opacity-50"
-      style={{ color: "var(--chrome-icon)" }}
+      className="pg-outline-button pg-square-button"
+
       onPointerEnter={() => show(btn, on)}
       onPointerLeave={() => show(btn, false)}
       onFocus={() => show(btn, on)}
@@ -304,7 +305,7 @@ export function AlignPanel() {
     <div className="p-3 flex flex-col gap-2" data-align-panel="ready">
       <div className="mb-px">
         <div
-          className="text-[11.5px] mb-[5px]"
+          className="text-note mb-[5px]"
           style={{ color: "var(--pg-muted-fg)" }}
         >
           {strings.t(M.alignTo)}
@@ -358,7 +359,7 @@ export function AlignPanel() {
               </div>
             ) : null}
             <div
-              className="mt-1 text-xs text-muted-foreground"
+              className="mt-1 text-note text-muted-foreground"
               data-key-object-hint
             >
               {strings.t(M.keyHint)}
@@ -366,7 +367,7 @@ export function AlignPanel() {
           </>
         ) : null}
       </div>
-      <div className="pg-label pt-1">{strings.t(M.alignObjects)}</div>
+      <div className="pg-panel-heading pt-1">{strings.t(M.alignObjects)}</div>
       <div className="flex gap-2" role="group" aria-label={strings.t(M.align)}>
         <div className="flex gap-1">
           {ALIGN_H.map((b) => iconBtn(b, alignEnabled))}
@@ -376,7 +377,7 @@ export function AlignPanel() {
           {ALIGN_V.map((b) => iconBtn(b, alignEnabled))}
         </div>
       </div>
-      <div className="pg-label pt-2">{strings.t(M.distribute)}</div>
+      <div className="pg-panel-heading pt-2">{strings.t(M.distribute)}</div>
       <div
         className="flex gap-2"
         role="group"
@@ -390,7 +391,9 @@ export function AlignPanel() {
           {DISTRIBUTE_V.map((b) => iconBtn(b, distributeEnabled))}
         </div>
       </div>
-      <div className="pg-label pt-2">{strings.t(M.distributeSpacing)}</div>
+      <div className="pg-panel-heading pt-2">
+        {strings.t(M.distributeSpacing)}
+      </div>
       <div
         className="flex gap-1"
         role="group"
@@ -398,30 +401,16 @@ export function AlignPanel() {
       >
         {SPACING.map((b) => iconBtn(b, distributeEnabled))}
       </div>
-      <div className="-mx-3 mt-1 flex items-center gap-2 border-t border-input px-3 pt-[10px]">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={useSpacing}
-          aria-label={strings.t(M.spacingToggle)}
-          data-use-spacing
-          onClick={() => setUseSpacing(!useSpacing)}
-          className="relative w-[30px] h-[17px] shrink-0 rounded-full border-0"
-          style={{
-            background: useSpacing
-              ? "var(--pg-primary)"
-              : "var(--chrome-divider)",
-          }}
-        >
-          <span
-            className="absolute top-[2px] w-[13px] h-[13px] rounded-full bg-white shadow"
-            style={{ left: useSpacing ? 15 : 2 }}
+      <div className="-mx-3 mt-1 flex items-center gap-2 pg-rule-top px-3 pt-[10px]">
+        <div className="min-w-0 flex-1">
+          <SwitchRow
+            label={strings.t(M.spacingToggle)}
+            checked={useSpacing}
+            onChange={setUseSpacing}
+            data-use-spacing=""
           />
-        </button>
-        <span className="flex-1 text-xs" style={{ color: "var(--pg-fg)" }}>
-          {strings.t(M.spacingToggle)}
-        </span>
-        <span className="w-[92px]" data-spacing-value>
+        </div>
+        <span className="w-[104px] shrink-0" data-spacing-value>
           <LengthInput
             aria-label={strings.t(M.spacingValue)}
             valuePt={spacingPt}
@@ -432,7 +421,7 @@ export function AlignPanel() {
       </div>
       {shownPlan ? (
         <div
-          className="text-xs"
+          className="text-ui"
           role="status"
           data-align-plan={shownPlan.kind}
           data-align-plan-moves={shownPlan.moves}
@@ -443,20 +432,20 @@ export function AlignPanel() {
         </div>
       ) : null}
       {alignEnabled ? null : (
-        <div className="text-xs text-muted-foreground" data-align-hint>
+        <div className="text-note text-muted-foreground" data-align-hint>
           {strings.t(pageScope ? M.selectToAlignPage : M.selectToAlign)}
         </div>
       )}
       {count === 1 && !pageScope ? (
         // One object and a selection scope: the page and its margins are
         // the useful targets (18.01).
-        <div className="flex gap-1" data-align-single>
+        <div className="flex flex-wrap gap-2" data-align-single>
           {(["page", "margins"] as const).map((to) => (
             <button
               key={to}
               type="button"
               data-align-to-offer={to}
-              className="h-[24px] rounded border border-input px-2 text-xs"
+              className="pg-outline-button"
               onClick={() => store.set({ to, key: null })}
             >
               {strings.t(to === "page" ? M.alignToPage : M.alignToMargins)}
@@ -465,7 +454,7 @@ export function AlignPanel() {
         </div>
       ) : null}
       {!distributeEnabled && alignEnabled ? (
-        <div className="text-xs text-muted-foreground" data-distribute-hint>
+        <div className="text-note text-muted-foreground" data-distribute-hint>
           {strings.t(M.selectToDistribute)}
         </div>
       ) : null}

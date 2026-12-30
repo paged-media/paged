@@ -76,9 +76,6 @@ const M = defineMessages("app.objectOptionsPanels", {
 
 // Section titles and field labels below are message keys (`sectionsIn`).
 
-const SELECT =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]";
-
 /** Addresses matching a selector, refreshed on every object change, and
  *  why the last read failed (never an empty list: Direct Layout, PP). */
 function useQuery(selector: string): {
@@ -193,7 +190,7 @@ function Picker({
   return (
     <FieldSelect
       data-options-picker={testId}
-      className={SELECT}
+      className="pg-select w-full"
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
@@ -209,7 +206,7 @@ function Picker({
 function Empty({ children }: { children: string }) {
   return (
     <div
-      className="px-3.5 pb-3 text-xs"
+      className="px-3 pb-3 text-note"
       style={{ color: "var(--pg-muted-fg)" }}
       data-options-empty=""
     >
@@ -272,7 +269,7 @@ function AddressListPanel({
       <CockpitPanelHeader title={strings.t(title)} />
       {actions && (
         <div
-          className="flex flex-wrap gap-[5px] px-3.5 pb-2"
+          className="flex flex-wrap gap-[5px] px-3 pb-2"
           data-options-actions={testId}
         >
           {actions(address)}
@@ -280,7 +277,7 @@ function AddressListPanel({
       )}
       {note ? (
         <div
-          className="pg-ui-xs px-3.5 pb-2"
+          className="pg-ui-xs px-3 pb-2"
           data-options-note={testId}
           style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
         >
@@ -289,7 +286,7 @@ function AddressListPanel({
       ) : null}
       {address ? (
         <>
-          <div className="px-3.5 pb-2">
+          <div className="px-3 pb-2">
             <CockpitRow label={strings.t(picker)}>
               <Picker
                 testId={testId}

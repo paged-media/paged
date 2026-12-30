@@ -4,7 +4,7 @@
 import { EdgePolicy, VacateMode, type ImageSession } from "../../session";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { note, row, sectionTitle } from "./styles";
+import { note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.move", {
   title: "Move",
@@ -50,7 +50,7 @@ export function MoveSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(hasSelection ? M.selectedPixels : M.activeLayer)}</span>
         <span>
           {STEPS.map(([label, dx, dy]) => (
@@ -67,7 +67,7 @@ export function MoveSection({
           ))}
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.offsetWrap)}</span>
         <button
           type="button"

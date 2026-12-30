@@ -69,6 +69,7 @@ const M = defineMessages("app.verbs", {
   export: "Export…",
   needsObject: "Select an object first",
   checkpoint: "Version {time}",
+  moreActions: "More actions",
 });
 
 /** The verbs, in the order every surface lists them. */
@@ -86,10 +87,15 @@ export const OBJECT_VERBS: readonly ObjectVerb[] = [
 /** The host command of `verb`. */
 export const verbCommand = (verb: ObjectVerb): string => `paged.verb.${verb}`;
 
-/** The context menu's verb rows (one group, first). */
-export const VERB_MENU_ROWS: readonly ContextMenuEntry[] = OBJECT_VERBS.map(
-  (verb) => ({ command: verbCommand(verb), group: "verbs" }),
-);
+/** The verbs as rows of a context menu: one submenu, after the editing
+ *  rows and the target's own (ADR 1242 §3 as amended). Copy is not in it:
+ *  it is Edit ▸ Copy, which every such menu starts with. */
+export const verbMenuRows = (): ContextMenuEntry[] =>
+  OBJECT_VERBS.filter((verb) => verb !== "copy").map((verb) => ({
+    command: verbCommand(verb),
+    group: "shared",
+    submenu: t(M.moreActions),
+  }));
 
 /** The slices of the editor handle the verbs read. */
 interface VerbState {

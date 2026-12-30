@@ -881,6 +881,52 @@ impl CanvasModel {
         self.walk_history(applied_seq, Self::undo)
     }
 
+    /// v93 (engine ADR 1030, amendment) — take back the step `applied_seq`
+    /// and forget it: undone, and not on the redo log. For a caller whose
+    /// action failed part-way, so Redo never brings back a half of it.
+    /// What joined the step since (a rebuild that amended it) goes with it.
+    /// Refused (`NotAmendable`, nothing undone) unless the step is the last
+    /// one and no undo or redo has run since, as an amend is.
+    pub fn withdraw_step(
+        &mut self,
+        applied_seq: u64,
+    ) -> Result<Vec<UndoOutcome>, crate::channel::WorkerError> {
+        self.refuse_during_gesture()?;
+        // The number the step has now, if amends renumbered it.
+        let applied_seq = self
+            .applied_log
+            .last()
+            .map(|top| top.applied_seq)
+            .filter(|top| self.amend_lineage(*top).contains(&applied_seq))
+            .unwrap_or(applied_seq);
+        self.check_amend(applied_seq)?;
+        let undone = self.walk_history(applied_seq, Self::undo)?;
+        // The step cleared the redo log when it was made: what is there now
+        // is the step itself.
+        if self
+            .redo_log
+            .last()
+            .is_some_and(|r| r.applied_seq == applied_seq)
+        {
+            self.redo_log.pop();
+        }
+        Ok(undone)
+    }
+
+    /// v93 (engine ADR 1030, amendment) — the document as it is now is how
+    /// it was made: its history begins here. Every step is dropped, undo
+    /// and redo, and none can be amended; the document is not changed.
+    pub fn start_history(&mut self) -> Result<(), crate::channel::WorkerError> {
+        self.refuse_during_gesture()?;
+        self.applied_log.clear();
+        self.redo_log.clear();
+        self.amend_anchor = None;
+        self.amend_origins.clear();
+        self.coalesce = None;
+        self.evicted_steps = 0;
+        Ok(())
+    }
+
     /// Engine ADR 1030 — redo every step up to and including
     /// `applied_seq`, in one call. Refused (nothing redone) when that seq
     /// is not on the redo log.

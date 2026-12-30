@@ -433,18 +433,22 @@ const dialogStyle: CSSProperties = {
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-floating)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const formStyle: CSSProperties = { display: "grid", gap: 12 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
 const fieldStyle: CSSProperties = { display: "grid", gap: 4 };
 
 const labelStyle: CSSProperties = {
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const inputStyle: CSSProperties = {
@@ -455,7 +459,7 @@ const inputStyle: CSSProperties = {
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const fieldsetStyle: CSSProperties = {
@@ -475,13 +479,13 @@ const checkStyle: CSSProperties = {
 const hintStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const errorStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-destructive)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const changesStyle: CSSProperties = {
@@ -489,7 +493,7 @@ const changesStyle: CSSProperties = {
   paddingLeft: 18,
   display: "grid",
   gap: 2,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const duplicateStyle: CSSProperties = {
@@ -516,7 +520,7 @@ const secondaryStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

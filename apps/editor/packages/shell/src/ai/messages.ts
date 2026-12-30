@@ -49,7 +49,7 @@ export const PROPOSAL = defineMessages("shell.aiProposal", {
   checkContrast: "Text with too little contrast (WCAG 4.5:1)",
   checkAltText: "Images without alternative text",
   checkSizeOverrides: "Sizes that override their paragraph style",
-  minSize: "Smallest size",
+  minSize: "Smallest size (pt)",
   styleContains: "Only paragraph styles named",
   styleContainsPlaceholder: "Caption",
   scope: "Look at",

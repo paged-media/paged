@@ -70,10 +70,13 @@ import {
   Segment,
   StatusLine,
   refusalText,
+  SwitchRow,
+  Segments,
 } from "@paged-media/panel-kit";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { kindWord } from "../../ui/object-tree-model";
 import { Kicker, Row } from "../concept-kit";
 import { pageDoorsOf } from "../../plugins/plugin-pages";
 import {
@@ -112,7 +115,7 @@ const M = defineMessages("app.conceptAnchoredPanel", {
   optBottom: "Bottom",
   reading: "Reading selection…",
   selectOne: "Select a single object.",
-  anchoredKind: "Anchored {kind}",
+  anchoredKind: "{kind} is anchored",
   anchoredObject: "Anchored object",
   kindNotAnchored: "{kind} is not anchored",
   objectNotAnchored: "Object is not anchored",
@@ -385,7 +388,6 @@ function BoolRow({
   label,
   testId,
   on,
-  icon,
   disabled,
   onCommit,
 }: {
@@ -393,40 +395,19 @@ function BoolRow({
   label: string;
   testId: string;
   on: boolean;
-  icon?: string;
   disabled?: boolean;
   onCommit: (next: boolean) => void;
 }) {
   return (
-    <Row label={label}>
-      <ObjectFieldFrame field={field} className="relative">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          data-anchored-toggle={testId}
-          disabled={disabled}
-          onClick={() => onCommit(!on)}
-          className="relative h-[17px] w-[30px] rounded-full border-0 disabled:opacity-45"
-          style={{
-            background: on ? "var(--pg-primary)" : "var(--chrome-divider)",
-          }}
-        >
-          {icon && (
-            <Icon
-              name={icon}
-              size={10}
-              className="pointer-events-none absolute left-[3px] top-1/2 -translate-y-1/2"
-              style={{ color: on ? "white" : "var(--pg-muted-fg)" }}
-            />
-          )}
-          <span
-            className="absolute top-[2px] h-[13px] w-[13px] rounded-full bg-white shadow"
-            style={{ left: on ? 15 : 2 }}
-          />
-        </button>
-      </ObjectFieldFrame>
-    </Row>
+    <ObjectFieldFrame field={field} className="relative">
+      <SwitchRow
+        label={label}
+        checked={on}
+        disabled={disabled}
+        onChange={onCommit}
+        data-anchored-toggle={testId}
+      />
+    </ObjectFieldFrame>
   );
 }
 
@@ -524,10 +505,10 @@ function PlaceLine({ place }: { place: MarkerPlace }) {
   const strings = useStrings();
   return (
     <div className="flex min-w-0 flex-col" data-anchor-place="">
-      <span className="truncate text-[12px] font-semibold" data-anchor-story="">
+      <span className="truncate text-ui font-semibold" data-anchor-story="">
         {place.story}
       </span>
-      <span className="text-[11px] text-muted-foreground" data-anchor-where="">
+      <span className="text-note text-muted-foreground" data-anchor-where="">
         {place.before
           ? strings.t(M.markerAt, {
               n: place.paragraph + 1,
@@ -569,7 +550,7 @@ function MarkerSection({ id }: { id: ElementId }) {
       <Kicker>{strings.t(M.marker)}</Kicker>
       <div data-anchor-marker={marker.status}>
         {marker.status === "reading" ? (
-          <div className="text-xs text-muted-foreground">
+          <div className="text-note text-muted-foreground">
             {strings.t(M.markerReading)}
           </div>
         ) : marker.status === "failed" ? (
@@ -580,7 +561,7 @@ function MarkerSection({ id }: { id: ElementId }) {
             onRetry={retry}
           />
         ) : marker.status === "unknown" ? (
-          <div className="text-xs text-muted-foreground">
+          <div className="text-note text-muted-foreground">
             {strings.t(M.markerUnknown)}
           </div>
         ) : (
@@ -590,8 +571,6 @@ function MarkerSection({ id }: { id: ElementId }) {
               <PlaceLine place={marker.place} />
             </div>
             <CockpitBtn
-              sm
-              tone="soft"
               testId="anchored-go-to-anchor"
               onClick={() => void goTo(marker.place)}
             >
@@ -643,14 +622,12 @@ function ReleaseSection({ id }: { id: ElementId }) {
 
   return (
     <div className="flex flex-col gap-1.5" data-anchored-release="">
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {strings.t(M.releaseNote)}
       </div>
       <Refusal text={refused} attr="data-anchored-release-refused" />
       <div>
         <CockpitBtn
-          sm
-          tone="soft"
           testId="anchored-release"
           disabled={busy}
           onClick={() => void release()}
@@ -752,29 +729,27 @@ function AnchorInStory({
           <PlaceLine place={at} />
         </div>
       ) : (
-        <div className="text-xs text-muted-foreground" data-anchor-pick="">
+        <div className="text-note text-muted-foreground" data-anchor-pick="">
           {strings.t(M.anchorPick)}
         </div>
       )}
       <Row label={strings.t(M.anchorAs)}>
-        <div className="inline-flex gap-1" role="group">
+        <Segments>
           {([false, true] as const).map((c) => (
             <Segment
               key={String(c)}
               pressed={custom === c}
               data-anchor-as={c ? "custom" : "inline"}
               onClick={() => setCustom(c)}
-              className="text-xs px-2 h-[24px] rounded-[6px] border"
             >
               {strings.t(c ? M.optCustomAnchored : M.optInline)}
             </Segment>
           ))}
-        </div>
+        </Segments>
       </Row>
       <Refusal text={refused} attr="data-anchor-refused" />
       <div className="flex gap-2">
         <CockpitBtn
-          sm
           primary
           testId="anchored-anchor-here"
           disabled={!at || busy}
@@ -785,8 +760,6 @@ function AnchorInStory({
           {strings.t(M.anchorHere)}
         </CockpitBtn>
         <CockpitBtn
-          sm
-          tone="soft"
           testId="anchored-anchor-cancel"
           onClick={() => onDone(false)}
         >
@@ -811,7 +784,8 @@ const optionLabel = (
 
 export function AnchoredPanel() {
   const strings = useStrings();
-  const { anchored, values, id, kind, loading } = useAnchored();
+  const { anchored, values, id, kind: type, loading } = useAnchored();
+  const kind = type ? kindWord(type, strings) : null;
   const [pending, setPending] = useState<Pending | null>(null);
   const fields = {
     anchoredPosition: useObjectBinding(FIELDS.anchoredPosition),
@@ -879,7 +853,7 @@ export function AnchoredPanel() {
             flexShrink: 0,
           }}
         />
-        <span className="text-[12px]" style={{ color: "var(--pg-fg)" }}>
+        <span className="text-ui" style={{ color: "var(--pg-fg)" }}>
           {loading
             ? strings.t(M.reading)
             : !id
@@ -896,7 +870,7 @@ export function AnchoredPanel() {
 
       {status === "loading" ? null : !anchored ? (
         <div className="flex flex-col gap-2" data-anchored-empty>
-          <div className="text-xs text-muted-foreground">
+          <div className="text-note text-muted-foreground">
             {!id
               ? strings.t(M.selectAnchored)
               : eligible
@@ -906,8 +880,6 @@ export function AnchoredPanel() {
           {eligible && (
             <div>
               <CockpitBtn
-                sm
-                tone="soft"
                 testId="anchored-anchor-in-story"
                 onClick={() => setPending({ frame: id })}
               >
@@ -930,7 +902,7 @@ export function AnchoredPanel() {
           />
           {!custom && (
             <div
-              className="text-[11px] text-muted-foreground"
+              className="text-note text-muted-foreground"
               data-anchored-mode-note
             >
               {strings.t(above ? M.aboveNote : M.inlineNote)}
@@ -982,7 +954,7 @@ export function AnchoredPanel() {
                 onCommit={(v) => setText("anchoredVerticalReference", v)}
               />
               <div
-                className="text-[11px] text-muted-foreground"
+                className="text-note text-muted-foreground"
                 data-anchored-measured
               >
                 {strings.t(M.measuredFrom, {
@@ -1048,7 +1020,6 @@ export function AnchoredPanel() {
             field={fields.anchoredLockPosition}
             label={strings.t(M.lockPosition)}
             testId="lock-position"
-            icon="ui-lock"
             on={unwrapBool(values.anchoredLockPosition)}
             onCommit={(v) => setBool("anchoredLockPosition", v)}
           />

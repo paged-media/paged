@@ -50,18 +50,6 @@ import { Btn, Section } from "./kit";
 
 const MUTED: CSSProperties = { color: "var(--pg-muted-fg)" };
 
-const input: CSSProperties = {
-  height: 24,
-  padding: "0 6px",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--pg-border)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 11.5,
-  minWidth: 0,
-};
-
 /** The store's words, in the editor's locale. */
 export function proposalWords(strings: Strings): ProposalWords {
   return {
@@ -155,7 +143,7 @@ export function ChecksSection({
     <Section title={strings.t(P.checks)}>
       <div
         data-ai-checks
-        style={{ display: "flex", flexDirection: "column", gap: 5 }}
+        style={{ display: "flex", flexDirection: "column", gap: 8 }}
       >
         <div className="pg-ui-xs" style={{ ...MUTED, lineHeight: 1.45 }}>
           {strings.t(P.checksIntro)}
@@ -174,41 +162,26 @@ export function ChecksSection({
             {strings.t(CHECK_LABEL[id], { size: minSize })}
           </KitCheckbox>
         ))}
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-            fontSize: 11.5,
-          }}
-        >
-          <span style={MUTED}>{strings.t(P.minSize)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{strings.t(P.minSize)}</span>
           <input
             value={minSize}
             inputMode="decimal"
             data-ai-check-min-size
             aria-label={strings.t(P.minSize)}
             onChange={(e) => setMinSize(e.target.value)}
-            style={{ ...input, width: 52 }}
+            className="pg-input"
           />
-          <span style={MUTED}>pt</span>
         </div>
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-            fontSize: 11.5,
-          }}
-        >
-          <span style={MUTED}>{strings.t(P.styleContains)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{strings.t(P.styleContains)}</span>
           <input
             value={style}
             data-ai-check-style
             aria-label={strings.t(P.styleContains)}
             placeholder={strings.t(P.styleContainsPlaceholder)}
             onChange={(e) => setStyle(e.target.value)}
-            style={{ ...input, flex: 1 }}
+            className="pg-input"
           />
         </div>
         <ScopeChoice
@@ -219,7 +192,6 @@ export function ChecksSection({
         />
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <Btn
-            sm
             primary
             disabled={busy || !doors || on.length === 0}
             onClick={run}
@@ -249,7 +221,12 @@ function ScopeChoice({
     <div
       role="radiogroup"
       aria-label={strings.t(P.scope)}
-      style={{ display: "flex", gap: 10, fontSize: 11.5, alignItems: "center" }}
+      style={{
+        display: "flex",
+        gap: 10,
+        fontSize: "var(--dock-text-2)",
+        alignItems: "center",
+      }}
     >
       <span style={MUTED}>{strings.t(P.scope)}</span>
       {(["selection", "document"] as const).map((v) => (
@@ -305,7 +282,7 @@ export function ConsentCard({
         padding: 10,
         border: "1px solid var(--pg-primary)",
         borderRadius: "var(--radius-lg)",
-        fontSize: 12,
+        fontSize: "var(--dock-text)",
         lineHeight: 1.45,
       }}
     >
@@ -407,10 +384,10 @@ export function ConsentCard({
         </>
       )}
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <Btn sm onClick={onCancel} testId="ai-consent-cancel">
+        <Btn onClick={onCancel} testId="ai-consent-cancel">
           {strings.t(P.cancel)}
         </Btn>
-        <Btn sm primary onClick={onSend} testId="ai-consent-send">
+        <Btn primary onClick={onSend} testId="ai-consent-send">
           {strings.t(P.send)}
         </Btn>
       </div>
@@ -435,7 +412,7 @@ export function ProposalView() {
     return (
       <div
         data-ai-proposal="inspecting"
-        style={{ padding: "0 14px 12px", fontSize: 12 }}
+        style={{ padding: "0 14px 12px", fontSize: "var(--dock-text)" }}
       >
         {strings.t(P.inspecting)}
         {state.source === "claude" && (
@@ -447,7 +424,7 @@ export function ProposalView() {
         <div
           style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}
         >
-          <Btn sm onClick={() => session.stop()} testId="ai-proposal-stop">
+          <Btn onClick={() => session.stop()} testId="ai-proposal-stop">
             {strings.t(P.cancel)}
           </Btn>
         </div>
@@ -460,14 +437,14 @@ export function ProposalView() {
           role="alert"
           data-ai-proposal-error
           style={{
-            fontSize: 12,
+            fontSize: "var(--dock-text)",
             color: "var(--status-error)",
             marginBottom: 8,
           }}
         >
           {state.message}
         </div>
-        <Btn sm onClick={() => session.dismiss()} testId="ai-proposal-dismiss">
+        <Btn onClick={() => session.dismiss()} testId="ai-proposal-dismiss">
           {strings.t(P.done)}
         </Btn>
       </div>
@@ -476,7 +453,7 @@ export function ProposalView() {
     return (
       <div
         data-ai-proposal="applied"
-        style={{ padding: "0 14px 12px", fontSize: 12 }}
+        style={{ padding: "0 14px 12px", fontSize: "var(--dock-text)" }}
       >
         <div data-ai-applied style={{ marginBottom: 8 }}>
           {strings.t(P.applied, {
@@ -486,7 +463,6 @@ export function ProposalView() {
         </div>
         <div style={{ display: "flex", gap: 6 }}>
           <Btn
-            sm
             onClick={() =>
               void session.undoApplied(client, strings.t(P.notUndone))
             }
@@ -494,12 +470,7 @@ export function ProposalView() {
           >
             {strings.t(P.undo)}
           </Btn>
-          <Btn
-            sm
-            tone="soft"
-            onClick={() => session.dismiss()}
-            testId="ai-proposal-done"
-          >
+          <Btn onClick={() => session.dismiss()} testId="ai-proposal-done">
             {strings.t(P.done)}
           </Btn>
         </div>
@@ -518,11 +489,13 @@ export function ProposalView() {
       style={{ padding: "0 14px 12px" }}
       onMouseLeave={() => session.focusItem(null)}
     >
-      <div style={{ fontSize: 12, fontWeight: 600 }}>{set.title}</div>
+      <div style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}>
+        {set.title}
+      </div>
       {set.summary && (
         <div
           data-ai-proposal-summary
-          style={{ fontSize: 12, margin: "2px 0 4px" }}
+          style={{ fontSize: "var(--dock-text)", margin: "2px 0 4px" }}
         >
           {set.summary}
         </div>
@@ -540,7 +513,10 @@ export function ProposalView() {
         </div>
       )}
       {set.items.length === 0 && (
-        <div data-ai-no-findings style={{ fontSize: 12, marginBottom: 6 }}>
+        <div
+          data-ai-no-findings
+          style={{ fontSize: "var(--dock-text)", marginBottom: 6 }}
+        >
           {strings.t(P.noFindings)}
         </div>
       )}
@@ -564,11 +540,10 @@ export function ProposalView() {
         ))}
       </div>
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <Btn sm onClick={() => session.dismiss()} testId="ai-proposal-discard">
+        <Btn onClick={() => session.dismiss()} testId="ai-proposal-discard">
           {strings.t(P.discard)}
         </Btn>
         <Btn
-          sm
           primary
           disabled={chosen === 0 || !doors}
           onClick={() => {
@@ -607,7 +582,7 @@ function ProposalItem({
         display: "flex",
         gap: 6,
         alignItems: "flex-start",
-        fontSize: 11.5,
+        fontSize: "var(--dock-text-2)",
         lineHeight: 1.4,
         padding: "4px 6px",
         border: "1px solid var(--pg-border)",
@@ -631,7 +606,12 @@ function ProposalItem({
           {item.subject}
         </div>
         <div style={MUTED}>
-          <code style={{ fontFamily: "var(--font-mono)", fontSize: 10.5 }}>
+          <code
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: "var(--dock-text-2)",
+            }}
+          >
             {item.path}
           </code>{" "}
           {item.reason}
@@ -643,7 +623,8 @@ function ProposalItem({
             aria-label={strings.t(P.altTextLabel, { subject: item.subject })}
             data-ai-proposal-value={item.address}
             onChange={(e) => onValue(e.target.value)}
-            style={{ ...input, width: "100%", marginTop: 3 }}
+            className="pg-input"
+            style={{ minWidth: 0, width: "100%", marginTop: 3 }}
           />
         ) : (
           <div data-ai-proposal-diff>

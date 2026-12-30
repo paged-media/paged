@@ -129,7 +129,7 @@ export function TablePanel() {
       {/* The active range, above the views: the cells it covers (the
           selected cell and its span) and their text. */}
       <div
-        className="px-3.5 pb-2"
+        className="px-3 pb-2"
         role="group"
         data-table-active-range={range}
         aria-label={strings.t(M.activeRange)}
@@ -155,7 +155,7 @@ export function TablePanel() {
       </div>
       <TabList
         label={strings.t(M.views)}
-        className="flex gap-[4px] px-3 pb-2"
+        className="mx-3 mb-2"
         data-table-views=""
       >
         {VIEWS.map((v) => (
@@ -165,11 +165,6 @@ export function TablePanel() {
             selected={view === v.id}
             data-table-view-tab={v.id}
             onClick={() => setView(v.id)}
-            className="rounded-[5px] border-0 bg-transparent px-2 py-1 text-[12px] data-[active=true]:font-semibold"
-            style={{
-              color: view === v.id ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-              background: view === v.id ? "var(--pg-muted)" : "transparent",
-            }}
           >
             {strings.t(v.label)}
           </Tab>

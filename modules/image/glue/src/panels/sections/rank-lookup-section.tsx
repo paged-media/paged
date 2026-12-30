@@ -4,7 +4,8 @@
 import type { ImageSession } from "../../session";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { mono, note, row, sectionTitle } from "./styles";
+import { FileChoice } from "./file-choice";
+import { note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.rankLookup", {
   title: "Median / Maximum / Minimum",
@@ -37,7 +38,7 @@ export function RankLookupSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-median
@@ -63,21 +64,14 @@ export function RankLookupSection({
           {t(M.minimum)}…
         </button>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-lookup">{t(M.lookup)}</label>
-        <input
-          id="pg-image-lookup"
-          type="file"
-          accept=".cube"
-          data-image-lookup
-          disabled={off}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onLookupFile(f);
-          }}
-        />
-        <span style={mono}>{lookupName ?? ""}</span>
-      </div>
+      <FileChoice
+        label={t(M.lookup)}
+        accept=".cube"
+        disabled={off}
+        onFile={onLookupFile}
+        data-image-lookup
+      />
+      {lookupName ? <div style={note}>{lookupName}</div> : null}
       <div style={note}>{t(M.note)}</div>
     </>
   );

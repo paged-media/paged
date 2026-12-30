@@ -30,6 +30,12 @@
   --dock-text: 14px;
   --dock-line: 18px;
   --dock-text-2: 13px;
+  /* The small size: a count in a badge, a shortcut's keys. Nothing else. */
+  --dock-text-3: 12px;
+  /* A field, a dropdown, a button with a border: one height. */
+  --control-h: max(var(--density-control-h, 32px), var(--target, 28px));
+  /* The arrow of every dropdown (globals.css .pg-select). */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23575a61' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.75 6 7.75 9 4.75'/%3E%3C/svg%3E");
   /* The line between a panel's parts. */
   --dock-rule: var(--pg-border);
   /* A switch's track and the raised thumb on it. */
@@ -43,6 +49,7 @@
   );
 }
 [data-paged-editor].dark {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23b9bcc4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.75 6 7.75 9 4.75'/%3E%3C/svg%3E");
   --dock-rule: var(--pg-group-perimeter);
   --dock-track: var(--pg-field);
   --dock-thumb: color-mix(in srgb, var(--pg-text-primary) 20%, var(--pg-field));
@@ -56,11 +63,13 @@
   --dock-text: 15px;
   --dock-line: 20px;
   --dock-text-2: 14px;
+  --dock-text-3: 13px;
 }
 [data-paged-editor][data-text-size="15"] {
   --dock-text: 16px;
   --dock-line: 21px;
   --dock-text-2: 15px;
+  --dock-text-3: 14px;
 }
 
 /* ── the group's tab strip ───────────────────────────────────────── */
@@ -237,6 +246,7 @@
 }
 .pg-panel-foot-end {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   margin-inline-start: auto;
 }
@@ -258,10 +268,66 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* What stays on top while a panel scrolls: its views, its search. */
+.pg-panel-top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: calc(-1 * var(--density-pad, 12px))
+    calc(-1 * var(--density-pad, 12px)) 0;
+  padding: var(--density-pad, 12px) var(--density-pad, 12px) 8px;
+  background: var(--pg-panel);
+}
+.pg-panel-top:empty {
+  display: none;
+}
 .pg-panel-note {
+  margin: 0;
   color: var(--pg-text-secondary);
   font-size: var(--dock-text-2);
   line-height: 17px;
+}
+/* A row of buttons, or of a name and what belongs to it; what does not fit
+   takes the next line. */
+.pg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* A name, its slider and the value at the end, in line with the next. */
+.pg-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 104px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+.pg-slider-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pg-slider-row input[type="range"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.pg-slider-value > span {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.pg-row-apart {
+  justify-content: space-between;
+}
+.pg-row-end {
+  justify-content: flex-end;
 }
 
 /* ── a section of fields: its heading, and what it holds ──────────── */
@@ -276,8 +342,25 @@
   color: var(--pg-text-primary);
   font-family: var(--font-sans);
 }
+:is(.pg-section, .pg-fields)[hidden] {
+  display: none;
+}
 .pg-section:first-child {
   border-top: none;
+}
+/* The line above or below a part that is not a section. */
+.pg-rule-top {
+  border-top: 1px solid var(--dock-rule, var(--pg-border));
+}
+.pg-rule-bottom {
+  border-bottom: 1px solid var(--dock-rule, var(--pg-border));
+}
+.pg-rule-bottom.last\:border-b-0:last-child {
+  border-bottom: none;
+}
+/* In a panel that does not pad its content. */
+.pg-section-flush {
+  margin-inline: 0;
 }
 .pg-section-toggle {
   display: flex;
@@ -285,7 +368,7 @@
   gap: 8px;
   min-width: 0;
   min-height: max(36px, var(--target, 28px));
-  padding: 0 var(--density-pad, 12px);
+  padding: 6px var(--density-pad, 12px);
   border: none;
   background: transparent;
   color: inherit;
@@ -308,12 +391,25 @@
   transform: scaleX(-1);
 }
 .pg-section-title {
-  overflow: hidden;
   flex-shrink: 0;
-  max-width: 100%;
-  font-size: var(--dock-text, 13px);
+  max-width: calc(100% - 22px);
+  font-size: var(--dock-text);
   font-weight: 600;
   line-height: var(--dock-line, 18px);
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+/* A heading, and beside it which object it is about. */
+.pg-section-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pg-section-detail {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -323,7 +419,7 @@
   overflow: hidden;
   min-width: 0;
   color: var(--pg-text-secondary);
-  font-size: var(--dock-text-2, 12px);
+  font-size: var(--dock-text-2);
   line-height: var(--dock-line, 18px);
   text-align: end;
   text-overflow: ellipsis;
@@ -335,7 +431,7 @@
 .pg-section-aside {
   display: inline-flex;
   align-items: center;
-  padding-inline-end: 6px;
+  padding-inline-end: var(--density-pad, 12px);
 }
 .pg-section-heading {
   padding: 9px var(--density-pad, 12px) 5px;
@@ -347,6 +443,10 @@
   gap: 12px;
   min-width: 0;
   padding: 3px var(--density-pad, 12px) 13px;
+}
+.pg-section-body.pg-fields {
+  display: grid;
+  gap: 8px 12px;
 }
 /* A checkbox's row has room of its own above and below its words. */
 .pg-section-body > :has(.pg-check-row):not(:first-child, :has(.pg-section)) {
@@ -409,15 +509,17 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: max(var(--density-control-h, 32px), var(--target, 28px));
-  padding: 0 12px;
+  max-width: 100%;
+  min-height: var(--control-h);
+  padding: 4px 12px;
   border: 1px solid var(--pg-field-outline);
   border-radius: var(--density-field-radius, 4px);
   background: transparent;
   color: var(--pg-text-primary);
   font: inherit;
   font-weight: 500;
-  white-space: nowrap;
+  line-height: var(--dock-line, 18px);
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 .pg-outline-button:hover:not(:disabled) {
@@ -426,6 +528,17 @@
 .pg-outline-button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+/* One that shows a drawing instead of words. */
+.pg-square-button {
+  width: var(--control-h);
+  padding: 0;
+}
+/* One of a set that is on. */
+.pg-outline-button:is([aria-pressed="true"], [aria-checked="true"]) {
+  border-color: transparent;
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
 }
 
 /* The one a form is for. */
@@ -442,6 +555,8 @@
 
 .pg-switch {
   display: flex;
+  /* Names that do not fit take a second line: none is cut or out of reach. */
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 2px;
   padding: 3px;
@@ -477,6 +592,82 @@
   font-weight: 500;
 }
 
+/* ── one value of a few: joined segments ─────────────────────────── */
+
+.pg-segments {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h);
+  overflow: hidden;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+}
+/* As wide as its glyphs. */
+.pg-segments[data-tight] {
+  width: fit-content;
+}
+.pg-segments[data-tight] > button {
+  flex: none;
+  width: 34px;
+  padding: 0;
+}
+.pg-segments > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  font-size: var(--dock-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-segments > button + button {
+  border-inline-start: 1px solid var(--pg-border);
+}
+.pg-segments > button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-segments > button[aria-pressed="true"] {
+  background: var(--pg-selected-ref);
+  box-shadow: inset 0 -2px 0 0 currentColor;
+  color: var(--pg-selected-ref-fg);
+}
+:is(.pg-segments, .pg-switch) > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── a setting that is on or off ─────────────────────────────────── */
+
+.pg-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+/* One under the other they stand as close as rows of a list. */
+.pg-fields > :has(> .pg-switch-row) + :has(> .pg-switch-row) {
+  margin-top: -6px;
+}
+.pg-switch-words {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  cursor: default;
+}
+
 /* ── one row of a list ───────────────────────────────────────────── */
 
 .pg-panel-row {
@@ -499,10 +690,129 @@
 .pg-field-name {
   overflow: hidden;
   color: var(--pg-text-secondary);
-  font-size: var(--dock-text-2, 12px);
+  font-size: var(--dock-text-2);
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* What a panel says of itself over its content: a state, one button. The
+   panel's own name is on its tab; a screen reader hears it here too. */
+.pg-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--density-pad, 12px) var(--density-pad, 12px) 0;
+}
+/* A field: its name over its control. */
+.pg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+/* The fields of a section: numbers two by two, everything else from edge
+   to edge. */
+.pg-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--density-gap, 8px) 12px;
+}
+.pg-fields > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.pg-fields > [data-short] {
+  grid-column: auto;
+}
+/* An empty panel: one sentence, over the whole width. */
+.pg-panel-body.pg-panel-note {
+  display: block;
+}
+/* A number fills its field, whatever its digits need. */
+:is(.pg-fields, .pg-panel-body, [data-property-field]) > [data-numeric-field],
+[data-property-field] > .contents > [data-numeric-field],
+.pg-field [data-numeric-field] {
+  width: 100%;
+}
+/* The field and the button beside it share the row. */
+.pg-field > :is(.contents, .grid) > .inline-flex {
+  display: flex;
+}
+/* What a tab shows, laid out as the panel it stands in. */
+.pg-panel-body > [role="tabpanel"]:not([hidden]) {
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: inherit;
+}
+.pg-panel-body > [role="tabpanel"] > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.pg-panel-body > [role="tabpanel"] > [data-short] {
+  grid-column: auto;
+}
+.pg-panel-body > [role="tabpanel"] > button {
+  justify-self: start;
+}
+/* A native disclosure, with the chevron of a section. */
+:is(.pg-disclosure, [data-panel-host] details) > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target, 28px);
+  color: var(--pg-text-secondary);
+  list-style: none;
+}
+
+:is(.pg-disclosure, [data-panel-host] details)
+  > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* (A section's heading without a chevron of its own takes the same one.) */
+:is(.pg-disclosure, [data-panel-host] details) > summary::before,
+.pg-section-toggle:not(:has(> .pg-section-chevron))::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: rotate(-45deg);
+}
+
+:is(.pg-disclosure, [data-panel-host] details)[open] > summary::before,
+.pg-section-toggle[aria-expanded="true"]:not(
+    :has(> .pg-section-chevron)
+  )::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+/* What a panel holds: 12 px around it, 8 px between, 16 px before a
+   heading; numbers two by two, as in a section. */
+.pg-panel-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px 12px;
+  padding: var(--density-pad, 12px);
+}
+.pg-panel-body > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.pg-panel-body > [data-short] {
+  grid-column: auto;
+}
+:is(.pg-panel-body, .pg-fields) > .pg-panel-heading:not(:first-child) {
+  margin-top: 8px;
+}
+:is(.pg-panel-body, .pg-fields) > button {
+  justify-self: start;
+}
+/* A note under the field it is about. */
+:is(.pg-panel-body, .pg-fields) > .pg-panel-note:not(:first-child) {
+  margin-top: -2px;
 }
 /* Over the field it names. */
 .pg-field-over {
@@ -519,7 +829,7 @@
 .pg-panel-search {
   box-sizing: border-box;
   width: 100%;
-  height: max(var(--density-control-h, 32px), var(--target, 28px));
+  height: var(--control-h);
   padding: 0 8px;
   border: 1px solid var(--pg-field-outline);
   border-radius: var(--density-field-radius, 4px);
@@ -538,7 +848,7 @@
   color: var(--pg-text-secondary);
   pointer-events: none;
 }
-.pg-panel-search-box > .pg-panel-search {
+.pg-panel-search-box > .pg-panel-search.pg-panel-search.pg-panel-search {
   padding-inline-start: 32px;
 }
 .pg-panel-search::placeholder {
@@ -651,6 +961,7 @@
 }
 .pg-tree-name {
   flex: 1 1 auto;
+  min-height: 24px;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -833,7 +1144,7 @@
   margin-inline-start: auto;
   padding-inline-start: 8px;
   color: var(--pg-text-secondary);
-  font-size: calc(var(--dock-text-2) - 1px);
+  font-size: var(--dock-text-3);
   font-variant-numeric: tabular-nums;
 }
 .pg-style-notes {
@@ -1053,12 +1364,15 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* Beside touch-size buttons "6–7 of 96" takes two lines. */
 .pg-panel-position {
   padding-inline: 4px;
   font-size: var(--dock-text-2);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* The page list's verbs: one row, and on a tall dock the study's form. */
 .pg-page-actions {
@@ -1279,7 +1593,7 @@ button.pg-swatch-now-name:hover {
   background: transparent;
   color: var(--pg-text-secondary);
   font: inherit;
-  font-size: var(--dock-text-2, 12px);
+  font-size: var(--dock-text-2);
   cursor: pointer;
 }
 .pg-quiet-segment:hover {
@@ -1323,7 +1637,7 @@ button.pg-swatch-now-name:hover {
   gap: 4px 8px;
   padding: 4px var(--density-pad, 12px);
   border-top: 1px solid var(--dock-rule, var(--pg-border));
-  font-size: var(--dock-text-2, 12px);
+  font-size: var(--dock-text-2);
 }
 
 /* The chips of a swatch grid: as many a row as fit, twelve in a dock of

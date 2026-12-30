@@ -88,7 +88,7 @@ export function makeStepsControl(
             aria-label={t(BAR.previousStep)}
             disabled={at === 0}
             onClick={() => go(at - 1)}
-            style={iconButton}
+            className="pg-outline-button pg-square-button"
           >
             ‹
           </button>
@@ -102,7 +102,7 @@ export function makeStepsControl(
               step: t(WORKFLOW[step]),
             })}
             onClick={() => showStep(step)}
-            style={button}
+            className="pg-outline-button"
           >
             {t(BAR.stepNamed, { n: at + 1, total, step: t(WORKFLOW[step]) })}
           </button>
@@ -111,7 +111,7 @@ export function makeStepsControl(
             aria-label={t(BAR.nextStep)}
             disabled={at === total - 1}
             onClick={() => go(at + 1)}
-            style={iconButton}
+            className="pg-outline-button pg-square-button"
           >
             ›
           </button>
@@ -163,7 +163,7 @@ const button: CSSProperties = {
   borderRadius: "var(--radius-sm, 4px)",
   background: "transparent",
   color: "var(--pg-fg)",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 };
@@ -173,5 +173,3 @@ const current: CSSProperties = {
   borderColor: "var(--pg-accent)",
   fontWeight: 600,
 };
-
-const iconButton: CSSProperties = { ...button, width: 26, padding: 0 };

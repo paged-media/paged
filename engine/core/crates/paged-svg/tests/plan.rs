@@ -47,7 +47,7 @@ fn plan(svg: &str) -> paged_svg::SvgImportPlan {
 
 fn ops(p: &paged_svg::SvgImportPlan) -> &[Mutation] {
     match p.mutation.as_ref() {
-        Some(Mutation::Batch { ops }) => ops,
+        Some(Mutation::Batch { ops, .. }) => ops,
         other => panic!("a batch, got {other:?}"),
     }
 }

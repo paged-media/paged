@@ -228,7 +228,7 @@ export type DisclosureProps = {
 
 const valuesStyle: React.CSSProperties = {
   marginLeft: 8,
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
   color: color.mutedFg,
 };
 
@@ -255,7 +255,7 @@ export function Disclosure(props: DisclosureProps): React.ReactElement {
       {...data}
       open={defaultOpen}
       style={style}
-      className={className}
+      className={["pg-disclosure", className].filter(Boolean).join(" ")}
       onToggle={(e) => {
         const now = (e.currentTarget as HTMLDetailsElement).open;
         setOpen(now);
@@ -286,11 +286,12 @@ export function Disclosure(props: DisclosureProps): React.ReactElement {
 const M = defineMessages("panelAbout", { summary: "About" });
 
 const aboutStyle: React.CSSProperties = {
-  marginTop: 10,
-  font: `11px/1.45 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.45 ${font.sans}`,
   color: color.mutedFg,
 };
-const aboutSummaryStyle: React.CSSProperties = { font: `11px ${font.sans}` };
+const aboutSummaryStyle: React.CSSProperties = {
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
+};
 const aboutBodyStyle: React.CSSProperties = { marginTop: 4 };
 
 /** A computed attribute name as props (the compiler does not lower a

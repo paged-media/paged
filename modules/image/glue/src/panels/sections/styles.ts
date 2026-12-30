@@ -2,22 +2,19 @@
 // live in their own files without copying them).
 
 import type { CSSProperties } from "react";
-import { chrome, color, font, space } from "@paged-media/panel-kit";
+import { chrome, font, space } from "@paged-media/panel-kit";
 
 export const row: CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
   gap: space[2],
-  padding: `${space[1]} 0`,
-  borderBottom: `1px solid ${color.border}`,
+  minHeight: "var(--target, 28px)",
 };
 
 export const kicker: CSSProperties = {
-  textTransform: "uppercase",
-  letterSpacing: font.trackingWide,
-  fontSize: "11px",
-  opacity: 0.7,
+  fontSize: "var(--dock-text, 14px)",
+  fontWeight: 600,
 };
 
 export const sectionTitle: CSSProperties = {
@@ -31,14 +28,14 @@ export const mono: CSSProperties = {
 };
 
 export const note: CSSProperties = {
-  fontSize: "11px",
-  opacity: 0.65,
-  marginTop: space[2],
+  fontSize: "var(--dock-text-2, 13px)",
+  color: "var(--pg-text-secondary)",
+  marginTop: space[1],
 };
 
 /** The panel's own heading: a plain title, not a kicker. */
 export const panelTitle: CSSProperties = {
-  fontSize: "13px",
+  fontSize: "var(--dock-text, 14px)",
   fontWeight: 600,
   margin: `0 0 ${space[1]}`,
 };
@@ -47,9 +44,11 @@ export const panelTitle: CSSProperties = {
  *  the sections below scroll. Bleeds over the panel padding so the
  *  sections do not show through at its edges. */
 export const actionBar: CSSProperties = {
-  background: "var(--pg-bg)",
-  margin: `0 calc(-1 * ${space[2]})`,
-  padding: space[2],
+  background: "var(--pg-panel)",
+  margin: "calc(-1 * var(--density-pad, 12px))",
+  marginBottom: 0,
+  padding: "var(--density-pad, 12px)",
+  paddingBottom: space[2],
   borderBottom: `1px solid ${chrome.divider}`,
 };
 

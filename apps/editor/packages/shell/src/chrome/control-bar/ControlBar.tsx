@@ -309,7 +309,9 @@ function BarGroup({
       <Icon name="ui-detail" size={12} />
     </button>
   ) : null;
-  if (mode === "label")
+  if (mode === "label") {
+    // Buttons hold no value to sum up: the short form is the group's name.
+    const named = controls.some((c) => c.property) ? undefined : view.label;
     return (
       <div
         role="group"
@@ -327,6 +329,8 @@ function BarGroup({
             type="button"
             className="pg-bar-button"
             data-bar-label-open={view.id}
+            aria-label={named}
+            title={named}
             onClick={onOpenLabel}
           >
             <BarGroupSummary controls={controls} contexts={contexts} />
@@ -334,6 +338,7 @@ function BarGroup({
         </span>
       </div>
     );
+  }
   return (
     <div
       role="group"
@@ -390,12 +395,20 @@ function BarField({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // A command's button says its own name; the row above it stays, empty, so
-  // the button stands on the line of the others.
+  // A command's button says its own name, and so may what a control draws
+  // (the Bleed switch): the row above it stays, empty, so the button stands
+  // on the line of the others.
+  const [drawsName, setDrawsName] = useState(false);
+  const readName = (field: HTMLElement | null) => {
+    if (!field) return;
+    const drawn = field.querySelector("[data-bar-control]")?.textContent;
+    setDrawsName(drawn?.trim() === control.label);
+  };
   const saysItself =
-    control.type === "action" && !!control.command && !control.render;
+    drawsName ||
+    (control.type === "action" && !!control.command && !control.render);
   return (
-    <span data-bar-field={control.id} className="pg-bar-field">
+    <span ref={readName} data-bar-field={control.id} className="pg-bar-field">
       <span className="pg-bar-label">
         <span
           className="pg-bar-label-name"
@@ -428,6 +441,12 @@ const groupNamed = (view: BarGroupView, q: string) => {
   const needle = q.trim().toLowerCase();
   return needle !== "" && view.label.toLowerCase().includes(needle);
 };
+
+/** Whether a section of More holds one field of the section's own name: the
+ *  field's label is enough. */
+const namesItsOnlyField = (view: BarGroupView, ids: readonly string[]) =>
+  ids.length === 1 &&
+  view.controls.find((c) => c.id === ids[0])?.label === view.label;
 
 function MorePopover({
   layout,
@@ -510,14 +529,16 @@ function MorePopover({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={keepFieldKeys}
-        style={searchStyle}
+        className="pg-input"
       />
       {items.length === 0 ? (
         <span style={noteStyle}>{strings.t(M.noMatch)}</span>
       ) : (
         items.map(({ view, ids, whole }) => (
           <section key={view.id} data-more-entry={view.id}>
-            <div style={sectionLabel}>{view.label}</div>
+            {namesItsOnlyField(view, ids) ? null : (
+              <div style={sectionLabel}>{view.label}</div>
+            )}
             <BarGroup
               view={view}
               mode="full"
@@ -676,7 +697,7 @@ function CustomizePopover({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={keepFieldKeys}
-        style={searchStyle}
+        className="pg-input"
       />
       {found.map((c) => (
         <div key={c.id} data-customize-found={c.id} style={rowStyle}>
@@ -1220,16 +1241,15 @@ const linkButton: React.CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-link)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 
 const panelStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 6,
-  padding: 10,
-  fontSize: 12,
+  gap: 8,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
 };
 
@@ -1251,24 +1271,13 @@ const popoverStyle: React.CSSProperties = {
   boxShadow: "var(--shadow-popover, 0 8px 24px rgba(0,0,0,.18))",
 };
 
-const searchStyle: React.CSSProperties = {
-  height: 28,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-md)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-};
-
 const sectionLabel: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
-  color: "var(--pg-muted-fg)",
 };
 
 const noteStyle: React.CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
@@ -1284,7 +1293,7 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const listStyle: React.CSSProperties = {
@@ -1301,5 +1310,5 @@ const failedStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 4,
   color: "var(--pg-warning-fg)",
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
 };

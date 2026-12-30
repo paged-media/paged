@@ -1432,7 +1432,7 @@ fn c79_a_mixed_batch_against_a_full_log_is_one_undo_step() {
         c79_defaults("Color/Paper"),
     ];
     model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .expect("batch applies");
 
     assert_eq!(model.applied_log.len(), MAX_APPLIED_LOG);
@@ -1477,7 +1477,7 @@ fn c79_a_mixed_batch_larger_than_the_cap_is_one_undo_step() {
     }));
     let children = ops.len();
     model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .expect("batch applies");
 
     assert_eq!(model.applied_log.len(), 1, "one entry");
@@ -1515,7 +1515,9 @@ fn c79_a_failing_mixed_batch_against_a_full_log_rolls_back_whole() {
             with_story: false,
         },
     ];
-    assert!(model.apply_mutation(&Mutation::Batch { ops }).is_err());
+    assert!(model
+        .apply_mutation(&Mutation::Batch { ops, label: None })
+        .is_err());
 
     assert_eq!(c79_rectangles(&model), rects, "both shapes rolled back");
     assert_eq!(model.document_defaults.fill_color, defaults);

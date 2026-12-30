@@ -25,7 +25,7 @@
 import { useState, type CSSProperties } from "react";
 
 import type { DataService, DataTableInfo } from "@paged-media/plugin-api";
-import { color, font, radius, status } from "@paged-media/panel-kit";
+import { color, font, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import type { FilterRow, SortKey } from "./data-grid-model";
@@ -42,23 +42,9 @@ const M = defineMessages("app.dataPanel.view", {
   openBase: "Open {base}",
 });
 
-const small: CSSProperties = { font: `11px ${font.sans}`, color: color.fg };
-const control: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 4px",
-};
-const button: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 8px",
-  cursor: "pointer",
+const small: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.fg,
 };
 
 /** Whether the service saves views. */
@@ -100,7 +86,7 @@ export function SaveView({
     return (
       <button
         type="button"
-        style={button}
+        className="pg-outline-button"
         data-data-view-save=""
         title={t(M.saveHint)}
         onClick={() => {
@@ -134,7 +120,7 @@ export function SaveView({
     >
       <input
         aria-label={t(M.name)}
-        style={control}
+        className="pg-input"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
@@ -144,14 +130,18 @@ export function SaveView({
       />
       <button
         type="button"
-        style={button}
+        className="pg-outline-button"
         data-data-view-confirm=""
         disabled={name.trim() === ""}
         onClick={save}
       >
         {t(M.confirm)}
       </button>
-      <button type="button" style={button} onClick={() => setName(null)}>
+      <button
+        type="button"
+        className="pg-outline-button"
+        onClick={() => setName(null)}
+      >
         {t(M.cancel)}
       </button>
       {error && (
@@ -179,15 +169,7 @@ export function ViewOf({
       type="button"
       data-data-view-of={base}
       title={t(M.openBase, { base })}
-      style={{
-        ...small,
-        border: "none",
-        background: "none",
-        padding: 0,
-        color: color.mutedFg,
-        textDecoration: "underline",
-        cursor: "pointer",
-      }}
+      className="pg-text-button"
       onClick={() => onOpen(base)}
     >
       {t(M.of, { base })}

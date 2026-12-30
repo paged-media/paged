@@ -146,7 +146,8 @@ export function contractFacts(input: {
     fonts: input.fonts,
     links: input.links
       ? input.links.map((l) => ({
-          status: l.status ?? null,
+          status: l.status,
+          belowPpi: l.belowPpi,
           effectivePpi: l.effectivePpi ?? null,
           colorspace: l.colorspace ?? null,
           element: hostElement(l),

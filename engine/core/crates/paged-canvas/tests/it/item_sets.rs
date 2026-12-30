@@ -494,6 +494,7 @@ fn a_later_step_of_a_batch_sees_the_earlier_ones() {
                 )),
                 Mutation::AlignItems(align(&["a", "b"], AlignKind::Left, AlignTo::Selection)),
             ],
+            label: None,
         },
     );
     assert_eq!((at(&m, "a")[1], at(&m, "b")[1]), (60.0, 60.0));
@@ -513,6 +514,7 @@ fn a_batch_of_nothing_is_nothing() {
         &mut m,
         Mutation::Batch {
             ops: vec![left(), left()],
+            label: None,
         },
     );
     m.redo().expect("the step undone before it is still there");

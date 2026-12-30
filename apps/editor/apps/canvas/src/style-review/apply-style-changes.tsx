@@ -369,7 +369,7 @@ export function ApplyStyleChanges({
                       data-apply-style-review={index + 1}
                       aria-current={reviewing === index ? "page" : undefined}
                       onClick={() => void review?.reviewPage(index)}
-                      style={secondaryStyle}
+                      className="pg-outline-button"
                     >
                       {strings.t(reviewing === index ? M.reviewing : M.review, {
                         page: index + 1,
@@ -384,7 +384,8 @@ export function ApplyStyleChanges({
                 type="button"
                 data-apply-style-back=""
                 onClick={() => void opened.back()}
-                style={{ ...secondaryStyle, marginBottom: 12 }}
+                className="pg-outline-button"
+                style={{ marginBottom: 12 }}
               >
                 {strings.t(M.back)}
               </button>
@@ -413,7 +414,7 @@ export function ApplyStyleChanges({
           data-apply-style-cancel=""
           autoFocus
           onClick={() => void cancel()}
-          style={secondaryStyle}
+          className="pg-outline-button"
         >
           {strings.t(live ? M.cancel : M.close)}
         </button>
@@ -423,7 +424,7 @@ export function ApplyStyleChanges({
             data-apply-style-update=""
             disabled={live.draft.length === 0}
             onClick={() => void update()}
-            style={primaryStyle}
+            className="pg-outline-button pg-primary-button"
           >
             {strings.t(M.update)}
           </button>
@@ -434,7 +435,7 @@ export function ApplyStyleChanges({
 }
 
 const dialogStyle: CSSProperties = {
-  font: `13px/1.5 ${font.sans}`,
+  font: `var(--dock-text)/1.5 ${font.sans}`,
   width: "min(420px, 92vw)",
   padding: 20,
   borderRadius: radius.lg,
@@ -443,7 +444,10 @@ const dialogStyle: CSSProperties = {
   color: color.fg,
 };
 
-const titleStyle: CSSProperties = { margin: "0 0 6px", fontSize: 15 };
+const titleStyle: CSSProperties = {
+  margin: "0 0 6px",
+  fontSize: "var(--dock-text)",
+};
 
 const bodyStyle: CSSProperties = { margin: "0 0 12px", color: color.mutedFg };
 
@@ -453,7 +457,7 @@ const leadStyle: CSSProperties = { margin: "0 0 10px", color: color.fg };
 
 const headStyle: CSSProperties = {
   margin: "0 0 4px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -512,11 +516,4 @@ const secondaryStyle: CSSProperties = {
   color: color.fg,
   font: "inherit",
   cursor: "pointer",
-};
-
-const primaryStyle: CSSProperties = {
-  ...secondaryStyle,
-  border: "none",
-  background: color.primary,
-  color: color.primaryFg,
 };

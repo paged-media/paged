@@ -81,7 +81,7 @@ export function MastersModule({ details = false }: { details?: boolean }) {
     (details ? map.masters[0] : undefined);
   return (
     <div data-masters-module style={s.root}>
-      <div style={{ ...s.footerButtons, padding: "8px 8px 4px" }}>
+      <div style={{ ...s.footerButtons, padding: "8px 12px 4px" }}>
         <CoreCommandButton
           op="createMaster"
           label={strings.t(MM.newMaster)}
@@ -109,27 +109,45 @@ export function MastersModule({ details = false }: { details?: boolean }) {
                 }
                 style={{
                   ...s.row(selected),
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 0,
                   width: "100%",
+                  padding: "6px 6px",
                   border: "none",
+                  textAlign: "start",
                   cursor: "pointer",
                 }}
               >
-                <span style={{ ...s.rowTitle, cursor: "inherit" }}>
+                <span
+                  style={{
+                    ...s.rowTitle,
+                    flex: "none",
+                    minHeight: 0,
+                    maxWidth: "100%",
+                    cursor: "inherit",
+                  }}
+                >
                   {masterText(m)}
                 </span>
                 <span
                   className="pg-value"
-                  data-master-usage={m.id}
-                  style={s.rowTrail}
+                  style={{
+                    display: "block",
+                    color: "var(--pg-text-secondary)",
+                    fontSize: "var(--dock-text-2, 13px)",
+                    fontWeight: 400,
+                  }}
                 >
-                  {m.usedOn.length > 0
-                    ? strings.t(MM.usedOn, {
-                        used: m.usedOn.length,
-                        total: map.pages.length,
-                      })
-                    : strings.t(MM.unused)}
-                </span>
-                <span className="pg-value" style={s.rowTrail}>
+                  <span data-master-usage={m.id}>
+                    {m.usedOn.length > 0
+                      ? strings.t(MM.usedOn, {
+                          used: m.usedOn.length,
+                          total: map.pages.length,
+                        })
+                      : strings.t(MM.unused)}
+                  </span>
+                  {" · "}
                   {strings.t(MM.sizePt, { w: Math.round(w), h: Math.round(h) })}
                 </span>
               </button>

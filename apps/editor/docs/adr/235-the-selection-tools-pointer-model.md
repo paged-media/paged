@@ -106,3 +106,14 @@ IC6; [ADR 1210](1210-the-interaction-coordinator.md) holds the coordinator it ru
 
 Tests: `tests/e2e/uxi-selection.spec.ts` (`UXI-T03` ×3, `UXI-T04`, `UXI-T13`, `UXI-T29` ×2, hover,
 the picker and the cycle command).
+
+## Amendment 2026-12-29: what a press takes, and handles that leave room
+
+[ADR 1260](1260-live-selection-geometry-and-handle-rules.md) changes three things here:
+
+- **Decision 1.** A line, or anything thinner than 8 screen px, is taken 4 px beside its middle. An
+  item on the pasteboard is taken as one on a page is. A drag from a locked item that is not
+  selected draws a marquee; from a selected one it says "Locked".
+- **Decision 4.** On a small object the handles stand outside the box, and the rotate bands with
+  them. A click on a handle or the rotate knob keeps the selection.
+- **While a press runs** the frame, the handles and the numbers go with the object.

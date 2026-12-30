@@ -155,6 +155,7 @@ describe("Bullets and numbering: the proposed assignment", () => {
       {
         op: "batch",
         args: {
+          label: "Apply list",
           ops: [
             setElement(h, "paragraphListType", {
               type: "text",
@@ -208,6 +209,7 @@ describe("Bullets and numbering: the proposed assignment", () => {
       {
         op: "batch",
         args: {
+          label: "Apply list",
           ops: [
             setElement(h, "paragraphListType", {
               type: "text",

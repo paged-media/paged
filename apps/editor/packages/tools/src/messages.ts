@@ -41,6 +41,15 @@ export const POLYGON_TOOL = defineMessages("tools.polygon", {
   presetBurst: "Burst",
 });
 
+/** What Edit > Undo and the History panel call a drawn shape. */
+export const DRAW_STEPS = defineMessages("tools.drawSteps", {
+  rectangle: "Draw rectangle",
+  ellipse: "Draw ellipse",
+  line: "Draw line",
+  polygon: "Draw polygon",
+  path: "Draw path",
+});
+
 // Direct Layout ch10 — the core tool families the rail's cards name, their
 // sub-sections and the note each card ends with.
 export const TOOL_FAMILIES = defineMessages("tools.families", {

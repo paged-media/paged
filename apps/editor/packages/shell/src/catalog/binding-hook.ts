@@ -601,13 +601,13 @@ function planElementWrites(
 export function sendAsOne(
   client: CanvasClient,
   ops: Mutation[],
-  options?: { coalesce?: string },
+  options: { coalesce?: string; label?: string } = {},
 ): void {
   if (ops.length === 0) return;
   void mutateReported(
     client,
     ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
-    options?.coalesce !== undefined ? { coalesce: options.coalesce } : {},
+    options,
   );
 }
 

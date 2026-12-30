@@ -113,14 +113,17 @@ export function MasterDetails({
     setBusy(true);
     // The pages that show it, and the masters based on it, move to the
     // replacement first: the engine refuses to delete a master in use.
-    const reply = await client.mutate({
-      op: "replaceMaster",
-      args: {
-        master: master.id,
-        ...(target ? { with: target } : {}),
-        delete: true,
+    const reply = await client.mutate(
+      {
+        op: "replaceMaster",
+        args: {
+          master: master.id,
+          ...(target ? { with: target } : {}),
+          delete: true,
+        },
       },
-    });
+      { label: strings.t(MM.deleteMaster, { master: masterText(master) }) },
+    );
     setBusy(false);
     const refused = refusalOf(reply);
     setRefusal(
@@ -141,12 +144,12 @@ export function MasterDetails({
           margin: 0,
         }}
       >
-        <dt style={s.note}>
-          <label htmlFor={`master-name-${master.id}`}>
+        <dt style={{ gridColumn: "1 / -1" }}>
+          <label className="pg-field-name" htmlFor={`master-name-${master.id}`}>
             {strings.t(MM.name)}
           </label>
         </dt>
-        <dd style={{ margin: 0 }}>
+        <dd style={{ gridColumn: "1 / -1", margin: 0 }}>
           <input
             id={`master-name-${master.id}`}
             type="text"
@@ -164,7 +167,7 @@ export function MasterDetails({
                 setDraft(master.label);
               }
             }}
-            style={{ ...s.numberInput, width: "100%", boxSizing: "border-box" }}
+            className="pg-input w-full"
           />
         </dd>
         <dt style={s.note}>{strings.t(MM.basedOn)}</dt>

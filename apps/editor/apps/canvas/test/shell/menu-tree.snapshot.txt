@@ -53,8 +53,9 @@
   Find next  {paged.edit.findNext, order 22, group find}
   Find previous  {paged.edit.findPrevious, order 23, group find}
   ---
-  Settings…  {paged.settings.open, order 75, group settings}
-  > Settings  {order 76, group settings}
+  > Settings  {order 75, group settings}
+    All settings…  {paged.settings.open, order 75, group settings-all}
+    ---
     ## Application
     > Appearance  {order 76, group settings-app}
       As the system  [x]  {paged.view.theme.system, order 76, group settings-app}
@@ -557,8 +558,9 @@
   Weitersuchen  {paged.edit.findNext, order 22, group find}
   Rückwärts suchen  {paged.edit.findPrevious, order 23, group find}
   ---
-  Einstellungen …  {paged.settings.open, order 75, group settings}
-  > Einstellungen  {order 76, group settings}
+  > Einstellungen  {order 75, group settings}
+    Alle Einstellungen …  {paged.settings.open, order 75, group settings-all}
+    ---
     ## Anwendung
     > Aussehen  {order 76, group settings-app}
       Wie das System  [x]  {paged.view.theme.system, order 76, group settings-app}

@@ -538,6 +538,7 @@ fn deleting_a_groups_members_then_dissolving_it_is_refused_and_the_delete_alone_
             },
             Mutation::DissolveGroup { group_id: raw(&g) },
         ],
+        label: None,
     });
     assert!(refused.is_err(), "refused: {refused:?}");
     assert_eq!(tree(&m, &all), before, "nothing applied");
@@ -553,6 +554,7 @@ fn deleting_a_groups_members_then_dissolving_it_is_refused_and_the_delete_alone_
                 with_story: false,
             },
         ],
+        label: None,
     })
     .expect("delete both members");
     assert_eq!(

@@ -249,11 +249,11 @@ export function ReviewList({
 
   const groups = items ? groupReview(items, position.group, t) : [];
   return (
-    <section style={wrap} data-data-review aria-label={t(M.title)}>
-      <div style={row}>
+    <section className="pg-fields" data-data-review aria-label={t(M.title)}>
+      <div className="pg-row">
         <strong title={t(M.titleHint)}>{t(M.title)}</strong>
-        <label style={row}>
-          {t(M.groupBy)}
+        <label className="pg-field">
+          <span className="pg-field-name">{t(M.groupBy)}</span>
           <FieldSelect
             data-data-review-group
             value={position.group}
@@ -279,14 +279,18 @@ export function ReviewList({
         </button>
       </div>
       {items === null ? (
-        <p style={note}>{t(M.checking)}</p>
+        <p className="pg-panel-note">{t(M.checking)}</p>
       ) : items.length === 0 ? (
-        <p style={note} data-data-review-clear>
+        <p className="pg-panel-note" data-data-review-clear>
           {t(M.clear)}
         </p>
       ) : (
         <>
-          <p style={note} data-data-review-count aria-live="polite">
+          <p
+            className="pg-panel-note"
+            data-data-review-count
+            aria-live="polite"
+          >
             {t(M.count, { count: items.length })}
           </p>
           {groups.map((g) => (
@@ -296,7 +300,7 @@ export function ReviewList({
               aria-label={g.label}
               data-data-review-section={g.label}
             >
-              <strong style={{ fontSize: 12 }}>
+              <strong style={{ fontSize: "var(--dock-text, 14px)" }}>
                 {g.label} ({g.items.length})
               </strong>
               <ul style={list}>
@@ -345,11 +349,6 @@ export function ReviewList({
   );
 }
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[1],
-};
 const row: CSSProperties = {
   display: "flex",
   gap: space[2],
@@ -373,9 +372,4 @@ const dot: CSSProperties = {
   height: 8,
   borderRadius: 4,
   flex: "0 0 auto",
-};
-const note: CSSProperties = {
-  margin: 0,
-  fontSize: 12,
-  color: "var(--pg-muted-fg)",
 };

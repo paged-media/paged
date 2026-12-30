@@ -155,7 +155,12 @@ mod tests {
                 let op = arm["properties"]["op"]["const"]
                     .as_str()
                     .expect("an op const");
+                // A payload with a type of its own is a reference to it.
                 let args = &arm["properties"]["args"];
+                let named = args["$ref"]
+                    .as_str()
+                    .and_then(|r| r.strip_prefix("#/$defs/"));
+                let args = named.map_or(args, |name| &defs[name]);
                 let required: Vec<&str> = args["required"]
                     .as_array()
                     .map(|r| r.iter().filter_map(Value::as_str).collect())
@@ -233,7 +238,7 @@ mod tests {
                         }
                         "args" => {
                             fields = Some(
-                                split_top(braced(ty, decl), ';')
+                                split_top(braced(&literal(ty), decl), ';')
                                     .into_iter()
                                     .map(|m| {
                                         let (name, ty) = member_parts(m, decl);
@@ -285,6 +290,58 @@ mod tests {
             parts.push(last);
         }
         parts
+    }
+
+    /// The object literal of an op's `args`: the literal itself, or, for an
+    /// op whose payload is a type of its own, that type's declaration
+    /// without its comments.
+    fn literal(ty: &str) -> String {
+        macro_rules! declarations {
+            ($($module:ident::$name:ident,)*) => {
+                [$((stringify!($name), <crate::$module::$name as tsify_next::Tsify>::DECL),)*]
+            };
+        }
+        let declared = declarations![
+            find::FindReplace,
+            item_ops::AlignItems,
+            item_ops::TransformItems,
+            item_ops::ResizeItems,
+            composite_ops::MergeCells,
+            composite_ops::CreateCellStyleFrom,
+            composite_ops::CreateGuides,
+            composite_ops::MoveSwatchesToGroup,
+            composite_ops::ReplaceMaster,
+            composite_ops::InsertPolygon,
+            composite_ops::EditAnchors,
+            composite_ops::ArrangeArtboards,
+            composite_ops::ResizeArtboard,
+            composite_ops::SetTemplateField,
+            composite_ops::MakeAlternates,
+            composite_ops::CutPathAt,
+            composite_ops::InsertBarcode,
+            composite_ops::RedefineStyle,
+            composite_ops::CreateParagraphStyleFrom,
+            composite_ops::FormatText,
+        ];
+        if ty.starts_with('{') {
+            return ty.to_owned();
+        }
+        let (_, decl) = declared
+            .iter()
+            .find(|(name, _)| *name == ty)
+            .unwrap_or_else(|| panic!("`{ty}`: name its declaration here"));
+        let head = format!("export interface {ty} ");
+        let at = decl
+            .find(&head)
+            .unwrap_or_else(|| panic!("no `{head}` in:\n{decl}"));
+        let mut body = String::new();
+        let mut rest = &decl[at + head.len()..];
+        while let Some((code, comment)) = rest.split_once("/*") {
+            body.push_str(code);
+            rest = comment.split_once("*/").expect("a closed comment").1;
+        }
+        body.push_str(rest);
+        body.trim().to_owned()
     }
 
     fn braced<'a>(s: &'a str, decl: &str) -> &'a str {

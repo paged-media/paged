@@ -191,12 +191,11 @@ export function DocumentImportCard({ report }: { report: CompatReport }) {
       data-format={report.format}
       style={card}
     >
-      <TabList label={strings.t(M.tabs)} style={tabRow}>
+      <TabList label={strings.t(M.tabs)}>
         <Tab
           selected={tab === "import"}
           data-import-report-tab="import"
           onClick={() => setTab("import")}
-          style={tabStyle(tab === "import")}
         >
           {strings.t(M.importTab)}
         </Tab>
@@ -204,7 +203,6 @@ export function DocumentImportCard({ report }: { report: CompatReport }) {
           selected={tab === "placements"}
           data-import-report-tab="placements"
           onClick={() => setTab("placements")}
-          style={tabStyle(tab === "placements")}
         >
           {strings.t(M.placementsTab)}
         </Tab>
@@ -503,17 +501,3 @@ const sectionStyle: CSSProperties = {
   borderTop: "1px solid var(--chrome-border)",
   paddingTop: space[2],
 };
-
-const tabRow: CSSProperties = { display: "flex", gap: 4 };
-
-const tabStyle = (selected: boolean): CSSProperties => ({
-  height: 24,
-  padding: "0 8px",
-  borderRadius: "var(--radius-md)",
-  border: "none",
-  background: selected ? "var(--pg-selected-ref)" : "transparent",
-  color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-  fontSize: 12,
-  fontWeight: selected ? 600 : 500,
-  cursor: selected ? "default" : "pointer",
-});

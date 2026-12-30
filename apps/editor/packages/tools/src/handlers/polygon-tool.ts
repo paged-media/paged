@@ -26,9 +26,9 @@
 // Transform panel's Shape section and the on-canvas widgets change its
 // sides and inset later — and the engine draws the star itself, its outer
 // points where the preview put them.
-// Lifecycle mirrors the Rectangle handler (page-anchored drag, single
-// mutation on release, mutateAndSelect, Escape cancels, spring-load
-// suspend keeps the gesture).
+// The press is every drawing tool's (`./draw-press`): a page-anchored,
+// snapped drag, a single mutation on release, mutateAndSelect, Escape
+// cancels, a spring-load suspend keeps the gesture.
 //
 // Tool options (T8): `sides` and `starInset` are tool-scoped settings,
 // read from `paged.toolSettings` keyed by this tool's id — app state,
@@ -58,21 +58,17 @@ import type { Mutation } from "@paged-media/client";
 import { clampShape, polygonInCircle } from "../live-shapes/geometry";
 
 import {
-  endForRatio,
-  frameFitting,
-  frameRatio,
-  withFrameFitting,
-} from "./frame-options";
+  createDrawPress,
+  drawnBox,
+  sizeOf,
+  type DrawSample,
+} from "./draw-press";
+import { frameFitting, withFrameFitting } from "./frame-options";
 import {
-  beginPageDrag,
-  drawBoundsFor,
-  endLocalFor,
   mutateAndSelect,
   mutateGraphicAndSelect,
-  CLICK_DRAG_THRESHOLD_PX,
   type Bounds,
   type DrawHandlerOptions,
-  type PageDrag,
 } from "./shared";
 
 import { polygonOptionsOf } from "./polygon-options";
@@ -127,84 +123,58 @@ export function createPolygonHandler(
 ): GestureHandler {
   const commit = options.frame ? mutateAndSelect : mutateGraphicAndSelect;
   let paged: PagedEditor | null = null;
-  let drag: PageDrag | null = null;
-
-  const cancel = () => {
-    paged?.overlaySignals.setToolPreview(null);
-    drag = null;
-  };
-
-  const boundsFor = (e: CanvasPointerEvent): Bounds => {
-    const end = endLocalFor(drag!, e);
-    const ratio =
-      options.frame && paged ? frameRatio(paged.toolSettings) : null;
-    // A frame's ratio, when one is set, takes Shift's place.
-    return ratio
-      ? drawBoundsFor(
-          drag!.startLocal,
-          endForRatio(drag!.startLocal, end, ratio),
-          {
-            shift: false,
-            alt: e.modifiers.alt,
-          },
-        )
-      : drawBoundsFor(drag!.startLocal, end, e.modifiers);
-  };
 
   const optionsFor = (): { sides: number; starInset: number } =>
     polygonOptionsOf(paged!.toolSettings);
+  const boxOf = (sample: DrawSample): Bounds =>
+    drawnBox(sample, options.frame ? paged : null);
+  const press = createDrawPress({
+    paged: () => paged,
+    shape: (sample) => {
+      const { sides, starInset } = optionsFor();
+      return {
+        pageId: sample.pageId,
+        points: polygonVertices(boxOf(sample), sides, starInset),
+        close: true,
+      };
+    },
+    size: (sample) => sizeOf(boxOf(sample)),
+  });
 
   return {
     onActivate(p) {
       paged = p;
     },
     onDeactivate(reason) {
-      if (reason === "suspend") return;
-      cancel();
+      if (reason === "suspend") press.hide();
+      else press.cancel();
     },
-    onPointerDown(e: CanvasPointerEvent) {
-      drag = beginPageDrag(e);
-    },
-    onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !drag) return;
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
+    onPointerDown: (e: CanvasPointerEvent) => void press.down(e),
+    onPointerMove: (e: CanvasPointerEvent) => press.move(e),
+    async onPointerUp(e: CanvasPointerEvent) {
+      if (!paged) return;
       const { sides, starInset } = optionsFor();
-      paged.overlaySignals.setToolPreview({
-        pageId: drag.pageId,
-        points: polygonVertices(boundsFor(e), sides, starInset),
-        close: true,
-      });
-    },
-    onPointerUp(e: CanvasPointerEvent) {
-      if (!paged || !drag) {
-        cancel();
-        return;
-      }
-      const bounds = boundsFor(e);
-      const { pageId } = drag;
-      const { sides, starInset } = optionsFor();
-      cancel();
-      // Click versus drag is decided in SCREEN px (INV-6): at 25 % a
-      // 3 px jitter spans 12 pt and must still be a click (GT-1).
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const [top, left, bottom, right] = bounds;
+      const fitting = options.frame ? frameFitting(paged.toolSettings) : null;
+      const sample = await press.up(e);
       // A click (no real drag) creates nothing — InDesign opens an
       // options dialog there; that's a follow-up (matches Rectangle).
+      if (!sample || !paged) return;
+      const bounds = boxOf(sample);
+      const [top, left, bottom, right] = bounds;
       if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
-      const fitting =
-        options.frame && paged ? frameFitting(paged.toolSettings) : null;
       void commit(
         paged,
         withFrameFitting(
-          [livePolygonInsert(pageId, bounds, sides, starInset)],
+          [livePolygonInsert(sample.pageId, bounds, sides, starInset)],
           fitting,
           "polygon",
         ),
-        "insertPath",
+        "insertPolygon",
       );
     },
     onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape") press.cancel();
+      else press.key(e);
     },
   };
 }

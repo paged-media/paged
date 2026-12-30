@@ -1535,6 +1535,7 @@ fn property_cases() -> Vec<Case> {
                     value: paged_mutate::Value::Length(Some(60.0)),
                 },
             ],
+            label: None,
         }
     }));
     c.push(paints(
@@ -2727,6 +2728,7 @@ fn frame_cases(c: &mut Vec<Case>) {
                     value: Value::ColorRef(Some(color)),
                 },
             ],
+            label: None,
         }
     }));
     c.push(paints("BindCreated", "geometry", |m| {
@@ -2750,6 +2752,7 @@ fn frame_cases(c: &mut Vec<Case>) {
                     value: Value::ColorRef(Some(color)),
                 },
             ],
+            label: None,
         }
     }));
 }

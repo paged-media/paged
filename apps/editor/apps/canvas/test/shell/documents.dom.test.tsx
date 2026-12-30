@@ -29,6 +29,7 @@ import { listDocuments } from "@paged-media/client";
 import {
   closeDocument,
   closeDocumentTab,
+  confirmLeave,
   documentSessionsOf,
   getOpenFileHandle,
   openDocumentIn,
@@ -240,6 +241,8 @@ describe("several documents: what is typed and not entered yet", () => {
   for (const [by, close] of [
     ["the tab", (s: FileShell) => closeDocumentTab(s.live(), keyOf("B"))],
     ["File ▸ Close", (s: FileShell) => closeDocument(s.editor())],
+    // A shop's Back and Close (editor ADR 1203): typed text went unasked.
+    ["the host's Close", (s: FileShell) => confirmLeave(s.live(), "Leaving")],
   ] as const)
     test(`closing with ${by} and a key asks about it`, async () => {
       const s = await both();

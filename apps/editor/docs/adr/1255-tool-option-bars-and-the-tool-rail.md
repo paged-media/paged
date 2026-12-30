@@ -346,3 +346,15 @@ Three statements above no longer hold; they stay as written, and this says what 
   showcase's macOS job (`editor-showcase-nightly.yml`, real Chrome with WebGPU) with
   `PAGED_REQUIRE_GPU=1`, which fails a test that finds no WebGPU instead of skipping it
   (`gpuOrSkip`, `tests/journey/plugins/image-helpers.ts`). Elsewhere they still skip, saying so.
+
+## Amendment (2026-12-29): the Page tool resizes from an edge or a corner
+
+A drag anywhere on a page resized it, with the release as its new bottom-right corner, so a press
+meant for something else changed the page. Now (item 16,
+[ADR 1260](1260-live-selection-geometry-and-handle-rules.md)):
+
+- **Within 6 screen px of an edge or a corner** the tool shows its resize cursor and a drag moves
+  that edge by as much as the pointer moves. The opposite edges stay; no side gets shorter than
+  72 pt. A page placed on the canvas keeps its content where it lies, as with the Artboard tool.
+- **A drag inside the page changes nothing.** A click still makes the page the target, and Alt-click
+  still inserts one after it, both on a page only.

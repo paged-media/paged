@@ -424,6 +424,7 @@ export const REVIEW = defineMessages("doc.review", {
   showMarkup: "Show markup",
   yourName: "Your name",
   authorAll: "All authors · {count}",
+  views: "Changes and comments",
   authorOf: "{author} · {count} of {total}",
   rowAdded: "Added “{text}”",
   rowDeleted: "Deleted “{text}”",

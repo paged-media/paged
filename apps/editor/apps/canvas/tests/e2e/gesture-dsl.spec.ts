@@ -51,8 +51,6 @@ const TAPE = fileURLToPath(
   new URL("./tapes/rectangle-frame-gridify.tape.json", import.meta.url),
 );
 
-const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
-
 test.describe("the gesture DSL in the browser", () => {
   for (const zoom of [0.25, 1, 4]) {
     test(`Rectangle drag at ${zoom * 100}%: one new frame where the document points say, one undo step @level:gesture`, async ({
@@ -62,8 +60,12 @@ test.describe("the gesture DSL in the browser", () => {
       await g.zoom(zoom).tool("paged.tool.rectangleFrame").settle();
       const before = await idsOfKind(page, "rectangle");
       const model = browserModel(page);
+      // Away from other edges: drawing snaps (editor ADR 1260), and at 25%
+      // the snap distance is 16 pt. And inside the canvas at 400%: a drag
+      // at its edge scrolls the view.
+      const right = zoom > 1 ? 420 : 504;
       const report = await checkUndoRedo(model, () =>
-        g.drag({ from: [360, 560], to: [504, 632] }).settle(),
+        g.drag({ from: [360, 560], to: [right, 590] }).settle(),
       );
       expect(report.changed).toBe(true);
       const fresh = (await idsOfKind(page, "rectangle")).filter(
@@ -75,12 +77,12 @@ test.describe("the gesture DSL in the browser", () => {
       );
       // One screen px of slack, in pt at this zoom.
       const tol = 1.5 / zoom;
-      expect(
-        near(b.left, 360, tol) &&
-          near(b.top, 560, tol) &&
-          near(b.right, 504, tol) &&
-          near(b.bottom, 632, tol),
-      ).toBe(true);
+      const want = { left: 360, top: 560, right, bottom: 590 };
+      for (const side of ["left", "top", "right", "bottom"] as const)
+        expect(
+          Math.abs(b[side] - want[side]),
+          `${side}: ${b[side]}, not ${want[side]}`,
+        ).toBeLessThanOrEqual(tol);
     });
   }
 
@@ -204,7 +206,8 @@ test.describe("the gesture DSL in the browser", () => {
     const s0 = await onScreen();
     await g.wheel({ at, ctrl: true, deltaY: -120 }).settle();
     const s1 = await onScreen();
-    expect(s1.scale).toBeGreaterThan(s0.scale * 1.5);
+    // One notch is one step (editor ADR 1260).
+    expect(s1.scale / s0.scale).toBeCloseTo(1.25, 3);
     // The document point the pinch was made over is still under the cursor.
     expect(Math.abs(s1.x - s0.x)).toBeLessThan(1);
     expect(Math.abs(s1.y - s0.y)).toBeLessThan(1);

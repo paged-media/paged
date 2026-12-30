@@ -1277,10 +1277,8 @@ pub enum Mutation {
         #[serde(default)]
         caller: Option<String>,
     },
-    /// Track J — toggle the curve type of an anchor between corner
-    /// (handles equal to anchor) and smooth (handles derived from
-    /// neighbour tangents). UI dispatches from a double-click on
-    /// the anchor.
+    /// Track J — toggle an anchor between corner (handles equal to the
+    /// anchor) and smooth (handles derived from its neighbours' tangents).
     PathPointCurveType {
         element_id: ElementId,
         index: u32,
@@ -1295,20 +1293,22 @@ pub enum Mutation {
         role: paged_mutate::PathPointRole,
         position: [f32; 2],
     },
-    /// Track J — atomic group of mutations recorded as one undo
-    /// entry. Children translate recursively; an empty ops vec is a
-    /// valid no-op (as `Operation::Batch`).
+    /// Track J — atomic group of mutations recorded as one undo entry; an
+    /// empty ops vec is a valid no-op (as `Operation::Batch`).
     Batch {
         ops: Vec<Mutation>,
+        /// v93 (engine ADR 1030) — its undo step's name; absent, the engine's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+        label: Option<String>,
     },
     /// C-15 (v57) — name the element the most recent CREATING child of
     /// this batch minted, so LATER children can address it as
     /// `$h:<handle>` (anywhere an id is expected: an `elementId` /
     /// `frameId` / `memberIds` entry, or a `storyId` when the handle
     /// names a text frame — the frame's minted `ParentStory`). Any
-    /// number of handles may be live at once, which is what the v34
-    /// `$created` sentinel could not do: it named only the LAST
-    /// creation, and only two mutation kinds understood it.
+    /// number of handles may be live at once; the v34 `$created`
+    /// sentinel names only the LAST creation, for two mutation kinds.
     ///
     /// Legal ONLY as a direct child of a `Batch` — standalone it
     /// addresses nothing and is rejected. It contributes no operation
@@ -1906,14 +1906,14 @@ pub enum Mutation {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         spread: bool,
     },
-    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id.
-    ///
-    /// v93 (engine ADR 1529) — with `page`, onto that page, at a position on
-    /// it; the guide is then the page's, under another id.
+    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id; with
+    /// `page` (v93, engine ADR 1529) onto that page, at a position on it: the
+    /// guide is then the page's, under another id.
     MoveGuide {
         guide_id: String,
         position: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         #[tsify(optional)]
         page: Option<PageId>,
     },

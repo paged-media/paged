@@ -37,6 +37,7 @@ import {
   type ElementId,
   type PreflightFinding,
 } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import {
   attachCheckResults,
   beginCheckRun,
@@ -67,8 +68,6 @@ const M = defineMessages("app.layoutCheck", {
 
 /** The layout check's job: the whole document, as laid out. */
 export const LAYOUT_JOB = checkJob("layout");
-
-const fileName = (uri: string) => uri.slice(uri.lastIndexOf("/") + 1) || uri;
 
 /** Preflight the publication and record the findings as a layout result.
  *  Resolves to whether the result landed (false: a newer run overtook it,
@@ -117,7 +116,7 @@ async function lastFrameOf(
 
 /** A finding in the editor's language, or as the engine words it. */
 function wordsOf(f: EngineFinding): string {
-  const name = fileName(f.subject ?? "");
+  const name = fileNameOf(f.subject ?? "");
   switch (f.rule) {
     case "text.overset":
       return t(M.overset);

@@ -117,8 +117,8 @@ const M = defineMessages("app.objectTransformPanel", {
   opacityLabel: "opacity",
   rotateScale: "Rotate & scale",
   rotation: "Rotation",
-  scaleX: "scale x",
-  scaleY: "scale y",
+  scaleX: "Scale X",
+  scaleY: "Scale Y",
   flipHorizontal: "Flip horizontal",
   flipH: "Flip H",
   flipVertical: "Flip vertical",
@@ -227,21 +227,18 @@ export function ObjectTransformPanel() {
 
   return (
     <div
-      className="p-3 flex flex-col gap-[9px]"
+      className="p-3 flex flex-col gap-2"
       data-object-transform-panel="ready"
     >
-      <div className="flex flex-col gap-[9px]" data-section="Object">
+      <div className="flex flex-col gap-2" data-section="Object">
         {/* Editor ADR 1254 — the editor's one reference point: which
             point X / Y read and W / H keep where it is. */}
         <div
-          className="mb-[3px] flex items-center gap-[14px]"
+          className="flex items-center gap-3"
           data-reference-point-anchor={reference.origin}
         >
           <SharedReferencePointGrid disabled={!canMove} />
-          <span
-            className="text-[10.5px]"
-            style={{ color: "var(--pg-muted-fg)" }}
-          >
+          <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
             {strings.t(M.referencePoint)}
           </span>
         </div>
@@ -264,7 +261,7 @@ export function ObjectTransformPanel() {
           />
         </div>
         <div
-          className="text-[10.5px]"
+          className="text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           title={strings.t(M.objectSizeHint)}
           data-object-size-label=""
@@ -301,7 +298,7 @@ export function ObjectTransformPanel() {
         {/* The page-aligned box, a readout apart from the object's own
             size (18.16). */}
         <div
-          className="flex items-center justify-between text-[11.5px]"
+          className="flex items-center justify-between text-note"
           title={strings.t(M.pageBoundsHint)}
           data-page-bounds-readout=""
         >
@@ -320,13 +317,10 @@ export function ObjectTransformPanel() {
         </div>
         <ObjectFieldFrame
           field={resolved.opacity}
-          className="relative grid grid-cols-[84px_1fr] items-center gap-2"
+          className="relative pg-field"
         >
-          <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-            {strings.t(M.opacity)}
-          </span>
+          <span className="pg-field-name">{strings.t(M.opacity)}</span>
           <NumberInput
-            icon="ui-size"
             suffix="%"
             value={opacity}
             min={0}
@@ -345,31 +339,23 @@ export function ObjectTransformPanel() {
         </ObjectFieldFrame>
         {/* Rotate & scale — W2.3 transform-decompose. Read =
             decomposed components of item_transform; write recomposes. */}
-        <div
-          className="-mx-3 border-t border-input px-3"
-          data-section="Rotate & scale"
-        >
+        <div className="pg-section" data-section="Rotate & scale">
           <button
             type="button"
-            className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-[9px] text-left"
+            className="pg-section-toggle"
             data-section-toggle
             aria-expanded={rsOpen}
             onClick={() => setRsOpen(!rsOpen)}
           >
-            <span
-              className="whitespace-nowrap text-[12.5px] font-semibold"
-              style={{ color: "var(--pg-fg)" }}
-            >
-              {strings.t(M.rotateScale)}
-            </span>
             <Icon
               name={rsOpen ? "ui-chevron-down" : "ui-chevron-right"}
               size={14}
-              style={{ color: "var(--pg-muted-fg)" }}
+              className="pg-section-chevron"
             />
+            <span className="pg-section-title">{strings.t(M.rotateScale)}</span>
           </button>
           {rsOpen && (
-            <div className="flex flex-col gap-[9px] pb-3">
+            <div className="pg-section-body flex flex-col gap-2">
               <ObjectFieldFrame field={resolved.rotation}>
                 <SmartDialMicro
                   label={strings.t(M.rotation)}
@@ -386,10 +372,13 @@ export function ObjectTransformPanel() {
                 />
               </ObjectFieldFrame>
               <div className="grid grid-cols-2 gap-2">
-                <ObjectFieldFrame field={resolved.scaleX}>
+                <ObjectFieldFrame
+                  field={resolved.scaleX}
+                  className="relative pg-field"
+                >
+                  <span className="pg-field-name">{strings.t(M.scaleX)}</span>
                   <NumberInput
                     value={scaleX == null ? null : scaleX * 100}
-                    icon="ui-size"
                     suffix="%"
                     min={0}
                     precision={0}
@@ -404,10 +393,13 @@ export function ObjectTransformPanel() {
                     aria-label={strings.t(M.scaleX)}
                   />
                 </ObjectFieldFrame>
-                <ObjectFieldFrame field={resolved.scaleY}>
+                <ObjectFieldFrame
+                  field={resolved.scaleY}
+                  className="relative pg-field"
+                >
+                  <span className="pg-field-name">{strings.t(M.scaleY)}</span>
                   <NumberInput
                     value={scaleY == null ? null : scaleY * 100}
-                    icon="ui-size"
                     suffix="%"
                     min={0}
                     precision={0}
@@ -432,16 +424,9 @@ export function ObjectTransformPanel() {
                     type="button"
                     disabled={!canFlipH}
                     data-flip-h
-                    data-on={flipH === true ? "true" : "false"}
+                    aria-pressed={flipH === true}
                     title={strings.t(M.flipHorizontal)}
-                    className="h-[28px] flex-1 rounded-[6px] border-0 text-xs font-semibold"
-                    style={{
-                      background: flipH
-                        ? "var(--pg-primary)"
-                        : "var(--pg-muted)",
-                      color: flipH ? "var(--pg-primary-fg)" : "var(--pg-fg)",
-                      opacity: canFlipH ? 1 : 0.55,
-                    }}
+                    className="pg-outline-button flex-1"
                     onClick={() => {
                       resolved.flipH.onCommit?.({
                         type: "bool",
@@ -460,16 +445,9 @@ export function ObjectTransformPanel() {
                     type="button"
                     disabled={!canFlipV}
                     data-flip-v
-                    data-on={flipV === true ? "true" : "false"}
+                    aria-pressed={flipV === true}
                     title={strings.t(M.flipVertical)}
-                    className="h-[28px] flex-1 rounded-[6px] border-0 text-xs font-semibold"
-                    style={{
-                      background: flipV
-                        ? "var(--pg-primary)"
-                        : "var(--pg-muted)",
-                      color: flipV ? "var(--pg-primary-fg)" : "var(--pg-fg)",
-                      opacity: canFlipV ? 1 : 0.55,
-                    }}
+                    className="pg-outline-button flex-1"
                     onClick={() => {
                       resolved.flipV.onCommit?.({
                         type: "bool",
@@ -486,7 +464,7 @@ export function ObjectTransformPanel() {
                   type="button"
                   data-reset-rotation=""
                   disabled={!canRotate || rotation === 0}
-                  className="h-[26px] flex-1 rounded-[6px] border border-input bg-transparent text-xs disabled:opacity-50"
+                  className="pg-outline-button flex-1"
                   onClick={() => void rotate(0)}
                 >
                   {strings.t(M.resetRotation)}
@@ -500,7 +478,7 @@ export function ObjectTransformPanel() {
                     !model ||
                     (scaleX === 1 && scaleY === 1)
                   }
-                  className="h-[26px] flex-1 rounded-[6px] border border-input bg-transparent text-xs disabled:opacity-50"
+                  className="pg-outline-button flex-1"
                   onClick={resetScale}
                 >
                   {strings.t(M.resetScale)}

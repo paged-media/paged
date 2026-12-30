@@ -267,7 +267,7 @@ describe("guided export: kit controls and presets (UX audit F-12)", () => {
     for (const select of document.body.querySelectorAll<HTMLSelectElement>(
       "[data-export-dialog] select",
     ))
-      expect(select.className).toContain("appearance-none");
+      expect(select.className).toContain("pg-select");
   });
 
   test("a built-in preset sets its options; a saved preset is stored and offered", async () => {

@@ -27,17 +27,23 @@
 import {
   INDESIGN_GRAPHIC_PAINT,
   NORMAL_GRAPHICS_FRAME_STYLE,
-  graphicPaintFromStyle,
   resolveGraphicPaint,
   withGraphicPaint,
   type GraphicPaint,
 } from "@paged-media/helpers";
-import type { CanvasPointerEvent, PagedEditor } from "@paged-media/shell";
+import {
+  normalGraphicsFramePaint,
+  type CanvasPointerEvent,
+  type PagedEditor,
+} from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
+
+import { drawStep } from "../draw-step";
 
 export const CLICK_DRAG_THRESHOLD_PX = 4;
 
-/** A drag anchored to the page under the pointer at pointer-down. */
+/** A drag anchored to the page under the pointer at pointer-down, or on
+ *  the pasteboard to the page nearest to it. */
 export interface PageDrag {
   pageId: string;
   /** Page origin in document pt (docPoint − pagePoint at down). */
@@ -47,15 +53,24 @@ export interface PageDrag {
 }
 
 export function beginPageDrag(e: CanvasPointerEvent): PageDrag | null {
-  if (e.button !== 0 || !e.pageId || !e.pagePoint) return null;
+  const on = pageOf(e);
+  if (e.button !== 0 || !on) return null;
+  const [x, y] = on.pagePoint;
   return {
-    pageId: e.pageId,
-    pageOrigin: [
-      e.docPoint[0] - e.pagePoint[0],
-      e.docPoint[1] - e.pagePoint[1],
-    ],
-    startLocal: e.pagePoint,
+    pageId: on.pageId,
+    pageOrigin: [e.docPoint[0] - x, e.docPoint[1] - y],
+    startLocal: [x, y],
   };
+}
+
+/** The page the pointer is on, or the nearest one from the pasteboard, and
+ *  the pointer in its space. */
+export function pageOf(
+  e: CanvasPointerEvent,
+): { pageId: string; pagePoint: [number, number] } | null {
+  return e.pageId && e.pagePoint
+    ? { pageId: e.pageId, pagePoint: e.pagePoint }
+    : (e.nearPage ?? null);
 }
 
 /** Current pointer position in the START page's local coordinates. */
@@ -174,8 +189,9 @@ export function gridCellsFor(
 //
 // The decision and the batch builders are the shared ones
 // (`@paged-media/helpers`, PM-0017: paged.draw's tools use the same code);
-// see there for why the DRAWING TOOLS paint their own shape. This file
-// keeps the two reads through the editor's client.
+// see there for why the DRAWING TOOLS paint their own shape. The two reads
+// go through the editor's client; the fill and stroke wells show the same
+// paint (the shell's `useNewObjectPaint`).
 
 export {
   INDESIGN_GRAPHIC_PAINT,
@@ -186,22 +202,10 @@ export {
 
 type Client = PagedEditor["client"];
 
-/** The document's own `[Normal Graphics Frame]`, when it has one. */
-async function normalGraphicsFramePaint(
-  client: Client,
-): Promise<GraphicPaint | null> {
-  const reply = await client.send({
-    kind: "requestStyleProperties",
-    payload: { collection: "object", styleId: NORMAL_GRAPHICS_FRAME_STYLE },
-  });
-  if (reply.kind !== "styleProperties" || !reply.payload.result) return null;
-  return graphicPaintFromStyle(reply.payload.result);
-}
-
 /**
- * The paint a drawing tool gives its new shape, or `null` when the
- * document has defaults of its own (the engine paints the shape with
- * them; adding ours would override the user's choice).
+ * What a drawing tool writes on its new shape: the parts of its paint the
+ * document has no default of its own for (the engine gives the shape the
+ * others). `null` when the document names them all.
  */
 export async function graphicPaintFor(
   client: Client,
@@ -235,7 +239,7 @@ export async function mutateGraphicAndSelect(
   const paint = await graphicPaintFor(paged.client).catch(() => null);
   return mutateAndSelect(
     paged,
-    withGraphicPaint(mutation, paint),
+    drawStep(withGraphicPaint(mutation, paint)),
     label,
     onRefused,
   );

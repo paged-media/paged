@@ -396,7 +396,7 @@ const searchTextStyle: CSSProperties = {
   flex: "1 1 auto",
   maxWidth: "100%",
   textAlign: "left",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -404,7 +404,7 @@ const searchTextStyle: CSSProperties = {
 
 const kbdStyle: CSSProperties = {
   fontFamily: "var(--font-sans)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -419,7 +419,7 @@ const selectorStyle: CSSProperties = {
   border: "none",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13.5,
+  fontSize: "var(--dock-text)",
   fontWeight: 500,
   cursor: "pointer",
 };
@@ -445,7 +445,7 @@ const exportStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13.5,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
   cursor: "pointer",
 };

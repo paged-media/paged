@@ -92,7 +92,7 @@ const muted = "var(--pg-muted-fg)";
 const section: React.CSSProperties = { marginTop: 14 };
 const h4: React.CSSProperties = {
   margin: "0 0 4px",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   fontWeight: 600,
   color: muted,
 };
@@ -109,7 +109,11 @@ const ellipsis: React.CSSProperties = {
   whiteSpace: "nowrap",
   minWidth: 0,
 };
-const note: React.CSSProperties = { color: muted, fontSize: 12, margin: 0 };
+const note: React.CSSProperties = {
+  color: muted,
+  fontSize: "var(--dock-text, 14px)",
+  margin: 0,
+};
 /** A dot + text row. Grid, not flex: the host wraps overflowing flex rows,
  *  which would put a long message on a line of its own under its dot. */
 const dotRow: React.CSSProperties = {
@@ -117,7 +121,7 @@ const dotRow: React.CSSProperties = {
   gridTemplateColumns: "7px minmax(0, 1fr)",
   columnGap: 6,
   alignItems: "start",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   padding: "1px 0",
 };
 /** Long engine messages: three lines, the full text on hover. */
@@ -217,7 +221,7 @@ function CappedList<T>({
         <button
           type="button"
           data-doc-show-all
-          style={{ marginTop: 4, fontSize: 12 }}
+          style={{ marginTop: 4 }}
           onClick={() => setAll((v) => !v)}
         >
           {all ? t(OUTLINE.showFewer) : t(noun, { count: items.length })}
@@ -232,7 +236,7 @@ const header: React.CSSProperties = {
   paddingBottom: 6,
 };
 const warnLine: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   color: "var(--pg-warning-fg, #953912)",
 };
 
@@ -258,9 +262,18 @@ export function makeOutlinePanel(
 
     if (!doc) {
       return (
-        <div style={{ padding: 12, fontSize: 13 }} data-doc-panel="empty">
+        <div
+          style={{ padding: 12, fontSize: "var(--dock-text, 14px)" }}
+          data-doc-panel="empty"
+        >
           {notice && <Notice notice={notice} />}
-          <p style={{ ...note, fontSize: 13, marginBottom: 8 }}>
+          <p
+            style={{
+              ...note,
+              fontSize: "var(--dock-text, 14px)",
+              marginBottom: 8,
+            }}
+          >
             {t(OUTLINE.empty)}
           </p>
           <InsertButton actions={actions} />
@@ -285,7 +298,11 @@ export function makeOutlinePanel(
 
     return (
       <div
-        style={{ padding: 12, fontSize: 13, lineHeight: 1.5 }}
+        style={{
+          padding: 12,
+          fontSize: "var(--dock-text, 14px)",
+          lineHeight: 1.5,
+        }}
         data-doc-panel="ready"
       >
         {notice && <Notice notice={notice} />}
@@ -353,7 +370,7 @@ export function makeOutlinePanel(
 
         {/* Outline */}
         <div style={section} data-doc-outline>
-          <h4 style={h4}>{t(OUTLINE.headings)}</h4>
+          <h4 className="pg-panel-heading">{t(OUTLINE.headings)}</h4>
           {outline.some((e) => e.kind === "heading") ? (
             <input
               type="search"
@@ -362,11 +379,8 @@ export function makeOutlinePanel(
               placeholder={t(OUTLINE.findHeading)}
               aria-label={t(OUTLINE.findHeading)}
               onChange={(e) => setQuery(e.currentTarget.value)}
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                margin: "4px 0",
-              }}
+              className="pg-input"
+              style={{ width: "100%", margin: "4px 0" }}
             />
           ) : null}
           {outline.length === 0 ? (
@@ -403,7 +417,7 @@ export function makeOutlinePanel(
                     ...rowStyle,
                     paddingLeft:
                       entry.kind === "heading" ? (entry.level - 1) * 12 : 0,
-                    fontSize: 12,
+                    fontSize: "var(--dock-text, 14px)",
                   }}
                 >
                   {entry.kind === "heading" && actions.revealHeading ? (
@@ -491,7 +505,7 @@ export function makeOutlinePanel(
               <div
                 key={s.id}
                 data-doc-style-row
-                style={{ ...rowStyle, fontSize: 12 }}
+                style={{ ...rowStyle, fontSize: "var(--dock-text, 14px)" }}
               >
                 <span
                   style={{ ...ellipsis, flex: 1 }}
@@ -505,7 +519,7 @@ export function makeOutlinePanel(
                     flex: "none",
                     maxWidth: "50%",
                     color: muted,
-                    fontSize: 11,
+                    fontSize: "var(--dock-text-2, 13px)",
                   }}
                 >
                   {t(

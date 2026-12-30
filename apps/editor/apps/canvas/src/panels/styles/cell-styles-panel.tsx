@@ -207,7 +207,7 @@ export function CellStylesPanel() {
   if (items === null && read.error === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-cell-styles-panel="loading"
       >
         {strings.t(M.loading)}
@@ -349,13 +349,15 @@ export function CellStylesPanel() {
                 <summary>{strings.t(M.createFromCell)}</summary>
                 <div className="mt-1 flex flex-col gap-1">
                   {picked.length > 1 ? (
-                    <label className="flex items-center gap-2">
-                      <span>{strings.t(M.sourceCell)}</span>
+                    <label className="pg-field">
+                      <span className="pg-field-name">
+                        {strings.t(M.sourceCell)}
+                      </span>
                       <FieldSelect
                         data-create-from-cell-source=""
                         value={source ?? ""}
                         onChange={(e) => setSourcePick(e.target.value)}
-                        className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1"
+                        className="pg-select min-w-0 flex-1"
                       >
                         {picked.map((k) => {
                           const [r, c] = cellOfKey(k);
@@ -376,13 +378,15 @@ export function CellStylesPanel() {
                   >
                     {strings.t(M.takes)}
                   </div>
-                  <label className="flex items-center gap-2">
-                    <span>{strings.t(M.createName)}</span>
+                  <label className="pg-field">
+                    <span className="pg-field-name">
+                      {strings.t(M.createName)}
+                    </span>
                     <input
                       data-create-from-cell-name=""
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1.5"
+                      className="pg-input min-w-0 flex-1"
                     />
                   </label>
                   <Checkbox

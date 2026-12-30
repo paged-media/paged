@@ -64,6 +64,7 @@ import {
   useCanvasClient,
   usePageNavigation,
   useCollection,
+  useDocument,
   useScoped,
   type PlateView,
 } from "@paged-media/shell";
@@ -74,6 +75,7 @@ import type {
   SwatchSummary,
 } from "@paged-media/client";
 
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import type { InkCoverageSummary } from "./separations-wire";
@@ -101,6 +103,7 @@ const M = defineMessages("app.cockpitSeparationsPanel", {
     "ink limit cannot be checked before export.",
   plates: "Plates",
   openToSeparate: "Open a document to separate it.",
+  readingPlates: "Reading the plates…",
   noProfile:
     "No CMYK working profile is active, so the renderer resolves every " +
     "CMYK and spot swatch straight to display RGB and there are no plates " +
@@ -225,6 +228,7 @@ export function SeparationsPanel() {
     (s) => s.totalAreaCoveragePct == null,
   );
 
+  const open = useDocument().handle !== null;
   const pages = coverage ?? [];
   const separationAvailable = pages.length > 0 && pages[0].separationAvailable;
 
@@ -315,29 +319,18 @@ export function SeparationsPanel() {
 
       <CockpitSection title={strings.t(M.pressInkLimit)}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          <Segments look="views" label={strings.t(M.pressInkLimit)}>
             {LIMIT_PRESETS.map((p) => (
-              <button
+              <Segment
                 key={p.value}
-                type="button"
+                pressed={limit === p.value}
                 data-ink-limit-preset={p.value}
-                aria-pressed={limit === p.value}
                 onClick={() => setLimit(p.value)}
-                className="pg-ui-xs"
-                style={{
-                  border: "1px solid var(--pg-border)",
-                  borderRadius: "var(--radius-sm)",
-                  padding: "3px 7px",
-                  background:
-                    limit === p.value ? "var(--selected-bg)" : "transparent",
-                  color: "inherit",
-                  cursor: "pointer",
-                }}
               >
                 {strings.t(p.label)} {p.value}%
-              </button>
+              </Segment>
             ))}
-          </div>
+          </Segments>
           <span className="pg-ui-xs">{strings.t(M.tacNote)}</span>
         </div>
       </CockpitSection>
@@ -397,7 +390,9 @@ export function SeparationsPanel() {
         }
       >
         {pages.length === 0 ? (
-          <span className="pg-ui-xs">{strings.t(M.openToSeparate)}</span>
+          <span className="pg-ui-xs">
+            {strings.t(open ? M.readingPlates : M.openToSeparate)}
+          </span>
         ) : !separationAvailable ? (
           <div
             data-separations-unavailable

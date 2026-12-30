@@ -53,6 +53,7 @@ import { PNG } from "pngjs";
 import { menus } from "../drivers";
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { pagePng } from "./harness/gesture";
+import { screenPoint } from "./harness/viewport";
 import { clickMenuRow } from "./harness/shell-surface";
 import { diffPngPixels } from "./harness/pixel-diff";
 
@@ -1969,26 +1970,72 @@ test.describe("E2E paged.object — the keys belong to whoever is being edited",
     ).toBe(false);
   });
 
-  test("AC-OBJ-27 — in path-edit mode Backspace is the anchor's key, not the frame's @feat:editor-tools.path.direct-edit @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
+  test("AC-OBJ-27 — in path-edit mode the keys are the path's until an anchor is chosen, then the anchor's @feat:editor-tools.path.direct-edit @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
     page,
   }) => {
-    const [r] = await insertStack(page, 1);
-    await select(page, [r]);
-    const [start] = await geometry(page, [r]);
+    const pageId = await firstPageId(page);
+    const at = (x: number, y: number) => ({
+      anchor: [x, y],
+      left: [x, y],
+      right: [x, y],
+    });
+    const reply = await mutate(page, {
+      op: "insertPath",
+      args: {
+        pageId,
+        anchors: [at(200, 200), at(320, 200), at(320, 300), at(200, 300)],
+        open: false,
+      },
+    });
+    const path = reply.payload.createdId!;
+    await select(page, [path]);
+    const transform = async () =>
+      (await geometry(page, [path]))[0]?.transform ?? null;
+    /** The path's points, in its own space. */
+    const points = () =>
+      page.evaluate(async (id) => {
+        const { client } = (
+          globalThis as unknown as {
+            __canvas: {
+              client: {
+                pathAnchors: (id: unknown) => Promise<{
+                  anchors: Array<{ anchor: [number, number] }>;
+                } | null>;
+              };
+            };
+          }
+        ).__canvas;
+        const table = await client.pathAnchors(id);
+        return table?.anchors.map((a) => a.anchor) ?? [];
+      }, path);
+    const drawn = await points();
+    expect(drawn).toHaveLength(4);
 
     // Enter on a single path-bearing selection enters path-edit mode
-    // (`usePathEditMode`). With no anchor picked, Backspace does
-    // nothing there — and it must not fall through to the frame.
+    // (`usePathEditMode`). With no anchor chosen the arrows and Delete are
+    // still the path's (editor ADR 1260; before, they did nothing).
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Backspace");
-    await page.keyboard.press("Delete");
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(200);
-    expect(await geometry(page, [r])).toEqual([start]);
+    await expect.poll(transform).toEqual([1, 0, 0, 1, 1, 0]);
+    expect(await points()).toEqual(drawn);
 
+    // A chosen anchor takes them: the path stays, the point moves and goes.
+    const corner = await screenPoint(page, 201, 200);
+    await page.mouse.click(corner.x, corner.y);
+    await expect(
+      page.locator('[data-path-anchor][data-selected="true"]'),
+    ).toHaveCount(1);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await points())[0]).toEqual([201, 200]);
+    expect(await transform()).toEqual([1, 0, 0, 1, 1, 0]);
+    await page.keyboard.press("Backspace");
+    await expect.poll(points).toHaveLength(3);
+    expect(await transform()).toEqual([1, 0, 0, 1, 1, 0]);
+
+    // No point is chosen any more; out of the mode the path goes.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Backspace");
-    await expect.poll(() => geometry(page, [r])).toEqual([]);
+    await expect.poll(() => geometry(page, [path])).toEqual([]);
   });
 
   test("AC-OBJ-28 — with the Page tool in hand, Backspace is the page's key @feat:editor-tools.page-tool @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({

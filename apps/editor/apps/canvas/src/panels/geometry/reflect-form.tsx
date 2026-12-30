@@ -20,7 +20,7 @@
 // this with the first use, or in the background once the editor is up).
 
 import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import {
   createValueStore,
@@ -112,7 +112,11 @@ export default function ReflectForm({
     >
       <ModalDialogTitle
         id="reflect-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -154,7 +158,7 @@ export default function ReflectForm({
           data="copy"
         />
         <div
-          className="text-xs"
+          className="text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-reflect-note=""
         >
@@ -166,11 +170,7 @@ export default function ReflectForm({
           type="button"
           data-reflect-cancel=""
           onClick={close}
-          style={{
-            ...buttonStyle,
-            background: "transparent",
-            color: color.fg,
-          }}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -178,7 +178,7 @@ export default function ReflectForm({
           type="button"
           data-reflect-ok=""
           onClick={ok}
-          style={buttonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.ok)}
         </button>
@@ -189,7 +189,7 @@ export default function ReflectForm({
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-ui">
       <span className="w-[84px]" style={{ color: "var(--pg-muted-fg)" }}>
         {label}
       </span>
@@ -211,7 +211,7 @@ function Check({
 }) {
   return (
     <KitCheckbox
-      className="flex items-center gap-1.5 text-xs"
+      className="flex items-center gap-1.5 text-ui"
       checked={checked}
       data-reflect-check={data}
       onChange={(e) => onChange(e.target.checked)}
@@ -220,13 +220,3 @@ function Check({
     </KitCheckbox>
   );
 }
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

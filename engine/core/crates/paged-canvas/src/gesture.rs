@@ -45,6 +45,8 @@ use thiserror::Error;
 use tsify_next::Tsify;
 
 use crate::element_selection::ElementId;
+use crate::gesture_live::{DuplicateOps, PreviewCopies};
+use crate::gesture_resize::{in_order, resized_edges, resized_path};
 use crate::model::{CanvasModel, FrameMutationOutcome};
 
 // ---------------------------------------------------------------------------
@@ -247,13 +249,13 @@ impl ResizeHandle {
     pub(crate) fn moves_east(self) -> bool {
         matches!(self, Self::East | Self::NorthEast | Self::SouthEast)
     }
-    fn is_corner(self) -> bool {
+    pub(crate) fn is_corner(self) -> bool {
         matches!(
             self,
             Self::NorthEast | Self::NorthWest | Self::SouthEast | Self::SouthWest
         )
     }
-    fn is_horizontal_edge(self) -> bool {
+    pub(crate) fn is_horizontal_edge(self) -> bool {
         matches!(self, Self::North | Self::South)
     }
 }
@@ -392,6 +394,9 @@ pub struct NodeSnapshot {
 pub(crate) struct GestureSession {
     pub(crate) handle: GestureHandle,
     pub(crate) gesture: GestureType,
+    /// What the gesture was begun on, as given: a group is one target,
+    /// where `snapshots` holds its members too (engine ADR 1518).
+    pub(crate) targets: Vec<ElementId>,
     pub(crate) snapshots: Vec<NodeSnapshot>,
     /// Cumulative (dx, dy) in document-space pt since `begin_gesture`.
     /// `None` until the first `update_gesture` call so a begin+commit
@@ -432,10 +437,9 @@ pub(crate) struct GestureSession {
     pub(crate) resize_box: Option<SelectionBox>,
     /// v79 (engine ADR 193, amendment 1) — while Alt is held in a
     /// Translate the preview is the duplicate the commit will make: the
-    /// originals at rest and a copy at the dragged position. These are the
-    /// inverse ops that take the copy out of the scene again, newest last;
-    /// `None` while the preview moves the originals.
-    pub(crate) preview_copies: Option<Vec<Operation>>,
+    /// originals at rest and a copy at the dragged position. `None` while
+    /// the preview moves the originals.
+    pub(crate) preview_copies: Option<PreviewCopies>,
     /// v79 (engine ADR 125, amendment 2) — the snap targets the gesture
     /// holds, for the release hysteresis.
     pub(crate) snap_hold: crate::snap::SnapHold,
@@ -481,7 +485,7 @@ impl SelectionBox {
 
     /// The spread-space matrix a handle drag of `delta` applies: the box
     /// resized in its own space by the frame resize rule
-    /// ([`apply_resize`]: the dragged edges move, Alt from the centre,
+    /// ([`resized_edges`]: the dragged edges move, Alt from the centre,
     /// Shift keeps the aspect), as the scale + shift that maps the old box
     /// onto the new one, conjugated by the placement.
     pub(crate) fn resize_matrix(
@@ -493,7 +497,7 @@ impl SelectionBox {
         use paged_mutate::path_math::{affine_inverse, affine_multiply};
         let b = self.bounds;
         let local = inverse_rotate_delta(self.placement, delta);
-        let nb = apply_resize(b, handle, local, modifiers);
+        let nb = resized_edges(b, handle, local, modifiers);
         // A box with no extent along an axis (a group of one straight
         // line) cannot be scaled along it; it keeps that size.
         let ratio = |new: f32, old: f32| {
@@ -814,6 +818,7 @@ impl CanvasModel {
         self.active_gesture = Some(GestureSession {
             handle,
             gesture,
+            targets,
             snapshots,
             current_delta: None,
             modifiers,
@@ -940,8 +945,8 @@ impl CanvasModel {
         // previous tick's copies go first, so every tick starts from the
         // snapshot (`UXI-GST-011`).
         let structural = stale_copies.is_some();
-        if let Some(inverses) = stale_copies {
-            self.remove_preview_copies(&inverses);
+        if let Some(stale) = stale_copies {
+            self.remove_preview_copies(&stale.inverses);
         }
         let wants_copy = modifiers.alt && matches!(session_clone.gesture, GestureType::Translate);
         // v80 (engine ADR 1302) — a selection found not to copy stays so
@@ -958,7 +963,7 @@ impl CanvasModel {
                 restore_snapshot_in_scene(&mut self.scene, snap);
             }
             match self.insert_preview_copies(&session_clone, snapped_delta) {
-                Ok(inverses) => copies = Some(inverses),
+                Ok(pasted) => copies = Some(pasted),
                 Err(why) => refused = Some(why),
             }
         }
@@ -996,16 +1001,17 @@ impl CanvasModel {
     /// commit pastes into the scene as the preview: the same ops
     /// [`Self::alt_duplicate_ops`] builds for the commit, from the same
     /// scene (originals at rest, no copy), so the preview and the commit
-    /// agree on the items, their ids and their place. Returns the inverse
-    /// ops, or why the copy cannot be made (v80, engine ADR 1302: the drag
-    /// then moves the selection, and so does its commit).
+    /// agree on the items, their ids and their place. Returns the copies
+    /// with their inverse ops, or why the copy cannot be made (v80, engine
+    /// ADR 1302: the drag then moves the selection, and so does its commit).
     fn insert_preview_copies(
         &mut self,
         session: &GestureSession,
         delta: (f32, f32),
-    ) -> Result<Vec<Operation>, DuplicateRefusal> {
+    ) -> Result<PreviewCopies, DuplicateRefusal> {
         let destination = self.drop_target(session, delta);
-        let ops = self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())?;
+        let DuplicateOps { ops, copies } =
+            self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())?;
         let mut inverses = Vec::with_capacity(ops.len());
         for op in &ops {
             match paged_mutate::apply_checked(&mut self.scene, op, &self.session_policy) {
@@ -1016,7 +1022,7 @@ impl CanvasModel {
                 }
             }
         }
-        Ok(inverses)
+        Ok(PreviewCopies { inverses, copies })
     }
 
     /// Take a preview's copies out of the scene again, newest first. No
@@ -1048,8 +1054,8 @@ impl CanvasModel {
         // The preview's copies leave with the preview: the commit below
         // pastes the same copy as its one undo step.
         let structural = session.preview_copies.is_some();
-        if let Some(inverses) = session.preview_copies.as_deref() {
-            self.remove_preview_copies(inverses);
+        if let Some(preview) = session.preview_copies.as_ref() {
+            self.remove_preview_copies(&preview.inverses);
         }
         let Some(delta) = session.current_delta else {
             // No pointer motion: revert (no-op restore) and exit with
@@ -1097,7 +1103,11 @@ impl CanvasModel {
             self.settle_owed_build("gesture")
                 .map_err(|e| GestureError::Mutate(format!("{e:?}")))?;
         }
-        let (mut outcome, duplicate) = committed?;
+        let (mut outcome, copies) = committed?;
+        let duplicate = copies.is_some();
+        if let Some(copies) = copies {
+            self.select_copies(&session, &copies);
+        }
         // Engine ADR 1030 — the step is named after the gesture ("Move",
         // "Rotate"), not after the property ops it lowered to.
         self.set_step_label(
@@ -1127,8 +1137,8 @@ impl CanvasModel {
         }
         // `UXI-GST-006` — no copy outlives a cancelled duplicate-drag.
         let structural = session.preview_copies.is_some();
-        if let Some(inverses) = session.preview_copies.as_deref() {
-            self.remove_preview_copies(inverses);
+        if let Some(preview) = session.preview_copies.as_ref() {
+            self.remove_preview_copies(&preview.inverses);
         }
         self.restore_from_snapshots(&session.snapshots, structural)
             .map_err(|e| GestureError::Mutate(e.to_string()))?;
@@ -1535,7 +1545,7 @@ impl CanvasModel {
         snapshots: &[NodeSnapshot],
         delta: (f32, f32),
         destination: Option<&crate::gesture_drop::DropTarget>,
-    ) -> Result<Vec<Operation>, DuplicateRefusal> {
+    ) -> Result<DuplicateOps, DuplicateRefusal> {
         let Some(first) = snapshots.first() else {
             return Err(DuplicateRefusal {
                 id: ElementId::Group(String::new()),
@@ -1583,20 +1593,22 @@ impl CanvasModel {
         // One spread: the pointer may carry the copy to another. Several:
         // each copy stays on its own spread.
         let destination = destination.filter(|_| by_spread.len() == 1);
-        let mut ops = Vec::with_capacity(by_spread.len());
+        let mut out = DuplicateOps::default();
         let mut item_offset = 0u64;
         let mut story_offset = 0u64;
         for (si, roots) in &by_spread {
-            ops.extend(self.duplicate_ops_on_spread(
+            let on_spread = self.duplicate_ops_on_spread(
                 *si,
                 roots,
                 delta,
                 destination,
                 &mut item_offset,
                 &mut story_offset,
-            )?);
+            )?;
+            out.ops.extend(on_spread.ops);
+            out.copies.extend(on_spread.copies);
         }
-        Ok(ops)
+        Ok(out)
     }
 
     /// The copy of `roots`, all on the spread at `source_index`: one
@@ -1611,7 +1623,7 @@ impl CanvasModel {
         destination: Option<&crate::gesture_drop::DropTarget>,
         item_offset: &mut u64,
         story_offset: &mut u64,
-    ) -> Result<Vec<Operation>, DuplicateRefusal> {
+    ) -> Result<DuplicateOps, DuplicateRefusal> {
         let sources: Vec<NodeId> = roots.iter().map(|s| s.node_id.clone()).collect();
         let source_spread = &self.scene.spreads[source_index];
         let destination = destination.filter(|d| d.index != source_index);
@@ -1639,21 +1651,28 @@ impl CanvasModel {
                     destination.map_or((0.0, 0.0), |d| origin(d.index)),
                 );
                 let lift = destination.map_or((0.0, 0.0), |_| (so.0 - d.0, so.1 - d.1));
-                return Ok(sources
-                    .iter()
-                    .map(|source| Operation::InsertNode {
+                let mut out = DuplicateOps::default();
+                for source in &sources {
+                    let id = self.mint_page_item_id_with_offset(item_offset);
+                    let copy = match source {
+                        NodeId::Rectangle(_) => NodeId::Rectangle(id.clone()),
+                        _ => NodeId::TextFrame(id.clone()),
+                    };
+                    out.copies.push((source.clone(), copy));
+                    out.ops.push(Operation::InsertNode {
                         parent: NodeId::Spread(String::new()),
                         position: usize::MAX,
                         node: paged_mutate::NodeSpec::CloneTranslate {
-                            self_id: self.mint_page_item_id_with_offset(item_offset),
+                            self_id: id,
                             source: source.clone(),
                             dx: dx - lift.0,
                             dy: dy - lift.1,
                             destination_spread_id: destination.map(|d| d.spread_id.clone()),
                         },
                         z_slot: None,
-                    })
-                    .collect());
+                    });
+                }
+                return Ok(out);
             }
             Err(e) => return Err(refusal_of_nodes(roots, &e)),
         };
@@ -1666,9 +1685,10 @@ impl CanvasModel {
                 .unwrap_or_else(|| source_spread.src.clone()),
         };
         let demand = paged_mutate::snippet_demand(&snippet);
-        let ids = (0..demand.items)
+        let ids: Vec<String> = (0..demand.items)
             .map(|_| self.mint_page_item_id_with_offset(item_offset))
             .collect();
+        let copies = paged_mutate::snippet_copies(&snippet, &ids);
         let story_ids = self.mint_story_ids(demand.stories, *story_offset);
         // `mint_story_ids` skips ids the document holds; the next spread's
         // copy starts past the last one handed out here.
@@ -1683,7 +1703,7 @@ impl CanvasModel {
             id: roots[0].id.clone(),
             reason: e.to_string(),
         })?;
-        Ok(vec![Operation::InsertSnippet {
+        let ops = vec![Operation::InsertSnippet {
             snippet: json,
             spread,
             dx,
@@ -1691,7 +1711,8 @@ impl CanvasModel {
             ids,
             story_ids,
             added: Vec::new(),
-        }])
+        }];
+        Ok(DuplicateOps { ops, copies })
     }
 
     /// Put every snapshotted node back as it was at begin and rebuild —
@@ -1852,19 +1873,27 @@ fn compute_node_mutation_in_spread(
             // user's drag would move the edge along the world axes
             // instead of the frame's local axes.
             let local_delta = inverse_rotate_delta(snap.item_transform, delta);
-            let bounds = apply_resize(snap.bounds, handle, local_delta, session.modifiers);
             // v80 (engine ADR 1302) — an item drawn from its path paints
             // its anchors, which a box write leaves where they were: the
             // drawing stayed put while the box moved, and a copy written
             // afresh took its box from the stale path (fuzz seed 31). The
             // path is carried into the new box with it.
             if snap.drawn_from_path && !snap.path_anchors.is_empty() {
-                NodeMutation::Reshape {
-                    bounds,
-                    anchors: map_path_into(&snap.path_anchors, snap.bounds, bounds),
-                }
+                let (bounds, anchors) = resized_path(
+                    snap.bounds,
+                    &snap.path_anchors,
+                    handle,
+                    local_delta,
+                    session.modifiers,
+                );
+                NodeMutation::Reshape { bounds, anchors }
             } else {
-                NodeMutation::Bounds(bounds)
+                NodeMutation::Bounds(in_order(resized_edges(
+                    snap.bounds,
+                    handle,
+                    local_delta,
+                    session.modifiers,
+                )))
             }
         }
         GestureType::Rotate => {
@@ -2418,121 +2447,6 @@ fn union_centroid_in_spread(snapshots: &[NodeSnapshot]) -> (f32, f32) {
     }
 }
 
-/// Resize math. Each handle moves the corresponding edge(s); `alt`
-/// mirrors the delta on the opposite edge (resize from centre);
-/// `shift` constrains the resize to the snapshot's aspect ratio.
-fn apply_resize(
-    snap: Bounds,
-    handle: ResizeHandle,
-    delta: (f32, f32),
-    modifiers: GestureModifiers,
-) -> Bounds {
-    let (dx, dy) = delta;
-    let mut top = snap.top;
-    let mut left = snap.left;
-    let mut bottom = snap.bottom;
-    let mut right = snap.right;
-    if handle.moves_north() {
-        top += dy;
-    }
-    if handle.moves_south() {
-        bottom += dy;
-    }
-    if handle.moves_west() {
-        left += dx;
-    }
-    if handle.moves_east() {
-        right += dx;
-    }
-    if modifiers.alt {
-        // Mirror the delta on the opposite edge so the box grows /
-        // shrinks symmetrically about its centre.
-        if handle.moves_north() {
-            bottom -= dy;
-        }
-        if handle.moves_south() {
-            top -= dy;
-        }
-        if handle.moves_west() {
-            right -= dx;
-        }
-        if handle.moves_east() {
-            left -= dx;
-        }
-    }
-    if modifiers.shift {
-        let orig_w = snap.right - snap.left;
-        let orig_h = snap.bottom - snap.top;
-        if orig_w.abs() < 1e-6 || orig_h.abs() < 1e-6 {
-            return Bounds {
-                top,
-                left,
-                bottom,
-                right,
-            };
-        }
-        let new_w = right - left;
-        let new_h = bottom - top;
-        if handle.is_corner() {
-            // Pick the dominant scale (whichever axis the user drove
-            // hardest) and propagate to the other axis.
-            let scale_w = new_w / orig_w;
-            let scale_h = new_h / orig_h;
-            let s = if (scale_w.abs() - 1.0).abs() > (scale_h.abs() - 1.0).abs() {
-                scale_w
-            } else {
-                scale_h
-            };
-            let w = orig_w * s;
-            let h = orig_h * s;
-            if modifiers.alt {
-                let cx = (snap.left + snap.right) * 0.5;
-                let cy = (snap.top + snap.bottom) * 0.5;
-                left = cx - w * 0.5;
-                right = cx + w * 0.5;
-                top = cy - h * 0.5;
-                bottom = cy + h * 0.5;
-            } else {
-                // Anchor on the fixed corner.
-                if handle.moves_north() {
-                    top = bottom - h;
-                } else {
-                    bottom = top + h;
-                }
-                if handle.moves_west() {
-                    left = right - w;
-                } else {
-                    right = left + w;
-                }
-            }
-        } else {
-            // Edge handle + Shift: propagate the dominant axis to the
-            // perpendicular dimension, anchored on the centre of the
-            // perpendicular axis so the locked-aspect resize doesn't
-            // visibly drift sideways.
-            if handle.is_horizontal_edge() {
-                let scale = new_h / orig_h;
-                let w = orig_w * scale;
-                let cx = (snap.left + snap.right) * 0.5;
-                left = cx - w * 0.5;
-                right = cx + w * 0.5;
-            } else {
-                let scale = new_w / orig_w;
-                let h = orig_h * scale;
-                let cy = (snap.top + snap.bottom) * 0.5;
-                top = cy - h * 0.5;
-                bottom = cy + h * 0.5;
-            }
-        }
-    }
-    Bounds {
-        top,
-        left,
-        bottom,
-        right,
-    }
-}
-
 fn write_mutation_to_scene(
     scene: &mut paged_scene::Document,
     node: &NodeId,
@@ -2835,6 +2749,7 @@ pub(crate) fn compute_new_bounds(
     let session = GestureSession {
         handle: GestureHandle(0),
         gesture,
+        targets: vec![snap.id.clone()],
         snapshots: vec![snap.clone()],
         current_delta: Some(delta),
         modifiers,
@@ -2911,39 +2826,6 @@ fn build_ops_from_mutation(snap: &NodeSnapshot, mutation: NodeMutation) -> Vec<O
         },
     };
     vec![op]
-}
-
-/// v80 (engine ADR 1302) — a resized item's path, carried from its old box
-/// to its new one (both in the item's own space): every point keeps its
-/// place relative to the box. An axis the old box has no extent along (a
-/// straight line) moves with the box's edge instead of scaling.
-fn map_path_into(
-    anchors: &[paged_model::PathAnchor],
-    from: Bounds,
-    to: Bounds,
-) -> Vec<paged_model::PathAnchor> {
-    let axis = |v: f32, a0: f32, a1: f32, b0: f32, b1: f32| {
-        let span = a1 - a0;
-        if span.abs() < 1e-6 {
-            v + (b0 - a0)
-        } else {
-            b0 + (v - a0) * (b1 - b0) / span
-        }
-    };
-    let map = |(x, y): (f32, f32)| {
-        (
-            axis(x, from.left, from.right, to.left, to.right),
-            axis(y, from.top, from.bottom, to.top, to.bottom),
-        )
-    };
-    anchors
-        .iter()
-        .map(|a| paged_model::PathAnchor {
-            anchor: map(a.anchor),
-            left: map(a.left),
-            right: map(a.right),
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -3379,6 +3261,7 @@ mod tests {
         let session = GestureSession {
             handle: GestureHandle(0),
             gesture,
+            targets: vec![snap.id.clone()],
             snapshots: vec![snap.clone()],
             current_delta: Some((0.0, 50.0)),
             modifiers: NONE,

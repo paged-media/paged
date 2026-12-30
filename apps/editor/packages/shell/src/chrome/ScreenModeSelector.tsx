@@ -79,7 +79,10 @@ export function ScreenModeSelector({
         onClick={() => setOpen((v) => !v)}
         style={buttonStyle}
       >
-        <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+        <span
+          aria-hidden
+          style={{ fontSize: "var(--dock-text)", lineHeight: 1 }}
+        >
           {MODE_GLYPH[screenMode]}
         </span>
       </button>
@@ -184,7 +187,7 @@ const itemStyle: CSSProperties = {
   background: "transparent",
   color: "var(--chrome-menu-text)",
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   textAlign: "left",
 };
 

@@ -170,7 +170,7 @@ fn a_batch_of_edits_rebuilds_once() {
         .collect();
     let (c, rebuilds) = work(&mut w, |w| {
         w.model
-            .apply_mutation(&Mutation::Batch { ops })
+            .apply_mutation(&Mutation::Batch { ops, label: None })
             .expect("batch");
     });
     assert_eq!(rebuilds, 1, "a 20-child batch rebuilt {rebuilds} times");

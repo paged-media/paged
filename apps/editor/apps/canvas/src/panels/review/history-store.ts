@@ -26,6 +26,8 @@
 import type { UndoLog, WorkerToMain } from "@paged-media/client";
 import { changesTheDocument } from "@paged-media/client";
 
+import { saysNoSteps } from "../../commands/app/undo-steps";
+
 /** The client doors the store needs (a `CanvasClient` has them all). */
 export interface HistoryClient {
   subscribe(listener: (msg: WorkerToMain) => void): () => void;
@@ -146,6 +148,8 @@ export function createHistoryStore(client: HistoryClient): HistoryStore {
     }
     // A step named after its write (`labelStep`) changes the list too.
     if (changesTheDocument(msg) || msg.kind === "stepLabeled") void refresh();
+    // The history begins anew (a new document's setup is no step).
+    else if (saysNoSteps(msg) && state.log?.undoLen) set({ log: msg.payload });
   };
 
   const run = async (reply: Promise<WorkerToMain>) => {

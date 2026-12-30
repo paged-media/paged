@@ -37,6 +37,7 @@ import { useStrings } from "@paged-media/strings";
 import type { ModifierHint } from "@paged-media/plugin-api";
 
 import { MODIFIER_HINTS } from "../chrome/messages";
+import { useHeldPress, type HeldPress } from "../state/held-press";
 import { useChromeRegions } from "../state/chrome-regions";
 import { useCompactLayout } from "../state/compact";
 import { useSessionRole } from "../state/session-role";
@@ -157,6 +158,33 @@ export function builtInHints(
   }
 }
 
+/** The keys of a drag that is under way (`HeldPress`). */
+export function pressHints(
+  press: HeldPress,
+  t: (m: Messages[keyof Messages]) => string,
+): ModifierHint[] {
+  const noSnap: ModifierHint = {
+    keys: ["primary"],
+    label: t(MODIFIER_HINTS.noSnap),
+  };
+  switch (press) {
+    case "move":
+      return [
+        { keys: ["shift"], label: t(MODIFIER_HINTS.axis) },
+        { keys: ["alt"], label: t(MODIFIER_HINTS.duplicate) },
+        noSnap,
+      ];
+    case "resize":
+      return [
+        { keys: ["shift"], label: t(MODIFIER_HINTS.proportions) },
+        { keys: ["alt"], label: t(MODIFIER_HINTS.fromCentre) },
+        noSnap,
+      ];
+    case "rotate":
+      return [{ keys: ["shift"], label: t(MODIFIER_HINTS.steps) }];
+  }
+}
+
 const IS_MAC =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -216,8 +244,10 @@ export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
   useEffect(() => {
     if (toolId && offered) noteUse(scope, toolId);
   }, [scope, toolId, offered]);
-  const list =
-    hints && hints.length > 0
+  const press = useHeldPress();
+  const list = press
+    ? pressHints(press, (m) => strings.t(m))
+    : hints && hints.length > 0
       ? hints
       : builtInHints(toolId, (m) => strings.t(m));
   const early = (uses[toolId] ?? 0) <= MODIFIER_HINT_USES;
@@ -250,18 +280,21 @@ export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
 
 const stripStyle: React.CSSProperties = {
   position: "absolute",
+  // Under the names of the pages: a page that fits the window leaves 40 px
+  // below it, and its name hangs in the upper half of them.
   left: 12,
-  bottom: 12,
+  bottom: 2,
   display: "flex",
   flexWrap: "wrap",
-  gap: 8,
+  gap: "0 8px",
   maxWidth: "calc(100% - 24px)",
-  padding: "4px 8px",
+  padding: "0 8px",
+  lineHeight: "18px",
   borderRadius: 6,
   background: "var(--elevated)",
   color: "var(--fg-muted, var(--fg))",
   border: "1px solid var(--border)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-3, 12px)",
   pointerEvents: "none",
   opacity: 0.92,
   zIndex: 2,
@@ -277,7 +310,8 @@ const heldStyle: React.CSSProperties = {
 
 const kbdStyle: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
-  fontSize: 10,
+  fontSize: "inherit",
+  lineHeight: "14px",
   padding: "0 4px",
   borderRadius: 3,
   border: "1px solid var(--border)",

@@ -72,14 +72,13 @@
 // edge, noise, colour adjustment). The blend lists come from the
 // engine's schema row (`frameBlendMode`'s members).
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { Fragment } from "react";
 
 import {
   CatalogRegistryProvider,
   CompositionRenderer,
-  Icon,
   ObjectFieldFrame,
-  TogglePill,
   useObjectBinding,
   type ObjectField,
 } from "@paged-media/shell";
@@ -249,39 +248,23 @@ function EffectDisclosure({
   const on = checked === true;
   return (
     <div data-effect-row={name}>
-      <ObjectFieldFrame
-        field={resolved.enabled}
-        className="relative flex items-center gap-[9px] py-[5px]"
-      >
-        <TogglePill
+      <ObjectFieldFrame field={resolved.enabled} className="relative">
+        <SwitchRow
+          label={title}
           checked={on}
           mixed={checked === null}
           disabled={resolved.enabled.onCommit == null}
-          onToggle={(next) => {
+          onChange={(next) => {
             resolved.enabled.onCommit?.({ type: "bool", value: next } as Value);
           }}
-          testId={name}
-          label={title}
+          data-toggle-switch={name}
         />
-        <span
-          className="flex-1 text-xs"
-          style={{ color: on ? "var(--pg-fg)" : "var(--pg-muted-fg)" }}
-        >
-          {title}
-        </span>
-        {on && fields && (
-          <Icon
-            name="ui-chevron-down"
-            size={13}
-            style={{ color: "var(--pg-muted-fg)" }}
-          />
-        )}
       </ObjectFieldFrame>
       {on && fields && (
         <div
           className="mb-[6px] ml-1 py-2 pl-3"
           data-effect-fields={name}
-          style={{ borderLeft: "2px solid var(--pg-primary-soft)" }}
+          style={{ borderInlineStart: "2px solid var(--pg-border)" }}
         >
           <CompositionRenderer composition={fields} />
         </div>
@@ -328,26 +311,17 @@ function GroupOption({
   const on = unwrapBool(field.value);
   const live = field.state.state === "value" && field.onCommit != null;
   return (
-    <ObjectFieldFrame
-      field={field}
-      className="relative flex items-center gap-[9px] py-[4px]"
-    >
-      <TogglePill
+    <ObjectFieldFrame field={field} className="relative">
+      <SwitchRow
+        label={label}
         checked={on === true}
         mixed={on === null}
         disabled={!live}
-        onToggle={(next) =>
+        onChange={(next) =>
           field.onCommit?.({ type: "bool", value: next } as Value)
         }
-        testId={testId}
-        label={label}
+        data-toggle-switch={testId}
       />
-      <span
-        className="flex-1 text-xs"
-        style={{ color: live ? "var(--pg-fg)" : "var(--pg-muted-fg)" }}
-      >
-        {label}
-      </span>
     </ObjectFieldFrame>
   );
 }
@@ -385,15 +359,9 @@ export function EffectsPanel() {
         data-effects-panel="ready"
         data-effects-target-active={target}
       >
-        <ObjectFieldFrame
-          field={opacityField}
-          className="relative grid grid-cols-[84px_1fr] items-center gap-2"
-        >
-          <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-            {strings.t(M.opacity)}
-          </span>
+        <ObjectFieldFrame field={opacityField} className="relative pg-field">
+          <span className="pg-field-name">{strings.t(M.opacity)}</span>
           <NumberInput
-            icon="ui-size"
             suffix="%"
             // Unset reads as the schema default, 100 %.
             value={
@@ -413,13 +381,8 @@ export function EffectsPanel() {
             aria-label={strings.t(M.opacityLabel)}
           />
         </ObjectFieldFrame>
-        <ObjectFieldFrame
-          field={blendField}
-          className="relative grid grid-cols-[84px_1fr] items-center gap-2"
-        >
-          <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-            {strings.t(M.blend)}
-          </span>
+        <ObjectFieldFrame field={blendField} className="relative pg-field">
+          <span className="pg-field-name">{strings.t(M.blend)}</span>
           <KitSelect
             aria-label={strings.t(M.blend)}
             value={blendMixed ? "__mixed__" : blendId}
@@ -457,7 +420,7 @@ export function EffectsPanel() {
         </ObjectFieldFrame>
         {blendNote && (
           <div
-            className="text-[11px] pl-[92px]"
+            className="text-note pl-[92px]"
             style={{ color: "var(--pg-muted-fg)" }}
             data-blend-not-in-idml=""
           >
@@ -480,7 +443,7 @@ export function EffectsPanel() {
                 aria-checked={active}
                 data-effects-target={id}
                 onClick={() => targets.setTarget(id)}
-                className="flex items-center justify-between rounded-[5px] px-2 py-[3px] text-left text-xs"
+                className="flex min-h-[28px] items-center justify-between rounded-[5px] px-2 text-left text-note"
                 style={{
                   background: active ? "var(--pg-primary-soft)" : "transparent",
                   color: active ? "var(--pg-fg)" : "var(--pg-muted-fg)",
@@ -494,8 +457,8 @@ export function EffectsPanel() {
             );
           })}
         </div>
-        <div className="-mx-3 border-t border-input px-3 pt-2">
-          <div className="pg-label mb-1">{strings.t(M.effects)}</div>
+        <div className="-mx-3 pg-rule-top px-3 pt-2">
+          <div className="pg-panel-heading mb-1">{strings.t(M.effects)}</div>
           <EffectStackSection target={target} blendModes={modes} />
           <div className="flex flex-col">
             {EFFECT_FAMILIES.map((fam) => {
@@ -518,7 +481,7 @@ export function EffectsPanel() {
           </div>
         </div>
         <div
-          className="-mx-3 border-t border-input px-3 pt-2"
+          className="-mx-3 pg-rule-top px-3 pt-2"
           data-effects-group-options=""
         >
           {GROUP_OPTIONS.map((o) => (

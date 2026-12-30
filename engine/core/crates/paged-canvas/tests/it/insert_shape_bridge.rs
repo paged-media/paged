@@ -242,6 +242,7 @@ fn batch_of_insert_frames_mints_distinct_ids_and_single_undo_removes_all() {
                 bounds: (40.0, 0.0, 50.0, 10.0),
             },
         ],
+        label: None,
     };
     let outcome = model.apply_mutation(&batch).expect("gridify batch applies");
     assert!(outcome.applied_seq > 0);
@@ -405,6 +406,7 @@ fn batch_created_sentinel_attaches_metadata_in_one_undo_step() {
                 caller: None,
             },
         ],
+        label: None,
     };
     let before_rects = model.scene().spreads[0].spread.rectangles.len();
     let outcome = model.apply_mutation(&batch).expect("batch applies");
@@ -448,6 +450,7 @@ fn batch_sentinel_without_create_rejects() {
             value: Some(r#"{"v":1,"data":{}}"#.into()),
             caller: None,
         }],
+        label: None,
     });
     assert!(result.is_err(), "got {result:?}");
 }

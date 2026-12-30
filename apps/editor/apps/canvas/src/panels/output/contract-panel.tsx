@@ -50,8 +50,6 @@ import {
 import { useContractState } from "../../contract/source";
 import { ContractExceptions } from "./contract/exceptions";
 import {
-  buttonStyle,
-  inputStyle,
   linkStyle,
   mutedStyle,
   panelStyle,
@@ -133,7 +131,7 @@ export function ContractPanel() {
               writeContract(paged, c),
             )
           }
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.propose)}
         </button>
@@ -226,15 +224,11 @@ export function ContractPanel() {
       <Section title={strings.t(contract.review ? M.rules : M.requirements)}>
         {contract.review && (
           <>
-            <TabList
-              label={strings.t(M.rules)}
-              style={{ display: "flex", gap: 4 }}
-            >
+            <TabList label={strings.t(M.rules)}>
               <Tab
                 selected={view === "rules"}
                 data-contract-view="rules"
                 onClick={() => setView("rules")}
-                style={tabStyle(view === "rules")}
               >
                 {strings.t(M.proposed)}
               </Tab>
@@ -242,7 +236,6 @@ export function ContractPanel() {
                 selected={view === "changes"}
                 data-contract-view="changes"
                 onClick={() => setView("changes")}
-                style={tabStyle(view === "changes")}
               >
                 {strings.t(M.changes)}
               </Tab>
@@ -321,7 +314,8 @@ export function ContractPanel() {
             value={by}
             maxLength={80}
             onChange={(e) => setBy(e.target.value)}
-            style={inputStyle}
+            className="pg-input"
+            style={{ minWidth: 0 }}
           />
         </Row>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -330,7 +324,7 @@ export function ContractPanel() {
             data-contract-request-review=""
             disabled={a.status === "in-review" || a.status === "approved"}
             onClick={() => setStatus("in-review")}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.requestReview)}
           </button>
@@ -341,7 +335,7 @@ export function ContractPanel() {
               a.status === "approved" || level === "blocked" || toReview > 0
             }
             onClick={() => void approvePublication(paged)}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.approve)}
           </button>
@@ -350,7 +344,7 @@ export function ContractPanel() {
             data-contract-request-changes=""
             disabled={a.status === "changes-requested" || a.status === "draft"}
             onClick={() => setStatus("changes-requested")}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.requestChanges)}
           </button>
@@ -359,7 +353,7 @@ export function ContractPanel() {
             data-contract-draft=""
             disabled={a.status === "draft"}
             onClick={() => setStatus("draft")}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.backToDraft)}
           </button>
@@ -370,23 +364,11 @@ export function ContractPanel() {
         type="button"
         data-contract-remove=""
         onClick={() => void writeContract(paged, null)}
-        style={{ ...buttonStyle, marginTop: 12 }}
+        className="pg-outline-button"
+        style={{ marginTop: 12 }}
       >
         {strings.t(M.remove)}
       </button>
     </div>
   );
 }
-
-const tabStyle = (selected: boolean) =>
-  ({
-    height: 24,
-    padding: "0 8px",
-    borderRadius: "var(--radius-md)",
-    border: "none",
-    background: selected ? "var(--pg-selected-ref)" : "transparent",
-    color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-    fontSize: 12,
-    fontWeight: selected ? 600 : 500,
-    cursor: selected ? "default" : "pointer",
-  }) as const;

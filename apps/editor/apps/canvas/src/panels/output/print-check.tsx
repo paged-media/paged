@@ -281,7 +281,6 @@ export function PrintCheck({ loaded }: { loaded: boolean }) {
       >
         <div>
           <CockpitBtn
-            sm
             disabled={!loaded || running}
             testId="run-print-check"
             onClick={() => void run()}

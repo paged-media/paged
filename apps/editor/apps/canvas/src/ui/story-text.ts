@@ -61,7 +61,15 @@ export function plainText(story: StoryText): string {
 /** The first words of `text`, on one line: at most `max` characters, cut
  *  at a word and marked with an ellipsis when cut. Empty for no text. */
 export function excerptOf(text: string, max = 40): string {
-  const line = text.replace(/\s+/g, " ").trim();
+  // The characters that stand for a table, a note or an anchored object say
+  // nothing to a reader.
+  const line = text
+    // eslint-disable-next-line no-control-regex -- the engine's markers
+    .replace(/[\u0000-\u001f\ufeff\ufffc]+/g, " ")
+    // A page number or a footnote reference: private-use characters.
+    .replace(/[\ue000-\uf8ff]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (line.length <= max) return line;
   const cut = line.slice(0, max);
   const space = cut.lastIndexOf(" ");

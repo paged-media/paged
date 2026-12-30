@@ -49,7 +49,7 @@ import {
   useCollectionRead,
   useObjectBinding,
 } from "@paged-media/shell";
-import { LoadFailed, Segment } from "@paged-media/panel-kit";
+import { LoadFailed, Segment, Segments } from "@paged-media/panel-kit";
 import { formatLength, LengthInput, useDocumentUnit } from "@paged-media/ui";
 import type { GradientSummary, Value } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -177,7 +177,7 @@ function GradientList({
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div className="flex flex-col gap-3" data-gradients-list="ready">
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-ui">
           <span data-gradient-current={current?.selfId ?? ""}>
             {current
               ? strings.t(M.current, { well: wellWord, name: current.name })
@@ -196,7 +196,7 @@ function GradientList({
             onRetry={read.retry}
           />
         ) : read.items !== null && gradients.length === 0 ? (
-          <div className="text-xs" style={muted} data-gradients-empty="">
+          <div className="text-note" style={muted} data-gradients-empty="">
             {strings.t(M.empty)}
           </div>
         ) : (
@@ -216,7 +216,7 @@ function GradientList({
         )}
         {blocked !== null && (
           <div
-            className="text-xs"
+            className="text-note"
             role="note"
             data-gradients-blocked=""
             style={muted}
@@ -227,7 +227,11 @@ function GradientList({
         {frame ? (
           <Placement well={well} strings={strings} />
         ) : destination.context === "text" ? (
-          <div className="text-xs" style={muted} data-gradient-placement="text">
+          <div
+            className="text-note"
+            style={muted}
+            data-gradient-placement="text"
+          >
             {strings.t(M.textPlacement)}
           </div>
         ) : null}
@@ -262,7 +266,7 @@ function GradientList({
             onClick={() => {
               if (editTarget) onEdit(editTarget);
             }}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.editGradient)}
           </button>
@@ -335,14 +339,14 @@ function StartFields({
   const at = pointOf(field);
   if (field.bindingState === "mixed") {
     return (
-      <div className="text-xs" data-gradient-start="mixed">
+      <div className="text-ui" data-gradient-start="mixed">
         {strings.t(M.start)} · {strings.t(M.mixed)}
       </div>
     );
   }
   if (!at) {
     return (
-      <div className="text-xs" style={muted} data-gradient-start="default">
+      <div className="text-note" style={muted} data-gradient-start="default">
         {strings.t(M.startDefault)}
       </div>
     );
@@ -352,11 +356,8 @@ function StartFields({
   const commit = (next: [number, number]) =>
     field.onCommit?.({ type: "text", value: next } as unknown as Value);
   return (
-    <div
-      className="flex items-center gap-2 text-xs"
-      data-gradient-start={`${at[0]} ${at[1]}`}
-    >
-      <span className="flex-1">{strings.t(M.start)}</span>
+    <div className="pg-field" data-gradient-start={`${at[0]} ${at[1]}`}>
+      <span className="pg-field-name">{strings.t(M.start)}</span>
       <LengthInput
         valuePt={at[0]}
         aria-label={strings.t(M.startX)}
@@ -423,7 +424,7 @@ function HandleReadout({
     `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
   return (
     <div
-      className="text-xs"
+      className="text-ui"
       data-gradient-handles=""
       data-gradient-handle-start={s ? pt(s) : ""}
       data-gradient-handle-end={end ? pt(end) : ""}
@@ -459,14 +460,9 @@ function StrokeModeRow({
       data-gradient-stroke-mode-row=""
       data-mixed={mode === null ? "" : undefined}
     >
-      <span className="text-xs">{strings.t(M.strokeMode)}</span>
-      <div
-        role="group"
-        aria-label={strings.t(M.strokeMode)}
-        className="inline-flex overflow-hidden rounded-[6px] border border-input"
-        style={{ opacity: inert ? 0.55 : 1 }}
-      >
-        {STROKE_MODES.map((opt, i) => {
+      <span className="text-ui">{strings.t(M.strokeMode)}</span>
+      <Segments label={strings.t(M.strokeMode)}>
+        {STROKE_MODES.map((opt) => {
           const active = mode === opt.value;
           return (
             <Segment
@@ -475,19 +471,7 @@ function StrokeModeRow({
               disabled={inert}
               data-gradient-stroke-mode={opt.value}
               title={strings.t(opt.hint)}
-              className="h-[26px] px-2 text-[11px] cursor-pointer border-0 disabled:cursor-default"
-              style={{
-                borderRight:
-                  i < STROKE_MODES.length - 1
-                    ? "1px solid var(--pg-border)"
-                    : "none",
-                background: active
-                  ? "var(--chrome-slot-active)"
-                  : "var(--pg-bg)",
-                color: active
-                  ? "var(--chrome-icon-active)"
-                  : "var(--pg-muted-fg)",
-              }}
+
               onClick={() => {
                 if (active) return;
                 field.onCommit?.({ type: "text", value: opt.value } as Value);
@@ -497,20 +481,9 @@ function StrokeModeRow({
             </Segment>
           );
         })}
-      </div>
+      </Segments>
     </div>
   );
 }
 
 const muted: CSSProperties = { color: "var(--pg-text-secondary)" };
-
-const buttonStyle: CSSProperties = {
-  height: 28,
-  padding: "0 10px",
-  borderRadius: "var(--density-field-radius, 4px)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-panel)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-  cursor: "pointer",
-};

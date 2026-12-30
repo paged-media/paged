@@ -57,6 +57,30 @@ export function layoutPageRects(
   return out;
 }
 
+/** The page nearest to a document point, with its rect: the page itself
+ *  over one, the closest from the pasteboard. Null without pages. */
+export function nearestPage<K>(
+  rects: ReadonlyArray<ShellPageRect>,
+  ids: ReadonlyArray<K>,
+  docX: number,
+  docY: number,
+): [K, ShellPageRect] | null {
+  let best: [K, ShellPageRect] | null = null;
+  let bestD = Infinity;
+  rects.forEach((r, i) => {
+    const id = ids[i];
+    if (id === undefined) return;
+    const dx = Math.max(r.x - docX, 0, docX - (r.x + r.w));
+    const dy = Math.max(r.y - docY, 0, docY - (r.y + r.h));
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = [id, r];
+    }
+  });
+  return best;
+}
+
 /** How close two edges are to touch, pt. */
 const TOUCH_PT = 0.5;
 

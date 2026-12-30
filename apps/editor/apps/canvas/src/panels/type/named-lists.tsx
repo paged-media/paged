@@ -112,9 +112,6 @@ const ACROSS_DOCUMENTS = {
   "data-named-list-across-documents": "",
 };
 
-const INPUT =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
-
 interface ListDraft {
   name: string;
   continueAcrossStories: boolean;
@@ -170,7 +167,7 @@ function StoryBreak({
     <div
       data-named-list-story-break={preview.state === "ready" ? "draft" : "read"}
     >
-      <table className="w-full text-[11.5px]">
+      <table className="w-full text-note">
         <thead>
           <tr style={{ color: "var(--pg-muted-fg)" }}>
             <th className="text-left font-normal">{strings.t(NL.story)}</th>
@@ -278,7 +275,7 @@ export function NamedListEditor({
       <CockpitRow label={strings.t(NL.listName)}>
         <FieldInput
           data-named-list-name=""
-          className={INPUT}
+          className="pg-input w-full"
           value={shown.name}
           onChange={(e) =>
             setDraft({ ...shown, key, name: e.currentTarget.value })
@@ -299,10 +296,10 @@ export function NamedListEditor({
             : strings.t(NL.reading)}
         </span>
       </CockpitRow>
-      <div className="px-3.5 pt-1 text-[11.5px] font-semibold">
+      <div className="pg-panel-heading pt-1">
         {strings.t(NL.continueNumbering)}
       </div>
-      <div className="flex flex-col gap-1 px-3.5">
+      <div className="flex flex-col gap-1">
         <Checkbox
           checked={shown.continueAcrossStories}
           label={strings.t(NL.acrossStories)}
@@ -319,10 +316,8 @@ export function NamedListEditor({
           inputProps={ACROSS_DOCUMENTS}
         />
       </div>
-      <div className="px-3.5 pt-1">
-        <div className="text-[11.5px] font-semibold">
-          {strings.t(NL.storyBreak)}
-        </div>
+      <div className="pt-1">
+        <div className="pg-panel-heading">{strings.t(NL.storyBreak)}</div>
         {doc.error !== null ? (
           <LoadFailed
             message={strings.t(NL.storiesFailed)}
@@ -334,12 +329,11 @@ export function NamedListEditor({
           <StoryBreak doc={doc.value} listId={list.selfId} preview={preview} />
         ) : null}
       </div>
-      <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
-        <CockpitBtn sm testId="named-list-cancel" onClick={cancel}>
+      <div className="flex justify-end gap-[5px] pb-1 pt-1">
+        <CockpitBtn testId="named-list-cancel" onClick={cancel}>
           {strings.t(NL.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="named-list-save"
           disabled={!dirty || name === ""}
@@ -367,7 +361,7 @@ function NamedListRow({
   const client = useCanvasClient();
   return (
     <div data-list-def={list.selfId} className="flex flex-col">
-      <div className="flex items-center gap-[6px] px-3.5 py-[3px]">
+      <div className="flex items-center gap-[6px] py-[3px]">
         <Icon
           name="ui-rows"
           size={13}
@@ -375,7 +369,7 @@ function NamedListRow({
         />
         <span
           data-list-def-name=""
-          className="min-w-0 flex-1 truncate text-[12.5px] font-semibold"
+          className="min-w-0 flex-1 truncate text-ui font-semibold"
           style={{ color: "var(--pg-fg)" }}
         >
           {displayName(list.name)}
@@ -394,7 +388,7 @@ function NamedListRow({
           data-list-def-options=""
           aria-expanded={open}
           onClick={onToggle}
-          className="shrink-0 cursor-pointer border-0 bg-transparent px-1 text-[11px] underline"
+          className="shrink-0 cursor-pointer border-0 bg-transparent px-1 text-note underline"
           style={{ color: "var(--pg-link, var(--pg-primary))" }}
         >
           {strings.t(NL.options)}
@@ -410,8 +404,7 @@ function NamedListRow({
               args: { listId: list.selfId },
             })
           }
-          className="flex h-[20px] w-[20px] shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent"
-          style={{ color: "var(--pg-muted-fg)" }}
+          className="pg-icon-button shrink-0"
         >
           <Icon name="ui-x" size={11} />
         </button>
@@ -455,12 +448,12 @@ export function NamedLists() {
             onRetry={read.retry}
           />
         ) : lists === null ? (
-          <div className="px-3.5 py-2 text-xs text-muted-foreground">
+          <div className="py-2 text-note text-muted-foreground">
             {strings.t(NL.loading)}
           </div>
         ) : lists.length === 0 ? (
           <div
-            className="px-3.5 py-1 text-xs text-muted-foreground"
+            className="py-1 text-note text-muted-foreground"
             data-empty-list-definitions=""
           >
             {strings.t(NL.noLists)}
@@ -480,8 +473,8 @@ export function NamedLists() {
           </div>
         )}
         {read.error === null ? (
-          <div className="px-3 pt-1">
-            <CockpitBtn sm full testId="new-numbering-list" onClick={onNew}>
+          <div className="pt-1">
+            <CockpitBtn full testId="new-numbering-list" onClick={onNew}>
               {strings.t(NL.newList)}
             </CockpitBtn>
           </div>
@@ -515,7 +508,7 @@ export function NumberingListOptionsPanel() {
         />
       ) : lists === null ? null : list === null ? (
         <div
-          className="px-3.5 pb-3 text-xs"
+          className="px-3 pb-3 text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-options-empty=""
         >
@@ -523,11 +516,11 @@ export function NumberingListOptionsPanel() {
         </div>
       ) : (
         <>
-          <div className="px-3.5 pb-2">
+          <div className="px-3 pb-2">
             <CockpitRow label={strings.t(NL.pick)}>
               <FieldSelect
                 data-options-picker="numberingList"
-                className={INPUT}
+                className="pg-select w-full"
                 value={list.selfId}
                 onChange={(e) => setPick(e.target.value)}
               >

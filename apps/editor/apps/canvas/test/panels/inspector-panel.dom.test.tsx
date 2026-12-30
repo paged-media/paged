@@ -23,6 +23,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { act, waitFor } from "@testing-library/react";
+import { createStrings } from "@paged-media/strings";
 import { covers } from "@paged-media/test-kit";
 import type {
   DataBindingInfo,
@@ -37,6 +38,7 @@ import {
 } from "@paged-media/shell";
 import { ALL_PROPERTIES_COMMAND } from "@paged-media/shell/state/property-reveal";
 
+import { hasPropertyWord } from "../../src/panels/property-words";
 import { InspectorPanel } from "../../src/panels/inspector/inspector-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -103,8 +105,22 @@ describe("Inspector panel: states", () => {
     const h = await mount();
     await h.select([h.scene.textFrame]);
     expect(h.root.querySelector("[data-inspector-kind]")?.textContent).toBe(
-      "TextFrame",
+      "Text frame",
     );
+  });
+
+  test("every property the engine reports is named in words, each once", async () => {
+    covers("panel:paged.inspector");
+    const strings = createStrings();
+    const h = await mount();
+    for (const id of [h.scene.rect, h.scene.textFrame]) {
+      await h.select([id]);
+      const paths = rows(h);
+      expect(paths.filter((p) => !hasPropertyWord(strings, p ?? ""))).toEqual(
+        [],
+      );
+      expect(new Set(paths).size).toBe(paths.length);
+    }
   });
 
   test("the filter narrows the rows by path or label, and clearing it restores them", async () => {

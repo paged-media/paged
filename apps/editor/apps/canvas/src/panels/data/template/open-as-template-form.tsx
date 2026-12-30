@@ -22,7 +22,7 @@
 // up).
 
 import { useEffect, useState } from "react";
-import type { CSSProperties, ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import type {
   Derivation,
@@ -142,22 +142,40 @@ export default function OpenAsTemplateForm(): ReactElement {
     >
       <ModalDialogTitle
         id="open-as-template-title"
-        style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 8px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
-      <p style={{ margin: "0 0 10px", fontSize: 11.5 }}>{strings.t(M.intro)}</p>
+      <p style={{ margin: "0 0 10px", fontSize: "var(--dock-text-2)" }}>
+        {strings.t(M.intro)}
+      </p>
       {derivation === null ? (
-        <div data-open-as-template-loading="" style={{ fontSize: 11.5 }}>
+        <div
+          data-open-as-template-loading=""
+          style={{ fontSize: "var(--dock-text-2)" }}
+        >
           {strings.t(M.loading)}
         </div>
       ) : fields.length === 0 ? (
-        <div data-open-as-template-empty="" style={{ fontSize: 11.5 }}>
+        <div
+          data-open-as-template-empty=""
+          style={{ fontSize: "var(--dock-text-2)" }}
+        >
           {strings.t(M.empty)}
         </div>
       ) : (
         <>
-          <div style={{ margin: "0 0 4px", fontSize: 11, fontWeight: 600 }}>
+          <div
+            style={{
+              margin: "0 0 4px",
+              fontSize: "var(--dock-text-2)",
+              fontWeight: 600,
+            }}
+          >
             {strings.t(M.toCreate)}
           </div>
           <ul
@@ -168,7 +186,7 @@ export default function OpenAsTemplateForm(): ReactElement {
               listStyle: "none",
               display: "grid",
               gap: 4,
-              fontSize: 11.5,
+              fontSize: "var(--dock-text-2)",
             }}
           >
             {fields.map((f) => (
@@ -193,7 +211,7 @@ export default function OpenAsTemplateForm(): ReactElement {
                     </span>{" "}
                     <span
                       data-open-as-template-status={f.field.name}
-                      style={{ color: color.mutedFg, fontStyle: "italic" }}
+                      style={{ color: color.mutedFg }}
                     >
                       ({status(f)})
                     </span>
@@ -209,7 +227,7 @@ export default function OpenAsTemplateForm(): ReactElement {
       {untagged.length ? (
         <div
           data-open-as-template-untagged=""
-          style={{ margin: "8px 0 0", fontSize: 11 }}
+          style={{ margin: "8px 0 0", fontSize: "var(--dock-text-2)" }}
         >
           <div style={{ fontWeight: 600 }}>{strings.t(M.retained)}</div>
           <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
@@ -231,7 +249,7 @@ export default function OpenAsTemplateForm(): ReactElement {
           style={{
             margin: "8px 0 0",
             paddingLeft: 16,
-            fontSize: 11,
+            fontSize: "var(--dock-text-2)",
             color: color.mutedFg,
           }}
         >
@@ -245,7 +263,7 @@ export default function OpenAsTemplateForm(): ReactElement {
       {role !== "author" ? (
         <div
           data-open-as-template-role=""
-          style={{ marginTop: 10, fontSize: 11.5 }}
+          style={{ marginTop: 10, fontSize: "var(--dock-text-2)" }}
         >
           {strings.t(M.authorOnly)}{" "}
           {setRole ? (
@@ -274,7 +292,7 @@ export default function OpenAsTemplateForm(): ReactElement {
           type="button"
           data-open-as-template-cancel=""
           onClick={close}
-          style={secondaryStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -283,7 +301,7 @@ export default function OpenAsTemplateForm(): ReactElement {
           data-open-as-template-apply=""
           disabled={chosen.length === 0 || role !== "author"}
           onClick={() => void apply()}
-          style={buttonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.apply, { count: chosen.length })}
         </button>
@@ -291,19 +309,3 @@ export default function OpenAsTemplateForm(): ReactElement {
     </ModalDialog>
   );
 }
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};
-
-const secondaryStyle: CSSProperties = {
-  ...buttonStyle,
-  background: "transparent",
-  color: color.fg,
-};

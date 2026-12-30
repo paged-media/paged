@@ -129,7 +129,7 @@ export default function SchemaCommandRow({
       </LeafRow>
       <div
         role={refused ? "alert" : undefined}
-        className="text-[11px]"
+        className="text-note"
         style={{
           color: refused ? "var(--pg-destructive)" : "var(--pg-muted-fg)",
           fontFamily: "var(--font-sans)",

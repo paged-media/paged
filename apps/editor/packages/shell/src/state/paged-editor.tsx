@@ -27,6 +27,10 @@ import {
 } from "react";
 
 import { useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  useInteractionCoordinator,
+  type InteractionCoordinator,
+} from "../interaction/coordinator";
 import { useCanvasClient } from "./canvas-client-context";
 import { useCamera, type ViewportSize } from "./camera-context";
 import { useDocument } from "./document-context";
@@ -312,6 +316,10 @@ export interface PagedEditor {
   /** This editor's own stores (plan task E1): what a command handler
    *  reaches its editor's palette, dialogs and toggles through. */
   scope: EditorScope;
+
+  /** The sessions that own the pointer (editor ADR 1210): a key's `when`
+   *  asks it whether a press is held. */
+  interactions?: InteractionCoordinator;
 }
 
 /**
@@ -366,6 +374,7 @@ function PagedEditorBinder({
   const bindingProviders = useBindingProviderHost();
   const registries = useRegistries();
   const scope = useEditorScope();
+  const interactions = useInteractionCoordinator();
   // OPTIONAL on purpose: this binder can mount outside the stack
   // provider (standalone panels, tests), and "no provider" and "no
   // context active" are the same fact to every consumer.
@@ -398,6 +407,7 @@ function PagedEditorBinder({
     documentContext,
     registries,
     scope,
+    interactions,
   };
   // The registry's editor, for what runs outside render (a command's
   // handler, a key, an effect): written as the commit begins, before any

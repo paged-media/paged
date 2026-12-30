@@ -65,7 +65,7 @@ import {
   useSelection,
   useTool,
 } from "@paged-media/shell";
-import { font, radius, space } from "@paged-media/panel-kit";
+import { font, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
 
@@ -75,6 +75,8 @@ import {
   openStyleOptions,
   type StyleFamily,
 } from "../styles/style-options-target";
+import { kindWord } from "../../ui/object-tree-model";
+import { propertyWord } from "../property-words";
 import { xrayReturnOf, type XRayReturn } from "./xray-return";
 
 const M = defineMessages("app.xrayPanel", {
@@ -444,7 +446,7 @@ function ItemSection({ x }: { x: Explanation }) {
     <Section id="item" title={t(M.item)}>
       <div data-xray-kind={x.kind}>
         {x.name ? `${x.name} · ` : ""}
-        {x.kind}
+        {kindWord(x.kind, strings)}
       </div>
       <div data-xray-page={x.page ? x.page.index : "none"} style={muted}>
         {x.page ? t(M.page, { n: x.page.name }) : t(M.pasteboard)}
@@ -465,7 +467,7 @@ function LockSection({ x }: { x: Explanation }) {
         <p style={muted}>{t(M.unlocked)}</p>
       ) : (
         x.lock.reasons.map((r, i) => (
-          <div key={i} data-xray-lock={r.kind} style={row}>
+          <div key={i} data-xray-lock={r.kind} className="pg-row">
             <span style={{ flex: 1 }}>
               {r.kind === "item"
                 ? t(M.lockItem)
@@ -541,7 +543,7 @@ function VisibilitySection({ x }: { x: Explanation }) {
         <p style={muted}>{t(M.shown)}</p>
       ) : (
         v.reasons.map((r, i) => (
-          <div key={i} data-xray-hidden={r.kind} style={row}>
+          <div key={i} data-xray-hidden={r.kind} className="pg-row">
             <span style={{ flex: 1 }}>
               {r.kind === "item"
                 ? t(M.hiddenItem)
@@ -589,7 +591,7 @@ function ChainLine(props: {
   const strings = useStrings();
   const openPanel = usePanelOpener();
   return (
-    <div data-xray-chain={props.label} style={row}>
+    <div data-xray-chain={props.label} className="pg-row">
       <span style={{ ...muted, minWidth: 92 }}>{props.label}</span>
       <span
         style={{ flex: 1 }}
@@ -685,8 +687,10 @@ function PropertyRow({
       data-xray-override={local && p.shadowed.length > 0 ? "true" : undefined}
       style={{ display: "flex", flexDirection: "column", padding: "2px 0" }}
     >
-      <div style={row}>
-        <span style={{ ...muted, minWidth: 120 }}>{p.property}</span>
+      <div className="pg-row">
+        <span style={{ ...muted, minWidth: 120 }}>
+          {propertyWord(strings, p.property)}
+        </span>
         <span style={{ fontFamily: font.mono, flex: 1 }}>
           {formatValue(p.value, p.unit)}
         </span>
@@ -699,7 +703,10 @@ function PropertyRow({
         </span>
       </div>
       {p.shadowed.slice(0, 1).map((s, i) => (
-        <div key={i} style={{ ...muted, paddingLeft: 120, fontSize: 11 }}>
+        <div
+          key={i}
+          style={{ ...muted, paddingLeft: 120, fontSize: "var(--dock-text-2)" }}
+        >
           {t(M.over, {
             source: sourceLabel(s.source, t),
             value: formatValue(s.value, p.unit),
@@ -837,7 +844,7 @@ function LinkSection({ x }: { x: Explanation }) {
       >
         {l.uri.startsWith("data:") ? "data:…" : l.uri}
       </div>
-      <div data-xray-link-status={l.status} style={row}>
+      <div data-xray-link-status={l.status} className="pg-row">
         <span style={{ flex: 1 }}>{t(M.linkStatus, { status: l.status })}</span>
         <button
           type="button"
@@ -882,7 +889,7 @@ function BindingSection({ x }: { x: Explanation }) {
           key={i}
           data-xray-binding={b.origin}
           data-xray-binding-field={b.field ?? ""}
-          style={row}
+          className="pg-row"
         >
           <span style={{ flex: 1 }}>
             {t(M.bindingField, { kind: b.kind, field: b.field ?? "—" })}
@@ -916,7 +923,7 @@ function FlowSection({ x }: { x: Explanation }) {
           {t(M.frameOf, { n: f.index + 1, count: f.frames.length })}
         </div>
       ) : null}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-xray-previous
@@ -986,7 +993,7 @@ function DependentsSection({ x }: { x: Explanation }) {
 
 const panel: React.CSSProperties = {
   padding: space[3],
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text) ${font.sans}`,
   color: "var(--pg-fg)",
   display: "flex",
   flexDirection: "column",
@@ -994,15 +1001,12 @@ const panel: React.CSSProperties = {
 };
 
 const kicker: React.CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text) ${font.sans}`,
   margin: `0 0 ${space[2]}`,
 };
 
 const summary: React.CSSProperties = {
-  font: `600 11px ${font.sans}`,
+  font: `600 var(--dock-text) ${font.sans}`,
   cursor: "pointer",
 };
 
@@ -1014,17 +1018,13 @@ const row: React.CSSProperties = {
   gap: space[2],
 };
 
-const card: React.CSSProperties = {
-  padding: space[2],
-  border: "1px solid var(--chrome-border)",
-  borderRadius: radius.md,
-};
+const card: React.CSSProperties = {};
 
 const linkButton: React.CSSProperties = {
   border: "none",
   background: "transparent",
   padding: 0,
-  font: `600 11px ${font.sans}`,
+  font: `600 var(--dock-text-2) ${font.sans}`,
   color: "var(--pg-primary)",
   cursor: "pointer",
 };

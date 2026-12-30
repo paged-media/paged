@@ -137,7 +137,7 @@ describe("paged.object.transformEach through the registry [editor-shell.align-tr
       undoSteps: 1,
     });
     expect(h.batches).toEqual([
-      { label: "transform each", ops: transformEachOps(args) },
+      { label: "Transform each", ops: transformEachOps(args) },
     ]);
   });
 

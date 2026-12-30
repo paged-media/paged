@@ -106,6 +106,7 @@ import {
   beginPageDrag,
   endLocalFor,
   mutateGraphicAndSelect,
+  pageOf,
   pxToPt,
   type PageDrag,
 } from "./shared";
@@ -300,11 +301,7 @@ export function createPenHandler(): GestureHandler {
    *  the hover (`cursorAt`) and, while a press holds the pointer, for the
    *  session (`pressCursor`): all nine states reach the cursor controller. */
   const stateCursor = (e: CanvasPointerEvent): CursorSpec => {
-    const point = page
-      ? endLocalFor(page, e)
-      : e.pagePoint
-        ? ([e.pagePoint[0], e.pagePoint[1]] as Vec2)
-        : null;
+    const point = page ? endLocalFor(page, e) : (pageOf(e)?.pagePoint ?? null);
     return penCursor(stateAt(point));
   };
 
@@ -524,7 +521,7 @@ export function createPenHandler(): GestureHandler {
 
   const down = async (e: CanvasPointerEvent) => {
     // The first press of a run anchors it to the page under the
-    // pointer; a pasteboard press has no page and is ignored.
+    // pointer, one on the pasteboard to the nearest.
     if (!page) {
       const start = beginPageDrag(e);
       if (!start) return;
@@ -570,14 +567,15 @@ export function createPenHandler(): GestureHandler {
     hoverPending = null;
     if (!e) return;
     // With a run in progress the hover is resolved on the run's page;
-    // before one, on whatever page the pointer is over.
+    // before one, on the page under the pointer, or the nearest.
+    const under = pageOf(e);
     const at = page
       ? { pageId: page.pageId, point: endLocalFor(page, e) }
-      : e.pageId && e.pagePoint
-        ? { pageId: e.pageId, point: e.pagePoint }
+      : under
+        ? { pageId: under.pageId, point: under.pagePoint }
         : null;
     if (!at) {
-      // Off every page with nothing in progress: the plain pen.
+      // No page with nothing in progress: the plain pen.
       snapshot = null;
       pointerAt = null;
       paintHint();
@@ -601,7 +599,7 @@ export function createPenHandler(): GestureHandler {
     );
   };
 
-  const key = async (k: "Enter" | "Escape") => {
+  const key = async (k: "Enter" | "Escape" | "Backspace") => {
     // Nothing in progress → the keys are not the pen's.
     if (!page || !machine) return;
     await settle(feed({ type: "key", key: k }));
@@ -662,8 +660,8 @@ export function createPenHandler(): GestureHandler {
       enqueue(() => up(e));
     },
     onKey(e: KeyboardEvent) {
-      if (e.key !== "Enter" && e.key !== "Escape") return;
-      const k = e.key;
+      const k = e.key === "Delete" ? "Backspace" : e.key;
+      if (k !== "Enter" && k !== "Escape" && k !== "Backspace") return;
       enqueue(() => key(k));
     },
     // IC10 — what the modifiers do with the Pen, for the host's hint strip.

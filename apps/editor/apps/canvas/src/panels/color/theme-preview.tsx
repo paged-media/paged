@@ -126,8 +126,7 @@ export function ThemePreview({
   const affected = fonts
     .filter((f) => f.changes)
     .reduce((n, f) => n + f.following.length, 0);
-  const label = "text-[10px] uppercase tracking-wide text-muted-foreground";
-  const button = "text-xs border border-input rounded px-2 py-0.5";
+  const label = "pg-panel-heading";
 
   return (
     <section
@@ -135,12 +134,12 @@ export function ThemePreview({
       data-theme-preview={proposed.name}
       aria-label={strings.t(M.title, { name: proposed.name })}
     >
-      <div className="text-xs font-medium">
+      <div className="text-ui font-medium">
         {strings.t(M.title, { name: proposed.name })}
       </div>
 
       <div className={label}>{strings.t(M.linkedColors)}</div>
-      <ul className="flex flex-col text-xs" data-theme-compare="">
+      <ul className="flex flex-col text-ui" data-theme-compare="">
         {slots.map(({ slot, label: words }) => {
           const was = hexOf(current, slot);
           const will = hexOf(proposed, slot);
@@ -164,7 +163,7 @@ export function ThemePreview({
               </button>
               {expanded && (
                 <div
-                  className="flex flex-col gap-0.5 pb-1 pl-2 text-[11px] text-muted-foreground"
+                  className="flex flex-col gap-0.5 pb-1 pl-2 text-note text-muted-foreground"
                   data-theme-slot-detail={slot}
                 >
                   <span className="pg-value">
@@ -182,7 +181,7 @@ export function ThemePreview({
 
       {pageId === null ? (
         <div
-          className="text-[11px] text-muted-foreground"
+          className="text-note text-muted-foreground"
           data-theme-picture="none"
         >
           {strings.t(M.noPage)}
@@ -199,7 +198,7 @@ export function ThemePreview({
       {spots.map((s) => (
         <div
           key={s.id}
-          className="text-[11px] text-muted-foreground"
+          className="text-note text-muted-foreground"
           role="note"
           data-theme-fixed={s.id}
         >
@@ -208,7 +207,7 @@ export function ThemePreview({
       ))}
 
       <div className={label}>{strings.t(M.styleFonts)}</div>
-      <ul className="flex flex-col gap-0.5 text-xs" data-theme-style-fonts="">
+      <ul className="flex flex-col gap-0.5 text-ui" data-theme-style-fonts="">
         {fonts.map((f) => (
           <li key={f.which} data-theme-font-change={f.which}>
             <div>
@@ -219,7 +218,7 @@ export function ThemePreview({
               })}
             </div>
             {f.following.length > 0 && (
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-note text-muted-foreground">
                 {strings.t(
                   f.which === "major" ? M.followMajor : M.followMinor,
                   { styles: f.following.map((s) => s.name).join(", ") },
@@ -229,11 +228,11 @@ export function ThemePreview({
           </li>
         ))}
       </ul>
-      <div className="text-[11px]" data-theme-affects={affected}>
+      <div className="text-note" data-theme-affects={affected}>
         {strings.t(M.affects, { count: affected })}
       </div>
       <div
-        className="text-[11px] text-muted-foreground"
+        className="text-note text-muted-foreground"
         data-theme-linked-tints=""
       >
         {strings.t(M.tints)}
@@ -242,7 +241,7 @@ export function ThemePreview({
       <div className="flex justify-end gap-2">
         <button
           type="button"
-          className={button}
+          className="pg-outline-button"
           data-action="cancel-theme"
           onClick={onCancel}
         >
@@ -250,7 +249,7 @@ export function ThemePreview({
         </button>
         <button
           type="button"
-          className={button}
+          className="pg-outline-button"
           data-action="apply-theme"
           onClick={onApply}
         >
@@ -343,7 +342,7 @@ function ThemePicture({
     );
   return (
     <div
-      className="text-[11px] text-muted-foreground"
+      className="text-note text-muted-foreground"
       role="status"
       data-theme-picture={picture.kind}
     >

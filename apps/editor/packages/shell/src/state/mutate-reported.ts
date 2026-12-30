@@ -38,7 +38,7 @@ import type {
   Mutation,
   WorkerToMain,
 } from "@paged-media/client";
-import { refusalText } from "@paged-media/panel-kit";
+import { refusalReason } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { FeedbackAction, OperationReport } from "./operation-feedback";
@@ -163,7 +163,7 @@ export function refusedMutationReport(
     action,
     // A refusal is the engine's answer; anything else is a failure.
     outcome: refused ? "blocked" : "recoverable-failure",
-    reason: refusalText(error, action),
+    reason: refusalReason(error, action),
     document: "unchanged",
     detail: `${mutation.op}: ${detail}`,
     source: "paged.mutation",
@@ -182,7 +182,14 @@ export async function mutateReported(
   mutation: Mutation,
   options: MutateOptions = {},
 ): Promise<WorkerToMain | null> {
-  const { action, ...mutateOptions } = options;
+  const { action, ...rest } = options;
+  // A group of writes is one step, named after what was attempted.
+  const label =
+    rest.label ??
+    (action && mutation.op === "batch" && !mutation.args.label
+      ? action.charAt(0).toLocaleUpperCase() + action.slice(1)
+      : undefined);
+  const mutateOptions = { ...rest, ...(label !== undefined ? { label } : {}) };
   const report = (error: unknown, refused: boolean) => {
     const r = refusedMutationReport(mutation, error, refused, action);
     const sink = SINKS.get(WRAPPED.get(client) ?? client);

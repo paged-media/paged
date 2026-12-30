@@ -24,7 +24,7 @@ intent, whichever press it was for, and the 150 ppi floor was written in six pla
    answer is kept with the document and an edit marks it as earlier. Nothing is exported.
 3. **No press is guessed.** A document without an output intent takes the only registered profile, or
    PSO Coated v3 (FOGRA51) among several; else none, and the readiness says what is missing.
-4. **One floor**, the engine's ([ADR 1263](1263-the-live-checks-are-the-engines.md)).
+4. **One floor**, the engine's ([ADR 1264](1264-the-live-checks-are-the-engines.md)).
 5. **The printer's specification is the publication contract's.** The engine takes the bleed, the
    output intent and the least resolution from the contract when it names them (engine ADR 1511), so
    Publication setup needs no second set of fields. The panel states what the check held the

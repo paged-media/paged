@@ -27,7 +27,7 @@ import { CustomizeBar } from "@paged-media/shell/control-bar-ui";
 
 export function ControlPanel() {
   return (
-    <div data-control-panel="ready">
+    <div className="pg-panel-body" data-control-panel="ready">
       <CustomizeBar />
     </div>
   );

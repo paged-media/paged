@@ -93,8 +93,10 @@ export function WorkspaceSection({
   const group = info.counts[info.activeCount];
   return (
     <Section title={t(M.title)} data-image-workspace-section>
-      <div style={row}>
-        <label htmlFor="pg-image-ruler-unit">{t(M.rulers)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-ruler-unit">
+          {t(M.rulers)}
+        </label>
         <FieldSelect
           id="pg-image-ruler-unit"
           data-image-ruler-unit
@@ -109,7 +111,7 @@ export function WorkspaceSection({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.showGuides)}
           checked={ws.view.guidesVisible}
@@ -132,7 +134,7 @@ export function WorkspaceSection({
           inputProps={{ "data-image-snap-guides": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span data-image-guide-count style={mono}>
           {t(M.guides, { count: info.guides.length })}
         </span>
@@ -167,7 +169,7 @@ export function WorkspaceSection({
           <span style={note}>{t(M.noRuler)}</span>
         )}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span />
         <span style={{ display: "flex", gap: space[1] }}>
           <button
@@ -196,7 +198,7 @@ export function WorkspaceSection({
         </span>
       </div>
       {info.counts.length > 0 && group && (
-        <div style={row}>
+        <div className="pg-row">
           <label htmlFor="pg-image-count-group">{t(M.group)}</label>
           <span style={swatch(rgb(group.color))} />
           <FieldSelect
@@ -223,7 +225,7 @@ export function WorkspaceSection({
           />
         </div>
       )}
-      <div style={row}>
+      <div className="pg-row">
         <span />
         <span style={{ display: "flex", gap: space[1] }}>
           <button
@@ -267,6 +269,7 @@ export function WorkspaceSection({
               defaultValue={n.text}
               rows={2}
               disabled={off}
+              className="pg-input"
               style={{ flex: 1 }}
               onBlur={(e) => {
                 if (e.target.value !== n.text) w.editNote(i, e.target.value);
@@ -309,12 +312,17 @@ export function WorkspaceSection({
         <div style={note}>{t(M.noSlices)}</div>
       ) : (
         info.slices.map((s, i) => (
-          <div key={`${i}:${s.name}`} style={row} data-image-slice={s.name}>
+          <div
+            key={`${i}:${s.name}`}
+            className="pg-row"
+            data-image-slice={s.name}
+          >
             <input
               aria-label={s.name}
               data-image-slice-name={i}
               defaultValue={s.name}
               disabled={off}
+              className="pg-input"
               style={{ width: 96 }}
               onBlur={(e) => {
                 const name = e.target.value.trim();
@@ -366,7 +374,7 @@ export function NewGuideDialog({
       <div style={{ fontWeight: 600, marginBottom: space[1] }}>
         {t(M.newGuideTitle)}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.orientation)}</span>
         <label>
           <input
@@ -389,7 +397,7 @@ export function NewGuideDialog({
           {t(M.vertical)}
         </label>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.position)}</span>
         <span>
           <NumberField

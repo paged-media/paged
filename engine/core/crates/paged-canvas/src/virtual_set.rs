@@ -860,6 +860,7 @@ impl CanvasModel {
                             clip: Some(clip),
                         },
                     ],
+                    label: None,
                 })
             }
             (VirtualTarget::Element { element_id }, "applyOpacityMask") => {
@@ -900,6 +901,7 @@ impl CanvasModel {
                             clip: Some(old.clip),
                         },
                     ],
+                    label: None,
                 })
             }
             (VirtualTarget::Element { element_id }, "pathPointSet" | "pathPointCurveType") => {
@@ -1890,7 +1892,7 @@ impl CanvasModel {
                 cell: cell.cloned(),
             });
         }
-        Ok(Some(Mutation::Batch { ops }))
+        Ok(Some(Mutation::Batch { ops, label: None }))
     }
 
     fn placeholder_at(

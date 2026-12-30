@@ -137,7 +137,7 @@ export function ListRows({
               border: "none",
               background: "transparent",
               outline: "none",
-              fontSize: 12,
+              fontSize: "var(--dock-text)",
               fontFamily: "var(--font-sans)",
               color: "var(--pg-fg)",
             }}
@@ -145,10 +145,7 @@ export function ListRows({
         </label>
       )}
       {visible.length === 0 && emptyText ? (
-        <div
-          className="pg-ui-xs"
-          style={{ padding: "10px 9px", fontStyle: "italic" }}
-        >
+        <div className="pg-panel-note" style={{ padding: "10px 9px" }}>
           {emptyText}
         </div>
       ) : null}
@@ -227,7 +224,7 @@ export function ListRows({
                   title={typeof r.primary === "string" ? r.primary : undefined}
                   style={{
                     display: "block",
-                    fontSize: 12.5,
+                    fontSize: "var(--dock-text)",
                     fontFamily: "var(--font-sans)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
@@ -245,7 +242,7 @@ export function ListRows({
                       display: "block",
                       fontFamily: "var(--font-value)",
                       fontVariantNumeric: "tabular-nums",
-                      fontSize: 10.5,
+                      fontSize: "var(--dock-text-2)",
                       color: "var(--pg-muted-fg)",
                       whiteSpace: "nowrap",
                       overflow: "hidden",
@@ -260,7 +257,7 @@ export function ListRows({
                 <span
                   data-row-badge={r.badge.label}
                   style={{
-                    fontSize: 9.5,
+                    fontSize: "var(--dock-text-3)",
                     fontWeight: 600,
                     fontFamily: "var(--font-sans)",
                     color: statusColor(r.badge.tone),
@@ -395,20 +392,8 @@ export function ToolbarBtn({
       onMouseLeave={(e) => {
         e.currentTarget.style.background = "var(--pg-bg)";
       }}
-      style={{
-        width: 34,
-        height: 30,
-        borderRadius: 6,
-        border: "1px solid var(--pg-border)",
-        background: "var(--pg-bg)",
-        color: "var(--chrome-icon)",
-        cursor: inert ? "default" : "pointer",
-        opacity: inert ? 0.45 : 1,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexShrink: 0,
-      }}
+      className="pg-outline-button pg-square-button"
+      style={{ flexShrink: 0 }}
     >
       <Icon name={icon} size={16} />
     </button>

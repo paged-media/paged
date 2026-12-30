@@ -175,7 +175,7 @@ async function setProp(
 function rowSelect(page: Page, root: string, label: string) {
   return page
     .locator(
-      `${root} :is(div.grid:has(> span:text-is("${label}")), div.mb-px:has(> div:text-is("${label}"))) select`,
+      `${root} .pg-field:has(> .pg-field-name:text-is("${label}")) select`,
     )
     .first();
 }
@@ -189,7 +189,7 @@ async function fillClusterMetric(
 ) {
   const input = page
     .locator(
-      `${root} :is(div.flex-col:has(> span:text-is("${sublabel}")), div.mb-px:has(> div:text-is("${sublabel}"))) input`,
+      `${root} .pg-field:has(> .pg-field-name:text-is("${sublabel}")) input`,
     )
     .first();
   await expect(input).toBeVisible();

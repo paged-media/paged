@@ -182,7 +182,7 @@ export function EditionsView() {
   if (sets === null)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-condition-sets-panel="loading"
       >
         {strings.t(M.loading)}
@@ -192,7 +192,7 @@ export function EditionsView() {
     return (
       <div data-condition-sets-panel="ready">
         <div
-          className="p-3 text-xs text-muted-foreground"
+          className="p-3 text-note text-muted-foreground"
           data-empty-condition-sets=""
         >
           {strings.t(M.empty)}
@@ -227,7 +227,7 @@ export function EditionsView() {
   return (
     <div data-condition-sets-panel="ready">
       <div
-        className="flex items-baseline justify-between gap-2 px-3.5 pt-2 text-xs"
+        className="flex items-baseline justify-between gap-2 px-3 pt-2 text-ui"
         data-current-edition={current ?? ""}
       >
         <span className="text-muted-foreground">{strings.t(M.current)}</span>
@@ -236,7 +236,7 @@ export function EditionsView() {
         </span>
       </div>
       {edition.status === "known" && current === null && (
-        <div className="px-3.5 pt-1 text-xs text-muted-foreground">
+        <div className="px-3 pt-1 text-note text-muted-foreground">
           {strings.t(M.customNote)}
         </div>
       )}
@@ -269,7 +269,7 @@ export function EditionsView() {
           title={strings.t(M.previewEdition, { name: shown.name })}
         >
           <div
-            className="flex flex-col gap-1.5 pb-2 text-xs"
+            className="flex flex-col gap-1.5 pb-2 text-ui"
             data-edition-preview={shown.selfId}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -350,8 +350,7 @@ export function EditionsView() {
                           .map((p) => (
                             <CockpitBtn
                               key={p}
-                              sm
-                              tone="soft"
+
                               onClick={() =>
                                 void pageDoorsOf(scope).pages.goToPage(
                                   pageIds[p]!,
@@ -379,7 +378,6 @@ export function EditionsView() {
                 )}
                 <div className="flex justify-end pt-1">
                   <CockpitBtn
-                    sm
                     primary
                     onClick={() => void apply(shown.selfId)}
                     testId="apply-edition"

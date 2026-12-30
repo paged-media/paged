@@ -170,10 +170,8 @@ export function useTransparencyTargets(): TransparencyTargets {
 export function TargetSelect({ targets }: { targets: TransparencyTargets }) {
   const strings = useStrings();
   return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-        {strings.t(M.target)}
-      </span>
+    <div className="pg-field">
+      <span className="pg-field-name">{strings.t(M.target)}</span>
       <KitSelect
         aria-label={strings.t(M.target)}
         data-target-select=""

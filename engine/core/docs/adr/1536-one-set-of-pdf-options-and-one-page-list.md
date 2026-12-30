@@ -1,4 +1,4 @@
-# ADR 1518 — One set of PDF options and one page list on every native surface
+# ADR 1536 — One set of PDF options and one page list on every native surface
 
 - **Status:** Accepted 2026-12-29.
 - **Scope:** `paged-host-api` (`PdfExportOptions`), `paged-host` (`export`, `render`),

@@ -232,7 +232,7 @@ fn a_second_import_reuses_the_pattern() {
     let mut d = draw(&svg);
     assert_eq!(d.swatches(), 1);
     let plan = import(&mut d.m, &d.page, &svg, &at_origin());
-    let Some(Mutation::Batch { ops }) = &plan.mutation else {
+    let Some(Mutation::Batch { ops, .. }) = &plan.mutation else {
         panic!("a batch")
     };
     assert!(!ops

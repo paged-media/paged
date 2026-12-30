@@ -155,7 +155,7 @@ export function ContentAwareFillWorkspace({
     <div data-image-caf-workspace>
       <div style={panelTitle}>{t(M.title)}</div>
       <div style={sectionTitle}>{t(M.samplingArea)}</div>
-      <div style={row} role="radiogroup">
+      <div className="pg-row" role="radiogroup">
         {(
           [
             ["auto", M.auto],
@@ -176,7 +176,7 @@ export function ContentAwareFillWorkspace({
           </label>
         ))}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-caf-show">{t(M.showSampling)}</label>
         <Checkbox
           label={null}
@@ -185,7 +185,7 @@ export function ContentAwareFillWorkspace({
           inputProps={{ id: "pg-image-caf-show", "data-image-caf-show": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-caf-opacity">{t(M.opacity)}</label>
         <Slider
           id="pg-image-caf-opacity"
@@ -200,7 +200,7 @@ export function ContentAwareFillWorkspace({
         {t(M.sampled, { pct: Math.round(caf.sampledFraction * 1000) / 10 })}
       </div>
       <div style={note}>{t(M.brushNote)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-caf-all">{t(M.sampleAll)}</label>
         <Checkbox
           label={null}
@@ -214,8 +214,10 @@ export function ContentAwareFillWorkspace({
       </div>
 
       <div style={sectionTitle}>{t(M.fillSettings)}</div>
-      <div style={row}>
-        <label htmlFor="pg-image-caf-colour">{t(M.colourAdaptation)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-caf-colour">
+          {t(M.colourAdaptation)}
+        </label>
         <FieldSelect
           id="pg-image-caf-colour"
           data-image-caf-colour
@@ -231,8 +233,10 @@ export function ContentAwareFillWorkspace({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-caf-rotation">{t(M.rotationAdaptation)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-caf-rotation">
+          {t(M.rotationAdaptation)}
+        </label>
         <FieldSelect
           id="pg-image-caf-rotation"
           data-image-caf-rotation
@@ -250,7 +254,7 @@ export function ContentAwareFillWorkspace({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-caf-scale">{t(M.scale)}</label>
         <Checkbox
           label={null}
@@ -262,7 +266,7 @@ export function ContentAwareFillWorkspace({
           }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-caf-mirror">{t(M.mirror)}</label>
         <Checkbox
           label={null}
@@ -274,8 +278,10 @@ export function ContentAwareFillWorkspace({
           }}
         />
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-caf-output">{t(M.output)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-caf-output">
+          {t(M.output)}
+        </label>
         <FieldSelect
           id="pg-image-caf-output"
           data-image-caf-output
@@ -306,7 +312,7 @@ export function ContentAwareFillWorkspace({
       )}
       <div style={note}>{t(M.previewNote)}</div>
 
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-caf-reset
@@ -395,8 +401,10 @@ export function RetouchOptionsSection({
   return (
     <div data-image-retouch-options>
       <div style={sectionTitle}>{t(MV.title)}</div>
-      <div style={row}>
-        <label htmlFor="pg-image-cam-mode">{t(MV.mode)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-cam-mode">
+          {t(MV.mode)}
+        </label>
         <FieldSelect
           id="pg-image-cam-mode"
           data-image-cam-mode
@@ -409,7 +417,7 @@ export function RetouchOptionsSection({
           <option value="extend">{t(MV.extend)}</option>
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(MV.structure)}</span>
         <NumberField
           min={1}
@@ -420,7 +428,7 @@ export function RetouchOptionsSection({
           hook={{ "data-image-cam-structure": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(MV.colour)}</span>
         <NumberField
           min={0}
@@ -431,7 +439,7 @@ export function RetouchOptionsSection({
           hook={{ "data-image-cam-colour": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-cam-tod">{t(MV.transformOnDrop)}</label>
         <Checkbox
           label={null}
@@ -443,7 +451,7 @@ export function RetouchOptionsSection({
           }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-cam-all">{t(MV.sampleAll)}</label>
         <Checkbox
           label={null}
@@ -460,7 +468,7 @@ export function RetouchOptionsSection({
           <div style={{ ...row, ...mono }}>
             {t(MV.pending, { dx: pending.dx, dy: pending.dy })}
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <span>{t(MV.scale)}</span>
             <NumberField
               min={5}
@@ -471,7 +479,7 @@ export function RetouchOptionsSection({
               hook={{ "data-image-cam-scale": true }}
             />
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <span>{t(MV.angle)}</span>
             <NumberField
               min={-180}
@@ -482,7 +490,7 @@ export function RetouchOptionsSection({
               hook={{ "data-image-cam-angle": true }}
             />
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-image-cam-cancel
@@ -505,7 +513,7 @@ export function RetouchOptionsSection({
       <div style={note}>{t(MV.note)}</div>
 
       <div style={sectionTitle}>{t(HL.title)}</div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-heal-diffusion">{t(HL.diffusion)}</label>
         <Slider
           id="pg-image-heal-diffusion"
@@ -518,8 +526,10 @@ export function RetouchOptionsSection({
         />
         <span style={mono}>{heal.diffusion}</span>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-heal-spot">{t(HL.spotType)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-heal-spot">
+          {t(HL.spotType)}
+        </label>
         <FieldSelect
           id="pg-image-heal-spot"
           data-image-heal-spot
@@ -533,8 +543,10 @@ export function RetouchOptionsSection({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-heal-sample">{t(HL.sample)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-heal-sample">
+          {t(HL.sample)}
+        </label>
         <FieldSelect
           id="pg-image-heal-sample"
           data-image-heal-sample

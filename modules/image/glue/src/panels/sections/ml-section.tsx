@@ -116,7 +116,7 @@ function References({
     );
   return (
     <div data-image-ml="references">
-      <div style={row}>{t(M.references)}</div>
+      <div className="pg-row">{t(M.references)}</div>
       {links.map((l) => {
         const on = ml.references.includes(l.id);
         return (
@@ -171,8 +171,10 @@ export function MlSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
-        <label htmlFor="pg-image-ml-prompt">{t(M.prompt)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-ml-prompt">
+          {t(M.prompt)}
+        </label>
         <input
           id="pg-image-ml-prompt"
           type="text"
@@ -181,7 +183,7 @@ export function MlSection({
           onChange={(e) => setPrompt(e.target.value)}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.seed)}</span>
         <NumberField
           value={seed}
@@ -206,7 +208,7 @@ export function MlSection({
           ariaLabel={t(M.variations)}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-ml="generate"
@@ -244,7 +246,7 @@ export function MlSection({
       </div>
       <References session={session} ml={ml} disabled={off} />
       {ml.candidates.length > 0 && (
-        <div style={row} data-image-ml="strip">
+        <div className="pg-row" data-image-ml="strip">
           {ml.candidates.map((c) => (
             <button
               key={c.id}
@@ -264,7 +266,7 @@ export function MlSection({
           </button>
         </div>
       )}
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.expandTo)}</span>
         <NumberField
           value={grow}
@@ -318,7 +320,7 @@ export function MlSection({
           {t(M.expand)}
         </button>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.presets)}</span>
         <button
           type="button"
@@ -345,7 +347,7 @@ export function MlSection({
           {t(M.skin)}
         </button>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.neural)}</span>
         <button
           type="button"

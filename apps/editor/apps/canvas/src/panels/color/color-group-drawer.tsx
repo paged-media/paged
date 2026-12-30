@@ -84,7 +84,7 @@ export function ColorGroupDrawer({
     return (
       <div className="flex flex-col gap-2" data-color-group-drawer="removed">
         <Back onBack={back} />
-        <div className="text-xs" role="status" style={muted}>
+        <div className="text-note" role="status" style={muted}>
           {strings.t(M.removed)}
         </div>
       </div>
@@ -154,7 +154,7 @@ export function ColorGroupDrawer({
   return (
     <div className="flex flex-col gap-3" data-color-group-drawer={id}>
       <Back onBack={back} />
-      <label className="flex flex-col gap-1 text-xs">
+      <label className="flex flex-col gap-1 text-ui">
         <span style={muted}>{strings.t(M.name)}</span>
         <input
           value={name}
@@ -171,10 +171,10 @@ export function ColorGroupDrawer({
           }}
           onBlur={rename}
           onFocus={(e) => e.currentTarget.select()}
-          style={fieldStyle}
+          className="pg-input"
         />
       </label>
-      <div className="text-xs" data-color-group-count={members.length}>
+      <div className="text-ui" data-color-group-count={members.length}>
         {strings.t(M.count, { count: members.length })}
       </div>
       {adding === null ? (
@@ -186,7 +186,7 @@ export function ColorGroupDrawer({
             selected={live}
             onSelect={toggle(setPicked)}
           />
-          <div className="text-xs" style={muted} role="note">
+          <div className="text-note" style={muted} role="note">
             {strings.t(M.removeNote)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -195,7 +195,7 @@ export function ColorGroupDrawer({
               data-action="remove-from-group"
               disabled={live.size === 0 || !ctx.canGroup}
               onClick={removePicked}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               <Icon name="ui-minus" size={12} /> {strings.t(M.removeFromGroup)}
             </button>
@@ -204,7 +204,7 @@ export function ColorGroupDrawer({
               data-action="add-swatches"
               disabled={!ctx.canGroup || others.length === 0}
               onClick={() => setAdding(new Set())}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.addSwatches)}
             </button>
@@ -225,7 +225,7 @@ export function ColorGroupDrawer({
               data-action="add-picked"
               disabled={adding.size === 0}
               onClick={addPicked}
-              style={primaryStyle}
+              className="pg-outline-button pg-primary-button"
             >
               {strings.t(M.addPicked, { count: adding.size })}
             </button>
@@ -233,15 +233,15 @@ export function ColorGroupDrawer({
               type="button"
               data-action="cancel-add"
               onClick={() => setAdding(null)}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.cancel)}
             </button>
           </div>
         </div>
       )}
-      <div className="flex flex-col gap-1 border-t border-input pt-2">
-        <div className="text-xs" style={muted}>
+      <div className="flex flex-col gap-1 pg-rule-top pt-2">
+        <div className="text-note" style={muted}>
           {strings.t(M.ungroupNote)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +251,7 @@ export function ColorGroupDrawer({
             disabled={!ctx.canGroup}
             title={ctx.canGroup ? undefined : strings.t(M.noGroups)}
             onClick={ungroup}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.ungroup)}
           </button>
@@ -259,7 +259,7 @@ export function ColorGroupDrawer({
             type="button"
             data-action="group-done"
             onClick={back}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.done)}
           </button>
@@ -284,37 +284,6 @@ function Back({ onBack }: { onBack: () => void }) {
 }
 
 const muted: CSSProperties = { color: "var(--pg-text-secondary)" };
-
-const fieldStyle: CSSProperties = {
-  height: 28,
-  padding: "0 8px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};
-
-const buttonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 4,
-  height: 26,
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "transparent",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const primaryStyle: CSSProperties = {
-  ...buttonStyle,
-  border: "1px solid var(--pg-focus)",
-  background: "var(--pg-focus)",
-  color: "var(--pg-selected-ref-fg, #fff)",
-};
 
 const backStyle: CSSProperties = {
   display: "inline-flex",

@@ -29,15 +29,10 @@
 // approved its use here (marketing@anthropic.com).
 
 export interface PoweredByClaudeProps {
-  /** Font size in px. Default 10. */
-  size?: number;
   className?: string;
 }
 
-export function PoweredByClaude({
-  size = 10,
-  className,
-}: PoweredByClaudeProps) {
+export function PoweredByClaude({ className }: PoweredByClaudeProps) {
   return (
     <a
       href="https://www.anthropic.com/claude"
@@ -46,8 +41,8 @@ export function PoweredByClaude({
       data-powered-by-claude
       className={className}
       style={{
-        fontSize: size,
-        lineHeight: 1,
+        fontSize: "var(--dock-text-3, 12px)",
+        lineHeight: 1.2,
         color: "var(--pg-muted-fg)",
         textDecoration: "none",
         whiteSpace: "nowrap",

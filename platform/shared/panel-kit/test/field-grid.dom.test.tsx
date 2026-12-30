@@ -70,7 +70,7 @@ describe("FieldGrid", () => {
     expect(fieldColumns(2, 248, 120, 8)).toBe(2);
     expect(fieldColumns(2, 247, 120, 8)).toBe(1);
     expect(fieldColumns(1, 10, 120, 8)).toBe(1);
-    expect(cellWidthFor(10, 24)).toBe(94);
+    expect(cellWidthFor(10, 24)).toBe(104);
   });
 
   it("a pair stacks when the dock narrows past its longest value, in the same order", () => {

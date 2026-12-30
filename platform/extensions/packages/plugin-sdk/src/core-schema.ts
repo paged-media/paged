@@ -1138,6 +1138,7 @@ export const CORE_PATHS: Record<
   tableStyleEndRowFillCount: V71,
   tableStyleEndRowFillTint: V71,
   itemName: V71,
+  itemAltText: V71,
   // Core v0.71.13 (ADR 162): the document's footnote options, on the `doc`
   // address; the catalog types them.
   documentFootnoteNumberingStyle: V71,

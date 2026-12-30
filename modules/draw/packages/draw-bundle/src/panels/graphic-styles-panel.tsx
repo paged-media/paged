@@ -194,34 +194,25 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const iconBtn: React.CSSProperties = {
   border: "none",
   background: "none",
   cursor: "pointer",
   padding: "0 3px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: color.fg,
 };
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
-};
 const tagStyle: React.CSSProperties = {
-  font: `10px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
+  font: `var(--dock-text-3, 12px) ${font.sans}`,
   border: `1px solid ${color.border}`,
   borderRadius: 2,
   padding: "0 3px",
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
 };
 const nameStyle: React.CSSProperties = {
   flex: 1,
@@ -423,7 +414,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-graphic-styles-panel={styles.length}
         data-draw-graphic-style-linked={link.ref?.id ?? ""}
         data-draw-graphic-style-overridden={link.overridden ? "true" : "false"}
@@ -432,14 +423,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           summary={s.t(GRAPHIC_STYLES_SUMMARY)}
           attr="data-draw-graphic-styles-intro"
         />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({styles.length})
           </span>
           <span style={{ display: "flex", gap: 4 }}>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={
                 !link.target
                   ? s.t(M.selectFirst)
@@ -455,7 +446,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             </button>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={link.ref ? s.t(M.breakHint) : s.t(M.notLinked)}
               data-draw-graphic-style-break
               disabled={!link.ref}
@@ -465,10 +456,10 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             </button>
           </span>
         </div>
-        <div style={{ ...rowStyle, gap: 4 }}>
+        <div className="pg-row">
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={s.t(M.importHint)}
             data-draw-graphic-styles-import
             onClick={() => void run(() => importGraphicStyles(host))}
@@ -477,7 +468,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           </button>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={s.t(M.exportHint)}
             data-draw-graphic-styles-export
             disabled={styles.length === 0}
@@ -487,7 +478,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           </button>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={picked.length >= 2 ? s.t(M.mergeHint) : s.t(M.mergePick)}
             data-draw-graphic-styles-merge={picked.length}
             disabled={picked.length < 2}
@@ -504,12 +495,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        {link.baked && <div style={mutedStyle}>{s.t(M.bakedNote)}</div>}
+        {link.baked && <div className="pg-panel-note">{s.t(M.bakedNote)}</div>}
 
-        {!link.target && <div style={mutedStyle}>{s.t(M.selectToLink)}</div>}
+        {!link.target && (
+          <div className="pg-panel-note">{s.t(M.selectToLink)}</div>
+        )}
 
         {link.ref && (
-          <div style={rowStyle} data-draw-graphic-style-selection>
+          <div className="pg-row" data-draw-graphic-style-selection>
             <span style={{ flex: 1, minWidth: 0 }}>
               {s.t(M.follows)} <strong>{linkedName}</strong>
             </span>
@@ -523,7 +516,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 
         {link.target && (
           <div data-draw-graphic-style-appearance>
-            <div style={sectionStyle}>{s.t(M.selectedAppearance)}</div>
+            <div className="pg-panel-heading">{s.t(M.selectedAppearance)}</div>
             <div style={{ ...rowStyle, alignItems: "flex-start" }}>
               <ElementThumb
                 host={host}
@@ -554,7 +547,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             {newName === null ? (
               <button
                 type="button"
-                style={iconBtn}
+                className="pg-text-button"
                 title={link.baked ? s.t(M.releaseFirst) : s.t(M.saveNewHint)}
                 disabled={link.baked}
                 data-draw-graphic-style-save-new
@@ -567,18 +560,19 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 {s.t(M.saveNew)}
               </button>
             ) : (
-              <div style={rowStyle}>
+              <div className="pg-row">
                 <FieldInput
                   type="text"
                   aria-label={s.t(M.newName)}
                   value={newName}
                   data-draw-graphic-style-new-name
                   onChange={(e) => setNewName(e.target.value)}
-                  style={{ flex: 1, font: `12px ${font.sans}` }}
+                  className="pg-input"
+                  style={{ flex: 1 }}
                 />
                 <button
                   type="button"
-                  style={{ ...iconBtn, fontWeight: 600 }}
+                  className="pg-text-button"
                   disabled={newName.trim().length === 0}
                   data-draw-graphic-style-save-new-confirm
                   onClick={() => {
@@ -593,7 +587,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   data-draw-graphic-style-save-new-cancel
                   onClick={() => setNewName(null)}
                 >
@@ -606,7 +600,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 
         {review && (
           <div
-            style={{ ...rowStyle, flexWrap: "wrap" }}
+            className="pg-row"
             data-draw-graphic-style-review-bar={review.styleId}
           >
             <span style={{ flex: 1 }} data-draw-graphic-style-review-status>
@@ -622,7 +616,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
               <>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   data-draw-graphic-style-review-previous
                   onClick={() => void stepReview(-1)}
                 >
@@ -630,7 +624,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   data-draw-graphic-style-review-next
                   onClick={() => void stepReview(1)}
                 >
@@ -640,7 +634,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             )}
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={s.t(M.backHint)}
               data-draw-graphic-style-review-back
               onClick={() => void endReview()}
@@ -650,8 +644,8 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           </div>
         )}
 
-        <div style={sectionStyle}>{s.t(M.library)}</div>
-        <div style={rowStyle}>
+        <div className="pg-panel-heading">{s.t(M.library)}</div>
+        <div className="pg-row">
           <FieldInput
             type="search"
             aria-label={s.t(M.find)}
@@ -659,16 +653,17 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             value={query}
             data-draw-graphic-style-find
             onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, font: `12px ${font.sans}` }}
+            className="pg-input"
+            style={{ flex: 1 }}
           />
         </div>
         {shownStyles.length === 0 && styles.length > 0 && (
-          <div style={mutedStyle}>
+          <div className="pg-panel-note">
             {s.t(M.noMatch, { query: query.trim() })}
           </div>
         )}
         {styles.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           shownStyles.map((style) => {
             const linked = counts[style.id] ?? 0;
@@ -676,7 +671,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             return (
               <div
                 key={style.id}
-                style={rowStyle}
+                className="pg-row"
                 data-draw-graphic-style-row={style.id}
                 data-draw-graphic-style-linked-count={linked}
               >
@@ -714,7 +709,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 {isLinked && <span style={tagStyle}>{s.t(M.linked)}</span>}
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={
                     !link.target
                       ? s.t(M.selectFirst)
@@ -733,7 +728,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 {linked > 0 && (
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.reviewHint)}
                     data-draw-graphic-style-review={style.id}
                     onClick={() => void startReview(style.id)}

@@ -203,8 +203,8 @@ describe("the Direct Layout shell keeps what a person needs in reach", () => {
     await settle();
     const status = shell.q("[data-dl-preflight]")!;
     expect(status.dataset.dlPreflight).toBe("error");
-    expect(status.textContent).toStartWith("1 error");
-    expect(status.title).toContain("Layout checks · 1 error, 1 warning");
+    expect(status.textContent).toStartWith("2 errors");
+    expect(status.title).toContain("Layout checks · 2 errors");
   });
 });
 

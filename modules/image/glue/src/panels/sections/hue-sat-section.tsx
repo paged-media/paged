@@ -8,7 +8,7 @@ import { Checkbox, FieldSelect, Slider } from "@paged-media/panel-kit";
 import { HUE_SAT_RANGES, type HueSatParams } from "../../engine";
 import { hueSatRangeLabel } from "../../words";
 import type { ImageSession } from "../../session";
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 
 const slider = (
   label: string,
@@ -20,7 +20,7 @@ const slider = (
   disabled: boolean,
   unit = "",
 ) => (
-  <div style={row} key={id}>
+  <div className="pg-slider-row" key={id}>
     <label htmlFor={id}>{label}</label>
     <Slider
       id={id}
@@ -87,8 +87,10 @@ export function HueSatSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
-        <label htmlFor="pg-image-hs-range">{t(M.range)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-hs-range">
+          {t(M.range)}
+        </label>
         <FieldSelect
           id="pg-image-hs-range"
           data-image-hs-range
@@ -132,7 +134,7 @@ export function HueSatSection({
         (v) => set(2, v),
         disabled,
       )}
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-hs-colorize">{t(M.colorize)}</label>
         <Checkbox
           label={null}

@@ -44,7 +44,7 @@ const client = new Proxy({} as Record<string, unknown>, {
   get: (_, key) =>
     typeof key === "symbol" || key === "then"
       ? undefined
-      : key === "subscribe" || key === "onFatal"
+      : ["subscribe", "onFatal", "onGestureGeometry"].includes(key)
         ? () => () => undefined
         : async () => null,
 }) as unknown as CanvasClient;

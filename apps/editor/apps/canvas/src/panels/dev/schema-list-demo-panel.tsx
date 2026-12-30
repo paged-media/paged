@@ -218,7 +218,7 @@ export function SchemaListDemoPanel() {
             type="button"
             aria-pressed={targetFill === fill}
             data-demo-target-option={fill ? "fill" : "stroke"}
-            className="cursor-pointer rounded-[6px] border px-[8px] text-[11px] leading-[22px]"
+            className="cursor-pointer rounded-[6px] border px-[8px] text-note leading-[22px]"
             style={{
               borderColor: "var(--pg-border)",
               background:

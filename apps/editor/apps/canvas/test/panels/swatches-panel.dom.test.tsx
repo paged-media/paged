@@ -249,6 +249,16 @@ describe("Swatches browser: the destination", () => {
     });
   });
 
+  test("New object default shows what a new document's shapes get: no fill, a black stroke", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.click(q(h, '[data-color-destination="default"]')!);
+    const current = () => q(h, "[data-swatch-current]")?.textContent;
+    expect(current()).toContain("None");
+    await h.click(q(h, '[data-color-destination="stroke"]')!);
+    expect(current()).toContain("Black");
+  });
+
   test("a frame selected: a press sets its fill colour, read back and shown on the current line", async () => {
     covers("panel:paged.swatches");
     const h = await mount();
@@ -468,15 +478,8 @@ describe("Swatches browser: swatches and groups", () => {
     await h.choose(q(h, '[data-action="move-to-group"]')!, h.scene.colorGroup);
     expect(h.mutations(from)).toEqual([
       {
-        op: "editColorGroup",
-        args: {
-          groupId: h.scene.colorGroup,
-          spec: {
-            selfId: h.scene.colorGroup,
-            name: "Brand",
-            members: [h.scene.red, h.scene.spot],
-          },
-        },
+        op: "moveSwatchesToGroup",
+        args: { swatches: [h.scene.spot], group: h.scene.colorGroup },
       },
     ] as never);
     await settleTimers(h);

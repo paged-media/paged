@@ -97,6 +97,11 @@ export type Tone = keyof typeof status;
 export const font = {
   sans: "var(--font-sans, sans-serif)",
   mono: "var(--font-mono, monospace)",
+  /** The editor's three text sizes (editor ADR 1251): text and values, a
+   *  label or note, a badge or a shortcut's keys. */
+  text: "var(--dock-text, 14px)",
+  note: "var(--dock-text-2, 13px)",
+  badge: "var(--dock-text-3, 12px)",
   /** The letter spacing of uppercase labels. */
   trackingWide: "var(--tracking-wide, 0.14em)",
 } as const;

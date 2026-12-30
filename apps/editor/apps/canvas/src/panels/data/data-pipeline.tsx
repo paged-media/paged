@@ -64,9 +64,12 @@ const M = defineMessages("app.dataPipeline", {
 
 const NEW_SOURCE = "(tables, params) => tables.products";
 
-const small: CSSProperties = { font: `11px ${font.sans}`, color: color.fg };
+const small: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.fg,
+};
 const muted: CSSProperties = {
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2) ${font.sans}`,
   color: color.mutedFg,
 };
 const button: CSSProperties = {
@@ -78,18 +81,10 @@ const button: CSSProperties = {
   padding: "0 8px",
   cursor: "pointer",
 };
-const control: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 4px",
-};
 const code: CSSProperties = {
   margin: 0,
   padding: space[1],
-  font: `11px/1.5 ${font.mono}`,
+  font: `var(--dock-text-2)/1.5 ${font.mono}`,
   color: color.fg,
   background: color.muted,
   borderRadius: radius.sm,
@@ -231,13 +226,12 @@ function TransformEditor({
       data-pipeline-editor={step?.id ?? ""}
       style={{ display: "grid", gap: space[1], padding: `${space[1]} 0` }}
     >
-      <label
-        style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
-      >
-        {t(M.name)}
+      <label className="pg-field">
+        <span className="pg-field-name">{t(M.name)}</span>
         <input
           data-pipeline-name=""
-          style={{ ...control, width: 140, fontFamily: font.mono }}
+          className="pg-input font-mono"
+          style={{ width: 140 }}
           value={id}
           readOnly={step !== null}
           onChange={(e) => setId(e.target.value)}
@@ -247,8 +241,10 @@ function TransformEditor({
         data-pipeline-inputs=""
         style={{ display: "flex", flexWrap: "wrap", gap: space[2] }}
       >
-        <span style={muted}>{t(M.inputs)}</span>
-        {readable.length === 0 && <span style={muted}>{t(M.noTables)}</span>}
+        <span className="pg-panel-note">{t(M.inputs)}</span>
+        {readable.length === 0 && (
+          <span className="pg-panel-note">{t(M.noTables)}</span>
+        )}
         {readable.map((name) => (
           <KitCheckbox
             key={name}
@@ -267,7 +263,7 @@ function TransformEditor({
           </KitCheckbox>
         ))}
       </div>
-      <span style={muted}>{t(M.params)}</span>
+      <span className="pg-panel-note">{t(M.params)}</span>
       <div data-pipeline-params="">
         <CodeEditor
           value={params}
@@ -277,7 +273,7 @@ function TransformEditor({
           ariaLabel={t(M.params)}
         />
       </div>
-      <span style={muted}>{t(M.source)}</span>
+      <span className="pg-panel-note">{t(M.source)}</span>
       <div data-pipeline-source="">
         <CodeEditor
           value={source}
@@ -300,7 +296,7 @@ function TransformEditor({
         <button
           type="button"
           data-pipeline-apply=""
-          style={button}
+          className="pg-outline-button"
           disabled={busy || id.trim() === ""}
           onClick={() => void apply()}
         >
@@ -310,7 +306,7 @@ function TransformEditor({
           <button
             type="button"
             data-pipeline-remove=""
-            style={button}
+            className="pg-outline-button"
             disabled={busy}
             onClick={remove}
           >
@@ -321,7 +317,7 @@ function TransformEditor({
           <button
             type="button"
             data-pipeline-cancel=""
-            style={button}
+            className="pg-outline-button"
             onClick={() => onDone(null)}
           >
             {t(M.cancel)}
@@ -365,7 +361,7 @@ function StepCard({
     >
       <span style={{ fontWeight: 600, fontFamily: font.mono }}>{step.id}</span>
       {step.kind !== "source" && (
-        <span style={muted}>
+        <span className="pg-panel-note">
           {t(M.reads, {
             tables: step.inputs.length > 0 ? step.inputs.join(", ") : t(M.none),
           })}
@@ -376,7 +372,7 @@ function StepCard({
           {step.error}
         </span>
       ) : (
-        <span data-pipeline-rows="" style={muted}>
+        <span data-pipeline-rows="" className="pg-panel-note">
           {step.rowCount === undefined
             ? t(M.notRun)
             : t(M.rows, { count: step.rowCount })}
@@ -497,7 +493,8 @@ export function DataPipeline({
         <button
           type="button"
           data-pipeline-new=""
-          style={{ ...button, marginTop: space[1] }}
+          className="pg-outline-button"
+          style={{ marginTop: space[1] }}
           onClick={() => {
             setPicked(null);
             setCreating(true);
@@ -531,7 +528,7 @@ export function DataPipeline({
         ))}
       {step?.kind === "query" && step.sql && (
         <div style={{ marginTop: space[1] }}>
-          <span style={muted}>{t(M.sql)}</span>
+          <span className="pg-panel-note">{t(M.sql)}</span>
           <pre data-pipeline-sql="" style={code}>
             {step.sql}
           </pre>

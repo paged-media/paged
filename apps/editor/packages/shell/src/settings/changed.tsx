@@ -40,7 +40,7 @@ import {
   type DirectoryEntry,
 } from "./directory";
 import { applyReset, planReset, type ResetPlan } from "./reset";
-import { buttonStyle, OWNER, primaryButtonStyle } from "./rows";
+import { OWNER } from "./rows";
 import { changedFromDefaults, useChangedFromDefaults } from "./use-bindings";
 
 export const CHANGED = defineMessages("settings.changed", {
@@ -111,7 +111,13 @@ export function ChangedView() {
             style={{ marginBottom: 12 }}
           >
             <div style={groupHeadStyle}>
-              <h3 style={{ margin: 0, fontSize: 12, fontWeight: 600 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: "var(--dock-text)",
+                  fontWeight: 600,
+                }}
+              >
                 {resetGroupTitle(strings, group)}
               </h3>
               <button
@@ -128,7 +134,7 @@ export function ChangedView() {
                     ),
                   );
                 }}
-                style={buttonStyle}
+                className="pg-outline-button"
               >
                 {strings.t(CHANGED.restoreSection, {
                   count: changedNow.length,
@@ -161,7 +167,7 @@ export function ChangedView() {
           type="button"
           data-restore-all=""
           onClick={() => setPreview(planReset(scope, "all"))}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(CHANGED.restoreAll)}
         </button>
@@ -204,7 +210,7 @@ function ChangedRow({
         onClick={() => {
           if (changed && isChanged(binding, scope)) binding.reset(scope);
         }}
-        style={buttonStyle}
+        className="pg-outline-button"
       >
         {strings.t(CHANGED.restore)}
       </button>
@@ -238,7 +244,13 @@ export function ResetPreview({
       data-reset-preview={plan.group}
       style={previewStyle}
     >
-      <h3 style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 600 }}>
+      <h3
+        style={{
+          margin: "0 0 6px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
+      >
         {strings.t(CHANGED.previewTitle)}
       </h3>
       {plan.rows.length === 0 ? (
@@ -285,7 +297,7 @@ export function ResetPreview({
           type="button"
           data-reset-cancel=""
           onClick={onCancel}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(CHANGED.cancel)}
         </button>
@@ -294,7 +306,7 @@ export function ResetPreview({
           data-reset-confirm=""
           disabled={plan.rows.length === 0}
           onClick={onConfirm}
-          style={primaryButtonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {confirmLabel ??
             strings.t(CHANGED.confirm, { count: plan.rows.length })}
@@ -306,7 +318,7 @@ export function ResetPreview({
 
 const noteStyle: CSSProperties = {
   margin: 0,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -343,6 +355,6 @@ const listStyle: CSSProperties = {
 const keyStyle: CSSProperties = {
   marginInlineStart: 6,
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };

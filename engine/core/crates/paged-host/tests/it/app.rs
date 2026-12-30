@@ -631,3 +631,23 @@ fn every_document_a_run_writes_is_one_undo_step() {
         assert_eq!(model.current_state_hash(), before, "{doc}: one undo step");
     }
 }
+
+/// Engine ADR 1030, amendment: a new document's margins and columns are how
+/// it was made. Its history starts empty, so Undo does not take them away.
+#[test]
+fn a_new_document_starts_with_nothing_to_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = host(dir.path());
+    let doc = app
+        .create(&NewDocument {
+            margins: Some([20.0, 30.0, 40.0, 50.0]),
+            columns: Some(2),
+            ..NewDocument::default()
+        })
+        .unwrap();
+    assert!(!app.info(doc).unwrap().modified);
+    let model = app.model(doc).unwrap();
+    let log = model.undo_log(usize::MAX);
+    assert_eq!((log.undo_len, log.redo_len), (0, 0));
+    assert!(model.undo().is_none());
+}

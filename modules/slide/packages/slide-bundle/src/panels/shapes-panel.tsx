@@ -127,10 +127,7 @@ export function makeShapesPanel(
     const slide = slides.activeSlide();
     if (!slide) {
       return (
-        <div
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
-          data-shapes-panel="empty"
-        >
+        <div className="pg-panel-body pg-panel-note" data-shapes-panel="empty">
           {t(SHAPES.empty)}
         </div>
       );
@@ -196,7 +193,7 @@ export function makeShapesPanel(
     };
     const focusedFamily = focused ? shapeFamily(focused) : null;
     return (
-      <div data-shapes-panel="" style={{ padding: 8, overflowY: "auto" }}>
+      <div data-shapes-panel="" className="pg-panel-body">
         <input
           type="search"
           data-shapes-search=""
@@ -204,7 +201,8 @@ export function makeShapesPanel(
           placeholder={t(SHAPES.find)}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          style={{ width: "100%", boxSizing: "border-box", marginBottom: 4 }}
+          className="pg-input"
+          style={{ width: "100%", marginBottom: 4 }}
         />
         <div
           ref={gallery}
@@ -223,7 +221,10 @@ export function makeShapesPanel(
             if (inCat.length === 0) return null;
             return (
               <section key={c} data-shapes-category={c}>
-                <h3 style={{ fontSize: 11, margin: "8px 0 4px", opacity: 0.7 }}>
+                <h3
+                  className="pg-panel-heading"
+                  style={{ margin: "8px 0 4px" }}
+                >
                   {t(SHAPES[c])}
                 </h3>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
@@ -240,15 +241,7 @@ export function makeShapesPanel(
                         showPreview();
                       }}
                       onMouseEnter={showPreview}
-                      style={{
-                        width: 30,
-                        height: 26,
-                        padding: 2,
-                        border: "1px solid transparent",
-                        background: "transparent",
-                        color: "inherit",
-                        cursor: "pointer",
-                      }}
+                      className="pg-outline-button pg-square-button"
                     >
                       <svg
                         viewBox="-2 -2 44 34"
@@ -272,14 +265,21 @@ export function makeShapesPanel(
           })}
         </div>
         {items && shown.length === 0 ? (
-          <div data-shapes-none="" style={{ fontSize: 12, opacity: 0.7 }}>
+          <div
+            data-shapes-none=""
+            style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}
+          >
             {t(SHAPES.noMatch, { query: query.trim() })}
           </div>
         ) : null}
         <div
           data-shapes-focused=""
           aria-live="polite"
-          style={{ fontSize: 12, margin: "8px 0 0", minHeight: 16 }}
+          style={{
+            fontSize: "var(--dock-text, 14px)",
+            margin: "8px 0 0",
+            minHeight: 16,
+          }}
         >
           {focused ? (
             <>
@@ -292,10 +292,10 @@ export function makeShapesPanel(
           ) : null}
         </div>
         <section data-shapes-placement="" style={{ marginTop: 8 }}>
-          <h3 style={{ fontSize: 11, margin: "8px 0 4px", opacity: 0.7 }}>
+          <h3 className="pg-panel-heading" style={{ margin: "8px 0 4px" }}>
             {t(SHAPES.placement)}
           </h3>
-          <div style={{ fontSize: 12 }}>
+          <div style={{ fontSize: "var(--dock-text, 14px)" }}>
             {t(SHAPES.position)} · {t(SHAPES.center)}
           </div>
           <div style={{ display: "flex", gap: 8, margin: "4px 0" }}>
@@ -316,10 +316,20 @@ export function makeShapesPanel(
               onCommit={(v) => setSize(([w]) => [w, v])}
             />
           </div>
-          <p style={{ fontSize: 11, opacity: 0.7, margin: 0 }}>
+          <p
+            style={{
+              fontSize: "var(--dock-text-2, 13px)",
+              opacity: 0.7,
+              margin: 0,
+            }}
+          >
             {t(SHAPES.placementNote)}
           </p>
-          <div role="status" data-shapes-status="" style={{ fontSize: 11 }}>
+          <div
+            role="status"
+            data-shapes-status=""
+            style={{ fontSize: "var(--dock-text-2, 13px)" }}
+          >
             {said}
           </div>
         </section>

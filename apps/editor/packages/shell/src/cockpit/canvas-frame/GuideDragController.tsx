@@ -75,6 +75,7 @@ import {
   type GuideDragState,
   type OptimisticGuide,
 } from "../../state/guide-drag-context";
+import { clientToDoc } from "./client-to-doc";
 import {
   boxAround,
   layoutPageRects,
@@ -82,9 +83,13 @@ import {
   type ShellPageRect,
 } from "./page-layout";
 import { snapToRuler, useRulerFrame } from "./ruler-frame";
-import { queryEditor, useEditorRoot } from "../../state/editor-root";
+import { useEditorRoot } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
+
+/** Screen px a press on a placed guide must travel before it moves it — the
+ *  canvas's own click/drag threshold. */
+const DRAG_THRESHOLD_PX = 4;
 
 /** Whether two positions are the same place (the engine keeps f32s). */
 const samePlace = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
@@ -241,20 +246,8 @@ export function GuideDragController() {
     return off;
   }, [client]);
 
-  /** Convert a client (viewport) pointer position to a document-space
-   *  point through the live camera + the viewport wrapper rect. The
-   *  cockpit tags the wrapper `data-paged-viewport`. */
-  const clientToDoc = useEffectEvent(
-    (clientX: number, clientY: number): [number, number] | null => {
-      const wrap = queryEditor(root, "[data-paged-viewport]");
-      if (!wrap) return null;
-      const r = wrap.getBoundingClientRect();
-      if (camera.scale <= 0) return null;
-      return [
-        (clientX - r.left - camera.tx) / camera.scale,
-        (clientY - r.top - camera.ty) / camera.scale,
-      ];
-    },
+  const docAt = useEffectEvent((clientX: number, clientY: number) =>
+    clientToDoc(root, camera, clientX, clientY),
   );
 
   // What the rulers count from and in: a guide lands on what they name.
@@ -278,7 +271,15 @@ export function GuideDragController() {
       "overRuler" | "previewDocCoord" | "previewPageId" | "previewPosition"
     > => {
       const overRuler = overRulerAt(clientX, clientY);
-      const doc = clientToDoc(clientX, clientY);
+      const horizontal = orientation === "horizontal";
+      const rects = layoutPageRects(
+        handle?.pageSizesPt ?? [],
+        handle?.pageOriginsPt,
+      );
+      const pageIds = handle?.pageIds ?? [];
+      const moving = currentDrag();
+      const homeAt = moving?.guide ? pageIds.indexOf(moving.guide.pageId) : -1;
+      const doc = docAt(clientX, clientY);
       if (!doc) {
         return {
           overRuler,
@@ -287,12 +288,15 @@ export function GuideDragController() {
           previewPosition: null,
         };
       }
-      const rects = layoutPageRects(
-        handle?.pageSizesPt ?? [],
-        handle?.pageOriginsPt,
-      );
-      const pageIds = handle?.pageIds ?? [];
-      const horizontal = orientation === "horizontal";
+      // The guide keeps its distance to the pointer that took it, so it does
+      // not jump to the pointer when the drag begins.
+      const grabbed = moving?.press && docAt(...moving.press.client);
+      const placed = rects[homeAt];
+      if (grabbed && placed && moving.guide) {
+        const on = horizontal ? 1 : 0;
+        const at = (horizontal ? placed.y : placed.x) + moving.guide.position;
+        doc[on] += at - grabbed[on];
+      }
       const under = pageForDoc(rects, pageIds, doc[0], doc[1]);
       let at = snapToRuler(
         rulers,
@@ -310,8 +314,6 @@ export function GuideDragController() {
         : null;
       // A guide of the spread moves along its spread, within it, and stays
       // measured from its page (engine ADR 1011, amendment 3).
-      const moving = currentDrag();
-      const homeAt = moving?.guide ? pageIds.indexOf(moving.guide.pageId) : -1;
       const home =
         moving?.kind === "move" && moving.guide?.spread
           ? rects[homeAt]
@@ -493,33 +495,58 @@ export function GuideDragController() {
       onAbort: () => clearDrag(),
     });
 
-    const onMove = (e: PointerEvent) => {
+    /** The drag `e` belongs to: another pointer's events are not its, and
+     *  a press on a placed guide is none before it has travelled. */
+    const dragOf = (e: PointerEvent): GuideDragState | null => {
       const d = currentDrag();
+      const press = d?.press;
+      if (!d || !press || d.started) return d;
+      const [x, y] = press.client;
+      const travel = Math.hypot(e.clientX - x, e.clientY - y);
+      return travel > DRAG_THRESHOLD_PX ? d : null;
+    };
+    const mine = (e: PointerEvent) => {
+      const id = currentDrag()?.press?.pointerId;
+      return id === undefined || id === e.pointerId;
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const d = mine(e) ? dragOf(e) : null;
       if (!d) return;
       updateDrag({
         ...resolvePreview(d.orientation, e.clientX, e.clientY),
+        started: true,
         spread: e.metaKey || e.ctrlKey,
       });
     };
 
     const onUp = (e: PointerEvent) => {
+      if (!mine(e)) return;
       released = true;
-      const d = currentDrag();
-      clearDrag();
-      if (!d) return;
+      const d = dragOf(e);
       // Recompute the drop from the pointer-up position so the commit
       // never rides a stale preview (the last move may not have
       // re-rendered yet). Carry it into settle.
-      const resolved = resolvePreview(d.orientation, e.clientX, e.clientY);
+      const resolved = d && resolvePreview(d.orientation, e.clientX, e.clientY);
+      clearDrag();
+      if (!d || !resolved) return;
       const spread = e.metaKey || e.ctrlKey;
       void settle({ ...d, ...resolved, spread }, resolved.overRuler);
     };
 
+    // The browser took the pointer (a touch it scrolls with, a pen out of
+    // reach): nothing was let go, so nothing is written.
+    const onCancel = (e: PointerEvent) => {
+      if (mine(e)) clearDrag();
+    };
+
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       if (session && !session.ended)
         interactions.end(session, released ? "commit" : "cancel");
     };

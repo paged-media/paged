@@ -212,7 +212,7 @@ export function SaveStatus() {
         align="start"
         data-save-status-details
         aria-label={strings.t(SAVE_STATUS.detailsTitle)}
-        style={{ fontSize: 12, lineHeight: 1.45 }}
+        style={{ fontSize: "var(--dock-text)", lineHeight: 1.45 }}
       >
         <p style={{ fontWeight: 600, margin: "0 0 6px" }}>{label}</p>
         {state.kind === "new" && origin?.kind === "opened" && (
@@ -296,7 +296,12 @@ export function SaveStatus() {
         {problem?.detail && (
           <details style={{ marginTop: 6, color: "var(--pg-muted-fg)" }}>
             <summary>{strings.t(SAVE_STATUS.details)}</summary>
-            <code style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
+            <code
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: "var(--dock-text-2)",
+              }}
+            >
               {problem.detail}
             </code>
           </details>
@@ -333,6 +338,7 @@ export function SaveStatus() {
 const GAP: Record<RecoveryGap, string> = {
   unavailable: SAVE_STATUS.gapUnavailable,
   "too-large": SAVE_STATUS.gapTooLarge,
+  "draft-too-large": SAVE_STATUS.gapDraftTooLarge,
   refused: SAVE_STATUS.gapRefused,
 };
 
@@ -367,7 +373,7 @@ const triggerStyle: React.CSSProperties = {
   borderRadius: "var(--radius-sm)",
   background: "transparent",
   color: "var(--pg-muted-fg)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   cursor: "pointer",
   flexShrink: 0,
 };

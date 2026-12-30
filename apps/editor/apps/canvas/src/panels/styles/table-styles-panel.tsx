@@ -102,7 +102,7 @@ export function TableStylesPanel() {
   if (items === null && read.error === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-table-styles-panel="loading"
       >
         {strings.t(M.loading)}

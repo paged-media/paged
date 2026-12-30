@@ -91,14 +91,14 @@ describe("Styles browser: cell styles", () => {
     await h.settle();
     const sent = h.mutations(mark) as unknown as Array<{
       op: string;
-      args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
+      args: Record<string, unknown>;
     }>;
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.op).toBe("batch");
-    const created = sent[0]!.args.ops[0]!;
-    expect(created.op).toBe("createCellStyle");
-    expect(created.args.name).toBe("Price highlight");
-    const selfId = created.args.selfId as string;
+    expect(sent[0]!.op).toBe("createCellStyleFrom");
+    expect(sent[0]!.args.name).toBe("Price highlight");
+    const selfId = (
+      await h.client.collection<{ selfId: string; name: string }>("cellStyles")
+    ).find((s) => s.name === "Price highlight")!.selfId;
     expect(await h.get(`style:cell/${selfId}`, "cellFillColor")).toEqual({
       type: "colorRef",
       value: h.scene.red,

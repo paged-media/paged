@@ -36,7 +36,7 @@
 // frame's source (T39), and the role and profile walls (T45, T46). Every
 // test asserts the model and the history, not a screenshot.
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
@@ -401,7 +401,7 @@ test.describe("UXI module conformance (G2)", () => {
     });
   }
 
-  test("the canvas context menu lists the eight verbs first, as the palette names them @feat:editor-shell.context-sensitivity @level:happy", async ({
+  test("the canvas context menu starts with editing, and holds the shared verbs in one submenu, Copy its own @feat:editor-shell.context-sensitivity @level:happy", async ({
     page,
   }) => {
     await openUxiFixture(page, "E");
@@ -428,10 +428,25 @@ test.describe("UXI module conformance (G2)", () => {
     );
     const menu = page.locator('[data-testid="canvas-context-menu"]');
     await expect(menu).toBeVisible();
-    const rows = await menu
-      .locator("[data-command]")
-      .evaluateAll((els) => els.map((e) => e.getAttribute("data-command")));
-    expect(rows.slice(0, 8)).toEqual(VERBS.map((v) => `paged.verb.${v}`));
+    const commandsOf = (rows: Locator) =>
+      rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-command")));
+    const rows = await commandsOf(menu.locator("[data-command]"));
+    expect(rows.slice(0, 5)).toEqual([
+      "paged.edit.cut",
+      "paged.edit.copy",
+      "paged.edit.paste",
+      "paged.edit.duplicate",
+      "paged.object.delete",
+    ]);
+    // Every row is in the window, without scrolling.
+    const box = (await menu.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(await menu.evaluate((m) => m.scrollHeight - m.clientHeight)).toBe(0);
+    await menu.locator('[data-context-submenu="More actions"]').hover();
+    await expect
+      .poll(() => commandsOf(page.locator('[data-command^="paged.verb."]')))
+      .toEqual(VERBS.filter((v) => v !== "copy").map((v) => `paged.verb.${v}`));
   });
 
   test("UXI-T35 — a double-click in a text frame puts the caret in that story; the bar says text, the frame stays @feat:stories-text.caret-selection @level:edge", async ({

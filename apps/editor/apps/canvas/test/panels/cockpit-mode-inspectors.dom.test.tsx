@@ -338,7 +338,11 @@ describe("Output readiness", () => {
             collection as (...a: unknown[]) => Promise<unknown[]>
           )(name, ...rest)) as object[];
           return name === "links"
-            ? rows.map((l) => ({ ...l, effectivePpi: null }))
+            ? rows.map((l) => ({
+                ...l,
+                effectivePpi: undefined,
+                belowPpi: undefined,
+              }))
             : rows;
         }) as typeof client.collection;
         return richScene(context);

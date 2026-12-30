@@ -181,9 +181,13 @@ describe("Style options: a staged change of the shared definition", () => {
     expect(h.hasField("characterLeading")).toBe(true);
     expect(h.hasField("paragraphSpaceBefore")).toBe(false);
     await h.user.clear(search);
-    await h.click(
-      h.root.querySelector('[data-style-options-category="Keep Options"]')!,
+    await h.user.selectOptions(
+      h.root.querySelector<HTMLSelectElement>(
+        "[data-style-options-categories]",
+      )!,
+      "Keep options",
     );
+    await h.settle();
     expect(h.hasField("paragraphKeepWithNext")).toBe(true);
     expect(h.hasField("characterLeading")).toBe(false);
     expect(h.mutations(mark)).toEqual([]);

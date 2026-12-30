@@ -49,30 +49,7 @@ import type { TemplateEntry, TemplatePreview } from "../record-templates";
 import type { DataSourceSession } from "../session";
 import { RECORD_TEMPLATES as M } from "../messages";
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-
-const note: CSSProperties = {
-  color: color.mutedFg,
-  fontSize: "11px",
-  lineHeight: 1.5,
-  margin: 0,
-};
-
 const mono: CSSProperties = { fontFamily: font.mono };
-
-const row: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: space[2],
-  flexWrap: "wrap",
-};
 
 const card = (selected: boolean): CSSProperties => ({
   display: "flex",
@@ -90,7 +67,7 @@ const well: CSSProperties = {
   background: color.muted,
   borderRadius: radius.sm,
   fontFamily: font.mono,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   whiteSpace: "pre-wrap",
   listStyle: "none",
 };
@@ -165,8 +142,8 @@ export function makeTemplatesPanel(
 
     if (library === null) {
       return (
-        <div style={wrap} data-data-tmpl-idle>
-          <p style={note}>{t(M.engineIdle)}</p>
+        <div className="pg-fields" data-data-tmpl-idle>
+          <p className="pg-panel-note">{t(M.engineIdle)}</p>
           <button
             type="button"
             style={{ alignSelf: "flex-start" }}
@@ -182,11 +159,11 @@ export function makeTemplatesPanel(
     const current = library.find((e) => e.template.id === selected) ?? null;
 
     return (
-      <div style={wrap}>
-        <p style={note}>{t(M.intro)}</p>
-        <div style={row}>
-          <label style={row}>
-            {t(M.nameLabel)}
+      <div className="pg-fields">
+        <p className="pg-panel-note">{t(M.intro)}</p>
+        <div className="pg-row">
+          <label className="pg-field">
+            <span className="pg-field-name">{t(M.nameLabel)}</span>
             <input
               type="text"
               data-data-tmpl-name
@@ -204,14 +181,14 @@ export function makeTemplatesPanel(
             {t(M.fromSelection)}
           </button>
         </div>
-        <p style={note}>{t(M.howTo)}</p>
+        <p className="pg-panel-note">{t(M.howTo)}</p>
         <StatusLine tone="ok" attr="data-data-tmpl-made">
           {outcome.ok}
         </StatusLine>
         <Refusal text={outcome.error} attr="data-data-tmpl-error" />
 
         {library.length === 0 ? (
-          <p style={note} data-data-tmpl-empty>
+          <p className="pg-panel-note" data-data-tmpl-empty>
             {t(M.empty)}
           </p>
         ) : (
@@ -234,7 +211,7 @@ export function makeTemplatesPanel(
                   data-data-tmpl={tm.id}
                   style={card(tm.id === selected)}
                 >
-                  <div style={row}>
+                  <div className="pg-row">
                     {isRenaming ? (
                       <>
                         <input
@@ -265,7 +242,7 @@ export function makeTemplatesPanel(
                       <strong style={mono}>{tm.id}</strong>
                     )}
                   </div>
-                  <span style={note}>
+                  <span className="pg-panel-note">
                     {t(M.lines, {
                       count: tm.fields.length,
                       height: tm.lineHeightPt,
@@ -287,7 +264,7 @@ export function makeTemplatesPanel(
                       </li>
                     ))}
                   </ul>
-                  <div style={row}>
+                  <div className="pg-row">
                     <button
                       type="button"
                       data-data-tmpl-preview-open
@@ -373,12 +350,12 @@ export function makeTemplatesPanel(
       >
         <strong>{t(M.previewOf, { name: entry.template.id })}</strong>
         {chosen === null ? (
-          <p style={note}>{t(M.noQuery)}</p>
+          <p className="pg-panel-note">{t(M.noQuery)}</p>
         ) : (
           <>
-            <div style={row}>
-              <label style={row}>
-                {t(M.previewQuery)}
+            <div className="pg-row">
+              <label className="pg-field">
+                <span className="pg-field-name">{t(M.previewQuery)}</span>
                 <FieldSelect
                   data-data-tmpl-preview-query
                   value={chosen}
@@ -395,7 +372,7 @@ export function makeTemplatesPanel(
                 </FieldSelect>
               </label>
             </div>
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 aria-label={t(M.previous)}

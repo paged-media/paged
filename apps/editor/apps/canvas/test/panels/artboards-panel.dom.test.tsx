@@ -123,7 +123,7 @@ describe("Artboards panel", () => {
     expect(h.mutations(from)).toEqual([
       {
         op: "resizeArtboard",
-        args: { page: STRUCTURE.page1, rect: [0, 0, 595.28, 841.89] },
+        args: { page: STRUCTURE.page1, rect: [0, 0, 595.2756, 841.8898] },
       },
     ] as never);
     expect((await pages(h))[0].sizePt.map(Math.round)).toEqual([595, 842]);

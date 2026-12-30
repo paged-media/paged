@@ -69,6 +69,7 @@ fn frame_with(model: &mut CanvasModel, text: &str) -> (String, String) {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("a text frame");
     let m = &out.minted[0];

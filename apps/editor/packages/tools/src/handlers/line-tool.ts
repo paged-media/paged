@@ -22,9 +22,8 @@
 // Drag → live polyline preview → a single `insertLine` Mutation on
 // pointer-up (engine creates a GraphicLine; it wears the document's
 // defaults, or the graphic default while there are none — shared.ts). Shift constrains the line to 45° increments, matching
-// InDesign. Both endpoints resolve against the START page (the
-// Rectangle handler's rule) so crossing onto the pasteboard or a
-// neighbouring page mid-drag keeps the geometry correct.
+// InDesign. The press is every drawing tool's (`./draw-press`): both ends
+// in the START page's space, snapped.
 
 import type {
   CanvasPointerEvent,
@@ -32,13 +31,8 @@ import type {
   PagedEditor,
 } from "@paged-media/shell";
 
-import {
-  beginPageDrag,
-  endLocalFor,
-  mutateGraphicAndSelect,
-  CLICK_DRAG_THRESHOLD_PX,
-  type PageDrag,
-} from "./shared";
+import { createDrawPress, type DrawSample } from "./draw-press";
+import { mutateGraphicAndSelect } from "./shared";
 
 const MIN_LENGTH_PT = 1;
 
@@ -61,62 +55,51 @@ function constrain45(
 
 export function createLineHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
-  let drag: PageDrag | null = null;
 
-  const cancel = () => {
-    paged?.overlaySignals.setToolPreview(null);
-    drag = null;
+  /** The two ends of a sample, the second on a 45° step with Shift. */
+  const endsOf = ({
+    start,
+    end,
+    shift,
+  }: DrawSample): [[number, number], [number, number]] => {
+    const from: [number, number] = [start[0], start[1]];
+    const to: [number, number] = [end[0], end[1]];
+    return [from, shift ? constrain45(from, to) : to];
   };
-
-  const endFor = (e: CanvasPointerEvent): [number, number] => {
-    const end = endLocalFor(drag!, e);
-    return e.modifiers.shift ? constrain45(drag!.startLocal, end) : end;
-  };
+  const press = createDrawPress({
+    paged: () => paged,
+    shape: (sample) => ({ pageId: sample.pageId, points: endsOf(sample) }),
+    size: (sample) => {
+      const [a, b] = endsOf(sample);
+      return [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
+    },
+  });
 
   return {
     onActivate(p) {
       paged = p;
     },
     onDeactivate(reason) {
-      if (reason === "suspend") return;
-      cancel();
+      if (reason === "suspend") press.hide();
+      else press.cancel();
     },
-    onPointerDown(e: CanvasPointerEvent) {
-      drag = beginPageDrag(e);
-    },
-    onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !drag) return;
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      paged.overlaySignals.setToolPreview({
-        pageId: drag.pageId,
-        points: [drag.startLocal, endFor(e)],
-      });
-    },
-    onPointerUp(e: CanvasPointerEvent) {
-      if (!paged || !drag) {
-        cancel();
+    onPointerDown: (e: CanvasPointerEvent) => void press.down(e),
+    onPointerMove: (e: CanvasPointerEvent) => press.move(e),
+    async onPointerUp(e: CanvasPointerEvent) {
+      const sample = await press.up(e);
+      if (!sample || !paged) return;
+      const [start, end] = endsOf(sample);
+      if (Math.hypot(end[0] - start[0], end[1] - start[1]) < MIN_LENGTH_PT)
         return;
-      }
-      const { pageId, startLocal } = drag;
-      const end = endFor(e);
-      cancel();
-      // Click versus drag is decided in SCREEN px (INV-6): at 25 % a
-      // 3 px jitter spans 12 pt and must still be a click (GT-1).
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      if (
-        Math.hypot(end[0] - startLocal[0], end[1] - startLocal[1]) <
-        MIN_LENGTH_PT
-      ) {
-        return;
-      }
       void mutateGraphicAndSelect(
         paged,
-        { op: "insertLine", args: { pageId, start: startLocal, end } },
+        { op: "insertLine", args: { pageId: sample.pageId, start, end } },
         "insertLine",
       );
     },
     onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape") press.cancel();
+      else press.key(e);
     },
   };
 }

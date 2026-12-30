@@ -98,14 +98,14 @@ export function ImportReportPanel() {
       data-import-report-panel
       style={{
         padding: space[3],
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text) ${font.sans}`,
         color: "var(--pg-fg)",
         display: "flex",
         flexDirection: "column",
         gap: space[3],
       }}
     >
-      <div style={kicker}>{strings.t(M.title)}</div>
+      <h2 className="sr-only">{strings.t(M.title)}</h2>
       {empty && (
         <p data-import-report-empty style={{ ...mutedStyle, margin: 0 }}>
           {strings.t(M.noReport)}

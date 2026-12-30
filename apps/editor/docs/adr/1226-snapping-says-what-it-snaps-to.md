@@ -49,3 +49,10 @@ specification asks for one (`UXI-SNP-005`).
   a drag.
 - New target kinds from the engine draw a line without a name until `shell.snap` names them
   (the switch's default).
+
+## Amendment 2026-12-29: the bypass in every drag
+
+Decision 2 did not hold for Rotate, Scale, Shear and Free Transform, whose drags told the engine
+only of Shift and Alt, and it took effect at the next move of the pointer. Both are so now
+([ADR 1260](1260-live-selection-geometry-and-handle-rules.md)). The drawing tools snap their two
+points and read the same key.

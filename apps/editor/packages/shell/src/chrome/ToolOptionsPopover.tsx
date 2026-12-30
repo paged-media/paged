@@ -70,6 +70,6 @@ const popoverStyle: CSSProperties = {
   border: "1px solid var(--chrome-divider)",
   background: "var(--elevated)",
   boxShadow: "var(--shadow-pop)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--chrome-menu-text)",
 };

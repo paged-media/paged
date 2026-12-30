@@ -44,7 +44,6 @@ import {
   subscribeViewToggles,
 } from "../../state/view-toggles";
 import { zoomCameraTo } from "../../state/zoom-range";
-import { buttonStyle } from "../rows";
 
 export const PIXEL = defineMessages("settings.pixel", {
   zoom: "Required zoom: {required}% or more · Current zoom: {zoom}%",
@@ -141,7 +140,7 @@ export function PixelInspection() {
             type="button"
             data-pixel-back=""
             onClick={back}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(PIXEL.back)}
           </button>
@@ -150,7 +149,7 @@ export function PixelInspection() {
             type="button"
             data-pixel-show=""
             onClick={showAt}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(PIXEL.showAt, { required })}
           </button>

@@ -21,8 +21,9 @@
 // keyboard opens under text is anchored to the LINE, not to a point at its
 // foot: it opens below the line and scrolls rather than flip over the text
 // it is about, and with too little room below for a few rows it opens above
-// the line, never over it. Any other opening is a point, placed where the
-// menu fits.
+// the line, never over it. Any other opening is a point: below it where the
+// menu fits, else above it, else moved up along the window so that every row
+// is in view; a menu taller than the window takes its height and scrolls.
 
 /** Where the menu is open, in client space. `lineTop`: the menu was opened
  *  under a line of text whose foot is `y`. */
@@ -37,13 +38,41 @@ const EDGE = 8;
 /** Below this much room (a few rows) the menu opens above the line. */
 const MIN_ROOM_BELOW = 160;
 
-/** The anchor's top and height, and the menu's height cap when it is held
- *  below its line (`maxHeight` absent: the menu goes where it fits). */
+/** Where the menu goes: the anchor's top and height, and what it is held
+ *  to. */
+export interface ContextMenuPlace {
+  top: number;
+  height: number;
+  /** The menu's height cap; absent: the room on its side. */
+  maxHeight?: number;
+  /** The side of the anchor it opens on; absent: where it fits. */
+  side?: "bottom" | "top";
+  /** How far from the anchor on that side: negative moves it up over the
+   *  point. */
+  offset?: number;
+}
+
+/** The place of a menu opened at `at`. `menuHeight`: the height of all its
+ *  rows, once they are drawn. */
 export function contextMenuPlacement(
   at: ContextMenuAt,
   viewportHeight: number,
-): { top: number; height: number; maxHeight?: number } {
-  if (at.lineTop === undefined) return { top: at.y, height: 0 };
+  menuHeight = 0,
+): ContextMenuPlace {
+  if (at.lineTop === undefined) {
+    const point = { top: at.y, height: 0 };
+    if (menuHeight <= 0) return point;
+    if (menuHeight <= viewportHeight - EDGE - at.y)
+      return { ...point, side: "bottom", offset: 0 };
+    if (menuHeight <= at.y - EDGE) return { ...point, side: "top", offset: 0 };
+    const whole = viewportHeight - 2 * EDGE;
+    return {
+      ...point,
+      side: "bottom",
+      offset: Math.max(EDGE, viewportHeight - EDGE - menuHeight) - at.y,
+      ...(menuHeight > whole ? { maxHeight: whole } : {}),
+    };
+  }
   const top = Math.min(at.lineTop, at.y);
   const room = Math.floor(viewportHeight - at.y - EDGE);
   return {

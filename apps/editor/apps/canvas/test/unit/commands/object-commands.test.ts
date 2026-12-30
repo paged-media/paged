@@ -396,6 +396,12 @@ describe("Group, Ungroup, Select parent group", () => {
 
 // ── Delete ──────────────────────────────────────────────────────────
 
+/** One write whose undo step carries a name of its own. */
+const named = (label: string, op: unknown) => ({
+  op: "batch",
+  args: { ops: [op], label },
+});
+
 describe("Delete", () => {
   test("whatever is selected goes in ONE operation; the selection is emptied", async () => {
     covers("command:paged.object.delete");
@@ -467,10 +473,10 @@ describe("Nudge ×8", () => {
       expect({ command, sent: h.fake.mutations() }).toEqual({
         command,
         sent: [
-          {
+          named("Move", {
             op: "transformItems",
             args: { items: [G, A], change: { translate: [dx, dy] } },
-          },
+          }),
         ],
       });
       expectOneCommit(h.fake, 0, command);
@@ -488,10 +494,10 @@ describe("Nudge ×8", () => {
     ]);
     // Three presses before the drain started: one write of +3.
     expect(h.fake.mutations()).toEqual([
-      {
+      named("Move", {
         op: "transformItems",
         args: { items: [A], change: { translate: [3, 0] } },
-      },
+      }),
     ]);
   });
 
@@ -527,25 +533,23 @@ describe("Make / release clipping mask, edit its contents", () => {
     ),
   ];
 
-  test("Make: ONE clip group of the selection, the topmost clipping, and the group is selected", async () => {
+  test("Make: ONE operation on the selection, and the clip group is selected", async () => {
     covers("command:paged.object.makeClippingMask");
     const h = objects({
       tree: flat(),
       selection: [A, C, B],
-      mutate: (m) => (m.op === "createGroup" ? appliedWith(G) : undefined),
+      mutate: (m) => (m.op === "makeClippingMask" ? appliedWith(G) : undefined),
     });
     await h.invoke("paged.object.makeClippingMask");
+    // Which one clips (the topmost) is the engine's to say.
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "createGroup",
-        args: { memberIds: [A, B, C], clip: true },
-      },
+      { op: "makeClippingMask", args: { items: [A, C, B] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([G]);
   });
 
-  test("Make: a group can be clipped; a grouped object, one object or a text frame on top are refused", async () => {
+  test("Make: a group can be clipped; what the engine refuses is said and the selection stays", async () => {
     covers("command:paged.object.makeClippingMask");
     const withGroup = objects({
       tree: [
@@ -555,32 +559,19 @@ describe("Make / release clipping mask, edit its contents", () => {
     });
     await withGroup.invoke("paged.object.makeClippingMask");
     expect(withGroup.fake.mutations()).toEqual([
-      { op: "createGroup", args: { memberIds: [G, C], clip: true } },
+      { op: "makeClippingMask", args: { items: [G, C] } },
     ]);
-    const cases: Array<[ElementId[], RegExp, ReturnType<typeof flat>]> = [
-      [[A], /needs two or more objects/, flat()],
-      [
-        [A, T],
-        /the topmost object, text frame uT, cannot be a clipping path/,
-        [spread(page(leaf("rectangle", "uA"), leaf("textFrame", "uT")))],
-      ],
-      [
-        [A, C],
-        /rectangle uA is inside group uG/,
-        [
-          spread(
-            page(group("uG", leaf("rectangle", "uA")), leaf("oval", "uC")),
-          ),
-        ],
-      ],
-    ];
-    for (const [selection, reason, tree] of cases) {
-      const h = objects({ tree, selection });
-      await h.invoke("paged.object.makeClippingMask");
-      expect(h.fake.mutations()).toEqual([]);
-      expect(h.reports).toHaveLength(1);
-      expect(h.reports[0][1]).toMatch(reason);
-    }
+    // One object, a path no engine clips with, a grouped object: the engine
+    // refuses them (engine ADR 1529) and its reason is said.
+    const h = objects({
+      tree: flat(),
+      selection: [A, T],
+      mutate: () => refused("text frame uT cannot be a clipping path"),
+    });
+    await h.invoke("paged.object.makeClippingMask");
+    expect(h.reports).toHaveLength(1);
+    expect(h.reports[0]![1]).toMatch(/text frame uT cannot be a clipping path/);
+    expect(h.selection()).toEqual([A, T]);
   });
 
   test("Make: the empty selection and content addresses do nothing", async () => {
@@ -599,14 +590,14 @@ describe("Make / release clipping mask, edit its contents", () => {
       const h = objects({ tree: clipped(), selection });
       await h.invoke("paged.object.releaseClippingMask");
       expect(h.fake.mutations()).toEqual([
-        { op: "dissolveGroup", args: { groupId: "uG" } },
+        { op: "releaseClippingMask", args: { items: selection } },
       ]);
       expectOneCommit(h.fake);
       expect(h.selection()).toEqual([A, B, C]);
     }
   });
 
-  test("Release: a frame's pasted-in content pops out beneath it, in ONE batch", async () => {
+  test("Release: a frame's pasted-in content pops out beneath it, in ONE operation", async () => {
     covers("command:paged.object.releaseClippingMask");
     const inside = id("rectangle", "uIn");
     const tree = [
@@ -620,20 +611,7 @@ describe("Make / release clipping mask, edit its contents", () => {
     const h = objects({ tree, selection: [C] });
     await h.invoke("paged.object.releaseClippingMask");
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            { op: "releaseFrom", args: { childId: inside } },
-            // C sat at index 2 of [A, B, C]: the released item lands at 2,
-            // directly beneath it.
-            {
-              op: "reorderElement",
-              args: { elementId: inside, to: { index: 2 } },
-            },
-          ],
-        },
-      },
+      { op: "releaseClippingMask", args: { items: [C] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([inside, C]);
@@ -714,6 +692,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Lock",
           ops: [
             set(A, "elementLocked", true),
             set(B, "elementLocked", true),
@@ -747,6 +726,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Hide",
           ops: [
             set(A, "elementVisible", false),
             set(B, "elementVisible", false),
@@ -783,7 +763,9 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
     });
     await h.invoke("paged.object.unlockAllOnSpread");
     // C is locked too, but on another spread.
-    expect(h.fake.mutations()).toEqual([set(B, "elementLocked", false)]);
+    expect(h.fake.mutations()).toEqual([
+      named("Unlock all on spread", set(B, "elementLocked", false)),
+    ]);
     expectOneCommit(h.fake, 0, "Unlock all on spread");
   });
 
@@ -804,6 +786,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Show all on spread",
           ops: [set(A, "elementVisible", true), set(C, "elementVisible", true)],
         },
       },
@@ -947,10 +930,15 @@ describe("inside an edit context the object verbs do not apply", () => {
         contentSelection: { storyId: "uS", start: 0, end: 0 },
       },
     };
-    // Path-edit mode is entered on a selected path.
+    // Path-edit mode is entered on a selected path; the keys are a
+    // point's once one is chosen.
     const pathEdit = {
       editContext: null,
-      selection: { pathEditMode: true, elementSelection: [A] },
+      selection: {
+        pathEditMode: true,
+        selectedAnchors: [0],
+        elementSelection: [A],
+      },
     };
     expect(objectVerbApplies(caret)).toBe(false);
     expect(objectVerbApplies(pathEdit)).toBe(false);
@@ -965,6 +953,33 @@ describe("inside an edit context the object verbs do not apply", () => {
       await h.invoke("paged.object.bringToFront");
       expect(h.fake.mutations()).toHaveLength(1);
     }
+  });
+
+  test("AC-OBJ-27, amended: until a point is chosen Delete and the nudges are the object's, Lock and Hide still wait", async () => {
+    covers("command:paged.object.delete", "command:paged.object.nudgeLeft");
+    const h = objects({
+      tree: flat(),
+      selection: [A],
+      geometry: (id) => ({
+        id,
+        pageId: "p1",
+        bounds: [0, 0, 10, 10],
+        itemTransform: null,
+      }),
+    });
+    Object.assign(h.state, {
+      selection: {
+        ...(h.state as { selection: object }).selection,
+        pathEditMode: true,
+        selectedAnchors: [],
+        elementSelection: [A],
+      },
+    });
+    await h.invoke("paged.object.lock");
+    await h.invoke("paged.object.hide");
+    expect(h.fake.mutations()).toEqual([]);
+    await h.invoke("paged.object.nudgeLeft");
+    expect(h.fake.mutations()).toHaveLength(1);
   });
 
   test("the keys yield to the Page tool (Delete) and to a drag in progress (arrows)", () => {
@@ -987,11 +1002,34 @@ describe("inside an edit context the object verbs do not apply", () => {
     expect(deleteKeyApplies(gradient("freeformPoints"))).toBe(false);
     expect(deleteKeyApplies(gradient("freeformLines"))).toBe(false);
     expect(deleteKeyApplies(gradient("linear"))).toBe(true);
+    // While the Pen draws, the selection is the path drawn before.
+    const pen = (path?: string) => ({
+      tool: { effectiveTool: "paged.tool.pen" },
+      toolSettings: { getValue: () => path },
+    });
+    for (const applies of [deleteKeyApplies, nudgeKeyApplies]) {
+      expect(applies(pen("2 points"))).toBe(false);
+      expect(applies(pen())).toBe(true);
+    }
     expect(
       nudgeKeyApplies({
         overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
       }),
     ).toBe(false);
+    // The marks a tool keeps on the canvas are no drawing; a press is.
+    for (const tool of ["freeTransform", "page", "gradientSwatch", "rotate"]) {
+      const resting = (session: unknown) => ({
+        tool: { effectiveTool: `paged.tool.${tool}` },
+        overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
+        interactions: { current: () => session },
+      });
+      expect(nudgeKeyApplies(resting(null))).toBe(true);
+      expect(nudgeKeyApplies(resting({ transient: false }))).toBe(false);
+      // A loaded cursor is no press.
+      expect(nudgeKeyApplies(resting({ transient: true }))).toBe(true);
+    }
+    const dragging = { interactions: { current: () => ({}) } };
+    expect(deleteKeyApplies(dragging)).toBe(false);
     expect(
       nudgeKeyApplies({ overlaySignals: { marqueeRect: [0, 0, 1, 1] } }),
     ).toBe(false);

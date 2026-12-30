@@ -52,6 +52,8 @@ import {
   type FindOptions,
   type SkipReason,
 } from "./find-model";
+import { t } from "@paged-media/strings";
+import { STEP } from "../commands/step-names";
 
 /** The last action's outcome, for the dialog's status line. */
 export type FindStatus =
@@ -367,7 +369,9 @@ export async function replaceAll(
   if (!spec) return 0;
   const eligible = hits.filter(isEligible).length;
   if (eligible === 0) return 0;
-  const reply = await deps.client.mutate(findReplaceOf(options, spec));
+  const reply = await deps.client.mutate(findReplaceOf(options, spec), {
+    label: t(STEP.replaceAll),
+  });
   if (!applied(reply)) {
     patchFind(store, { status: { kind: "error", message: failure(reply) } });
     return 0;

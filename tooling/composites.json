@@ -153,12 +153,6 @@
       "why": "wraps one operation as one named undo step (the object model's batch)"
     },
     {
-      "file": "apps/editor/apps/canvas/src/constraints/fixes.ts",
-      "in": "applyMoveFix",
-      "kind": "ui",
-      "why": "each member of the plan by its own distance"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/control-bar/contexts/cell-range.tsx",
       "in": "CellWeight",
       "kind": "ui",
@@ -406,6 +400,12 @@
       "why": "the shared style and picture changes the user approved for a variant"
     },
     {
+      "file": "apps/editor/packages/client/src/client-impl/history.ts",
+      "in": "named",
+      "kind": "door",
+      "why": "gives the mutation it is handed the name of its undo step"
+    },
+    {
       "file": "apps/editor/packages/shell/src/actions/actions-context.tsx",
       "in": "ActionsProvider",
       "kind": "door",
@@ -477,6 +477,12 @@
       "in": "buildObjectAutomation",
       "kind": "door",
       "why": "the automation surface: passes on the batch it is given"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/draw-step.ts",
+      "in": "drawStep",
+      "kind": "door",
+      "why": "gives a drawing tool's mutation the name of its undo step"
     },
     {
       "file": "apps/editor/packages/tools/src/handlers/eyedropper-tool.ts",

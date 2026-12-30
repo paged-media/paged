@@ -38,7 +38,7 @@ import {
   type LengthUnit,
 } from "@paged-media/ui";
 
-import { buttonStyle, PageNote } from "../rows";
+import { PageNote } from "../rows";
 import { UNITS } from "./units-messages";
 import { primaryKeyLabel } from "./shortcuts";
 
@@ -133,7 +133,7 @@ export function NumericEntryPage() {
         <button
           type="button"
           data-numeric-entry-step=""
-          style={buttonStyle}
+          className="pg-outline-button"
           onClick={() => setSample(samplePt + STEP * per)}
         >
           {t(NUMERIC_ENTRY.step)}
@@ -142,7 +142,7 @@ export function NumericEntryPage() {
           type="button"
           data-numeric-entry-reset=""
           disabled={samplePt === SAMPLE_PT}
-          style={buttonStyle}
+          className="pg-outline-button"
           onClick={() => setSample(SAMPLE_PT)}
         >
           {t(NUMERIC_ENTRY.reset)}

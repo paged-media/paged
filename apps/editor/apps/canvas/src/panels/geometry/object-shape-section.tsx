@@ -52,6 +52,7 @@ import {
 } from "@paged-media/tools";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { mutateReported } from "@paged-media/shell";
+import { STEP } from "../../commands/step-names";
 
 const M = defineMessages("app.objectShapeSection", {
   shape: "Shape",
@@ -181,6 +182,7 @@ export function ObjectShapeSection() {
     void mutateReported(
       client,
       ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
+      { label: strings.t(STEP.shape) },
     );
   };
   const length = (value: number | null): Value =>
@@ -232,7 +234,7 @@ export function ObjectShapeSection() {
 
   return (
     <div
-      className="-mx-3 border-t border-input px-3"
+      className="-mx-3 pg-rule-top px-3"
       data-section="Shape"
       data-shape-kind={kind}
     >
@@ -244,7 +246,7 @@ export function ObjectShapeSection() {
         onClick={() => setOpen(!open)}
       >
         <span
-          className="whitespace-nowrap text-[12.5px] font-semibold"
+          className="whitespace-nowrap text-ui font-semibold"
           style={{ color: "var(--pg-fg)" }}
         >
           {strings.t(M.shape)}
@@ -323,8 +325,8 @@ export function ObjectShapeSection() {
             type="button"
             data-invert-pie
             disabled={f.pieStart.onCommit == null}
-            className="h-[28px] rounded-[6px] border-0 text-xs font-semibold"
-            style={{ background: "var(--pg-muted)", color: "var(--pg-fg)" }}
+            className="pg-text-button"
+
             onClick={() => {
               const s = num(f.pieStart.value) ?? 0;
               const e = num(f.pieEnd.value) ?? 360;
@@ -344,7 +346,7 @@ export function ObjectShapeSection() {
       {open && rect && (
         <div className="flex flex-col gap-2 pb-3" data-shape-corners>
           <div className="flex items-center justify-between">
-            <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+            <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
               {strings.t(M.corners)}
             </span>
             <button

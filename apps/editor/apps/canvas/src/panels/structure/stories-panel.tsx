@@ -61,7 +61,7 @@ import type {
   SpreadSummary,
   StorySummary,
 } from "@paged-media/client";
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
@@ -98,6 +98,7 @@ export const STORIES_WORDS = defineMessages("app.cockpitStoriesPanel", {
   none: "No story here",
   page: "p. {page}",
   pages: "pp. {range}",
+  count: "{count, plural, one {# story} other {# stories}}",
   frames: "{count, plural, one {# frame} other {# frames}}",
   fits: "Fits",
   oversetWords: "{count, plural, one {# word overset} other {# words overset}}",
@@ -229,7 +230,7 @@ export function StoriesView(props: {
         style={{ overflowY: "auto", height: "100%" }}
       >
         <CockpitPanelHeader title={strings.t(M.stories)} />
-        <div className="pg-ui-xs" style={{ padding: "10px 14px" }}>
+        <div className="pg-ui-xs" style={{ padding: "10px 12px" }}>
           {strings.t(M.loading)}
         </div>
       </div>
@@ -252,7 +253,7 @@ export function StoriesView(props: {
       >
         <Suspense
           fallback={
-            <div className="pg-ui-xs" style={{ padding: "10px 14px" }}>
+            <div className="pg-ui-xs" style={{ padding: "10px 12px" }}>
               {strings.t(M.reading)}
             </div>
           }
@@ -330,7 +331,11 @@ export function StoriesView(props: {
       {hosted ? null : (
         <CockpitPanelHeader
           title={strings.t(M.stories)}
-          action={<span className="pg-mono-meta">{stories.length}</span>}
+          action={
+            <span className="text-note text-muted-foreground">
+              {strings.t(M.count, { count: stories.length })}
+            </span>
+          }
         />
       )}
       {stories.length === 0 ? (
@@ -339,10 +344,10 @@ export function StoriesView(props: {
         </ComingSoon>
       ) : (
         <>
-          <div
-            role="group"
-            aria-label={strings.t(M.show)}
-            className="flex gap-1 px-3 pt-1"
+          <Segments
+            look="views"
+            className="mx-3 mt-3"
+            label={strings.t(M.show)}
             data-stories-filter={filter}
           >
             {filters.map(([id, label]) => (
@@ -350,13 +355,13 @@ export function StoriesView(props: {
                 key={id}
                 pressed={filter === id}
                 data-stories-filter-choice={id}
-                className="pg-ui-xs rounded px-2 py-0.5 data-[active=true]:bg-muted"
+
                 onClick={() => setFilter(id)}
               >
                 {label}
               </Segment>
             ))}
-          </div>
+          </Segments>
           {hosted ? null : (
             <input
               type="search"
@@ -365,14 +370,14 @@ export function StoriesView(props: {
               data-stories-search=""
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="mx-3 mt-2 h-6 rounded border border-input bg-background px-2 text-xs"
+              className="pg-input mx-3 mt-2"
             />
           )}
           {needSpace > 0 && (
             <button
               type="button"
               data-stories-overset-summary
-              className="pg-ui-xs mx-3 mt-2 border-0 bg-transparent p-0 text-left"
+              className="pg-text-button mx-3 mt-1 self-start p-0"
               style={{ color: "var(--status-error)" }}
               onClick={() => setFilter("overset")}
             >

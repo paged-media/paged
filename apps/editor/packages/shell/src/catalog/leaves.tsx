@@ -54,11 +54,12 @@ import {
   Segment,
   useCollectionWords,
   useDisclosure,
-  useFieldName,
   useRowLabelId,
   useSectionBrief,
   useSectionSummary,
   useSectionValues,
+  Segments,
+  SwitchRow,
 } from "@paged-media/panel-kit";
 import {
   applyRelative,
@@ -66,7 +67,6 @@ import {
   isLengthUnit,
   KitSelect,
   LengthInput,
-  ColorPicker,
   NumberInput,
   SliderField,
   type NumberInputProps,
@@ -84,6 +84,7 @@ import {
 } from "./property-search";
 import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
+import { SwatchField } from "../color/swatch-field";
 import { useCollection } from "./use-collection";
 import { FIELD, LIST } from "./messages";
 import { ReadoutValue, type ReadoutState } from "./readout";
@@ -164,52 +165,31 @@ export function displayName(name: string): string {
  *  - no label: bare control (full-width metric grids) */
 export function LeafRow({
   label,
-  stack,
   adornment,
+  short,
   children,
 }: {
   label?: string;
-  stack?: boolean;
   /** ADR 323 — `PropertyField`'s binding / inferred badges, after the
    *  label text. */
   adornment?: React.ReactNode;
+  /** A number: two of them share a line (`.pg-fields`). */
+  short?: boolean;
   children: React.ReactNode;
 }) {
   // The label names the row's controls (the panel kit's LabelledBy).
   const labelId = useId();
-  if (!label) return <>{children}</>;
-  if (stack) {
-    return (
-      <div className="mb-px">
-        <FieldLabel
-          as="div"
-          id={labelId}
-          className="pg-field-name pg-field-over"
-        >
-          {label}
-          {adornment}
-        </FieldLabel>
-        <LabelledBy id={labelId} text={label}>
-          {children}
-        </LabelledBy>
-      </div>
-    );
-  }
+  if (!label)
+    return short ? <div data-short="">{children}</div> : <>{children}</>;
   return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <FieldLabel
-        id={labelId}
-        className="text-xs"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
+    <div className="pg-field" data-short={short ? "" : undefined}>
+      <FieldLabel as="div" id={labelId} className="pg-field-name">
         {label}
         {adornment}
       </FieldLabel>
-      <div className="min-w-0">
-        <LabelledBy id={labelId} text={label}>
-          {children}
-        </LabelledBy>
-      </div>
+      <LabelledBy id={labelId} text={label}>
+        {children}
+      </LabelledBy>
     </div>
   );
 }
@@ -217,7 +197,6 @@ export function LeafRow({
 export function rowProps(props: Record<string, unknown>) {
   return {
     label: labelFromProps(props),
-    stack: props.labelPosition === "stack",
     adornment: props.labelAdornment as React.ReactNode | undefined,
   };
 }
@@ -477,28 +456,24 @@ export function ColorSwatchLeaf({ value, onCommit, props }: LeafProps) {
           // `absent` state (rendered as a seam) turned into a live lie.
           data-mixed={seam ? undefined : ""}
           data-seam={seam ? "true" : undefined}
-          className="flex h-[28px] w-full items-center gap-2 rounded-[6px] border border-input bg-background px-2 opacity-55"
+          className="pg-select pg-select-face w-full opacity-45"
         >
           <span className="h-4 w-4 shrink-0 rounded border border-input" />
           <span
-            className="flex-1 text-left text-xs"
+            className="flex-1 text-left text-note"
             style={{ color: "var(--pg-muted-fg)" }}
           >
             —
           </span>
-          <Icon
-            name="ui-chevron-down"
-            size={12}
-            style={{ color: "var(--pg-muted-fg)" }}
-          />
         </span>
       </LeafRow>
     );
   }
   return (
     <LeafRow {...rowProps(props)}>
-      <ColorPicker
+      <SwatchField
         value={ref}
+        disabled={onCommit == null}
         onCommit={(next) => {
           onCommit?.({ type: "colorRef", value: next } as Value);
         }}
@@ -717,7 +692,7 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
     <div className="flex items-center gap-2">
       {grid}
       <span
-        className="shrink-0 text-[10.5px]"
+        className="shrink-0 text-note"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {caption}
@@ -729,11 +704,7 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
 
   const label = labelFromProps(props);
   if (!label) return content;
-  return (
-    <LeafRow label={label} stack={props.labelPosition !== "left"}>
-      {content}
-    </LeafRow>
-  );
+  return <LeafRow label={label}>{content}</LeafRow>;
 }
 
 function unwrapBoundsValue(
@@ -778,7 +749,10 @@ export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
           data-seam={seam ? "true" : undefined}
         >
           {labels.map((l) => (
-            <div key={l} className="flex flex-col gap-[2px]">
+            <div key={l} className="flex flex-col gap-1">
+              {layout === "row4" && (
+                <span className="pg-field-name select-none">{l}</span>
+              )}
               <NumberInput
                 value={null}
                 disabled
@@ -786,14 +760,6 @@ export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
                 aria-label={l}
                 className="w-full [&>input]:px-1 [&>input]:text-center"
               />
-              {layout === "row4" && (
-                <span
-                  className="select-none text-center text-[length:var(--dock-text-2)]"
-                  style={{ color: "var(--pg-muted-fg)" }}
-                >
-                  {l}
-                </span>
-              )}
             </div>
           ))}
         </div>
@@ -889,7 +855,7 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   if (collectionName === null) {
     return (
       <LeafRow {...rowProps(props)}>
-        <span className="text-xs text-destructive">
+        <span className="text-ui text-destructive">
           missing collectionName prop
         </span>
       </LeafRow>
@@ -899,7 +865,7 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   if (items === null) {
     return (
       <LeafRow {...rowProps(props)}>
-        <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+        <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
           loading…
         </span>
       </LeafRow>
@@ -1060,7 +1026,7 @@ export function SelectLeaf({ value, onCommit, props }: LeafProps) {
             rather than snapping the select to the first option. */}
         {unknown ? (
           <option value={id} data-unknown-option="">
-            {id}
+            {id === "" ? (strFromProps(props, "placeholder") ?? "—") : id}
           </option>
         ) : null}
       </KitSelect>
@@ -1068,7 +1034,7 @@ export function SelectLeaf({ value, onCommit, props }: LeafProps) {
         <span
           id={hintId}
           data-select-hint=""
-          className="block pt-[3px] text-[10.5px]"
+          className="block pt-[3px] text-note"
           style={{ color: "var(--pg-muted-fg)" }}
         >
           {hint}
@@ -1084,71 +1050,6 @@ function unwrapBoolValue(v: Value | null): boolean | null {
   return v.value === true;
 }
 
-/** The kit Toggle pill (30×17, knob 13). A mixed state (the targets
- *  disagree) shows the pill off and is announced: a switch has no mixed
- *  `aria-checked`, so "Mixed" is its accessible description (Direct Layout
- *  DL-11.08). */
-export function TogglePill({
-  checked,
-  disabled,
-  mixed,
-  onToggle,
-  testId,
-  label,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  mixed?: boolean;
-  onToggle?: (next: boolean) => void;
-  testId?: string;
-  /** The switch's name, where no row label names it. */
-  label?: string;
-}) {
-  const inert = disabled || onToggle == null;
-  const named = useFieldName({ "aria-label": label });
-  const strings = useStrings();
-  const mixedId = useId();
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      {...named}
-      aria-describedby={mixed ? mixedId : undefined}
-      disabled={inert}
-      data-toggle-switch={testId}
-      data-on={checked ? "true" : "false"}
-      data-mixed={mixed ? "" : undefined}
-      className="relative w-[30px] h-[17px] shrink-0 cursor-pointer rounded-full border-0 disabled:cursor-default"
-      style={{
-        background: checked ? "var(--pg-primary)" : "var(--chrome-divider)",
-        opacity: inert ? 0.55 : 1,
-      }}
-      onClick={() => onToggle?.(!checked)}
-    >
-      <span
-        className="absolute top-[2px] h-[13px] w-[13px] rounded-full bg-white shadow transition-[left]"
-        style={{ left: checked ? 15 : 2 }}
-      />
-      {mixed ? (
-        <span id={mixedId} hidden>
-          {strings.t(FIELD.mixed)}
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-/**
- * On/off check row — the kit `CheckRow`: full-width flex, 12px FG
- * label left, Toggle pill right (space-between), padding 6px 0.
- * `labelPosition: "left"` renders the deep1 `Fld`+Toggle variant
- * instead (84px muted label, pill in the control column — the
- * "Balance" row). Binds `Value::Bool`. Seams render the pill OFF
- * and disabled (neutral — never an invented on-state). Null =
- * mixed: pill off, `data-mixed`; toggling write-replaces when a
- * commit path exists.
- */
 /** A checkbox bound to a `Value::Bool` (Direct Layout 11.07): Mixed where
  *  the targets differ, one press sets them all on, and "Show differences"
  *  lists each target's own value (`props.differences`, PropertyField's). */
@@ -1186,52 +1087,27 @@ export function CheckboxLeaf({ value, onCommit, props }: LeafProps) {
   );
 }
 
+/** A setting that is on or off, bound to a `Value::Bool`: its words, and
+ *  the kit's switch at the row's end. A seam shows it off and disabled
+ *  (never an invented on); targets that differ say "Mixed", and a press
+ *  turns all of them on where the field can write. */
 export function ToggleSwitchLeaf({ value, onCommit, props }: LeafProps) {
   const label = labelFromProps(props) ?? "";
-  const labelId = useId();
   const seam = isSeam(props);
   const on = unwrapBoolValue(value);
-  const pill = (
-    <TogglePill
-      checked={seam ? false : (on ?? false)}
-      mixed={!seam && on === null}
-      disabled={seam || onCommit == null}
-      onToggle={(next) => {
-        onCommit?.({ type: "bool", value: next } as Value);
-      }}
-    />
-  );
-  if (props.labelPosition === "left") {
-    return (
-      <div
-        className="grid grid-cols-[84px_1fr] items-center gap-2"
-        data-check-row={label}
-        data-seam={seam ? "true" : undefined}
-      >
-        <span
-          id={labelId}
-          className="text-xs"
-          style={{ color: "var(--pg-muted-fg)" }}
-        >
-          {label}
-          {props.labelAdornment as React.ReactNode}
-        </span>
-        <LabelledBy id={labelId}>{pill}</LabelledBy>
-      </div>
-    );
-  }
   return (
-    <label
-      className="flex items-center justify-between py-[6px]"
-      data-check-row={label}
-      data-seam={seam ? "true" : undefined}
-    >
-      <span id={labelId} className="text-xs" style={{ color: "var(--pg-fg)" }}>
-        {label}
-        {props.labelAdornment as React.ReactNode}
-      </span>
-      <LabelledBy id={labelId}>{pill}</LabelledBy>
-    </label>
+    <div data-check-row={label} data-seam={seam ? "true" : undefined}>
+      <SwitchRow
+        label={label}
+        adornment={props.labelAdornment as React.ReactNode}
+        checked={seam ? false : (on ?? false)}
+        mixed={!seam && on === null}
+        disabled={seam || onCommit == null}
+        onChange={(next) => {
+          onCommit?.({ type: "bool", value: next } as Value);
+        }}
+      />
+    </div>
   );
 }
 
@@ -1278,7 +1154,7 @@ export function ReadoutLeaf({ value, props }: LeafProps) {
   return (
     <LeafRow {...rowProps(props)}>
       <span
-        className="text-xs"
+        className="text-ui"
         data-readout
         data-mixed={readout.state === "mixed" ? "" : undefined}
       >
@@ -1291,6 +1167,8 @@ export function ReadoutLeaf({ value, props }: LeafProps) {
 /** Option row for `ToggleGroupLeaf` — `label` is text OR a glyph
  *  name (`ui-`/`tool-`/`panel-` prefixes render as icons). */
 interface ToggleGroupOption {
+  /** The value in words: the tooltip, and the name of a drawn option. */
+  title?: string;
   value: string;
   label: string;
 }
@@ -1323,53 +1201,29 @@ export function ToggleGroupLeaf({ value, onCommit, props }: LeafProps) {
   const tight = icons && props.fill !== true;
   return (
     <LeafRow {...rowProps(props)}>
-      <div
-        className="inline-flex overflow-hidden rounded-[6px] border border-input"
-        role="group"
+      <Segments
         data-toggle-group
+        data-tight={tight ? "" : undefined}
         data-seam={seam ? "true" : undefined}
         data-mixed={!seam && !resolved ? "" : undefined}
-        style={{
-          width: tight ? "fit-content" : "100%",
-          opacity: inert ? 0.55 : 1,
-        }}
       >
-        {options.map((opt, i) => {
-          // Seams stay NEUTRAL — no active segment on a seam.
-          const active = !seam && resolved && text === opt.value;
-          return (
-            <Segment
-              key={opt.value}
-              pressed={active}
-              disabled={inert}
-              data-option-value={opt.value}
-              title={opt.value}
-              className="flex h-[28px] cursor-pointer items-center justify-center border-0 text-[11px] disabled:cursor-default"
-              style={{
-                flex: tight ? "none" : 1,
-                width: tight ? 32 : "auto",
-                padding: icons ? 0 : "0 8px",
-                fontFamily: "var(--font-sans)",
-                borderRight:
-                  i < options.length - 1
-                    ? "1px solid var(--pg-border)"
-                    : "none",
-                background: active
-                  ? "var(--pg-selected-ref)"
-                  : "var(--pg-field)",
-                color: active
-                  ? "var(--pg-selected-ref-fg)"
-                  : "var(--pg-text-primary)",
-              }}
-              onClick={() => {
-                onCommit?.({ type: "text", value: opt.value } as Value);
-              }}
-            >
-              {icons ? <Icon name={opt.label} size={15} /> : opt.label}
-            </Segment>
-          );
-        })}
-      </div>
+        {options.map((opt) => (
+          <Segment
+            key={opt.value}
+            // Seams stay neutral: no active segment on a seam.
+            pressed={!seam && resolved && text === opt.value}
+            disabled={inert}
+            data-option-value={opt.value}
+            title={opt.title}
+            aria-label={icons ? (opt.title ?? opt.value) : undefined}
+            onClick={() => {
+              onCommit?.({ type: "text", value: opt.value } as Value);
+            }}
+          >
+            {icons ? <Icon name={opt.label} size={16} /> : opt.label}
+          </Segment>
+        ))}
+      </Segments>
     </LeafRow>
   );
 }
@@ -1387,7 +1241,7 @@ function unwrapTextValueForToggle(v: Value | null): {
 export function LabelLeaf({ props }: LeafProps) {
   const text = typeof props.text === "string" ? props.text : "";
   return (
-    <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+    <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
       {text}
     </span>
   );

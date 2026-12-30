@@ -659,7 +659,7 @@ pub fn place_word(
             with_story: false,
         },
     ];
-    let reply = session.send(MainToWorkerKind::Mutate(Mutation::Batch { ops }))?;
+    let reply = session.send(MainToWorkerKind::Mutate(Mutation::Batch { ops, label: None }))?;
     applied(reply, "place the Word document")?;
     Ok(PlacedItems {
         items: word.items,

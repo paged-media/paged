@@ -57,7 +57,7 @@ import type { LinkSummary } from "@paged-media/client";
 import { LoadFailed } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { fileNameOf } from "../../ui/object-tree-model";
+import { linkedFileOf } from "../../ui/object-tree-model";
 import { FindingGroup, GroupKicker } from "./finding-group";
 import { useJobCheck, useRevealFinding } from "./job-check";
 import { useObjectNames } from "./object-names";
@@ -66,6 +66,7 @@ import { PrintCheck } from "./print-check";
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
   embeddedPicture: "Embedded picture",
+  placedTimes: "{count} placed",
   outputCheck: "Output check",
   validateHint:
     "Exports the job's PDF through the real pipeline and reports its " +
@@ -222,9 +223,8 @@ export function PreflightPanel() {
               {b.text}
             </span>
           ))}
-          <div style={{ display: "flex", gap: 6 }}>
+          <div className="flex flex-wrap gap-2">
             <CockpitBtn
-              sm
               primary
               disabled={!loaded || running || !spec}
               testId="run-validation"
@@ -239,7 +239,6 @@ export function PreflightPanel() {
                     : strings.t(CHECK.check)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               disabled={next === null}
               testId="next-issue"
               onClick={() => next !== null && openFinding(next)}
@@ -263,7 +262,6 @@ export function PreflightPanel() {
           {view.partial && (
             <div>
               <CockpitBtn
-                sm
                 disabled={!loaded || running || !spec}
                 testId="check-whole-job"
                 onClick={() => void check.run()}
@@ -274,7 +272,7 @@ export function PreflightPanel() {
           )}
 
           {result && !current && findings.length > 0 && (
-            <span className="pg-label" data-preflight-previous="">
+            <span className="pg-panel-heading" data-preflight-previous="">
               {strings.t(CHECK.previousFindings)}
             </span>
           )}
@@ -376,30 +374,20 @@ export function PreflightPanel() {
           />
         ) : links && links.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {links.map((l, i) => (
+            {linkRows(links).map((r) => (
               <div
-                key={`${l.hostSelfId}-${i}`}
-                data-preflight-link
-                className="pg-ui-xs"
-                style={{
-                  display: "flex",
-                  gap: 6,
-                  alignItems: "baseline",
-                  minWidth: 0,
-                }}
+                key={r.key}
+                data-preflight-link={r.count}
+                className="pg-ui-xs flex min-w-0 items-baseline gap-2"
               >
-                <span className="pg-mono-meta" style={{ flexShrink: 0 }}>
-                  {l.hostKind}
+                <span className="min-w-0 flex-1 truncate">
+                  {r.name ?? strings.t(M.embeddedPicture)}
                 </span>
-                <span
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)}
-                </span>
+                {r.count > 1 && (
+                  <span className="shrink-0">
+                    {strings.t(M.placedTimes, { count: r.count })}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -421,6 +409,25 @@ export function PreflightPanel() {
       </CockpitSection>
     </div>
   );
+}
+
+/** The links by their file: a file placed twice, or the pictures without a
+ *  file, make one row with a count. */
+function linkRows(
+  links: readonly LinkSummary[],
+): Array<{ key: string; name: string | null; count: number }> {
+  const rows = new Map<
+    string,
+    { key: string; name: string | null; count: number }
+  >();
+  for (const l of links) {
+    const name = linkedFileOf(l.uri);
+    const key = name === null ? "" : l.uri;
+    const row = rows.get(key);
+    if (row) row.count++;
+    else rows.set(key, { key, name, count: 1 });
+  }
+  return [...rows.values()];
 }
 
 /** The effective-PPI check, from the links collection, which carries each
@@ -466,7 +473,7 @@ function ImagesCheck({
           className="pg-ui-xs"
           data-preflight-low-res
         >
-          {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)} ·{" "}
+          {linkedFileOf(l.uri) ?? strings.t(M.embeddedPicture)} ·{" "}
           {Math.round(l.effectivePpi ?? 0)} ppi
         </span>
       ))}

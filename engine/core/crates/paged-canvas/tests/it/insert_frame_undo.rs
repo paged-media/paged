@@ -124,6 +124,7 @@ fn undoing_a_batch_that_inserted_a_frame_takes_its_story_too() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("batch");
     let hash_after = model.current_state_hash();

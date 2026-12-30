@@ -288,7 +288,7 @@ pub(super) fn fill_bytes_slot(m: &mut paged_canvas::channel::Mutation, slot: &mu
                 *b = v.into();
             }
         }
-        M::Batch { ops } => {
+        M::Batch { ops, .. } => {
             for op in ops {
                 fill_bytes_slot(op, slot);
                 if slot.is_none() {

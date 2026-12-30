@@ -348,7 +348,7 @@ export function ReplaceAllReview({
           type="button"
           data-replace-review-action="back"
           onClick={onBack}
-          style={button}
+          className="pg-outline-button"
         >
           {strings.t(R.back)}
         </button>
@@ -357,12 +357,7 @@ export function ReplaceAllReview({
           data-replace-review-action="apply"
           disabled={blocked}
           onClick={apply}
-          style={{
-            ...button,
-            background: color.primary,
-            color: color.primaryFg,
-            opacity: blocked ? 0.5 : 1,
-          }}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(R.replace, { count: taking })}
         </button>
@@ -373,23 +368,26 @@ export function ReplaceAllReview({
 
 const heading: CSSProperties = {
   margin: "0 0 10px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
-const line: CSSProperties = { margin: "0 0 8px", fontSize: 12 };
+const line: CSSProperties = { margin: "0 0 8px", fontSize: "var(--dock-text)" };
 const note: CSSProperties = {
   margin: "0 0 6px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
 };
 const preview: CSSProperties = { margin: "0 0 8px" };
-const term: CSSProperties = { fontSize: 11, color: color.mutedFg };
+const term: CSSProperties = {
+  fontSize: "var(--dock-text-2)",
+  color: color.mutedFg,
+};
 const sample: CSSProperties = {
   margin: "2px 0 6px",
   padding: "4px 6px",
   borderRadius: radius.sm,
   border: `1px solid ${color.border}`,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const was: CSSProperties = {
   background: "transparent",
@@ -405,7 +403,7 @@ const table: CSSProperties = {
   width: "100%",
   borderCollapse: "collapse",
   margin: "0 0 8px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const cell: CSSProperties = {
   padding: "3px 4px",
@@ -417,13 +415,4 @@ const buttons: CSSProperties = {
   justifyContent: "flex-end",
   gap: 6,
   marginTop: 8,
-};
-const button: CSSProperties = {
-  padding: "5px 10px",
-  borderRadius: 6,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  color: color.fg,
-  background: "transparent",
 };

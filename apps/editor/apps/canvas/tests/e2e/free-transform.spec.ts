@@ -244,6 +244,12 @@ test.describe("Free Transform tool", () => {
       })
       .toBeGreaterThan(0.1);
     await undo(page);
+    await expect
+      .poll(async () => {
+        const t = (await geometry(page, ref)).itemTransform;
+        return t ? Math.abs(t[2]) : 0;
+      })
+      .toBeLessThan(1e-3);
 
     // SHEAR y — Cmd on the right side (the anchor's `shearAxis: "y"`).
     await drag(page, [300, 150], [300, 190], ["ControlOrMeta"]);

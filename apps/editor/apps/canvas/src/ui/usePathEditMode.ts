@@ -54,10 +54,12 @@
 //   Arrow keys          → nudge the selected anchors (Shift ×10)
 //   Backspace / Delete  → remove the selected anchors
 //
-// Those keys are the anchors' for as long as the mode is on, selected
-// anchor or not — `paged.object.delete` / `.nudge*` yield them through
-// their `when` (`objectVerbApplies`), and this listener prevents the
-// default so the keybinding registry's widget-key guard agrees.
+// Those keys are the anchors' once one is chosen, and the object's until
+// then (editor ADR 1260): `paged.object.delete` / `.nudge*` yield them
+// through their `when` (`objectKeysApply`), and this listener prevents the
+// default so the keybinding registry's widget-key guard agrees. A key held
+// down stays with what it began on: Backspace that removed the last chosen
+// anchor does not go on to remove the object.
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -147,6 +149,8 @@ export function usePathEditMode() {
   // anchors take, so the panel shows the LAST edit's outcome and never
   // a stale one (the `paged.object.*` discipline).
   const reportedRef = useRef(false);
+  /** The key the anchors took last, until another press of it. */
+  const anchorsKeyRef = useRef<string | null>(null);
 
   // The session — one per target, for as long as it is the target. The
   // target is read as it is when the session opens and when its path
@@ -249,12 +253,16 @@ export function usePathEditMode() {
       if (isEscapeKey(e)) return;
       // Chords are somebody else's (Cmd+Backspace, Ctrl+Arrow).
       if (e.metaKey || e.ctrlKey || !isPathEditKey(e.key)) return;
-      e.preventDefault();
-      if (reportedRef.current) {
-        reportedRef.current = false;
-        problemsSink.clear(PATH_EDIT_DIAGNOSTIC_SOURCE);
+      const reported = reportedRef.current;
+      reportedRef.current = false;
+      if (!pathEditSession?.key(e)) {
+        reportedRef.current = reported;
+        return;
       }
-      pathEditSession?.key(e);
+      e.preventDefault();
+      anchorsKeyRef.current = e.key;
+      if (reported && !reportedRef.current)
+        problemsSink.clear(PATH_EDIT_DIAGNOSTIC_SOURCE);
     };
     return keys.listen("keydown", onKey);
   }, [
@@ -270,6 +278,21 @@ export function usePathEditMode() {
     problemsSink,
     setPathEditMode,
   ]);
+
+  // A key still down after it took the last chosen anchor is spent, before
+  // the object's keybinding hears its repeat.
+  useEffect(() => {
+    if (!pathEditSession) return;
+    const onRepeat = (e: KeyboardEvent) => {
+      if (!e.repeat) anchorsKeyRef.current = null;
+      else if (
+        e.key === anchorsKeyRef.current &&
+        pathEditSession.getView()?.selected.length === 0
+      )
+        e.preventDefault();
+    };
+    return keys.listen("keydown", onRepeat, { capture: true });
+  }, [keys, pathEditSession]);
 
   // Escape in path-edit mode (the Escape arbiter's transient tier, editor
   // ADR 1207, §12.1 case 4): mid-gesture the drag is undone and the mode

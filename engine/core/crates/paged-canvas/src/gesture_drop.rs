@@ -49,14 +49,17 @@ pub(crate) struct DropTarget {
     pub(crate) offset: (f32, f32),
 }
 
+/// A duplicate's copies, each with the root it is a copy of.
+pub(crate) type Copies = Vec<(NodeId, NodeId)>;
+
 impl CanvasModel {
     /// The commit's op, applied to the scene the gesture started from.
-    /// Answers whether it was a duplicate.
+    /// Answers a duplicate's copies, each with the root it is a copy of.
     pub(crate) fn commit_restored(
         &mut self,
         session: &GestureSession,
         delta: (f32, f32),
-    ) -> Result<(FrameMutationOutcome, bool), GestureError> {
+    ) -> Result<(FrameMutationOutcome, Option<Copies>), GestureError> {
         // Step 2: build the canonical op (Batch when N>1).
         // Phase H — Alt+Translate commits as ONE paste of a copy of the
         // dragged items (`InsertSnippet`, ADR 193); the originals stay put.
@@ -66,6 +69,7 @@ impl CanvasModel {
         let duplicate = session.modifiers.alt
             && matches!(session.gesture, GestureType::Translate)
             && !matches!(session.duplicate_check, Some(Some(_)));
+        let mut copies = None;
         let ops: Vec<Operation> = if duplicate {
             // Track K, engine ADR 1011 amendment 3 — the copy lands on the
             // spread the pointer let go over (`gesture_drop`).
@@ -77,8 +81,11 @@ impl CanvasModel {
             if destination.is_some() {
                 web_sys::console::log_1(&"[K-debug] dest spread origin = (resolved)".into());
             }
-            self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())
-                .map_err(GestureError::DuplicateRefused)?
+            let duplicate = self
+                .alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())
+                .map_err(GestureError::DuplicateRefused)?;
+            copies = Some(duplicate.copies);
+            duplicate.ops
         } else if let Some(ops) = self.moved_onto_drop(session, delta) {
             // Engine ADR 1011, amendment 3 — a move let go over another
             // spread hands its items to that spread.
@@ -96,7 +103,7 @@ impl CanvasModel {
         let outcome = self
             .apply_operation(op)
             .map_err(|e| GestureError::Mutate(format!("{e:?}")))?;
-        Ok((outcome, duplicate))
+        Ok((outcome, copies))
     }
 
     /// The spread under the pointer once the drag has moved `delta`, when

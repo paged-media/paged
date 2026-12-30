@@ -369,7 +369,9 @@ fn nan_and_both_infinities_are_refused_by_the_model() {
                         frame_id: "r1".into(),
                         transform: [1.0, 0.0, 0.0, 1.0, bad, 0.0],
                     }],
+                    label: None,
                 }],
+                label: None,
             },
         ];
         for m in cases {

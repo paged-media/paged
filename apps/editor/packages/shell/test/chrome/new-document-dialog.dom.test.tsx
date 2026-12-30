@@ -116,7 +116,8 @@ const open = async () => {
   await act(async () => {
     await commands!.invoke(PAGED_FILE_NEW_DIALOG);
   });
-  await waitFor(() => dialog());
+  // The form is a part of its own: the first test loads it.
+  await waitFor(() => dialog(), { timeout: 15_000 });
 };
 
 beforeEach(() => localStorage.clear());

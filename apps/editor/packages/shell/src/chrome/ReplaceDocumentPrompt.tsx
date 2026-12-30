@@ -256,7 +256,7 @@ const factsStyle: React.CSSProperties = {
   gridTemplateColumns: "max-content 1fr",
   gap: "4px 12px",
   margin: 0,
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
 const termStyle: React.CSSProperties = {
@@ -271,7 +271,7 @@ const defStyle: React.CSSProperties = {
 
 const loseStyle: React.CSSProperties = {
   marginLeft: 6,
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
   fontWeight: 400,
 };

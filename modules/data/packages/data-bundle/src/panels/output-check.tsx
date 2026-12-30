@@ -26,7 +26,7 @@
 
 import { useState, type CSSProperties, type ReactElement } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import { space, status as statusColor } from "@paged-media/panel-kit";
+import { status as statusColor } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
 import { OUTPUT as M, RECORDS as R } from "../messages";
@@ -196,9 +196,9 @@ export function OutputCheck({
     verdict.errors.length === 0 &&
     (verdict.approval === null || verdict.approval === "approved");
   return (
-    <section style={wrap} data-data-output aria-label={t(M.title)}>
+    <section className="pg-fields" data-data-output aria-label={t(M.title)}>
       <strong title={t(M.titleHint)}>{t(M.title)}</strong>
-      <div style={row}>
+      <div className="pg-row">
         <span
           data-data-output-records
           data-data-records-in-use={used?.revision}
@@ -217,7 +217,7 @@ export function OutputCheck({
           {t(M.change)}
         </button>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-data-output-check
@@ -238,7 +238,7 @@ export function OutputCheck({
       {verdict?.kind === "checked" && (
         <>
           <p
-            style={note}
+            className="pg-panel-note"
             data-data-output-approval={verdict.approval ?? "none"}
           >
             {verdict.approval === null
@@ -287,12 +287,12 @@ export function OutputCheck({
                 : t(M.awaitingApproval)}
           </p>
           {signed !== null && (
-            <p style={note} data-data-output-signed role="status">
+            <p className="pg-panel-note" data-data-output-signed role="status">
               {signed}
             </p>
           )}
           {canSign && (
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 data-data-output-sign
@@ -303,7 +303,7 @@ export function OutputCheck({
             </div>
           )}
           {canOpen && !canSign && verdict.approval !== "approved" && (
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 data-data-output-contract
@@ -319,24 +319,13 @@ export function OutputCheck({
   );
 }
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[1],
-};
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
 const list: CSSProperties = {
   margin: 0,
   paddingLeft: 16,
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
 };
 const note: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-muted-fg)",
 };

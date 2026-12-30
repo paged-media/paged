@@ -342,7 +342,7 @@ function RowAction({
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-auto cursor-pointer rounded-sm border px-1.5 text-[11px] leading-5 ${inGreyed ? "" : "opacity-80 hover:opacity-100"}`}
+      className={`pointer-events-auto cursor-pointer rounded-sm border px-1.5 text-note leading-5 ${inGreyed ? "" : "opacity-80 hover:opacity-100"}`}
       style={{ borderColor: "var(--pg-border)" }}
       // A press here must not move cmdk's highlight or choose the row.
       onPointerDown={(e) => e.preventDefault()}
@@ -801,7 +801,7 @@ export function CommandPalette() {
           <span>{cmd.title}</span>
           {route && (
             <span
-              className="truncate text-xs opacity-60"
+              className="truncate text-ui opacity-60"
               data-palette-route={route.shown}
             >
               {route.shown}
@@ -853,7 +853,7 @@ export function CommandPalette() {
           <span>{result.title}</span>
           {result.detail && (
             <span
-              className={`truncate text-xs ${reason === null ? "opacity-60" : ""}`}
+              className={`truncate text-ui ${reason === null ? "opacity-60" : ""}`}
               data-palette-detail
             >
               {result.detail}
@@ -861,12 +861,12 @@ export function CommandPalette() {
           )}
         </span>
         {reason !== null ? (
-          <span className="ml-auto pl-4 text-xs" data-palette-why>
+          <span className="ml-auto pl-4 text-ui" data-palette-why>
             {reason}
           </span>
         ) : (
           <span className="ml-auto flex items-center gap-1 pl-4">
-            <span className="text-xs opacity-70" data-palette-action>
+            <span className="text-ui opacity-70" data-palette-action>
               {result.primary.label}
             </span>
             {actions.map((a) => (
@@ -1152,14 +1152,14 @@ export function CommandPalette() {
                         <span>{cmd.title}</span>
                         {route && (
                           <span
-                            className="truncate text-xs"
+                            className="truncate text-ui"
                             data-palette-route={route.shown}
                           >
                             {route.shown}
                           </span>
                         )}
                       </span>
-                      <span className="ml-auto pl-4 text-xs" data-palette-why>
+                      <span className="ml-auto pl-4 text-ui" data-palette-why>
                         {reason}
                       </span>
                       {reveal && (
@@ -1191,7 +1191,7 @@ export function CommandPalette() {
           background: "var(--chrome-panel-bg)",
           color: "var(--pg-muted-fg)",
           fontFamily: "var(--font-sans)",
-          fontSize: 11,
+          fontSize: "var(--dock-text-2)",
         }}
       >
         <span>
@@ -1251,7 +1251,7 @@ export function CommandPalette() {
             ) : (
               <>
                 <kbd style={kbdStyle}>{prettyKey("cmd+↵")}</kbd>
-                <PoweredByClaude size={9} />
+                <PoweredByClaude />
               </>
             )}
           </button>
@@ -1287,7 +1287,10 @@ function PaletteChord({ chord }: { chord: string | null }) {
   return (
     // The secondary text role, not a faded one: a half-transparent chord
     // fell under 4.5:1 on the light theme's selected row.
-    <span className="ml-auto text-xs text-muted-foreground" data-palette-chord>
+    <span
+      className="ml-auto text-note text-muted-foreground"
+      data-palette-chord
+    >
       {chord}
     </span>
   );
@@ -1295,7 +1298,7 @@ function PaletteChord({ chord }: { chord: string | null }) {
 
 const kbdStyle: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
-  fontSize: 10,
+  fontSize: "var(--dock-text-3)",
   border: "1px solid var(--pg-border)",
   borderRadius: "var(--radius-sm)",
   padding: "1px 5px",

@@ -152,7 +152,7 @@ const HOST_KEYS = [
   // The Focus workspace (editor ADR 1208).
   "cmd+.→paged.view.focusWorkspace",
   "ctrl+.→paged.view.focusWorkspace",
-  // Edit ▸ Settings…, the settings directory (Direct Layout ST).
+  // Edit ▸ Settings ▸ All settings…, the settings directory (Direct Layout ST).
   "cmd+,→paged.settings.open",
   "ctrl+,→paged.settings.open",
   // Go back / Go forward through the navigation history (editor ADR 1211).

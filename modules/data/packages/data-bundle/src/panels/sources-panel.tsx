@@ -44,22 +44,13 @@ import { MIN_INTERVAL_SECS, policyLabel, type RefreshPolicy } from "../refresh";
 import type { DataSourceSession, RemoteFormat, SessionState } from "../session";
 import { DiagnosticsList } from "./diagnostics";
 import { useSessionSnapshot } from "./use-session";
-import { color, FieldSelect, font, space } from "@paged-media/panel-kit";
+import { color, FieldSelect, font } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { SOURCES as M } from "../messages";
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-
 const note: CSSProperties = {
   color: color.mutedFg,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
 };
 
@@ -219,7 +210,7 @@ export function makeSourcesPanel(
             />
           ) : null}
           {snapshot.polling.includes(name) ? (
-            <span style={note}>
+            <span className="pg-panel-note">
               {" "}
               {t(M.polling, { policy: policyLabel(p) })}
             </span>
@@ -229,14 +220,14 @@ export function makeSourcesPanel(
     }
 
     return (
-      <div style={wrap}>
+      <div className="pg-fields">
         {host.supports("shell.pickFile@1") ? (
           <button
             type="button"
             data-data-import-csv
             data-data-import-file
             onClick={() => void onPick()}
-            style={{ alignSelf: "flex-start", padding: "4px 10px" }}
+            style={{ alignSelf: "flex-start" }}
           >
             {t(M.importFile)}
           </button>
@@ -250,10 +241,10 @@ export function makeSourcesPanel(
             />
           </label>
         )}
-        <span style={note}>{t(M.formats)}</span>
+        <span className="pg-panel-note">{t(M.formats)}</span>
         <div>
           {snapshot.sources.length === 0 ? (
-            <span style={note}>{t(M.noSources)}</span>
+            <span className="pg-panel-note">{t(M.noSources)}</span>
           ) : (
             <ul>
               {snapshot.sources.map((s) => {
@@ -262,7 +253,7 @@ export function makeSourcesPanel(
                   <li key={s} data-data-source={s}>
                     <span style={mono}>{s}</span>
                     {f ? (
-                      <span style={note}>
+                      <span className="pg-panel-note">
                         {" "}
                         · {f.format} · {f.fileName}
                       </span>
@@ -280,7 +271,7 @@ export function makeSourcesPanel(
                         ))}
                       </FieldSelect>
                     ) : f?.sheet ? (
-                      <span style={note}>
+                      <span className="pg-panel-note">
                         {" "}
                         · {t(M.sheet, { sheet: f.sheet })}
                       </span>
@@ -292,13 +283,13 @@ export function makeSourcesPanel(
             </ul>
           )}
         </div>
-        <div>
+        <div className="pg-fields">
           {/* Remote sources are consent-gated per the D-03 contract:
               per-origin consent state, request-consent + edit-time load —
               inert until granted, never fetched on document open. */}
-          <strong>{t(M.remoteSources)}</strong>
-          <p style={note}>{t(M.remoteNote)}</p>
-          <div>
+          <div className="pg-panel-heading">{t(M.remoteSources)}</div>
+          <p className="pg-panel-note">{t(M.remoteNote)}</p>
+          <div className="pg-row flex-wrap">
             <input
               type="url"
               placeholder="https://example.com/data.csv"
@@ -339,7 +330,7 @@ export function makeSourcesPanel(
             </p>
           )}
           {snapshot.remote.length === 0 ? (
-            <span style={note}>{t(M.noRemote)}</span>
+            <span className="pg-panel-note">{t(M.noRemote)}</span>
           ) : (
             <ul>
               {snapshot.remote.map((r) => (
@@ -379,7 +370,7 @@ export function makeSourcesPanel(
                     </button>
                   )}
                   <PolicyPicker name={r.name} />
-                  <div style={note}>{r.message}</div>
+                  <div className="pg-panel-note">{r.message}</div>
                   {r.consent === "required" && consentRefused.has(r.name) && (
                     <div
                       style={{ ...note, color: "var(--status-error)" }}
@@ -394,11 +385,11 @@ export function makeSourcesPanel(
           )}
         </div>
         {policyNote ? (
-          <p style={note} role="alert" data-data-policy-note>
+          <p className="pg-panel-note" role="alert" data-data-policy-note>
             {policyNote}
           </p>
         ) : null}
-        <p style={note}>{t(M.localFileNote)}</p>
+        <p className="pg-panel-note">{t(M.localFileNote)}</p>
         <div
           data-status={snapshot.status}
           // The message, not the engine's state name: "status: idle — …"
@@ -426,9 +417,12 @@ export function makeSourcesPanel(
             imported data are saved with the document (the `session`
             container part, persist.ts) on a host with container parts. */}
         {snapshot.status === "engine-missing" && (
-          <p style={note}>{t(M.engineMissing)}</p>
+          <p className="pg-panel-note">{t(M.engineMissing)}</p>
         )}
-        <p style={note} data-data-persistence={snapshot.persistence.status}>
+        <p
+          className="pg-panel-note"
+          data-data-persistence={snapshot.persistence.status}
+        >
           {t(PERSISTENCE_NOTE[snapshot.persistence.status])}
         </p>
       </div>
