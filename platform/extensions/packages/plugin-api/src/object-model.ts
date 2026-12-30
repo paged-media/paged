@@ -343,7 +343,7 @@ export type ObjectOp =
   | { op: "invoke"; command: string; args: unknown };
 
 /**
- * An edit of a LIST value (ADR 323 property rows; DESIGN.md §12.8): what a
+ * An edit of a LIST value on a property row: what a
  * host's list field does when the user adds, removes, reorders or edits
  * one item. It is not a new batch op: `planValueEdit` / `editValue`
  * (plugin-sdk) read the current value and LOWER the edit to plain `set`
@@ -660,7 +660,7 @@ export interface ObjectWriteResult {
   created?: readonly Address[];
   /** One entry per typed CORE command (`invoke` of `core.<op>`) the batch
    *  ran, in op order: its op index and the addresses of what it created
-   *  (this SDK's addition, DESIGN.md §21.12). */
+   *  (this SDK's addition). */
   commands?: readonly ObjectCommandResult[];
 }
 

@@ -14,6 +14,10 @@ publishing editor. One package carries the three things an extension needs:
 Schema.
 
 The documentation is at [docs.paged.media/plugin-sdk](https://docs.paged.media/plugin-sdk/).
+A comment in the types that names `DESIGN.md`, a file under `docs/` or an ADR
+number means the one in
+[platform/extensions](https://github.com/paged-media/paged/tree/main/platform/extensions)
+of the repository; those files are not in the package.
 
 ## Install
 

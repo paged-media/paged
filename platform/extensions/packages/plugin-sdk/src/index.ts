@@ -41,6 +41,7 @@ export {
   type HeadlessHost,
   type HeadlessHostHandle,
   type RecordedContribution,
+  type RecordedMenuEntry,
   type ContributionCategory,
   type CategoryDrift,
   type ManifestAllowance,

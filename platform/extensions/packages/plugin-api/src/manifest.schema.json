@@ -22,7 +22,8 @@
     },
     "apiVersion": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(\\*|\\^?\\d+\\.\\d+(\\.\\d+)?)$",
+      "description": "The plugin API the bundle was written against: a caret range (\"^0.2\", any 0.2.x; \"^0.2.5\", 0.2.5 or a later 0.2.x), an exact version, or \"*\". No other range form is read: the host refuses it at load."
     },
     "publisher": {
       "type": "string"
@@ -69,7 +70,7 @@
         },
         "assets": {
           "type": "array",
-          "description": "Asset-store reads the bundle uses. \"fonts\" gates host.assets.getFontFace (W-06); \"images\" gates host.assets.getPlacedImage (C-5 / I-04, core v42). See DESIGN.md §13.",
+          "description": "Asset-store reads the bundle uses. \"fonts\" gates host.assets.getFontFace (W-06); \"images\" gates host.assets.getPlacedImage (a placed picture's original bytes).",
           "items": {
             "enum": ["fonts", "images"]
           }
@@ -225,7 +226,7 @@
         },
         "wasm": {
           "type": "array",
-          "description": "Declared WebAssembly artifacts the bundle ships and loads at runtime (capability-gated, declared-only, budgeted). See docs/wasm-packaging.md.",
+          "description": "Declared WebAssembly artifacts the bundle ships and loads at runtime (capability-gated, declared-only, budgeted). See https://github.com/paged-media/paged/blob/main/platform/extensions/docs/reference/wasm-packaging.md.",
           "items": {
             "type": "object",
             "required": ["name", "path", "purpose"],

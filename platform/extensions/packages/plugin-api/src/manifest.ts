@@ -104,14 +104,11 @@ export interface PluginCapabilities {
    *  reserved, not yet wired). */
   editContext?: string[];
   /**
-   * Asset-store reads the bundle uses (paged.web W-06). A closed array
-   * vocabulary: v1 has exactly `"fonts"` (gates `host.assets.getFontFace`
-   * — serving DOCUMENT font face bytes for `@font-face`). `"images"` is
-   * RESERVED for v2 and REJECTED by validation today (the door has no
-   * image read yet; accepting the declaration would claim a capability
-   * the host cannot honor). Declaring `"fonts"` is the prerequisite for
-   * the door (the host gate throws on an undeclared use). See
-   * DESIGN.md §13. */
+   * Asset-store reads the bundle uses, a closed vocabulary: `"fonts"`
+   * gates `host.assets.getFontFace` (a DOCUMENT font face's bytes, for
+   * `@font-face`), `"images"` gates `host.assets.getPlacedImage` (a placed
+   * picture's original bytes). Each is the prerequisite for its door: the
+   * host gate throws on an undeclared use. */
   assets?: AssetKind[];
   /**
    * Persistent BINARY storage the bundle uses (K-4 / S-08). The KV
@@ -174,7 +171,7 @@ export interface PluginCapabilities {
    * and an SVG representation, not a cell grid — a `tabular` write is
    * dropped); `"none"` (the
    * default) / absent DENIES the door (read → `null`, write refused). See
-   * `clipboard.ts` for the surface + DESIGN.md for the trust line.
+   * `ClipboardSurface` for the doors.
    */
   clipboard?: "none" | "vector" | "full";
   /**
@@ -182,8 +179,8 @@ export interface PluginCapabilities {
    * runtime (paged.web W-07 — e.g. a future HTML/CSS layout engine
    * compiled to wasm). Capability-gated: a bundle CANNOT instantiate a
    * module the host has not granted via the loader, and only the paths
-   * listed here are loadable (declared-only). See DESIGN.md §10 and
-   * `docs/wasm-packaging.md` for the budget rules and trust line.
+   * listed here are loadable (declared-only). The budgets and the rules:
+   * https://github.com/paged-media/paged/blob/main/platform/extensions/docs/reference/wasm-packaging.md
    *
    * The wasm gets NO ambient authority: it has no direct engine/DOM/
    * network handle and talks only through the bundle's already-gated
@@ -222,8 +219,7 @@ export interface PluginCapabilities {
    * `forget` and DELIBERATELY NO `get` — secret bytes never enter the
    * plugin realm. The plugin passes the ref to the host attach/fetch door
    * and the HOST injects the connection string / Authorization header on
-   * its side of the wire (pairs with the D-03 consent door). See the RFC
-   * and DESIGN.md §16.
+   * its side of the wire (pairs with the D-03 consent door).
    */
   secrets?: SecretsCapability;
   /**
@@ -367,8 +363,7 @@ export type WasmPurpose = "layout" | "codec" | "compute" | "engine";
 
 /** One declared wasm artifact. `path` is bundle-relative (no leading
  *  slash, no `..`); `maxBytes`, when present, tightens — never widens —
- *  the host's per-artifact ceiling (see the budget table in
- *  `docs/wasm-packaging.md`). */
+ *  the host's per-artifact ceiling (`WASM_BUDGETS` in plugin-sdk). */
 export interface WasmArtifact {
   /** Logical name the bundle passes to the host loader
    *  (`loadBundleWasm(bundle, name)`). Unique within the manifest. */
@@ -410,7 +405,7 @@ export interface PluginContributions {
   editContexts?: Array<{
     type: string;
     /** K-13 — the ONE entry gesture for canvas content. See
-     *  `EditContextContribution.entry` and DESIGN.md §19. */
+     *  `EditContextContribution.entry`. */
     entry: "doubleClick";
     priority?: number;
   }>;

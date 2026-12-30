@@ -42,7 +42,8 @@
 
 import type { PagedBundle, WasmArtifact } from "@paged-media/plugin-api";
 
-/** WASM packaging budgets (v1). Rationale in docs/wasm-packaging.md.
+/** WASM packaging budgets (v1). Rationale:
+ *  https://github.com/paged-media/paged/blob/main/platform/extensions/docs/reference/wasm-packaging.md
  *  KEEP IN SYNC with plugin-cli's WASM_MAX_* and the schema's `maxBytes`
  *  maximum — the CLI hand-mirrors the contract. */
 export const WASM_BUDGETS = {

@@ -35,8 +35,11 @@
 // plugin-api-compat.ts asserts its handles — so drift fails the
 // editor's typecheck, never a consumer's build. What's IN the
 // façade is decided by what paged.draw / paged.web needed — gaps
-// live in the consumers' BREAKAGE_LOG.md files. Design rationale:
-// DESIGN.md at the repo root.
+// live in the consumers' BREAKAGE_LOG.md files.
+//
+// This package ships without its repository. A comment that names
+// DESIGN.md, a file under docs/ or an ADR number means the one in
+// https://github.com/paged-media/paged/tree/main/platform/extensions
 
 import type { LossEntry, LossSeverity } from "./wire.js";
 

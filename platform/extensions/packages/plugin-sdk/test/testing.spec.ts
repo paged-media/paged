@@ -81,3 +81,72 @@ describe("an activation test over the SDK's doubles", () => {
     expect(fake.ids("commands")).toEqual([]);
   });
 });
+
+describe("the fake editor's menus", () => {
+  // The rule of the editor's own registry (shell registries/menu.ts): two
+  // rows at one place are one row a person cannot tell apart, so the second
+  // is refused. A bundle that did it passed here and failed to load there.
+  const twice = (second: { path: string; command: string }) =>
+    defineBundle({
+      manifest: {
+        id: "com.example.menus",
+        name: "Menus",
+        version: "0.1.0",
+        apiVersion: "^0.2",
+        contributes: {
+          commands: [
+            "com.example.menus.command.a",
+            "com.example.menus.command.b",
+          ],
+        },
+      },
+      activate(host) {
+        for (const x of ["a", "b"])
+          host.contribute.command({
+            id: `com.example.menus.command.${x}`,
+            title: x,
+            handler: () => {},
+          });
+        host.contribute.menu({
+          path: "Object/Report",
+          command: "com.example.menus.command.a",
+        });
+        host.contribute.menu(second);
+        return { dispose() {} };
+      },
+    });
+  const load = (second: { path: string; command: string }) => {
+    const fake = createFakeEditor();
+    const loaded = loadBundle(() => fake.editor, twice(second), {
+      console: silentConsole,
+    });
+    return { fake, loaded };
+  };
+
+  it("refuse a second entry at a path that is taken, whatever its command", () => {
+    for (const command of [
+      "com.example.menus.command.a",
+      "com.example.menus.command.b",
+    ]) {
+      const { loaded } = load({ path: "Object/Report", command });
+      expect(loaded.active).toBe(false);
+      expect(String(loaded.activationError)).toContain(
+        'path "Object/Report" already registered',
+      );
+    }
+  });
+
+  it("take one command at two paths, and a path again once it is free", () => {
+    const { fake, loaded } = load({
+      path: "File/Report",
+      command: "com.example.menus.command.a",
+    });
+    expect(loaded.active).toBe(true);
+    expect(fake.ids("menus")).toHaveLength(2);
+    loaded.dispose();
+    expect(fake.ids("menus")).toEqual([]);
+    const row = { path: "File/Report", command: "x" };
+    fake.editor.registries.menus!.register(row).dispose();
+    expect(() => fake.editor.registries.menus!.register(row)).not.toThrow();
+  });
+});

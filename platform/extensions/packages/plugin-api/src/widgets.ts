@@ -88,7 +88,7 @@ export interface CodeEditorProps {
 /**
  * The widget catalog the host injects. Members are React component
  * TYPES (the knowingly-non-clonable exit, same class as panel
- * components — DESIGN.md §6): they live in the host's UI package and
+ * components): they live in the host's UI package and
  * are handed to in-process bundles. Across the future isolate boundary
  * a widget is addressed by a serializable descriptor instead; that is
  * a second `WidgetSurface` implementation, not a contract change.

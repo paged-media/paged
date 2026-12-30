@@ -477,7 +477,7 @@ export interface ContributionSurface extends ControlBarDoors {
    */
   sceneLayer(): SceneLayerSurface;
   /**
-   * Contribute this bundle's OBJECT MODEL (ADR 323, DESIGN.md §21): its
+   * Contribute this bundle's OBJECT MODEL: its
    * object kinds — typed schema rows plus `list` / `get` / `set` / `batch`
    * handlers — and typed commands. Every kind becomes addressable as
    * `plugin:<manifest.id>/<kind>/<id>` through `host.objects` (and so from
@@ -1828,7 +1828,7 @@ export interface TextFormatResult {
 export interface OverlaySurface {
   setToolPreview(shape: ToolPreviewShape | null): void;
   /**
-   * K-9 — publish MANY preview shapes at once (DESIGN.md §4.5a). The
+   * K-9 — publish MANY preview shapes at once. The
    * single-slot `setToolPreview` is last-write-wins, so a tool could
    * show geometry OR a label, never both: paged.draw's **Measure** trades
    * the frozen line for the frozen readout at pointer-up, and its region
@@ -2167,8 +2167,8 @@ export interface ShellSurface {
   pickFile(options?: FilePickerOptions): Promise<readonly PickedFile[]>;
   /**
    * K-10 — the WRITE half of the picker door: hand the host bytes to
-   * deliver to the user's filesystem under `suggestedName` (DESIGN.md
-   * §4.5c). The mirror of `pickFile`: bytes cross, never a DOM `File`
+   * deliver to the user's filesystem under `suggestedName`.
+   * The mirror of `pickFile`: bytes cross, never a DOM `File`
    * or a `Blob`, so a bundle stays isolate-ready.
    *
    * Consumer: **paged.image**, which can compute an adjusted
@@ -3264,21 +3264,18 @@ export interface BundleHost extends ModelDoor, PublicationDoor, DocumentsDoor {
    *  the form `"area.member@major"` (see HOST_FEATURES in plugin-sdk). */
   supports(feature: string): boolean;
   /**
-   * The marked escape hatch (DESIGN.md §4.9): the raw editor handle,
-   * v0-only. Any use not reachable through a facade is a
-   * BREAKAGE_LOG entry — and this member does not survive the isolate
-   * boundary.
+   * The marked escape hatch: the raw editor handle, v0-only. This
+   * member does not survive the isolate boundary.
    *
    * NOT part of the stable contract an extension can build on: it is the
    * host application's own object, it bypasses the capability gate and the
    * one write door, its shape follows the editor and not `API_VERSION`,
    * and it is removed when bundles move into an isolate
-   * (docs/adr/315-isolation-contract.md, docs/adr/319-trust-line.md). The
-   * built-in modules use it where a door is still missing; an extension
+   * (https://github.com/paged-media/paged/blob/main/platform/extensions/docs/adr/319-trust-line.md).
+   * The built-in modules use it where a door is still missing; an extension
    * that needs it has found a gap in the contract to report.
    *
-   * @deprecated Born deprecated (DESIGN.md §7): use the doors of this
-   * surface.
+   * @deprecated Born deprecated: use the doors of this surface.
    */
   readonly editor: PagedEditor;
 }
