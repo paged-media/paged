@@ -1,4 +1,4 @@
-$ paged-node export <TMP>/notes.txt -o <TMP>/x.pdf --no-plugins
+$ paged-node export <TMP>/notes.txt -o <TMP>/x.pdf --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

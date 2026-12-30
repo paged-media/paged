@@ -458,7 +458,11 @@ describe("a paged.* script and host.model are one object model", () => {
 
     // Through a script.
     await h.newBlank(612, 792);
-    const run = await h.runScript(asScript(STEPS));
+    // Without the console's two seconds: this asks what a script does, not
+    // how fast a busy machine runs it.
+    const run = await h.runScript(asScript(STEPS), {
+      budget: { wallClockMs: 0 },
+    });
     expect(run.error).toBeNull();
     const line = run.output.find((l) => l.includes("READS "))!;
     const scriptReads = JSON.parse(

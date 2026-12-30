@@ -431,15 +431,20 @@ impl WorkerCore {
         &mut self,
         seq: u64,
         size: (f32, f32),
-        layout: (u32, bool),
+        (pages, facing): (u32, bool),
+        setup: &paged_canvas::blank::PageSetup,
         font: Option<Vec<u8>>,
         open: OpenMode,
     ) -> WorkerToMainKind {
+        if let Some(message) = setup.problem() {
+            return WorkerToMainKind::LoadFailed {
+                error: paged_canvas::channel::LoadError::Parse(message),
+            };
+        }
         let opts = self.load_options(font, None);
         let doc_id = self.new_doc_id(seq);
-        // v81 (engine ADR 1307) — the page count and the spreads.
-        let pages = layout.0.clamp(1, 999);
-        match CanvasModel::new_blank_layout(doc_id, size.0, size.1, pages, layout.1, opts) {
+        let layout = (pages.clamp(1, 999), facing);
+        match CanvasModel::new_document(doc_id, size, layout, setup, opts) {
             Ok(model) => self.install(model, open),
             Err(error) => WorkerToMainKind::LoadFailed { error },
         }

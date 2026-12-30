@@ -373,9 +373,11 @@ export function applyDefaults(type: ValueType, value: unknown): unknown {
   }
 }
 
+// A document pixel is a point, as in the engine and `paged set`; a data
+// expression's `px` is CSS's (data ADR 558).
 const UNIT_PT: Record<string, number> = {
   pt: 1,
-  px: 0.75,
+  px: 1,
   in: 72,
   mm: 72 / 25.4,
   cm: 72 / 2.54,

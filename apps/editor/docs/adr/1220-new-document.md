@@ -3,8 +3,8 @@
 - **Status:** Accepted 2026-11-13.
 - **Scope:** `packages/shell/src/state/new-document-presets.ts` (new: the presets, the setup,
   its validation, the stored shape and the preview's geometry, pure),
-  `state/commands/new-document.ts` (new: `paged.file.newDialog`, and `applyDocumentSetup`, the
-  engine writes a setup becomes), `chrome/NewDocumentDialog.tsx` (new: the dialog),
+  `state/commands/new-document.ts` (new: `paged.file.newDialog`, and `pageSetupOf`, the engine's
+  form of a setup), `chrome/NewDocumentDialog.tsx` (new: the dialog),
   `state/commands/file-commands.ts` (`paged.file.new` takes a setup), `PagedShell.tsx` (the
   command and the dialog), `apps/canvas/src/cockpit-menus.ts` (File ▸ New document… opens the
   dialog), `apps/canvas/src/panels/empty-canvas.tsx` (its New document opens the dialog), the
@@ -39,13 +39,11 @@ blank page and rely on it creating one at once.
 4. **Create runs the one New path.** It remembers the setup (`paged.newDocument.v1`, read field
    by field, ADR 247; a stored setup that cannot be created is not offered back), makes its unit
    the editor's document unit (ADR 245), closes, and invokes `paged.file.new` with the setup: the
-   replace question (ADR 230), then the blank document at the setup's size
-   (`mintBlankDocument`), then `applyDocumentSetup` with the engine's own writes, the ones
-   Document Setup and Margins and Columns make: `insertPage` for the further pages, `set` on `doc`
-   for the bleed, and `set` on each `page:#n` for its margins, column count and gutter. The writes
-   are one undo group, and the document is marked as made (`markSaved`, as an importer's build is,
-   F-08): it opens "Not saved yet", not "Unsaved changes". A write the engine refuses leaves the
-   document as far as it got and says so; nothing is faked.
+   replace question (ADR 230), then the engine's blank document with that setup
+   (`mintBlankDocument`; engine ADR 1529): its pages, margins, columns and bleed are how it was
+   made, so there is nothing to undo and it opens "Not saved yet", not "Unsaved changes". A setup
+   the engine refuses makes no document, and the open one stays as it was. (Until 2026-12-29 the
+   setup was written onto a blank page as one undo group.)
 5. **`paged.file.new` stays the quick path.** Without a payload it makes the blank Letter page at
    once, as before; with `{ widthPt, heightPt, pages?, bleedPt?, margins?, columns?, gutterPt? }`
    it makes that document without the dialog (scripts, embeds). File ▸ New document… and the empty
@@ -78,14 +76,14 @@ Engine ADR 1307 (protocol 81) lays a new document out in facing spreads, so deci
 replaced: the dialog offers a Facing pages switch (`data-new-document-facing`), and the preview
 draws the spread (a left-hand page beside a right-hand one, its margins mirrored). A facing setup
 (`NewDocumentSetup.facingPages`, stored with the rest, read field by field) mints all its pages in
-the engine (`newBlankDocument(…, { pages, facingPages })`: page 1 a right-hand page, then
-left/right pairs), so `applyDocumentSetup` inserts none, and each page's margins land on its own
+the engine (`newBlankDocument(…, { pages, facingPages, setup })`: page 1 a right-hand page, then
+left/right pairs), and each page's margins land on its own
 side: a left-hand page (an even page) takes its inside margin on its right. `paged.file.new`
 takes `facingPages` in its payload too. Inserting or removing pages afterwards keeps the
 single-spread rules of engine ADR 1307. Tests: `new-document-presets.test.ts` (the stored flag, the
 preview's spread, the writes per side), `new-document-dialog.dom.test.tsx` (the switch and the
 preview), `apps/canvas/tests/e2e/new-document-dialog.spec.ts` (four pages: sides, spreads,
-margins, one undo step).
+margins, nothing to undo).
 
 ## Amendment (2026-11-14): the dialog says a count's range
 

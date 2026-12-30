@@ -34,6 +34,14 @@ import type { DocumentMeta } from "@paged-media/client";
 /** The standard the Print PDF target exports by default. */
 export type PrintStandard = "pdfx4" | "pdf17";
 
+/** The standards the engine writes. */
+export type PdfStandard = PrintStandard | "pdfx1a" | "pdfx3";
+
+/** Whether `standard` is a PDF/X level: each needs an output intent. */
+export function isPdfX(standard: PdfStandard): boolean {
+  return standard !== "pdf17";
+}
+
 export interface PrintOutputFacts {
   /** The working CMYK profile the document names: set in Color
    *  settings, else declared by the file (the designmap's
@@ -105,9 +113,21 @@ export function workingProfileLabel(facts: PrintOutputFacts): string {
     : t(PRINT.notLoaded, { profile: facts.profileName });
 }
 
-/** The standard's display name. */
-export function printStandardLabel(standard: PrintStandard): string {
-  return standard === "pdfx4" ? "PDF/X-4" : "PDF 1.7";
+const STANDARD_NAMES: Record<PdfStandard, string> = {
+  pdfx4: "PDF/X-4",
+  pdfx1a: "PDF/X-1a",
+  pdfx3: "PDF/X-3",
+  pdf17: "PDF 1.7",
+};
+
+/** The standard's display name; a plain PDF's names its `version`. */
+export function printStandardLabel(
+  standard: PdfStandard,
+  version?: string | null,
+): string {
+  return standard === "pdf17" && version
+    ? `PDF ${version}`
+    : STANDARD_NAMES[standard];
 }
 
 /** The Print PDF readiness pill (Export Center, its inspector, Health,

@@ -114,6 +114,7 @@ pub struct App {
     profiles: Vec<crate::profiles::NamedProfile>,
     /// How a data apply fetches remote images; none: they are reported.
     fetch: Option<crate::data::FetchFactory>,
+    role: paged_template::Role,
 }
 
 impl From<Error> for HostError {
@@ -129,7 +130,42 @@ impl From<Error> for HostError {
 
 /// A data session's error as the host's.
 fn data_error(e: anyhow::Error) -> HostError {
-    HostError::new(HostErrorKind::Invalid, format!("{e:#}"))
+    e.downcast::<HostError>()
+        .unwrap_or_else(|e| HostError::new(HostErrorKind::Invalid, format!("{e:#}")))
+}
+
+/// A script's files in a data run: the sandbox's, a relative picture beside
+/// the sources, else at its root.
+struct SandboxFiles {
+    fs: MountFs,
+    dirs: Vec<VPath>,
+}
+
+impl crate::data::RunFiles for SandboxFiles {
+    fn source(&mut self, file: &str) -> anyhow::Result<Vec<u8>> {
+        let at = VPath::root().join(file)?;
+        let bytes = self.fs.read(&at)?;
+        self.dirs.push(at.parent().unwrap_or_else(VPath::root));
+        Ok(bytes)
+    }
+
+    fn image(&mut self, given: &str) -> std::result::Result<(Vec<u8>, String), String> {
+        let tries: Vec<VPath> = if given.starts_with('/') {
+            VPath::parse(given).into_iter().collect()
+        } else {
+            self.dirs
+                .iter()
+                .chain(std::iter::once(&VPath::root()))
+                .filter_map(|d| d.join(given).ok())
+                .collect()
+        };
+        tries
+            .iter()
+            .find_map(|p| self.fs.read(p).ok().map(|b| (b, p.to_string())))
+            .ok_or_else(|| {
+                format!("no image file {given} (relative paths are read next to the sources)")
+            })
+    }
 }
 
 /// A host error as the host's own (the command line reports these).
@@ -157,6 +193,7 @@ impl App {
             started: std::time::Instant::now(),
             profiles: options.profiles,
             fetch: None,
+            role: paged_template::Role::default(),
         }
     }
 
@@ -164,6 +201,19 @@ impl App {
     /// to (the command line's); without one a remote image is reported.
     pub fn set_fetch(&mut self, fetch: Option<crate::data::FetchFactory>) {
         self.fetch = fetch;
+    }
+
+    /// The role every document opened or made from here on is worked on in
+    /// (engine ADR 1001), a script's own included: whoever starts the host
+    /// chooses it, and nothing a script reaches changes it. Without it, an
+    /// editor's.
+    pub fn set_role(&mut self, role: paged_template::Role) {
+        self.role = role;
+    }
+
+    /// The role of [`App::set_role`].
+    pub fn role(&self) -> paged_template::Role {
+        self.role
     }
 
     /// The sandbox.
@@ -243,11 +293,12 @@ impl App {
 
     fn adopt(
         &mut self,
-        session: DocSession,
+        mut session: DocSession,
         name: String,
         file: Option<PathBuf>,
         assets: OpenOptions,
-    ) -> DocHandle {
+    ) -> Result<DocHandle> {
+        session.set_role(self.role)?;
         let handle = DocHandle(self.next);
         self.next += 1;
         let saved_seq = session
@@ -262,7 +313,7 @@ impl App {
             assets,
             saved_seq,
         });
-        handle
+        Ok(handle)
     }
 
     fn untitled_name(&mut self) -> String {
@@ -293,15 +344,25 @@ impl App {
                 Some(own.to_path_buf()),
             )
         };
-        Ok(self.adopt(session, name, file, assets))
+        self.adopt(session, name, file, assets)
     }
 
     /// A new, untitled document: what `paged new` makes.
     pub fn create_document(&mut self, spec: &NewDocument) -> Result<DocHandle> {
+        self.create_document_with(spec, &OpenOptions::default())
+    }
+
+    /// [`App::create_document`] with the faces and the colour profile
+    /// `options` adds to the host's.
+    pub fn create_document_with(
+        &mut self,
+        spec: &NewDocument,
+        options: &OpenOptions,
+    ) -> Result<DocHandle> {
         // Engine ADR 1357 — the profile it names, under it.
         let spec = &crate::profiles::resolve_document_with(spec, &self.profiles)?;
         let (width_pt, height_pt) = spec.page_size().map_err(host_error)?;
-        let assets = self.assets_with(&OpenOptions::default());
+        let assets = self.assets_with(options);
         let mut session = DocSession::with_sink(self.notices);
         session.register_fonts(&assets)?;
         // A new document has no folder: its links are found in the link
@@ -317,16 +378,18 @@ impl App {
             font,
             pages: (spec.pages > 1).then_some(spec.pages),
             facing_pages: spec.facing,
+            setup: Some(paged_canvas::blank::PageSetup {
+                margins: spec.margins,
+                columns: spec.columns,
+                gutter: spec.gutter,
+                bleed: spec.bleed,
+                slug: spec.slug,
+            }),
             open: None,
         })?;
-        let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
-        apply_layout(&mut session, &handle, spec)?;
-        // How the document was made is no step of its history (engine ADR
-        // 1030, amendment): Undo does not take its margins away.
-        let reply = session.send(MainToWorkerKind::StartHistory)?;
-        crate::expect_reply!(reply, WorkerToMainKind::UndoLog { .. } => (), "start history")?;
+        crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(_) => (), "new blank document")?;
         let name = self.untitled_name();
-        Ok(self.adopt(session, name, None, assets))
+        self.adopt(session, name, None, assets)
     }
 
     /// The document's bytes in the format `path` names: IDML for `.idml`,
@@ -346,11 +409,17 @@ impl App {
 
     /// Save to the native `to`, or to the file the document was opened from
     /// or last saved to. With `copy` the document keeps its file and its
-    /// unsaved state. Answers the file written.
+    /// unsaved state. A name another format's files have is refused (engine
+    /// ADR 1526). Answers the file written.
     pub fn save_file(&mut self, doc: DocHandle, to: Option<&Path>, copy: bool) -> Result<PathBuf> {
         let d = self.doc(doc)?;
         let target = match to {
-            Some(p) => p.to_path_buf(),
+            Some(p) => {
+                // An InDesign script saves under InDesign's names (PM-0022 §3).
+                let own = ["paged", "idml", "indd", "indt"];
+                crate::output::check_file(p, "paged", &own)?;
+                p.to_path_buf()
+            }
             None => d.file.clone().ok_or_else(|| {
                 Error::invalid(format!("{} is untitled: name a path to save it to", d.name))
             })?,
@@ -393,11 +462,22 @@ impl App {
         format: ExportFormat,
         pdf: &PdfExportOptions,
     ) -> Result<u64> {
-        let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
-        let session = self.session(doc)?;
-        let bytes = crate::export::export(session, format, &pdf)?;
+        format.check_name(path)?;
+        let bytes = self.export_bytes(doc, format, pdf)?;
         crate::write_whole(path, &bytes)?;
         Ok(bytes.len() as u64)
+    }
+
+    /// [`App::export_file`]'s bytes, for a surface that answers them
+    /// instead of writing a file.
+    pub fn export_bytes(
+        &mut self,
+        doc: DocHandle,
+        format: ExportFormat,
+        pdf: &PdfExportOptions,
+    ) -> Result<Vec<u8>> {
+        let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
+        crate::export::export(self.session(doc)?, format, &pdf)
     }
 
     /// Render pages to PNG at the native `out`: what `paged render` writes.
@@ -442,8 +522,15 @@ impl App {
 
     /// Fill a template's fields as a filler: what `paged template fill`
     /// does.
+    ///
+    /// The document's session keeps the role it had: a script that fills a
+    /// template can go on editing it.
     pub fn fill(&mut self, doc: DocHandle, values: Vec<TemplateFieldValue>) -> Result<()> {
-        crate::template::fill(self.session(doc)?, values)
+        let session = self.session(doc)?;
+        let policy = session.model()?.session_policy().clone();
+        let filled = crate::template::fill(session, values);
+        session.send(MainToWorkerKind::SetSessionPolicy { policy })?;
+        filled
     }
 
     /// The document a script's `paged.*` calls act on when no object
@@ -500,11 +587,12 @@ impl App {
         Ok(native)
     }
 
-    /// A script's open options with their paths mapped from the sandbox.
+    /// A script's open options with their paths mapped from the sandbox: a
+    /// relative one starts at its root, as the document's own path does and
+    /// as the command line's options do in its working folder.
     fn native_options(&self, options: &OpenOptions) -> std::result::Result<OpenOptions, HostError> {
         let map = |p: &PathBuf| -> std::result::Result<PathBuf, HostError> {
-            let v = VPath::parse(&p.to_string_lossy())?;
-            self.readable(&v)
+            self.readable(&VPath::root().join(&p.to_string_lossy())?)
         };
         let mut out = options.clone();
         out.fonts = options
@@ -556,75 +644,18 @@ impl App {
             })
             .transpose()?;
         // The name of an installed profile stays a name; anything else is a
-        // file of the sandbox, a relative one from its root, never one of
-        // the process's working folder (engine ADR 1366).
+        // file of the sandbox, never one of the process's working folder
+        // (engine ADR 1366).
         if let Some(profile) = &options.cmyk_profile {
             let named = !profile.contains(['/', '\\'])
                 && paged_color::profiles::resolve_by_name(profile).is_some();
             if !named {
-                let v = if profile.starts_with('/') {
-                    VPath::parse(profile)?
-                } else {
-                    VPath::root().join(profile)?
-                };
-                out.cmyk_profile = Some(self.readable(&v)?.to_string_lossy().into_owned());
+                let native = map(&PathBuf::from(profile))?;
+                out.cmyk_profile = Some(native.to_string_lossy().into_owned());
             }
         }
         Ok(out)
     }
-}
-
-/// Engine ADR 1357 — a new document's margins, columns, bleed and slug,
-/// written as the catalog's rows (`pageMargin*`, `pageColumn*` on every
-/// page, `documentBleed*`, `documentSlug*`) after the blank document is
-/// made; what the spec leaves out keeps the blank document's.
-fn apply_layout(
-    session: &mut DocSession,
-    handle: &paged_canvas::DocumentHandle,
-    spec: &NewDocument,
-) -> Result<()> {
-    use paged_wire::Address;
-    let mut sets: Vec<(Address, &str, f32)> = Vec::new();
-    let pages: Vec<Address> = handle
-        .page_ids
-        .iter()
-        .map(|p| Address::Page { id: p.0.clone() })
-        .collect();
-    for page in &pages {
-        if let Some([t, l, b, r]) = spec.margins {
-            sets.push((page.clone(), "pageMarginTop", t));
-            sets.push((page.clone(), "pageMarginLeft", l));
-            sets.push((page.clone(), "pageMarginBottom", b));
-            sets.push((page.clone(), "pageMarginRight", r));
-        }
-        if let Some(n) = spec.columns {
-            sets.push((page.clone(), "pageColumnCount", n as f32));
-        }
-        if let Some(g) = spec.gutter {
-            sets.push((page.clone(), "pageColumnGutter", g));
-        }
-    }
-    if let Some([t, l, b, r]) = spec.bleed {
-        sets.push((Address::Doc, "documentBleedTop", t));
-        sets.push((Address::Doc, "documentBleedInsideOrLeft", l));
-        sets.push((Address::Doc, "documentBleedBottom", b));
-        sets.push((Address::Doc, "documentBleedOutsideOrRight", r));
-    }
-    if let Some([t, l, b, r]) = spec.slug {
-        sets.push((Address::Doc, "documentSlugTop", t));
-        sets.push((Address::Doc, "documentSlugInsideOrLeft", l));
-        sets.push((Address::Doc, "documentSlugBottom", b));
-        sets.push((Address::Doc, "documentSlugRightOrOutside", r));
-    }
-    for (address, path, value) in sets {
-        let reply = session.send(MainToWorkerKind::Mutate(paged_wire::Mutation::Set {
-            address,
-            path: path.to_string(),
-            value: paged_mutate::Value::Length(Some(value)),
-        }))?;
-        crate::expect_reply!(reply, WorkerToMainKind::MutationApplied { .. } => (), path)?;
-    }
-    Ok(())
 }
 
 impl App {
@@ -640,66 +671,24 @@ impl App {
             &mut crate::data::ApplyRun<'_>,
         ) -> anyhow::Result<serde_json::Value>,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        if options.lowered.is_some() {
-            return Err(HostError::new(
-                HostErrorKind::Invalid,
-                "lowered content is written on the document itself (doc.dataApply), not read \
-                 here; a data run lowers the recipe's bindings",
-            ));
-        }
-        let mut sources = Vec::new();
-        let mut dirs = Vec::new();
-        for (id, file) in &options.sources {
-            let at = VPath::root().join(file)?;
-            sources.push(crate::data::RunSource::given(
-                id.clone(),
-                file.clone(),
-                self.fs.read(&at)?,
-            ));
-            dirs.push(at.parent().unwrap_or_else(VPath::root));
-        }
-        let fs = self.fs.clone();
-        let mut read_image = |given: &str| -> std::result::Result<(Vec<u8>, String), String> {
-            let tries: Vec<VPath> = if given.starts_with('/') {
-                VPath::parse(given).into_iter().collect()
-            } else {
-                dirs.iter()
-                    .chain(std::iter::once(&VPath::root()))
-                    .filter_map(|d| d.join(given).ok())
-                    .collect()
-            };
-            tries
-                .iter()
-                .find_map(|p| fs.read(p).ok().map(|b| (b, p.to_string())))
-                .ok_or_else(|| {
-                    format!("no image file {given} (relative paths are read next to the sources)")
-                })
+        let mut files = SandboxFiles {
+            fs: self.fs.clone(),
+            dirs: Vec::new(),
         };
-        let fetch: Box<dyn crate::data::Fetch> = match self.fetch {
+        let fetch: Box<dyn crate::data::Fetch> = match &self.fetch {
             Some(factory) => factory(&options.allow_origins)
                 .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?,
             None => Box::new(crate::data::NoFetch),
         };
         let d = self.doc_mut(doc)?;
-        let container = !d
-            .file
-            .as_deref()
-            .and_then(|f| f.extension())
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-        run_on(
+        let container = crate::data::is_container(d.file.as_deref());
+        crate::data::run_with(
             &mut d.session,
-            &mut crate::data::ApplyRun {
-                record: options.record,
-                key: options.key.clone(),
-                today: crate::data::evaluation_day(options.evaluation_date.as_deref())
-                    .map_err(data_error)?,
-                locale: options.locale.clone(),
-                sources,
-                read_image: &mut read_image,
-                fetch: fetch.as_ref(),
-                container,
-            },
+            container,
+            options,
+            &mut files,
+            fetch.as_ref(),
+            run_on,
         )
         .map_err(data_error)
     }
@@ -863,7 +852,15 @@ impl DocumentHost for App {
         options: &PackageOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
         let native = self.writable(to)?;
-        Ok(self.package_folder(doc, &native, options)?.report)
+        let mut report = self.package_folder(doc, &native, options)?.report;
+        // Where a face is outside the sandbox is not a script's to know, as
+        // `document_fonts` has it.
+        let fonts = report["fonts"].as_array_mut().into_iter().flatten();
+        for file in fonts.flat_map(|f| f["files"].as_array_mut().into_iter().flatten()) {
+            let from = file["from"].as_str().and_then(|p| self.sandbox_path(p));
+            file["from"] = from.into();
+        }
+        Ok(report)
     }
 
     fn place(
@@ -1177,6 +1174,12 @@ impl DocumentHost for App {
 
     fn now_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    fn unix_ms(&self) -> f64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
     }
 
     fn links(&mut self, doc: DocHandle) -> std::result::Result<Vec<LinkInfo>, HostError> {

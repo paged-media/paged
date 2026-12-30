@@ -59,15 +59,21 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 mod address;
+mod byte_buf;
+#[cfg(feature = "mutations")]
+pub mod composite_ops;
 mod element_id;
 mod find;
+pub mod item_ops;
 mod references;
 mod selection;
 mod virtual_target;
 mod vocabulary;
-pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use byte_buf::ByteBuf;
+pub use find::{FindHit, FindMode, FindReplace, FindSkip, FindSpec, FoundAt};
 pub use references::{CrossReferenceKind, CrossReferenceTarget, SectionStartSpec, TocLevelSpec};
 pub use selection::{ElementSelection, SelectionMode};
+pub use virtual_target::VirtualTarget;
 pub use vocabulary::wire_tag_of;
 #[cfg(feature = "mutations")]
 pub use vocabulary::MUTATION_NAMES;
@@ -231,138 +237,11 @@ pub struct TextCellAddr {
     pub col: u32,
 }
 
-/// ADR 132 — the RESOLVED target of a `Mutation::Set` / a property
-/// read: every object kind a property can live on, named by the ids the
-/// dedicated operations take.
-///
-/// The wire names a target by [`Address`] (ADR 131); the engine resolves
-/// that against the document into this enum ([`query::Index::to_virtual_target`],
-/// total over every core address kind) — `frame:` finds its kind,
-/// `page:#n` its page id, a style's display name its `Self`, and a
-/// `table:`/`cell:` the story that owns the table. `Element` carries the
-/// six page-item kinds plus `storyRange:` through the existing `ElementId`.
-///
-/// This enum's JSON (`{ "kind": "layer", "layerId": "ua" }`) was the
-/// `Set` target at protocol 70 before addresses landed; it is still
-/// accepted in that position as a DEPRECATED alias (see
-/// [`From<VirtualTarget> for Address`](Address)). The id fields are spelled
-/// `…Id` so batch handle substitution (`$h:`) reaches them.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub enum VirtualTarget {
-    /// The document: defaults, colour management, setup, labels.
-    Doc,
-    Page {
-        page_id: String,
-    },
-    Layer {
-        layer_id: String,
-    },
-    Master {
-        master_id: String,
-    },
-    Story {
-        story_id: String,
-    },
-    /// A text field anchored at a story offset.
-    Field {
-        story_id: String,
-        offset: u32,
-    },
-    Swatch {
-        swatch_id: String,
-    },
-    Gradient {
-        gradient_id: String,
-    },
-    ColorGroup {
-        group_id: String,
-    },
-    NumberingList {
-        list_id: String,
-    },
-    Style {
-        family: StyleFamily,
-        style_id: String,
-    },
-    Section {
-        section_id: String,
-    },
-    Guide {
-        guide_id: String,
-    },
-    Condition {
-        condition_id: String,
-    },
-    TextVariable {
-        variable_id: String,
-    },
-    Spread {
-        spread_id: String,
-    },
-    ConditionSet {
-        set_id: String,
-    },
-    Hyperlink {
-        hyperlink_id: String,
-    },
-    Table {
-        story_id: String,
-        table_id: String,
-    },
-    Cell {
-        story_id: String,
-        table_id: String,
-        row: u32,
-        col: u32,
-    },
-    /// A page item or a story range — every `SetElementProperty` path,
-    /// plus the frame-level virtual paths (`imageUri`, `labels[key]`,
-    /// `groupTransform`).
-    Element {
-        element_id: ElementId,
-    },
-}
-
 /// The `Set` target on the wire (ADR 131/132): the canonical address
 /// STRING (`"swatch:Color/Red"`, `"style:object/ObjectStyle/x"`, `"doc"`).
 /// Deserialisation also takes the protocol-70 `VirtualTarget` object
 /// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
 pub mod address_wire;
-
-/// A byte buffer that crosses the message channel. Wraps `Vec<u8>`
-/// so transferable-via-`postMessage` semantics are explicit at call
-/// sites; the wasm crate decides whether to clone or transfer based
-/// on whether the value is the JS-side `Uint8Array` or a Rust-side
-/// `Vec`. The wire form is whatever serde produces for `Vec<u8>` —
-/// JSON renders an array of numbers; future binary protocols (CBOR
-/// / messagepack) render a real bytes blob without code change.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(transparent)]
-pub struct ByteBuf(pub Vec<u8>);
-
-impl ByteBuf {
-    pub fn into_vec(self) -> Vec<u8> {
-        self.0
-    }
-
-    pub fn as_slice(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-impl From<Vec<u8>> for ByteBuf {
-    fn from(v: Vec<u8>) -> Self {
-        Self(v)
-    }
-}
 
 /// A content-space mutation. Phase 1 carries the *envelope* only —
 /// the worker rejects each variant with `WorkerError::NotImplemented`.
@@ -891,7 +770,7 @@ pub enum Mutation {
     /// semantics: every field IS the new default (`None` = no fill /
     /// no stroke / engine-default weight) — the editor reads the
     /// current triple from `DocumentMeta` and writes it back
-    /// modified. App-level state: not undoable, no scene rebuild.
+    /// modified. One undo step (engine ADR 1520), no scene rebuild.
     SetDocumentDefaults {
         fill_color: Option<String>,
         stroke_color: Option<String>,
@@ -925,8 +804,8 @@ pub enum Mutation {
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
     /// (the editor reads `DocumentMeta`, modifies, writes back the
-    /// full set). Not undoable (output/app configuration, not
-    /// content), but unlike the defaults it FORCES a full rebuild —
+    /// full set). One undo step (engine ADR 1520), and unlike the
+    /// defaults it FORCES a full rebuild —
     /// switching the CMYK working space must visibly change the
     /// canvas (AC-3).
     ///
@@ -963,8 +842,8 @@ pub enum Mutation {
     /// condition's media white instead of display white.
     /// `profile_name: None` turns proofing off and keeps the setup (the
     /// condition, its intent and paper white) for the next time it is on;
-    /// the other two fields say nothing then. Not undoable;
-    /// forces a full rebuild. v1 scope: CMYK content proofs on both
+    /// the other two fields say nothing then. One undo step (engine
+    /// ADR 1520); forces a full rebuild. v1 scope: CMYK content proofs on both
     /// targets; RGB/Lab content stays display-resolved (the full
     /// cross-space proofing transform is native-lcms2 territory and
     /// lands with Concept 3's export work).
@@ -989,8 +868,8 @@ pub enum Mutation {
         group_name: Option<String>,
     },
     /// Concept 2 (Ink Manager) — replace one ink's output-time
-    /// settings (whole-row semantics). Not undoable; never touches
-    /// the swatch. Settings surface through the `inks` collection;
+    /// settings (whole-row semantics). One undo step (engine ADR 1520);
+    /// never touches the swatch. Settings surface through the `inks` collection;
     /// separations consume them at export (Concept 3).
     SetInkSetting {
         spot_id: String,
@@ -1002,7 +881,7 @@ pub enum Mutation {
     /// Concept 2 (Ink Manager) — prefer a spot's device-independent
     /// Lab PRIMARY over its CMYK alternate when resolving previews
     /// (InDesign's "Use Standard Lab Values for Spots"). Repaints
-    /// previews; not undoable.
+    /// previews; one undo step (engine ADR 1520).
     SetUseStandardLabForSpots {
         enabled: bool,
     },
@@ -1782,19 +1661,9 @@ pub enum Mutation {
     },
     /// Engine ADR 1021 — find `spec` and replace each hit (the first only
     /// unless `replaceAll`) with `replace` (Word's `^p` `^t` `^l` `^&` `^^`,
-    /// `$1`… in regex mode, `\1`… with wildcards), styled with
-    /// `paragraphStyle` / `characterStyle` when given. Replace All is ONE
+    /// `$1`… in regex mode, `\1`… with wildcards), styled when asked. One
     /// undo step. Refused when nothing matches.
-    FindReplace {
-        spec: FindSpec,
-        replace: String,
-        #[serde(default)]
-        replace_all: bool,
-        #[serde(default)]
-        paragraph_style: Option<String>,
-        #[serde(default)]
-        character_style: Option<String>,
-    },
+    FindReplace(FindReplace),
     // rides v77 — engine ADR 1022.
     /// Engine ADR 1022 — Word's F9: recompute the Word fields' results
     /// (every story's, or story `storyId`'s, or only the field starting at
@@ -2035,10 +1904,16 @@ pub enum Mutation {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         spread: bool,
     },
-    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id.
+    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id; with
+    /// `page` (v93, engine ADR 1529) onto that page, at a position on it: the
+    /// guide is then the page's, under another id.
     MoveGuide {
         guide_id: String,
         position: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+        #[tsify(optional)]
+        page: Option<PageId>,
     },
     /// W0.5 — delete a guide.
     DeleteGuide {
@@ -2715,4 +2590,85 @@ pub enum Mutation {
         #[serde(default)]
         remedy: Option<paged_mutate::OverflowRemedy>,
     },
+    /// v93 (engine ADR 1528) — align or distribute page items, in one undo
+    /// step. An alignment every item already has changes nothing and leaves
+    /// no undo step.
+    AlignItems(item_ops::AlignItems),
+    /// v93 (engine ADR 1528) — move, scale, turn, slant or mirror page
+    /// items, as one or each on its own, in one undo step. An item inside a
+    /// group that is named too moves with the group.
+    TransformItems(item_ops::TransformItems),
+    /// v93 (engine ADR 1528) — make each item's own box a size.
+    ResizeItems(item_ops::ResizeItems),
+    /// v93 (engine ADR 1528) — restack page items, each among its own
+    /// siblings, keeping their order among themselves. One undo step.
+    ArrangeItems {
+        items: Vec<ElementId>,
+        to: paged_mutate::ZOrderTarget,
+    },
+    /// v93 (engine ADR 1528) — remove page items: a group with everything in
+    /// it, a member out of a group that stays, and a group left empty by it
+    /// too. One undo step.
+    DeleteItems {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — merge table cells, with what the covered ones
+    /// say or without it.
+    MergeCells(composite_ops::MergeCells),
+    /// v93 (engine ADR 1529) — every column of a table at their mean width.
+    DistributeColumns {
+        table_id: String,
+    },
+    /// v93 (engine ADR 1533) — move what a design constraint's fix moves
+    /// (the lookup `constraints` shows it first). Refused when no move makes
+    /// it hold: its text has to change, or its frame.
+    RepairConstraint {
+        constraint_id: String,
+    },
+    /// v93 (engine ADR 1529) — a cell style from a cell's own formatting.
+    CreateCellStyleFrom(composite_ops::CreateCellStyleFrom),
+    /// v93 (engine ADR 1529) — a grid of ruler guides on a page.
+    CreateGuides(composite_ops::CreateGuides),
+    /// v93 (engine ADR 1529) — swatches into one colour group, or out of all.
+    MoveSwatchesToGroup(composite_ops::MoveSwatchesToGroup),
+    /// v93 (engine ADR 1529) — another master wherever one is used.
+    ReplaceMaster(composite_ops::ReplaceMaster),
+    /// v93 (engine ADR 1529) — a clip group of the items, whose top-most one
+    /// (layer first, then stacking order) is the clipping path.
+    MakeClippingMask {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — dissolve the clip group each item is or is
+    /// in, and take out what is pasted into it, right behind it.
+    ReleaseClippingMask {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — remove what is set on a text range or an item
+    /// itself, so its styles show.
+    ClearOverrides {
+        address: String,
+    },
+    /// v93 (engine ADR 1529) — a live polygon or star.
+    InsertPolygon(composite_ops::InsertPolygon),
+    /// v93 (engine ADR 1529) — move, line up, convert or remove anchors.
+    EditAnchors(composite_ops::EditAnchors),
+    /// v93 (engine ADR 1529) — every artboard in a grid.
+    ArrangeArtboards(composite_ops::ArrangeArtboards),
+    /// v93 (engine ADR 1529) — an artboard at a place and size on the canvas.
+    ResizeArtboard(composite_ops::ResizeArtboard),
+    /// v93 (engine ADR 1529) — an item's template policy, its name and tag.
+    SetTemplateField(composite_ops::SetTemplateField),
+    /// v93 (engine ADR 1529) — the items as one field's alternates.
+    MakeAlternates(composite_ops::MakeAlternates),
+    /// v93 (engine ADR 1529) — a path cut at a point: a closed one opens
+    /// there, an open one becomes two.
+    CutPathAt(composite_ops::CutPathAt),
+    /// v93 (engine ADR 1529) — a barcode as vector shapes.
+    InsertBarcode(composite_ops::InsertBarcode),
+    /// v93 (engine ADR 1529) — a paragraph style takes a text's formatting.
+    RedefineStyle(composite_ops::RedefineStyle),
+    /// v93 (engine ADR 1529) — a paragraph style from a text's formatting.
+    CreateParagraphStyleFrom(composite_ops::CreateParagraphStyleFrom),
+    /// v93 (engine ADR 1530) — properties of the text a selection covers.
+    FormatText(composite_ops::FormatText),
 }

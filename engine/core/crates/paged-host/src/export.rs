@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::expect_reply;
+use crate::output;
 use crate::session::{DocSession, Notice};
 
 /// A format a document exports to.
@@ -68,20 +69,43 @@ impl ExportFormat {
     /// The format a path's extension names, so naming the output file
     /// is enough.
     pub fn for_path(path: &Path) -> Result<Self> {
-        match path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref()
-        {
-            Some("pdf") => Ok(ExportFormat::Pdf),
-            Some("idml") => Ok(ExportFormat::Idml),
-            Some("paged") => Ok(ExportFormat::Paged),
-            _ => Err(Error::invalid(format!(
-                "cannot tell the format of {} — name it .pdf, .idml or .paged",
-                path.display()
-            ))),
+        let ext = crate::link::extension(path);
+        if let Some(image) = paged_host_api::ImageFormat::parse(&ext) {
+            // Pages, resolution and paper are a render's to say.
+            return Err(Error::new(
+                ErrorKind::Output,
+                format!(
+                    "{} is a picture of a page: render it (`paged render`), or name a document's \
+                     file .pdf, .idml or .paged, not .{}",
+                    path.display(),
+                    image.extension()
+                ),
+            ));
         }
+        Self::parse(&ext).ok_or_else(|| output::not_written(path, ".pdf, .idml or .paged"))
+    }
+
+    /// The format `out` is written in: the one `asked` for, else the one
+    /// its extension names, else `default` for a name without an extension
+    /// (`book`, `/dev/stdout`). A name another format's files have is
+    /// refused, asked for or not: `c.docx` never receives a PDF.
+    pub fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self> {
+        let Some(asked) = asked else {
+            return match out.extension() {
+                None => Ok(default),
+                Some(_) => Self::for_path(out),
+            };
+        };
+        let format =
+            Self::parse(asked).ok_or_else(|| output::unknown_format(asked, "idml|paged|pdf"))?;
+        format.check_name(out)?;
+        Ok(format)
+    }
+
+    /// Refuse to write this format under a name whose extension is another
+    /// format's.
+    pub fn check_name(self, out: &Path) -> Result<()> {
+        output::check_file(out, self.as_str(), &[self.as_str()])
     }
 }
 
@@ -91,18 +115,13 @@ impl std::fmt::Display for ExportFormat {
     }
 }
 
-/// `FROM-TO`, 0-based and inclusive: a command line's spelling of
-/// [`PdfExportOptions::page_from`] and [`PdfExportOptions::page_to`].
+/// `3` or `1-9`, 1-based and inclusive as a page list is: a command line's
+/// spelling of [`PdfExportOptions::page_from`] and
+/// [`PdfExportOptions::page_to`], which count from 0.
 pub fn parse_page_range(spec: &str) -> Result<(u32, u32)> {
-    let (a, b) = spec
-        .split_once('-')
-        .ok_or_else(|| Error::invalid(format!("--pages wants FROM-TO, got {spec:?}")))?;
-    let page = |n: &str| {
-        n.trim()
-            .parse::<u32>()
-            .map_err(|e| Error::new(ErrorKind::Invalid, e))
-    };
-    Ok((page(a)?, page(b)?))
+    let (from, to) = crate::render::page_span(spec.trim())?;
+    let index = |n: usize| u32::try_from(n - 1).map_err(|e| Error::new(ErrorKind::Invalid, e));
+    Ok((index(from)?, index(to)?))
 }
 
 /// `TOP,INSIDE,BOTTOM,OUTSIDE` in points: a command line's spelling of
@@ -155,10 +174,8 @@ pub fn export(
     export_wire(session, format, wire)
 }
 
-/// [`export`] with the PDF options as the wire spells them, every one the
-/// writer takes (`paged serve`'s calls send them so): the same writers and
-/// the same notices.
-pub fn export_wire(
+/// [`export`] with its options as the engine's message takes them.
+fn export_wire(
     session: &mut DocSession,
     format: ExportFormat,
     pdf: ExportPdfWireOptions,
@@ -178,6 +195,7 @@ pub fn export_wire(
         }
         ExportFormat::Paged => export_paged(session)?,
         ExportFormat::Pdf => {
+            session.notice_web_frames();
             let out = export_pdf(session, pdf)?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });
@@ -282,23 +300,59 @@ mod tests {
             ExportFormat::Paged
         );
         let err = ExportFormat::for_path(Path::new("out.png")).unwrap_err();
-        assert!(err.to_string().contains("name it .pdf, .idml or .paged"));
+        assert_eq!(err.kind(), ErrorKind::Output);
+        assert!(err.to_string().contains("`paged render`"), "{err}");
         for f in [ExportFormat::Idml, ExportFormat::Paged, ExportFormat::Pdf] {
             assert_eq!(ExportFormat::parse(f.as_str()), Some(f));
         }
     }
 
     #[test]
+    fn an_output_is_written_in_the_format_its_name_says() {
+        let format =
+            |asked, out: &str| ExportFormat::for_output(asked, Path::new(out), ExportFormat::Pdf);
+        assert_eq!(format(None, "book.idml").unwrap(), ExportFormat::Idml);
+        assert_eq!(format(None, "book.PAGED").unwrap(), ExportFormat::Paged);
+        assert_eq!(format(Some("pdf"), "b.pdf").unwrap(), ExportFormat::Pdf);
+        // No extension: the default, or what is asked for.
+        for out in ["book", "/dev/stdout"] {
+            assert_eq!(format(None, out).unwrap(), ExportFormat::Pdf, "{out}");
+        }
+        // An extension that names no format is part of the name, and does
+        // not say what to write.
+        for out in ["book", "book.v2"] {
+            assert_eq!(format(Some("idml"), out).unwrap(), ExportFormat::Idml);
+        }
+        let refused = |asked, out: &str| {
+            let e = format(asked, out).unwrap_err();
+            assert_eq!(e.kind(), ErrorKind::Output, "{e}");
+            e.to_string()
+        };
+        assert_eq!(
+            refused(None, "c.docx"),
+            "c.docx cannot be written: name it .pdf, .idml or .paged, not .docx"
+        );
+        assert!(refused(None, "book.v2").ends_with("not .v2"));
+        assert_eq!(
+            refused(Some("pdf"), "book.idml"),
+            "the format pdf contradicts book.idml: name it .pdf, not .idml"
+        );
+        refused(Some("pdf"), "c.docx");
+        assert_eq!(
+            refused(Some("docx"), "book"),
+            "unsupported format \"docx\" (idml|paged|pdf)"
+        );
+    }
+
+    #[test]
     fn a_page_range_is_from_dash_to() {
-        assert_eq!(parse_page_range("0-9").unwrap(), (0, 9));
-        assert_eq!(parse_page_range(" 2 - 3 ").unwrap(), (2, 3));
-        assert_eq!(
-            parse_page_range("7").unwrap_err().to_string(),
-            "--pages wants FROM-TO, got \"7\""
-        );
-        assert_eq!(
-            parse_page_range("a-2").unwrap_err().to_string(),
-            "invalid digit found in string"
-        );
+        // Counted from 1, as every page list is; the engine's range from 0.
+        assert_eq!(parse_page_range("1-10").unwrap(), (0, 9));
+        assert_eq!(parse_page_range(" 3 - 4 ").unwrap(), (2, 3));
+        assert_eq!(parse_page_range("7").unwrap(), (6, 6));
+        let refused = |spec: &str| parse_page_range(spec).unwrap_err().to_string();
+        assert_eq!(refused("0-9"), "pages: \"0-9\": pages count from 1");
+        assert_eq!(refused("a-2"), "pages: \"a-2\" is not a page number");
+        assert_eq!(refused("3-1"), "pages: \"3-1\" runs backwards");
     }
 }

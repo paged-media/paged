@@ -290,7 +290,7 @@ fn one_rendition_gives_one_pdf_on_four_surfaces() {
         .current_dir(dir.path())
         .args(["export", "in/basic.idml", "-o", "out/cli.pdf"])
         .args(flags(&preset))
-        .args(["--pages", "0-0", "--fonts"])
+        .args(["--pages", "1", "--fonts"])
         .arg(open_sans())
         .output()
         .unwrap();

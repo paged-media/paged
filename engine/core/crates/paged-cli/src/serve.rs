@@ -109,7 +109,6 @@ use paged_serve::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use paged_canvas::channel::ExportPdfWireOptions;
 use paged_canvas::template::TemplateFieldValue;
 use paged_host::profiles::NamedProfile;
 use paged_host::template::Filled;
@@ -141,46 +140,43 @@ fn json_response(status: u16, body: &Value) -> Response {
     Response::with_body(status, "application/json", body.to_string()).closing()
 }
 
-/// One export a call asks for: the format and, for PDF, its options.
+/// One export a call asks for: the format and, for PDF, its options (the
+/// host's: what `paged export`, a script and a job take).
 struct ExportAsk {
     format: String,
-    pdf: Option<Value>,
+    pdf: paged_host::PdfExportOptions,
 }
 
 fn export_ask(v: &Value) -> Result<ExportAsk> {
-    let ask = match v {
-        Value::Bool(true) => ExportAsk {
-            format: "paged".into(),
-            pdf: None,
-        },
-        Value::String(f) => ExportAsk {
-            format: f.clone(),
-            pdf: None,
-        },
-        Value::Object(o) => ExportAsk {
-            format: o
-                .get("format")
-                .and_then(Value::as_str)
-                .unwrap_or("paged")
-                .to_string(),
-            pdf: o.get("pdf").filter(|p| !p.is_null()).cloned(),
-        },
+    let (format, pdf) = match v {
+        Value::Bool(true) => ("paged", None),
+        Value::String(f) => (f.as_str(), None),
+        Value::Object(o) => (
+            o.get("format").and_then(Value::as_str).unwrap_or("paged"),
+            o.get("pdf").filter(|p| !p.is_null()),
+        ),
         other => {
             return Err(anyhow!(
                 "`export` is true, a format, {{format, pdf?}} or an array of those — not {other}"
             ))
         }
     };
-    if !matches!(ask.format.as_str(), "paged" | "pdf" | "idml") {
+    if !matches!(format, "paged" | "pdf" | "idml") {
         return Err(anyhow!(
-            "`export` format \"{}\" is not paged | pdf | idml",
-            ask.format
+            "`export` format \"{format}\" is not paged | pdf | idml"
         ));
     }
-    if ask.pdf.is_some() && ask.format != "pdf" {
+    if pdf.is_some() && format != "pdf" {
         return Err(anyhow!("`export.pdf` options need format \"pdf\""));
     }
-    Ok(ask)
+    Ok(ExportAsk {
+        format: format.to_string(),
+        pdf: match pdf {
+            Some(pdf) => serde_json::from_value(pdf.clone())
+                .map_err(|e| BadCall(format!("`export.pdf`: {e}")))?,
+            None => Default::default(),
+        },
+    })
 }
 
 /// A call the caller got wrong in a way no engine run can fix: answered
@@ -384,8 +380,8 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
         if let Some(render) = call.get("render").filter(|r| r.is_object()) {
             // Engine ADR 1356 — the render options a script names (page,
             // dpi, format, quality, colorSpace, bleed, spreads, item,
-            // transparent); the image comes back under its format's name
-            // (`png`, `jpeg`).
+            // transparent, svgText); the image comes back under its
+            // format's name (`png`, `svg`).
             let mut given = render.clone();
             if given.get("page").is_none() && given.get("item").is_none() {
                 given["page"] = json!(1);
@@ -395,26 +391,17 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             }
             let options: RenderOptions =
                 serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
-            let format =
-                paged_host::render::ImageFormat::of(&options, std::path::Path::new("page.png"))?;
-            let (file, key) = match format {
-                paged_host::render::ImageFormat::Png => (scratch.join("page.png"), "png"),
-                paged_host::render::ImageFormat::Jpeg => (scratch.join("page.jpg"), "jpeg"),
-            };
+            let format = paged_host::render::image_format(&options, std::path::Path::new("page"))?;
+            let file = scratch.join(format!("page.{}", format.extension()));
             app.render_file(doc, &file, &options, |_| {})?;
-            out[key] = json!(b64().encode(std::fs::read(&file)?));
+            out[format.name()] = json!(b64().encode(std::fs::read(&file)?));
         }
         let mut files = Vec::new();
         for ask in &asks {
             let format = ExportFormat::parse(&ask.format)
                 .ok_or_else(|| anyhow!("`export` format \"{}\"", ask.format))?;
-            let pdf: ExportPdfWireOptions = match &ask.pdf {
-                Some(pdf) => serde_json::from_value(pdf.clone())
-                    .context("`options` is not ExportPdfWireOptions")
-                    .with_context(|| format!("export {}", ask.format))?,
-                None => ExportPdfWireOptions::default(),
-            };
-            let bytes = paged_host::export::export_wire(app.session(doc)?, format, pdf)
+            let bytes = app
+                .export_bytes(doc, format, &ask.pdf)
                 .with_context(|| format!("export {}", ask.format))?;
             files.push(json!({
                 "format": ask.format,

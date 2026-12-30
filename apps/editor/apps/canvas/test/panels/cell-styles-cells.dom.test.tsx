@@ -134,6 +134,14 @@ const rows = (h: H) =>
     r.querySelector("[data-cell-set-style]")!.textContent,
   ]);
 
+/** The id of the cell style with this name. */
+async function styleNamed(h: H, name: string): Promise<string> {
+  const styles = await h.client.collection<{ selfId: string; name: string }>(
+    "cellStyles",
+  );
+  return styles.find((s) => s.name === name)!.selfId;
+}
+
 describe("Cell Styles: several cells (paged.cell-styles)", () => {
   test("DL-16.01 — B3 and C3 with different styles: Price highlight is created from C3 with Apply to both cells off; it takes C3's local fill and both cells keep their styles", async () => {
     covers("panel:paged.cell-styles");
@@ -172,19 +180,18 @@ describe("Cell Styles: several cells (paged.cell-styles)", () => {
     const from = h.mark();
     await h.click(q(h, '[data-cockpit-action="create-cell-style-from-cell"]')!);
     await h.settle();
-    const sent = h.mutations(from) as unknown as Array<{
-      op: string;
-      args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
-    }>;
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.op).toBe("batch");
-    const created = sent[0]!.args.ops[0]!;
-    expect(created.args.name).toBe("Price highlight");
-    // No assignment in the batch.
-    expect(
-      sent[0]!.args.ops.filter((o) => o.args.path === "appliedCellStyle"),
-    ).toEqual([]);
-    const selfId = created.args.selfId as string;
+    // Asked for no cell: none takes the style.
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "createCellStyleFrom",
+        args: {
+          cell: cellAddr(h, 2, 2),
+          name: "Price highlight",
+          applyTo: [],
+        },
+      },
+    ]);
+    const selfId = await styleNamed(h, "Price highlight");
     // The definition carries C3's local fill …
     expect(await h.get(`style:cell/${selfId}`, "cellFillColor")).toEqual({
       type: "colorRef",
@@ -208,20 +215,16 @@ describe("Cell Styles: several cells (paged.cell-styles)", () => {
     );
   });
 
-  test("Apply to both cells on: the new style is assigned to every picked cell in the same batch", async () => {
+  test("Apply to both cells on: the new style is assigned to every picked cell in the same step", async () => {
     covers("panel:paged.cell-styles");
     const h = await inB3();
     await h.click(q(h, "[data-cell-pick-grid] summary")!);
     await h.click(q(h, '[data-cell-pick="C3"]')!);
     await h.click(q(h, "[data-create-from-cell] summary")!);
     await h.click(q(h, "[data-create-from-cell-apply]")!);
-    const from = h.mark();
     await h.click(q(h, '[data-cockpit-action="create-cell-style-from-cell"]')!);
     await h.settle();
-    const sent = h.mutations(from) as unknown as Array<{
-      args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
-    }>;
-    const selfId = sent[0]!.args.ops[0]!.args.selfId as string;
+    const selfId = await styleNamed(h, "New cell style");
     for (const [row, col] of [
       [2, 1],
       [2, 2],

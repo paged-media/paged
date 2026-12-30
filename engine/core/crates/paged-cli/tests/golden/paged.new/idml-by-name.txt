@@ -1,0 +1,6 @@
+$ paged new -o named.idml
+--- exit: 0
+--- stdout
+named.idml — one 612 × 792 pt page, idml, <N> bytes
+--- stderr
+(empty)

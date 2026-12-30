@@ -169,6 +169,9 @@ export function generate(schemaText) {
 
   /** → { type: ValueType, nullable } */
   function typeOf(input, depth, at) {
+    // Any JSON at all: a schema that only describes and defaults.
+    if (Object.keys(input).every((k) => k === "description" || k === "default"))
+      return { type: OPAQUE(), nullable: input.default === null };
     const { rest: s, nullable } = stripNull(input);
     if (typeof s.$ref === "string") {
       const name = refName(s, at);
@@ -264,7 +267,11 @@ export function generate(schemaText) {
   const rows = [];
   for (const arm of mutation.oneOf) {
     const op = arm.properties?.op?.const;
-    const argsNode = arm.properties?.args;
+    let argsNode = arm.properties?.args;
+    // A newtype arm (`AlignItems(AlignItems)`): its arguments are the struct
+    // it names.
+    if (typeof argsNode?.$ref === "string")
+      argsNode = defs[refName(argsNode, `${op}.args`)];
     if (typeof op !== "string" || !argsNode || !isStruct(argsNode)) {
       throw new Error(`Mutation arm ${op}: no literal op / args`);
     }

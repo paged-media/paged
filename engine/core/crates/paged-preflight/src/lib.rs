@@ -41,6 +41,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use paged_canvas::channel::LinkSummary;
 use paged_canvas::CanvasModel;
 use paged_host_api::reports::{model_fonts, model_links};
 use paged_host_api::{
@@ -50,10 +51,11 @@ use paged_host_api::{
 use paged_renderer::{DiagnosticCode, Severity};
 use serde::{Deserialize, Serialize};
 
-pub use paged_host_api::{PreflightOptions, PrintSpec, SignOffOptions};
+pub use paged_host_api::{DesignSpec, PreflightOptions, PrintSpec, SignOffOptions};
 
 pub mod contract;
 pub mod data;
+pub mod design;
 pub mod print;
 pub mod sign_off;
 
@@ -62,7 +64,8 @@ pub const PROFILES: &[(&str, &str)] = &[
     (
         "basic",
         "InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, \
-         unresolved variables) and the engine's own render findings and a template's findings",
+         unresolved variables), pictures too coarse to print, and the engine's own render \
+         findings and a template's findings",
     ),
     (
         "contract",
@@ -74,6 +77,12 @@ pub const PROFILES: &[(&str, &str)] = &[
         "basic, and what a printer asks for (PrintSpec; by default the bleed, output intent and \
          resolution of the publication contract, else sheet-fed offset on coated paper): output intent, bleed and art that fills it, safety margin, resolution, ink \
          limit, thin lines, spot and RGB colour, overprinting white",
+    ),
+    (
+        "design",
+        "basic, and how the document keeps to its own design and reads (DesignSpec): its design \
+         constraints, text below a size, text too faint on its frame, text that departs from its \
+         style's size, pictures without an alternative text",
     ),
 ];
 
@@ -148,7 +157,7 @@ pub fn sign_off_on_host<H: DocumentHost + ?Sized>(
 ) -> Result<serde_json::Value, HostError> {
     let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
     let reports = Reports::of_host(host, doc)?;
-    let now = host.now_ms() as i64;
+    let now = host.unix_ms() as i64;
     sign_off::sign(host.model(doc)?, options, &reports, Some(now)).map_err(invalid)
 }
 
@@ -191,6 +200,40 @@ pub struct Finding {
     /// finding's pages, sizes, profiles, fonts and resolutions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<serde_json::Value>,
+    /// What an exception names this finding by ([`Finding::identity`]),
+    /// under the `contract` profile (engine ADR 1519).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// The contract's exception that lets it pass: it is information then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<FindingException>,
+}
+
+impl Finding {
+    /// The finding by its rule and what it measured, in no language: the
+    /// same finding has the same identity on every surface, and one whose
+    /// facts have changed since has another.
+    pub fn identity(&self) -> String {
+        let facts = serde_json::json!([
+            self.item,
+            self.story,
+            self.subject,
+            self.detail,
+            self.context
+                .as_ref()
+                .map(|c| (&c.binding, &c.query, &c.key)),
+        ]);
+        let hash = paged_pixel::fnv1a_64(facts.to_string().as_bytes());
+        format!("{}:{hash:016x}", self.rule)
+    }
+}
+
+/// Who let a finding pass, and why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FindingException {
+    pub by: String,
+    pub reason: String,
 }
 
 /// What a data finding is about.
@@ -232,6 +275,9 @@ pub struct PreflightReport {
     /// What the `print` profile held the document to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub print: Option<PrintSpec>,
+    /// What the `design` profile held its text to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<DesignSpec>,
 }
 
 /// The rules of `basic`, in report order.
@@ -244,21 +290,30 @@ const RULES: &[&str] = &[
     "images.undecodable",
     "images.unrenderable",
     "images.preview",
+    "images.resolution",
     "footnotes.overflow",
     "template",
 ];
 
 /// The profile `options` name, or why there is none.
 fn profile_of(options: &PreflightOptions) -> Result<&str, String> {
-    let profile = match (&options.profile, &options.print) {
-        (Some(p), Some(_)) if p != "print" => {
+    // A specification is for one profile, and names it.
+    let given = [
+        (options.print.is_some(), "print"),
+        (options.design.is_some(), "design"),
+    ];
+    let mut given = given.iter().filter(|(is, _)| *is).map(|(_, name)| *name);
+    let profile = match (options.profile.as_deref(), given.next()) {
+        (_, Some(_)) if given.next().is_some() => {
+            return Err("a print and a design specification are for two profiles".into())
+        }
+        (Some(p), Some(name)) if p != name => {
             return Err(format!(
-                "a print specification is for the print profile, not {p:?}"
+                "a {name} specification is for the {name} profile, not {p:?}"
             ))
         }
-        (Some(p), _) => p.as_str(),
-        (None, Some(_)) => "print",
-        (None, None) => "basic",
+        (Some(p), _) => p,
+        (None, name) => name.unwrap_or("basic"),
     };
     if PROFILES.iter().any(|(name, _)| *name == profile) {
         return Ok(profile);
@@ -279,6 +334,17 @@ pub fn preflight(
     model: &CanvasModel,
     options: &PreflightOptions,
     reports: &Reports,
+) -> Result<PreflightReport, String> {
+    preflight_with_data(model, options, reports, None)
+}
+
+/// [`preflight`], with the errors a data run found (`None`: none was made),
+/// which the contract's complete data is judged by.
+pub(crate) fn preflight_with_data(
+    model: &CanvasModel,
+    options: &PreflightOptions,
+    reports: &Reports,
+    data_errors: Option<usize>,
 ) -> Result<PreflightReport, String> {
     let profile = profile_of(options)?;
     let pages: Vec<String> = model.built().pages.iter().map(|p| p.id.0.clone()).collect();
@@ -336,6 +402,8 @@ pub fn preflight(
             subject: Some(l.uri.clone()),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // Fonts, as the missing-font report has them: a face of the family in
@@ -368,6 +436,8 @@ pub fn preflight(
             subject: Some(f.family.clone()),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // The build's findings.
@@ -419,7 +489,28 @@ pub fn preflight(
             subject: d.uri.clone(),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
+    }
+    // Pictures too coarse for the size they are placed at (engine ADR 1533),
+    // unless the profile holds them to a resolution of its own.
+    let own_resolution = profile == "print"
+        || profile == "contract"
+            && matches!(contract::contract_of(model), Ok(Some(c)) if c.min_image_ppi.is_some());
+    if own_resolution {
+        unavailable(
+            "images.resolution",
+            "this profile holds pictures to a resolution of its own",
+        );
+    } else {
+        for l in model.links() {
+            if let (Some(ppi), Some(min)) = (l.effective_ppi, l.below_ppi) {
+                let mut f = coarse_picture("images.resolution", &l, ppi, min);
+                f.page = drawn_on.get(l.host_self_id.as_str()).copied();
+                findings.push(f);
+            }
+        }
     }
     // A template's own findings (engine ADR 1001).
     for t in paged_template::preflight(model.scene()) {
@@ -436,6 +527,8 @@ pub fn preflight(
             subject: t.field,
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // Errors first, then by rule as the profile lists them, then by page.
@@ -454,10 +547,10 @@ pub fn preflight(
         findings,
         rules,
         print: None,
+        design: None,
     };
     if profile == "contract" {
-        // Complete data is the data run's to say (a candidate adds it).
-        contract::add_contract(&mut report, model, reports, None);
+        contract::add_contract(&mut report, model, reports, data_errors);
     }
     if profile == "print" {
         let spec = options
@@ -467,8 +560,32 @@ pub fn preflight(
         print::add_print(&mut report, model, &spec);
         report.print = Some(spec);
     }
+    if profile == "design" {
+        let spec = options.design.clone().unwrap_or_default();
+        design::add_design(&mut report, model, &spec);
+        report.design = Some(spec);
+    }
     report.recount();
     Ok(report)
+}
+
+/// A picture whose resolution at the size it is placed, `ppi`, is below
+/// `min`.
+pub(crate) fn coarse_picture(rule: &str, link: &LinkSummary, ppi: f32, min: f32) -> Finding {
+    let mut f = contract::finding(
+        rule,
+        FindingSeverity::Warning,
+        format!("{} is {} ppi, below {min} ppi", link.uri, ppi.round()),
+    );
+    // A link names its host's kind as the file does (`Rectangle`).
+    let mut kind = link.host_kind.clone();
+    if let Some(first) = kind.get_mut(..1) {
+        first.make_ascii_lowercase();
+    }
+    f.item = Some(format!("{kind}:{}", link.host_self_id));
+    f.subject = Some(link.uri.clone());
+    f.detail = Some(serde_json::json!({ "ppi": ppi.round(), "min": min }));
+    f
 }
 
 impl PreflightReport {
@@ -517,6 +634,38 @@ mod tests {
             .rules
             .iter()
             .any(|x| x.rule == "links.modified" && x.state == "unavailable"));
+    }
+
+    #[test]
+    fn a_picture_is_judged_at_the_size_it_is_placed() {
+        let m = load("images");
+        let rule = |m: &CanvasModel, profile: &str| {
+            let options = PreflightOptions {
+                profile: Some(profile.into()),
+                ..Default::default()
+            };
+            let r = preflight(m, &options, &Reports::of_model(m)).unwrap();
+            let found = r
+                .findings
+                .into_iter()
+                .filter(|f| f.rule == "images.resolution");
+            (found.collect::<Vec<_>>(), r.rules)
+        };
+        let of_links = |m: &CanvasModel| -> Vec<String> {
+            let coarse = m.links().into_iter().filter(|l| l.below_ppi.is_some());
+            coarse.map(|l| l.uri).collect()
+        };
+        let (found, _) = rule(&m, "basic");
+        let subjects =
+            |f: &[Finding]| -> Vec<String> { f.iter().filter_map(|f| f.subject.clone()).collect() };
+        assert_eq!(subjects(&found), of_links(&m));
+        assert!(!found.is_empty(), "the sample has a coarse picture");
+        // The print profile has its own floor.
+        let (found, rules) = rule(&m, "print");
+        assert!(found.is_empty());
+        assert!(rules
+            .iter()
+            .any(|r| r.rule == "images.resolution" && r.state == "unavailable"));
     }
 
     #[test]

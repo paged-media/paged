@@ -71,6 +71,7 @@ import {
   Icon,
   StatusPill,
   groupSpreads,
+  outputProblems,
   pagesRect,
   revealing,
   useDeclaredPageNoun,
@@ -961,10 +962,7 @@ function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
 
   const overset =
     stats && stats.overset_stories != null ? stats.overset_stories : null;
-  const missingLinks = links
-    ? links.filter((l) => l.status === "missing").length
-    : null;
-  const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
+  const { missingFonts, missingLinks } = outputProblems({ fonts, links });
   // The Export Center's own Print PDF pill (ADR 266).
   const print = exportReadiness(
     exportTargetById("pdf-x4"),

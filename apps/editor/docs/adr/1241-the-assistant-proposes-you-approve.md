@@ -1,6 +1,7 @@
 # ADR 1241 — The assistant proposes, you approve
 
-- **Status:** Accepted 2026-11-14.
+- **Status:** Accepted 2026-11-14. Amended by
+  [ADR 1264](1264-the-live-checks-are-the-engines.md): the engine makes the checks.
 - **Scope:** `platform/shared/ai` — `model.ts` (the `propose` mode), `tools.ts` (the read-only
   proposal tools), `request.ts`, `propose.ts` (new: the proposal loop); `packages/shell/src/ai/` —
   `change-set.ts` (new: the change set and its one-step apply), `checks.ts` (new: the
@@ -54,7 +55,7 @@ no assistant at all.
    *text smaller than a size* (optionally only paragraph styles whose name contains a word — the
    strategy's "captions smaller than 8 pt"), *contrast* (text against its frame's fill below
    4.5:1, or 3:1 from 18 pt; the better of Black and Paper), *alternative text* (a placed image
-   without it; the user writes it, kept as the frame's `x-paged:alt` label), and *consistency*
+   without it; the user writes it, the frame's `itemAltText`), and *consistency*
    (a size that overrides its paragraph style's; the override is cleared). The same document
    gives the same proposal.
 6. **No service, no pretend.** Without an AI service (ADR 252's probe answers unavailable), the
@@ -70,8 +71,8 @@ no assistant at all.
 ## Consequences
 
 - An approved proposal is one undo step and is labelled ("Apply the assistant's proposal").
-- The alternative text lives in a label the editor writes and IDML and `.paged` carry; the PDF
-  exporter does not read it yet (the engine models no `ObjectExportOption`).
+- The alternative text is a property of the frame: IDML and `.paged` carry it and a tagged PDF has it
+  (engine ADR 1532). The label it was kept in before is read once.
 - The Script panel's own Ask bar, which asks Claude to write a script into the Script panel, is
   not the assistant; its consent is the amendment below.
 - Tests: `platform/shared/ai/test/propose.spec.ts` (the loop reads through the host, ends on the

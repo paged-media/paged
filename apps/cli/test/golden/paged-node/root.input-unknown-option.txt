@@ -1,4 +1,4 @@
-$ paged-node get --bogus
+$ paged-node schema --bogus
 # exit 2
 # stdout
 {

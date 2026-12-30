@@ -49,13 +49,12 @@ import {
   useCanvasClient,
   useCollectionRead,
   useObjectField,
-  useObjectModel,
   useOptionalTableSelection,
 } from "@paged-media/shell";
 import { Checkbox, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
 import { columnLetters } from "@paged-media/sheet-host-model/a1";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import type { CellStyleSummary, Mutation, Value } from "@paged-media/client";
+import type { CellStyleSummary, Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
 import { useLookup } from "../../document/use-engine-read";
@@ -105,54 +104,6 @@ const APPLY_HOOK: Record<string, string> = {
   "data-create-from-cell-apply": "",
 };
 
-/** The cell formatting a cell style can hold, read off the cell. */
-const FROM_CELL = [
-  "cellFillColor",
-  "cellFillTint",
-  "cellTopEdgeStrokeColor",
-  "cellTopEdgeStrokeWeight",
-  "cellBottomEdgeStrokeColor",
-  "cellBottomEdgeStrokeWeight",
-  "cellLeftEdgeStrokeColor",
-  "cellLeftEdgeStrokeWeight",
-  "cellRightEdgeStrokeColor",
-  "cellRightEdgeStrokeWeight",
-  "cellVerticalJustification",
-] as const;
-
-/** The ops of "Create from a cell": the style, then each of the source
- *  cell's values on it, then (asked) each picked cell's assignment. */
-export function createFromCellOps(
-  selfId: string,
-  name: string,
-  values: ReadonlyArray<{ path: string; value: Value | null }>,
-  applyTo: readonly string[],
-): Mutation[] {
-  const ops: Mutation[] = [
-    { op: "createCellStyle", args: { selfId, name } } as Mutation,
-  ];
-  for (const { path, value } of values) {
-    if (value === null) continue;
-    ops.push({
-      op: "set",
-      args: { address: `style:cell/${selfId}`, path, value },
-    } as Mutation);
-  }
-  for (const address of applyTo)
-    ops.push({
-      op: "set",
-      args: {
-        address,
-        path: "appliedCellStyle",
-        value: { type: "text", value: selfId },
-      },
-    } as Mutation);
-  return ops;
-}
-
-/** A fresh cell style id (the time, base 36). */
-const newCellStyleId = () => `CellStyle/u${Date.now().toString(36)}`;
-
 /** A cell's spreadsheet name: column letters, row number ("B3"). */
 export const cellName = (row: number, col: number) =>
   `${columnLetters(col)}${row + 1}`;
@@ -183,7 +134,6 @@ export function localKinds(overrides: readonly string[]): {
 export function CellStylesPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
-  const model = useObjectModel();
   const addressOf = useAddressOfElement();
   const read = useCollectionRead<CellStyleSummary>("cellStyles");
   const cell = useOptionalTableSelection()?.cell ?? null;
@@ -237,36 +187,19 @@ export function CellStylesPanel() {
 
   const createFromCell = async () => {
     const from = source ? addressAt(source) : null;
-    if (!from || !model) return;
-    const values = await Promise.all(
-      FROM_CELL.map(async (path) => {
-        const v = await model.objects.get(from, path).catch(() => null);
-        const wire = model.wireOf?.(path);
-        return {
-          path,
-          value:
-            v?.kind === "value" && v.value !== null && wire
-              ? ({ type: wire, value: v.value } as unknown as Value)
-              : null,
-        };
-      }),
-    );
-    const selfId = newCellStyleId();
+    if (!from) return;
     await mutateReported(
       client,
       {
-        op: "batch",
+        op: "createCellStyleFrom",
         args: {
-          ops: createFromCellOps(
-            selfId,
-            name.trim() || strings.t(M.newStyle),
-            values,
-            applyToCell
-              ? picked.map(addressAt).filter((a): a is string => a !== null)
-              : [],
-          ),
+          cell: from,
+          name: name.trim() || strings.t(M.newStyle),
+          applyTo: applyToCell
+            ? picked.map(addressAt).filter((a): a is string => a !== null)
+            : [],
         },
-      } as Mutation,
+      },
       { action: strings.t(M.createAction) },
     );
   };

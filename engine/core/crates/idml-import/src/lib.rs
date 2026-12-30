@@ -33,6 +33,7 @@ use std::io::{self, Cursor};
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 
+mod alt_text;
 mod anchored_fx;
 mod anchored_item;
 pub mod designmap;
@@ -49,6 +50,7 @@ mod util;
 pub mod xml_structure;
 pub mod zip_budget;
 
+pub use alt_text::item_alt_texts;
 pub use designmap::{
     parse_designmap, Bookmark, ColorSettings, DesignMap, DocumentPreference, Hyperlink,
     HyperlinkDestination, HyperlinkDestinationKind, Layer, NumberingStyle, Section, SpreadRef,

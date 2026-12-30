@@ -124,7 +124,7 @@ describe("Direct Layout 13.19: Export PDF", () => {
       // The print job: every page, comments as annotations.
       await act(async () => {
         fireEvent.change(q("[data-export-preset]")!, {
-          target: { value: "builtin:print" },
+          target: { value: "builtin:standard" },
         });
       });
       await act(async () => {

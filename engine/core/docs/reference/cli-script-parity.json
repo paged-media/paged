@@ -158,7 +158,7 @@
     {
       "command": "inspect",
       "counterpart": {
-        "conformance": null,
+        "conformance": "inspect",
         "kind": "script",
         "members": [
           "paged.documentInfo",
@@ -284,7 +284,7 @@
     {
       "command": "read style-properties",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -296,7 +296,7 @@
     {
       "command": "read placeholders",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -308,7 +308,7 @@
     {
       "command": "read color-preview",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -320,7 +320,7 @@
     {
       "command": "read color-compute",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -332,7 +332,7 @@
     {
       "command": "read gradient-detail",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -356,7 +356,7 @@
     {
       "command": "read snippet",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -380,7 +380,7 @@
     {
       "command": "read group-leaves",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -392,7 +392,7 @@
     {
       "command": "read path-anchors",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -404,7 +404,7 @@
     {
       "command": "read text-outlines",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -416,7 +416,7 @@
     {
       "command": "read snap-point",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -428,7 +428,7 @@
     {
       "command": "read planar-regions",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_the_model",
         "kind": "script",
         "members": [
           "paged.read",
@@ -440,7 +440,7 @@
     {
       "command": "read measure-text",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_font",
         "kind": "script",
         "members": [
           "paged.read",
@@ -452,7 +452,7 @@
     {
       "command": "read placed-asset",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_bytes",
         "kind": "script",
         "members": [
           "paged.read",
@@ -464,7 +464,7 @@
     {
       "command": "read font-face",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_bytes",
         "kind": "script",
         "members": [
           "paged.read",
@@ -476,7 +476,7 @@
     {
       "command": "read swatch-library",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_of_bytes",
         "kind": "script",
         "members": [
           "paged.read",
@@ -488,7 +488,7 @@
     {
       "command": "read provenance",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.provenance",
@@ -501,7 +501,7 @@
     {
       "command": "read style-impact",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.styleImpact",
@@ -514,7 +514,7 @@
     {
       "command": "read explain",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.explain",
@@ -527,7 +527,7 @@
     {
       "command": "read ink-at",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.inkAt",
@@ -540,7 +540,7 @@
     {
       "command": "read lookup",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.lookup",
@@ -553,7 +553,7 @@
     {
       "command": "read page-delete-consequences",
       "counterpart": {
-        "conformance": null,
+        "conformance": "reads_with_a_function",
         "kind": "script",
         "members": [
           "paged.pageDeleteConsequences",
@@ -589,7 +589,7 @@
     {
       "command": "get",
       "counterpart": {
-        "conformance": null,
+        "conformance": "get_property",
         "kind": "script",
         "members": [
           "paged.get"
@@ -600,7 +600,7 @@
     {
       "command": "invoke",
       "counterpart": {
-        "conformance": null,
+        "conformance": "invoke_operation",
         "kind": "script",
         "members": [
           "paged.batch"
@@ -641,7 +641,7 @@
     {
       "command": "sign-off",
       "counterpart": {
-        "conformance": null,
+        "conformance": "sign_off__feat__data_sign_off",
         "kind": "script",
         "members": [
           "document.signOff",
@@ -713,7 +713,7 @@
     {
       "command": "data override",
       "counterpart": {
-        "conformance": null,
+        "conformance": "data_override",
         "kind": "script",
         "members": [
           "document.dataOverride",
@@ -725,7 +725,7 @@
     {
       "command": "data compose",
       "counterpart": {
-        "conformance": null,
+        "conformance": "data_compose",
         "kind": "script",
         "members": [
           "document.dataCompose",
@@ -737,7 +737,7 @@
     {
       "command": "data publish",
       "counterpart": {
-        "conformance": null,
+        "conformance": "data_publish",
         "kind": "script",
         "members": [
           "document.dataPublish",
@@ -761,7 +761,7 @@
     {
       "command": "parts list",
       "counterpart": {
-        "conformance": null,
+        "conformance": "parts",
         "kind": "script",
         "members": [
           "paged.read",
@@ -773,7 +773,7 @@
     {
       "command": "parts read",
       "counterpart": {
-        "conformance": null,
+        "conformance": "parts",
         "kind": "script",
         "members": [
           "paged.read",
@@ -974,7 +974,7 @@
     {
       "command": "xml import",
       "counterpart": {
-        "conformance": null,
+        "conformance": "xml_import",
         "kind": "script",
         "members": [
           "document.importXml",
@@ -987,7 +987,7 @@
     {
       "command": "xml place",
       "counterpart": {
-        "conformance": null,
+        "conformance": "xml_place",
         "kind": "script",
         "members": [
           "xmlElement.place",
@@ -999,7 +999,7 @@
     {
       "command": "xml export",
       "counterpart": {
-        "conformance": null,
+        "conformance": "xml_export",
         "kind": "script",
         "members": [
           "document.exportXml",
@@ -1012,7 +1012,7 @@
     {
       "command": "xml xpath",
       "counterpart": {
-        "conformance": null,
+        "conformance": "xml_xpath",
         "kind": "script",
         "members": [
           "document.evaluateXPath",
@@ -1048,7 +1048,7 @@
     {
       "command": "template check",
       "counterpart": {
-        "conformance": null,
+        "conformance": "template_check",
         "kind": "script",
         "members": [
           "paged.open",
@@ -1070,6 +1070,27 @@
       "counterpart": {
         "kind": "process",
         "reason": "the local library `paged mcp` serves"
+      }
+    },
+    {
+      "command": "library push",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the library's versions, sent to a paged.server with the person's token"
+      }
+    },
+    {
+      "command": "library pull",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a paged.server's versions, brought into the library"
+      }
+    },
+    {
+      "command": "library clone",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a paged.server's repository, opened in the library"
       }
     }
   ],
@@ -1186,9 +1207,21 @@
         },
         {
           "fields": [
+            "title"
+          ],
+          "flag": "title"
+        },
+        {
+          "fields": [
             "bookmarks"
           ],
           "flag": "bookmarks"
+        },
+        {
+          "fields": [
+            "headingOutline"
+          ],
+          "flag": "heading-outline"
         },
         {
           "fields": [
@@ -1297,6 +1330,12 @@
             "fontSubsetBelow"
           ],
           "flag": "font-subset-below"
+        },
+        {
+          "fields": [
+            "restrictedFontPolicy"
+          ],
+          "flag": "restricted-font-policy"
         },
         {
           "fields": [
@@ -1461,6 +1500,24 @@
             "plateMode"
           ],
           "flag": "plate-mode"
+        },
+        {
+          "fields": [
+            "svgText"
+          ],
+          "flag": "svg-text"
+        },
+        {
+          "fields": [
+            "minify"
+          ],
+          "flag": "minify"
+        },
+        {
+          "fields": [
+            "precision"
+          ],
+          "flag": "precision"
         }
       ],
       "flags": "render",
@@ -1706,7 +1763,8 @@
         },
         {
           "fields": [
-            "print"
+            "print",
+            "design"
           ],
           "flag": "spec"
         }
@@ -2463,9 +2521,9 @@
   "summary": {
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
-    "commands": 87,
+    "commands": 90,
     "pairs": 63,
     "pending": 2,
-    "process": 22
+    "process": 25
   }
 }

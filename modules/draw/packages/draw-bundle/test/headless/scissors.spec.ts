@@ -28,9 +28,9 @@
 //   (5) a click ON an anchor is the host Scissors' cut (no insert); an
 //       open endpoint is not a cut; a rotated path is cut where the click
 //       landed on the page;
-// The cut is `@paged-media/vector-tools`' `applyScissorsAt`, the one the
-// host Scissors tool and the `scissorsAt` command use (the live tool is the
-// host's: apps/editor/packages/tools/test/click-and-axis-tools.test.ts).
+// The cut is the engine's `cutPathAt`, the one the host Scissors tool and the
+// `scissorsAt` command send (the live tool is the host's:
+// apps/editor/packages/tools/test/click-and-axis-tools.test.ts).
 
 import {
   afterAll,
@@ -45,7 +45,6 @@ import type { ElementId, PathAnchorsResult } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import { evalCubic } from "@paged-media/vector-geometry";
 
-import { applyScissorsAt as cutAt } from "@paged-media/vector-tools";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import { drawBundle } from "../../src";
@@ -54,25 +53,16 @@ import { poly, squareItem, PAGE_ID } from "../panels/panel-document";
 import { countingHost } from "../perf/counting-host";
 import { openHost } from "./host";
 
-/** The cut over a bundle host's document door, with the tools' 6 px pick. */
-async function applyScissorsAt(
+/** The cut with the tools' 6 px pick; whether the engine cut. */
+async function cutAt(
   host: BundleHost,
-  target: ElementId,
+  item: ElementId,
   page: string,
   point: [number, number],
-  tolerancePt = host.viewport.pxToPt(6),
-) {
-  const plan = await cutAt(
-    {
-      pathAnchors: (id) => host.document.pathAnchors(id),
-      mutate: async (m) => (await host.document.mutate(m)).applied,
-    },
-    target,
-    page,
-    point,
-    tolerancePt,
-  );
-  return plan ? { target, plan } : null;
+): Promise<boolean> {
+  const tolerance = host.viewport.pxToPt(6);
+  const args = { item, point, page, tolerance };
+  return (await host.document.mutate({ op: "cutPathAt", args })).applied;
 }
 
 const SQ = poly("sq");
@@ -110,8 +100,7 @@ describe("draw conformance — Scissors at any point", () => {
 
   it("a CLOSED square clicked mid-edge OPENS there: the cut point is both ends, every edge kept", async () => {
     const before = await tableOf(h, SQ);
-    const done = await applyScissorsAt(h.host, SQ, PAGE_ID, [140, 100.5]);
-    expect(done?.plan.kind).toBe("segment");
+    expect(await cutAt(h.host, SQ, PAGE_ID, [140, 100.5])).toBe(true);
     const after = await tableOf(h, SQ);
     expect(after.subpathOpen).toEqual([true]);
     // 4 corners + the inserted anchor + its coincident twin.
@@ -133,8 +122,7 @@ describe("draw conformance — Scissors at any point", () => {
 
   it("an OPEN path clicked mid-segment splits into TWO open contours meeting at the cut", async () => {
     const at = evalCubic([100, 300], [140, 250], [260, 250], [300, 300], 0.5);
-    const done = await applyScissorsAt(h.host, CURVE, PAGE_ID, [at[0], at[1]]);
-    expect(done?.plan.kind).toBe("segment");
+    expect(await cutAt(h.host, CURVE, PAGE_ID, [at[0], at[1]])).toBe(true);
     const after = await tableOf(h, CURVE);
     expect(after.subpathStarts).toHaveLength(2);
     expect(after.subpathOpen).toEqual([true, true]);
@@ -149,7 +137,7 @@ describe("draw conformance — Scissors at any point", () => {
   it("the CURVE does not move: the two halves trace the original cubic", async () => {
     const t = 0.3;
     const at = evalCubic([100, 300], [140, 250], [260, 250], [300, 300], t);
-    await applyScissorsAt(h.host, CURVE, PAGE_ID, [at[0], at[1]]);
+    await cutAt(h.host, CURVE, PAGE_ID, [at[0], at[1]]);
     const after = await tableOf(h, CURVE);
     const a = after.anchors;
     // First half: anchor 0 → the cut anchor; second half: the twin → old anchor 1.
@@ -177,8 +165,8 @@ describe("draw conformance — Scissors at any point", () => {
   it("ONE mutation, ONE undo step — and undo restores the table exactly", async () => {
     const before = await tableOf(h, SQ);
     const { host, work } = countingHost(h.host);
-    await applyScissorsAt(host, SQ, PAGE_ID, [200, 160]);
-    expect(work.mutations).toEqual([{ op: "batch", ops: 4 }]);
+    await cutAt(host, SQ, PAGE_ID, [200, 160]);
+    expect(work.mutations).toEqual([{ op: "cutPathAt", ops: 1 }]);
     await h.host.document.undo();
     const restored = await tableOf(h, SQ);
     expect(restored.anchors).toEqual(before.anchors);
@@ -186,27 +174,26 @@ describe("draw conformance — Scissors at any point", () => {
   });
 
   it("the CLOSING edge of a closed contour cuts like any other", async () => {
-    await applyScissorsAt(h.host, SQ, PAGE_ID, [100.4, 130]);
+    await cutAt(h.host, SQ, PAGE_ID, [100.4, 130]);
     const after = await tableOf(h, SQ);
     expect(after.subpathOpen).toEqual([true]);
     expect(after.anchors[0]!.anchor[0]).toBeCloseTo(100, 6);
     expect(after.anchors[0]!.anchor[1]).toBeCloseTo(130, 2);
   });
 
-  it("a click ON an anchor is the host Scissors' cut: no insert, just pathOpenAt", async () => {
+  it("a click ON an anchor cuts there: no point is inserted", async () => {
     const { host, work } = countingHost(h.host);
-    const done = await applyScissorsAt(host, SQ, PAGE_ID, [200.5, 100.5]);
-    expect(done?.plan).toEqual({ kind: "anchor", index: 1 });
-    expect(work.mutations).toEqual([{ op: "pathOpenAt", ops: 1 }]);
+    expect(await cutAt(host, SQ, PAGE_ID, [200.5, 100.5])).toBe(true);
+    expect(work.mutations).toEqual([{ op: "cutPathAt", ops: 1 }]);
     const after = await tableOf(h, SQ);
     expect(after.anchors).toHaveLength(5);
     expect(after.anchors[0]!.anchor).toEqual([200, 100]);
   });
 
   it("an OPEN path's ENDPOINT is not a cut, and nothing is written", async () => {
-    const { host, work } = countingHost(h.host);
-    expect(await applyScissorsAt(host, CURVE, PAGE_ID, [100, 300])).toBeNull();
-    expect(work.mutations).toEqual([]);
+    const before = await tableOf(h, CURVE);
+    expect(await cutAt(h.host, CURVE, PAGE_ID, [100, 300])).toBe(false);
+    expect(await tableOf(h, CURVE)).toEqual(before);
   });
 
   it("a ROTATED square is cut where the click landed ON THE PAGE", async () => {
@@ -234,8 +221,7 @@ describe("draw conformance — Scissors at any point", () => {
       m[0] * 150 + m[2] * 100 + m[4],
       m[1] * 150 + m[3] * 100 + m[5],
     ];
-    const done = await applyScissorsAt(h.host, SQ, PAGE_ID, page);
-    expect(done?.plan.kind).toBe("segment");
+    expect(await cutAt(h.host, SQ, PAGE_ID, page)).toBe(true);
     const after = await tableOf(h, SQ);
     expect(after.anchors[0]!.anchor[0]).toBeCloseTo(150, 2);
     expect(after.anchors[0]!.anchor[1]).toBeCloseTo(100, 2);

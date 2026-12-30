@@ -24,12 +24,11 @@
 //! they land on `agent/<run>/…` branches and reach `main` only through a change
 //! request a human approves, unless the workspace's policy says otherwise.
 //!
-//! The Node CLI's `paged-node mcp` (`apps/cli/src/mcp/tools.ts`, the `paged-node`
-//! bin of `@paged-media/paged`, beside the native `paged` of `paged-cli`) serves
-//! the same tools; its `test/mcp-parity.spec.ts`
-//! compares them with `paged-cli`'s recorded `tools-list.txt` and
-//! `tool-catalog.txt`, so a change here regenerates those goldens and moves the
-//! TypeScript table with it.
+//! The tools `paged mcp` has beyond paged.server's are the application host's
+//! operations ([`LOCAL`], PM-0026), and their arguments its option types: a
+//! schema lists the options a model needs most and allows the others by name
+//! ([`host_options`]); the host refuses one it does not know. `paged-cli`'s
+//! tests hold every listed option to the type.
 
 use serde_json::{json, Value};
 
@@ -74,6 +73,16 @@ fn schema(props: Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
 }
 
+/// The schema of a tool whose arguments are an option type of the host: the
+/// options listed, and any other of the type's by its name.
+fn host_options(props: Value, required: &[&str]) -> Value {
+    json!({ "type": "object", "properties": props, "required": required, "additionalProperties": true })
+}
+
+fn file(what: &str) -> Value {
+    json!({ "type": "string", "description": format!("{what}: lowercase letters, digits, '-'.") })
+}
+
 fn doc() -> Value {
     json!({ "type": "string", "description": "The document: its repository name, or <workspace>/<repository>." })
 }
@@ -102,9 +111,21 @@ pub const ENGINE: &[&str] = &[
     "render_page",
     "save_document",
 ];
-/// Tools of the local hosts (`paged mcp`, Rust and Node): a new document in
-/// the library, and the open document written out as a file on disk.
-pub const LOCAL: &[&str] = &["create_document", "export_document"];
+/// Tools of `paged mcp`: a new document in the library, and what the
+/// application host does with the open one.
+pub const LOCAL: &[&str] = &[
+    "create_document",
+    "export_document",
+    "package_document",
+    "preflight_document",
+    "sign_off_document",
+    "list_links",
+    "change_link",
+    "list_fonts",
+    "fill_template",
+    "data_bindings",
+    "apply_data",
+];
 /// Tools that need no document.
 pub const REFERENCE: &[&str] = &["lookup_api"];
 /// Tools that reach the user's open editor tabs (paged.server only).
@@ -229,7 +250,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "run_script",
             title: "Run a script",
-            description: "Runs paged.* JavaScript (Boa: no fetch, files or timers; about 2 s) against the open document. Returns console output, any error, and overset stories. Call lookup_api first.",
+            description: "Runs paged.* JavaScript (Boa: no fetch or timers; about 2 s) against the open document. On `paged mcp` it can also open and place files of the library's folder (`/`) and save, export and package to its exports folder (`/exports`); in an editor tab it has no files. Returns console output, any error, and overset stories. Call lookup_api first.",
             input_schema: schema(json!({ "source": { "type": "string" } }), &["source"]),
             read_only: false,
             view: false,
@@ -253,14 +274,22 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "create_document",
             title: "Create a document",
-            description: "Creates a document in the library with one blank page of the given size in points (1 cm = 28.3465 pt) as its first version on main, and opens it in the engine. Build it with run_script, keep it with save_document.",
-            input_schema: schema(
+            description: "Creates a document in the library as its first version on main, and opens it in the engine: blank pages of the given size in points (1 cm = 28.3465 pt) or of a named size. Build it with run_script, keep it with save_document.",
+            input_schema: host_options(
                 json!({
-                    "name": { "type": "string", "description": "The new document's name: lowercase letters, digits, '-'." },
+                    "name": file("The new document's name"),
                     "width": { "type": "number", "exclusiveMinimum": 0, "description": "Page width in points." },
-                    "height": { "type": "number", "exclusiveMinimum": 0, "description": "Page height in points." }
+                    "height": { "type": "number", "exclusiveMinimum": 0, "description": "Page height in points." },
+                    "size": { "type": "string", "description": "A page size instead of width and height: a4, a5, letter, … or WIDTHxHEIGHT in points." },
+                    "pages": { "type": "integer", "minimum": 1, "description": "Default: 1." },
+                    "facing": { "type": "boolean", "description": "Facing pages, page 1 on the right." },
+                    "orientation": { "type": "string", "enum": ["portrait", "landscape"] },
+                    "margins": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Top, inside (or left), bottom, outside (or right), in points." },
+                    "columns": { "type": "integer", "minimum": 1 },
+                    "gutter": { "type": "number", "description": "Between columns, in points." },
+                    "bleed": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "In the order of the margins." }
                 }),
-                &["name", "width", "height"],
+                &["name"],
             ),
             read_only: false,
             view: false,
@@ -268,17 +297,126 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "export_document",
             title: "Export a file",
-            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7, PDF/X-4, PDF/X-1a or PDF/X-3, with printer's marks if asked), IDML or .paged. Returns the file's path.",
-            input_schema: schema(
+            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
+            input_schema: host_options(
                 json!({
-                    "format": { "type": "string", "enum": ["pdf", "idml", "paged"] },
-                    "file": { "type": "string", "description": "The file's name without extension: lowercase letters, digits, '-'. Default: the document's name." },
+                    "format": { "type": "string", "enum": ["pdf", "idml", "paged", "png", "jpeg", "webp", "tiff", "gif", "bmp", "tga", "jxl", "svg"] },
+                    "file": file("The file's name without extension. Default: the document's name"),
+                    "pages": { "type": "string", "description": "PDF or image: a page or a range, counted from 1, like 3 or 1-9. Default: all in a PDF, the first as an image." },
+                    "dpi": { "type": "number", "description": "Image only: the resolution. Default: 144." },
+                    "profile": { "type": "string", "description": "PDF only: an export profile the other options start from." },
                     "standard": { "type": "string", "enum": ["pdf17", "pdfx4", "pdfx1a", "pdfx3"], "description": "PDF only. Default: pdf17. Every PDF/X level needs an output intent." },
                     "flattener": { "type": "string", "enum": ["vector", "raster"], "description": "PDF/X-1a and X-3 only: how transparency is flattened. Without one a document that holds transparency is refused, naming its pages and objects." },
-                    "output_intent": { "type": "string", "description": "PDF only: the output-intent profile's name. Default: the document's output intent, else its working CMYK space." },
-                    "marks": { "type": "boolean", "description": "PDF only: crop and registration marks, colour bars and page info, outside the bleed." }
+                    "outputIntent": { "type": "string", "description": "PDF only: the output-intent profile's name. Default: the document's output intent, else its working CMYK space." },
+                    "marks": { "type": "boolean", "description": "PDF only: crop and registration marks, colour bars and page info, outside the bleed." },
+                    "tagged": { "type": "boolean", "description": "PDF only: a structure tree, for screen readers." }
                 }),
                 &["format"],
+            ),
+            read_only: false,
+            view: false,
+        },
+        Tool {
+            name: "package_document",
+            title: "Package for print",
+            description: "Collects the open document for a printer in a new folder of the library's exports: the IDML, the .paged, the linked files, the fonts, instructions and a report. Returns the folder's path and the report.",
+            input_schema: host_options(
+                json!({
+                    "file": file("The folder's name; it must not exist yet. Default: the document's name and -package"),
+                    "instructions": { "type": "string", "description": "Text for the printer, instead of the default note." },
+                    "noLinks": { "type": "boolean", "description": "Leave the linked files out." },
+                    "noFonts": { "type": "boolean", "description": "Leave the fonts out." },
+                    "pdf": { "type": "object", "description": "Also write a PDF, with these export options (profile, standard, …)." }
+                }),
+                &[],
+            ),
+            read_only: false,
+            view: false,
+        },
+        Tool {
+            name: "preflight_document",
+            title: "Preflight",
+            description: "Checks the open document as `paged preflight` does: overset text, missing links and fonts, resolution, bleed, colour, and its publication contract. Returns the findings, each with its rule, severity and where it is.",
+            input_schema: host_options(
+                json!({
+                    "profile": { "type": "string", "description": "basic (the default) or print." },
+                    "print": { "type": "object", "description": "What the printer asks for: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors." }
+                }),
+                &[],
+            ),
+            read_only: true,
+            view: false,
+        },
+        Tool {
+            name: "sign_off_document",
+            title: "Sign off",
+            description: "Records your approval of the open document's publication contract, as an agent's: a person signs in the editor or with `paged sign-off`. Refused while the contract is not met.",
+            input_schema: schema(json!({ "note": { "type": "string", "description": "What you checked." } }), &[]),
+            read_only: false,
+            view: false,
+        },
+        Tool {
+            name: "list_links",
+            title: "Links",
+            description: "The open document's linked files: where each points, and whether it is found, changed, missing or embedded.",
+            input_schema: schema(json!({}), &[]),
+            read_only: true,
+            view: false,
+        },
+        Tool {
+            name: "change_link",
+            title: "Change a link",
+            description: "Points a link at another file of the library's folder, reads its file again, or embeds it in the document.",
+            input_schema: schema(
+                json!({
+                    "link": { "type": "string", "description": "The link's id, from list_links." },
+                    "action": { "type": "string", "enum": ["relink", "update", "embed"] },
+                    "file": { "type": "string", "description": "relink only: the new file, as a path in the library's folder, like /photo.jpg." }
+                }),
+                &["link", "action"],
+            ),
+            read_only: false,
+            view: false,
+        },
+        Tool {
+            name: "list_fonts",
+            title: "Fonts",
+            description: "The fonts the open document asks for, and what each is set in.",
+            input_schema: schema(json!({}), &[]),
+            read_only: true,
+            view: false,
+        },
+        Tool {
+            name: "fill_template",
+            title: "Fill a template",
+            description: "Sets the open template's fields in one step, as someone who fills it in: a value its field does not take is refused, and nothing is set.",
+            input_schema: schema(
+                json!({ "values": { "description": "The values by field name, as an object, or a list of { field, value }." } }),
+                &["values"],
+            ),
+            read_only: false,
+            view: false,
+        },
+        Tool {
+            name: "data_bindings",
+            title: "Data bindings",
+            description: "The open document's data sources and what is bound to them.",
+            input_schema: schema(json!({}), &[]),
+            read_only: true,
+            view: false,
+        },
+        Tool {
+            name: "apply_data",
+            title: "Apply data",
+            description: "Fills the open document's data bindings from its sources, as `paged data apply` does. Returns what was set and what was not, with the reason.",
+            input_schema: host_options(
+                json!({
+                    "sources": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Each source's file by its id, as a path in the library's folder: { \"products\": \"/products.csv\" }." },
+                    "record": { "type": "integer", "minimum": 0, "description": "The record to apply, counted from 0. Default: the one each binding was placed at." },
+                    "key": { "type": "object", "description": "The record by its key instead: { \"sku\": \"P-101\" }." },
+                    "allowOrigins": { "type": "array", "items": { "type": "string" }, "description": "Origins to fetch remote pictures from; each must be one the server was started with." }
+                }),
+                &[],
             ),
             read_only: false,
             view: false,

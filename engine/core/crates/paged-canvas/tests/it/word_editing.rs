@@ -214,13 +214,13 @@ fn find_reports_hits_in_caret_and_character_offsets__feat__doc_word_find_replace
 fn replace_all_is_one_undo_step__feat__doc_word_find_replace() {
     let (mut m, _) = model();
     let before = m.scene().canonical_hash();
-    m.apply_mutation(&Mutation::FindReplace {
+    m.apply_mutation(&Mutation::FindReplace(paged_wire::FindReplace {
         spec: spec("cat"),
         replace: "lion^&".into(),
         replace_all: true,
-        paragraph_style: None,
         character_style: Some("CharacterStyle/Strong".into()),
-    })
+        ..Default::default()
+    }))
     .expect("replace all");
     assert_eq!(
         texts(&m),
@@ -236,24 +236,88 @@ fn replace_all_is_one_undo_step__feat__doc_word_find_replace() {
     assert_eq!(m.scene().canonical_hash(), before, "one undo restores all");
 
     // Replace (one): the first hit only; a paragraph break in the text.
-    m.apply_mutation(&Mutation::FindReplace {
+    m.apply_mutation(&Mutation::FindReplace(paged_wire::FindReplace {
         spec: spec("sat."),
         replace: "sat^pdown.".into(),
-        replace_all: false,
-        paragraph_style: None,
-        character_style: None,
-    })
+        ..Default::default()
+    }))
     .expect("replace one");
     assert_eq!(texts(&m)[..2], ["The cat sat", "down."]);
     assert!(m
-        .apply_mutation(&Mutation::FindReplace {
+        .apply_mutation(&Mutation::FindReplace(paged_wire::FindReplace {
             spec: spec("zebra"),
             replace: String::new(),
             replace_all: true,
-            paragraph_style: None,
-            character_style: None,
-        })
+            ..Default::default()
+        }))
         .is_err());
+}
+
+/// Engine ADR 1530: each hit says what it becomes, one hit can be named, and
+/// text a change passes by can be left.
+#[test]
+fn a_replace_says_what_it_puts_in_and_takes_the_hits_asked_for__feat__doc_word_find_replace() {
+    let (mut m, story) = model();
+    let replacements = |m: &CanvasModel, find: &str, mode: FindMode, replace: &str| {
+        m.find_text(&FindSpec {
+            mode,
+            replace: Some(replace.into()),
+            ..spec(find)
+        })
+        .unwrap()
+        .into_iter()
+        .map(|h| h.replacement)
+        .collect::<Vec<_>>()
+    };
+    let said = |s: &str| Some(s.to_string());
+    let by_literal = |m: &CanvasModel, to| replacements(m, "sat", FindMode::Literal, to);
+    assert_eq!(by_literal(&m, "^&^p^t^^"), [said("sat\n\t^")]);
+    assert_eq!(by_literal(&m, ""), [said("")]);
+    // A page break cannot be put in; `$0` stands for itself in a GREP.
+    assert_eq!(by_literal(&m, "^m"), [None]);
+    let swapped = replacements(&m, "(s)(at)", FindMode::Regex, "$2-$1$0");
+    assert_eq!(swapped, [said("at-s$0")]);
+    assert!(m.find_text(&spec("sat")).unwrap()[0].replacement.is_none());
+
+    // The second "cat", by where it starts: "The cat sat." is 12 bytes and a break.
+    let at = |start| paged_wire::FindReplace {
+        spec: spec("cat"),
+        replace: "dog".into(),
+        at: Some(paged_wire::FoundAt {
+            story_id: story.clone(),
+            start,
+        }),
+        ..Default::default()
+    };
+    m.apply_mutation(&Mutation::FindReplace(at(15)))
+        .expect("the hit named");
+    assert_eq!(texts(&m)[..2], ["The cat sat.", "A dog, a Cat."]);
+    let none = m.apply_mutation(&Mutation::FindReplace(at(3)));
+    assert!(none.is_err(), "no hit starts there");
+    m.undo().expect("undo");
+
+    // With every frame locked a change has none to take.
+    let all = paged_wire::FindReplace {
+        spec: spec("cat"),
+        replace: "dog".into(),
+        replace_all: true,
+        eligible_only: true,
+        ..Default::default()
+    };
+    let every = m.find_text(&all.spec).unwrap();
+    let eligible = every.iter().filter(|h| h.skip.is_none()).count();
+    assert_eq!(m.hits_to_replace(&all).unwrap().len(), eligible);
+    for frame in m
+        .scene_mut()
+        .spreads
+        .iter_mut()
+        .flat_map(|s| &mut s.spread.text_frames)
+    {
+        frame.locked = true;
+    }
+    let left = m.hits_to_replace(&all).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+    assert!(m.apply_mutation(&Mutation::FindReplace(all)).is_err());
 }
 
 #[test]
@@ -310,13 +374,12 @@ proptest! {
     ) {
         let (mut m, _) = model();
         let before = m.scene().canonical_hash();
-        let applied = m.apply_mutation(&Mutation::FindReplace {
+        let applied = m.apply_mutation(&Mutation::FindReplace(paged_wire::FindReplace {
             spec: spec(&find),
             replace,
             replace_all: all,
-            paragraph_style: None,
-            character_style: None,
-        });
+ ..Default::default()
+}));
         if applied.is_ok() {
             m.undo().expect("undo");
         }

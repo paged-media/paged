@@ -313,7 +313,9 @@ pub fn fonts(session: &DocSession) -> Result<Vec<DocumentFont>> {
                 (
                     supplies,
                     Some(FontOrigin::Registered),
-                    None,
+                    registry
+                        .file_of(&entry.bytes)
+                        .map(|p| p.display().to_string()),
                     paged_canvas::font_postscript_name(&entry.bytes),
                 )
             } else if let Some(found) = session

@@ -32,6 +32,27 @@ use paged_host::{OpenOptions, OpenOptionsExt};
 
 use crate::engine::Session;
 
+/// The role of the commands whose caller writes through a session: chosen by
+/// whoever starts the command, never by the script, the request or the tool
+/// call it runs.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct RoleOption {
+    /// The session's role (engine ADR 1001): `author` may write a
+    /// template's policy, `filler` is bound by it. Default: `editor`.
+    #[arg(long, value_parser = ["author", "editor", "filler", "viewer"])]
+    pub role: Option<String>,
+}
+
+impl RoleOption {
+    /// The role the flag names; `None` without it.
+    pub fn role(&self) -> Result<Option<paged_template::Role>> {
+        let role = self.role.as_ref();
+        Ok(role
+            .map(|r| serde_json::from_value(serde_json::json!(r)))
+            .transpose()?)
+    }
+}
+
 /// The asset flags every document subcommand shares.
 #[derive(Debug, Clone, clap::Args)]
 pub struct DocumentOptions {
@@ -63,9 +84,9 @@ pub struct DocumentOptions {
     /// CMYK profile: a file path, or a name to resolve against the
     /// host's installed profiles (e.g. "Coated FOGRA39").
     ///
-    /// Absent, the document's own declared profile name is resolved
-    /// and made the working space. Absent that too, colour is naive
-    /// math and the run says so.
+    /// Absent, the profile the document was saved with, else the one it
+    /// declares, is resolved by name and made the working space. Absent
+    /// that too, colour is naive math and the run says so.
     #[arg(long = "cmyk-profile", value_name = "NAME|FILE")]
     pub cmyk_profile: Option<String>,
 

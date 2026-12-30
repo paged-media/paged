@@ -233,9 +233,34 @@ describe("media.paged.publish.exportPdf (unit)", () => {
 });
 
 describe("media.paged.publish.preflight (unit)", () => {
-  it("runs the PDF session with the same options and answers the findings without the bytes", async () => {
+  it("answers what the engine's preflight finds on those pages and what the exporter adds, without the bytes", async () => {
     covers("command:media.paged.publish.preflight");
-    const b = boot(pdfEngine(2));
+    const engine = pdfEngine(2);
+    const report = {
+      findings: [
+        {
+          rule: "text.overset",
+          severity: "error",
+          message: "text runs over",
+          item: "frame:u12",
+          page: 2,
+        },
+        {
+          rule: "images.undecodable",
+          severity: "error",
+          message: "a picture beyond the range",
+          page: 3,
+        },
+      ],
+    };
+    const b = boot((m) =>
+      m.kind === "executeScript"
+        ? {
+            kind: "scriptResult",
+            payload: { output: [JSON.stringify(report)] },
+          }
+        : engine(m),
+    );
     const out = (await b.host.objects.invoke(PREFLIGHT_COMMAND, {
       pages: "1-2",
       tagged: true,
@@ -245,6 +270,7 @@ describe("media.paged.publish.preflight (unit)", () => {
       "exportPdfPage",
       "exportPdfPage",
       "exportPdfFinish",
+      "executeScript",
     ]);
     const begin = b.fake.ofChannel("send")[0]!.message as Extract<
       MainToWorkerKind,
@@ -257,11 +283,18 @@ describe("media.paged.publish.preflight (unit)", () => {
       bookmarks: false,
     });
     expect(out).toEqual({
-      ok: true,
+      ok: false,
       pageCount: 2,
-      errors: 0,
+      errors: 1,
       warnings: 1,
       findings: [
+        {
+          severity: "error",
+          code: "text.overset",
+          message: "text runs over",
+          page: 2,
+          items: ["u12"],
+        },
         {
           severity: "warning",
           code: "overset",

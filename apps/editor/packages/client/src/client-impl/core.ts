@@ -44,6 +44,7 @@ import {
   TYPING_HOLD_MAX_MS,
   type HostObjectsAnswerer,
   type EditScope,
+  changesTheDocument,
 } from "./api";
 import {
   type PendingReply,
@@ -508,8 +509,12 @@ export class ClientCore {
       case "undoApplied":
       case "redoApplied":
       case "gestureCommitted":
-      case "scriptResult":
         this.editCount += 1;
+        this.noteRevision(msg.payload.docId, msg.payload.revision);
+        return;
+      case "scriptResult":
+        // A script that only read (a check) leaves a saved document saved.
+        if (changesTheDocument(msg)) this.editCount += 1;
         this.noteRevision(msg.payload.docId, msg.payload.revision);
         return;
       case "pagedPartWritten":

@@ -27,7 +27,7 @@ use paged_canvas::CanvasModel;
 use paged_host_api::FontStatus;
 use serde::Deserialize;
 
-use crate::{Finding, FindingSeverity, PreflightReport, Reports, RuleState};
+use crate::{Finding, FindingException, FindingSeverity, PreflightReport, Reports, RuleState};
 
 /// The label the contract is stored in, as a `{ v, data }` envelope.
 pub const CONTRACT_KEY: &str = "x-paged:contract";
@@ -56,7 +56,21 @@ pub struct Contract {
     pub fonts: Option<FontsRule>,
     pub min_image_ppi: Option<f32>,
     pub data_complete: bool,
+    pub exceptions: Vec<Exception>,
     pub approval: Approval,
+}
+
+/// Findings the reviewers let pass, with who and why (engine ADR 1519).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Exception {
+    pub reason: String,
+    pub by: String,
+    /// The findings it lets pass, each by its [`Finding::identity`]. `None`
+    /// in one recorded before findings had one: it says only what an
+    /// editor showed, in that editor's language, and lets nothing pass
+    /// until the editor records it again.
+    pub findings: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -138,6 +152,8 @@ pub(crate) fn finding(rule: &str, severity: FindingSeverity, message: String) ->
         subject: None,
         context: None,
         detail: None,
+        key: None,
+        exception: None,
     }
 }
 
@@ -264,8 +280,16 @@ pub fn contract_findings(
                 ),
             );
             f.page = off.first().copied();
+            // Each page's own size with it: an exception made for one size
+            // does not let another pass.
+            let rounded = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
+            let sizes: Vec<[f64; 2]> = off
+                .iter()
+                .map(|n| pages[n - 1].size_pt.map(rounded))
+                .collect();
             f.detail = Some(serde_json::json!({
-                "pages": off, "widthPt": want.width_pt, "heightPt": want.height_pt,
+                "pages": off, "sizesPt": sizes,
+                "widthPt": want.width_pt, "heightPt": want.height_pt,
             }));
             out.push(f);
         }
@@ -434,6 +458,7 @@ pub fn add_contract(
             let (findings, states) = contract_findings(model, &c, reports, data_errors);
             report.findings.extend(findings);
             report.rules.extend(states);
+            except(report, &c.exceptions);
         }
         Ok(None) => report.rules.push(RuleState {
             rule: "contract".into(),
@@ -443,6 +468,38 @@ pub fn add_contract(
         Err(why) => report
             .findings
             .push(finding("contract", FindingSeverity::Error, why)),
+    }
+}
+
+/// Name every finding, and let the ones an exception names pass: each stays
+/// in the report as information, with who let it pass and why.
+fn except(report: &mut PreflightReport, exceptions: &[Exception]) {
+    for f in &mut report.findings {
+        let key = f.identity();
+        if f.severity != FindingSeverity::Info {
+            let by = exceptions
+                .iter()
+                .find(|e| e.findings.iter().flatten().any(|k| *k == key));
+            if let Some(e) = by {
+                f.severity = FindingSeverity::Info;
+                f.exception = Some(FindingException {
+                    by: e.by.clone(),
+                    reason: e.reason.clone(),
+                });
+            }
+        }
+        f.key = Some(key);
+    }
+    for e in exceptions.iter().filter(|e| e.findings.is_none()) {
+        report.findings.push(finding(
+            "contract.exceptions",
+            FindingSeverity::Info,
+            format!(
+                "the exception by {} names no finding, so it lets none pass: record it again in \
+                 the publication contract",
+                e.by
+            ),
+        ));
     }
 }
 
@@ -511,6 +568,86 @@ mod tests {
         // Complete data is a data run's to check: unavailable here.
         let data = r.rules.iter().find(|s| s.rule == "contract.data").unwrap();
         assert_eq!(data.state, "unavailable");
+    }
+
+    /// An exception names findings by what was measured: the finding passes,
+    /// one whose facts changed does not, and sign-off judges the same.
+    #[test]
+    fn an_exception_lets_the_finding_it_names_pass() {
+        let promise = |bleed: f32, exceptions: serde_json::Value| {
+            with_contract(serde_json::json!({
+                "standard": "pdf17",
+                "bleedPt": bleed,
+                "exceptions": exceptions,
+                "approval": { "status": "draft", "reviewers": [] },
+            }))
+        };
+        let open = contract_profile(&promise(9.0, serde_json::json!([])));
+        let found = |r: &PreflightReport| {
+            let f = r.findings.iter().find(|f| f.rule == "contract.bleed");
+            f.cloned().unwrap()
+        };
+        assert_eq!(found(&open).severity, FindingSeverity::Error);
+        let key = found(&open).key.unwrap();
+        assert!(key.starts_with("contract.bleed:"), "{key}");
+        let by_ada = |findings: serde_json::Value| {
+            serde_json::json!([{ "check": "bleed", "text": "Beschnitt", "reason": "A proof",
+                "by": "Ada", "at": 1, "findings": findings }])
+        };
+        let sign = |m: &CanvasModel| {
+            let options = crate::SignOffOptions {
+                by: "Grace".into(),
+                at: Some(1),
+                ..Default::default()
+            };
+            crate::sign_off::sign_off(m, &options, &Reports::of_model(m), None)
+                .unwrap()
+                .report["status"]
+                .clone()
+        };
+
+        let m = promise(9.0, by_ada(serde_json::json!([key])));
+        let passed = found(&contract_profile(&m));
+        assert_eq!(passed.severity, FindingSeverity::Info);
+        let e = passed.exception.unwrap();
+        assert_eq!((e.by.as_str(), e.reason.as_str()), ("Ada", "A proof"));
+        assert_eq!(sign(&m), "approved");
+
+        // The contract asks for more bleed now: another finding, still open.
+        let m = promise(12.0, by_ada(serde_json::json!([key])));
+        assert_eq!(
+            found(&contract_profile(&m)).severity,
+            FindingSeverity::Error
+        );
+        assert_eq!(sign(&m), "blocked");
+
+        // One recorded before findings had a key says so, and lets none pass.
+        let r = contract_profile(&promise(9.0, by_ada(serde_json::Value::Null)));
+        assert_eq!(found(&r).severity, FindingSeverity::Error);
+        assert!(r.findings.iter().any(|f| f.rule == "contract.exceptions"));
+    }
+
+    /// The page rule measures too: two wrong sizes are two findings.
+    #[test]
+    fn a_page_of_another_wrong_size_is_another_finding() {
+        let size = CanvasModel::pages(&with_contract(serde_json::json!({})))[0].size_pt;
+        let mut m = with_contract(serde_json::json!({
+            "page": { "widthPt": size[0], "heightPt": size[1] },
+        }));
+        let page = CanvasModel::pages(&m)[0].self_id.clone();
+        let mut key_at = |width: f32| {
+            m.apply_mutation(&paged_canvas::Mutation::ResizePage {
+                page_id: paged_canvas::PageId(page.clone()),
+                bounds: (0.0, 0.0, width, size[1]),
+            })
+            .expect("resize");
+            let r = contract_profile(&m);
+            let f = r.findings.iter().find(|f| f.rule == "contract.page");
+            f.expect("a page finding").key.clone().unwrap()
+        };
+        let (first, second) = (key_at(size[0] + 100.0), key_at(size[0] + 200.0));
+        assert_ne!(first, second);
+        assert_eq!(first, key_at(size[0] + 100.0));
     }
 
     #[test]

@@ -21,10 +21,9 @@
 // the caret or the selected range in body text.
 //
 //   Clear local overrides   every property the text sets itself (its
-//                           characters' or its paragraphs' own values, as
-//                           the engine's provenance read names them) back
-//                           to its styles': one batch of `clearProperty`
-//                           (protocol 91), one undo step. A caret clears
+//                           characters' or its paragraphs' own values)
+//                           back to its styles', in one undo step
+//                           (`clearOverrides`, engine ADR 1529). A caret clears
 //                           its paragraph; a range clears the range (and
 //                           the paragraph values of the paragraphs it
 //                           touches).
@@ -50,20 +49,13 @@ import type {
   CommandContribution,
   PagedEditor,
 } from "@paged-media/shell";
-import type {
-  CanvasClient,
-  ContentSelection,
-  Mutation,
-  PropertyFact,
-  Role,
-  ValueSource,
-} from "@paged-media/client";
+import type { CanvasClient, ContentSelection, Role } from "@paged-media/client";
 import { contentToChar, formatAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { frameHoldingCaret } from "../../ui/useTextEditing";
 import { requestComment } from "../../panels/review/comment-request";
-import { refusalOf } from "../object";
+import { changedNothing, refusalOf } from "../object";
 import { M } from "./messages";
 import type { TargetCommandDeps, TargetReport } from "./deps";
 import { displayStyleName } from "./table";
@@ -101,23 +93,6 @@ export function mayAuthorTemplates(role: Role): boolean {
   return role === "author" || role === "editor";
 }
 
-/** A source that is the text's own value, not its styles' or the default. */
-const isLocal = (source: ValueSource): boolean =>
-  source.kind === "character" ||
-  source.kind === "paragraph" ||
-  source.kind === "item";
-
-/** The paths a provenance item's facts and runs set locally. */
-export function localOverridePaths(item: {
-  facts: readonly PropertyFact[];
-  runs: ReadonlyArray<{ properties: readonly PropertyFact[] }>;
-}): string[] {
-  const out = new Set<string>();
-  for (const f of [...item.facts, ...item.runs.flatMap((r) => r.properties)])
-    if (f.path && isLocal(f.source)) out.add(f.path);
-  return [...out];
-}
-
 /** The story-range address the selection's overrides are cleared on: a
  *  caret's paragraph, else the range (character offsets). */
 function overrideRange(
@@ -132,10 +107,10 @@ function overrideRange(
   return [span[0], span[1]];
 }
 
-/** Clear the selection's local overrides: one batch, one undo step. The
- *  refusal (or "nothing to clear") in words, or null when it cleared. */
+/** Clear the selection's local overrides, one undo step. The refusal (or
+ *  "nothing to clear") is reported in words; true when it cleared. */
 export async function clearLocalOverrides(
-  client: Pick<CanvasClient, "send" | "mutate" | "provenance" | "isCurrent">,
+  client: Pick<CanvasClient, "send" | "mutate">,
   sel: ContentSelection,
   report: TargetReport,
 ): Promise<boolean> {
@@ -145,40 +120,23 @@ export async function clearLocalOverrides(
     return false;
   }
   const [start, end] = overrideRange(paras, sel);
-  const address = formatAddress({
-    kind: "storyRange",
-    story: sel.storyId,
-    start,
-    end,
+  const reply = await client.mutate({
+    op: "clearOverrides",
+    args: {
+      address: formatAddress({
+        kind: "storyRange",
+        story: sel.storyId,
+        start,
+        end,
+      }),
+    },
   });
-  const read = await client.provenance({ items: [{ address }] });
-  const item = read.items[0];
-  if (!item?.found) {
-    report("error", item?.error ?? t(M.noStory));
-    return false;
-  }
-  const paths = localOverridePaths(item);
-  if (paths.length === 0) {
-    report("info", t(M.noOverrides));
-    return false;
-  }
-  // An edit landed between the read and now: the paths may not be the
-  // text's any more.
-  if (!client.isCurrent(read)) {
-    report("error", t(M.stale));
-    return false;
-  }
-  const ops = paths.map((path) => ({
-    op: "clearProperty" as const,
-    args: { address, path },
-  }));
-  const reply = await client.mutate(
-    (ops.length === 1 ? ops[0] : { op: "batch", args: { ops } }) as Mutation,
-    { label: t(M.clearLocalOverrides) },
-  );
   const refusal = refusalOf(reply);
   if (refusal) report("error", refusal);
-  return refusal === null;
+  // Text without overrides leaves no undo step and nothing changed.
+  else if (changedNothing(reply)) report("info", t(M.noOverrides));
+  else return true;
+  return false;
 }
 
 /** One style a menu can offer: its id, its name, and the payload

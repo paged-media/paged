@@ -582,6 +582,7 @@ fn apply_set_property_core(
         (
             _,
             PropertyPath::ItemName
+            | PropertyPath::ItemAltText
             | PropertyPath::FrameNonprinting
             | PropertyPath::ElementVisible
             | PropertyPath::ElementLocked

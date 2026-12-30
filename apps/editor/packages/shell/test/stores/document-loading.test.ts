@@ -30,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type {
   CanvasClient,
   DocumentHandle,
+  ElementGeometryItem,
   ElementId,
   WorkerToMain,
 } from "@paged-media/client";
@@ -502,87 +503,82 @@ describe("script selection follows into the mirror", () => {
 
   function scriptClient() {
     const listeners = new Set<(m: WorkerToMain) => void>();
-    let selection: ElementId[] = [];
-    const calls: string[] = [];
-    const c = {
-      subscribe(l: (m: WorkerToMain) => void) {
+    const asked: ElementId[][] = [];
+    const answers: (() => void)[] = [];
+    const c: Pick<CanvasClient, "subscribe" | "elementGeometry"> = {
+      subscribe(l) {
         listeners.add(l);
         return () => listeners.delete(l);
       },
-      async setElementSelection(ids: ElementId[], mode: string) {
-        calls.push(`read ${mode} ${ids.length}`);
-        return selection;
-      },
-      async elementGeometry(ids: ElementId[]) {
-        return ids.map((id) => ({ id, bounds: [0, 0, 1, 1] }));
+      elementGeometry(ids) {
+        asked.push(ids);
+        const items = ids.map((id) => ({
+          id,
+          bounds: [0, 0, 1, 1],
+        })) as unknown as ElementGeometryItem[];
+        return new Promise((r) => answers.push(() => r(items)));
       },
     };
     const emit = (m: unknown) => {
       for (const l of listeners) l(m as WorkerToMain);
     };
-    return {
-      c: c as unknown as Pick<
-        CanvasClient,
-        "subscribe" | "setElementSelection" | "elementGeometry"
-      >,
-      calls,
-      emit,
-      select: (ids: ElementId[]) => (selection = ids),
-      listeners,
-    };
+    const ran = (selection?: ElementId[]) =>
+      emit({ kind: "scriptResult", payload: { output: [], selection } });
+    const pushed: ElementId[][] = [];
+    const geometry: ElementGeometryItem[][] = [];
+    const off = followScriptSelection(c, {
+      setElementSelection: (ids) => pushed.push(ids),
+      setElementGeometry: (items) => geometry.push(items),
+    });
+    return { emit, ran, asked, answers, pushed, geometry, listeners, off };
   }
 
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
-  test("a script result reads the worker's selection and pushes a changed one with its geometry", async () => {
+  test("a script that moved the selection pushes it with its geometry", async () => {
     const s = scriptClient();
-    const pushed: unknown[] = [];
-    const geometry: unknown[] = [];
-    const off = followScriptSelection(s.c, {
-      setElementSelection: (ids) => pushed.push(ids),
-      setElementGeometry: (items) => geometry.push(items),
-    });
-    s.select([A, B]);
-    s.emit({ kind: "scriptResult", payload: {} });
+    s.ran([A, B]);
+    expect(s.pushed).toEqual([[A, B]]);
+    s.answers[0]!();
     await tick();
-    expect(s.calls).toEqual(["read add 0"]);
-    expect(pushed).toEqual([[A, B]]);
-    expect(geometry).toHaveLength(1);
-    off();
+    expect(s.geometry.map((g) => g.map((i) => i.id))).toEqual([[A, B]]);
+    s.ran([]);
+    expect(s.pushed).toEqual([[A, B], []]);
   });
 
-  test("an unchanged selection is not pushed; a reported one counts as known", async () => {
+  test("a script that left the selection alone moves nothing and asks nothing", () => {
+    // The live check runs one after every edit: a selection only the shell
+    // holds (a row of a panel) stayed, and the plug-ins were told it was gone.
     const s = scriptClient();
-    const pushed: unknown[] = [];
-    followScriptSelection(s.c, {
-      setElementSelection: (ids) => pushed.push(ids),
-      setElementGeometry: () => {},
-    });
-    s.select([A]);
-    s.emit({ kind: "elementSelectionApplied", payload: { ids: [A] } });
-    s.emit({ kind: "scriptResult", payload: {} });
-    await tick();
-    expect(pushed).toEqual([]);
-    // A new document forgets what was known.
-    s.emit({ kind: "documentLoaded", payload: {} });
-    s.emit({ kind: "scriptResult", payload: {} });
-    await tick();
-    expect(pushed).toEqual([[A]]);
+    s.ran();
+    expect(s.pushed).toEqual([]);
+    expect(s.asked).toEqual([]);
   });
 
-  test("after dispose nothing is read or pushed", async () => {
+  test("the geometry of a selection since replaced is not drawn", async () => {
     const s = scriptClient();
-    const pushed: unknown[] = [];
-    const off = followScriptSelection(s.c, {
-      setElementSelection: (ids) => pushed.push(ids),
-      setElementGeometry: () => {},
-    });
-    off();
+    s.ran([A]);
+    s.ran([B]);
+    s.answers[1]!();
+    s.answers[0]!();
+    await tick();
+    expect(s.geometry.map((g) => g.map((i) => i.id))).toEqual([[B]]);
+    s.ran([A]);
+    s.emit({ kind: "elementSelectionApplied", payload: { ids: [B] } });
+    s.answers[2]!();
+    await tick();
+    expect(s.geometry).toHaveLength(1);
+  });
+
+  test("after dispose nothing is pushed", async () => {
+    const s = scriptClient();
+    s.ran([A]);
+    s.off();
     expect(s.listeners.size).toBe(0);
-    s.select([B]);
-    s.emit({ kind: "scriptResult", payload: {} });
+    s.answers[0]!();
+    s.ran([B]);
     await tick();
-    expect(pushed).toEqual([]);
-    expect(s.calls).toEqual([]);
+    expect(s.pushed).toEqual([[A]]);
+    expect(s.geometry).toEqual([]);
   });
 });

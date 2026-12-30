@@ -69,7 +69,7 @@ pub fn document_profile(name: &str) -> Option<NewDocument> {
 pub const PDF_PROFILES: &[(&str, &str)] = &[
     (
         "standard",
-        "PDF 1.7 with the Export dialog's defaults: what an export with no options writes",
+        "PDF 1.7 with the document's bleed: what an export with no options writes",
     ),
     (
         "print",
@@ -254,6 +254,67 @@ pub fn export_profiles(kind: ProfileKind) -> Vec<ExportProfile> {
     }
 }
 
+/// What `options` sets, as the engine's message spells it: a setting left
+/// alone is not named.
+fn message_json(options: &PdfExportOptions) -> serde_json::Value {
+    let mut set = serde_json::to_value(options.wire_options()).unwrap_or_default();
+    if let Some(set) = set.as_object_mut() {
+        set.retain(|name, v| {
+            !v.is_null() && (*v != false || name == "hyperlinks" || name == "richBlack")
+        });
+    }
+    set
+}
+
+/// The PDF profiles with the options each one sets, the names of every
+/// option, the page sizes and the image formats, as the JSON the editor reads (engine ADR
+/// 1531).
+pub fn tables_json() -> String {
+    let profiles: Vec<serde_json::Value> = PDF_PROFILES
+        .iter()
+        .filter_map(|(name, description)| Some((name, description, pdf_profile(name)?)))
+        .map(|(name, description, options)| {
+            let options = message_json(&options);
+            serde_json::json!({ "name": name, "description": description, "options": options })
+        })
+        .collect();
+    let names: Vec<String> = match serde_json::to_value(PdfExportOptions::default()) {
+        Ok(serde_json::Value::Object(all)) => all.into_iter().map(|(name, _)| name).collect(),
+        _ => Vec::new(),
+    };
+    let sizes: Vec<serde_json::Value> = PAGE_SIZES
+        .iter()
+        .map(|(name, w, h)| {
+            // As written in the table: an f32's shortest digits.
+            let pt = |v: &f32| v.to_string().parse::<f64>().unwrap_or(f64::from(*v));
+            serde_json::json!({ "name": name, "width": pt(w), "height": pt(h) })
+        })
+        .collect();
+    let images: Vec<serde_json::Value> = crate::ImageFormat::ALL
+        .iter()
+        .map(|f| {
+            serde_json::json!({
+                "name": f.name(),
+                "label": f.label(),
+                "extension": f.extension(),
+                "mime": f.mime(),
+                "alpha": f.keeps_alpha(),
+                "vector": f.is_vector(),
+            })
+        })
+        .collect();
+    let tables = serde_json::json!({
+        "imageFormats": images,
+        "pdfProfiles": profiles,
+        "pdfOptions": names,
+        "pageSizes": sizes,
+        "lowPpi": paged_canvas::channel::LOW_PPI,
+    });
+    let mut out = serde_json::to_string_pretty(&tables).unwrap_or_default();
+    out.push('\n');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +333,48 @@ mod tests {
             pdf_profile("PDF/X-4:2008").is_none(),
             "no other product's names"
         );
+    }
+
+    /// The editor's dialogs read this file: a profile or a size changed here
+    /// is changed there.
+    #[test]
+    fn the_typescript_tables_are_current() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../platform/shared/helpers/src/host-tables.json"
+        );
+        let committed: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(file).expect(file)).expect("JSON");
+        let current: serde_json::Value = serde_json::from_str(&tables_json()).unwrap();
+        assert_eq!(
+            committed, current,
+            "run: cargo run -p paged-host-api --example emit-host-tables > \
+             ../../platform/shared/helpers/src/host-tables.json"
+        );
+    }
+
+    /// A profile file sets the same on the command line and in the editor,
+    /// whose reader (`readPdfProfile`) passes the same cases.
+    #[test]
+    fn a_profile_file_sets_what_the_editor_reads_from_it() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../platform/shared/helpers/test/pdf-profile-files.json"
+        );
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(file).expect(file)).expect("JSON");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let about = &case["about"];
+            let read = serde_json::from_value::<PdfExportOptions>(case["file"].clone())
+                .ok()
+                .and_then(|given| match &given.profile {
+                    Some(name) => pdf_profile(name).map(|base| given.over(&base)),
+                    None => Some(given),
+                });
+            let sets = read.map_or(serde_json::Value::Null, |options| message_json(&options));
+            assert_eq!(sets, case["sets"], "{about}");
+        }
     }
 
     #[test]

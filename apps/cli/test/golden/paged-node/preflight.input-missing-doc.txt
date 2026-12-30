@@ -1,4 +1,4 @@
-$ paged-node preflight <TMP>/missing.paged --plugins=<REPO>/modules/publish/packages/publish-bundle/src/index.ts
+$ paged-node preflight <TMP>/missing.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

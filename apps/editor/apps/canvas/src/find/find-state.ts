@@ -29,7 +29,6 @@ import type {
   CanvasClient,
   ContentSelection,
   FindHit,
-  Mutation,
   WorkerToMain,
 } from "@paged-media/client";
 import {
@@ -44,13 +43,11 @@ import {
   anchoredIndex,
   byteLength,
   DEFAULT_FIND_OPTIONS,
+  findReplaceOf,
   findSpecOf,
   isEligible,
   isHit,
   nextHitIndex,
-  replaceEligibleOps,
-  replaceOps,
-  replacementFor,
   type CaretRange,
   type FindOptions,
   type SkipReason,
@@ -333,20 +330,10 @@ export async function replaceCurrent(
     return false;
   }
   const { options } = store.get();
-  const text = replacementFor(options.replace, hit, options.mode);
-  if (text === null) {
-    patchFind(store, {
-      status: { kind: "error", message: "^m cannot be replaced in" },
-    });
-    return false;
-  }
-  const ops = replaceOps(hit, text, options);
-  const end = hit.start + byteLength(text);
-  const reply = await deps.client.mutate(
-    ops.length === 1
-      ? ops[0]!
-      : ({ op: "batch", args: { ops, label: t(STEP.replace) } } as Mutation),
-  );
+  const spec = findSpecOf(options, sel?.storyId ?? null);
+  if (!spec) return false;
+  const end = hit.start + byteLength(hit.replacement ?? "");
+  const reply = await deps.client.mutate(findReplaceOf(options, spec, hit));
   if (!applied(reply)) {
     patchFind(store, { status: { kind: "error", message: failure(reply) } });
     return false;
@@ -367,11 +354,9 @@ export async function replaceCurrent(
   return true;
 }
 
-/** Replace All, one undo step: the engine's one `findReplace` when it
- *  takes every hit; when a change passes some by (locked, hidden, parent,
- *  overset: the brief's 17.06), a batch of the eligible hits' replacements,
- *  so exactly the matches the review counted change. Resolves to how many
- *  were replaced. */
+/** Replace All, one undo step: the engine's one `findReplace` over the hits
+ *  a change takes, the ones the review counted (the brief's 17.06). Resolves
+ *  to how many were replaced. */
 export async function replaceAll(
   deps: FindDeps,
   store: ValueStore<FindState>,
@@ -383,34 +368,10 @@ export async function replaceAll(
   const spec = findSpecOf(options, sel?.storyId ?? null);
   if (!spec) return 0;
   const eligible = hits.filter(isEligible).length;
-  let mutation: Mutation;
-  if (eligible === hits.length) {
-    mutation = {
-      op: "findReplace",
-      args: {
-        spec,
-        replace: options.replace,
-        replaceAll: true,
-        ...(options.replaceParagraphStyle
-          ? { paragraphStyle: options.replaceParagraphStyle }
-          : {}),
-        ...(options.replaceCharacterStyle
-          ? { characterStyle: options.replaceCharacterStyle }
-          : {}),
-      },
-    } as Mutation;
-  } else {
-    const ops = replaceEligibleOps(hits, options);
-    if (!ops) return 0;
-    mutation =
-      ops.length === 1
-        ? ops[0]!
-        : ({
-            op: "batch",
-            args: { ops, label: t(STEP.replaceAll) },
-          } as Mutation);
-  }
-  const reply = await deps.client.mutate(mutation);
+  if (eligible === 0) return 0;
+  const reply = await deps.client.mutate(findReplaceOf(options, spec), {
+    label: t(STEP.replaceAll),
+  });
   if (!applied(reply)) {
     patchFind(store, { status: { kind: "error", message: failure(reply) } });
     return 0;

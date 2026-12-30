@@ -49,9 +49,9 @@ import {
   useCollectionRead,
   useDocumentMeta,
   useCheckClock,
-  LOW_RES_PPI,
   type CheckView,
 } from "@paged-media/shell";
+import { LOW_PPI } from "@paged-media/helpers";
 import type { LinkSummary } from "@paged-media/client";
 
 import { LoadFailed } from "@paged-media/panel-kit";
@@ -170,7 +170,7 @@ export function PreflightPanel() {
             <span className="pg-ui-xs" data-check-job={job.format}>
               {strings.t(CHECK.job, { job: jobWords(job) })}
               {" · "}
-              {formatWords(job.format)}
+              {formatWords(job)}
               {" · "}
               {job.profile ?? strings.t(CHECK.noProfile)}
             </span>
@@ -453,18 +453,18 @@ function ImagesCheck({
   if (!links || !loaded)
     return <span className="pg-ui-xs">{strings.t(M.openToCheckImages)}</span>;
   const measured = links.filter((l) => l.effectivePpi != null);
-  const low = measured.filter((l) => (l.effectivePpi ?? 0) < LOW_RES_PPI);
+  const low = measured.filter((l) => l.belowPpi != null);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <span className="pg-ui-xs" data-preflight-ppi={low.length}>
         {measured.length === 0
           ? strings.t(M.noResolution)
           : low.length === 0
-            ? strings.t(M.allAbove, { ppi: LOW_RES_PPI })
+            ? strings.t(M.allAbove, { ppi: LOW_PPI })
             : strings.t(M.someBelow, {
                 low: low.length,
                 total: measured.length,
-                ppi: LOW_RES_PPI,
+                ppi: LOW_PPI,
               })}
       </span>
       {low.map((l, i) => (

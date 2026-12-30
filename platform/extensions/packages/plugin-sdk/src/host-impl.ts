@@ -171,12 +171,10 @@ import type {
 import type { DataProviderBackend } from "./data-providers.js";
 import { DisposableStore, toDisposable } from "./disposables.js";
 import {
-  caretReadRange,
   charToContent,
   contentToChar,
-  paragraphsRange,
+  paragraphAtContent,
   paragraphTexts,
-  wordAroundCaret,
 } from "./text-selection.js";
 import { formatAddress } from "./object-address.js";
 import {
@@ -212,7 +210,7 @@ import {
   createMlSurface,
   type MlBackend,
 } from "./doors-ml.js";
-import { documentChangeOf } from "./document-change.js";
+import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createDocumentEvents,
   createDocumentsDoor,
@@ -3615,9 +3613,8 @@ export function createBundleHost(
     },
     onDidChange(listener) {
       const heard = documentEvents.subscribe((msg) => {
-        if (msg.kind === "elementSelectionApplied") {
-          listener(msg.payload.ids);
-        }
+        const ids = selectionOf(msg);
+        if (ids) listener(ids);
       });
       const next = documentEvents.onSelectionOfNext(listener);
       return toDisposable(() => {
@@ -4127,15 +4124,16 @@ export function createBundleHost(
       const content = await document.storyContent(sel.storyId);
       if (!content) return null;
       const paras = paragraphTexts(content);
-      const [start, end] =
-        sel.start === sel.end
-          ? caretReadRange(paras, sel.start)
-          : [contentToChar(paras, sel.start), contentToChar(paras, sel.end)];
       const address = formatAddress({
         kind: "storyRange",
         story: sel.storyId,
-        start,
-        end,
+        start: contentToChar(paras, sel.start),
+        end: contentToChar(paras, sel.end),
+        // A caret names its paragraph: at a paragraph's end its offset is
+        // the next one's start too.
+        ...(sel.start === sel.end
+          ? { paragraph: paragraphAtContent(paras, sel.start) }
+          : {}),
       });
       const out: Partial<Record<PropertyPath, TextPropertyRead | null>> = {};
       await Promise.all(
@@ -4300,9 +4298,9 @@ export function createBundleHost(
     }
   }
 
-  /** One batch of story-range writes on the selection: paragraph paths on
-   *  the selected range (the caret's paragraph when collapsed), character
-   *  paths on the selected characters or the word around a caret. */
+  /** The writes on the selection as one operation, `formatText` (engine ADR
+   *  1530): paragraph paths on every paragraph it touches, character paths
+   *  on its characters or the word a caret touches. */
   async function writeSelection(
     properties: readonly {
       path: PropertyPath;
@@ -4313,41 +4311,15 @@ export function createBundleHost(
     const sel = textSelection?.read() ?? null;
     if (!sel) return { applied: false, error: "no text selection" };
     if (properties.length === 0) return { applied: true };
-    const content = await document.storyContent(sel.storyId);
-    if (!content) return { applied: false, error: "the story is not readable" };
-    const paras = paragraphTexts(content);
-    const start = contentToChar(paras, sel.start);
-    const end = contentToChar(paras, sel.end);
-    let charRange: [number, number] | null = [start, end];
-    if (start === end) charRange = wordAroundCaret(paras, sel.start);
-    const range = (r: [number, number]): ElementId =>
-      ({
-        kind: "storyRange",
-        id: { story_id: sel.storyId, start: r[0], end: r[1] },
-      }) as ElementId;
-    const ops: Mutation[] = [];
-    for (const p of properties) {
-      const character = isCharacterPath(p.path);
-      const r =
-        character && p.extent === "paragraphs"
-          ? paragraphsRange(paras, sel.start, sel.end)
-          : character
-            ? charRange
-            : ([start, end] as [number, number]);
-      if (!r) {
-        return {
-          applied: false,
-          error: "the caret stands between words: select the text to format",
-        };
-      }
-      ops.push({
-        op: "setElementProperty",
-        args: { elementId: range(r), path: p.path, value: p.value },
-      } as Mutation);
-    }
-    const outcome = await document.mutate(
-      ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
-    );
+    const outcome = await document.mutate({
+      op: "formatText",
+      args: {
+        storyId: sel.storyId,
+        start: sel.start,
+        end: sel.end,
+        writes: [...properties],
+      },
+    });
     return outcome.applied
       ? { applied: true }
       : { applied: false, error: describeError(outcome.error) };

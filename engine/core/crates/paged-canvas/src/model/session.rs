@@ -86,11 +86,19 @@ impl CanvasModel {
                 what: format!("rebuild after SetHiddenTextView: {e}"),
             }
         })?;
-        let applied_seq = self.bump_applied_seq();
-        let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
         Ok(MutationOutcome {
-            applied_seq,
-            page_ids,
+            // What is shown changed, whatever the items.
+            changed_ids: None,
+            ..self.outcome_without_step()
+        })
+    }
+
+    /// The answer of a mutation that changed nothing and left nothing to
+    /// undo: it names no item.
+    pub(super) fn outcome_without_step(&mut self) -> MutationOutcome {
+        MutationOutcome {
+            applied_seq: self.bump_applied_seq(),
+            page_ids: self.built.pages.iter().map(|p| p.id.clone()).collect(),
             inverse: crate::mutate::TextOp::InsertText {
                 story_id: String::new(),
                 offset: 0,
@@ -103,8 +111,8 @@ impl CanvasModel {
             reflow: None,
             minted: Vec::new(),
             created_pages: Vec::new(),
-            changed_ids: None,
-        })
+            changed_ids: Some(Vec::new()),
+        }
     }
 
     /// v75 — the session's role and overrides (engine ADR 1000).

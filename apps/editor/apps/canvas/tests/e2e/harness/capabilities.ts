@@ -955,6 +955,117 @@ export const CAPABILITIES: Capability[] = [
     status: "supported",
     note: "ADR 1500; {frameId}; probed by anchoring a scratch rectangle custom in the first story, then releasing it",
   },
+  // ── composite operations (engine ADRs 1528, 1529, 1530 and 1533) ─
+  {
+    op: "alignItems",
+    status: "supported",
+    note: "ADR 1528; {items, align, to?, key?, spacing?}; aligned, distributed or spaced as one step",
+  },
+  {
+    op: "transformItems",
+    status: "supported",
+    note: "ADR 1528; {items, change, about?}",
+  },
+  {
+    op: "resizeItems",
+    status: "supported",
+    note: "ADR 1528; {items, width?, height?, anchor?}",
+  },
+  { op: "arrangeItems", status: "supported", note: "ADR 1528; {items, to}" },
+  {
+    op: "deleteItems",
+    status: "supported",
+    note: "ADR 1528; {items}; page items and groups in one step",
+  },
+  {
+    op: "mergeCells",
+    status: "supported",
+    note: "ADR 1529; {tableId, row, col, rows, columns, keep}",
+  },
+  { op: "distributeColumns", status: "supported", note: "ADR 1529; {tableId}" },
+  {
+    op: "createCellStyleFrom",
+    status: "supported",
+    note: "ADR 1529; {cell, name, applyTo?}",
+  },
+  {
+    op: "clearOverrides",
+    status: "supported",
+    note: "ADR 1529; {address}; probed on a larger start of the first story",
+  },
+  {
+    op: "createGuides",
+    status: "supported",
+    note: "ADR 1529; {page, rows, rowGutter, columns, columnGutter, fit}",
+  },
+  {
+    op: "moveSwatchesToGroup",
+    status: "supported",
+    note: "ADR 1529; {swatches, newGroup}; probed with a scratch swatch",
+  },
+  {
+    op: "replaceMaster",
+    status: "supported",
+    note: "ADR 1529; {master, with, delete}; probed with two scratch masters",
+  },
+  {
+    op: "makeClippingMask",
+    status: "supported",
+    note: "ADR 1529; {items}; the topmost clips",
+  },
+  { op: "releaseClippingMask", status: "supported", note: "ADR 1529; {items}" },
+  {
+    op: "insertPolygon",
+    status: "supported",
+    note: "ADR 1529; {pageId, bounds, sides, starInset}",
+  },
+  {
+    op: "editAnchors",
+    status: "supported",
+    note: "ADR 1529; {item, anchors, edit}",
+  },
+  {
+    op: "cutPathAt",
+    status: "supported",
+    note: "ADR 1529; {item, point, page, tolerance}",
+  },
+  {
+    op: "arrangeArtboards",
+    status: "supported",
+    note: "ADR 1529; {columns, spacing}",
+  },
+  { op: "resizeArtboard", status: "supported", note: "ADR 1529; {page, rect}" },
+  {
+    op: "setTemplateField",
+    status: "supported",
+    note: "ADR 1529; {item, policy}; the author role",
+  },
+  {
+    op: "makeAlternates",
+    status: "supported",
+    note: "ADR 1529; {items, field}; the author role",
+  },
+  {
+    op: "insertBarcode",
+    status: "supported",
+    note: "ADR 1529; {pageId, symbology, data, center}; the author role",
+  },
+  { op: "redefineStyle", status: "supported", note: "ADR 1530; {text, style}" },
+  {
+    op: "createParagraphStyleFrom",
+    status: "supported",
+    note: "ADR 1530; {text, name, apply?}",
+  },
+  {
+    op: "formatText",
+    status: "supported",
+    note: "ADR 1530; {storyId, start, end, writes}",
+  },
+  {
+    op: "repairConstraint",
+    status: "supported",
+    note: "ADR 1533; {constraintId}; probed with three frames kept in line",
+  },
 ];
 
 export function expectedStatus(op: string): Capability | undefined {

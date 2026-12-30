@@ -30,8 +30,8 @@
 //   · First cell only: only the span changes; the covered cells keep their
 //     text (hidden under the span) and a Split brings it back.
 //
-// Either way the merge is ONE batch — the text moves and `setCellSpan` —
-// so one Undo returns the original cells with their text.
+// Either way the merge is ONE operation of the engine's (`mergeCells`,
+// engine ADR 1529), so one Undo returns the original cells with their text.
 
 import { useState } from "react";
 
@@ -40,103 +40,18 @@ import {
   CockpitRow,
   CockpitSection,
   mutateReported,
-  tableCellElementId,
   useCanvasClient,
-  useObjectModel,
   type TableCellSelection,
 } from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
 import { KitSelect, NumberInput } from "@paged-media/ui";
 import { useStrings, type Strings } from "@paged-media/strings";
 
-import { useAddressOfElement } from "../../document/object-model";
 import { M } from "./table-fields";
 
-/** What a merge does with the text of the cells it covers. */
-export type KeepContents = "both" | "first";
-
-const utf8 = new TextEncoder();
-/** A cell's text length in caret units (UTF-8 bytes, one per paragraph
- *  break: the `\n` the cell's `text` read joins paragraphs with). */
-const caretLength = (text: string) => utf8.encode(text).length;
-
-/** The cells a span of `rows` × `columns` from `(row, col)` covers, the
- *  first cell left out, in reading order. */
-export function coveredCells(
-  row: number,
-  col: number,
-  rows: number,
-  columns: number,
-): Array<{ row: number; col: number }> {
-  const out: Array<{ row: number; col: number }> = [];
-  for (let r = row; r < row + rows; r++)
-    for (let c = col; c < col + columns; c++)
-      if (r !== row || c !== col) out.push({ row: r, col: c });
-  return out;
-}
-
-/** The merge as one batch: with `both`, the covered cells' text moves
- *  into the first cell (a paragraph each) and they are emptied; then the
- *  span. `textOf` reads a cell's text (`null`: unread, treated as empty —
- *  nothing of it is moved or deleted). */
-export async function mergeMutation(
-  cell: Pick<TableCellSelection, "storyId" | "tableId" | "row" | "col">,
-  rows: number,
-  columns: number,
-  keep: KeepContents,
-  textOf: (row: number, col: number) => Promise<string | null>,
-): Promise<Mutation> {
-  const at = (row: number, col: number) => ({
-    tableId: cell.tableId,
-    row,
-    col,
-  });
-  const ops: Mutation[] = [];
-  if (keep === "both") {
-    const first = (await textOf(cell.row, cell.col)) ?? "";
-    const moved: Array<{ row: number; col: number; text: string }> = [];
-    for (const c of coveredCells(cell.row, cell.col, rows, columns)) {
-      const text = (await textOf(c.row, c.col)) ?? "";
-      if (text !== "") moved.push({ ...c, text });
-    }
-    if (moved.length > 0) {
-      const joined = moved.map((m) => m.text).join("\n");
-      ops.push({
-        op: "insertText",
-        args: {
-          storyId: cell.storyId,
-          offset: caretLength(first),
-          text: first === "" ? joined : `\n${joined}`,
-          cell: at(cell.row, cell.col),
-        },
-      } as Mutation);
-      for (const m of moved)
-        ops.push({
-          op: "deleteRange",
-          args: {
-            storyId: cell.storyId,
-            start: 0,
-            end: caretLength(m.text),
-            cell: at(m.row, m.col),
-          },
-        } as Mutation);
-    }
-  }
-  ops.push({
-    op: "setCellSpan",
-    args: {
-      storyId: cell.storyId,
-      tableId: cell.tableId,
-      row: cell.row,
-      col: cell.col,
-      rowSpan: rows,
-      columnSpan: columns,
-    },
-  } as Mutation);
-  return ops.length === 1
-    ? ops[0]!
-    : ({ op: "batch", args: { ops } } as Mutation);
-}
+/** What a merge does with the text of the cells it covers, as
+ *  `mergeCells.keep` says it. */
+export type KeepContents = "all" | "first";
 
 /** The range a span covers, in words, counted from 1. */
 export function rangeWords(
@@ -239,10 +154,8 @@ export function MergeSection({
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const model = useObjectModel();
-  const addressOfElement = useAddressOfElement();
   const proposal = useProposal(cell, current);
-  const [keep, setKeep] = useState<KeepContents>("both");
+  const [keep, setKeep] = useState<KeepContents>("all");
   const [busy, setBusy] = useState(false);
   const refusal = refusalOf(
     strings,
@@ -259,27 +172,28 @@ export function MergeSection({
     current.columns !== null &&
     (current.rows > 1 || current.columns > 1);
 
-  const textOf = async (row: number, col: number): Promise<string | null> => {
-    if (!model) return null;
-    const address = addressOfElement(tableCellElementId({ ...cell, row, col }));
-    const read = await model.objects.get(address, "text").catch(() => null);
-    return read?.kind === "value" && typeof read.value === "string"
-      ? read.value
-      : null;
-  };
-
   const onMerge = () => {
     if (refusal !== null || busy) return;
     setBusy(true);
-    void mergeMutation(cell, rows, columns, keep, textOf)
-      .then((mutation) =>
-        mutateReported(client, mutation, {
-          action: strings.t(M.merge, {
-            range: rangeWords(strings, cell.row, cell.col, rows, columns),
-          }),
+    void mutateReported(
+      client,
+      {
+        op: "mergeCells",
+        args: {
+          tableId: cell.tableId,
+          row: cell.row,
+          col: cell.col,
+          rows,
+          columns,
+          keep,
+        },
+      },
+      {
+        action: strings.t(M.merge, {
+          range: rangeWords(strings, cell.row, cell.col, rows, columns),
         }),
-      )
-      .finally(() => setBusy(false));
+      },
+    ).finally(() => setBusy(false));
   };
 
   const onSplit = () => {
@@ -340,7 +254,7 @@ export function MergeSection({
           value={keep}
           onChange={(e) => setKeep(e.target.value as KeepContents)}
         >
-          <option value="both">{strings.t(M.keepBoth)}</option>
+          <option value="all">{strings.t(M.keepBoth)}</option>
           <option value="first">{strings.t(M.keepFirst)}</option>
         </KitSelect>
       </CockpitRow>
@@ -350,7 +264,7 @@ export function MergeSection({
         style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
       >
         {refusal ??
-          strings.t(keep === "both" ? M.mergeNoteBoth : M.mergeNoteFirst)}
+          strings.t(keep === "all" ? M.mergeNoteBoth : M.mergeNoteFirst)}
       </div>
       <div className="flex flex-wrap gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn

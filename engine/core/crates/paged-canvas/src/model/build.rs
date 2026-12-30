@@ -573,6 +573,19 @@ impl CanvasModel {
         self.icc_bytes.as_deref()
     }
 
+    /// The CMYK profile the document's file declares, by name; `None` for
+    /// InDesign's "application default".
+    pub fn declared_cmyk_profile(&self) -> Option<String> {
+        let name = self
+            .scene
+            .designmap
+            .color_settings
+            .cmyk_profile
+            .as_deref()?;
+        let name = name.trim();
+        (!name.is_empty() && name != "$ID/").then(|| name.to_string())
+    }
+
     pub fn registered_profile(&self, name: &str) -> Option<&[u8]> {
         self.color_profiles.get(name).map(|b| b.as_slice())
     }

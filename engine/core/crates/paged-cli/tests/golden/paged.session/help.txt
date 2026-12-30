@@ -5,9 +5,25 @@ Speak the headless NDJSON engine protocol on stdin/stdout.
 
 Byte-for-byte the `paged-run` protocol, from the same code: a greeting line, then one JSON response per JSON request, in order. Hosts that already spawn `paged-run` need not change.
 
-Usage: paged session
+Its scripts run on the application host, as `paged script`'s do, but reach only what these flags name: a session's scripts are often another program's.
+
+Usage: paged session [OPTIONS]
 
 Options:
+      --mount <VPATH=DIR>
+          A folder the scripts reach, read-write, at a sandbox path, repeatable: `--mount /jobs=./jobs`. Without any mount they have no files
+
+      --mount-read-only <VPATH=DIR>
+          A folder the scripts reach read-only, repeatable
+
+      --allow-origin <ORIGIN>
+          An origin a script's data apply may fetch pictures from, repeatable. Without any there is no network
+
+      --role <ROLE>
+          The session's role (engine ADR 1001): `author` may write a template's policy, `filler` is bound by it. Default: `editor`
+          
+          [possible values: author, editor, filler, viewer]
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

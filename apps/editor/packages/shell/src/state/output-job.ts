@@ -35,6 +35,7 @@ import { useSyncExternalStore } from "react";
 import type { ExportPdfWireOptions } from "@paged-media/client";
 
 import {
+  formStandardLabel,
   loadPdfForm,
   storePdfForm,
   type PdfFormState,
@@ -42,11 +43,13 @@ import {
 import {
   loadPdfPresets,
   presetChoices,
+  withPreset,
+  type OutputColour,
   type Preset,
 } from "../chrome/export-pdf/presets";
 import { pdfWireOptions } from "../chrome/export-pdf/run";
 import { pageSpan, type PdfDocumentFacts } from "../lib/export-readiness";
-import { printStandardLabel } from "../lib/print-output";
+import { isPdfX } from "../lib/print-output";
 import { checkJob, type CheckJobSpec } from "./check-results";
 import {
   createValueStore,
@@ -58,7 +61,7 @@ import {
 
 /** The job the editor exports and checks a PDF for. */
 export interface OutputJob {
-  /** The preset it follows (`builtin:press`, `user:<name>`), or `custom`
+  /** The preset it follows (`builtin:print`, `user:<name>`), or `custom`
    *  for options chosen one by one. */
   readonly preset: string;
   /** The job's name as the user knows it; null: named by its standard. */
@@ -96,12 +99,14 @@ export function outputJobChoices(
   return presetChoices(t, loadPdfPresets(scope));
 }
 
-/** Make the preset `id` the output job, its fields over the job's options;
- *  `custom` keeps the options as they are, named by their standard. */
+/** Make the preset `id` the output job, on a document whose colours can go
+ *  to `colour`; `custom` keeps the options as they are, named by their
+ *  standard. */
 export function chooseOutputJob(
   scope: EditorScope,
   id: string,
   t: (key: string) => string,
+  colour: OutputColour,
 ): void {
   const current = readOutputJob(scope);
   if (id === "custom") {
@@ -113,7 +118,7 @@ export function chooseOutputJob(
   setOutputJob(scope, {
     preset: id,
     name: preset.name,
-    form: { ...current.form, ...preset.fields },
+    form: withPreset(current.form, preset.options, colour),
   });
 }
 
@@ -150,7 +155,7 @@ export function effectiveOutputJob(
 
 /** The job's name in words: its own, else its standard's. */
 export function outputJobName(job: OutputJob): string {
-  return job.name ?? printStandardLabel(job.form.standard);
+  return job.name ?? formStandardLabel(job.form);
 }
 
 /** What a PDF check of `job` checks, on the document `doc`: the job's
@@ -168,11 +173,12 @@ export function outputCheckJob(
   const profile =
     job.form.outputIntentProfile !== ""
       ? job.form.outputIntentProfile
-      : job.form.standard === "pdfx4"
+      : isPdfX(job.form.standard)
         ? doc.print.outputIntent
         : null;
   return checkJob(job.form.standard, {
     name: job.name,
+    version: job.form.more.pdfVersion ?? null,
     profile,
     range: all ? null : span,
     linkState: linkState(doc.links),

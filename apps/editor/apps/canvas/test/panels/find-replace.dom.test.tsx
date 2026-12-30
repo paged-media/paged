@@ -275,7 +275,9 @@ describe("Find & Replace dialog", () => {
     const from = h.mark();
     await replaceAllReviewed(h);
     expect(await storyText(h)).toBe("Hell0 w0rld\nSec0nd paragraph");
-    expect(h.mutations(from).map((m) => m.op)).toEqual(["findReplace"]);
+    expect(h.mutations(from).map((m) => m.args)).toMatchObject([
+      { label: "Replace all", ops: [{ op: "findReplace" }] },
+    ]);
     expect(q(h, "[data-find-status]").textContent).toBe("3 replacements");
     await h.client.undo();
     expect(await storyText(h)).toBe("Hello world\nSecond paragraph");
@@ -341,7 +343,9 @@ describe("Find & Replace dialog", () => {
     const replaced = h.mark();
     await h.click(apply());
     expect(await storyText(h)).toBe("G0 Hell0 w0rld\nSec0nd paragraph");
-    expect(h.mutations(replaced).map((m) => m.op)).toEqual(["findReplace"]);
+    expect(h.mutations(replaced).map((m) => m.args)).toMatchObject([
+      { label: "Replace all", ops: [{ op: "findReplace" }] },
+    ]);
     expect(q(h, "[data-replace-review]")).toBeNull();
     expect(q(h, "[data-find-status]").textContent).toBe("4 replacements");
     // One undo, and all four original phrases are back.

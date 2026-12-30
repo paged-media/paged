@@ -292,6 +292,7 @@ pub(super) fn take_emptied_groups(
         let group = spread.groups.remove(gi);
         let z_slot = unregister_frame_ref(spread, r, gi);
         let labels = spread.labels.remove(&gid);
+        let alt_text = spread.alt_texts.remove(&gid);
         let (parent, slot) = match &parent_group {
             Some((_, pid, slot)) => (Some(pid.clone()), Some(*slot)),
             None => (None, z_slot),
@@ -302,6 +303,7 @@ pub(super) fn take_emptied_groups(
             "parentGroup": parent,
             "slot": slot,
             "labels": labels,
+            "altText": alt_text,
         }));
         match parent_group {
             // The removed group's index sat below the parent's, so the
@@ -346,6 +348,7 @@ fn capture<T: serde::Serialize>(
         "item": item,
         "labels": spread.labels.remove(id),
         "imageMetadata": spread.image_metadata.remove(id),
+        "altText": spread.alt_texts.remove(id),
     });
     if !emptied.is_empty() {
         envelope["emptiedGroups"] = serde_json::Value::Array(emptied);

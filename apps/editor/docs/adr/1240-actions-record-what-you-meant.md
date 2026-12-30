@@ -130,11 +130,11 @@ selection (`UXI-MUT-013`), not as pointer positions:
   Alt copy records a copy offset by `(dx, dy)`, measured on the copies when the canvas's
   selection names them after the commit.
 - **One typed command replays it**: `paged.object.transformSelection`
-  (`apps/canvas/src/transform-selection-plan.ts`, registered beside Align and Transform Each, so
+  (`apps/canvas/src/commands/transform-selection-args.ts`, registered beside Align and Transform Each, so
   the canvas and the headless editor run the same code), payload `{ targets, transform, dx, dy,
-  width, height, anchor, angle }` (`transform`: move, duplicate, resize, scale, rotate). It reads
-  the targets in spread space and writes one `host.objects` batch — `frameTransform` (a move, a
-  scale, a turn), `core.resizeFrame` (each frame's own box, its anchor kept; a group scales about
+  width, height, anchor, angle }` (`transform`: move, duplicate, resize, scale, rotate). It names
+  one operation of the engine on the set (engine ADR 1528) — `core.transformItems` (a move, a
+  scale, a turn), `core.resizeItems` (each frame's own box, its anchor kept; a group scales about
   it), `core.duplicateElements` (a copy at the offset) — one undo step, inside the run's group.
 - **A step like the others.** `targets` is always `{"$selection": "elements"}` (a canvas gesture
   acts on the selection), so the step is portable; it keeps its edit context; its title says

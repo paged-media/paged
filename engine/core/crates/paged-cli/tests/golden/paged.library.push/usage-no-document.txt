@@ -1,0 +1,11 @@
+$ paged library push
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOCUMENT>
+
+Usage: paged library push <DOCUMENT>
+
+For more information, try '--help'.

@@ -30,9 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { CORE_COMMAND_OPS } from "@paged-media/plugin-sdk";
 
-import { cli, tempDir, writeFixture } from "./helpers";
-
-const NP = "--no-plugins";
+import { cli, NOTES, tempDir, writeFixture } from "./helpers";
 
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
@@ -44,7 +42,7 @@ afterAll(() => tmp.done());
 
 describe("paged commands", () => {
   it("lists every core command with its argument schema", async () => {
-    const r = await cli(["commands", fx.paged, "--owner", "core", NP]);
+    const r = await cli(["commands", fx.paged, "--owner", "core", NOTES]);
     expect(r.code).toBe(0);
     const ids = (r.json.commands as Array<{ id: string }>).map((c) => c.id);
     expect(ids).toEqual(CORE_COMMAND_OPS.map((op) => `core.${op}`));
@@ -64,7 +62,7 @@ describe("paged commands", () => {
       "core",
       "--format",
       "text",
-      NP,
+      NOTES,
     ]);
     expect(text.out).toMatch(
       /core\.insertTable\s+core\s+storyId: ref to story, rows: number, cols: number, headerRows\?: number/,
@@ -82,17 +80,17 @@ describe("paged invoke", () => {
       JSON.stringify({ storyId: fx.story, rows: 2, cols: 3 }),
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(r.code, r.out).toBe(0);
     expect(r.json.result.undoSteps).toBe(1);
     const [table] = r.json.result.created as string[];
     expect(table).toMatch(/^table:/);
-    expect((await cli(["query", out, "table", NP])).json.addresses).toEqual([
+    expect((await cli(["query", out, "table", NOTES])).json.addresses).toEqual([
       table,
     ]);
     expect(
-      (await cli(["get", out, table!, "tableColumnCount", NP])).json.value,
+      (await cli(["get", out, table!, "tableColumnCount", NOTES])).json.value,
     ).toBe(3);
   });
 
@@ -105,23 +103,34 @@ describe("paged invoke", () => {
       '{"page":"page:#1"}',
       "-o",
       dup,
-      NP,
+      NOTES,
     ]);
     expect(r.code, r.out).toBe(0);
     const [made] = r.json.result.created as string[];
     expect(made).toMatch(/^page:/);
-    const pages = (await cli(["query", dup, "page", NP])).json
+    const pages = (await cli(["query", dup, "page", NOTES])).json
       .addresses as string[];
     expect(pages).toHaveLength(2);
     const argsFile = join(tmp.dir, "move.json");
     writeFileSync(argsFile, JSON.stringify({ page: pages[1], after: null }));
     const moved = join(tmp.dir, "moved.paged");
     expect(
-      (await cli(["invoke", dup, "core.movePage", argsFile, "-o", moved, NP]))
-        .code,
+      (
+        await cli([
+          "invoke",
+          dup,
+          "core.movePage",
+          argsFile,
+          "-o",
+          moved,
+          NOTES,
+        ])
+      ).code,
     ).toBe(0);
     expect(
-      ((await cli(["query", moved, "page", NP])).json.addresses as string[])[0],
+      (
+        (await cli(["query", moved, "page", NOTES])).json.addresses as string[]
+      )[0],
     ).toBe(pages[1]);
   });
 
@@ -148,25 +157,24 @@ describe("paged invoke", () => {
       ]),
     );
     const out = join(tmp.dir, "batch.paged");
-    const r = await cli(["batch", fx.paged, ops, "-o", out, NP]);
+    const r = await cli(["batch", fx.paged, ops, "-o", out, NOTES]);
     expect(r.code, r.out).toBe(0);
     expect(r.json.result).toMatchObject({ applied: true, undoSteps: 1 });
     const [frame] = r.json.result.commands[0].created as string[];
-    expect((await cli(["get", out, frame!, "itemName", NP])).json.value).toBe(
-      "from the shell",
-    );
+    expect(
+      (await cli(["get", out, frame!, "itemName", NOTES])).json.value,
+    ).toBe("from the shell");
   });
 
   it("refuses an unknown command (usage) and bad args (failed) and writes nothing", async () => {
-    const unknown = await cli(["invoke", fx.paged, "core.nope", "{}", NP]);
+    const unknown = await cli(["invoke", fx.paged, "core.nope", "{}", NOTES]);
     expect(unknown.code).toBe(2);
     const bad = await cli([
       "invoke",
       fx.paged,
       "core.insertTable",
       JSON.stringify({ storyId: fx.story, rows: "two", cols: 2 }),
-      "--no-save",
-      NP,
+      NOTES,
     ]);
     expect(bad.code).toBe(1);
     expect(bad.json).toMatchObject({ applied: false, saved: null });

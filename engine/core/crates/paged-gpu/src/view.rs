@@ -205,6 +205,7 @@ fn outline(list: &DisplayList, px_per_pt: f32) -> DisplayList {
         glyph_runs: None,
         link_regions: None,
         symbol_forms: Vec::new(),
+        figures: Vec::new(),
         overprint_black: Default::default(),
     };
     let paint = Paint::Solid(OUTLINE_COLOR);
@@ -300,7 +301,9 @@ fn outline(list: &DisplayList, px_per_pt: f32) -> DisplayList {
             // Engine ADR 1039 — the copy between the markers is outlined
             // like any other artwork.
             | DisplayCommand::BeginSymbol { .. }
-            | DisplayCommand::EndSymbol(_) => {}
+            | DisplayCommand::EndSymbol(_)
+            | DisplayCommand::BeginFigure { .. }
+            | DisplayCommand::EndFigure(_) => {}
             DisplayCommand::BeginSoftMask { .. }
             | DisplayCommand::BeginMaskedContent(_)
             | DisplayCommand::EndSoftMask(_) => unreachable!("handled above"),

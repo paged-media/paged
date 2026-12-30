@@ -80,6 +80,7 @@ mod xml;
 use budget::{budgeted_context, native_clock};
 pub use budget::{classify_budget_message, format_error, Clock, ScriptBudget, ScriptBudgetKind};
 use host::guarded;
+pub use outcome::ScriptResult;
 use outcome::{element_id_address_of, format_value, outcome_of, Outcome};
 pub use segment::segment_armed;
 use segment::{enter_segment, leave_segment};
@@ -87,6 +88,7 @@ mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
+mod composite_ops;
 mod hyperlinks;
 mod item_ops;
 mod labels;
@@ -101,49 +103,11 @@ use paged_canvas::{CanvasModel, PageId};
 pub use paged_merge::set_plan as plan;
 use path_ops::*;
 use plan::SetRefusal;
-use serde::{Deserialize, Serialize};
 
 // The capability catalog is owned by `paged-introspect` (the neutral, published
 // home — ADR 019); re-exported here so existing consumers (`paged-run`) and the
 // Boa bridge keep referencing it as before.
 pub use paged_introspect::catalog::{api_catalog, ApiCatalog};
-
-/// Result of one `execute_script` call. Output is the accumulated
-/// `console.log` / `console.warn` / etc. lines (in emission order).
-/// `error` is set when the script threw an unhandled exception.
-/// `budget_kind` is set (and `error` is also set) when the abort was a
-/// runtime-budget exhaustion rather than an ordinary script error —
-/// the typed half of the B-09 / W-08 contract.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScriptResult {
-    pub output: Vec<String>,
-    pub error: Option<String>,
-    /// `Some(kind)` iff the script aborted on a runtime budget. Always
-    /// accompanied by a human-readable `error`. Additive: absent in
-    /// the JSON for ordinary results.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub budget_kind: Option<ScriptBudgetKind>,
-    /// v0.71.13 — how many writes the run committed to the document itself (each a step the engine
-    /// logged). `0` for a read-only script. The writes a host made answering a suspended script are
-    /// its own replies' to report, not counted here. `None` only where no run happened. Additive:
-    /// absent in the JSON when `None`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub writes: Option<u32>,
-    /// v0.71.13 — the pages the run's writes changed, in document order, as
-    /// the engine's rebuilds named them (a text edit narrows to its
-    /// story's pages; any other write names every page). Empty when no
-    /// write changed a page. `None` when it cannot say.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_ids: Option<Vec<paged_canvas::PageId>>,
-    /// Engine ADR 1004 (amendment 2026-10-23) — the undo step the run's
-    /// writes ended in, when they are ONE step a follow-up write may still
-    /// join (`AmendMutation`): the script's own, the last in the history,
-    /// with no undo or redo since it began. Absent for a read-only run, a
-    /// run that moved the history, and one a foreign edit split.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applied_seq: Option<u64>,
-}
 
 // SAFETY pattern: Boa runs host functions synchronously inside the
 // `ctx.eval(...)` call from `execute_script`. We stash a raw pointer
@@ -260,6 +224,8 @@ pub struct ScriptSession {
     writes: u64,
     changed_pages: std::collections::BTreeSet<paged_canvas::PageId>,
     rounds: u32,
+    /// The items selected when the run began.
+    selected: Vec<paged_canvas::ElementId>,
     /// The plug-in the run acts for (`paged.runAs`), kept while it waits.
     caller: Option<paged_canvas::ScriptCaller>,
     // Last: everything above may hold GC handles of this context.
@@ -291,6 +257,7 @@ pub fn start_script(
 ) -> (ScriptStep, Option<ScriptSession>) {
     let undo_mark = model.last_applied_seq();
     let history_mark = model.history_moves();
+    let selected = model.element_selection.ids.clone();
     model.begin_page_change_tracking();
     let _segment = enter_segment(model, &budget, clock);
     host_bridge::open_queue(host_objects);
@@ -311,6 +278,7 @@ pub fn start_script(
         writes: 0,
         changed_pages: std::collections::BTreeSet::new(),
         rounds: 0,
+        selected,
         caller: None,
         ctx,
     };
@@ -407,6 +375,8 @@ impl ScriptSession {
             writes: Some(u32::try_from(self.writes).unwrap_or(u32::MAX)),
             page_ids: Some(model.in_document_order(&self.changed_pages)),
             applied_seq,
+            selection: (model.element_selection.ids != self.selected)
+                .then(|| model.element_selection.ids.clone()),
         }
     }
 }
@@ -553,27 +523,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             guarded(paged_dissolve_group),
             js_string!("dissolveGroup"),
             1,
-        )
-        .function(
-            guarded(item_ops::paged_move_frame),
-            js_string!("moveFrame"),
-            2,
-        )
-        .function(
-            guarded(item_ops::paged_resize_frame),
-            js_string!("resizeFrame"),
-            2,
-        )
-        // Engine ADR 1341 — transform and fit page items.
-        .function(
-            guarded(item_ops::paged_transform_item),
-            js_string!("transformItem"),
-            3,
-        )
-        .function(
-            guarded(item_ops::paged_fit_frame),
-            js_string!("fitFrame"),
-            2,
         )
         .function(guarded(paged_link_frames), js_string!("linkFrames"), 2)
         .function(guarded(paged_unlink_frames), js_string!("unlinkFrames"), 1)
@@ -806,7 +755,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(guarded(paged_layer_move), js_string!("layerMove"), 2)
         // guides
         .function(guarded(paged_insert_guide), js_string!("insertGuide"), 5)
-        .function(guarded(paged_move_guide), js_string!("moveGuide"), 2)
         .function(guarded(paged_delete_guide), js_string!("deleteGuide"), 1)
         // document defaults & colour management
         .function(
@@ -4977,16 +4925,6 @@ fn paged_insert_guide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> J
         page_index,
         spread: args.get_or_undefined(4).to_boolean(),
     }))
-}
-
-/// `paged.moveGuide(guideId, position)` (`Mutation::MoveGuide`).
-fn paged_move_guide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let guide_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let position = args.get_or_undefined(1).to_number(ctx)? as f32;
-    Ok(apply_bool(&Mutation::MoveGuide { guide_id, position }))
 }
 
 /// `paged.deleteGuide(guideId)` (`Mutation::DeleteGuide`).

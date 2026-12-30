@@ -78,6 +78,11 @@ export interface ViewerSessionApi {
     style: string | undefined,
     bytes: Uint8Array,
   ): void;
+  /**
+   * Register a CMYK profile (ICC bytes) under the name documents give it,
+   * for the documents loaded after it. Optional: older builds lack it.
+   */
+  registerColorProfile?(name: string, bytes: Uint8Array): void;
   pageCount(): number;
   setPage(index: number): void;
   pageLayout(): SessionPagesLayout;
@@ -131,6 +136,12 @@ export interface ViewerSessionLike {
     style: string | undefined,
     bytes: Uint8Array,
   ): void;
+  /**
+   * Optional: older builds lack it.
+   * @deprecated Call `registerColorProfile` on `adaptSession(session)` or
+   * the viewer.
+   */
+  register_color_profile?(name: string, bytes: Uint8Array): void;
   /** @deprecated Call `pageCount` on `adaptSession(session)`. */
   page_count(): number;
   /** @deprecated Call `setPage` on `adaptSession(session)`. */
@@ -224,6 +235,10 @@ export function adaptSession(
   if (typeof session.set_page_arrangement === "function") {
     api.setPageArrangement = (spreads) =>
       session.set_page_arrangement!(spreads);
+  }
+  if (typeof session.register_color_profile === "function") {
+    api.registerColorProfile = (name, bytes) =>
+      session.register_color_profile!(name, bytes);
   }
   if (typeof session.recoverGpu === "function") {
     api.recoverGpu = () => session.recoverGpu!();

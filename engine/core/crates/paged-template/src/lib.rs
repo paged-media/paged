@@ -43,9 +43,9 @@ pub use derive::{
 };
 pub use permission::{Override, PermSet, Permission, Role, SessionPolicy};
 pub use policy::{
-    Constraints, DocumentPolicy, FieldDef, FieldTarget, ItemPolicy, ModuleField, OverflowRemedy,
-    OverflowRule, PolicyProblem, RemedyRecord, TemplateFieldKind, TextBreaks, ZoomBounds,
-    REMEDY_KEY, TEMPLATE_KEY,
+    write_envelope, Constraints, DocumentPolicy, FieldDef, FieldTarget, ItemPolicy, ModuleField,
+    OverflowRemedy, OverflowRule, PolicyProblem, RemedyRecord, TemplateFieldKind, TextBreaks,
+    ZoomBounds, REMEDY_KEY, TEMPLATE_KEY,
 };
 pub use preflight::{preflight, FindingSeverity, TemplateFinding};
 pub use resolve::{

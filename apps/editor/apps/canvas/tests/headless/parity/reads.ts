@@ -180,6 +180,32 @@ export const READ_CASES: readonly ReadCase[] = [
       { kind: "declaredFonts" },
       // Engine ADR 1397 — the master items a page shows.
       { kind: "masterItems", pageId: P.page },
+      // Engine ADR 1528 — what an alignment would move.
+      {
+        kind: "alignMoves",
+        align: {
+          items: [
+            { kind: "rectangle", id: P.frame },
+            { kind: "group", id: P.group },
+          ],
+          align: "right",
+          to: "page",
+        },
+      },
+      // Engine ADR 1529 — the guides and the places a composite would make.
+      {
+        kind: "guideGrid",
+        grid: { page: P.page, columns: 3, columnGutter: 12, fit: "page" },
+      },
+      { kind: "artboardGrid", columns: 1, spacing: 24 },
+      {
+        kind: "pathCut",
+        cut: {
+          item: { kind: "polygon", id: P.quad },
+          point: [350, 301],
+          tolerance: 2,
+        },
+      },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

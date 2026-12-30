@@ -286,7 +286,10 @@ fn object(list: &DisplayList, atom: &Atom) -> Result<Object, &'static str> {
                             clips: clips.clone(),
                         });
                     }
-                    C::BeginSymbol { .. } | C::EndSymbol(_) => {}
+                    C::BeginSymbol { .. }
+                    | C::EndSymbol(_)
+                    | C::BeginFigure { .. }
+                    | C::EndFigure(_) => {}
                     C::BeginBlendGroup { .. } | C::PushLayer { .. } => {
                         return Err("a group inside it")
                     }

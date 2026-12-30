@@ -129,6 +129,9 @@ pub fn open_document(bytes: &[u8]) -> Result<Opened, OpenError> {
     let model_part_fallback = match model_part {
         Some(Ok(mut document)) => {
             adopt_style_leading(&mut document, &archive);
+            let spreads = (document.spreads.iter_mut().map(|s| &mut s.spread))
+                .chain(document.master_spreads.values_mut().map(|m| &mut m.spread));
+            spreads.for_each(paged_model::alt_text::lift);
             return Ok(Opened {
                 document,
                 archive,

@@ -25,6 +25,8 @@
 import type { UndoLogEntryWire } from "@paged-media/client";
 import { defineMessages } from "@paged-media/strings";
 
+import { STEP } from "../../commands/step-names";
+
 // The engine's default labels, by the key it derived them from: the
 // steps a user makes most often, translated; any other default shows the
 // engine's English and a caller's own label shows as written.
@@ -80,6 +82,25 @@ const STEPS = defineMessages("app.historySteps", {
   objectStyle: "Apply object style",
   moveToLayer: "Move to layer",
   replace: "Replace",
+  makeClippingMask: "Make clipping mask",
+  releaseClippingMask: "Release clipping mask",
+  moveGuide: "Move guide",
+  createGuides: "Create guides",
+  clearOverrides: "Clear overrides",
+  redefineStyle: "Redefine style",
+  createParagraphStyle: "Create paragraph style",
+  createCellStyle: "Create cell style",
+  mergeCells: "Merge cells",
+  distributeColumns: "Distribute columns",
+  cutPath: "Cut path",
+  insertPolygon: "Insert polygon",
+  insertBarcode: "Insert barcode",
+  moveSwatches: "Move swatches",
+  replaceMaster: "Replace master",
+  arrangeArtboards: "Arrange artboards",
+  resizeArtboard: "Resize artboard",
+  makeAlternates: "Make alternates",
+  repairConstraint: "Repair constraint",
 });
 
 const BY_KEY: Readonly<Record<string, string>> = {
@@ -122,6 +143,35 @@ const BY_KEY: Readonly<Record<string, string>> = {
   linkFrames: STEPS.thread,
   unlinkFrames: STEPS.unthread,
   findReplace: STEPS.replace,
+  alignItems: STEP.align,
+  "alignItems:distribute": STEP.distribute,
+  transformItems: STEPS.transform,
+  resizeItems: STEPS.resize,
+  arrangeItems: STEPS.arrange,
+  deleteItems: STEPS.delete,
+  makeClippingMask: STEPS.makeClippingMask,
+  releaseClippingMask: STEPS.releaseClippingMask,
+  editAnchors: STEPS.editPath,
+  cutPathAt: STEPS.cutPath,
+  splitPath: STEPS.cutPath,
+  insertPolygon: STEPS.insertPolygon,
+  insertBarcode: STEPS.insertBarcode,
+  moveGuide: STEPS.moveGuide,
+  createGuides: STEPS.createGuides,
+  formatText: STEP.formatText,
+  clearOverrides: STEPS.clearOverrides,
+  redefineStyle: STEPS.redefineStyle,
+  createParagraphStyleFrom: STEPS.createParagraphStyle,
+  createCellStyleFrom: STEPS.createCellStyle,
+  mergeCells: STEPS.mergeCells,
+  distributeColumns: STEPS.distributeColumns,
+  moveSwatchesToGroup: STEPS.moveSwatches,
+  replaceMaster: STEPS.replaceMaster,
+  arrangeArtboards: STEPS.arrangeArtboards,
+  resizeArtboard: STEPS.resizeArtboard,
+  setTemplateField: STEP.templateField,
+  makeAlternates: STEPS.makeAlternates,
+  repairConstraint: STEPS.repairConstraint,
 };
 
 // A property write's key is `set:<path>`; the panel translates it by the

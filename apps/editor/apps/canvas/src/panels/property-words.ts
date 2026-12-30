@@ -94,6 +94,7 @@ const M = defineMessages("app.propertyWords", {
   groupKnockout: "Knockout group",
   imageContentRotationAngle: "Picture rotation",
   imageContentTransform: "Picture position",
+  itemAltText: "Alternative text",
   itemLayer: "Layer",
   itemName: "Name",
   nextTextFrame: "Next text frame",

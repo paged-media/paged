@@ -456,6 +456,188 @@
       "summary": "Move, rotate, scale, shear or reflect a page item in its spread's coordinates: change = {matrix?, scale?: [sx, sy], shear?: deg, rotate?: deg, reflect?: horizontal|vertical|both, translate?: [dx, dy], moveTo?: [x, y]}, about = an AnchorPoint name of its box or [x, y] (its top-left by default). A group's members follow."
     },
     {
+      "name": "paged.transformItems",
+      "params": "(itemIds, change, { about?, each?, random? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move, scale, turn, slant or mirror page items in one undo step, as one about a point of the box around them, or each about its own (each: true). change = {matrix?, scale?: [sx, sy], size?: [w | null, h | null], shear?: deg, rotate?: deg, reflect?: horizontal|vertical|both, translate?: [dx, dy], moveTo?: [x, y]}; about = an AnchorPoint name or [x, y] (the top-left by default); random (with each) = a seed: every item takes its own part of scale, rotate and translate."
+    },
+    {
+      "name": "paged.alignItems",
+      "params": "(itemIds, align, { to?, key?, spacing? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Align or distribute page items in one undo step: align = left|centerH|right|top|centerV|bottom, distributeLeft|distributeH|distributeRight|distributeTop|distributeV|distributeBottom, spaceH|spaceV (equal gaps); to = selection (default)|keyObject (key: the item that stays)|margins|page|spread; spacing = a fixed step or gap in pt."
+    },
+    {
+      "name": "paged.resizeItems",
+      "params": "(itemIds, { width?, height?, anchor? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Make each item's own box a size in pt with one point of it kept (an AnchorPoint name, the centre by default); a group is scaled."
+    },
+    {
+      "name": "paged.arrangeItems",
+      "params": "(itemIds, to)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Restack page items among their siblings, their order among themselves kept: to = front|back|forward|backward|{ index }."
+    },
+    {
+      "name": "paged.deleteItems",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Delete page items in one undo step: a group with everything in it, a member out of a group that stays."
+    },
+    {
+      "name": "paged.makeClippingMask",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make a clip group of page items: the top-most one (a rectangle, oval or polygon) clips the rest."
+    },
+    {
+      "name": "paged.releaseClippingMask",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Release clipping masks: the clip group each item is or is in is dissolved, and what is pasted into an item comes out right behind it."
+    },
+    {
+      "name": "paged.insertPolygon",
+      "params": "(pageId, [t,l,b,r], sides, starInset?)",
+      "returns": "string | null",
+      "kind": "author",
+      "summary": "Insert a live polygon (3 to 100 sides) or star (starInset, in percent) whose outer points lie on the ellipse in the box."
+    },
+    {
+      "name": "paged.editAnchors",
+      "params": "(itemId, anchors, edit)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Edit several anchors of a path by index: edit = { move: [dx, dy] } on the page, handles included | { lineUp: horizontal|vertical } on their average | { smooth: bool } | \"remove\"."
+    },
+    {
+      "name": "paged.cutPathAt",
+      "params": "(itemId, [x, y], { page?, tolerance? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Cut a path where it passes a point of its page, or of another page of its spread (page), within tolerance (1 pt by default), its curve kept: a closed one opens there, an open one becomes two."
+    },
+    {
+      "name": "paged.insertBarcode",
+      "params": "(pageId, symbology, data, { quietZone?, width?, height?, center? }?)",
+      "returns": "string | null",
+      "kind": "author",
+      "summary": "Draw a barcode (ean13|upca|code128|qr) as a group of black shapes, centred on the page by default; quietZone = light modules beyond the symbology's own."
+    },
+    {
+      "name": "paged.clearOverrides",
+      "params": "(address)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Remove every value set on a text range (storyRange:) or a page item itself, so its styles show."
+    },
+    {
+      "name": "paged.redefineStyle",
+      "params": "(text, style?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give a paragraph style (a style: address, the text's own by default) the character and paragraph formatting the text at a storyRange: address shows and the style does not say."
+    },
+    {
+      "name": "paged.createParagraphStyleFrom",
+      "params": "(text, name, { apply? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Create a paragraph style with the formatting of the text at a storyRange: address, based on its own style; apply: true puts its paragraphs in it."
+    },
+    {
+      "name": "paged.formatText",
+      "params": "(storyId, start, end, [{ path, value, extent? }], { cell? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Set properties of the text between two caret offsets of a story, or of a cell of its tables: a character property on those characters, or on the word a caret touches; a paragraph property on every paragraph touched. extent: \"paragraphs\" puts a character property on those paragraphs whole."
+    },
+    {
+      "name": "paged.mergeCells",
+      "params": "(tableId, row, col, rows, columns, { keep? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Merge table cells into the one at row, col (0-based): keep = all (default: the covered cells' text joins the first's, a paragraph each)|first (it stays hidden in them until the cell is split)."
+    },
+    {
+      "name": "paged.distributeColumns",
+      "params": "(tableId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give every column of a table their mean width."
+    },
+    {
+      "name": "paged.repairConstraint",
+      "params": "(constraintId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move the items a broken design constraint's fix moves (paged.lookup({ kind: \"constraints\" }) lists the constraints with their fixes)."
+    },
+    {
+      "name": "paged.createCellStyleFrom",
+      "params": "(cell, name, applyTo?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Create a cell style with the fill, edges and vertical justification of a cell (cell:story/table/row/col), and apply it to the cells in applyTo."
+    },
+    {
+      "name": "paged.createGuides",
+      "params": "(pageId, { rows?, rowGutter?, columns?, columnGutter?, fit? })",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Ruler guides on the edges between equal rows and columns of a page, both edges of every gutter: fit = margins (default)|page."
+    },
+    {
+      "name": "paged.moveSwatchesToGroup",
+      "params": "(swatchIds, { group? | newGroup? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move swatches into a colour group (its id), into a new one (newGroup: its name), or out of all groups."
+    },
+    {
+      "name": "paged.replaceMaster",
+      "params": "(masterId, withId | null, { delete? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Apply another master (or none) to every page and master that uses one, and delete it (delete: true)."
+    },
+    {
+      "name": "paged.arrangeArtboards",
+      "params": "(columns, spacing)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Place every page on the canvas in a grid, in page order, from where the first one is."
+    },
+    {
+      "name": "paged.resizeArtboard",
+      "params": "(pageId, [x, y, width, height])",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give a page a place and a size on the canvas; what is on it stays where it is."
+    },
+    {
+      "name": "paged.setTemplateField",
+      "params": "(itemId, policy | null)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Set an item's template policy ({ field?, allow?, deny? }): its name follows the field, and a text or picture field gets the XML tag that carries it through IDML. null removes both."
+    },
+    {
+      "name": "paged.makeAlternates",
+      "params": "(itemIds, field)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make items the alternates of one template field: the first is shown, the others are hidden."
+    },
+    {
       "name": "paged.fitFrame",
       "params": "(frameId, mode)",
       "returns": "bool",
@@ -1031,10 +1213,10 @@
     },
     {
       "name": "paged.moveGuide",
-      "params": "(guideId, position)",
+      "params": "(guideId, position, pageId?)",
       "returns": "bool",
       "kind": "write",
-      "summary": "Move a guide along its perpendicular axis."
+      "summary": "Move a guide along its perpendicular axis, or onto another page (pageId) at a position on it; it then has another id."
     },
     {
       "name": "paged.deleteGuide",
@@ -1479,17 +1661,17 @@
     },
     {
       "name": "paged.find",
-      "params": "(text, {storyId?, mode?, matchCase?, wholeWord?, paragraphStyle?, characterStyle?, limit?, range?})",
+      "params": "(text, {storyId?, mode?, matchCase?, wholeWord?, paragraphStyle?, characterStyle?, limit?, range?, replace?})",
       "returns": "string",
       "kind": "read",
-      "summary": "Find text (literal, Word wildcards or a regex, ^p ^t ^l ^m working in those; or mode pattern, an ECMAScript RegExp taken as written; range [start, end] searches those story characters of storyId): a JSON array of hits with story, caret and character ranges and context."
+      "summary": "Find text (literal, Word wildcards or a regex, ^p ^t ^l ^m working in those; or mode pattern, an ECMAScript RegExp taken as written; range [start, end] searches those story characters of storyId): a JSON array of hits with story, caret and character ranges and context; with replace, each hit's replacement says what a replace would put there."
     },
     {
       "name": "paged.findReplace",
-      "params": "(text, replace, {replaceAll?, replaceParagraphStyle?, replaceCharacterStyle?, …find options})",
+      "params": "(text, replace, {replaceAll?, eligibleOnly?, at?, replaceParagraphStyle?, replaceCharacterStyle?, …find options})",
       "returns": "bool",
       "kind": "author",
-      "summary": "Replace the first hit, or every hit, of a find; ^p ^t ^l ^& and $1 work in the replacement. One undo step."
+      "summary": "Replace the first hit of a find, every hit (replaceAll), or the one that starts at { storyId, start }; ^p ^t ^l ^& and $1 work in the replacement. eligibleOnly passes by text that is locked, hidden, on a parent page or overset. One undo step."
     },
     {
       "name": "paged.findChange",
@@ -1818,14 +2000,14 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, articlesReadingOrder, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, title, bookmarks, headingOutline, tagged, articlesReadingOrder, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText, restrictedFontPolicy), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), an image's extension (.png, .jpg, .webp, .tif, .gif, .bmp, .tga, .jxl, .svg, or an options format) with RenderOptions. The same bytes `paged export` and `paged render` write."
     },
     {
       "name": "paged.renderDocument",
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Render pages, spreads or an item to PNG or JPEG with RenderOptions (page: 1-based or a page id; pages: 1-3,5; all: one file per page into the folder path; dpi; spreads; item; format; quality; colorSpace: rgb or gray; bleed; transparent; plates: separations plates instead of the composite, cyan, magenta, yellow, black or a spot swatch's id, as the press prints them with the Ink Manager's routing; plateMode: color or gray). The same files `paged render` writes."
+      "summary": "Render pages, spreads or an item to PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL or SVG with RenderOptions (page: 1-based or a page id; pages: 1-3,5; all: one file per page into the folder path; dpi; spreads; item; format; quality; colorSpace: rgb or gray; bleed; transparent; plates: separations plates instead of the composite, cyan, magenta, yellow, black or a spot swatch's id, as the press prints them with the Ink Manager's routing; plateMode: color or gray; for an SVG, svgText: outlines or text, minify, precision). The same files `paged render` writes."
     },
     {
       "name": "paged.packageDocument",
@@ -1860,7 +2042,7 @@
       "params": "(options?)",
       "returns": "{profile, ok, errors, warnings, findings, rules} JSON",
       "kind": "document",
-      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic, print or contract; print, a printer's specification — PrintSpec: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors — for the print profile; basic is InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
+      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic, contract, print or design; print, a printer's specification — PrintSpec: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors — for the print profile; design, what text is held to — DesignSpec: minTextPt, styleContains, minContrast, largeTextPt, largeContrast — for the design profile, which finds broken design constraints, small and faint text, sizes that depart from the style and pictures without an alternative text, each with the address, property and value that would settle it; basic is InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
     },
     {
       "name": "paged.signOff",
@@ -2014,7 +2196,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. alignMoves { align }: what an alignItems with these arguments would move, each item with its dx and dy on its spread; empty when nothing moves or it would be refused. guideGrid { grid }: the guides a createGuides with these arguments would make, each with its orientation and position on the page; null when the gutters leave no room. artboardGrid { columns, spacing }: where an arrangeArtboards with these arguments would put every page, each with its originPt; empty when it would be refused. pathCut { cut }: the point of the page a cutPathAt with these arguments would cut at; null where it cuts nothing. constraints { ids? }: the document's design constraints, each with its members, status (holds, broken, unknown with a reason), what was measured, the members' boxes on their pages and the fix that would make it hold (repairConstraint does a move). A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -2665,6 +2847,7 @@
     "paragraphBulletsCharacterStyle",
     "paragraphNumberingCharacterStyle",
     "itemName",
+    "itemAltText",
     "paragraphComposer",
     "paragraphAutoLeading",
     "paragraphSingleWordJustification",
@@ -2903,7 +3086,33 @@
     "setTargetEffectProperty",
     "setGuideLocked",
     "moveFrameToPage",
-    "applyFieldRemedy"
+    "applyFieldRemedy",
+    "alignItems",
+    "transformItems",
+    "resizeItems",
+    "arrangeItems",
+    "deleteItems",
+    "mergeCells",
+    "distributeColumns",
+    "repairConstraint",
+    "createCellStyleFrom",
+    "createGuides",
+    "moveSwatchesToGroup",
+    "replaceMaster",
+    "makeClippingMask",
+    "releaseClippingMask",
+    "clearOverrides",
+    "insertPolygon",
+    "editAnchors",
+    "arrangeArtboards",
+    "resizeArtboard",
+    "setTemplateField",
+    "makeAlternates",
+    "cutPathAt",
+    "insertBarcode",
+    "redefineStyle",
+    "createParagraphStyleFrom",
+    "formatText"
   ],
   "elements": [
     {
@@ -10129,6 +10338,24 @@
         {
           "element": "Group",
           "attribute": "Name",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "frame",
+      "path": "itemAltText",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "readWrite",
+      "bindable": true,
+      "idml": [
+        {
+          "element": "ObjectExportOption",
+          "attribute": "CustomAltText",
           "kind": "attr"
         }
       ]
@@ -28301,6 +28528,24 @@
           {
             "element": "Group",
             "attribute": "Name",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "frame",
+        "path": "itemAltText",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "ObjectExportOption",
+            "attribute": "CustomAltText",
             "kind": "attr"
           }
         ]

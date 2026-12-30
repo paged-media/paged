@@ -86,10 +86,6 @@ import { snapToRuler, useRulerFrame } from "./ruler-frame";
 import { useEditorRoot } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
-import { defineMessages, t } from "@paged-media/strings";
-
-/** What the undo steps of a guide's drag are called. */
-const GUIDE_STEPS = defineMessages("shell.guideSteps", { move: "Move guide" });
 
 /** Screen px a press on a placed guide must travel before it moves it — the
  *  canvas's own click/drag threshold. */
@@ -455,21 +451,12 @@ export function GuideDragController() {
     const place =
       pageId === target.pageId || target.spread ? null : placeOfPage(pageId);
     // Onto another page (over the spine, or down to the next spread): a
-    // guide belongs to its page, so it is made there and taken away here,
-    // in one step. A locked one stays, as moveGuide says.
+    // guide belongs to its page, so the engine makes it there, under
+    // another id. A locked one stays, as moveGuide says.
     if (place && !target.locked) {
       const ok = await dispatch({
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "insertGuide",
-              args: { ...place, orientation: target.orientation, position },
-            },
-            { op: "deleteGuide", args: { guideId: target.id } },
-          ],
-          label: t(GUIDE_STEPS.move),
-        },
+        op: "moveGuide",
+        args: { guideId: target.id, position, page: pageId },
       });
       if (!ok) return;
       setGuides((prev) =>

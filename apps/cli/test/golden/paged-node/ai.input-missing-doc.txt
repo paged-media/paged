@@ -1,4 +1,4 @@
-$ paged-node ai <TMP>/missing.paged 'a flyer' --no-plugins
+$ paged-node ai <TMP>/missing.paged 'a flyer' -o <TMP>/ai-never.paged --no-plugins
 # exit 2
 # stdout
 {

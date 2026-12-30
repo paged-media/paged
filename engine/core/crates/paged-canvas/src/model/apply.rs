@@ -250,6 +250,12 @@ pub(super) fn element_of_id(
     None
 }
 
+/// Whether a mutation answered that it changed nothing: it names no item
+/// and left no undo step (ADR 1528).
+fn changed_nothing(outcome: &MutationOutcome) -> bool {
+    outcome.changed_ids.as_ref().is_some_and(Vec::is_empty)
+}
+
 /// The element an operation created, or the LAST of them. `doc` is the
 /// document the op was (or is about to be) applied to: a duplicate's
 /// clones are named by walking its SOURCES, which are there either way.
@@ -559,23 +565,7 @@ impl CanvasModel {
             let resolved =
                 resolved.map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
             return match resolved {
-                virtual_set::Resolved::Mutation(m) => match self.app_state_snapshot(&m) {
-                    Some(prev) => {
-                        let outcome = self.apply_mutation(&m)?;
-                        self.push_applied(AppliedRecord {
-                            applied_seq: outcome.applied_seq,
-                            kind: LoggedMutation::AppState {
-                                prev: Box::new(prev),
-                                next: Box::new(m),
-                            },
-                            label: None,
-                            at_ms: None,
-                        });
-                        self.redo_log.clear();
-                        Ok(outcome)
-                    }
-                    None => self.apply_mutation(&m),
-                },
+                virtual_set::Resolved::Mutation(m) => self.apply_mutation(&m),
                 virtual_set::Resolved::Operation(op) => {
                     let outcome = self.apply_operation(op)?;
                     let changed_ids = changed_element_ids(&outcome.applied.op);
@@ -599,281 +589,30 @@ impl CanvasModel {
                 }
             };
         }
-        // Editor-ops — document defaults are app-level state, not a
-        // scene edit: no rebuild, no undo entry, no pixel change. The
-        // editor reads the triple back via `DocumentMeta`.
-        if let Mutation::SetDocumentDefaults {
-            fill_color,
-            stroke_color,
-            stroke_weight,
-        } = mutation
-        {
-            self.document_defaults = DocumentDefaults {
-                fill_color: fill_color.clone(),
-                stroke_color: stroke_color.clone(),
-                stroke_weight: *stroke_weight,
-            };
-            let applied_seq = self.bump_applied_seq();
-            return Ok(MutationOutcome {
-                applied_seq,
-                page_ids: Vec::new(),
-                inverse: crate::mutate::TextOp::InsertText {
-                    story_id: String::new(),
-                    offset: 0,
-                    text: String::new(),
-                    cell: None,
-                    restore: None,
+        // Engine ADR 1520 — a settings write is one undo step, whichever of
+        // its two spellings (`Set`, or the setting's own mutation) wrote it.
+        if let Some(prev) = self.app_state_snapshot(mutation) {
+            let outcome = self.write_app_state(mutation)?;
+            // One that wrote what stood there already is none.
+            let written = |m: &Mutation| serde_json::to_value(m).ok();
+            if written(&prev) == written(mutation) {
+                return Ok(outcome);
+            }
+            self.push_applied(AppliedRecord {
+                applied_seq: outcome.applied_seq,
+                kind: LoggedMutation::AppState {
+                    prev: Box::new(prev),
+                    next: Box::new(mutation.clone()),
                 },
-                created_id: None,
-                page_structure_changed: false,
-                reflow: None,
-                minted: Vec::new(),
-                created_pages: Vec::new(),
-                changed_ids: None,
+                label: None,
+                at_ms: None,
             });
-        }
-        // Concept 2 — colour-management settings: whole-state app
-        // config like SetDocumentDefaults (not undoable, no log
-        // entry) but with a FORCED full rebuild — the working space
-        // / intent / BPC change what every CMYK swatch resolves to
-        // on screen (AC-3).
-        if let Mutation::SetColorSettings {
-            cmyk_profile_name,
-            rgb_policy,
-            intent,
-            bpc,
-            output_intent_profile_name,
-        } = mutation
-        {
-            let registered = |name: &String| {
-                self.color_profiles.get(name).cloned().ok_or_else(|| {
-                    crate::channel::WorkerError::NotImplemented {
-                        what: format!(
-                            "unknown color profile {name:?} — register it via RegisterColorProfile first"
-                        ),
-                    }
-                })
-            };
-            let next_bytes = cmyk_profile_name.as_ref().map(registered).transpose()?;
-            let output_intent = match output_intent_profile_name {
-                // The one the document has may be a profile this session
-                // lacks; writing it back is no new choice.
-                Some(name) if self.color_settings.output_intent.as_ref() == Some(name) => {
-                    Some(name.clone())
-                }
-                Some(name) if !name.is_empty() => {
-                    registered(name)?;
-                    Some(name.clone())
-                }
-                Some(_) => None,
-                None => self.color_settings.output_intent.clone(),
-            };
-            self.icc_bytes = match next_bytes {
-                Some(bytes) => Some(bytes),
-                // Name cleared → back to the load-time profile.
-                None => self.initial_icc_bytes.clone(),
-            };
-            self.color_settings = ColorSettingsState {
-                cmyk_profile_name: cmyk_profile_name.clone(),
-                rgb_policy: rgb_policy.clone(),
-                intent: intent
-                    .as_deref()
-                    .and_then(paged_color::Intent::from_name)
-                    .unwrap_or(paged_color::Intent::RelativeColorimetric),
-                bpc: bpc.unwrap_or(true),
-                output_intent: output_intent.clone(),
-                kept: None,
-            };
-            // Engine ADR 1398 — a `.paged` save keeps them. They are not
-            // written into the scene here: the op has no undo step, and
-            // the scene changes only by what undo can take back.
-            self.color_settings.kept = Some(paged_model::WorkingColorSettings {
-                cmyk_profile: cmyk_profile_name.clone(),
-                rgb_policy: rgb_policy.clone(),
-                intent: self.color_settings.intent.name().to_string(),
-                black_point_compensation: self.color_settings.bpc,
-                output_intent,
-            });
-            // The transform inputs changed out from under every
-            // cached paint — full rebuild, everything repaints. The
-            // preview CMM rebuilds lazily from the new state.
-            self.cmm_cache.borrow_mut().take();
-            self.rebuild_after_mutation().map_err(|e| {
-                crate::channel::WorkerError::NotImplemented {
-                    what: format!("rebuild after SetColorSettings: {e}"),
-                }
-            })?;
-            let applied_seq = self.bump_applied_seq();
-            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
-            return Ok(MutationOutcome {
-                applied_seq,
-                page_ids,
-                inverse: crate::mutate::TextOp::InsertText {
-                    story_id: String::new(),
-                    offset: 0,
-                    text: String::new(),
-                    cell: None,
-                    restore: None,
-                },
-                created_id: None,
-                page_structure_changed: false,
-                reflow: None,
-                minted: Vec::new(),
-                created_pages: Vec::new(),
-                changed_ids: None,
-            });
-        }
-        // Concept 2 — soft-proof toggle/setup: swap the display
-        // transform's inputs (proof profile + absolute intent for
-        // paper white) and repaint. Not undoable; view-state like
-        // colour settings.
-        if let Mutation::SetProofSetup {
-            profile_name,
-            simulate_paper_white,
-            intent,
-        } = mutation
-        {
-            self.proof_state = match profile_name {
-                Some(name) => {
-                    let bytes = self.color_profiles.get(name).cloned().ok_or_else(|| {
-                        crate::channel::WorkerError::NotImplemented {
-                            what: format!(
-                                "unknown proof profile {name:?} — register it via RegisterColorProfile first"
-                            ),
-                        }
-                    })?;
-                    Some(ProofState {
-                        on: true,
-                        name: name.clone(),
-                        bytes,
-                        intent: intent
-                            .as_deref()
-                            .and_then(paged_color::Intent::from_name)
-                            .unwrap_or(paged_color::Intent::RelativeColorimetric),
-                        simulate_paper_white: *simulate_paper_white,
-                    })
-                }
-                None => self
-                    .proof_state
-                    .take()
-                    .map(|p| ProofState { on: false, ..p }),
-            };
-            self.rebuild_after_mutation().map_err(|e| {
-                crate::channel::WorkerError::NotImplemented {
-                    what: format!("rebuild after SetProofSetup: {e}"),
-                }
-            })?;
-            let applied_seq = self.bump_applied_seq();
-            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
-            return Ok(MutationOutcome {
-                applied_seq,
-                page_ids,
-                inverse: crate::mutate::TextOp::InsertText {
-                    story_id: String::new(),
-                    offset: 0,
-                    text: String::new(),
-                    cell: None,
-                    restore: None,
-                },
-                created_id: None,
-                page_structure_changed: false,
-                reflow: None,
-                minted: Vec::new(),
-                created_pages: Vec::new(),
-                changed_ids: None,
-            });
+            self.redo_log.clear();
+            return Ok(outcome);
         }
         // Engine ADR 1397 — the session's view of hidden text.
         if let Mutation::SetHiddenTextView { show } = mutation {
             return self.apply_hidden_text_view(*show);
-        }
-        // Concept 2 (Ink Manager) — output-time ink settings.
-        // Whole-row replace; not undoable; swatch identity untouched.
-        if let Mutation::SetInkSetting {
-            spot_id,
-            convert_to_process,
-            alias_to,
-        } = mutation
-        {
-            let is_spot = self
-                .scene
-                .palette
-                .colors
-                .get(spot_id)
-                .is_some_and(|c| c.model == paged_model::ColorModel::Spot);
-            if !is_spot {
-                return Err(crate::channel::WorkerError::NotImplemented {
-                    what: format!("{spot_id:?} is not a spot swatch"),
-                });
-            }
-            self.ink_settings.insert(
-                spot_id.clone(),
-                InkSetting {
-                    convert_to_process: *convert_to_process,
-                    alias_to: alias_to.clone(),
-                },
-            );
-            // Engine ADR 1391 — the plates read the routing: the ink
-            // coverage is read again, and a screen showing plates redraws
-            // every page. The composite does not change (AC-8).
-            *self.ink_coverage_cache.borrow_mut() = None;
-            let page_ids: Vec<PageId> = if self.view_settings.plates.is_some() {
-                self.built.pages.iter().map(|p| p.id.clone()).collect()
-            } else {
-                Vec::new()
-            };
-            let applied_seq = self.bump_applied_seq();
-            return Ok(MutationOutcome {
-                applied_seq,
-                page_ids,
-                inverse: crate::mutate::TextOp::InsertText {
-                    story_id: String::new(),
-                    offset: 0,
-                    text: String::new(),
-                    cell: None,
-                    restore: None,
-                },
-                created_id: None,
-                page_structure_changed: false,
-                reflow: None,
-                minted: Vec::new(),
-                created_pages: Vec::new(),
-                changed_ids: None,
-            });
-        }
-        if let Mutation::SetUseStandardLabForSpots { enabled } = mutation {
-            self.use_standard_lab_for_spots = *enabled;
-            // Clear the preview CMM so the Swatches chip reads the flag,
-            // then rebuild: the flag is on `PipelineOptions`, so it
-            // changes what every Lab-primary spot PAINTS, exactly as
-            // `SetColorSettings` changes what every CMYK swatch paints.
-            // (Before that plumbing existed the chip moved and the page
-            // did not — the whole reason the render-effect sweep exists.)
-            self.cmm_cache.borrow_mut().take();
-            self.rebuild_after_mutation().map_err(|e| {
-                crate::channel::WorkerError::NotImplemented {
-                    what: format!("rebuild after SetUseStandardLabForSpots: {e}"),
-                }
-            })?;
-            let applied_seq = self.bump_applied_seq();
-            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
-            return Ok(MutationOutcome {
-                applied_seq,
-                page_ids,
-                inverse: crate::mutate::TextOp::InsertText {
-                    story_id: String::new(),
-                    offset: 0,
-                    text: String::new(),
-                    cell: None,
-                    restore: None,
-                },
-                created_id: None,
-                page_structure_changed: false,
-                reflow: None,
-                minted: Vec::new(),
-                created_pages: Vec::new(),
-                changed_ids: None,
-            });
         }
         // Phase B — route frame-shape mutations through the canonical
         // `paged_mutate::apply` path; only the text mutations stay on
@@ -883,24 +622,22 @@ impl CanvasModel {
         // convergence folds both into one shape.
         // Engine ADR 1021 — a find-and-replace is the batch of the edits it
         // makes, so Replace All is one undo step.
-        if let Mutation::FindReplace {
-            spec,
-            replace,
-            replace_all,
-            paragraph_style,
-            character_style,
-        } = mutation
-        {
+        if let Mutation::FindReplace(f) = mutation {
             let batch = self
-                .lower_find_replace(
-                    spec,
-                    replace,
-                    *replace_all,
-                    paragraph_style.as_deref(),
-                    character_style.as_deref(),
-                )
+                .lower_find_replace(f)
                 .map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
             return self.apply_mutation(&batch);
+        }
+        // Engine ADR 1529 — a composite is the batch of the operations it is
+        // made of, worked out from the document as it is when it applies.
+        if let Some(ops) = self.lower_composite(mutation) {
+            let mut ops =
+                ops.map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
+            return match ops.len() {
+                0 => Ok(self.outcome_without_step()),
+                1 => self.apply_mutation(&ops.remove(0)),
+                _ => self.apply_mutation(&Mutation::Batch { ops, label: None }),
+            };
         }
         let lowered = match mutation {
             // Reads the layout, so it lowers here, where a build a batch
@@ -966,6 +703,18 @@ impl CanvasModel {
             Mutation::RemovePicture { element_id } => Some(self.lower_remove_picture(element_id)?),
             Mutation::FitFrame { element_id, fit } => Some(self.lower_fit_frame(element_id, fit)?),
             Mutation::DuplicateSpread { spread } => Some(self.lower_duplicate_spread(spread)?),
+            // Engine ADR 1528 — the item sets, on the pages or on a master.
+            _ if item_ops::is_item_set(mutation) => {
+                let (on, master) = match mutation {
+                    Mutation::OnMaster { master, mutation } => (&**mutation, Some(master.as_str())),
+                    other => (other, None),
+                };
+                let op = self.lower_item_set(on, master)?;
+                if item_ops::is_nothing(&op) {
+                    return Ok(self.outcome_without_step());
+                }
+                Some(op)
+            }
             _ => self.try_translate_frame_mutation_to_operation(mutation, &mut 0),
         };
         if let Some(op) = lowered {
@@ -1294,7 +1043,8 @@ impl CanvasModel {
         // lands nothing, so it gives them back.
         let redo = std::mem::take(&mut self.redo_log);
         let result = self.apply_mixed_batch_children(ops);
-        if result.is_err() {
+        // Neither does one whose children all changed nothing (ADR 1528).
+        if result.as_ref().map_or(true, changed_nothing) {
             self.redo_log = redo;
         }
         self.applied_log_cap_held = outer_cap_held;
@@ -1343,12 +1093,15 @@ impl CanvasModel {
         // Every page the children created, in order.
         let mut created_pages: Vec<PageId> = Vec::new();
         let mut page_structure_changed = false;
+        let mut nothing = !ops.is_empty();
         // C-15 — handle resolution is OFF unless the batch binds a
         // name. A batch that binds nothing takes byte-identical
         // decisions to the pre-C-15 path: no rewrite, no re-encode.
-        let uses_handles = ops
-            .iter()
-            .any(|op| matches!(op, Mutation::BindCreated { .. }));
+        // Engine ADR 1529 — nor could a `$created` after a composite that
+        // makes an item resolve otherwise: it has no operation form.
+        let uses_handles = ops.iter().any(|op| {
+            matches!(op, Mutation::BindCreated { .. }) || super::composite_ops::creates(op)
+        });
         let mut scope = HandleScope::default();
 
         for (i, child) in ops.iter().enumerate() {
@@ -1397,33 +1150,6 @@ impl CanvasModel {
             } else {
                 child
             };
-            // C-15 — document defaults inside a batch. They are app
-            // state with no `Operation` form, so `apply_mutation` would
-            // write them and log NOTHING — a sibling's failure (or the
-            // batch's own undo) would then leave them changed, which is
-            // a half-applied batch. Write them here instead and log a
-            // reversible record the composite collects.
-            if let Mutation::SetDocumentDefaults {
-                fill_color,
-                stroke_color,
-                stroke_weight,
-            } = child
-            {
-                let next = DocumentDefaults {
-                    fill_color: fill_color.clone(),
-                    stroke_color: stroke_color.clone(),
-                    stroke_weight: *stroke_weight,
-                };
-                let prev = std::mem::replace(&mut self.document_defaults, next.clone());
-                let applied_seq = self.bump_applied_seq();
-                self.push_applied(AppliedRecord {
-                    applied_seq,
-                    kind: LoggedMutation::Defaults { prev, next },
-                    label: None,
-                    at_ms: None,
-                });
-                continue;
-            }
             // D-22 — a page-creating child mints a PAGE, which no
             // `created_id` reports (pages are not elements); its outcome
             // names it in `created_pages`.
@@ -1434,6 +1160,7 @@ impl CanvasModel {
                 );
             match self.apply_mutation(child) {
                 Ok(outcome) => {
+                    nothing &= changed_nothing(&outcome);
                     if binds_page {
                         if let Some(page) = outcome.created_pages.last() {
                             scope.set_created_page(page.0.clone());
@@ -1491,6 +1218,10 @@ impl CanvasModel {
                     });
                 }
             }
+        }
+
+        if nothing {
+            return Ok(self.outcome_without_step());
         }
 
         // Collapse the children's records into ONE undo entry.
@@ -1645,18 +1376,9 @@ impl CanvasModel {
                 }
                 LoggedMutation::Composite(replayed)
             }
-            // C-15 — redo re-writes the triple the batch wrote. Whole-
-            // state, so replay is exact and needs no re-capture.
-            LoggedMutation::Defaults { prev, next } => {
-                self.document_defaults = next.clone();
-                LoggedMutation::Defaults {
-                    prev: prev.clone(),
-                    next: next.clone(),
-                }
-            }
-            // v71 — re-write what the `Set` wrote (whole-state: exact).
+            // v71 — write the setting again (whole-state: exact).
             LoggedMutation::AppState { prev, next } => {
-                self.apply_mutation(next).ok()?;
+                self.write_app_state(next).ok()?;
                 LoggedMutation::AppState {
                     prev: prev.clone(),
                     next: next.clone(),
@@ -1669,6 +1391,303 @@ impl CanvasModel {
                 self.revert_logged(inner);
                 LoggedMutation::Reverted(inner.clone())
             }
+        })
+    }
+
+    /// Write a setting the host opens the document with (the colour profile
+    /// it was given, say): part of opening it, so no undo step.
+    pub fn apply_opening_setting(
+        &mut self,
+        mutation: &Mutation,
+    ) -> Result<(), crate::channel::WorkerError> {
+        self.write_app_state(mutation).map(|_| ())
+    }
+
+    /// Write one setting of the document ([`Self::app_state_snapshot`] names
+    /// them) without logging it: the write itself, its undo and its redo.
+    fn write_app_state(
+        &mut self,
+        mutation: &Mutation,
+    ) -> Result<MutationOutcome, crate::channel::WorkerError> {
+        // Editor-ops — document defaults are not a scene edit: no rebuild,
+        // no pixel change. The editor reads the triple back via
+        // `DocumentMeta`.
+        if let Mutation::SetDocumentDefaults {
+            fill_color,
+            stroke_color,
+            stroke_weight,
+        } = mutation
+        {
+            self.document_defaults = DocumentDefaults {
+                fill_color: fill_color.clone(),
+                stroke_color: stroke_color.clone(),
+                stroke_weight: *stroke_weight,
+            };
+            let applied_seq = self.bump_applied_seq();
+            return Ok(MutationOutcome {
+                applied_seq,
+                page_ids: Vec::new(),
+                inverse: crate::mutate::TextOp::InsertText {
+                    story_id: String::new(),
+                    offset: 0,
+                    text: String::new(),
+                    cell: None,
+                    restore: None,
+                },
+                created_id: None,
+                page_structure_changed: false,
+                reflow: None,
+                minted: Vec::new(),
+                created_pages: Vec::new(),
+                changed_ids: None,
+            });
+        }
+        // Concept 2 — colour-management settings: whole-state, with a
+        // FORCED full rebuild — the working space / intent / BPC change
+        // what every CMYK swatch resolves to on screen (AC-3).
+        if let Mutation::SetColorSettings {
+            cmyk_profile_name,
+            rgb_policy,
+            intent,
+            bpc,
+            output_intent_profile_name,
+        } = mutation
+        {
+            for name in [cmyk_profile_name, output_intent_profile_name]
+                .into_iter()
+                .flatten()
+            {
+                self.serve_profile(name);
+            }
+            let registered = |name: &String| {
+                self.color_profiles.get(name).cloned().ok_or_else(|| {
+                    crate::channel::WorkerError::NotImplemented {
+                        what: format!(
+                            "unknown color profile {name:?} — register it via RegisterColorProfile first"
+                        ),
+                    }
+                })
+            };
+            let next_bytes = cmyk_profile_name.as_ref().map(registered).transpose()?;
+            let output_intent = match output_intent_profile_name {
+                // The one the document has may be a profile this session
+                // lacks; writing it back is no new choice.
+                Some(name) if self.color_settings.output_intent.as_ref() == Some(name) => {
+                    Some(name.clone())
+                }
+                Some(name) if !name.is_empty() => {
+                    registered(name)?;
+                    Some(name.clone())
+                }
+                Some(_) => None,
+                None => self.color_settings.output_intent.clone(),
+            };
+            self.icc_bytes = match next_bytes {
+                Some(bytes) => Some(bytes),
+                // Name cleared → back to the load-time profile.
+                None => self.initial_icc_bytes.clone(),
+            };
+            self.color_settings = ColorSettingsState {
+                cmyk_profile_name: cmyk_profile_name.clone(),
+                rgb_policy: rgb_policy.clone(),
+                intent: intent
+                    .as_deref()
+                    .and_then(paged_color::Intent::from_name)
+                    .unwrap_or(paged_color::Intent::RelativeColorimetric),
+                bpc: bpc.unwrap_or(true),
+                output_intent: output_intent.clone(),
+                kept: None,
+                missing: None,
+            };
+            // Engine ADR 1398 — a `.paged` save keeps them.
+            self.color_settings.kept = Some(paged_model::WorkingColorSettings {
+                cmyk_profile: cmyk_profile_name.clone(),
+                rgb_policy: rgb_policy.clone(),
+                intent: self.color_settings.intent.name().to_string(),
+                black_point_compensation: self.color_settings.bpc,
+                output_intent,
+            });
+            // The transform inputs changed out from under every
+            // cached paint — full rebuild, everything repaints. The
+            // preview CMM rebuilds lazily from the new state.
+            self.cmm_cache.borrow_mut().take();
+            self.rebuild_after_mutation().map_err(|e| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("rebuild after SetColorSettings: {e}"),
+                }
+            })?;
+            let applied_seq = self.bump_applied_seq();
+            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
+            return Ok(MutationOutcome {
+                applied_seq,
+                page_ids,
+                inverse: crate::mutate::TextOp::InsertText {
+                    story_id: String::new(),
+                    offset: 0,
+                    text: String::new(),
+                    cell: None,
+                    restore: None,
+                },
+                created_id: None,
+                page_structure_changed: false,
+                reflow: None,
+                minted: Vec::new(),
+                created_pages: Vec::new(),
+                changed_ids: None,
+            });
+        }
+        // Concept 2 — soft-proof toggle/setup: swap the display
+        // transform's inputs (proof profile + absolute intent for
+        // paper white) and repaint.
+        if let Mutation::SetProofSetup {
+            profile_name,
+            simulate_paper_white,
+            intent,
+        } = mutation
+        {
+            if let Some(name) = profile_name {
+                self.serve_profile(name);
+            }
+            self.proof_state = match profile_name {
+                Some(name) => {
+                    let bytes = self.color_profiles.get(name).cloned().ok_or_else(|| {
+                        crate::channel::WorkerError::NotImplemented {
+                            what: format!(
+                                "unknown proof profile {name:?} — register it via RegisterColorProfile first"
+                            ),
+                        }
+                    })?;
+                    Some(ProofState {
+                        on: true,
+                        name: name.clone(),
+                        bytes,
+                        intent: intent
+                            .as_deref()
+                            .and_then(paged_color::Intent::from_name)
+                            .unwrap_or(paged_color::Intent::RelativeColorimetric),
+                        simulate_paper_white: *simulate_paper_white,
+                    })
+                }
+                None => self
+                    .proof_state
+                    .take()
+                    .map(|p| ProofState { on: false, ..p }),
+            };
+            self.rebuild_after_mutation().map_err(|e| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("rebuild after SetProofSetup: {e}"),
+                }
+            })?;
+            let applied_seq = self.bump_applied_seq();
+            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
+            return Ok(MutationOutcome {
+                applied_seq,
+                page_ids,
+                inverse: crate::mutate::TextOp::InsertText {
+                    story_id: String::new(),
+                    offset: 0,
+                    text: String::new(),
+                    cell: None,
+                    restore: None,
+                },
+                created_id: None,
+                page_structure_changed: false,
+                reflow: None,
+                minted: Vec::new(),
+                created_pages: Vec::new(),
+                changed_ids: None,
+            });
+        }
+        // Concept 2 (Ink Manager) — output-time ink settings.
+        // Whole-row replace; swatch identity untouched.
+        if let Mutation::SetInkSetting {
+            spot_id,
+            convert_to_process,
+            alias_to,
+        } = mutation
+        {
+            let is_spot = self
+                .scene
+                .palette
+                .colors
+                .get(spot_id)
+                .is_some_and(|c| c.model == paged_model::ColorModel::Spot);
+            if !is_spot {
+                return Err(crate::channel::WorkerError::NotImplemented {
+                    what: format!("{spot_id:?} is not a spot swatch"),
+                });
+            }
+            self.ink_settings.insert(
+                spot_id.clone(),
+                InkSetting {
+                    convert_to_process: *convert_to_process,
+                    alias_to: alias_to.clone(),
+                },
+            );
+            // Engine ADR 1391 — the plates read the routing: the ink
+            // coverage is read again, and a screen showing plates redraws
+            // every page. The composite does not change (AC-8).
+            *self.ink_coverage_cache.borrow_mut() = None;
+            let page_ids: Vec<PageId> = if self.view_settings.plates.is_some() {
+                self.built.pages.iter().map(|p| p.id.clone()).collect()
+            } else {
+                Vec::new()
+            };
+            let applied_seq = self.bump_applied_seq();
+            return Ok(MutationOutcome {
+                applied_seq,
+                page_ids,
+                inverse: crate::mutate::TextOp::InsertText {
+                    story_id: String::new(),
+                    offset: 0,
+                    text: String::new(),
+                    cell: None,
+                    restore: None,
+                },
+                created_id: None,
+                page_structure_changed: false,
+                reflow: None,
+                minted: Vec::new(),
+                created_pages: Vec::new(),
+                changed_ids: None,
+            });
+        }
+        if let Mutation::SetUseStandardLabForSpots { enabled } = mutation {
+            self.use_standard_lab_for_spots = *enabled;
+            // Clear the preview CMM so the Swatches chip reads the flag,
+            // then rebuild: the flag is on `PipelineOptions`, so it
+            // changes what every Lab-primary spot PAINTS, exactly as
+            // `SetColorSettings` changes what every CMYK swatch paints.
+            // (Before that plumbing existed the chip moved and the page
+            // did not — the whole reason the render-effect sweep exists.)
+            self.cmm_cache.borrow_mut().take();
+            self.rebuild_after_mutation().map_err(|e| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("rebuild after SetUseStandardLabForSpots: {e}"),
+                }
+            })?;
+            let applied_seq = self.bump_applied_seq();
+            let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
+            return Ok(MutationOutcome {
+                applied_seq,
+                page_ids,
+                inverse: crate::mutate::TextOp::InsertText {
+                    story_id: String::new(),
+                    offset: 0,
+                    text: String::new(),
+                    cell: None,
+                    restore: None,
+                },
+                created_id: None,
+                page_structure_changed: false,
+                reflow: None,
+                minted: Vec::new(),
+                created_pages: Vec::new(),
+                changed_ids: None,
+            });
+        }
+        Err(crate::channel::WorkerError::NotImplemented {
+            what: "not a document setting".to_string(),
         })
     }
 
@@ -1688,15 +1707,9 @@ impl CanvasModel {
                     self.revert_logged(child);
                 }
             }
-            // C-15 — restore the triple the batch replaced (undo AND
-            // the mid-batch rollback share this path).
-            LoggedMutation::Defaults { prev, .. } => {
-                self.document_defaults = prev.clone();
-            }
-            // v71 — re-write the state the `Set` replaced. The ops are
-            // unlogged app-state writes, so this adds no record of its own.
+            // v71 — write back the setting the step replaced.
             LoggedMutation::AppState { prev, .. } => {
-                let _ = self.apply_mutation(prev);
+                let _ = self.write_app_state(prev);
             }
             LoggedMutation::Reverted(inner) => {
                 let _ = self.replay_logged(inner);

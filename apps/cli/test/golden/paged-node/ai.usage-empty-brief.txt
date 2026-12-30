@@ -1,4 +1,4 @@
-$ paged-node ai <TMP>/fixture.paged '  ' --no-save --no-plugins
+$ paged-node ai <TMP>/fixture.paged '  ' -o <TMP>/ai-never.paged --no-plugins
 # exit 2
 # stdout
 {

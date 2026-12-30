@@ -260,6 +260,9 @@ export type FixtureParagraph =
       style?: string;
       paragraphAttrs?: string;
       characterAttrs?: string;
+      /** Raw IDML after the text, in its character range (a tracked
+       *  deletion's `<Change>`). */
+      after?: string;
     };
 
 export interface FixtureSpec {
@@ -339,6 +342,7 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
             (para.characterAttrs ? ` ${para.characterAttrs}` : "") +
             `>` +
             `<Content>${escapeXml(para.text)}</Content>` +
+            (para.after ?? "") +
             (i < story.paragraphs.length - 1 ? "<Br/>" : "") +
             `</CharacterStyleRange></ParagraphStyleRange>`
           );

@@ -115,7 +115,7 @@ export const SET_PROPERTY_COMMAND = "paged.object.setProperty";
 /** Editor ADR 1240, amendment 1 — the typed command a recorded canvas
  *  gesture replays through: `{ targets, transform, … }` (a move, a copy, a
  *  resize, a scale or a turn of the selection), one `host.objects` batch.
- *  The canvas registers it (`apps/canvas/src/transform-selection-plan.ts`). */
+ *  The canvas registers it (`apps/canvas/src/commands/transform-commands.ts`). */
 export const TRANSFORM_SELECTION_COMMAND = "paged.object.transformSelection";
 
 /**

@@ -28,21 +28,21 @@
 //
 // ADR 323 — the panel computes and sends no geometry itself: each button
 // invokes the TYPED command `paged.align.objects` with
-// `{ kind, targets, to, key?, spacing? }` (align-plan.ts), which reads the
-// targets' spread-space geometry and commits ONE batch — one undo step. A
-// script invokes the same command.
+// `{ kind, targets, to, key?, spacing? }` (align-args.ts), one engine
+// operation and one undo step (engine ADR 1528). A script invokes the same
+// command.
 //
-// WP4.4 — the page scopes read the pages' placement and margins (engine
-// WP2.7). With "Key object", the selection's first object is the key; a
+// With "Key object", the selection's first object is the key; a
 // click on another selected object makes that one the key (the canvas
 // click path, `clickKeyObject`), and the selection chrome draws it with a
 // thicker outline. The scope and the key are per editor (ALIGN_SCOPE).
 //
 // Direct Layout 18.01 (editor ADR 1248) — with one object and a selection
 // scope, Align offers the page and the margins beside the two-object
-// hint. Hovering or focusing a distribute or spacing button plans the move
-// with the command's own planner (`planAlign`, nothing is written) and
-// says how many objects would move and whether the key stays put.
+// hint. Hovering or focusing a distribute or spacing button asks the engine
+// what that operation would move (the `alignMoves` lookup, nothing is
+// written) and says how many objects would move and whether the key stays
+// put.
 
 import { SwitchRow } from "@paged-media/panel-kit";
 import { useState, useSyncExternalStore } from "react";
@@ -66,14 +66,10 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
   ALIGN_COMMAND,
-  planAlign,
+  alignItemsArgs,
   type AlignArgs,
   type AlignKind,
-} from "../../commands/align-plan";
-import {
-  readAlignPages,
-  readSpreadTargets,
-} from "../../commands/spread-targets";
+} from "../../commands/align-args";
 
 const M = defineMessages("app.alignPanel", {
   alignLeft: "Align left",
@@ -231,17 +227,25 @@ export function AlignPanel() {
   /** What a plan was made for: the selection and the spacing. */
   const planKey = `${selectionKey}|${useSpacing ? spacingPt : "-"}`;
 
-  /** Plan `kind` on the selection as the command would, writing nothing. */
+  /** What `kind` would move on the selection, writing nothing. */
   async function plan(kind: AlignKind) {
     const args = argsFor(kind);
     if (!args) return;
     const on = planKey;
-    const targets = await readSpreadTargets(client, args.targets).catch(
-      () => [],
+    const byAddress = new Map(
+      args.targets.map((address, i) => [address, elementSelection[i]!]),
     );
-    const pages = pageScope ? await readAlignPages(client).catch(() => []) : [];
-    const moves = planAlign(args, targets, pages).length;
-    setPlanned({ kind, on, moves });
+    const answer = await client
+      .lookup({
+        kind: "alignMoves",
+        align: alignItemsArgs(args, (address) => byAddress.get(address)!),
+      })
+      .catch(() => null);
+    setPlanned({
+      kind,
+      on,
+      moves: answer?.kind === "alignMoves" ? answer.answer.length : 0,
+    });
   }
 
   async function align(kind: AlignKind) {

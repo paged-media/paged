@@ -43,7 +43,7 @@ import { debugRequested, helpText, verbHelp } from "../src/main";
 import { parsePluginSelection } from "../src/plugins";
 import { writeFileAtomic, writeOutput } from "../src/session";
 import { GLOBAL_OPTIONS, sessionOptions, VERBS, type Verb } from "../src/verbs";
-import { cli, tempDir, writeFixture } from "./helpers";
+import { cli, NOTES, tempDir, writeFixture } from "./helpers";
 
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
@@ -95,7 +95,7 @@ describe("plugin bundles load on request only", () => {
     expect(r.json.problems).toEqual([]);
     expect(imported()).toBe(false);
 
-    const read = await cli(["get", fx.paged, "swatch:Black", "value"], project);
+    const read = await cli(["schema", fx.paged, "swatch"], project);
     expect(read.code, read.out).toBe(0);
     expect(imported()).toBe(false);
   });
@@ -205,11 +205,20 @@ describe("a file is written whole or not at all", () => {
     const doc = join(home, "doc.paged");
     writeFileSync(doc, readFileSync(fx.paged));
     const before = statSync(doc).ino;
-    const r = await cli(["set", doc, "story", "content", "Saved in place"]);
+    const r = await cli([
+      "set",
+      doc,
+      "story",
+      "content",
+      "Saved in place",
+      "-o",
+      doc,
+      NOTES,
+    ]);
     expect(r.code, r.out).toBe(0);
     expect(statSync(doc).ino).not.toBe(before);
     expect(readdirSync(home)).toEqual(["doc.paged"]);
-    const read = await cli(["get", doc, "story", "content"]);
+    const read = await cli(["get", doc, "story", "content", NOTES]);
     expect(read.json.results[0].value).toBe("Saved in place");
   });
 });

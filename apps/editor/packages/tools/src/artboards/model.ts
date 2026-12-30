@@ -24,6 +24,7 @@
 // others' edges, and the rearrange-all grid. Mutations are the engine's
 // `placePage` (where), `resizePage` (how big) and `movePage` (the order).
 
+import { pageSize } from "@paged-media/helpers";
 import type { CursorSpec } from "@paged-media/shell";
 
 /** One artboard: a page with its place on the canvas. */
@@ -386,81 +387,22 @@ export function resizeRect(
   };
 }
 
-/**
- * The mutations that make board `b` the rect `to` with its content
- * staying where it is on the canvas: `resizePage` moves the page's edges
- * in its own coordinates (the content keeps its coordinates) and
- * `placePage` moves its top-left by the same amount. One batch, one undo
- * step. Null when nothing changes or the page bounds are unknown.
- */
+/** Makes board `b` the rect `to`; its content stays where it is on the
+ *  canvas (`resizeArtboard`, engine ADR 1529). One undo step, none when
+ *  nothing changes. */
 export function resizeArtboardMutation(b: Artboard, to: CanvasRect) {
-  if (!b.bounds) return null;
-  const dl = to.x - b.x;
-  const dt = to.y - b.y;
-  if (dl === 0 && dt === 0 && to.w === b.w && to.h === b.h) return null;
-  const [top, left] = b.bounds;
-  // Edges to 1/100 pt: a preset's size (A4's 595.28) survives as typed.
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  const bounds: [number, number, number, number] = [
-    r2(top + dt),
-    r2(left + dl),
-    r2(top + dt + to.h),
-    r2(left + dl + to.w),
-  ];
-  const ops: Array<Record<string, unknown>> = [
-    { op: "resizePage", args: { pageId: b.pageId, bounds } },
-  ];
-  if (dl !== 0 || dt !== 0 || b.placed) {
-    ops.push(placeArtboardMutation(b.pageId, [to.x, to.y]));
-  }
-  return { op: "batch" as const, args: { ops } };
-}
-
-/**
- * Rearrange every board into a grid of `columns` columns, `spacingPt`
- * apart, in page order, starting at the first board's place. Each row is
- * as tall as its tallest board; each column as wide as its widest.
- */
-export function gridLayout(
-  boards: readonly Artboard[],
-  columns: number,
-  spacingPt: number,
-): Array<[number, number]> {
-  const cols = Math.max(1, Math.floor(columns));
-  const gap = Math.max(0, spacingPt);
-  const colW: number[] = [];
-  const rowH: number[] = [];
-  boards.forEach((b, i) => {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    colW[c] = Math.max(colW[c] ?? 0, b.w);
-    rowH[r] = Math.max(rowH[r] ?? 0, b.h);
-  });
-  const x0 = boards[0]?.x ?? 0;
-  const y0 = boards[0]?.y ?? 0;
-  return boards.map((_, i) => {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    let x = x0;
-    for (let k = 0; k < c; k++) x += colW[k] + gap;
-    let y = y0;
-    for (let k = 0; k < r; k++) y += rowH[k] + gap;
-    return [x, y];
-  });
-}
-
-/** The batch that rearranges every board (one undo step). */
-export function rearrangeMutation(
-  boards: readonly Artboard[],
-  columns: number,
-  spacingPt: number,
-) {
-  const at = gridLayout(boards, columns, spacingPt);
+  const rect: [number, number, number, number] = [to.x, to.y, to.w, to.h];
   return {
-    op: "batch" as const,
-    args: { ops: boards.map((b, i) => placeArtboardMutation(b.pageId, at[i])) },
+    op: "resizeArtboard" as const,
+    args: { page: b.pageId, rect },
   };
 }
+
+/** One of the engine's page sizes as a preset. */
+const paper = (id: string, label: string) => {
+  const [w, h] = pageSize(id);
+  return { id, label, w, h };
+};
 
 /** Size presets for Artboard options, pt, in their natural orientation
  *  (the orientation control swaps width and height). */
@@ -470,12 +412,12 @@ export const ARTBOARD_PRESETS: ReadonlyArray<{
   w: number;
   h: number;
 }> = [
-  { id: "a4", label: "A4", w: 595.28, h: 841.89 },
-  { id: "a3", label: "A3", w: 841.89, h: 1190.55 },
-  { id: "a5", label: "A5", w: 419.53, h: 595.28 },
-  { id: "letter", label: "Letter", w: 612, h: 792 },
-  { id: "legal", label: "Legal", w: 612, h: 1008 },
-  { id: "tabloid", label: "Tabloid", w: 792, h: 1224 },
+  paper("a4", "A4"),
+  paper("a3", "A3"),
+  paper("a5", "A5"),
+  paper("letter", "Letter"),
+  paper("legal", "Legal"),
+  paper("tabloid", "Tabloid"),
   // Screen sizes at 1 px = 1 pt (Illustrator's web presets).
   { id: "hd", label: "1920 × 1080", w: 1920, h: 1080 },
   { id: "square", label: "1080 × 1080", w: 1080, h: 1080 },

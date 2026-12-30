@@ -55,7 +55,7 @@ pub use text_outlines::{TextOutlineRun, TextOutlinesResult};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod links;
-pub use links::LinkSummary;
+pub use links::{LinkSummary, LOW_PPI};
 mod guides;
 pub use guides::GuideSummary;
 mod documents;
@@ -407,16 +407,12 @@ pub enum MainToWorkerKind {
         #[tsify(optional)]
         open: Option<OpenMode>,
     },
-    /// Replace the active document with a freshly-minted EMPTY one: a
-    /// single page sized `width_pt` × `height_pt` (points), seeded with
-    /// the default master / styles / swatches a parsed IDML carries.
-    /// Backs the editor's File ▸ New — the engine synthesises the blank
-    /// IDML package and loads it through the normal parse path, so the
-    /// result is identical in shape to `LoadDocument` (and `source_idml`
-    /// is populated for save-back). `font` is the optional default-font
-    /// fallback (the editor's auto-loaded Inter) so text the user then
-    /// types has glyph metrics, mirroring `LoadDocument`. Returns
-    /// `DocumentLoaded` (success) or `LoadFailed`.
+    /// Replace the active document with a freshly-minted EMPTY one, its pages
+    /// sized `width_pt` × `height_pt` (points), with the default master /
+    /// styles / swatches a parsed IDML carries, loaded through the normal
+    /// parse path, so the result is identical in shape to `LoadDocument`.
+    /// `font` is the optional default-font fallback, as `LoadDocument` takes
+    /// it. Returns `DocumentLoaded` (success) or `LoadFailed`.
     NewBlankDocument {
         width_pt: f32,
         height_pt: f32,
@@ -427,12 +423,14 @@ pub enum MainToWorkerKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
         pages: Option<u32>,
-        /// v81 (engine ADR 1307) — lay the pages out as facing spreads
-        /// (`FacingPages`): page 1 alone as a right-hand page, then
-        /// left/right pairs. Absent: one page per spread.
+        /// v81 (ADR 1307) — facing spreads, page 1 alone as a right-hand page.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[tsify(optional)]
         facing_pages: bool,
+        /// v93 — margins, columns, bleed and slug.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        setup: Option<crate::blank::PageSetup>,
         /// v93 (engine ADR 1396) — `add` opens it beside the open documents.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
@@ -1659,7 +1657,8 @@ pub enum WorkerToMainKind {
         /// restack, a write on a group, a style or layer edit, a text
         /// edit, and every reply of an older worker: a host then assumes
         /// any item changed, as it did before. A host that keeps facts per
-        /// item (the editor's Layers panel) reads only these again.
+        /// item (the editor's Layers panel) reads only these again. An
+        /// EMPTY list: nothing changed, and no undo step was left (ADR 1528).
         /// Additive (governance rule 1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         changed_ids: Option<Vec<crate::element_selection::ElementId>>,
@@ -2286,20 +2285,14 @@ pub enum WorkerToMainKind {
         error: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         budget_kind: Option<ScriptBudgetKind>,
-        /// v0.71.5 — the document's counts after the script ran. A script
-        /// writes through the model without the `MutationApplied` /
-        /// selection round trip that refreshes a host's counters, so
-        /// panels reading `Stats` (and an assistant's overset diagnosis)
-        /// went stale after every script. Additive and optional: absent
-        /// when no document is loaded; older hosts ignore it.
+        /// v0.71.5 — the document's counts after the script ran (its writes
+        /// refresh no counter of the host). Absent when none is loaded.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stats: Option<crate::model::DocumentStats>,
         /// v0.71.13 — how many writes the run committed to the document
-        /// itself: each one step the engine logged (a `paged.set`, an
-        /// insert, a `paged.undo`, …). `0` for a read-only script. The
-        /// engine writes a host made answering a suspended script are
-        /// not counted: they answered as `MutationApplied` of their own.
-        /// Absent with no document, and from older workers.
+        /// itself (a `paged.set`, an insert, a `paged.undo`, …), each one
+        /// step. `0` for a read-only script; the writes a host made
+        /// answering a suspended script answered for themselves.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         writes: Option<u32>,
         /// v0.71.13 — the pages the run's writes changed, in document order:
@@ -2321,6 +2314,12 @@ pub enum WorkerToMainKind {
         /// foreign edit split, and from older workers.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         applied_seq: Option<u64>,
+        /// v93 (engine ADR 1538) — the items selected after the run, when it
+        /// left another selection than it found. Absent when it left the
+        /// selection alone, so a read-only run says nothing about it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        selection: Option<Vec<crate::element_selection::ElementId>>,
         /// v91 (engine ADR 1389) — the document and its revision after the
         /// run (a script's writes arrive with no other reply). Absent with
         /// no document.

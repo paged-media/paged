@@ -398,7 +398,7 @@ pub(super) fn text_frame_entries(
         &f.subpath_open,
         false,
     ));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     entries
 }
 
@@ -763,7 +763,7 @@ pub(super) fn rectangle_entries(
         &f.subpath_open,
         false,
     ));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     // W0.4 — transparency effects (gap 18).
     entries.extend(effect_property_entries(
         f.effects.as_ref(),
@@ -872,7 +872,7 @@ pub(super) fn group_entries(
     entries.extend(transform_decompose_entries(g.item_transform));
     // Engine ADR 1397 — the group's own text wrap.
     entries.extend(text_wrap_entries(g.text_wrap));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     entries
 }
 
@@ -1176,7 +1176,7 @@ pub(super) fn polygon_entries(
         &p.subpath_open,
         false,
     ));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     // Engine ADR 1047 — a live polygon's star inset
     // (`None` for a path that is not one, which takes
     // only `None` back).
@@ -1351,7 +1351,7 @@ pub(super) fn graphic_line_entries(
         &l.subpath_open,
         true,
     ));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     entries
 }
 
@@ -1585,7 +1585,7 @@ pub(super) fn oval_entries(
     entries.extend(drop_shadow_entries(o.drop_shadow.as_ref()));
     entries.extend(transform_decompose_entries(o.item_transform));
     entries.extend(visible_locked_entries(o.visible, o.locked));
-    entries.push(item_name_entry(spread, raw));
+    entries.extend(item_text_entries(spread, raw));
     entries
 }
 

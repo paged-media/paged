@@ -1,10 +1,12 @@
 $schema: "../../.moon/cache/schemas/project.json"
 
-# paged-node (@paged-media/cli): the Node command line over the headless host
-# and every installed plugin bundle (ADR 324 in platform/extensions/docs/adr),
-# a private application of the root Bun workspace. js-check and js-test are
-# the inherited `bun run typecheck` and `bun run test`; the suite boots the
-# engine, and bin.spec.ts runs the built `dist/bin.js`.
+# paged-node (@paged-media/cli): the Node command line that hosts JavaScript
+# plug-ins (ADR 324 and 1119 in platform/extensions/docs/adr), a private
+# application of the root Bun workspace. It starts the native `paged` for the
+# commands both have, and to write files. js-check and js-test are the
+# inherited `bun run typecheck` and `bun run test`; the suite boots the engine,
+# bin.spec.ts runs the built `dist/bin.js`, and what reaches the native `paged`
+# needs one (PAGED_BINARY_PATH, or engine/core's own build).
 language: "typescript"
 layer: "application"
 stack: "frontend"
@@ -24,6 +26,9 @@ tasks:
     command: "bun run build"
     inputs:
       - "@group(js-sources)"
+      # The lookup of the native `paged`, and the options it takes.
+      - "/packages/paged/bin/native.js"
+      - "/engine/core/crates/paged-cli/cli.json"
     outputs:
       - "dist/**/*"
 

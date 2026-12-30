@@ -808,7 +808,6 @@ export function registerCanvasCommands({
   );
   const alignCommands = buildTransformCommands(
     instance.services.objects.registry,
-    (address) => instance.services.objects.model.elementIdOf?.(address) ?? null,
   );
   // ADR 221 — every Claude entry point opens the AI Assistant panel;
   // the palette's "Ask Claude" row also runs the request there.

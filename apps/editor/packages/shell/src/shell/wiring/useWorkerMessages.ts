@@ -213,6 +213,10 @@ export function useWorkerMessages(setStatus: (s: string) => void): void {
         rereadPages();
       }
     });
+    // The last step can also come between the two: after the loader set the
+    // handle and before this subscription, for a small document in a new
+    // tab. The client keeps what it said.
+    setHandle((prev) => (prev ? client.composedHandle(prev) : prev));
     client
       .send({ kind: "hello" })
       .then((reply) => {

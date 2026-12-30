@@ -556,14 +556,13 @@ impl WorkerCore {
                     open.unwrap_or_default(),
                 )
             }
-            // Same install and reply as `LoadDocument`; only the source
-            // differs (an engine-minted blank package).
             MainToWorkerKind::NewBlankDocument {
                 width_pt,
                 height_pt,
                 font,
                 pages,
                 facing_pages,
+                setup,
                 open,
             } => {
                 effect = CacheEffect::ClearAll;
@@ -571,6 +570,7 @@ impl WorkerCore {
                     msg.seq,
                     (width_pt, height_pt),
                     (pages.unwrap_or(1), facing_pages),
+                    &setup.unwrap_or_default(),
                     font.map(|b| b.into_vec()),
                     open.unwrap_or_default(),
                 )
@@ -1796,17 +1796,7 @@ impl WorkerCore {
                 host_objects,
             } => {
                 let Some(model) = self.model.as_mut() else {
-                    reply!(WorkerToMainKind::ScriptResult {
-                        output: Vec::new(),
-                        error: Some("no document loaded".to_string()),
-                        budget_kind: None,
-                        stats: None,
-                        writes: None,
-                        page_ids: None,
-                        applied_seq: None,
-                        doc_id: None,
-                        revision: None,
-                    });
+                    reply!(script_refused("no document loaded".to_string()));
                 };
                 // Engine ADR 1300 — a script never starts inside a gesture:
                 // its writes would land between the preview and the commit.
@@ -1857,19 +1847,9 @@ impl WorkerCore {
                 }
                 let live = self.script_sessions.remove(&session);
                 let (Some(script), Some(model)) = (live, self.model.as_mut()) else {
-                    reply!(WorkerToMainKind::ScriptResult {
-                        output: Vec::new(),
-                        error: Some(format!(
-                            "no script session {session} is waiting on the host"
-                        )),
-                        budget_kind: None,
-                        stats: None,
-                        writes: None,
-                        page_ids: None,
-                        applied_seq: None,
-                        doc_id: None,
-                        revision: None,
-                    });
+                    reply!(script_refused(format!(
+                        "no script session {session} is waiting on the host"
+                    )));
                 };
                 let step = script.resume(model, &answers, &committed, clock);
                 effect = CacheEffect::ClearAll;
@@ -2331,6 +2311,8 @@ impl WorkerCore {
                 page_ids: result.page_ids,
                 // ADR 1004 amendment — the one step the run ended in.
                 applied_seq: result.applied_seq,
+                // Engine ADR 1538 — the selection it left, if it moved it.
+                selection: result.selection,
                 // Engine ADR 1389 — filled by `stamp_revision`.
                 doc_id: None,
                 revision: None,
@@ -2343,17 +2325,25 @@ impl WorkerCore {
                 }
                 WorkerToMainKind::RequestHostObjects { session: id, calls }
             }
-            (paged_script::ScriptStep::Suspended { .. }, None) => WorkerToMainKind::ScriptResult {
-                output: Vec::new(),
-                error: Some("script suspended without a session".into()),
-                budget_kind: None,
-                stats: None,
-                writes: None,
-                page_ids: None,
-                applied_seq: None,
-                doc_id: None,
-                revision: None,
-            },
+            (paged_script::ScriptStep::Suspended { .. }, None) => {
+                script_refused("script suspended without a session".into())
+            }
         }
+    }
+}
+
+/// The reply to a script that never ran.
+fn script_refused(error: String) -> WorkerToMainKind {
+    WorkerToMainKind::ScriptResult {
+        output: Vec::new(),
+        error: Some(error),
+        budget_kind: None,
+        stats: None,
+        writes: None,
+        page_ids: None,
+        applied_seq: None,
+        selection: None,
+        doc_id: None,
+        revision: None,
     }
 }

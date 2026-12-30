@@ -61,8 +61,14 @@ pub enum Notice {
     IdmlLoss { message: String },
     /// A line the PDF writer reported.
     PdfDiagnostic { line: String },
+    /// One thing an SVG export approximated or left out.
+    SvgLoss { message: String },
     /// The PDF export's preflight found this many problems.
     PdfFindings { count: usize },
+    /// These frames hold HTML, which only the editor renders (engine ADR
+    /// 1521): what is drawn here is the native content last baked for
+    /// them, nothing where none was.
+    WebFrames { frames: Vec<String> },
 }
 
 impl std::fmt::Display for Notice {
@@ -88,7 +94,16 @@ impl std::fmt::Display for Notice {
             ),
             Notice::IdmlLoss { message } => write!(f, "lost in translation to IDML: {message}"),
             Notice::PdfDiagnostic { line } => write!(f, "pdf: {line}"),
+            Notice::SvgLoss { message } => write!(f, "svg: {message}"),
             Notice::PdfFindings { count } => write!(f, "pdf: {count} preflight finding(s)"),
+            Notice::WebFrames { frames } => write!(
+                f,
+                "warning: {} web frame(s) hold HTML, which only the editor renders ({}): drawn \
+                 here is what was last baked for them, nothing where nothing was. Bake them in \
+                 the editor and save.",
+                frames.len(),
+                frames.join(", ")
+            ),
         }
     }
 }
@@ -143,14 +158,29 @@ impl DocSession {
 
     /// Say `notice`, through the session's sink.
     pub fn notice(&mut self, notice: Notice) {
-        match self.sink {
-            NoticeSink::Stderr => eprintln!("{notice}"),
-            NoticeSink::Keep => self.kept.push(notice),
+        if self.sink == NoticeSink::Stderr {
+            eprintln!("{notice}");
+            // Kept as well, each once: an export's report names them on
+            // every host.
+            if self.kept.contains(&notice) {
+                return;
+            }
+        }
+        self.kept.push(notice);
+    }
+
+    /// Say which of the document's frames are web frames: called by
+    /// whatever draws its pages.
+    pub(crate) fn notice_web_frames(&mut self) {
+        let Ok(model) = self.model() else { return };
+        let frames = paged_renderer::import_losses::web_frames(model.scene());
+        if !frames.is_empty() {
+            self.notice(Notice::WebFrames { frames });
         }
     }
 
-    /// The notices kept since the last call ([`NoticeSink::Keep`]; empty
-    /// for a session that writes them to standard error).
+    /// The notices since the last call, those written to standard error
+    /// included.
     pub fn take_notices(&mut self) -> Vec<Notice> {
         std::mem::take(&mut self.kept)
     }
@@ -179,6 +209,21 @@ impl DocSession {
         let clock = move || started.elapsed().as_secs_f64() * 1000.0;
         let (reply, _no_gpu_cache_to_invalidate) = self.core.dispatch(msg, &clock);
         Ok(reply.kind)
+    }
+
+    /// The role the session works in from here on, whatever document it
+    /// loads (engine ADR 1001). Without it, an editor.
+    pub fn set_role(&mut self, role: paged_template::Role) -> Result<()> {
+        let policy = paged_template::SessionPolicy {
+            role,
+            overrides: vec![],
+        };
+        match self.send(MainToWorkerKind::SetSessionPolicy { policy })? {
+            WorkerToMainKind::SessionPolicyApplied { .. } => Ok(()),
+            other => Err(Error::engine(format!(
+                "the engine did not take the role: {other:?}"
+            ))),
+        }
     }
 
     /// The loaded model, for the reads that have no wire kind.
@@ -316,7 +361,7 @@ impl DocSession {
             // A native host has no object registry: `plugin:` throws noHost.
             host_objects: false,
         })?;
-        let (output, error, budget_kind, writes, page_ids, applied_seq) = crate::expect_reply!(
+        let (output, error, budget_kind, writes, page_ids, applied_seq, selection) = crate::expect_reply!(
             reply,
             WorkerToMainKind::ScriptResult {
                 output,
@@ -325,8 +370,9 @@ impl DocSession {
                 writes,
                 page_ids,
                 applied_seq,
+                selection,
                 ..
-            } => (output, error, budget_kind, writes, page_ids, applied_seq),
+            } => (output, error, budget_kind, writes, page_ids, applied_seq, selection),
             "run script"
         )?;
         Ok(paged_script::ScriptResult {
@@ -345,6 +391,7 @@ impl DocSession {
             writes,
             page_ids,
             applied_seq,
+            selection,
         })
     }
 
@@ -392,5 +439,10 @@ mod tests {
             vec![Notice::PdfDiagnostic { line: "x".into() }]
         );
         assert!(session.take_notices().is_empty());
+        // Written to standard error, it is in the report too, once.
+        let mut session = DocSession::with_sink(NoticeSink::Stderr);
+        session.notice(Notice::PdfFindings { count: 1 });
+        session.notice(Notice::PdfFindings { count: 1 });
+        assert_eq!(session.take_notices().len(), 1);
     }
 }

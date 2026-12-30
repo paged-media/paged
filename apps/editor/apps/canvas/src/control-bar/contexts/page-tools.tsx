@@ -373,13 +373,14 @@ function BoardSize() {
       onCommit={
         board
           ? (n) => {
-              const m = resizeArtboardMutation(board, {
-                x: board.x,
-                y: board.y,
-                w: axis === "w" ? n : board.w,
-                h: axis === "h" ? n : board.h,
-              });
-              if (m) write(m);
+              write(
+                resizeArtboardMutation(board, {
+                  x: board.x,
+                  y: board.y,
+                  w: axis === "w" ? n : board.w,
+                  h: axis === "h" ? n : board.h,
+                }),
+              );
             }
           : null
       }

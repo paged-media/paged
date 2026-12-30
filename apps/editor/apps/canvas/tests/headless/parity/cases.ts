@@ -32,10 +32,12 @@
 
 import type { ModelDump } from "@paged-media/test-kit/headless";
 
-import { P } from "./fixture";
+import { P, TRACKED_AT } from "./fixture";
 
 type Args = Record<string, unknown>;
 type Mut = { op: string; args: Args };
+/** A read on the precondition, through the wire. */
+type Ask = (message: object) => Promise<{ payload?: unknown }>;
 
 export interface ParityCase {
   /** The catalog operation (the `Mutation` op). */
@@ -47,8 +49,9 @@ export interface ParityCase {
    *  before it minted. */
   setup?: Array<Mut | ((pre: ModelDump) => Mut)>;
   /** The wire args; a function reads ids the setup minted off the
-   *  precondition's dump. */
-  args: Args | ((pre: ModelDump) => Args);
+   *  precondition's dump, or asks the engine for what no dump holds (a
+   *  snippet of an item). */
+  args: Args | ((pre: ModelDump, ask: Ask) => Args | Promise<Args>);
   /** The op reads where its text was set (Release stands an object where
    *  its line drew it): every surface sets the text in the editor's face,
    *  which the suite otherwise leaves out. */
@@ -62,9 +65,12 @@ export interface ParityCase {
    *  (`paged.object.group`), with the selection it needs. */
   command?: { id: string; select: Array<{ kind: string; id: string }> };
   /** The session's role for the setup and every door (the editor's when
-   *  absent): `author` for a case whose setup writes a template policy,
-   *  which only the template's author may (engine ADR 1000). */
+   *  absent): `author` for a case that writes what only a template's author
+   *  may: a template policy (engine ADR 1000), the XML structure. */
   role?: "author";
+  /** The op writes what no read answers (the people list): the document's
+   *  state hash is compared as well. */
+  stateHash?: true;
 }
 
 const E = (kind: string, id: string) => ({ kind, id });
@@ -128,6 +134,16 @@ const square = (x: number, y: number, s: number) =>
 /** A plugin label's value: the versioned JSON envelope the engine takes. */
 const LABEL = JSON.stringify({ v: 1, data: { note: "parity" } });
 
+/** Three items an operation takes as one set: a frame, a path and a group. */
+const ITEM_SET = [
+  E("rectangle", P.frame),
+  E("polygon", P.open),
+  E("group", P.group),
+];
+const ITEM_SET_ADDRESSES = JSON.stringify(
+  ITEM_SET.map((id) => A(id.kind, id.id)),
+);
+
 const SWATCH = {
   selfId: "Color/Parity",
   name: "Parity",
@@ -161,15 +177,18 @@ const LAYER_SETUP: Mut = {
   args: { position: 0, name: "Parity layer" },
 };
 const layerId = (pre: ModelDump) => itemId(pre, "layers");
+const PICTURE_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAABgAAAAkCAIAAAAcrW15AAAAJklEQVR42mM4oaFBFcQwatCoQaMGjRo0atCoQaMGjRo0atBIMQgAxJ+xLn2WyvAAAAAASUVORK5CYII=";
 /** A 24 × 36 px picture placed in the apart frame (a data URI, so its
  *  size is known on every surface). */
 const PICTURE_SETUP: Mut = {
   op: "placeImage",
   args: {
     elementId: P.apart,
-    uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAkCAIAAAAcrW15AAAAJklEQVR42mM4oaFBFcQwatCoQaMGjRo0atCoQaMGjRo0atBIMQgAxJ+xLn2WyvAAAAAASUVORK5CYII=",
+    uri: `data:image/png;base64,${PICTURE_BASE64}`,
   },
 };
+const PICTURE_BYTES = [...Buffer.from(PICTURE_BASE64, "base64")];
 const ARTICLE_SETUP: Mut = {
   op: "createArticle",
   args: { name: "Lead", members: [P.frame, P.textFrame] },
@@ -183,6 +202,140 @@ const MISSING_FONT: Mut = {
     value: { type: "text", value: "Nowhere Grotesk" },
   },
 };
+
+// ------------------------------------------ words, review, theme, symbols
+
+/** A date every comment and change states, so no surface stamps its own. */
+const DATE = "2026-01-02T03:04:05Z";
+const comment = (id: string, text: string) => ({
+  id,
+  text,
+  author: "Author A",
+  initials: "AA",
+  date: DATE,
+});
+const COMMENT_SETUP: Mut = {
+  op: "insertComment",
+  args: { storyId: P.story, start: 0, end: 5, comment: comment("1", "Why?") },
+};
+/** The first word marked as deleted, by an author, under the id `5`. */
+const CHANGE_SETUP: Mut = {
+  op: "recordChange",
+  args: {
+    storyId: P.story,
+    start: 0,
+    end: 6,
+    change: { kind: "delete", id: "5", author: "Author A", date: DATE },
+  },
+};
+const THEME_SETUP: Mut = {
+  op: "setTheme",
+  args: {
+    theme: {
+      name: "Parity",
+      colors: [{ slot: "accent1", value: "FF0000" }],
+      major: { latin: "Georgia" },
+      minor: { latin: "Verdana" },
+    },
+  },
+};
+const paragraphStyle = (name: string): Mut => ({
+  op: "createParagraphStyle",
+  args: { selfId: `ParagraphStyle/${name}`, name },
+});
+/** The first paragraph in the style `Heading`, listed by a table of
+ *  contents at the start of the second story. */
+const HEADING_SETUP: Mut[] = [
+  paragraphStyle("Heading"),
+  {
+    op: "applyStyle",
+    args: {
+      storyId: P.story,
+      start: 0,
+      end: 5,
+      style: "ParagraphStyle/Heading",
+      scope: "paragraph",
+    },
+  },
+];
+const CONTENTS = {
+  storyId: P.story2,
+  offset: 0,
+  levels: [{ style: "ParagraphStyle/Heading", level: 1 }],
+  title: "Contents",
+};
+/** The frame as the symbol `Symbol/parity`, itself left on the page. */
+const SYMBOL_SETUP: Mut = {
+  op: "createSymbol",
+  args: {
+    name: "Parity",
+    elementIds: [E("rectangle", P.frame)],
+    symbolId: "Symbol/parity",
+    replace: false,
+  },
+};
+const TAGGED_ITEM: Mut = {
+  op: "tagItem",
+  args: { item: P.frame, tag: "Logo", selfId: "dxLogo" },
+};
+const TAGGED_RANGE: Mut = {
+  op: "tagRange",
+  args: { storyId: P.story, start: 0, end: 5, tag: "Word", selfId: "dxWord" },
+};
+/** A Word content control over the first `length` characters. */
+const control = (length: number, value: object): Mut => ({
+  op: "set",
+  args: {
+    address: `storyRange:${P.story}@0..${length}`,
+    path: "characterContentControl",
+    value: { type: "text", value: JSON.stringify(value) },
+  },
+});
+const CHECKBOX = control(1, {
+  id: "1",
+  kind: {
+    type: "checkbox",
+    checked: false,
+    checkedGlyph: "X",
+    uncheckedGlyph: "H",
+  },
+});
+const DROP_DOWN = control(5, {
+  id: "2",
+  kind: {
+    type: "dropDown",
+    items: [
+      { display: "Hello", value: "h" },
+      { display: "Welcome", value: "w" },
+    ],
+    value: "h",
+  },
+});
+
+/** An Adobe Swatch Exchange file with one process RGB colour. */
+function swatchFile(name: string, rgb: readonly number[]): number[] {
+  const nameUnits = [...name, "\0"];
+  const block = 2 + nameUnits.length * 2 + 4 + rgb.length * 4 + 2;
+  const view = new DataView(new ArrayBuffer(12 + 6 + block));
+  let at = 0;
+  const u16 = (v: number) => (view.setUint16(at, v), (at += 2));
+  const u32 = (v: number) => (view.setUint32(at, v), (at += 4));
+  const ascii = (v: string) => {
+    for (const c of v) view.setUint8(at++, c.charCodeAt(0));
+  };
+  ascii("ASEF");
+  u16(1);
+  u16(0);
+  u32(1);
+  u16(1);
+  u32(block);
+  u16(nameUnits.length);
+  for (const c of nameUnits) u16(c.charCodeAt(0));
+  ascii("RGB ");
+  for (const v of rgb) (view.setFloat32(at, v), (at += 4));
+  u16(2);
+  return [...new Uint8Array(view.buffer)];
+}
 
 export const PARITY_CASES: readonly ParityCase[] = [
   // ------------------------------------------------------------- text
@@ -623,6 +776,318 @@ export const PARITY_CASES: readonly ParityCase[] = [
       select: [E("textFrame", P.textFrame2)],
     },
   },
+  // ------------------------------------ sets of items (engine ADR 1528)
+  {
+    op: "alignItems",
+    args: { items: ITEM_SET, align: "right", to: "margins" },
+    boa: () =>
+      `paged.alignItems(${ITEM_SET_ADDRESSES}, "right", { to: "margins" })`,
+  },
+  {
+    op: "alignItems",
+    variant: "spaceH",
+    args: {
+      items: ITEM_SET,
+      align: "spaceH",
+      to: "keyObject",
+      key: ITEM_SET[0],
+      spacing: 9,
+    },
+    boa: () =>
+      `paged.alignItems(${ITEM_SET_ADDRESSES}, "spaceH", { to: "keyObject", key: ${q(A("rectangle", P.frame))}, spacing: 9 })`,
+  },
+  {
+    op: "transformItems",
+    args: {
+      items: ITEM_SET,
+      change: { scale: [1.5, 0.5], rotate: 30, translate: [4, -6] },
+      about: "CenterAnchor",
+    },
+    boa: (a) =>
+      `paged.transformItems(${ITEM_SET_ADDRESSES}, ${q(a.change)}, { about: "CenterAnchor" })`,
+  },
+  {
+    op: "transformItems",
+    variant: "nudge",
+    args: { items: [ITEM_SET[2]], change: { translate: [1, 0] } },
+    boa: () =>
+      `paged.transformItems([${q(A("group", P.group))}], { translate: [1, 0] })`,
+    command: { id: "paged.object.nudgeRight", select: [E("group", P.group)] },
+  },
+  {
+    op: "resizeItems",
+    args: {
+      items: [ITEM_SET[0], ITEM_SET[2]],
+      width: 200,
+      anchor: "BottomRightAnchor",
+    },
+    boa: () =>
+      `paged.resizeItems([${q(A("rectangle", P.frame))}, ${q(A("group", P.group))}], { width: 200, anchor: "BottomRightAnchor" })`,
+  },
+  {
+    op: "arrangeItems",
+    args: { items: ITEM_SET, to: "front" },
+    boa: () => `paged.arrangeItems(${ITEM_SET_ADDRESSES}, "front")`,
+    command: { id: "paged.object.bringToFront", select: ITEM_SET },
+  },
+  {
+    op: "deleteItems",
+    args: { items: ITEM_SET },
+    boa: () => `paged.deleteItems(${ITEM_SET_ADDRESSES})`,
+    command: { id: "paged.object.delete", select: ITEM_SET },
+  },
+  // ------------------------------------- composite edits (engine ADR 1529)
+  {
+    op: "mergeCells",
+    setup: [TABLE_SETUP],
+    args: (pre) => ({
+      tableId: addressId(pre, "table"),
+      row: 0,
+      col: 0,
+      rows: 2,
+      columns: 2,
+      keep: "first",
+    }),
+    boa: (a) =>
+      `paged.mergeCells(${q(a.tableId)}, 0, 0, 2, 2, { keep: "first" })`,
+  },
+  {
+    op: "distributeColumns",
+    setup: [
+      TABLE_SETUP,
+      (pre) => ({
+        op: "setColumnWidth",
+        args: tableArgs(pre, { col: 0, width: 40 }),
+      }),
+      (pre) => ({
+        op: "setColumnWidth",
+        args: tableArgs(pre, { col: 1, width: 80 }),
+      }),
+    ],
+    args: (pre) => ({ tableId: addressId(pre, "table") }),
+    boa: (a) => `paged.distributeColumns(${q(a.tableId)})`,
+  },
+  {
+    op: "repairConstraint",
+    setup: [
+      () => ({
+        op: "setDocumentMetadata",
+        args: {
+          key: "x-paged:constraints",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              constraints: [
+                {
+                  id: "row",
+                  kind: "align",
+                  members: ITEM_SET,
+                  params: { edge: "top" },
+                },
+              ],
+            },
+          }),
+        },
+      }),
+    ],
+    args: { constraintId: "row" },
+    boa: (a) => `paged.repairConstraint(${q(a.constraintId)})`,
+  },
+  {
+    op: "createCellStyleFrom",
+    setup: [TABLE_SETUP],
+    args: (pre) => {
+      const cell = `cell:${addressId(pre, "table")}/0,0`;
+      return { cell, name: "Head", applyTo: [cell] };
+    },
+    boa: (a) =>
+      `paged.createCellStyleFrom(${q(a.cell)}, "Head", ${q(a.applyTo)})`,
+  },
+  {
+    op: "createGuides",
+    args: {
+      page: P.page,
+      rows: 2,
+      rowGutter: 0,
+      columns: 3,
+      columnGutter: 12,
+      fit: "page",
+    },
+    boa: () =>
+      `paged.createGuides(${q(P.page)}, { rows: 2, columns: 3, columnGutter: 12, fit: "page" })`,
+  },
+  {
+    op: "moveSwatchesToGroup",
+    args: { swatches: ["Color/Gray"], newGroup: "Inks" },
+    boa: () =>
+      `paged.moveSwatchesToGroup(["Color/Gray"], { newGroup: "Inks" })`,
+  },
+  {
+    op: "replaceMaster",
+    setup: [
+      {
+        op: "createMaster",
+        args: { master: "uB", name: "B", widthPt: 612, heightPt: 792 },
+      },
+      { op: "applyMasterToPage", args: { page: P.page2, master: "uB" } },
+    ],
+    args: { master: "uB", with: P.master, delete: true },
+    boa: (a) => `paged.replaceMaster("uB", ${q(a.with)}, { delete: true })`,
+  },
+  {
+    op: "makeClippingMask",
+    args: { items: [E("rectangle", P.frame), E("polygon", P.quad)] },
+    boa: () =>
+      `paged.makeClippingMask([${q(A("rectangle", P.frame))}, ${q(A("polygon", P.quad))}])`,
+    command: {
+      id: "paged.object.makeClippingMask",
+      select: [E("rectangle", P.frame), E("polygon", P.quad)],
+    },
+  },
+  {
+    op: "releaseClippingMask",
+    setup: [
+      {
+        op: "createGroup",
+        args: {
+          memberIds: [E("rectangle", P.frame), E("polygon", P.quad)],
+          clip: true,
+        },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseClippingMask([${q(A("rectangle", P.frame))}])`,
+    command: {
+      id: "paged.object.releaseClippingMask",
+      select: [E("rectangle", P.frame)],
+    },
+  },
+  {
+    op: "clearOverrides",
+    setup: [
+      {
+        op: "set",
+        args: {
+          address: `storyRange:${P.story}@0..5`,
+          path: "characterFontSize",
+          value: { type: "length", value: 33 },
+        },
+      },
+    ],
+    args: { address: `storyRange:${P.story}@0..5` },
+    boa: (a) => `paged.clearOverrides(${q(a.address)})`,
+  },
+  {
+    op: "insertPolygon",
+    args: {
+      pageId: P.page,
+      bounds: [100, 300, 180, 380],
+      sides: 5,
+      starInset: 40,
+    },
+    boa: (a) => `paged.insertPolygon(${q(a.pageId)}, ${q(a.bounds)}, 5, 40)`,
+  },
+  {
+    op: "editAnchors",
+    args: {
+      item: E("polygon", P.quad),
+      anchors: [0, 2],
+      edit: { move: [6, -4] },
+    },
+    boa: (a) =>
+      `paged.editAnchors(${q(A("polygon", P.quad))}, [0, 2], ${q(a.edit)})`,
+  },
+  {
+    op: "arrangeArtboards",
+    args: { columns: 1, spacing: 24 },
+    boa: () => `paged.arrangeArtboards(1, 24)`,
+  },
+  {
+    op: "resizeArtboard",
+    args: { page: P.page2, rect: [700, -10, 500, 600] },
+    boa: (a) => `paged.resizeArtboard(${q(a.page)}, ${q(a.rect)})`,
+  },
+  {
+    op: "setTemplateField",
+    role: "author",
+    args: {
+      item: E("textFrame", P.textFrame),
+      policy: { field: { name: "greeting", kind: "text", label: "Greeting" } },
+    },
+    boa: (a) =>
+      `paged.setTemplateField(${q(A("textFrame", P.textFrame))}, ${q(a.policy)})`,
+  },
+  {
+    op: "makeAlternates",
+    role: "author",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      field: "cover",
+    },
+    boa: (a) =>
+      `paged.makeAlternates([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(a.field)})`,
+  },
+  {
+    op: "cutPathAt",
+    args: {
+      item: E("polygon", P.quad),
+      point: [350, 301],
+      page: P.page,
+      tolerance: 2,
+    },
+    boa: (a) =>
+      `paged.cutPathAt(${q(A("polygon", P.quad))}, [350, 301], { page: ${q(a.page)}, tolerance: 2 })`,
+  },
+  {
+    op: "insertBarcode",
+    role: "author",
+    args: {
+      pageId: P.page,
+      symbology: "ean13",
+      data: "4006381333931",
+      center: [300, 600],
+    },
+    boa: (a) =>
+      `paged.insertBarcode(${q(a.pageId)}, "ean13", ${q(a.data)}, { center: [300, 600] })`,
+  },
+  {
+    op: "redefineStyle",
+    setup: [
+      {
+        op: "createParagraphStyle",
+        args: { selfId: "ParagraphStyle/lead", name: "Lead" },
+      },
+    ],
+    args: {
+      text: `storyRange:${P.story}@0..5`,
+      style: "style:paragraph/ParagraphStyle/lead",
+    },
+    boa: (a) => `paged.redefineStyle(${q(a.text)}, ${q(a.style)})`,
+  },
+  {
+    op: "createParagraphStyleFrom",
+    role: "author",
+    args: {
+      text: `storyRange:${P.story}@0..5`,
+      name: "Taken",
+      apply: true,
+    },
+    boa: (a) =>
+      `paged.createParagraphStyleFrom(${q(a.text)}, ${q(a.name)}, { apply: true })`,
+  },
+  {
+    op: "formatText",
+    args: {
+      storyId: P.story,
+      start: 1,
+      end: 1,
+      writes: [
+        { path: "characterFontSize", value: { type: "length", value: 17 } },
+      ],
+    },
+    boa: (a) =>
+      `paged.formatText(${q(a.storyId)}, 1, 1, [{ path: "characterFontSize", value: 17 }])`,
+  },
   // ----------------------------------------------------------- groups
   {
     op: "createGroup",
@@ -955,6 +1420,22 @@ export const PARITY_CASES: readonly ParityCase[] = [
     ],
     args: (pre) => ({ guideId: addressId(pre, "guide"), position: 140 }),
     boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position})`,
+  },
+  {
+    op: "moveGuide",
+    variant: "page",
+    setup: [
+      {
+        op: "insertGuide",
+        args: { spreadId: P.spread, orientation: "vertical", position: 100 },
+      },
+    ],
+    args: (pre) => ({
+      guideId: addressId(pre, "guide"),
+      position: 140,
+      page: P.page2,
+    }),
+    boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position}, ${q(a.page)})`,
   },
   {
     // Engine ADR 1398 — a guide's lock.
@@ -1556,6 +2037,483 @@ export const PARITY_CASES: readonly ParityCase[] = [
       ],
     },
     boa: (a) => `paged.batch(${q((a as { ops: unknown }).ops)})`,
+  },
+  // ------------------------------------- what a story carries in its text
+  {
+    op: "setListLevel",
+    args: { storyId: P.story, start: 0, end: 5, level: 2 },
+    boa: (a) =>
+      `paged.setListLevel(${q(a.storyId)}, ${a.start}, ${a.end}, { level: ${a.level} })`,
+  },
+  {
+    op: "restartNumbering",
+    args: { storyId: P.story, start: 0, end: 5, startAt: 5 },
+    boa: (a) =>
+      `paged.restartNumbering(${q(a.storyId)}, ${a.start}, ${a.end}, { startAt: ${a.startAt} })`,
+  },
+  {
+    op: "findReplace",
+    args: { spec: { find: "parity" }, replace: "equal", replaceAll: true },
+    boa: (a) =>
+      `paged.findReplace("parity", ${q(a.replace)}, { replaceAll: ${a.replaceAll} })`,
+  },
+  {
+    op: "updateFields",
+    setup: [
+      {
+        op: "insertField",
+        args: {
+          storyId: P.story,
+          offset: 0,
+          field: { word: { code: 'DATE \\@ "yyyy-MM-dd"' } },
+        },
+      },
+    ],
+    args: { now: "2026-10-25T09:30:00" },
+    boa: (a) => `paged.updateFields(${q(a)})`,
+  },
+  {
+    op: "insertTextAnchor",
+    args: { storyId: P.story, offset: 6, name: "Parity" },
+    boa: (a) =>
+      `paged.insertTextAnchor(${q(a.storyId)}, ${a.offset}, ${q(a.name)})`,
+  },
+  {
+    op: "deleteTextAnchor",
+    setup: [
+      {
+        op: "insertTextAnchor",
+        args: { storyId: P.story, offset: 6, name: "Parity" },
+      },
+    ],
+    args: (pre) => {
+      const story = pre.stories[P.story] as {
+        textAnchors?: Array<{ selfId: string }>;
+      };
+      return { anchorId: story.textAnchors?.[0]?.selfId };
+    },
+    boa: (a) => `paged.deleteTextAnchor(${q(a.anchorId)})`,
+  },
+  {
+    op: "insertCrossReference",
+    args: {
+      storyId: P.story2,
+      offset: 0,
+      target: { storyId: P.story, paragraph: 1 },
+      referTo: "text",
+    },
+    boa: (a) =>
+      `paged.insertCrossReference(${q(a.storyId)}, ${a.offset}, ${q(a.target)}, { referTo: ${q(a.referTo)} })`,
+  },
+  {
+    op: "insertTableOfContents",
+    setup: HEADING_SETUP,
+    args: CONTENTS,
+    boa: (a) =>
+      `paged.insertTableOfContents(${q(a.storyId)}, ${a.offset}, ${q(a.levels)}, { title: ${q(a.title)} })`,
+  },
+  {
+    // The heading changed after the contents were made.
+    op: "updateTableOfContents",
+    setup: [
+      ...HEADING_SETUP,
+      { op: "insertTableOfContents", args: CONTENTS },
+      {
+        op: "insertText",
+        args: { storyId: P.story, offset: 5, text: " again" },
+      },
+    ],
+    args: { storyId: P.story2 },
+    boa: (a) => `paged.updateTableOfContents(${q(a.storyId)})`,
+  },
+  {
+    op: "insertIndexMarker",
+    args: {
+      storyId: P.story,
+      offset: 0,
+      topic: ["Fruit", "Pears"],
+      sortOrder: "pears",
+    },
+    boa: (a) =>
+      `paged.insertIndexMarker(${q(a.storyId)}, ${a.offset}, ${q(a.topic)}, { sortOrder: ${q(a.sortOrder)} })`,
+  },
+  {
+    op: "setContentControlValue",
+    setup: [DROP_DOWN],
+    args: { storyId: P.story, controlId: "2", value: "w" },
+    boa: (a) =>
+      `paged.setContentControlValue(${q(a.storyId)}, ${q(a.controlId)}, ${q(a.value)})`,
+  },
+  {
+    op: "toggleContentControl",
+    setup: [CHECKBOX],
+    args: { storyId: P.story, controlId: "1" },
+    boa: (a) =>
+      `paged.toggleContentControl(${q(a.storyId)}, ${q(a.controlId)})`,
+  },
+  {
+    op: "chooseContentControlItem",
+    setup: [DROP_DOWN],
+    args: { storyId: P.story, controlId: "2", index: 1 },
+    boa: (a) =>
+      `paged.chooseContentControlItem(${q(a.storyId)}, ${q(a.controlId)}, ${a.index})`,
+  },
+  {
+    op: "setStyleBasedOn",
+    setup: [paragraphStyle("Base"), paragraphStyle("Body")],
+    args: {
+      collection: "paragraph",
+      styleId: "ParagraphStyle/Body",
+      basedOn: "ParagraphStyle/Base",
+    },
+    boa: (a) =>
+      `paged.setStyleBasedOn(${q(a.collection)}, ${q(a.styleId)}, ${q(a.basedOn)})`,
+  },
+  // --------------------------------------------------------------- review
+  {
+    // InDesign's tracked deletion: read from a file, never recorded here.
+    op: "acceptTrackedChange",
+    args: { storyId: P.trackedStory, offset: TRACKED_AT },
+    boa: (a) => `paged.acceptTrackedChange(${q(a.storyId)}, ${a.offset})`,
+  },
+  {
+    op: "rejectTrackedChange",
+    args: { storyId: P.trackedStory, offset: TRACKED_AT },
+    boa: (a) => `paged.rejectTrackedChange(${q(a.storyId)}, ${a.offset})`,
+  },
+  {
+    op: "recordChange",
+    args: CHANGE_SETUP.args,
+    boa: (a) =>
+      `paged.recordChange(${q(a.storyId)}, ${a.start}, ${a.end}, ${q(a.change)})`,
+  },
+  {
+    op: "acceptChange",
+    setup: [CHANGE_SETUP],
+    args: { id: "5" },
+    boa: (a) => `paged.acceptChange(${q(a)})`,
+  },
+  {
+    op: "rejectChange",
+    setup: [CHANGE_SETUP],
+    args: { id: "5" },
+    boa: (a) => `paged.rejectChange(${q(a)})`,
+  },
+  {
+    op: "insertComment",
+    args: COMMENT_SETUP.args,
+    boa: (a) =>
+      `paged.insertComment(${q(a.storyId)}, ${a.start}, ${a.end}, ${q(a.comment)})`,
+  },
+  {
+    op: "replyComment",
+    setup: [COMMENT_SETUP],
+    args: { parentId: "1", comment: comment("2", "Because.") },
+    boa: (a) => `paged.replyComment(${q(a.parentId)}, ${q(a.comment)})`,
+  },
+  {
+    op: "resolveComment",
+    setup: [COMMENT_SETUP],
+    args: { commentId: "1", resolved: true },
+    boa: (a) => `paged.resolveComment(${q(a.commentId)}, ${a.resolved})`,
+  },
+  {
+    op: "editComment",
+    setup: [COMMENT_SETUP],
+    args: { commentId: "1", text: "Why not?", date: DATE },
+    boa: (a) =>
+      `paged.editComment(${q(a.commentId)}, ${q(a.text)}, ${q(a.date)})`,
+  },
+  {
+    op: "deleteComment",
+    setup: [COMMENT_SETUP],
+    args: { commentId: "1" },
+    boa: (a) => `paged.deleteComment(${q(a.commentId)})`,
+  },
+  {
+    op: "insertCommentThread",
+    args: {
+      anchor: { kind: "item", item: A("rectangle", P.frame) },
+      comment: comment("t1", "Check this"),
+    },
+    boa: (a) => `paged.insertCommentThread(${q(a.anchor)}, ${q(a.comment)})`,
+  },
+  {
+    op: "setCommentAnchor",
+    setup: [
+      {
+        op: "insertCommentThread",
+        args: {
+          anchor: { kind: "item", item: A("rectangle", P.frame) },
+          comment: comment("t1", "Check this"),
+        },
+      },
+    ],
+    args: {
+      threadId: "t1",
+      anchor: { kind: "page", page: P.page, at: [10, 20] },
+    },
+    boa: (a) => `paged.setCommentAnchor(${q(a.threadId)}, ${q(a.anchor)})`,
+  },
+  {
+    op: "setPerson",
+    stateHash: true,
+    args: { person: { id: "p1", name: "Author A", initials: "AA" } },
+    boa: (a) => `paged.setPerson(${q(a.person)})`,
+  },
+  // ---------------------------------------------------------------- theme
+  {
+    op: "setTheme",
+    args: THEME_SETUP.args,
+    boa: (a) => `paged.setTheme(${q(a.theme)})`,
+  },
+  {
+    op: "setThemeColor",
+    setup: [THEME_SETUP],
+    args: { slot: "accent1", value: "00FF00" },
+    boa: (a) => `paged.setThemeColor(${q(a.slot)}, ${q(a.value)})`,
+  },
+  {
+    op: "setThemeFonts",
+    setup: [THEME_SETUP],
+    args: {
+      which: "minor",
+      fonts: {
+        latin: "Tahoma",
+        scripts: [{ script: "Jpan", typeface: "Yu Gothic" }],
+      },
+    },
+    boa: (a) => `paged.setThemeFonts(${q(a.which)}, ${q(a.fonts)})`,
+  },
+  {
+    op: "createThemeFromSwatches",
+    setup: [
+      {
+        op: "createSwatch",
+        args: {
+          spec: {
+            selfId: "Color/Brand",
+            name: "Brand",
+            space: "RGB",
+            value: [21, 96, 130],
+          },
+        },
+      },
+    ],
+    args: {
+      name: "Parity",
+      slots: [{ slot: "accent1", swatch: "Brand" }],
+      relink: true,
+    },
+    boa: (a) => `paged.createThemeFromSwatches(${q(a)})`,
+  },
+  {
+    op: "setStyleThemeFont",
+    setup: [THEME_SETUP, paragraphStyle("Body")],
+    args: {
+      collection: "paragraph",
+      styleId: "ParagraphStyle/Body",
+      which: "major",
+    },
+    boa: (a) =>
+      `paged.setStyleThemeFont(${q(a.collection)}, ${q(a.styleId)}, ${q(a.which)})`,
+  },
+  // -------------------------------------------------------------- symbols
+  {
+    op: "createSymbol",
+    args: {
+      name: "Parity",
+      elementIds: [E("rectangle", P.frame)],
+      symbolId: "Symbol/parity",
+    },
+    boa: (a) =>
+      `paged.createSymbol(${q(a.name)}, [${q(A("rectangle", P.frame))}], { symbolId: ${q(a.symbolId)} })`,
+  },
+  {
+    op: "redefineSymbol",
+    setup: [SYMBOL_SETUP],
+    args: { symbolId: "Symbol/parity", name: "Renamed" },
+    boa: (a) =>
+      `paged.redefineSymbol(${q(a.symbolId)}, { name: ${q(a.name)} })`,
+  },
+  {
+    op: "placeSymbolInstance",
+    setup: [SYMBOL_SETUP],
+    args: {
+      symbolId: "Symbol/parity",
+      pageId: P.page,
+      at: [300, 300],
+      linear: [2, 0, 0, 2],
+    },
+    boa: (a) =>
+      `paged.placeSymbolInstance(${q(a.symbolId)}, ${q(a.pageId)}, ${q(a.at)}, ${q(a.linear)})`,
+  },
+  {
+    op: "breakSymbolLink",
+    setup: [
+      SYMBOL_SETUP,
+      {
+        op: "placeSymbolInstance",
+        args: { symbolId: "Symbol/parity", pageId: P.page, at: [300, 300] },
+      },
+    ],
+    args: (pre) => {
+      const [symbol] = pre.collections["symbols"] as Array<{
+        instances: string[];
+      }>;
+      const [kind, id] = symbol!.instances[0]!.split(":");
+      return { elementId: E(kind!, id!) };
+    },
+    boa: (a) => {
+      const { kind, id } = a.elementId as { kind: string; id: string };
+      return `paged.breakSymbolLink(${q(A(kind, id))})`;
+    },
+  },
+  {
+    op: "deleteSymbol",
+    setup: [SYMBOL_SETUP],
+    args: { symbolId: "Symbol/parity" },
+    boa: (a) => `paged.deleteSymbol(${q(a.symbolId)})`,
+  },
+  // ----------------------------------------------- items, masters, pictures
+  {
+    op: "expandAppearance",
+    setup: [
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: E("rectangle", P.frame),
+          path: "frameEffectStack",
+          value: {
+            type: "effectStack",
+            value: { entries: [{ kind: "zigZag" }] },
+          },
+        },
+      },
+    ],
+    args: { elementId: E("rectangle", P.frame) },
+    boa: () => `paged.expandAppearance(${q(A("rectangle", P.frame))})`,
+  },
+  {
+    op: "splitPath",
+    args: {
+      elementId: E("polygon", P.quad),
+      pieces: [
+        { anchors: square(300, 300, 40) },
+        { anchors: square(350, 350, 40) },
+      ],
+    },
+    boa: (a) => `paged.splitPath(${q(A("polygon", P.quad))}, ${q(a.pieces)})`,
+  },
+  {
+    // The face both frames cover: `<inputs>#<component>`.
+    op: "pathfinderFaces",
+    args: {
+      elementIds: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      faces: ["0-1#0"],
+      mode: "keep",
+    },
+    boa: (a) =>
+      `paged.pathfinderFaces([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(a.faces)}, ${q(a.mode)})`,
+  },
+  {
+    op: "pasteElements",
+    args: async (_pre, ask) => {
+      const reply = await ask({
+        kind: "exportElements",
+        payload: { elementIds: [E("rectangle", P.frame)] },
+      });
+      const { snippet } = reply.payload as { snippet?: string | null };
+      return { snippet, pageId: P.page2, center: [300, 300] };
+    },
+    boa: (a) =>
+      `paged.pasteElements(${q(a.snippet)}, ${q(a.pageId)}, 300, 300)`,
+  },
+  {
+    op: "insertItemHyperlink",
+    args: { item: P.frame, url: "https://example.com" },
+    boa: (a) => `paged.insertItemHyperlink(${q(a.item)}, ${q(a.url)})`,
+  },
+  {
+    op: "setPageOverrides",
+    args: { page: P.page, overrides: [P.masterItem] },
+    boa: (a) => `paged.setPageOverrides(${q(a.page)}, ${q(a.overrides)})`,
+  },
+  {
+    op: "overrideMasterItems",
+    args: { page: P.page, items: [P.masterItem] },
+    boa: (a) => `paged.overrideMasterItems(${q(a.page)}, ${q(a.items)})`,
+  },
+  {
+    // The bytes of the picture already placed, and with them its link.
+    op: "replaceImageBytes",
+    setup: [PICTURE_SETUP],
+    args: { elementId: P.apart, bytes: PICTURE_BYTES },
+    boa: (a) => `paged.replaceImageBytes(${q(a.elementId)}, ${q(a.bytes)})`,
+  },
+  {
+    op: "importSwatchLibrary",
+    args: { bytes: swatchFile("Library red", [1, 0, 0]), groupName: "Brand" },
+    boa: (a) => `paged.importSwatchLibrary(${q(a.bytes)}, ${q(a.groupName)})`,
+  },
+  // ----------------------------------------------- conditions and structure
+  {
+    op: "setConditionVisible",
+    args: { condition: P.condition, visible: false },
+    boa: (a) => `paged.setConditionVisible(${q(a.condition)}, ${a.visible})`,
+  },
+  {
+    // The set hides the condition that is showing.
+    op: "activateConditionSet",
+    args: { set: P.conditionSet },
+    boa: (a) => `paged.activateConditionSet(${q(a.set)})`,
+  },
+  {
+    op: "createXmlTag",
+    args: { name: "Headline", color: "Red" },
+    boa: (a) => `paged.createXmlTag(${q(a.name)}, ${q(a.color)})`,
+  },
+  {
+    op: "deleteXmlTag",
+    setup: [{ op: "createXmlTag", args: { name: "Headline" } }],
+    args: { name: "Headline" },
+    boa: (a) => `paged.deleteXmlTag(${q(a.name)})`,
+  },
+  {
+    op: "tagItem",
+    role: "author",
+    args: TAGGED_ITEM.args,
+    boa: (a) => `paged.tagItem(${q(a.item)}, ${q(a.tag)}, ${q(a.selfId)})`,
+  },
+  {
+    op: "untagItem",
+    role: "author",
+    setup: [TAGGED_ITEM],
+    args: { item: P.frame },
+    boa: (a) => `paged.untagItem(${q(a.item)})`,
+  },
+  {
+    op: "tagRange",
+    role: "author",
+    args: TAGGED_RANGE.args,
+    boa: (a) =>
+      `paged.tagRange(${q(a.storyId)}, ${a.start}, ${a.end}, ${q(a.tag)}, ${q(a.selfId)})`,
+  },
+  {
+    op: "untagRange",
+    role: "author",
+    setup: [TAGGED_RANGE],
+    args: { element: "dxWord" },
+    boa: (a) => `paged.untagRange(${q(a.element)})`,
+  },
+  {
+    op: "setXmlAttribute",
+    role: "author",
+    setup: [TAGGED_ITEM],
+    // Not a template field's metadata (`label`), which only its author writes.
+    args: { element: "dxLogo", name: "source", value: "Hero" },
+    boa: (a) =>
+      `paged.setXmlAttribute(${q(a.element)}, ${q(a.name)}, ${q(a.value)})`,
   },
 ];
 

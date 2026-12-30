@@ -14,18 +14,11 @@ import type {
   DataIssue,
   Diagnostic,
   ElementId,
+  LinkSummary,
 } from "@paged-media/plugin-api";
 import { t as tr } from "@paged-media/strings";
 
-import type { IdmlFit } from "../../data-host-model/src";
 import { ISSUES } from "./messages";
-
-/** The effective resolution (pixels per inch at the picture's size in its
- *  frame) below which a placed picture is reported. 150 ppi is the usual
- *  floor for print at reading distance: offset printing asks for 300, and
- *  under 150 the pixels start to show. A warning, not an error: a picture
- *  meant to be coarse is a choice. */
-export const LOW_RESOLUTION_PPI = 150;
 
 /** The key the session publishes its issues under (`host.diagnostics`). */
 export const ISSUES_DIAGNOSTICS_KEY = "issues";
@@ -48,56 +41,6 @@ export interface TextTarget {
    *  cell's text that does not fit its row (the engine reports a cell's
    *  overset as its story's), so the message names both. */
   table?: boolean;
-}
-
-/** The pixel size of a PNG, GIF or JPEG from its header, or null for any
- *  other kind (or a header that does not read). Reads no more than the
- *  header: a JPEG's markers up to its first frame. */
-export function pixelSize(b: Uint8Array): [number, number] | null {
-  // PNG: the IHDR chunk follows the 8-byte signature.
-  if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e) {
-    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    return [v.getUint32(16), v.getUint32(20)];
-  }
-  // GIF: the logical screen, little-endian.
-  if (b.length >= 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46)
-    return [b[6]! | (b[7]! << 8), b[8]! | (b[9]! << 8)];
-  // JPEG: walk the markers to the first start-of-frame (SOF0–SOF15 but the
-  // DHT, JPG and DAC markers C4, C8, CC).
-  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
-    let i = 2;
-    while (i + 9 < b.length) {
-      if (b[i] !== 0xff) return null;
-      const m = b[i + 1]!;
-      if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) {
-        i += 2;
-        continue;
-      }
-      const len = (b[i + 2]! << 8) | b[i + 3]!;
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
-        return [(b[i + 7]! << 8) | b[i + 8]!, (b[i + 5]! << 8) | b[i + 6]!];
-      i += 2 + len;
-    }
-  }
-  return null;
-}
-
-/** A picture's effective resolution in its frame (ppi), at the fit it was
- *  placed with: fitted proportionally the whole picture shows, so the
- *  longer side sets the scale; filled or stretched, the frame's side the
- *  picture is thinnest across does. Null when the frame has no size. */
-export function effectivePpi(
-  pixels: readonly [number, number],
-  frameSizePt: readonly [number, number],
-  fit: IdmlFit | undefined,
-): number | null {
-  const [wIn, hIn] = [frameSizePt[0] / 72, frameSizePt[1] / 72];
-  if (!(wIn > 0 && hIn > 0) || !(pixels[0] > 0 && pixels[1] > 0)) return null;
-  const across = pixels[0] / wIn;
-  const down = pixels[1] / hIn;
-  return fit === "Proportionally" || fit === "" || fit === undefined
-    ? Math.max(across, down)
-    : Math.min(across, down);
 }
 
 /** Overset text: every story `targets` names whose frame chain reports
@@ -221,81 +164,49 @@ function oversetMessage(t: TextTarget, estimated: boolean): string {
 export interface ImageNote {
   /** The reason nothing was placed. */
   missing?: string;
-  /** The placed picture's pixel size, when its bytes passed through. */
-  pixels?: [number, number];
-  /** Placed from a plain link (no asset column): its bytes never passed
-   *  through, so its pixel size is asked of the host. */
-  linked?: boolean;
 }
 
-/** The picture issues: a missing one, or one coarser than
- *  {@link LOW_RESOLUTION_PPI} at its frame's size (`sizeOf` reads it). A
- *  picture placed from a plain link has its pixel size from `pixelsOf`
- *  (the host's read of the placed image), or is not checked. */
-export async function imageIssues(
+/** The picture issues: the missing ones, then the ones the engine finds too
+ *  coarse for the size they are placed at (`LinkSummary.belowPpi`, engine
+ *  ADR 1533). */
+export function imageIssues(
   notes: ReadonlyMap<string, ImageNote>,
-  targetOf: (
-    binding: string,
-  ) => { element: ElementId; fit?: IdmlFit } | undefined,
-  sizeOf: (elements: ElementId[]) => Promise<Map<string, [number, number]>>,
-  pixelsOf?: (element: ElementId) => Promise<[number, number] | null>,
-): Promise<DataIssue[]> {
-  const out: DataIssue[] = [];
-  const coarse: {
-    binding: string;
-    element: ElementId;
-    fit?: IdmlFit;
-    pixels: [number, number];
-  }[] = [];
+  targetOf: (binding: string) => ElementId | undefined,
+  links: readonly LinkSummary[],
+): DataIssue[] {
+  const coarse = new Map(
+    links.filter((l) => l.belowPpi != null).map((l) => [l.hostSelfId, l]),
+  );
+  const missing: DataIssue[] = [];
+  const tooCoarse: DataIssue[] = [];
   for (const [binding, note] of notes) {
     const target = targetOf(binding);
-    const address = target
-      ? `${target.element.kind}:${String(target.element.id)}`
+    const at = target
+      ? { address: `${target.kind}:${String(target.id)}` }
       : undefined;
-    if (note.missing !== undefined) {
-      out.push({
+    const link = target ? coarse.get(String(target.id)) : undefined;
+    if (note.missing !== undefined)
+      missing.push({
         kind: "missingAsset",
         severity: "error",
         message: tr(ISSUES.missingAsset, { binding, reason: note.missing }),
         binding,
-        ...(address ? { address } : {}),
+        ...at,
       });
-    } else if (note.pixels && target)
-      coarse.push({ binding, ...target, pixels: note.pixels });
-    else if (note.linked && target && pixelsOf) {
-      let pixels: [number, number] | null = null;
-      try {
-        pixels = await pixelsOf(target.element);
-      } catch {
-        pixels = null;
-      }
-      if (pixels) coarse.push({ binding, ...target, pixels });
-    }
+    else if (link)
+      tooCoarse.push({
+        kind: "lowResolution",
+        severity: "warning",
+        message: tr(ISSUES.lowResolution, {
+          binding,
+          ppi: Math.round(link.effectivePpi ?? 0),
+          min: link.belowPpi!,
+        }),
+        binding,
+        ...at,
+      });
   }
-  if (coarse.length === 0) return out;
-  let sizes: Map<string, [number, number]>;
-  try {
-    sizes = await sizeOf(coarse.map((c) => c.element));
-  } catch {
-    return out;
-  }
-  for (const c of coarse) {
-    const size = sizes.get(String(c.element.id));
-    const ppi = size ? effectivePpi(c.pixels, size, c.fit) : null;
-    if (ppi === null || ppi >= LOW_RESOLUTION_PPI) continue;
-    out.push({
-      kind: "lowResolution",
-      severity: "warning",
-      message: tr(ISSUES.lowResolution, {
-        binding: c.binding,
-        ppi: Math.round(ppi),
-        min: LOW_RESOLUTION_PPI,
-      }),
-      binding: c.binding,
-      address: `${c.element.kind}:${String(c.element.id)}`,
-    });
-  }
-  return out;
+  return [...missing, ...tooCoarse];
 }
 
 /** The issues as the Problems panel lists them: the page item they are in

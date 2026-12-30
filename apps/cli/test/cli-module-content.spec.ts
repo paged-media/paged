@@ -36,7 +36,14 @@ import {
   withModuleContentDrawn,
 } from "../src/module-content";
 import { openSession } from "../src/session";
-import { cli, engineOptions, REPO_ROOT, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  REPO_ROOT,
+  silent,
+  tempDir,
+} from "./helpers";
 
 const WEB = join(REPO_ROOT, "modules/web/packages/web-bundle/src/index.ts");
 // The bake renders with paged.web's engine wasm; without it the web cases
@@ -98,14 +105,18 @@ describe.skipIf(!BUILT)(
       }
     }, 60_000);
 
-    it("export -o x.pdf says what it baked", async () => {
-      const out = join(tmp.dir, "web.pdf");
-      const r = await cli(["export", docPath, "-o", out, `--plugins=${WEB}`]);
-      expect(r.code, r.out + r.err).toBe(0);
-      expect(JSON.stringify(r.json)).toContain(
-        "baked 1 web frame(s) to native items for the PDF",
-      );
-    }, 60_000);
+    itNative(
+      "export -o x.pdf says what it baked",
+      async () => {
+        const out = join(tmp.dir, "web.pdf");
+        const r = await cli(["export", docPath, "-o", out, `--plugins=${WEB}`]);
+        expect(r.code, r.out + r.err).toBe(0);
+        expect(r.err).toContain(
+          "paged-node: baked 1 web frame(s) to native items for the PDF",
+        );
+      },
+      60_000,
+    );
   },
 );
 

@@ -155,6 +155,9 @@ impl DocumentHost for Console {
     fn now_ms(&self) -> f64 {
         self.app.now_ms()
     }
+    fn unix_ms(&self) -> f64 {
+        self.app.unix_ms()
+    }
     fn render(
         &mut self,
         doc: DocHandle,
@@ -679,7 +682,8 @@ fn over_paged_serve(dir: &Path) -> (Value, Vec<u8>) {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    for _ in 0..200 {
+    // A minute: a busy machine is slow to start a new program.
+    for _ in 0..1200 {
         if TcpStream::connect(("127.0.0.1", port)).is_ok() {
             break;
         }

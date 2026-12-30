@@ -202,6 +202,18 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "SetGuideLocked" => "Lock guide",
         "MoveFrameToPage" => "Move to page",
         "ApplyFieldRemedy" => "Make the field fit",
+        "TransformItems" => "Transform",
+        "ResizeItems" => "Resize",
+        "ArrangeItems" => "Arrange",
+        "DeleteItems" => "Delete",
+        "CreateCellStyleFrom" => "Create cell style",
+        "MoveSwatchesToGroup" => "Move swatches",
+        "ClearOverrides" => "Clear overrides",
+        "EditAnchors" => "Edit path",
+        "SetTemplateField" => "Change template field",
+        "CutPathAt" => "Cut path",
+        "CreateParagraphStyleFrom" => "Create paragraph style",
+        "FormatText" => "Format text",
         _ => return None,
     })
 }
@@ -273,6 +285,15 @@ pub fn for_mutation(m: &Mutation) -> UndoLabel {
             format!("clear:{path}"),
         ),
         Mutation::SetElementProperty { path, .. } => property_label(path.label()),
+        // Moving items up to a line, or apart.
+        Mutation::AlignItems(a) => {
+            let kind = format!("{:?}", a.align);
+            if kind.starts_with("Distribute") || kind.starts_with("Space") {
+                UndoLabel::derived("Distribute", format!("{}:distribute", m.wire_tag()))
+            } else {
+                UndoLabel::derived("Align", m.wire_tag())
+            }
+        }
         Mutation::Batch { ops, label } => label
             .as_deref()
             .and_then(UndoLabel::explicit)
@@ -566,9 +587,6 @@ pub fn for_logged(entry: &LoggedMutation) -> UndoLabel {
         LoggedMutation::Text { op, .. } => for_text_op(op),
         LoggedMutation::Frame(applied) => for_operation(&applied.op),
         LoggedMutation::Composite(children) => common(children.iter().map(for_logged)),
-        LoggedMutation::Defaults { .. } => {
-            UndoLabel::derived("Change document defaults", "setDocumentDefaults")
-        }
         LoggedMutation::AppState { next, .. } => for_mutation(next),
         LoggedMutation::Reverted(_) => for_restore(),
     }

@@ -64,11 +64,11 @@ The clap attributes name the host's constants (`DEFAULT_PDF_STANDARD`, `DEFAULT_
 `DEFAULT_PAGE`), so the defaults exist once and `cli.json` does not move. The clap structs stay,
 mapped field for field rather than generated from the host's: their doc comments are the help
 text `cli.json` and the golden transcripts record, word for word. The checks keep the
-command line's words (`--pages wants FROM-TO`, `--cmyk-profile … is neither a file nor an
+command line's words (`--bleed wants four lengths in points`, `--cmyk-profile … is neither a file nor an
 installed profile`), the flags being the options' documented spelling. `PdfExportOptions` also
 carries the bleed, the downsampling resolution and the colour policy, which no flag sets yet.
 
-The NDJSON session's `export` keeps taking `ExportPdfWireOptions`: that is its protocol.
+The NDJSON session's `export` took `ExportPdfWireOptions` until ADR 1536; it takes the options above.
 
 ### 3. One error type
 

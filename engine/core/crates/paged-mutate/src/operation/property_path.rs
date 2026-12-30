@@ -1394,6 +1394,10 @@ pub enum PropertyPath {
     /// all six page-item kinds. `Value::Text`; `""` removes the name. The
     /// stable handle a stored selector (`frame[name="price"]`) points at.
     ItemName,
+    /// Engine ADR 1532 — what a page item shows, in words
+    /// (`Spread::alt_texts`), on all six kinds. `Value::Text`; `""` removes
+    /// it. A tagged PDF's `/Alt`.
+    ItemAltText,
 
     // ---- R-10 — per-target transparency --------------------------
     // A page item's fill, stroke and content each composite with their

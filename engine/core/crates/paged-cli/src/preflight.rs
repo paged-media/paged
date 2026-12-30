@@ -57,18 +57,20 @@ pub fn run(doc: &Path, assets: &DocumentOptions, ask: &Ask) -> Result<()> {
     {
         return finished_pdf(doc, ask);
     }
-    let print = match &ask.spec {
-        Some(file) => {
-            let text = std::fs::read_to_string(file)
-                .with_context(|| format!("read {}", file.display()))?;
-            Some(serde_json::from_str(&text).with_context(|| format!("{}", file.display()))?)
-        }
-        None => None,
-    };
-    let options = PreflightOptions {
+    let mut options = PreflightOptions {
         profile: ask.profile.clone(),
-        print,
+        ..PreflightOptions::default()
     };
+    if let Some(file) = &ask.spec {
+        let named = || file.display().to_string();
+        let text = std::fs::read_to_string(file).with_context(|| format!("read {}", named()))?;
+        // The printer's, unless the design profile is asked for.
+        if ask.profile.as_deref() == Some("design") {
+            options.design = Some(serde_json::from_str(&text).with_context(named)?);
+        } else {
+            options.print = Some(serde_json::from_str(&text).with_context(named)?);
+        }
+    }
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
     let reports = reports(&session)?;

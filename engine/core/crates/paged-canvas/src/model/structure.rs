@@ -602,9 +602,6 @@ impl CanvasModel {
         })
     }
 
-    /// `ConvertNoteToText` (ADR 172): the note's place becomes a space and
-    /// its text, its paragraphs the story's, as InDesign 20.0.1 converts
-    /// one (`notes-probe`). One `ReplaceStoryParagraphs`: one undo.
     /// Engine ADR 1021 — the hits of `spec` in the document as it stands.
     pub fn find_text(
         &self,
@@ -612,6 +609,36 @@ impl CanvasModel {
     ) -> Result<Vec<paged_wire::FindHit>, String> {
         let mut hits = crate::find::find(&self.scene, spec)?;
         self.place_find_hits(&mut hits);
+        if let Some(replace) = &spec.replace {
+            for hit in &mut hits {
+                hit.replacement = crate::find::replacement_text(replace, spec.mode, hit).ok();
+            }
+        }
+        Ok(hits)
+    }
+
+    /// The hits `f` replaces, in story order, each with its `replacement`;
+    /// none when nothing matches. An error is a pattern or a replacement
+    /// that cannot be used.
+    pub fn hits_to_replace(
+        &self,
+        f: &paged_wire::FindReplace,
+    ) -> Result<Vec<paged_wire::FindHit>, String> {
+        let mut hits = crate::find::find(&self.scene, &f.spec)?;
+        if let Some(at) = &f.at {
+            hits.retain(|h| h.story_id == at.story_id && h.start == at.start);
+        }
+        if f.eligible_only {
+            self.place_find_hits(&mut hits);
+            hits.retain(|h| h.skip.is_none());
+        }
+        if !f.replace_all {
+            hits.truncate(1);
+        }
+        for hit in &mut hits {
+            let text = crate::find::replacement_text(&f.replace, f.spec.mode, hit)?;
+            hit.replacement = Some(text);
+        }
         Ok(hits)
     }
 
@@ -622,23 +649,17 @@ impl CanvasModel {
     /// be written.
     pub(super) fn lower_find_replace(
         &self,
-        spec: &paged_wire::FindSpec,
-        replace: &str,
-        replace_all: bool,
-        paragraph_style: Option<&str>,
-        character_style: Option<&str>,
+        f: &paged_wire::FindReplace,
     ) -> Result<Mutation, String> {
-        let mut hits = crate::find::find(&self.scene, spec)?;
+        let hits = self
+            .hits_to_replace(f)
+            .map_err(|e| format!("findReplace: {e}"))?;
         if hits.is_empty() {
-            return Err(format!("findReplace: nothing matches {:?}", spec.find));
-        }
-        if !replace_all {
-            hits.truncate(1);
+            return Err(format!("findReplace: nothing matches {:?}", f.spec.find));
         }
         let mut ops = Vec::with_capacity(hits.len() * 3);
-        for hit in hits.iter().rev() {
-            let text = crate::find::replacement_text(replace, spec.mode, hit)
-                .map_err(|e| format!("findReplace: {e}"))?;
+        for hit in hits.into_iter().rev() {
+            let text = hit.replacement.unwrap_or_default();
             ops.push(Mutation::DeleteRange {
                 story_id: hit.story_id.clone(),
                 start: hit.start,
@@ -656,11 +677,11 @@ impl CanvasModel {
             let chars = text.chars().filter(|c| *c != '\n').count() as u32;
             for (style, scope) in [
                 (
-                    paragraph_style,
+                    &f.paragraph_style,
                     paged_mutate::operation::StyleScope::Paragraph,
                 ),
                 (
-                    character_style,
+                    &f.character_style,
                     paged_mutate::operation::StyleScope::Character,
                 ),
             ] {
@@ -680,6 +701,9 @@ impl CanvasModel {
         Ok(Mutation::Batch { ops, label: None })
     }
 
+    /// `ConvertNoteToText` (ADR 172): the note's place becomes a space and
+    /// its text, its paragraphs the story's, as InDesign 20.0.1 converts
+    /// one (`notes-probe`). One `ReplaceStoryParagraphs`: one undo.
     pub(super) fn lower_convert_note_to_text(
         &self,
         note_id: &str,

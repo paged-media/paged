@@ -512,7 +512,7 @@ impl CanvasModel {
     }
 
     /// The story holding table `table_id`, and the table.
-    fn table_and_story(&self, table_id: &str) -> Option<(String, &paged_model::Table)> {
+    pub(super) fn table_and_story(&self, table_id: &str) -> Option<(String, &paged_model::Table)> {
         self.scene.stories.iter().find_map(|s| {
             s.story.paragraphs.iter().find_map(|p| {
                 p.table

@@ -35,12 +35,11 @@ import {
   cli,
   engineOptions,
   laneProtocol,
+  NOTES,
   silent,
   tempDir,
   writeFixture,
 } from "./helpers";
-
-const NP = "--no-plugins";
 
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
@@ -204,17 +203,18 @@ describe("paged create / delete — core objects", () => {
       '{"name":"Brand","space":"CMYK","value":[100,0,0,0]}',
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(made.code).toBe(0);
     expect(made.json.created).toEqual(["swatch:Color/Brand"]);
     expect(made.json.result).toMatchObject({ applied: true, undoSteps: 1 });
     // the created address is not %-escaped (core's protocol-71 grammar)
     expect(
-      (await cli(["get", out, "swatch:Color/Brand", "value", NP])).json.value,
+      (await cli(["get", out, "swatch:Color/Brand", "value", NOTES])).json
+        .value,
     ).toEqual([100, 0, 0, 0]);
     expect(
-      (await cli(["query", out, "swatch[name=Brand]", NP])).json.addresses,
+      (await cli(["query", out, "swatch[name=Brand]", NOTES])).json.addresses,
     ).toEqual(["swatch:Color/Brand"]);
 
     const gone = join(tmp.dir, "swatch-gone.paged");
@@ -224,12 +224,12 @@ describe("paged create / delete — core objects", () => {
       "swatch:Color/Brand",
       "-o",
       gone,
-      NP,
+      NOTES,
     ]);
     expect(del.code).toBe(0);
     expect(del.json.result).toMatchObject({ applied: true, undoSteps: 1 });
     expect(
-      (await cli(["query", gone, "swatch[name=Brand]", NP])).json.addresses,
+      (await cli(["query", gone, "swatch[name=Brand]", NOTES])).json.addresses,
     ).toEqual([]);
   });
 
@@ -249,13 +249,14 @@ describe("paged create / delete — core objects", () => {
       "page:#1",
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(made.code).toBe(0);
     expect(made.json.created).toHaveLength(1);
     expect(made.json.created[0]).toMatch(/^textFrame:/);
     expect(
-      (await cli(["query", out, 'frame[name="caption"]', NP])).json.addresses,
+      (await cli(["query", out, 'frame[name="caption"]', NOTES])).json
+        .addresses,
     ).toEqual(made.json.created);
 
     const gone = join(tmp.dir, "frame-gone.paged");
@@ -265,12 +266,13 @@ describe("paged create / delete — core objects", () => {
       'frame[name="caption"]',
       "-o",
       gone,
-      NP,
+      NOTES,
     ]);
     expect(del.code).toBe(0);
     expect(del.json.targets).toEqual(made.json.created);
     expect(
-      (await cli(["query", gone, 'frame[name="caption"]', NP])).json.addresses,
+      (await cli(["query", gone, 'frame[name="caption"]', NOTES])).json
+        .addresses,
     ).toEqual([]);
   });
 
@@ -280,15 +282,13 @@ describe("paged create / delete — core objects", () => {
       fx.paged,
       "swatch",
       '{"name":"X","space":"Pantone"}',
-      "--no-save",
-      NP,
+      NOTES,
     ]);
     expect(bad.code).toBe(1);
     expect(bad.json.result).toMatchObject({ applied: false });
     expect(bad.json.result.code).toBe("invalidValue");
     expect(
-      (await cli(["create", fx.paged, "swatch", "{not json", "--no-save", NP]))
-        .code,
+      (await cli(["create", fx.paged, "swatch", "{not json", NOTES])).code,
     ).toBe(2);
     expect(
       (
@@ -299,14 +299,12 @@ describe("paged create / delete — core objects", () => {
           "{}",
           "--within",
           "nowhere",
-          "--no-save",
-          NP,
+          NOTES,
         ])
       ).code,
     ).toBe(2);
     expect(
-      (await cli(["delete", fx.paged, "swatch[name=Nope]", "--no-save", NP]))
-        .code,
+      (await cli(["delete", fx.paged, "swatch[name=Nope]", NOTES])).code,
     ).toBe(1);
   });
 });
@@ -355,7 +353,16 @@ describe("paged get / set — every core address kind on the protocol-71 seam", 
     const failures: string[] = [];
     for (const [address, path, v] of cases) {
       const text = typeof v === "string" ? v : JSON.stringify(v);
-      const set = await cli(["set", o.file, address, path, text, NP]);
+      const set = await cli([
+        "set",
+        o.file,
+        address,
+        path,
+        text,
+        "-o",
+        o.file,
+        NOTES,
+      ]);
       if (set.code !== 0) {
         failures.push(
           `set ${address} ${path}: ${JSON.stringify(set.json?.result ?? set.json?.error ?? set.err)}`,
@@ -366,7 +373,7 @@ describe("paged get / set — every core address kind on the protocol-71 seam", 
         failures.push(
           `set ${address} ${path}: ${set.json.result.undoSteps} undo steps`,
         );
-      const got = await cli(["get", o.file, address, path, NP]);
+      const got = await cli(["get", o.file, address, path, NOTES]);
       const r = got.json?.value;
       if (got.code !== 0)
         failures.push(
@@ -401,14 +408,23 @@ describe("paged get / set — the closure rows (core 15f51e3)", () => {
     ];
     const failures: string[] = [];
     for (const [address, path, text, want] of cases) {
-      const set = await cli(["set", o.file, address, path, text, NP]);
+      const set = await cli([
+        "set",
+        o.file,
+        address,
+        path,
+        text,
+        "-o",
+        o.file,
+        NOTES,
+      ]);
       if (set.code !== 0 || set.json.result.undoSteps !== 1) {
         failures.push(
           `set ${address} ${path}: ${JSON.stringify(set.json?.result ?? set.json?.error ?? set.err)}`,
         );
         continue;
       }
-      const got = await cli(["get", o.file, address, path, NP]);
+      const got = await cli(["get", o.file, address, path, NOTES]);
       if (JSON.stringify(got.json?.value) !== JSON.stringify(want))
         failures.push(
           `get ${address} ${path}: read ${JSON.stringify(got.json?.value ?? got.json)}`,
@@ -417,11 +433,21 @@ describe("paged get / set — the closure rows (core 15f51e3)", () => {
     expect(failures).toEqual([]);
     // null clears through the row's clearOp; a bad asset is refused before the engine (exit 1)
     expect(
-      (await cli(["set", o.file, "rectangle:urect", "opacityMask", "null", NP]))
-        .code,
+      (
+        await cli([
+          "set",
+          o.file,
+          "rectangle:urect",
+          "opacityMask",
+          "null",
+          "-o",
+          o.file,
+          NOTES,
+        ])
+      ).code,
     ).toBe(0);
     expect(
-      (await cli(["get", o.file, "rectangle:urect", "opacityMask", NP])).json
+      (await cli(["get", o.file, "rectangle:urect", "opacityMask", NOTES])).json
         .value,
     ).toBeNull();
     const bad = await cli([
@@ -430,7 +456,7 @@ describe("paged get / set — the closure rows (core 15f51e3)", () => {
       "rectangle:urect",
       "imageBytes",
       "data:image/png;base64,***",
-      NP,
+      NOTES,
     ]);
     expect(bad.code).not.toBe(0);
   });
@@ -441,7 +467,7 @@ describe("the engine lane", () => {
   // which every engine this repository builds has. One clear failure here,
   // not a page of confusing ones, if an older engine is installed.
   it("the session boots the INSTALLED engine (protocol 71 or later) and reports its protocol", async () => {
-    const r = await cli(["plugins", NP]);
+    const r = await cli(["plugins", NOTES]);
     expect(r.code).toBe(0);
     expect(r.json.protocol).toBe(lane);
     expect(lane).toBeGreaterThanOrEqual(71);

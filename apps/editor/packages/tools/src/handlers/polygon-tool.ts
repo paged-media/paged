@@ -20,14 +20,12 @@
 // Editor-ops — the Polygon tool's gesture handler (W2.6).
 //
 // Drag → a live N-gon (or star, when star inset > 0) inscribed in the
-// drag bounds, previewed as a closed polyline → ONE batch on pointer-up:
-// `insertPath { pageId, anchors, open: false, smooth: false }` of the
-// plain N-gon, then its `frameShapeSides` and `frameShapeStarInset`
-// (engine ADR 1047, editor ADR 310), so the polygon stays a LIVE shape —
-// the Transform panel's Shape section and the on-canvas widgets change
-// its sides and inset later — and the engine draws the star itself, its
-// outer points where the preview put them. The corner vertices are
-// PathAnchorSpec with collapsed handles (left = right = anchor).
+// drag bounds, previewed as a closed polyline → one `insertPolygon` on
+// pointer-up (engine ADR 1529) with the sides and the star inset (engine
+// ADR 1047, editor ADR 310), so the polygon stays a LIVE shape — the
+// Transform panel's Shape section and the on-canvas widgets change its
+// sides and inset later — and the engine draws the star itself, its outer
+// points where the preview put them.
 // The press is every drawing tool's (`./draw-press`): a page-anchored,
 // snapped drag, a single mutation on release, mutateAndSelect, Escape
 // cancels, a spring-load suspend keeps the gesture.
@@ -55,7 +53,7 @@ import type {
   PagedEditor,
 } from "@paged-media/shell";
 
-import type { Mutation, PathAnchorSpec } from "@paged-media/client";
+import type { Mutation } from "@paged-media/client";
 
 import { clampShape, polygonInCircle } from "../live-shapes/geometry";
 
@@ -102,18 +100,11 @@ function polygonVertices(
   ]);
 }
 
-/** Corner anchor — handles collapsed onto the point, so the engine
- *  stores straight segments between vertices. */
-function cornerAnchor([x, y]: [number, number]): PathAnchorSpec {
-  return { anchor: [x, y], left: [x, y], right: [x, y] };
-}
-
 /**
- * Engine ADR 1047 — the polygon a drag makes, LIVE: the plain polygon
- * inscribed in the drag box, then its side count and star inset written
- * to it (`$created`), so the engine keeps the parameters and draws the
- * star itself, its outer points where the preview put them. One batch,
- * one undo step.
+ * Engine ADR 1047 — the polygon a drag makes, LIVE: the engine inscribes
+ * it in the drag box and keeps its side count and star inset, so it draws
+ * the star itself, its outer points where the preview put them
+ * (`insertPolygon`, engine ADR 1529). One undo step.
  */
 export function livePolygonInsert(
   pageId: string,
@@ -121,34 +112,10 @@ export function livePolygonInsert(
   sides: number,
   starInset: number,
 ): Mutation {
-  const shape = clampShape(sides, starInset);
-  const anchors = polygonVertices(bounds, shape.sides, 0).map(cornerAnchor);
-  const elementId = { kind: "polygon", id: "$created" } as const;
-  const ops: Mutation[] = [
-    {
-      op: "insertPath",
-      args: { pageId, anchors, open: false, smooth: false },
-    },
-    {
-      op: "setElementProperty",
-      args: {
-        elementId,
-        path: "frameShapeSides",
-        value: { type: "length", value: shape.sides },
-      },
-    },
-  ];
-  if (shape.starInset > 0) {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId,
-        path: "frameShapeStarInset",
-        value: { type: "length", value: shape.starInset },
-      },
-    });
-  }
-  return { op: "batch", args: { ops } } as Mutation;
+  return {
+    op: "insertPolygon",
+    args: { pageId, bounds, ...clampShape(sides, starInset) },
+  };
 }
 
 export function createPolygonHandler(
@@ -202,7 +169,7 @@ export function createPolygonHandler(
           fitting,
           "polygon",
         ),
-        "insertPath",
+        "insertPolygon",
       );
     },
     onKey(e: KeyboardEvent) {

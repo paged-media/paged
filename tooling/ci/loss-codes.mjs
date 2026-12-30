@@ -72,10 +72,11 @@ const SEVERITIES = ["info", "approximated", "dropped"];
  *  (`codes`; a `<name>` part is a family). Keyed `<file>#<the call's text
  *  up to the end of its code argument>`. */
 export const DYNAMIC_SITES = {
-  "engine/core/crates/paged-canvas/src/import_losses.rs#LossEntry::new(code": {
-    reason:
-      "the code is a row of the DiagnosticCode match above it, read by the table-row rule",
-  },
+  "engine/core/crates/paged-renderer/src/import_losses.rs#LossEntry::new(code":
+    {
+      reason:
+        "the code is a row of the DiagnosticCode match above it, read by the table-row rule",
+    },
   "engine/core/crates/paged-export-pdf/src/lib.rs#LossEntry::new(self.code()": {
     reason: "ExportDiagnostic::code, read by the `fn code` rule",
   },

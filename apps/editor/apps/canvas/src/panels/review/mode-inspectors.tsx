@@ -27,11 +27,13 @@ import { Tab, TabList } from "@paged-media/panel-kit";
 import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
-  LOW_RES_PPI,
+  outputProblems,
   chooseOutputJob,
+  isPdfX,
+  useOutputColour,
   CockpitPanelHeader,
   CockpitSection,
-  formatWords,
+  formStandardLabel,
   Icon,
   lazyPart,
   outputJobChoices,
@@ -48,6 +50,7 @@ import {
   useScreenMode,
   outputIntentLabel,
 } from "@paged-media/shell";
+import { LOW_PPI } from "@paged-media/helpers";
 import type { ElementId, FontSummary, LinkSummary } from "@paged-media/client";
 import { KitSelect, formatLength, useDocumentUnit } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -182,6 +185,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
   const chosen = useOutputJob();
+  const colour = useOutputColour();
   const { job, facts, blockers } = useJobFacts();
   const screenMode = useScreenMode();
   // The engine's print check (ADR 1258), when it ran on this document.
@@ -197,18 +201,13 @@ export function OutputReadinessPanel(_props: PanelProps) {
   // The print-output facts (ADR 266): the Prepress bar's chip reads the
   // same derivation, so the row and the chip cannot disagree.
   const print = facts.print;
-  const standard = formatWords(job.form.standard);
-  const x4 = job.form.standard === "pdfx4";
+  const standard = formStandardLabel(job.form);
+  const pdfx = isPdfX(job.form.standard);
 
-  const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
-  const missingLinks = links
-    ? links.filter((l) => l.status === "missing").length
-    : null;
-  const lowRes = links
-    ? links.filter(
-        (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
-      ).length
-    : null;
+  const { missingFonts, missingLinks, lowRes } = outputProblems({
+    fonts,
+    links,
+  });
   // A picture whose pixels the engine does not know (a file only the host
   // resolves; the rest it measures, engine ADR 1397) has an UNKNOWN
   // resolution. Counting only the known-low ones read "ok" for a document
@@ -243,15 +242,15 @@ export function OutputReadinessPanel(_props: PanelProps) {
       key: "cmyk",
       label: strings.t(M.cmyk),
       pass: loaded ? print.intentActive : null,
-      required: x4,
+      required: pdfx,
       detail: !loaded
         ? undefined
-        : x4 || print.intentActive
+        : pdfx || print.intentActive
           ? cmykDetail
           : strings.t(M.notRequired, { detail: cmykDetail, standard }),
       action:
         loaded &&
-        x4 &&
+        pdfx &&
         !print.intentActive &&
         job.form.outputIntentProfile === ""
           ? {
@@ -291,7 +290,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
     },
     {
       key: "ppi",
-      label: strings.t(M.ppi, { ppi: LOW_RES_PPI }),
+      label: strings.t(M.ppi, { ppi: LOW_PPI }),
       pass:
         lowRes == null || ppiUnknown == null
           ? null
@@ -412,7 +411,9 @@ export function OutputReadinessPanel(_props: PanelProps) {
           id="output-readiness-job"
           data-output-job-select=""
           value={chosen.preset}
-          onChange={(e) => chooseOutputJob(scope, e.target.value, strings.t)}
+          onChange={(e) =>
+            chooseOutputJob(scope, e.target.value, strings.t, colour)
+          }
         >
           <option value="custom">{strings.t(M.lastUsed)}</option>
           {choices.map((p) => (

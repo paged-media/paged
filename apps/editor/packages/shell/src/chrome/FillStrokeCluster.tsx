@@ -76,7 +76,7 @@ import {
 // are live:
 //   - with NOTHING selected the wells show what the next drawn shape
 //     wears (`color/new-object-paint.ts`): the DOCUMENT defaults
-//     (`setDocumentDefaults`, whole-triple, not undoable; new shapes
+//     (`setDocumentDefaults`, whole-triple, one undo step; new shapes
 //     pick them up engine-side), and for one the document does not name,
 //     the drawing tools' paint. They are written only once New object
 //     default is chosen (Direct Layout ch32 "No target": creating

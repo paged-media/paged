@@ -22,7 +22,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 
-import type { PageSummary } from "@paged-media/client";
+import type { PageSummary, PlannedGuide } from "@paged-media/client";
 import {
   ModalDialog,
   ModalDialogTitle,
@@ -37,6 +37,7 @@ import { LengthInput, NumberInput } from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
+import { useLookup } from "../../document/use-engine-read";
 import { M } from "./create-guides-dialog";
 
 /** What the dialog asks for. */
@@ -56,72 +57,6 @@ export const GUIDE_GRID_DEFAULTS: GuideGrid = {
   fit: "margins",
 };
 
-/** One guide to make: page-local, on the axis across its orientation. */
-export interface PlannedGuide {
-  orientation: "horizontal" | "vertical";
-  position: number;
-}
-
-/** The page's area the grid divides. */
-function areaOf(page: PageSummary, fit: GuideGrid["fit"]) {
-  const [w, h] = page.sizePt;
-  if (fit === "page") return { x0: 0, x1: w, y0: 0, y1: h };
-  return {
-    x0: page.marginLeftPt ?? 0,
-    x1: w - (page.marginRightPt ?? 0),
-    y0: page.marginTopPt ?? 0,
-    y1: h - (page.marginBottomPt ?? 0),
-  };
-}
-
-/** The edges between `count` cells of [start, end] split by `gutter`:
- *  both edges of every gutter (one, where the gutter is zero). Null when
- *  the gutters leave the cells no room. */
-function edges(
-  start: number,
-  end: number,
-  count: number,
-  gutter: number,
-): number[] | null {
-  const n = Math.max(1, Math.floor(count));
-  const g = Math.max(0, gutter);
-  const cell = (end - start - (n - 1) * g) / n;
-  if (!(cell > 0)) return null;
-  const out: number[] = [];
-  for (let i = 1; i < n; i++) {
-    const before = start + i * cell + (i - 1) * g;
-    out.push(before);
-    if (g > 0) out.push(before + g);
-  }
-  return out;
-}
-
-/**
- * The guides a grid makes on `page`: the edges between its rows
- * (horizontal guides) and its columns (vertical guides), page-local and
- * rounded to a hundredth of a point. Null when the gutters leave no room.
- */
-export function planGuides(
-  page: PageSummary,
-  grid: GuideGrid,
-): PlannedGuide[] | null {
-  const a = areaOf(page, grid.fit);
-  const ys = edges(a.y0, a.y1, grid.rows, grid.rowGutter);
-  const xs = edges(a.x0, a.x1, grid.columns, grid.columnGutter);
-  if (!ys || !xs) return null;
-  const round = (v: number) => Math.round(v * 100) / 100;
-  return [
-    ...ys.map((y) => ({
-      orientation: "horizontal" as const,
-      position: round(y),
-    })),
-    ...xs.map((x) => ({
-      orientation: "vertical" as const,
-      position: round(x),
-    })),
-  ];
-}
-
 export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
   const strings = useStrings();
   const scope = useEditorScope();
@@ -133,7 +68,10 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
   const [grid, setGrid] = useState<GuideGrid>(GUIDE_GRID_DEFAULTS);
   const [busy, setBusy] = useState(false);
   const page = pages?.find((p) => p.selfId === pageId) ?? pages?.[0] ?? null;
-  const plan = page ? planGuides(page, grid) : null;
+  // The guides the engine would make: the same answer `createGuides` writes.
+  const args = { page: page?.selfId ?? "", ...grid };
+  const preview = useLookup(page ? { kind: "guideGrid", grid: args } : null);
+  const plan = preview.value ?? null;
   const set = <K extends keyof GuideGrid>(key: K, value: GuideGrid[K]) =>
     setGrid((g) => ({ ...g, [key]: value }));
 
@@ -147,17 +85,8 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
   const create = async () => {
     if (!page || !plan || plan.length === 0 || busy) return;
     setBusy(true);
-    const ops = plan.map((g) => ({
-      op: "insertGuide",
-      args: {
-        spreadId: page.spreadId,
-        pageIndex: page.indexInSpread ?? 0,
-        orientation: g.orientation,
-        position: g.position,
-      },
-    }));
     const reply = await client
-      .mutate({ op: "batch", args: { ops } } as never)
+      .mutate({ op: "createGuides", args })
       .catch(() => null);
     setBusy(false);
     const ok = reply?.kind === "mutationApplied";
@@ -292,9 +221,20 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
 }
 
 /** The page, its margins and the planned guides, drawn small. */
-function Preview({ page, plan }: { page: PageSummary; plan: PlannedGuide[] }) {
+function Preview({
+  page,
+  plan,
+}: {
+  page: PageSummary;
+  plan: readonly PlannedGuide[];
+}) {
   const [w, h] = page.sizePt;
-  const m = areaOf(page, "margins");
+  const m = {
+    x0: page.marginLeftPt ?? 0,
+    x1: w - (page.marginRightPt ?? 0),
+    y0: page.marginTopPt ?? 0,
+    y1: h - (page.marginBottomPt ?? 0),
+  };
   return (
     <svg
       data-create-guides-preview={plan.length}

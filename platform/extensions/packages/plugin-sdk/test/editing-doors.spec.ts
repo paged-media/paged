@@ -36,11 +36,7 @@ import {
   PluginCapabilityError,
 } from "../src/host-impl";
 import { contributeEditContext } from "../src/edit-context";
-import {
-  caretReadRange,
-  contentToChar,
-  wordAroundCaret,
-} from "../src/text-selection";
+import { contentToChar, wordAroundCaret } from "../src/text-selection";
 import { makeFakeEditor } from "./fake-editor";
 import { silentConsole as silent } from "../src/testing";
 
@@ -277,11 +273,6 @@ describe("offsets: content → character (C4)", () => {
     expect(wordAroundCaret(paras, 16)).toEqual([11, 17]); // se|cond
     expect(wordAroundCaret(["a  b"], 2)).toBeNull();
   });
-  it("reads the character before a caret, after it at a paragraph start", () => {
-    expect(caretReadRange(paras, 3)).toEqual([2, 3]);
-    expect(caretReadRange(paras, 14)).toEqual([11, 12]);
-    expect(caretReadRange(paras, 13)).toEqual([11, 11]);
-  });
 });
 
 describe("host.text selection doors (C4)", () => {
@@ -347,66 +338,54 @@ describe("host.text selection doors (C4)", () => {
     expect(gets[0]!.address).toBe("storyRange:u1@7..12");
   });
 
-  it("formats in one batch: characters on the range, paragraphs on the paragraphs", async () => {
+  it("a caret's read names its paragraph", async () => {
+    // Content 8 is the start of "three", the end of "One two" one character
+    // offset with it.
+    const { host, gets, move } = textHost({ storyId: "u1", start: 8, end: 8 });
+    await host.text.properties(["characterFontStyle"]);
+    move({ storyId: "u1", start: 7, end: 7 });
+    await host.text.properties(["characterFontStyle"]);
+    expect(gets.map((g) => g.address)).toEqual([
+      "storyRange:u1@7..7#1",
+      "storyRange:u1@7..7#0",
+    ]);
+  });
+
+  it("formats the selection in one operation, in its own offsets", async () => {
     const { fake, host } = textHost({ storyId: "u1", start: 8, end: 13 });
-    const r = await host.text.format([
+    const writes: Parameters<typeof host.text.format>[0] = [
       { path: "characterFontStyle", value: { type: "text", value: "Bold" } },
       {
-        path: "paragraphJustification",
-        value: { type: "enum", value: "CenterAlign" },
+        path: "characterLeading",
+        value: { type: "length", value: 18 },
+        extent: "paragraphs",
       },
-    ]);
-    expect(r.applied).toBe(true);
-    const m = fake.mutations.at(-1) as {
-      op: string;
-      args: { ops: Array<{ args: { elementId: { id: unknown } } }> };
-    };
-    expect(m.op).toBe("batch");
-    expect(m.args.ops.map((o) => o.args.elementId.id)).toEqual([
-      { story_id: "u1", start: 7, end: 12 },
-      { story_id: "u1", start: 7, end: 12 },
-    ]);
+    ];
+    expect((await host.text.format(writes)).applied).toBe(true);
+    expect(fake.mutations.at(-1)).toEqual({
+      op: "formatText",
+      args: { storyId: "u1", start: 8, end: 13, writes },
+    });
   });
 
-  it("formats the word around a collapsed caret, and refuses between words", async () => {
-    const { fake, host, move } = textHost({ storyId: "u1", start: 5, end: 5 });
-    expect(
-      (
-        await host.text.format([
-          { path: "characterUnderline", value: { type: "bool", value: true } },
-        ])
-      ).applied,
-    ).toBe(true);
-    expect(
-      (fake.mutations.at(-1) as { args: { elementId: { id: unknown } } }).args
-        .elementId.id,
-    ).toEqual({ story_id: "u1", start: 4, end: 7 });
-    move({ storyId: "u1", start: 3, end: 3 });
-    // "One| two": the end of "One" is still a word's end.
-    expect(
-      (
-        await host.text.format([
-          { path: "characterUnderline", value: { type: "bool", value: true } },
-        ])
-      ).applied,
-    ).toBe(true);
-  });
-
-  it("applies a paragraph style to the caret's paragraph", async () => {
+  it("applies a style at the caret", async () => {
     const { fake, host } = textHost({ storyId: "u1", start: 10, end: 10 });
     expect(
       (await host.text.applyStyle("paragraph", "ParagraphStyle/Heading 1"))
         .applied,
     ).toBe(true);
     expect(fake.mutations.at(-1)).toEqual({
-      op: "setElementProperty",
+      op: "formatText",
       args: {
-        elementId: {
-          kind: "storyRange",
-          id: { story_id: "u1", start: 9, end: 9 },
-        },
-        path: "appliedParagraphStyle",
-        value: { type: "text", value: "ParagraphStyle/Heading 1" },
+        storyId: "u1",
+        start: 10,
+        end: 10,
+        writes: [
+          {
+            path: "appliedParagraphStyle",
+            value: { type: "text", value: "ParagraphStyle/Heading 1" },
+          },
+        ],
       },
     });
   });
@@ -477,42 +456,6 @@ describe("the headless harness fakes the editing doors", () => {
     } finally {
       live.dispose();
     }
-  });
-});
-
-describe("host.text format extent", () => {
-  it("a character path with extent paragraphs covers the touched paragraphs whole", async () => {
-    const fake = makeFakeEditor();
-    fake.onSend("requestStoryContent", () => ({
-      kind: "storyContentResult",
-      payload: {
-        content: {
-          selfId: "u1",
-          paragraphs: [
-            { runs: [{ text: "One two" }] },
-            { runs: [{ text: "three" }] },
-          ],
-        },
-      },
-    }));
-    const { host } = createBundleHost(() => fake.editor, MANIFEST, {
-      console: silent,
-      textSelection: {
-        read: () => ({ storyId: "u1", start: 2, end: 2 }),
-        subscribe: () => () => {},
-      },
-    });
-    await host.text.format([
-      {
-        path: "characterLeading",
-        value: { type: "length", value: 18 },
-        extent: "paragraphs",
-      },
-    ]);
-    expect(
-      (fake.mutations.at(-1) as { args: { elementId: { id: unknown } } }).args
-        .elementId.id,
-    ).toEqual({ story_id: "u1", start: 0, end: 7 });
   });
 });
 

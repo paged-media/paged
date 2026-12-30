@@ -34,7 +34,14 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
-import { cli, engineOptions, REPO_ROOT, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  REPO_ROOT,
+  silent,
+  tempDir,
+} from "./helpers";
 
 const SLIDE_BUNDLE = join(
   REPO_ROOT,
@@ -173,7 +180,7 @@ describe.skipIf(!hasWasm)(
       });
     });
 
-    it("fills them as a filler and writes the result", async () => {
+    itNative("fills them as a filler and writes the result", async () => {
       const out = join(tmp.dir, "filled.paged");
       const r = await cli([
         "template",
@@ -193,19 +200,22 @@ describe.skipIf(!hasWasm)(
       });
     });
 
-    it("refuses a value its module refuses, and writes nothing", async () => {
-      const r = await cli([
-        "template",
-        "fill",
-        templatePath,
-        "--values",
-        JSON.stringify({ headline: "Two\nlines" }),
-        "-o",
-        join(tmp.dir, "never.paged"),
-        PLUGINS,
-      ]);
-      expect(r.code).toBe(1);
-      expect(r.out + r.err).toContain("A title is one line");
-    });
+    itNative(
+      "refuses a value its module refuses, and writes nothing",
+      async () => {
+        const r = await cli([
+          "template",
+          "fill",
+          templatePath,
+          "--values",
+          JSON.stringify({ headline: "Two\nlines" }),
+          "-o",
+          join(tmp.dir, "never.paged"),
+          PLUGINS,
+        ]);
+        expect(r.code).toBe(1);
+        expect(r.out + r.err).toContain("A title is one line");
+      },
+    );
   },
 );

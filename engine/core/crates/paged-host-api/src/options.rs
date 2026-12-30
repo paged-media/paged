@@ -63,9 +63,9 @@ pub struct OpenOptions {
     /// not set, and the host says so.
     pub no_default_font: bool,
     /// A CMYK profile: a file path, or a name resolved against the
-    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the
-    /// document's own declared profile name, become the working space;
-    /// absent all three, colour is naive maths.
+    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the profile
+    /// the document was saved with, then the one it declares, become the
+    /// working space (engine ADR 1525); absent all, colour is naive maths.
     pub cmyk_profile: Option<String>,
     /// Folders of faces the host's font registry serves on demand (engine
     /// ADR 1331): a face is read when a document asks for its family, not
@@ -137,10 +137,11 @@ impl FontBinding {
 /// The PDF standard an export writes when none is named.
 pub const DEFAULT_PDF_STANDARD: &str = "pdf17";
 
-/// How a document exports to PDF: the command line's PDF flags fill it,
-/// and a script's option object deserialises into it. Everything else on
-/// `ExportPdfWireOptions` keeps its default, which is what the Export
-/// dialog sends when its own fields are untouched.
+/// How a document exports to PDF: the command line's PDF flags fill it, and
+/// a script's option object, a job's, an MCP tool's and a `paged serve`
+/// call's deserialise into it. An option it does not know is refused. The
+/// spellings `paged serve` and `paged session` took before (the engine
+/// message's) are read as aliases.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PdfExportOptions {
@@ -154,6 +155,7 @@ pub struct PdfExportOptions {
     pub standard: String,
     /// Output-intent profile NAME, resolved against the registered
     /// profiles. `None`: the document's, else the working space.
+    #[serde(alias = "outputIntentProfile", alias = "output_intent")]
     pub output_intent: Option<String>,
     /// Human-readable output condition for the OutputIntent dict.
     pub output_condition: Option<String>,
@@ -166,13 +168,20 @@ pub struct PdfExportOptions {
     pub color_bars: bool,
     pub page_info: bool,
     /// The marks' distance from the trim, in points; `None`: 6.
+    #[serde(alias = "marksOffsetPt")]
     pub marks_offset: Option<f32>,
     /// The first page to export, 0-based.
     pub page_from: Option<u32>,
     /// The last page to export, 0-based and inclusive.
     pub page_to: Option<u32>,
+    /// The document title written into the PDF; `None`: the document's.
+    pub title: Option<String>,
     /// The document's bookmarks as the PDF outline.
     pub bookmarks: bool,
+    /// Engine ADR 1054 — the PDF outline from the document's headings
+    /// (paragraphs whose style maps to `H1` to `H6`); wins over
+    /// `bookmarks`.
+    pub heading_outline: bool,
     /// Tagged PDF: a structure tree of stories and paragraphs.
     pub tagged: bool,
     /// Engine ADR 1500 — a tagged PDF's reading order follows the
@@ -183,6 +192,7 @@ pub struct PdfExportOptions {
     pub comments: bool,
     /// The bleed, `[top, inside or left, bottom, outside or right]` in
     /// points, instead of the document's.
+    #[serde(alias = "bleedOverridePt")]
     pub bleed: Option<[f32; 4]>,
     /// Resample pictures above this effective resolution, in pixels per
     /// inch; `None`: never.
@@ -205,6 +215,9 @@ pub struct PdfExportOptions {
     /// Embed a font whole when the pages use at least this percentage of
     /// its glyphs; `None`: always subset.
     pub font_subset_below: Option<f32>,
+    /// A font whose licence forbids embedding: `outline` (the default: its
+    /// text as outlines) or `fail` (the export is refused).
+    pub restricted_font_policy: Option<String>,
     /// A plain PDF's header version, `1.4` to `1.7` (the default); the
     /// PDF/X levels fix their own.
     pub pdf_version: Option<String>,
@@ -260,7 +273,9 @@ impl Default for PdfExportOptions {
             marks_offset: None,
             page_from: None,
             page_to: None,
+            title: None,
             bookmarks: false,
+            heading_outline: false,
             tagged: false,
             articles_reading_order: false,
             comments: false,
@@ -274,6 +289,7 @@ impl Default for PdfExportOptions {
             image_compression: None,
             jpeg_quality: None,
             font_subset_below: None,
+            restricted_font_policy: None,
             pdf_version: None,
             hyperlinks: None,
             include_slug: false,
@@ -324,7 +340,13 @@ impl PdfExportOptions {
             marks_offset: pick(&self.marks_offset, &d.marks_offset, &base.marks_offset),
             page_from: pick(&self.page_from, &d.page_from, &base.page_from),
             page_to: pick(&self.page_to, &d.page_to, &base.page_to),
+            title: pick(&self.title, &d.title, &base.title),
             bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
+            heading_outline: pick(
+                &self.heading_outline,
+                &d.heading_outline,
+                &base.heading_outline,
+            ),
             tagged: pick(&self.tagged, &d.tagged, &base.tagged),
             articles_reading_order: pick(
                 &self.articles_reading_order,
@@ -374,6 +396,11 @@ impl PdfExportOptions {
                 &d.font_subset_below,
                 &base.font_subset_below,
             ),
+            restricted_font_policy: pick(
+                &self.restricted_font_policy,
+                &d.restricted_font_policy,
+                &base.restricted_font_policy,
+            ),
             pdf_version: pick(&self.pdf_version, &d.pdf_version, &base.pdf_version),
             hyperlinks: pick(&self.hyperlinks, &d.hyperlinks, &base.hyperlinks),
             include_slug: pick(&self.include_slug, &d.include_slug, &base.include_slug),
@@ -414,7 +441,9 @@ impl PdfExportOptions {
             color_bars: self.marks || self.color_bars,
             page_info: self.marks || self.page_info,
             marks_offset_pt: self.marks_offset,
+            title: self.title.clone(),
             bookmarks: self.bookmarks,
+            heading_outline: self.heading_outline,
             comments: self.comments,
             tagged: self.tagged,
             articles_reading_order: self.articles_reading_order,
@@ -428,6 +457,7 @@ impl PdfExportOptions {
             image_compression: self.image_compression.clone(),
             jpeg_quality: self.jpeg_quality,
             font_subset_below: self.font_subset_below,
+            restricted_font_policy: self.restricted_font_policy.clone(),
             pdf_version: self.pdf_version.clone(),
             hyperlinks: self.hyperlinks,
             include_slug: self.include_slug,
@@ -440,7 +470,6 @@ impl PdfExportOptions {
             effect_dpi: self.effect_dpi,
             effect_compression: self.effect_compression.clone(),
             rich_black: self.rich_black,
-            ..Default::default()
         }
     }
 }
@@ -456,8 +485,8 @@ pub const DEFAULT_PAGE: &str = "1";
 /// fill it, and a script's option object deserialises into it (`page` — a
 /// 1-based number or a page id —, `all`, `dpi`, engine ADR 1356's
 /// `pages`, `spreads`, `item`, `format`, `quality`, `colorSpace`,
-/// `antiAlias`, `bleed`, `transparent`, and engine ADR 1391's `plates` and
-/// `plateMode`).
+/// `antiAlias`, `bleed`, `transparent`, engine ADR 1391's `plates` and
+/// `plateMode`, and engine ADR 1534's `svgText`, `minify` and `precision`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct RenderOptions {
@@ -479,8 +508,10 @@ pub struct RenderOptions {
     /// An item (its id): the image is that item alone, cropped to what it
     /// draws.
     pub item: Option<String>,
-    /// `png` or `jpeg`; `None`: the path's extension (`.jpg`, `.jpeg`),
-    /// else PNG.
+    /// An [`ImageFormat`](crate::ImageFormat)'s name: `png`, `jpeg`,
+    /// `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`; `None`: what
+    /// the path's extension names, PNG for a path without one. A format
+    /// that contradicts the extension is refused.
     pub format: Option<String>,
     /// JPEG quality, 1 to 100; `None`: 90.
     pub quality: Option<u8>,
@@ -491,7 +522,8 @@ pub struct RenderOptions {
     /// The document's bleed around the page (around a spread's outer
     /// edges).
     pub bleed: bool,
-    /// A PNG's uncovered pixels transparent instead of paper white.
+    /// What nothing covers transparent instead of paper white, in a format
+    /// that keeps transparency. An SVG has no paper either way.
     pub transparent: bool,
     /// Engine ADR 1391 — draw these separations plates instead of the
     /// composite, as the press prints them: `cyan`, `magenta`, `yellow`,
@@ -501,6 +533,13 @@ pub struct RenderOptions {
     /// Engine ADR 1391 — `color` (each plate in its ink, the default) or
     /// `gray`.
     pub plate_mode: Option<String>,
+    /// Engine ADR 1534 — an SVG's text: `outlines` (the default: the same
+    /// everywhere) or `text` (`<text>` naming its font).
+    pub svg_text: Option<String>,
+    /// An SVG without line breaks, with two decimal places.
+    pub minify: bool,
+    /// An SVG's decimal places, 0 to 6; `None`: 3, or 2 with `minify`.
+    pub precision: Option<u8>,
 }
 
 impl Default for RenderOptions {
@@ -520,6 +559,9 @@ impl Default for RenderOptions {
             transparent: false,
             plates: None,
             plate_mode: None,
+            svg_text: None,
+            minify: false,
+            precision: None,
         }
     }
 }
@@ -819,6 +861,38 @@ pub struct PreflightOptions {
     /// What the printer asks for, for the `print` profile; absent, sheet-fed
     /// offset on coated paper ([`PrintSpec::default`]).
     pub print: Option<PrintSpec>,
+    /// What text is held to, for the `design` profile (absent:
+    /// [`DesignSpec::default`]).
+    pub design: Option<DesignSpec>,
+}
+
+/// What the `design` preflight profile holds text to (engine ADR 1533). A
+/// field left out keeps its default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DesignSpec {
+    /// Text below this size is found, in points.
+    pub min_text_pt: f32,
+    /// Look for small text only in paragraphs whose style has this in its
+    /// name, in either case.
+    pub style_contains: String,
+    /// The least contrast of text with what is behind it (WCAG 2.2).
+    pub min_contrast: f32,
+    /// From this size on, `large_contrast` is enough.
+    pub large_text_pt: f32,
+    pub large_contrast: f32,
+}
+
+impl Default for DesignSpec {
+    fn default() -> DesignSpec {
+        DesignSpec {
+            min_text_pt: 8.0,
+            style_contains: String::new(),
+            min_contrast: 4.5,
+            large_text_pt: 18.0,
+            large_contrast: 3.0,
+        }
+    }
 }
 
 /// A printer's specification: what the `print` preflight profile checks a
@@ -852,7 +926,7 @@ impl Default for PrintSpec {
             bleed_pt: 3.0 * mm,
             safety_pt: 3.0 * mm,
             min_ppi: 300.0,
-            error_ppi: 150.0,
+            error_ppi: paged_canvas::channel::LOW_PPI,
             ink_limit_pct: 300.0,
             min_line_pt: 0.25,
             spot_colors: false,
@@ -929,14 +1003,21 @@ pub fn template_values(parsed: serde_json::Value) -> Result<Vec<TemplateFieldVal
     }
 }
 
-/// Page sizes worth not making the caller look up, in points.
+/// Millimetres in points.
+const fn mm(length: f32) -> f32 {
+    length * 72.0 / 25.4
+}
+
+/// Page sizes worth not making the caller look up, in points: the ISO ones
+/// are whole millimetres, as InDesign writes them.
 pub const PAGE_SIZES: &[(&str, f32, f32)] = &[
     ("letter", 612.0, 792.0),
     ("legal", 612.0, 1008.0),
     ("tabloid", 792.0, 1224.0),
-    ("a3", 841.89, 1190.55),
-    ("a4", 595.28, 841.89),
-    ("a5", 419.53, 595.28),
+    ("a2", mm(420.0), mm(594.0)),
+    ("a3", mm(297.0), mm(420.0)),
+    ("a4", mm(210.0), mm(297.0)),
+    ("a5", mm(148.0), mm(210.0)),
 ];
 
 /// A page size: a name of [`PAGE_SIZES`] (any case) or `WIDTHxHEIGHT` in
@@ -1039,6 +1120,38 @@ mod tests {
             (None, None, None)
         );
         assert_eq!(none.rich_black, None);
+    }
+
+    #[test]
+    fn the_engine_message_s_spellings_are_aliases() {
+        let old: PdfExportOptions = serde_json::from_str(
+            r#"{"standard":"pdfx4","outputIntentProfile":"Coated FOGRA39","marksOffsetPt":9,
+                "bleedOverridePt":[9,9,9,9],"title":"Report","headingOutline":true,
+                "restrictedFontPolicy":"fail"}"#,
+        )
+        .unwrap();
+        let wire = old.wire_options();
+        assert_eq!(
+            wire.output_intent_profile.as_deref(),
+            Some("Coated FOGRA39")
+        );
+        assert_eq!(wire.marks_offset_pt, Some(9.0));
+        assert_eq!(wire.bleed_override_pt, Some([9.0; 4]));
+        assert_eq!(wire.title.as_deref(), Some("Report"));
+        assert!(wire.heading_outline);
+        assert_eq!(wire.restricted_font_policy.as_deref(), Some("fail"));
+        // Every field the engine's message has is one of these options, under
+        // its own name or as an alias.
+        let wire = serde_json::to_value(paged_canvas::channel::ExportPdfWireOptions::default());
+        for (key, value) in wire.unwrap().as_object().unwrap() {
+            if value.is_null() {
+                let one = serde_json::json!({ key: value });
+                assert!(
+                    key == "standard" || serde_json::from_value::<PdfExportOptions>(one).is_ok(),
+                    "{key} is not an option"
+                );
+            }
+        }
     }
 
     #[test]

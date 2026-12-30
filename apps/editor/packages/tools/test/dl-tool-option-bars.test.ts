@@ -66,6 +66,7 @@ function written(fake: ReturnType<typeof harness>["fake"]) {
     };
     if (a.op === "setElementProperty" && a.args.path)
       out[a.args.path] = a.args.value?.value;
+    if (a.op === "insertPolygon") Object.assign(out, a.args);
   }
   return out;
 }
@@ -92,10 +93,7 @@ describe("DL-09.30 — Polygon: the inset is the star's, hidden while Star is of
       .tool(() => createPolygonHandler())
       .drag({ from: [100, 100], to: [300, 300] })
       .settle();
-    expect(written(fake)).toMatchObject({
-      frameShapeSides: 8,
-      frameShapeStarInset: 35,
-    });
+    expect(written(fake)).toMatchObject({ sides: 8, starInset: 35 });
     // The shape the tool makes is the one it previewed (engine ADR 1047).
     const preview = previews(fake).at(-1) as { points: number[][] } | undefined;
     const r = (preview?.points ?? []).map((p) =>
@@ -115,8 +113,7 @@ describe("DL-09.30 — Polygon: the inset is the star's, hidden while Star is of
       .tool(() => createPolygonHandler())
       .drag({ from: [100, 100], to: [300, 300] })
       .settle();
-    expect(written(fake).frameShapeSides).toBe(8);
-    expect(written(fake)).not.toHaveProperty("frameShapeStarInset");
+    expect(written(fake)).toMatchObject({ sides: 8, starInset: 0 });
   });
 
   it("a preset sets the fields it names at once; the spec holds together", () => {

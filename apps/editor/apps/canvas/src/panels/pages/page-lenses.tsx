@@ -50,7 +50,6 @@ import { Tab, TabList } from "@paged-media/panel-kit";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
-  LOW_RES_PPI,
   capitalise,
   elementOfPlacement,
   useCanvasClient,
@@ -64,6 +63,7 @@ import {
   usePublicationIssues,
   type PageNoun,
   type PublicationIssue,
+  outputProblems,
 } from "@paged-media/shell";
 import type {
   ElementId,
@@ -796,12 +796,7 @@ export function linkProblemHosts(links: ReadonlyArray<LinkSummary>): {
     if (!kind || !l.hostSelfId) continue;
     const id = { kind, id: l.hostSelfId } as ElementId;
     if (l.status === "missing") missing.push(id);
-    else if (
-      typeof l.effectivePpi === "number" &&
-      l.effectivePpi > 0 &&
-      l.effectivePpi < LOW_RES_PPI
-    )
-      lowRes.push(id);
+    else if (l.belowPpi != null) lowRes.push(id);
   }
   return { missing, lowRes };
 }
@@ -898,7 +893,7 @@ export function IssuesLens({ query, actions }: LensProps) {
   ).filter((p) =>
     matches(query, String(p.pageIndex + 1), pages[p.pageIndex]?.name),
   );
-  const missingFonts = fonts.filter((f) => f.isMissing).length;
+  const missingFonts = outputProblems({ fonts }).missingFonts ?? 0;
   const summary = (p: PageIssues) =>
     [
       p.missingLinks.length > 0

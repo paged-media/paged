@@ -211,3 +211,17 @@ a time, with the other two's values folded under their names:
 Working spaces and Output are staged, as the Document section is, and written by Apply settings as
 one batch of only what changed. A profile added under the name the document was missing is staged
 at once.
+
+## Amendment (2026-12-29): the presets are the engine's profiles
+
+The three built-in presets of point 7 are gone. The dialog lists the engine's PDF profiles, by the
+names `paged export --profile` takes, with the same settings
+([engine ADR 1531](../../../../engine/core/docs/adr/1531-pdf-profiles-and-page-sizes-of-one-table.md)):
+
+- "Press" is PDF 1.4 with colours converted to the output intent. What the editor called press
+  quality (PDF/X-4 with marks) is "Print with marks"; its high-quality print is "Standard".
+- "Smallest file" leaves comments out and converts to sRGB, as the profile `small` does.
+- A preset of the user's own can be saved as a profile file and opened from one: the JSON that
+  `paged export --profile file.json` reads. Presets saved before this are still read.
+- A profile that needs a colour profile the document does not have says so, and the export waits
+  for it.

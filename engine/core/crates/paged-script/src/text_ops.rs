@@ -43,6 +43,11 @@ struct FindOptions {
     replace_all: bool,
     replace_paragraph_style: Option<String>,
     replace_character_style: Option<String>,
+    /// Engine ADR 1530: the replacement to spell out per hit (`paged.find`),
+    /// the hits a change takes, and one hit by where it starts.
+    replace: Option<String>,
+    eligible_only: bool,
+    at: Option<paged_wire::FoundAt>,
 }
 
 impl FindOptions {
@@ -57,6 +62,19 @@ impl FindOptions {
             character_style: self.character_style.clone(),
             limit: self.limit,
             range: self.range,
+            replace: self.replace.clone(),
+        }
+    }
+
+    fn change(&self, find: String, replace: String) -> paged_wire::FindReplace {
+        paged_wire::FindReplace {
+            spec: self.spec(find),
+            replace,
+            replace_all: self.replace_all,
+            eligible_only: self.eligible_only,
+            at: self.at.clone(),
+            paragraph_style: self.replace_paragraph_style.clone(),
+            character_style: self.replace_character_style.clone(),
         }
     }
 }
@@ -104,13 +122,9 @@ pub(crate) fn paged_find_replace(
         .to_string(ctx)?
         .to_std_string_escaped();
     let options = from_js::<FindOptions>(args.get_or_undefined(2), ctx).unwrap_or_default();
-    Ok(apply_bool(&Mutation::FindReplace {
-        spec: options.spec(find),
-        replace,
-        replace_all: options.replace_all,
-        paragraph_style: options.replace_paragraph_style.clone(),
-        character_style: options.replace_character_style.clone(),
-    }))
+    Ok(apply_bool(&Mutation::FindReplace(
+        options.change(find, replace),
+    )))
 }
 
 /// `paged.findChange(text, replace, options?)` — replace every hit of a
@@ -133,38 +147,25 @@ pub(crate) fn find_change(
         .to_string(ctx)?
         .to_std_string_escaped();
     let options = from_js::<FindOptions>(args.get_or_undefined(2), ctx).unwrap_or_default();
-    let spec = options.spec(find);
-    let hits = match with_model(|m| m.find_text(&spec)) {
+    let change = paged_wire::FindReplace {
+        replace_all: true,
+        ..options.change(find, replace)
+    };
+    if let Err(e) = with_model(|m| m.find_text(&change.spec)) {
+        push_output(format!("[warn] paged.findChange — {e}; nothing changed"));
+        return Ok(JsValue::from(js_string!("[]")));
+    }
+    let hits = match with_model(|m| m.hits_to_replace(&change)) {
         Ok(hits) => hits,
         Err(e) => {
             push_output(format!("[warn] paged.findChange — {e}; nothing changed"));
-            return Ok(JsValue::from(js_string!("[]")));
+            return Ok(JsValue::null());
         }
     };
     if hits.is_empty() {
         return Ok(JsValue::from(js_string!("[]")));
     }
-    let mut texts = Vec::with_capacity(hits.len());
-    for hit in &hits {
-        match paged_canvas::find::replacement_text(&replace, spec.mode, hit) {
-            Ok(t) => texts.push(t),
-            Err(e) => {
-                push_output(format!("[warn] paged.findChange — {e}; nothing changed"));
-                return Ok(JsValue::null());
-            }
-        }
-    }
-    let applied = with_model(|m| {
-        m.apply_mutation(&Mutation::FindReplace {
-            spec: spec.clone(),
-            replace: replace.clone(),
-            replace_all: true,
-            paragraph_style: options.replace_paragraph_style.clone(),
-            character_style: options.replace_character_style.clone(),
-        })
-        .is_ok()
-    });
-    if !applied {
+    if with_model(|m| m.apply_mutation(&Mutation::FindReplace(change)).is_err()) {
         return Ok(JsValue::null());
     }
     // Each replacement moves the hits after it in its story by what it
@@ -172,11 +173,12 @@ pub(crate) fn find_change(
     let mut out = Vec::with_capacity(hits.len());
     let mut story = String::new();
     let mut moved: i64 = 0;
-    for (hit, text) in hits.iter().zip(&texts) {
+    for hit in &hits {
         if hit.story_id != story {
             story.clone_from(&hit.story_id);
             moved = 0;
         }
+        let text = hit.replacement.as_deref().unwrap_or_default();
         let len = text.chars().filter(|c| *c != '\n').count() as i64;
         let start = (i64::from(hit.char_start) + moved).max(0) as u32;
         out.push(

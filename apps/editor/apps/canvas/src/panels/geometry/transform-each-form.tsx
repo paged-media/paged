@@ -47,12 +47,12 @@ import { color, radius } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import {
-  REFERENCE_POINTS,
   TRANSFORM_EACH_COMMAND,
   TRANSFORM_EACH_DEFAULTS,
   type TransformEachArgs,
   type TransformEachParams,
-} from "../../commands/transform-each-plan";
+} from "../../commands/transform-each-args";
+import { REFERENCE_POINTS } from "../../commands/box-anchors";
 import { M } from "./transform-each-dialog";
 
 type Params = Omit<TransformEachParams, "seed">;

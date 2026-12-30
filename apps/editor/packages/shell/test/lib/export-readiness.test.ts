@@ -66,8 +66,8 @@ const doc: PdfDocumentFacts = {
   fonts: [{ family: "Plex" }, { family: "Gone", isMissing: true }],
   links: [
     { status: "missing" },
-    { status: "ok", effectivePpi: 96 },
-    { status: "ok", effectivePpi: 300 },
+    { status: "ok", belowPpi: 150 },
+    { status: "ok" },
   ],
   oversetStories: 2,
   documentName: "Annual",
@@ -165,7 +165,10 @@ describe("the readiness check (UXI-FIL-004)", () => {
       pageSpan({ ...range, pageFrom: "F–2", pageTo: "F–1" }, 4, 0, labels),
     ).toBeNull();
     expect(customBleedPt({ bleedPt: "-1" })).toBeNull();
-    expect(customBleedPt({ bleedPt: "9" })).toBe(9);
+    expect(customBleedPt({ bleedPt: "9" })).toEqual([9, 9, 9, 9]);
+    // Four are the sides: top, inside, bottom, outside.
+    expect(customBleedPt({ bleedPt: "9 12 9 0" })).toEqual([9, 12, 9, 0]);
+    expect(customBleedPt({ bleedPt: "9 12" })).toBeNull();
     expect(
       levels({ ...plan, useDocumentBleed: false, bleedPt: "abc" }, doc)[0],
     ).toBe("blocker:bleed");

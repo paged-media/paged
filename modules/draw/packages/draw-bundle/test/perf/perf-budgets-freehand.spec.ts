@@ -815,7 +815,8 @@ describe("perf budgets — the freehand tools", () => {
         "setElementProperty",
         "setDocumentDefaults",
       ]);
-      expect(stepwise.undoSteps).toBe(2);
+      // Each write of the defaults is a step of its own (engine ADR 1520).
+      expect(stepwise.undoSteps).toBe(4);
       await expectPutBack();
     });
 
@@ -876,7 +877,7 @@ describe("perf budgets — the freehand tools", () => {
         "setDocumentDefaults",
         "pathfinderBoolean",
       ]);
-      expect(stepwise.undoSteps).toBe(3);
+      expect(stepwise.undoSteps).toBe(5);
       await expectPutBack();
     });
 
@@ -965,6 +966,8 @@ describe("perf budgets — the freehand tools", () => {
         "pathfinderBoolean",
       ]);
       expect(stepwise.work.count("document.meta")).toBe(12);
+      // Three of the five are undo steps: the swap of the creation defaults
+      // writes what stands there already, which is none (engine ADR 1520).
       expect(stepwise.undoSteps).toBe(36);
       await expectPutBack();
     });

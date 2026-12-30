@@ -30,7 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, silent, tempDir } from "./helpers";
+import { cli, engineOptions, itNative, silent, tempDir } from "./helpers";
 
 const DRAW_ENTRY = fileURLToPath(
   new URL(
@@ -132,7 +132,7 @@ describe("paged template — a paged.draw paint field", () => {
     expect(valueOf(r.json)).toEqual({ kind: "module", value: "Color/Black" });
   });
 
-  it("fills it as a filler, by name, and writes the result", async () => {
+  itNative("fills it as a filler, by name, and writes the result", async () => {
     const out = join(tmp.dir, "filled.paged");
     const r = await cli([
       "template",
@@ -151,24 +151,30 @@ describe("paged template — a paged.draw paint field", () => {
     expect(check.json.ok).toBe(true);
   });
 
-  it("refuses a colour the field does not offer, and writes nothing", async () => {
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify([{ name: "colour", value: "Green" }]),
-      "-o",
-      join(tmp.dir, "never.paged"),
-      DRAW,
-    ]);
-    expect(r.code).toBe(1);
-    const err = JSON.parse(r.out || r.err) as {
-      error: { problems: { name: string; problem: string }[] };
-    };
-    expect(err.error.problems).toEqual([
-      { name: "colour", problem: `"Green" is not one of this field's colors` },
-    ]);
-    expect(existsSync(join(tmp.dir, "never.paged"))).toBe(false);
-  });
+  itNative(
+    "refuses a colour the field does not offer, and writes nothing",
+    async () => {
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify([{ name: "colour", value: "Green" }]),
+        "-o",
+        join(tmp.dir, "never.paged"),
+        DRAW,
+      ]);
+      expect(r.code).toBe(1);
+      const err = JSON.parse(r.out || r.err) as {
+        error: { problems: { name: string; problem: string }[] };
+      };
+      expect(err.error.problems).toEqual([
+        {
+          name: "colour",
+          problem: `"Green" is not one of this field's colors`,
+        },
+      ]);
+      expect(existsSync(join(tmp.dir, "never.paged"))).toBe(false);
+    },
+  );
 });

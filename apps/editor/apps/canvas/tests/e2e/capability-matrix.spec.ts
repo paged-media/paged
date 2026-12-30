@@ -3399,6 +3399,330 @@ const GEOMETRY_PROBES: Probe[] = [
   },
 ];
 
+/** Three scratch frames, one step each: what an operation on a set of page
+ *  items is probed with. */
+const threeFrames = (page: Page, pageId: string) =>
+  newFrames(page, pageId, [
+    [10, 10, 40, 40],
+    [60, 30, 90, 80],
+    [100, 120, 140, 160],
+  ]);
+
+/** An operation on the three scratch frames. */
+const onItems = (
+  op: string,
+  args: (items: Array<{ kind: string; id: string }>) => unknown,
+): Probe => ({
+  op,
+  build: async ({ page, fx }) => {
+    const items = await threeFrames(page, fx.pages[0].pageId);
+    return items ? { op, args: args(items) } : null;
+  },
+  setupUndo: 3,
+});
+
+/** The composite operations (engine ADRs 1528 to 1531 and 1533), on the
+ *  `geometry` fixture. */
+const COMPOSITE_PROBES: Probe[] = [
+  onItems("alignItems", (items) => ({ items, align: "right", to: "margins" })),
+  onItems("transformItems", (items) => ({
+    items,
+    change: { rotate: 30, translate: [4, -6] },
+    about: "CenterAnchor",
+  })),
+  onItems("resizeItems", (items) => ({ items, width: 50 })),
+  onItems("arrangeItems", (items) => ({
+    items: items.slice(0, 1),
+    to: "front",
+  })),
+  onItems("deleteItems", (items) => ({ items })),
+  onItems("makeClippingMask", (items) => ({ items })),
+  {
+    op: "releaseClippingMask",
+    build: async ({ page, fx }) => {
+      const items = await threeFrames(page, fx.pages[0].pageId);
+      if (!items) return null;
+      const made = await tryMutate(page, {
+        op: "makeClippingMask",
+        args: { items },
+      });
+      return made.ok
+        ? { op: "releaseClippingMask", args: { items: items.slice(0, 1) } }
+        : null;
+    },
+    setupUndo: 4,
+  },
+  {
+    // The three frames kept in line: the repair moves two of them.
+    op: "repairConstraint",
+    build: async ({ page, fx }) => {
+      const members = await threeFrames(page, fx.pages[0].pageId);
+      if (!members) return null;
+      const kept = await tryMutate(page, {
+        op: "setDocumentMetadata",
+        args: {
+          key: "x-paged:constraints",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              constraints: [
+                { id: "row", kind: "align", members, params: { edge: "top" } },
+              ],
+            },
+          }),
+        },
+      });
+      return kept.ok
+        ? { op: "repairConstraint", args: { constraintId: "row" } }
+        : null;
+    },
+    setupUndo: 4,
+  },
+  {
+    op: "makeAlternates",
+    build: async ({ page, fx }) => {
+      await asAuthor(page);
+      const items = await threeFrames(page, fx.pages[0].pageId);
+      return items
+        ? { op: "makeAlternates", args: { items, field: "cover" } }
+        : null;
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "insertPolygon",
+    build: async ({ fx }) => ({
+      op: "insertPolygon",
+      args: {
+        pageId: fx.pages[0].pageId,
+        bounds: [20, 20, 100, 100],
+        sides: 5,
+        starInset: 40,
+      },
+    }),
+  },
+  {
+    op: "insertBarcode",
+    build: async ({ page, fx }) => {
+      await asAuthor(page);
+      return {
+        op: "insertBarcode",
+        args: {
+          pageId: fx.pages[0].pageId,
+          symbology: "ean13",
+          data: "4006381333931",
+          center: [100, 100],
+        },
+      };
+    },
+  },
+  {
+    op: "editAnchors",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item
+        ? {
+            op: "editAnchors",
+            args: { item, anchors: [0, 2], edit: { move: [6, -4] } },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "cutPathAt",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId);
+      return item
+        ? {
+            op: "cutPathAt",
+            args: { item, point: [70, 21], page: pageId, tolerance: 2 },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "createGuides",
+    build: async ({ fx }) => ({
+      op: "createGuides",
+      args: {
+        page: fx.pages[0].pageId,
+        rows: 2,
+        rowGutter: 0,
+        columns: 3,
+        columnGutter: 12,
+        fit: "page",
+      },
+    }),
+  },
+  {
+    op: "resizeArtboard",
+    build: async ({ fx }) => ({
+      op: "resizeArtboard",
+      args: { page: fx.pages[0].pageId, rect: [0, 0, 300, 400] },
+    }),
+  },
+  {
+    // A scratch page of another size, so there is something to arrange.
+    op: "arrangeArtboards",
+    build: async ({ page, fx }) => {
+      const made = await tryMutate(page, {
+        op: "insertPage",
+        args: {
+          afterPageId: fx.pages[fx.pages.length - 1]!.pageId,
+          masterId: null,
+        },
+      });
+      return made.ok
+        ? { op: "arrangeArtboards", args: { columns: 1, spacing: 24 } }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "replaceMaster",
+    build: async ({ page, fx }) => {
+      for (const setup of [
+        {
+          op: "createMaster",
+          args: { master: "uProbeOld", widthPt: 300, heightPt: 400 },
+        },
+        {
+          op: "createMaster",
+          args: { master: "uProbeNew", widthPt: 300, heightPt: 400 },
+        },
+        {
+          op: "applyMasterToPage",
+          args: { page: fx.pages[0].pageId, master: "uProbeOld" },
+        },
+      ])
+        if (!(await tryMutate(page, setup)).ok) return null;
+      return {
+        op: "replaceMaster",
+        args: { master: "uProbeOld", with: "uProbeNew", delete: true },
+      };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "moveSwatchesToGroup",
+    build: async ({ page }) => {
+      const swatch = await newSwatch(page);
+      return swatch
+        ? {
+            op: "moveSwatchesToGroup",
+            args: { swatches: [swatch], newGroup: "Probe" },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+];
+
+/** The first five characters of the fixture's first story, larger than
+ *  their style: what the style operations read. */
+async function largerStart(
+  page: Page,
+  fx: LoadedFixture,
+): Promise<string | null> {
+  const story = fx.firstStory;
+  if (!story) return null;
+  const address = `storyRange:${story.selfId}@0..5`;
+  const set = await tryMutate(page, {
+    op: "set",
+    args: {
+      address,
+      path: "characterFontSize",
+      value: { type: "length", value: 33 },
+    },
+  });
+  return set.ok ? address : null;
+}
+
+/** The composite operations on text (engine ADRs 1529 and 1530), on the
+ *  `text` fixture. */
+const COMPOSITE_TEXT_PROBES: Probe[] = [
+  {
+    op: "formatText",
+    build: async ({ fx }) =>
+      fx.firstStory
+        ? {
+            op: "formatText",
+            args: {
+              storyId: fx.firstStory.selfId,
+              start: 0,
+              end: 3,
+              writes: [
+                {
+                  path: "characterFontSize",
+                  value: { type: "length", value: 17 },
+                },
+              ],
+            },
+          }
+        : null,
+  },
+  {
+    op: "clearOverrides",
+    build: async ({ page, fx }) => {
+      const address = await largerStart(page, fx);
+      return address ? { op: "clearOverrides", args: { address } } : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "createParagraphStyleFrom",
+    build: async ({ page, fx }) => {
+      await asAuthor(page);
+      const text = await largerStart(page, fx);
+      return text
+        ? {
+            op: "createParagraphStyleFrom",
+            args: { text, name: "Taken", apply: true },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "redefineStyle",
+    build: async ({ page, fx }) => {
+      const made = await tryMutate(page, {
+        op: "createParagraphStyle",
+        args: { selfId: "ParagraphStyle/probeLead", name: "Lead" },
+      });
+      const text = made.ok ? await largerStart(page, fx) : null;
+      return text
+        ? {
+            op: "redefineStyle",
+            args: { text, style: "style:paragraph/ParagraphStyle/probeLead" },
+          }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "setTemplateField",
+    build: async ({ page, fx }) => {
+      await asAuthor(page);
+      const frame = fx.frames[0];
+      return frame
+        ? {
+            op: "setTemplateField",
+            args: {
+              item: frame.ref,
+              policy: {
+                field: { name: "greeting", kind: "text", label: "Greeting" },
+              },
+            },
+          }
+        : null;
+    },
+  },
+];
+
 // ── probes on the `tables` fixture (v30 table ops) ──────────────
 // Each addresses the FIRST table cell (resolved via a hit-test sweep
 // in the test body and passed through `ctx.fx`'s page geometry). The
@@ -3438,6 +3762,54 @@ let TABLE_CELL: {
 } | null = null;
 
 const TABLE_PROBES: Probe[] = [
+  // ── composite edits of a table (engine ADR 1529) ──
+  {
+    op: "mergeCells",
+    build: async () =>
+      TABLE_CELL
+        ? {
+            op: "mergeCells",
+            args: {
+              tableId: TABLE_CELL.tableId,
+              row: 0,
+              col: 0,
+              rows: 1,
+              columns: 2,
+              keep: "first",
+            },
+          }
+        : null,
+  },
+  {
+    op: "distributeColumns",
+    build: async ({ page }) => {
+      if (!TABLE_CELL) return null;
+      const wider = await tryMutate(page, {
+        op: "setColumnWidth",
+        args: {
+          storyId: TABLE_CELL.storyId,
+          tableId: TABLE_CELL.tableId,
+          col: 0,
+          width: 120,
+        },
+      });
+      return wider.ok
+        ? { op: "distributeColumns", args: { tableId: TABLE_CELL.tableId } }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "createCellStyleFrom",
+    build: async () => {
+      if (!TABLE_CELL) return null;
+      const cell = `cell:${TABLE_CELL.tableId}/0,0`;
+      return {
+        op: "createCellStyleFrom",
+        args: { cell, name: "Head", applyTo: [cell] },
+      };
+    },
+  },
   {
     op: "setRowHeight",
     build: async () =>
@@ -4190,9 +4562,11 @@ test("AC-E2E-CAPS — every wire op's engine support matches the table", async (
   await openCanvas(page);
   const textFx = await loadFixture(page, "text");
   await runProbes(page, TEXT_PROBES, textFx, results);
+  await runProbes(page, COMPOSITE_TEXT_PROBES, textFx, results);
 
   const geoFx = await loadFixture(page, "geometry");
   await runProbes(page, GEOMETRY_PROBES, geoFx, results);
+  await runProbes(page, COMPOSITE_PROBES, geoFx, results);
   await runProbes(page, SYMBOL_PROBES, geoFx, results);
   await runProbes(page, ITEM_LINK_PROBES, geoFx, results);
 

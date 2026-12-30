@@ -1392,6 +1392,13 @@ pub enum DisplayCommand {
     /// Engine ADR 1039 — closes a [`DisplayCommand::BeginSymbol`]. The
     /// transform is unused.
     EndSymbol(Transform),
+    /// Engine ADR 1532 — the commands up to the matching
+    /// [`DisplayCommand::EndFigure`] draw `DisplayList::figures[figure]`, an
+    /// item with an alternative text. Only the PDF exporter reads the
+    /// markers; both transforms are unused.
+    BeginFigure { figure: u32, transform: Transform },
+    /// Engine ADR 1532 — closes a [`DisplayCommand::BeginFigure`].
+    EndFigure(Transform),
 }
 
 /// Engine ADR 1039 — a symbol definition's display list, held once per
@@ -1455,7 +1462,9 @@ impl DisplayCommand {
             | DisplayCommand::BeginMaskedContent(transform)
             | DisplayCommand::EndSoftMask(transform)
             | DisplayCommand::BeginSymbol { transform, .. }
-            | DisplayCommand::EndSymbol(transform) => transform,
+            | DisplayCommand::EndSymbol(transform)
+            | DisplayCommand::BeginFigure { transform, .. }
+            | DisplayCommand::EndFigure(transform) => transform,
         }
     }
 }
@@ -1858,6 +1867,8 @@ pub struct DisplayList {
     /// Engine ADR 1039 — the symbol definitions this list replays, by
     /// [`DisplayCommand::BeginSymbol::form`]. Rasterizers never read it.
     pub symbol_forms: Vec<SymbolForm>,
+    /// Engine ADR 1532 — the items [`DisplayCommand::BeginFigure`] names.
+    pub figures: Vec<crate::figure::Figure>,
     /// Engine ADR 1357 — whether `[Black]` overprints, and the placed art it spares.
     pub overprint_black: crate::overprint_black::OverprintBlack,
 }

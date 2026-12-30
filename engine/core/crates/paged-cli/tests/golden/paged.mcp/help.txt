@@ -1,13 +1,23 @@
 $ paged mcp --help
 --- exit: 0
 --- stdout
-Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here
+Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here.
+
+The tools and the scripts they run read the library's folder (`/`) and write its `exports` folder (`/exports`), nothing else: a picture a document links to elsewhere is found through `--link-folder`.
 
 Usage: paged mcp [OPTIONS]
 
 Options:
       --library <LIBRARY>
           The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`
+
+      --allow-origin <ORIGIN>
+          An origin a data apply may fetch pictures from, repeatable. Without any there is no network
+
+      --role <ROLE>
+          The session's role (engine ADR 1001): `author` may write a template's policy, `filler` is bound by it. Default: `editor`
+          
+          [possible values: author, editor, filler, viewer]
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.
@@ -28,7 +38,7 @@ Options:
       --cmyk-profile <NAME|FILE>
           CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
           
-          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+          Absent, the profile the document was saved with, else the one it declares, is resolved by name and made the working space. Absent that too, colour is naive math and the run says so.
 
       --font-folder <DIR>
           Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts

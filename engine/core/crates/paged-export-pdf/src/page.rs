@@ -36,7 +36,7 @@ use paged_compose::{DisplayCommand, GlyphRunEntry, Paint, Transform};
 use pdf_writer::{Content, Finish, Name};
 
 use crate::gstate::{FrameKind, StateStack};
-use crate::writer::{DocState, FinishedPage, PageResources, PendingForm, PendingFormGroup};
+use crate::writer::{DocState, FinishedPage, Mark, PageResources, PendingForm, PendingFormGroup};
 use crate::{ExportDiagnostic, ExportError, ExportInput};
 
 mod brackets;
@@ -162,6 +162,7 @@ pub(crate) fn export_page(
             (off_bottom + trim_h) * inv_unit,
         ],
         mcids: Vec::new(),
+        figures: Vec::new(),
         form_depth: 0,
         blend_bakes: None,
         page_pt: (trim_w, trim_h),
@@ -382,10 +383,13 @@ struct Walker<'a, 'b> {
     /// Page size in pt, for the bake raster.
     page_pt: (f32, f32),
     /// ADR 182 — the page's marked content, by MCID: the paragraph each
-    /// marked text object is text of. Only the page's own content stream
+    /// marked text object is text of, or the figure (engine ADR 1532). Only the page's own content stream
     /// is marked; text captured into a form (a transparency group, a
     /// soft mask's artwork) stays unmarked (`form_depth`).
-    mcids: Vec<paged_compose::StructKey>,
+    mcids: Vec<Mark>,
+    /// Engine ADR 1532 — per open figure, whether it is marked: one inside
+    /// another is part of that one.
+    figures: Vec<bool>,
     form_depth: usize,
     /// Engine ADR 1336 — the page's flattening plan (PDF/X-1a and X-3):
     /// the transparent atoms it skips and what it draws in their place.
@@ -448,6 +452,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                 blend_bakes: None,
                 page_pt: (x + w, y + h),
                 mcids: Vec::new(),
+                figures: Vec::new(),
                 form_depth: 1,
                 plan: None,
                 replaying: false,
@@ -777,7 +782,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                             .structure
                             .filter(|_| self.tagged && self.form_depth == 0)
                             .map(|key| {
-                                self.mcids.push(key);
+                                self.mcids.push(Mark::Text(key));
                                 (self.mcids.len() - 1) as i32
                             });
                         if let Some(id) = mcid {
@@ -1014,6 +1019,24 @@ impl<'a, 'b> Walker<'a, 'b> {
                 // drawn in place: its atoms are the page's, flattened with
                 // it.
                 DisplayCommand::BeginSymbol { .. } | DisplayCommand::EndSymbol(_) => {}
+                DisplayCommand::BeginFigure { figure, .. } => {
+                    let marked =
+                        self.tagged && self.form_depth == 0 && !self.figures.contains(&true);
+                    self.figures.push(marked);
+                    if marked {
+                        content
+                            .begin_marked_content_with_properties(Name(b"Figure"))
+                            .properties()
+                            .identify(self.mcids.len() as i32);
+                        let figure = list.figures[*figure as usize].clone();
+                        self.mcids.push(Mark::Figure(figure));
+                    }
+                }
+                DisplayCommand::EndFigure(_) => {
+                    if self.figures.pop() == Some(true) {
+                        content.end_marked_content();
+                    }
+                }
                 DisplayCommand::EndBlendGroup(_) => {
                     stack.pop(content, FrameKind::BlendGroup);
                 }

@@ -1,0 +1,11 @@
+$ paged library clone brochure
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --server <URL>
+
+Usage: paged library clone --server <URL> <REPO>
+
+For more information, try '--help'.

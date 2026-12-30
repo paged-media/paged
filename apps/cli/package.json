@@ -2,7 +2,7 @@
   "name": "@paged-media/cli",
   "version": "0.1.0-canary.0",
   "private": true,
-  "description": "The paged Node CLI: get/set/query/schema/batch/run/export/apply/merge over core and every installed plugin bundle, through the headless host (ADR 324).",
+  "description": "The paged Node CLI: a host for JavaScript plug-ins on the command line (ADR 324); what the native paged does, the native paged does (ADR 1119).",
   "license": "AGPL-3.0-only OR LicenseRef-PMEL",
   "type": "module",
   "bin": {
@@ -17,8 +17,7 @@
     "node": ">=22"
   },
   "files": [
-    "dist",
-    "runtime"
+    "dist"
   ],
   "scripts": {
     "typecheck": "bun check -p tsconfig.json",

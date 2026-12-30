@@ -91,10 +91,12 @@ shadows, glows and feathers are drawn. Only a PDF/X carries an output intent. A 
 transparency blends in its own blending space (`TransparencyPreference BlendingSpace`, engine
 ADR 1376).
 
-Images (engine ADR 1356) are PNG or JPEG, by the path's extension or `format`:
+Images (engine ADRs 1356, 1534) are PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL or SVG, by the
+path's extension or `format` (`png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl`, `svg`):
 `pages` (`1-3,5`), `all`, `spreads` (each image a spread), `item` (one item alone,
 cropped to what it draws), `dpi`, `quality`, `colorSpace` (`rgb` or `gray`), `bleed`
-and `transparent` (a PNG). The first file is the path, the others after it
+and `transparent` (any but a JPEG). An SVG is one page or one item without a resolution; it takes
+`svgText` (`outlines` or `text`), `minify` and `precision`. The first file is the path, the others after it
 (`out/spread-3.jpg`), or into a folder the path names as `page-NNN.png`. A CMYK image
 is refused: export a PDF for CMYK. An image's pixel size is its size at `dpi` rounded to
 the nearest pixel, as InDesign sizes its image exports (an A4 page at 72 ppi is 595 × 842).
@@ -115,12 +117,21 @@ The page size new pages take is `documentPageWidth` and `documentPageHeight` (Fi
 Setup, kept in IDML as `<DocumentPreference PageWidth PageHeight>`); each page keeps its own
 bounds (engine ADR 1378).
 
+### The session's role
+
+`paged script job.js --role author` runs a script as a template's author (`author`, `editor`,
+`filler` or `viewer`; default `editor`), on every document it is given, opens or makes: only
+an author writes a template's policy or tags its fields. `paged invoke`, `paged session` and `paged mcp` take
+the same option. A script cannot read or change the role (engine ADR 1001).
+
 ### Links and fonts
 
 A document keeps its pictures as links and draws them from disk (engine ADR 1330): a link's own
 path, the open options' `linkMap` (`FROM=TO`, and a host's mounts), the document's folder and its
 `Links/`, then `linkFolders`. Its faces come from the open options' faces, the document's
 `Document fonts/`, `fontFolders`, then the system's fonts unless `noSystemFonts` (engine ADR 1331).
+A path in the open options is a sandbox path, as the document's own is: a relative one starts at
+the sandbox's root.
 
 ```js
 const doc = paged.open("jobs/flyer.idml", {

@@ -33,7 +33,7 @@ use base64::Engine as _;
 use paged_test_resources::{covers, skip, Resource};
 use serde_json::{json, Value};
 
-use crate::golden::{canonical, check_golden, golden_dir, Fx};
+use crate::golden::{canonical, check_golden, golden_dir, Fx, Run};
 
 // ── parts ───────────────────────────────────────────────────────────
 
@@ -274,6 +274,74 @@ fn library_import() {
     ])
     .code(0)
     .golden("paged library import", "explicit-name");
+}
+
+/// `push`, `pull` and `clone` against the sync routes in this process
+/// (`library_sync.rs` tests what they do).
+#[test]
+fn library_sync() {
+    covers!("cli:paged library push");
+    covers!("cli:paged library pull");
+    covers!("cli:paged library clone");
+    let server = paged_sync::testing::TestServer::start().unwrap();
+    let fx = Fx::new("library-sync").env("PAGED_SERVER_TOKEN", paged_sync::testing::TOKEN);
+    let check = |run: Run, command: &str, golden: &str| {
+        run.mask(&server.url, "<SERVER>").golden(command, golden);
+    };
+    fx.help("paged library push");
+    fx.help("paged library pull");
+    fx.help("paged library clone");
+    fx.run(&["library", "push"])
+        .code(2)
+        .golden("paged library push", "usage-no-document");
+    fx.run(&["library", "pull"])
+        .code(2)
+        .golden("paged library pull", "usage-no-document");
+    fx.run(&["library", "clone", "brochure"])
+        .code(2)
+        .golden("paged library clone", "usage-no-server");
+    fx.seeded("brochure.paged");
+    fx.run(&["library", "import", "brochure.paged"]).code(0);
+    fx.run(&["library", "push", "brochure"])
+        .code(1)
+        .golden("paged library push", "input-no-server");
+    check(
+        fx.run(&["library", "pull", "brochure", "--server", &server.url])
+            .code(1),
+        "paged library pull",
+        "input-not-on-the-server",
+    );
+    check(
+        fx.run(&["library", "push", "brochure", "--server", &server.url])
+            .code(0),
+        "paged library push",
+        "a-new-document",
+    );
+    check(
+        fx.run(&["library", "pull", "brochure"]).code(0),
+        "paged library pull",
+        "up-to-date",
+    );
+    check(
+        fx.run(&["library", "clone", "brochure", "--server", &server.url])
+            .code(1),
+        "paged library clone",
+        "input-name-taken",
+    );
+    check(
+        fx.run(&[
+            "library",
+            "clone",
+            "brochure",
+            "--server",
+            &server.url,
+            "--name",
+            "copy",
+        ])
+        .code(0),
+        "paged library clone",
+        "under-another-name",
+    );
 }
 
 /// `<name>\t<head>`: the head is a content hash, masked by the golden.

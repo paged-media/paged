@@ -52,6 +52,7 @@ type Leaf = {
   op: string;
   args: {
     bounds?: number[];
+    sides?: number;
     anchors?: { anchor: number[] }[];
     path?: string;
     elementId?: { kind: string; id: string };
@@ -61,19 +62,9 @@ type Leaf = {
 const leafList = (fake: Parameters<typeof leaves>[0]) =>
   leaves(fake) as unknown as Leaf[];
 
-/** The box a polygon's anchors span, `[top, left, bottom, right]`. */
-function anchorBox(fake: Parameters<typeof leaves>[0]): number[] {
-  const anchors = leafList(fake).find((m) => m.op === "insertPath")!.args
-    .anchors!;
-  const xs = anchors.map((a) => a.anchor[0]!);
-  const ys = anchors.map((a) => a.anchor[1]!);
-  return rb([
-    Math.min(...ys),
-    Math.min(...xs),
-    Math.max(...ys),
-    Math.max(...xs),
-  ]);
-}
+/** The box a polygon is drawn in, `[top, left, bottom, right]`. */
+const boxOf = (fake: Parameters<typeof leaves>[0]): number[] =>
+  rb(leafList(fake).find((m) => m.op === "insertPolygon")!.args.bounds!);
 
 describe("Frame tools: the ratio a drag keeps (Direct Layout 09.29)", () => {
   it("4∶3: a drag 200 pt across and 40 pt down makes a 200 × 150 frame with each of the three frame tools @level:gesture", async () => {
@@ -112,7 +103,7 @@ describe("Frame tools: the ratio a drag keeps (Direct Layout 09.29)", () => {
       .tool(() => createPolygonHandler({ frame: true }))
       .drag(drag)
       .settle();
-    expect(anchorBox(poly.fake)).toEqual([100, 100, 250, 300]);
+    expect(boxOf(poly.fake)).toEqual([100, 100, 250, 300]);
   });
 
   it("the ratio is the frames': the Rectangle shape tool draws the drag as it is; Free leaves the frame free @level:gesture", async () => {
@@ -248,7 +239,7 @@ describe("Frame tools: the fitting rule a new frame carries (Direct Layout 09.29
     expect(fitting.map((m) => m.args.elementId)).toEqual([
       { kind: "polygon", id: "$created" },
     ]);
-    expect(leafList(poly.fake)[0]!.op).toBe("insertPath");
+    expect(leafList(poly.fake)[0]!.op).toBe("insertPolygon");
 
     // A shape is no frame: the Ellipse tool writes no rule.
     const shape = harness({ toolSettings: fill });
@@ -305,8 +296,8 @@ describe("Frames and shapes: one polygon set, the next drag named (Direct Layout
     const settings = { [POLYGON]: { sides: 6, star: false } };
     const sidesOf = (fake: Parameters<typeof leaves>[0]) =>
       leafList(fake)
-        .filter((m) => m.args.path === "frameShapeSides")
-        .map((m) => m.args.value?.value);
+        .filter((m) => m.op === "insertPolygon")
+        .map((m) => m.args.sides);
     const painted = (fake: Parameters<typeof leaves>[0]) =>
       leafList(fake).some((m) => m.args.path === "frameStrokeColor");
 

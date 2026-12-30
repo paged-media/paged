@@ -30,7 +30,7 @@
 //     `rotationDeg`, optionally `cx`, `cy` page-local pt and a `page` id) it
 //     inserts. The dialog's OK runs the same command.
 //  2. THE WRITE IS `starMutationFor` (`@paged-media/vector-geometry`): a LIVE star
-//     (one batch: the polygon on Radius 1, its points, its inset) where the
+//     (`insertPolygon` on Radius 1, with its points and its inset) where the
 //     engine draws it, a plain closed path otherwise (turned, or Radius 2
 //     the larger). It wears the drawing tools' graphic default and is
 //     selected, like every insert (`mutateGraphicAndSelect`).

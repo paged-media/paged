@@ -8,11 +8,15 @@
 # (text-as-text placement, colour encoding, transparency groups,
 # image flip) shows up as pixels.
 #
+# Both sides come from the command line that ships, `paged`, so the gate
+# measures the open, the options and the writer a user gets (engine ADR
+# 1525).
+#
 # Pipeline per fixture:
-#   1. cargo run -p paged-export-pdf --features cli --bin paged-export
-#      → <name>.pdf (PDF 1.7, no profile — pure geometry/colour pin).
-#   2. pdftoppm -r 144 → pdf-NNN.png.
-#   3. paged-inspect --render (CPU, 144 dpi) → native-NNN.png.
+#   1. paged export → <name>.pdf (PDF 1.7, no output intent — pure
+#      geometry/colour pin).
+#   2. paged render --all (CPU, 144 dpi) → native/page-NNN.png.
+#   3. pdftoppm -r 144, page by page, cut to that size → pdf-N.png.
 #   4. paged-diff per page; fail when mean ΔE > 1.5 or SSIM < 0.93
 #      (text AA differs between poppler and the CPU lane; geometry or
 #      colour bugs blow past these immediately). A few fixtures carry
@@ -25,7 +29,8 @@
 #   IDML_EXPORT_DIFF_GATE=advisory ./export-diff.sh  # never fail
 #
 # Requires pdftoppm (poppler). Fixture IDMLs must exist (run
-# diff.sh / paged-gen first).
+# diff.sh / paged-gen first). PAGED_CLI_BIN names a built `paged`; without
+# it the script builds one (release).
 
 set -euo pipefail
 
@@ -159,11 +164,12 @@ else
 fi
 
 cd "$ROOT"
-cargo build -q --release -p paged-export-pdf --features cli --bin paged-export
-cargo build -q --release --bin paged-inspect
+PAGED="${PAGED_CLI_BIN:-}"
+if [ -z "$PAGED" ]; then
+  cargo build -q --release -p paged-cli --bin paged
+  PAGED="$TARGET/release/paged"
+fi
 cargo build -q --release -p paged-fidelity --bin paged-diff
-EXPORT="$TARGET/release/paged-export"
-INSPECT="$TARGET/release/paged-inspect"
 DIFF="$TARGET/release/paged-diff"
 
 fail=0
@@ -176,33 +182,28 @@ for idml in "${fixtures[@]}"; do
   # The renderer draws the trim box; a document's declared bleed would grow
   # the exported page by it (fieldwork-issue-04 declares 3 mm), so the
   # export is held to the trim as well: the loop compares trim to trim.
-  export_args=("$idml" "$dir/$name.pdf" --font "$FALLBACK_FONT" --bleed 0,0,0,0)
-  inspect_args=(--render "$dir/native.png" --default-font "$FALLBACK_FONT")
-  if [ -n "$PROFILE" ]; then
-    export_args+=(--profile "$PROFILE")
-    inspect_args+=(--cmyk-profile "$PROFILE")
-  fi
-  "$EXPORT" "${export_args[@]}" >/dev/null 2>&1
-  pdftoppm -png -r 144 "$dir/$name.pdf" "$dir/pdf"
-  "$INSPECT" "${inspect_args[@]}" "$idml" >/dev/null 2>&1
+  # The machine's own fonts stay out: the lane sets every family it does
+  # not ship in one face, on every machine.
+  open_args=(--font "$FALLBACK_FONT" --no-system-fonts)
+  if [ -n "$PROFILE" ]; then open_args+=(--cmyk-profile "$PROFILE"); fi
+  mkdir "$dir/native"
+  "$PAGED" export "$idml" -o "$dir/$name.pdf" --bleed 0,0,0,0 "${open_args[@]}" >"$dir/export.log" 2>&1 \
+    || { echo "$name: paged export failed"; cat "$dir/export.log"; exit 1; }
+  "$PAGED" render "$idml" --all --dpi 144 -o "$dir/native" "${open_args[@]}" >"$dir/render.log" 2>&1 \
+    || { echo "$name: paged render failed"; cat "$dir/render.log"; exit 1; }
   max_mean="$(max_mean_for "$name")"
   min_ssim="$(min_ssim_for "$name")"
 
   page=1
-  for native in "$dir"/native*.png; do
-    # pdftoppm zero-pads the page number to the WIDTH OF THE TOTAL
-    # PAGE COUNT — `pdf-1.png` for a 9-page document, `pdf-001.png` for
-    # a 134-page one. Probing only widths 1 and 2 therefore worked for
-    # every fixture until a long one arrived: `annual-base` has 134
-    # pages, so pages 1-99 were reported "missing pdf raster" while
-    # 100-134 matched by accident (no padding needed at three digits)
-    # and compared green. Probe every plausible width instead.
-    pdfpage=""
-    for w in 1 2 3 4 5; do
-      cand=$(printf "%s/pdf-%0*d.png" "$dir" "$w" "$page")
-      if [ -f "$cand" ]; then pdfpage="$cand"; break; fi
-    done
-    [ -n "$pdfpage" ] || { echo "$name p$page: missing pdf raster"; fail=1; page=$((page+1)); continue; }
+  for native in "$dir"/native/page-*.png; do
+    # Page by page, cut to the rendered page's own size: poppler rounds a
+    # page of 839.06 px up to 840, `paged render` rounds it to 839, and both
+    # place the art from the top left corner.
+    read -r w h < <(python3 -c "import struct,sys; print(*struct.unpack('>II', open(sys.argv[1],'rb').read(24)[16:24]))" "$native")
+    pdfpage="$dir/pdf-$page.png"
+    pdftoppm -png -r 144 -f "$page" -l "$page" -singlefile -x 0 -y 0 -W "$w" -H "$h" \
+      "$dir/$name.pdf" "${pdfpage%.png}" || true
+    [ -f "$pdfpage" ] || { echo "$name p$page: missing pdf raster"; fail=1; page=$((page+1)); continue; }
     # paged-diff exits non-zero when its own default threshold trips
     # — we gate on OUR thresholds below, so tolerate the status.
     json="$("$DIFF" --json "$native" "$pdfpage" || true)"

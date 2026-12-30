@@ -21,6 +21,7 @@
 // picker and (3h+) the Cmd+K palette both resolve through this
 // contribution so there's a single load path.
 
+import { pageSize } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 import { COMMANDS, DROP, FEEDBACK_ACTIONS, LOAD, REPLACE } from "../messages";
 import type { DropIntent } from "../drop-intent";
@@ -60,10 +61,10 @@ import {
 import { setCurrentLibraryDocument } from "../library-document";
 import { commitOpenedFile, setOpenFileHandle } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
-import { applyDocumentSetup } from "./new-document";
+import { pageSetupOf } from "./new-document";
 
 export { confirmDiscard };
-import type { DocumentHandle } from "@paged-media/client";
+import type { DocumentHandle, PageSetup } from "@paged-media/client";
 import type { ImporterContribution, ImportRequest } from "../../registries";
 import type { PagedEditor } from "../paged-editor";
 import type { CommandContribution } from "../../registries";
@@ -73,7 +74,7 @@ export const PAGED_FILE_NEW = "paged.file.new";
 export const PAGED_FILE_NEW_FROM_BRIEF = "paged.file.newFromBrief";
 
 /** US Letter in points — InDesign's default new-document size. */
-const LETTER_PT: readonly [number, number] = [612, 792];
+const LETTER_PT = pageSize("letter");
 
 /**
  * Build the File ▸ New command. Mints a blank single-page document via
@@ -111,16 +112,16 @@ export function buildNewDocumentCommand(options: {
         );
         return;
       }
-      const handle = await mintBlankDocument(
+      await mintBlankDocument(
         editor,
         [setup.widthPt, setup.heightPt],
         options,
-        // Engine ADR 1307 — facing spreads are the engine's to lay out.
-        setup.facingPages === true
-          ? { pages: setup.pages, facingPages: true }
-          : undefined,
+        {
+          pages: setup.pages,
+          facingPages: setup.facingPages === true,
+          setup: pageSetupOf(setup),
+        },
       );
-      if (handle) await applyDocumentSetup(editor, handle, setup, options);
     },
   };
 }
@@ -148,7 +149,7 @@ export async function mintBlankDocument(
     setStatus: (s: string) => void;
     pushWarning: (w: string) => void;
   },
-  layout?: { pages?: number; facingPages?: boolean },
+  layout?: { pages?: number; facingPages?: boolean; setup?: PageSetup },
   options: { replace?: boolean } = {},
 ): Promise<DocumentHandle | null> {
   const [widthPt, heightPt] = sizePt;

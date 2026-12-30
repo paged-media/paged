@@ -994,50 +994,28 @@ pub fn encode_snapshot_png(snap: Snapshot) -> Result<SnapshotPng, SnapshotError>
     })
 }
 
-/// Editor ADR 288 — encode a snapshot as a JPEG, WebP or TIFF file
-/// through `paged-raster`, the engine's one raster encoder: the sRGB
-/// profile the pixels are in is embedded, and the resolution is `dpi`.
-/// JPEG has no alpha, so its pixels are flattened onto white (paper)
-/// first; WebP and TIFF keep the straight alpha.
+/// Editor ADR 288 — encode a snapshot as a file of `format` through
+/// `paged_raster::encode_picture`, as `paged render` writes one: the
+/// transparency kept (a JPEG, which has none, on white), the resolution
+/// `dpi`.
 pub fn encode_snapshot_file(
     snap: Snapshot,
     format: SnapshotFormat,
     dpi: f32,
     quality: Option<u8>,
 ) -> Result<SnapshotPng, SnapshotError> {
-    use paged_raster::{
-        Alpha, ColorModel, EncodeOptions, Metadata, RasterImage, Samples, TiffCompression,
-        TiffEncodeOptions,
-    };
     let Some(encoder) = format.encoder() else {
         return encode_snapshot_png(snap);
     };
-    let mut rgba = snap.rgba;
-    if format == SnapshotFormat::Jpeg {
-        flatten_onto_white(&mut rgba);
-    }
-    let image = RasterImage::from_samples(
-        snap.width_px,
-        snap.height_px,
-        ColorModel::Rgb,
-        Alpha::Unassociated,
-        Samples::U8(rgba),
-    );
-    let ppi = (dpi.is_finite() && dpi > 0.0).then(|| (f64::from(dpi), f64::from(dpi)));
-    let options = EncodeOptions {
-        quality: quality.unwrap_or(90).clamp(1, 100),
-        ppi,
-        metadata: Metadata {
-            icc: Some(paged_raster::srgb_icc()),
-            ..Metadata::default()
-        },
-        tiff: TiffEncodeOptions {
-            compression: TiffCompression::Lzw,
-            ..TiffEncodeOptions::default()
-        },
+    let options = paged_raster::PictureOptions {
+        quality: quality.unwrap_or(90),
+        ppi: (dpi.is_finite() && dpi > 0.0).then(|| f64::from(dpi)),
+        gray: false,
+        alpha: true,
     };
-    let bytes = paged_raster::encode(&image, encoder, &options)
-        .map_err(|e| SnapshotError::Encode(e.to_string()))?;
+    let bytes =
+        paged_raster::encode_picture(snap.rgba, snap.width_px, snap.height_px, encoder, &options)
+            .map_err(|e| SnapshotError::Encode(e.to_string()))?;
     Ok(SnapshotPng {
         page_id: snap.page_id,
         width_px: snap.width_px,
@@ -1051,21 +1029,6 @@ pub fn encode_snapshot_file(
         region: None,
         story: false,
     })
-}
-
-/// Composite straight-alpha RGBA8 onto opaque white, in place (alpha
-/// becomes 255): what paper under a transparent image looks like.
-fn flatten_onto_white(rgba: &mut [u8]) {
-    for px in rgba.as_chunks_mut::<4>().0 {
-        let a = u32::from(px[3]);
-        if a == 255 {
-            continue;
-        }
-        for c in &mut px[..3] {
-            *c = ((u32::from(*c) * a + 255 * (255 - a) + 127) / 255) as u8;
-        }
-        px[3] = 255;
-    }
 }
 
 #[cfg(test)]

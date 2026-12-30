@@ -1600,6 +1600,30 @@ fn degraded_asset_markers_off_emits_no_marker_commands() {
     assert!(subst[0].message.contains("Ghost Family"));
 }
 
+/// The default face standing in for a family nothing serves is reported as
+/// a resolver's own substitute is: the report and the highlight are one rule.
+#[test]
+fn the_default_face_standing_in_is_reported() {
+    let doc = idml_import::import_idml_doc(&degraded_asset_fixture_idml()).expect("open IDML");
+    let inter = inter_font_bytes();
+    let resolver = crate::BytesResolver::new();
+    let options = PipelineOptions {
+        assets: Some(&resolver),
+        font: Some(&inter),
+        ..PipelineOptions::default()
+    };
+    let built = build_document(&doc, &options).expect("build");
+    let reported: Vec<&str> = built
+        .diagnostics
+        .items
+        .iter()
+        .filter(|d| d.code == crate::diagnostics::DiagnosticCode::FontSubstituted)
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(reported.len(), 1, "{reported:?}");
+    assert!(reported[0].contains("Ghost Family"), "{reported:?}");
+}
+
 #[test]
 fn degraded_asset_markers_on_emits_pink_rect_and_ghost_cross() {
     let bytes = degraded_asset_fixture_idml();

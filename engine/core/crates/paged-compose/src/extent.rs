@@ -511,6 +511,8 @@ fn painted_extent(
         | C::EndSoftMask(_)
         | C::BeginSymbol { .. }
         | C::EndSymbol(_)
+        | C::BeginFigure { .. }
+        | C::EndFigure(_)
         | C::BeginFeatheredObject { .. } => None,
     }
 }

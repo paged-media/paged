@@ -57,6 +57,7 @@ mod comment_export;
 /// Engine ADR 1314 — progressive composition: the reduced document a
 /// provisional build lays out.
 pub(crate) mod compose;
+pub mod constraints;
 pub mod element_selection;
 pub mod explain;
 pub mod export;

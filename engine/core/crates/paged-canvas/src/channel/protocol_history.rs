@@ -1063,6 +1063,27 @@
 //     Mutation `formatInsertedText` puts the formatting on text just inserted.
 //   - `UndoApplied.textSelection` and `RedoApplied.textSelection`: the text the step changed.
 //   Additive.
+// v93 — operations on a set of page items (engine ADR 1528), riding the v93 bump:
+//   - Mutations `alignItems`, `transformItems`, `resizeItems`, `arrangeItems` and
+//     `deleteItems`: the engine reads where the items are and works out the rest. Each is one
+//     undo step, or none when it changes nothing. Additive.
+// v93 — composite operations (engine ADR 1529), riding the v93 bump:
+//   - Mutations `mergeCells`, `distributeColumns`, `createCellStyleFrom`, `createGuides`,
+//     `moveSwatchesToGroup`, `replaceMaster`, `makeClippingMask`, `releaseClippingMask`,
+//     `clearOverrides`, `insertPolygon`, `editAnchors`, `arrangeArtboards`, `resizeArtboard`,
+//     `setTemplateField`, `makeAlternates`, `cutPathAt`, `insertBarcode`, `redefineStyle` and
+//     `createParagraphStyleFrom`, and `moveGuide.page`. Each reads the document when it applies
+//     and is one undo step, or none when it changes nothing. Additive.
+//   - `NewBlankDocument.setup`: margins, columns, bleed and slug, with no edit. Additive.
+// v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
+//   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
+//     on the word a caret touches. `WordBounds.word`.
+//   - `FindSpec.replace` and `FindHit.replacement`; `findReplace.at` and
+//     `findReplace.eligibleOnly`. Additive.
+// v93 — alternative text is an item property (engine ADR 1532), riding the v93 bump:
+//   - Property path `itemAltText`. Additive.
+// v93 — design constraints are measured by the engine (engine ADR 1533), riding the v93 bump:
+//   - Lookup `constraints` and Mutation `repairConstraint`. Additive.
 // v93 — a group carries its name (engine ADR 1030, amendment), riding the v93 bump:
 //   - Mutation `batch { ops, label? }`: the name of its undo step, in the caller's words.
 //     Without one the step is named after what the children do together. Additive.

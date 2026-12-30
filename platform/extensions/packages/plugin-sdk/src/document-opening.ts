@@ -120,12 +120,14 @@ export function createDocumentOpening(
         // never names one.
         const minted = reply.payload.minted;
         const createdPages = reply.payload.createdPages;
+        const changedIds = reply.payload.changedIds;
         return {
           applied: true,
           createdId: reply.payload.createdId ?? null,
           pageIds: reply.payload.pageIds,
           ...(minted !== undefined ? { minted } : {}),
           ...(createdPages !== undefined ? { createdPages } : {}),
+          ...(changedIds !== undefined ? { changedIds } : {}),
           ...(typeof reply.payload.appliedSeq === "number"
             ? { appliedSeq: reply.payload.appliedSeq }
             : {}),

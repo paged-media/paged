@@ -47,6 +47,27 @@ function fake(
     client: {
       send: async (m: { kind: string; payload: Record<string, unknown> }) => {
         sent.push(m);
+        if (m.kind === "requestWordBounds") {
+          // The engine's answer: the word or the run between two that the
+          // offset is in.
+          const at = Number(m.payload.offset);
+          const text = paragraphs.map((runs) => runs.join("")).join("\n");
+          const run = [...text.matchAll(/\p{L}+|\P{L}+/gu)].find(
+            (r) => at < r.index + r[0].length,
+          );
+          return {
+            kind: "wordBoundsResult",
+            payload: {
+              bounds: run
+                ? {
+                    start: run.index,
+                    end: run.index + run[0].length,
+                    word: /\p{L}/u.test(run[0]),
+                  }
+                : null,
+            },
+          };
+        }
         if (m.kind === "requestStoryContent")
           return {
             kind: "storyContentResult",
@@ -86,15 +107,15 @@ function fake(
   return { deps, sent, mutations };
 }
 
-const range = (m: { args: Record<string, unknown> }) => {
-  const { start, end } = (
-    m.args.elementId as { id: { start: number; end: number } }
-  ).id;
-  return { start, end };
+/** What a verb wrote, and on which selection. */
+const written = (m: { op: string; args: Record<string, unknown> }) => {
+  const { writes, ...on } = m.args;
+  expect(m.op).toBe("formatText");
+  return { on, writes: writes as Array<Record<string, unknown>> };
 };
 
 describe("the host text-format verbs", () => {
-  test("bold over a range reads the story range and writes it back", async () => {
+  test("bold over a range reads the story range and writes the selection", async () => {
     const { deps, sent, mutations } = fake(
       { storyId: "u1", start: 0, end: 5 },
       { characterFontStyle: "Regular" },
@@ -102,47 +123,68 @@ describe("the host text-format verbs", () => {
     expect(await applyTextVerb(deps, "bold")).toBeNull();
     const get = sent.find((s) => s.kind === "requestGet")!;
     expect(get.payload.address).toBe("storyRange:u1@0..5");
-    expect(mutations).toHaveLength(1);
-    expect(mutations[0]!.op).toBe("setElementProperty");
-    expect(mutations[0]!.args.path).toBe("characterFontStyle");
-    expect(mutations[0]!.args.value).toEqual({ type: "text", value: "Bold" });
-    expect(range(mutations[0]!)).toEqual({ start: 0, end: 5 });
+    expect(mutations.map(written)).toEqual([
+      {
+        on: { storyId: "u1", start: 0, end: 5 },
+        writes: [
+          {
+            path: "characterFontStyle",
+            value: { type: "text", value: "Bold" },
+          },
+        ],
+      },
+    ]);
   });
 
-  test("a caret formats the word around it", async () => {
-    const { deps, mutations } = fake(
+  test("a caret in a word is sent as it is: the engine finds the word", async () => {
+    const { deps, sent, mutations } = fake(
       { storyId: "u1", start: 8 },
       { characterFontStyle: "Regular" },
     );
     await applyTextVerb(deps, "italic");
-    expect(range(mutations[0]!)).toEqual({ start: 6, end: 11 });
+    expect(written(mutations[0]!).on).toEqual({
+      storyId: "u1",
+      start: 8,
+      end: 8,
+    });
+    // The caret's read names its paragraph.
+    const get = sent.find((s) => s.kind === "requestGet")!;
+    expect(get.payload.address).toBe("storyRange:u1@8..8#0");
   });
 
-  test("a paragraph path takes the selection, line spacing every touched paragraph", async () => {
+  test("line spacing says it goes on whole paragraphs", async () => {
     const { deps, mutations } = fake(
       { storyId: "u1", start: 3, end: 14 },
       { characterFontSize: 10 },
     );
     await applyTextVerb(deps, "alignCenter");
     await applyTextVerb(deps, "lineSpacing2");
-    expect(mutations[0]!.args.path).toBe("paragraphJustification");
-    expect(range(mutations[0]!)).toEqual({ start: 3, end: 13 });
-    expect(mutations[1]!.args.path).toBe("characterLeading");
-    expect(range(mutations[1]!)).toEqual({ start: 0, end: 22 });
+    expect(
+      mutations.map((m) =>
+        written(m).writes.map((w) => [w.path, w.extent ?? null]),
+      ),
+    ).toEqual([
+      [["paragraphJustification", null]],
+      [["characterLeading", "paragraphs"]],
+    ]);
   });
 
-  test("a verb in a later paragraph reaches that paragraph", async () => {
+  test("a verb in a later paragraph counts what is before it", async () => {
     // The caret in "Schluß", behind two breaks and letters of two bytes.
-    const { deps, mutations } = fake(
+    const { deps, sent, mutations } = fake(
       { storyId: "u1", start: 12 },
       { characterFontStyle: "Regular", characterFontSize: 10 },
       undefined,
       [["für"], ["Süd"], ["Schluß"]],
     );
     await applyTextVerb(deps, "bold");
-    expect(range(mutations[0]!)).toEqual({ start: 6, end: 12 });
-    await applyTextVerb(deps, "lineSpacing2");
-    expect(range(mutations[1]!)).toEqual({ start: 6, end: 12 });
+    const get = sent.find((s) => s.kind === "requestGet")!;
+    expect(get.payload.address).toBe("storyRange:u1@8..8#2");
+    expect(written(mutations[0]!).on).toEqual({
+      storyId: "u1",
+      start: 12,
+      end: 12,
+    });
   });
 
   test("no selection writes nothing", async () => {
@@ -159,9 +201,11 @@ describe("the host text-format verbs", () => {
     );
     expect(await applyTextVerb(deps, "bold")).toBeNull();
     expect(sent.map((s) => s.kind)).not.toContain("requestStoryContent");
-    expect(mutations[0]!.args.elementId).toEqual({
-      kind: "storyRange",
-      id: { story_id: "u1", start: 0, end: 5, cell },
+    expect(written(mutations[0]!).on).toEqual({
+      storyId: "u1",
+      start: 0,
+      end: 5,
+      cell,
     });
   });
 
@@ -353,7 +397,9 @@ describe("the host text-format verbs", () => {
       expect({ verb, reported }).toEqual({ verb, reported: [] });
       expect({
         verb,
-        writes: mutations.map((m) => [m.args.path, m.args.value]),
+        writes: mutations.flatMap((m) =>
+          written(m).writes.map((w) => [w.path, w.value]),
+        ),
       }).toEqual({ verb, writes: [expected[verb]!] });
     }
   });

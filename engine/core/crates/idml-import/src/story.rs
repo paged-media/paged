@@ -2335,6 +2335,11 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
             give_ranges(child, &xml_ranges);
         }
     }
+    for (item, text) in crate::alt_text::texts(xml)? {
+        if let Some(f) = paged_model::anchored_frame_in_mut(&mut out.paragraphs, &item) {
+            f.alt_text = Some(text);
+        }
+    }
     Ok((out, provenance))
 }
 

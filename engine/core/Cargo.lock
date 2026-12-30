@@ -4222,10 +4222,12 @@ dependencies = [
  "idml-import",
  "image",
  "js-sys",
+ "lopdf",
  "paged-blend",
  "paged-color",
  "paged-compose",
  "paged-composition",
+ "paged-data-barcode",
  "paged-export-pdf",
  "paged-gen",
  "paged-geom",
@@ -4321,6 +4323,7 @@ dependencies = [
  "paged-script",
  "paged-serve",
  "paged-snippet",
+ "paged-sync",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
@@ -4607,7 +4610,6 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "bytes",
- "clap",
  "flate2",
  "idml-import",
  "image",
@@ -4752,8 +4754,10 @@ dependencies = [
  "paged-raster",
  "paged-renderer",
  "paged-script",
+ "paged-sdk",
  "paged-svg",
  "paged-template",
+ "paged-test-resources",
  "paged-wire",
  "serde",
  "serde_json",
@@ -4790,12 +4794,11 @@ dependencies = [
 name = "paged-introspect"
 version = "0.0.0"
 dependencies = [
- "anyhow",
  "bytes",
  "idml-import",
- "image",
  "paged-blend",
  "paged-compose",
+ "paged-gen",
  "paged-model",
  "paged-mutate",
  "paged-raster",
@@ -4812,11 +4815,9 @@ name = "paged-introspect-wasm"
 version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
- "idml-import",
  "js-sys",
  "paged-introspect",
  "paged-mutate",
- "paged-scene",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -5030,14 +5031,19 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "paged-color",
+ "paged-colour-math",
  "paged-compose",
  "paged-export-pdf",
  "paged-gen",
  "paged-host-api",
+ "paged-model",
  "paged-mutate",
+ "paged-pixel",
  "paged-renderer",
+ "paged-scene",
  "paged-template",
  "paged-test-resources",
+ "paged-wire",
  "serde",
  "serde_json",
  "zip",
@@ -5180,6 +5186,7 @@ dependencies = [
 name = "paged-repo"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "blake3",
  "fastcdc",
  "flate2",
@@ -5357,6 +5364,19 @@ dependencies = [
  "tsify-next",
  "usvg",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "paged-sync"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-repo",
+ "paged-sync",
+ "serde",
+ "serde_json",
+ "ureq",
+ "zip",
 ]
 
 [[package]]

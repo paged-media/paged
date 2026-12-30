@@ -320,17 +320,23 @@ pub(super) fn frame_path_entry(
     }
 }
 
-/// The item's `Name` (`Spread::item_names`; "" when it has none).
-pub(super) fn item_name_entry(
+/// The item's `Name` (`Spread::item_names`) and its alternative text
+/// (`Spread::alt_texts`); "" where it has none.
+pub(super) fn item_text_entries(
     spread: &paged_model::Spread,
     raw: &str,
-) -> crate::channel::PropertyEntry {
-    crate::channel::PropertyEntry {
-        path: paged_mutate::PropertyPath::ItemName,
+) -> [crate::channel::PropertyEntry; 2] {
+    use paged_mutate::PropertyPath;
+    [
+        (PropertyPath::ItemName, &spread.item_names),
+        (PropertyPath::ItemAltText, &spread.alt_texts),
+    ]
+    .map(|(path, texts)| crate::channel::PropertyEntry {
+        path,
         value: Some(paged_mutate::Value::Text(
-            spread.item_names.get(raw).cloned().unwrap_or_default(),
+            texts.get(raw).cloned().unwrap_or_default(),
         )),
-    }
+    })
 }
 
 pub(super) fn decompose_angle(m: Option<[f32; 6]>) -> f32 {

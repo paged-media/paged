@@ -56,7 +56,7 @@ use paged_host::{App, AppOptions, ConsoleSink, LinkResolution, Mount, NoticeSink
 use paged_canvas::channel::ScriptBudgetWire;
 
 use crate::export::PdfOptions;
-use crate::options::DocumentOptions;
+use crate::options::{DocumentOptions, RoleOption};
 
 #[derive(Debug, Clone, clap::Args)]
 pub struct ScriptOptions {
@@ -81,10 +81,8 @@ pub struct ScriptOptions {
     /// Render resolution.
     #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
     pub dpi: f32,
-    /// The session's role (engine ADR 1001): `author` may write a
-    /// template's policy, `filler` is bound by it. Default: `editor`.
-    #[arg(long, value_parser = ["author", "editor", "filler", "viewer"])]
-    pub role: Option<String>,
+    #[command(flatten)]
+    pub role: RoleOption,
     /// A data source's file, repeatable: `--source products=products.csv`.
     /// The script reads it as `paged.data.*` (tables, records, query,
     /// evaluate), with the document's binding labels' queries run through
@@ -106,18 +104,24 @@ pub struct ScriptOptions {
 /// The sandbox these flags name: every `--mount` and `--mount-read-only`,
 /// or the working directory at `/`, read-write.
 pub fn mounts(opts: &ScriptOptions) -> Result<Vec<Mount>> {
-    let mut out = Vec::new();
-    for (specs, writable) in [(&opts.mounts, true), (&opts.read_only_mounts, false)] {
-        for spec in specs {
-            out.push(Mount::parse(spec, writable).map_err(|e| anyhow::anyhow!("--mount: {e}"))?);
-        }
-    }
+    let mut out = named_mounts(&opts.mounts, &opts.read_only_mounts)?;
     if out.is_empty() {
         out.push(Mount {
             at: paged_host_api::VPath::root(),
             dir: std::env::current_dir().context("the working directory")?,
             writable: true,
         });
+    }
+    Ok(out)
+}
+
+/// The folders `--mount` and `--mount-read-only` name.
+pub fn named_mounts(writable: &[String], read_only: &[String]) -> Result<Vec<Mount>> {
+    let mut out = Vec::new();
+    for (specs, writable) in [(writable, true), (read_only, false)] {
+        for spec in specs {
+            out.push(Mount::parse(spec, writable).map_err(|e| anyhow::anyhow!("--mount: {e}"))?);
+        }
     }
     Ok(out)
 }
@@ -170,33 +174,19 @@ pub fn run(
     });
     // A script's `doc.dataApply({ allowOrigins })` fetches as `paged data
     // apply --allow-origin` does.
-    app.set_fetch(Some(crate::data::fetch_factory));
+    app.set_fetch(Some(std::sync::Arc::new(crate::data::fetch_factory)));
+    if let Some(role) = opts.role.role()? {
+        app.set_role(role);
+    }
     let given = match doc {
         Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),
         None => None,
     };
     app.activate(given);
-    if given.is_none() && opts.role.is_some() {
-        bail!("--role is the role of DOC's session: name the document");
-    }
     if given.is_none() && !opts.sources.is_empty() {
         bail!("--source reads DOC's bindings: name the document");
     }
 
-    if let (Some(role), Some(doc)) = (&opts.role, given) {
-        let role: paged_template::Role = serde_json::from_value(serde_json::json!(role))?;
-        let policy = paged_template::SessionPolicy {
-            role,
-            overrides: vec![],
-        };
-        match app
-            .session(doc)?
-            .send(paged_canvas::channel::MainToWorkerKind::SetSessionPolicy { policy })?
-        {
-            paged_canvas::channel::WorkerToMainKind::SessionPolicyApplied { .. } => {}
-            other => bail!("the engine did not take the role: {other:?}"),
-        }
-    }
     let before = match given {
         Some(doc) => Some(app.session(doc)?.model()?.current_state_hash()),
         None => None,

@@ -31,13 +31,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { ALIGN_SCOPE } from "@paged-media/shell";
 
-import { ALIGN_COMMAND } from "../../src/commands/align-plan";
+import { ALIGN_COMMAND } from "../../src/commands/align-args";
 import { AlignPanel } from "../../src/panels/geometry/align-panel";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
-import {
-  transformBounds,
-  type Affine,
-} from "../../src/commands/transform-targets";
+import { transformBounds, type Affine } from "@paged-media/helpers";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr } from "./support/frames";
@@ -72,6 +69,10 @@ async function shown(h: Pick<H, "client">, id: H["scene"]["rect"]) {
   );
   return b.map((v) => Math.round(v * 100) / 100);
 }
+
+/** How many steps Undo can take. */
+const undoDepth = async (h: Pick<H, "client">): Promise<number> =>
+  (await h.client.undoLog(0)).undoLen;
 
 const ALL_KINDS = [
   "left",
@@ -287,14 +288,16 @@ describe("Align panel: every button moves the frames, one undo step each [editor
     expect(await shown(h, h.scene.rect)).toEqual([400, 200, 500, 328]);
   });
 
-  test("frames already aligned: the command runs and nothing is written", async () => {
+  test("frames already aligned: the command runs, nothing moves and there is no undo step", async () => {
     covers("panel:paged.align", "command:paged.align.objects");
     const h = await mount();
     await h.select([h.scene.groupA, h.scene.groupB]);
-    const from = h.mark();
+    const before = await undoDepth(h);
+    const at = await shown(h, h.scene.groupA);
     await h.click(button(h, "top"));
     expect(h.invoked(ALIGN_COMMAND)).toHaveLength(1);
-    expect(h.mutations(from)).toEqual([]);
+    expect(await shown(h, h.scene.groupA)).toEqual(at);
+    expect(await undoDepth(h)).toBe(before);
   });
 });
 

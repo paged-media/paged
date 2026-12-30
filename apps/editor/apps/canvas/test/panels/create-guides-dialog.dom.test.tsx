@@ -23,7 +23,7 @@
 // nothing.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import type { PageSummary } from "@paged-media/client";
+import type { PageSummary, PlannedGuide } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -31,7 +31,6 @@ import {
   CREATE_GUIDES_COMMAND,
   CreateGuidesDialog,
 } from "../../src/panels/pages/create-guides-dialog";
-import { planGuides } from "../../src/panels/pages/create-guides-form";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
@@ -66,54 +65,7 @@ async function mount() {
   return h;
 }
 
-const page: PageSummary = {
-  selfId: "p1",
-  index: 0,
-  sizePt: [600, 800],
-  marginTopPt: 50,
-  marginBottomPt: 50,
-  marginLeftPt: 40,
-  marginRightPt: 60,
-} as PageSummary;
-
 describe("Create guides…", () => {
-  test("the plan: both edges of every gutter, inside the margins or the page", () => {
-    expect(
-      planGuides(page, {
-        rows: 2,
-        rowGutter: 0,
-        columns: 3,
-        columnGutter: 10,
-        fit: "margins",
-      }),
-    ).toEqual([
-      { orientation: "horizontal", position: 400 },
-      { orientation: "vertical", position: 200 },
-      { orientation: "vertical", position: 210 },
-      { orientation: "vertical", position: 370 },
-      { orientation: "vertical", position: 380 },
-    ]);
-    expect(
-      planGuides(page, {
-        rows: 1,
-        rowGutter: 0,
-        columns: 2,
-        columnGutter: 0,
-        fit: "page",
-      }),
-    ).toEqual([{ orientation: "vertical", position: 300 }]);
-    // Gutters wider than the area leave no room.
-    expect(
-      planGuides(page, {
-        rows: 1,
-        rowGutter: 0,
-        columns: 3,
-        columnGutter: 400,
-        fit: "margins",
-      }),
-    ).toBeNull();
-  });
-
   test("Layout ▸ Create guides… previews the grid, then creates it in one undo step", async () => {
     covers("command:paged.layout.createGuides");
     const h = await mount();
@@ -123,13 +75,17 @@ describe("Create guides…", () => {
     await h.typeInto(input("Rows Number"), "2");
     await h.typeInto(input("Columns Number"), "3");
     const [p] = (await h.client.collection("pages")) as PageSummary[];
-    const plan = planGuides(p!, {
+    // What the engine says it will make.
+    const grid = {
+      page: p!.selfId,
       rows: 2,
       rowGutter: 12,
       columns: 3,
       columnGutter: 12,
-      fit: "margins",
-    })!;
+      fit: "margins" as const,
+    };
+    const seen = await h.client.lookup({ kind: "guideGrid", grid });
+    const plan = seen.answer as PlannedGuide[];
     expect(plan).toHaveLength(6);
     // The preview draws them; nothing is written yet.
     expect(

@@ -19,7 +19,7 @@
 
 // The Edit menu's verbs and the two typed Object verbs the canvas app adds:
 // Select all (page items on the spread in view, or the whole story with a
-// caret; Align / Distribute is align-plan.test.ts). And finding SH-201
+// caret; Align / Distribute is align-args.test.ts). And finding SH-201
 // (UX audit F-28, fixed by ADR 231): Cut, Copy, Paste, Paste in place and
 // Duplicate for page items.
 
@@ -205,7 +205,7 @@ describe("Select all", () => {
   });
 });
 
-// ── Align / Distribute: test/unit/commands/align-plan.test.ts ──────
+// ── Align / Distribute: test/unit/commands/align-args.test.ts ──────
 
 // ── F-28: the clipboard verbs ───────────────────────────────────────
 

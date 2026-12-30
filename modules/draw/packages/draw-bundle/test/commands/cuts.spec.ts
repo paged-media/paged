@@ -41,18 +41,20 @@ const doc = () => [
 ];
 
 describe("paged.draw commands, no engine — the cuts", () => {
-  it("scissorsAt: splits the segment under the point and opens the path there, one batch", async () => {
+  it("scissorsAt: asks the engine to cut the selected path at the point", async () => {
     covers("command:media.paged.draw.command.scissorsAt");
     const r = unitRig(doc(), { selection: [POLY] });
-    await r.run(`${C}.scissorsAt`, { point: [175, 500], tolerance: 1 });
-    expect(r.sent()).toHaveLength(1);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops).toContain("pathPointInsert");
-    expect(ops.at(-1)).toBe("pathOpenAt");
+    await r.run(`${C}.scissorsAt`, { point: [175, 500], tolerance: 2 });
+    expect(r.sent()).toEqual([
+      {
+        op: "cutPathAt",
+        args: { item: POLY, point: [175, 500], tolerance: 2 },
+      },
+    ] as never);
+    const none = unitRig(doc(), { selection: [] });
     await expect(
-      r.run(`${C}.scissorsAt`, { point: [900, 900], tolerance: 1 }),
-    ).rejects.toThrow(/^failed: the point is on no cuttable segment/);
+      none.run(`${C}.scissorsAt`, { point: [175, 500] }),
+    ).rejects.toThrow("failed: select the one path to cut");
   });
 
   it("knife: refuses a cut of fewer than two points, and one with no page", async () => {

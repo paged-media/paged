@@ -127,7 +127,16 @@ impl MountFs {
     pub fn virtual_path(&self, native: &Path) -> Option<VPath> {
         let native = absolute(native);
         self.mounts.iter().find_map(|(m, _)| {
-            let rest = native.strip_prefix(absolute(&m.dir)).ok()?;
+            // A folder reached through a symbolic link holds the files the
+            // link leads to (macOS's `/var` is `/private/var`).
+            let rest = native
+                .strip_prefix(absolute(&m.dir))
+                .ok()
+                .map(Path::to_path_buf)
+                .or_else(|| {
+                    let real = m.dir.canonicalize().ok()?;
+                    native.strip_prefix(real).ok().map(Path::to_path_buf)
+                })?;
             let mut out = m.at.clone();
             for part in rest.components() {
                 out = out.join(&part.as_os_str().to_string_lossy()).ok()?;

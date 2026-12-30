@@ -1,6 +1,7 @@
 # ADR 953 — The headless engine lane
 
-- **Status:** Accepted 2026-10-18. The container image is not yet built or deployed.
+- **Status:** Accepted 2026-10-18. CI builds the container image and calls it
+  (`.github/workflows/server-engine-image.yml`); it is not yet deployed.
 - **Scope:** `server/crates/paged-server/src/engine_object.rs`, the `commit-file` repository
   route, the MCP host's engine branch; `server/engine/Dockerfile`; core's `paged engine-serve`.
 
@@ -21,9 +22,11 @@ run the engine. The engine is about 27 MiB of wasm and does not fit in the Worke
 3. **The lanes are chosen in order**: a tab the model names, else the person's connected
    tab, else the headless engine when the deployment has one. Without one, engine tools say
    so.
-4. **Saving is the agent's version**. `save_document` commits the working copy on
-   `agent/<run>/headless` through the kernel, with provenance; `main` moves only by a
-   person's merge.
+4. **Saving is the agent's version**. `save_document` commits the working copy through the
+   kernel's `save_edit`, with provenance, over the version it was opened from: on the agent
+   branch it opened, else on a new `agent/<run>/edit-<version>`. A branch that has moved
+   since is refused. `main` moves only by a person's merge. (Amended 2026-12-29; before, every
+   save went to `agent/<run>/headless`, whatever had been opened.)
 5. **In production the service is a Cloudflare Container** attached to `EngineObject`
    (`state.container()`, `PAGED_ENGINE_CONTAINER=1`). Locally it is the same binary on a
    port (`PAGED_ENGINE_URL`).

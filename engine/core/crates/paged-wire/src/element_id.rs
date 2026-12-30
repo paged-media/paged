@@ -71,6 +71,22 @@ impl ElementId {
         Some(Address::from(self.clone()).to_string())
     }
 
+    /// What a person calls it, for a message: "text frame", "line".
+    pub fn noun(&self) -> &'static str {
+        match self {
+            ElementId::TextFrame(_) => "text frame",
+            ElementId::Rectangle(_) => "rectangle",
+            ElementId::Oval(_) => "ellipse",
+            ElementId::Polygon(_) => "path",
+            ElementId::GraphicLine(_) => "line",
+            ElementId::Group(_) => "group",
+            ElementId::Instance(_) => "instance",
+            ElementId::StoryRange { .. } => "text",
+            ElementId::Table { .. } => "table",
+            ElementId::TableCell { .. } => "table cell",
+        }
+    }
+
     /// Short human-readable kind label used by the Inspector panel
     /// and scene tree. Matches the IDML element name conventionally
     /// shown to designers.

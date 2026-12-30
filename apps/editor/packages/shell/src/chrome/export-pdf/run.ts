@@ -27,7 +27,7 @@ import type {
 } from "@paged-media/client";
 import type { Strings } from "@paged-media/strings";
 import { customBleedPt } from "../../lib/export-readiness";
-import type { PrintOutputFacts } from "../../lib/print-output";
+import { isPdfX, type PrintOutputFacts } from "../../lib/print-output";
 import { EXPORT_PDF } from "../messages";
 import type { PdfFormState } from "./options";
 
@@ -55,6 +55,34 @@ export function looksLikePdf(bytes: Uint8Array): boolean {
   );
 }
 
+/** What `form` sets, in the engine message's spelling: a preset, and an
+ *  export but for its pages and title. */
+export function settingsOf(form: PdfFormState): Partial<ExportPdfWireOptions> {
+  const converts = form.colorPolicy !== "preserveNumbers";
+  const { colorDestination: _destination, ...more } = form.more;
+  return {
+    ...more,
+    standard: form.standard,
+    outputIntentProfile:
+      form.outputIntentProfile === "" ? null : form.outputIntentProfile,
+    colorPolicy: converts ? "convertToDestination" : "preserveNumbers",
+    ...(form.colorPolicy === "convertToSrgb"
+      ? { colorDestination: "srgb" }
+      : {}),
+    cropMarks: form.cropMarks,
+    registrationMarks: form.registrationMarks,
+    colorBars: form.colorBars,
+    pageInfo: form.pageInfo,
+    bleedOverridePt: form.useDocumentBleed ? null : customBleedPt(form),
+    downsamplePpi: form.downsample === "off" ? null : Number(form.downsample),
+    bookmarks: form.bookmarks,
+    headingOutline: form.headingOutline,
+    tagged: form.tagged,
+    articlesReadingOrder: form.tagged && form.articlesReadingOrder,
+    comments: form.comments,
+  };
+}
+
 /** What the export sends the engine for `form` and the pages `span`
  *  (0-based, inclusive): the whole document is sent as no range. */
 export function pdfWireOptions(
@@ -64,32 +92,16 @@ export function pdfWireOptions(
   print: Pick<PrintOutputFacts, "outputIntent">,
   title: string,
 ): ExportPdfWireOptions {
-  const bleed = form.useDocumentBleed ? null : customBleedPt(form);
   const allPages = span.from === 0 && span.to === pageCount - 1;
   return {
-    standard: form.standard,
-    outputIntentProfile:
-      form.outputIntentProfile === "" ? null : form.outputIntentProfile,
-    outputCondition:
-      form.standard === "pdfx4"
-        ? ((form.outputIntentProfile || print.outputIntent) ?? null)
-        : null,
-    colorPolicy: form.colorPolicy,
+    ...settingsOf(form),
+    outputCondition: isPdfX(form.standard)
+      ? ((form.outputIntentProfile || print.outputIntent) ?? null)
+      : null,
     pageFrom: allPages ? null : span.from,
     pageTo: allPages ? null : span.to,
-    cropMarks: form.cropMarks,
-    registrationMarks: form.registrationMarks,
-    colorBars: form.colorBars,
-    pageInfo: false,
-    bleedOverridePt: bleed === null ? null : [bleed, bleed, bleed, bleed],
-    downsamplePpi: form.downsample === "off" ? null : Number(form.downsample),
     title,
-    bookmarks: form.bookmarks,
-    headingOutline: form.headingOutline,
-    tagged: form.tagged,
-    articlesReadingOrder: form.tagged && form.articlesReadingOrder,
-    comments: form.comments,
-  };
+  } as ExportPdfWireOptions;
 }
 
 /** The result toast's detail lines: the findings, each with its page, else

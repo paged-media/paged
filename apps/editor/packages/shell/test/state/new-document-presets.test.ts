@@ -39,10 +39,11 @@ import {
   withOrientation,
   type NewDocumentSetup,
 } from "../../src/state/new-document-presets";
-import { setupMutations } from "../../src/state/commands/new-document";
+import { pageSetupOf } from "../../src/state/commands/new-document";
 
 const MM = 72 / 25.4;
-const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+// The engine holds a page size as an f32.
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-4;
 
 describe("purpose presets (the strategy's §6.5)", () => {
   test("Print, Digital and Structured carry the named purposes", () => {
@@ -282,95 +283,27 @@ describe("the preview is the setup to scale", () => {
   });
 });
 
-describe("a setup becomes the engine's own writes", () => {
-  test("further pages, then the bleed and every page's margins and columns", () => {
-    const s: NewDocumentSetup = {
-      ...defaultSetup("a4"),
-      pages: 3,
-      bleedPt: 9,
-      margins: { top: 1, bottom: 2, inside: 3, outside: 4 },
-      columns: 2,
-      gutterPt: 12,
-    };
-    const { pages, layout } = setupMutations(s, "p1");
-    expect(pages).toEqual({
-      op: "batch",
-      args: {
-        ops: [
-          { op: "insertPage", args: { afterPageId: "p1", masterId: null } },
-          { op: "insertPage", args: { afterPageId: "p1", masterId: null } },
-        ],
-      },
-    });
-    const ops = (
-      layout as { args: { ops: { args: Record<string, unknown> }[] } }
-    ).args.ops.map((o) => o.args);
-    expect(ops.slice(0, 4).map((a) => [a.address, a.path])).toEqual([
-      ["doc", "documentBleedTop"],
-      ["doc", "documentBleedBottom"],
-      ["doc", "documentBleedInsideOrLeft"],
-      ["doc", "documentBleedOutsideOrRight"],
-    ]);
-    expect(ops.filter((a) => a.path === "pageColumnCount")).toEqual([
-      {
-        address: "page:#1",
-        path: "pageColumnCount",
-        value: { type: "number", value: 2 },
-      },
-      {
-        address: "page:#2",
-        path: "pageColumnCount",
-        value: { type: "number", value: 2 },
-      },
-      {
-        address: "page:#3",
-        path: "pageColumnCount",
-        value: { type: "number", value: 2 },
-      },
-    ]);
+describe("a setup is what the engine makes the document with", () => {
+  test("margins from the top round by the inside, columns, and the bleed on every side", () => {
     expect(
-      ops.find((a) => a.address === "page:#2" && a.path === "pageMarginLeft"),
+      pageSetupOf({
+        ...defaultSetup("a4"),
+        pages: 3,
+        bleedPt: 9,
+        margins: { top: 1, bottom: 2, inside: 3, outside: 4 },
+        columns: 2,
+        gutterPt: 12,
+        facingPages: true,
+      }),
     ).toEqual({
-      address: "page:#2",
-      path: "pageMarginLeft",
-      value: { type: "length", value: 3 },
+      margins: [1, 3, 2, 4],
+      columns: 2,
+      gutter: 12,
+      bleed: [9, 9, 9, 9],
     });
-  });
-  test("facing pages: the engine makes the pages, and a left-hand page binds on its right", () => {
-    const s: NewDocumentSetup = {
-      ...defaultSetup("a4"),
-      pages: 3,
-      margins: { top: 10, bottom: 10, inside: 30, outside: 15 },
-      facingPages: true,
-    };
-    const { pages, layout } = setupMutations(s, "p1");
-    expect(pages).toBeNull();
-    const ops = (
-      layout as { args: { ops: { args: Record<string, unknown> }[] } }
-    ).args.ops.map((o) => o.args);
-    const margin = (n: number, side: string) =>
-      (
-        ops.find((a) => a.address === `page:#${n}` && a.path === side)
-          ?.value as { value: number }
-      ).value;
-    expect([margin(1, "pageMarginLeft"), margin(1, "pageMarginRight")]).toEqual(
-      [30, 15],
-    );
-    expect([margin(2, "pageMarginLeft"), margin(2, "pageMarginRight")]).toEqual(
-      [15, 30],
-    );
-    expect([margin(3, "pageMarginLeft"), margin(3, "pageMarginRight")]).toEqual(
-      [30, 15],
-    );
   });
 
-  test("one page and no bleed: no page inserts, no bleed writes", () => {
-    const { pages, layout } = setupMutations(defaultSetup("a4"), "p1");
-    expect(pages).toBeNull();
-    const paths = (
-      layout as { args: { ops: { args: { path: string } }[] } }
-    ).args.ops.map((o) => o.args.path);
-    expect(paths.some((p) => p.startsWith("documentBleed"))).toBe(false);
-    expect(paths).toHaveLength(6);
+  test("no bleed is not written", () => {
+    expect(pageSetupOf(defaultSetup("a4"))).not.toHaveProperty("bleed");
   });
 });

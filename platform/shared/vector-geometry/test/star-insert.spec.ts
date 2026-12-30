@@ -87,26 +87,16 @@ describe("starAnchors", () => {
 });
 
 describe("the live star (engine ADR 1047)", () => {
-  it("an upright star with Radius 2 smaller is one batch: the polygon on Radius 1, its points, its inset", () => {
-    const m = liveStarMutationFor("page-1", star())!;
-    expect(m.op).toBe("batch");
-    const [insert, sides, inset] = m.args.ops as Array<{
-      op: string;
-      args: Record<string, unknown>;
-    }>;
-    expect(insert!.op).toBe("insertPath");
-    expect(insert!.args.pageId).toBe("page-1");
-    expect(insert!.args.open).toBe(false);
-    expect(insert!.args.anchors).toHaveLength(6);
-    expect(sides!.args).toMatchObject({
-      elementId: { kind: "polygon", id: "$created" },
-      path: "frameShapeSides",
-      value: { type: "length", value: 6 },
-    });
-    // 1 - 10 / 40 = 75 %.
-    expect(inset!.args).toMatchObject({
-      path: "frameShapeStarInset",
-      value: { type: "length", value: 75 },
+  it("an upright star with Radius 2 smaller is the engine's polygon on Radius 1, with its points and its inset", () => {
+    expect(liveStarMutationFor("page-1", star())).toEqual({
+      op: "insertPolygon",
+      args: {
+        pageId: "page-1",
+        bounds: [60, 60, 140, 140],
+        sides: 6,
+        // 1 - 10 / 40 = 75 %.
+        starInset: 75,
+      },
     });
   });
 
@@ -139,7 +129,7 @@ describe("the live star (engine ADR 1047)", () => {
     expect(
       (larger.args as unknown as { anchors: unknown[] }).anchors,
     ).toHaveLength(12);
-    expect(starMutationFor("p", star())!.op).toBe("batch");
+    expect(starMutationFor("p", star())!.op).toBe("insertPolygon");
     expect(starMutationFor("p", star({ radius1: 0, radius2: 0 }))).toBeNull();
   });
 });

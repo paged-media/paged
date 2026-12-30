@@ -1,4 +1,4 @@
-$ paged-node batch <TMP>/fixture.paged <TMP>/refused-ops.json --no-save --no-plugins
+$ paged-node batch <TMP>/fixture.paged <TMP>/refused-ops.json --no-plugins
 # exit 1
 # stdout
 {

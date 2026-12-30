@@ -34,7 +34,6 @@ const group = (ops: Mutation[], label?: string) =>
     args: { ops, ...(label !== undefined ? { label } : {}) },
   }) as Mutation;
 const paint = op("setElementProperty", { path: "frameStrokeColor" });
-const labelOf = (m: Mutation) => (m.args as { label?: string }).label;
 
 describe("drawStep", () => {
   it("names a shape and its paint after the shape", () => {
@@ -43,19 +42,13 @@ describe("drawStep", () => {
       ["insertOval", "Draw ellipse"],
       ["insertLine", "Draw line"],
       ["insertPath", "Draw path"],
+      ["insertPolygon", "Draw polygon"],
     ] as const) {
       const step = drawStep(group([op(insert), paint]));
       expect(step).toEqual(group([op(insert), paint], name));
       // A document with its own defaults leaves the insert alone.
       expect(drawStep(op(insert))).toEqual(group([op(insert)], name));
     }
-  });
-
-  it("tells a polygon from a path by its sides", () => {
-    const sides = op("setElementProperty", { path: "frameShapeSides" });
-    expect(labelOf(drawStep(group([op("insertPath"), sides, paint])))).toBe(
-      "Draw polygon",
-    );
   });
 
   it("leaves a named group and a write that draws nothing as they are", () => {

@@ -72,14 +72,22 @@ pub struct FinishedPage {
     /// collect link regions (the common case).
     pub link_annots: Vec<LinkAnnot>,
     /// ADR 182 — the page's marked content by MCID: the paragraph each
-    /// marked text object belongs to. Empty unless the export is tagged.
-    pub mcids: Vec<paged_compose::StructKey>,
+    /// marked text object belongs to, or the figure. Empty unless the
+    /// export is tagged.
+    pub mcids: Vec<Mark>,
     /// Engine ADR 1094 — the page's `/UserUnit` (1.0 for a page within
     /// PDF's 14,400-unit limit). The boxes above are already in it.
     pub user_unit: f32,
     /// Engine ADR 1376 — the page keeps transparency live: it is written
     /// as a transparency group in the blending space.
     pub transparent: bool,
+}
+
+/// What a piece of a page's marked content is part of.
+pub enum Mark {
+    Text(paged_compose::StructKey),
+    /// Engine ADR 1532 — an item with an alternative text.
+    Figure(paged_compose::Figure),
 }
 
 /// W1.4 — one resolved Link annotation, in PDF y-up media coords.
@@ -716,12 +724,14 @@ fn write_structure(
     use std::collections::BTreeMap;
     // Paragraphs in order, each with its (page, mcid) marks.
     let mut paragraphs: BTreeMap<paged_compose::StructKey, Vec<(usize, i32)>> = BTreeMap::new();
+    let mut figures = Figures::default();
     for (page_idx, page) in pages.iter().enumerate() {
-        for (mcid, key) in page.mcids.iter().enumerate() {
-            paragraphs
-                .entry(*key)
-                .or_default()
-                .push((page_idx, mcid as i32));
+        for (mcid, mark) in page.mcids.iter().enumerate() {
+            let at = (page_idx, mcid as i32);
+            match mark {
+                Mark::Text(key) => paragraphs.entry(*key).or_default().push(at),
+                Mark::Figure(f) => figures.mark(f, at, refs),
+            }
         }
     }
     let root_ref = refs.alloc();
@@ -745,6 +755,12 @@ fn write_structure(
                 .extend(marks.iter().copied()),
         }
     }
+    // A paragraph may hold nothing but its figure.
+    for key in figures.list.iter().filter_map(|f| f.within) {
+        hosts
+            .entry((key.story, key.paragraph, key.sub))
+            .or_default();
+    }
     let mut stories: BTreeMap<u32, (Ref, Vec<Ref>)> = BTreeMap::new();
     let mut para_refs: BTreeMap<paged_compose::StructKey, Ref> = BTreeMap::new();
     let mut host_refs: BTreeMap<(u32, u32, u32), Ref> = BTreeMap::new();
@@ -758,7 +774,17 @@ fn write_structure(
     }
     // The articles and what each holds (engine ADR 1500), and the article
     // each story element sits in.
-    let (articles, parent_of) = plan_articles(input.options.articles.as_deref(), &stories, refs);
+    let first_page = |story: u32| {
+        let keys = paragraphs.range(story_keys(story)).flat_map(|(_, m)| m);
+        keys.map(|(page, _)| *page).min().unwrap_or(0)
+    };
+    let (articles, parent_of) = plan_articles(
+        input.options.articles.as_deref(),
+        &stories,
+        first_page,
+        &mut figures,
+        refs,
+    );
     // Write one element's marked content as its children.
     fn write_marks(
         kids: &mut pdf_writer::writers::StructChildren<'_>,
@@ -887,6 +913,9 @@ fn write_structure(
         if let Some(t) = table_ref {
             kids.struct_element(t);
         }
+        for f in figures.list.iter().filter(|f| f.within == Some(host_key)) {
+            kids.struct_element(f.reference);
+        }
     }
     for (story, (story_ref, kids)) in &stories {
         let mut e = pdf.struct_element(*story_ref);
@@ -906,19 +935,23 @@ fn write_structure(
         e.parent(document_ref);
         let mut c = e.children();
         for kid in &article.kids {
-            c.struct_element(kid.reference());
+            c.struct_element(*kid);
         }
     }
-    for article in &articles {
-        for kid in &article.kids {
-            if let ArticleKid::Figure(r, alt) = kid {
-                let mut e = pdf.struct_element(*r);
-                e.kind(StructRole::Figure);
-                e.parent(article.reference);
-                if let Some(alt) = alt {
-                    e.alt(pdf_writer::TextStr(alt));
-                }
-            }
+    for f in &figures.list {
+        let host = f.within.map(|k| host_refs[&(k.story, k.paragraph, k.sub)]);
+        let Some(parent) = host.or(f.article) else {
+            continue;
+        };
+        let mut e = pdf.struct_element(f.reference);
+        e.kind(StructRole::Figure);
+        e.parent(parent);
+        if let Some(alt) = &f.alt {
+            e.alt(pdf_writer::TextStr(alt));
+        }
+        if let Some(&(first, _)) = f.marks.first() {
+            e.page(pages[first].page_ref);
+            write_marks(&mut e.children(), &f.marks, pages);
         }
     }
     {
@@ -962,7 +995,10 @@ fn write_structure(
     for &(page_idx, arr_ref) in &parent_arrays {
         pdf.indirect(arr_ref)
             .array()
-            .items(pages[page_idx].mcids.iter().map(|k| para_refs[k]));
+            .items(pages[page_idx].mcids.iter().map(|m| match m {
+                Mark::Text(key) => para_refs[key],
+                Mark::Figure(f) => figures.reference(&f.item),
+            }));
     }
     root_ref
 }
@@ -972,30 +1008,85 @@ struct ArticlePlan {
     reference: Ref,
     /// Its `/T`; `None` for the article of the stories no article holds.
     name: Option<String>,
-    kids: Vec<ArticleKid>,
+    kids: Vec<Ref>,
 }
 
-enum ArticleKid {
-    Story(Ref),
-    Figure(Ref, Option<String>),
+/// A `Figure` element: an item with an alternative text (engine ADR 1532),
+/// or an article's graphic (ADR 1500).
+struct FigureElement {
+    alt: Option<String>,
+    reference: Ref,
+    /// What draws it: page and MCID.
+    marks: Vec<(usize, i32)>,
+    /// The paragraph an anchored one stands in, else the article.
+    within: Option<paged_compose::StructKey>,
+    article: Option<Ref>,
 }
 
-impl ArticleKid {
-    fn reference(&self) -> Ref {
-        match self {
-            ArticleKid::Story(r) | ArticleKid::Figure(r, _) => *r,
-        }
+#[derive(Default)]
+struct Figures {
+    list: Vec<FigureElement>,
+    by_item: std::collections::HashMap<String, usize>,
+}
+
+impl Figures {
+    fn mark(&mut self, figure: &paged_compose::Figure, at: (usize, i32), refs: &mut RefAllocator) {
+        // The text of a parent page's story is no paragraph of the document's.
+        let within = figure.within.filter(|k| k.story != u32::MAX);
+        let alt = Some(figure.alt.to_string());
+        let f = self.of(&figure.item, alt, within, refs);
+        f.marks.push(at);
     }
+
+    fn of(
+        &mut self,
+        item: &str,
+        alt: Option<String>,
+        within: Option<paged_compose::StructKey>,
+        refs: &mut RefAllocator,
+    ) -> &mut FigureElement {
+        let next = self.list.len();
+        let i = *self.by_item.entry(item.to_string()).or_insert(next);
+        if i == next {
+            self.list.push(FigureElement {
+                alt,
+                reference: refs.alloc(),
+                marks: Vec::new(),
+                within,
+                article: None,
+            });
+        }
+        &mut self.list[i]
+    }
+
+    fn reference(&self, item: &str) -> Ref {
+        self.list[self.by_item[item]].reference
+    }
+}
+
+/// Every key of a story's paragraphs.
+fn story_keys(story: u32) -> std::ops::Range<paged_compose::StructKey> {
+    let first = |story| paged_compose::StructKey {
+        story,
+        paragraph: 0,
+        sub: 0,
+        cell: None,
+    };
+    first(story)..first(story.saturating_add(1))
 }
 
 /// The structure's articles (engine ADR 1500): with `articles`, one per
 /// article holding its members in reading order (a story once, at its
 /// first member; a graphic as a `Figure`), then one of the stories no
 /// article holds; without, one of every story in document order, as
-/// InDesign writes it. Also the article each story sits in.
+/// InDesign writes it. A figure no article holds (engine ADR 1532) comes
+/// before the first story that begins on a later page. Also the article
+/// each story sits in.
 fn plan_articles(
     articles: Option<&[crate::PdfArticle]>,
     stories: &std::collections::BTreeMap<u32, (Ref, Vec<Ref>)>,
+    first_page: impl Fn(u32) -> usize,
+    figures: &mut Figures,
     refs: &mut RefAllocator,
 ) -> (Vec<ArticlePlan>, std::collections::BTreeMap<u32, Ref>) {
     let mut plans = Vec::new();
@@ -1009,12 +1100,16 @@ fn plan_articles(
                     if let Some((r, _)) = stories.get(story) {
                         if !parent_of.contains_key(story) {
                             parent_of.insert(*story, reference);
-                            kids.push(ArticleKid::Story(*r));
+                            kids.push(*r);
                         }
                     }
                 }
-                crate::PdfArticleMember::Figure { alt } => {
-                    kids.push(ArticleKid::Figure(refs.alloc(), alt.clone()));
+                crate::PdfArticleMember::Figure { item, alt } => {
+                    let f = figures.of(item, alt.clone(), None, refs);
+                    if f.article.is_none() && f.within.is_none() {
+                        f.article = Some(reference);
+                        kids.push(f.reference);
+                    }
                 }
             }
         }
@@ -1029,15 +1124,26 @@ fn plan_articles(
         .filter(|s| !parent_of.contains_key(*s))
         .copied()
         .collect();
-    if !rest.is_empty() || plans.is_empty() {
+    let mut loose: std::collections::VecDeque<&mut FigureElement> = figures
+        .list
+        .iter_mut()
+        .filter(|f| f.article.is_none() && f.within.is_none())
+        .collect();
+    if !rest.is_empty() || !loose.is_empty() || plans.is_empty() {
         let reference = refs.alloc();
-        let kids = rest
-            .iter()
-            .map(|s| {
-                parent_of.insert(*s, reference);
-                ArticleKid::Story(stories[s].0)
-            })
-            .collect();
+        let mut kids = Vec::new();
+        let place = |f: &mut FigureElement| {
+            f.article = Some(reference);
+            f.reference
+        };
+        for s in rest {
+            while loose.front().is_some_and(|f| f.marks[0].0 < first_page(s)) {
+                kids.extend(loose.pop_front().map(place));
+            }
+            parent_of.insert(s, reference);
+            kids.push(stories[&s].0);
+        }
+        kids.extend(loose.into_iter().map(place));
         plans.push(ArticlePlan {
             reference,
             name: None,

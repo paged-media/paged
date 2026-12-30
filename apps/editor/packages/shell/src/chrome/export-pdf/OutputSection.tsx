@@ -28,13 +28,21 @@ import { KitCheckbox, KitSelect } from "@paged-media/ui";
 import { Input } from "../../components/ui/input";
 import {
   outputIntentLabel,
+  printStandardLabel,
   workingProfileLabel,
+  type PdfStandard,
   type PrintOutputFacts,
 } from "../../lib/print-output";
 import { EXPORT_PDF } from "../messages";
-import type { PdfFormState, SetPdfField } from "./options";
+import {
+  formStandardLabel,
+  type PdfFormState,
+  type SetPdfField,
+} from "./options";
 import { Row } from "./Row";
 import { kickerStyle, sectionStyle } from "./styles";
+
+const STANDARDS: readonly PdfStandard[] = ["pdfx4", "pdfx1a", "pdfx3", "pdf17"];
 
 export function OutputSection({
   strings,
@@ -57,6 +65,10 @@ export function OutputSection({
   /** The preset rows (`PresetRows`), first in the step. */
   presetRows: ReactNode;
 }) {
+  // The preset's own resolution among the usual ones.
+  const resolutions = [
+    ...new Set([300, 150, Number(form.downsample) || 300]),
+  ].sort((a, b) => b - a);
   return (
     <section data-export-step="output" style={sectionStyle}>
       <h3 style={kickerStyle}>{strings.t(EXPORT_PDF.stepOutput)}</h3>
@@ -71,8 +83,13 @@ export function OutputSection({
             set("standard", e.target.value as PdfFormState["standard"])
           }
         >
-          <option value="pdfx4">PDF/X-4</option>
-          <option value="pdf17">PDF 1.7</option>
+          {STANDARDS.map((standard) => (
+            <option key={standard} value={standard}>
+              {standard === form.standard
+                ? formStandardLabel(form)
+                : printStandardLabel(standard)}
+            </option>
+          ))}
         </KitSelect>
       </Row>
       <Row label={strings.t(EXPORT_PDF.outputIntent)}>
@@ -94,11 +111,14 @@ export function OutputSection({
                   })
                 : strings.t(EXPORT_PDF.workingSpace)}
           </option>
-          {profiles.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
+          {/* A preset may name one that is not loaded. */}
+          {[...new Set([...profiles, form.outputIntentProfile])]
+            .filter((p) => p !== "")
+            .map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
         </KitSelect>
       </Row>
       <Row label={strings.t(EXPORT_PDF.color)}>
@@ -116,6 +136,9 @@ export function OutputSection({
           </option>
           <option value="convertToDestination">
             {strings.t(EXPORT_PDF.convertToDestination)}
+          </option>
+          <option value="convertToSrgb">
+            {strings.t(EXPORT_PDF.convertToSrgb)}
           </option>
         </KitSelect>
       </Row>
@@ -214,6 +237,14 @@ export function OutputSection({
         >
           {strings.t(EXPORT_PDF.colorBars)}
         </KitCheckbox>
+        <KitCheckbox
+          data-export-page-info
+          checked={form.pageInfo}
+          disabled={exporting}
+          onChange={(e) => set("pageInfo", e.target.checked)}
+        >
+          {strings.t(EXPORT_PDF.pageInfo)}
+        </KitCheckbox>
       </Row>
       <Row label={strings.t(EXPORT_PDF.include)}>
         <KitCheckbox
@@ -261,17 +292,14 @@ export function OutputSection({
           aria-label={strings.t(EXPORT_PDF.downsample)}
           value={form.downsample}
           disabled={exporting}
-          onChange={(e) =>
-            set("downsample", e.target.value as PdfFormState["downsample"])
-          }
+          onChange={(e) => set("downsample", e.target.value)}
         >
           <option value="off">{strings.t(EXPORT_PDF.downsampleOff)}</option>
-          <option value="300">
-            {strings.t(EXPORT_PDF.downsampleTo, { ppi: 300 })}
-          </option>
-          <option value="150">
-            {strings.t(EXPORT_PDF.downsampleTo, { ppi: 150 })}
-          </option>
+          {resolutions.map((ppi) => (
+            <option key={ppi} value={String(ppi)}>
+              {strings.t(EXPORT_PDF.downsampleTo, { ppi })}
+            </option>
+          ))}
         </KitSelect>
       </Row>
     </section>

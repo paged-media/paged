@@ -37,6 +37,7 @@ import {
   type ChangeItem,
 } from "../../ai/change-set";
 import { CHECK_IDS, type CheckId } from "../../ai/checks";
+import { preflightOnEngine } from "../../lib/engine-preflight";
 import {
   proposalSession,
   type ClaudeDoors,
@@ -82,18 +83,21 @@ export function useProposalDoors(): {
     read: {
       objects: model.objects,
       query: (selector, limit) => model.objects.query(selector, { limit }),
-      colorHex: async (swatch) =>
-        (await client.colorPreview(swatch).catch(() => null))?.rgbHex ?? null,
+      designFindings: async (design) => {
+        const check = await preflightOnEngine(client, {
+          profile: "design",
+          design,
+        });
+        if ("error" in check) throw new Error(check.error);
+        return check.findings;
+      },
       framesOf: async (story) =>
         (await client.frameChain(story)).map((l) => `textFrame:${l.frameId}`),
     },
     apply: {
       objects: model.objects,
-      mutate: (m, o) => client.mutate(m as never, o),
       beginUndoGroup: (o) => client.beginUndoGroup(o),
       endUndoGroup: () => client.endUndoGroup(),
-      elementIdOf: (a) => model.elementIdOf?.(a) ?? null,
-      undoTo: (seq) => client.undoTo(seq),
     },
     addressOf: (id) => model.addressOf(id as never),
   };

@@ -41,6 +41,7 @@ import { sectionsIn } from "./section-strings";
 const M = defineMessages("app.objectOptionsPanel", {
   item: "Item",
   name: "Name",
+  alternativeText: "Alternative text",
   layer: "Layer",
   objectStyle: "Object style",
   cornerOptions: "Corner options",
@@ -90,6 +91,7 @@ const OBJECT_OPTION_SECTIONS: readonly SectionSpec[] = [
     title: M.item,
     fields: [
       { path: "itemName", label: M.name },
+      { path: "itemAltText", label: M.alternativeText },
       { path: "itemLayer", label: M.layer, collection: "layers" },
       {
         path: "appliedObjectStyle",

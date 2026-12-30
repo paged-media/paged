@@ -30,7 +30,8 @@ import {
   chooseOutputJob,
   itemKey,
   outputJobChoices,
-  printStandardLabel,
+  presetStandardLabel,
+  useOutputColour,
   useCanvasClient,
   useDocument,
   useDocumentMeta,
@@ -78,6 +79,7 @@ export function RecentJobs() {
   const strings = useStrings();
   const scope = useEditorScope();
   const job = useOutputJob();
+  const colour = useOutputColour();
   const recent = useRecentJobs();
   const t = (key: string) => strings.t(key);
   const choices = outputJobChoices(scope, t);
@@ -100,16 +102,14 @@ export function RecentJobs() {
               data-selected={on || undefined}
               checked={on}
               onChoose={() => {
-                chooseOutputJob(scope, p.id, t);
+                chooseOutputJob(scope, p.id, t, colour);
                 setSelectedExportTarget(scope, "pdf-x4");
               }}
               style={rowStyle(on)}
             >
               {strings.t(M.recentJob, {
                 name: p.name,
-                standard: printStandardLabel(
-                  p.fields.standard ?? job.form.standard,
-                ),
+                standard: presetStandardLabel(p),
               })}
             </ChoiceRow>
           );

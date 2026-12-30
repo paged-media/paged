@@ -89,7 +89,7 @@ test.describe("Direct Layout: stress", () => {
     // The check names what is wrong, every kind of it.
     const status = page.locator("[data-dl-preflight]");
     await expect(status).toHaveAttribute("data-dl-preflight", "error");
-    await expect(status).toHaveAttribute("title", /1 error, 1 warning/);
+    await expect(status).toHaveAttribute("title", /2 errors/);
 
     // Long names stay readable, and push no control out of reach.
     await expect(page).toHaveTitle(new RegExp(LONG));

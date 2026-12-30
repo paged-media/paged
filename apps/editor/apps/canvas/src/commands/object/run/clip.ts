@@ -19,17 +19,11 @@
 
 // Make, Release and Edit contents of a clipping mask.
 
-import type { ElementId, Mutation, SceneTreeNode } from "@paged-media/client";
+import type { ElementId, SceneTreeNode } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 import { M } from "../messages";
 import type { ObjectCommandDeps } from "../deps";
-import {
-  asOneMutation,
-  blockedByEditContext,
-  refusalOf,
-  refused,
-  verbText,
-} from "../report";
+import { blockedByEditContext, refusalOf, refused } from "../report";
 import {
   type PageItemId,
   describeElement,
@@ -41,75 +35,27 @@ import {
   canClipBy,
   clipGroupContent,
   clipGroupFor,
-  clipPlan,
   pastedInContentOf,
 } from "../plans/clip";
-import { type ClipRelease, releasePlan } from "../plans/release";
-
-/** Each selected item's LAYER position, when the document has more
- *  than one layer — the renderer sorts by layer before stacking order
- *  (fact 3), so "topmost" means topmost layer first. `undefined` when
- *  there is one layer or the reads fail: stacking order alone decides. */
-async function layerPositions(
-  deps: ObjectCommandDeps,
-  selection: readonly ElementId[],
-): Promise<Map<string, number> | undefined> {
-  try {
-    const layers = await deps.client.layers();
-    if (layers.length < 2) return undefined;
-    // `z == 0` is the BACKMOST layer (the wire's own LayerSummary doc).
-    const zOf = new Map(layers.map((l) => [l.selfId, l.z]));
-    const out = new Map<string, number>();
-    for (const id of selection.filter(isPageItem)) {
-      const entry = (await deps.client.elementProperties(id))?.entries.find(
-        (e) => e.path === "itemLayer",
-      );
-      const layer = entry?.value?.type === "text" ? entry.value.value : null;
-      out.set(
-        elementKey(id),
-        (layer != null ? zOf.get(layer) : undefined) ?? 0,
-      );
-    }
-    return out;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Make clipping mask — Illustrator's rule: the TOPMOST selected object
  * becomes the clipping path and the rest its content, as ONE clip group
- * and so one undo step (fact 10). Afterwards the clip group is selected.
- *
- * Refused, with the reason, before the wire: fewer than two objects, a
- * topmost object that cannot clip, an object inside a group
- * (`clipPlan`). Refused by the engine, verbatim: anything else (two
- * spreads, a path that holds pasted-in content, a stale id) — nothing is
- * half clipped.
+ * and so one undo step (`makeClippingMask`, engine ADR 1529, which knows
+ * the layers and the stacking order). Afterwards the clip group is
+ * selected. Refused by the engine, verbatim; nothing is half clipped.
  */
 export async function makeClippingMask(deps: ObjectCommandDeps): Promise<void> {
   if (blockedByEditContext(deps, "Make clipping mask")) return;
-  const selection = [...deps.getSelection()];
-  if (!selection.some(isPageItem)) return;
-
-  let roots: SceneTreeNode[];
-  try {
-    roots = await deps.client.sceneTree();
-  } catch {
-    deps.report(
-      "error",
-      refused("Make clipping mask", t(M.treeUnreadableTopmost)),
-    );
+  const items = deps.getSelection().filter(isPageItem);
+  if (items.length === 0) return;
+  if (items.length < 2) {
+    deps.report("error", refused("Make clipping mask", t(M.clipNeedsTwo)));
     return;
   }
-  const layerZ = await layerPositions(deps, selection);
-  const plan = clipPlan(selection, roots, { layerZ });
-  if (!plan.ok) {
-    deps.report("error", refused("Make clipping mask", plan.reason));
-    return;
-  }
-  const reply = await deps.client.mutate(asOneMutation(plan.ops), {
-    label: verbText("Make clipping mask"),
+  const reply = await deps.client.mutate({
+    op: "makeClippingMask",
+    args: { items },
   });
   const refusal = refusalOf(reply);
   if (refusal) {
@@ -119,6 +65,12 @@ export async function makeClippingMask(deps: ObjectCommandDeps): Promise<void> {
   if (reply.kind === "mutationApplied" && reply.payload.createdId) {
     await deps.setSelection([reply.payload.createdId]);
   }
+}
+
+/** One frame and the content pasted into it. */
+interface ClipRelease {
+  container: PageItemId;
+  content: readonly PageItemId[];
 }
 
 /** What the selection names to release or edit: the clip groups it
@@ -150,10 +102,10 @@ function clippingTargets(
 }
 
 /**
- * Release clipping mask — in ONE batch and one undo step: every clip
- * group the selection holds or sits in is dissolved (its members stay in
- * place, the former path on top), and every selected frame's pasted-in
- * content pops out beneath it, in order (`releasePlan`, fact 12).
+ * Release clipping mask — one undo step (`releaseClippingMask`, engine ADR
+ * 1529): every clip group the selection holds or sits in is dissolved (its
+ * members stay in place, the former path on top), and every selected
+ * frame's pasted-in content comes out right beneath it, in order.
  * Afterwards the released objects are selected, as Illustrator leaves
  * them.
  */
@@ -189,19 +141,10 @@ export async function releaseClippingMask(
     );
     return;
   }
-  const released: ElementId[] = [];
-  for (const group of groups) {
-    released.push(...groupMembersOf(roots, group.id));
-  }
-  const ops: Mutation[] = [
-    ...groups.map((group) => ({
-      op: "dissolveGroup" as const,
-      args: { groupId: group.id },
-    })),
-    ...releasePlan(frames, roots),
-  ];
-  const reply = await deps.client.mutate(asOneMutation(ops), {
-    label: verbText("Release clipping mask"),
+  const released = groups.flatMap((group) => groupMembersOf(roots, group.id));
+  const reply = await deps.client.mutate({
+    op: "releaseClippingMask",
+    args: { items: selection.filter(isPageItem) },
   });
   const refusal = refusalOf(reply);
   if (refusal) {

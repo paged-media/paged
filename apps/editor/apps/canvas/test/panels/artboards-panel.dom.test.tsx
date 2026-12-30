@@ -122,15 +122,8 @@ describe("Artboards panel", () => {
     await h.settle();
     expect(h.mutations(from)).toEqual([
       {
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "resizePage",
-              args: { pageId: STRUCTURE.page1, bounds: [0, 0, 841.89, 595.28] },
-            },
-          ],
-        },
+        op: "resizeArtboard",
+        args: { page: STRUCTURE.page1, rect: [0, 0, 595.2756, 841.8898] },
       },
     ] as never);
     expect((await pages(h))[0].sizePt.map(Math.round)).toEqual([595, 842]);
@@ -152,15 +145,8 @@ describe("Artboards panel", () => {
     await h.click(
       h.root.querySelector<HTMLElement>("[data-artboard-rearrange-apply]")!,
     );
-    const sent = h.mutations(from) as unknown as Array<{
-      op: string;
-      args: { ops: Array<{ op: string; args: { originPt: number[] } }> };
-    }>;
-    expect(sent).toHaveLength(1);
-    expect(sent[0].op).toBe("batch");
-    expect(sent[0].args.ops.map((o) => o.args.originPt)).toEqual([
-      [0, 0],
-      [612 + 72, 0],
+    expect(h.mutations(from)).toEqual([
+      { op: "arrangeArtboards", args: { columns: 3, spacing: 72 } },
     ]);
     expect((await pages(h)).map((p) => p.canvasOriginPt)).toEqual([
       [0, 0],

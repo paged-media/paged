@@ -819,7 +819,7 @@ paged template ingest  card.idml --resolve assets/ --out t/   # §9.1
 paged template fields  card.paged                               # list fields, kinds, constraints
 paged template fill    card.paged --values values.json -o out.paged
 paged template check   --template card.paged --filled out.paged  # §7.8
-paged export           out.paged --pdf --pdf-standard x4 -o card.pdf
+paged export           out.paged --standard pdfx4 -o card.pdf
 ```
 
 `fill` runs with the `filler` role, so a values file that tries to change what the template

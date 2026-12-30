@@ -1,4 +1,4 @@
-$ paged-node package <TMP>/missing.paged -o <TMP>/pkg-none --no-plugins
+$ paged-node package <TMP>/missing.paged -o <TMP>/pkg-none --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

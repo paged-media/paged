@@ -25,10 +25,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ElementId, Mutation } from "@paged-media/client";
 
-import {
-  transformBounds,
-  type Affine,
-} from "../../src/commands/transform-targets";
+import { transformBounds, type Affine } from "@paged-media/helpers";
 import { addConstraint } from "../../src/constraints/add-constraint";
 import { useDesignConstraintsSource } from "../../src/constraints/source";
 import { fixPreviewOf } from "../../src/constraints/store";

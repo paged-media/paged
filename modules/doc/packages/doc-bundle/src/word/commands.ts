@@ -383,48 +383,10 @@ const CLEAR_PARAGRAPH: TextPropertyWrite[] = [
   { path: "characterLeading", value: length(null), extent: "paragraphs" },
 ];
 
-/** The paths Update to Match / New Style carry from the selection into
- *  the paragraph style, with their wire types. */
-const STYLE_PATHS: Record<string, Value["type"]> = {
-  characterFontFamily: "text",
-  characterFontStyle: "text",
-  characterFontSize: "length",
-  characterLeading: "length",
-  characterCase: "text",
-  characterPosition: "text",
-  characterUnderline: "bool",
-  characterStrikethru: "bool",
-  characterFillColor: "colorRef",
-  paragraphJustification: "text",
-  paragraphLeftIndent: "length",
-  paragraphRightIndent: "length",
-  paragraphFirstLineIndent: "length",
-  paragraphSpaceBefore: "length",
-  paragraphSpaceAfter: "length",
-};
-
-/** The selection's effective values as `setStyleProperty` writes onto
- *  paragraph style `styleId` (mixed and unreadable paths left out). */
-async function styleWrites(host: BundleHost, styleId: string) {
-  const paths = Object.keys(STYLE_PATHS);
-  const props = await host.text.properties(paths as never);
-  if (!props) return [];
-  return paths.flatMap((path) => {
-    const r = props[path as never] as TextPropertyRead | null | undefined;
-    if (!r || r === "mixed" || r.value === null || r.value === undefined)
-      return [];
-    return [
-      {
-        op: "setStyleProperty",
-        args: {
-          collection: "paragraph",
-          styleId,
-          path,
-          value: { type: STYLE_PATHS[path], value: r.value } as Value,
-        },
-      },
-    ];
-  });
+/** The selection (or the caret) as an address of the engine's text ops. */
+async function selectedText(host: BundleHost): Promise<string | null> {
+  const r = await host.text.characterRange();
+  return r ? `storyRange:${r.storyId}@${r.start}..${r.end}` : null;
 }
 
 /** The caret's paragraph style (`null` for none or mixed). */
@@ -681,13 +643,11 @@ export async function runWordCommand(
     case "listBullets":
       return applyListPreset(host, "bullets");
     case "styleUpdate": {
-      // Update to Match Selection: the caret's paragraph style takes the
-      // selection's format, one batch = one undo step.
-      const style = await currentStyle(host);
-      if (!style) return { applied: false };
-      const ops = await styleWrites(host, style);
-      if (ops.length === 0) return { applied: false };
-      return mutateOutcome(host, { op: "batch", args: { ops } });
+      // Update to Match Selection: the text's paragraph style takes the
+      // format the text shows (the engine's `redefineStyle`).
+      const text = await selectedText(host);
+      if (!text) return { applied: false };
+      return mutateOutcome(host, { op: "redefineStyle", args: { text } });
     }
     case "styleModify": {
       const style = await currentStyle(host);
@@ -697,25 +657,15 @@ export async function runWordCommand(
       // New Style from Selection: a style based on the paragraph's, with
       // the selection's format, applied to the paragraph; then its options
       // open so it can be named.
-      const based = await currentStyle(host);
-      const name = await freshStyleName(host);
-      const made = await host.document.mutate({
-        op: "createParagraphStyle",
-        args: { name, ...(based ? { basedOn: based } : {}) },
-      } as never);
-      if (!made.applied) return { applied: false };
-      const styles = (await host.document.collection(
-        "paragraphStyles",
-      )) as unknown as StyleRow[];
-      const created = styles.find((s) => s.name === name);
-      if (!created) return { applied: false };
-      const ops = await styleWrites(host, created.selfId);
-      if (ops.length > 0) {
-        await mutateOutcome(host, { op: "batch", args: { ops } });
-      }
-      const applied = await host.text.applyStyle("paragraph", created.selfId);
-      openStyleOptions(host, created.selfId);
-      return applied;
+      const text = await selectedText(host);
+      if (!text) return { applied: false };
+      const made = await mutateOutcome(host, {
+        op: "createParagraphStyleFrom",
+        args: { text, name: await freshStyleName(host), apply: true },
+      });
+      const style = made.applied ? await currentStyle(host) : null;
+      if (style) openStyleOptions(host, style);
+      return made;
     }
     case "applyStyles":
       state.focusStyleBox?.();

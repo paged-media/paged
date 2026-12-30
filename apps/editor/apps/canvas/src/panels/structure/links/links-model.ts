@@ -41,12 +41,11 @@ export interface Placement {
    *  (`inline:`), which is named by its frame. */
   readonly fileName: string | null;
   readonly state: LinkState;
-  /** Its effective resolution at the placed size, and where the number
-   *  comes from: the file's own record, or the placed scale. */
-  readonly ppi: {
-    readonly value: number;
-    readonly from: "file" | "scale";
-  } | null;
+  /** Its effective resolution at the placed size, as the engine reports it;
+   *  null when nothing measured it. */
+  readonly ppi: number | null;
+  /** The engine finds it too coarse to print. */
+  readonly coarse: boolean;
   readonly colorspace: string | null;
   /** How the pixels sit in the frame (the crop), as the engine reports. */
   readonly transform: readonly number[] | null;
@@ -67,25 +66,6 @@ const RANK: Record<LinkState, number> = {
   linked: 2,
   embedded: 3,
 };
-
-/** The effective resolution of a placed picture: the file's own record
- *  (`<Image EffectivePpi>`), else the scale it is placed at, read off the
- *  transform that maps its pixels into the frame (one pixel spans
- *  `hypot(a, b)` pt across, `hypot(c, d)` down; 72 pt to the inch). The
- *  coarser axis counts. Null when neither is known. */
-export function effectivePpi(
-  link: Pick<LinkSummary, "effectivePpi" | "imageTransform">,
-): Placement["ppi"] {
-  if (link.effectivePpi != null && Number.isFinite(link.effectivePpi))
-    return { value: link.effectivePpi, from: "file" };
-  const m = link.imageTransform;
-  if (!m) return null;
-  const across = Math.hypot(m[0], m[1]);
-  const down = Math.hypot(m[2], m[3]);
-  const step = Math.max(across, down);
-  if (!(step > 0) || !Number.isFinite(step)) return null;
-  return { value: 72 / step, from: "scale" };
-}
 
 /** A resolution as it is read: whole numbers, a tenth below 10. */
 export function ppiNumber(value: number): number {
@@ -111,7 +91,8 @@ export function placementsOf(links: readonly LinkSummary[]): Placement[] {
       fileKey: inline ? l.uri : l.uri.toLowerCase(),
       fileName: inline ? null : fileNameOf(l.uri),
       state,
-      ppi: effectivePpi(l),
+      ppi: l.effectivePpi ?? null,
+      coarse: l.belowPpi != null,
       colorspace: l.colorspace ?? null,
       transform: l.imageTransform ? [...l.imageTransform] : null,
     };
@@ -137,15 +118,25 @@ export function filesOf(placements: readonly Placement[]): LinkedFile[] {
   }));
 }
 
-/** What a placement needs attention for, against `targetPpi`. A
- *  resolution that is not known is not an issue: nothing measured it. */
+/** What a placement needs attention for. */
 export type PlacementIssue = "missing" | "undecoded" | "lowRes";
 
-export function issuesOf(p: Placement, targetPpi: number): PlacementIssue[] {
+/** Whether a placement is coarser than the output job resamples pictures to
+ *  (`jobPpi`, the user's number), or, when the job names none, too coarse to
+ *  print. A resolution that is not known is not an issue: nothing measured
+ *  it. */
+export function isLowRes(p: Placement, jobPpi: number | null): boolean {
+  return jobPpi === null ? p.coarse : p.ppi !== null && p.ppi < jobPpi;
+}
+
+export function issuesOf(
+  p: Placement,
+  jobPpi: number | null,
+): PlacementIssue[] {
   const out: PlacementIssue[] = [];
   if (p.state === "missing") out.push("missing");
   if (p.state === "undecoded") out.push("undecoded");
-  if (p.ppi !== null && p.ppi.value < targetPpi) out.push("lowRes");
+  if (isLowRes(p, jobPpi)) out.push("lowRes");
   return out;
 }
 

@@ -71,6 +71,22 @@ pub enum Error {
     Package(String),
 }
 
+impl Error {
+    /// How a server answers it: the HTTP status, the title, and the detail.
+    pub fn problem(&self) -> (u16, &'static str, String) {
+        match self {
+            Error::Refused(r) => (403, "Refused", r.to_string()),
+            Error::RefConflict { name, found, .. } => {
+                let found = found.map_or_else(|| "nothing".into(), |h| h.to_hex());
+                (409, "Ref moved", format!("`{name}` is at {found}"))
+            }
+            Error::Missing(h) => (422, "Objects missing", format!("upload {h} first")),
+            Error::Tampered(h) => (422, "Object does not match its address", h.to_hex()),
+            other => (400, "Bad request", other.to_string()),
+        }
+    }
+}
+
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Self {
         Error::Malformed(e.to_string())

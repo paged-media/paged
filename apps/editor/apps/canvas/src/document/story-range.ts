@@ -163,18 +163,6 @@ function caretParagraph(paras: ParagraphTexts, offset: number): number {
   return Math.max(0, Math.min(paras.length - 1, first + past));
 }
 
-/** The characters `[start, end)` of the paragraph a caret at content `offset`
- *  stands in. */
-export function paragraphSpanAt(
-  paras: ParagraphTexts,
-  offset: number,
-): readonly [number, number] {
-  const at = caretParagraph(paras, offset);
-  const chars = (text: string | undefined) => [...(text ?? "")].length;
-  const start = paras.slice(0, at).reduce((n, text) => n + chars(text), 0);
-  return [start, start + chars(paras[at])];
-}
-
 /** The story range `selection` covers in a story (or, with its cell, a
  *  table cell) of `paras`: its ends in characters, in order, and for a
  *  caret the paragraph it stands in (at a paragraph's end the character
@@ -200,17 +188,12 @@ export function storyRangeIn(
 /**
  * The story range a text selection covers, in story characters (a table
  * cell's own text in that cell's); null when the text cannot be read.
- * `fresh` reads it again, after every write sent before it, where the
- * revision may not have caught up with them yet (typing).
  */
 export async function storyRangeOf(
   client: CanvasClient,
   selection: ContentSelection,
-  { fresh = false }: { fresh?: boolean } = {},
 ): Promise<StoryRangeId | null> {
-  const paras = await (fresh
-    ? readTexts(client, selection)
-    : streamTexts(client, selection));
+  const paras = await streamTexts(client, selection);
   return paras ? storyRangeIn(paras, selection) : null;
 }
 

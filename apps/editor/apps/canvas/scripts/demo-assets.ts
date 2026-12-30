@@ -71,7 +71,7 @@ for (const [name, build] of Object.entries(BUILDERS)) {
         await s.h.newBlank(width, height);
       },
     });
-    const { bytes } = await s.exportBytes("paged");
+    const bytes = await s.paged();
     writeFileSync(join(OUT, `${name}.paged`), bytes);
     console.log(`demo-assets: wrote ${name}.paged (${bytes.byteLength} bytes)`);
   } finally {
@@ -264,7 +264,7 @@ async function priceList(): Promise<Uint8Array> {
     });
     // The workbook part is saved after a short debounce: let it land.
     await new Promise((r) => setTimeout(r, 1200));
-    return (await s.exportBytes("paged")).bytes;
+    return await s.paged();
   } finally {
     s.dispose();
   }

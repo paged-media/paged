@@ -90,8 +90,6 @@ const M = defineMessages("app.bookmarksPanel", {
   deleted: "The bookmark was deleted.",
   retarget: "Point at page {folio}",
   retargeted: "The bookmark goes to page {folio} now.",
-  retargetGated:
-    "This bookmark has bookmarks under it, so its page cannot be changed. Bookmark the page again, then move these bookmarks under the new one.",
   missingLeftOut: "The PDF export leaves out a bookmark whose page is gone.",
   pdfIncluded: "The PDF export writes these bookmarks as its outline.",
   pdfHeadings:
@@ -140,12 +138,8 @@ function usePdfOutline(): PdfOutline {
 
 async function apply(
   client: ReturnType<typeof useCanvasClient>,
-  ops: Mutation[],
+  mutation: Mutation,
 ): Promise<string | null> {
-  const mutation =
-    ops.length === 1
-      ? ops[0]!
-      : ({ op: "batch", args: { ops } } as unknown as Mutation);
   const reply = await client.mutate(mutation);
   return reply.kind === "mutationFailed"
     ? refusalText(reply.payload.error, "Bookmark")
@@ -179,12 +173,10 @@ function BookmarkThisView({
     headingHere?.text.trim() ?? (folio ? strings.t(M.pageName, { folio }) : "");
   const add = async () => {
     if (!pageId) return;
-    const refusal = await apply(client, [
-      {
-        op: "createBookmark",
-        args: { name: name.trim() || suggestion, page: pageId },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "createBookmark",
+      args: { name: name.trim() || suggestion, page: pageId },
+    });
     onOutcome(
       refusal
         ? { ok: false, text: refusal }
@@ -247,46 +239,27 @@ function BookmarkDetail({
   const here = current.pageId ? String(current.pageId) : null;
   const hereFolio = here ? (pages.get(here)?.folio ?? "") : "";
   const rename = async () => {
-    const refusal = await apply(client, [
-      {
-        op: "renameBookmark",
-        args: { bookmarkId: bookmark.selfId, name: name.trim() },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "renameBookmark",
+      args: { bookmarkId: bookmark.selfId, name: name.trim() },
+    });
     report(refusal, strings.t(M.renamed));
   };
   const remove = async () => {
-    const refusal = await apply(client, [
-      {
-        op: "deleteBookmark",
-        args: { bookmarkId: bookmark.selfId },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "deleteBookmark",
+      args: { bookmarkId: bookmark.selfId },
+    });
     report(refusal, strings.t(M.deleted));
     if (!refusal) onDeleted();
   };
-  // Delete and re-create in its place, one undo step.
   const retarget = async () => {
     if (!here) return;
-    const siblings = all.filter((b) => b.parent === bookmark.parent);
-    const index = siblings.findIndex((b) => b.selfId === bookmark.selfId);
-    const refusal = await apply(client, [
-      {
-        op: "deleteBookmark",
-        args: { bookmarkId: bookmark.selfId },
-      } as Mutation,
-      {
-        op: "createBookmark",
-        args: {
-          name: bookmark.name,
-          page: here,
-          ...(bookmark.parent ? { parent: bookmark.parent } : {}),
-          index,
-        },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "setBookmarkDestination",
+      args: { bookmarkId: bookmark.selfId, page: here },
+    });
     report(refusal, strings.t(M.retargeted, { folio: hereFolio }));
-    if (!refusal) onDeleted();
   };
   return (
     <div
@@ -328,7 +301,7 @@ function BookmarkDetail({
             {strings.t(M.goTo, { folio: place.folio })}
           </button>
         )}
-        {place.state === "missing" && under === 0 && here && (
+        {place.state === "missing" && here && (
           <button
             type="button"
             className="pg-outline-button"
@@ -351,9 +324,6 @@ function BookmarkDetail({
             : strings.t(M.delete)}
         </button>
       </div>
-      {place.state === "missing" && under > 0 && (
-        <Reason attr="data-retarget-gated">{strings.t(M.retargetGated)}</Reason>
-      )}
     </div>
   );
 }

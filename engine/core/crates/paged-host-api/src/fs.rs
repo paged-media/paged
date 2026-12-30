@@ -242,9 +242,13 @@ impl DirFs {
     /// the root's own real path. A link out of the root, or one that leads
     /// nowhere (a write would create its target, wherever it points), is
     /// refused. A link swapped between this check and the use is outside
-    /// what it sees: the folder's owner is trusted with its links.
+    /// what it sees: the folder's owner is trusted with its links. A root
+    /// that is not there yet holds no link: a write makes it.
     pub fn confined(&self, path: &VPath) -> Result<std::path::PathBuf, HostError> {
         let native = self.native(path);
+        if std::fs::symlink_metadata(&self.root).is_err() {
+            return Ok(native);
+        }
         let root = self
             .root
             .canonicalize()
@@ -468,5 +472,21 @@ mod tests {
         symlink(root.path(), &linked_root).unwrap();
         let fs = DirFs::new(&linked_root);
         assert_eq!(fs.read(&p("/inside.txt")).unwrap(), b"inside");
+    }
+
+    /// A mount's folder need not be there: its first write makes it.
+    #[cfg(feature = "dir-fs")]
+    #[test]
+    fn a_folder_that_is_not_there_yet_is_made_by_a_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("new/folder");
+        let mut fs = DirFs::new(&root);
+        assert_eq!(
+            fs.read(&p("/a.txt")).unwrap_err().kind,
+            HostErrorKind::NotFound
+        );
+        assert!(!root.exists());
+        fs.write(&p("/a.txt"), b"a").unwrap();
+        assert_eq!(std::fs::read(root.join("a.txt")).unwrap(), b"a");
     }
 }

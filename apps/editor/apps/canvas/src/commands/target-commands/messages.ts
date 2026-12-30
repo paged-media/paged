@@ -83,7 +83,6 @@ export const M = defineMessages("app.targetCommands", {
   noStory: "The story cannot be read.",
   noStyle: "This document has no style {style}.",
   noFrame: "No frame holds the caret.",
-  stale: "The document changed while the overrides were read: try again.",
   noColumns: "The table's column widths cannot be read.",
   noTableSize: "The table's rows and columns cannot be read.",
 });

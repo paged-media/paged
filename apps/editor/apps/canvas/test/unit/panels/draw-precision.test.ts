@@ -19,25 +19,17 @@
 
 // paged.draw ADR 370 — the inspector's Points section, the Shape
 // suggestions and the Pathfinder's operand outline, as arithmetic: what
-// each shows and the one batch each edit sends.
+// each shows.
 
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
 
-import {
-  alignAnchorsOps,
-  curveTypeOps,
-  moveAnchorsOps,
-  pointBatch,
-  removeAnchorsOps,
-  summarizePoints,
-  toInner,
-} from "../../../src/panels/inspector/anchor-points";
+import { summarizePoints } from "../../../src/panels/inspector/anchor-points";
 import {
   SIMPLIFY_FROM_ANCHORS,
   isComplexShape,
-  smoothCornerOps,
+  cornerAnchors,
   suggestShapeActions,
 } from "../../../src/panels/inspector/shape-suggestions";
 import {
@@ -81,56 +73,6 @@ describe("the Points section (paged.draw ADR 370)", () => {
     expect(summarizePoints(page, [0, 1])?.kind).toBe("mixed");
     expect(summarizePoints(page, [])).toBeNull();
   });
-
-  test("a move takes each anchor and its handles by the delta, through the path's transform", () => {
-    // Identity: the inner delta is the page delta.
-    const ops = moveAnchorsOps(page, null, [1], 5, -2);
-    expect(ops).toEqual([
-      { op: "pathPointSet", index: 1, role: "anchor", position: [55, 28] },
-      { op: "pathPointSet", index: 1, role: "left", position: [45, 28] },
-      { op: "pathPointSet", index: 1, role: "right", position: [65, 28] },
-    ]);
-    // A path scaled ×2 and moved: a page delta of 10 is 5 inside it.
-    const m: [number, number, number, number, number, number] = [
-      2, 0, 0, 2, 100, 100,
-    ];
-    const scaled = moveAnchorsOps([corner(0, 0)], m, [0], 10, 0);
-    expect(scaled[0]).toEqual({
-      op: "pathPointSet",
-      index: 0,
-      role: "anchor",
-      position: [5, 0],
-    });
-    expect(toInner(m, [110, 120])).toEqual([5, 10]);
-    expect(moveAnchorsOps(page, null, [0], 0, 0)).toEqual([]);
-  });
-
-  test("align lines the anchors up on their average; corner/smooth and delete are point ops", () => {
-    const ops = alignAnchorsOps(page, null, page, [0, 2], "horizontal");
-    // y 10 and 20 → 15 each, x unchanged.
-    expect(
-      ops.filter((o) => o.op === "pathPointSet" && o.role === "anchor"),
-    ).toEqual([
-      { op: "pathPointSet", index: 0, role: "anchor", position: [10, 15] },
-      { op: "pathPointSet", index: 2, role: "anchor", position: [90, 15] },
-    ]);
-    expect(alignAnchorsOps(page, null, page, [0], "vertical")).toEqual([]);
-    expect(curveTypeOps([0, 2], true)).toEqual([
-      { op: "pathPointCurveType", index: 0, smooth: true },
-      { op: "pathPointCurveType", index: 2, smooth: true },
-    ]);
-    // Highest index first: a removal shifts the ones after it.
-    expect(removeAnchorsOps([0, 2]).map((o) => o.index)).toEqual([2, 0]);
-  });
-
-  test("every edit is ONE batch on the path", () => {
-    const id = { kind: "polygon", id: "p1" };
-    const batch = pointBatch(id, removeAnchorsOps([1]));
-    expect(batch.op).toBe("batch");
-    expect(batch.args.ops).toEqual([
-      { op: "pathPointRemove", args: { elementId: id, index: 1 } },
-    ]);
-  });
 });
 
 describe("Shape suggestions (paged.draw ADR 370)", () => {
@@ -152,7 +94,7 @@ describe("Shape suggestions (paged.draw ADR 370)", () => {
       "repeat",
       "mirror",
     ]);
-    expect(smoothCornerOps(star)).toHaveLength(10);
+    expect(cornerAnchors(star)).toHaveLength(10);
   });
 
   test("a dense path also simplifies; an open line neither rounds nor offsets", () => {

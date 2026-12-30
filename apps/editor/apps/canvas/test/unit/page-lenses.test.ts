@@ -99,13 +99,8 @@ describe("the page lenses", () => {
   test("link problems: missing and low-resolution images by their host frames", () => {
     const links = [
       { status: "missing", hostKind: "Rectangle", hostSelfId: "u1" },
-      { status: "ok", hostKind: "Oval", hostSelfId: "u2", effectivePpi: 96 },
-      {
-        status: "ok",
-        hostKind: "Polygon",
-        hostSelfId: "u3",
-        effectivePpi: 300,
-      },
+      { status: "ok", hostKind: "Oval", hostSelfId: "u2", belowPpi: 150 },
+      { status: "ok", hostKind: "Polygon", hostSelfId: "u3" },
       { status: "missing", hostKind: "Group", hostSelfId: "u4" },
     ] as unknown as LinkSummary[];
     expect(linkProblemHosts(links)).toEqual({

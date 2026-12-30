@@ -42,7 +42,7 @@ use crate::SelectionRect;
 /// story's body lines when `cell` is `None`, or one cell's lines when
 /// `cell` is `Some`. Routing both bounds / caret / selection queries
 /// through this keeps the cell path from forking the query machinery.
-fn stream_lines<'a>(
+pub(crate) fn stream_lines<'a>(
     built: &'a BuiltDocument,
     story_id: &str,
     cell: &Option<TextCellAddr>,
@@ -356,6 +356,8 @@ pub struct WordBounds {
     pub start: u32,
     /// Story byte offset just past the word's last character.
     pub end: u32,
+    /// Letters or digits, not a run of spaces or a mark (engine ADR 1530).
+    pub word: bool,
 }
 
 /// Aftercare-A — the `[start, end)` byte span of the word containing
@@ -386,25 +388,24 @@ pub fn word_bounds(text: &str, offset: u32) -> Option<WordBounds> {
         return None;
     }
     let offset = offset as usize;
-    let mut last: Option<(usize, usize)> = None;
+    let mut last = None;
     for (seg_start, seg) in text.split_word_bound_indices() {
         let seg_end = seg_start + seg.len();
+        let bounds = WordBounds {
+            start: seg_start as u32,
+            end: seg_end as u32,
+            word: seg.chars().any(char::is_alphanumeric),
+        };
         // The segment that *starts* at the offset wins (half-open
         // `[start, end)`); this makes a boundary offset resolve to the
         // following word, matching the caret-between-words convention.
         if offset >= seg_start && offset < seg_end {
-            return Some(WordBounds {
-                start: seg_start as u32,
-                end: seg_end as u32,
-            });
+            return Some(bounds);
         }
-        last = Some((seg_start, seg_end));
+        last = Some(bounds);
     }
     // Offset is at or past the story end: clamp to the final segment.
-    last.map(|(start, end)| WordBounds {
-        start: start as u32,
-        end: end as u32,
-    })
+    last
 }
 
 /// W1.23 — `RequestParagraphBounds` reply payload. Story-local byte

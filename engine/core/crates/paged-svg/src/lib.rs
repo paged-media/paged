@@ -66,8 +66,8 @@ pub use usvg;
 
 #[cfg(feature = "export")]
 pub use export::{
-    export_display_list, units_per_em, ExportFont, ExportInput, FontName, SvgExportOptions,
-    SvgTextMode,
+    export_display_list, root_size, units_per_em, ExportFont, ExportInput, FontName,
+    SvgExportOptions, SvgTextMode,
 };
 #[cfg(feature = "import")]
 pub use import::{

@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { openSession } from "../src/session";
-import { cli as runCli, tempDir, writeFixture } from "./helpers";
+import { cli as runCli, itNative, tempDir, writeFixture } from "./helpers";
 
 const D = "media.paged.data";
 /** Every verb here needs the data module, and a bundle loads only on request. */
@@ -98,7 +98,7 @@ async function writeTemplate(dir: string): Promise<string> {
     });
     expect(labelled.kind).toBe("mutationApplied");
     const path = join(dir, "card.paged");
-    await s.save(path);
+    await s.write(path);
     return path;
   } finally {
     s.dispose();
@@ -136,33 +136,36 @@ describe("paged template — data fields", () => {
     ]);
   });
 
-  it("fills the record field as a filler; the saved file shows and names the record", async () => {
-    const before = await cli(["template", "fields", templatePath]);
-    expect(byName(before.json)).toEqual({ product: null });
-    const out = join(tmp.dir, "filled.paged");
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify([
-        { name: "product", value: { kind: "module", value: "3" } },
-      ]),
-      "-o",
-      out,
-    ]);
-    expect(r.code, r.out + r.err).toBe(0);
-    expect(await strokeOf(out)).toBeCloseTo(6 * MM, 5);
-    const got = await cli(["template", "fields", out]);
-    expect(byName(got.json)).toEqual({
-      product: { kind: "module", value: "3" },
-    });
-  });
+  itNative(
+    "fills the record field as a filler; the saved file shows and names the record",
+    async () => {
+      const before = await cli(["template", "fields", templatePath]);
+      expect(byName(before.json)).toEqual({ product: null });
+      const out = join(tmp.dir, "filled.paged");
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify([
+          { name: "product", value: { kind: "module", value: "3" } },
+        ]),
+        "-o",
+        out,
+      ]);
+      expect(r.code, r.out + r.err).toBe(0);
+      expect(await strokeOf(out)).toBeCloseTo(6 * MM, 5);
+      const got = await cli(["template", "fields", out]);
+      expect(byName(got.json)).toEqual({
+        product: { kind: "module", value: "3" },
+      });
+    },
+  );
 
   // `template check` leaves derived rows out: the query's `recordCount`
   // (what this session ingested) is 3 after the refill and 0 in the
   // reopened submission, though the documents agree.
-  it("checks a filled record field clean", async () => {
+  itNative("checks a filled record field clean", async () => {
     const out = join(tmp.dir, "checked.paged");
     await cli([
       "template",
@@ -179,23 +182,26 @@ describe("paged template — data fields", () => {
     expect(check.json.differences).toEqual([]);
   });
 
-  it("refuses a record the query does not have, and writes nothing", async () => {
-    const out = join(tmp.dir, "never.paged");
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify([
-        { name: "product", value: { kind: "module", value: "9" } },
-      ]),
-      "-o",
-      out,
-    ]);
-    expect(r.code).toBe(1);
-    expect(r.json.error.problems).toEqual([
-      { name: "product", problem: '"9" is not a record of "q" (1 to 3).' },
-    ]);
-    expect(existsSync(out)).toBe(false);
-  });
+  itNative(
+    "refuses a record the query does not have, and writes nothing",
+    async () => {
+      const out = join(tmp.dir, "never.paged");
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify([
+          { name: "product", value: { kind: "module", value: "9" } },
+        ]),
+        "-o",
+        out,
+      ]);
+      expect(r.code).toBe(1);
+      expect(r.json.error.problems).toEqual([
+        { name: "product", problem: '"9" is not a record of "q" (1 to 3).' },
+      ]);
+      expect(existsSync(out)).toBe(false);
+    },
+  );
 });

@@ -34,11 +34,11 @@ import {
 import {
   contextParts,
   DEFAULT_FIND_OPTIONS,
+  findReplaceOf,
   findSpecOf,
   nextHitIndex,
   goToMatches,
   pageIndexOf,
-  replacementFor,
 } from "../../../src/find/find-model";
 import { findStoreOf, setFindOptions } from "../../../src/find/find-state";
 
@@ -55,15 +55,17 @@ const hit = (storyId: string, start: number, end: number, text = "x") => ({
 });
 
 describe("find-model", () => {
-  test("the spec carries only what differs from the wire defaults", () => {
+  test("the spec carries the replacement and what differs from the wire defaults", () => {
     expect(findSpecOf({ ...DEFAULT_FIND_OPTIONS, find: "a" })).toEqual({
       find: "a",
+      replace: "",
     });
     expect(
       findSpecOf(
         {
           ...DEFAULT_FIND_OPTIONS,
           find: "a",
+          replace: "b^p",
           mode: "wildcards",
           matchCase: true,
           wholeWord: true,
@@ -75,6 +77,7 @@ describe("find-model", () => {
       ),
     ).toEqual({
       find: "a",
+      replace: "b^p",
       mode: "wildcards",
       matchCase: true,
       wholeWord: true,
@@ -86,9 +89,10 @@ describe("find-model", () => {
 
   test("the scope: the publication, the caret's story, or the kept selection; nothing to search is null", () => {
     const o = { ...DEFAULT_FIND_OPTIONS, find: "fold" };
-    expect(findSpecOf(o, "u1")).toEqual({ find: "fold" });
+    expect(findSpecOf(o, "u1")).toEqual({ find: "fold", replace: "" });
     expect(findSpecOf({ ...o, scope: "story" }, "u1")).toEqual({
       find: "fold",
+      replace: "",
       storyId: "u1",
     });
     expect(findSpecOf({ ...o, scope: "story" }, null)).toBeNull();
@@ -96,7 +100,7 @@ describe("find-model", () => {
     // The kept range, not the caret's story (going to a hit moves it).
     expect(
       findSpecOf({ ...o, scope: "selection", scopeRange: kept }, "u1"),
-    ).toEqual({ find: "fold", storyId: "u2", range: [4, 40] });
+    ).toEqual({ find: "fold", replace: "", storyId: "u2", range: [4, 40] });
     expect(findSpecOf({ ...o, scope: "selection" }, "u1")).toBeNull();
     expect(
       findSpecOf(
@@ -122,16 +126,28 @@ describe("find-model", () => {
     expect(nextHitIndex([], null)).toBe(-1);
   });
 
-  test("a replacement spells Word's specials and the groups", () => {
-    const h = { text: "cat", groups: ["c", "at"] };
-    expect(replacementFor("^& and ^&", h, "literal")).toBe("cat and cat");
-    expect(replacementFor("a^pb^tc^ld^^", h, "literal")).toBe(
-      "a\nb\tc\u2028d^",
-    );
-    expect(replacementFor("$2-$1", h, "regex")).toBe("at-c");
-    expect(replacementFor("\\2\\1", h, "wildcards")).toBe("atc");
-    expect(replacementFor("$1", h, "literal")).toBe("$1");
-    expect(replacementFor("x^m", h, "literal")).toBeNull();
+  test("a replace is one engine operation: every hit a change takes, or the one named", () => {
+    const o = {
+      ...DEFAULT_FIND_OPTIONS,
+      find: "a",
+      replace: "$0b",
+      replaceCharacterStyle: "CharacterStyle/E",
+    };
+    const spec = findSpecOf(o)!;
+    const args = {
+      spec,
+      replace: "$0b",
+      paragraphStyle: null,
+      characterStyle: "CharacterStyle/E",
+    };
+    expect(findReplaceOf(o, spec)).toEqual({
+      op: "findReplace",
+      args: { ...args, replaceAll: true, eligibleOnly: true },
+    });
+    expect(findReplaceOf(o, spec, hit("u1", 4, 5))).toEqual({
+      op: "findReplace",
+      args: { ...args, replaceAll: false, at: { storyId: "u1", start: 4 } },
+    });
   });
 
   test("a hit's context splits around the match, counting bytes", () => {

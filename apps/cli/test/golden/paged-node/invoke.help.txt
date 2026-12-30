@@ -1,13 +1,14 @@
-$ paged-node invoke --help
+$ paged-node invoke --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 paged-node invoke <doc> <commandId> [args.json|{json}]
 
-run one typed command (`paged-node commands` lists them; a core command is ONE undo step and answers created[]: what it made), then save
+run one typed command (`paged-node commands` lists them; a core command is ONE undo step and answers created[]: what it made)
+
+With --plugins. Without, this is `paged invoke`.
 
 options:
-  -o, --out <file>                   write the result here (format from the extension: .paged, .idml, .pdf)
-  --no-save                          apply the change but write nothing (a dry run)
+  -o, --out <file>                   write the result here; without it nothing is written. The format is the extension's: .paged, or .idml and .pdf, which `paged export` writes with any of its options given here (--standard, --pages, --fonts, --link-folder, …)
   --result-out <file>                write the bytes the command answers (an exported file) here
   --format <json|text>               output style (default json)
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
@@ -15,7 +16,6 @@ options:
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON

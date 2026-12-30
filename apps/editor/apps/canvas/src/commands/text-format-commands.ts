@@ -31,7 +31,8 @@
 //  1. A COLLAPSED CARET reads the character before it and formats the word
 //     it stands inside (the character paths). At a word's edge or between
 //     words the format is held for the text typed next (editor ADR 1262).
-//  2. ONE BATCH per verb: one undo step.
+//  2. ONE OPERATION per verb, `formatText` (engine ADR 1530): the engine
+//     knows which characters and which paragraphs a selection covers.
 //  3. A SELECTION IN A TABLE CELL formats the cell's own text.
 //  4. THE ENGINE'S REFUSAL is reported in words.
 
@@ -46,6 +47,7 @@ import {
 import type {
   CanvasClient,
   ContentSelection,
+  FormatText,
   PropertyPath,
   Value,
 } from "@paged-media/client";
@@ -56,22 +58,12 @@ import {
   type TextVerb,
   type TextVerbWrite,
 } from "@paged-media/helpers";
-import {
-  contentToChar,
-  fromElementId,
-  wordAroundCaret,
-} from "@paged-media/plugin-sdk";
+import { fromElementId } from "@paged-media/plugin-sdk";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  paragraphSpanAt,
-  readTexts,
-  storyRangeIn,
-  type ParagraphTexts,
-} from "../document/story-range";
+import { readTexts, storyRangeIn } from "../document/story-range";
 import { rawClient } from "../ui/typing-coalescer";
-import { STEP } from "./step-names";
 
 const M = defineMessages("app.textFormatCommands", {
   bold: "Text: Bold",
@@ -194,34 +186,22 @@ export interface TextFormatDeps {
 const isCharacterPath = (path: string): boolean =>
   path.startsWith("character") || path === "appliedCharacterStyle";
 
-type Span = readonly [number, number];
-
-/** The range a read of a collapsed caret looks at: the character before it,
- *  the one after it at a paragraph start, the empty range in an empty one. */
-function caretReadRange(paras: ParagraphTexts, content: number): Span {
-  const c = contentToChar(paras, content);
-  const [ps, pe] = paragraphSpanAt(paras, content);
-  if (ps === pe) return [ps, ps];
-  return c > ps ? [c - 1, c] : [c, c + 1];
-}
-
-/** Every touched paragraph, whole; null when they hold no characters. */
-function paragraphsRange(
-  paras: ParagraphTexts,
-  startContent: number,
-  endContent: number,
-): Span | null {
-  const from = paragraphSpanAt(paras, startContent)[0];
-  const to = paragraphSpanAt(paras, endContent)[1];
-  return from === to ? null : [from, to];
-}
-
-/** The word a caret stands inside. At a word's edge there is none: what is
- *  chosen there is for the text typed next, as in InDesign. */
-function wordInside(paras: ParagraphTexts, content: number): Span | null {
-  const word = wordAroundCaret(paras, content);
-  const c = contentToChar(paras, content);
-  return word && word[0] < c && c < word[1] ? word : null;
+/** Whether a caret stands inside a word. At a word's edge it does not: what
+ *  is chosen there is for the text typed next, as in InDesign. */
+async function insideWord(
+  client: TextFormatDeps["client"],
+  sel: ContentSelection,
+): Promise<boolean> {
+  const reply = await client.send({
+    kind: "requestWordBounds",
+    payload: {
+      storyId: sel.storyId,
+      offset: sel.start,
+      cell: sel.cell ?? null,
+    },
+  });
+  const at = reply.kind === "wordBoundsResult" ? reply.payload.bounds : null;
+  return !!at?.word && at.start < sel.start && sel.start < at.end;
 }
 
 /** `writes` over what the caret already holds, the newer of a path. */
@@ -255,15 +235,7 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
       if (held) return (held.value as { value: unknown }).value;
       const paras = await readTexts(deps.client, sel);
       if (!paras) return null;
-      const range = storyRangeIn(paras, sel);
-      if (sel.start === sel.end) {
-        const [start, end] = caretReadRange(paras, sel.start);
-        range.id.start = start;
-        range.id.end = end;
-        // The character the caret writes after; an empty paragraph is named.
-        if (start !== end) delete range.id.paragraph;
-      }
-      const address = fromElementId(range);
+      const address = fromElementId(storyRangeIn(paras, sel));
       if (!address) return null;
       try {
         const reply = await deps.client.send({
@@ -291,37 +263,15 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
     async format(writes: readonly TextVerbWrite[]) {
       const sel = selection();
       if (!sel) return { applied: false, error: "no text selection" };
-      const paras = await readTexts(deps.client, sel);
-      if (!paras) return { applied: false, error: "the story is not readable" };
-      const whole = storyRangeIn(paras, sel);
-      const { story_id, start, end, cell } = whole.id;
-      const caret = sel.start === sel.end;
-      const word = caret ? wordInside(paras, sel.start) : [start, end];
-      const forNext: TextVerbWrite[] = [];
-      const ops: unknown[] = [];
-      for (const w of writes) {
-        const paragraphs = w.extent === "paragraphs";
-        let id = whole.id;
-        if (isCharacterPath(w.path)) {
-          const r = paragraphs
-            ? paragraphsRange(paras, sel.start, sel.end)
-            : word;
-          if (!r) {
-            forNext.push(w);
-            continue;
-          }
-          id = { story_id, start: r[0]!, end: r[1]! };
-          if (cell) id.cell = cell;
-        }
-        ops.push({
-          op: "setElementProperty",
-          args: {
-            elementId: { kind: "storyRange", id },
-            path: w.path,
-            value: w.value,
-          },
-        });
-      }
+      // Nothing for a caret outside a word to format: the text typed next.
+      const typedNext = (w: TextVerbWrite) =>
+        isCharacterPath(w.path) && w.extent !== "paragraphs";
+      const holds =
+        sel.start === sel.end &&
+        writes.some(typedNext) &&
+        !(await insideWord(deps.client, sel));
+      const forNext = holds ? writes.filter(typedNext) : [];
+      const now = writes.filter((w) => !forNext.includes(w));
       if (forNext.length > 0) {
         if (!deps.hold)
           return {
@@ -337,11 +287,17 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
           formats: heldWith(held, forNext),
         });
       }
-      if (ops.length === 0) return { applied: true };
-      const reply = await deps.client.mutate(
-        (ops.length === 1 ? ops[0] : { op: "batch", args: { ops } }) as never,
-        { label: t(STEP.formatText) },
-      );
+      if (now.length === 0) return { applied: true };
+      const reply = await deps.client.mutate({
+        op: "formatText",
+        args: {
+          storyId: sel.storyId,
+          start: sel.start,
+          end: sel.end,
+          ...(sel.cell ? { cell: sel.cell } : {}),
+          writes: now as FormatText["writes"],
+        },
+      });
       return reply.kind === "mutationFailed"
         ? { applied: false, error: refusalText(reply.payload.error, "Text") }
         : { applied: true };

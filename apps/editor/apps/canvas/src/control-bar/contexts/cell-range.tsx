@@ -28,7 +28,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 
-import type { CellStyleSummary, Mutation } from "@paged-media/client";
+import type { CellStyleSummary } from "@paged-media/client";
 import {
   cellRangeOf,
   cellsOf,
@@ -55,10 +55,7 @@ import { t, useStrings } from "@paged-media/strings";
 
 import { tableCellLabel } from "../../commands/target-commands/table";
 import { useAddressOfElement } from "../../document/object-model";
-import {
-  mergeMutation,
-  type KeepContents,
-} from "../../panels/tables/table-merge";
+import type { KeepContents } from "../../panels/tables/table-merge";
 import { cleanStyleName, NumField } from "../fields";
 import {
   BarButton,
@@ -427,7 +424,7 @@ function MergeDisclosure({
         {strings.t(OB.cellMergeOrder, { order: order.join(" › ") })}
       </div>
       <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
-        <BarButton testId="merge-keep-both" onClick={() => onMerge("both")}>
+        <BarButton testId="merge-keep-both" onClick={() => onMerge("all")}>
           {strings.t(OB.cellMergeBoth)}
         </BarButton>
         <BarButton testId="merge-keep-first" onClick={() => onMerge("first")}>
@@ -464,16 +461,21 @@ function CellMerge() {
   const merge = async (keep: KeepContents) => {
     setOrder(null);
     const first = { ...cell, row: range.top, col: range.left };
-    const mutation: Mutation = await mergeMutation(
-      first,
-      rows,
-      columns,
-      keep,
-      textOf,
+    const reply = await mutateReported(
+      client,
+      {
+        op: "mergeCells",
+        args: {
+          tableId: cell.tableId,
+          row: range.top,
+          col: range.left,
+          rows,
+          columns,
+          keep,
+        },
+      },
+      { action: strings.t(OB.cellMergeAction, { name: rangeName(range) }) },
     );
-    const reply = await mutateReported(client, mutation, {
-      action: strings.t(OB.cellMergeAction, { name: rangeName(range) }),
-    });
     // The merged cell is the selection now.
     if (reply?.kind === "mutationApplied")
       tables?.selectCell({
@@ -489,7 +491,7 @@ function CellMerge() {
     const texts = await Promise.all(cells.map((c) => textOf(c.row, c.col)));
     const populated = cells.filter((_, i) => (texts[i] ?? "") !== "");
     if (populated.length > 1) setOrder(populated.map(cellName));
-    else void merge("both");
+    else void merge("all");
   };
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>

@@ -27,7 +27,8 @@ pub(super) fn apply(
     value: &Value,
 ) -> Result<AppliedOperation, OperationError> {
     let (previous, invalidation) = match (node, path) {
-        // ---- ADR 131/132 — a page item's `Name` (`Spread::item_names`).
+        // ---- ADR 131/132 — a page item's `Name` (`Spread::item_names`) and
+        // engine ADR 1532 — its alternative text (`Spread::alt_texts`).
         (
             NodeId::TextFrame(id)
             | NodeId::Rectangle(id)
@@ -35,21 +36,31 @@ pub(super) fn apply(
             | NodeId::Polygon(id)
             | NodeId::GraphicLine(id)
             | NodeId::Group(id),
-            PropertyPath::ItemName,
+            PropertyPath::ItemName | PropertyPath::ItemAltText,
         ) => {
             let new_val = expect_text(path, value)?;
-            let spread = doc
-                .spreads
-                .iter_mut()
-                .map(|s| &mut s.spread)
-                .find(|s| spread_holds_item(s, id))
-                .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
-            let prev = if new_val.is_empty() {
-                spread.item_names.remove(id.as_str())
-            } else {
-                spread.item_names.insert(id.clone(), new_val)
+            let new_val = (!new_val.is_empty()).then_some(new_val);
+            let spread =
+                (doc.spreads.iter_mut().map(|s| &mut s.spread)).find(|s| spread_holds_item(s, id));
+            let prev = match (spread, path) {
+                (Some(spread), _) => {
+                    let texts = match path {
+                        PropertyPath::ItemName => &mut spread.item_names,
+                        _ => &mut spread.alt_texts,
+                    };
+                    match new_val {
+                        Some(text) => texts.insert(id.clone(), text),
+                        None => texts.remove(id.as_str()),
+                    }
+                }
+                (None, PropertyPath::ItemAltText) => {
+                    let frame = find_anchored_frame_mut(doc, id)
+                        .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+                    std::mem::replace(&mut frame.alt_text, new_val)
+                }
+                (None, _) => return Err(OperationError::NodeNotFound(node.clone())),
             };
-            // A name is an identity, not paint.
+            // Neither is paint.
             (
                 Value::Text(prev.unwrap_or_default()),
                 InvalidationHint::default(),

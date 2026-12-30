@@ -451,11 +451,13 @@ fn classify_in(
                     let end = end.min(limit - 1);
                     atom = Some((i, end, Some(Cause::SoftMask), span_extent(i, end)));
                 }
-                // The markers of a symbol copy, a stray mask marker and a
+                // The markers of a symbol copy or a figure, a stray mask marker and a
                 // feathered object's marker without a feather paint
                 // nothing; the copy's own commands are atoms.
                 C::BeginSymbol { .. }
                 | C::EndSymbol(_)
+                | C::BeginFigure { .. }
+                | C::EndFigure(_)
                 | C::BeginMaskedContent(_)
                 | C::EndSoftMask(_)
                 | C::BeginFeatheredObject { .. } => {}

@@ -1,0 +1,86 @@
+[
+  {
+    "about": "a file of its own settings",
+    "file": {
+      "standard": "pdfx4",
+      "outputIntent": "PSO Coated v3",
+      "cropMarks": true,
+      "bleed": [9, 12, 9, 12],
+      "marksOffset": 8,
+      "downsamplePpi": 300
+    },
+    "sets": {
+      "standard": "pdfx4",
+      "outputIntentProfile": "PSO Coated v3",
+      "cropMarks": true,
+      "bleedOverridePt": [9.0, 12.0, 9.0, 12.0],
+      "marksOffsetPt": 8.0,
+      "downsamplePpi": 300.0
+    }
+  },
+  {
+    "about": "the message's own spellings",
+    "file": {
+      "outputIntentProfile": "House",
+      "bleedOverridePt": [0, 0, 0, 0],
+      "marksOffsetPt": 6
+    },
+    "sets": {
+      "standard": "pdf17",
+      "outputIntentProfile": "House",
+      "bleedOverridePt": [0.0, 0.0, 0.0, 0.0],
+      "marksOffsetPt": 6.0
+    }
+  },
+  {
+    "about": "one of paged's profiles as the base, a setting over it",
+    "file": { "profile": "screen", "comments": true, "downsamplePpi": 96 },
+    "sets": {
+      "standard": "pdf17",
+      "bookmarks": true,
+      "tagged": true,
+      "comments": true,
+      "downsamplePpi": 96.0
+    }
+  },
+  {
+    "about": "a value at its default leaves the base's",
+    "file": {
+      "profile": "print-x3",
+      "standard": "pdf17",
+      "cropMarks": false,
+      "title": null
+    },
+    "sets": {
+      "standard": "pdfx3",
+      "flattener": "vector",
+      "flattenerPreset": "high"
+    }
+  },
+  {
+    "about": "marks are all four",
+    "file": { "marks": true },
+    "sets": {
+      "standard": "pdf17",
+      "cropMarks": true,
+      "registrationMarks": true,
+      "colorBars": true,
+      "pageInfo": true
+    }
+  },
+  {
+    "about": "no links and no rich black are said",
+    "file": { "hyperlinks": false, "richBlack": false },
+    "sets": { "standard": "pdf17", "hyperlinks": false, "richBlack": false }
+  },
+  {
+    "about": "an option the engine does not know is refused",
+    "file": { "downsample": 300 },
+    "sets": null
+  },
+  {
+    "about": "a profile paged does not have is refused",
+    "file": { "profile": "nonesuch" },
+    "sets": null
+  }
+]

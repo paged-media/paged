@@ -104,6 +104,12 @@ impl CanvasModel {
         self.color_profiles.insert(name, bytes);
     }
 
+    /// Engine ADR 1525 — have the profile `name` registered when the host
+    /// has it, so a setting can name it without a registration before.
+    pub(super) fn serve_profile(&mut self, name: &str) {
+        serve_profile(&mut self.color_profiles, self.asset_source.as_deref(), name);
+    }
+
     /// Engine ADR 1500 — whether this editor has `family`: a registered
     /// face (any style; case apart), the default face's family, or one the
     /// host's font sources serve.
@@ -994,4 +1000,20 @@ fn fvar_instances(t: &[u8], name: &dyn Fn(u16) -> Option<String>) -> Vec<FvarIns
         });
     }
     out
+}
+
+/// Put the host's CMYK profile `name` among the registered ones, unless one
+/// is registered under the name.
+pub(super) fn serve_profile(
+    registered: &mut std::collections::BTreeMap<String, Vec<u8>>,
+    host: Option<&dyn paged_renderer::AssetSource>,
+    name: &str,
+) {
+    let name = name.trim();
+    if name.is_empty() || name == "$ID/" || registered.contains_key(name) {
+        return;
+    }
+    if let Some(bytes) = host.and_then(|h| h.cmyk_profile(name)) {
+        registered.insert(name.to_string(), bytes.to_vec());
+    }
 }

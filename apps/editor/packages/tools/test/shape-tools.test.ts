@@ -494,29 +494,17 @@ describe("Ellipse tool", () => {
 });
 
 describe("Polygon tool", () => {
-  type Leaf = {
-    op: string;
-    args: {
-      anchors?: Array<{ anchor: number[]; left: number[]; right: number[] }>;
-      open?: boolean;
-      smooth?: boolean;
-      elementId?: { kind: string; id: string };
-      path?: string;
-      value?: { type: string; value: number };
+  /** What the drag asks the engine for (`insertPolygon`, ADR 1529). */
+  const drawn = (fake: Parameters<typeof leaves>[0]) =>
+    leaves(fake).find((m) => (m.op as string) === "insertPolygon")!
+      .args as unknown as {
+      pageId: string;
+      bounds: number[];
+      sides: number;
+      starInset: number;
     };
-  };
-  const insertOf = (fake: Parameters<typeof leaves>[0]) =>
-    (leaves(fake) as unknown as Leaf[]).find((m) => m.op === "insertPath")!;
-  const writesOf = (fake: Parameters<typeof leaves>[0]) =>
-    (leaves(fake) as unknown as Leaf[])
-      .filter(
-        (m) =>
-          m.op === "setElementProperty" &&
-          m.args.path?.startsWith("frameShape"),
-      )
-      .map((m) => [m.args.elementId?.id, m.args.path, m.args.value?.value]);
 
-  it("draws the default hexagon (6 corner anchors, first at 12 o'clock) as a LIVE polygon: one closed insertPath + its sides, one batch @level:gesture", async () => {
+  it("draws the default hexagon in the drag box as one insertPolygon @level:gesture", async () => {
     covers("tool:paged.tool.polygonFrame");
     const { fake, g } = harness();
     const mark = fake.mark();
@@ -524,27 +512,16 @@ describe("Polygon tool", () => {
       .tool(() => createPolygonHandler({ frame: true }))
       .drag({ from: [100, 100], to: [300, 300] })
       .settle();
-    expect(expectOneCommit(fake, mark)).toMatchObject({
-      mutation: { op: "batch" },
+    expectOneCommit(fake, mark);
+    expect(drawn(fake)).toEqual({
+      pageId: "page-1",
+      bounds: [100, 100, 300, 300],
+      sides: 6,
+      starInset: 0,
     });
-    const m = insertOf(fake);
-    expect(m.args.open).toBe(false);
-    expect(m.args.smooth).toBe(false);
-    expect(m.args.anchors).toHaveLength(6);
-    expect(rb(m.args.anchors![0]!.anchor)).toEqual([200, 100]);
-    for (const a of m.args.anchors!) {
-      expect(a.left).toEqual(a.anchor);
-      expect(a.right).toEqual(a.anchor);
-      expect(Math.hypot(a.anchor[0]! - 200, a.anchor[1]! - 200)).toBeCloseTo(
-        100,
-        9,
-      );
-    }
-    // Engine ADR 1047: the sides ride the same batch, on the insert.
-    expect(writesOf(fake)).toEqual([["$created", "frameShapeSides", 6]]);
   });
 
-  it("reads sides and star inset from the tool settings: a 5-point star is the pentagon + its points + its inset (the engine draws the star), the preview the 10-point ring @level:gesture", async () => {
+  it("reads sides and star inset from the tool settings: a 5-point star with its inset (the engine draws it), the preview the 10-point ring @level:gesture", async () => {
     covers("tool:paged.tool.polygon");
     const { fake, g } = harness({
       toolSettings: { "paged.tool.polygon": { sides: 5, starInset: 40 } },
@@ -553,18 +530,7 @@ describe("Polygon tool", () => {
       .tool(() => createPolygonHandler())
       .drag({ from: [100, 100], to: [300, 300] })
       .settle();
-    const anchors = insertOf(fake).args.anchors!;
-    expect(anchors).toHaveLength(5);
-    for (const a of anchors) {
-      expect(Math.hypot(a.anchor[0]! - 200, a.anchor[1]! - 200)).toBeCloseTo(
-        100,
-        9,
-      );
-    }
-    expect(writesOf(fake)).toEqual([
-      ["$created", "frameShapeSides", 5],
-      ["$created", "frameShapeStarInset", 40],
-    ]);
+    expect(drawn(fake)).toMatchObject({ sides: 5, starInset: 40 });
     // The preview is the star's vertex ring, closed: outer 100, inner 60.
     const points = (
       previews(fake).at(-1) as { points: number[][]; close: boolean }
@@ -586,11 +552,7 @@ describe("Polygon tool", () => {
       .tool(() => createPolygonHandler({ frame: true }))
       .drag({ from: [100, 100], to: [300, 300] })
       .settle();
-    expect(insertOf(fake).args.anchors).toHaveLength(3);
-    expect(writesOf(fake)).toEqual([
-      ["$created", "frameShapeSides", 3],
-      ["$created", "frameShapeStarInset", 99],
-    ]);
+    expect(drawn(fake)).toMatchObject({ sides: 3, starInset: 99 });
   });
 
   it("Shift squares the bounds @level:gesture", async () => {
@@ -599,8 +561,7 @@ describe("Polygon tool", () => {
       .tool(() => createPolygonHandler({ frame: true }))
       .drag({ from: [100, 100], to: [300, 140], mods: ["shift"] })
       .settle();
-    const xs = insertOf(fake).args.anchors!.map((a) => a.anchor[1]!);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(150);
+    expect(rb(drawn(fake).bounds)).toEqual([100, 100, 300, 300]);
   });
 });
 

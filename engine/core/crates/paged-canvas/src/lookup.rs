@@ -118,6 +118,32 @@ pub enum LookupQuery {
     /// `Resources/Fonts.xml`): family, style, PostScript name, the status
     /// InDesign recorded and whether this editor has the family.
     DeclaredFonts,
+    /// Engine ADR 1528 — the items an `alignItems` would move, and how far:
+    /// what a panel shows before it is done. Empty when nothing would move,
+    /// or when the operation would be refused.
+    AlignMoves {
+        align: paged_wire::item_ops::AlignItems,
+    },
+    /// Engine ADR 1529 — the guides a `createGuides` would make, before it is
+    /// done; none when its gutters leave no room.
+    GuideGrid {
+        grid: paged_wire::composite_ops::CreateGuides,
+    },
+    /// Engine ADR 1529 — where an `arrangeArtboards` would put every page,
+    /// before it is done; empty when it would be refused.
+    ArtboardGrid { columns: u32, spacing: f32 },
+    /// Engine ADR 1529 — the point on the page a `cutPathAt` would cut at,
+    /// before it is done; none where it cuts nothing.
+    PathCut {
+        cut: paged_wire::composite_ops::CutPathAt,
+    },
+    /// Engine ADR 1533 — the document's design constraints, measured:
+    /// whether each holds, what was measured on which boxes, and the fix
+    /// that would make it hold. `ids` keeps those.
+    Constraints {
+        #[serde(default)]
+        ids: Option<Vec<String>>,
+    },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -138,6 +164,11 @@ pub enum LookupAnswer {
     ExportTags(Vec<StyleExportTag>),
     MasterItems(Vec<MasterItemOnPage>),
     DeclaredFonts(Vec<DeclaredFont>),
+    AlignMoves(Vec<paged_wire::item_ops::ItemMove>),
+    GuideGrid(Option<Vec<paged_wire::composite_ops::PlannedGuide>>),
+    ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
+    PathCut(Option<[f32; 2]>),
+    Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
 impl CanvasModel {
@@ -173,6 +204,17 @@ impl CanvasModel {
                 LookupAnswer::MasterItems(self.master_items_on_page(page_id))
             }
             LookupQuery::DeclaredFonts => LookupAnswer::DeclaredFonts(self.declared_fonts()),
+            LookupQuery::AlignMoves { align } => {
+                LookupAnswer::AlignMoves(self.align_preview(align))
+            }
+            LookupQuery::GuideGrid { grid } => LookupAnswer::GuideGrid(self.guide_grid(grid).ok()),
+            LookupQuery::ArtboardGrid { columns, spacing } => LookupAnswer::ArtboardGrid(
+                self.artboard_grid(*columns, *spacing).unwrap_or_default(),
+            ),
+            LookupQuery::PathCut { cut } => LookupAnswer::PathCut(self.path_cut_point(cut)),
+            LookupQuery::Constraints { ids } => {
+                LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
+            }
         }
     }
 }

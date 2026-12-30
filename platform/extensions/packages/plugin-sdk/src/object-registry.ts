@@ -872,12 +872,14 @@ export function createObjectRegistry(
           outcome,
         };
       }
-      if (note && typeof outcome.appliedSeq === "number")
+      // One that changed nothing left no step (engine ADR 1528).
+      const still = outcome.changedIds?.length === 0;
+      if (note && !still && typeof outcome.appliedSeq === "number")
         note(outcome.appliedSeq);
       // Extensions ADR 337 amendment — the follow-ups join the step the
       // commit made (`mutate(…, { amend })`); the step's number is the one
       // the last of them answered.
-      let step = outcome.appliedSeq;
+      let step = still ? undefined : outcome.appliedSeq;
       for (const f of followUps) {
         if (typeof step !== "number") break;
         try {
@@ -895,7 +897,7 @@ export function createObjectRegistry(
       notify(touched);
       const result: ObjectWriteResult & { commands?: ObjectCommandResult[] } = {
         applied: true,
-        undoSteps: 1,
+        undoSteps: still ? 0 : 1,
         outcome:
           typeof step === "number" && step !== outcome.appliedSeq
             ? { ...outcome, appliedSeq: step }

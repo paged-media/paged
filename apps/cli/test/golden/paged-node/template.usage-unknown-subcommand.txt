@@ -1,4 +1,4 @@
-$ paged-node template make <TMP>/fixture.paged --no-plugins
+$ paged-node template make <TMP>/fixture.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

@@ -32,12 +32,9 @@ import {
   TRANSFORM_EACH_MENU_ITEMS,
   TransformEachDialog,
 } from "../../src/panels/geometry/transform-each-dialog";
-import { TRANSFORM_EACH_COMMAND } from "../../src/commands/transform-each-plan";
+import { TRANSFORM_EACH_COMMAND } from "../../src/commands/transform-each-args";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
-import {
-  transformBounds,
-  type Affine,
-} from "../../src/commands/transform-targets";
+import { transformBounds, type Affine } from "@paged-media/helpers";
 import { shapesScene, type ShapesScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr } from "./support/frames";

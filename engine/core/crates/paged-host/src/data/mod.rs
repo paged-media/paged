@@ -108,7 +108,70 @@ impl Fetch for NoFetch {
 /// What a host that fetches makes of a run's consented origins
 /// (`--allow-origin`, a script's `allowOrigins`): its fetcher, or why the
 /// list is refused.
-pub type FetchFactory = fn(&[String]) -> std::result::Result<Box<dyn Fetch>, String>;
+pub type FetchFactory =
+    std::sync::Arc<dyn Fn(&[String]) -> std::result::Result<Box<dyn Fetch>, String>>;
+
+/// Where a data run's files come from: a script's sandbox, or the disk of
+/// the one who runs a command.
+pub trait RunFiles {
+    /// The bytes of the source file `file`.
+    fn source(&mut self, file: &str) -> Result<Vec<u8>>;
+    /// An image binding's local path, read, with the path it was found at:
+    /// a relative one is looked for beside the sources read before.
+    fn image(&mut self, given: &str) -> std::result::Result<(Vec<u8>, String), String>;
+}
+
+/// Set up the data run `options` names on the document `session` holds, a
+/// `.paged` file when `container`, and hand it to `run_on` (an apply, a
+/// candidate, a composition, …): the one setup behind `paged data`'s
+/// commands and a script's `doc.data…` calls.
+pub fn run_with<T>(
+    session: &mut Session,
+    container: bool,
+    options: &paged_host_api::DataApplyOptions,
+    files: &mut dyn RunFiles,
+    fetch: &dyn Fetch,
+    run_on: impl FnOnce(&mut Session, &mut ApplyRun<'_>) -> Result<T>,
+) -> Result<T> {
+    if options.lowered.is_some() {
+        bail!(
+            "lowered content is written on the document itself (doc.dataApply), not read here; \
+             a data run lowers the recipe's bindings"
+        );
+    }
+    let sources = options
+        .sources
+        .iter()
+        .map(|(id, file)| {
+            Ok(RunSource::given(
+                id.clone(),
+                file.clone(),
+                files.source(file)?,
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut read_image = |given: &str| files.image(given);
+    run_on(
+        session,
+        &mut ApplyRun {
+            record: options.record,
+            key: options.key.clone(),
+            today: evaluation_day(options.evaluation_date.as_deref())?,
+            locale: options.locale.clone(),
+            sources,
+            read_image: &mut read_image,
+            fetch,
+            container,
+        },
+    )
+}
+
+/// Whether a document at `file` is a `.paged` container; an IDML is not.
+pub fn is_container(file: Option<&std::path::Path>) -> bool {
+    !file
+        .and_then(|f| f.extension())
+        .is_some_and(|e| e.eq_ignore_ascii_case("idml"))
+}
 
 /// The addresses a selector names in the loaded document.
 fn query(session: &mut Session, selector: &str) -> Result<Vec<String>> {
@@ -591,6 +654,8 @@ struct DocumentAssets {
     container: bool,
     /// The index, once read: `Err` says why there is none.
     index: Option<std::result::Result<Value, String>>,
+    /// The asset columns whose pictures go through actions, once read.
+    actions: Option<std::collections::BTreeMap<String, Vec<String>>>,
 }
 
 impl DocumentAssets {
@@ -598,7 +663,23 @@ impl DocumentAssets {
         DocumentAssets {
             container,
             index: None,
+            actions: None,
         }
+    }
+
+    /// The actions the asset column `binding` reads sends its pictures
+    /// through, none when it reads no such column.
+    fn actions_of(&mut self, session: &mut Session, binding: &Binding) -> Option<&[String]> {
+        let Binding::Image { query, expr, .. } = binding else {
+            return None;
+        };
+        if !self.container {
+            return None;
+        }
+        self.actions
+            .get_or_insert_with(|| carried::column_actions(session))
+            .get(&format!("{}.{}", query.as_str(), expr.trim()))
+            .map(Vec::as_slice)
     }
 
     /// The bytes a `.paged` carries for `reference` (an asset column's

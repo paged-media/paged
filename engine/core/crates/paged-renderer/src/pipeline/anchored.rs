@@ -42,6 +42,8 @@ pub struct AnchoredImageEmit {
     /// only need image_link / image_item_transform / self_id for the
     /// rectangle synthesis below, so the clone is cheap.
     pub af: paged_model::AnchoredFrame,
+    /// Engine ADR 1532 — what the picture shows, for a tagged PDF.
+    pub figure: Option<paged_compose::Figure>,
 }
 
 /// Hard cap on `anchored_recursion_depth`. Real-world IDMLs nest at
@@ -1068,6 +1070,7 @@ pub(super) fn emit_one_anchored_frame(
             rect: [place_x, place_y, frame_w, frame_h],
         });
     }
+    let figure = super::figures::anchored(af, em.group_figure.take(), em.structure_key());
     match af.frame_kind {
         paged_model::AnchoredFrameKind::Rectangle | paged_model::AnchoredFrameKind::TextFrame => {
             // Rectangles AND TextFrames render the frame's box +
@@ -1085,6 +1088,8 @@ pub(super) fn emit_one_anchored_frame(
             // blend mode and effects take the picture in: see
             // `emit_anchored_rect_image`.
             if frame_w > 0.0 && frame_h > 0.0 && !paints_with_picture(af) {
+                let list = &mut pages[target_page].list;
+                let open = figure.as_ref().and_then(|f| list.begin_figure(f));
                 emit_anchored_rect_via_pipeline(
                     em,
                     af,
@@ -1095,6 +1100,7 @@ pub(super) fn emit_one_anchored_frame(
                     frame_h,
                     pages,
                 );
+                pages[target_page].list.end_figure(open);
             }
             // Capture image-bearing anchored Rectangles (incl. Group
             // children). Rendering routes through the per-page +
@@ -1111,6 +1117,7 @@ pub(super) fn emit_one_anchored_frame(
                     width: frame_w,
                     height: frame_h,
                     af: af.clone(),
+                    figure,
                 });
             }
             if matches!(af.frame_kind, paged_model::AnchoredFrameKind::TextFrame) {
@@ -1160,6 +1167,7 @@ pub(super) fn emit_one_anchored_frame(
                     .unwrap_or((0.0, 0.0));
                 let child_place_x = place_x + group_tx + child_tx + (child_bx - group_bx);
                 let child_place_y = place_y + group_ty + child_ty + (child_by - group_by);
+                em.group_figure.clone_from(&figure);
                 emit_one_anchored_frame(
                     em,
                     child,

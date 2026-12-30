@@ -608,4 +608,18 @@ describe("session names", () => {
     viewer.registerFont("Inter", undefined, new Uint8Array(1));
     expect(fake.fonts).toEqual(["Inter"]);
   });
+
+  it("registerColorProfile reaches the session, and says when it cannot", async () => {
+    const fake = new FakeSession();
+    const { viewer } = await makeViewer(fake);
+    viewer.registerColorProfile("Coated FOGRA39", new Uint8Array(1));
+    expect(fake.profiles).toEqual(["Coated FOGRA39"]);
+
+    const older = new FakeSession();
+    Object.assign(older, { register_color_profile: undefined });
+    const { viewer: before } = await makeViewer(older);
+    expect(() =>
+      before.registerColorProfile("Coated FOGRA39", new Uint8Array(1)),
+    ).toThrow("takes no colour profile");
+  });
 });

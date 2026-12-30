@@ -1,4 +1,4 @@
-$ paged-node get <TMP>/fixture.paged swatch:Black --format text --no-plugins
+$ paged-node get <TMP>/fixture.paged swatch:Black --format text --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 swatch:Black

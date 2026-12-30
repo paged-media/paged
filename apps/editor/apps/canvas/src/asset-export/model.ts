@@ -25,6 +25,7 @@
 // command shows in the panel and the panel's settings drive a command.
 
 import type { ElementId } from "@paged-media/client";
+import { IMAGE_FORMATS, type ImageFormat } from "@paged-media/helpers";
 import {
   createValueStore,
   documentScoped,
@@ -52,10 +53,9 @@ export interface Asset {
   elementIds: ElementId[];
 }
 
-/** The formats an asset is written in. PNG, JPEG, WebP and TIFF are
- *  pixels, as are GIF, BMP, TGA and JPEG XL (engine ADR 1038), encoded
- *  by the engine (`paged-raster`); SVG (`paged-svg`) and
- *  PDF are vector and ignore the scale. */
+/** The formats an asset is written in: the engine's image formats (engine
+ *  ADR 1534; what `paged render` and a script's render write), and a page
+ *  as a PDF. SVG and PDF are vector and ignore the scale. */
 export type AssetFormat =
   | "png"
   | "jpeg"
@@ -68,55 +68,34 @@ export type AssetFormat =
   | "svg"
   | "pdf";
 
-export const ASSET_FORMATS: readonly AssetFormat[] = [
-  "png",
-  "jpeg",
-  "webp",
-  "tiff",
-  "gif",
-  "bmp",
-  "tga",
-  "jxl",
-  "svg",
-  "pdf",
+/** The formats the engine encodes as pixels (`requestSnapshot`'s). */
+export type RasterFormat = Exclude<AssetFormat, "svg" | "pdf">;
+
+/** What the panel and the run ask of a format. */
+export type AssetFormatInfo = Omit<ImageFormat, "name"> & {
+  readonly name: AssetFormat;
+};
+
+export const ASSET_FORMATS: readonly AssetFormatInfo[] = [
+  ...(IMAGE_FORMATS as readonly AssetFormatInfo[]),
+  {
+    name: "pdf",
+    label: "PDF",
+    extension: "pdf",
+    mime: "application/pdf",
+    alpha: false,
+    vector: true,
+  },
 ];
 
-export const RASTER_FORMATS: ReadonlySet<AssetFormat> = new Set([
-  "png",
-  "jpeg",
-  "webp",
-  "tiff",
-  "gif",
-  "bmp",
-  "tga",
-  "jxl",
-]);
+const BY_NAME = new Map(ASSET_FORMATS.map((f) => [f.name, f]));
 
-export const EXTENSION: Record<AssetFormat, string> = {
-  png: "png",
-  jpeg: "jpg",
-  webp: "webp",
-  tiff: "tif",
-  gif: "gif",
-  bmp: "bmp",
-  tga: "tga",
-  jxl: "jxl",
-  svg: "svg",
-  pdf: "pdf",
-};
-
-export const MIME: Record<AssetFormat, string> = {
-  png: "image/png",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  tiff: "image/tiff",
-  gif: "image/gif",
-  bmp: "image/bmp",
-  tga: "image/x-tga",
-  jxl: "image/jxl",
-  svg: "image/svg+xml",
-  pdf: "application/pdf",
-};
+/** The format `name`. */
+export function assetFormat(name: AssetFormat): AssetFormatInfo {
+  const format = BY_NAME.get(name);
+  if (!format) throw new Error(`no image format ${name}`);
+  return format;
+}
 
 /** One export setting: every asset is written once per row. */
 export interface ExportSetting {
@@ -337,12 +316,13 @@ export function planFiles(
   for (const asset of assets) {
     const vector = new Set<string>();
     for (const setting of settings) {
-      if (!RASTER_FORMATS.has(setting.format)) {
+      const format = assetFormat(setting.format);
+      if (format.vector) {
         const key = `${setting.format}:${setting.suffix}`;
         if (vector.has(key)) continue;
         vector.add(key);
       }
-      const fileName = `${fileStem(asset.name)}${setting.suffix}.${EXTENSION[setting.format]}`;
+      const fileName = `${fileStem(asset.name)}${setting.suffix}.${format.extension}`;
       out.push({ asset, setting, fileName });
     }
   }

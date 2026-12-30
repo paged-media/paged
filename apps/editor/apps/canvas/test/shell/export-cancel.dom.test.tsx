@@ -103,7 +103,7 @@ describe("Direct Layout 13.20: Export in progress", () => {
       await settle();
       const preset = q<HTMLSelectElement>("[data-export-preset]")!;
       await act(async () => {
-        fireEvent.change(preset, { target: { value: "builtin:press" } });
+        fireEvent.change(preset, { target: { value: "builtin:print-marks" } });
       });
       // PDF/X-4, with the held profile as its output intent.
       expect(q<HTMLSelectElement>("[data-export-standard]")!.value).toBe(
@@ -137,7 +137,7 @@ describe("Direct Layout 13.20: Export in progress", () => {
       expect(q("[data-export-dialog]")).not.toBeNull();
       expect(q("[data-export-dialog]")?.textContent).toContain("cancel");
       expect(q<HTMLSelectElement>("[data-export-preset]")!.value).toBe(
-        "builtin:press",
+        "builtin:print-marks",
       );
       expect(q("[data-export-dialog]")?.hasAttribute("data-export-ready")).toBe(
         true,

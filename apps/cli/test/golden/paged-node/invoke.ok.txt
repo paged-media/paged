@@ -1,4 +1,4 @@
-$ paged-node invoke <TMP>/fixture.paged core.duplicatePage '{"page":"page:#1"}' -o <TMP>/dup.paged --no-plugins
+$ paged-node invoke <TMP>/fixture.paged core.duplicatePage '{"page":"page:#1"}' -o <TMP>/dup.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 {

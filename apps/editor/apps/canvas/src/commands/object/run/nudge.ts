@@ -22,14 +22,9 @@
 import type { ElementId } from "@paged-media/client";
 import type { NudgeDirection } from "../ids";
 import type { ObjectCommandDeps } from "../deps";
-import {
-  asOneMutation,
-  blockedByEditContext,
-  refusalOf,
-  refused,
-} from "../report";
+import { blockedByEditContext, refusalOf, refused } from "../report";
 import { elementKey, isPageItem } from "../plans/tree";
-import { nudgeDelta, translationPlan } from "../plans/translation";
+import { moveItems, nudgeDelta } from "../plans/move";
 import { STEP } from "../../step-names";
 import { t } from "@paged-media/strings";
 
@@ -49,29 +44,24 @@ interface NudgeQueue {
 }
 
 /** One queue per ENGINE, not per deps bag: the host rebuilds its deps
- *  on every camera change, and two queues against one document would
- *  interleave exactly the read-modify-write this exists to serialise. */
+ *  on every camera change, and presses against one document fold into one
+ *  queue whichever bag they came with. */
 const NUDGE_QUEUES = new WeakMap<object, NudgeQueue>();
 
 /**
  * Move the selection by one step (`NUDGE_STEP_PT`; `large` is ten of
- * them), as ONE batch and therefore one undo step.
+ * them), as one undo step.
  *
- * SERIALISED, because `moveFrame` and `setGroupTransform` are ABSOLUTE
- * writes: each nudge reads the current transform and writes it back
- * moved. Two presses that both read before either wrote would move the
- * object once. So presses queue behind the one in flight.
- *
- * AND FOLDED, because the engine rebuilds the document per mutation
- * and a key repeats faster than that on a large one: presses that
- * arrive while a batch is in flight are summed into the NEXT batch
- * rather than each waiting its own turn. Without that a held key keeps
- * the object coasting for seconds after it is released. This is input
- * coalescing, not undo coalescing (fact 9): a single press is always
- * exactly one undo step, and a held key is one step per engine round
- * trip — fewer than its presses, each still exactly reversible.
+ * FOLDED, because the engine rebuilds the document per mutation and a key
+ * repeats faster than that on a large one: presses that arrive while a
+ * move is in flight are summed into the NEXT one rather than each waiting
+ * its own turn. Without that a held key keeps the object coasting for
+ * seconds after it is released. This is input coalescing, not undo
+ * coalescing (fact 6): a single press is always exactly one undo step, and
+ * a held key is one step per engine round trip — fewer than its presses,
+ * each still exactly reversible.
  * Presses fold only with the SAME selection; a selection change in
- * between starts a new batch, so a press never moves what was not
+ * between starts a new move, so a press never moves what was not
  * selected when it was made.
  */
 export function nudgeSelection(
@@ -115,7 +105,7 @@ async function drainNudges(queue: NudgeQueue): Promise<void> {
       await applyNudge(next);
     }
   } catch (err) {
-    // A batch that THREW (the worker went away mid-flight — a refusal
+    // A move that THREW (the worker went away mid-flight — a refusal
     // resolves, and is reported, without getting here) takes the presses
     // behind it down too. Left queued they would run on the next,
     // unrelated key press: a move nobody asked for.
@@ -126,21 +116,12 @@ async function drainNudges(queue: NudgeQueue): Promise<void> {
   }
 }
 
-/** One batch: read each target's transform, write it back moved. */
 async function applyNudge(nudge: PendingNudge): Promise<void> {
   const { deps, selection, dx, dy } = nudge;
-  const plan = await translationPlan(deps.client, selection, dx, dy);
-  if (!plan.ok) {
-    deps.report("error", refused("Nudge", plan.reason));
-    return;
-  }
-  if (plan.ops.length === 0) return;
-
   const refusal = refusalOf(
-    await deps.client.mutate(
-      asOneMutation(plan.ops),
-      plan.ops.length > 1 ? { label: t(STEP.move) } : {},
-    ),
+    await deps.client.mutate(moveItems(selection, dx, dy), {
+      label: t(STEP.move),
+    }),
   );
   if (refusal) {
     deps.report("error", refused("Nudge", refusal));

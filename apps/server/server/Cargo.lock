@@ -199,9 +199,9 @@ checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "cookie"
-version = "0.18.3"
+version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
+checksum = "6d1051564d50bd034562c2205b1757823903e6bdf5f9cc4b0bb1d3d757889010"
 dependencies = [
  "percent-encoding",
  "time",
@@ -672,9 +672,9 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "litrs"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
+checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "log"
@@ -761,6 +761,7 @@ dependencies = [
 name = "paged-repo"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "blake3",
  "fastcdc",
  "flate2",
@@ -794,14 +795,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "paged-sync"
+name = "paged-server-tests"
 version = "0.0.0"
 dependencies = [
  "base64",
  "flate2",
  "paged-repo",
+ "paged-sync",
  "paged-test-resources",
- "serde",
  "serde_json",
  "sha2",
  "tiny_http",
@@ -809,6 +810,16 @@ dependencies = [
  "ureq",
  "url",
  "zip",
+]
+
+[[package]]
+name = "paged-sync"
+version = "0.0.0"
+dependencies = [
+ "paged-repo",
+ "serde",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

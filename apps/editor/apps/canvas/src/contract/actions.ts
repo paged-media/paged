@@ -34,6 +34,7 @@ import {
   contractMutation,
   contractOfMeta,
   groupRules,
+  upgradedExceptions,
   type ApprovalStatus,
   type ContractException,
   type PublicationContract,
@@ -133,10 +134,11 @@ export async function confirmGroup(
 export async function recordException(
   paged: Pick<PagedEditor, "client" | "scope">,
   exception: Omit<ContractException, "at">,
+  checks: Parameters<typeof upgradedExceptions>[1] = [],
 ): Promise<boolean> {
-  const current = contractOfMeta(await paged.client.documentMeta());
-  if (!current || !exception.reason.trim() || !exception.by.trim())
-    return false;
+  const stored = contractOfMeta(await paged.client.documentMeta());
+  if (!stored || !exception.reason.trim() || !exception.by.trim()) return false;
+  const current = upgradedExceptions(stored, checks);
   const rest = (current.exceptions ?? []).filter(
     (e) => e.check !== exception.check,
   );

@@ -408,6 +408,17 @@ describe("Table: structure", () => {
         columnSpan,
       },
     });
+    const merge = (rows: number, columns: number) => ({
+      op: "mergeCells",
+      args: {
+        tableId: h.scene.tableId,
+        row: 0,
+        col: 0,
+        rows,
+        columns,
+        keep: "all",
+      },
+    });
     // The proposal is typed, not written.
     let from = h.mark();
     await h.typeInto(num(h, "merge-rows"), "2");
@@ -419,7 +430,7 @@ describe("Table: structure", () => {
     );
     // The covered cells are empty: the merge is the span alone.
     await h.click(btn(h, "merge-cells"));
-    expect(h.mutations(from)).toEqual([span(2, 2)] as never);
+    expect(h.mutations(from)).toEqual([merge(2, 2)] as never);
     expect(text(h, "[data-cell-span]")).toBe("2 × 2");
     from = h.mark();
     await h.click(btn(h, "split-cells"));
@@ -427,7 +438,7 @@ describe("Table: structure", () => {
     expect(text(h, "[data-cell-span]")).toBe("1 × 1");
   });
 
-  test("Merge: two rows proposed, one setCellSpan of 2 × 1", async () => {
+  test("Merge: two rows proposed, one mergeCells of 2 × 1", async () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h, 0, 0);
@@ -436,14 +447,14 @@ describe("Table: structure", () => {
     await h.click(btn(h, "merge-cells"));
     expect(h.mutations(from)).toEqual([
       {
-        op: "setCellSpan",
+        op: "mergeCells",
         args: {
-          storyId: h.scene.tableStoryId,
           tableId: h.scene.tableId,
           row: 0,
           col: 0,
-          rowSpan: 2,
-          columnSpan: 1,
+          rows: 2,
+          columns: 1,
+          keep: "all",
         },
       },
     ] as never);

@@ -668,24 +668,28 @@ fn document_defaults_roll_back_with_a_failing_batch() {
     assert_eq!(model.applied_log_len(), 0);
 }
 
-/// Standalone, the defaults stay what they always were: applied, not
-/// undoable, no log entry. C-15 changed composability, not the
-/// single-mutation contract.
+/// Engine ADR 1520 — written on their own, the defaults are one undo step,
+/// as they are through `Set`.
 #[test]
-fn standalone_document_defaults_are_still_not_undoable() {
+fn standalone_document_defaults_are_one_undo_step() {
     let mut model = load();
-    model
-        .apply_mutation(&Mutation::SetDocumentDefaults {
-            fill_color: Some("Color/Black".into()),
-            stroke_color: None,
-            stroke_weight: None,
-        })
-        .expect("set defaults");
-    assert_eq!(model.applied_log_len(), 0, "no undo entry");
-    assert_eq!(
-        model.document_meta().default_fill_color.as_deref(),
-        Some("Color/Black")
-    );
+    let before = model.document_meta().default_fill_color;
+    let black = Mutation::SetDocumentDefaults {
+        fill_color: Some("Color/Black".into()),
+        stroke_color: None,
+        stroke_weight: None,
+    };
+    model.apply_mutation(&black).expect("set defaults");
+    assert_eq!(model.applied_log_len(), 1, "one undo step");
+    let fill = |m: &CanvasModel| m.document_meta().default_fill_color;
+    assert_eq!(fill(&model).as_deref(), Some("Color/Black"));
+    model.undo().expect("undo");
+    assert_eq!(fill(&model), before);
+    assert_eq!(model.applied_log_len(), 0, "undo logs nothing of its own");
+    model.redo().expect("redo");
+    assert_eq!(fill(&model).as_deref(), Some("Color/Black"));
+    model.apply_mutation(&black).expect("the same again");
+    assert_eq!(model.applied_log_len(), 1, "it changed nothing: no step");
 }
 
 /// Both halves at once — the full "swap defaults, create, name, style,

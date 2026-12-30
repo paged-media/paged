@@ -99,7 +99,7 @@ describe("Export bar: the PDF job", () => {
     const h = await mountBars(96);
     await h.act(() =>
       setOutputJob(h.scope, {
-        preset: "builtin:press",
+        preset: "builtin:print-marks",
         name: "Press edition",
         form: { ...readOutputJob(h.scope).form, standard: "pdfx4" },
       }),

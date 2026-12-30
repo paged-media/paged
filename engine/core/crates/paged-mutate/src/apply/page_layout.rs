@@ -763,6 +763,9 @@ fn partition(
     for (id, name) in std::mem::take(&mut s.item_names) {
         out[unit_of_id(&id)].item_names.insert(id, name);
     }
+    for (id, text) in std::mem::take(&mut s.alt_texts) {
+        out[unit_of_id(&id)].alt_texts.insert(id, text);
+    }
     for (id, margins) in std::mem::take(&mut s.page_margins) {
         out[unit_of_id(&id)].page_margins.insert(id, margins);
     }
@@ -815,6 +818,7 @@ pub(super) fn append(dst: &mut Spread, mut src: Spread) {
     dst.image_metadata.extend(src.image_metadata);
     dst.labels.extend(src.labels);
     dst.item_names.extend(src.item_names);
+    dst.alt_texts.extend(src.alt_texts);
     dst.page_margins.extend(src.page_margins);
     dst.endnote_frames.append(&mut src.endnote_frames);
     for mut guide in src.guides {

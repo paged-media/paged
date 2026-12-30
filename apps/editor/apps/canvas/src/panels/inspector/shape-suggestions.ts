@@ -106,13 +106,9 @@ export function suggestShapeActions(
   return out;
 }
 
-/** The ops of "Smooth": every corner anchor becomes a smooth point. */
-export function smoothCornerOps(
-  shape: ShapeFacts,
-): Array<{ op: "pathPointCurveType"; index: number; smooth: true }> {
+/** The anchors "Smooth" turns into smooth points: every corner. */
+export function cornerAnchors(shape: ShapeFacts): number[] {
   return shape.anchors.flatMap((a, index) =>
-    isCornerAnchor(a as AnchorTriple)
-      ? [{ op: "pathPointCurveType" as const, index, smooth: true as const }]
-      : [],
+    isCornerAnchor(a as AnchorTriple) ? [index] : [],
   );
 }

@@ -1,9 +1,9 @@
-$ paged-node package <TMP>/fixture.paged --no-plugins
+$ paged-node package <TMP>/fixture.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {
   "error": {
-    "message": "package needs -o <dir|x.zip>",
+    "message": "package needs -o <folder>",
     "exit": 2
   }
 }

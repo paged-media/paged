@@ -1,9 +1,11 @@
-$ paged-node data --help
+$ paged-node data --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 paged-node data <doc>
 
 the document's data through data@1: its tables, a table's records, or a query
+
+With --plugins. Without, this is `paged data`.
 
 options:
   --data <x.csv>                     import a source first, as table "data" (CSV/TSV/JSON/Parquet/XLSX)
@@ -17,7 +19,6 @@ options:
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON

@@ -75,6 +75,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
+        include_str!("../../src/composite_ops.rs"),
         include_str!("../../src/text_ops.rs"),
         include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
@@ -178,7 +179,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_220_of_222() {
+fn the_script_surface_reaches_all_operations_but_two() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -211,10 +212,12 @@ fn the_script_surface_reaches_220_of_222() {
     // removePicture, fitFrame, setHiddenTextView and duplicateSpread (engine
     // ADR 1397), setTargetEffectProperty, setGuideLocked and moveFrameToPage
     // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
-    // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR
-    // 1506); formatInsertedText (engine ADR 1517) has no fn.
-    assert_eq!(ops_the_bridge_names().len(), 220);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 222);
+    // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506);
+    // the five operations on a set of items (engine ADR 1528) and the twenty
+    // composites (engine ADR 1529); repairConstraint (engine ADR 1533);
+    // formatInsertedText (engine ADR 1517) has no fn.
+    assert_eq!(ops_the_bridge_names().len(), 246);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 248);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -268,6 +271,8 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let lookups = include_str!("../../src/provenance/lookups.rs");
     let edits = include_str!("../../src/provenance/edits.rs");
     let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
+    let items = include_str!("../../src/item_ops.rs");
+    let composites = include_str!("../../src/composite_ops.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -277,17 +282,21 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (lookups, "pub(super) fn functions("),
         (edits, "pub(super) fn functions("),
         (panel_gaps, "pub(super) fn functions("),
+        (items, "pub(crate) fn functions("),
+        (composites, "pub(crate) fn functions("),
     ] {
         let at = docs
             .find(anchor)
             .unwrap_or_else(|| panic!("{anchor} moved or was renamed"));
         let table = &docs[at..at + docs[at..].find("\n}\n").expect("install has no end")];
-        for line in table.lines() {
-            if let Some(name) = line
-                .trim()
-                .strip_prefix("(\"")
-                .and_then(|rest| rest.split('"').next())
-            {
+        // A long entry has its name on the line after its parenthesis.
+        for (i, _) in table.match_indices('(') {
+            let starts_an_entry = table[..i].ends_with([' ', '\n', '[']);
+            let name = table[i + 1..]
+                .trim_start()
+                .strip_prefix('"')
+                .and_then(|rest| rest.split('"').next());
+            if let Some(name) = name.filter(|_| starts_an_entry) {
                 out.insert(format!("paged.{name}"));
             }
         }

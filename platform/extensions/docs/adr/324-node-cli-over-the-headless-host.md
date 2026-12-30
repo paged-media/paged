@@ -5,7 +5,10 @@
   design notes are [`DESIGN.md`](../../DESIGN.md) §22. Amended 2026-10-16: the bin is
   `paged-node` (see the amendment below; it supersedes §5). Amended 2026-11-28: plugin bundles
   load only on request (it supersedes the discovery rule of §2). Amended 2026-11-29: on npm too
-  the bin is `paged-node`; npm's `paged` is the Rust CLI (PM-0021; the last amendment).
+  the bin is `paged-node`; npm's `paged` is the Rust CLI (PM-0021). Amended 2026-12-29 by
+  [ADR 1119](1119-the-native-paged-does-paged-nodes-work.md): the native `paged` runs the verbs
+  both have and writes every PDF, IDML, package and preflight report, `mcp` is its own, and a
+  verb writes only with `-o`. Where a section below says otherwise, ADR 1119 holds.
 - **Moved (wave C, 2026-10-19):** the package is `apps/cli` now, outside the community-facing
   tree; the paths below are as recorded.
 - **Scope:** `packages/cli` (`src/session.ts`, `src/plugins.ts`, `src/verbs.ts`,

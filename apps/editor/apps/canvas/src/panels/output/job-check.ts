@@ -33,7 +33,9 @@ import {
   beginCheckRun,
   outputCheckJob,
   outputCheckOptions,
+  customBleedPt,
   pdfDocumentFacts,
+  useColorProfileNames,
   pdfReadiness,
   runPdfCheck,
   setActiveCheckJob,
@@ -92,6 +94,7 @@ export function useJobFacts(): JobFacts {
     links,
     stats,
     sourceName,
+    profiles: useColorProfileNames(),
   });
   const job = effectiveOutputJob(chosen, facts.print);
   return {
@@ -122,7 +125,7 @@ export function configuredBleed(
         page?.bleedBottomPt ?? 0,
         page?.bleedRightPt ?? 0,
       ]
-    : [Math.max(0, Number(form.bleedPt) || 0)];
+    : (customBleedPt(form) ?? [0]);
   if (sides.every((v) => v === 0)) return null;
   return sides.every((v) => v === sides[0]) ? [sides[0]!] : sides;
 }

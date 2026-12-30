@@ -543,8 +543,7 @@ export function createArtboardHandler(): GestureHandler {
         );
         return;
       }
-      const m = resizeArtboardMutation(d.board, to);
-      if (m) void mutate(m, "resizeArtboard");
+      void mutate(resizeArtboardMutation(d.board, to), "resizeArtboard");
     },
     onKey(e: KeyboardEvent) {
       if (!paged) return;

@@ -197,7 +197,7 @@ describe("Arrange: bring to front / forward, send backward / to back", () => {
     ["paged.object.sendToBack", "back"],
   ] as const;
 
-  test("one selected object: one reorderElement to the verb's target", async () => {
+  test("one selected object: one arrangeItems to the verb's target", async () => {
     covers(
       "command:paged.object.bringToFront",
       "command:paged.object.bringForward",
@@ -208,58 +208,25 @@ describe("Arrange: bring to front / forward, send backward / to back", () => {
       const h = objects({ tree: flat(), selection: [B] });
       await h.invoke(command);
       expect(h.fake.mutations()).toEqual([
-        { op: "reorderElement", args: { elementId: B, to } },
+        { op: "arrangeItems", args: { items: [B], to } },
       ]);
       expectOneCommit(h.fake, 0, command);
       expect(h.reports).toEqual([]);
     }
   });
 
-  test("a multi-selection is ONE batch, applied in the order that keeps its relative stacking", async () => {
+  test("a multi-selection is ONE operation, whatever order it was made in", async () => {
     covers(
       "command:paged.object.bringToFront",
       "command:paged.object.sendToBack",
     );
-    // Bring to front walks back-to-front, send to back front-to-back,
-    // whatever order the user selected in.
-    const front = objects({ tree: flat(), selection: [C, A, B] });
-    await front.invoke("paged.object.bringToFront");
-    expect(front.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [A, B, C].map((elementId) => ({
-            op: "reorderElement",
-            args: { elementId, to: "front" },
-          })),
-        },
-      },
+    const h = objects({ tree: flat(), selection: [C, A, B] });
+    await h.invoke("paged.object.bringToFront");
+    // Their order among themselves is the engine's to keep.
+    expect(h.fake.mutations()).toEqual([
+      { op: "arrangeItems", args: { items: [C, A, B], to: "front" } },
     ]);
-    expectOneCommit(front.fake);
-
-    const back = objects({ tree: flat(), selection: [A, C, B] });
-    await back.invoke("paged.object.sendToBack");
-    expect(
-      (
-        back.fake.mutations()[0] as { args: { ops: { args: unknown }[] } }
-      ).args.ops.map((o) => (o.args as { elementId: ElementId }).elementId),
-    ).toEqual([C, B, A]);
-  });
-
-  test("objects already at the end of their list do not step past each other", async () => {
-    covers(
-      "command:paged.object.bringForward",
-      "command:paged.object.sendBackward",
-    );
-    // B and C are the two frontmost: forward has nowhere to go.
-    const forward = objects({ tree: flat(), selection: [B, C] });
-    await forward.invoke("paged.object.bringForward");
-    expectNoCommit(forward.fake);
-    expect(forward.fake.mutations()).toEqual([]);
-    // A and B are the two backmost: backward has nowhere to go.
-    const backward = objects({ tree: flat(), selection: [A, B] });
-    await backward.invoke("paged.object.sendBackward");
-    expect(backward.fake.mutations()).toEqual([]);
+    expectOneCommit(h.fake);
   });
 
   test("with more than one layer the arrange applies and says it stays within the layer", async () => {
@@ -302,15 +269,6 @@ describe("Arrange: bring to front / forward, send backward / to back", () => {
       expect(h.fake.mutations()).toEqual([]);
       expect(h.reports).toEqual([]);
     }
-  });
-
-  test("an unreadable tree still arranges a single selection", async () => {
-    covers("command:paged.object.bringToFront");
-    const h = objects({ selection: [A] }); // no tree scripted → read fails
-    await h.invoke("paged.object.bringToFront");
-    expect(h.fake.mutations()).toEqual([
-      { op: "reorderElement", args: { elementId: A, to: "front" } },
-    ]);
   });
 });
 
@@ -445,92 +403,15 @@ const named = (label: string, op: unknown) => ({
 });
 
 describe("Delete", () => {
-  test("leaves go in ONE batch; the selection is emptied", async () => {
+  test("whatever is selected goes in ONE operation; the selection is emptied", async () => {
     covers("command:paged.object.delete");
-    const h = objects({ tree: flat(), selection: [A, C] });
+    const h = objects({ tree: flat(), selection: [A, G, C] });
     await h.invoke("paged.object.delete");
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          label: "Delete",
-          ops: [
-            { op: "deleteFrame", args: { frameId: "uA" } },
-            { op: "deleteFrame", args: { frameId: "uC" } },
-          ],
-        },
-      },
+      { op: "deleteItems", args: { items: [A, G, C] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([]);
-  });
-
-  test("a selected group is dissolved, then its leaves deleted, in the same batch", async () => {
-    covers("command:paged.object.delete");
-    const tree = [
-      spread(
-        page(
-          group("uG", leaf("rectangle", "uA"), leaf("oval", "uC")),
-          leaf("rectangle", "uB"),
-        ),
-      ),
-    ];
-    const h = objects({ tree, selection: [G, A] });
-    await h.invoke("paged.object.delete");
-    expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          label: "Delete",
-          ops: [
-            { op: "dissolveGroup", args: { groupId: "uG" } },
-            { op: "deleteFrame", args: { frameId: "uA" } },
-            { op: "deleteFrame", args: { frameId: "uC" } },
-          ],
-        },
-      },
-    ]);
-  });
-
-  test("deleting every member of an unselected group dissolves the emptied group first", async () => {
-    covers("command:paged.object.delete");
-    const tree = [
-      spread(
-        page(group("uG", leaf("rectangle", "uA")), leaf("rectangle", "uB")),
-      ),
-    ];
-    const h = objects({ tree, selection: [A] });
-    await h.invoke("paged.object.delete");
-    expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          label: "Delete",
-          ops: [
-            { op: "dissolveGroup", args: { groupId: "uG" } },
-            { op: "deleteFrame", args: { frameId: "uA" } },
-          ],
-        },
-      },
-    ]);
-  });
-
-  test("a frame takes its pasted-in content with it: the engine removes both", async () => {
-    covers("command:paged.object.delete");
-    // Engine ADR 1010: the tree lists what a frame holds.
-    const tree = [
-      spread(
-        page(
-          { ...leaf("rectangle", "uA"), children: [leaf("oval", "uIn")] },
-          leaf("rectangle", "uB"),
-        ),
-      ),
-    ];
-    const h = objects({ tree, selection: [A] });
-    await h.invoke("paged.object.delete");
-    expect(h.fake.mutations()).toEqual([
-      { op: "deleteFrame", args: { frameId: "uA" } },
-    ]);
   });
 
   test("empty selection and a selection of content addresses: nothing sent", async () => {
@@ -541,19 +422,6 @@ describe("Delete", () => {
       expect(h.fake.mutations()).toEqual([]);
       expect(h.reports).toEqual([]);
     }
-  });
-
-  test("an unreadable tree refuses rather than guessing", async () => {
-    covers("command:paged.object.delete");
-    const h = objects({ selection: [A] });
-    await h.invoke("paged.object.delete");
-    expect(h.fake.mutations()).toEqual([]);
-    expect(h.reports).toEqual([
-      [
-        "error",
-        "Delete refused: the document structure could not be read, so nothing was removed.",
-      ],
-    ]);
   });
 
   test("the engine's refusal is reported and the selection kept", async () => {
@@ -585,14 +453,7 @@ describe("Nudge ×8", () => {
     ["paged.object.nudgeDownLarge", [0, 10]],
   ] as const;
 
-  const at = (tx: number, ty: number) => (e: ElementId) => ({
-    id: e,
-    pageId: "page-1",
-    bounds: [ty, tx, ty + 10, tx + 10] as [number, number, number, number],
-    itemTransform: [1, 0, 0, 1, tx, ty],
-  });
-
-  test("each nudge moves a leaf by its step: one moveFrame with the translated transform", async () => {
+  test("each nudge moves the selection by its step: one transformItems", async () => {
     covers(
       "command:paged.object.nudgeLeft",
       "command:paged.object.nudgeRight",
@@ -606,17 +467,16 @@ describe("Nudge ×8", () => {
     for (const [command, [dx, dy]] of steps) {
       const h = objects({
         tree: flat(),
-        selection: [A],
-        geometry: at(100, 50),
+        selection: [G, A],
       });
       await h.invoke(command);
       expect({ command, sent: h.fake.mutations() }).toEqual({
         command,
         sent: [
-          {
-            op: "moveFrame",
-            args: { frameId: "uA", transform: [1, 0, 0, 1, 100 + dx, 50 + dy] },
-          },
+          named("Move", {
+            op: "transformItems",
+            args: { items: [G, A], change: { translate: [dx, dy] } },
+          }),
         ],
       });
       expectOneCommit(h.fake, 0, command);
@@ -624,73 +484,9 @@ describe("Nudge ×8", () => {
     }
   });
 
-  test("a group rides setGroupTransform from its own stored transform", async () => {
+  test("presses made while a nudge is in flight fold into ONE move", async () => {
     covers("command:paged.object.nudgeRight");
-    const groupProps = {
-      entries: [
-        {
-          path: "frameTransform",
-          value: { type: "transform", value: [1, 0, 0, 1, 5, 5] },
-        },
-      ],
-    } as unknown as ElementProperties;
-    const h = objects({
-      tree: [spread(page(group("uG", leaf("rectangle", "uA"))))],
-      selection: [G],
-      properties: { [key(G)]: groupProps },
-      geometry: (e) =>
-        key(e) === key(G)
-          ? {
-              id: G,
-              pageId: "page-1",
-              bounds: [5, 5, 15, 15],
-              itemTransform: [1, 0, 0, 1, 5, 5],
-            }
-          : null,
-    });
-    await h.invoke("paged.object.nudgeRight");
-    expect(h.fake.mutations()).toEqual([
-      {
-        op: "setGroupTransform",
-        args: { groupId: "uG", transform: [1, 0, 0, 1, 6, 5] },
-      },
-    ]);
-  });
-
-  test("a selected group's own members are not moved twice", async () => {
-    covers("command:paged.object.nudgeDown");
-    const groupProps = {
-      entries: [
-        { path: "frameTransform", value: { type: "transform", value: null } },
-      ],
-    } as unknown as ElementProperties;
-    const h = objects({
-      tree: [
-        spread(
-          page(group("uG", leaf("rectangle", "uA")), leaf("rectangle", "uB")),
-        ),
-      ],
-      selection: [G, A, B],
-      properties: { [key(G)]: groupProps },
-      geometry: at(0, 0),
-    });
-    await h.invoke("paged.object.nudgeDown");
-    const [only] = h.fake.mutations() as Array<{
-      op: string;
-      args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
-    }>;
-    expect(only.op).toBe("batch");
-    expect(
-      only.args.ops.map((o) => [o.op, o.args.frameId ?? o.args.groupId]),
-    ).toEqual([
-      ["moveFrame", "uB"],
-      ["setGroupTransform", "uG"],
-    ]);
-  });
-
-  test("presses made while a nudge is in flight fold into ONE next batch", async () => {
-    covers("command:paged.object.nudgeRight");
-    const h = objects({ tree: flat(), selection: [A], geometry: at(0, 0) });
+    const h = objects({ tree: flat(), selection: [A] });
     await Promise.all([
       h.invoke("paged.object.nudgeRight"),
       h.invoke("paged.object.nudgeRight"),
@@ -698,30 +494,17 @@ describe("Nudge ×8", () => {
     ]);
     // Three presses before the drain started: one write of +3.
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "moveFrame",
-        args: { frameId: "uA", transform: [1, 0, 0, 1, 3, 0] },
-      },
-    ]);
-  });
-
-  test("no geometry for a leaf refuses the nudge in words", async () => {
-    covers("command:paged.object.nudgeLeft");
-    const h = objects({ tree: flat(), selection: [A] });
-    await h.invoke("paged.object.nudgeLeft");
-    expect(h.fake.mutations()).toEqual([]);
-    expect(h.reports).toEqual([
-      [
-        "error",
-        "Nudge refused: the position of rectangle uA is not known, so it cannot be moved.",
-      ],
+      named("Move", {
+        op: "transformItems",
+        args: { items: [A], change: { translate: [3, 0] } },
+      }),
     ]);
   });
 
   test("empty selection and content addresses: nothing moves", async () => {
     covers("command:paged.object.nudgeUp");
     for (const selection of [[], [STORY]]) {
-      const h = objects({ tree: flat(), selection, geometry: at(0, 0) });
+      const h = objects({ tree: flat(), selection });
       await h.invoke("paged.object.nudgeUp");
       expect(h.fake.mutations()).toEqual([]);
       expect(h.reports).toEqual([]);
@@ -750,25 +533,23 @@ describe("Make / release clipping mask, edit its contents", () => {
     ),
   ];
 
-  test("Make: ONE clip group of the selection, the topmost clipping, and the group is selected", async () => {
+  test("Make: ONE operation on the selection, and the clip group is selected", async () => {
     covers("command:paged.object.makeClippingMask");
     const h = objects({
       tree: flat(),
       selection: [A, C, B],
-      mutate: () => appliedWith(G),
+      mutate: (m) => (m.op === "makeClippingMask" ? appliedWith(G) : undefined),
     });
     await h.invoke("paged.object.makeClippingMask");
+    // Which one clips (the topmost) is the engine's to say.
     expect(h.fake.mutations()).toEqual([
-      named("Make clipping mask", {
-        op: "createGroup",
-        args: { memberIds: [A, B, C], clip: true },
-      }),
+      { op: "makeClippingMask", args: { items: [A, C, B] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([G]);
   });
 
-  test("Make: a group can be clipped; a grouped object, one object or a text frame on top are refused", async () => {
+  test("Make: a group can be clipped; what the engine refuses is said and the selection stays", async () => {
     covers("command:paged.object.makeClippingMask");
     const withGroup = objects({
       tree: [
@@ -778,35 +559,19 @@ describe("Make / release clipping mask, edit its contents", () => {
     });
     await withGroup.invoke("paged.object.makeClippingMask");
     expect(withGroup.fake.mutations()).toEqual([
-      named("Make clipping mask", {
-        op: "createGroup",
-        args: { memberIds: [G, C], clip: true },
-      }),
+      { op: "makeClippingMask", args: { items: [G, C] } },
     ]);
-    const cases: Array<[ElementId[], RegExp, ReturnType<typeof flat>]> = [
-      [[A], /needs two or more objects/, flat()],
-      [
-        [A, T],
-        /the topmost object, text frame uT, cannot be a clipping path/,
-        [spread(page(leaf("rectangle", "uA"), leaf("textFrame", "uT")))],
-      ],
-      [
-        [A, C],
-        /rectangle uA is inside group uG/,
-        [
-          spread(
-            page(group("uG", leaf("rectangle", "uA")), leaf("oval", "uC")),
-          ),
-        ],
-      ],
-    ];
-    for (const [selection, reason, tree] of cases) {
-      const h = objects({ tree, selection });
-      await h.invoke("paged.object.makeClippingMask");
-      expect(h.fake.mutations()).toEqual([]);
-      expect(h.reports).toHaveLength(1);
-      expect(h.reports[0][1]).toMatch(reason);
-    }
+    // One object, a path no engine clips with, a grouped object: the engine
+    // refuses them (engine ADR 1529) and its reason is said.
+    const h = objects({
+      tree: flat(),
+      selection: [A, T],
+      mutate: () => refused("text frame uT cannot be a clipping path"),
+    });
+    await h.invoke("paged.object.makeClippingMask");
+    expect(h.reports).toHaveLength(1);
+    expect(h.reports[0]![1]).toMatch(/text frame uT cannot be a clipping path/);
+    expect(h.selection()).toEqual([A, T]);
   });
 
   test("Make: the empty selection and content addresses do nothing", async () => {
@@ -825,17 +590,14 @@ describe("Make / release clipping mask, edit its contents", () => {
       const h = objects({ tree: clipped(), selection });
       await h.invoke("paged.object.releaseClippingMask");
       expect(h.fake.mutations()).toEqual([
-        named("Release clipping mask", {
-          op: "dissolveGroup",
-          args: { groupId: "uG" },
-        }),
+        { op: "releaseClippingMask", args: { items: selection } },
       ]);
       expectOneCommit(h.fake);
       expect(h.selection()).toEqual([A, B, C]);
     }
   });
 
-  test("Release: a frame's pasted-in content pops out beneath it, in ONE batch", async () => {
+  test("Release: a frame's pasted-in content pops out beneath it, in ONE operation", async () => {
     covers("command:paged.object.releaseClippingMask");
     const inside = id("rectangle", "uIn");
     const tree = [
@@ -849,21 +611,7 @@ describe("Make / release clipping mask, edit its contents", () => {
     const h = objects({ tree, selection: [C] });
     await h.invoke("paged.object.releaseClippingMask");
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          label: "Release clipping mask",
-          ops: [
-            { op: "releaseFrom", args: { childId: inside } },
-            // C sat at index 2 of [A, B, C]: the released item lands at 2,
-            // directly beneath it.
-            {
-              op: "reorderElement",
-              args: { elementId: inside, to: { index: 2 } },
-            },
-          ],
-        },
-      },
+      { op: "releaseClippingMask", args: { items: [C] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([inside, C]);

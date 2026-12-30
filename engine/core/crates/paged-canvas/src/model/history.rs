@@ -39,7 +39,7 @@ fn story_id_of_logged(entry: &LoggedMutation) -> Option<String> {
         LoggedMutation::Frame(_) => None,
         LoggedMutation::Composite(children) => children.iter().find_map(story_id_of_logged),
         // App state, not story content.
-        LoggedMutation::Defaults { .. } | LoggedMutation::AppState { .. } => None,
+        LoggedMutation::AppState { .. } => None,
         LoggedMutation::Reverted(inner) => story_id_of_logged(inner),
     }
 }
@@ -214,27 +214,11 @@ pub enum LoggedMutation {
     /// them into one record is what makes a batch ONE undo step for the
     /// user, which is the whole reason a plugin batches.
     Composite(Vec<LoggedMutation>),
-    /// C-15 — a `SetDocumentDefaults` that ran as a batch CHILD. The
-    /// defaults are app state with no `Operation` form, so they have
-    /// their own tiny lane: `prev` is the triple the batch replaced and
-    /// `next` the one it wrote. Only the composite reaches this — a
-    /// standalone `setDocumentDefaults` stays what it always was
-    /// (applied, not undoable, no log entry). Inside a batch it MUST be
-    /// reversible, or a failing sibling would leave the defaults changed
-    /// and the batch half-applied, which is exactly what C-14's
-    /// all-or-nothing promise rules out.
-    Defaults {
-        prev: DocumentDefaults,
-        next: DocumentDefaults,
-    },
-    /// v71 (ADR 132) — an application-state write that arrived as a
-    /// `Mutation::Set`: colour settings, proof setup, an ink setting, the
-    /// standard-Lab flag or the document defaults. Written by their own
-    /// mutation these stay unlogged app state, but a `Set` promises its
-    /// caller ONE undo step — and an undo that pops nothing of its own
-    /// pops the PREVIOUS edit instead. `prev` is the same mutation built
-    /// from the state the write replaced (whole-state, so replaying it
-    /// is the exact inverse); `next` is what the `Set` resolved to.
+    /// v71 (ADR 132, 1520) — a document setting: colour settings, proof
+    /// setup, an ink setting, the standard-Lab flag or the document
+    /// defaults, written by its own mutation or as a `Set`. `prev` is the
+    /// same mutation built from the state the write replaced (whole-state,
+    /// so replaying it is the exact inverse).
     AppState {
         prev: Box<Mutation>,
         next: Box<Mutation>,
@@ -414,10 +398,7 @@ impl CanvasModel {
                 }
                 Some(children.iter().find_map(story_id_of_logged))
             }
-            // C-15 — a top-level `Defaults` record cannot occur (only a
-            // batch child logs one), but undo stays total rather than
-            // silently skipping a record it cannot classify.
-            LoggedMutation::Defaults { .. } | LoggedMutation::AppState { .. } => {
+            LoggedMutation::AppState { .. } => {
                 self.revert_logged(&rec.kind);
                 Some(None)
             }
@@ -506,9 +487,7 @@ impl CanvasModel {
                 let sid = children.iter().find_map(story_id_of_logged);
                 (kind, sid)
             }),
-            // C-15 — see `undo`: unreachable as a top-level record, kept
-            // total.
-            LoggedMutation::Defaults { .. } | LoggedMutation::AppState { .. } => {
+            LoggedMutation::AppState { .. } => {
                 self.replay_logged(&rec.kind).map(|kind| (kind, None))
             }
             LoggedMutation::Reverted(inner) => self
@@ -1189,9 +1168,7 @@ impl CanvasModel {
                 out
             }
             LoggedMutation::Reverted(inner) => self.step_facts(inner),
-            LoggedMutation::Defaults { .. } | LoggedMutation::AppState { .. } => {
-                StepFacts::default()
-            }
+            LoggedMutation::AppState { .. } => StepFacts::default(),
         }
     }
 

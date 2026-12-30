@@ -90,6 +90,7 @@ import { revealItems } from "../../issues/reveal-targets";
 import { useObjectNames } from "../output/object-names";
 import {
   filesOf,
+  isLowRes,
   issuesOf,
   matchesSearch,
   placementsOf,
@@ -98,6 +99,7 @@ import {
   type Placement,
   type PlacementIssue,
 } from "./links/links-model";
+import { LOW_PPI } from "@paged-media/helpers";
 import { LINKS as M } from "./links/messages";
 import { previewRelink, relinkPlacements } from "./links/relink-placements";
 import type { RelinkReviewState } from "./links/relink-review";
@@ -111,10 +113,6 @@ const PLACE_PICTURE = "paged.insert.placeImage";
 const RelinkReview = lazyPart(() =>
   import("./links/relink-review").then((m) => ({ default: m.RelinkReview })),
 );
-
-/** The export check's resolution floor (the readiness check's
- *  `LOW_RES_PPI`): the target when the output job names none. */
-const EXPORT_CHECK_PPI = 150;
 
 /** The preview's width, CSS px: the dock's column. */
 const PREVIEW_WIDTH_PX = 280;
@@ -144,21 +142,29 @@ const STATE_WORDS: Record<LinkState, string> = {
   undecoded: M.stateUndecoded,
 };
 
-/** The print target a placement's resolution is held to: the output job's
- *  image resolution when it sets one, else the export check's floor. */
-function usePrintTarget(strings: Strings): { ppi: number; label: string } {
+/** What a placement's resolution is held to: the output job's image
+ *  resolution (`jobPpi`) when it sets one, else the engine's floor. */
+interface PrintTarget {
+  jobPpi: number | null;
+  ppi: number;
+  label: string;
+}
+
+function usePrintTarget(strings: Strings): PrintTarget {
   const job = useOutputJob();
   const own = job.form.downsample;
   if (own !== "off") {
     const ppi = Number(own);
     return {
+      jobPpi: ppi,
       ppi,
       label: strings.t(M.targetJob, { ppi, job: outputJobName(job) }),
     };
   }
   return {
-    ppi: EXPORT_CHECK_PPI,
-    label: strings.t(M.targetCheck, { ppi: EXPORT_CHECK_PPI }),
+    jobPpi: null,
+    ppi: LOW_PPI,
+    label: strings.t(M.targetCheck, { ppi: LOW_PPI }),
   };
 }
 
@@ -241,7 +247,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
     return placePages.size > 0 ? strings.t(M.pasteboard) : null;
   };
   const ppiWords = (p: Placement): string | null =>
-    p.ppi ? strings.t(M.ppi, { ppi: ppiNumber(p.ppi.value) }) : null;
+    p.ppi !== null ? strings.t(M.ppi, { ppi: ppiNumber(p.ppi) }) : null;
 
   const run = (command: string | undefined) => {
     if (!command || !picked) return;
@@ -342,12 +348,12 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   const visible = list.filter((p) =>
     matchesSearch(query, p, frameName(p), folioOf(p)),
   );
-  const flagged = list.filter((p) => issuesOf(p, target.ppi).length > 0);
+  const flagged = list.filter((p) => issuesOf(p, target.jobPpi).length > 0);
 
   /** A placement's row; nested under its file, it is named by where it
    *  stands, the file's name being the row above. */
   const rowOf = (p: Placement, nested = false): ListRowSpec => {
-    const issues = issuesOf(p, target.ppi);
+    const issues = issuesOf(p, target.jobPpi);
     const where = [pageWords(p), p.fileName !== null ? frameName(p) : null];
     const facts = [strings.t(STATE_WORDS[p.state]), ppiWords(p)];
     const primary = nested
@@ -416,7 +422,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
       ...rowOf(p),
       secondary: [
         pageWords(p),
-        ...issuesOf(p, target.ppi).map((i) =>
+        ...issuesOf(p, target.jobPpi).map((i) =>
           issueWords(strings, i, p, target.ppi),
         ),
       ]
@@ -619,10 +625,10 @@ function PlacementDetail({
   strings: Strings;
   placement: Placement;
   folio: string | null;
-  target: { ppi: number; label: string };
+  target: PrintTarget;
 }) {
   const ppi = placement.ppi;
-  const low = ppi !== null && ppi.value < target.ppi;
+  const low = isLowRes(placement, target.jobPpi);
   return (
     <dl
       data-link-detail={placement.id}
@@ -633,11 +639,11 @@ function PlacementDetail({
       <dd
         style={{ margin: 0, fontWeight: 600 }}
         className="pg-value"
-        data-link-ppi={ppi ? ppiNumber(ppi.value) : "unknown"}
+        data-link-ppi={ppi !== null ? ppiNumber(ppi) : "unknown"}
         data-link-ppi-low={low ? "" : undefined}
       >
-        {ppi
-          ? strings.t(M.ppi, { ppi: ppiNumber(ppi.value) })
+        {ppi !== null
+          ? strings.t(M.ppi, { ppi: ppiNumber(ppi) })
           : strings.t(M.ppiUnknown)}
       </dd>
       <dt style={termStyle} aria-hidden />
@@ -688,7 +694,7 @@ function issueWords(
       return strings.t(M.issueUndecoded);
     case "lowRes":
       return strings.t(M.issueLowRes, {
-        ppi: ppiNumber(p.ppi?.value ?? 0),
+        ppi: ppiNumber(p.ppi ?? 0),
         target,
       });
   }

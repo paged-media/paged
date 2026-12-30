@@ -29,7 +29,14 @@ import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, REPO_ROOT, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  REPO_ROOT,
+  silent,
+  tempDir,
+} from "./helpers";
 
 const WEB = join(REPO_ROOT, "modules/web/packages/web-bundle/src/index.ts");
 const PLUGINS = `--plugins=${WEB}`;
@@ -134,7 +141,7 @@ describe("paged template with paged.web fields", () => {
     });
   });
 
-  it("fills them as a filler and writes the result", async () => {
+  itNative("fills them as a filler and writes the result", async () => {
     const out = join(tmp.dir, "filled.paged");
     const r = await cli([
       "template",
@@ -154,20 +161,23 @@ describe("paged template with paged.web fields", () => {
     });
   });
 
-  it("refuses a value the field does not allow, and writes nothing", async () => {
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify({ accent: "lime" }),
-      "-o",
-      join(tmp.dir, "never.paged"),
-      PLUGINS,
-    ]);
-    expect(r.code).toBe(1);
-    expect(r.out + r.err).toContain(
-      "is not one of the values this field allows",
-    );
-  });
+  itNative(
+    "refuses a value the field does not allow, and writes nothing",
+    async () => {
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify({ accent: "lime" }),
+        "-o",
+        join(tmp.dir, "never.paged"),
+        PLUGINS,
+      ]);
+      expect(r.code).toBe(1);
+      expect(r.out + r.err).toContain(
+        "is not one of the values this field allows",
+      );
+    },
+  );
 });

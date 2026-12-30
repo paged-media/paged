@@ -25,7 +25,7 @@ Options:
           Write the result here. The format follows the extension
 
       --profile <PROFILE>
-          A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
+          The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value
 
       --standard <STANDARD>
           "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve
@@ -57,10 +57,16 @@ Options:
           The marks' distance from the trim, in points (default 6)
 
       --pages <FROM-TO>
-          0-based inclusive page range, e.g. `0-9`
+          A page or a range by number, e.g. `3` or `1-9` (counted from 1)
+
+      --title <TEXT>
+          The document title written into the PDF, instead of the document's
 
       --bookmarks
           Write the document's bookmarks as the PDF outline
+
+      --heading-outline
+          Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks
 
       --tagged
           Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's "Create Tagged PDF" writes it
@@ -100,6 +106,9 @@ Options:
 
       --font-subset-below <PERCENT>
           Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)
+
+      --restricted-font-policy <POLICY>
+          A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)
 
       --pdf-version <VERSION>
           A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own
@@ -156,7 +165,7 @@ Options:
       --cmyk-profile <NAME|FILE>
           CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
           
-          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+          Absent, the profile the document was saved with, else the one it declares, is resolved by name and made the working space. Absent that too, colour is naive math and the run says so.
 
       --font-folder <DIR>
           Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts

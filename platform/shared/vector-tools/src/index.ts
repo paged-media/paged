@@ -211,19 +211,6 @@ export {
   type LivePaintSnapshot,
 } from "./live-paint-machine";
 
-// SCISSORS AT ANY POINT — the de Casteljau split then `pathOpenAt` at
-// the new anchor, planned pure and lowered to one batch.
-export {
-  planScissorsAt,
-  scissorsMutation,
-  applyScissorsAt,
-  SCISSORS_CUTTABLE,
-  type ScissorsDoor,
-  type ScissorsPlan,
-  type ScissorsBatchWire,
-  type PathOpenAtWire,
-} from "./scissors";
-
 export {
   planAnchorAdd,
   planAnchorAddAt,

@@ -415,7 +415,7 @@ name?, sheet? }` (CSV, TSV, JSON, Parquet or XLSX bytes as a source, the panel's
   `defineBinding { id, kind, query, … }` (a variable, image, barcode, visibility, table or
   rule binding, the Bindings panel's own paths), `defineProperty { id, selector, path,
 query, expr }` (an expression property binding, which `apply` writes with the session
-  bindings: `paged-node apply` sends a `property` binding with an `expr` here) and
+  bindings: `paged-node apply --plugins` sends a `property` binding with an `expr` here) and
   `planBatch { query?, mode, by? }` (the units of a per-record, per-group or one-catalogue
   batch, from the engine's batch plan).
   `merge` also takes `imageBase` and `imageFields` and answers `undoSteps` and

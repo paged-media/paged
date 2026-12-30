@@ -25,6 +25,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import type { ConstraintBox, ConstraintResult } from "@paged-media/client";
 import {
   createValueStore,
   documentScoped,
@@ -32,7 +33,6 @@ import {
   type EditorScope,
 } from "@paged-media/shell";
 
-import type { Box, ConstraintResult } from "./evaluate";
 import type { Constraint } from "./model";
 
 export interface ConstraintSnapshot {
@@ -57,7 +57,7 @@ const STATE = documentScoped("designConstraints", () =>
 export interface FixPreview {
   /** What it previews (an issue id). */
   id: string;
-  ghosts: ReadonlyArray<{ pageId: string; box: Box }>;
+  ghosts: readonly ConstraintBox[];
 }
 
 const PREVIEW = documentScoped("fixPreview", () =>

@@ -314,6 +314,30 @@ fn a_read_only_script_reports_no_write_and_no_page() {
     );
 }
 
+/// Engine ADR 1538 — a run names the items selected when it left another
+/// selection than it found, and says nothing of it otherwise.
+#[test]
+fn a_script_says_when_it_moved_the_selection() {
+    let mut core = two_stories();
+    let tf1 = serde_json::json!([{ "kind": "textFrame", "id": "tf1" }]);
+    send(
+        &mut core,
+        20,
+        "setElementSelection",
+        serde_json::json!({ "ids": tf1, "mode": "replace" }),
+    );
+    let mut left = |source: &str| run_script(&mut core, source)["payload"]["selection"].clone();
+    let none = serde_json::Value::Null;
+    assert_eq!(left("paged.preflight({ profile: 'basic' })"), none);
+    assert_eq!(left("paged.insertText('story2', 0, 'The ');"), none);
+    assert_eq!(left("paged.setElementSelection(['textFrame:tf1']);"), none);
+    assert_eq!(
+        left("paged.setElementSelection(['textFrame:tf2']);"),
+        serde_json::json!([{ "kind": "textFrame", "id": "tf2" }])
+    );
+    assert_eq!(left("paged.clearSelection();"), serde_json::json!([]));
+}
+
 #[test]
 fn a_writing_script_reports_its_writes_and_the_pages_they_changed() {
     let mut core = two_stories();

@@ -298,6 +298,23 @@ pub struct FieldDef {
 }
 
 impl FieldDef {
+    /// A field of `kind` called `name`, with nothing else said about it.
+    pub fn new(name: &str, kind: TemplateFieldKind) -> Self {
+        Self {
+            name: name.to_string(),
+            kind,
+            label: None,
+            help: None,
+            group: None,
+            required: false,
+            constraints: Constraints::default(),
+            module: None,
+            members: Vec::new(),
+            targets: Vec::new(),
+            place: None,
+        }
+    }
+
     /// Whether a field of this kind can go to further targets: one whose
     /// value is the item's own (a text frame's story, a frame's picture,
     /// an item's visibility).

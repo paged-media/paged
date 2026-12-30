@@ -258,6 +258,46 @@ fn an_operation_past_its_time_limit_fails() {
     assert_eq!(done.error.unwrap().code, "script-error");
 }
 
+/// A job's script fetches pictures from the origins its server lists, as
+/// its inputs are: the one policy (engine ADR 1361).
+#[test]
+fn a_job_s_data_run_is_granted_the_server_s_origins() {
+    let s = server(
+        1,
+        WorkerSettings {
+            fetch: FetchPolicy::new(&["https://img.test".into()], false, FetchLimits::default())
+                .unwrap(),
+            ..settings()
+        },
+        Auth::open(),
+        |_| {},
+    );
+    let source = br#"
+        const d = paged.create({ size: "a5" });
+        for (const origin of ["https://img.test", "https://other.test"]) {
+          try { d.dataApply({ allowOrigins: [origin] }); } catch (e) { console.log(String(e.message)); }
+        }
+    "#;
+    let id = s
+        .jobs
+        .submit(spec(json!({
+            "operation": "script",
+            "inputs": [{ "path": "data.js", "data": b64(source) }],
+            "params": { "script": "data.js" },
+        })))
+        .unwrap()
+        .id;
+    let done = wait(&s.jobs, &id);
+    let said = serde_json::to_string(&done).unwrap();
+    assert_eq!(done.state, JobState::Succeeded, "{said}");
+    // Granted: the run goes on to look for bindings, which there are none of.
+    assert!(said.contains("no bindings"), "{said}");
+    assert!(
+        said.contains("the origin https://other.test is not one this host was started with"),
+        "{said}"
+    );
+}
+
 #[test]
 fn a_waiting_job_is_cancelled_at_once() {
     let s = server(
@@ -486,6 +526,10 @@ fn every_operation_runs() {
         (
             "export",
             json!({ "document": doc, "format": "png", "dpi": 18, "pages": "1" }),
+        ),
+        (
+            "export",
+            json!({ "document": doc, "format": "svg", "pages": "1", "render": { "minify": true } }),
         ),
         (
             "dataMerge",

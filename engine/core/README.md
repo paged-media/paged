@@ -168,13 +168,13 @@ paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] -o <file>
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
 paged gen     emit --sample NAME | emit-all [--out DIR]
-paged session                       # the paged-run NDJSON protocol
+paged session [--mount VPATH=DIR]… [--role R]   # the paged-run NDJSON protocol
 ```
 
 Document commands share `--fonts`, `--font-family`, `--font` and
-`--cmyk-profile`. Core ships **no fallback face**, so text whose family no
-registered font answers for is not shaped and the page renders white; `paged`
-warns on stderr when that happens rather than emitting a silent blank.
+`--cmyk-profile`. Text whose family no registered font answers for is set in
+the bundled Inter; with `--no-default-font` it is not shaped, and `paged` warns
+on stderr when a page would render white for it.
 
 The single-purpose binaries remain:
 
@@ -187,7 +187,6 @@ The single-purpose binaries remain:
 - **`paged-run`** — the headless NDJSON session (ADR-019's capability-catalog
   emitter); now a thin shim over the same module `paged session` runs.
 - **`paged-gen emit|emit-all`** — the corpus fixture generator.
-- **`paged-export`** — IDML → PDF.
 
 ## Build & test
 

@@ -95,6 +95,9 @@ export interface ModelDumpOptions {
   /** The object-model paths to read for an address (the catalog's
    *  `propertySchemas` for its kind); omitted: no `objects` section. */
   objectPaths?: (address: string) => readonly string[];
+  /** Addresses read beside the listed ones, which name no range of a text:
+   *  `storyRange:Story/u1@0..5`, whose paths hold a paragraph's attributes. */
+  objectAddresses?: readonly string[];
 }
 
 export interface ModelDump {
@@ -275,7 +278,7 @@ export async function modelDump(
             : (p.value ?? null);
       }
     };
-    for (const address of addresses) {
+    for (const address of [...addresses, ...(options.objectAddresses ?? [])]) {
       const values: Record<string, unknown> = {};
       await read(address, values);
       objects[address] = values;

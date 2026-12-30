@@ -48,6 +48,15 @@ describe("a step's words", () => {
     expect(at("paragraphKeepWithNext")).toBe("Change paragraphKeepWithNext");
   });
 
+  test("an operation on several objects has its own words", () => {
+    const step = (key: string) => stepText({ label: "Engine's", key }, words);
+    expect(step("alignItems")).toBe("align");
+    expect(step("alignItems:distribute")).toBe("distribute");
+    expect(step("deleteItems")).toBe("delete");
+    expect(step("moveGuide")).toBe("moveGuide");
+    expect(step("setTemplateField")).toBe("templateField");
+  });
+
   test("a caller's name is shown as written", () => {
     expect(stepText({ label: "Draw rectangle", key: null }, words)).toBe(
       "Draw rectangle",

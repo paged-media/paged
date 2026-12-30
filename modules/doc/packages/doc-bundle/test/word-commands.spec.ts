@@ -325,7 +325,10 @@ const EXPECTED: Record<
     }),
   listBullets: (w) =>
     expect(w[0]![1]!.value).toEqual({ type: "text", value: "BulletList" }),
-  styleUpdate: (_w, _s, r) => expect(r.mutations[0]!.op).toBe("batch"),
+  styleUpdate: (_w, _s, r) =>
+    expect(r.mutations).toEqual([
+      { op: "redefineStyle", args: { text: "storyRange:s@0..4" } },
+    ]),
   styleModify: (_w, _s, r) =>
     expect(r.opened).toEqual([
       [
@@ -334,10 +337,12 @@ const EXPECTED: Record<
       ],
     ]),
   styleNew: (_w, _s, r) =>
-    expect(r.mutations[0]).toEqual({
-      op: "createParagraphStyle",
-      args: { name: "Style 1", basedOn: "ParagraphStyle/docx-Normal" },
-    }),
+    expect(r.mutations).toEqual([
+      {
+        op: "createParagraphStyleFrom",
+        args: { text: "storyRange:s@0..4", name: "Style 1", apply: true },
+      },
+    ]),
   applyStyles: (_w, _s, r) => expect(r.focus).toEqual(["style box"]),
 };
 

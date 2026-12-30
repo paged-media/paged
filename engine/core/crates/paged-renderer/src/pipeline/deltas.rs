@@ -221,7 +221,9 @@ pub(super) fn rebase_path_ids(cmd: &mut paged_compose::DisplayCommand, offset: i
         | BeginMaskedContent(_)
         | EndSoftMask(_)
         | BeginSymbol { .. }
-        | EndSymbol(_) => {}
+        | EndSymbol(_)
+        | BeginFigure { .. }
+        | EndFigure(_) => {}
     }
 }
 

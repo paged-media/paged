@@ -316,7 +316,7 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
     });
   }, 60_000);
 
-  it("preflight answers the exporter's findings without the bytes", async () => {
+  it("preflight answers the document's and the exporter's findings without the bytes", async () => {
     covers("command:media.paged.publish.preflight");
     const out = (await h.objects.invoke(PREFLIGHT_COMMAND, {
       pages: "1",

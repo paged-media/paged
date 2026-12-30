@@ -29,7 +29,12 @@ import { t } from "@paged-media/strings";
 import { FEEDBACK_ACTIONS, LOAD } from "./messages";
 import { operationFeedbackOf } from "./operation-feedback";
 import type { CanvasClient } from "@paged-media/client";
-import type { DocumentHandle, LossEntry, PageId } from "@paged-media/client";
+import type {
+  DocumentHandle,
+  LossEntry,
+  PageId,
+  PageSetup,
+} from "@paged-media/client";
 
 import type { DocumentEntry } from "@paged-media/repository";
 
@@ -431,6 +436,8 @@ export interface BlankDocumentOptions {
   /** Engine ADR 1307 — facing spreads: page 1 a right-hand page, then
    *  left/right pairs. */
   facingPages?: boolean;
+  /** Engine ADR 1529 — every page's margins, columns, bleed and slug. */
+  setup?: PageSetup;
 }
 
 /**
@@ -462,9 +469,11 @@ export async function createBlankDocument(
       opts.widthPt,
       opts.heightPt,
       fontBytes,
-      opts.pages !== undefined || opts.facingPages
-        ? { pages: opts.pages, facingPages: opts.facingPages === true }
-        : undefined,
+      {
+        pages: opts.pages,
+        facingPages: opts.facingPages,
+        setup: opts.setup,
+      },
     );
   } catch (err) {
     if (load !== loads.newest) return null;

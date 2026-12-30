@@ -1683,6 +1683,7 @@ mod tracked_change;
 mod word;
 pub mod word_structure;
 pub mod xml;
+pub use insert_node::implicit_order;
 /// ADR 132 — model → wire-spec readers, for the `Set` resolver: a
 /// virtual path on a swatch, gradient or numbering list is an edit of the
 /// whole spec, read here, merged and written back.

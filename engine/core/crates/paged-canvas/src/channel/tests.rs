@@ -298,6 +298,7 @@ fn w05_mutations_round_trip_through_the_mutate_envelope() {
         Mutation::MoveGuide {
             guide_id: "Guide/Spread/u1/0".into(),
             position: 75.0,
+            page: None,
         },
         Mutation::DeleteGuide {
             guide_id: "Guide/Spread/u1/0".into(),
@@ -1662,7 +1663,11 @@ fn word_bounds_reply_round_trips_through_json() {
         protocol: PROTOCOL_VERSION,
         doc: None,
         kind: WorkerToMainKind::WordBoundsResult {
-            bounds: Some(crate::geometry::WordBounds { start: 4, end: 9 }),
+            bounds: Some(crate::geometry::WordBounds {
+                start: 4,
+                end: 9,
+                word: true,
+            }),
         },
     };
     let json = serde_json::to_string(&r).unwrap();
@@ -1879,6 +1884,7 @@ fn script_result_budget_kind_round_trips() {
             writes: None,
             page_ids: None,
             applied_seq: None,
+            selection: None,
             doc_id: None,
             revision: None,
         },
@@ -1923,6 +1929,7 @@ fn script_result_omits_budget_kind_and_decodes_legacy() {
             writes: None,
             page_ids: None,
             applied_seq: None,
+            selection: None,
             doc_id: None,
             revision: None,
         },

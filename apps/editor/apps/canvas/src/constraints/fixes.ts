@@ -17,44 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A design constraint's suggested fix, applied (editor ADR 1233): the moves
-// the evaluation planned, written through the one translation path the
-// nudge and the Transform panel use (`translationPlan`), sent as ONE batch
-// — one undo step. Only ever on the user's click: the evaluation plans,
-// it never applies.
+// A design constraint's repair (editor ADR 1233, engine ADR 1533): the
+// engine moves what its measurement found out of place, one undo step. Only
+// ever on the user's click.
 
-import type { Mutation } from "@paged-media/client";
 import type { PagedEditor } from "@paged-media/shell";
 
-import { translationPlan, type TranslationClient } from "../commands/object";
-import type { FixPlan } from "./evaluate";
-
-/** The ops of a move fix, or why there are none. */
-export async function moveFixOps(
-  client: TranslationClient,
-  plan: Extract<FixPlan, { kind: "move" }>,
-): Promise<{ ok: true; ops: Mutation[] } | { ok: false; reason: string }> {
-  const ops: Mutation[] = [];
-  for (const m of plan.moves) {
-    if (m.dx === 0 && m.dy === 0) continue;
-    const p = await translationPlan(client, [m.member], m.dx, m.dy);
-    if (!p.ok) return p;
-    ops.push(...p.ops);
-  }
-  return { ok: true, ops };
-}
-
-/** Apply a move fix as one undo step. True when the engine took it. */
-export async function applyMoveFix(
+/** Repair the constraint `id`. True when the engine moved something. */
+export async function repairConstraint(
   paged: PagedEditor,
-  plan: Extract<FixPlan, { kind: "move" }>,
+  id: string,
 ): Promise<boolean> {
-  const planned = await moveFixOps(paged.client, plan);
-  if (!planned.ok || planned.ops.length === 0) return false;
-  const reply = await paged.client.mutate(
-    planned.ops.length === 1
-      ? planned.ops[0]!
-      : { op: "batch", args: { ops: planned.ops } },
-  );
+  const reply = await paged.client.mutate({
+    op: "repairConstraint",
+    args: { constraintId: id },
+  });
   return reply.kind === "mutationApplied";
 }

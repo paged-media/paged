@@ -351,6 +351,7 @@ impl PropertyPath {
             PropertyPath::TableStyleEndRowFillCount => "tableStyle.endRowFillCount",
             PropertyPath::TableStyleEndRowFillTint => "tableStyle.endRowFillTint",
             PropertyPath::ItemName => "item.name",
+            PropertyPath::ItemAltText => "item.alt_text",
             PropertyPath::FrameFillOpacity => "frame.fillOpacity",
             PropertyPath::FrameFillBlendMode => "frame.fillBlendMode",
             PropertyPath::FrameStrokeOpacity => "frame.strokeOpacity",

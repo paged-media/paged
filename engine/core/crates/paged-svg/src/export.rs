@@ -106,6 +106,17 @@ pub struct ExportInput<'a> {
     pub fit_to_content: bool,
 }
 
+/// The size of an exported SVG, in points: its root's `width` and `height`.
+pub fn root_size(svg: &str) -> Option<(f32, f32)> {
+    let root = svg.get(svg.find("<svg ")?..)?;
+    let root = root.get(..root.find('>')?)?;
+    let of = |name: &str| -> Option<f32> {
+        let rest = root.get(root.find(name)? + name.len()..)?;
+        rest.get(..rest.find("pt\"")?)?.parse().ok()
+    };
+    Some((of(" width=\"")?, of(" height=\"")?))
+}
+
 /// Units per em of a font file (`head.unitsPerEm`), for [`ExportFont`].
 pub fn units_per_em(bytes: &[u8]) -> Option<f32> {
     let u16_at = |o: usize| -> Option<u16> {
@@ -1162,7 +1173,9 @@ impl<'a> Writer<'a> {
                         i = symbol_end(&list.commands, i);
                     }
                 }
-                DisplayCommand::EndSymbol(_) => {}
+                DisplayCommand::EndSymbol(_)
+                | DisplayCommand::BeginFigure { .. }
+                | DisplayCommand::EndFigure(_) => {}
                 DisplayCommand::DropShadow {
                     path_id,
                     transform,

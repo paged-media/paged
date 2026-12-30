@@ -45,16 +45,22 @@ pub enum Permission {
     /// Move and scale the image inside its frame.
     #[serde(rename = "image.crop")]
     ImageCrop,
+    /// Move the item.
     #[serde(rename = "item.move")]
     ItemMove,
+    /// Resize the item.
     #[serde(rename = "item.resize")]
     ItemResize,
+    /// Rotate the item.
     #[serde(rename = "item.rotate")]
     ItemRotate,
+    /// Flip the item.
     #[serde(rename = "item.flip")]
     ItemFlip,
+    /// Delete the item.
     #[serde(rename = "item.delete")]
     ItemDelete,
+    /// Duplicate the item.
     #[serde(rename = "item.duplicate")]
     ItemDuplicate,
     /// Change z-order, layer or container.
@@ -63,12 +69,16 @@ pub enum Permission {
     /// Show or hide the item.
     #[serde(rename = "item.visibility")]
     ItemVisibility,
+    /// The item's fill.
     #[serde(rename = "appearance.fill")]
     AppearanceFill,
+    /// The item's stroke.
     #[serde(rename = "appearance.stroke")]
     AppearanceStroke,
+    /// The item's effects.
     #[serde(rename = "appearance.effects")]
     AppearanceEffects,
+    /// The item's opacity and blend mode.
     #[serde(rename = "appearance.opacity")]
     AppearanceOpacity,
     /// Every other attribute of the item: corners, text-frame options, …
@@ -246,6 +256,22 @@ impl Role {
             Role::Author => PermSet::all(),
             Role::Editor => PermSet::all().without(Permission::TemplateAuthor),
             Role::Filler | Role::Viewer => PermSet::of([Permission::DocumentExport]),
+        }
+    }
+
+    /// The lower of the two roles, a viewer's the lowest and an author's the
+    /// highest: the role given at a run's start is the most it can have.
+    pub fn at_most(self, other: Role) -> Role {
+        let rank = |role| match role {
+            Role::Viewer => 0,
+            Role::Filler => 1,
+            Role::Editor => 2,
+            Role::Author => 3,
+        };
+        if rank(other) < rank(self) {
+            other
+        } else {
+            self
         }
     }
 

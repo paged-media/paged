@@ -363,13 +363,11 @@ jobs:
 
       # The paged package: the engine's built files and the Node CLI bundled
       # into dist/paged-node.js (one file, node: builtins only, its notices
-      # beside it), and the Node CLI's own checks of `paged-node mcp` and of
-      # that bundle.
-      - name: "@paged-media/paged — the CLI's mcp parity and bundle specs, assemble"
+      # beside it).
+      - name: "@paged-media/paged — assemble"
         if: steps.have.outputs.missing != '0'
         run: |
           set -euo pipefail
-          ( cd apps/cli && bun run test test/mcp-parity.spec.ts test/npm-bundle.spec.ts )
           ( cd packages/paged && bun run build )
 
       # The editor's dist/ compiles every module bundle, so it needs their
@@ -435,6 +433,16 @@ jobs:
       - name: the native paged — the platform packages
         if: steps.have.outputs.missing != '0'
         run: bun packages/paged/scripts/assemble-platforms.mjs "$RUNNER_TEMP/cli"
+
+      # paged-node hands the native `paged` what both can do (extensions
+      # ADR 1119): its bundle, and that hand-over, against the binary that
+      # ships.
+      - name: "@paged-media/paged — paged-node over the native paged"
+        if: steps.have.outputs.missing != '0'
+        env:
+          PAGED_BINARY_PATH: ${{ github.workspace }}/packages/paged-linux-x64/bin/paged
+          PAGED_REQUIRE_PAGED_CLI: "1"
+        run: cd apps/cli && bun run test test/cli-native.spec.ts test/npm-bundle.spec.ts
 
       # Every tarball at the release version, with workspace: and catalog:
       # resolved; stage.mjs runs verify-tarballs.mjs (names, versions, licence,

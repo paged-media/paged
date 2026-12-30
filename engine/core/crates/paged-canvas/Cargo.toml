@@ -48,6 +48,8 @@ paged-raster = { path = "../paged-raster" }
 # lowered and their styles mapped onto the effect stack at the PSD boundary.
 paged-psd = { path = "../paged-psd" }
 paged-psd-fx = { path = "../paged-psd-fx" }
+# Engine ADR 1529 — `insertBarcode`: the symbology encoders, a leaf.
+paged-data-barcode = { path = "../paged-data-barcode" }
 # ADR 132 — the property schemas and the virtual path table `Mutation::Set`
 # resolves against (and the v65 style-properties coverage gate).
 paged-introspect = { path = "../paged-introspect", default-features = false }
@@ -113,6 +115,8 @@ paged-gen = { path = "../paged-gen" }
 zip = { workspace = true }
 # Engine ADR 1034: the blend-mode tests draw the page on the CPU lane.
 paged-gpu = { path = "../paged-gpu", features = ["cpu"] }
+# Engine ADR 1532: the structure tree of a tagged PDF is read back.
+lopdf = { version = "0.48", default-features = false }
 
 # W1.24 (audit B17) — `make bench` lane. `harness = false` hands the
 # bench main to criterion. Not wired into `verify` (benches are not a

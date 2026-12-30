@@ -74,6 +74,50 @@ pub struct FindSpec {
     /// `story_id` (engine ADR 1346): the text searched is the range's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub range: Option<[u32; 2]>,
+    /// A replacement to spell out per hit (engine ADR 1530): each hit's
+    /// `replacement` says what `findReplace` would put there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace: Option<String>,
+}
+
+/// Engine ADR 1530 — one hit of a find, by where it starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FoundAt {
+    pub story_id: String,
+    /// The hit's `start`, in caret offsets.
+    pub start: u32,
+}
+
+/// The payload of `findReplace` (engine ADR 1021): replace the first hit of
+/// `spec` in document order, or every hit, as one undo step.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FindReplace {
+    pub spec: FindSpec,
+    pub replace: String,
+    #[serde(default)]
+    pub replace_all: bool,
+    /// Pass by the hits that name a `skip`: locked, hidden, on a parent
+    /// page or overset (engine ADR 1530).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[tsify(optional)]
+    pub eligible_only: bool,
+    /// Replace this hit and no other (engine ADR 1530).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+    #[tsify(optional)]
+    pub at: Option<FoundAt>,
+    /// Put the replacement's paragraphs in this style.
+    #[serde(default)]
+    pub paragraph_style: Option<String>,
+    /// Put the replacement in this character style.
+    #[serde(default)]
+    pub character_style: Option<String>,
 }
 
 /// Engine ADR 1021 — one find hit.
@@ -112,6 +156,10 @@ pub struct FindHit {
     /// v92 — why a change would pass it by; `None`: it is eligible.
     #[serde(default)]
     pub skip: Option<FindSkip>,
+    /// What `spec.replace` puts in for this hit (engine ADR 1530); `None`
+    /// without one, or when it cannot be put in (`^m`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement: Option<String>,
 }
 
 /// v92 (engine ADR 1390) — why a find hit is not one a change takes.

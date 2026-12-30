@@ -24,10 +24,10 @@
 //! `paged_canvas::package_plan`, engine ADR 1392): its files by path, the
 //! report and its text, the names and the font licence rule, as it does
 //! for the editor. The engine does no I/O (ADR 109), so the host hands it
-//! what only a disk has — the faces the document was opened with
-//! ([`OpenOptions`]; an IDML names its fonts but carries none of them),
-//! the files beside the document its links resolve to, the PDF — and
-//! writes the plan into the folder.
+//! what only a disk has — the files of the faces the document's text is
+//! set in, wherever the open found them (engine ADR 1527; an IDML names its
+//! fonts but carries none of them), the files its links resolve to, the
+//! PDF — and writes the plan into the folder.
 //!
 //! The folder follows the layout print shops expect: `<name>.idml`,
 //! `Links/`, `Document fonts/`, `Instructions.txt` and `<name>
@@ -43,10 +43,11 @@ use paged_canvas::channel::{CollectionName, MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::package_plan::{PackageFace, PackageLinkSource, PackagePlan, PackagePlanQuery};
 use serde_json::{json, Value};
 
-use crate::error::{IoContext, Result};
+use crate::error::{Error, ErrorKind, IoContext, Result};
 use crate::expect_reply;
 use crate::link::LinkResolution;
-use crate::open::{FontBinding, OpenOptions};
+use crate::links::FontOrigin;
+use crate::open::OpenOptions;
 use crate::session::DocSession;
 pub use paged_canvas::package_plan::{FONTS_DIR, LINKS_DIR};
 pub use paged_host_api::options::PackageOptions;
@@ -65,16 +66,17 @@ impl Packaged {
     }
 }
 
-/// Refuse a package folder that exists and is not empty: a package goes
-/// into a new folder.
+/// Refuse a package folder called as a file is (`x.zip`, engine ADR 1526),
+/// or one that exists and is not empty: a package goes into a new folder.
 pub fn check_folder(out: &Path) -> Result<()> {
+    crate::output::check_folder_name(out, "a package")?;
     if out.exists()
         && std::fs::read_dir(out)
             .io_context(|| format!("read {}", out.display()))?
             .next()
             .is_some()
     {
-        return Err(crate::Error::invalid(format!(
+        return Err(Error::invalid(format!(
             "{} is not empty — a package goes into a new folder",
             out.display()
         )));
@@ -138,11 +140,6 @@ pub fn build(
         .and_then(|s| s.to_str())
         .unwrap_or("document")
         .to_string();
-    let doc_dir = doc
-        .canonicalize()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."));
     // The IDML's links point at the package's own folder — the spelling a
     // layout application resolves when the package is opened.
     let links_dir = out.join(LINKS_DIR);
@@ -158,16 +155,6 @@ pub fn build(
         }
         None => None,
     };
-    let faces = font_sources(opts)?
-        .into_iter()
-        .map(|f| PackageFace {
-            file: f.path.file_name().map(|n| n.to_string_lossy().into_owned()),
-            from: Some(f.path.display().to_string()),
-            family: f.family,
-            style: f.style,
-            bytes: f.bytes.into(),
-        })
-        .collect();
     let mut query = PackagePlanQuery {
         name: name.clone(),
         link_base: Some(links_dir.to_string_lossy().into_owned()),
@@ -177,24 +164,28 @@ pub fn build(
         no_fonts: pkg.no_fonts,
         no_report: pkg.no_report,
         instructions: pkg.instructions.clone(),
-        faces: Some(faces),
+        faces: Some(if pkg.no_fonts {
+            Vec::new()
+        } else {
+            used_faces(session, opts)?
+        }),
         link_sources: Vec::new(),
         pdf: pdf.map(Into::into),
     };
 
-    // The files beside the document its links name. A confined host's
-    // package copies no file from outside its sandbox (engine ADR 1366):
-    // such a link is missing, as when the document drew.
-    let beside_doc = match &opts.link_roots {
-        Some(roots) => LinkResolution::new(vec![doc_dir]).confined_to(roots),
-        None => LinkResolution::new(vec![doc_dir]),
-    };
+    // The files the document's links name, looked for where they were when
+    // it opened: beside it, then in the options' link folders, through
+    // their path maps. A confined host's package copies no file from
+    // outside its sandbox (engine ADR 1366): such a link is missing, as
+    // when the document drew.
+    let located = doc.canonicalize();
+    let resolution = LinkResolution::for_document(Some(located.as_deref().unwrap_or(doc)), opts)?;
     let mut sources: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut resolve = |uri: &str, query: &mut PackagePlanQuery| {
         if query.no_links || query.link_sources.iter().any(|s| s.source_uri == uri) {
             return false;
         }
-        let Some(src) = beside_doc.resolve(uri) else {
+        let Some(src) = resolution.resolve(uri) else {
             return false;
         };
         let from = src.display().to_string();
@@ -269,37 +260,90 @@ fn collection(session: &mut DocSession, name: CollectionName) -> Result<Value> {
         "read collection")
 }
 
-/// Every face the document was opened with, with the files they came
-/// from: `fonts` scanned, `font_family` bound by name, `font` scanned.
-fn font_sources(opts: &OpenOptions) -> Result<Vec<paged_canvas::FontFile>> {
-    let mut files = paged_canvas::font_files_from_paths(&opts.fonts);
-    for spec in &opts.font_family {
-        let Some(FontBinding {
-            family,
-            style,
-            path,
-        }) = FontBinding::parse(spec)
-        else {
+/// The faces the document's text is set in, as [`crate::links::fonts`]
+/// reports them: each file under the family the text asks for, and the
+/// fallback face where it serves its own family (not where it stands in for
+/// a missing one).
+fn used_faces(session: &DocSession, opts: &OpenOptions) -> Result<Vec<PackageFace>> {
+    let registry = crate::fonts::shared();
+    let fallback = session.model()?.default_font_bytes();
+    let mut faces: Vec<PackageFace> = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut names: BTreeMap<String, PathBuf> = BTreeMap::new();
+    for row in crate::links::fonts(session)? {
+        let path = match &row.path {
+            Some(path) => Some(PathBuf::from(path)),
+            None if row.origin == Some(FontOrigin::Fallback)
+                && fallback
+                    .is_some_and(|b| paged_renderer::asset::face_is_family(b, &row.family)) =>
+            {
+                opts.font.clone()
+            }
+            None => continue,
+        };
+        if !seen.insert((path.clone(), row.family.clone())) {
+            continue;
+        }
+        let Some(path) = path else {
+            // The bundled face: no file on disk.
+            faces.push(PackageFace {
+                file: None,
+                from: None,
+                family: row.family,
+                style: None,
+                bytes: Vec::from(fallback.cloned().unwrap_or_default()).into(),
+            });
             continue;
         };
-        let scanned = paged_canvas::font_files_from_paths(std::slice::from_ref(&path));
-        let embedding = scanned.first().and_then(|f| f.embedding);
-        let bytes = std::fs::read(&path).io_context(|| format!("read font {}", path.display()))?;
-        files.push(paged_canvas::FontFile {
-            path,
-            family,
+        let (style, bytes) = match registry.named_face(&path) {
+            Some((_, style, bytes)) => (style, Some(bytes)),
+            None => (None, registry.face_bytes(&path)),
+        };
+        let bytes = bytes
+            .ok_or_else(|| Error::new(ErrorKind::Io, format!("read font {}", path.display())))?;
+        faces.push(PackageFace {
+            file: Some(name_in_folder(&path, &mut names)),
+            from: Some(path.display().to_string()),
+            family: row.family,
             style,
-            embedding,
-            bytes,
+            bytes: Vec::from(bytes).into(),
         });
     }
-    if let Some(font) = &opts.font {
-        files.extend(paged_canvas::font_files_from_paths(std::slice::from_ref(
-            font,
-        )));
+    Ok(faces)
+}
+
+/// The name of the file `path` in a folder that holds the files `names`
+/// already: its own, numbered when a file from elsewhere has it.
+fn name_in_folder(path: &Path, names: &mut BTreeMap<String, PathBuf>) -> String {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = path.extension().map(|e| e.to_string_lossy());
+    let ext = ext.map(|e| format!(".{e}")).unwrap_or_default();
+    (1..)
+        .map(|n| match n {
+            1 => format!("{stem}{ext}"),
+            n => format!("{stem}-{n}{ext}"),
+        })
+        .find(|name| {
+            // One name for one file, whatever the file system folds.
+            names
+                .entry(name.to_lowercase())
+                .or_insert_with(|| path.to_path_buf())
+                == path
+        })
+        .expect("a free name")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_files_of_one_name_are_both_kept() {
+        let mut names = BTreeMap::new();
+        let mut name = |path: &str| name_in_folder(Path::new(path), &mut names);
+        assert_eq!(name("/a/Text.otf"), "Text.otf");
+        assert_eq!(name("/b/text.otf"), "text-2.otf");
+        assert_eq!(name("/a/Text.otf"), "Text.otf");
+        assert_eq!(name("/c/Text.otf"), "Text-3.otf");
     }
-    // One file answering twice (scanned and bound) is copied once.
-    let mut seen = BTreeSet::new();
-    files.retain(|f| seen.insert((f.path.clone(), f.family.clone())));
-    Ok(files)
 }

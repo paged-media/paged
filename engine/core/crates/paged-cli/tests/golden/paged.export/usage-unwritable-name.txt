@@ -1,0 +1,6 @@
+$ paged export doc.paged -o c.docx
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: c.docx cannot be written: name it .pdf, .idml or .paged, not .docx

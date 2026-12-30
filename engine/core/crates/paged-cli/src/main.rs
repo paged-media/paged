@@ -23,6 +23,8 @@
 //! generated from it (`crates/paged-cli/cli.json`). This file is the
 //! dispatch and nothing else.
 
+use std::process::ExitCode;
+
 use anyhow::Result;
 use clap::Parser;
 use paged_cli::cli::{Cli, Command, GenCommand};
@@ -48,8 +50,30 @@ fn quiet_broken_pipe() {
     }));
 }
 
-fn main() -> Result<()> {
+/// An output whose name and format do not agree is a usage error, as an
+/// argument the parser refuses is: exit 2 (engine ADR 1526).
+fn names_no_output(e: &anyhow::Error) -> bool {
+    e.chain()
+        .filter_map(|c| c.downcast_ref::<paged_host::Error>())
+        .any(|e| e.kind() == paged_host::ErrorKind::Output)
+}
+
+fn main() -> ExitCode {
     quiet_broken_pipe();
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if names_no_output(&e) => {
+            eprintln!("error: {e:#}");
+            ExitCode::from(2)
+        }
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     match Cli::parse().command {
         Command::Render {
             doc,
@@ -184,7 +208,7 @@ fn main() -> Result<()> {
             columns,
             gutter,
         )
-        .and_then(|spec| paged_cli::new::run(&spec, &out, &format)),
+        .and_then(|spec| paged_cli::new::run(&spec, &out, format.as_deref())),
         Command::Gen { what } => match what {
             GenCommand::Emit { sample, out } => paged_cli::gen::emit(&sample, &out),
             GenCommand::EmitAll { out } => paged_cli::gen::emit_all(&out),
@@ -252,9 +276,18 @@ fn main() -> Result<()> {
             op,
             args,
             out,
+            role,
             pdf,
             assets,
-        } => paged_cli::invoke::run(&doc, &assets, &op, args.as_deref(), out.as_ref(), &pdf),
+        } => paged_cli::invoke::run(
+            &doc,
+            &assets,
+            role.role()?,
+            &op,
+            args.as_deref(),
+            out.as_ref(),
+            &pdf,
+        ),
         Command::Ops { json } => paged_cli::invoke::list(json),
         Command::Parts { what } => paged_cli::parts::run(&what),
         Command::Snippet { what } => match what {
@@ -473,10 +506,26 @@ fn main() -> Result<()> {
             compact,
             assets,
         } => paged_cli::inspect::digest(&doc, &assets, compact),
-        Command::Session => paged_cli::session::run(),
-        Command::Mcp { library, assets } => paged_cli::mcp::run(
-            library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
+        Command::Session {
+            mounts,
+            read_only_mounts,
+            allow_origins,
+            role,
+        } => paged_cli::session::run(paged_cli::session::SessionOptions {
+            mounts: paged_cli::script::named_mounts(&mounts, &read_only_mounts)?,
+            allow_origins,
+            role: role.role()?,
+        }),
+        Command::Mcp {
+            library,
+            allow_origins,
+            role,
             assets,
+        } => paged_cli::mcp::run(
+            library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
+            &allow_origins,
+            &assets,
+            role.role()?,
         ),
         Command::Serve {
             port,
@@ -716,6 +765,15 @@ fn main() -> Result<()> {
                     paged_cli::library::import_cmd(&root, &file, name.as_deref())
                 }
                 paged_cli::cli::LibraryCommand::List => paged_cli::library::list_cmd(&root),
+                paged_cli::cli::LibraryCommand::Push { document, remote } => {
+                    paged_cli::library::push_cmd(&root, &document, &remote)
+                }
+                paged_cli::cli::LibraryCommand::Pull { document, remote } => {
+                    paged_cli::library::pull_cmd(&root, &document, &remote)
+                }
+                paged_cli::cli::LibraryCommand::Clone { repo, server, name } => {
+                    paged_cli::library::clone_cmd(&root, &repo, &server, name.as_deref())
+                }
             }
         }
     }

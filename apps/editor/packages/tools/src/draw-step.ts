@@ -26,13 +26,12 @@ import { t } from "@paged-media/strings";
 
 import { DRAW_STEPS } from "./messages";
 
-type Op = { op: string; args?: { path?: string } };
-
 const STEP_OF: Readonly<Record<string, string>> = {
   insertFrame: DRAW_STEPS.rectangle,
   insertOval: DRAW_STEPS.ellipse,
   insertLine: DRAW_STEPS.line,
   insertPath: DRAW_STEPS.path,
+  insertPolygon: DRAW_STEPS.polygon,
 };
 
 /** `mutation`, which makes a drawn shape, as a step named after the shape;
@@ -46,8 +45,6 @@ export function drawStep(mutation: Mutation): Mutation {
   const ops = group?.ops ?? [mutation];
   const made = ops.find((o) => STEP_OF[o.op]);
   if (!made) return mutation;
-  // The Polygon tool's path carries its number of sides.
-  const polygon = (ops as Op[]).some((o) => o.args?.path === "frameShapeSides");
-  const name = t(polygon ? DRAW_STEPS.polygon : STEP_OF[made.op]!);
+  const name = t(STEP_OF[made.op]!);
   return { op: "batch", args: { ops, label: name } } as Mutation;
 }

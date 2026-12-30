@@ -51,7 +51,9 @@ paged read    <question> <doc> [args]     # the engine's diagnostic reads
 paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
-paged session                       # the paged-run NDJSON protocol
+paged session [--mount VPATH=DIR]… [--role R]   # the paged-run NDJSON protocol
+paged invoke  <doc> <op> [args] [--role R] -o <file>   # any wire operation of `paged ops`
+paged mcp     [--library DIR] [--role R]   # the MCP tools over stdio, for an agent
 paged serve   [--port N] [--instances N] [--queue N] [--queue-bytes N]   # paged's HTTP API (also: engine-serve)
 paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
 paged sign-off <doc> --by NAME [--note T] [--json] -o <f>   # approve the publication contract
@@ -95,8 +97,10 @@ made the working space with `SetColorSettings` **after** load, because
 the model binds its profile at load. Getting either backwards produces
 a document that looks right in the log and wrong on the page.
 
-When `--cmyk-profile` is absent the document's own declared profile name
-is resolved and registered under that name.
+When `--cmyk-profile` is absent, the file `$PAGED_CMYK_PROFILE` names is
+used, else the profile the document asks for by name, among the host's
+installed ones: the working space it was saved with, then the one it
+declares (engine ADR 1525).
 
 **Core ships no fallback face.** Text whose family no registered font
 answers for is not shaped, and an unshaped page renders white. The CLI
@@ -265,6 +269,44 @@ already shows the per-page digests as a column of a human table; this
 prints `{pageDigests, combined, stateHash}`, byte-identical to the
 session's `{"cmd":"digest"}` because both call the same function.
 
+## The session's role
+
+`paged script`, `paged invoke`, `paged session` and `paged mcp` take `--role
+author|editor|filler|viewer` (engine ADR 1001; default `editor`). An author
+writes a template's policy and tags its fields, a filler changes what the
+template permits, a viewer changes nothing.
+
+```bash
+paged invoke brochure.paged tagItem '{"item":"u12","tag":"Logo"}' --role author -o tagged.paged
+paged mcp --role filler
+```
+
+Whoever starts the command chooses it, and it is the most the run can have: it
+holds for every document of the run, those a script opens or makes included; no
+tool takes a role, no script can read or change it, and a session's `template`
+request may only lower it. It binds what the engine
+does to a document. `commit_parts` edits a version's parts without the engine, on
+the agent's own branch, which the library's owner reviews and merges.
+
+## `paged library`
+
+The library of documents `paged mcp` serves (`--library`, default
+`$PAGED_LIBRARY`, else `~/.paged/library`), each a repository with its
+versions.
+
+```bash
+paged library import brochure.idml
+paged library list
+export PAGED_SERVER_TOKEN=…
+paged library push  brochure --server https://paged.example --repo studio/brochure
+paged library pull  brochure
+paged library clone studio/brochure --server https://paged.example
+```
+
+A document remembers where it last synced. A push does not overwrite a
+version the document does not know, and a pull does not merge (engine
+ADR 1524).
+
 ## `paged session`
 
 The `paged-run` NDJSON protocol, byte for byte — same greeting, same
@@ -295,8 +337,11 @@ fonts and no colour management — so it shapes no glyphs and converts
 CMYK naively, which is exactly how the headless lane and the editor came
 to disagree.
 
-Two behaviours worth knowing:
+Three behaviours worth knowing:
 
+- **A script reaches what the flags name.** It runs on the application
+  host, as `paged script`'s does (ADR 1523), but has no files and no
+  network until `--mount VPATH=DIR` and `--allow-origin` give it some.
 - **`register-*` applies to the NEXT load.** The registries seed shaping
   when the document is built, so registering after a load cannot
   retroactively shape text already laid out. The reply says so rather

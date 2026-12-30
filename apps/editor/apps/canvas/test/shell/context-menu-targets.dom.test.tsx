@@ -525,15 +525,11 @@ describe("the context menus while the document changes", () => {
     });
     await settle(20);
     expect(ran).toEqual([PAGED_OBJECT_SEND_BACKWARD]);
-    const reorders = sent.flatMap((m) =>
-      m.op === "batch" ? m.args.ops : [m],
-    ) as Mutation[];
     expect(
-      reorders
-        .filter((m) => m.op === "reorderElement")
-        .map((m) => (m.op === "reorderElement" ? key(m.args.elementId) : null))
-        .sort(),
-    ).toEqual([key(a), key(b), key(c)].sort());
+      sent.map((m) =>
+        m.op === "arrangeItems" ? [m.args.to, m.args.items.map(key).sort()] : m,
+      ),
+    ).toEqual([["backward", [key(a), key(b), key(c)].sort()]]);
     s.client.mutate = mutate;
     expect(menu()).toBeNull();
     void under;

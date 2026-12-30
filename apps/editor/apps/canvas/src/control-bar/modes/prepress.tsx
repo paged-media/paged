@@ -79,7 +79,7 @@ function Job() {
     <span data-prepress-job="" data-job-blocked={blocked ? "" : undefined}>
       <BarReadout testId="check-job" title={blockers[0]?.text}>
         {spec.name ? `${spec.name} · ` : ""}
-        {formatWords(spec.format)}
+        {formatWords(spec)}
         {" · "}
         {pagesWords(strings, spec.range, meta.pageCount)}
         {blocked ? ` · ${strings.t(M.exportBlocked)}` : ""}
@@ -182,10 +182,9 @@ function Basis() {
         {strings.t(M.lastResultBasis, {
           line: strings.t(CHECK.checkedLine, {
             revision,
-            job: [
-              ...(job.name ? [job.name] : []),
-              formatWords(job.format),
-            ].join(" · "),
+            job: [...(job.name ? [job.name] : []), formatWords(job)].join(
+              " · ",
+            ),
             pages: pagesWords(strings, job.range, meta.pageCount),
           }),
         })}

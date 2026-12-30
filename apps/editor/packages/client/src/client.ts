@@ -86,6 +86,7 @@ import {
   type MainToWorkerKind,
   type Mutation,
   type PageId,
+  type PageSetup,
   type ParagraphBounds,
   type PathAnchorsResult,
   type ProviderTileWire,
@@ -410,13 +411,15 @@ export class CanvasClient {
    * text the user then types has glyph metrics. Protocol 81 (engine ADR
    * 1307): `layout.pages` makes that many pages (1 to 999), and
    * `layout.facingPages` lays them out as facing spreads — page 1 alone as
-   * a right-hand page, then left/right pairs.
+   * a right-hand page, then left/right pairs. `layout.setup` (engine ADR
+   * 1529) gives every page its margins and columns, and the document its
+   * bleed and slug, as it is made.
    */
   async newBlankDocument(
     widthPt: number,
     heightPt: number,
     font?: Uint8Array,
-    layout?: { pages?: number; facingPages?: boolean },
+    layout?: { pages?: number; facingPages?: boolean; setup?: PageSetup },
   ): Promise<DocumentHandle> {
     return documentsImpl.newBlankDocument(
       this.core,

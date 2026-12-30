@@ -558,6 +558,9 @@ export type { MintedElement } from "./wire.js";
 // `host.documents.exportPdf`'s options and its structured findings.
 export type { ExportPdfWireOptions, PreflightFinding } from "./wire.js";
 export type { CommentSummary } from "./wire.js";
+// Engine ADR 1533 — a row of the `links` collection, with the resolution a
+// picture misses (`belowPpi`).
+export type { LinkSummary } from "./wire.js";
 
 export type {
   MlCapability,

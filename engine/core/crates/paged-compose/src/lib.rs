@@ -27,6 +27,7 @@
 pub mod dash_fit;
 pub mod display_list;
 pub mod extent;
+mod figure;
 pub mod glyph;
 mod glyph_owner;
 mod gradient;
@@ -36,6 +37,7 @@ pub mod layer_fx;
 pub mod mask;
 pub mod mesh;
 pub mod overprint_black;
+mod paints_ink;
 mod path_print;
 pub mod pattern;
 pub mod perf;
@@ -60,6 +62,7 @@ pub use extent::{
     command_extents, fit_transparency_group_bounds, lift_photoshop_fill_blends,
     transparency_group_overflow, visible_extents, GroupFit, GROUP_AA_PAD_PT,
 };
+pub use figure::Figure;
 pub use glyph::{GlyphOutliner, TtfOutliner, UnitSquareOutliner};
 pub use gradient::{GradientStop, LinearGradient, RadialGradient, SweepGradient};
 pub use ink_routing::{InkDestination, InkRouting, RoutedInks};

@@ -50,13 +50,10 @@ What this repository ships and what it does not, read from the code at commit `6
   `framePdfPage` row (engine ADR 1003) through `host.objects`, one undo step, and grants
   `image.replace` on the field's item.
 
-- **From the command line** (`paged-node`, extensions ADR 324): `preflight` through the typed
-  `preflight`; every PDF the CLI writes through the typed `exportPdf` (bookmarks and tagged
-  PDF as options); `package` writes InDesign's package folder or a `.zip` (IDML with its
-  links in `Links/`, the linked files, the fonts it sets in where a face is available and its
-  licence allows copying, instructions and a report), and the document as `.paged`, which
-  carries the module content IDML cannot; the report lists those parts (`--no-paged` leaves
-  the file out, as in the Rust `paged package`).
+- **From the command line** the native `paged` writes the PDF and the IDML, checks
+  (`preflight`) and collects (`package`), and `paged-node` hands its documents to it
+  (extensions ADR 1119). The typed commands of this bundle are for the editor, scripts and
+  `paged-node invoke … --plugins`.
 
 ## Limits of what is shipped
 

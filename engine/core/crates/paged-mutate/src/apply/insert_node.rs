@@ -89,9 +89,13 @@ pub(super) fn fr_same_kind(a: &FrameRef, b: &FrameRef) -> bool {
 /// existing groups, so a group member that is itself a group still
 /// resolves.
 pub(super) fn ensure_frames_in_order(spread: &mut Spread) {
-    if !spread.frames_in_order.is_empty() {
-        return;
+    if spread.frames_in_order.is_empty() {
+        spread.frames_in_order = implicit_order(spread);
     }
+}
+
+/// The stacking order of a spread that stores none, backmost first.
+pub fn implicit_order(spread: &Spread) -> Vec<FrameRef> {
     let mut v: Vec<FrameRef> = Vec::new();
     v.extend((0..spread.text_frames.len()).map(FrameRef::TextFrame));
     v.extend((0..spread.rectangles.len()).map(FrameRef::Rectangle));
@@ -100,7 +104,7 @@ pub(super) fn ensure_frames_in_order(spread: &mut Spread) {
     v.extend((0..spread.polygons.len()).map(FrameRef::Polygon));
     v.extend((0..spread.groups.len()).map(FrameRef::Group));
     v.extend((0..spread.instances.len()).map(FrameRef::Instance));
-    spread.frames_in_order = v;
+    v
 }
 
 /// The z table a spread would have had just before `template` was
@@ -470,6 +474,7 @@ struct EmptiedGroup {
     /// Its slot in that list.
     slot: Option<usize>,
     labels: Option<Vec<(String, String)>>,
+    alt_text: Option<String>,
 }
 
 /// The `emptiedGroups` of a capture envelope with the spread they were
@@ -512,6 +517,7 @@ fn decode_emptied_groups(
             parent_group,
             slot,
             labels,
+            alt_text: entry["altText"].as_str().map(str::to_string),
         });
     }
     if groups.is_empty() {
@@ -597,6 +603,9 @@ fn restore_emptied_groups(spread: &mut Spread, groups: Vec<EmptiedGroup>) {
                     .expect("checked: the parent exists or was re-created first");
                 seat_in_group(spread, r, parent, g.slot);
             }
+        }
+        if let Some(text) = g.alt_text {
+            spread.alt_texts.insert(id.clone(), text);
         }
         if let Some(labels) = g.labels {
             spread.labels.insert(id, labels);
@@ -715,6 +724,7 @@ fn apply_insert_captured(
         .transpose()
         .map_err(decode)?
         .flatten();
+    let alt_text = envelope["altText"].as_str().map(str::to_string);
     if let Some((spread_id, groups)) = emptied {
         let len = |s: &Spread| match &item {
             Item::TextFrame(_) => s.text_frames.len(),
@@ -794,6 +804,9 @@ fn apply_insert_captured(
     let id = node.self_id().to_string();
     if let Some(labels) = labels {
         s.labels.insert(id.clone(), labels);
+    }
+    if let Some(text) = alt_text {
+        s.alt_texts.insert(id.clone(), text);
     }
     if let Some(meta) = image_metadata {
         s.image_metadata.insert(id, meta);

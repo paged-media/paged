@@ -478,15 +478,8 @@ describe("Swatches browser: swatches and groups", () => {
     await h.choose(q(h, '[data-action="move-to-group"]')!, h.scene.colorGroup);
     expect(h.mutations(from)).toEqual([
       {
-        op: "editColorGroup",
-        args: {
-          groupId: h.scene.colorGroup,
-          spec: {
-            selfId: h.scene.colorGroup,
-            name: "Brand",
-            members: [h.scene.red, h.scene.spot],
-          },
-        },
+        op: "moveSwatchesToGroup",
+        args: { swatches: [h.scene.spot], group: h.scene.colorGroup },
       },
     ] as never);
     await settleTimers(h);

@@ -27,7 +27,7 @@
 import { KitSelect } from "@paged-media/ui";
 import type { Strings } from "@paged-media/strings";
 import { EXPORT_PDF } from "../messages";
-import type { PdfFormState } from "./options";
+import { formStandardLabel, type PdfFormState } from "./options";
 import { factsStyle, kickerStyle, sectionStyle } from "./styles";
 
 /** Where the PDF goes: the browser's downloads, or a file the user
@@ -74,11 +74,7 @@ export function ReviewSection({
         });
   const rows: Array<[string, string, string]> = [
     ["job", strings.t(EXPORT_PDF.reviewJob), job],
-    [
-      "standard",
-      strings.t(EXPORT_PDF.reviewStandard),
-      form.standard === "pdfx4" ? "PDF/X-4" : "PDF 1.7",
-    ],
+    ["standard", strings.t(EXPORT_PDF.reviewStandard), formStandardLabel(form)],
     ["pages", strings.t(EXPORT_PDF.pages), pages],
     [
       "images",

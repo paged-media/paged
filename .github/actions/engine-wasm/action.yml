@@ -126,7 +126,7 @@ runs:
           engine/core/web/idml-viewer/wasm
         key: >-
           engine-wasm-v2-${{ runner.os }}-${{ runner.arch }}-wb${{ steps.pins.outputs.wasm-bindgen }}-binaryen${{ steps.pins.outputs.binaryen }}-${{
-          hashFiles('engine/core/crates/**', 'engine/core/Cargo.toml', 'engine/core/Cargo.lock',
+          hashFiles('engine/core/crates/**', 'engine/core/vendor/**', 'engine/core/Cargo.toml', 'engine/core/Cargo.lock',
           'engine/core/rust-toolchain.toml', 'engine/core/scripts/build-wasm-packages.sh',
           'engine/core/packages/*/package.json', '.cargo/config.toml') }}
 

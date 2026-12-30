@@ -8,9 +8,9 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 138495,
+      "covered": 139143,
       "total": 633952,
-      "value": 0.218463
+      "value": 0.219485
     },
     "impactImport": {
       "covered": 28792,
@@ -93,6 +93,8 @@
     "MasterSpreads|MasterSpread@Name|attr",
     "MasterSpreads|MasterSpread@Self|attr",
     "MasterSpreads|MasterSpread@ShowMasterItems|attr",
+    "MasterSpreads|ObjectExportOption@AltTextSourceType|attr",
+    "MasterSpreads|ObjectExportOption@CustomAltText|attr",
     "MasterSpreads|Oval@AppliedObjectStyle|attr",
     "MasterSpreads|Oval@FillColor|attr",
     "MasterSpreads|Oval@GradientFillAngle|attr",
@@ -764,6 +766,8 @@
     "Spreads|MarginPreference@Left|attr",
     "Spreads|MarginPreference@Right|attr",
     "Spreads|MarginPreference@Top|attr",
+    "Spreads|ObjectExportOption@AltTextSourceType|attr",
+    "Spreads|ObjectExportOption@CustomAltText|attr",
     "Spreads|OpacityGradientStop@Location|attr",
     "Spreads|OpacityGradientStop@Midpoint|attr",
     "Spreads|OpacityGradientStop@Opacity|attr",
@@ -1061,6 +1065,8 @@
     "Stories|HyperlinkTextSource@Self|attr",
     "Stories|Image@ItemTransform|attr",
     "Stories|Link@LinkResourceURI|attr",
+    "Stories|ObjectExportOption@AltTextSourceType|attr",
+    "Stories|ObjectExportOption@CustomAltText|attr",
     "Stories|PageReference@AppliedTopic|attr",
     "Stories|PageReference@TopicName|attr",
     "Stories|ParagraphStyleRange@AppliedNumberingList|attr",

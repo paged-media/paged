@@ -29,6 +29,7 @@
 // then left/right pairs — and a left-hand page takes its inside margin on
 // its right.
 
+import { pageSize } from "@paged-media/helpers";
 import type { LengthUnit } from "@paged-media/ui";
 
 /** The purpose groups (the strategy's §6.5). */
@@ -102,8 +103,7 @@ export interface PresetDefinition {
   setup(family: PaperFamily): Omit<NewDocumentSetup, "preset">;
 }
 
-const paper = (family: PaperFamily): [number, number] =>
-  family === "letter" ? [inch(8.5), inch(11)] : [mm(210), mm(297)];
+const paper = (family: PaperFamily): [number, number] => pageSize(family);
 const paperUnit = (family: PaperFamily): LengthUnit =>
   family === "letter" ? "in" : "mm";
 /** A length that reads round in the paper's unit: `millimetres` on A4,
@@ -194,8 +194,8 @@ export const PRESETS: readonly PresetDefinition[] = [
             gutterPt: inch(0.25),
           }
         : {
-            widthPt: mm(420),
-            heightPt: mm(594),
+            widthPt: pageSize("a2")[0],
+            heightPt: pageSize("a2")[1],
             pages: 1,
             unit: "mm",
             bleedPt: mm(3),

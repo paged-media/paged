@@ -1,0 +1,31 @@
+[package]
+name = "paged-server-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The integration tests of paged.server, through the engine's sync client."
+
+# Tests only (`tests/it`): the client they use is the engine's `paged-sync`,
+# the one `paged library push` runs.
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+paged-sync = { workspace = true }
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+paged-repo = { workspace = true }
+serde_json = { workspace = true }
+paged-test-resources.workspace = true
+# zip 9's `deflate` feature switches flate2 to its zlib-rs backend (and adds
+# zopfli). `deflate-flate2` with flate2's `rust_backend` beside it is what
+# zip 2's `deflate` was, and what engine/core uses (see its root Cargo.toml).
+zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+tiny_http = "0.12"
+sha2 = { workspace = true }
+base64 = "0.23"
+url = "2"
+tungstenite = "0.30"

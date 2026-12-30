@@ -29,8 +29,8 @@
 //! host's [`HostState`] slot.
 //!
 //! The crate is wasm-clean: it reads no clock and touches no file system of
-//! its own. A host supplies both ([`DocumentHost::now_ms`],
-//! [`DocumentHost::fs`]). [`MemFs`] is an in-memory file system any host may
+//! its own. A host supplies both ([`DocumentHost::now_ms`] and
+//! [`DocumentHost::unix_ms`], [`DocumentHost::fs`]). [`MemFs`] is an in-memory file system any host may
 //! use; `DirFs` (feature `dir-fs`) and `TestHost` (feature `test-host`) are
 //! native.
 //!
@@ -42,6 +42,7 @@
 //! is used from one thread (the script engine's), and nothing here is
 //! `Send`.
 
+mod formats;
 mod fs;
 pub mod merge;
 pub mod options;
@@ -59,13 +60,14 @@ pub mod xml_read;
 #[cfg(feature = "xml")]
 pub mod xpath;
 
+pub use formats::ImageFormat;
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, FontBinding,
-    OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, PrintSpec,
-    RenderOptions, SignOffOptions,
+    DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, DesignSpec,
+    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions,
+    PrintSpec, RenderOptions, SignOffOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -143,6 +145,11 @@ pub trait DocumentHost {
     /// Milliseconds on a monotonic clock: what a script's wall-clock
     /// budget is measured against.
     fn now_ms(&self) -> f64;
+
+    /// Milliseconds since 1970 on the wall clock: what a date written into
+    /// a document or a log is taken from. [`DocumentHost::now_ms`] starts
+    /// anywhere, so it dates nothing.
+    fn unix_ms(&self) -> f64;
 
     // paged's document operations beyond opening, saving and exporting
     // (engine ADR 1323): what the command line's `render`, `package`,

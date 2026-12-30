@@ -159,6 +159,25 @@ describe("protocol 91: the document revision", () => {
     expect(client.editMark).toBe(3);
   });
 
+  test("a script that only read is no edit: the saved document stays saved", async () => {
+    const { client, w } = await loaded((m) =>
+      m.kind === "requestDocumentMeta"
+        ? {
+            kind: "documentMetaReply",
+            payload: { meta: { dirty: true, pageCount: 1 } },
+          }
+        : null,
+    );
+    client.markSaved();
+    const script = { output: [], error: null, docId: "doc-1" };
+    w.push("scriptResult", { ...script, writes: 0, revision: 4 });
+    await settle();
+    expect((await client.documentMeta()).dirty).toBe(false);
+    w.push("scriptResult", { ...script, writes: 1, revision: 5 });
+    await settle();
+    expect((await client.documentMeta()).dirty).toBe(true);
+  });
+
   test("a composition step of a document no longer open is dropped", async () => {
     const { client, w } = await loaded();
     const seen: string[] = [];

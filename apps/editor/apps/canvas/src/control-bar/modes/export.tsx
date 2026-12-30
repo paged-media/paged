@@ -113,7 +113,7 @@ function PdfJob() {
     >
       <BarReadout testId="export-job" title={blockers[0]?.text}>
         {spec.name ? `${spec.name} · ` : ""}
-        {formatWords(spec.format)}
+        {formatWords(spec)}
         {" · "}
         {pagesWords(strings, spec.range, meta.pageCount)}
         {" · "}

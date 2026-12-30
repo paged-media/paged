@@ -31,7 +31,6 @@ import { StatusLine } from "@paged-media/panel-kit";
 import { useCanvasClient } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 import { KitSelect } from "@paged-media/ui";
-import type { Mutation } from "@paged-media/client";
 
 import { refusalOf } from "../../../commands/object/report";
 import { MM } from "./messages";
@@ -112,23 +111,17 @@ export function MasterDetails({
 
   const replaceAndDelete = async () => {
     setBusy(true);
-    const ops: Mutation[] = [];
     // The pages that show it, and the masters based on it, move to the
     // replacement first: the engine refuses to delete a master in use.
-    for (const p of assigned)
-      ops.push({
-        op: "applyMasterToPage",
-        args: { page: p.id as never, master: target },
-      });
-    for (const d of derived)
-      for (const pid of d.pageIds)
-        ops.push({
-          op: "applyMasterToPage",
-          args: { page: pid as never, master: target },
-        });
-    ops.push({ op: "deleteMaster", args: { master: master.id } });
     const reply = await client.mutate(
-      ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
+      {
+        op: "replaceMaster",
+        args: {
+          master: master.id,
+          ...(target ? { with: target } : {}),
+          delete: true,
+        },
+      },
       { label: strings.t(MM.deleteMaster, { master: masterText(master) }) },
     );
     setBusy(false);

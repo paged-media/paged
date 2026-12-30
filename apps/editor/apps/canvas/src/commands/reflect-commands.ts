@@ -20,20 +20,16 @@
 //
 // WHY THESE LIVE IN THE EDITOR AND NOT IN A PLUGIN. Mirroring the selection
 // and repeating the last transform are generic object verbs; paged.draw
-// carried them alone (PM-0017). They write through the same door Transform
-// Each does (`transform-targets.ts`): spread space, `frameTransform` for a
-// page item (REPLACING its transform, so the reflection R is written
-// `R ∘ E`) and `core.setGroupTransform` for a group (`G ∘ E⁻¹ ∘ R ∘ E`, which
-// is `F⁻¹ ∘ R ∘ F ∘ G` seen from the group's parent frame F), every write of
-// one run in ONE `host.objects` batch: one undo step.
+// carried them alone (PM-0017). They send one `transformItems` (engine ADR
+// 1528) over the whole selection, about the centre of the box around it: one
+// undo step.
 //
 //  1. REFLECT mirrors across an axis through the centre of the SELECTION's
 //     box (`angleDeg`: 90 flips left to right, 0 top to bottom) or through a
 //     typed PAGE-space point (`pivot`).
 //  2. COPY puts `core.duplicateElements` (offset 0) first in the batch and
 //     reflects the SOURCES: the reflected object keeps its id and its slot,
-//     the untouched clone sits directly above it. An engine without the op
-//     refuses the whole batch; nothing is written.
+//     the untouched clone sits directly above it.
 //  3. ROTATE AND SCALE BY A STEP (editor ADR "An accessible object tree",
 //     UXI-A11Y-006): 90° and 15° either way and 10 % up or down, about the
 //     selection's centre, as a `linear` record — the keyboard's way to turn
@@ -55,7 +51,6 @@ import {
   type ShellObjectWriteResult,
 } from "@paged-media/shell";
 import {
-  selectionCentre,
   transformMatrixOf,
   type TransformMemory,
   type TransformRecord,
@@ -63,9 +58,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { objectVerbApplies } from "./object";
-import { readSpreadTargets, type SpreadReadClient } from "./spread-targets";
-import { transformOpFor, type SpreadTarget } from "./transform-targets";
-import type { ElementId } from "@paged-media/client";
+import type { CanvasClient, ElementId } from "@paged-media/client";
 import { STEP } from "./step-names";
 
 const M = defineMessages("app.reflectCommands", {
@@ -140,49 +133,59 @@ export const REFLECT_VERTICAL_DEG = 0;
 
 type Point = readonly [number, number];
 
-/** A PAGE-space point in the spread space the batch writes: the page's
- *  origin added, read off the first target that knows it. */
-export function spreadPivotOf(
-  pivot: Point,
-  targets: readonly SpreadTarget[],
-): [number, number] {
-  const origin = targets.find((t) => t.origin)?.origin ?? [0, 0];
-  return [pivot[0] + origin[0], pivot[1] + origin[1]];
+/** A PAGE-space point in the spread space the operation takes: the origin
+ *  of the page the first item that sits on one sits on, added. */
+export async function spreadPointOf(
+  client: Pick<CanvasClient, "elementGeometry">,
+  items: readonly ElementId[],
+  point: Point,
+): Promise<[number, number]> {
+  const geometry = await client.elementGeometry([...items]);
+  const [x, y] = geometry.find((g) => g.pageOrigin)?.pageOrigin ?? [0, 0];
+  return [point[0] + x, point[1] + y];
 }
 
 /**
- * THE PLAN — the batch of `record` over `targets`, about the selection's
- * centre or the page-space `pivot`: the duplicate of every target first when
- * `record.copy`, then each target's write. Empty when there is no geometry.
- * Pure; exported so the spec asserts the exact wire.
+ * The batch of `record` over the items at `addresses`, about the centre of
+ * the box around them or the spread-space `pivot`: the duplicate of every
+ * item first when `record.copy`, then the transform of all of them as one.
  */
-export function planTransform(
-  targets: readonly SpreadTarget[],
+export function transformRecordOps(
+  addresses: readonly string[],
   record: TransformRecord,
   pivot?: Point,
 ): ShellObjectOp[] {
-  const centre = pivot
-    ? spreadPivotOf(pivot, targets)
-    : selectionCentre(targets.map((t) => t.box));
-  if (!centre || targets.length === 0) return [];
-  const matrix = transformMatrixOf(record, centre);
-  const ops: ShellObjectOp[] = [];
-  if (record.copy) {
-    ops.push({
+  if (addresses.length === 0) return [];
+  const items = [...addresses];
+  const copy: ShellObjectOp[] = record.copy
+    ? [
+        {
+          op: "invoke",
+          command: "core.duplicateElements",
+          args: { elementIds: items, offset: [0, 0] },
+        },
+      ]
+    : [];
+  return [
+    ...copy,
+    {
       op: "invoke",
-      command: "core.duplicateElements",
-      args: { elementIds: targets.map((t) => t.address), offset: [0, 0] },
-    });
-  }
-  for (const target of targets) ops.push(transformOpFor(target, matrix));
-  return ops;
+      command: "core.transformItems",
+      args: {
+        items,
+        change: { matrix: [...transformMatrixOf(record, [0, 0])] },
+        about: pivot ? [...pivot] : "CenterAnchor",
+      },
+    },
+  ];
 }
 
 /** What a run reads and writes through. */
 export interface ReflectDeps {
   /** This editor's last transform (Transform again's memory). */
   memory: TransformMemory;
-  targets(addresses: readonly string[]): Promise<SpreadTarget[]>;
+  /** A point of the page the addressed items sit on, in spread space. */
+  spreadPoint(addresses: readonly string[], point: Point): Promise<Point>;
   batch(
     ops: readonly ShellObjectOp[],
     opts?: { label?: string },
@@ -191,7 +194,7 @@ export interface ReflectDeps {
 
 const NOTHING: ShellObjectWriteResult = { applied: false, undoSteps: 0 };
 
-/** Read, plan, ONE batch; remembered for Transform Again only when the
+/** ONE batch; remembered for Transform Again only when the
  *  engine applied it. */
 export async function runTransformRecord(
   deps: ReflectDeps,
@@ -202,9 +205,11 @@ export async function runTransformRecord(
   stepLabel?: string,
 ): Promise<ShellObjectWriteResult> {
   if (addresses.length === 0) return NOTHING;
-  const targets = await deps.targets(addresses);
-  const ops = planTransform(targets, record, pivot);
-  if (ops.length === 0) return NOTHING;
+  const ops = transformRecordOps(
+    addresses,
+    record,
+    pivot && (await deps.spreadPoint(addresses, pivot)),
+  );
   const label =
     stepLabel ??
     t(record.kind === "reflect" ? STEP.reflect : STEP.transformAgain);
@@ -265,13 +270,13 @@ export interface ReflectCommandDeps {
   };
   /** The selection's ADR 131 addresses. */
   selectionOf(paged: unknown): readonly string[];
-  elementIdOf?: (address: string) => ElementId | null;
+  elementIdOf: (address: string) => ElementId | null;
   /** Opens the Reflect dialog over `addresses`. */
   openOptions(paged: unknown, addresses: readonly string[]): void;
 }
 
-const clientOf = (paged: unknown): SpreadReadClient => {
-  const client = (paged as { client?: SpreadReadClient } | null)?.client;
+const clientOf = (paged: unknown): CanvasClient => {
+  const client = (paged as { client?: CanvasClient } | null)?.client;
   if (!client) throw new Error("failed: no canvas client to read from");
   return client;
 };
@@ -281,8 +286,12 @@ export function buildReflectCommands(
 ): CommandContribution[] {
   const depsFor = (paged: unknown): ReflectDeps => ({
     memory: scopeOf(paged).get(TRANSFORM_MEMORY),
-    targets: (addresses) =>
-      readSpreadTargets(clientOf(paged), addresses, deps.elementIdOf),
+    spreadPoint: (addresses, point) =>
+      spreadPointOf(
+        clientOf(paged),
+        addresses.flatMap((a) => deps.elementIdOf(a) ?? []),
+        point,
+      ),
     batch: (ops, opts) => deps.objects.batch(ops, opts),
   });
   const reflect =

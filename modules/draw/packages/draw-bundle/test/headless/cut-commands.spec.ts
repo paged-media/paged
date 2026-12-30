@@ -110,7 +110,7 @@ describe("paged.draw — the cuts as typed commands", () => {
         point: [250, 450],
         tolerance: 1,
       }),
-    ).rejects.toThrow(/on no cuttable segment/);
+    ).rejects.toThrow(/not on its path/);
   });
 
   it("shapeBuild: a drag across two overlapping squares merges them", async () => {

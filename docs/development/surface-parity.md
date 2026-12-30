@@ -94,16 +94,19 @@ precondition, and asserts identical model dumps.
   (`PAGED_CLI_BIN`, or `engine/core/target/{release,debug}/paged`, built with
   `cargo build -p paged-cli`), the CLI doors report
   `unavailable: paged-cli: …` (`PAGED_REQUIRE_PAGED_CLI=1` turns that into a
-  failure); CI's editor job has no binary, so the CLI and MCP columns are
-  measured locally. That binary is the `paged` users install: since
+  failure). CI measures them on every run of `editor / tests`: its `paged-cli`
+  job builds the binary once (`.github/actions/paged-cli`), the `checks` job
+  runs the suite with it and requires it. It is the `paged` users install: since
   [PM-0021](../adr/PM-0021-the-native-paged-on-npm.md) npm's
   `@paged-media/paged` runs it (one platform package per OS and architecture,
   built from the same crate), so the CLI and MCP columns measure the shipped
   command line, and `PAGED_CLI_BIN` may name an installed one
   (`node_modules/@paged-media/paged-<platform>/bin/paged`). The Node CLI
-  (`paged-node`, in the same package) is not a column of its own: it drives
-  the engine through plugin-sdk's headless host, the Plugin API's doors, and
-  its `mcp` is held to the Rust tool list by `apps/cli/test/mcp-parity.spec.ts`.
+  (`paged-node`, in the same package) is not a column of its own: what the
+  native `paged` does too, `mcp` included, it hands to that binary, which
+  `apps/cli/test/cli-native.spec.ts` checks, and for plug-ins it drives the
+  engine through plugin-sdk's headless host, the Plugin API's doors
+  ([extensions ADR 1119](../../platform/extensions/docs/adr/1119-the-native-paged-does-paged-nodes-work.md)).
 - **Findings.** A door that disagrees with the reference is a finding,
   recorded in `findings.ts` (`<case> <door>` → id, what happens, what should)
   and run as `test.failing`: it fails for the finding's reason today, and
@@ -206,16 +209,14 @@ The table is
 generated from `paged-cli/src/parity.rs`
 (`cargo run -p paged-cli --example emit-cli-script-parity`). It holds:
 
-- **every command** of `cli.json` (57 leaves) with its scripting counterpart —
+- **every command** of `cli.json` (90 leaves) with its scripting counterpart —
   a `paged.*` function of the catalog or a member of the object model
   (`docs/reference/object-model.json`) — or the recorded reason it has none:
-  37 pairs, 15 process modes and tools (`script`, `session`, `mcp`, `serve`,
-  `ids serve`, `ids run`, `ids wsdl`, `library …`, `gen …`, `diff`,
-  `comments`, `describe`, `ops`),
-  5 pending with what closes them (`data batch`, `data bindings`, `data apply`
-  move into the host with the Rust data merge, PM-0022 Phase 5; `parts write`
-  and `parts delete` are the modules' door);
-- **every document-lifecycle function** of the catalog (`kind: document`, 15)
+  63 pairs, 25 process modes and tools (`script`, `session`, `mcp`, `serve`,
+  `ids …`, `jobs …`, `library …`, `gen …`, `diff`, `comments`, `describe`,
+  `ops`), 2 pending with what closes them (`parts write` and `parts delete`
+  are the modules' door);
+- **every document-lifecycle function** of the catalog (`kind: document`, 35)
   with its command, or why a command line has none (one document per command;
   a command's document closes when it ends);
 - **every flag that fills a host option type**, mapped onto the type's fields
@@ -224,19 +225,20 @@ generated from `paged-cli/src/parity.rs`
 
 `paged-cli/tests/it/cli_script_parity.rs` fails on a command or a function
 with no counterpart and no reason, on a counterpart that does not exist, on a
-flag and a field that do not map, and while the JSON is stale.
-`tests/it/script_conformance.rs` runs each pair that names a conformance test
-through the `paged` binary and through `paged script` on the same fixture and
-compares the outputs byte for byte: `export` (PDF, IDML, `.paged`, a PDF
-profile), `render`, `package` (every file), `new`, `place`, `set`, `template
-fill` and `template fields`, and the reads (`paged read … --compact` and
-`paged.read(request)` print the same text; `digest`, `query`).
+pair with neither a conformance test nor a written reason, on a flag and a
+field that do not map, and while the JSON is stale. The conformance tests are
+in `tests/it/script_conformance.rs` and `script_conformance_pairs.rs`: each
+runs its pair through the `paged` binary and through `paged script` on the
+same fixture. Files are compared byte for byte and a `paged read … --compact`
+with `paged.read(request)` as the same text; a report whose numbers crossed
+JavaScript is compared as JSON.
 
 ### Adding a command or a lifecycle function
 
 - **A new command** fails the parity test until it has a row in `parity.rs`: a
-  scripting counterpart (and, for a document operation, a conformance test), or
-  a process or pending reason. Then regenerate the JSON.
+  scripting counterpart with a conformance test (or, in `UNTESTED` of
+  `cli_script_parity.rs`, the reason it has none), or a process or pending
+  reason. Then regenerate the JSON.
 - **A new flag** that fills a host option type is mapped onto its field; a new
   field of an option type gets its flag or a recorded reason.
 - **A new `paged.*` function of kind `document`** gets its command or a reason

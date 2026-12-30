@@ -180,12 +180,11 @@ jobs:
           bun scripts/sync-wire.mjs --check
           bun scripts/sync-catalog.mjs --check
 
-      # release.yml: @paged-media/paged — the CLI's mcp parity and bundle
-      # specs, assemble (paged-node, dist/paged-node.js)
-      - name: "@paged-media/paged — the CLI's mcp parity and bundle specs, assemble"
+      # release.yml: @paged-media/paged — assemble (paged-node,
+      # dist/paged-node.js)
+      - name: "@paged-media/paged — assemble"
         run: |
           set -euo pipefail
-          ( cd apps/cli && bun run test test/mcp-parity.spec.ts test/npm-bundle.spec.ts )
           ( cd packages/paged && bun run build )
 
       # release.yml: module wasm (doc … publish). Built, or restored from the
@@ -236,6 +235,13 @@ jobs:
       # release.yml: the native paged — the platform packages
       - name: the native paged — the platform packages
         run: bun packages/paged/scripts/assemble-platforms.mjs "$RUNNER_TEMP/cli"
+
+      # release.yml: @paged-media/paged — paged-node over the native paged
+      - name: "@paged-media/paged — paged-node over the native paged"
+        env:
+          PAGED_BINARY_PATH: ${{ github.workspace }}/packages/paged-linux-x64/bin/paged
+          PAGED_REQUIRE_PAGED_CLI: "1"
+        run: cd apps/cli && bun run test test/cli-native.spec.ts test/npm-bundle.spec.ts
 
       # release.yml: pack the public packages at the release version.
       # stage.mjs runs verify-tarballs.mjs on what it packed.

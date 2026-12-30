@@ -43,8 +43,9 @@ import {
 } from "@paged-media/client";
 import {
   createValueStore,
-  printOutputFacts,
   documentScoped,
+  preflightOnEngine,
+  printOutputFacts,
   setPublicationIssues,
   setPublicationReadiness,
   setReadinessOpener,
@@ -56,6 +57,7 @@ import {
   useEditorScope,
   useScoped,
   type EditorScope,
+  type EngineContractCheck,
   type PublicationIssue,
 } from "@paged-media/shell";
 
@@ -68,10 +70,6 @@ import {
   type ContractFacts,
   type DetectedValues,
 } from "./assess";
-import {
-  checkContractOnEngine,
-  type EngineContractCheck,
-} from "./engine-check";
 import { contractOfMeta, type PublicationContract } from "./model";
 
 /** The panel the badge and the issues open. */
@@ -148,7 +146,8 @@ export function contractFacts(input: {
     fonts: input.fonts,
     links: input.links
       ? input.links.map((l) => ({
-          status: l.status ?? null,
+          status: l.status,
+          belowPpi: l.belowPpi,
           effectivePpi: l.effectivePpi ?? null,
           colorspace: l.colorspace ?? null,
           element: hostElement(l),
@@ -283,7 +282,7 @@ export function usePublicationContractSource(): void {
     const asked = Number(checkKey.slice(0, checkKey.indexOf("|")));
     const timer = setTimeout(() => {
       const documentRevision = client.documentRevision?.revision ?? null;
-      checkContractOnEngine(client).then(
+      preflightOnEngine(client).then(
         (check) =>
           live && setEngineAt({ check, revision: asked, documentRevision }),
         (e: unknown) =>

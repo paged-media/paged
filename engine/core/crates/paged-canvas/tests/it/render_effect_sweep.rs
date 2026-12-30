@@ -295,8 +295,10 @@ fn read_corpus(rel: &str) -> Vec<u8> {
 /// The name the sweep registers `corpus/profiles/default_cmyk.icc`
 /// under. No fixture designmap names it, so it is inert at load and
 /// `SetColorSettings` switching TO it is a real working-space change.
+mod composites;
 mod core_gaps;
 mod direct_layout;
+mod item_sets;
 const SWEEP_CMYK: &str = "Sweep CMYK";
 
 /// Load a `paged-gen` sample as a `CanvasModel`. Generated in memory
@@ -1446,6 +1448,8 @@ fn cases() -> Vec<Case> {
     document_cases(&mut c);
     direct_layout::direct_layout_cases(&mut c);
     core_gaps::core_gap_cases(&mut c);
+    item_sets::item_set_cases(&mut c);
+    composites::composite_cases(&mut c);
     c
 }
 
@@ -3001,6 +3005,7 @@ fn page_cases(c: &mut Vec<Case>) {
         |m| Mutation::MoveGuide {
             guide_id: seed_guide(m),
             position: 300.0,
+            page: None,
         },
     ));
     c.push(inert(
@@ -4570,17 +4575,15 @@ fn style_cases(c: &mut Vec<Case>) {
             .find(|w| w.chars().all(char::is_alphanumeric))
             .expect("fixture has a word")
             .to_string();
-        Mutation::FindReplace {
+        Mutation::FindReplace(paged_wire::FindReplace {
             spec: paged_wire::FindSpec {
                 find: word,
                 match_case: true,
                 ..Default::default()
             },
             replace: "WWWWWWWW".into(),
-            replace_all: false,
-            paragraph_style: None,
-            character_style: None,
-        }
+            ..Default::default()
+        })
     }));
     c.push(inert(
         "CreateNumberingList",

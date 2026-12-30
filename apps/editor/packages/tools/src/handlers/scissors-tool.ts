@@ -18,25 +18,19 @@
  */
 
 // Editor-ops — the Scissors tool's gesture handler: the one Scissors of
-// every context (editor ADR 311). A click cuts the path under it wherever
-// it lands: on an anchor (within 6 screen px) a `pathOpenAt` there; on a
-// segment the de Casteljau insert, then `pathOpenAt` at the new anchor, in
-// one batch (one undo step). A closed contour opens at the cut; an open
-// one splits in two. The click is taken into the path's own space through
-// its transform, so a turned or scaled path cuts where it is drawn. The
-// plan and the write are `@paged-media/vector-tools`' `applyScissorsAt`
-// (paged.draw's `scissorsAt` command cuts through it too). The target is
-// the clicked element (worker hit-test), falling back to the single
-// selection so a precise click on a hairline is not required.
+// every context (editor ADR 311). A click cuts the path under it wherever it
+// lands (`cutPathAt`, engine ADR 1529): at an anchor within 6 screen px, else
+// on the segment there, the curve kept. A closed contour opens at the cut; an
+// open one splits in two. The target is the clicked element (worker
+// hit-test), falling back to the single selection so a precise click on a
+// hairline is not required.
 //
 // Direct Layout 10.04 (editor ADR 1255): before the click the pointer
 // PREVIEWS the cut — the point a click there cuts at, ringed, with "Cut
-// here" beside it — by the planner the click cuts with
-// (`planScissorsAt`), at the same tolerance and on the same target, so
-// the cut lands where it was shown: one cut, one point.
+// here" beside it — asked of the engine with the click's own arguments (the
+// lookup `pathCut`), so the cut lands where it was shown: one cut, one point.
 
-import type { ElementId, PathAnchorsResult } from "@paged-media/client";
-import { changesTheDocument } from "@paged-media/client";
+import type { CutPathAt, ElementId } from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   GestureHandler,
@@ -44,19 +38,6 @@ import type {
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
-import {
-  affineScale,
-  applyAffine,
-  inverseApplyAffine,
-  type Affine,
-} from "@paged-media/vector-geometry";
-import {
-  applyScissorsAt,
-  planScissorsAt,
-  SCISSORS_CUTTABLE,
-  type ScissorsDoor,
-} from "@paged-media/vector-tools";
-
 import { SCISSORS_PREVIEW } from "../feedback-messages";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
 
@@ -65,32 +46,6 @@ const PICK_TOLERANCE_PX = 6;
 
 /** Screen px between the cut's ring and its label. */
 const LABEL_OFFSET_PX = 10;
-
-/** Where a click at `pagePoint` cuts `read`'s path, in page space, or null
- *  where it cuts nothing (the click's own plan: `applyScissorsAt`). */
-export function scissorsCutPoint(
-  read: PathAnchorsResult,
-  pagePoint: readonly [number, number],
-  tolerancePt: number,
-): [number, number] | null {
-  if (read.anchors.length < 2) return null;
-  const m = (read.itemTransform ?? null) as Affine | null;
-  const local = inverseApplyAffine(m, pagePoint[0], pagePoint[1]);
-  if (!local) return null;
-  const table = {
-    anchors: read.anchors,
-    subpathStarts: read.subpathStarts,
-    subpathOpen: read.subpathOpen,
-  };
-  const plan = planScissorsAt(table, local, tolerancePt / affineScale(m));
-  if (!plan) return null;
-  const at =
-    plan.kind === "anchor"
-      ? table.anchors[plan.index]!.anchor
-      : plan.insert.anchor.anchor;
-  const [x, y] = applyAffine(m, at[0], at[1]);
-  return [x, y];
-}
 
 /** The cut as the page previews it: the point ringed, "Cut here" beside
  *  it. */
@@ -122,9 +77,6 @@ export function scissorsPreview(
 
 export function createScissorsHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
-  // Anchor tables by element, good until the document next changes.
-  const tables = new Map<string, Promise<PathAnchorsResult | null>>();
-  let unsubscribe: (() => void) | null = null;
   // Hovers coalesce: only the newest is resolved.
   let hoverPending: CanvasPointerEvent | null = null;
   let hoverRunning = false;
@@ -151,16 +103,16 @@ export function createScissorsHandler(): GestureHandler {
     return target;
   };
 
-  const tableOf = (id: ElementId) => {
-    const key = `${id.kind}:${JSON.stringify((id as { id: unknown }).id)}`;
-    let entry = tables.get(key);
-    if (!entry) {
-      entry = paged
-        ? paged.client.pathAnchors(id).catch(() => null)
-        : Promise.resolve(null);
-      tables.set(key, entry);
-    }
-    return entry;
+  /** The cut a click at `e` asks for: of the path there, at that point. */
+  const cutOf = async (e: CanvasPointerEvent): Promise<CutPathAt | null> => {
+    const item = await targetAt(e);
+    if (!item || !paged || !e.pageId || !e.pagePoint) return null;
+    return {
+      item,
+      point: [e.pagePoint[0], e.pagePoint[1]],
+      page: e.pageId,
+      tolerance: pxToPt(paged, PICK_TOLERANCE_PX),
+    };
   };
 
   const clearPreview = () => {
@@ -170,16 +122,13 @@ export function createScissorsHandler(): GestureHandler {
 
   const showAt = async (e: CanvasPointerEvent) => {
     const seq = ++hoverSeq;
-    const target = await targetAt(e);
-    const read =
-      target && SCISSORS_CUTTABLE.has(target.kind)
-        ? await tableOf(target)
+    const cut = await cutOf(e);
+    const seen =
+      cut && paged
+        ? await paged.client.lookup({ kind: "pathCut", cut }).catch(() => null)
         : null;
     if (seq !== hoverSeq || !paged) return;
-    const at =
-      read && e.pagePoint && read.pageId === e.pageId
-        ? scissorsCutPoint(read, e.pagePoint, pxToPt(paged, PICK_TOLERANCE_PX))
-        : null;
+    const at = seen?.kind === "pathCut" ? seen.answer : null;
     if (!at || !e.pageId) {
       paged.overlaySignals.setToolPreview(null);
       return;
@@ -204,52 +153,28 @@ export function createScissorsHandler(): GestureHandler {
   };
 
   const cutAt = async (e: CanvasPointerEvent) => {
-    if (!paged || !e.pageId || !e.pagePoint) return;
-    const client = paged.client;
-    // Resolve the target: hit-test first, selection as fallback.
-    const target = await targetAt(e);
-    if (!target) return;
-    const door: ScissorsDoor = {
-      pathAnchors: (id) => client.pathAnchors(id),
-      async mutate(m) {
-        const reply = await client.mutate(m);
-        if (reply.kind === "mutationFailed") {
-          // Ovals / single-anchor contours are rejected engine-side.
-          // eslint-disable-next-line no-console
-          console.warn(
-            "scissors: the cut was refused:",
-            JSON.stringify((reply as { payload?: unknown }).payload),
-          );
-          return false;
-        }
-        return true;
-      },
-    };
-    await applyScissorsAt(
-      door,
-      target,
-      e.pageId,
-      e.pagePoint,
-      pxToPt(paged, PICK_TOLERANCE_PX),
-    );
+    const cut = await cutOf(e);
+    if (!cut || !paged) return;
+    const reply = await paged.client.mutate({ op: "cutPathAt", args: cut });
+    if (reply.kind === "mutationFailed") {
+      // A click beside every path cuts nothing.
+      // eslint-disable-next-line no-console
+      console.warn(
+        "scissors: the cut was refused:",
+        JSON.stringify((reply as { payload?: unknown }).payload),
+      );
+    }
   };
 
   return {
     onActivate(p) {
       paged = p;
-      unsubscribe?.();
-      unsubscribe = p.client.subscribe((msg) => {
-        if (changesTheDocument(msg)) tables.clear();
-      });
     },
     onDeactivate() {
       // A click tool: nothing in flight but the hover's preview.
       pressed = false;
       hoverPending = null;
       clearPreview();
-      unsubscribe?.();
-      unsubscribe = null;
-      tables.clear();
     },
     onPointerDown() {
       // Acts on pointer-up so click-vs-drag is decidable.

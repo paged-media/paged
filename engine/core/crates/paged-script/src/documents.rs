@@ -28,8 +28,9 @@
 
 use boa_engine::{js_string, Context, JsArgs, JsError, JsResult, JsValue};
 use paged_host_api::{
-    DocHandle, DocumentHost, ExportRequest, HostError, NewDocument, OpenOptions, PackageOptions,
-    PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions, SaveChoice, VPath,
+    DocHandle, DocumentHost, ExportRequest, HostError, ImageFormat, NewDocument, OpenOptions,
+    PackageOptions, PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions,
+    SaveChoice, VPath,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -229,10 +230,11 @@ pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 
 /// `paged.exportDocument(handle, path, options?)` → the export's report.
 /// The format follows the path: `.pdf` (the options are `PdfExportOptions`),
-/// `.idml`, `.paged`, `.png`, `.jpg`/`.jpeg` (the options are
-/// `RenderOptions`, engine ADR 1356), `.xml` (the XML structure, the
-/// options are `XmlExportOptions`, engine ADR 1358); an option object's
-/// `format` (`png`, `jpeg`) names an image format whatever the path.
+/// `.idml`, `.paged`, an image's (`.png`, `.jpg`, `.svg` …: `ImageFormat`,
+/// the options are `RenderOptions`, engine ADRs 1356 and 1534), `.xml` (the
+/// XML structure, the options are `XmlExportOptions`, engine ADR 1358); an
+/// option object's `format` names an image format for a path without an
+/// extension.
 pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let doc = doc_arg(args.get_or_undefined(0), ctx)?;
     let to = path_arg(args.get_or_undefined(1), ctx)?;
@@ -242,13 +244,11 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
         .map(|o| o.get(js_string!("format"), ctx))
         .transpose()?
         .and_then(|v| v.as_string().map(|s| s.to_std_string_escaped()))
-        .filter(|f| matches!(f.as_str(), "png" | "jpeg" | "jpg"));
-    let ext = match image_format {
-        Some(_) => Some("png".to_string()),
-        None => to.extension().map(str::to_ascii_lowercase),
-    };
+        .and_then(|f| ImageFormat::parse(&f));
+    let ext = to.extension().map(str::to_ascii_lowercase);
+    let is_image = image_format.is_some() || ext.as_deref().and_then(ImageFormat::parse).is_some();
     let report = match ext.as_deref() {
-        Some("png" | "jpg" | "jpeg") => {
+        _ if is_image => {
             let render: RenderOptions = options(opts, "export", ctx)?;
             on_host("exporting a document", ctx, |h| h.render(doc, &to, &render))?
         }
@@ -286,8 +286,9 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
             return Err(throw(
                 "invalidPath",
                 format!(
-                    "cannot tell the format of {to} — name it .pdf, .idml, .paged, .xml, .png \
-                     or .jpg"
+                    "cannot tell the format of {to} — name it .pdf, .idml, .paged, .xml or an \
+                     image ({})",
+                    ImageFormat::file_names()
                 ),
                 ctx,
             ))

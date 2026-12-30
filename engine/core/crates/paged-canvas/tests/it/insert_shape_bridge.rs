@@ -121,7 +121,7 @@ fn insert_frame_creates_rectangle_and_reports_created_id() {
 }
 
 #[test]
-fn insert_frame_consults_document_defaults_and_defaults_are_not_undoable() {
+fn insert_frame_consults_the_document_defaults_and_setting_them_is_one_undo_step() {
     let mut model = load();
     model
         .apply_mutation(&Mutation::SetDocumentDefaults {
@@ -130,8 +130,8 @@ fn insert_frame_consults_document_defaults_and_defaults_are_not_undoable() {
             stroke_weight: Some(2.0),
         })
         .expect("set defaults");
-    // App-level state: no undo entry was created.
-    assert!(model.applied_log_back().is_none());
+    // A setting of the document is an undo step like any other (ADR 1520).
+    assert!(model.applied_log_back().is_some());
     // …and the meta reply surfaces the triple.
     let meta = model.document_meta();
     assert_eq!(meta.default_fill_color.as_deref(), Some("Color/Red"));
@@ -157,6 +157,12 @@ fn insert_frame_consults_document_defaults_and_defaults_are_not_undoable() {
     assert_eq!(rect.fill_color.as_deref(), Some("Color/Red"));
     assert_eq!(rect.stroke_color.as_deref(), Some("Color/Black"));
     assert_eq!(rect.stroke_weight, Some(2.0));
+
+    model.undo().expect("undo the frame");
+    model.undo().expect("undo the defaults");
+    let meta = model.document_meta();
+    assert_eq!(meta.default_fill_color, None);
+    assert_eq!(meta.default_stroke_weight, None);
 }
 
 #[test]

@@ -1086,9 +1086,6 @@ export function createSession(
   >();
   let mergeFrames: TextTarget[] = [];
   const storyOfFrame = new Map<string, string>();
-  // The pixel size of a picture placed from a plain link, read from the
-  // host once per placement (`assets.getPlacedImage`): frame id → pixels.
-  const linkedPixels = new Map<string, [number, number]>();
   let issuesTimer: ReturnType<typeof setTimeout> | null = null;
   let issuesToProblems = false;
   // Definitions made before the engine booted, replayed (in order) on boot.
@@ -2162,7 +2159,6 @@ export function createSession(
     mergeFrames = [];
     storyOfFrame.clear();
     variableStories.clear();
-    linkedPixels.clear();
     ruleTargets.clear();
     remoteSources.clear();
     importedCsv.clear();
@@ -2760,34 +2756,17 @@ export function createSession(
 
     // Pictures: missing, or too coarse for their frames.
     out.push(
-      ...(await imageIssues(
+      ...imageIssues(
         imageNotes,
         (id) => {
           const t = imageTargets.get(id);
           if (!t) return undefined;
           const at = addressOf.get(id);
           const kind = at?.slice(0, at.indexOf(":")) || "rectangle";
-          return {
-            element: { kind, id: t.elementId } as ElementId,
-            fit: t.fit,
-          };
+          return { kind, id: t.elementId } as ElementId;
         },
-        async (elements) => {
-          const sizes = new Map<string, [number, number]>();
-          const geom = (await host.document.elementGeometry(elements)) as {
-            id: ElementId;
-            bounds?: [number, number, number, number];
-          }[];
-          for (const g of geom)
-            if (g.bounds)
-              sizes.set(String(g.id.id), [
-                g.bounds[3] - g.bounds[1],
-                g.bounds[2] - g.bounds[0],
-              ]);
-          return sizes;
-        },
-        linkedPixelsOf,
-      )),
+        imageNotes.size > 0 ? await host.document.collection("links") : [],
+      ),
     );
 
     // Values: a failed binding, an empty placed variable.
@@ -2906,23 +2885,6 @@ export function createSession(
     return boxes.length === 1
       ? e.text_overset(text, boxes[0]![0], boxes[0]![1], metrics)
       : e.text_overset_chain!(text, boxes, metrics);
-  }
-
-  /** The pixel size of the picture placed from a plain link on `element`,
-   *  as the host reads the placed image (`assets.getPlacedImage`: the
-   *  engine's decoded copy, so null until it has drawn it). Read once per
-   *  placement: the answer carries the file's bytes. */
-  async function linkedPixelsOf(
-    element: ElementId,
-  ): Promise<[number, number] | null> {
-    const id = String(element.id);
-    const known = linkedPixels.get(id);
-    if (known) return known;
-    const placed = await host.assets.getPlacedImage(id);
-    if (!placed || !(placed.width > 0 && placed.height > 0)) return null;
-    const pixels: [number, number] = [placed.width, placed.height];
-    linkedPixels.set(id, pixels);
-    return pixels;
   }
 
   /** Our fields (placeholders and text variables), or none when they do not
@@ -3147,10 +3109,7 @@ export function createSession(
         `asset:${id}`,
         assetColumnOf(bindingId) ?? {},
       );
-      imageNotes.set(
-        bindingId,
-        r.ok ? (r.pixels ? { pixels: r.pixels } : {}) : { missing: r.reason },
-      );
+      imageNotes.set(bindingId, r.ok ? {} : { missing: r.reason });
       return r.ok ? { uri: r.uri } : { reason: r.reason };
     };
   }
@@ -3181,10 +3140,7 @@ export function createSession(
     if (!def) return undefined;
     return async (uri: string) => {
       const r = await assets.resolve(uri, def);
-      imageNotes.set(
-        bindingId,
-        r.ok ? (r.pixels ? { pixels: r.pixels } : {}) : { missing: r.reason },
-      );
+      imageNotes.set(bindingId, r.ok ? {} : { missing: r.reason });
       return r.ok ? { uri: r.uri } : { reason: r.reason };
     };
   }
@@ -4422,7 +4378,6 @@ export function createSession(
             imageNotes.set(id, { missing: tr(ISSUES.noReference) });
           if (tgt) {
             const resolver = assetResolverOf(id);
-            linkedPixels.delete(tgt.elementId);
             const placed = await commitLoweredImage(
               host,
               lowered as never,
@@ -4432,8 +4387,7 @@ export function createSession(
               assetIdResolverOf(id),
               id,
             );
-            // A plain link: the host is asked the picture's pixel size.
-            if (placed && !resolver) imageNotes.set(id, { linked: true });
+            if (placed && !resolver) imageNotes.set(id, {});
           } else {
             host.log.info(
               `image binding "${id}" has no bound rectangle target — define it via addImageBinding`,

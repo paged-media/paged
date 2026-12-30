@@ -49,6 +49,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { pageSize } from "@paged-media/helpers";
 import {
   FieldSelect,
   FieldTextarea,
@@ -127,11 +128,21 @@ const SIZES: Array<{
   key?: string;
   pt: [number, number];
 }> = [
-  { id: "a4", label: "A4", pt: [595, 842] },
-  { id: "letter", label: "US Letter", key: M.sizeLetter, pt: [612, 792] },
-  { id: "a5", label: "A5", pt: [420, 595] },
-  { id: "a3", label: "A3", pt: [842, 1191] },
-  { id: "square", label: "Square 210 mm", key: M.sizeSquare, pt: [595, 595] },
+  { id: "a4", label: "A4", pt: pageSize("a4") },
+  {
+    id: "letter",
+    label: "US Letter",
+    key: M.sizeLetter,
+    pt: pageSize("letter"),
+  },
+  { id: "a5", label: "A5", pt: pageSize("a5") },
+  { id: "a3", label: "A3", pt: pageSize("a3") },
+  {
+    id: "square",
+    label: "Square 210 mm",
+    key: M.sizeSquare,
+    pt: [pageSize("a4")[0], pageSize("a4")[0]],
+  },
 ];
 
 /** The words the request to the model is written in, whatever the
@@ -307,7 +318,7 @@ export function AIAssistant() {
     startAssistantRun({
       client,
       mode: "document",
-      prompt: `${text}\n\nPage size: ${size.label} (${size.pt[0]} × ${size.pt[1]} pt). The document is open with one blank page of that size.`,
+      prompt: `${text}\n\nPage size: ${size.label} (${size.pt.map((n) => +n.toFixed(2)).join(" × ")} pt). The document is open with one blank page of that size.`,
       prepare: async () => {
         if (!(await confirmDiscard(editor, strings.t(M.creatingDocument))))
           return false;

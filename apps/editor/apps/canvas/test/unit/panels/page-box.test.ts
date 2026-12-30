@@ -18,15 +18,11 @@
  */
 
 // The readout behind Transform ▸ X / Y and Properties ▸ Bounds, tested in
-// the open (no browser — `page-box.ts` and `commands/object/` import only
-// types). The browser tier (`tests/e2e/transform-readout.spec.ts`) proves the
+// the open (no browser — `page-box.ts` imports only types). The browser tier (`tests/e2e/transform-readout.spec.ts`) proves the
 // numbers against the real engine; this tier pins the rules: what a
-// footprint is, when an edge may be written, and that a typed position
-// rides the nudge's own write.
+// footprint is and when an edge may be written.
 
 import { describe, expect, test } from "bun:test";
-
-import type { ElementId } from "@paged-media/client";
 
 import {
   composedBox,
@@ -35,10 +31,6 @@ import {
   unionBox,
   type PlacedLeaf,
 } from "../../../src/panels/geometry/page-box";
-import {
-  translationPlan,
-  type TranslationClient,
-} from "../../../src/commands/object";
 
 const C30 = Math.cos(Math.PI / 6);
 const S30 = Math.sin(Math.PI / 6);
@@ -104,92 +96,5 @@ describe("page position — the footprint and the edge rule", () => {
     const inner = innerBoundsFor(nudged, { ...shown, right: 350 });
     expect(inner).toEqual([100, 100, 200, 340]);
     expect(composedBox(inner, nudged.transform).right).toBe(350);
-  });
-
-  test("AC-XY-PURE-4 — a typed position rides the nudge's write: moveFrame for a leaf, setGroupTransform for a group @feat:editor-shell.panels.object-transform @feat:editor-tools.move.translate @level:happy", async () => {
-    const rect: ElementId = { kind: "rectangle", id: "u1" };
-    const group: ElementId = { kind: "group", id: "g1" };
-    const client = {
-      sceneTree: async () => [],
-      // Leaves only: the pinned engine answers no geometry for a group, so
-      // the group's step is the page's (a nested group's step in its
-      // parent's frame is AC-OBJ-PURE-42).
-      elementGeometry: async (ids: ElementId[]) =>
-        ids
-          .filter((id) => id.kind !== "group")
-          .map((id) => ({
-            id,
-            bounds: [0, 0, 10, 10],
-            itemTransform: [C30, S30, -S30, C30, 4, 2],
-            hasImage: false,
-          })),
-      elementProperties: async (id: ElementId) => ({
-        id,
-        kind: "Group",
-        entries: [
-          {
-            path: "frameTransform",
-            value: { type: "transform", value: [1, 0, 0, 1, 3, 3] },
-          },
-        ],
-      }),
-    } as unknown as TranslationClient;
-
-    const leafPlan = await translationPlan(client, [rect], 40, -6);
-    // The LINEAR part is untouched: a rotated frame moves along the
-    // page's axes, not its own.
-    expect(leafPlan).toEqual({
-      ok: true,
-      ops: [
-        {
-          op: "moveFrame",
-          args: { frameId: "u1", transform: [C30, S30, -S30, C30, 44, -4] },
-        },
-      ],
-    });
-    expect(await translationPlan(client, [group], 5, 0)).toEqual({
-      ok: true,
-      ops: [
-        {
-          op: "setGroupTransform",
-          args: { groupId: "g1", transform: [1, 0, 0, 1, 8, 3] },
-        },
-      ],
-    });
-    // An engine that answers a TOP-LEVEL group's composed transform (it
-    // equals the stored one): the same write.
-    const answering = {
-      ...client,
-      elementGeometry: async (ids: ElementId[]) =>
-        ids.map((id) => ({
-          id,
-          bounds: [0, 0, 10, 10],
-          itemTransform:
-            id.kind === "group"
-              ? [1, 0, 0, 1, 3, 3]
-              : [C30, S30, -S30, C30, 4, 2],
-          hasImage: false,
-        })),
-    } as unknown as TranslationClient;
-    expect(await translationPlan(answering, [group], 5, 0)).toEqual({
-      ok: true,
-      ops: [
-        {
-          op: "setGroupTransform",
-          args: { groupId: "g1", transform: [1, 0, 0, 1, 8, 3] },
-        },
-      ],
-    });
-
-    // A refusal is a reason the caller prefixes with its own verb.
-    const gone = {
-      ...client,
-      elementGeometry: async () => [],
-    } as TranslationClient;
-    expect(await translationPlan(gone, [rect], 1, 0)).toEqual({
-      ok: false,
-      reason:
-        "the position of rectangle u1 is not known, so it cannot be moved.",
-    });
   });
 });

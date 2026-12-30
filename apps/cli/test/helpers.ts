@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,9 +26,13 @@ import {
   silentConsole as silent,
 } from "@paged-media/plugin-sdk";
 
+import { describe } from "bun:test";
+
 import { main } from "../src/main";
+import { captureNative } from "../src/native";
 import { engineProtocolOnDisk, packageRoot } from "../src/session";
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
+import { needs } from "../../../platform/extensions/packages/plugin-sdk/test/golden-kit";
 
 export { silent };
 export const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
@@ -52,7 +56,43 @@ export const LONG_RECORD_SET = {
   recorded: join(DATA_MERGE_LANE, "recorded", "long-record-set.json"),
 };
 
-/** Run the CLI in-process; stdout parsed as JSON when it is JSON. */
+/** The small plug-in a spec names to have a shared verb run in the JavaScript
+ *  host; without a plug-in it is the native program's (extensions ADR 1119). */
+export const NOTES = `--plugins=${join(FIXTURES, "notes-plugin.ts")}`;
+
+// The native `paged` (engine/core/crates/paged-cli): PAGED_BINARY_PATH, else
+// the parity doors' PAGED_CLI_BIN, else this checkout's own build. A resource
+// that may be missing (docs/development/testing.md): without it the specs that
+// reach it say `unavailable` and are skipped, and PAGED_REQUIRE_PAGED_CLI=1
+// makes that a failure.
+const TARGET = join(REPO_ROOT, "engine", "core", "target");
+const nativePath =
+  process.env["PAGED_BINARY_PATH"] ||
+  process.env["PAGED_CLI_BIN"] ||
+  [
+    join(TARGET, "cli-dist", "paged"),
+    join(TARGET, "release", "paged"),
+    join(TARGET, "debug", "paged"),
+  ].find(existsSync);
+export const hasNative = nativePath !== undefined && existsSync(nativePath);
+if (hasNative) process.env["PAGED_BINARY_PATH"] = nativePath;
+
+/** `it` for what reaches the native `paged`. */
+export const itNative = needs(
+  hasNative,
+  "paged-cli",
+  "PAGED_CLI",
+  nativePath === undefined
+    ? "no native paged: name one with PAGED_BINARY_PATH, or build it in engine/core (`cargo build -p paged-cli`)"
+    : `${nativePath} does not exist`,
+);
+/** `describe` for the same; without the binary one test stands for it, skipped
+ *  or failed as `itNative` says. */
+export const describeNative = (name: string, body: () => void): void =>
+  hasNative ? describe(name, body) : itNative(name, () => {});
+
+/** Run the CLI in-process; stdout parsed as JSON when it is JSON. A verb the
+ *  native program answers runs it, its output captured the same way. */
 export async function cli(
   argv: string[],
   cwd?: string,
@@ -62,6 +102,12 @@ export async function cli(
   const code = await main(argv, {
     stdout: (t) => out.push(t),
     stderr: (t) => err.push(t),
+    async native(args) {
+      const said = await captureNative(args, cwd ?? process.cwd());
+      if (said.stdout) out.push(said.stdout.trimEnd());
+      if (said.stderr) err.push(said.stderr.trimEnd());
+      return said.code;
+    },
     ...(cwd ? { cwd } : {}),
   });
   const text = out.join("\n");

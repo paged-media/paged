@@ -1,6 +1,7 @@
 # ADR 1233 — Constraints are validated intent
 
-- **Status:** Accepted 2026-11-14.
+- **Status:** Accepted 2026-11-14. Amended by
+  [ADR 1264](1264-the-live-checks-are-the-engines.md): the engine measures and repairs them.
 - **Scope:** `apps/canvas/src/constraints/` (new: `model.ts` the records and their label,
   `evaluate.ts` the evaluation, `measure.ts` what it reads, `source.ts` when it runs and the
   issues it publishes, `store.ts` the results and the fix preview, `describe.ts` the words,

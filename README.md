@@ -136,7 +136,7 @@ Everything is here at one revision. Each directory has its own README, docs and 
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `engine/core`         | The engine: IDML import and export, text composition, layout, rendering with WebGPU and on the CPU, PDF. Rust and WebAssembly  |
 | `apps/editor`         | The editor, and the embedding API behind `@paged-media/editor`                                                                 |
-| `apps/cli`            | The `paged` command line for Node, published inside `@paged-media/paged`                                                       |
+| `apps/cli`            | `paged-node`, the command line that hosts JavaScript plug-ins, published inside `@paged-media/paged`                           |
 | `apps/server`         | `paged.server`, an optional server for documents kept as versions and releases                                                 |
 | `modules/*`           | Built-in modules: `image`, `draw`, `sheet`, `data`, `doc` (Word), `slide` (PowerPoint), `web` (HTML), `publish` (IDML and PDF) |
 | `platform/extensions` | The extension contract and the public plugin SDK                                                                               |

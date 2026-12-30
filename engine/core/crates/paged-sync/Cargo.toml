@@ -1,0 +1,28 @@
+[package]
+name = "paged-sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Push and pull paged repositories to and from a paged.server."
+
+[lints]
+workspace = true
+
+[features]
+# A server in this process that answers the sync routes from a repository in
+# memory and records each exchange: what the clients' tests run against.
+testing = []
+
+[dependencies]
+paged-repo = { path = "../paged-repo" }
+serde = { workspace = true }
+serde_json = "1"
+# No TLS provider of its own: the caller brings the agent (`Remote::new`).
+ureq = { version = "3.4", default-features = false }
+
+[dev-dependencies]
+paged-sync = { path = ".", features = ["testing"] }
+base64 = { workspace = true }
+zip = { workspace = true }

@@ -16,11 +16,109 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! A resolved target's address kind, its canonical address, and the
+//! A resolved target, its address kind, its canonical address, and the
 //! target an address names: the two directions between `VirtualTarget`
 //! and `Address` (ADR 131).
 
 use super::*;
+
+/// ADR 132 — the RESOLVED target of a `Mutation::Set` / a property
+/// read: every object kind a property can live on, named by the ids the
+/// dedicated operations take.
+///
+/// The wire names a target by [`Address`] (ADR 131); the engine resolves
+/// that against the document into this enum ([`crate::query::Index::to_virtual_target`],
+/// total over every core address kind) — `frame:` finds its kind,
+/// `page:#n` its page id, a style's display name its `Self`, and a
+/// `table:`/`cell:` the story that owns the table. `Element` carries the
+/// six page-item kinds plus `storyRange:` through the existing `ElementId`.
+///
+/// This enum's JSON (`{ "kind": "layer", "layerId": "ua" }`) was the
+/// `Set` target at protocol 70 before addresses landed; it is still
+/// accepted in that position as a DEPRECATED alias (see
+/// [`From<VirtualTarget> for Address`](Address)). The id fields are spelled
+/// `…Id` so batch handle substitution (`$h:`) reaches them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum VirtualTarget {
+    /// The document: defaults, colour management, setup, labels.
+    Doc,
+    Page {
+        page_id: String,
+    },
+    Layer {
+        layer_id: String,
+    },
+    Master {
+        master_id: String,
+    },
+    Story {
+        story_id: String,
+    },
+    /// A text field anchored at a story offset.
+    Field {
+        story_id: String,
+        offset: u32,
+    },
+    Swatch {
+        swatch_id: String,
+    },
+    Gradient {
+        gradient_id: String,
+    },
+    ColorGroup {
+        group_id: String,
+    },
+    NumberingList {
+        list_id: String,
+    },
+    Style {
+        family: StyleFamily,
+        style_id: String,
+    },
+    Section {
+        section_id: String,
+    },
+    Guide {
+        guide_id: String,
+    },
+    Condition {
+        condition_id: String,
+    },
+    TextVariable {
+        variable_id: String,
+    },
+    Spread {
+        spread_id: String,
+    },
+    ConditionSet {
+        set_id: String,
+    },
+    Hyperlink {
+        hyperlink_id: String,
+    },
+    Table {
+        story_id: String,
+        table_id: String,
+    },
+    Cell {
+        story_id: String,
+        table_id: String,
+        row: u32,
+        col: u32,
+    },
+    /// A page item or a story range — every `SetElementProperty` path,
+    /// plus the frame-level virtual paths (`imageUri`, `labels[key]`,
+    /// `groupTransform`).
+    Element {
+        element_id: ElementId,
+    },
+}
 
 impl VirtualTarget {
     /// The ADR 131 address kind this target is (`"doc"`, `"page"`, …).

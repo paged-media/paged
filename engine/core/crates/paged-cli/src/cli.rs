@@ -35,7 +35,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::export::PdfOptions;
-use crate::options::DocumentOptions;
+use crate::options::{DocumentOptions, RoleOption};
 use crate::script::ScriptOptions;
 
 #[derive(Parser)]
@@ -52,7 +52,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Rasterise a page to PNG.
+    /// Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more.
     Render {
         /// IDML or `.paged` document.
         doc: PathBuf,
@@ -62,12 +62,13 @@ pub enum Command {
         /// Render every page; `-o` must then be a directory.
         #[arg(long)]
         all: bool,
-        /// Resolution. 72 makes one pixel one point.
+        /// Resolution. 72 makes one pixel one point; an SVG has none.
         #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
         dpi: f32,
         #[command(flatten)]
         image: ImageArgs,
-        /// Output PNG or JPEG (or directory, with `--all`).
+        /// Output file, its extension naming the format (or directory, with
+        /// `--all`).
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -184,21 +185,25 @@ pub enum Command {
     /// links, missing fonts, overset text, unresolved variables) and the
     /// engine's own render findings and a template's findings; `print`,
     /// those and what a printer asks for (output intent, bleed, safety
-    /// margin, resolution, ink limit, thin lines) — and print the
-    /// findings. A rule this document cannot be checked by is listed as
+    /// margin, resolution, ink limit, thin lines); `design`, those and
+    /// the document's own design constraints, small and faint text, sizes
+    /// that depart from their style and pictures without an alternative
+    /// text — and print the findings. A rule this document cannot be checked by is listed as
     /// unavailable, with why. A finished PDF is read back instead: its
     /// boxes, fonts, picture resolution and output intent, and where it
     /// breaks the PDF/X level it declares.
     Preflight {
         /// IDML or `.paged` document, or a finished PDF.
         doc: PathBuf,
-        /// The profile: basic, contract or print (default `basic`; `print`
-        /// with `--spec`).
+        /// The profile: basic, contract, print or design (default `basic`;
+        /// `print` with `--spec`).
         #[arg(long)]
         profile: Option<String>,
         /// The printer's specification, a JSON file: outputIntent, bleedPt,
         /// safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors.
         /// What it leaves out is as for sheet-fed offset on coated paper.
+        /// With `--profile design`, what text is held to: minTextPt,
+        /// styleContains, minContrast, largeTextPt, largeContrast.
         #[arg(long, value_name = "FILE")]
         spec: Option<PathBuf>,
         /// Fail (exit 1) when there is an error.
@@ -280,9 +285,10 @@ pub enum Command {
         /// The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
         #[arg(long, value_name = "T,I,B,O")]
         slug: Option<String>,
-        /// idml | paged
-        #[arg(long, default_value = "paged")]
-        format: String,
+        /// idml | paged. Default: what the output's extension names, else
+        /// paged. One that contradicts the extension is refused.
+        #[arg(long)]
+        format: Option<String>,
         /// Output file.
         #[arg(short, long)]
         out: PathBuf,
@@ -415,6 +421,8 @@ pub enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
         #[command(flatten)]
+        role: RoleOption,
+        #[command(flatten)]
         pdf: PdfOptions,
         #[command(flatten)]
         assets: DocumentOptions,
@@ -496,13 +504,42 @@ pub enum Command {
     /// Byte-for-byte the `paged-run` protocol, from the same code: a
     /// greeting line, then one JSON response per JSON request, in
     /// order. Hosts that already spawn `paged-run` need not change.
-    Session,
+    ///
+    /// Its scripts run on the application host, as `paged script`'s do, but
+    /// reach only what these flags name: a session's scripts are often
+    /// another program's.
+    Session {
+        /// A folder the scripts reach, read-write, at a sandbox path,
+        /// repeatable: `--mount /jobs=./jobs`. Without any mount they have
+        /// no files.
+        #[arg(long = "mount", value_name = "VPATH=DIR")]
+        mounts: Vec<String>,
+        /// A folder the scripts reach read-only, repeatable.
+        #[arg(long = "mount-read-only", value_name = "VPATH=DIR")]
+        read_only_mounts: Vec<String>,
+        /// An origin a script's data apply may fetch pictures from,
+        /// repeatable. Without any there is no network.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        #[command(flatten)]
+        role: RoleOption,
+    },
     /// Serve the paged MCP tools over stdio, for Claude Desktop or Claude
     /// Code: the library's documents, and the engine run here.
+    ///
+    /// The tools and the scripts they run read the library's folder (`/`)
+    /// and write its `exports` folder (`/exports`), nothing else: a picture
+    /// a document links to elsewhere is found through `--link-folder`.
     Mcp {
         /// The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`.
         #[arg(long)]
         library: Option<PathBuf>,
+        /// An origin a data apply may fetch pictures from, repeatable.
+        /// Without any there is no network.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        #[command(flatten)]
+        role: RoleOption,
         #[command(flatten)]
         assets: DocumentOptions,
     },
@@ -1611,6 +1648,50 @@ pub enum LibraryCommand {
     },
     /// The library's documents and their heads.
     List,
+    /// Send a document's versions to a paged.server: only what the server
+    /// lacks travels. A server whose version is not one of this document's
+    /// is not overwritten.
+    Push {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Bring a paged.server's versions of a document here. A server that has
+    /// moved away from this document's history is refused, not merged.
+    Pull {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Open a paged.server's repository as a new document of the library.
+    Clone {
+        /// The repository: `NAME`, or `WORKSPACE/NAME`.
+        repo: String,
+        /// The paged.server. Its token is `$PAGED_SERVER_TOKEN`.
+        #[arg(long, value_name = "URL")]
+        server: String,
+        /// The document's name. Default: the repository's.
+        #[arg(long)]
+        name: Option<String>,
+    },
+}
+
+/// The paged.server repository a document of the library syncs with.
+#[derive(Debug, Clone, clap::Args)]
+pub struct RemoteArgs {
+    /// The paged.server. Default: the one the document last synced with. Its
+    /// token is `$PAGED_SERVER_TOKEN`.
+    #[arg(long, value_name = "URL")]
+    pub server: Option<String>,
+    /// The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one
+    /// the document last synced with, else the document's name.
+    #[arg(long, value_name = "REPOSITORY")]
+    pub repo: Option<String>,
+    /// The branch or draft to send or bring.
+    #[arg(long = "ref", value_name = "REF", default_value = "main")]
+    pub ref_name: String,
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -1837,7 +1918,8 @@ pub struct ImageArgs {
     /// An item by id: the image is that item alone, cropped to what it draws.
     #[arg(long, value_name = "ID")]
     pub item: Option<String>,
-    /// `png` or `jpeg` (default: `-o`'s extension, else PNG).
+    /// `png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`
+    /// (default: `-o`'s extension, else PNG).
     #[arg(long, value_name = "FORMAT")]
     pub format: Option<String>,
     /// JPEG quality, 1 to 100 (default 90).
@@ -1852,7 +1934,8 @@ pub struct ImageArgs {
     /// The document's bleed around the page.
     #[arg(long)]
     pub bleed: bool,
-    /// A PNG's uncovered pixels transparent instead of paper white.
+    /// What nothing covers transparent instead of paper white (not a JPEG;
+    /// an SVG has no paper either way).
     #[arg(long)]
     pub transparent: bool,
     /// Separations plates instead of the composite, as the press prints
@@ -1862,6 +1945,16 @@ pub struct ImageArgs {
     /// How the plates show: `color` (each in its ink, the default) or `gray`.
     #[arg(long, value_name = "MODE")]
     pub plate_mode: Option<String>,
+    /// An SVG's text: `outlines` (the default: the same everywhere) or
+    /// `text`, naming its font.
+    #[arg(long, value_name = "MODE")]
+    pub svg_text: Option<String>,
+    /// An SVG without line breaks, with two decimal places.
+    #[arg(long)]
+    pub minify: bool,
+    /// An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`).
+    #[arg(long, value_name = "N")]
+    pub precision: Option<u8>,
 }
 
 impl ImageArgs {
@@ -1882,6 +1975,9 @@ impl ImageArgs {
             transparent: self.transparent,
             plates: self.plates.clone(),
             plate_mode: self.plate_mode.clone(),
+            svg_text: self.svg_text.clone(),
+            minify: self.minify,
+            precision: self.precision,
         }
     }
 }

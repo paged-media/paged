@@ -135,7 +135,8 @@ export function resolveGraphicPaint(
   return Object.values(paint).every((part) => part === null) ? null : paint;
 }
 
-type ShapeInsertOp = "insertFrame" | "insertOval" | "insertLine" | "insertPath";
+type ShapeInsertOp =
+  "insertFrame" | "insertOval" | "insertLine" | "insertPath" | "insertPolygon";
 
 /** The element kind each shape insert mints: what `$created` is addressed
  *  as. */
@@ -147,6 +148,7 @@ const KIND_OF: Record<
   insertOval: "oval",
   insertLine: "graphicLine",
   insertPath: "polygon",
+  insertPolygon: "polygon",
 };
 
 /** The wire shape the builders touch: an op name and its arguments. */

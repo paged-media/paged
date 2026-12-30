@@ -27,6 +27,8 @@ use paged_canvas::{
     render_snapshot, render_snapshot_request, CanvasModel, CanvasOptions, Mutation, PageId,
     SnapshotRequest,
 };
+use paged_mutate::Value;
+use paged_wire::VirtualTarget;
 
 /// The spot red's swatch, as InDesign writes a spot defined in CMYK.
 const WARM_RED: &str = r#"<Color Self="Color/pms" Model="Spot" Space="CMYK" ColorValue="0 91 76 0" AlternateSpace="CMYK" AlternateColorValue="0 91 76 0" Name="Warm Red"/>"#;
@@ -226,6 +228,72 @@ fn a_spot_converted_to_process_separates_on_the_process_plates__feat__editor_she
     let after = model.ink_coverage();
     assert!(after[0].plates.iter().all(|p| p.ink_id != "Color/pms"));
     assert!(after[0].plates.iter().any(|p| p.ink_id == "yellow"));
+}
+
+/// Engine ADR 1520 — a setting is one undo step, whichever of its two
+/// spellings wrote it: its own mutation, or a `Set` of its property.
+#[test]
+fn a_setting_is_one_undo_step_however_it_is_written() {
+    let ink = |m: &CanvasModel| {
+        let at = m.ink_at(&page(), (200.0, 300.0)).expect("a page");
+        at.plates.iter().any(|p| p.ink_id == "Color/pms")
+    };
+    let settings = [
+        Mutation::SetInkSetting {
+            spot_id: "Color/pms".into(),
+            convert_to_process: true,
+            alias_to: None,
+        },
+        Mutation::Set {
+            address: VirtualTarget::Swatch {
+                swatch_id: "Color/pms".into(),
+            }
+            .into(),
+            path: "convertToProcess".into(),
+            value: Value::Bool(true),
+        },
+    ];
+    for setting in settings {
+        let mut model = model();
+        model.apply_mutation(&setting).expect("the setting");
+        assert_eq!(model.applied_log_len(), 1, "{setting:?}");
+        assert!(!ink(&model), "{setting:?}");
+        model.undo().expect("undo");
+        assert!(ink(&model), "{setting:?}");
+        assert_eq!(model.applied_log_len(), 0, "{setting:?}");
+        model.redo().expect("redo");
+        assert!(!ink(&model), "{setting:?}");
+    }
+    // One the host opens the document with is part of opening it.
+    let mut opened = model();
+    opened
+        .apply_opening_setting(&Mutation::SetUseStandardLabForSpots { enabled: true })
+        .expect("the setting");
+    assert_eq!(opened.applied_log_len(), 0);
+    assert!(opened.undo().is_none());
+    // The settings of the whole document, by their own mutations.
+    for setting in [
+        Mutation::SetUseStandardLabForSpots { enabled: true },
+        Mutation::SetProofSetup {
+            profile_name: None,
+            simulate_paper_white: true,
+            intent: None,
+        },
+        Mutation::SetColorSettings {
+            cmyk_profile_name: None,
+            rgb_policy: None,
+            intent: Some("Perceptual".into()),
+            bpc: Some(false),
+            output_intent_profile_name: None,
+        },
+    ] {
+        let mut model = model();
+        let before = format!("{:?}", model.document_meta());
+        model.apply_mutation(&setting).expect("the setting");
+        assert_eq!(model.applied_log_len(), 1, "{setting:?}");
+        model.undo().expect("undo");
+        assert_eq!(format!("{:?}", model.document_meta()), before);
+    }
 }
 
 #[test]
