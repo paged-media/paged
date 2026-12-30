@@ -17,9 +17,9 @@
  */
 
 // Place as vectors (publish ADR 658) — the TypeScript twin of the Rust
-// crate's `vectors::ir::PdfInfo` and `snippet::{PlaceRequest,
-// PlaceResult}`: the JSON the reader wasm's `pdf_inspect_wasm` and
-// `pdf_place_wasm` answer and take. The two sides move together.
+// crate's `vectors::ir::PdfInfo`, `snippet::{PlaceRequest, PlaceResult}` and
+// `command::{PlaceArgs, PlacedFrame, Planned}`: the JSON the reader wasm
+// answers and takes. The two sides move together.
 
 import type { LossEntry } from "@paged-media/plugin-api";
 
@@ -60,6 +60,41 @@ export interface PlaceRequest {
   /** Clip what lands to this outline (target page coordinates). */
   clip?: [number, number][];
   sample_ppi?: number;
+}
+
+/** What `media.paged.pdf.placeVectors` says of the page and its place. */
+export interface PlaceArgs {
+  name: string;
+  /** 1-based page of the file. */
+  page: number;
+  /** Percent; absent = 100, shrunk to fit a page it would overhang. */
+  scale?: number;
+  /** Top-left on the target page, pt; absent = centred. */
+  x?: number;
+  y?: number;
+  text?: "frames" | "outlines";
+  /** Which of the page's boxes is placed (absent = its crop box, as a
+   *  viewer shows it). */
+  pageBox?: PlaceRequest["page_box"];
+}
+
+/** A frame that shows a page of a file, as the document has it. */
+export interface PlacedFrame {
+  /** `[top, left, bottom, right]` in the frame's own space. */
+  bounds: readonly [number, number, number, number];
+  /** The frame's space → the page's. */
+  itemTransform?: readonly number[] | null;
+  /** The file's page → the frame's space; none: stretched over it. */
+  imageTransform?: readonly number[] | null;
+  /** The page of the file it shows, from 1. */
+  page?: number;
+  text?: PlaceRequest["text"];
+}
+
+/** What a file is, and the request that places a page of it. */
+export interface Planned {
+  info: PdfInfo;
+  request: PlaceRequest;
 }
 
 /** How many of each kind a placement made. */

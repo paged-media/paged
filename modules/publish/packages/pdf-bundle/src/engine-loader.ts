@@ -31,7 +31,14 @@
 import type { BundleHost, LossEntry } from "@paged-media/plugin-api";
 import { instantiateWasmBindgen, singleFlight } from "@paged-media/wasm-boot";
 
-import type { PdfInfo, PlaceRequest, PlaceResult } from "./vectors/ir";
+import type {
+  PdfInfo,
+  PlaceArgs,
+  PlacedFrame,
+  Planned,
+  PlaceRequest,
+  PlaceResult,
+} from "./vectors/ir";
 
 /** How a PDF is opened (the crate's `OpenAs`). */
 export interface OpenAs {
@@ -68,6 +75,13 @@ interface PdfReaderGlue {
   default: (init?: { module_or_path: unknown } | unknown) => Promise<unknown>;
   pdf_inspect_wasm: (bytes: Uint8Array) => string;
   pdf_place_wasm: (bytes: Uint8Array, requestJson: string) => string;
+  pdf_place_request_wasm: (
+    bytes: Uint8Array,
+    argsJson: string,
+    width: number,
+    height: number,
+  ) => string;
+  pdf_convert_request_wasm: (bytes: Uint8Array, frameJson: string) => string;
   PdfOpening: new (
     bytes: Uint8Array,
     name: string,
@@ -86,6 +100,14 @@ export interface PdfReader {
   inspect(bytes: Uint8Array): PdfInfo;
   /** A page lowered into a snippet (place-as-vectors). */
   place(bytes: Uint8Array, request: PlaceRequest): PlaceResult;
+  /** Where a page goes on a page of `size` points (publish ADR 662). */
+  placeRequest(
+    bytes: Uint8Array,
+    args: PlaceArgs,
+    size: readonly [number, number],
+  ): Planned;
+  /** What stands for the page a placed frame shows. */
+  convertRequest(bytes: Uint8Array, frame: PlacedFrame): Planned;
   /** The whole file as a document, a page at a time: the window draws and
    *  answers between pages. */
   open(bytes: Uint8Array, name: string, how: OpenAs): Promise<OpenedPdf>;
@@ -152,6 +174,19 @@ const readerOnce = singleFlight(
           JSON.parse(
             glue.pdf_place_wasm(bytes, JSON.stringify(request)),
           ) as PlaceResult,
+        placeRequest: (bytes, args, [width, height]) =>
+          JSON.parse(
+            glue.pdf_place_request_wasm(
+              bytes,
+              JSON.stringify(args),
+              width,
+              height,
+            ),
+          ) as Planned,
+        convertRequest: (bytes, frame) =>
+          JSON.parse(
+            glue.pdf_convert_request_wasm(bytes, JSON.stringify(frame)),
+          ) as Planned,
         async open(bytes, name, how) {
           const opening = new glue.PdfOpening(bytes, name, JSON.stringify(how));
           try {

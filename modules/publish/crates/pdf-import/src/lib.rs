@@ -27,6 +27,7 @@
 //! The editor calls them through the wasm surface below, every headless
 //! surface through `paged-host`.
 
+pub mod command;
 mod comments;
 mod losses;
 mod lower;
@@ -106,6 +107,30 @@ pub fn pdf_place(bytes: &[u8], request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| format!("invalidRequest: {e}"))
 }
 
+/// What placing a page as `args` say asks of [`pdf_place`], on a page of
+/// `width` by `height` points ([`command::place_request`]): `{ info,
+/// request }`.
+pub fn pdf_place_request(
+    bytes: &[u8],
+    args: &str,
+    width: f64,
+    height: f64,
+) -> Result<String, String> {
+    let args = serde_json::from_str(args).map_err(|e| format!("invalidValue: {e}"))?;
+    planned(command::place_request(bytes, &args, [width, height]))
+}
+
+/// The same of converting the frame `frame` ([`command::convert_request`]).
+pub fn pdf_convert_request(bytes: &[u8], frame: &str) -> Result<String, String> {
+    let frame = serde_json::from_str(frame).map_err(|e| format!("invalidValue: {e}"))?;
+    planned(command::convert_request(bytes, &frame))
+}
+
+fn planned(planned: Result<command::Planned, command::Refused>) -> Result<String, String> {
+    let planned = planned.map_err(|e| e.to_string())?;
+    serde_json::to_string(&planned).map_err(|e| format!("failed: {e}"))
+}
+
 /// The name of a document the recipe does not name.
 const FALLBACK_NAME: &str = "Imported.pdf";
 
@@ -128,6 +153,21 @@ mod wasm {
     #[wasm_bindgen]
     pub fn pdf_place_wasm(bytes: &[u8], request_json: &str) -> Result<String, JsError> {
         crate::pdf_place(bytes, request_json).map_err(thrown)
+    }
+
+    #[wasm_bindgen]
+    pub fn pdf_place_request_wasm(
+        bytes: &[u8],
+        args_json: &str,
+        width: f64,
+        height: f64,
+    ) -> Result<String, JsError> {
+        crate::pdf_place_request(bytes, args_json, width, height).map_err(thrown)
+    }
+
+    #[wasm_bindgen]
+    pub fn pdf_convert_request_wasm(bytes: &[u8], frame_json: &str) -> Result<String, JsError> {
+        crate::pdf_convert_request(bytes, frame_json).map_err(thrown)
     }
 
     /// A PDF being opened, a page at a time.

@@ -19,7 +19,8 @@
 // Place as vectors (publish ADR 658): one page of a PDF or an Illustrator
 // file into the OPEN document as native page items — paths, clip groups,
 // gradients, images, text frames — in one batch and one undo step, with
-// a loss report. The reader wasm lowers the page into an engine snippet,
+// a loss report. Where the page goes is the reader's answer, the same on
+// every surface (publish ADR 662); the reader wasm lowers the page into an engine snippet,
 // its text set in paragraphs as File ▸ Open reads them, which
 // `pasteElements` grafts on top of the target page. Converting a placed PDF
 // frame is the same placement under the frame's own transform, clipped to
@@ -29,7 +30,7 @@
 // document it was asked in (`hostHere`): what it reads, its batch and the
 // amend of that batch are that document's.
 
-import { apply, compose, hostHere } from "@paged-media/helpers";
+import { hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type {
@@ -44,6 +45,8 @@ import { lossLines, type LossLine } from "./losses";
 import {
   refusalOf,
   type PdfInfo,
+  type PlaceArgs,
+  type Planned,
   type PlaceRequest,
   type PlaceResult,
 } from "./ir";
@@ -52,32 +55,19 @@ const M = defineMessages("publish.pdfVectors", {
   noReader: "the PDF reader is not available",
   noDocument: "no document is open",
   noPage: "the document has no page to place onto",
-  pageRange: "page {page} does not exist (the file has {count})",
+  noSuchPage: "page {page} is not in the document",
   refused: "the document refused the placement: {why}",
-  notPlaced: "the selection is not a placed PDF or Illustrator file",
+  notPlaced: "the frame is not a placed PDF or Illustrator file",
   selectOne: "select one placed PDF or Illustrator frame",
   noBytes: "the placed file's bytes are not available yet",
-  scaleRange: "the scale is 1–10000 %",
 });
 
 /** How text lands. */
 export type TextChoice = "frames" | "outlines";
 
 /** `media.paged.pdf.placeVectors`' arguments (schema/place-vectors.args.json). */
-export interface PlaceVectorsArgs {
+export interface PlaceVectorsArgs extends PlaceArgs {
   bytes: Uint8Array;
-  name: string;
-  /** 1-based page of the file. */
-  page: number;
-  /** Percent; absent = 100, shrunk to fit a page it would overhang. */
-  scale?: number;
-  /** Top-left on the target page, pt; absent = centred. */
-  x?: number;
-  y?: number;
-  text?: TextChoice;
-  /** Which of the page's boxes is placed (absent = its crop box, as a
-   *  viewer shows it). */
-  pageBox?: PageBox;
   /** The page to place on; absent = the active page. */
   pageId?: string;
 }
@@ -152,8 +142,11 @@ interface PageRow {
   index?: number;
   name?: string;
   sizePt?: [number, number];
-  pageOrigin?: [number, number];
 }
+
+/** An id, which may be written as an address (a page's, `#2` by its number). */
+const idOf = (address: string): string =>
+  address.slice(address.indexOf(":") + 1);
 
 /** Where a placement lands: the page and its size. */
 async function targetPage(
@@ -165,14 +158,17 @@ async function targetPage(
   const rows = await host.document
     .collection<PageRow>("pages")
     .catch(() => [] as readonly PageRow[]);
-  const id =
-    pageId ?? meta.activePage ?? rows.find((r) => r.selfId)?.selfId ?? null;
-  if (!id) throw new Error(`failed: ${t(M.noPage)}`);
-  const row = rows.find((r) => r.selfId === id);
+  const wanted = pageId === undefined ? meta.activePage : idOf(pageId);
+  const row =
+    rows.find((r, i) => r.selfId === wanted || wanted === `#${i + 1}`) ??
+    (pageId === undefined ? rows[0] : undefined);
+  if (!row && pageId !== undefined)
+    throw new Error(`invalidValue: ${t(M.noSuchPage, { page: idOf(pageId) })}`);
+  if (!row?.selfId) throw new Error(`failed: ${t(M.noPage)}`);
   return {
-    id,
-    name: row?.name ?? String(row?.index ?? ""),
-    size: row?.sizePt ?? [612, 792],
+    id: row.selfId,
+    name: row.name ?? String(row.index ?? ""),
+    size: row.sizePt ?? [612, 792],
   };
 }
 
@@ -247,8 +243,7 @@ async function pasteLowered(
   }
   let root = rootOf(outcome);
   const missing = await missingFamilies(host, result.fonts);
-  const rootId = root ? rawId(root) : null;
-  if (missing.length === 0 || !rootId || outcome.appliedSeq === undefined) {
+  if (missing.length === 0 || !root || outcome.appliedSeq === undefined) {
     return { result, root, outlinedFonts: [] };
   }
   let again: PlaceResult;
@@ -260,7 +255,7 @@ async function pasteLowered(
   const swap = await commit(
     host,
     [
-      { op: "deleteFrame", args: { frameId: rootId } },
+      { op: "deleteItems", args: { items: [root] } },
       { op: "pasteElements", args: { snippet: again.snippet, pageId } },
     ],
     outcome.appliedSeq,
@@ -270,76 +265,15 @@ async function pasteLowered(
   return { result: again, root, outlinedFonts: missing };
 }
 
-/** Validate a 1-based page against the file. */
-function pageIndexOf(info: PdfInfo, page: number): number {
-  const count = info.pages.length;
-  if (!Number.isInteger(page) || page < 1 || page > count) {
-    throw new Error(`invalidValue: ${t(M.pageRange, { page, count })}`);
-  }
-  return page - 1;
-}
-
 /** The reader's request for `args`, and the page it lands on. */
 async function placeRequest(
   host: BundleHost,
   reader: PdfReader,
-  args: PlaceVectorsArgs,
-): Promise<{
-  info: PdfInfo;
-  request: PlaceRequest;
-  target: { id: string; name: string };
-}> {
-  const info = await inspectPdf(host, args.bytes);
-  const index = pageIndexOf(info, args.page);
-  if (
-    args.scale !== undefined &&
-    !(Number.isFinite(args.scale) && args.scale >= 1 && args.scale <= 10000)
-  ) {
-    throw new Error(`invalidValue: ${t(M.scaleRange)}`);
-  }
-  const target = await targetPage(host, args.pageId);
-  const [pw, ph] = target.size;
-  const base: PlaceRequest = {
-    page: index,
-    ...(args.pageBox ? { page_box: args.pageBox } : {}),
-    placement: [1, 0, 0, 1, 0, 0],
-    text: args.text ?? "frames",
-    group: true,
-    name: args.name.replace(/\.(pdf|ai)$/i, ""),
-  };
-  // The chosen box's size: the crop box is the one the file reports; any
-  // other is read from the page.
-  const size =
-    args.pageBox && args.pageBox !== "crop"
-      ? sizeOf(reader, args.bytes, base)
-      : null;
-  const page = info.pages[index]!;
-  const bw = size?.[0] ?? page.width_pt;
-  const bh = size?.[1] ?? page.height_pt;
-  // 100 %, unless the page would overhang the target page: then it fits.
-  const fit = Math.min(1, pw / bw, ph / bh);
-  const s = args.scale !== undefined ? args.scale / 100 : fit;
-  const x = args.x ?? (pw - bw * s) / 2;
-  const y = args.y ?? (ph - bh * s) / 2;
-  return {
-    info,
-    request: { ...base, placement: [s, 0, 0, s, x, y] },
-    target,
-  };
-}
-
-/** The placed box's size in points, as the reader reads it. */
-function sizeOf(
-  reader: PdfReader,
-  bytes: Uint8Array,
-  request: PlaceRequest,
-): [number, number] | null {
-  try {
-    const r = reader.place(bytes, request);
-    return [r.width_pt, r.height_pt];
-  } catch {
-    return null;
-  }
+  { bytes, pageId, ...args }: PlaceVectorsArgs,
+): Promise<Planned & { target: { id: string; name: string } }> {
+  const target = await targetPage(host, pageId);
+  const planned = asked(() => reader.placeRequest(bytes, args, target.size));
+  return { ...planned, target };
 }
 
 /** What placing page `args.page` would make, placing nothing: the counts
@@ -398,66 +332,6 @@ export interface ConvertPlacedArgs {
   text?: TextChoice;
 }
 
-/** A mutable affine (the place request's wire shape); the algebra is
- *  `@paged-media/helpers`' `transform`. */
-type Affine = [number, number, number, number, number, number];
-
-/**
- * Where a placed PDF's page box sits on the page: the frame's
- * `itemTransform` over its `links` row's `imageTransform` (the page box's
- * points → the frame's inner space), or — without one — the box
- * stretched over the frame's bounds, as the renderer draws it. Spread
- * space; `origin` (the page's top-left in its spread) is taken off.
- * Pure — exported for its spec.
- */
-export function placedPdfPlacement(
-  bounds: readonly [number, number, number, number],
-  itemTransform: readonly number[] | null | undefined,
-  imageTransform: readonly number[] | null | undefined,
-  box: readonly [number, number],
-  origin: readonly [number, number],
-): Affine | null {
-  let inner: Affine;
-  if (
-    Array.isArray(imageTransform) &&
-    imageTransform.length === 6 &&
-    imageTransform.every((v) => Number.isFinite(v))
-  ) {
-    inner = [...imageTransform] as Affine;
-  } else {
-    const [top, left, bottom, right] = bounds;
-    if (!(box[0] > 0 && box[1] > 0)) return null;
-    inner = [(right - left) / box[0], 0, 0, (bottom - top) / box[1], left, top];
-  }
-  const item: Affine =
-    Array.isArray(itemTransform) && itemTransform.length === 6
-      ? ([...itemTransform] as Affine)
-      : [1, 0, 0, 1, 0, 0];
-  const toPage: Affine = [1, 0, 0, 1, -origin[0], -origin[1]];
-  return [...compose(toPage, compose(item, inner))] as Affine;
-}
-
-/** The frame's outline on the page (its bounds' corners under its
- *  transform, the page origin off): the clip the converted art keeps. */
-export function frameOutline(
-  bounds: readonly [number, number, number, number],
-  itemTransform: readonly number[] | null | undefined,
-  origin: readonly [number, number],
-): [number, number][] {
-  const [top, left, bottom, right] = bounds;
-  const item: Affine =
-    Array.isArray(itemTransform) && itemTransform.length === 6
-      ? ([...itemTransform] as Affine)
-      : [1, 0, 0, 1, 0, 0];
-  const m = compose([1, 0, 0, 1, -origin[0], -origin[1]], item);
-  return [
-    apply(m, left, top),
-    apply(m, right, top),
-    apply(m, right, bottom),
-    apply(m, left, bottom),
-  ];
-}
-
 interface LinkRow {
   hostSelfId: string;
   imageTransform?: readonly number[] | null;
@@ -471,59 +345,37 @@ export async function convertPlacedToVectors(
 ): Promise<PlaceVectorsResult> {
   const here = hostHere(host);
   const reader = await pdfReader(host);
-  let id: ElementId | null = null;
-  if (args.elementId) {
-    id = { kind: "rectangle", id: args.elementId } as ElementId;
-  } else {
-    const sel = here.selection.get();
-    if (sel.length !== 1) throw new Error(`failed: ${t(M.selectOne)}`);
-    id = sel[0]!;
-  }
-  const [geo] = await here.document.elementGeometry([id]).catch(() => []);
-  if (!geo || geo.hasImage === false || !geo.pageId) {
-    throw new Error(`failed: ${t(M.notPlaced)}`);
-  }
-  id = geo.id;
-  const frameId = rawId(id);
-  if (!frameId) throw new Error(`failed: ${t(M.notPlaced)}`);
+  const named = args.elementId && idOf(args.elementId);
+  const sel = named ? [] : here.selection.get();
+  if (!named && sel.length !== 1) throw new Error(`failed: ${t(M.selectOne)}`);
+  const ids = named
+    ? ["rectangle", "oval", "polygon"].map(
+        (kind) => ({ kind, id: named }) as ElementId,
+      )
+    : [sel[0]!];
+  const [geo] = await here.document.elementGeometry(ids).catch(() => []);
+  const frameId = geo && geo.hasImage !== false ? rawId(geo.id) : null;
+  if (!geo?.pageId || !frameId) throw new Error(`failed: ${t(M.notPlaced)}`);
   const asset = await here.assets.getPlacedImage(frameId).catch(() => null);
   if (!asset) throw new Error(`failed: ${t(M.noBytes)}`);
-  let info: PdfInfo;
-  try {
-    info = reader.inspect(asset.bytes);
-  } catch (err) {
-    const r = refusalOf(err);
-    if (r.code === "notPdf") throw new Error(`failed: ${t(M.notPlaced)}`);
-    throw new Error(`${r.code}: ${r.message}`);
-  }
   // The page the frame shows (engine ADR 1003), 1-based.
-  const props = await here.document.elementProperties(id).catch(() => null);
-  const pdfPage = props?.entries.find((e) => e.path === "framePdfPage");
-  const shown =
-    pdfPage?.value?.type === "length" && typeof pdfPage.value.value === "number"
-      ? pdfPage.value.value
-      : 1;
-  const index = Math.min(Math.max(1, Math.round(shown)), info.pages.length) - 1;
-  const page = info.pages[index]!;
+  const props = await here.document.elementProperties(geo.id).catch(() => null);
+  const page = props?.entries.find((e) => e.path === "framePdfPage")?.value;
   const links = await here.document
     .collection<LinkRow>("links")
     .catch(() => [] as readonly LinkRow[]);
-  const origin = geo.pageOrigin ?? [0, 0];
-  const placement = placedPdfPlacement(
-    geo.bounds,
-    geo.itemTransform,
-    links.find((r) => r.hostSelfId === frameId)?.imageTransform,
-    [page.width_pt, page.height_pt],
-    origin,
+  const { info, request } = asked(() =>
+    reader.convertRequest(asset.bytes, {
+      bounds: geo.bounds,
+      itemTransform: geo.itemTransform,
+      imageTransform: links.find((r) => r.hostSelfId === frameId)
+        ?.imageTransform,
+      ...(page?.type === "length" && typeof page.value === "number"
+        ? { page: page.value }
+        : {}),
+      text: args.text,
+    }),
   );
-  if (!placement) throw new Error(`failed: ${t(M.notPlaced)}`);
-  const request: PlaceRequest = {
-    page: index,
-    placement,
-    text: args.text ?? "frames",
-    group: true,
-    clip: frameOutline(geo.bounds, geo.itemTransform, origin),
-  };
   const { result, root, outlinedFonts } = await pasteLowered(
     here,
     reader,

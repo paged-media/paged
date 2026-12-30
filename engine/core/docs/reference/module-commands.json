@@ -1,4 +1,18 @@
 {
+  "media.paged.pdf": {
+    "commands": {
+      "media.paged.pdf.choosePage": {
+        "editorOnly": "it asks a person in the editor's import panel; `placeVectors` takes the page"
+      },
+      "media.paged.pdf.convertPlacedToVectors": "everywhere",
+      "media.paged.pdf.importPdf": {
+        "editorOnly": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+      },
+      "media.paged.pdf.inspectPdf": "everywhere",
+      "media.paged.pdf.placeVectors": "everywhere"
+    },
+    "kinds": {}
+  },
   "media.paged.publish": {
     "commands": {
       "media.paged.publish.exportIdml": "everywhere",

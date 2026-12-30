@@ -1,0 +1,68 @@
+{"args":{"fields":{"bytes":{"kind":"bytes","mime":["application/pdf","application/illustrator"]}},"kind":"struct"},"id":"media.paged.pdf.inspectPdf","owner":"media.paged.pdf","result":{"fields":{"ai":{"fields":{"creator":{"kind":"text","optional":true},"has_private_data":{"kind":"bool"},"pdf_compatible":{"kind":"bool"}},"kind":"struct","optional":true},"format":{"kind":"enum","members":["pdf","ai"]},"pages":{"kind":"list","of":{"fields":{"height_pt":{"kind":"number"},"width_pt":{"kind":"number"}},"kind":"struct"}}},"kind":"struct"},"title":"Inspect PDF or AI file"}
+{"args":{"fields":{"bytes":{"kind":"bytes","mime":["application/pdf","application/illustrator"]},"name":{"default":"artwork.pdf","kind":"text"},"page":{"default":1,"integer":true,"kind":"number"},"pageBox":{"kind":"enum","members":["crop","media","trim","bleed","art"],"optional":true},"pageId":{"kind":"text","optional":true},"scale":{"kind":"number","optional":true},"text":{"default":"frames","kind":"enum","members":["frames","outlines"]},"x":{"kind":"number","optional":true},"y":{"kind":"number","optional":true}},"kind":"struct"},"id":"media.paged.pdf.placeVectors","owner":"media.paged.pdf","result":{"fields":{"counts":{"fields":{},"kind":"struct","open":true},"format":{"kind":"enum","members":["pdf","ai"]},"losses":{"kind":"list","of":{"fields":{"code":{"kind":"text"},"count":{"integer":true,"kind":"number"},"message":{"kind":"text"}},"kind":"struct"}},"outlinedFonts":{"kind":"list","of":{"kind":"text"}},"pageCount":{"integer":true,"kind":"number"},"placed":{"kind":"bool"},"root":{"fields":{"id":{"kind":"text"},"kind":{"kind":"text"}},"kind":"struct","open":true,"optional":true}},"kind":"struct"},"title":"Place PDF or AI page as vectors"}
+{"args":{"fields":{"elementId":{"kind":"text","optional":true},"text":{"default":"frames","kind":"enum","members":["frames","outlines"]}},"kind":"struct"},"id":"media.paged.pdf.convertPlacedToVectors","owner":"media.paged.pdf","result":{"fields":{"counts":{"fields":{},"kind":"struct","open":true},"format":{"kind":"enum","members":["pdf","ai"]},"losses":{"kind":"list","of":{"fields":{"code":{"kind":"text"},"count":{"integer":true,"kind":"number"},"message":{"kind":"text"}},"kind":"struct"}},"outlinedFonts":{"kind":"list","of":{"kind":"text"}},"pageCount":{"integer":true,"kind":"number"},"placed":{"kind":"bool"},"root":{"fields":{"id":{"kind":"text"},"kind":{"kind":"text"}},"kind":"struct","open":true,"optional":true}},"kind":"struct"},"title":"Convert placed PDF to vectors"}
+inspect -> {"format":"pdf","pages":[{"height_pt":100,"width_pt":200},{"height_pt":1000,"width_pt":2000}]}
+inspect text -> refused notPdf the file is not a PDF
+inspect what is not base64 -> refused invalidValue args.bytes must be bytes
+inspect an Illustrator file without a PDF -> refused aiWithoutPdf the Illustrator file was saved without PDF content: it is a PostScript Illustrator file (Illustrator 8 or earlier), which carries no PDF; save it again from a newer Illustrator
+as it is -> {"counts":{"clip_groups":1,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":5,"text_frames":0},"format":"pdf","losses":[{"code":"text.missing_font_outlined","count":1,"message":"1 text frame in a font the document lacks was placed as outlines"},{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"},{"code":"outlinedFonts","count":1,"message":"Not in the document, so drawn as outlines: Helvetica"}],"outlinedFonts":["Helvetica"],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+  group {"type":"bounds","value":[356.0,226.0,436.0,386.0]}
+  group {"type":"bounds","value":[356.0,306.0,436.0,386.0]}
+  polygon {"type":"bounds","value":[396.0,226.0,426.0,286.0]}
+  polygon {"type":"bounds","value":[356.0,306.0,436.0,346.0]}
+  polygon {"type":"bounds","value":[356.0,346.0,436.0,386.0]}
+  polygon {"type":"bounds","value":[356.0,306.0,436.0,386.0]}
+  polygon {"type":"bounds","value":[367.384,227.032,376.18,285.112]}
+after undo:
+shrunk to fit -> {"counts":{"clip_groups":1,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":5,"text_frames":0},"format":"pdf","losses":[{"code":"text.missing_font_outlined","count":1,"message":"1 text frame in a font the document lacks was placed as outlines"},{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"},{"code":"outlinedFonts","count":1,"message":"Not in the document, so drawn as outlines: Helvetica"}],"outlinedFonts":["Helvetica"],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+  group {"type":"bounds","value":[521.46,6.12,545.94,55.08]}
+  group {"type":"bounds","value":[521.46,30.6,545.94,55.08]}
+  polygon {"type":"bounds","value":[533.7,6.12,542.88,24.48]}
+  polygon {"type":"bounds","value":[521.46,30.6,545.94,42.84]}
+  polygon {"type":"bounds","value":[521.46,42.84,545.94,55.08]}
+  polygon {"type":"bounds","value":[521.46,30.6,545.94,55.08]}
+  polygon {"type":"bounds","value":[524.9435,6.435792,527.6351,24.208271]}
+after undo:
+in place -> {"counts":{"clip_groups":1,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":5,"text_frames":0},"format":"pdf","losses":[{"code":"text.missing_font_outlined","count":1,"message":"1 text frame in a font the document lacks was placed as outlines"},{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"},{"code":"outlinedFonts","count":1,"message":"Not in the document, so drawn as outlines: Helvetica"}],"outlinedFonts":["Helvetica"],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+  group {"type":"bounds","value":[45.0,40.0,85.0,120.0]}
+  group {"type":"bounds","value":[45.0,80.0,85.0,120.0]}
+  polygon {"type":"bounds","value":[65.0,40.0,80.0,70.0]}
+  polygon {"type":"bounds","value":[45.0,80.0,85.0,100.0]}
+  polygon {"type":"bounds","value":[45.0,100.0,85.0,120.0]}
+  polygon {"type":"bounds","value":[45.0,80.0,85.0,120.0]}
+  polygon {"type":"bounds","value":[50.692,40.516,55.09,69.556]}
+after undo:
+its trim box -> {"counts":{"clip_groups":1,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":5,"text_frames":0},"format":"pdf","losses":[{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"}],"outlinedFonts":[],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+  group {"type":"bounds","value":[0.0,10.0,80.0,170.0]}
+  group {"type":"bounds","value":[0.0,90.0,80.0,170.0]}
+  polygon {"type":"bounds","value":[40.0,10.0,70.0,70.0]}
+  polygon {"type":"bounds","value":[0.0,90.0,80.0,130.0]}
+  polygon {"type":"bounds","value":[0.0,130.0,80.0,170.0]}
+  polygon {"type":"bounds","value":[0.0,90.0,80.0,170.0]}
+  polygon {"type":"bounds","value":[11.384,11.032,20.18,69.112]}
+after undo:
+placeVectors {"page":3} -> refused invalidValue page 3 does not exist (the file has 2)
+placeVectors {"page":1.5} -> refused invalidValue args.page must be an integer
+placeVectors {"page":0} -> refused invalidValue page 0 does not exist (the file has 2)
+placeVectors {"scale":0.5} -> refused invalidValue the scale is 1–10000 %
+placeVectors {"pageId":"page:none"} -> refused invalidValue page none is not in the document
+placeVectors {"pageBox":"slug"} -> refused invalidValue args.pageBox must be one of crop | media | trim | bleed | art
+placeVectors {"name":4} -> refused invalidValue args.name must be a string
+FRAME true
+convert -> {"counts":{"clip_groups":2,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":6,"text_frames":0},"format":"pdf","losses":[{"code":"text.missing_font_outlined","count":1,"message":"1 text frame in a font the document lacks was placed as outlines"},{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"},{"code":"outlinedFonts","count":1,"message":"Not in the document, so drawn as outlines: Helvetica"}],"outlinedFonts":["Helvetica"],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+  group {"type":"bounds","value":[100.0,100.0,150.0,300.0]}
+  group {"type":"bounds","value":[105.0,200.0,145.0,280.0]}
+  polygon {"type":"bounds","value":[125.0,120.0,140.0,180.0]}
+  polygon {"type":"bounds","value":[105.0,200.0,145.0,240.0]}
+  polygon {"type":"bounds","value":[105.0,240.0,145.0,280.0]}
+  polygon {"type":"bounds","value":[105.0,200.0,145.0,280.0]}
+  polygon {"type":"bounds","value":[110.692,121.032,115.09,179.112]}
+  polygon {"type":"bounds","value":[100.0,100.0,150.0,300.0]}
+convert by address -> {"counts":{"clip_groups":2,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":6,"text_frames":0},"format":"pdf","losses":[{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"}],"outlinedFonts":[],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+convert an empty frame -> refused failed the frame is not a placed PDF or Illustrator file
+convert no frame -> refused failed the frame is not a placed PDF or Illustrator file
+convert nothing selected -> refused failed select one placed PDF or Illustrator frame
+RIGHT true
+{"type":"bounds","value":[100.0,100.0,150.0,300.0]}
+convert on page 3 -> {"counts":{"clip_groups":2,"colors":4,"gradients":0,"groups":2,"images":0,"meshes":0,"opacity_masks":0,"paths":6,"text_frames":0},"format":"pdf","losses":[{"code":"text.missing_font_outlined","count":1,"message":"1 text frame in a font the document lacks was placed as outlines"},{"code":"colours","count":1,"message":"Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted"},{"code":"outlinedFonts","count":1,"message":"Not in the document, so drawn as outlines: Helvetica"}],"outlinedFonts":["Helvetica"],"pageCount":2,"placed":true,"root":{"id":"ROOT","kind":"group"}}
+1 {"type":"bounds","value":[100.0,100.0,150.0,300.0]}

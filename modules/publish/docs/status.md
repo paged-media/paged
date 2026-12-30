@@ -40,7 +40,9 @@ What this repository ships and what it does not, read from the code at commit `6
   masks, text frames (outlines where the document lacks the font) — as one paste, one undo step,
   with a loss report. PDF ▸ Convert placed PDF to vectors does it for a placed PDF frame, in
   place and clipped to the frame. An `.ai` file reads through its PDF; Illustrator's private
-  data is not parsed; a file saved without PDF content is refused with the reason.
+  data is not parsed; a file saved without PDF content is refused with the reason. The commands
+  `inspectPdf`, `placeVectors` and `convertPlacedToVectors` answer the same without the editor
+  ([ADR 662](adr/662-artwork-is-placed-by-one-rule-on-every-surface.md)).
 - **Open a PDF as pictures of its pages.** With the mode `image` each page holds one frame that shows
   that page of the PDF itself (engine ADR 1003), at any resolution.
 - **A template field for a placed PDF's page.** `media.paged.pdf.page` (`{ frame?, allowed? }`)

@@ -27,6 +27,7 @@
 
 mod core;
 mod manifest;
+mod pdf;
 mod publish;
 mod registry;
 mod sheet;
@@ -140,7 +141,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &sheet::Sheet]
+    &[&publish::Publish, &pdf::Pdf, &sheet::Sheet]
 }
 
 /// The module with the id `id`.

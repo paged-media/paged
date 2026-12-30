@@ -27,6 +27,7 @@ mod font_soak;
 mod fonts;
 mod links;
 mod modules;
+mod parity;
 mod pictures;
 mod render_all;
 mod sheet;

@@ -150,7 +150,8 @@ documents that have no IDML source; the `pdf-import` crate source calls it.
 
 With `pages: "pictures"` every page holds one frame that shows that page of the PDF itself. The native
 `paged` opens a PDF through the same `open` (`paged-host/src/files.rs`), into the same bytes. Placing one
-page into an open document is [ADR 658](adr/658-a-pdf-page-places-as-native-vectors.md); the decision for
+page into an open document is [ADR 658](adr/658-a-pdf-page-places-as-native-vectors.md), where it goes
+[ADR 662](adr/662-artwork-is-placed-by-one-rule-on-every-surface.md); the decision for
 one reader is [ADR 661](adr/661-one-reader-for-every-pdf.md).
 
 ## Typed commands and template fields

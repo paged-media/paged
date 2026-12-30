@@ -27,6 +27,7 @@ earlier; their status says so.
 | [659](659-pdf-mesh-shadings-import-as-native-meshes.md) | PDF mesh shadings (types 4–7) import as the engine's native gradient mesh | Accepted 2026-11-01 |
 | [660](660-a-pdf-reads-back-into-its-document.md) | A PDF reads back into the document it was set from: stories, threads, styles, masters | Accepted 2026-11-17 (amended by 661) |
 | [661](661-one-reader-for-every-pdf.md) | One reader for every PDF, on every surface | Accepted 2026-12-30 |
+| [662](662-artwork-is-placed-by-one-rule-on-every-surface.md) | Artwork is placed by one rule on every surface: `inspectPdf`, `placeVectors` and `convertPlacedToVectors` answer natively | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

@@ -214,6 +214,14 @@ export function lossLines(
   return out;
 }
 
-/** Every code the table words — for the spec that holds it to the
- *  reader's list. */
-export const WORDED_LOSS_CODES: readonly string[] = Object.keys(KEYS);
+/** The message of every code and shared fact — for the spec that holds
+ *  their English to what the reader's crate says itself
+ *  (`placed-losses.json`). */
+export const LOSS_WORDS: Record<string, string> = {
+  ...KEYS,
+  ...ANNOTATIONS,
+  unknown: M.unknown,
+  colours: M.colours,
+  aiPrivate: M.aiPrivate,
+  outlinedFonts: M.outlinedFonts,
+};
