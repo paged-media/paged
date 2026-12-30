@@ -10,6 +10,18 @@ not invokable: [
   },
   {
     "invokable": false,
+    "op": "media.paged.pdf.choosePage",
+    "owner": "media.paged.pdf",
+    "reason": "it asks a person in the editor's import panel; `placeVectors` takes the page"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.pdf.importPdf",
+    "owner": "media.paged.pdf",
+    "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+  },
+  {
+    "invokable": false,
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
@@ -103,6 +115,12 @@ not invokable: [
     "op": "media.paged.sheet.command.unpublishDataset",
     "owner": "media.paged.sheet",
     "reason": "a published range is offered to the other modules of an open editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.web.command.openWebSource",
+    "owner": "media.paged.web",
+    "reason": "it opens the editor's Web source panel"
   }
 ]
 --- stderr
