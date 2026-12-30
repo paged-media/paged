@@ -43,6 +43,7 @@ their status says so.
 | [377](377-an-edited-trace-is-replaced-only-on-request.md) | An edited trace is replaced only on request; a crop is traced at its own resolution | Accepted 2026-12-23 |
 | [378](378-live-paint-paints-edges-and-asks.md) | Live Paint paints edges, closes gaps and asks about split or joined regions | Accepted 2026-12-23 |
 | [379](379-a-command-is-an-engine-operation.md) | A command that changes the document is an engine operation; this module keeps gestures, handles and panels | Accepted 2026-12-30 |
+| [380](380-recipes-are-made-and-updated-by-the-engine.md) | Repeats, patterns, blends and objects on a path are made, updated and released by the engine | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

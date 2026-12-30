@@ -1085,6 +1085,46 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1550; {item, point, to, radius, tolerance}",
   },
   {
+    op: "makeRepeat",
+    status: "supported",
+    note: "ADR 1551; {items, settings, name}",
+  },
+  {
+    op: "makePattern",
+    status: "supported",
+    note: "ADR 1551; {items, settings, name}",
+  },
+  {
+    op: "makeBlend",
+    status: "supported",
+    note: "ADR 1551; {items, spine, settings, name}",
+  },
+  {
+    op: "putObjectsOnPath",
+    status: "supported",
+    note: "ADR 1551; {items, path, settings, name}",
+  },
+  {
+    op: "updateRecipe",
+    status: "supported",
+    note: "ADR 1551; {recipe, repeat | pattern | blend | onPath, path, unset, name, settingsOnly}",
+  },
+  {
+    op: "updateRecipes",
+    status: "supported",
+    note: "ADR 1551; {recipes, of}",
+  },
+  {
+    op: "releaseRecipe",
+    status: "supported",
+    note: "ADR 1551; {recipe, keepArtwork}",
+  },
+  {
+    op: "savePatternSwatch",
+    status: "supported",
+    note: "ADR 1551; {recipe, settings, name, release}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

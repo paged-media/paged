@@ -154,7 +154,7 @@ fn node_of(spread: &Spread, r: FrameRef) -> Option<NodeId> {
 }
 
 /// Every page item of the spread, group or leaf, in no particular order.
-fn slots(spread: &Spread) -> impl Iterator<Item = FrameRef> + '_ {
+pub(super) fn slots(spread: &Spread) -> impl Iterator<Item = FrameRef> + '_ {
     (0..spread.text_frames.len())
         .map(FrameRef::TextFrame)
         .chain((0..spread.rectangles.len()).map(FrameRef::Rectangle))
@@ -196,7 +196,7 @@ fn placed(spread: &Spread, slot: FrameRef) -> Option<Placed> {
 
 /// What holds `r`: the group it is a member of, or the item it is pasted into
 /// or masks.
-fn holder(spread: &Spread, r: FrameRef) -> Option<FrameRef> {
+pub(super) fn holder(spread: &Spread, r: FrameRef) -> Option<FrameRef> {
     if let Some(g) = spread.groups.iter().position(|g| g.members.contains(&r)) {
         return Some(FrameRef::Group(g));
     }

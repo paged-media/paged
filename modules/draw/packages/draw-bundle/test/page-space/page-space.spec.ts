@@ -30,30 +30,9 @@
 
 import { beforeEach, describe, expect, it } from "bun:test";
 
-import type {
-  ElementId,
-  PluginMetadataEnvelope,
-} from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { type Affine, type AnchorTable } from "@paged-media/vector-geometry";
 
-import {
-  OBJECTS_ON_PATH_DEFAULTS,
-  objectsOnPathBatchFor,
-  objectsOnPathPlanFor,
-  objectsOnPathReleaseBatchFor,
-  onPathObjectOf,
-  type ObjectsOnPathParams,
-} from "../../src/commands/objects-on-path";
-import {
-  REPEAT_DEFAULTS,
-  repeatBatchFor,
-  repeatPlanFor,
-} from "../../src/commands/repeat";
-import {
-  PATTERN_DEFAULTS,
-  patternBatchFor,
-  patternPlanFor,
-} from "../../src/commands/pattern";
 import {
   faceTableOf,
   livePaintArrangement,
@@ -76,7 +55,6 @@ import {
   FakeEngine,
   RT,
   SHAPES,
-  T,
   VERSO,
   fakeHost,
   outlineDelta,
@@ -91,9 +69,6 @@ const square = (n: number, at: Vec = [0, 0]): Vec[] => [
   [at[0] + n, at[1] + n],
   [at[0], at[1] + n],
 ];
-/** A 40 pt square with a 20 pt square hole. */
-const RING: Vec[][] = [square(40), square(20, [10, 10]).reverse()];
-
 const mapOutline = (m: Affine, contours: readonly Vec[][]): Vec[][] =>
   contours.map((c) =>
     c.map(
@@ -109,25 +84,11 @@ const outlineOf = (t: AnchorTable): Vec[][] => {
       .map((a) => [a.anchor[0], a.anchor[1]] as Vec),
   );
 };
-const centreOf = (contours: readonly Vec[][]): Vec => {
-  const pts = contours.flat();
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  return [
-    (Math.min(...xs) + Math.max(...xs)) / 2,
-    (Math.min(...ys) + Math.max(...ys)) / 2,
-  ];
-};
 const near = (got: readonly Vec[][], want: readonly Vec[][]) =>
   expect(
     outlineDelta(got, want),
     `got ${JSON.stringify(got)}\nwant ${JSON.stringify(want)}`,
   ).toBeLessThan(1e-6);
-const nearPoint = (got: Vec, want: Vec) => {
-  expect(got[0]).toBeCloseTo(want[0], 6);
-  expect(got[1]).toBeCloseTo(want[1], 6);
-};
-
 describe("page-origin helpers", () => {
   it("reads `pageOrigin` when the engine sends one, [0, 0] otherwise", () => {
     expect(pageOriginOf({ pageOrigin: [-612, -396] })).toEqual([-612, -396]);
@@ -169,222 +130,9 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
     engine = new FakeEngine(shape);
   });
 
-  // ---------------------------------------------------- objects on a path
-
-  describe("Objects on a path", () => {
-    const params = (
-      over: Partial<ObjectsOnPathParams> = {},
-    ): ObjectsOnPathParams => ({
-      ...OBJECTS_ON_PATH_DEFAULTS,
-      alignToPath: false,
-      fitToArtboard: false,
-      ...over,
-    });
-    /** An open straight path from page (100, 300) to (500, 300) on the
-     *  verso, and two 20 pt squares (one rotated) above it. */
-    const seed = () => {
-      engine.addPath(
-        "spine",
-        VERSO,
-        [
-          [0, 0],
-          [400, 0],
-        ],
-        T(100, 300),
-        true,
-      );
-      engine.addPath("o1", VERSO, square(20), T(50, 50));
-      engine.addPath("o2", VERSO, square(20), RT(30, 120, 50));
-    };
-    const plan = (
-      over: Partial<ObjectsOnPathParams> = {},
-      homes: Record<string, Affine> = {},
-    ) =>
-      objectsOnPathPlanFor(fakeHost(engine), {
-        onPath: "op-1",
-        params: params(over),
-        pathId: poly("spine"),
-        objects: ["o1", "o2"].map((id) => ({
-          id: poly(id),
-          home: homes[id] ?? null,
-        })),
-        label: "spec",
-      });
-
-    it("MAKE puts each object's centre on its slot of the path, on the path's page", async () => {
-      seed();
-      const p = await plan();
-      expect(p).not.toBeNull();
-      expect(
-        engine.mutate(objectsOnPathBatchFor({ plan: p!, envelopes: new Map() }))
-          .applied,
-      ).toBe(true);
-      nearPoint(centreOf(engine.pageOutline("o1", VERSO)), [100, 300]);
-      nearPoint(centreOf(engine.pageOutline("o2", VERSO)), [500, 300]);
-    });
-
-    it("the HOME it remembers is the STORED matrix — what frameTransform writes back", async () => {
-      seed();
-      const stored = {
-        o1: engine.storedTransform("o1")!,
-        o2: engine.storedTransform("o2")!,
-      };
-      const p = await plan();
-      const batch = objectsOnPathBatchFor({
-        plan: p!,
-        envelopes: new Map(),
-      }) as {
-        args: {
-          ops: {
-            op: string;
-            args: { elementId: ElementId; value: string | null };
-          }[];
-        };
-      };
-      const homes = new Map<string, number[]>();
-      for (const op of batch.args.ops) {
-        if (op.op !== "setPluginMetadata" || !op.args.value) continue;
-        const ref = onPathObjectOf(
-          JSON.parse(op.args.value) as PluginMetadataEnvelope,
-        );
-        if (ref) homes.set(String(op.args.elementId.id), [...ref.home]);
-      }
-      for (const id of ["o1", "o2"] as const) {
-        homes
-          .get(id)!
-          .forEach((v, i) => expect(v).toBeCloseTo(stored[id][i]!, 9));
-      }
-    });
-
-    it("RELEASE writes a home remembered by an earlier version back verbatim — exact on either engine", async () => {
-      seed();
-      // An earlier version remembered the matrix the published engine
-      // read: the stored one. The object has since moved onto the path.
-      const home = engine.storedTransform("o1")!;
-      const before = engine.pageOutline("o1", VERSO);
-      engine.mutate(
-        objectsOnPathBatchFor({ plan: (await plan())!, envelopes: new Map() }),
-      );
-      const release = objectsOnPathReleaseBatchFor([
-        { id: poly("o1"), envelope: null, key: "onPathObject", home },
-      ]);
-      expect(engine.mutate(release).applied).toBe(true);
-      expect(engine.storedTransform("o1")).toEqual(home);
-      near(engine.pageOutline("o1", VERSO), before);
-    });
-
-    it("UPDATE places from a remembered (stored) home, wherever the object now is", async () => {
-      seed();
-      const homes = {
-        o1: engine.storedTransform("o1")!,
-        o2: engine.storedTransform("o2")!,
-      };
-      engine.mutate(
-        objectsOnPathBatchFor({ plan: (await plan())!, envelopes: new Map() }),
-      );
-      const update = await plan({ reverseOrder: true }, homes);
-      expect(
-        engine.mutate(
-          objectsOnPathBatchFor({ plan: update!, envelopes: new Map() }),
-        ).applied,
-      ).toBe(true);
-      nearPoint(centreOf(engine.pageOutline("o1", VERSO)), [500, 300]);
-      nearPoint(centreOf(engine.pageOutline("o2", VERSO)), [100, 300]);
-    });
-
-    // SVG import on a page that does not start at its spread's origin is
-    // the engine's lowering since ADR 364 (paged-svg), pinned on the real
-    // engine by `headless/page-space.spec.ts`.
-
-    it.if(shape === "page")(
-      "the ARTBOARD fit measures against the path's page where it sits in the spread",
-      async () => {
-        // A path running past the verso's right edge (612 pt): the object
-        // slotted at x 700 would leave the page, the one at x 100 does not.
-        engine.addPath(
-          "spine",
-          VERSO,
-          [
-            [0, 0],
-            [600, 0],
-          ],
-          T(100, 300),
-          true,
-        );
-        engine.addPath("o1", VERSO, square(20), T(50, 50));
-        engine.addPath("o2", VERSO, square(20), T(80, 50));
-        const p = await plan({ fitToArtboard: true });
-        expect(p!.placements.map((x) => x.skipped)).toEqual([null, "offPage"]);
-        engine.mutate(
-          objectsOnPathBatchFor({ plan: p!, envelopes: new Map() }),
-        );
-        nearPoint(centreOf(engine.pageOutline("o1", VERSO)), [100, 300]);
-      },
-    );
-  });
-
   // ---------------------------------------------- framePath on a new path
 
   describe("a new path re-tabled by framePath lands on its page", () => {
-    it("Repeat: a compound source's copy keeps its hole and its place", async () => {
-      engine.addPath("ring", VERSO, RING, T(100, 100));
-      const host = fakeHost(engine);
-      const plan = await repeatPlanFor(host, {
-        repeat: "rep-1",
-        params: {
-          ...REPEAT_DEFAULTS,
-          kind: "grid",
-          columns: 2,
-          rows: 1,
-          spacing: [10, 10],
-          fitToArtboard: false,
-        },
-        ids: [poly("ring")],
-        label: "spec",
-      });
-      expect(plan!.placements).toHaveLength(1);
-      const [, , , , dx, dy] = plan!.placements[0]!.matrix;
-      const out = engine.mutate(
-        repeatBatchFor({ plan: plan!, sourceEnvelopes: [null] }),
-      );
-      expect(out.applied).toBe(true);
-      const copy = String(out.minted[0]!.id);
-      near(
-        engine.spreadOutline(copy),
-        mapOutline(T(dx, dy), engine.spreadOutline("ring")),
-      );
-    });
-
-    it("Pattern: a compound source's tile keeps its hole and its place", async () => {
-      engine.addPath("ring", VERSO, RING, T(100, 100));
-      const host = fakeHost(engine);
-      const plan = await patternPlanFor(host, {
-        field: "pat-1",
-        params: {
-          ...PATTERN_DEFAULTS,
-          columns: 2,
-          rows: 1,
-          fitToArtboard: false,
-        },
-        ids: [poly("ring")],
-        label: "spec",
-      });
-      expect(plan).not.toBeNull();
-      const out = engine.mutate(
-        patternBatchFor({ plan: plan!, sourceEnvelopes: [null] }),
-      );
-      expect(out.applied).toBe(true);
-      // The first tile is the source's own position: its copy sits on it.
-      const tile = plan!.tiles[0]!;
-      near(
-        engine.spreadOutline(String(out.minted[0]!.id)),
-        mapOutline(
-          T(tile.offset[0], tile.offset[1]),
-          engine.spreadOutline("ring"),
-        ),
-      );
-    });
-
     it("Live Paint: a holed face's fill lands on the face", async () => {
       engine.addPath("a", VERSO, square(100), RT(10, 200, 200));
       engine.addPath("b", VERSO, square(100), RT(10, 250, 250));

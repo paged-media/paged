@@ -654,6 +654,9 @@ pub struct ScriptCaller {
     pub plugin: String,
 }
 
+/// Container parts by path, as a step leaves them.
+pub(crate) type PendingParts = Vec<(String, Vec<u8>)>;
+
 /// The worker's view of a single loaded document plus all derived
 /// canvas state.
 ///
@@ -791,6 +794,9 @@ pub struct CanvasModel {
     /// (transform creation is expensive; the SwatchPicker previews
     /// every swatch per refresh). Cleared by `SetColorSettings`.
     cmm_cache: std::cell::RefCell<Option<std::rc::Rc<paged_color::IccCmm>>>,
+    /// Engine ADR 1551 — the container parts the composites of the step being
+    /// applied leave behind; none while no step applies.
+    pending_parts: std::cell::RefCell<Option<PendingParts>>,
     /// §21 advanced prepress — memoised `inkCoverage` collection,
     /// keyed on `rebuild_stats.rebuilds`. Producing it rasterises
     /// every page, so unlike every other collection it must not be

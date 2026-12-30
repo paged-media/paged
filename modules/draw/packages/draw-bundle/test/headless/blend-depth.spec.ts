@@ -40,10 +40,9 @@ import {
   applyMakeBlend,
   applyReleaseBlend,
   applyUpdateBlend,
-  blendLinks,
   drawBundle,
   rawGradientDetail,
-  readBlendLibrary,
+  recipeFor,
 } from "../../src";
 import { packageWithSpread, pathItem } from "../fixtures/build-idml";
 import { squareItem } from "../panels/panel-document";
@@ -179,10 +178,13 @@ describe("draw conformance — BLEND construct depth (WP6.6)", () => {
     // Three steps × two pairs.
     expect(steps).toHaveLength(6);
     expect(await leafCount(h)).toBe(before + 6);
-    const record = (await readBlendLibrary(h.host)).blends[0]!;
-    expect(record.keys.map((k) => k.id)).toEqual(["ga1", "gb1", "ga2", "gb2"]);
-    const links = await blendLinks(h.host, record.id);
-    expect(links.keys.map((k) => k.ref.index)).toEqual([0, 1, 2, 3]);
+    const record = (await recipeFor(h.host, "blend"))!;
+    expect(record.sources.map((k) => k.id)).toEqual([
+      "ga1",
+      "gb1",
+      "ga2",
+      "gb2",
+    ]);
     // Each pair interpolates between ITS members: pair 0's first step sits
     // between ga1 and gb1, not anywhere near the second pair.
     const centre = async (id: ElementId) => {
@@ -382,7 +384,7 @@ describe("draw conformance — BLEND construct depth (WP6.6)", () => {
       await h.host.selection.set([P("sq"), P("hex")]);
       expect(await applyMakeBlend(h.host, {})).toEqual([]);
       expect(await leafCount(h)).toBe(before);
-      expect(logs.join("\n")).toContain("cannot blend to a radial one");
+      expect(logs.join("\n")).toContain("does not blend into a radial one");
     } finally {
       h.host.log.warn = warn;
     }

@@ -327,6 +327,14 @@ mod tests {
             vector_ops::JoinPathsAlong,
             vector_ops::BuildShapes,
             vector_ops::ReshapePath,
+            recipe_ops::MakeRepeat,
+            recipe_ops::MakePattern,
+            recipe_ops::MakeBlend,
+            recipe_ops::PutObjectsOnPath,
+            recipe_ops::UpdateRecipe,
+            recipe_ops::UpdateRecipes,
+            recipe_ops::ReleaseRecipe,
+            recipe_ops::SavePatternSwatch,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

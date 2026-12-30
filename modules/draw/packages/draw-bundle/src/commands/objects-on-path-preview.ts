@@ -16,86 +16,72 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Where "Move N objects onto path" would put the selection, BEFORE it
-// moves anything (Direct Layout 24.08): the path outlined and each
-// destination numbered on the page, so a wrong path — the selection order
-// decides it — is seen and corrected with Change path before a write.
-//
-// It reads what the command's own planner reads (the path's measure, each
-// object's box and home transform, the page rect when objects are kept on
-// the page) and runs the same pure placement, `placeObjectsOnPath`, so
-// the numbers are where the objects land. It writes nothing and logs
-// nothing: a preview that cannot be made is simply absent.
+// Where "Move N objects onto path" would put the selection, before it moves
+// anything: the path, and a number where each object would lie. The places are
+// the engine's, asked what `putObjectsOnPath` would draw (engine ADR 1551).
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  PathAnchorTriple,
+} from "@paged-media/plugin-api";
+import { applyAffine } from "@paged-media/vector-geometry";
 
-import {
-  orderedIndices,
-  placeObjectsOnPath,
-  readOnPathObject,
-  readOnPathSpine,
-  type ObjectsOnPathParams,
-  type OnPathObject,
-} from "./objects-on-path";
-import { repeatPageRect } from "./repeat";
+import { plannedOutlines } from "./drawing";
+import { putOnPath, type ObjectsOnPathParams } from "./objects-on-path";
 
 /** The preview, page-local. */
 export interface OnPathPreview {
   pageId: string;
-  /** The path's flattened run, page-local pt. */
-  path: [number, number][];
+  path: PathAnchorTriple[];
   closed: boolean;
-  /** Numbered destinations (1-based, in placement order); an object that
+  /** Numbered from 1, in the order of the places on the path; an object that
    *  would stay where it is has none. */
   destinations: { n: number; point: [number, number] }[];
 }
 
-/** Where `objects` would land on `pathId` with `params`; null when the
- *  path or every object is unreadable. */
+type Triple = Pick<PathAnchorTriple, "anchor" | "left" | "right">;
+
+const middleOf = (anchors: readonly Triple[]): [number, number] => {
+  const points = anchors.flatMap((a) => [a.anchor, a.left, a.right]);
+  const mid = (axis: 0 | 1) => {
+    const all = points.map((p) => p[axis]);
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  };
+  return [mid(0), mid(1)];
+};
+
+/** Where `objects` would land on `pathId` with `params`; null when there is no
+ *  path to read. */
 export async function objectsOnPathPreview(
   host: BundleHost,
   pathId: ElementId,
   objects: readonly ElementId[],
   params: ObjectsOnPathParams,
 ): Promise<OnPathPreview | null> {
-  const spine = await readOnPathSpine(host, pathId);
-  if (!spine) return null;
-  const resolved: OnPathObject[] = [];
-  for (const id of objects) {
-    if (String(id.id) === String(pathId.id)) continue;
-    const read = await readOnPathObject(host, id);
-    if (read) resolved.push(read.object);
+  const read = await host.document.pathAnchors(pathId);
+  if (!read?.pageId || read.anchors.length === 0) return null;
+  const put = putOnPath(objects, pathId, { ...params });
+  const planned = await plannedOutlines(host, put, read.pageId);
+  const lands = new Map<string, Triple[]>();
+  for (const { item, anchors } of planned) {
+    const key = item ? `${item.kind}:${String(item.id)}` : "";
+    lands.set(key, [...(lands.get(key) ?? []), ...anchors]);
   }
-  if (resolved.length === 0) return null;
-  const ordered = orderedIndices(resolved.length, params).map(
-    (i) => resolved[i]!,
-  );
-  const rect = params.fitToArtboard
-    ? await repeatPageRect(host, spine.pageId)
-    : null;
-  const placements = placeObjectsOnPath({
-    objects: ordered,
-    metric: spine.metric,
-    params,
-    page: rect ? { ...rect, origin: spine.pageOrigin } : null,
-  });
-  const [ox, oy] = spine.pageOrigin;
-  const local = (p: readonly [number, number]): [number, number] => [
-    p[0] - ox,
-    p[1] - oy,
-  ];
-  const destinations: OnPathPreview["destinations"] = [];
-  for (const placement of placements) {
-    if (placement.matrix === null || placement.point === null) continue;
-    destinations.push({
-      n: placement.slot + 1,
-      point: local(placement.point),
-    });
-  }
+  const m = read.itemTransform ?? ([1, 0, 0, 1, 0, 0] as const);
+  const onPage = ([x, y]: readonly [number, number]) =>
+    applyAffine(m, x, y) as [number, number];
   return {
-    pageId: spine.pageId,
-    path: spine.metric.stations.map((s) => local(s.point)),
-    closed: spine.metric.closed,
-    destinations,
+    pageId: read.pageId,
+    path: read.anchors.slice(0, read.subpathStarts[1]).map((a) => ({
+      anchor: onPage(a.anchor),
+      left: onPage(a.left),
+      right: onPage(a.right),
+    })),
+    closed: read.subpathOpen?.[0] !== true,
+    destinations: [...lands.values()].map((anchors, i) => ({
+      n: i + 1,
+      point: middleOf(anchors),
+    })),
   };
 }

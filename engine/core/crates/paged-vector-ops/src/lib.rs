@@ -21,12 +21,15 @@
 //! answers the wire operations that draw it. Nothing here knows a document;
 //! coordinates are `f64` in whatever space the caller works in.
 
+pub mod along;
+pub mod blend;
 pub mod compound;
 pub mod cut;
 pub mod erase;
 pub mod join;
 pub mod locate;
 pub mod path;
+pub mod placing;
 pub mod reshape;
 pub mod shapes;
 

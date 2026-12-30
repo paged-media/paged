@@ -70,14 +70,11 @@ import {
   drawBundle,
   insertPathMutationFor,
   leafIdsOf,
-  readBlendLibrary,
-  readObjectsOnPathLibrary,
-  readPatternLibrary,
-  readRepeatLibrary,
   symbolFinishBatchFor,
   symbolPlacePlanFor,
   writeSymbolLibrary,
   type SymbolDefinition,
+  recipesOfKind,
 } from "../../src";
 import { openHost } from "../headless/host";
 import { F4_OVERLAP, type CorpusFixture } from "../fixtures/corpus";
@@ -566,7 +563,7 @@ export async function addLinkedRecords(
         const steps = await applyMakeBlend(host, { steps: 3 });
         if (steps.length === 0) refuse(`blend #${i / 2 + 1}`);
         else {
-          out.records.push(lastOf((await readBlendLibrary(host)).blends));
+          out.records.push(lastOf(await recipesOfKind(host, "blend")));
           out.handles.push(keys[i]!);
         }
       }
@@ -587,7 +584,7 @@ export async function addLinkedRecords(
         });
         if (made.length === 0) refuse(`repeat #${i + 1}`);
         else {
-          out.records.push(lastOf((await readRepeatLibrary(host)).repeats));
+          out.records.push(lastOf(await recipesOfKind(host, "repeat")));
           out.handles.push(source);
         }
       }
@@ -608,7 +605,7 @@ export async function addLinkedRecords(
         });
         if (made.length === 0) refuse(`pattern #${i + 1}`);
         else {
-          out.records.push(lastOf((await readPatternLibrary(host)).fields));
+          out.records.push(lastOf(await recipesOfKind(host, "pattern")));
           out.handles.push(source);
         }
       }
@@ -691,9 +688,7 @@ export async function addLinkedRecords(
         const moved = await applyMakeObjectsOnPath(host, {});
         if (moved.length === 0) refuse(`objects on path #${i / 3 + 1}`);
         else {
-          out.records.push(
-            lastOf((await readObjectsOnPathLibrary(host)).associations),
-          );
+          out.records.push(lastOf(await recipesOfKind(host, "objectsOnPath")));
           out.handles.push(made[i]!);
         }
       }

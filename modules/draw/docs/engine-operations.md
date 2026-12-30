@@ -61,12 +61,15 @@ The tools and object kinds are below the commands.
 
 | Command                                                                                                                                                                       | Where the work is done |                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------ |
-| `makePatternFromSelection`, `editPatternField`, `deletePatternTiles`, `releasePatternField`, `savePatternSwatch`                                                              | module                 |                                                  |
-| `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`, `updateRepeat`, `expandRepeat`, `releaseRepeat`                                                                     | module                 |                                                  |
-| `blendSelected`, `updateBlend`, `replaceBlendSpine`, `reverseBlendSpine`, `reverseBlendFrontToBack`, `expandBlend`, `releaseBlend`                                            | module                 |                                                  |
-| `makeObjectsOnPath`, `updateObjectsOnPath`, `expandObjectsOnPath`, `releaseObjectsOnPath`                                                                                     | module                 |                                                  |
+| `makePatternFromSelection`                                                                                                                                                    | `makePattern`          |                                                  |
+| `editPatternField`, `updateRepeat`, `updateBlend`, `replaceBlendSpine`, `reverseBlendSpine`, `reverseBlendFrontToBack`, `updateObjectsOnPath`                                 | `updateRecipe`         | with the settings the command names              |
+| `deletePatternTiles`, `releasePatternField`, `expandRepeat`, `releaseRepeat`, `expandBlend`, `releaseBlend`, `expandObjectsOnPath`, `releaseObjectsOnPath`                    | `releaseRecipe`        | `keepArtwork` keeps what the recipe made         |
+| `savePatternSwatch`                                                                                                                                                           | `savePatternSwatch`    |                                                  |
+| `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`                                                                                                                      | `makeRepeat`           |                                                  |
+| `blendSelected`                                                                                                                                                               | `makeBlend`            |                                                  |
+| `makeObjectsOnPath`                                                                                                                                                           | `putObjectsOnPath`     |                                                  |
 | `makeLivePaintGroup`, `fillLivePaintFace`, `regenerateLivePaint`, `deleteLivePaintFace`, `releaseLivePaint`, `paintLivePaintEdge`, `setLivePaintGapSize`, `closeLivePaintGap` | module                 |                                                  |
-| `updateLinkedRecipes`                                                                                                                                                         | module                 |                                                  |
+| `updateLinkedRecipes`                                                                                                                                                         | `updateRecipes`        | live paint and symbols still in the module       |
 | `openRecipeOptions`                                                                                                                                                           | editor                 | selects the sources and opens the recipe's panel |
 | `selectPatternTiles`, `selectRepeatInstances`, `selectBlendObjects`, `selectObjectsOnPath`, `selectLivePaintFaces`                                                            | editor                 | changes the selection                            |
 
@@ -121,5 +124,6 @@ sends.
 
 ## Object kinds
 
-`path`, `appearance` and `symbol` read and write what the engine keeps. `graphicStyle` and the five
-recipe kinds read the module's libraries.
+`path`, `appearance` and `symbol` read and write what the engine keeps. `repeat`, `pattern`, `blend`
+and `objectsOnPath` read the lookup `recipes` and write with `updateRecipe`. `graphicStyle` and
+`livePaint` read the module's libraries.

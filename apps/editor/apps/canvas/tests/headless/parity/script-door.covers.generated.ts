@@ -448,11 +448,20 @@ export function coversDoor(
         case "makeAlternates":
           covers("script:paged.makeAlternates");
           return;
+        case "makeBlend":
+          covers("script:paged.makeBlend");
+          return;
         case "makeClippingMask":
           covers("script:paged.makeClippingMask");
           return;
         case "makeCompoundPath":
           covers("script:paged.makeCompoundPath");
+          return;
+        case "makePattern":
+          covers("script:paged.makePattern");
+          return;
+        case "makeRepeat":
+          covers("script:paged.makeRepeat");
           return;
         case "mergeCells":
           covers("script:paged.mergeCells");
@@ -544,6 +553,9 @@ export function coversDoor(
         case "placeSymbolInstance":
           covers("script:paged.placeSymbolInstance");
           return;
+        case "putObjectsOnPath":
+          covers("script:paged.putObjectsOnPath");
+          return;
         case "recordChange":
           covers("script:paged.recordChange");
           return;
@@ -573,6 +585,9 @@ export function coversDoor(
           return;
         case "releaseOpacityMask":
           covers("script:paged.releaseOpacityMask");
+          return;
+        case "releaseRecipe":
+          covers("script:paged.releaseRecipe");
           return;
         case "relinkImage":
           covers("script:paged.relinkImage");
@@ -654,6 +669,9 @@ export function coversDoor(
           return;
         case "reversePath":
           covers("script:paged.reversePath");
+          return;
+        case "savePatternSwatch":
+          covers("script:paged.savePatternSwatch");
           return;
         case "set":
           covers("script:paged.set");
@@ -792,6 +810,12 @@ export function coversDoor(
           return;
         case "updateFields":
           covers("script:paged.updateFields");
+          return;
+        case "updateRecipe":
+          covers("script:paged.updateRecipe");
+          return;
+        case "updateRecipes":
+          covers("script:paged.updateRecipes");
           return;
         case "updateTableOfContents":
           covers("script:paged.updateTableOfContents");

@@ -2439,7 +2439,7 @@
           ]
         },
         {
-          "description": "v59 — **Arrange**: restack an element within the sibling list\nit already belongs to. The z-order door; nothing on the wire\ncould change stacking before this.\n\n`to` is `\"front\" | \"back\" | \"forward\" | \"backward\" |\n{ index: n }`. Prefer the relative verbs: they are evaluated\nagainst the order the engine holds at apply time, so a\nconcurrent insert/delete cannot make them restack the wrong\nslot. `{ index }` is absolute (0 = backmost, painted first) —\nexactly what the inverse carries, so one undo restores the\nprevious order bytewise; an out-of-range index is rejected with\nan honest error rather than clamped.\n\nThe sibling list is DERIVED from where the element is: a\ntop-level item reorders in the spread's z table, a group member\ninside its group, a B-18 pasted-in child inside its container.\nThere is no parent argument, so a reorder cannot move anything\nbetween those scopes — use `pasteInto` / `releaseFrom` /\n`createGroup` / `dissolveGroup` for that. A C-28 opacity-mask\nartwork is painted from no list and is rejected.\n\n**Create-then-arrange in ONE undo step** (the paged.draw Live\nPaint shape — fill a face, then put the fill UNDER the strokes\nbounding it): batch `[insert…, bindCreated { handle },\nreorderElement { elementId: \"$h:<handle>\", to: \"back\" }]`. Note\nthe `bindCreated`: the bare v34 `$created` sentinel is understood\nby `setPluginMetadata` / `setElementProperty` only, while the\nC-15 handle resolver rewrites any id position of any mutation\nkind — and it is armed by a `bindCreated` child being present.\n\n**Honest limit 1 — Arrange is WITHIN a layer.** The renderer\nsorts the z table by `ItemLayer` first (Q-10), so bring-to-front\ncannot lift an item above one on a higher layer — same as\nInDesign, where crossing layers is a different gesture, not an\nArrange.\n\n**THAT GESTURE IS NOT IMPLEMENTED (C-35).** This used to say\n`setElementProperty` on the layer, which does not work: there is\nno layer `PropertyPath` and no `ElementId` that addresses a\nlayer. Moving an item across layers is inexpressible today.\n\n**Both save paths carry it.** `.paged` rides the native model\npart; `.idml` gained a z-reorder save-back lane in the writer\n(`idml-export`'s `reorder.rs`), which SPLICES each page item's\nserialised bytes into its new slot rather than re-minting the\nelement — a re-mint would rebuild only what the model tracks and\nwould silently drop `<Image>`, `<TextWrapPreference>` and every\nunparsed attribute. It moves only ids the model's sibling list\nnames, and returns the input buffer untouched when nothing\nmoved, so unmutated documents keep their verbatim ZIP copy.\nPinned by `a_reorder_survives_both_paged_and_idml_export`.\n\nNote this covers ALL THREE sibling lists a node can live in —\ntop level, `Group::members`, and a container's nested children —\nnot just the spread's z table.\n\nRides `Operation::ReorderNode`.",
+          "description": "v59 — **Arrange**: restack an element within the sibling list it\nbelongs to: the spread's items, a group's members, or what a container\nhas pasted into it. `pasteInto`, `releaseFrom`, `createGroup` and\n`dissolveGroup` move an item between those lists.\n\n`to` is `\"front\" | \"back\" | \"forward\" | \"backward\" | { index: n }`.\nThe relative ones read the order there is when the operation applies;\n`{ index }` is absolute (0 = backmost), and one out of range is\nrefused.\n\nLayers are painted one after the other, so an item stays below those\non a higher layer. An item the same batch creates is named by its\nhandle (`$h:<handle>`, `bindCreated`), not by `$created`.",
           "type": "object",
           "properties": {
             "op": {
@@ -8832,6 +8832,142 @@
             },
             "args": {
               "$ref": "#/$defs/ReshapePath"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — copies of artwork round a circle, in columns and\nrows, or as a mirror image, kept as a recipe.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeRepeat"
+            },
+            "args": {
+              "$ref": "#/$defs/MakeRepeat"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — tiles of artwork over a field, kept as a recipe.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makePattern"
+            },
+            "args": {
+              "$ref": "#/$defs/MakePattern"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — the steps between two shapes, or between the\nshapes of two groups, kept as a recipe.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeBlend"
+            },
+            "args": {
+              "$ref": "#/$defs/MakeBlend"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — items moved onto a path, which know the way\nback.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "putObjectsOnPath"
+            },
+            "args": {
+              "$ref": "#/$defs/PutObjectsOnPath"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — a recipe made again from what it was made from,\nwith other settings if any are given.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "updateRecipe"
+            },
+            "args": {
+              "$ref": "#/$defs/UpdateRecipe"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — every recipe named, or made from the items\nnamed, made again in the order in which one feeds the next.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "updateRecipes"
+            },
+            "args": {
+              "$ref": "#/$defs/UpdateRecipes"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — a recipe taken away: what it made goes, or stays\nas items of their own.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "releaseRecipe"
+            },
+            "args": {
+              "$ref": "#/$defs/ReleaseRecipe"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1551) — a pattern saved as a swatch, which any fill or\nstroke can take.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "savePatternSwatch"
+            },
+            "args": {
+              "$ref": "#/$defs/SavePatternSwatch"
             }
           },
           "required": [
@@ -18133,6 +18269,949 @@
         "item",
         "point",
         "to"
+      ]
+    },
+    "MakeRepeat": {
+      "description": "The payload of `makeRepeat`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "How the recipe is listed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "RepeatSettings": {
+      "description": "The settings of a repeat; one left out stays as it is, and in a new repeat\ntakes the value named here.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Radial.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "count": {
+          "description": "How many there are with the original, round a circle; 6.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "radiusPt": {
+          "description": "The circle's radius; 120.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "startDeg": {
+          "description": "Where on the circle the original stands; -90, the top.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "sweepDeg": {
+          "description": "How much of the circle they fill; 360.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "rotateInstances": {
+          "description": "Turn the copies with the circle; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "columns": {
+          "description": "3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "rows": {
+          "description": "3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "spacing": {
+          "description": "Between columns and between rows, in points; 12 and 12.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "flipColumns": {
+          "description": "Mirror every other column.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "flipRows": {
+          "description": "Mirror every other row.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "angleDeg": {
+          "description": "The direction of the mirror line; 90, upright.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "offsetPt": {
+          "description": "From the middle of the original to the mirror line; to its edge when not\nset.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "clip": {
+          "description": "Clip the copies to `clip_rect`.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "clipRect": {
+          "description": "On the page, `[top, left, bottom, right]`; the page when not set.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "default": null
+        },
+        "fitToArtboard": {
+          "description": "Leave out the copies that would leave the page; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "RepeatKind": {
+      "description": "How a repeat lays its copies out.",
+      "oneOf": [
+        {
+          "description": "Round a circle.",
+          "type": "string",
+          "const": "radial"
+        },
+        {
+          "description": "In columns and rows.",
+          "type": "string",
+          "const": "grid"
+        },
+        {
+          "description": "One mirror image.",
+          "type": "string",
+          "const": "mirror"
+        }
+      ]
+    },
+    "MakePattern": {
+      "description": "The payload of `makePattern`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatternSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "How the recipe is listed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "PatternSettings": {
+      "description": "The settings of a pattern; one left out stays as it is, and in a new pattern\ntakes the value named here.",
+      "type": "object",
+      "properties": {
+        "layout": {
+          "description": "Grid.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatternLayout"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tile": {
+          "description": "A tile's width and height; the size of the original when not set.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "spacing": {
+          "description": "Between columns and between rows, in points; 6 and 6.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "columns": {
+          "description": "3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "rows": {
+          "description": "3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "offset": {
+          "description": "How far every other row of bricks moves, in tiles; 0.5.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "dim": {
+          "description": "The opacity of the copies, in percent of the original's; 100.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "overlap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TileOverlap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fitToArtboard": {
+          "description": "Leave out the tiles that would leave the page; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "PatternLayout": {
+      "description": "How the tiles of a pattern lie.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "grid"
+          ]
+        },
+        {
+          "description": "Every other row moved by `offset`.",
+          "type": "string",
+          "const": "brick"
+        },
+        {
+          "description": "As bricks, with the rows closer.",
+          "type": "string",
+          "const": "hex"
+        }
+      ]
+    },
+    "TileOverlap": {
+      "description": "Which tiles are in front where tiles overlap.",
+      "type": "object",
+      "properties": {
+        "horizontal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HorizontalOverlap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vertical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerticalOverlap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "HorizontalOverlap": {
+      "description": "Which of two tiles beside each other is in front.",
+      "type": "string",
+      "enum": [
+        "rightInFront",
+        "leftInFront"
+      ]
+    },
+    "VerticalOverlap": {
+      "description": "Which of two tiles above each other is in front.",
+      "type": "string",
+      "enum": [
+        "bottomInFront",
+        "topInFront"
+      ]
+    },
+    "MakeBlend": {
+      "description": "The payload of `makeBlend`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Two shapes, or two groups with the same number of shapes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "spine": {
+          "description": "A path the steps follow; the straight line between the two when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlendSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "How the recipe is listed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "BlendSettings": {
+      "description": "The settings of a blend; one left out stays as it is, and in a new blend\ntakes the value named here.",
+      "type": "object",
+      "properties": {
+        "spacing": {
+          "description": "Steps.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepSpacing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "description": "How many steps, at most 200; 3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "distancePt": {
+          "description": "From one step to the next; 24.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "orientation": {
+          "description": "Page.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepOrientation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "easing": {
+          "description": "Linear.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecipeEasing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "easingStrength": {
+          "description": "0 to 1; 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "colorEasing": {
+          "description": "For the colours; as `easing` when not set.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecipeEasing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "colorEasingStrength": {
+          "description": "0 to 1; 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "reverseSpine": {
+          "description": "Run the steps along the spine from its other end.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "reverseFrontToBack": {
+          "description": "Stack the steps the other way.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "fitToArtboard": {
+          "description": "Leave out the steps that would leave the page; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "StepSpacing": {
+      "description": "What decides how many steps a blend has.",
+      "oneOf": [
+        {
+          "description": "`steps`.",
+          "type": "string",
+          "const": "steps"
+        },
+        {
+          "description": "`distancePt` along the spine.",
+          "type": "string",
+          "const": "distance"
+        },
+        {
+          "description": "The difference between the two fills.",
+          "type": "string",
+          "const": "smoothColor"
+        }
+      ]
+    },
+    "StepOrientation": {
+      "description": "Which way the steps of a blend face.",
+      "oneOf": [
+        {
+          "description": "As the shapes do.",
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "description": "Along the spine.",
+          "type": "string",
+          "const": "path"
+        }
+      ]
+    },
+    "RecipeEasing": {
+      "description": "How the steps of a blend are spread from one end to the other.",
+      "type": "string",
+      "enum": [
+        "linear",
+        "easeIn",
+        "easeOut",
+        "easeInOut"
+      ]
+    },
+    "PutObjectsOnPath": {
+      "description": "The payload of `putObjectsOnPath`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "path": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OnPathSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "How the recipe is listed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items",
+        "path"
+      ]
+    },
+    "OnPathSettings": {
+      "description": "The settings of objects on a path; one left out stays as it is, and at first\ntakes the value named here.",
+      "type": "object",
+      "properties": {
+        "distribute": {
+          "description": "Count.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PathDistribution"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "spacingPt": {
+          "description": "48.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "startOffsetPt": {
+          "description": "From the path's start; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "alignToPath": {
+          "description": "Turn the objects with the path; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "pivot": {
+          "description": "Center.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PathPivot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reverseOrder": {
+          "description": "Last object first.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "order": {
+          "description": "The objects by number, from 0, in the order they stand; those not named\nfollow.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "default": null
+        },
+        "fitToArtboard": {
+          "description": "Leave the objects that would leave the page where they are; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "PathDistribution": {
+      "description": "How objects are spread over a path.",
+      "oneOf": [
+        {
+          "description": "Evenly, from one end to the other.",
+          "type": "string",
+          "const": "count"
+        },
+        {
+          "description": "Every `spacingPt`.",
+          "type": "string",
+          "const": "spacing"
+        }
+      ]
+    },
+    "PathPivot": {
+      "description": "The point of an object that stands on the path.",
+      "type": "string",
+      "enum": [
+        "center",
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "topLeft",
+        "topRight",
+        "bottomLeft",
+        "bottomRight"
+      ]
+    },
+    "UpdateRecipe": {
+      "description": "The payload of `updateRecipe`: the settings of the recipe's own kind, and\nnone of another.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "description": "The id of the recipe, as the lookup `recipes` answers it.",
+          "type": "string"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatternSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlendSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "onPath": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OnPathSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The path a blend follows, or the one objects stand on, in place of the\npresent one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unset": {
+          "description": "Settings, by name, that go back to what they are when not set. `path`\nputs a blend back on the straight line.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "settingsOnly": {
+          "description": "Keep the settings and the name, and leave the artwork as it is until the\nnext update.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe"
+      ]
+    },
+    "UpdateRecipes": {
+      "description": "The payload of `updateRecipes`: with neither list, every recipe of the\ndocument.",
+      "type": "object",
+      "properties": {
+        "recipes": {
+          "description": "Recipes by id, as the lookup `recipes` answers them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "of": {
+          "description": "Items: every recipe made from one of them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      }
+    },
+    "ReleaseRecipe": {
+      "description": "The payload of `releaseRecipe`.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "description": "The id of the recipe, as the lookup `recipes` answers it.",
+          "type": "string"
+        },
+        "keepArtwork": {
+          "description": "Keep what the recipe made, as items of their own. Otherwise it goes, and\nonly what it was made from stays.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe"
+      ]
+    },
+    "SavePatternSwatch": {
+      "description": "The payload of `savePatternSwatch`.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "description": "The id of the pattern, as the lookup `recipes` answers it.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "Settings to save the swatch with; they become the pattern's.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatternSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "The swatch's; the pattern's when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "release": {
+          "description": "Take the pattern away: the swatch and what the pattern was made from\nstay.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe"
       ]
     }
   }

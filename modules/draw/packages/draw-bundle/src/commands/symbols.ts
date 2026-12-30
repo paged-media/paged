@@ -61,12 +61,16 @@ import type {
   Mutation,
   PluginMetadataEnvelope,
 } from "@paged-media/plugin-api";
-import { splitCompound, type AnchorTable } from "@paged-media/vector-geometry";
+import {
+  affineTranslate,
+  splitCompound,
+  transformAnchorTable,
+  type AnchorTable,
+} from "@paged-media/vector-geometry";
 
 import { stampDrawMetadata } from "./draw-metadata";
 import { framePathMutationFor, type CompoundPaint } from "./compound-path";
 import { groupMutationFor } from "./group";
-import { offsetTable } from "./pattern";
 import { handleElementId } from "./batch-handles";
 import { SPREAD_ORIGIN, spreadTableOf, type PageOrigin } from "../page-origin";
 import { announceRecipeChange, linkIndex } from "../link-index";
@@ -439,7 +443,10 @@ export function symbolPlacePlanFor(args: {
     instanceId: args.instanceId,
     origin: [args.origin[0], args.origin[1]],
     pieces: args.symbol.pieces.map((p) => ({
-      table: offsetTable(p.table, args.origin[0], args.origin[1]),
+      table: transformAnchorTable(
+        p.table,
+        affineTranslate(args.origin[0], args.origin[1]),
+      ),
       paint: { ...p.paint },
     })),
   };

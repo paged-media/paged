@@ -683,30 +683,6 @@
       "why": "the module's batch wrapper, nested batches flattened"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
-      "in": "blendBatchFor",
-      "kind": "core",
-      "function": "paged.makeBlend",
-      "missing": true,
-      "why": "inserts the steps between two objects, links and groups them"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
-      "in": "blendExpandBatchFor",
-      "kind": "core",
-      "function": "paged.releaseBlend",
-      "missing": true,
-      "why": "keeps the steps as artwork and drops the links"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
-      "in": "blendReleaseBatchFor",
-      "kind": "core",
-      "function": "paged.releaseBlend",
-      "missing": true,
-      "why": "removes the steps and the links"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/brushes.ts",
       "in": "rewriteStacks",
       "kind": "ui",
@@ -901,30 +877,6 @@
       "why": "drops the group's records"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
-      "in": "objectsOnPathBatchFor",
-      "kind": "core",
-      "function": "paged.putObjectsOnPath",
-      "missing": true,
-      "why": "spaces the objects along a path and links them to it"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
-      "in": "objectsOnPathExpandBatchFor",
-      "kind": "core",
-      "function": "paged.releaseObjectsFromPath",
-      "missing": true,
-      "why": "keeps the objects in place and drops the links"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
-      "in": "objectsOnPathReleaseBatchFor",
-      "kind": "core",
-      "function": "paged.releaseObjectsFromPath",
-      "missing": true,
-      "why": "puts the objects back where they were"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/path-ops.ts",
       "in": "commitEach",
       "kind": "ui",
@@ -941,30 +893,6 @@
       "in": "simplifyMutationFor",
       "kind": "ui",
       "why": "one simplifyPath per selected path"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
-      "in": "patternBatchFor",
-      "kind": "core",
-      "function": "paged.makePattern",
-      "missing": true,
-      "why": "the pattern's copies, links and group"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
-      "in": "patternDeleteBatchFor",
-      "kind": "core",
-      "function": "paged.releasePattern",
-      "missing": true,
-      "why": "deletes the pattern's copies"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
-      "in": "patternReleaseBatchFor",
-      "kind": "core",
-      "function": "paged.releasePattern",
-      "missing": true,
-      "why": "drops the pattern's links"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
@@ -1005,30 +933,6 @@
       "function": "paged.recolorArtwork",
       "missing": true,
       "why": "new colours for every paint of the selection, gradients and stacks included"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
-      "in": "repeatBatchFor",
-      "kind": "core",
-      "function": "paged.makeRepeat",
-      "missing": true,
-      "why": "a radial, grid or mirror repeat: the copies, links, clip and group"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
-      "in": "repeatExpandBatchFor",
-      "kind": "core",
-      "function": "paged.releaseRepeat",
-      "missing": true,
-      "why": "keeps the copies as artwork and drops the links"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
-      "in": "repeatReleaseBatchFor",
-      "kind": "core",
-      "function": "paged.releaseRepeat",
-      "missing": true,
-      "why": "deletes the copies and the links"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/star-flare.ts",

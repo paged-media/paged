@@ -37,11 +37,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import {
-  drawBundle,
-  readGraphicStyleLibrary,
-  readRepeatLibrary,
-} from "../../src";
+import { drawBundle, readGraphicStyleLibrary, recipesOfKind } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { openHost } from "./host";
 
@@ -308,11 +304,11 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
         applied: true,
         undoSteps: 1,
       });
-      expect((await readRepeatLibrary(h.host)).repeats[0]!.params.count).toBe(
+      expect((await recipesOfKind(h.host, "repeat"))[0]!.repeat!.count).toBe(
         count + 2,
       );
       await h.host.document.undo();
-      expect((await readRepeatLibrary(h.host)).repeats[0]!.params.count).toBe(
+      expect((await recipesOfKind(h.host, "repeat"))[0]!.repeat!.count).toBe(
         count,
       );
       expect(value(await h.objects.get(ring, "instances"))).not.toEqual([]);

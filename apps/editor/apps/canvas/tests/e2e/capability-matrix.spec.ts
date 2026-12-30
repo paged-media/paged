@@ -572,6 +572,15 @@ async function twoPaths(page: Page, pageId: string) {
   return one && two ? [one, two] : null;
 }
 
+/** A square repeated beside itself: the recipe's id. */
+async function newRepeat(page: Page, pageId: string): Promise<string | null> {
+  const item = await newPath(page, pageId);
+  if (!item) return null;
+  const args = { items: [item], settings: { kind: "mirror", offsetPt: 80 } };
+  const made = await tryMutate(page, { op: "makeRepeat", args });
+  return made.ok ? "rep-1" : null;
+}
+
 /** Insert one scratch frame per bounds; return the created ElementIds
  *  (null if any insert failed). ONE setup undo per frame. */
 async function newFrames(
@@ -3689,6 +3698,75 @@ const COMPOSITE_PROBES: Probe[] = [
         : null;
     },
     setupUndo: 1,
+  },
+  ...(["makeRepeat", "makePattern"] as const).map((op) => ({
+    op,
+    build: async ({ page, fx }: Ctx) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item ? { op, args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  })),
+  {
+    op: "savePatternSwatch",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { items: [item] };
+      const made = await tryMutate(page, { op: "makePattern", args });
+      return made.ok
+        ? { op: "savePatternSwatch", args: { recipe: "pat-1" } }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "makeBlend",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items ? { op: "makeBlend", args: { items } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "putObjectsOnPath",
+    build: async ({ page, fx }) => {
+      const pair = await twoPaths(page, fx.pages[0].pageId);
+      if (!pair) return null;
+      const [item, path] = pair;
+      return {
+        op: "putObjectsOnPath",
+        args: { items: [item], path, settings: { fitToArtboard: false } },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "updateRecipe",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      const repeat = { kind: "grid", columns: 2, rows: 1 };
+      return recipe ? { op: "updateRecipe", args: { recipe, repeat } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "updateRecipes",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      return recipe
+        ? { op: "updateRecipes", args: { recipes: [recipe] } }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "releaseRecipe",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      return recipe ? { op: "releaseRecipe", args: { recipe } } : null;
+    },
+    setupUndo: 2,
   },
   {
     op: "createGuides",

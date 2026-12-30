@@ -21,18 +21,12 @@
 // DOCUMENT), then its reload budgets as counts at the host doors — the
 // perf-budgets.spec.ts rules: MEASURED, target beside it, only lowered.
 //
-// WHAT WAS MEASURED, in one line: one walk of the whole document PER
-// RECORD per reload.
-//
-// WHAT IT IS NOW (the history is beside each budget): one reload per
-// burst, one walk per document REVISION out of the shared link index
-// (`src/link-index.ts`), one part read per reload, the newest reload
-// wins.
+// A reload is one lookup of the document's recipes (engine ADR 1551),
+// whatever the document holds; as found it was a walk of the whole document
+// per record. One reload per burst, and the newest reload wins.
 
 import { t } from "@paged-media/strings";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
-
-import { metadataReadsPerLeaf } from "../engine-reads";
 
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
@@ -42,11 +36,9 @@ import {
   applyMakeObjectsOnPath,
   applyReleaseObjectsOnPath,
   makeObjectsOnPathPanel,
-  onPathObjectOf,
-  onPathSpineOf,
-  readObjectsOnPathLibrary,
   OBJECTS_ON_PATH_PANEL_ID,
   OBJECTS_ON_PATH_PANEL_NOTE,
+  recipesOfKind,
 } from "../../src";
 import { openHost } from "../headless/host";
 import { pathItem } from "../fixtures/build-idml";
@@ -62,7 +54,7 @@ import {
   plainChange,
   poly,
   seedRow,
-  selectDuringWalk,
+  selectDuringReload,
   selectionBurst,
   squareItem,
   teardownPanels,
@@ -71,6 +63,7 @@ import {
   RECORDS,
 } from "./harness";
 import { covers } from "@paged-media/test-kit";
+import { recipeIdOf } from "../recipe-records";
 
 /** `count` trios: two objects `o<i>` / `q<i>` and, 100 pt below them, the
  *  60 pt open path `l<i>` they are put on. */
@@ -89,12 +82,6 @@ const trio = (i: number): ElementId[] => [
 ];
 
 const PANEL = "[data-draw-onpath-panel]";
-
-/** Per-leaf `getMetadata` one link walk costs on this engine (RFI C-65:
- *  1 before tree rows carried metadata, 0 after), and what a walk over
- *  this file's 55 leaves therefore reads besides the tree. */
-let perLeaf: 0 | 1 = 1;
-const leafReads = (): number => 55 * perLeaf;
 
 describe("Objects on path panel — rendered against the engine", () => {
   describe("an EMPTY document (no page item at all)", () => {
@@ -128,18 +115,14 @@ describe("Objects on path panel — rendered against the engine", () => {
 
     it("THE FLOOR: what a reload costs before the document holds anything", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
-      // The mount's own reload: one tree read (the link index, with no
-      // leaf under it) and the library once. As found: the library twice
-      // (the panel, then the resolve).
+      // The mount's own reload: one lookup, which the engine answers from the
+      // recipes alone.
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
-        walks: 1,
-        // +1 since the object model (ADR 323/559): with NO library part the
-        // read asks the DOCUMENT LABEL, which carries the library after an
-        // InDesign save drops every part (src/recipe-store.ts).
-        reads: 2,
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
     });
   });
@@ -187,22 +170,20 @@ describe("Objects on path panel — rendered against the engine", () => {
       // is linked and the recipe is saved.
       expect(await leafIds(h)).toHaveLength(PRISTINE);
       expect(await transformOf(poly("o0"))).not.toEqual(home);
-      const library = await readObjectsOnPathLibrary(h.host);
+      const library = await recipesOfKind(h.host, "objectsOnPath");
       expect(
-        library.associations.map((r) => [
-          r.id,
-          r.path?.id,
-          r.objects.map((o) => o.id),
-        ]),
+        library.map((r) => [r.id, r.aside?.id, r.sources.map((o) => o.id)]),
       ).toEqual([["op-1", "l0", ["o0", "q0"]]]);
-      expect(
-        onPathObjectOf(await h.host.document.getMetadata(poly("o0")))?.onPath,
-      ).toBe("op-1");
-      expect(
-        onPathSpineOf(await h.host.document.getMetadata(poly("l0")))?.onPath,
-      ).toBe("op-1");
-      // ONE batch (the note's "ONE undo step"), and no refusal.
-      expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      expect(await recipeIdOf(h.host, "objectsOnPath", poly("o0"))).toBe(
+        "op-1",
+      );
+      expect(await recipeIdOf(h.host, "objectsOnPath", poly("l0"))).toBe(
+        "op-1",
+      );
+      // ONE operation (the note's "ONE undo step"), and no refusal.
+      expect(panel.work.mutations.map((m) => m.op)).toEqual([
+        "putObjectsOnPath",
+      ]);
       expect(panel.work.count("log.warn")).toBe(0);
 
       // THE PANEL followed.
@@ -221,8 +202,8 @@ describe("Objects on path panel — rendered against the engine", () => {
       panel.change('[data-draw-onpath-field="startOffsetPt"]', "10");
       await panel.click("[data-draw-onpath-update]");
 
-      const record = (await readObjectsOnPathLibrary(h.host)).associations[0]!;
-      expect(record.params.startOffsetPt).toBe(10);
+      const record = (await recipesOfKind(h.host, "objectsOnPath"))[0]!;
+      expect(record.onPath!.startOffsetPt).toBe(10);
       expect(await transformOf(poly("o0"))).not.toEqual(before);
       expect(panel.text()).toContain("offset 10 pt");
     });
@@ -231,15 +212,13 @@ describe("Objects on path panel — rendered against the engine", () => {
     // pins, in this panel's copy of the code. With EXACTLY ONE record in
     // the library `resolveObjectsOnPath` answers that record whatever is
     // selected, and every reload ended in `if (saved)
-    // setDraft(saved.params)`: the selection change a Make REQUIRES threw
+    // setDraft(saved.onPath!)`: the selection change a Make REQUIRES threw
     // away what was typed (the field read "10", the only record's saved
     // value). The form now follows the record (`useFollowedDraft`) and
     // takes its options only when the record, or what is saved for it,
     // changes.
     it("typed options survive the selection change that + On path needs (one record in the library)", async () => {
-      expect(
-        (await readObjectsOnPathLibrary(h.host)).associations,
-      ).toHaveLength(1);
+      expect(await recipesOfKind(h.host, "objectsOnPath")).toHaveLength(1);
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       const offset = () =>
         panel.value('[data-draw-onpath-field="startOffsetPt"]');
@@ -255,34 +234,25 @@ describe("Objects on path panel — rendered against the engine", () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       await panel.click("[data-draw-onpath-release]");
 
-      expect((await readObjectsOnPathLibrary(h.host)).associations).toEqual([]);
+      expect(await recipesOfKind(h.host, "objectsOnPath")).toEqual([]);
       expect(await transformOf(poly("o0"))).toEqual(home);
-      expect(
-        onPathObjectOf(await h.host.document.getMetadata(poly("o0"))),
-      ).toBeNull();
+      expect(await recipeIdOf(h.host, "objectsOnPath", poly("o0"))).toBeNull();
       expect(await leafIds(h)).toHaveLength(PRISTINE);
       expect(panel.count("[data-draw-onpath-row]")).toBe(0);
     });
 
     it("an OPEN panel follows the COMMAND too, not only its own buttons", async () => {
-      // The contrast case, as it was found. Five of this panel's siblings
-      // went stale when a record was made or removed by the command
-      // instead of the panel's button (a recipe write is not an event —
-      // see blend-panel.dom.test.tsx). This one was followed both ways even
-      // then, because both verbs end in a selection change that lands
-      // AFTER the recipe write. A recipe write announces itself now, so
-      // it no longer depends on that — pinned so it stays true.
       await h.host.selection.set(trio(1));
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       await drive(() => applyMakeObjectsOnPath(h.host, {}), panel.work);
       expect(panel.count("[data-draw-onpath-row]")).toBe(1);
-      const id = (await readObjectsOnPathLibrary(h.host)).associations[0]!.id;
+      const id = (await recipesOfKind(h.host, "objectsOnPath"))[0]!.id;
 
       await drive(
         () => applyReleaseObjectsOnPath(h.host, { onPathId: id }),
         panel.work,
       );
-      expect((await readObjectsOnPathLibrary(h.host)).associations).toEqual([]);
+      expect(await recipesOfKind(h.host, "objectsOnPath")).toEqual([]);
       expect(panel.count("[data-draw-onpath-row]")).toBe(0);
     });
   });
@@ -293,14 +263,13 @@ describe("Objects on path panel — rendered against the engine", () => {
   // says so.
   describe("reload budgets (R = 5 associations, L = 40 plain leaves, 55 leaves in all)", () => {
     let h: HeadlessHost;
-    /** Walks one reload costs with 0, 1, … RECORDS associations. */
-    const walksByRecords: number[] = [];
+    /** Reads one reload costs with 0, 1, … RECORDS associations. */
+    const readsByRecords: number[] = [];
 
     beforeAll(async () => {
       h = await openHost();
       await h.load(panelDocument(trios(RECORDS)));
       h.loadBundle(drawBundle);
-      perLeaf = await metadataReadsPerLeaf(h.host);
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       for (let k = 0; k <= RECORDS; k++) {
         if (k > 0) {
@@ -312,9 +281,8 @@ describe("Objects on path panel — rendered against the engine", () => {
             await h.host.selection.set([]);
           }, panel.work);
         }
-        walksByRecords.push(
-          (await panel.costOf(() => plainChange(h, k))).walks,
-        );
+        const { reads } = await panel.costOf(() => plainChange(h, k));
+        readsByRecords.push(reads);
       }
       unmountAll();
     });
@@ -323,76 +291,47 @@ describe("Objects on path panel — rendered against the engine", () => {
 
     it("the document is the one the budgets name", async () => {
       expect(await leafIds(h)).toHaveLength(PLAIN_LEAVES + RECORDS * 3);
-      expect(
-        (await readObjectsOnPathLibrary(h.host)).associations,
-      ).toHaveLength(RECORDS);
+      expect(await recipesOfKind(h.host, "objectsOnPath")).toHaveLength(
+        RECORDS,
+      );
     });
 
-    it("ONE WALK PER RELOAD, whatever the record count", () => {
-      // Index = records in the document. One unfiltered
-      // `objectsOnPathLinks`, out of the link index, is tallied for every
-      // record at once. As found: [1, 1, 3, 4, 5, 6] —
-      // `resolveObjectsOnPath` walked once to find "the only association
-      // the document carries" (skipped when the library holds exactly
-      // one), then `objectsOnPathLinks(host, record.id)` walked the WHOLE
-      // document again for each record.
-      expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
+    it("ONE LOOKUP PER RELOAD, whatever the record count", () => {
+      // Index = records in the document. As found: 1 to 6 walks of the
+      // whole document, one metadata read per leaf each.
+      expect(readsByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 57 reads", async () => {
+    it("ONE reload = 1 lookup", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
-      expect(panel.cost()).toEqual({
-        events: 0,
-        reloads: 1,
-        walks: 1,
-        reads: 2 + leafReads(),
-        partReads: 1,
-      });
-
+      const once = { reloads: 1, walks: 0, reads: 1, partReads: 0 };
+      expect(panel.cost()).toEqual({ events: 0, ...once });
       const one = await panel.costOf(() => plainChange(h, 0));
-      expect(one).toEqual({
-        events: 1,
-        reloads: 1,
-        // One walk per document REVISION, shared. As found: 6 — (R + 1).
-        walks: 1,
-        // The label that names the library's state, 1 tree + 55 getMetadata, in parallel. As found: 336. TARGET 2 —
-        // a tree and ONE bulk metadata read (RFI C-65).
-        reads: 2 + leafReads(),
-        // As found: 2 (the panel, then the resolve).
-        partReads: 1,
-      });
-      expect(panel.work.count("document.getMetadata")).toBe(leafReads());
+      expect(one).toEqual({ events: 1, ...once });
     });
 
-    it("a burst of 20 document changes = ONE reload = 57 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 1 lookup", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
         // As found: 20 — no debounce, no cancellation.
         reloads: 1,
-        // As found: 120.
-        walks: 1,
-        // One walk, of the revision the burst ends on. As found: 6 720.
-        reads: 2 + leafReads(),
-        // As found: 40.
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
     });
 
-    it("a burst of 20 selection changes = ONE reload = 0 reads", async () => {
+    it("a burst of 20 selection changes = ONE reload = 2 lookups", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       expect(await selectionBurst(h, panel)).toEqual({
         events: 20,
         // As found: 20.
         reloads: 1,
-        // The DOCUMENT did not change once during this burst. As found:
-        // 120.
         walks: 0,
-        // The selected leaf's own link is in the walk the mount read.
-        // As found: 6 740.
-        reads: 0,
-        // As found: 40.
-        partReads: 1,
+        // The recipes, and the one the selection belongs to.
+        reads: 2,
+        partReads: 0,
       });
     });
 
@@ -402,9 +341,9 @@ describe("Objects on path panel — rendered against the engine", () => {
     it("the panel ends on the LATEST selection when a slower, older reload is still in flight", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       expect(panel.attr(PANEL, "data-draw-onpath-active")).toBe("");
-      await selectDuringWalk(h, panel, [poly("o0")]);
+      await selectDuringReload(h, panel, [poly("o0")]);
       expect(panel.attr(PANEL, "data-draw-onpath-active")).toBe("op-1");
-      expect(panel.cost()).toMatchObject({ reloads: 2, walks: 1 });
+      expect(panel.cost()).toMatchObject({ reloads: 2, walks: 0 });
     });
   });
 });
@@ -469,7 +408,9 @@ describe("DL-24.08 — Objects on path: the path is named, changed in place and 
 
     // Before anything moves: the path outlined, destinations 1–4 numbered.
     const shapes = h.overlayLayers().flatMap((l) => l.shapes);
-    expect(shapes.some((x) => "points" in x && x.points.length > 2)).toBe(true);
+    expect(shapes.some((x) => "anchors" in x && x.anchors.length > 1)).toBe(
+      true,
+    );
     expect(
       shapes
         .filter((x) => "kind" in x && x.kind === "text")
@@ -482,18 +423,16 @@ describe("DL-24.08 — Objects on path: the path is named, changed in place and 
 
     // Move all four.
     await panel.click("[data-draw-onpath-make]");
-    const library = await readObjectsOnPathLibrary(h.host);
-    expect(library.associations).toHaveLength(1);
-    const record = library.associations[0]!;
-    expect(record.objects.map((o) => o.id).sort()).toEqual([
+    const library = await recipesOfKind(h.host, "objectsOnPath");
+    expect(library).toHaveLength(1);
+    const record = library[0]!;
+    expect(record.sources.map((o) => o.id).sort()).toEqual([
       "m0",
       "m1",
       "m2",
       "m3",
     ]);
-    expect(onPathSpineOf(await h.host.document.getMetadata(FOLD))?.onPath).toBe(
-      record.id,
-    );
+    expect(await recipeIdOf(h.host, "objectsOnPath", FOLD)).toBe(record.id);
     // The markers' boxes are in their own space: a move is a new transform.
     const moved = await h.host.document.elementGeometry(MARKERS);
     for (let i = 0; i < 4; i++) {
@@ -504,7 +443,7 @@ describe("DL-24.08 — Objects on path: the path is named, changed in place and 
     await panel.click(
       `[data-draw-onpath-row="${record.id}"] [data-draw-onpath-release]`,
     );
-    expect((await readObjectsOnPathLibrary(h.host)).associations).toEqual([]);
+    expect(await recipesOfKind(h.host, "objectsOnPath")).toEqual([]);
     const back = await h.host.document.elementGeometry(MARKERS);
     for (let i = 0; i < 4; i++) {
       expect(back[i]!.id).toEqual(start[i]!.id);

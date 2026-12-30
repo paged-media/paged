@@ -41,8 +41,10 @@
 // origin: a verso of a facing spread, and every page of an InDesign
 // document (which centres the spread on the spine).
 
+import type { ElementGeometryItem } from "@paged-media/plugin-api";
 import {
   affineTranslate,
+  applyAffine,
   transformAnchorTable,
   type Affine,
   type AnchorTable,
@@ -105,4 +107,27 @@ export function spreadTableOf(
   return isSpreadOrigin(origin)
     ? table
     : transformAnchorTable(table, affineTranslate(origin[0], origin[1]));
+}
+
+/** A box on a page: `[top, left, bottom, right]`. */
+export type PageBox = readonly [number, number, number, number];
+
+/** The box around `items` where they lie on their page; null for none. */
+export function pageBoxOf(
+  items: readonly ElementGeometryItem[],
+): PageBox | null {
+  const points = items.flatMap(({ bounds, itemTransform }) => {
+    const [top, left, bottom, right] = bounds;
+    const m = itemTransform ?? ([1, 0, 0, 1, 0, 0] as const);
+    return [
+      applyAffine(m, left, top),
+      applyAffine(m, right, top),
+      applyAffine(m, right, bottom),
+      applyAffine(m, left, bottom),
+    ];
+  });
+  if (points.length === 0) return null;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
 }

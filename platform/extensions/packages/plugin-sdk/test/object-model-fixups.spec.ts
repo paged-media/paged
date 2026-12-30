@@ -577,6 +577,54 @@ describe("12 — indexed paths", () => {
   });
 });
 
+describe("15 — a plugin's own mutations read the label this batch writes", () => {
+  it("the label write of one kind comes before the mutations of another", async () => {
+    const h = (live = await createHeadlessHost({ console: silent }));
+    const [pageId] = await h.load(minimalIdml());
+    const kind = (name: string, set: () => ObjectWrite) => ({
+      kind: name,
+      title: name,
+      schema: [{ path: "p", type: { kind: "text" as const } }],
+      hostOf: () => "doc",
+      list: () => [],
+      get: () => ({ kind: "absent" as const }),
+      set,
+    });
+    const drawn = {
+      op: "insertFrame",
+      args: { pageId: pageId!, bounds: [0, 0, 10, 10] },
+    } as MutationInput;
+    h.objects.register({
+      plugin: "acme.lib",
+      model: {
+        kinds: [
+          kind("drawing", () => ({ kind: "mutations", mutations: [drawn] })),
+          kind("library", () => ({
+            kind: "state",
+            parts: [],
+            host: "doc",
+            labelKey: "x-paged:acme.lib.library",
+            labelValue: "1",
+          })),
+        ],
+      },
+    });
+    const mutate = vi.spyOn(h.host.editor.client, "mutate");
+    const out = await h.objects.batch([
+      { op: "set", address: "plugin:acme.lib/drawing/a", path: "p", value: "" },
+      { op: "set", address: "plugin:acme.lib/library/b", path: "p", value: "" },
+    ]);
+    expect(out).toMatchObject({ applied: true, undoSteps: 1 });
+    const sent = mutate.mock.calls[0]![0] as {
+      args: { ops: { op: string }[] };
+    };
+    expect(sent.args.ops.map((m) => m.op)).toEqual([
+      "setDocumentMetadata",
+      "insertFrame",
+    ]);
+  });
+});
+
 describe("13 — returned mutations pass the label-key check", () => {
   it("a foreign or sub key, a bad envelope, a foreign caller are refused; the own key gets its caller", async () => {
     const h = (live = await createHeadlessHost({ console: silent }));

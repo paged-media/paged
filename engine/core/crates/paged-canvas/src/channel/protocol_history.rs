@@ -1084,6 +1084,10 @@
 //   - `minted[].pieceOf`: the item a cut took a new one from. Additive.
 //   - A `framePath` write with an empty `subpathOpen` leaves the path without flags: every
 //     contour is closed.
+// v93 — recipes (engine ADR 1551), riding the v93 bump:
+//   - Mutations `makeRepeat`, `makePattern`, `makeBlend`, `putObjectsOnPath`, `updateRecipe`,
+//     `updateRecipes`, `releaseRecipe` and `savePatternSwatch`. Additive.
+//   - Lookup `recipes`: every recipe with its sources, its settings and what it made.
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

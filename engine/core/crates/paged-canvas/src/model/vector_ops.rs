@@ -38,6 +38,7 @@ use crate::element_selection::ElementId;
 use crate::lookup::{PlannedOutline, PlannedOutlines};
 
 mod paths;
+mod recipes;
 
 type Ops = Result<Vec<Mutation>, String>;
 
@@ -87,9 +88,10 @@ fn specs(nodes: &[Node]) -> Vec<PathAnchorSpec> {
 }
 
 /// A table as a read answers it.
-fn outline(table: &Table) -> PlannedOutline {
+fn outline(item: Option<ElementId>, table: &Table) -> PlannedOutline {
     let (starts, subpath_open) = contour_lists(table);
     PlannedOutline {
+        item,
         anchors: table
             .nodes
             .iter()
@@ -210,7 +212,7 @@ impl CanvasModel {
             Mutation::JoinPathsAlong(j) => self.join_paths_along(j),
             Mutation::BuildShapes(b) => self.build_shapes(b),
             Mutation::ReshapePath(r) => self.reshape_path(r),
-            _ => return None,
+            _ => return self.lower_recipe(mutation),
         })
     }
 
@@ -223,25 +225,35 @@ impl CanvasModel {
             Ok((_, place)) => place,
             Err(why) => return refused(why),
         };
-        let ops = match self.lower_composite(of) {
-            Some(Ok(ops)) => ops,
-            Some(Err(why)) => return refused(why),
-            None => vec![of.clone()],
+        let (ops, refusal) = match self.lower_composite(of) {
+            Some(Ok(ops)) => (ops, None),
+            Some(Err(why)) => (Vec::new(), Some(why)),
+            None => (vec![of.clone()], None),
         };
         let mut found = Vec::new();
+        let mut copied = None;
         for op in &ops {
-            self.collect_outlines(op, &mut found);
+            self.collect_outlines(op, &mut copied, &mut found);
+        }
+        // A swatch is drawn nowhere: its tile lies where the artwork does.
+        if let Mutation::SavePatternSwatch(of) = of {
+            found.extend(self.swatch_tile(of).map(|tile| (None, tile)));
         }
         let to_page = [1.0, 0.0, 0.0, 1.0, -place[0], -place[1]];
-        let outlines = found.iter().map(|t| outline(&t.map(&to_page))).collect();
-        PlannedOutlines {
-            outlines,
-            refusal: None,
-        }
+        let outlines = found.into_iter();
+        let outlines = outlines.map(|(item, t)| outline(item, &t.map(&to_page)));
+        let outlines = outlines.collect();
+        PlannedOutlines { outlines, refusal }
     }
 
-    /// The paths `op` draws, on their spread.
-    fn collect_outlines(&self, op: &Mutation, out: &mut Vec<Table>) {
+    /// The paths `op` draws, on their spread. `copied` is the item the last
+    /// copy is of, until something says where the copy goes.
+    fn collect_outlines(
+        &self,
+        op: &Mutation,
+        copied: &mut Option<ElementId>,
+        out: &mut Vec<(Option<ElementId>, Table)>,
+    ) {
         let to_spread = |id: &ElementId| self.drawn(id).map_or(IDENTITY, |d| d.to_spread);
         let table = |anchors: &[PathAnchorSpec], starts: &[usize], open: &[bool]| Table {
             nodes: anchors
@@ -258,7 +270,7 @@ impl CanvasModel {
         match op {
             Mutation::Batch { ops, .. } => {
                 for op in ops {
-                    self.collect_outlines(op, out);
+                    self.collect_outlines(op, copied, out);
                 }
             }
             Mutation::InsertPath {
@@ -270,15 +282,27 @@ impl CanvasModel {
                 let place = self.place_of_page("outlines", page_id);
                 let [x, y] = place.map_or([0.0, 0.0], |(_, p)| p);
                 let there = table(anchors, &[0], &[*open]);
-                out.push(there.map(&[1.0, 0.0, 0.0, 1.0, x, y]));
+                out.push((None, there.map(&[1.0, 0.0, 0.0, 1.0, x, y])));
+            }
+            Mutation::DuplicateElements { element_ids, .. } => {
+                *copied = element_ids.first().cloned();
+            }
+            Mutation::SetElementProperty {
+                element_id,
+                path: PropertyPath::FrameTransform,
+                value: Value::Transform(there),
+            } => {
+                let copy = copied.take();
+                let item = copy.is_none().then(|| element_id.clone());
+                let drawn = self.drawn(copy.as_ref().unwrap_or(element_id));
+                out.extend(drawn.map(|d| (item, d.table.map(&wide_affine(*there)))));
             }
             Mutation::SplitPath { element_id, pieces } => {
                 let m = to_spread(element_id);
-                out.extend(
-                    pieces
-                        .iter()
-                        .map(|p| table(&p.anchors, &p.subpath_starts, &p.subpath_open).map(&m)),
-                );
+                out.extend(pieces.iter().map(|p| {
+                    let piece = table(&p.anchors, &p.subpath_starts, &p.subpath_open);
+                    (None, piece.map(&m))
+                }));
             }
             Mutation::SetElementProperty {
                 element_id,
@@ -297,7 +321,7 @@ impl CanvasModel {
                 }
                 let open = subpath_open.as_deref().unwrap_or_default();
                 let written = table(anchors, subpath_starts, open);
-                out.push(written.map(&to_spread(element_id)));
+                out.push((None, written.map(&to_spread(element_id))));
             }
             _ => {}
         }
@@ -433,6 +457,21 @@ impl CanvasModel {
             .collect()
     }
 
+    fn look_of(&self, id: &ElementId) -> Look {
+        let mut look = Look::default();
+        let read = self.element_properties(id).map(|p| p.entries);
+        for entry in read.into_iter().flatten() {
+            match (entry.path, entry.value) {
+                (PropertyPath::FrameFillColor, Some(Value::ColorRef(v))) => look.fill = v,
+                (PropertyPath::FrameStrokeColor, Some(Value::ColorRef(v))) => look.stroke = v,
+                (PropertyPath::FrameStrokeWeight, Some(Value::Length(v))) => look.weight = v,
+                (PropertyPath::FrameOpacity, Some(Value::Length(v))) => look.opacity = v,
+                _ => {}
+            }
+        }
+        look
+    }
+
     /// `items` with the topmost first.
     fn topmost_first(&self, items: &[ElementId]) -> Vec<ElementId> {
         let mut out: Vec<ElementId> = Vec::new();
@@ -447,6 +486,32 @@ impl CanvasModel {
         }
         out
     }
+}
+
+fn swatch_spec(id: &str, name: String, space: &str, value: Vec<f32>) -> SwatchSpec {
+    SwatchSpec {
+        self_id: Some(id.to_string()),
+        name: Some(name),
+        space: space.to_string(),
+        value,
+        model: None,
+        alternate_space: None,
+        alternate_value: Vec::new(),
+        tint: None,
+        alpha: None,
+        pattern: None,
+        theme_ref: None,
+    }
+}
+
+/// How an item is painted.
+#[derive(Default)]
+struct Look {
+    fill: Option<String>,
+    stroke: Option<String>,
+    weight: Option<f32>,
+    /// In percent.
+    opacity: Option<f32>,
 }
 
 /// The operations that make new items, which have no id yet: the ones after
@@ -518,42 +583,50 @@ impl Draft {
     /// The swatch text of this colour is painted with: Black for pure process
     /// black, else the one named by its RGB value, made when there is none.
     fn ink(&mut self, model: &CanvasModel, rgb: [f32; 3], cmyk: Option<[f32; 4]>) -> String {
-        let named = |name: &str| {
-            let colors = &model.scene().palette.colors;
-            let same =
-                |n: &Option<String>| n.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(name));
-            colors
-                .values()
-                .find(|c| same(&c.name))
-                .map(|c| c.self_id.clone())
-        };
         if cmyk == Some([0.0, 0.0, 0.0, 1.0])
             && model.scene().palette.colors.contains_key("Color/Black")
         {
             return "Color/Black".to_string();
         }
-        let [r, g, b] = rgb.map(|v| (v * 255.0).round().clamp(0.0, 255.0));
-        let name = format!("#{:02X}{:02X}{:02X}", r as u8, g as u8, b as u8);
-        if let Some(there) = named(&name) {
-            return there;
+        self.rgb(model, rgb.map(|v| f64::from(v) * 255.0))
+    }
+
+    /// The swatch of this colour, 0 to 255 each, named by it.
+    fn rgb(&mut self, model: &CanvasModel, rgb: [f64; 3]) -> String {
+        let rgb = rgb.map(|v| v.round().clamp(0.0, 255.0));
+        let [r, g, b] = rgb.map(|v| v as u8);
+        let hex = format!("{r:02X}{g:02X}{b:02X}");
+        let value = rgb.map(|v| v as f32).to_vec();
+        self.swatch(model, &hex, format!("#{hex}"), "RGB", value)
+    }
+
+    /// The swatch of these process colours, in percent, named by them.
+    fn process(&mut self, model: &CanvasModel, cmyk: [f32; 4]) -> String {
+        let [c, m, y, k] = cmyk;
+        let name = format!("C={c} M={m} Y={y} K={k}");
+        let id = format!("C{c}M{m}Y{y}K{k}");
+        self.swatch(model, &id, name, "CMYK", cmyk.to_vec())
+    }
+
+    /// The swatch with this name, made when the document has none.
+    fn swatch(
+        &mut self,
+        model: &CanvasModel,
+        id: &str,
+        name: String,
+        space: &str,
+        value: Vec<f32>,
+    ) -> String {
+        let mut colors = model.scene().palette.colors.values();
+        let same = |n: &Option<String>| n.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(&name));
+        if let Some(there) = colors.find(|c| same(&c.name)) {
+            return there.self_id.clone();
         }
-        let id = format!("Color/{}", &name[1..]);
+        let id = format!("Color/{id}");
         if !self.inks.contains(&id) {
             self.inks.push(id.clone());
             self.ops.push(Mutation::CreateSwatch {
-                spec: SwatchSpec {
-                    self_id: Some(id.clone()),
-                    name: Some(name),
-                    space: "RGB".to_string(),
-                    value: vec![r, g, b],
-                    model: None,
-                    alternate_space: None,
-                    alternate_value: Vec::new(),
-                    tint: None,
-                    alpha: None,
-                    pattern: None,
-                    theme_ref: None,
-                },
+                spec: swatch_spec(&id, name, space, value),
             });
         }
         id

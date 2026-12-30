@@ -31,7 +31,7 @@ import {
   type Affine as HelpersAffine,
 } from "@paged-media/helpers";
 
-import type { Vec2, Vec2Mut } from "./types";
+import type { AnchorTable, Vec2, Vec2Mut } from "./types";
 
 export type Affine = HelpersAffine;
 
@@ -127,4 +127,56 @@ export function fitAffine(
   const b = (xv * yy - yv * xy) / det;
   const d = (yv * xx - xv * xy) / det;
   return [a, b, c, d, tx - a * sx - c * sy, ty - b * sx - d * sy];
+}
+
+/** Translation. */
+export function affineTranslate(dx: number, dy: number): Affine {
+  return [1, 0, 0, 1, dx, dy];
+}
+
+/** Map a page-space anchor table through `m` — anchors AND both
+ *  handles, contour bookkeeping preserved verbatim. */
+export function transformAnchorTable(
+  table: AnchorTable,
+  m: Affine,
+): AnchorTable {
+  const p = (v: readonly [number, number]): [number, number] =>
+    applyAffine(m, v[0], v[1]);
+  return {
+    anchors: table.anchors.map((a) => ({
+      anchor: p(a.anchor),
+      left: p(a.left),
+      right: p(a.right),
+    })),
+    subpathStarts: [...table.subpathStarts],
+    subpathOpen: table.subpathOpen ? [...table.subpathOpen] : undefined,
+  };
+}
+
+/** `[top, left, bottom, right]`, as the engine answers a box. */
+export type Bounds = readonly [number, number, number, number];
+
+/** The box around `bounds` (`[top, left, bottom, right]`) mapped through `m`:
+ *  larger than the source when `m` turns it. */
+export function transformBounds(bounds: Bounds, m: Affine): Bounds {
+  const [top, left, bottom, right] = bounds;
+  const corners: [number, number][] = [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ];
+  let t = Infinity;
+  let l = Infinity;
+  let b = -Infinity;
+  let r = -Infinity;
+  for (const [x, y] of corners) {
+    const px = m[0] * x + m[2] * y + m[4];
+    const py = m[1] * x + m[3] * y + m[5];
+    t = Math.min(t, py);
+    b = Math.max(b, py);
+    l = Math.min(l, px);
+    r = Math.max(r, px);
+  }
+  return [t, l, b, r];
 }

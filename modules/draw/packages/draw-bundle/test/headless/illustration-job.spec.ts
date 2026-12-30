@@ -32,8 +32,8 @@ import {
   applyUpdateRepeat,
   drawBundle,
   readNativeAppearance,
-  readRepeatLibrary,
   type NativePaintLayer,
+  recipesOfKind,
 } from "../../src";
 import { checkRecipes } from "../../src/recipe-health";
 import { F6_RING_PAIR } from "../fixtures/corpus";
@@ -108,7 +108,7 @@ describe("an illustration job", () => {
     expect(await drawn()).toEqual(repeated);
 
     // The settings it has already: the same picture.
-    const repeatId = (await readRepeatLibrary(h.host)).repeats[0]!.id;
+    const repeatId = (await recipesOfKind(h.host, "repeat"))[0]!.id;
     const again = await applyUpdateRepeat(h.host, { repeatId });
     expect(again).toHaveLength(made.length);
     expect(await drawn()).toEqual(repeated);

@@ -503,7 +503,14 @@ impl CanvasModel {
         // any numeric field is refused here, whole, whether the mutation
         // lowers to an `Operation` or is applied by the canvas itself.
         paged_mutate::finite::check(mutation).map_err(frame_mutation_error)?;
-        let mut outcome = self.apply_mutation_unlabeled(mutation)?;
+        // Engine ADR 1551 — the outermost call writes the parts its composites
+        // leave behind, once the step has landed.
+        let outer = self.pending_parts.get_mut().is_none();
+        self.pending_parts.get_mut().get_or_insert_default();
+        let applied = self.apply_mutation_unlabeled(mutation);
+        let parts = self.pending_parts.get_mut().take_if(|_| outer);
+        let mut outcome = applied?;
+        self.write_pending_parts(parts.unwrap_or_default());
         // Engine ADR 1502 — a paste that landed brings the container parts
         // its copy carries. Parts are outside the undo history, as every
         // part write is.

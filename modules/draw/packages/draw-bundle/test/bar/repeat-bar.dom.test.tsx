@@ -36,11 +36,11 @@ import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
-  REPEAT_LIBRARY_VERSION,
   applyMakeRepeat,
   drawBundle,
-  repeatLinks,
-  writeRepeatLibrary,
+  recipeFor,
+  recipesOfKind,
+  applyReleaseRepeat,
 } from "../../src";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { openHost } from "../headless/host";
@@ -62,10 +62,9 @@ describe("DL-09.44 — Repeat editing on the bar", () => {
   afterAll(() => h?.dispose());
   beforeEach(async () => {
     await h.host.selection.set([]);
-    await writeRepeatLibrary(h.host, {
-      v: REPEAT_LIBRARY_VERSION,
-      repeats: [],
-    });
+    for (const { id } of await recipesOfKind(h.host, "repeat")) {
+      await applyReleaseRepeat(h.host, { repeatId: id });
+    }
   });
   afterEach(() => teardownPanels(h));
 
@@ -127,7 +126,7 @@ describe("DL-09.44 — Repeat editing on the bar", () => {
     const ring = async () =>
       JSON.stringify(
         await h.host.document.elementGeometry(
-          (await repeatLinks(h.host, "rep-1")).instances.map((i) => i.id),
+          (await recipeFor(h.host, "repeat", "rep-1"))!.made,
         ),
       );
     const ringBefore = await ring();
@@ -135,8 +134,8 @@ describe("DL-09.44 — Repeat editing on the bar", () => {
     bar.change('[data-draw-bar-field="repeat.radiusPt"]', String(MM24));
     await settle();
     expect(await radius()).toBeCloseTo(MM24, 6);
-    let links = await repeatLinks(h.host, "rep-1");
-    expect(links.instances).toHaveLength(7);
+    let links = (await recipeFor(h.host, "repeat", "rep-1"))!;
+    expect(links.made).toHaveLength(7);
     expect(await ring()).not.toBe(ringBefore);
     expect(await leaves()).toHaveLength(before + 7);
     // The bar follows the rebuilt repeat.
@@ -148,8 +147,8 @@ describe("DL-09.44 — Repeat editing on the bar", () => {
     await h.host.document.undo();
     await settle();
     expect(await radius()).toBe(90);
-    links = await repeatLinks(h.host, "rep-1");
-    expect(links.instances.map((i) => i.id.id).sort()).toEqual(
+    links = (await recipeFor(h.host, "repeat", "rep-1"))!;
+    expect(links.made.map((i) => i.id).sort()).toEqual(
       made.map((i) => i.id).sort(),
     );
     expect(await ring()).toBe(ringBefore);

@@ -50,7 +50,6 @@ import {
   applyMakeLivePaintGroup,
   createLivePaintBucketHandler,
   createShapeBuilderHandler,
-  frameTransformMutationFor,
 } from "../../src";
 import {
   BUDGET_TIMEOUT_MS,
@@ -78,6 +77,7 @@ import {
   undoStepsSince,
   type Workload,
 } from "./workload";
+import { frameTransformMutationFor } from "../frame-transform";
 
 setDefaultTimeout(BUDGET_TIMEOUT_MS);
 

@@ -217,7 +217,7 @@ pub(crate) fn install(
         ("setTextDefaults", on_document(set_text_defaults), 1),
     ];
     // Engine ADR 1390 — the lookups; engine ADRs 1394 and 1398 — the
-    // Direct Layout panels' edits; engine ADR 1528 — page items; engine ADR 1550 — drawing.
+    // Direct Layout panels' edits; engine ADR 1528 — page items; engine ADRs 1550 and 1551 — drawing.
     for (name, native, length) in functions
         .into_iter()
         .chain(lookups::functions(on_document))

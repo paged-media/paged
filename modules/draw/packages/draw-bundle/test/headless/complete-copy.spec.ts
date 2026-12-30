@@ -177,7 +177,7 @@ describe("a copy or a piece keeps the whole look", () => {
     expect(await applyMakeRepeat(mixed, "grid", {})).toEqual([]);
     expect(await applyMakePattern(mixed, {})).toEqual([]);
     expect(said).toHaveLength(2);
-    for (const s of said) expect(s).toContain("utext (text;");
+    for (const s of said) expect(s).toContain("utext");
     // Several fills are no tile of a pattern swatch.
     await applyMakePattern(host, { columns: 2, rows: 1 });
     said.length = 0;

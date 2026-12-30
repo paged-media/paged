@@ -484,6 +484,11 @@ export function unitRig(
   const reply = (message: { kind: string; payload?: unknown }) => {
     const scripted = options.reply?.(message);
     if (scripted) return scripted;
+    if (
+      message.kind === "requestLookup" &&
+      (message.payload as { kind: string }).kind === "recipes"
+    )
+      return { kind: "lookup", payload: { kind: "recipes", answer: [] } };
     const p = (message.payload ?? {}) as Record<string, unknown>;
     switch (message.kind) {
       case "mutate":

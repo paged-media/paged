@@ -28,18 +28,21 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId, Mutation, RecipeKind } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { pngBytes } from "../fixtures/build-idml";
 import { ringPixels } from "../fixtures/corpus";
 import { pngDecodeImage } from "../headless/png-decoder";
+import { recipeInfo, recipesReply } from "../recipe-records";
 import { openEl, rectEl, unitRig, type FakeElement } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 const B = { kind: "polygon", id: "ub" } as ElementId;
 const POLY = { kind: "polygon", id: "upoly" } as ElementId;
+/** What the rig's recipe made. */
+const MADE = { kind: "polygon", id: "umade" } as ElementId;
 const LINE = { kind: "graphicLine", id: "uline" } as ElementId;
 
 const doc = (): FakeElement[] => [
@@ -64,9 +67,18 @@ const doc = (): FakeElement[] => [
 const ops = (ms: Mutation[]) => ms.map((m) => m.op);
 const count = (ms: Mutation[], op: string) =>
   ms.filter((m) => m.op === op).length;
-const ids = (s: readonly ElementId[]) => s.map((e) => String(e.id)).sort();
 const part = (r: ReturnType<typeof unitRig>, name: string) =>
   JSON.stringify(r.parts()[`paged/media.paged.draw/${name}.json`] ?? null);
+
+/** What makes the rig's recipe again, with `args`. */
+const updates = (args: object) => ({
+  op: "updateRecipe",
+  args: { recipe: "r-1", ...args },
+});
+const releases = (keepArtwork: boolean) => ({
+  op: "releaseRecipe",
+  args: { recipe: "r-1", keepArtwork },
+});
 
 /** `run` sent nothing and logged why (a refusal is never silent). */
 async function refuses(
@@ -84,315 +96,161 @@ async function refuses(
   ).toBe(true);
 }
 
-describe("paged.draw commands, no engine — blends", () => {
-  async function blended() {
-    const r = unitRig(doc(), { selection: [A, B] });
-    await r.run(`${C}.blendSelected`, { steps: 2 });
-    r.fake.setSelection([A, B]);
-    r.reset();
-    return r;
-  }
+/** An engine whose document has one recipe of `kind`, made from A and B. */
+const one = (kind: RecipeKind) =>
+  recipesReply(
+    recipeInfo({
+      kind,
+      sources: [A, B],
+      made: [MADE],
+      repeat: {},
+      pattern: {},
+      blend: { reverseSpine: false, reverseFrontToBack: true },
+      onPath: {},
+    }),
+  );
 
-  it("Blend builds the steps, links the keys and groups them in ONE batch; one path sends nothing", async () => {
-    covers("command:media.paged.draw.command.blendSelected");
-    const r = unitRig(doc(), { selection: [A, B] });
-    await r.run(`${C}.blendSelected`, { steps: 2 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(2);
-    expect(count(r.leaves(), "bindCreated")).toBe(2);
-    expect(ops(r.leaves()).at(-1)).toBe("createGroup");
-    expect(r.metaOf(A)?.data).toHaveProperty("blendKey");
-    expect(part(r, "blend")).toContain("bl-1");
-    await refuses([A], `${C}.blendSelected`);
-  });
+/** Command, payload, what it sends; `selects` what it leaves selected. */
+type Row = [
+  id: string,
+  payload: object | undefined,
+  sends: object | null,
+  selects?: ElementId[],
+];
 
-  it("Update blend rebuilds it with the new step count in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.updateBlend");
-    const r = await blended();
-    await r.run(`${C}.updateBlend`, { steps: 4 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(4);
-    await refuses([POLY], `${C}.updateBlend`, { steps: 4 });
-  });
+const RECIPES: Record<RecipeKind, { make: Row[]; have: Row[] }> = {
+  blend: {
+    make: [
+      [
+        "blendSelected",
+        { steps: 2, name: "Reds" },
+        {
+          op: "makeBlend",
+          args: { items: [A, B], settings: { steps: 2 }, name: "Reds" },
+        },
+      ],
+    ],
+    have: [
+      ["updateBlend", { steps: 4 }, updates({ blend: { steps: 4 } })],
+      ["reverseBlendSpine", {}, updates({ blend: { reverseSpine: true } })],
+      [
+        "reverseBlendFrontToBack",
+        {},
+        updates({ blend: { reverseFrontToBack: false } }),
+      ],
+      ["selectBlendObjects", {}, null, [A, B]],
+      ["selectBlendObjects", { which: "steps" }, null, [MADE]],
+      ["expandBlend", {}, releases(true)],
+      ["releaseBlend", {}, releases(false), [A, B]],
+    ],
+  },
+  repeat: {
+    make: (
+      [
+        ["makeRadialRepeat", "radial"],
+        ["makeGridRepeat", "grid"],
+        ["makeMirrorRepeat", "mirror"],
+      ] as const
+    ).map(([id, kind]) => [
+      id,
+      { count: 4 },
+      {
+        op: "makeRepeat",
+        args: { items: [A, B], settings: { kind, count: 4 } },
+      },
+    ]),
+    have: [
+      ["updateRepeat", { count: 8 }, updates({ repeat: { count: 8 } })],
+      ["selectRepeatInstances", {}, null, [MADE]],
+      ["expandRepeat", {}, releases(true)],
+      ["releaseRepeat", {}, releases(false), [A, B]],
+    ],
+  },
+  pattern: {
+    make: [
+      [
+        "makePatternFromSelection",
+        { columns: 2, rows: 2 },
+        {
+          op: "makePattern",
+          args: { items: [A, B], settings: { columns: 2, rows: 2 } },
+        },
+      ],
+    ],
+    have: [
+      ["editPatternField", { rows: 1 }, updates({ pattern: { rows: 1 } })],
+      ["selectPatternTiles", {}, null, [MADE]],
+      ["deletePatternTiles", {}, releases(false), [A, B]],
+      ["releasePatternField", {}, releases(true)],
+      [
+        "savePatternSwatch",
+        { name: "Dots", exit: true },
+        {
+          op: "savePatternSwatch",
+          args: { recipe: "r-1", name: "Dots", release: true },
+        },
+      ],
+    ],
+  },
+  objectsOnPath: {
+    make: [
+      [
+        "makeObjectsOnPath",
+        { alignToPath: false },
+        {
+          op: "putObjectsOnPath",
+          args: { items: [A], path: B, settings: { alignToPath: false } },
+        },
+      ],
+    ],
+    have: [
+      [
+        "updateObjectsOnPath",
+        { startOffsetPt: 30 },
+        updates({ onPath: { startOffsetPt: 30 } }),
+      ],
+      ["selectObjectsOnPath", {}, null, [A, B]],
+      ["expandObjectsOnPath", {}, releases(true)],
+      ["releaseObjectsOnPath", {}, releases(false), [A, B]],
+    ],
+  },
+};
 
-  it("Replace spine runs the blend along the selected path in one batch; a plain selection sends nothing", async () => {
-    covers("command:media.paged.draw.command.replaceBlendSpine");
-    const r = await blended();
-    r.fake.setSelection([POLY]);
-    await r.run(`${C}.replaceBlendSpine`);
-    expect(r.steps()).toBe(1);
-    expect(r.metaOf(POLY)?.data).toHaveProperty("blendSpine");
-    await refuses([POLY], `${C}.replaceBlendSpine`);
-  });
+describe.each(Object.keys(RECIPES) as RecipeKind[])(
+  "paged.draw commands, no engine — %s",
+  (kind) => {
+    const { make, have } = RECIPES[kind];
 
-  it("Reverse spine rebuilds from the far end and records it; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.reverseBlendSpine");
-    const r = await blended();
-    await r.run(`${C}.reverseBlendSpine`);
-    expect(r.steps()).toBe(1);
-    expect(part(r, "blend")).toContain('"reverseSpine":true');
-    await refuses([POLY], `${C}.reverseBlendSpine`);
-  });
-
-  it("Reverse front to back flips the paint order in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.reverseBlendFrontToBack");
-    const r = await blended();
-    await r.run(`${C}.reverseBlendFrontToBack`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(2);
-    await refuses([POLY], `${C}.reverseBlendFrontToBack`);
-  });
-
-  it("Select blend objects selects the keys and writes nothing; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.selectBlendObjects");
-    const r = await blended();
-    await r.run(`${C}.selectBlendObjects`);
-    expect(ids(r.fake.selection())).toEqual(["ua", "ub"]);
-    expect(r.sent()).toEqual([]);
-    await refuses([POLY], `${C}.selectBlendObjects`);
-  });
-
-  it("Expand blend drops every link and keeps every path, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.expandBlend");
-    const r = await blended();
-    await r.run(`${C}.expandBlend`);
-    expect(r.steps()).toBe(1);
-    expect(new Set(ops(r.leaves()))).toEqual(new Set(["setPluginMetadata"]));
-    expect(r.metaOf(A)?.data ?? {}).not.toHaveProperty("blendKey");
-    await refuses([POLY], `${C}.expandBlend`);
-  });
-
-  it("Release blend deletes the steps, ungroups and unlinks the keys, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.releaseBlend");
-    const r = await blended();
-    await r.run(`${C}.releaseBlend`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "deleteFrame")).toBe(2);
-    expect(count(r.leaves(), "dissolveGroup")).toBe(1);
-    expect(r.metaOf(A)?.data ?? {}).not.toHaveProperty("blendKey");
-    await refuses([POLY], `${C}.releaseBlend`);
-  });
-});
-
-describe("paged.draw commands, no engine — repeats", () => {
-  async function repeated() {
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    const copies = count(r.leaves(), "duplicateElements");
-    r.fake.setSelection([A]);
-    r.reset();
-    return { r, copies };
-  }
-
-  it("Radial repeat places copies around a centre and groups them in ONE batch; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.makeRadialRepeat");
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(0);
-    expect(count(r.leaves(), "createGroup")).toBe(1);
-    expect(part(r, "repeat")).toContain('"radial"');
-    await refuses([], `${C}.makeRadialRepeat`);
-  });
-
-  it("Grid repeat tiles the selection in one batch, more tiles for a bigger grid; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.makeGridRepeat");
-    const small = unitRig(doc(), { selection: [A] });
-    await small.run(`${C}.makeGridRepeat`, { columns: 2, rows: 1 });
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makeGridRepeat`, { columns: 3, rows: 2 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(
-      count(small.leaves(), "duplicateElements"),
+    it.each(make)(
+      "%s: asks the engine to make it from the selection",
+      async (id, payload, sends) => {
+        covers(`command:${C}.${id}`);
+        const r = unitRig(doc(), { selection: [A, B], reply: one(kind) });
+        await r.run(`${C}.${id}`, payload);
+        expect(r.sent()).toMatchObject([sends!]);
+      },
     );
-    expect(part(r, "repeat")).toContain('"grid"');
-    await refuses([], `${C}.makeGridRepeat`);
-  });
 
-  it("Mirror repeat inserts the mirrored copy in one batch; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.makeMirrorRepeat");
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makeMirrorRepeat`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "duplicateElements")).toBe(1);
-    expect(part(r, "repeat")).toContain('"mirror"');
-    await refuses([], `${C}.makeMirrorRepeat`);
-  });
+    it.each(have.map(([id, p, sends, left]) => [id, p, sends, left ?? null]))(
+      "%s %j: is about the recipe the selection belongs to; without one it sends nothing",
+      async (id, payload, sends, selects) => {
+        covers(`command:${C}.${id}`);
+        const r = unitRig(doc(), { selection: [A], reply: one(kind) });
+        await r.run(`${C}.${id}`, payload);
+        expect(r.sent()).toMatchObject(sends ? [sends] : []);
+        if (selects) expect(r.fake.selection()).toEqual(selects);
+        await refuses([POLY], `${C}.${id}`, payload);
+      },
+    );
+  },
+);
 
-  it("Update repeat rebuilds it in one batch, more copies for a higher count; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.updateRepeat");
-    const { r, copies } = await repeated();
-    await r.run(`${C}.updateRepeat`, { count: 8 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(copies);
-    expect(count(r.leaves(), "deleteFrame")).toBe(copies);
-    await refuses([POLY], `${C}.updateRepeat`, { count: 6 });
-  });
-
-  it("Select repeat instances selects the copies, not the source, and writes nothing; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.selectRepeatInstances");
-    const { r, copies } = await repeated();
-    await r.run(`${C}.selectRepeatInstances`);
-    expect(r.fake.selection().length).toBeGreaterThanOrEqual(copies);
-    expect(r.sent()).toEqual([]);
-    await refuses([POLY], `${C}.selectRepeatInstances`);
-  });
-
-  it("Expand repeat drops the links and keeps the copies, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.expandRepeat");
-    const { r } = await repeated();
-    await r.run(`${C}.expandRepeat`);
-    expect(r.steps()).toBe(1);
-    expect(new Set(ops(r.leaves()))).toEqual(new Set(["setPluginMetadata"]));
-    await refuses([POLY], `${C}.expandRepeat`);
-  });
-
-  it("Release repeat deletes every copy and keeps the source, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.releaseRepeat");
-    const { r, copies } = await repeated();
-    await r.run(`${C}.releaseRepeat`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "deleteFrame")).toBe(copies);
-    expect(r.elements().map((e) => String(e.id))).toContain("ua");
-    await refuses([POLY], `${C}.releaseRepeat`);
-  });
-});
-
-describe("paged.draw commands, no engine — patterns", () => {
-  async function patterned() {
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makePatternFromSelection`, { columns: 2, rows: 2 });
-    r.fake.setSelection([A]);
-    r.reset();
-    return r;
-  }
-
-  it("Make pattern tiles the selection into a field and groups it in ONE batch; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.makePatternFromSelection");
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.makePatternFromSelection`, { columns: 2, rows: 2 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "duplicateElements")).toBe(3);
-    expect(count(r.leaves(), "createGroup")).toBe(1);
-    expect(part(r, "pattern")).toContain("pat-1");
-    await refuses([], `${C}.makePatternFromSelection`);
-  });
-
-  it("Edit pattern rebuilds the field with the new grid in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.editPatternField");
-    const r = await patterned();
-    await r.run(`${C}.editPatternField`, { columns: 3, rows: 1 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "deleteFrame")).toBe(3);
-    await refuses([POLY], `${C}.editPatternField`);
-  });
-
-  it("Select pattern tiles selects the tiles and writes nothing; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.selectPatternTiles");
-    const r = await patterned();
-    await r.run(`${C}.selectPatternTiles`);
-    expect(r.fake.selection().length).toBeGreaterThan(0);
-    expect(ids(r.fake.selection())).not.toContain("ua");
-    expect(r.sent()).toEqual([]);
-    await refuses([POLY], `${C}.selectPatternTiles`);
-  });
-
-  it("Delete pattern tiles removes the tiles and keeps the source, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.deletePatternTiles");
-    const r = await patterned();
-    await r.run(`${C}.deletePatternTiles`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "deleteFrame")).toBe(3);
-    await refuses([POLY], `${C}.deletePatternTiles`);
-  });
-
-  it("Release pattern field unlinks the tiles and keeps them, in one batch; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.releasePatternField");
-    const r = await patterned();
-    await r.run(`${C}.releasePatternField`);
-    expect(r.steps()).toBe(1);
-    expect(new Set(ops(r.leaves()))).toEqual(new Set(["setPluginMetadata"]));
-    await refuses([POLY], `${C}.releasePatternField`);
-  });
-
-  it("Save pattern swatch writes ONE createSwatch with the field's pattern (engine ADR 1041); a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.savePatternSwatch");
-    const r = await patterned();
-    await r.run(`${C}.savePatternSwatch`, { name: "Dots" });
-    expect(r.steps()).toBe(1);
-    const created = r
-      .leaves()
-      .filter((m) => m.op === "createSwatch") as Extract<
-      Mutation,
-      { op: "createSwatch" }
-    >[];
-    expect(created).toHaveLength(1);
-    const spec = created[0]!.args.spec;
-    expect(spec.selfId).toBe("Pattern/dots");
-    expect(spec.pattern?.tileType).toBe("Grid");
-    expect(spec.pattern?.items.length).toBeGreaterThan(0);
-    await refuses([POLY], `${C}.savePatternSwatch`);
-  });
-});
-
-describe("paged.draw commands, no engine — objects on a path", () => {
-  async function onPath() {
-    const r = unitRig(doc(), { selection: [A, POLY] });
-    await r.run(`${C}.makeObjectsOnPath`, { alignToPath: false });
-    r.fake.setSelection([POLY]);
-    r.reset();
-    return r;
-  }
-
-  it("Objects on path moves the object onto the open path and links both, in ONE batch; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.makeObjectsOnPath");
-    const r = unitRig(doc(), { selection: [A, POLY] });
-    await r.run(`${C}.makeObjectsOnPath`, { alignToPath: false });
-    expect(r.steps()).toBe(1);
-    expect(ops(r.leaves())).toEqual([
-      "setElementProperty",
-      "setPluginMetadata",
-      "setPluginMetadata",
-    ]);
-    expect(part(r, "objects-on-path")).toContain("op-1");
-    await refuses([], `${C}.makeObjectsOnPath`);
-  });
-
-  it("Update objects on path re-places them with the new offset; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.updateObjectsOnPath");
-    const r = await onPath();
-    await r.run(`${C}.updateObjectsOnPath`, { startOffsetPt: 30 });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "setElementProperty")).toBe(1);
-    await refuses([B], `${C}.updateObjectsOnPath`);
-  });
-
-  it("Select objects on path selects the objects and writes nothing; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.selectObjectsOnPath");
-    const r = await onPath();
-    await r.run(`${C}.selectObjectsOnPath`);
-    expect(ids(r.fake.selection())).toEqual(["ua"]);
-    expect(r.sent()).toEqual([]);
-    await refuses([B], `${C}.selectObjectsOnPath`);
-  });
-
-  it("Expand objects on path drops the links and keeps the objects where they are; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.expandObjectsOnPath");
-    const r = await onPath();
-    await r.run(`${C}.expandObjectsOnPath`);
-    expect(r.steps()).toBe(1);
-    expect(new Set(ops(r.leaves()))).toEqual(new Set(["setPluginMetadata"]));
-    await refuses([B], `${C}.expandObjectsOnPath`);
-  });
-
-  it("Release objects on path puts the object back and drops the links; a plain path sends nothing", async () => {
-    covers("command:media.paged.draw.command.releaseObjectsOnPath");
-    const r = await onPath();
-    await r.run(`${C}.releaseObjectsOnPath`);
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "setElementProperty")).toBe(1);
-    await refuses([B], `${C}.releaseObjectsOnPath`);
-  });
+it("paged.draw commands, no engine — replaceBlendSpine: the selected path that is not the blend's; none sends nothing", async () => {
+  covers("command:media.paged.draw.command.replaceBlendSpine");
+  const r = unitRig(doc(), { selection: [POLY], reply: one("blend") });
+  await r.run(`${C}.replaceBlendSpine`);
+  expect(r.sent()).toMatchObject([updates({ path: POLY })]);
+  await refuses([POLY], `${C}.replaceBlendSpine`);
 });
 
 describe("paged.draw commands, no engine — live paint", () => {

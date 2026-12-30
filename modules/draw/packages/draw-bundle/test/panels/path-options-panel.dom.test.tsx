@@ -161,7 +161,7 @@ function commandFor(h: HeadlessHost, id: string): CommandContribution {
 
 /** Every mutation the engine is SENT while `fn` runs, verbatim — the
  *  `document.mutate` door held open the way the harness holds `tree`
- *  open (`selectDuringWalk`). The door is put back whatever happens. */
+ *  open (`selectDuringReload`). The door is put back whatever happens. */
 async function sentTo(
   h: HeadlessHost,
   fn: () => Promise<unknown>,

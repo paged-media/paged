@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The script functions of the drawing operations (engine ADR 1550). One row
+//! The script functions of the drawing operations (engine ADRs 1550 and 1551). One row
 //! each: the names its arguments have in the operation's payload, and those of
 //! the options object after them. An operation that makes items answers their
 //! addresses, any other `true`.
@@ -53,6 +53,14 @@ pub(crate) fn functions(
         ("joinPathsAlong", on_document(join_paths_along), 3),
         ("buildShapes", on_document(build_shapes), 2),
         ("reshapePath", on_document(reshape_path), 4),
+        ("makeRepeat", on_document(make_repeat), 1),
+        ("makePattern", on_document(make_pattern), 1),
+        ("makeBlend", on_document(make_blend), 1),
+        ("putObjectsOnPath", on_document(put_objects_on_path), 2),
+        ("updateRecipe", on_document(update_recipe), 1),
+        ("updateRecipes", on_document(update_recipes), 1),
+        ("releaseRecipe", on_document(release_recipe), 1),
+        ("savePatternSwatch", on_document(save_pattern_swatch), 1),
     ]
 }
 
@@ -68,6 +76,14 @@ drawing! {
     join_paths_along = Mutation::JoinPathsAlong(_), changed, "joinPathsAlong", ["page", "line"], ["tolerance", "items"];
     build_shapes = Mutation::BuildShapes(_), changed, "buildShapes", ["items"], ["line", "regions", "remove"];
     reshape_path = Mutation::ReshapePath(_), changed, "reshapePath", ["item", "point", "to"], ["radius", "tolerance"];
+    make_repeat = Mutation::MakeRepeat(_), made, "makeRepeat", ["items"], ["settings", "name"];
+    make_pattern = Mutation::MakePattern(_), made, "makePattern", ["items"], ["settings", "name"];
+    make_blend = Mutation::MakeBlend(_), made, "makeBlend", ["items"], ["spine", "settings", "name"];
+    put_objects_on_path = Mutation::PutObjectsOnPath(_), changed, "putObjectsOnPath", ["items", "path"], ["settings", "name"];
+    update_recipe = Mutation::UpdateRecipe(_), changed, "updateRecipe", ["recipe"], ["repeat", "pattern", "blend", "onPath", "path", "unset", "name", "settingsOnly"];
+    update_recipes = Mutation::UpdateRecipes(_), changed, "updateRecipes", [], ["recipes", "of"];
+    release_recipe = Mutation::ReleaseRecipe(_), changed, "releaseRecipe", ["recipe"], ["keepArtwork"];
+    save_pattern_swatch = Mutation::SavePatternSwatch(_), changed, "savePatternSwatch", ["recipe"], ["settings", "name", "release"];
 }
 
 /// The operation `op` of these arguments. Items are addresses here and
@@ -92,8 +108,10 @@ fn operation(
     }
     for (name, value) in &mut payload {
         match value {
-            Value::String(address) if name == "item" => *value = element(address)?,
-            Value::Array(addresses) if name == "items" => {
+            Value::String(address) if ["item", "spine", "path"].contains(&name.as_str()) => {
+                *value = element(address)?;
+            }
+            Value::Array(addresses) if name == "items" || name == "of" => {
                 for address in addresses {
                     if let Value::String(at) = &*address {
                         *address = element(at)?;

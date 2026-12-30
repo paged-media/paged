@@ -65,7 +65,6 @@ import {
   drawBundle,
   groupMutationFor,
   importSvg,
-  resetBlendSwatchSeq,
   setTextOnPathStory,
   writeGraphicStyleLibrary,
 } from "../../src";
@@ -300,9 +299,6 @@ export async function authorCase(c: RoundtripCase): Promise<AuthoredCase> {
   const h = await openHost();
   await h.load(packageWithSpread(c.base ?? ""));
   h.loadBundle(drawBundle);
-  // Module-level id counters (the blend swatch nonce) start from zero per
-  // case, so a case authors the same document alone or in a run.
-  resetBlendSwatchSeq();
   setTextOnPathStory(null);
   const ctx = context(h);
   await c.author(ctx);

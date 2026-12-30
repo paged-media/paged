@@ -13778,7 +13778,15 @@
             "erasePathsAlong",
             "joinPathsAlong",
             "buildShapes",
-            "reshapePath"
+            "reshapePath",
+            "makeRepeat",
+            "makePattern",
+            "makeBlend",
+            "putObjectsOnPath",
+            "updateRecipe",
+            "updateRecipes",
+            "releaseRecipe",
+            "savePatternSwatch"
           ],
           "repeatable": false,
           "required": true,

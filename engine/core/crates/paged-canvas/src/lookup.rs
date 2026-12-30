@@ -49,6 +49,11 @@ pub use wrap::WrapContour;
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
+use paged_wire::recipe_ops::{
+    BlendSettings, OnPathSettings, PatternSettings, RecipeKind, RepeatSettings,
+};
+use paged_wire::ElementId;
+
 use crate::channel::{Mutation, PathAnchorTriple};
 use crate::model::CanvasModel;
 use crate::PageId;
@@ -142,6 +147,13 @@ pub enum LookupQuery {
     /// Engine ADR 1550 — the paths an operation would draw or leave, before it
     /// is done, in points from the corner of `page`.
     Outlines { of: Box<Mutation>, page: PageId },
+    /// Engine ADR 1551 — the document's recipes in the order they are updated,
+    /// or those `of` some items belong to: what each was made from, its
+    /// settings and what it made.
+    Recipes {
+        #[serde(default)]
+        of: Vec<ElementId>,
+    },
     /// Engine ADR 1533 — the document's design constraints, measured:
     /// whether each holds, what was measured on which boxes, and the fix
     /// that would make it hold. `ids` keeps those.
@@ -165,9 +177,39 @@ pub struct PlannedOutlines {
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
 pub struct PlannedOutline {
+    /// The item it is of, for one that moves; none for a new one.
+    pub item: Option<ElementId>,
     pub anchors: Vec<PathAnchorTriple>,
     pub subpath_starts: Vec<u32>,
     pub subpath_open: Vec<bool>,
+}
+
+/// A recipe of the document, with every setting as it is used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeInfo {
+    pub id: String,
+    pub kind: RecipeKind,
+    pub name: String,
+    /// What it is made from, in its order.
+    pub sources: Vec<ElementId>,
+    /// What it made: copies, tiles or steps.
+    pub made: Vec<ElementId>,
+    /// The path a blend follows or objects stand on; the frame that clips a
+    /// repeat.
+    pub aside: Option<ElementId>,
+    /// Its settings, in the field of its kind.
+    pub repeat: Option<RepeatSettings>,
+    pub pattern: Option<PatternSettings>,
+    pub blend: Option<BlendSettings>,
+    pub on_path: Option<OnPathSettings>,
+    /// The length of the line a blend or objects on a path follow, in points.
+    pub length: Option<f64>,
+    /// The swatch a pattern was last saved as.
+    pub swatch: Option<String>,
+    /// Another one when an item it is made from has changed.
+    pub state: String,
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -193,6 +235,7 @@ pub enum LookupAnswer {
     ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
     PathCut(Option<[f32; 2]>),
     Outlines(PlannedOutlines),
+    Recipes(Vec<RecipeInfo>),
     Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
@@ -240,6 +283,7 @@ impl CanvasModel {
             LookupQuery::Outlines { of, page } => {
                 LookupAnswer::Outlines(self.planned_outlines(of, page))
             }
+            LookupQuery::Recipes { of } => LookupAnswer::Recipes(self.recipe_infos(of)),
             LookupQuery::Constraints { ids } => {
                 LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
             }

@@ -2179,6 +2179,90 @@
           "summary": null
         },
         {
+          "name": "RecipeInfo",
+          "kind": "type",
+          "signature": "RecipeInfo",
+          "summary": null
+        },
+        {
+          "name": "RecipeKind",
+          "kind": "type",
+          "signature": "RecipeKind",
+          "summary": null
+        },
+        {
+          "name": "BlendSettings",
+          "kind": "type",
+          "signature": "BlendSettings",
+          "summary": null
+        },
+        {
+          "name": "OnPathSettings",
+          "kind": "type",
+          "signature": "OnPathSettings",
+          "summary": null
+        },
+        {
+          "name": "PatternSettings",
+          "kind": "type",
+          "signature": "PatternSettings",
+          "summary": null
+        },
+        {
+          "name": "RepeatSettings",
+          "kind": "type",
+          "signature": "RepeatSettings",
+          "summary": null
+        },
+        {
+          "name": "MakeBlend",
+          "kind": "type",
+          "signature": "MakeBlend",
+          "summary": null
+        },
+        {
+          "name": "MakePattern",
+          "kind": "type",
+          "signature": "MakePattern",
+          "summary": null
+        },
+        {
+          "name": "MakeRepeat",
+          "kind": "type",
+          "signature": "MakeRepeat",
+          "summary": null
+        },
+        {
+          "name": "PutObjectsOnPath",
+          "kind": "type",
+          "signature": "PutObjectsOnPath",
+          "summary": null
+        },
+        {
+          "name": "ReleaseRecipe",
+          "kind": "type",
+          "signature": "ReleaseRecipe",
+          "summary": null
+        },
+        {
+          "name": "SavePatternSwatch",
+          "kind": "type",
+          "signature": "SavePatternSwatch",
+          "summary": null
+        },
+        {
+          "name": "UpdateRecipe",
+          "kind": "type",
+          "signature": "UpdateRecipe",
+          "summary": null
+        },
+        {
+          "name": "UpdateRecipes",
+          "kind": "type",
+          "signature": "UpdateRecipes",
+          "summary": null
+        },
+        {
           "name": "FindReplace",
           "kind": "type",
           "signature": "FindReplace",

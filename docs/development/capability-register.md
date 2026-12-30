@@ -201,9 +201,12 @@ renderer); the f64 affine (`[f64;6]`: slide-resolve, pptx-export's `geom`, `dml-
 Drawing operations (partial, 2026-12-30; engine ADR 1550, draw ADR 379): cutting, erasing, joining,
 reshaping and compound paths and the Shape Builder's plan are `paged-vector-ops`, reached as wire
 operations and script functions; paged.draw sends them and keeps gestures, handles and panels.
+Repeats, patterns, blends and objects on a path (engine ADR 1551, draw ADR 380) are made, updated and
+released by `paged-canvas` `model/vector_ops/recipes*` with the placing of `paged-vector-ops`; every
+surface sees through the lookup `recipes` which are out of date, the editor only decides when to update.
 `modules/draw/docs/engine-operations.md` lists every command, tool and object kind with who does the
 work. Open: the rows marked "module" there.
-Brush and along-path (done, 2026-11-12): draw has no TypeScript brush: `commands/brushes.ts` writes the `brush` and `widthProfile` entries and `paged_vector_fx::stroke_style` draws them (the panel has no preview of its own). The arc-length walk, `vector-geometry`'s `along-path` (`measureAnchorRun`, `pointAtFraction`, `distributeAlongPath`), stays TypeScript: the Width tool's preview and draw's Blend and Objects on Path recipes compute with it on a drag, and it is pinned to `paged_geom::trim` (`run_length`, `point_along`) by the same engine-written fixture, to 2e-3 of a run's length (it flattens into 24 chords per segment). Width and envelope (2026-11-11): the
+Brush and along-path (done, 2026-11-12): draw has no TypeScript brush: `commands/brushes.ts` writes the `brush` and `widthProfile` entries and `paged_vector_fx::stroke_style` draws them (the panel has no preview of its own). The arc-length walk, `vector-geometry`'s `along-path` (`measureAnchorRun`, `pointAtFraction`, `distributeAlongPath`), stays TypeScript for the Width tool's preview on a drag (the recipes measure in `paged-vector-ops::along` since 2026-12-30), and it is pinned to `paged_geom::trim` (`run_length`, `point_along`) by the same engine-written fixture, to 2e-3 of a run's length (it flattens into 24 chords per segment). Width and envelope (2026-11-11): the
 Width and Envelope Mesh tools preview in TypeScript (a pointer move cannot wait for the engine), so
 `vector-geometry`'s `widthFactorAt`, `normalizeWidthPoints` and `envelopePoint` are preview twins pinned to
 `paged_model` `WidthProfileParams` and `paged_vector_fx::envelope::envelope_point` by one engine-written

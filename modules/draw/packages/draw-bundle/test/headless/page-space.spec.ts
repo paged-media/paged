@@ -47,13 +47,7 @@ import {
   applyMakeObjectsOnPath,
   applyReleaseObjectsOnPath,
 } from "../../src/commands/objects-on-path";
-import {
-  REPEAT_DEFAULTS,
-  repeatBatchFor,
-  repeatHandle,
-  repeatPlanFor,
-} from "../../src/commands/repeat";
-import { bindMinted, mutateMinting } from "../../src/commands/minted";
+import { applyMakeRepeat } from "../../src/commands/repeat";
 import { applyCreateOutlines } from "../../src/commands/create-outlines";
 import { importSvg } from "../../src/io/svg";
 import { pageOriginOf, storedTransformOf } from "../../src/page-origin";
@@ -298,30 +292,17 @@ describe("draw conformance — page space on a page that does not start at its s
     }
   });
 
-  it("Repeat: a compound source's copy keeps its hole and lands where its plan puts it", async () => {
-    const plan = await repeatPlanFor(h.host, {
-      repeat: "rep-ps",
-      params: {
-        ...REPEAT_DEFAULTS,
-        kind: "grid",
-        columns: 2,
-        rows: 1,
-        spacing: [10, 10],
-        fitToArtboard: false,
-      },
-      ids: [poly("ring")],
-      label: "spec",
+  it("Repeat: a compound source's copy keeps its hole and lands one step beside it", async () => {
+    await h.host.selection.set([poly("ring")]);
+    const [copy] = await applyMakeRepeat(h.host, "grid", {
+      columns: 2,
+      rows: 1,
+      spacing: [10, 10],
     });
-    expect(plan!.placements).toHaveLength(1);
-    const [, , , , dx, dy] = plan!.placements[0]!.matrix;
-    const batch = repeatBatchFor({ plan: plan!, sourceEnvelopes: [null] });
-    const made = await mutateMinting(h.host, batch);
-    expect(made.outcome.applied).toBe(true);
-    const copy = bindMinted(made, batch)!.byHandle.get(repeatHandle(0))!;
     const source = await spreadOutline(poly("ring"));
     near(
-      await spreadOutline(copy),
-      source.map((c) => c.map(([x, y]) => [x + dx, y + dy] as Vec)),
+      await spreadOutline(copy!),
+      source.map((c) => c.map(([x, y]) => [x + 50, y] as Vec)),
     );
   });
 

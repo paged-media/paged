@@ -312,6 +312,14 @@ mutation_vocabulary! {
     JoinPathsAlong,
     BuildShapes,
     ReshapePath,
+    MakeRepeat,
+    MakePattern,
+    MakeBlend,
+    PutObjectsOnPath,
+    UpdateRecipe,
+    UpdateRecipes,
+    ReleaseRecipe,
+    SavePatternSwatch,
 }
 
 #[cfg(feature = "mutations")]

@@ -142,6 +142,7 @@ mod presets;
 mod progressive_composition;
 mod property_sweep;
 mod psd_place_layers;
+mod recipes;
 mod relink_and_facing;
 mod render_effect_sweep;
 mod reorder_wire;

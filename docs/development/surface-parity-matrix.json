@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "hostFunctions": 353,
-    "operations": 259
+    "hostFunctions": 361,
+    "operations": 267
   },
   "environment": {
     "cli": true
@@ -929,6 +929,60 @@
       },
       "fn": "paged.lookup",
       "read": "paged.lookup/pathCut"
+    },
+    {
+      "cells": {
+        "automation": {
+          "status": "parity"
+        },
+        "boa": {
+          "status": "parity"
+        },
+        "cli": {
+          "status": "parity"
+        },
+        "editor-ui": {
+          "status": "gap"
+        },
+        "mcp": {
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "status": "gap"
+        }
+      },
+      "fn": "paged.lookup",
+      "read": "paged.lookup/outlines"
+    },
+    {
+      "cells": {
+        "automation": {
+          "status": "parity"
+        },
+        "boa": {
+          "status": "parity"
+        },
+        "cli": {
+          "status": "parity"
+        },
+        "editor-ui": {
+          "status": "gap"
+        },
+        "mcp": {
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "status": "gap"
+        }
+      },
+      "fn": "paged.lookup",
+      "read": "paged.lookup/recipes"
     },
     {
       "cells": {
@@ -16754,6 +16808,494 @@
       },
       "changes": true,
       "op": "reshapePath"
+    },
+    {
+      "cases": [
+        "makeRepeat"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "makeRepeat"
+    },
+    {
+      "cases": [
+        "makePattern"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "makePattern"
+    },
+    {
+      "cases": [
+        "makeBlend"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "makeBlend"
+    },
+    {
+      "cases": [
+        "putObjectsOnPath"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "putObjectsOnPath"
+    },
+    {
+      "cases": [
+        "updateRecipe"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "updateRecipe"
+    },
+    {
+      "cases": [
+        "updateRecipes"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "updateRecipes"
+    },
+    {
+      "cases": [
+        "releaseRecipe"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "releaseRecipe"
+    },
+    {
+      "cases": [
+        "savePatternSwatch"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "savePatternSwatch"
     }
   ],
   "summary": {
@@ -16764,27 +17306,27 @@
       "named": 15,
       "none": 1,
       "not-run": 1,
-      "parity": 255,
-      "typed": 236
+      "parity": 263,
+      "typed": 244
     },
     "boa": {
       "differs": 0,
       "gap": 1,
       "generic": 1,
-      "named": 255,
+      "named": 263,
       "none": 1,
       "not-run": 1,
-      "parity": 257,
+      "parity": 265,
       "typed": 2
     },
     "cli": {
       "differs": 0,
       "gap": 1,
       "generic": 0,
-      "named": 255,
+      "named": 263,
       "none": 1,
       "not-run": 1,
-      "parity": 257,
+      "parity": 265,
       "typed": 3
     },
     "editor-ui": {
@@ -16794,17 +17336,17 @@
       "named": 15,
       "none": 8,
       "not-run": 1,
-      "parity": 248,
-      "typed": 236
+      "parity": 256,
+      "typed": 244
     },
     "mcp": {
       "differs": 0,
       "gap": 1,
       "generic": 3,
-      "named": 255,
+      "named": 263,
       "none": 1,
       "not-run": 3,
-      "parity": 255,
+      "parity": 263,
       "typed": 0
     },
     "plugin-api": {
@@ -16814,15 +17356,15 @@
       "named": 0,
       "none": 1,
       "not-run": 1,
-      "parity": 257,
-      "typed": 251
+      "parity": 265,
+      "typed": 259
     },
     "viewer-sdk": {
       "differs": 0,
-      "gap": 259,
+      "gap": 267,
       "generic": 0,
       "named": 0,
-      "none": 259,
+      "none": 267,
       "not-run": 0,
       "parity": 0,
       "typed": 0

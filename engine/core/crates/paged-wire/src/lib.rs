@@ -68,6 +68,7 @@ mod element_id;
 pub use element_id::{ElementId, PageId, TextCellAddr};
 mod find;
 pub mod item_ops;
+pub mod recipe_ops;
 mod references;
 mod selection;
 pub mod vector_ops;
@@ -863,63 +864,19 @@ pub enum Mutation {
     ReleaseFrom {
         child_id: ElementId,
     },
-    /// v59 — **Arrange**: restack an element within the sibling list
-    /// it already belongs to. The z-order door; nothing on the wire
-    /// could change stacking before this.
+    /// v59 — **Arrange**: restack an element within the sibling list it
+    /// belongs to: the spread's items, a group's members, or what a container
+    /// has pasted into it. `pasteInto`, `releaseFrom`, `createGroup` and
+    /// `dissolveGroup` move an item between those lists.
     ///
-    /// `to` is `"front" | "back" | "forward" | "backward" |
-    /// { index: n }`. Prefer the relative verbs: they are evaluated
-    /// against the order the engine holds at apply time, so a
-    /// concurrent insert/delete cannot make them restack the wrong
-    /// slot. `{ index }` is absolute (0 = backmost, painted first) —
-    /// exactly what the inverse carries, so one undo restores the
-    /// previous order bytewise; an out-of-range index is rejected with
-    /// an honest error rather than clamped.
+    /// `to` is `"front" | "back" | "forward" | "backward" | { index: n }`.
+    /// The relative ones read the order there is when the operation applies;
+    /// `{ index }` is absolute (0 = backmost), and one out of range is
+    /// refused.
     ///
-    /// The sibling list is DERIVED from where the element is: a
-    /// top-level item reorders in the spread's z table, a group member
-    /// inside its group, a B-18 pasted-in child inside its container.
-    /// There is no parent argument, so a reorder cannot move anything
-    /// between those scopes — use `pasteInto` / `releaseFrom` /
-    /// `createGroup` / `dissolveGroup` for that. A C-28 opacity-mask
-    /// artwork is painted from no list and is rejected.
-    ///
-    /// **Create-then-arrange in ONE undo step** (the paged.draw Live
-    /// Paint shape — fill a face, then put the fill UNDER the strokes
-    /// bounding it): batch `[insert…, bindCreated { handle },
-    /// reorderElement { elementId: "$h:<handle>", to: "back" }]`. Note
-    /// the `bindCreated`: the bare v34 `$created` sentinel is understood
-    /// by `setPluginMetadata` / `setElementProperty` only, while the
-    /// C-15 handle resolver rewrites any id position of any mutation
-    /// kind — and it is armed by a `bindCreated` child being present.
-    ///
-    /// **Honest limit 1 — Arrange is WITHIN a layer.** The renderer
-    /// sorts the z table by `ItemLayer` first (Q-10), so bring-to-front
-    /// cannot lift an item above one on a higher layer — same as
-    /// InDesign, where crossing layers is a different gesture, not an
-    /// Arrange.
-    ///
-    /// **THAT GESTURE IS NOT IMPLEMENTED (C-35).** This used to say
-    /// `setElementProperty` on the layer, which does not work: there is
-    /// no layer `PropertyPath` and no `ElementId` that addresses a
-    /// layer. Moving an item across layers is inexpressible today.
-    ///
-    /// **Both save paths carry it.** `.paged` rides the native model
-    /// part; `.idml` gained a z-reorder save-back lane in the writer
-    /// (`idml-export`'s `reorder.rs`), which SPLICES each page item's
-    /// serialised bytes into its new slot rather than re-minting the
-    /// element — a re-mint would rebuild only what the model tracks and
-    /// would silently drop `<Image>`, `<TextWrapPreference>` and every
-    /// unparsed attribute. It moves only ids the model's sibling list
-    /// names, and returns the input buffer untouched when nothing
-    /// moved, so unmutated documents keep their verbatim ZIP copy.
-    /// Pinned by `a_reorder_survives_both_paged_and_idml_export`.
-    ///
-    /// Note this covers ALL THREE sibling lists a node can live in —
-    /// top level, `Group::members`, and a container's nested children —
-    /// not just the spread's z table.
-    ///
-    /// Rides `Operation::ReorderNode`.
+    /// Layers are painted one after the other, so an item stays below those
+    /// on a higher layer. An item the same batch creates is named by its
+    /// handle (`$h:<handle>`, `bindCreated`), not by `$created`.
     ReorderElement {
         element_id: ElementId,
         to: paged_mutate::ZOrderTarget,
@@ -2568,4 +2525,27 @@ pub enum Mutation {
     BuildShapes(vector_ops::BuildShapes),
     /// v93 (engine ADR 1550) — a path pulled at a point.
     ReshapePath(vector_ops::ReshapePath),
+    /// v93 (engine ADR 1551) — copies of artwork round a circle, in columns and
+    /// rows, or as a mirror image, kept as a recipe.
+    MakeRepeat(recipe_ops::MakeRepeat),
+    /// v93 (engine ADR 1551) — tiles of artwork over a field, kept as a recipe.
+    MakePattern(recipe_ops::MakePattern),
+    /// v93 (engine ADR 1551) — the steps between two shapes, or between the
+    /// shapes of two groups, kept as a recipe.
+    MakeBlend(recipe_ops::MakeBlend),
+    /// v93 (engine ADR 1551) — items moved onto a path, which know the way
+    /// back.
+    PutObjectsOnPath(recipe_ops::PutObjectsOnPath),
+    /// v93 (engine ADR 1551) — a recipe made again from what it was made from,
+    /// with other settings if any are given.
+    UpdateRecipe(recipe_ops::UpdateRecipe),
+    /// v93 (engine ADR 1551) — every recipe named, or made from the items
+    /// named, made again in the order in which one feeds the next.
+    UpdateRecipes(recipe_ops::UpdateRecipes),
+    /// v93 (engine ADR 1551) — a recipe taken away: what it made goes, or stays
+    /// as items of their own.
+    ReleaseRecipe(recipe_ops::ReleaseRecipe),
+    /// v93 (engine ADR 1551) — a pattern saved as a swatch, which any fill or
+    /// stroke can take.
+    SavePatternSwatch(recipe_ops::SavePatternSwatch),
 }

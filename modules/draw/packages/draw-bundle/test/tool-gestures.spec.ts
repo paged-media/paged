@@ -31,6 +31,7 @@ import type { ElementId, Mutation } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
 import { openEl, rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
+import { recipeInfo, recipesReply, someItems } from "./recipe-records";
 
 const T = "media.paged.draw.tool";
 const C = "media.paged.draw.command";
@@ -447,15 +448,32 @@ describe("paged.draw tools through the gesture DSL — live constructs", () => {
 
   it("Repeat: dragging with the repeat's source selected re-places the ring, as one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.repeat");
-    const { r, g } = rig([A]);
-    await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    r.fake.setSelection([A]);
+    const ring = recipeInfo({
+      kind: "repeat",
+      id: "rep-1",
+      sources: [A],
+      made: someItems(3),
+      repeat: { kind: "radial", count: 4 },
+    });
+    const extra = { reply: recipesReply(ring) };
+    const { r, g } = rig([A], extra);
     await arm(r, g, `${T}.repeat`);
     const before = r.picture();
     await slowDrag(g, [200, 200], [400, 450]);
-    expect(leafOps(r.leaves())).toContain("duplicateElements");
-    expect(leafOps(r.leaves())).toContain("createGroup");
+    expect(r.sent()).toMatchObject([
+      {
+        op: "updateRecipe",
+        args: { recipe: "rep-1", repeat: { radiusPt: expect.any(Number) } },
+      },
+    ]);
     await oneUndoStep(r, before);
+    await cancelCommitsNothing(
+      `${T}.repeat`,
+      [A],
+      [200, 200],
+      [400, 450],
+      extra,
+    );
   });
 });
 

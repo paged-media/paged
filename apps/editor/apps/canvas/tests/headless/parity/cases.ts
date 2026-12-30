@@ -274,6 +274,13 @@ const SYMBOL_SETUP: Mut = {
     replace: false,
   },
 };
+const MIRRORED: Mut = {
+  op: "makeRepeat",
+  args: {
+    items: [E("rectangle", P.frame)],
+    settings: { kind: "mirror", offsetPt: 60 },
+  },
+};
 const TAGGED_ITEM: Mut = {
   op: "tagItem",
   args: { item: P.frame, tag: "Logo", selfId: "dxLogo" },
@@ -1142,6 +1149,90 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.reshapePath(${q(A("polygon", P.open))}, ${q(a.point)}, ${q(a.to)}, { radius: 40, tolerance: 2 })`,
+  },
+  {
+    op: "makeRepeat",
+    args: {
+      items: [E("rectangle", P.frame)],
+      settings: { kind: "grid", columns: 2, rows: 2 },
+      name: "Grid",
+    },
+    boa: (a) =>
+      `paged.makeRepeat([${q(A("rectangle", P.frame))}], { settings: ${q(a.settings)}, name: "Grid" })`,
+  },
+  {
+    op: "makePattern",
+    args: {
+      items: [E("rectangle", P.frame)],
+      settings: { layout: "brick", columns: 2, rows: 2 },
+      name: "Bricks",
+    },
+    boa: (a) =>
+      `paged.makePattern([${q(A("rectangle", P.frame))}], { settings: ${q(a.settings)}, name: "Bricks" })`,
+  },
+  {
+    op: "savePatternSwatch",
+    setup: [
+      {
+        op: "makePattern",
+        args: { items: [E("rectangle", P.frame)] },
+      },
+    ],
+    args: {
+      recipe: "pat-1",
+      settings: { layout: "hex" },
+      name: "Tiles",
+      release: true,
+    },
+    boa: (a) =>
+      `paged.savePatternSwatch("pat-1", { settings: ${q(a.settings)}, name: "Tiles", release: true })`,
+  },
+  {
+    op: "makeBlend",
+    args: {
+      items: [E("rectangle", P.frame), E("polygon", P.quad)],
+      settings: { steps: 2 },
+      name: "Steps",
+    },
+    boa: (a) =>
+      `paged.makeBlend([${q(A("rectangle", P.frame))}, ${q(A("polygon", P.quad))}], { settings: ${q(a.settings)}, name: "Steps" })`,
+  },
+  {
+    op: "putObjectsOnPath",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      path: E("polygon", P.open),
+      settings: { fitToArtboard: false },
+      name: "Along",
+    },
+    boa: (a) =>
+      `paged.putObjectsOnPath([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(A("polygon", P.open))}, { settings: ${q(a.settings)}, name: "Along" })`,
+  },
+  {
+    op: "updateRecipe",
+    setup: [MIRRORED],
+    args: {
+      recipe: "rep-1",
+      repeat: { kind: "grid", columns: 2 },
+      unset: ["offsetPt"],
+      name: "Grid",
+      settingsOnly: false,
+    },
+    boa: (a) =>
+      `paged.updateRecipe("rep-1", { repeat: ${q(a.repeat)}, unset: ["offsetPt"], name: "Grid", settingsOnly: false })`,
+  },
+  {
+    op: "updateRecipes",
+    setup: [MIRRORED],
+    args: { recipes: ["rep-1"], of: [E("rectangle", P.frame)] },
+    boa: () =>
+      `paged.updateRecipes({ recipes: ["rep-1"], of: [${q(A("rectangle", P.frame))}] })`,
+  },
+  {
+    op: "releaseRecipe",
+    setup: [MIRRORED],
+    args: { recipe: "rep-1", keepArtwork: true },
+    boa: () => `paged.releaseRecipe("rep-1", { keepArtwork: true })`,
   },
   {
     op: "insertBarcode",

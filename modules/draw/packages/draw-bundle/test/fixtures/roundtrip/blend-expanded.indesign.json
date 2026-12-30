@@ -7,13 +7,13 @@
     "script": "tooling/oracle/indesign/roundtrip/lib/read-document.jsx",
     "script_sha256": "4486a78fdd3b45a88c6ef6b18911bc34b94f6cf7ddc3c4d433d3d5e256f4dc08",
     "runner": "tooling/oracle/indesign/roundtrip/run-roundtrip.sh",
-    "recorded_at": "2026-12-23T15:48:03.476Z",
+    "recorded_at": "2026-12-30T09:41:24.672Z",
     "host_os": "macOS 26.4",
     "pdf_preset": "[Qualitativ hochwertiger Druck]"
   },
   "idml": {
     "path": "modules/draw/packages/draw-bundle/test/fixtures/roundtrip/blend-expanded.idml",
-    "sha256": "c8cdc91e4ff471672e526fe55372ad3f8ffa7586c1ccd52cb7abcdb7295987ee"
+    "sha256": "1d4e305caec792c05060a7122cee73ecdb9df2a79c694970503ec30511da80dd"
   },
   "units": "pt",
   "coordinates": "page-local, origin top-left of the page, Y down (ruler origin PAGE, zero point 0,0, script measurement unit POINTS); bounds as [minX, minY, maxX, maxY]",
@@ -69,7 +69,7 @@
       "locked": false,
       "geometricBounds": [337.320163,262.320163,392.679837,317.679837],
       "visibleBounds": [336.820163,261.820163,393.179837,318.179837],
-      "fill": {"name":"#4000bf","type":"Color","model":"PROCESS","space":"RGB","value":[64,0,191]},
+      "fill": {"name":"#4000BF","type":"Color","model":"PROCESS","space":"RGB","value":[64,0,191]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
@@ -175,7 +175,7 @@
       "locked": false,
       "geometricBounds": [184.394464,159.394464,245.605536,220.605536],
       "visibleBounds": [183.894464,158.894464,246.105536,221.105536],
-      "fill": {"name":"#bf0040","type":"Color","model":"PROCESS","space":"RGB","value":[191,0,64]},
+      "fill": {"name":"#BF0040","type":"Color","model":"PROCESS","space":"RGB","value":[191,0,64]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,

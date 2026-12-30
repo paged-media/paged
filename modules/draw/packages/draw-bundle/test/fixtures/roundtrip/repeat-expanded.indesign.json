@@ -7,13 +7,13 @@
     "script": "tooling/oracle/indesign/roundtrip/lib/read-document.jsx",
     "script_sha256": "4486a78fdd3b45a88c6ef6b18911bc34b94f6cf7ddc3c4d433d3d5e256f4dc08",
     "runner": "tooling/oracle/indesign/roundtrip/run-roundtrip.sh",
-    "recorded_at": "2026-12-23T17:13:09.714Z",
+    "recorded_at": "2026-12-30T09:41:22.710Z",
     "host_os": "macOS 26.4",
     "pdf_preset": "[Qualitativ hochwertiger Druck]"
   },
   "idml": {
     "path": "modules/draw/packages/draw-bundle/test/fixtures/roundtrip/repeat-expanded.idml",
-    "sha256": "dec373d0b7a12eb941623a28666f5c90217f366075b6ffc8419834cdeba7fa83"
+    "sha256": "59e5cbea6fcb0ffd7666486de430781c0f587d1f239498b96b3fdd4253f1fe58"
   },
   "units": "pt",
   "coordinates": "page-local, origin top-left of the page, Y down (ruler origin PAGE, zero point 0,0, script measurement unit POINTS); bounds as [minX, minY, maxX, maxY]",

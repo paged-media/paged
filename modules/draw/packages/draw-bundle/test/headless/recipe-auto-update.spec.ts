@@ -31,9 +31,9 @@ import {
   applyMakeRepeat,
   applyUpdateObjectsOnPath,
   drawBundle,
-  readRepeatLibrary,
   recipeAutoUpdateOf,
   setRecipeAutoUpdate,
+  recipesOfKind,
 } from "../../src";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { openHost } from "./host";
@@ -52,8 +52,8 @@ describe("paged.draw — the automatic recipe update", () => {
   const idle = () => recipeAutoUpdateOf(h.host)!.idle();
 
   const instances = async (): Promise<ElementId[]> => {
-    const [record] = (await readRepeatLibrary(h.host)).repeats;
-    return (record?.instances ?? []).map(
+    const [record] = await recipesOfKind(h.host, "repeat");
+    return (record?.made ?? []).map(
       (i) => ({ kind: i.kind, id: i.id }) as ElementId,
     );
   };

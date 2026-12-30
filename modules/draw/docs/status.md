@@ -177,10 +177,9 @@ canary added is under [Releases](#releases).
   engine's dry run, engine ADR 1310; ADR 370 amendment 1), the consumed operands dashed, and the
   click applies it as one undo step; where the engine refuses, it outlines what the button takes
   and says the button applies on click.
-- **The link index.** The ten features that tag elements with this bundle's metadata
-  (graphic styles, symbols, live paint, pattern, repeat, blend, objects on a path, opacity
-  masks, type on a path, the appearance bake) find them through one shared index per
-  document revision (`src/link-index.ts`). A new revision starts with every committed change
+- **The link index.** The features that tag elements with this bundle's metadata (graphic
+  styles, symbols, live paint, opacity masks, type on a path, the appearance bake) find them
+  through one shared index per document revision (`src/link-index.ts`). A new revision starts with every committed change
   the host reports through `document.onDidChange`, a canvas gesture's commit and a script run
   included, and with every document opened (`document.onDidOpen`). Nothing is read off the
   raw engine client.

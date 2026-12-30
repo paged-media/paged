@@ -40,19 +40,13 @@ import type {
 } from "@paged-media/plugin-api";
 import { BarButton, BarReadout, BarSegments } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
-import type { RepeatKind } from "@paged-media/vector-geometry";
 
 import {
-  REPEAT_DEFAULTS,
-  findRepeatRecord,
-  readRepeatLibrary,
-  repeatClipOf,
-  repeatInstanceOf,
-  repeatGroupOf,
-  repeatLinks,
-  repeatSourceOf,
+  repeatParams,
+  type RepeatKind,
   type RepeatParams,
 } from "../commands/repeat";
+import { groupAround, recipesOfKind } from "../commands/recipes";
 import { linkIndex } from "../link-index";
 import { addressOf } from "../object-model/shared";
 import { REPEAT_PANEL_ID } from "../panels/repeat-panel";
@@ -77,62 +71,20 @@ export interface RepeatReading {
   instances: number;
 }
 
-/** The repeat a selected element belongs to: its own link, or — for a
- *  group, the way a repeat is selected on the page — a member's. */
-async function repeatOfSelection(
-  host: BundleHost,
-  ids: readonly ElementId[],
-): Promise<string | null> {
-  const index = linkIndex(host);
-  const linkOf = async (id: ElementId) => {
-    const env = await index.envelopeOf(id);
-    return (
-      repeatSourceOf(env)?.repeat ??
-      repeatInstanceOf(env)?.repeat ??
-      repeatClipOf(env)?.repeat ??
-      null
-    );
-  };
-  for (const id of ids) {
-    if (id.kind !== "group") {
-      const linked = await linkOf(id);
-      if (linked) return linked;
-      continue;
-    }
-    type Node = { id?: ElementId | null; children?: Node[] };
-    const find = (nodes: readonly Node[]): Node | null => {
-      for (const n of nodes) {
-        if (n.id?.kind === "group" && n.id.id === id.id) return n;
-        const inner = n.children ? find(n.children) : null;
-        if (inner) return inner;
-      }
-      return null;
-    };
-    const group = find((await index.tree()) as unknown as Node[]);
-    for (const child of group?.children ?? []) {
-      if (!child.id) continue;
-      const linked = await linkOf(child.id);
-      if (linked) return linked;
-    }
-  }
-  return null;
-}
-
 /** Read the selected repeat, or null. */
 export async function readSelectedRepeat(
   host: BundleHost,
 ): Promise<RepeatReading | null> {
-  const repeat = await repeatOfSelection(host, selectionNow(host));
-  if (!repeat) return null;
-  const library = await readRepeatLibrary(host);
-  const links = await repeatLinks(host, repeat, library);
-  const record = findRepeatRecord(library, repeat);
+  const selection = selectionNow(host);
+  if (selection.length === 0) return null;
+  const [found] = await recipesOfKind(host, "repeat", selection);
+  if (!found) return null;
   return {
-    repeat,
-    name: record?.name ?? repeat,
-    params: record?.params ?? REPEAT_DEFAULTS,
-    sources: links.sources.map((s) => s.id),
-    instances: links.instances.length,
+    repeat: found.id,
+    name: found.name,
+    params: repeatParams(found),
+    sources: found.sources,
+    instances: found.made.length,
   };
 }
 
@@ -155,7 +107,7 @@ export function createRepeatBar(host: BundleHost): RepeatBar {
     false,
     async () => {
       const ids = selectionNow(host);
-      return ids.length > 0 && (await repeatOfSelection(host, ids)) === null;
+      return ids.length > 0 && (await readSelectedRepeat(host)) === null;
     },
     watch,
   );
@@ -193,8 +145,9 @@ export async function updateSelectedRepeat(
     host.log.warn(`repeat bar: ${JSON.stringify(out)}`);
     return;
   }
-  const source = reading.sources[0];
-  const group = heldGroup && source ? await repeatGroupOf(host, source) : null;
+  const group = heldGroup
+    ? groupAround(await host.document.tree(), reading.sources)
+    : null;
   if (group) await host.selection.set([group]);
   bar.refresh();
 }

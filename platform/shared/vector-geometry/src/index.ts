@@ -67,7 +67,11 @@ export {
   composeAffine,
   fitAffine,
   IDENTITY_AFFINE,
+  affineTranslate,
+  transformAnchorTable,
+  transformBounds,
   type Affine,
+  type Bounds,
 } from "./affine";
 // SVG path data and the basic shapes as anchor tables (SVG DOCUMENTS are
 // the engine's: paged-svg, draw ADR 364).
@@ -124,25 +128,6 @@ export {
   type WidthPoint,
   type WidthProfilePreset,
 } from "./width-points";
-// Wave 2 — blend interpolation (anchor-run lerp + sRGB colour mix).
-export { interpolateAnchors, mixRgb } from "./blend";
-// WP6.6 — blend STRUCTURE matching: keys with different anchor or contour
-// counts are brought to one structure without changing either shape, and
-// gradient ramps are resampled to shared stop locations.
-export {
-  subdivideRun,
-  reverseRun,
-  alignClosedRun,
-  collapsedRun,
-  matchContourSets,
-  rampColorAt,
-  solidRamp,
-  matchRamps,
-  interpolateRamps,
-  type ContourSet,
-  type MatchResult,
-  type RampStop,
-} from "./blend-match";
 // WP6.5 — colour harmony: HSB wheel, Lab distance, the harmony rules, the
 // Color Guide variations, deterministic Lab k-means, reduce / map /
 // recolour (Recolor Artwork's pure half).
@@ -214,60 +199,14 @@ export {
   MITRE_LIMIT,
   SNAP_SLIDE_LIMIT,
 } from "./knife";
-// Illustrator Phase 3 (§12.4) — REPEATS: the placement algebra for
-// radial / grid / mirror repeat objects. One AFFINE per instance (a
-// repeat rotates and reflects, so a pattern-style translation offset is
-// not enough), plus the artboard fit that keeps an instance from
-// landing where the page-keyed reads answer nothing (RFI C-23).
-export {
-  affineTranslate,
-  affineRotate,
-  affineReflect,
-  transformAnchorTable,
-  transformBounds,
-  boundsCenter,
-  radialStepDeg,
-  radialPointAt,
-  radialCenterFor,
-  radialPlacements,
-  gridPlacements,
-  mirrorAxisNormal,
-  mirrorOriginFor,
-  mirrorPlacements,
-  fitPlacementsToPage,
-  repeatExtent,
-  rectAnchorTable,
-  type RepeatKind,
-  type RepeatBounds,
-  type RepeatPlacement,
-  type RadialSpec,
-  type GridSpec,
-  type MirrorSpec,
-} from "./repeat";
-// Illustrator Phase 3 (§16.2 + §16.3) — ALONG-PATH PLACEMENT: the ONE
-// arc-length kernel both the blend SPINE and objects-on-a-path need
-// (flatten → cumulative length → point + tangent at a fraction), plus
-// the count/spacing distribution rule on top of it and the easing curves
-// §16.2 asks for. Everything ABOVE the slot list stays in the two
-// commands, because there they need different facts — see the module
-// header for the decision.
+// How long an anchor run is, and the point and the direction at a length.
 export {
   measureAnchorRun,
-  measureSegment,
   pointAtLength,
   pointAtFraction,
-  distributeAlongPath,
-  wrapOrClamp,
-  ease,
-  EASE_KINDS,
   type PathStation,
   type PathMetric,
   type PathPoint,
-  type PathSlot,
-  type SlotMode,
-  type SlotEndpoints,
-  type DistributeArgs,
-  type EaseKind,
 } from "./along-path";
 // Global Edit — two anchor tables describe the same shape (position
 // never matters; size only without `anySize`).

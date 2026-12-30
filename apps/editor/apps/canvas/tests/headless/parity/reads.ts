@@ -206,6 +206,24 @@ export const READ_CASES: readonly ReadCase[] = [
           tolerance: 2,
         },
       },
+      // Engine ADR 1550 — the paths an operation would draw.
+      {
+        kind: "outlines",
+        of: {
+          op: "cutPathsAlong",
+          args: {
+            page: P.page,
+            line: [
+              [290, 350],
+              [410, 350],
+            ],
+            items: [{ kind: "polygon", id: P.quad }],
+          },
+        },
+        page: P.page,
+      },
+      // Engine ADR 1551 — the document's recipes.
+      { kind: "recipes", of: [] },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

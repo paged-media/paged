@@ -775,6 +775,10 @@ export function createObjectRegistry(
           staged.push({ entry, parts: write.parts });
         }
       }
+      // What a plugin's own mutations read of its label is what this batch
+      // wrote there, so the label writes come first, except those of an item
+      // the batch creates.
+      const labelWrites: MutationInput[] = [];
       for (const label of labels.values()) {
         const key = `x-paged:${label.plugin}`;
         let text = label.full;
@@ -803,8 +807,10 @@ export function createObjectRegistry(
             "unknownAddress",
             `plugin ${label.plugin}: host ${formatAddress(label.host)} is not a page item, story, page or doc`,
           );
-        mutations.push(m);
+        const created = formatAddress(label.host).includes("$h:");
+        (created ? mutations : labelWrites).push(m);
       }
+      mutations.unshift(...labelWrites);
       stays();
       // 3. parts first (content-addressed: harmless if the commit fails).
       for (const { entry, parts } of staged) {

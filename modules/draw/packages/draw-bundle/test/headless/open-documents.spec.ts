@@ -41,10 +41,10 @@ import {
   getTextOnPathStory,
   LIVE_PAINT_DEFAULT_FILL,
   readPerspectiveLibrary,
-  readRepeatLibrary,
   recipeAutoUpdateOf,
   setLivePaintFill,
   setTextOnPathStory,
+  recipesOfKind,
 } from "../../src";
 import { brushInk } from "../../src/bar/brush-state";
 import { packageWithSpread } from "../fixtures/build-idml";
@@ -66,7 +66,7 @@ const task = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 async function picture(host: BundleHost): Promise<string> {
   return JSON.stringify([
     await host.document.tree(),
-    await readRepeatLibrary(host),
+    await recipesOfKind(host, "repeat"),
     (await host.document.undoLog()).undo.length,
   ]);
 }
@@ -111,7 +111,7 @@ describe("draw conformance — several open documents", () => {
     await idle();
   };
   const copies = async (host: BundleHost) =>
-    (await readRepeatLibrary(host)).repeats[0]?.instances.map((i) => i.id);
+    (await recipesOfKind(host, "repeat"))[0]?.made.map((i) => i.id);
 
   describe("the automatic recipe update", () => {
     it("finishes an edit in the document it was made in", async () => {
@@ -224,7 +224,7 @@ describe("draw conformance — several open documents", () => {
       const { b, A, B } = await two(F6_RING_PAIR.bytes);
       await h.host.selection.set([INNER]);
       const other = await picture(B);
-      showDuring(h, "pathAnchors", b);
+      showDuring(h, "mutate", b);
       const made = await applyMakeRepeat(h.host, "radial", { count: 3 });
       expect(h.host.document.activeId()).toBe(b);
       expect(made).toHaveLength(2);

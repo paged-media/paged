@@ -603,6 +603,62 @@
       "summary": "Pull a path at a point on it: the anchors around follow less the further along the path they are, up to radius (72 pt by default)."
     },
     {
+      "name": "paged.makeRepeat",
+      "params": "(itemIds, { settings?, name? }?)",
+      "returns": "string[]",
+      "kind": "author",
+      "summary": "Repeat shapes and pictures as items: settings.kind radial (count, radiusPt, startDeg, sweepDeg, rotateInstances), grid (columns, rows, spacing, flipColumns, flipRows) or mirror (angleDeg, offsetPt); clip, clipRect, fitToArtboard. Kept as a recipe; answers its group."
+    },
+    {
+      "name": "paged.makePattern",
+      "params": "(itemIds, { settings?, name? }?)",
+      "returns": "string[]",
+      "kind": "author",
+      "summary": "Fill a field with tiles of shapes and pictures, as items: settings layout (grid, brick, hex), tile, spacing, columns, rows, offset, dim, overlap, fitToArtboard. Kept as a recipe; answers its group."
+    },
+    {
+      "name": "paged.makeBlend",
+      "params": "([a, b], { spine?, settings?, name? }?)",
+      "returns": "string[]",
+      "kind": "author",
+      "summary": "Draw the steps between two shapes, or between two groups shape by shape, straight or along the path spine: settings spacing (steps, distance, smoothColor), steps, distancePt, orientation, easing. Kept as a recipe; answers its group."
+    },
+    {
+      "name": "paged.putObjectsOnPath",
+      "params": "(itemIds, pathId, { settings?, name? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move items onto a path: settings distribute (count, spacing), spacingPt, startOffsetPt, alignToPath, pivot, order, reverseOrder. Kept as a recipe that knows where each came from."
+    },
+    {
+      "name": "paged.updateRecipe",
+      "params": "(recipeId, { repeat?, pattern?, blend?, onPath?, path?, unset?, name?, settingsOnly? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make a recipe again from what it was made from, with the settings given for its kind; unset names those that go back to their default; settingsOnly: true leaves the artwork until the next update. The ids: paged.lookup({ kind: 'recipes', of: [] })."
+    },
+    {
+      "name": "paged.updateRecipes",
+      "params": "({ recipes?, of? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make recipes again after a change: those named by id, those made from the items `of`, or with neither all of the document, in the order in which one feeds the next."
+    },
+    {
+      "name": "paged.releaseRecipe",
+      "params": "(recipeId, { keepArtwork? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Take a recipe away with what it made, objects on a path back where they were; keepArtwork: true keeps the artwork as items of their own."
+    },
+    {
+      "name": "paged.savePatternSwatch",
+      "params": "(recipeId, { settings?, name?, release? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Save a pattern as a swatch any fill or stroke can take (Pattern/<name>); saving it again changes that swatch. release: true takes the pattern's tiles away then."
+    },
+    {
       "name": "paged.insertBarcode",
       "params": "(pageId, symbology, data, { quietZone?, width?, height?, center? }?)",
       "returns": "string | null",
@@ -3200,7 +3256,15 @@
     "erasePathsAlong",
     "joinPathsAlong",
     "buildShapes",
-    "reshapePath"
+    "reshapePath",
+    "makeRepeat",
+    "makePattern",
+    "makeBlend",
+    "putObjectsOnPath",
+    "updateRecipe",
+    "updateRecipes",
+    "releaseRecipe",
+    "savePatternSwatch"
   ],
   "elements": [
     {

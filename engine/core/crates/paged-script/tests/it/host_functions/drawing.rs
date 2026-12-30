@@ -134,6 +134,56 @@ fn along_a_line() {
 }
 
 #[test]
+fn recipes() {
+    covers!("script:paged.makeRepeat");
+    covers!("script:paged.makePattern");
+    covers!("script:paged.makeBlend");
+    covers!("script:paged.putObjectsOnPath");
+    covers!("script:paged.updateRecipe");
+    covers!("script:paged.updateRecipes");
+    covers!("script:paged.releaseRecipe");
+    covers!("script:paged.savePatternSwatch");
+    let (mut m, _, made) = drawn();
+    let all = "JSON.parse(paged.lookup({ kind: 'recipes', of: [] })).answer";
+    let grid = format!(
+        "paged.makeRepeat([{:?}], {{ settings: {{ kind: 'grid', columns: 2, rows: 1 }} }}).length",
+        made[0]
+    );
+    writes(&mut m, &grid, "1");
+    let ids = format!("{all}.map((r) => r.id + ' ' + r.made.length).join()");
+    assert_eq!(ok(&mut m, &ids), "rep-1 1");
+    let more = "paged.updateRecipe('rep-1', { repeat: { columns: 3 }, unset: ['spacing'] })";
+    writes(&mut m, more, "true");
+    assert_eq!(ok(&mut m, &ids), "rep-1 2");
+    let from = format!("paged.updateRecipes({{ of: [{:?}] }})", made[0]);
+    writes(&mut m, &from, "true");
+    writes(&mut m, "paged.updateRecipes()", "true");
+    writes(&mut m, "paged.releaseRecipe('rep-1')", "true");
+    assert_eq!(ok(&mut m, &ids), "");
+
+    let tiles = format!("paged.makePattern([{:?}]).length", made[1]);
+    writes(&mut m, &tiles, "1");
+    let swatch = "paged.savePatternSwatch('pat-1', { name: 'Tiles' })";
+    writes(&mut m, swatch, "true");
+    assert!(m.scene().palette.patterns.contains_key("Pattern/tiles"));
+    let blend = format!(
+        "paged.makeBlend([{:?}, {:?}], {{ spine: {:?} }}).length",
+        made[0], made[2], made[3]
+    );
+    writes(&mut m, &blend, "1");
+    let along = format!("paged.putObjectsOnPath([{:?}], {:?})", made[1], made[4]);
+    writes(&mut m, &along, "true");
+    let kinds = format!("{all}.map((r) => r.kind).join()");
+    assert_eq!(ok(&mut m, &kinds), "pattern,blend,objectsOnPath");
+    throws(&mut m, "paged.updateRecipe('rep-1')", "there is no recipe");
+    throws(
+        &mut m,
+        "paged.releaseRecipe('bl-1', { all: true })",
+        "no option all",
+    );
+}
+
+#[test]
 fn build_and_reshape() {
     covers!("script:paged.buildShapes");
     covers!("script:paged.reshapePath");

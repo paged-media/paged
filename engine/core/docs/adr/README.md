@@ -339,6 +339,7 @@ is not written yet.
 | [1538](1538-a-script-says-when-it-moved-the-selection.md) | A script run's reply names the items selected when the run left another selection than it found; nobody asks after it (applies 1533) | Accepted 2026-12-30 |
 | [1539](1539-modules-commands-without-an-editor.md) | The modules' commands and objects without an editor: the host has the plug-in host's registry, checks calls against the modules' manifests and answers with their Rust; what only the editor can do says why (extends 131, 132, 187 and 1317, applies PM-0026) | Accepted 2026-12-30 |
 | [1550](1550-drawing-operations-on-paths.md) | Drawing operations on paths: cut, erase, join, reshape, compound, convert, outline and build shapes are eleven operations over `paged-vector-ops`; a preview asks the operation through the lookup `outlines` (extends 1529) | Accepted 2026-12-30 |
+| [1551](1551-recipes-are-engine-operations.md) | Recipes (repeat, pattern, blend, objects on a path) are made, updated, released and saved as a swatch by eight operations; the lookup `recipes` says what is out of date; the stored form is unchanged (extends 1550) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

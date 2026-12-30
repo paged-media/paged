@@ -27,6 +27,8 @@ import type {
   SceneTreeNode,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
+import { refusalWords } from "@paged-media/helpers";
+import { refusalText } from "@paged-media/panel-kit";
 
 export type Drawing =
   | {
@@ -35,15 +37,27 @@ export type Drawing =
       made: ElementId[];
       /** The items it divided; the pieces cut off them are in `made`. */
       cut: ElementId[];
+      /** The undo step it is in, when the host knows its number. */
+      step: number | undefined;
     }
   | { done: false; why: string };
 
 /** The engine's words for a refusal, without the operation's name. */
-export function whyRefused(error: unknown): string {
-  const what = (error as { details?: { what?: unknown } } | null)?.details
-    ?.what;
-  if (typeof what !== "string") return JSON.stringify(error);
-  return what.replace(/^[a-z][A-Za-z]*: /, "");
+export const whyRefused = (error: unknown): string =>
+  refusalWords(error) ?? JSON.stringify(error);
+
+/** Say why the engine refused what a person asked for: in the log, and in a
+ *  notice that names `action` ("repeat the artwork"). */
+export function sayRefused(
+  host: BundleHost,
+  label: string,
+  action: string,
+  why: string,
+): void {
+  host.log.warn(`${label}: ${why}`);
+  if (!host.supports("notify@1")) return;
+  const reason = refusalText(why);
+  host.notify({ action, outcome: "blocked", reason, documentChanged: false });
 }
 
 /** Apply `mutation` as one undo step. */
@@ -59,7 +73,8 @@ export async function draw(
   const cut = new Map<string, ElementId>();
   for (const { pieceOf } of minted)
     if (pieceOf) cut.set(`${pieceOf.kind}:${String(pieceOf.id)}`, pieceOf);
-  return { done: true, made, cut: [...cut.values()] };
+  const step = outcome.appliedSeq;
+  return { done: true, made, cut: [...cut.values()], step };
 }
 
 /** The document's page items that are not groups. */
@@ -85,18 +100,35 @@ const shapeOf = (pageId: string, o: PlannedOutline): ToolPreviewShape[] => {
   }));
 };
 
-/** What `mutation` would draw on `pageId`: nothing when it would be refused. */
-export async function drawingPreview(
+/** The page the first of `items` is on. */
+export async function pageOf(
+  host: BundleHost,
+  items: readonly ElementId[],
+): Promise<string | null> {
+  const [first] = await host.document.elementGeometry(items.slice(0, 1));
+  return first?.pageId ?? null;
+}
+
+/** The paths `mutation` would draw on `pageId`: none when it would be refused. */
+export async function plannedOutlines(
   host: BundleHost,
   mutation: Mutation,
   pageId: string,
-): Promise<ToolPreviewShape[]> {
+): Promise<PlannedOutline[]> {
   const answer = await host.document.lookup({
     kind: "outlines",
     of: mutation,
     page: pageId,
   });
-  return answer.kind === "outlines"
-    ? answer.answer.outlines.flatMap((o) => shapeOf(pageId, o))
-    : [];
+  return answer.kind === "outlines" ? answer.answer.outlines : [];
+}
+
+/** The same as shapes of a preview. */
+export async function drawingPreview(
+  host: BundleHost,
+  mutation: Mutation,
+  pageId: string,
+): Promise<ToolPreviewShape[]> {
+  const outlines = await plannedOutlines(host, mutation, pageId);
+  return outlines.flatMap((o) => shapeOf(pageId, o));
 }

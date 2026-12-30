@@ -338,50 +338,22 @@ export function activate(host: BundleHost): BundleHandle {
     icon: "tool-gradientSwatch",
     ...makeLivePaintPanel(host),
   });
-  // Illustrator Phase 2 — PATTERN EDITING v1: the Pattern Options form.
-  // The panel exists because the catalog row is an EDITING MODE (layout,
-  // size, spacing, overlap, copies, dimming) and the SWATCH half of that
-  // row is not buildable at all — there is no pattern paint type in
-  // IDML, in `paged_model::Graphic` or on the wire (RFI C-31). So the
-  // panel carries the boundary verbatim (`PATTERN_PANEL_NOTE`, pinned by
-  // a conformance test) next to the knobs that ARE real.
+  // The options of patterns, repeats, blends and objects on a path.
   host.contribute.panel({
     id: PATTERN_PANEL_ID,
     icon: "ui-grid",
     ...makePatternPanel(host),
   });
-  // Illustrator Phase 3 (§12.4) — REPEATS: the Repeat Options form. A
-  // repeat is the catalog's SIBLING of a pattern, not the same thing —
-  // a pattern is a swatch-shaped fill (whose swatch half is not
-  // buildable at all, RFI C-31), a repeat is an object TRANSFORM with
-  // expand/release. The panel carries both honesty notes verbatim
-  // (`REPEAT_PANEL_NOTE`, pinned by a conformance test): what "live"
-  // does and does not mean here, and what clipping costs.
   host.contribute.panel({
     id: REPEAT_PANEL_ID,
     icon: "ui-cols-3",
     ...makeRepeatPanel(host),
   });
-  // Illustrator Phase 3 (§16.2) — BLENDS v1: the Blend Options form. The
-  // three SPACING MODES are the substance of the row (Smooth Color
-  // derives its count from the colour distance, Specified Steps is a
-  // count, Specified Distance divides the SPINE's arc length), and the
-  // panel is where the catalog's "live Blend panel preview" is put in
-  // front of the user for exactly what it is: a preview of the PLAN —
-  // the resolved count and where it came from — not of the artwork,
-  // because re-rendering per keystroke would be an undo step per
-  // keystroke. `BLEND_PANEL_NOTE` carries that verbatim.
   host.contribute.panel({
     id: BLEND_PANEL_ID,
     icon: "tool-gradientFeather",
     ...makeBlendPanel(host),
   });
-  // Illustrator Phase 3 (§16.3) — OBJECTS ON A PATH: the distribution
-  // form. The panel carries the one thing the form cannot say — that
-  // this row MOVES your objects and creates nothing, which is the
-  // opposite of every other arranging feature in this bundle, and that
-  // an object moved off the page rect answers NOTHING at all, not even
-  // its own metadata (RFI C-23, measured on transforms).
   host.contribute.panel({
     id: OBJECTS_ON_PATH_PANEL_ID,
     icon: "ui-dots",
@@ -469,40 +441,11 @@ export function activate(host: BundleHost): BundleHandle {
     host,
     () => lastUsedPathOptions(host).rasterize,
   );
-  // Reflect and Transform Again are the host's: `paged.transform.*`.
-  // Pathfinder (all ten verbs) is the host's: `paged.pathfinder.*`.
-  // Illustrator Phase 2 — Make / Release COMPOUND PATH. No new wire op:
-  // `framePath` replaces a whole anchor table (contour boundaries
-  // included) and is the same door core's own `apply_pathfinder` uses.
-  // The winding re-orientation that turns a nested contour into a HOLE
-  // under the engine's NON-ZERO fill lives in vector-geometry — see
-  // commands/compound-path.ts for the undo shape + the honest scope.
+  // Make and Release Compound Path.
   const compoundPathCommandsSub = contributeCompoundPathCommands(host);
-  // Illustrator Phase 2 — PATTERN EDITING v1 (bake / re-plan / select /
-  // delete tiles / release). The catalog row's "save as a pattern
-  // swatch" half is NOT BUILDABLE and is not faked: there is no pattern
-  // paint type in IDML, none in `paged_model::Graphic` and none on the
-  // wire (RFI C-31), so what a field produces is ARTWORK. What v1 does
-  // deliver is the editing MODE v0 lacked — grid/brick/hex layouts,
-  // tile size, spacing (negative = overlap), overlap ORDER, copy counts
-  // and dimming, all persisted in a `.paged` container part — plus an
-  // ARTBOARD-AWARE tile count that closes v0's off-page residual
-  // (RFI C-23) and a release/re-plan/un-bake path so undo is no longer
-  // the only way back. commands/pattern.ts states the measured undo
-  // counts and the two batch-ordering rules the engine enforces.
+  // The recipes the engine makes and updates (engine ADR 1551): patterns,
+  // repeats, blends and objects on a path.
   const patternCommandsSub = contributePatternCommands(host);
-  // Illustrator Phase 3 (§12.4) — REPEATS (radial / grid / mirror, then
-  // update / select / expand / release). The row §12.4 lists BESIDE
-  // pattern, and this bundle keeps them apart: a pattern is a
-  // swatch-shaped FILL, a repeat is an object TRANSFORM whose two verbs
-  // take it apart again. It is also the FIRST feature in this repo to
-  // build in ONE undo step: plugin-sdk `bc52766` put C-15's
-  // `bindCreated` in the contract, so a batch can address the ids it
-  // mints and the inserts, the paint, the links and the group all ride
-  // one batch. CLIPPING rides B-18's pasteInto — and costs the second
-  // undo step, because that same op is what hides an instance from the
-  // scene tree. commands/repeat.ts states every measured count and
-  // consequence.
   const repeatCommandsSub = contributeRepeatCommands(host);
   // The corner presets (Rounded / Inverse rounded / Bevel / Fancy / None)
   // are the host's: `paged.corners.*`.
@@ -604,25 +547,7 @@ export function activate(host: BundleHost): BundleHandle {
     rectGrid: () => lastUsedPayload(host, "rectGrid"),
     polarGrid: () => lastUsedPayload(host, "polarGrid"),
   });
-  // Illustrator Phase 3 (§16.2) — BLENDS v1 (make / update / replace
-  // spine / reverse spine / reverse front-to-back / select keys / expand
-  // / release). Wave 2's v0 shipped ONE command and two undo steps; the
-  // row the catalog names is the three SPACING MODES, a SPINE, easing
-  // with independent colour acceleration, and the two verbs that take a
-  // blend apart. It is the SECOND consumer of C-15's `bindCreated` (after
-  // repeats), so it builds in ONE undo step through the same batch-handle
-  // helpers (`commands/batch-handles.ts`).
-  // commands/blend.ts states every measured count and the two places
-  // this deliberately differs from Illustrator's spine.
   const blendCommandsSub = contributeBlendCommands(host);
-  // Illustrator Phase 3 (§16.3) — OBJECTS ON A PATH (make / update /
-  // select / expand / release). The one arranging row in this bundle that
-  // creates NOTHING: it writes one `frameTransform` per object, so the
-  // objects on the path ARE the selected objects — element ids survive,
-  // text frames are not refused, and Release writes each object's
-  // remembered home transform straight back. It shares §16.2's
-  // arc-length placement kernel (`vector-geometry/src/along-path.ts`) and
-  // nothing above it.
   const objectsOnPathCommandsSub = contributeObjectsOnPathCommands(host);
   // Illustrator Phase 2 (last row) — IMAGE TRACE v0. The one capability
   // in this repo whose kernel is computer vision rather than path

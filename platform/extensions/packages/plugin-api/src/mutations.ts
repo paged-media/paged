@@ -44,6 +44,13 @@ export type {
   PathPointRole,
   PathfinderKind,
   PlannedOutline,
+  // Recipes: artwork made from other artwork.
+  RecipeInfo,
+  RecipeKind,
+  BlendSettings,
+  OnPathSettings,
+  PatternSettings,
+  RepeatSettings,
   // Hit-testing.
   HitFilter,
   HitResult,

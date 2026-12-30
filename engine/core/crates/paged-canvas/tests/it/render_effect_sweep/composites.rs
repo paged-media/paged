@@ -21,6 +21,7 @@
 
 use super::*;
 use paged_wire::composite_ops as ops;
+use paged_wire::recipe_ops as recipe;
 use paged_wire::vector_ops as draw;
 use paged_wire::Address;
 
@@ -461,4 +462,110 @@ fn drawing(c: &mut Vec<Case>) {
             tolerance: None,
         })
     }));
+    recipes(c);
+}
+
+/// A hexagon beside its mirror image, and the recipe of the two.
+fn mirrored(m: &mut CanvasModel) -> (ElementId, String) {
+    let item = hexagon(m);
+    let mirror = recipe::MakeRepeat {
+        items: vec![item.clone()],
+        settings: Some(recipe::RepeatSettings {
+            kind: Some(recipe::RepeatKind::Mirror),
+            ..Default::default()
+        }),
+        name: None,
+    };
+    m.apply_mutation(&Mutation::MakeRepeat(mirror))
+        .expect("a repeat");
+    (item, "rep-1".to_string())
+}
+
+fn recipes(c: &mut Vec<Case>) {
+    c.push(paints("MakeRepeat", "geometry", |m| {
+        Mutation::MakeRepeat(recipe::MakeRepeat {
+            items: vec![hexagon(m)],
+            settings: None,
+            name: None,
+        })
+    }));
+    c.push(paints("MakePattern", "geometry", |m| {
+        Mutation::MakePattern(recipe::MakePattern {
+            items: vec![hexagon(m)],
+            settings: Some(recipe::PatternSettings {
+                fit_to_artboard: Some(false),
+                ..Default::default()
+            }),
+            name: None,
+        })
+    }));
+    c.push(paints("MakeBlend", "geometry", |m| {
+        Mutation::MakeBlend(recipe::MakeBlend {
+            items: two(m),
+            spine: None,
+            settings: None,
+            name: None,
+        })
+    }));
+    c.push(paints("PutObjectsOnPath", "geometry", |m| {
+        let [path, _] = lines(m);
+        Mutation::PutObjectsOnPath(recipe::PutObjectsOnPath {
+            items: vec![hexagon(m)],
+            path,
+            settings: None,
+            name: None,
+        })
+    }));
+    c.push(paints("UpdateRecipe", "geometry", |m| {
+        Mutation::UpdateRecipe(recipe::UpdateRecipe {
+            recipe: mirrored(m).1,
+            repeat: Some(recipe::RepeatSettings {
+                offset_pt: Some(90.0),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    }));
+    // The recipe follows what it was made from.
+    c.push(paints("UpdateRecipes", "geometry", |m| {
+        let (item, id) = mirrored(m);
+        m.apply_mutation(&Mutation::SetElementProperty {
+            element_id: item,
+            path: PropertyPath::FrameOpacity,
+            value: Value::Length(Some(30.0)),
+        })
+        .expect("another look");
+        Mutation::UpdateRecipes(recipe::UpdateRecipes {
+            recipes: vec![id],
+            of: Vec::new(),
+        })
+    }));
+    c.push(paints("ReleaseRecipe", "geometry", |m| {
+        Mutation::ReleaseRecipe(recipe::ReleaseRecipe {
+            recipe: mirrored(m).1,
+            keep_artwork: false,
+        })
+    }));
+    c.push(inert(
+        "SavePatternSwatch",
+        "geometry",
+        "nothing is painted with the new swatch",
+        |m| {
+            let made = Mutation::MakePattern(recipe::MakePattern {
+                items: vec![hexagon(m)],
+                settings: Some(recipe::PatternSettings {
+                    fit_to_artboard: Some(false),
+                    ..Default::default()
+                }),
+                name: None,
+            });
+            m.apply_mutation(&made).expect("a pattern");
+            Mutation::SavePatternSwatch(recipe::SavePatternSwatch {
+                recipe: "pat-1".into(),
+                settings: None,
+                name: None,
+                release: false,
+            })
+        },
+    ));
 }
