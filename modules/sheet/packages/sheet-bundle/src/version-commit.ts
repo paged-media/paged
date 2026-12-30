@@ -47,7 +47,12 @@ export interface VersionMeta {
 export async function snapshotVersion(
   engine: SheetEngine,
   name: string,
-): Promise<{ hash: string; parts: PartChange[] }> {
+): Promise<{
+  hash: string;
+  parts: PartChange[];
+  bytes: Uint8Array;
+  meta: VersionMeta;
+}> {
   const bytes = engine.saveXlsx();
   const chartSlots = engine.chartTombstones?.() ?? [];
   const meta: VersionMeta = {
@@ -64,6 +69,8 @@ export async function snapshotVersion(
   const hash = await sha256HexPrefix(all, 32);
   return {
     hash,
+    bytes,
+    meta,
     parts: [
       { path: `${VERSIONS}${hash}.xlsx`, bytes },
       { path: `${VERSIONS}${hash}.json`, bytes: metaBytes },
@@ -81,6 +88,36 @@ export async function readVersion(
   if (!bytes || !metaBytes) return null;
   const meta = JSON.parse(new TextDecoder().decode(metaBytes)) as VersionMeta;
   return { bytes, meta };
+}
+
+/** Redo the chart work a version saved before the engine wrote charts keeps
+ *  beside its bytes; a later version holds its charts already. */
+export function replayCharts(
+  engine: SheetEngine,
+  meta: VersionMeta,
+  refused: (err: unknown) => void,
+): void {
+  if (meta.chartsInXlsx) return;
+  const slots = new Set(meta.chartSlots ?? []);
+  for (const op of meta.chartOps) {
+    // A delete the saved bytes already carry out (its slot re-opened deleted
+    // before this).
+    if (op.op === "delete" && slots.has(op.index!)) continue;
+    try {
+      if (op.op === "add")
+        engine.addChart(
+          op.sheet!,
+          op.values!,
+          op.categories ?? "",
+          op.kind!,
+          op.title ?? "",
+        );
+      else if (op.op === "update") engine.updateChart?.(op.index!, op.patch!);
+      else engine.deleteChart?.(op.index!);
+    } catch (err) {
+      refused(err);
+    }
+  }
 }
 
 /**

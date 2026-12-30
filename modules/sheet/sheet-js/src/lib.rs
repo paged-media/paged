@@ -45,6 +45,8 @@
 #[cfg(target_arch = "wasm32")]
 mod wasm_files;
 #[cfg(target_arch = "wasm32")]
+mod wasm_objects;
+#[cfg(target_arch = "wasm32")]
 mod wasm_page;
 #[cfg(target_arch = "wasm32")]
 mod wasm_snapshot;

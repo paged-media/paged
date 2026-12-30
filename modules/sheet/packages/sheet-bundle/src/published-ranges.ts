@@ -26,7 +26,7 @@ import type {
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
 
-import { PLUGIN_ID } from "./object-model";
+import { PLUGIN_ID } from "./declared";
 
 /** A published range, as the author named it. */
 export interface PublishedRange {

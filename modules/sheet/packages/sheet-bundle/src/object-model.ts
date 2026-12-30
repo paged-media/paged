@@ -16,123 +16,89 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The paged.sheet OBJECT MODEL (ADR 323; plugin-sdk DESIGN.md §21).
+// The paged.sheet OBJECT MODEL (ADR 323), the editor's side: the workbook's
+// objects and typed commands registered with the host.
 //
-// Seven kinds, addressed `plugin:media.paged.sheet/<kind>/<id>`:
+// What a property holds, what a write does and what the commands change is
+// the engine's (`sheet-file/src/objects`, sheet ADR 539), the same for the
+// command line and scripts. The manifest declares the kinds and commands
+// (`declared.ts`). What is here belongs to the editor:
 //
-//   workbook    `workbook/main`            the one workbook of the document
-//   sheet       `sheet/<name>`
-//   cell        `cell/<sheet>!<A1>`        value, formula, input, display,
-//                                          number format, font / fill / alignment
-//   range       `range/<sheet>!<A1:B2>`    values (2-D), inputs, formula fill,
-//                                          display, the same style rows
-//   namedRange  `namedRange/<name>` or `namedRange/<sheet>!<name>`
-//   table       `table/<name>`             name, range (resize), totals row,
-//                                          style and its switches (ADR 517);
-//                                          created over a range
-//   chart       `chart/<index>`            kind, title, legend, series ranges,
-//                                          axis titles and bounds
+// VERSIONS. The workbook lives in the engine; a write applies there, then
+// saves the workbook as a content-addressed VERSION (`versions/<hash>.xlsx`
+// plus `versions/<hash>.json`), and the LABEL
+// `x-paged:media.paged.sheet = {v:1,data:{wb:<hash>}}` names it. The label is
+// the DOCUMENT's (`doc`), not a frame's: the workbook is document-scoped, and
+// core keeps ONE label per plugin per host. So a write answers a `state`
+// write (SDK 0.2.43, DESIGN.md §21.8) hosted on `doc` under the SUB-KEY
+// `x-paged:media.paged.sheet.wb`: the registry writes the parts first
+// (harmless if the commit then fails), merges `wb` into the document envelope
+// and commits ONE batch = one undo step. Every op of a batch, across all
+// seven kinds, reaches ONE plugin-level planner (`batch`): one engine pass,
+// one saved version, one label. The page refresh the write provokes (placed
+// tables, their bindings, charts, chains) joins the label's undo step (its
+// `followUp`, sheet ADR 534). Document undo reverts both; the follower here
+// reloads the version the label now names (the baseline version stands for
+// "no label"). The `workbook.xlsx` part stays what it was: a cache, refreshed
+// (debounced) after every change. A document open prefers the version its
+// label names.
 //
-// A sheet name with a space or `%` is percent-escaped in an id, so an
-// address never breaks a selector (`sheet/My%20Sheet`).
-//
-// WRITES (rule 2, the label-hash pattern). The workbook lives in the
-// engine; a write applies there, then saves the workbook as a
-// content-addressed VERSION — `versions/<hash>.xlsx` plus
-// `versions/<hash>.json` (the name; since the engine writes authored,
-// patched and deleted charts into the xlsx (sheet ADR 519) a version's
-// journal is empty and flagged `chartsInXlsx`, while an older version's
-// chart-op journal is still replayed on load) — and the
-// LABEL `x-paged:media.paged.sheet = {v:1,data:{wb:<hash>}}` names it. The
-// label is the DOCUMENT's (`doc`, the designmap Label InDesign keeps), not a
-// frame's: the workbook is document-scoped (one per document), and core
-// keeps ONE label per plugin per host — a frame's already holds the
-// placement binding. So a write answers a `state` write (SDK 0.2.43,
-// DESIGN.md §21.8) hosted on `doc` under the SUB-KEY
-// `x-paged:media.paged.sheet.wb`: the registry writes the content-addressed
-// parts first (harmless if the commit then fails), merges `wb` into the
-// document envelope (other sub-keys survive) and commits ONE batch = one
-// undo step. The layout `{v:1,data:{wb}}` is the one the earlier direct
-// `setDocumentMetadata` wrote, so labels from before read unchanged.
-// Every op of a batch, across all seven kinds, reaches ONE plugin-level
-// planner (`batch`): one engine pass, one saved version, one label.
-// The page refresh the write provokes (placed tables, their bindings,
-// charts, chains) joins the label's undo step (its `followUp`, sheet ADR
-// 534). Document undo reverts both; the follower here reloads the version
-// the label now names (the baseline version stands for "no label"). The
-// `workbook.xlsx` part stays what it was: a cache, refreshed (debounced)
-// after every change. A document open prefers the version its label names.
-//
-// `hostOf` still names the frame a cell is placed in — where ADR 559 puts a
+// `hostOf` names the frame a cell is placed in — where ADR 559 puts a
 // binding's labels — and never a table cell (InDesign renumbers ids and
 // drops cell labels).
-//
-// ALL spreadsheet semantics stay in the engine: addresses resolve through
-// `resolveRange`, values are the engine's typed raw values, formats and
-// styles are its `setStyle` patch, formula fill is its fill door.
 
 import type {
   Address,
   BundleHost,
+  Mutation,
   ObjectFollowUp,
   ObjectKindContribution,
   ObjectModelHandle,
   ObjectOp,
   ObjectValue,
-  Mutation,
   ObjectWrite,
   PartChange,
-  PropertySchema,
   ProviderField,
-  StructField,
   ProviderRecordSet,
   TypedCommandContribution,
-  ValueType,
 } from "@paged-media/plugin-api";
 import { labelKey } from "@paged-media/helpers";
 
-import manifest from "../manifest.json";
 import { a1OfCell, columnLetters } from "../../sheet-host-model/src";
 
-import type {
-  CellStylePatch,
-  ChartPatch,
-  ChartSpec,
-  RawValue,
-  ResolvedRange,
-  SheetEngine,
-  StructuralEditKind,
-} from "./engine";
+import { colorGroupPalette } from "./chart-style";
+import {
+  command,
+  PLUGIN_ID,
+  SHEET_KINDS,
+  SHEET_SCHEMAS,
+  titleOf,
+  type SheetKind,
+} from "./declared";
+import type { SheetEngine } from "./engine";
+import {
+  SheetRefusal,
+  type SheetBook,
+  type SheetEngineObjects,
+  type SheetOp,
+  type SheetStyleRefs,
+  type SheetWritten,
+} from "./engine-objects";
 import {
   chartRemovalOps,
   placedChartsOnPage,
   type ChartElements,
 } from "./lower-chart";
-import type { CellRegion, ObjectBridge, WorkbookSession } from "./session";
-import { commitVersion, readVersion, snapshotVersion } from "./version-commit";
-import { trackVersions } from "./version-track";
 import { publishRanges, type PublishedRange } from "./published-ranges";
+import type { ObjectBridge, WorkbookSession } from "./session";
 import {
-  chartStyleFromIds,
-  emptyStyleRefs,
-  idsOf,
-  paletteFromId,
-  readStyleRefs,
-  rolesFromIds,
-  type StyleRefs,
-} from "./chart-style";
-
-export const PLUGIN_ID = manifest.id;
-export const SHEET_KINDS = [
-  "workbook",
-  "sheet",
-  "cell",
-  "range",
-  "namedRange",
-  "table",
-  "chart",
-] as const;
-export type SheetKind = (typeof SHEET_KINDS)[number];
+  commitVersion,
+  readVersion,
+  replayCharts,
+  snapshotVersion,
+  type VersionMeta,
+} from "./version-commit";
+import { trackVersions } from "./version-track";
 
 /** The plugin's ONE label per host (core's rule: exactly `x-paged:<id>`,
  *  envelope `{v, data}`); on `doc` it names the live workbook version. */
@@ -140,324 +106,20 @@ export const VERSION_LABEL_KEY = labelKey(PLUGIN_ID);
 /** The sub-key a `state` write sets: the registry merges it into
  *  `data.wb` of the document envelope. */
 export const VERSION_SUB_KEY = labelKey(PLUGIN_ID, "wb");
-const WORKBOOK_ID = "main";
-
-/** The chart kinds the engine accepts (its `chartKinds()`; pinned by the
- *  engine spec so this list cannot drift from Rust). */
-export const CHART_KINDS = [
-  "column",
-  "stackedColumn",
-  "percentStackedColumn",
-  "bar",
-  "stackedBar",
-  "percentStackedBar",
-  "line",
-  "stackedLine",
-  "percentStackedLine",
-  "area",
-  "stackedArea",
-  "percentStackedArea",
-  "scatter",
-  "bubble",
-  "pie",
-  "donut",
-  "pieOfPie",
-  "barOfPie",
-  "radar",
-  "filledRadar",
-  "stock",
-  "surface",
-  "waterfall",
-  "funnel",
-  "treemap",
-  "sunburst",
-  "histogram",
-  "pareto",
-  "boxWhisker",
-] as const;
-const H_ALIGNS = [
-  "general",
-  "left",
-  "center",
-  "right",
-  "fill",
-  "justify",
-  "centerContinuous",
-  "distributed",
-];
-const V_ALIGNS = ["top", "center", "bottom", "justify", "distributed"];
-
-// ------------------------------------------------------------- schemas
-
-const text: ValueType = { kind: "text" };
-const bool: ValueType = { kind: "bool" };
-const int: ValueType = { kind: "number", integer: true };
-const grid: ValueType = { kind: "list", of: { kind: "list", of: text } };
-/** Sheet ADR 525 — a role map: role tag → its document ids. */
-const chartRoles: ValueType = {
-  kind: "map",
-  of: {
-    kind: "struct",
-    fields: {
-      swatch: { ...text, optional: true },
-      paragraphStyle: { ...text, optional: true },
-      characterStyle: { ...text, optional: true },
-    },
-  },
-};
-const chartStyle: ValueType = {
-  kind: "struct",
-  fields: {
-    roles: chartRoles,
-    seriesColorGroup: { ...text, optional: true },
-  },
-};
-const series: ValueType = {
-  kind: "list",
-  of: {
-    kind: "struct",
-    fields: { values: text, categories: text, name: text, color: text },
-  },
-};
-
-const rw = (
-  path: string,
-  type: ValueType,
-  extra: Partial<PropertySchema> = {},
-): PropertySchema => ({
-  path,
-  type,
-  ...extra,
-});
-const ro = (
-  path: string,
-  type: ValueType,
-  extra: Partial<PropertySchema> = {},
-): PropertySchema => ({
-  path,
-  type,
-  access: "readOnly",
-  ...extra,
-});
-const derived = (
-  path: string,
-  type: ValueType,
-  extra: Partial<PropertySchema> = {},
-): PropertySchema => ({
-  path,
-  type,
-  access: "derived",
-  ...extra,
-});
-
-/** The format rows a cell and a range share (the engine's style patch). */
-const STYLE_ROWS: PropertySchema[] = [
-  rw("numberFormat", text, {
-    title: "Number format",
-    summary: "An Excel number-format code (`0.00`, `#,##0`, `yyyy-mm-dd`).",
-  }),
-  rw("fontName", text, { title: "Font" }),
-  rw(
-    "fontSize",
-    { kind: "number", unit: "pt" },
-    { title: "Font size", range: { min: 1, max: 409 } },
-  ),
-  rw("bold", bool, { title: "Bold" }),
-  rw("italic", bool, { title: "Italic" }),
-  rw("underline", bool, { title: "Underline" }),
-  rw("fontColor", text, {
-    title: "Font color",
-    summary: "`#RRGGBB`; empty = automatic.",
-  }),
-  rw("fill", text, { title: "Fill", summary: "`#RRGGBB`; empty = none." }),
-  rw(
-    "hAlign",
-    { kind: "enum", members: H_ALIGNS },
-    { title: "Horizontal alignment", default: "general" },
-  ),
-  rw(
-    "vAlign",
-    { kind: "enum", members: V_ALIGNS },
-    { title: "Vertical alignment", default: "bottom" },
-  ),
-  rw("wrap", bool, { title: "Wrap text" }),
-];
-const STYLE_PATHS = new Set(STYLE_ROWS.map((r) => r.path));
-
-/** The schema rows per kind (also the manifest's inline schema — the
- *  manifest spec pins that they agree). */
-export const SHEET_SCHEMAS: Record<SheetKind, PropertySchema[]> = {
-  workbook: [
-    rw("name", text, { title: "Name" }),
-    derived("sheets", { kind: "list", of: text }, { title: "Sheets" }),
-    rw("iterative", bool, { title: "Iterative calculation" }),
-    derived("version", text, {
-      title: "Version",
-      nullable: true,
-      summary: "The content hash the document's label names.",
-    }),
-    derived("dataSource", text, { title: "Dataset", nullable: true }),
-    rw("chartStyle", chartStyle, {
-      title: "Chart style",
-      nullable: true,
-      summary:
-        "The document chart style every chart follows where it does not override a role: role → {swatch, paragraphStyle, characterStyle} (document ids), and a document color group for the series. Null clears it.",
-    }),
-  ],
-  sheet: [
-    rw("name", text, { title: "Name" }),
-    derived("index", int, { title: "Index" }),
-    derived("usedRange", text, { title: "Used range", nullable: true }),
-    rw("freezeRows", int, { title: "Frozen rows", range: { min: 0 } }),
-    rw("freezeCols", int, { title: "Frozen columns", range: { min: 0 } }),
-  ],
-  cell: [
-    rw("value", text, {
-      title: "Value",
-      summary:
-        "The computed value, unformatted (numbers as `5`, booleans `TRUE`). A write enters a constant; a text starting with `=` is refused (write `formula`).",
-    }),
-    rw("formula", text, {
-      title: "Formula",
-      nullable: true,
-      summary: "`=…`, or null when the cell holds a constant.",
-    }),
-    rw("input", text, {
-      title: "Input",
-      summary: "What the formula bar shows: a constant or `=…`.",
-    }),
-    derived("display", text, {
-      title: "Display",
-      summary: "The formatted text.",
-    }),
-    ...STYLE_ROWS,
-  ],
-  range: [
-    rw("values", grid, {
-      title: "Values",
-      summary:
-        "Rows of computed values; a write enters constants (its shape must match the range).",
-      heavy: true,
-    }),
-    rw("inputs", grid, { title: "Inputs", heavy: true }),
-    rw("formula", text, {
-      title: "Formula fill",
-      summary:
-        "Write: the formula entered in the top-left cell and filled across (relative references follow). Read: the top-left cell's formula.",
-      nullable: true,
-    }),
-    derived("display", grid, { title: "Display", heavy: true }),
-    derived("rows", int, { title: "Rows" }),
-    derived("cols", int, { title: "Columns" }),
-    ...STYLE_ROWS,
-  ],
-  namedRange: [
-    rw("name", text, { title: "Name" }),
-    rw("refersTo", text, { title: "Refers to" }),
-    rw("scope", text, {
-      title: "Scope",
-      summary: "Empty = the workbook; else the sheet it is visible on.",
-    }),
-  ],
-  table: [
-    rw("name", text, { title: "Name" }),
-    ro("sheet", text, { title: "Sheet" }),
-    rw("range", text, {
-      title: "Range",
-      summary: "Resizing keeps the header row where it is.",
-    }),
-    ro("columns", { kind: "list", of: text }, { title: "Columns" }),
-    ro("headerRow", bool, { title: "Header row" }),
-    rw("totalsRow", bool, { title: "Totals row" }),
-    rw("style", text, { title: "Table style", nullable: true }),
-    rw("bandedRows", bool, { title: "Banded rows" }),
-    rw("bandedColumns", bool, { title: "Banded columns" }),
-    rw("firstColumn", bool, { title: "First column" }),
-    rw("lastColumn", bool, { title: "Last column" }),
-    derived(
-      "totals",
-      { kind: "list", of: text },
-      {
-        title: "Totals",
-        summary: "The totals row's displayed values; empty without one.",
-      },
-    ),
-    derived("rowCount", int, { title: "Body rows" }),
-  ],
-  chart: [
-    rw("kind", { kind: "enum", members: CHART_KINDS }, { title: "Chart type" }),
-    rw("title", text, { title: "Title", nullable: true }),
-    rw("legend", bool, { title: "Legend" }),
-    rw("series", series, {
-      title: "Series",
-      summary: "Ranges as `Sheet!A1:B2`; empty strings mean none.",
-    }),
-    rw("categoryAxisTitle", text, {
-      title: "Category axis title",
-      nullable: true,
-    }),
-    rw("valueAxisTitle", text, { title: "Value axis title", nullable: true }),
-    rw(
-      "valueAxisMin",
-      { kind: "number" },
-      { title: "Value axis minimum", nullable: true },
-    ),
-    rw(
-      "valueAxisMax",
-      { kind: "number" },
-      { title: "Value axis maximum", nullable: true },
-    ),
-    rw("roles", chartRoles, {
-      title: "Style roles",
-      summary:
-        "The chart's own document-style overrides: chartArea, plotArea, axisLine, gridlines (a swatch); text, title, axisTitle, tickLabels, legend, dataLabels (paragraph style, character style, swatch). A write replaces them; a role left out follows the workbook chart style.",
-    }),
-    rw("seriesColorGroup", text, {
-      title: "Series colors",
-      nullable: true,
-      summary:
-        "A document color group the series take their colors from, in order; null = the workbook chart style's.",
-    }),
-    derived("sheet", text, { title: "Sheet" }),
-  ],
-};
-
-const KIND_TITLES: Record<SheetKind, string> = {
-  workbook: "Workbook",
-  sheet: "Sheet",
-  cell: "Cell",
-  range: "Range",
-  namedRange: "Named range",
-  table: "Table",
-  chart: "Chart",
-};
 
 // ----------------------------------------------------------- addresses
 
-export const addressOf = (kind: SheetKind, id: string): Address =>
-  `plugin:${PLUGIN_ID}/${kind}/${id}`;
+const PREFIX = `plugin:${PLUGIN_ID}/`;
 
+export const addressOf = (kind: SheetKind, id: string): Address =>
+  `${PREFIX}${kind}/${id}`;
+
+/** The address of the workbook (there is one per document). */
+export const WORKBOOK_ADDRESS: Address = addressOf("workbook", "main");
+
+/** An id as an address carries it: a space would end a selector. */
 const escapeId = (t: string): string =>
   t.replace(/%/g, "%25").replace(/ /g, "%20");
-const unescapeId = (t: string): string =>
-  t.replace(/%20/g, " ").replace(/%25/g, "%");
-
-function idOf(address: Address, kind: SheetKind): string | null {
-  const p = `plugin:${PLUGIN_ID}/${kind}/`;
-  return address.startsWith(p) ? unescapeId(address.slice(p.length)) : null;
-}
-
-/** `<sheet>!<rest>` (the sheet optionally quoted) → its parts. */
-function splitSheet(id: string): { sheet: string; rest: string } | null {
-  const bang = id.lastIndexOf("!");
-  if (bang <= 0) return null;
-  let sheet = id.slice(0, bang);
-  if (sheet.startsWith("'") && sheet.endsWith("'"))
-    sheet = sheet.slice(1, -1).replace(/''/g, "'");
-  return { sheet, rest: id.slice(bang + 1) };
-}
-
-const a1 = a1OfCell;
 
 /** The address of one cell (`plugin:media.paged.sheet/cell/<sheet>!<A1>`),
  *  as the kinds format it — for a panel that publishes the active cell. */
@@ -465,7 +127,7 @@ export const cellAddressOf = (
   sheet: string,
   row: number,
   col: number,
-): Address => addressOf("cell", escapeId(`${sheet}!${a1(row, col)}`));
+): Address => addressOf("cell", escapeId(`${sheet}!${a1OfCell(row, col)}`));
 
 /** The address of a rectangular range (`plugin:media.paged.sheet/range/<sheet>!<A1>:<B2>`),
  *  as the kinds format it — for a panel that publishes the grid selection. */
@@ -479,34 +141,39 @@ export const rangeAddressOf = (
   addressOf(
     "range",
     escapeId(
-      `${sheet}!${a1(top, left)}:${a1(top + rows - 1, left + cols - 1)}`,
+      `${sheet}!${a1OfCell(top, left)}:${a1OfCell(top + rows - 1, left + cols - 1)}`,
     ),
   );
 
-/** The address of the workbook (there is one per document). */
-export const WORKBOOK_ADDRESS: Address = `plugin:${PLUGIN_ID}/workbook/main`;
-
-class Refuse extends Error {}
-
-// --------------------------------------------------------------- values
-
-function rawText(v: RawValue): string {
-  if (v === null) return "";
-  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
-  if (typeof v === "number") return String(v);
-  if (typeof v === "string") return v;
-  return v.error;
+/** The kind and id an address of the workbook names. */
+function partsOf(address: string): { kind: SheetKind; id: string } | null {
+  if (!address.startsWith(PREFIX)) return null;
+  const rest = address.slice(PREFIX.length);
+  const slash = rest.indexOf("/");
+  const kind = rest.slice(0, slash);
+  return slash > 0 && (SHEET_KINDS as readonly string[]).includes(kind)
+    ? { kind: kind as SheetKind, id: rest.slice(slash + 1) }
+    : null;
 }
 
-const value = (v: unknown): ObjectValue => ({ kind: "value", value: v });
-const refusedValue = (
-  code: "unknownAddress" | "unknownPath" | "failed",
-  reason: string,
-): ObjectValue => ({
-  kind: "refused",
-  code,
-  reason,
-});
+/** A registry op as the engine takes it. */
+function sheetOp(op: ObjectOp): SheetOp {
+  if (op.op === "create") {
+    const kind = op.kind.startsWith(PREFIX)
+      ? op.kind.slice(PREFIX.length)
+      : op.kind;
+    return { op: "create", kind, props: op.props ?? {} };
+  }
+  const at = op.op === "invoke" ? null : partsOf(op.address);
+  if (!at) throw new Error(`${JSON.stringify(op)} is not a paged.sheet op`);
+  if (op.op === "delete") return { op: "delete", ...at };
+  if (op.op === "set")
+    return { op: "set", ...at, path: op.path, value: op.value };
+  throw new Error(`"${op.op}" is not a write`);
+}
+
+const messageOf = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err);
 
 // ------------------------------------------------------------ the model
 
@@ -514,14 +181,15 @@ export interface SheetObjectModel {
   /** Re-read the version label and load the version it names (document
    *  undo / redo / open). Serialised; never rejects. */
   reconcile(): Promise<void>;
-  /** A typed command's write (`layout-commands.ts`): applied to the
-   *  engine, saved as a version and labelled as ONE undo step. `touched`
-   *  names the cells it changed, for the placements' refresh. */
-  commandWrite(
-    apply: (engine: SheetEngine, touched: (r: ResolvedRange) => void) => void,
-  ): Promise<void>;
   dispose(): void;
 }
+
+/** The engine with the object model's doors: the one that ships has them. */
+type ModelEngine = SheetEngine & SheetEngineObjects;
+
+/** What a write is, once the engine and the document are read: the change in
+ *  the engine, answering what it did. */
+type Change = (engine: ModelEngine) => SheetWritten;
 
 export function contributeObjectModel(
   host: BundleHost,
@@ -531,899 +199,108 @@ export function contributeObjectModel(
 
   // The version bookkeeping of THE workbook (reset when it is replaced).
   const versions = trackVersions(() => bridge.epoch());
+  /** The session's edit count when the engine held {@link versions}'
+   *  loaded one: an edit in the grid moves the workbook on without it. */
+  let editsAtVersion = -1;
 
-  /** The document references the write being planned names (read by
-   *  `batchWrite` before planning). */
-  let styleRefs: StyleRefs = emptyStyleRefs();
-
-  const engineOrThrow = (): SheetEngine => {
-    const e = bridge.engine();
-    if (!e) throw new Refuse("no workbook is open");
+  const engineNow = () => bridge.engine() as ModelEngine | null;
+  const engineOrThrow = (): ModelEngine => {
+    const e = engineNow();
+    if (!e) throw new Error("no workbook is open");
     return e;
   };
 
-  // ── resolution ───────────────────────────────────────────────────────
-
-  function sheetIdByName(engine: SheetEngine, name: string): number {
-    const lower = name.toLowerCase();
-    const s = engine.listSheets().find((x) => x.name.toLowerCase() === lower);
-    if (!s) throw new Refuse(`no sheet named "${name}"`);
-    return s.id;
-  }
-
-  function sheetName(engine: SheetEngine, id: number): string {
-    const s = engine.listSheets().find((x) => x.id === id);
-    if (!s) throw new Refuse(`no sheet ${id}`);
-    return s.name;
-  }
-
-  /** `Sheet!A1[:B2]` resolved by the ENGINE. */
-  function resolveRef(
-    engine: SheetEngine,
-    id: string,
-    single: boolean,
-  ): ResolvedRange {
-    const parts = splitSheet(id);
-    if (!parts) throw new Refuse(`"${id}" must name its sheet (Sheet1!B4)`);
-    const sheet = sheetIdByName(engine, parts.sheet);
-    if (!engine.resolveRange)
-      throw new Refuse("engine wasm predates resolve_range");
-    let r: ResolvedRange;
-    try {
-      r = engine.resolveRange(sheet, parts.rest);
-    } catch (err) {
-      throw new Refuse(
-        `"${id}": ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-    if (single && (r.top !== r.bottom || r.left !== r.right))
-      throw new Refuse(`"${id}" is not one cell`);
-    return r;
-  }
-
-  function cellAddress(
-    engine: SheetEngine,
-    sheet: number,
-    row: number,
-    col: number,
-  ): Address {
-    return addressOf(
-      "cell",
-      escapeId(`${sheetName(engine, sheet)}!${a1(row, col)}`),
-    );
-  }
-
   // ── reads ────────────────────────────────────────────────────────────
 
-  function styleOf(
-    engine: SheetEngine,
-    r: ResolvedRange,
-    path: string,
-  ): ObjectValue {
-    if (!engine.getStyle)
-      return refusedValue("failed", "engine wasm predates get_style");
-    const key: keyof CellStylePatch =
-      path === "numberFormat" ? "numFmt" : (path as keyof CellStylePatch);
-    const area = (r.bottom - r.top + 1) * (r.right - r.left + 1);
-    const first = engine.getStyle(r.sheet, r.top, r.left)[key] ?? null;
-    if (area <= 256) {
-      for (let row = r.top; row <= r.bottom; row++) {
-        for (let col = r.left; col <= r.right; col++) {
-          const v = engine.getStyle(r.sheet, row, col)[key] ?? null;
-          if (JSON.stringify(v) !== JSON.stringify(first))
-            return { kind: "mixed" };
-        }
-      }
-    }
-    return value(first);
+  function book(): SheetBook {
+    const st = session.state();
+    return {
+      name: st.fileName ?? "",
+      version: versions.loadedHash,
+      dataSource: st.dataSource?.providerId ?? null,
+    };
   }
 
-  function readCellOrRange(
-    engine: SheetEngine,
-    kind: "cell" | "range",
-    id: string,
-    path: string,
-  ): ObjectValue {
-    const r = resolveRef(engine, id, kind === "cell");
-    if (STYLE_PATHS.has(path)) return styleOf(engine, r, path);
-    if (!engine.getRangeRaw || !engine.getRangeInputs)
-      return refusedValue("failed", "engine wasm predates the value doors");
-    if (kind === "cell") {
-      switch (path) {
-        case "value":
-          return value(
-            rawText(engine.getRangeRaw(r.sheet, r.range)[0]?.[0] ?? null),
-          );
-        case "input":
-          return value(engine.getRangeInputs(r.sheet, r.range)[0]?.[0] ?? "");
-        case "formula": {
-          const input = engine.getRangeInputs(r.sheet, r.range)[0]?.[0] ?? "";
-          return value(input.startsWith("=") ? input : null);
-        }
-        case "display":
-          return value(engine.getRangeValues(r.sheet, r.range)[0]?.[0] ?? "");
-      }
-      return refusedValue("unknownPath", `cell has no path "${path}"`);
-    }
-    switch (path) {
-      case "values":
-        return value(
-          engine.getRangeRaw(r.sheet, r.range).map((row) => row.map(rawText)),
-        );
-      case "inputs":
-        return value(engine.getRangeInputs(r.sheet, r.range));
-      case "display":
-        return value(engine.getRangeValues(r.sheet, r.range));
-      case "formula": {
-        const input =
-          engine.getRangeInputs(r.sheet, a1(r.top, r.left))[0]?.[0] ?? "";
-        return value(input.startsWith("=") ? input : null);
-      }
-      case "rows":
-        return value(r.bottom - r.top + 1);
-      case "cols":
-        return value(r.right - r.left + 1);
-    }
-    return refusedValue("unknownPath", `range has no path "${path}"`);
-  }
-
-  function namedRangeOf(engine: SheetEngine, id: string) {
-    const parts = splitSheet(id);
-    const scope = parts ? sheetIdByName(engine, parts.sheet) : null;
-    const name = parts ? parts.rest : id;
-    const lower = name.toLowerCase();
-    const n = (engine.listNames?.() ?? []).find(
-      (x) => x.name.toLowerCase() === lower && (x.scope ?? null) === scope,
-    );
-    if (!n) throw new Refuse(`no defined name "${id}"`);
-    return n;
-  }
-
-  function chartOf(engine: SheetEngine, id: string): ChartSpec {
-    const index = Number(id);
-    const c = Number.isInteger(index)
-      ? engine.chartSpecs?.().find((x) => x.index === index)
-      : undefined;
-    if (!c) throw new Refuse(`no chart ${id}`);
-    return c;
-  }
-
-  function seriesOut(c: ChartSpec) {
-    return c.series.map((x) => ({
-      values: x.values,
-      categories: x.categories ?? "",
-      name: x.name ?? "",
-      color: x.color ?? "",
-    }));
-  }
-
-  function read(kind: SheetKind, address: Address, path: string): ObjectValue {
-    const id = idOf(address, kind);
-    if (id === null)
-      return refusedValue("unknownAddress", `${address} is not a ${kind}`);
-    const engine = bridge.engine();
-    if (!engine) return refusedValue("unknownAddress", "no workbook is open");
+  function read(address: Address, path: string): ObjectValue {
+    const at = partsOf(address);
+    const engine = engineNow();
+    if (!at || !engine)
+      return {
+        kind: "refused",
+        code: "unknownAddress",
+        reason: engine
+          ? `${address} names no object of the workbook`
+          : "no workbook is open",
+      };
     try {
-      switch (kind) {
-        case "workbook": {
-          if (id !== WORKBOOK_ID) throw new Refuse(`no workbook "${id}"`);
-          const st = session.state();
-          switch (path) {
-            case "name":
-              return value(st.fileName ?? "");
-            case "sheets":
-              return value(engine.listSheets().map((x) => x.name));
-            case "iterative":
-              return value(engine.calcSettings?.().iterative ?? false);
-            case "version":
-              return value(versions.loadedHash);
-            case "dataSource":
-              return value(st.dataSource?.providerId ?? null);
-            case "chartStyle": {
-              const cs = engine.chartStyle?.();
-              const ids = idsOf(cs?.roles, cs?.palette);
-              return value(
-                Object.keys(ids.roles).length === 0 && !ids.seriesColorGroup
-                  ? null
-                  : ids,
-              );
-            }
-          }
-          break;
-        }
-        case "sheet": {
-          const sid = sheetIdByName(engine, id);
-          const info = engine.listSheets().find((x) => x.id === sid)!;
-          switch (path) {
-            case "name":
-              return value(info.name);
-            case "index":
-              return value(engine.listSheets().findIndex((x) => x.id === sid));
-            case "usedRange":
-              return value(
-                info.rows > 0 && info.cols > 0
-                  ? `A1:${a1(info.rows - 1, info.cols - 1)}`
-                  : null,
-              );
-            case "freezeRows":
-              return value(engine.getLayout?.(sid).freezeRows ?? 0);
-            case "freezeCols":
-              return value(engine.getLayout?.(sid).freezeCols ?? 0);
-          }
-          break;
-        }
-        case "cell":
-        case "range":
-          return readCellOrRange(engine, kind, id, path);
-        case "namedRange": {
-          const n = namedRangeOf(engine, id);
-          switch (path) {
-            case "name":
-              return value(n.name);
-            case "refersTo":
-              return value(n.refersTo);
-            case "scope":
-              return value(
-                n.scope === null || n.scope === undefined
-                  ? ""
-                  : sheetName(engine, n.scope),
-              );
-          }
-          break;
-        }
-        case "table": {
-          const lower = id.toLowerCase();
-          const t = (engine.listTables?.() ?? []).find(
-            (x) => x.name.toLowerCase() === lower,
-          );
-          if (!t) throw new Refuse(`no table "${id}"`);
-          switch (path) {
-            case "name":
-              return value(t.name);
-            case "sheet":
-              return value(sheetName(engine, t.sheet));
-            case "range":
-              return value(t.range);
-            case "columns":
-              return value(t.columns);
-            case "headerRow":
-              return value(t.headerRow);
-            case "totalsRow":
-              return value(t.totalsRow);
-            case "style":
-              return value(t.styleName ?? null);
-            case "bandedRows":
-            case "bandedColumns":
-            case "firstColumn":
-            case "lastColumn": {
-              const d = engine.tableDetail?.(t.name);
-              return value(d ? d[path] : false);
-            }
-            case "totals":
-            case "rowCount": {
-              const r = engine.resolveRange!(t.sheet, t.range);
-              const rows =
-                r.bottom -
-                r.top +
-                1 -
-                (t.headerRow ? 1 : 0) -
-                (t.totalsRow ? 1 : 0);
-              if (path === "rowCount") return value(Math.max(rows, 0));
-              if (!t.totalsRow) return value([]);
-              const last = `${a1(r.bottom, r.left)}:${a1(r.bottom, r.right)}`;
-              return value(engine.getRangeValues(t.sheet, last)[0] ?? []);
-            }
-          }
-          break;
-        }
-        case "chart": {
-          const c = chartOf(engine, id);
-          switch (path) {
-            case "kind":
-              return value(c.kind);
-            case "title":
-              return value(c.title ?? null);
-            case "legend":
-              return value(c.legend);
-            case "series":
-              return value(seriesOut(c));
-            case "categoryAxisTitle":
-              return value(c.categoryAxisTitle ?? null);
-            case "valueAxisTitle":
-              return value(c.valueAxisTitle ?? null);
-            case "valueAxisMin":
-              return value(c.valueAxisMin ?? null);
-            case "valueAxisMax":
-              return value(c.valueAxisMax ?? null);
-            case "roles":
-              return value(idsOf(c.roles, null).roles);
-            case "seriesColorGroup":
-              return value(c.seriesPalette?.group ?? null);
-            case "sheet":
-              return value(sheetName(engine, c.hostSheet));
-          }
-          break;
-        }
-      }
-      return refusedValue("unknownPath", `${kind} has no path "${path}"`);
+      return engine.objectRead(book(), at.kind, at.id, path);
     } catch (err) {
-      if (err instanceof Refuse)
-        return refusedValue("unknownAddress", err.message);
-      return refusedValue(
-        "failed",
-        err instanceof Error ? err.message : String(err),
-      );
+      return { kind: "refused", code: "failed", reason: messageOf(err) };
     }
   }
 
   function list(kind: SheetKind, within?: Address, limit?: number): Address[] {
-    const engine = bridge.engine();
+    const engine = engineNow();
     if (!engine) return [];
-    const out: Address[] = [];
-    const scopeSheet = within ? idOf(within, "sheet") : null;
-    const sheets = engine
-      .listSheets()
-      .filter((x) => scopeSheet === null || x.name === scopeSheet);
-    const cap = limit ?? Number.POSITIVE_INFINITY;
-    switch (kind) {
-      case "workbook":
-        return [addressOf("workbook", WORKBOOK_ID)];
-      case "sheet":
-        return sheets.map((x) => addressOf("sheet", escapeId(x.name)));
-      case "range":
-        return sheets
-          .filter((x) => x.rows > 0 && x.cols > 0)
-          .map((x) =>
-            addressOf(
-              "range",
-              escapeId(`${x.name}!A1:${a1(x.rows - 1, x.cols - 1)}`),
-            ),
-          );
-      case "cell": {
-        // The cells that hold something, sheet by sheet.
-        for (const x of sheets) {
-          if (x.rows === 0 || x.cols === 0 || !engine.getRangeInputs) continue;
-          const inputs = engine.getRangeInputs(
-            x.id,
-            `A1:${a1(x.rows - 1, x.cols - 1)}`,
-          );
-          for (let r = 0; r < inputs.length; r++) {
-            for (let c = 0; c < inputs[r]!.length; c++) {
-              if (inputs[r]![c] === "") continue;
-              out.push(addressOf("cell", escapeId(`${x.name}!${a1(r, c)}`)));
-              if (out.length >= cap) return out;
-            }
-          }
-        }
-        return out;
-      }
-      case "namedRange":
-        return (engine.listNames?.() ?? []).map((n) =>
-          addressOf(
-            "namedRange",
-            escapeId(
-              n.scope === null || n.scope === undefined
-                ? n.name
-                : `${sheetName(engine, n.scope)}!${n.name}`,
-            ),
-          ),
-        );
-      case "table":
-        return (engine.listTables?.() ?? [])
-          .filter(
-            (t) =>
-              scopeSheet === null || sheetName(engine, t.sheet) === scopeSheet,
-          )
-          .map((t) => addressOf("table", escapeId(t.name)));
-      case "chart":
-        return (engine.chartSpecs?.() ?? [])
-          .filter(
-            (c) =>
-              scopeSheet === null ||
-              sheetName(engine, c.hostSheet) === scopeSheet,
-          )
-          .map((c) => addressOf("chart", String(c.index)));
-    }
+    const at = within ? partsOf(within) : null;
+    return engine
+      .objectList(kind, at?.kind === "sheet" ? at.id : undefined, limit)
+      .map((id) => addressOf(kind, id));
   }
 
   // ── writes ───────────────────────────────────────────────────────────
-
-  /** What one batch accumulates before it touches the engine. */
-  interface Pending {
-    cells: { sheet: number; row: number; col: number; input: string }[];
-    regions: CellRegion[];
-  }
-
-  const regionOf = (r: ResolvedRange): CellRegion => ({
-    sheet: r.sheet,
-    firstRow: r.top,
-    firstCol: r.left,
-    lastRow: r.bottom,
-    lastCol: r.right,
-  });
-
-  function flushCells(engine: SheetEngine, p: Pending): void {
-    if (p.cells.length === 0) return;
-    const batch = p.cells;
-    p.cells = [];
-    if (engine.setCells) engine.setCells(batch);
-    else for (const c of batch) engine.setCell(c.sheet, c.row, c.col, c.input);
-  }
-
-  const notFormula = (v: unknown, what: string): string => {
-    const t = String(v);
-    if (t.startsWith("="))
-      throw new Refuse(
-        `${what}: "${t}" starts with "=" — write the formula path`,
-      );
-    return t;
-  };
-
-  /** A planned op: validated against the workbook as it is, applied later. */
-  type Step = (engine: SheetEngine, p: Pending) => void;
-
-  function planStyle(r: ResolvedRange, path: string, v: unknown): Step {
-    const patch: CellStylePatch = {};
-    if (path === "numberFormat") patch.numFmt = String(v);
-    else (patch as Record<string, unknown>)[path] = v;
-    return (engine, p) => {
-      if (!engine.setStyle) throw new Refuse("engine wasm predates set_style");
-      flushCells(engine, p);
-      engine.setStyle(r.sheet, r.range, patch);
-      p.regions.push(regionOf(r));
-    };
-  }
-
-  function planSet(
-    engine: SheetEngine,
-    kind: SheetKind,
-    address: Address,
-    path: string,
-    v: unknown,
-  ): Step {
-    const id = idOf(address, kind);
-    if (id === null) throw new Refuse(`${address} is not a ${kind}`);
-    switch (kind) {
-      case "workbook":
-        if (path === "name") return () => bridge.setName(String(v));
-        if (path === "chartStyle") {
-          const style = chartStyleFromIds(v, styleRefs);
-          return (e) => {
-            if (!e.setChartStyle)
-              throw new Refuse("engine wasm predates set_chart_style");
-            e.setChartStyle(style);
-          };
-        }
-        if (path === "iterative") {
-          return (e) => {
-            const cs = e.calcSettings?.();
-            if (!e.setIterative)
-              throw new Refuse("engine wasm predates set_iterative");
-            e.setIterative(
-              Boolean(v),
-              cs?.maxIter ?? 100,
-              cs?.maxChange ?? 0.001,
-            );
-          };
-        }
-        break;
-      case "sheet": {
-        const sid = sheetIdByName(engine, id);
-        if (path === "name") {
-          return (e) => {
-            if (!e.renameSheet)
-              throw new Refuse("engine wasm predates rename_sheet");
-            e.renameSheet(sid, String(v));
-            // The placed tables' bindings still name the sheet `id`.
-            bridge.sheetRenamed(sid, id);
-          };
-        }
-        if (path === "freezeRows" || path === "freezeCols") {
-          return (e) => {
-            if (!e.setFreeze)
-              throw new Refuse("engine wasm predates set_freeze");
-            const l = e.getLayout?.(sid);
-            const rows =
-              path === "freezeRows" ? Number(v) : (l?.freezeRows ?? 0);
-            const cols =
-              path === "freezeCols" ? Number(v) : (l?.freezeCols ?? 0);
-            e.setFreeze(sid, rows, cols);
-          };
-        }
-        break;
-      }
-      case "cell": {
-        const r = resolveRef(engine, id, true);
-        if (STYLE_PATHS.has(path)) return planStyle(r, path, v);
-        let input: string;
-        if (path === "value") input = notFormula(v, "value");
-        else if (path === "input") input = String(v);
-        else if (path === "formula") {
-          if (v === null) input = "";
-          else if (!String(v).startsWith("="))
-            throw new Refuse(`formula "${String(v)}" must start with "="`);
-          else input = String(v);
-        } else break;
-        return (_e, p) => {
-          p.cells.push({ sheet: r.sheet, row: r.top, col: r.left, input });
-          p.regions.push(regionOf(r));
-        };
-      }
-      case "range": {
-        const r = resolveRef(engine, id, false);
-        if (STYLE_PATHS.has(path)) return planStyle(r, path, v);
-        const rows = r.bottom - r.top + 1;
-        const cols = r.right - r.left + 1;
-        if (path === "values" || path === "inputs") {
-          const g = v as unknown[][];
-          if (g.length !== rows || g.some((row) => row.length !== cols)) {
-            throw new Refuse(`${path} must be ${rows}×${cols} for ${id}`);
-          }
-          const inputs = g.map((row) =>
-            row.map((x) =>
-              path === "values" ? notFormula(x, "values") : String(x),
-            ),
-          );
-          return (_e, p) => {
-            for (let i = 0; i < rows; i++) {
-              for (let j = 0; j < cols; j++) {
-                p.cells.push({
-                  sheet: r.sheet,
-                  row: r.top + i,
-                  col: r.left + j,
-                  input: inputs[i]![j]!,
-                });
-              }
-            }
-            p.regions.push(regionOf(r));
-          };
-        }
-        if (path === "formula") {
-          const f = v === null ? "" : String(v);
-          if (f !== "" && !f.startsWith("="))
-            throw new Refuse(`formula "${f}" must start with "="`);
-          return (e, p) => {
-            if (f === "") {
-              for (let i = 0; i < rows; i++) {
-                for (let j = 0; j < cols; j++)
-                  p.cells.push({
-                    sheet: r.sheet,
-                    row: r.top + i,
-                    col: r.left + j,
-                    input: "",
-                  });
-              }
-            } else {
-              p.cells.push({
-                sheet: r.sheet,
-                row: r.top,
-                col: r.left,
-                input: f,
-              });
-              flushCells(e, p);
-              if (!e.fillRange)
-                throw new Refuse("engine wasm predates fill_range");
-              const topRow = `${a1(r.top, r.left)}:${a1(r.top, r.right)}`;
-              if (cols > 1)
-                e.fillRange(r.sheet, a1(r.top, r.left), topRow, false);
-              if (rows > 1) e.fillRange(r.sheet, topRow, r.range, false);
-            }
-            p.regions.push(regionOf(r));
-          };
-        }
-        break;
-      }
-      case "namedRange": {
-        const n = namedRangeOf(engine, id);
-        const scope = n.scope ?? null;
-        const ctx = scope ?? 0;
-        if (path === "refersTo") {
-          return (e) => e.defineName!(ctx, n.name, String(v), scope);
-        }
-        if (path === "name") {
-          return (e) => {
-            e.defineName!(ctx, String(v), n.refersTo, scope);
-            e.deleteName!(ctx, n.name, scope);
-          };
-        }
-        if (path === "scope") {
-          const next =
-            String(v) === "" ? null : sheetIdByName(engine, String(v));
-          return (e) => {
-            e.defineName!(next ?? 0, n.name, n.refersTo, next);
-            e.deleteName!(ctx, n.name, scope);
-          };
-        }
-        break;
-      }
-      case "table": {
-        const lower = id.toLowerCase();
-        const t = (engine.listTables?.() ?? []).find(
-          (x) => x.name.toLowerCase() === lower,
-        );
-        if (!t) throw new Refuse(`no table "${id}"`);
-        const region = (e: SheetEngine, p: Pending) => {
-          const d = e.tableDetail?.(path === "name" ? String(v) : t.name);
-          if (d && e.resolveRange) {
-            p.regions.push(regionOf(e.resolveRange(d.sheet, d.range)));
-          }
-        };
-        const need = <K extends keyof SheetEngine>(e: SheetEngine, k: K) => {
-          const f = e[k];
-          if (typeof f !== "function")
-            throw new Refuse(`engine wasm predates ${String(k)}`);
-          return f as NonNullable<SheetEngine[K]>;
-        };
-        switch (path) {
-          case "name":
-            return (e, p) => {
-              flushCells(e, p);
-              need(e, "renameTable")(t.name, String(v));
-              region(e, p);
-            };
-          case "range":
-            return (e, p) => {
-              flushCells(e, p);
-              need(e, "resizeTable")(t.name, String(v));
-              region(e, p);
-            };
-          case "totalsRow":
-            return (e, p) => {
-              flushCells(e, p);
-              need(e, "setTableTotals")(t.name, Boolean(v));
-              region(e, p);
-            };
-          case "style":
-          case "bandedRows":
-          case "bandedColumns":
-          case "firstColumn":
-          case "lastColumn": {
-            const arg =
-              path === "style"
-                ? { style: v === null ? "" : String(v) }
-                : { [path]: Boolean(v) };
-            return (e, p) => {
-              need(e, "setTableStyle")(t.name, arg);
-              region(e, p);
-            };
-          }
-        }
-        throw new Refuse(`table has no writable path "${path}"`);
-      }
-      case "chart": {
-        const c = chartOf(engine, id);
-        const patch: ChartPatch = {};
-        switch (path) {
-          case "kind":
-          case "title":
-          case "legend":
-          case "categoryAxisTitle":
-          case "valueAxisTitle":
-          case "valueAxisMin":
-          case "valueAxisMax":
-            (patch as Record<string, unknown>)[path] = v;
-            break;
-          case "series":
-            patch.series = v as ChartPatch["series"];
-            break;
-          case "roles":
-            patch.roles = rolesFromIds(v, styleRefs, "all");
-            break;
-          case "seriesColorGroup":
-            patch.seriesPalette = paletteFromId(v, styleRefs);
-            break;
-          default:
-            throw new Refuse(`chart has no writable path "${path}"`);
-        }
-        return (e) => {
-          if (!e.updateChart)
-            throw new Refuse("engine wasm predates update_chart");
-          e.updateChart(c.index, patch);
-          versions.chartOps.push({ op: "update", index: c.index, patch });
-        };
-      }
-    }
-    throw new Refuse(`${kind} has no writable path "${path}"`);
-  }
-
-  function planCreate(
-    engine: SheetEngine,
-    kind: SheetKind,
-    props: Record<string, unknown>,
-  ): Step {
-    switch (kind) {
-      case "sheet":
-        return (e) => {
-          if (!e.addSheet) throw new Refuse("engine wasm predates add_sheet");
-          e.addSheet(String(props.name ?? ""));
-        };
-      case "namedRange": {
-        const name = String(props.name ?? "");
-        const refersTo = String(props.refersTo ?? "");
-        if (!name || !refersTo)
-          throw new Refuse("a named range needs name and refersTo");
-        const scope = props.scope
-          ? sheetIdByName(engine, String(props.scope))
-          : null;
-        return (e) => e.defineName!(scope ?? 0, name, refersTo, scope);
-      }
-      case "chart": {
-        const list = (props.series ?? []) as {
-          values: string;
-          categories: string;
-        }[];
-        if (list.length === 0)
-          throw new Refuse("a chart needs at least one series");
-        const kindTag = String(props.kind ?? "column");
-        const first = list[0]!;
-        const parts = splitSheet(first.values);
-        const sheet = parts ? sheetIdByName(engine, parts.sheet) : 0;
-        const title =
-          props.title === null || props.title === undefined
-            ? ""
-            : String(props.title);
-        // `addChart` takes plain A1 on its host sheet; the full series
-        // (any sheet) lands through `updateChart` below.
-        const plain = (t: string) => (t ? (splitSheet(t)?.rest ?? t) : "");
-        return (e) => {
-          const values = plain(first.values);
-          const categories = plain(first.categories ?? "");
-          const index = e.addChart(sheet, values, categories, kindTag, title);
-          versions.chartOps.push({
-            op: "add",
-            sheet,
-            values,
-            categories,
-            kind: kindTag,
-            title,
-          });
-          const patch: ChartPatch = {};
-          for (const [k, x] of Object.entries(props)) {
-            if (k !== "kind" && k !== "title")
-              (patch as Record<string, unknown>)[k] = x;
-          }
-          if (Object.keys(patch).length > 0 && e.updateChart) {
-            e.updateChart(index, patch);
-            versions.chartOps.push({ op: "update", index, patch });
-          }
-        };
-      }
-      case "table": {
-        const sheetName = String(props.sheet ?? "");
-        const range = String(props.range ?? "");
-        if (!range) throw new Refuse("a table needs a range");
-        const sheet = sheetName ? sheetIdByName(engine, sheetName) : 0;
-        const hasHeaders = props.headerRow !== false;
-        const style = props.style ? String(props.style) : undefined;
-        const name = props.name ? String(props.name) : undefined;
-        return (e, p) => {
-          if (!e.createTable)
-            throw new Refuse("engine wasm predates create_table");
-          flushCells(e, p);
-          const d = e.createTable(sheet, range, hasHeaders, style, name);
-          if (e.resolveRange)
-            p.regions.push(regionOf(e.resolveRange(d.sheet, d.range)));
-        };
-      }
-    }
-    throw new Refuse(
-      `${kind} objects are not created through the object model`,
-    );
-  }
-
-  function planDelete(
-    engine: SheetEngine,
-    kind: SheetKind,
-    address: Address,
-  ): Step {
-    const id = idOf(address, kind);
-    if (id === null) throw new Refuse(`${address} is not a ${kind}`);
-    switch (kind) {
-      case "sheet": {
-        const sid = sheetIdByName(engine, id);
-        return (e) => {
-          if (!e.deleteSheet)
-            throw new Refuse("engine wasm predates delete_sheet");
-          e.deleteSheet(sid);
-        };
-      }
-      case "namedRange": {
-        const n = namedRangeOf(engine, id);
-        return (e) => e.deleteName!(n.scope ?? 0, n.name, n.scope ?? null);
-      }
-      case "chart": {
-        // Plan G4: the chart goes from the workbook (its slot stays, so the
-        // other charts keep their indices) and the journal, so a stored
-        // version replays the delete; its placed copies go in the same
-        // document write (`chartPageRemovals`).
-        const c = chartOf(engine, id);
-        return (e) => {
-          if (!e.deleteChart)
-            throw new Refuse("engine wasm predates delete_chart");
-          e.deleteChart(c.index);
-          versions.chartOps.push({ op: "delete", index: c.index });
-        };
-      }
-      case "cell":
-      case "range": {
-        const r = resolveRef(engine, id, kind === "cell");
-        return (_e, p) => {
-          for (let i = r.top; i <= r.bottom; i++) {
-            for (let j = r.left; j <= r.right; j++)
-              p.cells.push({ sheet: r.sheet, row: i, col: j, input: "" });
-          }
-          p.regions.push(regionOf(r));
-        };
-      }
-    }
-    throw new Refuse(
-      `${kind} objects are not deleted through the object model`,
-    );
-  }
 
   const snapshot = (engine: SheetEngine) =>
     snapshotVersion(engine, session.state().fileName ?? "workbook.xlsx");
 
   /**
-   * The one write path: plan every step (validation against the workbook
-   * as it is), apply them to the engine, save a version. Any failure
-   * restores the version the engine held and refuses the whole write.
+   * The one write path: carry `change` out in the engine and save a version.
+   * A write that fails halfway goes back to the workbook as it was, edits in
+   * the grid included, and refuses as a whole.
    */
-  async function write(
-    plan: (engine: SheetEngine) => Step[],
-  ): Promise<
-    | { ok: true; hash: string; parts: PartChange[]; changed: boolean }
-    | { ok: false; reason: string }
-  > {
+  async function write(change: Change): Promise<{
+    hash: string;
+    parts: PartChange[];
+    changed: boolean;
+    done: SheetWritten;
+  }> {
     versions.sync();
-    const engine = bridge.engine();
-    if (!engine) return { ok: false, reason: "no workbook is open" };
-    let steps: Step[];
-    try {
-      steps = plan(engine);
-    } catch (err) {
-      return {
-        ok: false,
-        reason: err instanceof Error ? err.message : String(err),
-      };
-    }
+    const engine = engineOrThrow();
     const parts: PartChange[] = [];
-    if (versions.loadedHash === null) {
+    const first = versions.loadedHash === null;
+    const now =
+      first || session.editRevision() !== editsAtVersion
+        ? await snapshot(engine)
+        : null;
+    if (first && now) {
       // The first write of this workbook: store where it started, so an undo
       // past every write (the label gone) has a version to go back to.
-      const base = await snapshot(engine);
-      versions.baselineHash = base.hash;
-      versions.loaded(base.hash);
-      parts.push(...base.parts);
+      versions.baselineHash = now.hash;
+      versions.loaded(now.hash);
+      parts.push(...now.parts);
     }
-    const before = {
-      hash: versions.loadedHash,
-      ops: versions.chartOps.length,
-    };
-    const pending: Pending = { cells: [], regions: [] };
+    const before = versions.loadedHash;
+    let done: SheetWritten;
     try {
-      for (const step of steps) step(engine, pending);
-      flushCells(engine, pending);
+      done = change(engine);
     } catch (err) {
-      versions.chartOps = versions.chartOps.slice(0, before.ops);
-      await loadVersion(before.hash);
-      return {
-        ok: false,
-        reason: err instanceof Error ? err.message : String(err),
-      };
+      if (err instanceof SheetRefusal && err.halfDone) {
+        if (now) load(now);
+        else await loadVersion(before);
+      }
+      throw err;
     }
+    for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
+    for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
+    if (done.name !== null) bridge.setName(done.name);
     const next = await snapshot(engine);
     parts.push(...next.parts);
     versions.loaded(next.hash);
     // Its commit hands the page refresh its undo step (sheet ADR 534).
-    bridge.afterWrite(pending.regions, bridge.refreshJoins());
+    bridge.afterWrite(done.touched, bridge.refreshJoins());
+    editsAtVersion = session.editRevision();
     // The same content hash is the same workbook: the write changed nothing.
-    return {
-      ok: true,
-      hash: next.hash,
-      parts,
-      changed: next.hash !== before.hash,
-    };
+    return { hash: next.hash, parts, changed: next.hash !== before, done };
   }
 
   /** The document envelope with `data.wb = hash`, other sub-keys kept
@@ -1449,25 +326,6 @@ export function contributeObjectModel(
     } as const;
   }
 
-  /** The kind an op targets: a `create` names it (qualified or bare),
-   *  every other op by its address. */
-  function kindOf(op: ObjectOp): SheetKind {
-    const prefix = `plugin:${PLUGIN_ID}/`;
-    const raw =
-      op.op === "create"
-        ? op.kind.startsWith(prefix)
-          ? op.kind.slice(prefix.length)
-          : op.kind
-        : op.op === "invoke"
-          ? ""
-          : op.address.startsWith(prefix)
-            ? op.address.slice(prefix.length).split("/")[0]!
-            : "";
-    if (!(SHEET_KINDS as readonly string[]).includes(raw))
-      throw new Refuse(`${JSON.stringify(op)} is not a paged.sheet op`);
-    return raw as SheetKind;
-  }
-
   /** Plan G4 — the mutations that take chart `index`'s placed copies off
    *  the page: what the scene tree shows bound to it (earlier sessions'
    *  placements too) and what this session placed, each once. */
@@ -1488,6 +346,22 @@ export function contributeObjectModel(
     return found;
   }
 
+  /** What the document has of the swatches and colour groups `ops` name:
+   *  the engine stores a swatch with the colour the document shows it in. */
+  async function styleRefs(ops: readonly SheetOp[]): Promise<SheetStyleRefs> {
+    const refs: SheetStyleRefs = { swatches: {}, groups: {} };
+    const needs = engineOrThrow().objectNeeds(ops);
+    for (const id of needs.swatches) {
+      const swatch = await session.documentSwatchRef(id);
+      if (swatch) refs.swatches[id] = swatch;
+    }
+    for (const id of needs.groups) {
+      const palette = await colorGroupPalette(host, session, id);
+      if (palette) refs.groups[id] = palette.swatches;
+    }
+    return refs;
+  }
+
   /** The PLUGIN-level planner (SDK 0.2.43): every op of a batch, across all
    *  seven kinds, in batch order — one engine pass, one saved version, one
    *  doc-hosted `state` write. */
@@ -1500,91 +374,68 @@ export function contributeObjectModel(
     ops: readonly ObjectOp[],
     since: number,
   ): Promise<ObjectWrite> {
-    const deletedCharts: number[] = [];
-    // Sheet ADR 525 — the document references a chart-style write names
-    // are read first: planning is synchronous.
-    const styleValues = ops
-      .filter(
-        (op) =>
-          op.op === "set" &&
-          ["roles", "seriesColorGroup", "chartStyle"].includes(op.path),
-      )
-      .map((op) => (op as { value: unknown }).value);
+    let r: Awaited<ReturnType<typeof write>>;
+    let created: Address[];
     try {
-      styleRefs =
-        styleValues.length > 0
-          ? await readStyleRefs(host, session, styleValues)
-          : emptyStyleRefs();
+      const own = ops.map(sheetOp);
+      const refs = await styleRefs(own);
+      r = await write((engine) => engine.objectWrite(own, refs));
+      const kinds = own.flatMap((op) => (op.op === "create" ? [op.kind] : []));
+      created = r.done.created.map((id, i) =>
+        addressOf(kinds[i] as SheetKind, id),
+      );
     } catch (err) {
-      return {
-        kind: "rejected",
-        reason: err instanceof Error ? err.message : String(err),
-      };
+      return { kind: "rejected", reason: messageOf(err) };
     }
-    const r = await write((engine) =>
-      ops.map((op) => {
-        const kind = kindOf(op);
-        if (op.op === "set")
-          return planSet(engine, kind, op.address, op.path, op.value);
-        if (op.op === "create") return planCreate(engine, kind, op.props ?? {});
-        if (op.op === "delete") {
-          if (kind === "chart")
-            deletedCharts.push(
-              chartOf(engine, idOf(op.address, kind) ?? "").index,
-            );
-          return planDelete(engine, kind, op.address);
-        }
-        throw new Refuse(`"${op.op}" is not a write`);
-      }),
-    );
-    if (!r.ok) return { kind: "rejected", reason: r.reason };
     const mutations: Mutation[] = [];
-    for (const index of deletedCharts)
+    for (const index of r.done.deletedCharts)
       for (const c of await chartPageRemovals(index))
         mutations.push(...chartRemovalOps(c));
     // The registry commits the label, then the page refresh joins its step.
     const followUp: ObjectFollowUp = (step) =>
       refreshCommitted(step.appliedSeq, since);
-    if (mutations.length > 0)
-      return {
-        kind: "both",
-        mutations: mutations as never,
-        parts: r.parts,
-        host: "doc",
-        labelKey: VERSION_SUB_KEY,
-        labelValue: JSON.stringify(r.hash),
-        followUp,
-      };
-    return {
-      kind: "state",
+    const state = {
       parts: r.parts,
-      host: "doc",
+      host: "doc" as const,
       labelKey: VERSION_SUB_KEY,
       // JSON text, so the registry stores data.wb as a string even for an
       // all-digit hash.
       labelValue: JSON.stringify(r.hash),
+      created,
       followUp,
     };
+    return mutations.length > 0
+      ? { kind: "both", mutations: mutations as never, ...state }
+      : { kind: "state", ...state };
   }
 
-  /** A typed command's write: the same versioning, committed through the
-   *  bundle's own doors (the parts, then the label as ONE mutation). */
+  /** A typed command of the engine, saved as a version and committed
+   *  through the bundle's own doors (the parts, then the label as ONE
+   *  mutation); answers what the command answers. */
   async function commandWrite(
-    apply: (engine: SheetEngine, p: Pending) => void,
-    pageOps?: () => Promise<readonly Mutation[]>,
-  ): Promise<void> {
+    name: string,
+    args: unknown,
+    pageOps?: (done: SheetWritten) => Promise<readonly Mutation[]>,
+  ): Promise<unknown> {
     const since = moves;
     await session.ensureRestored();
+    let value: unknown;
     const commit = async () => {
-      const r = await write(() => [apply]);
-      if (!r.ok) throw new Error(r.reason);
+      const r = await write((engine) => {
+        const ran = engine.objectCommand(name, args, null);
+        value = ran.value;
+        return ran.written!;
+      });
       const refresh = {
         refreshInStep: (s?: number) => refreshCommitted(s, since),
       };
       const label = () => labelMutation(r.hash);
-      await commitVersion(host, refresh, r, label, pageOps);
+      await commitVersion(host, refresh, r, label, async () =>
+        pageOps ? pageOps(r.done) : [],
+      );
     };
     await bridge.run(commit());
+    return value;
   }
 
   /** The page refresh of a write planned after `since` undos and redos,
@@ -1599,6 +450,17 @@ export function contributeObjectModel(
 
   // ── versions: undo / redo / open ─────────────────────────────────────
 
+  /** Put a version's workbook into the engine. */
+  function load(v: { bytes: Uint8Array; meta: VersionMeta }): boolean {
+    if (!bridge.loadVersion(v.bytes, v.meta.name)) return false;
+    bridge.restoreChartSlots(v.meta.chartSlots ?? []);
+    replayCharts(engineOrThrow(), v.meta, (err) =>
+      host.log.warn("object model: a chart op did not replay", err),
+    );
+    editsAtVersion = session.editRevision();
+    return true;
+  }
+
   async function loadVersion(hash: string | null): Promise<boolean> {
     if (!hash) return false;
     const v = await readVersion(host, hash).catch(() => null);
@@ -1606,32 +468,7 @@ export function contributeObjectModel(
       host.log.warn(`object model: workbook version ${hash} is not stored`);
       return false;
     }
-    if (!bridge.loadVersion(v.bytes, v.meta.name)) return false;
-    const engine = bridge.engine()!;
-    const slots = new Set(v.meta.chartSlots ?? []);
-    bridge.restoreChartSlots([...slots]);
-    // A version written since the engine saves charts holds them already.
-    const replay = v.meta.chartsInXlsx ? [] : v.meta.chartOps;
-    for (const op of replay) {
-      // A delete the saved bytes already carry out (its slot re-opened
-      // deleted above).
-      if (op.op === "delete" && slots.has(op.index!)) continue;
-      try {
-        if (op.op === "add")
-          engine.addChart(
-            op.sheet!,
-            op.values!,
-            op.categories ?? "",
-            op.kind!,
-            op.title ?? "",
-          );
-        else if (op.op === "update") engine.updateChart?.(op.index!, op.patch!);
-        else if (op.op === "delete") engine.deleteChart?.(op.index!);
-      } catch (err) {
-        host.log.warn("object model: a chart op did not replay", err);
-      }
-    }
-    versions.chartOps = [...replay];
+    if (!load(v)) return false;
     versions.loaded(hash);
     return true;
   }
@@ -1685,15 +522,17 @@ export function contributeObjectModel(
 
   function snapshotRange(range: string, header: boolean): ProviderRecordSet {
     const engine = engineOrThrow();
-    const r = resolveRef(engine, range, false);
-    if (!engine.getRangeRaw)
-      throw new Error("engine wasm predates get_range_raw");
-    const raw = engine.getRangeRaw(r.sheet, r.range);
+    const at = engine.objectPlace({ ref: range });
+    const r = engine.resolveRange!(at.sheet, at.ranges[0]!);
+    const raw = engine.getRangeRaw!(r.sheet, r.range);
+    const text = engine.objectRead(book(), "range", escapeId(range), "values");
+    const texts = text.kind === "value" ? (text.value as string[][]) : [];
     const cols = r.right - r.left + 1;
     const names = header
-      ? (raw[0] ?? []).map((v, i) => rawText(v) || `column${i + 1}`)
+      ? (texts[0] ?? []).map((t, i) => t || `column${i + 1}`)
       : Array.from({ length: cols }, (_, i) => columnLetters(r.left + i));
-    const body = header ? raw.slice(1) : raw;
+    const top = header ? 1 : 0;
+    const body = raw.slice(top);
     const fields: ProviderField[] = [];
     const columns: unknown[][] = [];
     for (let c = 0; c < cols; c++) {
@@ -1707,7 +546,9 @@ export function contributeObjectModel(
             : "text";
       fields.push({ name: names[c]!, ty, nullable: true });
       columns.push(
-        ty === "text" ? col.map((v) => (v === null ? null : rawText(v))) : col,
+        ty === "text"
+          ? col.map((v, i) => (v === null ? null : texts[top + i]![c]!))
+          : col,
       );
     }
     return { schema: { fields }, columns, rowCount: body.length };
@@ -1748,7 +589,7 @@ export function contributeObjectModel(
 
   const kinds: ObjectKindContribution[] = SHEET_KINDS.map((kind) => ({
     kind,
-    title: KIND_TITLES[kind],
+    title: titleOf(kind),
     schema: SHEET_SCHEMAS[kind],
     ...(kind === "range" ? { content: { kind: "cells" as const } } : {}),
     hostOf,
@@ -1759,423 +600,136 @@ export function contributeObjectModel(
     },
     async get(address, path) {
       await session.ensureRestored();
-      return read(kind, address, path);
+      return read(address, path);
     },
   }));
 
   // ── typed commands ───────────────────────────────────────────────────
 
-  const C = (s: string) => `${PLUGIN_ID}.command.${s}`;
-  const struct = (fields: Record<string, StructField>): ValueType => ({
-    kind: "struct",
-    fields,
-  });
-  /** A field the caller may omit; `invoke` fills the default in. */
-  const dflt = (type: ValueType, d: unknown): StructField => ({
-    ...type,
-    default: d,
-  });
-  const findOpts = {
-    matchCase: dflt(bool, false),
-    entireCell: dflt(bool, false),
-    inFormulas: dflt(bool, false),
+  /** One the engine carries out, by its own name. */
+  const ofEngine = (name: string): TypedCommandContribution =>
+    command(name, (args) => commandWrite(name, args));
+  /** One that only reads the workbook. */
+  const reading = async (name: string, args: unknown): Promise<unknown> => {
+    await session.ensureRestored();
+    const active = session.state().activeSheet;
+    return engineOrThrow().objectCommand(name, args, active).value;
   };
-
-  const cellRange = (range: string) =>
-    resolveRef(engineOrThrow(), range, false);
-
-  const structural = (
-    id: string,
-    title: string,
-    kind: StructuralEditKind,
-  ): TypedCommandContribution => ({
-    id: C(id),
-    title,
-    args: struct({ sheet: text, at: int, count: dflt(int, 1) }),
-    async handler(_ctx, a) {
-      const { sheet, at, count } = a as {
-        sheet: string;
-        at: number;
-        count: number;
-      };
-      await commandWrite((engine) => {
-        if (!engine.structuralEdit)
-          throw new Error("engine wasm predates structural_edit");
-        engine.structuralEdit(sheetIdByName(engine, sheet), kind, at, count);
-      });
-    },
-  });
-
-  const fill = (
-    id: string,
-    title: string,
-    down: boolean,
-  ): TypedCommandContribution => ({
-    id: C(id),
-    title,
-    args: struct({ range: text }),
-    async handler(_ctx, a) {
-      const r = cellRange((a as { range: string }).range);
-      await commandWrite((engine, p) => {
-        if (!engine.fillRange)
-          throw new Error("engine wasm predates fill_range");
-        const src = down
-          ? `${a1(r.top, r.left)}:${a1(r.top, r.right)}`
-          : `${a1(r.top, r.left)}:${a1(r.bottom, r.left)}`;
-        engine.fillRange(r.sheet, src, r.range, false);
-        p.regions.push(regionOf(r));
-      });
-    },
-  });
+  /** One that opens what it needs on screen. */
+  const onScreen = (name: string, open: () => unknown) =>
+    command(name, async () => {
+      const r = (await open()) as { ok?: boolean; message?: string } | void;
+      if (r?.ok === false) throw new Error(r.message);
+    });
 
   const commands: TypedCommandContribution[] = [
-    {
-      id: C("newWorkbook"),
-      title: "New blank workbook",
-      args: struct({}),
-      result: text,
-      async handler() {
-        await session.newWorkbook();
-        return addressOf("workbook", WORKBOOK_ID);
-      },
-    },
-    {
-      id: C("importXlsx"),
-      title: "Import workbook (.xlsx)",
-      args: struct({
-        bytes: {
-          kind: "bytes",
-          mime: [
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          ],
-        },
-        name: dflt(text, "workbook.xlsx"),
-      }),
-      result: text,
-      async handler(_ctx, a) {
-        const { bytes, name } = a as { bytes: Uint8Array; name: string };
+    command("newWorkbook", async () => {
+      await session.newWorkbook();
+      return WORKBOOK_ADDRESS;
+    }),
+    command(
+      "importXlsx",
+      async ({ bytes, name }: { bytes: Uint8Array; name: string }) => {
         // A failure is answered as one (SHT-1): bytes that are not a
         // workbook reject, also while another workbook is open.
         if (!(await session.import(bytes, name)) || !bridge.engine())
           throw new Error(
             `${name} is not a workbook (.xlsx) the engine can read`,
           );
-        return addressOf("workbook", WORKBOOK_ID);
+        return WORKBOOK_ADDRESS;
       },
-    },
-    {
-      id: C("lowerToFrame"),
-      title: "Place a range on the page",
-      args: struct({ range: text }),
-      result: struct({ frame: text }),
-      async handler(_ctx, a) {
-        await session.ensureRestored();
-        const r = cellRange((a as { range: string }).range);
-        session.setActiveSheet(r.sheet);
-        session.setRange(r.range);
-        const frame = await session.lowerSelection();
-        if (!frame)
-          throw new Error(`could not place ${(a as { range: string }).range}`);
-        return { frame: `textFrame:${frame}` };
-      },
-    },
-    {
-      id: C("lowerChartToFrame"),
-      title: "Place a chart on the page",
-      args: struct({ chart: int }),
-      result: bool,
-      async handler(_ctx, a) {
-        return session.lowerChart((a as { chart: number }).chart);
-      },
-    },
-    {
-      // Plan G4 — the chart, its journal entry and every placed copy, one
-      // workbook version and one document undo step.
-      id: C("deleteChart"),
-      title: "Delete a chart",
-      args: struct({ chart: int }),
-      result: int,
-      async handler(_ctx, a) {
-        await session.ensureRestored();
-        const index = (a as { chart: number }).chart;
-        let removed = 0;
-        await commandWrite(
-          (engine) => {
-            const c = chartOf(engine, String(index));
-            if (!engine.deleteChart)
-              throw new Error("engine wasm predates delete_chart");
-            engine.deleteChart(c.index);
-            versions.chartOps.push({ op: "delete", index: c.index });
-          },
-          async () => {
-            const copies = await chartPageRemovals(index);
-            removed = copies.length;
-            return copies.flatMap((c) => chartRemovalOps(c));
-          },
-        );
-        return removed;
-      },
-    },
-    {
-      id: C("sheetFromDataset"),
-      title: "Sheet from dataset",
-      args: struct({ providerId: text, live: dflt(bool, true) }),
-      result: text,
-      async handler(_ctx, a) {
-        const { providerId, live } = a as { providerId: string; live: boolean };
+    ),
+    command("lowerToFrame", async ({ range }: { range: string }) => {
+      await session.ensureRestored();
+      const at = engineOrThrow().objectPlace({ ref: range });
+      session.setActiveSheet(at.sheet);
+      session.setRange(at.ranges[0]!);
+      const frame = await session.lowerSelection();
+      if (!frame) throw new Error(`could not place ${range}`);
+      return { frame: `textFrame:${frame}` };
+    }),
+    command("lowerChartToFrame", async ({ chart }: { chart: number }) =>
+      session.lowerChart(chart),
+    ),
+    // Plan G4 — the chart and every placed copy, one workbook version and
+    // one document undo step; answers how many copies went.
+    command("deleteChart", async (args: { chart: number }) => {
+      let removed = 0;
+      await commandWrite("deleteChart", args, async (done) => {
+        const copies: ChartElements[] = [];
+        for (const index of done.deletedCharts)
+          copies.push(...(await chartPageRemovals(index)));
+        removed = copies.length;
+        return copies.flatMap((c) => chartRemovalOps(c));
+      });
+      return removed;
+    }),
+    command(
+      "sheetFromDataset",
+      async ({ providerId, live }: { providerId: string; live: boolean }) => {
         await session.sourceFromDataset(providerId, { live });
         if (session.state().dataSource?.providerId !== providerId)
           throw new Error(`could not source ${providerId}`);
-        return addressOf("workbook", WORKBOOK_ID);
+        return WORKBOOK_ADDRESS;
       },
-    },
-    {
-      id: C("publishDataset"),
-      title: "Publish a range as a dataset",
-      args: struct({ name: text, range: text, header: dflt(bool, true) }),
-      result: text,
-      async handler(_ctx, a) {
-        await session.ensureRestored();
-        const { name, range, header } = a as {
-          name: string;
-          range: string;
-          header: boolean;
-        };
-        if (!/^[A-Za-z0-9_-]+$/.test(name))
-          throw new Error(
-            `invalidValue: dataset name "${name}" (letters, digits, _ and - only)`,
-          );
-        return published.publish({ name, range, header });
-      },
-    },
-    {
-      id: C("unpublishDataset"),
-      title: "Stop publishing a dataset",
-      args: struct({ name: text }),
-      result: bool,
-      async handler(_ctx, a) {
-        return published.withdraw((a as { name: string }).name).length > 0;
-      },
-    },
-    {
-      id: C("addSheet"),
-      title: "Add sheet",
-      args: struct({ name: { ...text, optional: true } }),
-      result: text,
-      async handler(_ctx, a) {
-        let made = "";
-        await commandWrite((engine) => {
-          if (!engine.addSheet)
-            throw new Error("engine wasm predates add_sheet");
-          made = sheetName(
-            engine,
-            engine.addSheet((a as { name?: string }).name ?? ""),
-          );
-        });
-        return addressOf("sheet", escapeId(made));
-      },
-    },
-    structural("insertRows", "Insert rows", "insertRows"),
-    structural("deleteRows", "Delete rows", "deleteRows"),
-    structural("insertColumns", "Insert columns", "insertCols"),
-    structural("deleteColumns", "Delete columns", "deleteCols"),
-    fill("fillDown", "Fill down", true),
-    fill("fillRight", "Fill right", false),
-    {
-      // Sheet ADR 510 — Excel's cut on the grid's selection.
-      id: C("cutSelection"),
-      title: "Cut sheet selection",
-      args: struct({}),
-      async handler() {
-        session.cutSelection();
-      },
-    },
-    {
-      // Sheet ADR 510 — Ctrl+1: the cell format panel.
-      id: C("formatCells"),
-      title: "Format cells",
-      args: struct({}),
-      async handler() {
-        await host.shell?.openPanel?.("media.paged.sheet.panel.properties");
-      },
-    },
-    {
-      // Sheet ADR 510 — paste special: opens its options on the sheet bar.
-      id: C("pasteSpecial"),
-      title: "Paste special",
-      args: struct({}),
-      async handler() {
-        session.openPasteSpecial();
-      },
-    },
-    {
-      // Sheet ADR 517 — data validation in the grid.
-      id: C("dataValidation"),
-      title: "Data validation",
-      args: struct({}),
-      async handler() {
-        session.openDataCard({ kind: "validation" });
-      },
-    },
-    {
-      // Sheet ADR 517 — circle invalid data in the grid.
-      id: C("circleInvalid"),
-      title: "Circle invalid data",
-      args: struct({}),
-      async handler() {
-        session.toggleInvalidCircles();
-      },
-    },
-    {
-      // Sheet ADR 517 — toggle filter in the grid.
-      id: C("toggleFilter"),
-      title: "Toggle filter",
-      args: struct({}),
-      async handler() {
-        const r = session.toggleAutofilter();
-        if (!r.ok) throw new Error(r.message);
-      },
-    },
-    {
-      // Sheet ADR 517 — hide rows or columns in the grid.
-      id: C("hideSelection"),
-      title: "Hide rows or columns",
-      args: struct({}),
-      async handler() {
-        const r = session.hideSelection(true);
-        if (!r.ok) throw new Error(r.message);
-      },
-    },
-    {
-      // Sheet ADR 517 — unhide rows or columns in the grid.
-      id: C("unhideSelection"),
-      title: "Unhide rows or columns",
-      args: struct({}),
-      async handler() {
-        const r = session.hideSelection(false);
-        if (!r.ok) throw new Error(r.message);
-      },
-    },
-    {
-      // Sheet ADR 517 — group rows or columns in the grid.
-      id: C("groupSelection"),
-      title: "Group rows or columns",
-      args: struct({}),
-      async handler() {
-        const r = session.groupSelection(true);
-        if (!r.ok) throw new Error(r.message);
-      },
-    },
-    {
-      // Sheet ADR 517 — ungroup rows or columns in the grid.
-      id: C("ungroupSelection"),
-      title: "Ungroup rows or columns",
-      args: struct({}),
-      async handler() {
-        const r = session.groupSelection(false);
-        if (!r.ok) throw new Error(r.message);
-      },
-    },
-    {
-      // Sheet ADR 517 — goal seek in the grid.
-      id: C("goalSeek"),
-      title: "Goal Seek",
-      args: struct({}),
-      async handler() {
-        session.openDataCard({ kind: "goalSeek" });
-      },
-    },
-    {
-      // Sheet ADR 528 — a comment thread on the active cell.
-      id: C("newComment"),
-      title: "New comment",
-      args: struct({}),
-      async handler() {
-        session.openDataCard({ kind: "comment" });
-      },
-    },
-    {
-      id: C("clearCells"),
-      title: "Clear cells",
-      args: struct({ range: text }),
-      async handler(_ctx, a) {
-        const r = cellRange((a as { range: string }).range);
-        await commandWrite((_e, p) => {
-          for (let i = r.top; i <= r.bottom; i++) {
-            for (let j = r.left; j <= r.right; j++)
-              p.cells.push({ sheet: r.sheet, row: i, col: j, input: "" });
-          }
-          p.regions.push(regionOf(r));
-        });
-      },
-    },
-    {
-      id: C("sortRange"),
-      title: "Sort range",
-      args: struct({
-        range: text,
-        keyColumn: dflt(int, 0),
-        ascending: dflt(bool, true),
-        hasHeader: dflt(bool, false),
-      }),
-      async handler(_ctx, a) {
-        const { range, keyColumn, ascending, hasHeader } = a as {
-          range: string;
-          keyColumn: number;
-          ascending: boolean;
-          hasHeader: boolean;
-        };
-        const r = cellRange(range);
-        await commandWrite((engine, p) => {
-          engine.sortRange(r.sheet, r.range, keyColumn, ascending, hasHeader);
-          p.regions.push(regionOf(r));
-        });
-      },
-    },
-    {
-      id: C("findInSheet"),
-      title: "Find in workbook",
-      args: struct({ needle: text, ...findOpts }),
-      result: { kind: "list", of: text },
-      async handler(_ctx, a) {
-        await session.ensureRestored();
-        const { needle, ...opts } = a as {
-          needle: string;
-          matchCase: boolean;
-          entireCell: boolean;
-          inFormulas: boolean;
-        };
-        const engine = engineOrThrow();
-        return engine
-          .findAll(undefined, needle, opts)
-          .map((m) => cellAddress(engine, m.sheet, m.row, m.col));
-      },
-    },
-    {
-      id: C("findReplace"),
-      title: "Replace in workbook",
-      args: struct({ needle: text, replacement: text, ...findOpts }),
-      result: int,
-      async handler(_ctx, a) {
-        const { needle, replacement, ...opts } = a as {
-          needle: string;
-          replacement: string;
-          matchCase: boolean;
-          entireCell: boolean;
-          inFormulas: boolean;
-        };
-        let occurrences = 0;
-        await commandWrite((engine) => {
-          occurrences = engine.replaceAll(
-            undefined,
-            needle,
-            replacement,
-            opts,
-          ).occurrences;
-        });
-        return occurrences;
-      },
-    },
+    ),
+    command("publishDataset", async (args: PublishedRange) => {
+      await session.ensureRestored();
+      if (!/^[A-Za-z0-9_-]+$/.test(args.name))
+        throw new Error(
+          `invalidValue: dataset name "${args.name}" (letters, digits, _ and - only)`,
+        );
+      return published.publish(args);
+    }),
+    command(
+      "unpublishDataset",
+      async ({ name }: { name: string }) => published.withdraw(name).length > 0,
+    ),
+    command("addSheet", async (args: { name?: string }) =>
+      addressOf("sheet", String(await commandWrite("addSheet", args))),
+    ),
+    ...[
+      "insertRows",
+      "deleteRows",
+      "insertColumns",
+      "deleteColumns",
+      "fillDown",
+      "fillRight",
+      "clearCells",
+      "sortRange",
+      "findReplace",
+      "mergeCells",
+      "unmergeCells",
+      "setBorders",
+      "setColumnWidth",
+      "setRowHeight",
+    ].map(ofEngine),
+    command("findInSheet", async (args) =>
+      ((await reading("findInSheet", args)) as string[]).map((id) =>
+        addressOf("cell", id),
+      ),
+    ),
+    command("exportCsv", (args) => reading("exportCsv", args)),
+    // Sheet ADR 510 — the grid's own: cut its selection, open the cell
+    // format panel, open paste special on the sheet bar.
+    onScreen("cutSelection", () => session.cutSelection()),
+    onScreen("formatCells", () =>
+      host.shell?.openPanel?.("media.paged.sheet.panel.properties"),
+    ),
+    onScreen("pasteSpecial", () => session.openPasteSpecial()),
+    // Sheet ADR 517 — data tools on the grid's selection.
+    onScreen("dataValidation", () =>
+      session.openDataCard({ kind: "validation" }),
+    ),
+    onScreen("circleInvalid", () => session.toggleInvalidCircles()),
+    onScreen("toggleFilter", () => session.toggleAutofilter()),
+    onScreen("hideSelection", () => session.hideSelection(true)),
+    onScreen("unhideSelection", () => session.hideSelection(false)),
+    onScreen("groupSelection", () => session.groupSelection(true)),
+    onScreen("ungroupSelection", () => session.groupSelection(false)),
+    onScreen("goalSeek", () => session.openDataCard({ kind: "goalSeek" })),
+    // Sheet ADR 528 — a comment thread on the active cell.
+    onScreen("newComment", () => session.openDataCard({ kind: "comment" })),
   ];
 
   const handle: ObjectModelHandle = host.contribute.objectModel({
@@ -2186,10 +740,6 @@ export function contributeObjectModel(
 
   return {
     reconcile: () => reconcile(),
-    commandWrite: (apply) =>
-      commandWrite((engine, p) =>
-        apply(engine, (r) => p.regions.push(regionOf(r))),
-      ),
     dispose() {
       historySub.dispose();
       changeSub.dispose();

@@ -43,6 +43,11 @@ import {
   type SheetWasmEngineFiles,
 } from "./engine-files";
 import {
+  wrapObjects,
+  type SheetEngineObjects,
+  type SheetWasmEngineObjects,
+} from "./engine-objects";
+import {
   wrapW2,
   type SheetEngineW2,
   type SheetWasmEngineW2,
@@ -406,6 +411,7 @@ export interface SheetEngine
     SheetEngineW2,
     SheetEngineFiles,
     SheetEngineDocStyles,
+    Partial<SheetEngineObjects>,
     SheetEngineSnapshot {
   /** Parse XLSX bytes into the in-memory model (preservation-first; the
    *  bytes round-trip on save — spec §10). */
@@ -1282,6 +1288,7 @@ export interface SheetWasmEngine
     SheetWasmEngineW2,
     SheetWasmEngineFiles,
     SheetWasmEngineDocStyles,
+    SheetWasmEngineObjects,
     SheetWasmEngineSnapshot {
   load_xlsx(bytes: Uint8Array): void;
   save_xlsx(): Uint8Array;
@@ -1879,6 +1886,8 @@ export function wrapEngine(
     ...wrapFiles(need as Parameters<typeof wrapFiles>[0], tick),
     // Sheet ADR 524 — the document-style mapping (src/engine-docstyles.ts).
     ...wrapDocStyles(need as Parameters<typeof wrapDocStyles>[0]),
+    // Sheet ADR 539 — the object model (src/engine-objects.ts).
+    ...wrapObjects(need as Parameters<typeof wrapObjects>[0], tick),
     // Sheet ADR 535 — dataset snapshots (src/engine-snapshot.ts).
     ...wrapSnapshot(need as Parameters<typeof wrapSnapshot>[0]),
   };

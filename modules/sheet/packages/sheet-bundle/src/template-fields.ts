@@ -61,7 +61,8 @@ import { columnLetters, parseBinding } from "../../sheet-host-model/src";
 
 import type { ResolvedRange, SheetEngine } from "./engine";
 import { TEMPLATE } from "./messages";
-import { PLUGIN_ID, type SheetObjectModel } from "./object-model";
+import { PLUGIN_ID } from "./declared";
+import type { SheetObjectModel } from "./object-model";
 import type { WorkbookSession } from "./session";
 
 const P = `plugin:${PLUGIN_ID}`;

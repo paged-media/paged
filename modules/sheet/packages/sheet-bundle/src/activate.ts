@@ -170,7 +170,7 @@ export function activate(host: BundleHost): BundleHandle {
     session,
     objectModel,
   );
-  const layoutCommands = contributeLayoutCommands(here, session, objectModel);
+  const layoutCommands = contributeLayoutCommands(here, session);
   void session.restore().then(() => objectModel.reconcile());
   // The workbook belongs to the DOCUMENT, and activation runs at app boot —
   // before any document is open. Every later open (File ▸ Open, File ▸ New,

@@ -51,9 +51,8 @@ import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
 import { listingHost } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
+import { CHART_KINDS, PLUGIN_ID } from "../declared";
 import {
-  CHART_KINDS,
-  PLUGIN_ID,
   WORKBOOK_ADDRESS,
   cellAddressOf,
   rangeAddressOf,
