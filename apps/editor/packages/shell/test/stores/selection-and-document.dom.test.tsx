@@ -178,7 +178,6 @@ describe("selection mirror", () => {
         listeners.add(l);
         return () => listeners.delete(l);
       },
-      setElementSelection: async () => [B],
       elementGeometry: async (ids: ElementId[]) =>
         ids.map((id) => ({ id, pageId: "p1", bounds: [0, 0, 1, 1] })),
       pageSummaries: async () => [],
@@ -189,10 +188,15 @@ describe("selection mirror", () => {
       </CanvasClientProvider>
     );
     const { result, unmount } = renderHook(() => useSelection(), { wrapper });
-    act(() => {
-      for (const l of listeners)
-        l({ kind: "scriptResult", payload: {} } as unknown as WorkerToMain);
-    });
+    const ran = (payload: { selection?: ElementId[] }) =>
+      act(async () => {
+        for (const l of listeners)
+          l({ kind: "scriptResult", payload } as unknown as WorkerToMain);
+      });
+    // A run that left the selection alone names none (engine ADR 1538).
+    await ran({});
+    expect(result.current.elementSelection).toEqual([]);
+    await ran({ selection: [B] });
     await waitFor(() => expect(result.current.elementSelection).toEqual([B]));
     unmount();
     expect(listeners.size).toBe(0);

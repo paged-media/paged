@@ -97,6 +97,7 @@ async function chartOnScreen(page: Page) {
     if (!group) return null;
     const members = (group.children ?? []).filter((m) => m.id);
     const geom = await c.client.elementGeometry(members.map((m) => m.id));
+    if (geom.length === 0) return null;
     let best = 0;
     for (let i = 1; i < geom.length; i++) {
       const h = (g: (typeof geom)[number]) =>
@@ -207,9 +208,12 @@ test.describe("paged.slide: live chart data", () => {
 
     // The chart on the slide is drawn anew from the data.
     await expect
-      .poll(async () => (await chartOnScreen(page))?.bounds, {
-        timeout: 15_000,
-      })
+      .poll(
+        // Between two reads the old items may be gone and the new ones not
+        // there yet: that is not a new drawing.
+        async () => (await chartOnScreen(page))?.bounds ?? before!.bounds,
+        { timeout: 15_000 },
+      )
       .not.toBe(before!.bounds);
 
     const out = await page.evaluate(async (id) => {
