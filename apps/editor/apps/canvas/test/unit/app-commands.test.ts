@@ -100,10 +100,10 @@ describe("app commands route to their handler, once", () => {
     }
   });
 
-  test("with nothing open only opening and saving run (ADR 1218)", async () => {
+  test("with nothing open only opening runs (ADR 1218)", async () => {
     const { calls, registry } = harness(null);
     for (const [id] of routes) await registry.invoke(id);
-    expect(calls).toEqual(["openPdf", "savePaged"]);
+    expect(calls).toEqual(["openPdf"]);
   });
 });
 

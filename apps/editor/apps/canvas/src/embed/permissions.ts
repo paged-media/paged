@@ -24,9 +24,9 @@
 // no feature rule lifts, so every door that asks the feature store — the
 // menus, the context menu, shortcuts, command search, pinned items, a
 // script's or a plugin's `invoke`, drops and the embedding API — refuses
-// alike. `true` adds nothing, and a name the editor does not know is
-// ignored with a diagnostic: an unrecognized permission cannot enlarge the
-// editor.
+// alike. `true` adds nothing, but for `open` in a preset a customer fills
+// in or reads (below), and a name the editor does not know is ignored with
+// a diagnostic: an unrecognized permission cannot enlarge the editor.
 //
 // Export is the engine's too (engine ADR 1399, amendment of 2026-12-18 to
 // editor ADR 1253): `export: false` also withholds the template permission
@@ -76,6 +76,34 @@ export const PERMISSIONS = {
 } as const satisfies Record<string, readonly FeatureId[]>;
 
 export type PermissionName = keyof typeof PERMISSIONS;
+
+/** The presets whose document the host brings: a customer fills it in or
+ *  reads it, and opens no other. */
+const HOST_BRINGS: readonly string[] = ["template-fill", "form", "viewer"];
+
+/** Whether an embedded editor's document is the host's to open: a preset
+ *  for a customer, unless the host allows `open` there. */
+export function hostBringsDocument(
+  chain: readonly string[],
+  permissions: unknown,
+): boolean {
+  return (
+    chain.some((id) => HOST_BRINGS.includes(id)) &&
+    (permissions as EditorPermissions | undefined)?.open !== true
+  );
+}
+
+/** The host's permissions as an embedded editor of these presets takes
+ *  them (editor ADR 274, amendment of 2026-12-30): `open` is withheld
+ *  where the host brings the document. */
+export function hostPermissions(
+  chain: readonly string[],
+  permissions: unknown,
+): unknown {
+  if (!hostBringsDocument(chain, permissions)) return permissions;
+  const asked = typeof permissions === "object" ? permissions : {};
+  return { ...(Array.isArray(asked) ? {} : asked), open: false };
+}
 
 /** The host's permissions: each true unless set to false. */
 export type EditorPermissions = {

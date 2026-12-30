@@ -28,6 +28,7 @@ import { CanvasClient, type Role } from "@paged-media/client";
 import {
   REGION_IDS,
   createEditorScope,
+  documentRecordOf,
   memoryStorage,
   setEditorStorage,
   useOptionalPaged,
@@ -116,12 +117,15 @@ export async function mountShell(
   const client = new CanvasClient({
     workerFactory: () => engine as unknown as Worker,
   });
-  if (options.bytes) await client.loadDocument(options.bytes.slice());
-  else await client.newBlankDocument(612, 792);
+  const handle = options.bytes
+    ? await client.loadDocument(options.bytes.slice())
+    : await client.newBlankDocument(612, 792);
   if (options.role)
     await client.setSessionPolicy({ role: options.role, overrides: [] });
   const scope = createEditorScope();
   setEditorStorage(scope, options.storage ?? memoryStorage());
+  // Opened, as the editor's loader leaves it.
+  documentRecordOf(scope).setHandle(handle);
   options.before?.(scope);
   const host = document.createElement("div");
   (options.container ?? document.body).append(host);

@@ -73,6 +73,7 @@ import {
 } from "./instance";
 import { PRESETS } from "../profiles/presets";
 import {
+  hostPermissions,
   permissionDenials,
   permissionOverrides,
   type EditorPermissions,
@@ -114,7 +115,8 @@ export interface MountOptions {
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
   /** What the customer may do beyond filling the document (editor ADR
-   *  1253): a permission set to false is withheld at every door. */
+   *  1253): a permission set to false is withheld at every door. In an
+   *  embedded customer's preset `open` is (`hostPermissions`). */
   permissions?: EditorPermissions;
   /** The services the page's origin offers (`HostServices`). Absent, the
    *  page is the editor's own and both are asked for; an embedding host's
@@ -197,7 +199,11 @@ export function createEditorInstance(
     profile,
     surfaces,
     actions: options.actions ?? {},
-    denials: permissionDenials(options.permissions).denials,
+    denials: permissionDenials(
+      options.ownsPage === true
+        ? options.permissions
+        : hostPermissions(profile.chain, options.permissions),
+    ).denials,
     overrides: permissionOverrides(options.permissions),
     hostServices: options.services ?? { assistant: true, models: true },
     problems,

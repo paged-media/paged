@@ -21,36 +21,31 @@
 //! PDF/X exports; concurrent calls answered in parallel, each on its own
 //! engine.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::process::{Child, Command, Stdio};
 
 use base64::Engine as _;
 use serde_json::{json, Value};
 
-/// A port nobody holds right now: the OS picks it (bind to 0). A fixed
-/// `20000 + pid % 20000` collided with other processes on a busy runner, and
-/// the readiness probe then connected to the wrong server.
-/// Wait for the server to listen. It starts one engine per core first, which
-/// takes seconds on a loaded machine: the bound is generous, the poll short.
-fn wait_until_listening(port: u16) {
-    let deadline = std::time::Instant::now() + Duration::from_secs(120);
-    while TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the server never listened on {port}"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn free_port() -> u16 {
-    std::net::TcpListener::bind(("127.0.0.1", 0))
-        .expect("bind a free port")
-        .local_addr()
-        .expect("its address")
-        .port()
+/// The port a `paged serve --port 0` took, read from the line it prints once
+/// it listens. Choosing the port here and probing until something answers met
+/// another test's listener on the same port on a busy runner. What the server
+/// says later is read and dropped, so that it never waits for a reader.
+pub(crate) fn port_of(child: &mut Child) -> u16 {
+    let mut lines = BufReader::new(child.stderr.take().expect("stderr is piped")).lines();
+    let mut said = Vec::new();
+    let port = loop {
+        let Some(Ok(line)) = lines.next() else {
+            panic!("the server ended before it listened: {said:?}");
+        };
+        if let Some(addr) = line.strip_prefix("paged engine on ") {
+            break addr.rsplit(':').next().unwrap().parse().expect("a port");
+        }
+        said.push(line);
+    };
+    std::thread::spawn(move || lines.for_each(drop));
+    port
 }
 
 pub(crate) fn call(port: u16, body: &Value) -> (u16, Value) {
@@ -74,13 +69,12 @@ fn one_call_loads_scripts_renders_and_exports() {
         .status()
         .unwrap()
         .success());
-    let port = free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_paged"))
-        .args(["engine-serve", "--port", &port.to_string()])
-        .stderr(Stdio::null())
+        .args(["engine-serve", "--port", "0"])
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    wait_until_listening(port);
+    let port = port_of(&mut child);
     let b64 = base64::engine::general_purpose::STANDARD;
     let file = b64.encode(std::fs::read(&doc).unwrap());
     let script = r#"
@@ -125,7 +119,7 @@ fn one_call_loads_scripts_renders_and_exports() {
 
 /// A server on its own port with `extra` flags, and a blank A5 document.
 pub(crate) struct Served {
-    child: std::process::Child,
+    child: Child,
     pub(crate) port: u16,
     dir: std::path::PathBuf,
     file: String,
@@ -148,15 +142,14 @@ pub(crate) fn serve(tag: &str, extra: &[&str]) -> Served {
         .status()
         .unwrap()
         .success());
-    let port = free_port();
-    let child = Command::new(env!("CARGO_BIN_EXE_paged"))
-        .args(["engine-serve", "--port", &port.to_string()])
+    let mut child = Command::new(env!("CARGO_BIN_EXE_paged"))
+        .args(["engine-serve", "--port", "0"])
         .args(extra)
         .env("HOME", &dir)
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    wait_until_listening(port);
+    let port = port_of(&mut child);
     let file = base64::engine::general_purpose::STANDARD.encode(std::fs::read(&doc).unwrap());
     Served {
         child,

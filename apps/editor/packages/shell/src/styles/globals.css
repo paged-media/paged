@@ -480,7 +480,8 @@
     opacity: 0.35;
   }
 }
-[data-loading-status] {
+[data-loading-status],
+[data-empty-canvas="host"] {
   animation: pg-loading-in var(--dur-base) var(--ease-out) 300ms both;
 }
 .pg-loading-pill {
@@ -523,7 +524,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-loading-status] {
+  [data-loading-status],
+  [data-empty-canvas="host"] {
     animation-duration: 1ms;
   }
 }

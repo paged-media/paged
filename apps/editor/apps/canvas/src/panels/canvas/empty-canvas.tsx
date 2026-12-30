@@ -27,6 +27,11 @@
 // document and Open…, the documents of the local library opened last, and
 // every format the editor opens, the importers' included. And where the
 // files go (the privacy line, below).
+//
+// It offers what the editor offers: where the host brings the document or
+// withholds `open` (editor ADR 274, amendment of 2026-12-30), it only says
+// that nothing is open, after a moment, so a document that comes at once
+// does not flash it.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentEntry } from "@paged-media/repository";
@@ -138,6 +143,10 @@ export function EmptyCanvas() {
   const paged = useOptionalPaged();
   const registries = useRegistries();
   const importers = useRegistryView(registries.importers);
+  const commands = useRegistryView(registries.commands);
+  const offers = (id: string) => commands.offered?.(id) ?? true;
+  const mayNew = offers(PAGED_FILE_NEW_DIALOG);
+  const mayOpen = offers(PAGED_FILE_OPEN_IDML);
   // The engine is tens of megabytes: on a slow connection this page is
   // ready long before a document can open. Its first answer ends the line.
   const client = paged?.client;
@@ -207,7 +216,7 @@ export function EmptyCanvas() {
   ].sort();
 
   return (
-    <div style={emptyStyle} data-empty-canvas>
+    <div style={emptyStyle} data-empty-canvas={mayNew || mayOpen ? "" : "host"}>
       {/* Centred while it fits; from the top, scrolling, when it does not. */}
       <div style={bodyStyle}>
         <p style={titleStyle}>{strings.t(M.title)}</p>
@@ -216,29 +225,31 @@ export function EmptyCanvas() {
             {strings.t(M.starting)}
           </p>
         )}
-        <div style={actionsStyle}>
-          <button
-            type="button"
-            data-empty-new
-            className="pg-outline-button pg-primary-button"
-            onClick={() =>
-              void registries.commands.invoke(PAGED_FILE_NEW_DIALOG)
-            }
-          >
-            {strings.t(M.newDocument)}
-          </button>
-          <button
-            type="button"
-            data-empty-open
-            className="pg-outline-button"
-            onClick={() =>
-              void registries.commands.invoke(PAGED_FILE_OPEN_IDML)
-            }
-          >
-            {strings.t(M.open)}
-          </button>
-        </div>
-        {recent.length > 0 && paged && (
+        {(mayNew || mayOpen) && (
+          <div style={actionsStyle}>
+            {mayNew && (
+              <button
+                type="button"
+                data-empty-new
+                className="pg-outline-button pg-primary-button"
+                onClick={() => void commands.invoke(PAGED_FILE_NEW_DIALOG)}
+              >
+                {strings.t(M.newDocument)}
+              </button>
+            )}
+            {mayOpen && (
+              <button
+                type="button"
+                data-empty-open
+                className="pg-outline-button"
+                onClick={() => void commands.invoke(PAGED_FILE_OPEN_IDML)}
+              >
+                {strings.t(M.open)}
+              </button>
+            )}
+          </div>
+        )}
+        {mayOpen && recent.length > 0 && paged && (
           <div style={{ marginTop: 18 }}>
             <p style={headingStyle}>{strings.t(M.recent)}</p>
             <ul style={listStyle} data-empty-recent>
@@ -261,7 +272,7 @@ export function EmptyCanvas() {
             </ul>
           </div>
         )}
-        {samples.length > 0 && paged && (
+        {mayOpen && samples.length > 0 && paged && (
           <div style={{ marginTop: 18 }}>
             <div style={{ display: "flex", gap: 12 }}>
               <p style={headingStyle}>{strings.t(M.samples)}</p>
@@ -310,11 +321,13 @@ export function EmptyCanvas() {
             <SampleNotice style={formatsStyle} />
           </div>
         )}
-        <p style={formatsStyle} data-empty-formats>
-          {strings.t(M.formats)}
-          {extensions.length > 0 && ` ${strings.t(M.moreFormats)}`}
-        </p>
-        {extensions.length > 0 && (
+        {mayOpen && (
+          <p style={formatsStyle} data-empty-formats>
+            {strings.t(M.formats)}
+            {extensions.length > 0 && ` ${strings.t(M.moreFormats)}`}
+          </p>
+        )}
+        {mayOpen && extensions.length > 0 && (
           <details style={detailsStyle} data-empty-all-formats>
             <summary style={{ cursor: "pointer" }}>
               {strings.t(M.allFormats)}

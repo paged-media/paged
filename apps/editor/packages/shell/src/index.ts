@@ -378,6 +378,7 @@ export {
 
 export {
   DocumentProvider,
+  expectDocument,
   useDocument,
   type LoadingState,
 } from "./state/document-context";

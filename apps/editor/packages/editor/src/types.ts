@@ -235,14 +235,18 @@ export interface HostSettings {
  *  unless set to false. A withheld permission is refused at every door:
  *  the menus, the context menu, shortcuts, command search, pinned items,
  *  drops, scripts and the API (`exportPdf` refuses with `notPermitted`).
- *  Only false changes anything; a name the editor does not know is
- *  ignored and reported as a `diagnostic`. A withheld export is refused
+ *  Only false changes anything, but for `open` in a customer's preset; a
+ *  name the editor does not know is ignored and reported as a
+ *  `diagnostic`. A withheld export is refused
  *  by the engine as well (engine ADR 1399), so a script or a plugin
  *  inside the editor cannot export either; saving is not an export. */
 export interface EditorPermissions {
   /** Export or download the document (PDF, IDML, SVG, assets). */
   readonly export?: boolean;
-  /** Open or import another file, from a menu or a drop. */
+  /** Start, open or import another file, from a menu or a drop. In the
+   *  presets `template-fill`, `form` and `viewer` the host brings the
+   *  document, and this is false unless it is set to true. It never
+   *  withholds the handle's `load` and `newDocument`. */
   readonly open?: boolean;
   /** Place a file into the document. */
   readonly place?: boolean;

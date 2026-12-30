@@ -999,7 +999,9 @@ export function TemplateFormPanel(): ReactElement {
   const form = useFormStore();
   useLayoutEffect(() => form.belongTo(docId), [form, docId]);
   const sheet = useCompactLayout() === "field-sheet";
-  if (rows === null) return <div style={{ padding: space[3] }} />;
+  // No fields read, or no document to have any: the canvas says which.
+  if (rows === null || docId === null)
+    return <div style={{ padding: space[3] }} />;
   if (rows.length === 0) {
     return (
       <div

@@ -27,7 +27,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect } from "react";
 
 import type { DocumentChange } from "@paged-media/client";
-import { useOptionalPaged, type PagedEditor } from "@paged-media/shell";
+import {
+  expectDocument,
+  useOptionalPaged,
+  type PagedEditor,
+} from "@paged-media/shell";
 import { createStrings } from "@paged-media/strings";
 
 import {
@@ -94,6 +98,19 @@ const brief = (list: readonly OpenDocument[]) =>
   );
 
 describe("the documents of a host's handle", () => {
+  test("a document that was on its way opens in the place that waited for it", async () => {
+    const h = await host();
+    let arrived = () => {};
+    await act(async () => {
+      arrived = expectDocument(h.paged.scope, "A.paged");
+    });
+    expect(h.documents.list()).toEqual([]);
+    const only = h.documents.active().key;
+    expect(await h.open(h.a)).toBe(only);
+    await act(async () => arrived());
+    expect(brief(h.documents.list())).toEqual(["A*"]);
+  });
+
   test("a host opens two, lists them in tab order, shows one and saves the one on screen", async () => {
     const h = await host();
     expect(h.documents.list()).toEqual([]);

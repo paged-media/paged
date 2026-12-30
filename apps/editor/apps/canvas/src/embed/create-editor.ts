@@ -37,6 +37,7 @@ import type {
 import { onDocumentChange } from "@paged-media/client";
 import {
   documentSessionsOf,
+  expectDocument,
   memoryStorage,
   mintBlankDocument,
   noStorage,
@@ -69,6 +70,7 @@ import {
 import {
   EXPORT_PDF_COMMAND,
   assertPermitted,
+  hostBringsDocument,
   permissionDenials,
   type EditorPermissions,
 } from "./permissions";
@@ -562,6 +564,19 @@ async function start(
       hostSaves: typeof config.actions?.save === "function",
     }),
   );
+  // A document the host brings is on its way: "Opening…" from the first
+  // paint (editor ADR 274, amendment of 2026-12-30), not the start screen,
+  // whose New, Open… and samples are not a customer's.
+  const arrived =
+    config.document ||
+    sample ||
+    config.seed !== undefined ||
+    hostBringsDocument(mounted.instance.profile.chain, config.permissions)
+      ? expectDocument(
+          mounted.instance.scope,
+          config.document?.name ?? sample?.title,
+        )
+      : () => {};
   const shell = await shellReady;
   await mounted.instance.services.boot.settled();
   stay.check();
@@ -912,6 +927,7 @@ async function start(
     handle.dispose();
     throw error;
   }
+  arrived();
   emit({ type: "ready", job: tag() });
   return handle;
 }

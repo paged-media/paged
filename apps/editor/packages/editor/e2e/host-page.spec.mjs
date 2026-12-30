@@ -65,6 +65,32 @@ test("an order: filled in, reviewed at the shop's price, sent once and confirmed
   expect(heard.asked.filter((p) => p.startsWith("/api/"))).toEqual([]);
 });
 
+test("while the document is on its way there is nothing to open, to fill in or to submit", async ({
+  page,
+}) => {
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route("**/*.wasm", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("");
+  const editor = page.locator("[data-paged-editor]");
+  await expect(editor.locator("[data-loading-status]")).toContainText(
+    "Opening the document…",
+  );
+  const submit = editor.locator('[data-region-command="paged.host.submit"]');
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(editor.locator("[data-empty-canvas]")).toHaveCount(0);
+  await expect(editor.locator("[data-template-form-empty]")).toHaveCount(0);
+  for (const words of ["New document", "Open…", "Sample documents"])
+    await expect(editor.getByText(words, { exact: true })).toHaveCount(0);
+  release();
+  await expect(name(page)).toHaveValue("Ada Lovelace");
+  await expect(editor.locator("[data-loading-status]")).toHaveCount(0);
+  await expect(submit).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("a required field the customer emptied is not ordered with the old name", async ({
   page,
 }) => {
