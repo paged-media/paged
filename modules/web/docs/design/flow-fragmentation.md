@@ -74,7 +74,7 @@ shipped Blitz-in-plugin → C-1 `SceneLayer` lane
   `threadSelectedIntoNamedFlow`, `unthreadSelectedFromFlow`, and `resolveFlowChain` (the
   **persisted chain wins**; a ≥2-frame selection is the ephemeral fallback).
 - **CSS Regions `flow-into`** (syntax MVP): `packages/web-model/src/css-flow.ts` (`flowRootSelector`,
-  `flowSelectorFor`, `parseFlowInto`/`parseFlowFrom`, `namedFlowDiagnostics`); engine
+  `flowSelectorFor`, `parseFlowInto`, `namedFlowDiagnostics`); engine
   `render_web_flow_rooted` + `flow_blocks(flow_root)` + a **recursive non-flow prune**
   (`collect_non_flow` — keeps only the flow-root subtree + its ancestor path, at ANY nesting
   depth); `bakeWebFlow`/`bakeWebFlows` wire it from the source CSS.

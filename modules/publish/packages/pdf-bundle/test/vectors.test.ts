@@ -17,28 +17,25 @@
  */
 
 // Place as vectors (publish ADR 658), the pure halves: the loss report's
-// words, the placement of a placed PDF's page box and the reader's refusals.
-
-import { readFileSync } from "node:fs";
+// words and the reader's refusals.
 
 import { describe, expect, it } from "bun:test";
 
-import { refusalOf } from "../src/vectors/ir";
-import { WORDED_LOSS_CODES, lossLines } from "../src/vectors/losses";
-import { frameOutline, placedPdfPlacement } from "../src/vectors/place";
+import { englishSource } from "@paged-media/strings";
 
-/** Every loss code the reader can report: the table of
- *  `pdf-import/src/losses.rs`. */
-const READER_CODES = [
-  ...readFileSync(
-    new URL("../../../crates/pdf-import/src/losses.rs", import.meta.url),
-    "utf8",
-  ).matchAll(/^\s*\(?\s*"([a-z]+\.[a-z0-9_]+)",/gm),
-].map((m) => m[1]!);
+import words from "../../../crates/pdf-import/src/placed-losses.json";
+import { refusalOf } from "../src/vectors/ir";
+import { LOSS_WORDS, lossLines } from "../src/vectors/losses";
 
 describe("[editor-shell.import-svg-pdf-vectors] the loss report", () => {
-  it("words every code the reader emits", () => {
-    expect([...WORDED_LOSS_CODES].sort()).toEqual([...READER_CODES].sort());
+  // The reader's own test holds this table to every code it reports.
+  it("says in English what a host without an editor says", () => {
+    const english = englishSource();
+    const said = Object.entries(LOSS_WORDS).map(([c, key]) => [
+      c,
+      english[key],
+    ]);
+    expect(Object.fromEntries(said)).toEqual(words);
   });
 
   it("counts, adds the shared facts, and keeps an unknown code", () => {
@@ -64,44 +61,6 @@ describe("[editor-shell.import-svg-pdf-vectors] the loss report", () => {
     expect(lines[0]!.message).toContain("2 radial gradients");
     expect(lines[1]!.message).toContain("something.new");
     expect(lines[4]!.message).toContain("Minion Pro");
-  });
-});
-
-describe("[editor-shell.import-svg-pdf-vectors] a placed PDF's page box on the page", () => {
-  it("composes the frame's and the image's transforms, page origin off", () => {
-    const m = placedPdfPlacement(
-      [0, 0, 100, 200],
-      [1, 0, 0, 1, 50, 70],
-      [0.5, 0, 0, 0.5, 10, 20],
-      [400, 200],
-      [30, 40],
-    );
-    // A page-box point (100, 100) → image (60, 70) → spread (110, 140) →
-    // page (80, 100).
-    expect(m).toEqual([0.5, 0, 0, 0.5, 30, 50]);
-  });
-
-  it("stretches the box over the frame without an image transform", () => {
-    const m = placedPdfPlacement(
-      [10, 20, 110, 220],
-      null,
-      null,
-      [400, 200],
-      [0, 0],
-    );
-    expect(m).toEqual([0.5, 0, 0, 0.5, 20, 10]);
-    expect(
-      placedPdfPlacement([0, 0, 1, 1], null, null, [0, 0], [0, 0]),
-    ).toBeNull();
-  });
-
-  it("outlines the frame on the page", () => {
-    expect(frameOutline([0, 0, 10, 20], [1, 0, 0, 1, 5, 5], [5, 0])).toEqual([
-      [0, 5],
-      [20, 5],
-      [20, 15],
-      [0, 15],
-    ]);
   });
 });
 

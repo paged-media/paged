@@ -247,3 +247,9 @@ pub(crate) fn entry(code: &str, count: usize) -> LossEntry {
         ..LossEntry::new(code, severity, message)
     }
 }
+
+/// Every code of the reader.
+#[cfg(test)]
+pub(crate) fn codes() -> impl Iterator<Item = &'static str> {
+    WORDS.iter().map(|(code, ..)| *code)
+}

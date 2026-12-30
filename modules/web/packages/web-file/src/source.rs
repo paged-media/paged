@@ -18,6 +18,8 @@
 
 //! What a document says about its web frames.
 
+use std::collections::HashSet;
+
 use paged_canvas::CanvasModel;
 use paged_wire::ElementId;
 use web_render::source::{document_values, Source, Vars, DOCUMENT_VALUES_PART};
@@ -49,6 +51,7 @@ pub(crate) fn frame_address(model: &CanvasModel, raw: &str) -> Option<ElementId>
         "polygon",
         "graphicLine",
         "group",
+        "instance",
     ]
     .iter()
     .filter_map(|kind| ElementId::parse(&format!("{kind}:{raw}")))
@@ -61,54 +64,96 @@ pub(crate) fn kind(id: &ElementId) -> String {
     address.split(':').next().unwrap_or_default().to_string()
 }
 
-/// The web frames of a document and those whose source cannot be read.
+/// The page items with the module's label, in the order of the document.
+pub(crate) fn labelled(model: &CanvasModel) -> Vec<ElementId> {
+    let mut left: HashSet<String> = paged_renderer::import_losses::web_frames(model.scene())
+        .into_iter()
+        .collect();
+    let mut out = Vec::new();
+    if left.is_empty() {
+        return out;
+    }
+    let mut nodes = model.scene_tree();
+    nodes.reverse();
+    while let Some(node) = nodes.pop() {
+        if let Some(id) = node.id.filter(|id| left.remove(id.raw_id())) {
+            out.push(id);
+        }
+        nodes.extend(node.children.into_iter().rev());
+    }
+    out
+}
+
+/// The web frames of a document, in its order, and the ids of those whose
+/// source cannot be read.
 pub fn web_frames(model: &CanvasModel) -> (Vec<WebFrame>, Vec<String>) {
     let (mut frames, mut unreadable) = (Vec::new(), Vec::new());
-    for raw in paged_renderer::import_losses::web_frames(model.scene()) {
-        let read = frame_address(model, &raw).and_then(|id| Some((source(model, &id)?, id)));
-        match read {
-            Some((source, id)) => frames.push(WebFrame { id, source }),
-            None => unreadable.push(raw),
+    for id in labelled(model) {
+        match source(model, &id) {
+            Some(source) => frames.push(WebFrame { id, source }),
+            None => unreadable.push(id.raw_id().to_string()),
         }
     }
     (frames, unreadable)
 }
 
-/// The HTML the frame `id` holds.
-pub(crate) fn source(model: &CanvasModel, id: &ElementId) -> Option<Source> {
-    let raw = id.raw_id();
+/// The module's label on the page item `raw`.
+pub(crate) fn label<'a>(model: &'a CanvasModel, raw: &str) -> Option<&'a str> {
     let spreads = &model.scene().spreads;
     let mut labels = spreads.iter().filter_map(|s| s.spread.labels.get(raw));
     let label = labels.find_map(|l| l.iter().find(|(key, _)| key == LABEL))?;
-    Source::load(&label.1, raw, |path| part(model, path))
+    Some(&label.1)
 }
 
-/// The values from outside a source, where it names any: the document's
-/// name, page count and own values, and the number of the frame's page. The
-/// values of a data provider (`data.…`) stand in an editor's session.
-pub(crate) fn bound_values(model: &CanvasModel, frame: &WebFrame) -> Vars {
-    if !references_bound(&frame.source.html, &frame.source.css) {
-        return Vars::new();
-    }
+/// The HTML the frame `id` holds.
+pub(crate) fn source(model: &CanvasModel, id: &ElementId) -> Option<Source> {
+    let raw = id.raw_id();
+    Source::load(label(model, raw)?, raw, |path| part(model, path))
+}
+
+/// The module's envelope in the document's metadata.
+pub(crate) fn metadata(model: &CanvasModel) -> Option<String> {
+    let mut entries = model.document_meta().plugin_metadata.into_iter().flatten();
+    entries.rfind(|e| e.key == LABEL).map(|e| e.value)
+}
+
+/// The values the document keeps itself.
+pub(crate) fn own_values(model: &CanvasModel) -> Vars {
+    document_values(metadata(model).as_deref(), || {
+        part(model, DOCUMENT_VALUES_PART)
+    })
+}
+
+/// The `doc.…` values: the document's name, its page count and its own.
+/// Those of a data provider (`data.…`) stand in an editor's session.
+pub(crate) fn document_vars(model: &CanvasModel) -> Vars {
     let meta = model.document_meta();
-    let envelope = meta.plugin_metadata.iter().flatten();
-    let mut envelope = envelope
-        .filter(|e| e.key == LABEL)
-        .map(|e| e.value.as_str());
-    let own = document_values(envelope.next_back(), || part(model, DOCUMENT_VALUES_PART));
     let mut out: Vars = vec![
-        ("doc.title".into(), meta.document_name.clone()),
+        ("doc.title".into(), meta.document_name),
         ("doc.pages".into(), meta.page_count.to_string()),
     ];
-    for (key, value) in own {
-        if key != "title" && key != "pages" {
-            out.push((format!("doc.{key}"), value));
-        }
+    let own = own_values(model).into_iter();
+    let own = own.filter(|(key, _)| key != "title" && key != "pages");
+    out.extend(own.map(|(key, value)| (format!("doc.{key}"), value)));
+    out
+}
+
+/// The 1-based number of the page `id` is on.
+pub(crate) fn page_number(model: &CanvasModel, id: &ElementId) -> Option<u32> {
+    let geometry = model.element_geometry(std::slice::from_ref(id));
+    let page = geometry.first()?.page_id.as_ref()?;
+    let at = model.page_ids().position(|id| id == page)?;
+    u32::try_from(at + 1).ok()
+}
+
+/// The values from outside a source on the frame `id`, where it names any.
+pub(crate) fn bound_values(model: &CanvasModel, id: &ElementId, source: &Source) -> Vars {
+    if !references_bound(&source.html, &source.css) {
+        return Vars::new();
     }
-    let geometry = model.element_geometry(std::slice::from_ref(&frame.id));
-    let page = geometry.first().and_then(|g| g.page_id.as_ref());
-    if let Some(at) = page.and_then(|p| model.page_ids().position(|id| id == p)) {
-        out.push(("frame.page".into(), (at + 1).to_string()));
+    let mut out = document_vars(model);
+    if let Some(n) = page_number(model, id) {
+        out.push(("frame.page".into(), n.to_string()));
     }
     out
 }

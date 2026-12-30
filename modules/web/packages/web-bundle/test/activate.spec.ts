@@ -111,6 +111,7 @@ describe("webBundle.activate", () => {
               op: "setPluginMetadata",
               args: {
                 elementId: { kind: "rectangle", id: "$created" },
+                caller: "media.paged.web",
                 key: "x-paged:media.paged.web",
                 value: JSON.stringify(envelopeFor(DEFAULT_SOURCE)),
               },

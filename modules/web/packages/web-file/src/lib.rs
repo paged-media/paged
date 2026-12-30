@@ -26,7 +26,9 @@
 //! - [`Inputs::read`] and [`Inputs::draw`]: the frames of a document as
 //!   scene layers, which change nothing in it;
 //! - [`bake`]: a frame's content as native page items;
-//! - [`open`], [`place`]: an HTML file as a document and in a frame.
+//! - [`open`], [`place`]: an HTML file as a document and in a frame;
+//! - [`objects`]: a document as the module's object rules read it, and what
+//!   they decide as the engine's steps.
 //!
 //! Nothing here reaches a network. What a source names comes from the
 //! document's container, its placed pictures and its faces.
@@ -35,6 +37,7 @@ mod bake;
 mod draw;
 mod file;
 mod named;
+pub mod objects;
 mod source;
 
 pub use bake::{bake, kept_faces, Baked};

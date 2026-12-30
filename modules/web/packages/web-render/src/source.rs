@@ -214,9 +214,38 @@ pub fn document_values(envelope: Option<&str>, part: impl FnOnce() -> Option<Vec
         Some(envelope) => envelope.and_then(|e| e.get("data")?.get("documentValues").cloned()),
         None => part().and_then(|b| Json::parse(&String::from_utf8_lossy(&b))),
     };
-    let mut values = normalize_vars(values.as_ref()).unwrap_or_default();
+    normalize_document_values(values.as_ref())
+}
+
+/// The values of a document from where they are stored: those a template can
+/// name.
+pub fn normalize_document_values(value: Option<&Json>) -> Vars {
+    let mut values = normalize_vars(value).unwrap_or_default();
     values.retain(|(key, _)| crate::template::is_name(key));
     values
+}
+
+/// The module's envelope in the document's metadata with `values` as the
+/// document's own; what else it holds stays.
+pub fn document_envelope(current: Option<&Json>, values: &Vars) -> Json {
+    let put = |members: &mut Vec<(String, Json)>, key: &str, value: Json| match members
+        .iter_mut()
+        .find(|(k, _)| k == key)
+    {
+        Some((_, held)) => *held = value,
+        None => members.push((key.to_string(), value)),
+    };
+    let members = |value: Option<&Json>| match value {
+        Some(Json::Obj(members)) => members.clone(),
+        _ => Vec::new(),
+    };
+    let mut out = members(current);
+    let mut data = members(current.and_then(|c| c.get("data")));
+    let held = values.iter().map(|(k, v)| (k.clone(), string(v)));
+    put(&mut data, "documentValues", Json::Obj(held.collect()));
+    put(&mut out, "v", Json::Num(VERSION));
+    put(&mut out, "data", Json::Obj(data));
+    Json::Obj(out)
 }
 
 /// A flow chain from an envelope: each frame once, malformed ones left out.

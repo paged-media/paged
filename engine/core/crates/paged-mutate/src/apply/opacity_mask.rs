@@ -92,14 +92,13 @@ pub(super) fn is_mask_item(doc: &paged_scene::Document, node: &NodeId) -> bool {
         .any(|p| p.spread.opacity_masks.values().any(|m| m.mask_item == id))
 }
 
-/// True when `node` currently carries an opacity mask.
-pub(super) fn is_masked_target(doc: &paged_scene::Document, node: &NodeId) -> bool {
-    let Some(id) = node_self_id(node) else {
-        return false;
-    };
-    doc.spreads
-        .iter()
-        .any(|p| p.spread.opacity_masks.contains_key(&id))
+/// The artwork that masks `node`; none: `node` carries no mask.
+pub(super) fn artwork_of(doc: &paged_scene::Document, node: &NodeId) -> Option<NodeId> {
+    let id = node_self_id(node)?;
+    doc.spreads.iter().find_map(|p| {
+        let mask = p.spread.opacity_masks.get(&id)?;
+        mask_node_id(&p.spread, &mask.mask_item)
+    })
 }
 
 fn node_self_id(node: &NodeId) -> Option<String> {

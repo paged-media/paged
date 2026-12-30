@@ -699,7 +699,7 @@ fn place_pdf_items(
         l + (bw - size.width * scale) / 2.0,
         t + (bh - size.height * scale) / 2.0,
     ];
-    let mut request = pdf_import::snippet::PlaceRequest {
+    let request = pdf_import::snippet::PlaceRequest {
         page: page as usize - 1,
         page_box: None,
         placement: [scale, 0.0, 0.0, scale, at[0], at[1]].map(f64::from),
@@ -710,48 +710,14 @@ fn place_pdf_items(
         clip: None,
         sample_ppi: None,
     };
-    let lower = |request: &pdf_import::snippet::PlaceRequest| {
-        pdf_import::snippet::place(bytes, request)
-            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))
-    };
-    let paste = |session: &mut DocSession, snippet: String| -> Result<()> {
-        let ops = vec![
-            Mutation::PasteElements {
-                snippet,
-                page_id: page_id.clone(),
-                center: None,
-            },
-            Mutation::DeleteFrame {
-                frame_id: self_id.clone(),
-                with_story: false,
-            },
-        ];
-        let batch = Mutation::Batch { ops, label: None };
-        applied(
-            session.send(MainToWorkerKind::Mutate(batch))?,
-            "place the artwork",
-        )
-    };
-    let mark = session.model()?.last_applied_seq();
-    let mut art = lower(&request)?;
-    paste(session, art.snippet.clone())?;
-    // Text in a font the document does not have is outlined: whether it has
-    // one, the document says once the text is in it.
-    request.missing_fonts = session
-        .model()?
-        .fonts()
-        .into_iter()
-        .filter(|f| f.is_missing && art.fonts.contains(&f.family))
-        .map(|f| f.family)
-        .collect();
+    let pasted = paste_pdf(session, bytes, request, page_id, Some(self_id))
+        .map_err(|e| Error::invalid(format!("{}: {}", file.display(), e.reason)))?;
+    let art = pasted.art;
     let mut notes = Vec::new();
-    if !request.missing_fonts.is_empty() {
-        session.take_back(mark);
-        art = lower(&request)?;
-        paste(session, art.snippet.clone())?;
+    if !pasted.outlined.is_empty() {
         notes.push(format!(
             "text in {} became outlines: the document has no such font",
-            request.missing_fonts.join(", ")
+            pasted.outlined.join(", ")
         ));
     }
     notes.extend(art.losses.iter().map(ToString::to_string));
@@ -760,6 +726,84 @@ fn place_pdf_items(
     Ok(PlacedItems {
         items: (made.paths + made.images + made.text_frames + groups) as u32,
         notes,
+    })
+}
+
+/// A page of a PDF, or of an Illustrator file, on a page of the document.
+pub(crate) struct PastedPdf {
+    pub art: pdf_import::snippet::PlaceResult,
+    /// The item that holds it all.
+    pub root: Option<ElementId>,
+    /// The font families the document lacks, whose text became outlines.
+    pub outlined: Vec<String>,
+}
+
+/// Put what `request` makes of the file `bytes` on the page `page`, in the
+/// place of the frame `instead_of` where one is named.
+pub(crate) fn paste_pdf(
+    session: &mut DocSession,
+    bytes: &[u8],
+    mut request: pdf_import::snippet::PlaceRequest,
+    page: PageId,
+    instead_of: Option<String>,
+) -> std::result::Result<PastedPdf, pdf_import::command::Refused> {
+    use pdf_import::command::Refused;
+
+    let refused =
+        |why: String| Refused::failed(format!("the document refused the placement: {why}"));
+    let paste = |session: &mut DocSession, snippet: &str| {
+        let paste = Mutation::PasteElements {
+            snippet: snippet.to_string(),
+            page_id: page.clone(),
+            center: None,
+        };
+        let delete = instead_of.clone().map(|frame_id| Mutation::DeleteFrame {
+            frame_id,
+            with_story: false,
+        });
+        let batch = Mutation::Batch {
+            ops: std::iter::once(paste).chain(delete).collect(),
+            label: None,
+        };
+        match session.send(MainToWorkerKind::Mutate(batch)) {
+            Ok(WorkerToMainKind::MutationApplied {
+                minted, created_id, ..
+            }) => Ok(minted.into_iter().next().map(|m| m.element).or(created_id)),
+            Ok(WorkerToMainKind::MutationFailed { error }) => {
+                Err(refused(serde_json::to_string(&error).unwrap_or_default()))
+            }
+            Ok(other) => Err(refused(format!("the engine answered {other:?}"))),
+            Err(e) => Err(refused(e.to_string())),
+        }
+    };
+    let art = pdf_import::snippet::place(bytes, &request)?;
+    let model = session.model().map_err(|e| refused(e.to_string()))?;
+    let mark = model.last_applied_seq();
+    let root = paste(session, &art.snippet)?;
+    // Text in a font the document does not have is outlined: whether it has
+    // one, the document says once the text is in it.
+    let model = session.model().map_err(|e| refused(e.to_string()))?;
+    let fonts = model.fonts().into_iter();
+    request.missing_fonts = fonts
+        .filter(|f| f.is_missing && art.fonts.contains(&f.family))
+        .map(|f| f.family)
+        .collect();
+    let again = (!request.missing_fonts.is_empty())
+        .then(|| pdf_import::snippet::place(bytes, &request).ok())
+        .flatten();
+    let Some(outlines) = again else {
+        return Ok(PastedPdf {
+            art,
+            root,
+            outlined: Vec::new(),
+        });
+    };
+    session.take_back(mark);
+    let root = paste(session, &outlines.snippet)?;
+    Ok(PastedPdf {
+        art: outlines,
+        root,
+        outlined: request.missing_fonts,
     })
 }
 

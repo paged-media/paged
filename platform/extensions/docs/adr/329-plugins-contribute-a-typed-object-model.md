@@ -166,6 +166,16 @@ bindings, panel fields and the CLI reach plugin objects only through it.
   keep working for panels inside an edit context; they are no longer the only way a plugin value
   becomes addressable.
 
+## Amendment 1 (2026-12-30): bytes in JSON are base64 text
+
+A script, a model's tool call and every other caller that speaks JSON has no `Uint8Array`. The
+registry refused what they had ("must be bytes"), and a command's bytes reached a script as a list
+of numbers, while the native `paged` takes and answers base64 text
+([core ADR 1539](../../../../engine/core/docs/adr/1539-modules-commands-without-an-editor.md)).
+Now a `bytes` value may be given as base64 text or a base64 `data:` URI, which `applyDefaults`
+decodes before the handler sees it, and the script bridge answers a command's bytes as base64 text.
+A caller in TypeScript passes and gets a `Uint8Array` as before.
+
 ## Related
 
 - [ADR 324](324-node-cli-over-the-headless-host.md) — the Node CLI, the third host that injects

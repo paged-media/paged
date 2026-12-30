@@ -23,12 +23,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "bun:test";
 
-import {
-  cssVarNames,
-  cssVarValueProblem,
-  scanCssVars,
-  setCssVar,
-} from "../src";
+import { cssVarValueProblem, scanCssVars, setCssVar } from "../src";
 
 const CSS = `/* --not: a var */
 :root { --brand: #c00; --gap:  12px !important }
@@ -51,7 +46,6 @@ describe("cssVar scanner @feat:plugin-web.object-model", () => {
     expect(d[1]!.important).toBe(true);
     expect(d[2]!.context).toEqual(["@media print", ":root"]);
     expect(CSS.slice(d[0]!.start, d[0]!.end)).toBe("#c00");
-    expect(cssVarNames(CSS)).toEqual(["--brand", "--gap", "--label"]);
   });
 
   it("a set splices the first declaration only, the rest byte-identical", () => {

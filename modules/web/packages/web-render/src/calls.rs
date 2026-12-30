@@ -25,15 +25,20 @@
 use serde::Serialize;
 
 use crate::bake;
+use crate::css_vars;
 use crate::flow_syntax;
 use crate::import_html::source_from_html;
 use crate::inputs;
 use crate::json::{object, string, Json};
+use crate::lint;
+use crate::objects;
 use crate::sanitize::{refused_attribute, sanitize_html, scan_tag_attributes, TagAttribute};
 use crate::source::{
-    compose_document, content_hash, has_no_legacy_part, normalize_flow, normalize_overflow,
-    normalize_vars, normalize_viewport_width, source_ref, Media, Source, SourceRef, Stored,
+    compose_document, content_hash, document_envelope, has_no_legacy_part,
+    normalize_document_values, normalize_flow, normalize_overflow, normalize_vars,
+    normalize_viewport_width, source_ref, Media, Source, SourceRef, Stored, Vars,
 };
+use crate::starters;
 use crate::template;
 
 /// The answer to `call` as JSON text; `args` is a JSON array. `Err` for a
@@ -53,19 +58,8 @@ pub fn answer(call: &str, args: &str) -> Result<String, String> {
     let out = match call {
         "overflow" => string(normalize_overflow(Some(arg(0))).as_str()),
         "viewportWidth" => normalize_viewport_width(Some(arg(0))).map_or(Json::Null, Json::Num),
-        "vars" => normalize_vars(Some(arg(0))).map_or(Json::Null, |vars| {
-            Json::Obj(vars.into_iter().map(|(k, v)| (k, string(v))).collect())
-        }),
-        "flow" => match normalize_flow(Some(arg(0))) {
-            Some(flow) => {
-                let source = Source {
-                    flow: Some(flow),
-                    ..Source::default()
-                };
-                source.to_json().get("flow").cloned().unwrap_or(Json::Null)
-            }
-            None => Json::Null,
-        },
+        "vars" => normalize_vars(Some(arg(0))).map_or(Json::Null, pairs),
+        "flow" => flow_json(&with_flow(arg(0))),
         "hash" => string(content_hash(text(0))),
         "envelope" => Source::from_data(arg(0)).map_or(Json::Null, |s| s.envelope()),
         "store" => Source::from_data(arg(0)).map_or(Json::Null, |s| stored(s.store())),
@@ -116,6 +110,17 @@ pub fn answer(call: &str, args: &str) -> Result<String, String> {
         }
         "flows" => of(&flow_syntax::named_flows(text(0), text(1)))?,
         "flowSelector" => flow_syntax::flow_selector(text(0), text(1)).map_or(Json::Null, string),
+        "flowFindings" => of(&lint::flow_findings(text(0)))?,
+        "htmlFindings" => of(&lint::html_findings(text(0)))?,
+        "cssVars" => css_var_rows(text(0))?,
+        "isCssVarName" => Json::Bool(css_vars::is_css_var_name(text(0))),
+        "cssVarProblem" => css_vars::css_var_problem(text(0)).map_or(Json::Null, string),
+        "setCssVar" => match css_vars::set_css_var(text(0), text(1), text(2)) {
+            Ok(css) => object([("css", string(css))]),
+            Err(why) => object([("refused", string(why))]),
+        },
+        "starter" => starters::starter().to_json(),
+        "templates" => of(&starters::TEMPLATES)?,
         "families" => of(&inputs::families_used(text(0)))?,
         "styles" => of(&inputs::styles_used(text(0)))?,
         "faces" => of(&inputs::font_faces(text(0), text(1)))?,
@@ -124,7 +129,29 @@ pub fn answer(call: &str, args: &str) -> Result<String, String> {
         }
         "resources" => of(&inputs::resource_urls(text(0)))?,
         "relativePath" => inputs::relative_path(text(0), text(1)).map_or(Json::Null, string),
-        _ => return Err(format!("{call}: no such call")),
+        "isWebFrame" => Json::Bool(objects::is_web_frame(arg(0))),
+        "documentValues" => pairs(normalize_document_values(Some(arg(0)))),
+        "documentEnvelope" => document_envelope(Some(arg(0)), &vars(1)),
+        "thread" => {
+            let mut source = with_flow(arg(0));
+            let to = objects::Item {
+                kind: text(2).to_string(),
+                id: text(3).to_string(),
+            };
+            let changed = objects::with_recipient(&mut source, text(1), &to, text(4));
+            changed_flow(changed, &source)
+        }
+        "unthread" => {
+            let mut source = with_flow(arg(0));
+            let changed = objects::without_recipient(&mut source, text(1));
+            changed_flow(changed, &source)
+        }
+        _ => {
+            return match objects::answer(call, &args) {
+                Some(out) => Ok(out.to_string()),
+                None => Err(format!("{call}: no such call")),
+            }
+        }
     };
     Ok(out.to_string())
 }
@@ -174,11 +201,32 @@ fn stored(s: Stored) -> Json {
     }
 }
 
-fn flow_groups(source: &Json, kind: &str, id: &str) -> Json {
-    let source = Source {
-        flow: normalize_flow(source.get("flow")),
+fn pairs(vars: Vars) -> Json {
+    Json::Obj(vars.into_iter().map(|(k, v)| (k, string(v))).collect())
+}
+
+/// A source with the flow chain `flow` and nothing else.
+fn with_flow(flow: &Json) -> Source {
+    Source {
+        flow: normalize_flow(Some(flow)),
         ..Source::default()
-    };
+    }
+}
+
+fn flow_json(source: &Source) -> Json {
+    source.to_json().get("flow").cloned().unwrap_or(Json::Null)
+}
+
+/// The chain an edit leaves, where it changed it.
+fn changed_flow(changed: bool, source: &Source) -> Json {
+    match changed {
+        true => object([("flow", flow_json(source))]),
+        false => Json::Null,
+    }
+}
+
+fn flow_groups(source: &Json, kind: &str, id: &str) -> Json {
+    let source = with_flow(source.get("flow").unwrap_or(&Json::Null));
     let frame =
         |(kind, id): &(String, String)| object([("kind", string(kind)), ("id", string(id))]);
     let groups = source.flow_groups(kind, id);
@@ -191,17 +239,38 @@ fn flow_groups(source: &Json, kind: &str, id: &str) -> Json {
     Json::Arr(groups.collect())
 }
 
-/// The attributes of `html`, their places in UTF-16 units as JavaScript
-/// counts them.
-fn attributes(html: &str) -> Json {
-    let mut units = vec![0usize; html.len() + 1];
+/// The place of each byte of `text` in UTF-16 units, as JavaScript counts
+/// them.
+fn utf16_places(text: &str) -> impl Fn(usize) -> Json {
+    let mut units = vec![0usize; text.len() + 1];
     let mut n = 0;
-    for (at, c) in html.char_indices() {
+    for (at, c) in text.char_indices() {
         units[at..at + c.len_utf8()].fill(n);
         n += c.len_utf16();
     }
-    units[html.len()] = n;
-    let place = |at: usize| Json::Num(units[at] as f64);
+    units[text.len()] = n;
+    move |at| Json::Num(units[at] as f64)
+}
+
+/// The custom properties of `css`.
+fn css_var_rows(css: &str) -> Result<Json, String> {
+    let place = utf16_places(css);
+    let rows = css_vars::css_vars(css).into_iter().map(|v| {
+        Ok(object([
+            ("name", string(v.name)),
+            ("value", string(v.value)),
+            ("start", place(v.start)),
+            ("end", place(v.end)),
+            ("important", Json::Bool(v.important)),
+            ("context", of(&v.context)?),
+        ]))
+    });
+    Ok(Json::Arr(rows.collect::<Result<_, String>>()?))
+}
+
+/// The attributes of `html`.
+fn attributes(html: &str) -> Json {
+    let place = utf16_places(html);
     let one = |a: &TagAttribute| {
         let (from, to) = match a.value {
             Some((from, to)) => (place(from), place(to)),

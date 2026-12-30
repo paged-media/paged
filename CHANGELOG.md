@@ -29,6 +29,9 @@ repeated here.
   line, scripts, jobs, `POST /run` and MCP make, as in the editor. Drawing them does not change the document, and
   nothing is loaded from a network; what a frame lacks is said. `paged bake`, `frame.bake()` and
   `paged.bakeWebFrame` turn a web frame into page items.
+- **Every surface:** a script, a job, `POST /run`, MCP and the command line read and write web frames
+  (`media.paged.web/webFrame`, `templateVar`, `cssVar`) and run their commands, and inspect a PDF, place a page of
+  it as artwork and convert a placed one (`media.paged.pdf`), with the editor's arguments, answers and refusals.
 - **Every surface:** an HTML file opens as a document, on pages of its `@page` size or A4, and `paged place`
   puts one into a frame. Pictures, stylesheets and fonts beside the file are stored with it.
 - **Every surface:** the image actions (convert, crop, resize, fit, adjust, greyscale, sharpen, info) run in
@@ -183,6 +186,12 @@ render`, scripts, jobs, `/run`, MCP).
 
 ### Fixed
 
+- **Engine:** an item with an opacity mask can be deleted, alone or in a group; its mask goes with it.
+- **PDF:** a placed page converted to artwork stays where it was in a document from InDesign; it landed on
+  another page. Text in a font the document lacks becomes outlines, as the report says.
+- **Web frames:** baking a frame with several named flows puts each flow into its own frames.
+- **Extension SDK:** a command's `bytes` can be given as base64 text, and a script gets a command's bytes as
+  base64 text, as without an editor.
 - **Scripts:** a sign-off without a date is dated today; it was dated 1970.
 - **Command line:** `paged new` with facing pages swaps the inside and outside margins on left pages.
 - **Data:** `paged data apply` says when an image column's actions were not applied.

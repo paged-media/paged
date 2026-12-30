@@ -48,14 +48,15 @@ import {
   asFrameTarget,
   composeSrcdoc,
   flowGroups,
-  flowRootSelector,
   flowSelectorFor,
   isRendered,
   namedFlowDiagnostics,
   renderWebFrame,
   renderWebFrameSource,
   ENGINE_NOT_LOADED_MESSAGE,
+  type FrameTarget,
   type SceneLayer,
+  type SceneLayerEffects,
   type TemplateVars,
   type WebDiagnostic,
   type WebFrameSource,
@@ -380,8 +381,8 @@ async function renderWithEngine(
   if (fit === null) return notLoaded;
   const diagnostics: WebDiagnostic[] = [
     ...rendered.diagnostics,
-    ...resourceDiagnostics(engine),
     ...faceProblems,
+    ...resourceDiagnostics(engine),
   ];
 
   if (policy === "grow" && fit.contentHeightPx !== null && bounds) {
@@ -410,24 +411,33 @@ async function renderWithEngine(
       }
     }
   }
-  if (fit.overset) {
-    diagnostics.push({
-      severity: "warning",
-      message:
-        policy === "thread" && !source.flow
-          ? t(M.continuesPast)
-          : policy === "shrink"
-            ? t(M.shrinkClipped)
-            : t(M.clipped),
-      source: "render",
-    });
-  }
+  diagnostics.push(...oversetDiagnostics(source, fit));
   return {
     sceneLayer: fit.layer,
     diagnostics,
     overset: fit.overset === true,
   };
 }
+
+/** What there is to say of a single frame whose content does not fit it. */
+export const oversetDiagnostics = (
+  { flow, options }: WebFrameSource,
+  fit: { overset: boolean | null },
+): WebDiagnostic[] =>
+  fit.overset
+    ? [
+        {
+          severity: "warning",
+          message:
+            options.overflow === "thread" && !flow
+              ? t(M.continuesPast)
+              : options.overflow === "shrink"
+                ? t(M.shrinkClipped)
+                : t(M.clipped),
+          source: "render",
+        },
+      ]
+    : [];
 
 /** grow leaves a frame alone when it is within this of the content height
  *  (points) — a re-render after the resize must not resize again. */
@@ -454,220 +464,91 @@ export interface FlowBakeOutcome {
   fontFallbacks: string[] | null;
   /** The render diagnostics — the not-loaded note when the engine is absent. */
   diagnostics: WebDiagnostic[];
-  /** The per-frame layers (chain order), for the B2 IDML-bake step +
-   *  tests; `null` where a frame got no layer or on the not-loaded path. */
+  /** The frames laid out, flow by flow in chain order; a frame that is
+   *  gone is not among them. */
+  frames: FrameTarget[];
+  /** A layer per entry of `frames`; `null` where a frame got none. */
   layers: (SceneLayer | null)[];
+  /** The shaped advance of every text item and the CSS effect groups (ADR
+   *  415) per entry of `frames`: read only for a bake (`submit: false`). */
+  advances: number[][];
+  effects: (SceneLayerEffects | undefined)[];
 }
 
-/** The content-box size of one frame in points, read from host geometry. */
-interface FrameSizePt {
-  widthPt: number;
-  heightPt: number;
-}
+const flowNotRendered = (
+  message: string,
+  frames: FrameTarget[] = [],
+): FlowBakeOutcome => ({
+  rendered: false,
+  submittedCount: 0,
+  overset: false,
+  fontFallbacks: null,
+  diagnostics: [{ severity: "info", message, source: "render" }],
+  frames,
+  layers: frames.map(() => null),
+  advances: [],
+  effects: [],
+});
+
+/** A bake to page items takes the layers without showing them: the items
+ *  replace the render. */
+type FlowOptions = { submit?: boolean };
 
 /**
- * Thread the source frame's HTML/CSS across `chain` (chain[0] = the source
- * web frame; chain[1..] = the recipient frames, in order) and submit one
- * C-1 SceneLayer per frame. Engine-gated and honest: without a loaded engine
- * it returns the not-loaded flow result (a `null` layer per frame + the
- * diagnostic) and submits nothing; it never fakes a layer. Never throws — a
- * short chain / non-web-frame source reports `rendered:false` with a
- * diagnostic.
+ * Lay the source of `chain[0]` out over `chain` as one flow (a selection
+ * nobody has threaded yet), and submit one C-1 SceneLayer per frame.
+ * Engine-gated and honest: without a loaded engine it submits nothing and
+ * says so. Never throws.
  */
 export async function bakeWebFlow(
   host: BundleHost,
   chain: ElementId[],
   engine?: WebEngine | null,
-  opts?: { submit?: boolean },
+  opts?: FlowOptions,
 ): Promise<FlowBakeOutcome> {
-  // The flow bake-to-native reuses this render but wants the per-frame layers
-  // WITHOUT the ephemeral SceneLayer submit (native content replaces it, not
-  // draws over it). Default: submit (the "Render web flow" behaviour).
-  const doSubmit = opts?.submit ?? true;
-  const notRendered = (message: string): FlowBakeOutcome => ({
-    rendered: false,
-    submittedCount: 0,
-    overset: false,
-    fontFallbacks: null,
-    diagnostics: [{ severity: "info", message, source: "render" }],
-    layers: [],
-  });
-
   if (chain.length < 2) {
-    return notRendered(
+    return flowNotRendered(
       "select a web frame plus one or more target frames to thread the flow",
     );
   }
-
   const here = hostHere(host);
-  const sourceId = chain[0];
-  const source = await loadWebSource(here, sourceId);
-  if (!source) {
-    return notRendered(
-      "the first selected frame is not a web frame — make it one in the Web frame panel",
-    );
-  }
-
-  // Every frame's content-box size (points), chain order. Bounds are
-  // page-local pt `[top, left, bottom, right]`.
-  const geos = await here.document.elementGeometry(chain);
-  const framesPt: FrameSizePt[] = chain.map((_, i) => {
-    const b = geos[i]?.bounds;
-    return {
-      widthPt: b ? Math.max(0, b[3] - b[1]) : 0,
-      heightPt: b ? Math.max(0, b[2] - b[0]) : 0,
-    };
-  });
-
-  // The not-loaded path: no engine wasm → honest per-frame nulls, submit
-  // nothing. NOTHING is faked. (The engine-loaded path below submits by
-  // `ElementId` + chain index; the string-keyed web-model `renderWebFlow`
-  // contract is the seam for host-agnostic callers, not this ElementId path.)
-  if (!engine) {
-    return {
-      rendered: false,
-      submittedCount: 0,
-      overset: false,
-      fontFallbacks: null,
-      diagnostics: [
-        {
-          severity: "info",
-          message: ENGINE_NOT_LOADED_MESSAGE,
-          source: "render",
-        },
-      ],
-      layers: chain.map(() => null),
-    };
-  }
-
-  // Compose the document once (template vars first, then html+css → one
-  // doc), and feed the engine each frame's content size in CSS px.
-  const bound = (await resolveBindings(here, sourceId, source)).vars;
-  const rendered = renderWebFrameSource(source, bound);
-  const html = composeSrcdoc({
-    ...source,
-    html: rendered.html,
-    css: rendered.css,
-  });
-  const framesPx = framesPt.map((f) => ({
-    widthPx: Math.round(f.widthPt * PX_PER_PT),
-    heightPx: Math.round(f.heightPt * PX_PER_PT),
-  }));
-
-  // CSS Regions `flow-into`: if the source names a flow root, only that
-  // subtree flows across the chain (Stylo ignores the property, so the plugin
-  // parses it). Absent → the whole body flows.
-  const flowRoot = flowRootSelector(rendered.css);
-  const faceProblems = await prepareEngineInputs(
-    here,
-    engine,
-    html,
-    asFrameTarget(sourceId)?.id,
-  );
-  const flow = engine.renderFlow(html, framesPx, flowRoot);
-  const missing = [...resourceDiagnostics(engine), ...faceProblems];
-  if (flow === null) {
-    // The engine loaded but the flow render threw — honest not-loaded.
-    return {
-      rendered: false,
-      submittedCount: 0,
-      overset: false,
-      fontFallbacks: null,
-      diagnostics: [
-        {
-          severity: "info",
-          message: ENGINE_NOT_LOADED_MESSAGE,
-          source: "render",
-        },
-      ],
-      layers: chain.map(() => null),
-    };
-  }
-
-  // Submit each frame's layer to its frame via the host-PERSISTENT surface
-  // (the same lifetime discipline bakeWebFrame relies on — a baked layer must
-  // stay painted). A frame with no layer (the engine halted early) is left
-  // untouched, not cleared.
-  const surface = persistentSceneSurface(here);
-  const layers: (SceneLayer | null)[] = [];
-  const faces: WebDiagnostic[] = [];
-  let fallbacks: Set<string> | null = null;
-  let submittedCount = 0;
-  for (let i = 0; i < chain.length; i += 1) {
-    const layer = flow.frames[i] ?? null;
-    layers.push(layer);
-    // `submit` keys by the frame's STRING id; a chain element that isn't a
-    // string-id page item (asFrameTarget → null) can't receive a layer.
-    const target = asFrameTarget(chain[i]);
-    if (doSubmit && surface && layer && target && onScreen(here)) {
-      const reply = await surface.submit(target.id, layer as never);
-      faces.push(...faceDiagnostics(reply, here));
-      const fell = fontFallbacksOf(reply, here);
-      if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
-      submittedCount += 1;
-    }
-  }
-
-  // Surface flow overset (content that didn't fit the chain) as an honest
-  // warning in the Problems panel — alongside the render findings and any
-  // CSS Regions (flow-into/flow-from) notes.
-  const diagnostics = [
-    ...rendered.diagnostics,
-    ...namedFlowDiagnostics(rendered.css),
-    ...missing,
-    ...dedupe(faces),
-  ];
-  if (flow.overset) {
-    diagnostics.push({
-      severity: "warning",
-      message: t(M.flowOverset),
-      source: "render",
-    });
-  }
-
-  return {
-    rendered: true,
-    submittedCount,
-    overset: flow.overset,
-    fontFallbacks: fallbacks ? [...fallbacks] : null,
-    diagnostics,
-    layers,
-  };
+  const source = await loadWebSource(here, chain[0]);
+  if (!source) return flowNotRendered(t(M.notWebFrame));
+  const frames = chain
+    .map(asFrameTarget)
+    .filter((f): f is FrameTarget => f !== null);
+  return renderFlows(here, source, [{ name: "", frames }], engine, opts);
 }
 
 /**
  * Render ALL of a source's flow groups (CSS multi-flow): the primary flow plus
  * each named `flow-into` flow, each across ITS own frames with ITS own
- * `flow-into` selector. Subsumes the single-flow case (a source with no named
- * flows = one primary group). Reads the source from `sourceId`; the frame
- * groups come from its persisted `flowGroups`. Honest + engine-gated like
- * `bakeWebFlow`.
+ * `flow-into` selector. The groups come from the source's persisted chain.
  */
 export async function bakeWebFlows(
   host: BundleHost,
   sourceId: ElementId,
   engine?: WebEngine | null,
+  opts?: FlowOptions,
 ): Promise<FlowBakeOutcome> {
-  const notRendered = (message: string): FlowBakeOutcome => ({
-    rendered: false,
-    submittedCount: 0,
-    overset: false,
-    fontFallbacks: null,
-    diagnostics: [{ severity: "info", message, source: "render" }],
-    layers: [],
-  });
-
-  const sourceTarget = asFrameTarget(sourceId);
-  if (!sourceTarget) {
-    return notRendered("select a web frame to render its flow");
-  }
+  const target = asFrameTarget(sourceId);
+  if (!target) return flowNotRendered("select a web frame to render its flow");
   const here = hostHere(host);
   const source = await loadWebSource(here, sourceId);
-  if (!source) {
-    return notRendered(
-      "the selected frame is not a web frame — make it one in the Web frame panel",
-    );
-  }
+  if (!source) return flowNotRendered(t(M.notWebFrame));
+  return renderFlows(here, source, flowGroups(source, target), engine, opts);
+}
+
+async function renderFlows(
+  /** Kept on the frames' document. */
+  here: BundleHost,
+  source: WebFrameSource,
+  groups: { name: string; frames: FrameTarget[] }[],
+  engine: WebEngine | null | undefined,
+  { submit = true }: FlowOptions = {},
+): Promise<FlowBakeOutcome> {
+  const every = groups.flatMap((g) => g.frames);
+  if (!engine) return flowNotRendered(ENGINE_NOT_LOADED_MESSAGE, every);
 
   // The template pass and composition run once for all groups (memoized
   // per source content across commands). The ENGINE still parses the
@@ -675,99 +556,72 @@ export async function bakeWebFlows(
   // per call, so a source with N named flows costs N parses + N resolves
   // until the engine takes every group in one call (recorded for the
   // engine half, perf-baseline-2026-10-05 "after Wave 2 (host)").
+  const sourceId = every[0] as unknown as ElementId;
   const bound = (await resolveBindings(here, sourceId, source)).vars;
   const doc = engineDocument(source, bound);
-  const groups = flowGroups(source, sourceTarget);
   const diagnostics: WebDiagnostic[] = [
     ...doc.diagnostics,
     ...namedFlowDiagnostics(doc.css),
+    ...(await prepareEngineInputs(here, engine, doc.html, every[0].id)),
   ];
 
-  if (!engine) {
-    return {
-      rendered: false,
-      submittedCount: 0,
-      overset: false,
-      fontFallbacks: null,
-      diagnostics,
-      layers: groups.flatMap((g) => g.frames.map(() => null)),
-    };
-  }
-
-  const surface = persistentSceneSurface(here);
-  const layers: (SceneLayer | null)[] = [];
+  // Every group's frame geometry in ONE read, matched by id, never by reply
+  // position. A frame of the chain that no longer exists (deleted; undo can
+  // bring it back, so the chain keeps naming it) is skipped, not laid out as
+  // a 0×0 region.
+  const geos = await here.document.elementGeometry(
+    every as unknown as ElementId[],
+  );
+  const boundsOf = new Map(
+    geos.map((g) => [(g.id as { id?: unknown }).id, g.bounds]),
+  );
+  const surface = submit ? persistentSceneSurface(here) : null;
+  const out: FlowBakeOutcome = flowNotRendered("");
   const faces: WebDiagnostic[] = [];
   let fallbacks: Set<string> | null = null;
-  let submittedCount = 0;
-  let anyOverset = false;
-  diagnostics.push(
-    ...(await prepareEngineInputs(here, engine, doc.html, sourceTarget.id)),
-  );
-
-  // Every group's frame geometry in ONE read (was one read per group).
-  const allFrames = groups.flatMap((g) => g.frames as unknown as ElementId[]);
-  const allGeos = await here.document.elementGeometry(allFrames);
-  const geoById = new Map(
-    allGeos.map((g) => [(g.id as { id?: unknown }).id, g]),
-  );
-
   for (const group of groups) {
-    // A frame of the chain that no longer exists (deleted; undo can bring
-    // it back, so the chain keeps naming it) is skipped, not laid out as a
-    // 0×0 region. Geometry is matched by id, never by reply position.
-    const present = group.frames.filter((f) => geoById.has(f.id));
-    const groupFrames = present as unknown as ElementId[];
-    const geos = present.map((f) => geoById.get(f.id));
-    const framesPx = present.map((_, i) => {
-      const b = geos[i]?.bounds;
-      const widthPt = b ? Math.max(0, b[3] - b[1]) : 0;
-      const heightPt = b ? Math.max(0, b[2] - b[0]) : 0;
+    const present = group.frames.filter((f) => boundsOf.has(f.id));
+    const framesPx = present.map((f) => {
+      const [top, left, bottom, right] = boundsOf.get(f.id)!;
       return {
-        widthPx: Math.round(widthPt * PX_PER_PT),
-        heightPx: Math.round(heightPt * PX_PER_PT),
+        widthPx: Math.round(Math.max(0, right - left) * PX_PER_PT),
+        heightPx: Math.round(Math.max(0, bottom - top) * PX_PER_PT),
       };
     });
-    // The flow root for this group: `""` → the primary (first flow-into / whole
-    // body); a named group → that flow-into's selector.
-    const flowRoot = flowSelectorFor(doc.css, group.name);
-    const flow = engine.renderFlow(doc.html, framesPx, flowRoot);
+    // The flow root for this group: `""` → the primary (first flow-into /
+    // whole body); a named group → that flow-into's selector.
+    const root = flowSelectorFor(doc.css, group.name);
+    const flow = engine.renderFlow(doc.html, framesPx, root);
     diagnostics.push(...resourceDiagnostics(engine));
-    if (flow === null) {
-      present.forEach(() => layers.push(null));
-      continue;
+    const advances = submit ? [] : (engine.takeTextAdvances?.() ?? []);
+    const effects = submit ? [] : (engine.takeEffects?.() ?? []);
+    for (const [i, frame] of present.entries()) {
+      const layer = flow?.frames[i] ?? null;
+      out.frames.push(frame);
+      out.layers.push(layer);
+      out.advances.push(advances[i] ?? []);
+      out.effects.push(effects[i]);
+      if (!layer) continue;
+      out.rendered = true;
+      if (!surface || !onScreen(here)) continue;
+      const reply = await surface.submit(frame.id, layer as never);
+      faces.push(...faceDiagnostics(reply, here));
+      const fell = fontFallbacksOf(reply, here);
+      if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
+      out.submittedCount += 1;
     }
-    for (let i = 0; i < present.length; i += 1) {
-      const layer = flow.frames[i] ?? null;
-      layers.push(layer);
-      const target = asFrameTarget(groupFrames[i]);
-      if (surface && layer && target && onScreen(here)) {
-        const reply = await surface.submit(target.id, layer as never);
-        faces.push(...faceDiagnostics(reply, here));
-        const fell = fontFallbacksOf(reply, here);
-        if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
-        submittedCount += 1;
-      }
-    }
-    if (flow.overset) anyOverset = true;
+    out.overset ||= flow?.overset ?? false;
   }
-  diagnostics.push(...dedupe(diagnostics.splice(0).concat(faces)));
-
-  if (anyOverset) {
-    diagnostics.push({
+  if (out.overset) {
+    faces.push({
       severity: "warning",
       message: t(M.flowOverset),
       source: "render",
     });
   }
-
-  return {
-    rendered: layers.some((l) => l !== null),
-    submittedCount,
-    overset: anyOverset,
-    fontFallbacks: fallbacks ? [...fallbacks] : null,
-    diagnostics,
-    layers,
-  };
+  out.diagnostics = dedupe([...diagnostics, ...faces]);
+  out.fontFallbacks = fallbacks ? [...fallbacks] : null;
+  return out;
 }
 
 /** Diagnostics without repeats (several frames report the same face). */

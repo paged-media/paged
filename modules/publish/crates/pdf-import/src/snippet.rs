@@ -37,7 +37,7 @@ use crate::reconstruct::live_text;
 use crate::vectors::{self, ir::Loss, PageBox, ReadError, ReadOptions};
 
 /// What to place, and how (the bundle's `placeVectors` request).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct PlaceRequest {
     /// 0-based page of the file.
     pub page: usize,

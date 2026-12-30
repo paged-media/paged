@@ -341,6 +341,7 @@ slide-file = { path = "../../modules/slide/slide-file" }
 draw-dxf = { path = "../../modules/draw/crates/draw-dxf" }
 # paged.web (modules/web)
 web-file = { path = "../../modules/web/packages/web-file" }
+web-render = { path = "../../modules/web/packages/web-render" }
 # paged.publish (modules/publish)
 pdf-import = { path = "../../modules/publish/crates/pdf-import" }
 # paged.sheet (modules/sheet)

@@ -71,6 +71,11 @@ export function ask<T>(call: string, ...args: readonly unknown[]): T {
   return JSON.parse(loaded().web_source(call, json)) as T;
 }
 
+/** {@link ask} while a module is imported: `none` in a checkout whose wasm
+ *  was never built, where the import must still succeed. */
+export const askAtStart = <T>(call: string, none: T): T =>
+  glue ? ask<T>(call) : none;
+
 /** The container of a font file by its first bytes. */
 export function fontFormat(
   bytes: Uint8Array,

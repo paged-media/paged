@@ -29,6 +29,7 @@ mod fonts;
 mod image;
 mod links;
 mod modules;
+mod parity;
 mod pictures;
 mod render_all;
 mod sheet;

@@ -378,11 +378,12 @@ fn check(
             {
                 props.insert(path.clone(), writable(module, kind, path, value)?);
             }
+            let given = |key: &str| Some(text(key).to_string()).filter(|t| !t.is_empty());
             let create = Op::Create {
                 kind: name.to_string(),
-                handle: Some(text("handle").to_string()).filter(|h| !h.is_empty()),
+                handle: given("handle"),
                 props,
-                within: op["within"].as_str().map(str::to_string),
+                within: given("within"),
             };
             Ok(Checked::Module(module, create))
         }

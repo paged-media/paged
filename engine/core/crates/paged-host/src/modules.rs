@@ -29,10 +29,12 @@ mod core;
 mod data;
 mod image;
 mod manifest;
+mod pdf;
 mod publish;
 mod registry;
 mod sheet;
 mod values;
+mod web;
 
 use paged_canvas::channel::HostObjectError;
 use serde_json::{Map, Value};
@@ -145,7 +147,14 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &sheet::Sheet, &data::Data, &image::Image]
+    &[
+        &publish::Publish,
+        &pdf::Pdf,
+        &sheet::Sheet,
+        &data::Data,
+        &image::Image,
+        &web::Web,
+    ]
 }
 
 /// The module with the id `id`.

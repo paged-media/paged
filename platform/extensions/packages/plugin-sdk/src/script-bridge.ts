@@ -33,6 +33,8 @@
 
 import type { ObjectOp, ObjectsSurface } from "@paged-media/plugin-api";
 
+import { toBase64 } from "./bytes.js";
+
 /** One call a suspended script makes (core `HostObjectCall`). */
 export type HostObjectCall =
   | { op: "get"; address: string; path: string }
@@ -174,7 +176,7 @@ export async function answerHostObjectsRound(
             break;
           }
           out.push({
-            value: (await via.invoke(call.id, call.args ?? {})) ?? null,
+            value: inJson((await via.invoke(call.id, call.args ?? {})) ?? null),
           });
           break;
         }
@@ -201,6 +203,17 @@ export async function answerHostObjectsRound(
     }
   }
   return { answers: out, committed };
+}
+
+/** A command's result as a script gets it on every host (engine ADR 1539):
+ *  bytes are base64 text. */
+function inJson(value: unknown): unknown {
+  if (value instanceof Uint8Array) return toBase64(value);
+  if (Array.isArray(value)) return value.map(inJson);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) => [key, inJson(field)]),
+  );
 }
 
 /** A thrown `host.objects` refusal (`"<code>: <reason>"`, the shape

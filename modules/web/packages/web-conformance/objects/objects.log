@@ -1,0 +1,169 @@
+webFrame [{"addressKind":"plugin:media.paged.web/webFrame","path":"html","summary":"The frame's HTML lane.","title":"HTML","type":{"kind":"text","multiline":true}},{"addressKind":"plugin:media.paged.web/webFrame","path":"css","summary":"The frame's CSS lane.","title":"CSS","type":{"kind":"text","multiline":true}},{"addressKind":"plugin:media.paged.web/webFrame","default":"print","path":"media","summary":"The CSS media the frame renders under.","title":"Media","type":{"kind":"enum","members":["print","screen"]}},{"addressKind":"plugin:media.paged.web/webFrame","default":"clip","path":"overflow","summary":"What happens to content taller than the frame.","title":"Overflow","type":{"kind":"enum","members":["clip","shrink","grow","thread"]}},{"access":"readOnly","addressKind":"plugin:media.paged.web/webFrame","nullable":true,"path":"viewportWidth","summary":"Layout width in CSS px from older documents: kept, no longer laid out at.","title":"Viewport width","type":{"integer":true,"kind":"number"}},{"addressKind":"plugin:media.paged.web/webFrame","nullable":true,"path":"vars","summary":"The source's own {{name}} values; null turns the template pass off.","title":"Template variables","type":{"keyPattern":"^[A-Za-z_][A-Za-z0-9_.-]*$","kind":"map","of":{"kind":"text"}}},{"addressKind":"plugin:media.paged.web/webFrame","path":"flow","summary":"The frames the source threads into, in order; flow \"\" is the primary flow, a name routes to that flow-into.","title":"Flow chain","type":{"kind":"list","of":{"fields":{"flow":{"kind":"text"},"frame":{"kind":"ref","to":"frame"}},"kind":"struct"}}},{"access":"readOnly","addressKind":"plugin:media.paged.web/webFrame","path":"frame","summary":"The page item that hosts the web frame.","title":"Frame","type":{"kind":"ref","to":"frame"}},{"access":"derived","addressKind":"plugin:media.paged.web/webFrame","path":"storage","summary":"Where the source lives: inline in the frame's label, or in a container part the label points at.","title":"Storage","type":{"kind":"enum","members":["inline","part"]}},{"access":"derived","addressKind":"plugin:media.paged.web/webFrame","path":"boundNames","summary":"The {{doc.*}} / {{frame.*}} / {{data.*}} names the source uses.","title":"Bound values","type":{"kind":"list","of":{"kind":"text"}}},{"access":"derived","addressKind":"plugin:media.paged.web/webFrame","path":"cssVars","summary":"The custom properties the css lane declares.","title":"CSS variables","type":{"kind":"list","of":{"kind":"text"}}},{"access":"derived","addressKind":"plugin:media.paged.web/webFrame","nullable":true,"path":"page","summary":"The 1-based number of the page the frame is on: what {{frame.page}} renders as (null when the frame is on no page).","title":"Page","type":{"integer":true,"kind":"number"}},{"access":"derived","addressKind":"plugin:media.paged.web/webFrame","path":"diagnostics","summary":"What the source panel lints: the template pass over the bound values, the HTML policy and balance scan and the named-flow lint.","title":"Diagnostics","type":{"kind":"list","of":{"fields":{"message":{"kind":"text"},"severity":{"kind":"enum","members":["error","warning","info"]}},"kind":"struct"}}},{"addressKind":"plugin:media.paged.web/webFrame","heavy":true,"path":"content","type":{"kind":"text","multiline":true}}]
+templateVar [{"access":"readOnly","addressKind":"plugin:media.paged.web/templateVar","path":"name","summary":"The placeholder name a source writes inside {{ }}.","title":"Name","type":{"kind":"text"}},{"access":"readOnly","addressKind":"plugin:media.paged.web/templateVar","path":"scope","summary":"doc: the document (title, pages, its value map); data: a dataset provider's first record.","title":"Scope","type":{"kind":"enum","members":["doc","data"]}},{"addressKind":"plugin:media.paged.web/templateVar","nullable":true,"path":"value","summary":"The value templates substitute. Writable for doc.<key> (the document value map; null removes the key); doc.title, doc.pages and data.* are read from the document and the provider.","title":"Value","type":{"kind":"text"}},{"access":"derived","addressKind":"plugin:media.paged.web/templateVar","path":"writable","title":"Writable","type":{"kind":"bool"}},{"access":"derived","addressKind":"plugin:media.paged.web/templateVar","path":"usedBy","summary":"The web frames whose source names this value.","title":"Used by","type":{"kind":"list","of":{"kind":"ref","to":"plugin:media.paged.web/webFrame"}}}]
+cssVar [{"access":"readOnly","addressKind":"plugin:media.paged.web/cssVar","path":"name","title":"Name","type":{"kind":"text"}},{"addressKind":"plugin:media.paged.web/cssVar","path":"value","summary":"The value of the first declaration of the property in the css lane; a set splices that one value and leaves the rest of the source as written (a property the source does not declare is added as a :root rule).","title":"Value","type":{"kind":"text"}},{"access":"derived","addressKind":"plugin:media.paged.web/cssVar","path":"declarations","summary":"How many declarations of the property the css lane holds.","title":"Declarations","type":{"integer":true,"kind":"number"}},{"access":"derived","addressKind":"plugin:media.paged.web/cssVar","path":"context","summary":"The rule (and at-rules) around the first declaration, e.g. \"@media print > :root\".","title":"Rule","type":{"kind":"text"}},{"access":"derived","addressKind":"plugin:media.paged.web/cssVar","path":"important","title":"Important","type":{"kind":"bool"}},{"access":"readOnly","addressKind":"plugin:media.paged.web/cssVar","path":"frame","title":"Web frame","type":{"kind":"ref","to":"plugin:media.paged.web/webFrame"}}]
+{"args":{"fields":{"bounds":{"kind":"bounds"},"css":{"kind":"text","multiline":true},"html":{"kind":"text","multiline":true},"page":{"kind":"ref","to":"page"}},"kind":"struct"},"id":"media.paged.web.command.insertWebFrame","owner":"media.paged.web","result":{"fields":{"frame":{"kind":"ref","to":"frame"},"webFrame":{"kind":"ref","to":"plugin:media.paged.web/webFrame"}},"kind":"struct"},"title":"Insert web frame"}
+{"args":{"fields":{"bounds":{"kind":"bounds"},"css":{"kind":"text","multiline":true,"optional":true},"html":{"kind":"text","multiline":true},"page":{"kind":"ref","to":"page"}},"kind":"struct"},"id":"media.paged.web.command.importHtml","owner":"media.paged.web","result":{"fields":{"frame":{"kind":"ref","to":"frame"},"removed":{"kind":"list","of":{"kind":"text"}},"webFrame":{"kind":"ref","to":"plugin:media.paged.web/webFrame"}},"kind":"struct"},"title":"Import HTML as a web frame"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"},"template":{"kind":"enum","members":["empty","title-block","card","two-column"],"optional":true}},"kind":"struct"},"id":"media.paged.web.command.makeWebFrame","owner":"media.paged.web","result":{"fields":{"webFrame":{"kind":"ref","to":"plugin:media.paged.web/webFrame"}},"kind":"struct"},"title":"Make web frame"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"}},"kind":"struct"},"id":"media.paged.web.command.renderWebFrame","owner":"media.paged.web","result":{"fields":{"diagnostics":{"kind":"list","of":{"kind":"text"}},"rendered":{"kind":"bool"},"submitted":{"kind":"bool"}},"kind":"struct"},"title":"Render web frame to canvas"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"}},"kind":"struct"},"id":"media.paged.web.command.renderWebFlow","owner":"media.paged.web","result":{"fields":{"diagnostics":{"kind":"list","of":{"kind":"text"}},"overset":{"kind":"bool"},"rendered":{"kind":"bool"},"submitted":{"integer":true,"kind":"number"}},"kind":"struct"},"title":"Render web flow across frames"}
+{"args":{"fields":{"flow":{"kind":"text"},"frame":{"kind":"ref","to":"frame"},"targets":{"kind":"list","of":{"kind":"ref","to":"frame"}}},"kind":"struct"},"id":"media.paged.web.command.threadWebFlow","owner":"media.paged.web","result":{"fields":{"added":{"integer":true,"kind":"number"}},"kind":"struct"},"title":"Thread web flow into frames"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"},"targets":{"kind":"list","of":{"kind":"ref","to":"frame"}}},"kind":"struct"},"id":"media.paged.web.command.unthreadWebFlow","owner":"media.paged.web","result":{"fields":{"removed":{"integer":true,"kind":"number"}},"kind":"struct"},"title":"Unthread web flow from frames"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"},"targets":{"kind":"list","of":{"kind":"ref","to":"frame"}}},"kind":"struct"},"id":"media.paged.web.command.threadWebFlowNamed","owner":"media.paged.web","result":{"fields":{"added":{"integer":true,"kind":"number"},"flow":{"kind":"text"}},"kind":"struct"},"title":"Thread web flow into the named flow"}
+{"args":{"fields":{"frame":{"kind":"ref","to":"frame"}},"kind":"struct"},"id":"media.paged.web.command.bakeWebFrame","owner":"media.paged.web","result":{"fields":{"baked":{"kind":"bool"},"created":{"integer":true,"kind":"number"},"diagnostics":{"kind":"list","of":{"kind":"text"}}},"kind":"struct"},"title":"Bake web frame to document"}
+plugin:media.paged.web/webFrame []
+insertWebFrame A {"frame":"rectangle:A","webFrame":"plugin:media.paged.web/webFrame/A"}
+webFrame/A html <p style="color:var(--ink)">{{greeting}} from {{doc.city}}, page {{frame.page}}</p>
+webFrame/A css :root { --ink: #036; --gap: 2px }
+@media print { p { --gap: 4px !important } }
+webFrame/A media print
+webFrame/A overflow clip
+webFrame/A viewportWidth null
+webFrame/A vars null
+webFrame/A flow []
+webFrame/A frame rectangle:A
+webFrame/A storage inline
+webFrame/A boundNames ["doc.city","frame.page"]
+webFrame/A cssVars ["--ink","--gap"]
+webFrame/A page 1
+webFrame/A diagnostics [{"message":"unknown template variable “greeting” — add it in the Variables section","severity":"warning"},{"message":"unknown template variable “doc.city” — add it in the Variables section","severity":"warning"}]
+insertWebFrame B {"frame":"rectangle:B","webFrame":"plugin:media.paged.web/webFrame/B"}
+webFrame/B html <h1>Web frame</h1>
+<p>Authored as HTML/CSS, placed on the page.</p>
+webFrame/B css h1 { font: 600 18px/1.2 "IBM Plex Sans", sans-serif; margin: 0 0 6px; }
+p  { font: 13px/1.45 "IBM Plex Sans", sans-serif; margin: 0; }
+webFrame/B content <h1>Web frame</h1>
+<p>Authored as HTML/CSS, placed on the page.</p>
+plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B"]
+page:#1 > plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B"]
+plugin:media.paged.web/webFrame[overflow=clip] ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B"]
+get of none -> refused unknownAddress plugin:media.paged.web/webFrame/none: no web frame none in this document
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"vars","value":{"greeting":"Hello"}},{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"overflow","value":"shrink"},{"op":"set","address":"plugin:media.paged.web/cssVar/A/--ink","path":"value","value":"teal"},{"op":"set","address":"plugin:media.paged.web/templateVar/doc.city","path":"value","value":"Vienna"}] -> [{"ok":true},{"ok":true},{"ok":true},{"ok":true}]
+webFrame/A html <p style="color:var(--ink)">{{greeting}} from {{doc.city}}, page {{frame.page}}</p>
+webFrame/A css :root { --ink: teal; --gap: 2px }
+@media print { p { --gap: 4px !important } }
+webFrame/A vars {"greeting":"Hello"}
+webFrame/A overflow shrink
+webFrame/A boundNames ["doc.city","frame.page"]
+webFrame/A diagnostics []
+webFrame/A css :root { --ink: #036; --gap: 2px }
+@media print { p { --gap: 4px !important } }
+webFrame/A vars null
+webFrame/A overflow clip
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/B","path":"content","value":"<p>Whole</p>"}] -> [{"ok":true}]
+webFrame/B html <p>Whole</p>
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"overflow","value":"spill"}] -> [{"code":"invalidValue","ok":false,"reason":"overflow must be one of clip | shrink | grow | thread"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"storage","value":"part"}] -> [{"code":"readOnly","ok":false,"reason":"storage is derived"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"colour","value":"red"}] -> [{"code":"unknownPath","ok":false,"reason":"plugin:media.paged.web/webFrame has no path \"colour\""}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/none","path":"html","value":"x"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/webFrame/none: no such web frame"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"vars","value":{"not a name":"x"}}] -> [{"code":"invalidValue","ok":false,"reason":"vars key \"not a name\" is not allowed"}]
+webFrame/B storage part
+comes back true
+webFrame/B storage inline
+plugin:media.paged.web/templateVar ["plugin:media.paged.web/templateVar/doc.city","plugin:media.paged.web/templateVar/doc.pages","plugin:media.paged.web/templateVar/doc.title"]
+templateVar/doc.city name doc.city
+templateVar/doc.city scope doc
+templateVar/doc.city value null
+templateVar/doc.city writable true
+templateVar/doc.city usedBy ["plugin:media.paged.web/webFrame/A"]
+templateVar/doc.pages value 1
+templateVar/doc.pages writable false
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.city","path":"value","value":"Graz & more"}] -> [{"ok":true}]
+templateVar/doc.city value Graz & more
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.city","path":"value","value":null}] -> [{"ok":true}]
+templateVar/doc.city value null
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.pages","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: doc.pages is read from the document"}]
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/data.row","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: data.row comes from a dataset provider's first record; set it at the source"}]
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.two words","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/templateVar/doc.two words is not a template value"}]
+plugin:media.paged.web/cssVar ["plugin:media.paged.web/cssVar/A/--ink","plugin:media.paged.web/cssVar/A/--gap"]
+plugin:media.paged.web/webFrame/A > plugin:media.paged.web/cssVar ["plugin:media.paged.web/cssVar/A/--ink","plugin:media.paged.web/cssVar/A/--gap"]
+cssVar/A/--gap name --gap
+cssVar/A/--gap value 2px
+cssVar/A/--gap declarations 2
+cssVar/A/--gap context :root
+cssVar/A/--gap important false
+cssVar/A/--gap frame plugin:media.paged.web/webFrame/A
+cssVar/A/--none value null
+cssVar/A/--none declarations 0
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":"3px"}] -> [{"ok":true}]
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--new","path":"value","value":"\"a;b\""}] -> [{"ok":true}]
+webFrame/A css :root { --ink: #036; --gap: 3px }
+@media print { p { --gap: 4px !important } }
+:root { --new: "a;b"; }
+
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":"3px; color: red"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: --gap: a value may not contain \";\""}]
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":""}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: --gap: a custom property value may not be empty"}]
+batch [{"op":"create","kind":"plugin:media.paged.web/cssVar","props":{}}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: create cssVar: only web frames are created"}]
+batch [{"op":"create","kind":"plugin:media.paged.web/webFrame","within":"page:#7","props":{}}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: create webFrame: page:#7 names no page"}]
+batch [{"op":"create","kind":"plugin:media.paged.web/webFrame","props":{"storage":"inline"}}] -> [{"code":"readOnly","ok":false,"reason":"storage is derived"}]
+create string
+plugin:media.paged.web/webFrame[overflow=none] []
+webFrame/C html <p>made</p>
+webFrame/C css h1 { font: 600 18px/1.2 "IBM Plex Sans", sans-serif; margin: 0 0 6px; }
+p  { font: 13px/1.45 "IBM Plex Sans", sans-serif; margin: 0; }
+webFrame/C overflow grow
+webFrame/C page 1
+batch [{"op":"delete","address":"plugin:media.paged.web/cssVar/A/--gap"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/cssVar/A/--gap: only a web frame can be deleted"}]
+batch [{"op":"delete","address":"plugin:media.paged.web/webFrame/C"}] -> [{"ok":true}]
+plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B"]
+plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B","plugin:media.paged.web/webFrame/C"]
+threadWebFlow {"frame":"plugin:media.paged.web/webFrame/A","targets":["plugin:media.paged.web/webFrame/B","rectangle:BOX","plugin:media.paged.web/webFrame/A"],"flow":""} -> {"added":2}
+threadWebFlow {"frame":"plugin:media.paged.web/webFrame/A","targets":["rectangle:BOX"],"flow":""} -> {"added":0}
+webFrame/A flow [{"flow":"","frame":"rectangle:B"},{"flow":"","frame":"rectangle:BOX"}]
+webFrame/A overflow clip
+unthreadWebFlow {"frame":"plugin:media.paged.web/webFrame/A","targets":["rectangle:BOX"]} -> {"removed":1}
+webFrame/A flow [{"flow":"","frame":"rectangle:B"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[]}] -> [{"ok":true}]
+webFrame/A flow []
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[{"frame":"rectangle:BOX","flow":""}]}] -> [{"ok":true}]
+webFrame/A flow [{"flow":"","frame":"rectangle:BOX"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[{"frame":"rectangle:none","flow":""}]}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: flow: rectangle:none is not a page item of this document"}]
+threadWebFlow {"frame":"rectangle:BOX","targets":["plugin:media.paged.web/webFrame/B"],"flow":""} -> refused invalidValue rectangle:BOX is not a web frame
+threadWebFlow {"frame":"plugin:media.paged.web/webFrame/A","targets":["rectangle:none"],"flow":""} -> refused invalidValue rectangle:none is not a page item
+threadWebFlowNamed {"frame":"plugin:media.paged.web/webFrame/A","targets":["plugin:media.paged.web/webFrame/B"]} -> refused failed the source declares no secondary named flow (a second flow-into rule)
+insertWebFrame TWO {"frame":"rectangle:TWO","webFrame":"plugin:media.paged.web/webFrame/TWO"}
+webFrame/TWO diagnostics [{"message":"CSS Regions: 'article' flows into 'main' across the frame chain","severity":"info"},{"message":"multiple named flows (main, notes); thread frames into any of them via the Web frame panel's flow picker","severity":"info"}]
+threadWebFlowNamed {"frame":"plugin:media.paged.web/webFrame/TWO","targets":["plugin:media.paged.web/webFrame/B"]} -> {"added":1,"flow":"notes"}
+webFrame/TWO flow [{"flow":"notes","frame":"rectangle:B"}]
+makeWebFrame {"frame":"plugin:media.paged.web/webFrame/A"} -> refused invalidValue plugin:media.paged.web/webFrame/A is a web frame already
+makeWebFrame {"frame":"rectangle:none"} -> refused invalidValue rectangle:none is not a page item
+makeWebFrame {"frame":"rectangle:BOX","template":"poster"} -> refused invalidValue args.template must be one of empty | title-block | card | two-column
+makeWebFrame {"frame":"rectangle:BOX","template":"card"} -> {"webFrame":"plugin:media.paged.web/webFrame/BOX"}
+webFrame/BOX html <div class="card">
+  <h2>Card title</h2>
+  <p>Body copy for the card. Replace this with your content.</p>
+</div>
+webFrame/BOX css * { box-sizing: border-box; }
+.card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 16px;
+  background: #fff;
+}
+.card h2 { font: 600 16px/1.3 "IBM Plex Sans", system-ui, sans-serif; margin: 0 0 8px; }
+.card p  { font: 13px/1.5 "IBM Plex Sans", system-ui, sans-serif; margin: 0; color: #444; }
+importHtml {"frame":"rectangle:IN","removed":["<script> element","event-handler attribute"],"webFrame":"plugin:media.paged.web/webFrame/IN"}
+webFrame/IN html <p>In</p>
+webFrame/IN css p { color: red }
+importHtml {"page":"page:none","bounds":[0,0,9,9],"html":""} -> refused invalidValue page:none is not a page of this document
+insertWebFrame {"page":"page:#1","html":""} -> refused invalidValue args.bounds is missing
+renderWebFrame {"frame":"rectangle:none"} -> refused invalidValue rectangle:none is not a web frame
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/B"} -> {"diagnostics":[],"rendered":true,"submitted":true}
+renderWebFlow {"frame":"plugin:media.paged.web/webFrame/B"} -> {"diagnostics":["select a web frame plus one or more target frames to thread the flow"],"overset":false,"rendered":false,"submitted":0}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/A"} -> {"diagnostics":["unknown template variable “greeting” — add it in the Variables section","unknown template variable “doc.city” — add it in the Variables section"],"rendered":true,"submitted":true}
+renderWebFlow {"frame":"plugin:media.paged.web/webFrame/A"} -> {"diagnostics":["unknown template variable “greeting” — add it in the Variables section","unknown template variable “doc.city” — add it in the Variables section"],"overset":false,"rendered":true,"submitted":2}
+renderWebFlow {"frame":"plugin:media.paged.web/webFrame/TWO"} -> {"diagnostics":["CSS Regions: 'article' flows into 'main' across the frame chain","multiple named flows (main, notes); thread frames into any of them via the Web frame panel's flow picker"],"overset":false,"rendered":true,"submitted":2}
+insertWebFrame CLIP {"frame":"rectangle:CLIP","webFrame":"plugin:media.paged.web/webFrame/CLIP"}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/CLIP"} -> {"diagnostics":["unknown template variable “missing” — add it in the Variables section"],"rendered":true,"submitted":true}
+insertWebFrame SHRINK {"frame":"rectangle:SHRINK","webFrame":"plugin:media.paged.web/webFrame/SHRINK"}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/SHRINK"} -> {"diagnostics":["unknown template variable “missing” — add it in the Variables section"],"rendered":true,"submitted":true}
+insertWebFrame THREAD {"frame":"rectangle:THREAD","webFrame":"plugin:media.paged.web/webFrame/THREAD"}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/THREAD"} -> {"diagnostics":["unknown template variable “missing” — add it in the Variables section","content continues past the frame — thread it into more frames (Thread web flow into frames)"],"rendered":true,"submitted":true}
+insertWebFrame GROW {"frame":"rectangle:GROW","webFrame":"plugin:media.paged.web/webFrame/GROW"}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/GROW"} -> {"diagnostics":["unknown template variable “missing” — add it in the Variables section"],"rendered":true,"submitted":true}
+grown {"type":"bounds","value":[180,300,282,400]}
+insertWebFrame WANTING {"frame":"rectangle:WANTING","webFrame":"plugin:media.paged.web/webFrame/WANTING"}
+renderWebFrame {"frame":"plugin:media.paged.web/webFrame/WANTING"} -> {"diagnostics":["resource “a.png” is not in the document — it is not shown","“https://example.org/b.png” is not loaded: a web frame loads nothing from the network — store it with the document"],"rendered":true,"submitted":true}
+bakeWebFrame {"frame":"plugin:media.paged.web/webFrame/WANTING"} -> {"baked":true,"created":1,"diagnostics":["resource “a.png” is not in the document — it is not shown","“https://example.org/b.png” is not loaded: a web frame loads nothing from the network — store it with the document"]}
+bakeWebFrame {"frame":"plugin:media.paged.web/webFrame/A"} -> {"baked":true,"created":2,"diagnostics":["unknown template variable “greeting” — add it in the Variables section","unknown template variable “doc.city” — add it in the Variables section"]}
+bakeWebFrame {"frame":"plugin:media.paged.web/webFrame/TWO"} -> {"baked":true,"created":2,"diagnostics":["CSS Regions: 'article' flows into 'main' across the frame chain","multiple named flows (main, notes); thread frames into any of them via the Web frame panel's flow picker"]}
+bakeWebFrame {"frame":"page:#1"} -> refused invalidValue page:#1 is not a web frame

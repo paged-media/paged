@@ -67,7 +67,7 @@ import { resolveDocumentVars } from "./bindings";
 import { loadWebEngine } from "./engine-loader";
 import { hostHere, onScreen } from "./open-document";
 import { ingestHtml } from "./panels/ingest";
-import { DOCUMENT_VALUE_KEY, loadWebSource } from "./source-part";
+import { isDocumentValueKey, loadWebSource } from "./source-part";
 
 const M = defineMessages("web.templateFields", {
   wrongFrame:
@@ -207,7 +207,7 @@ function valueName(field: TemplateFieldRef): string | null {
   const name = defOf(field)["name"];
   if (typeof name !== "string" || !name.startsWith("doc.")) return null;
   const key = name.slice(4);
-  return DOCUMENT_VALUE_KEY.test(key) ? name : null;
+  return isDocumentValueKey(key) ? name : null;
 }
 
 /** Markup in a value would reach the HTML lane as markup (author variables

@@ -24,7 +24,7 @@
 
 import type { PropertySchema, ValueType } from "@paged-media/plugin-api";
 
-import { toBase64 } from "./bytes.js";
+import { fromBase64, toBase64 } from "./bytes.js";
 
 export const VALUE_TYPE_KINDS = [
   "bool",
@@ -225,7 +225,10 @@ export function validateValue(
     case "point":
       return nums(value, 2) ? null : `${at} must be [x, y]`;
     case "bytes":
-      return value instanceof Uint8Array ? null : `${at} must be bytes`;
+      return value instanceof Uint8Array ||
+        (typeof value === "string" && fromBase64(value))
+        ? null
+        : `${at} must be bytes`;
     case "list": {
       if (!Array.isArray(value)) return `${at} must be a list`;
       if (type.maxItems !== undefined && value.length > type.maxItems)
@@ -325,8 +328,9 @@ export function assetFromBytes(bytes: Uint8Array | ArrayBuffer): string {
  * Fill struct DEFAULTS into a value that already validated: a missing
  * field with a `default` gets it (recursively, also inside lists and
  * maps); optional fields stay absent. An `asset` given as bytes is
- * encoded to its `data:` URI. Returns a new value; the input is
- * not mutated.
+ * encoded to its `data:` URI, and `bytes` given as base64 text (the form a
+ * script has: JSON carries none) are decoded. Returns a new value; the
+ * input is not mutated.
  */
 export function applyDefaults(type: ValueType, value: unknown): unknown {
   if (value === null || value === undefined) return value;
@@ -337,6 +341,8 @@ export function applyDefaults(type: ValueType, value: unknown): unknown {
       return value instanceof Uint8Array || value instanceof ArrayBuffer
         ? assetFromBytes(value)
         : value;
+    case "bytes":
+      return typeof value === "string" ? fromBase64(value) : value;
     case "struct": {
       if (typeof value !== "object" || Array.isArray(value)) return value;
       const rec = value as Record<string, unknown>;

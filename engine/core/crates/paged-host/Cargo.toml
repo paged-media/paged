@@ -45,6 +45,7 @@ web-file.workspace = true
 image-engine = { path = "../../../../modules/image/image-engine", default-features = false }
 # The actions' registry (engine ADR 1015); no interpreter of its own here.
 paged-action = { path = "../paged-action", default-features = false }
+web-render.workspace = true
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"

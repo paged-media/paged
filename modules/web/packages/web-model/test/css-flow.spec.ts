@@ -25,7 +25,6 @@ import {
   flowSelectorFor,
   flowThreadOptions,
   namedFlowDiagnostics,
-  parseFlowFrom,
   parseFlowInto,
 } from "../src";
 
@@ -94,14 +93,6 @@ describe("flowThreadOptions — the panel flow picker's model", () => {
   it("never throws on junk CSS", () => {
     expect(() => parseFlowInto("}{ flow-into ::: ")).not.toThrow();
     expect(() => parseFlowInto("")).not.toThrow();
-  });
-});
-
-describe("parseFlowFrom", () => {
-  it("extracts flow-from regions", () => {
-    expect(parseFlowFrom(".region { flow-from: main }")).toEqual([
-      { selector: ".region", name: "main" },
-    ]);
   });
 });
 

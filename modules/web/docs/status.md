@@ -25,7 +25,10 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   (`templateVar`: `doc.<key>` writable, `doc.title`/`doc.pages`/`data.*` read-only) and CSS
   custom properties (`cssVar`, a splice over the css lane) are addressable through
   `host.objects`; every write is one undo step. The seven commands are also typed (address
-  arguments, typed results, headless). Document values now live in the document label (the
+  arguments, typed results, headless). What they hold, change and refuse is decided in Rust, so scripts,
+  jobs, `/run`, MCP and the command line have them as the editor does; only `openWebSource`, which opens
+  a panel, is the editor's ([ADR 420](adr/420-the-objects-and-commands-of-web-frames-are-rust.md)).
+  Document values now live in the document label (the
   old container part is still read). The Web properties panel is a schema panel of the rows
   `PANEL_FIELDS` lists, rendered by the host's `PropertyField`. Editor plan G4: the typed
   `importHtml` (a whole file split into its lanes and sanitised) and `makeWebFrame` (an

@@ -49,16 +49,35 @@ pub struct Diagnostic {
     /// The 1-based line of the HTML it stands on; none for the CSS.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<usize>,
+    /// The tag it is about: its 1-based column on that line and its length.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub column: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length: Option<usize>,
 }
 
 impl Diagnostic {
+    /// One about no place in particular.
+    pub(crate) fn plain(
+        severity: &'static str,
+        message: impl Into<String>,
+        source: &'static str,
+    ) -> Diagnostic {
+        Diagnostic {
+            severity,
+            message: message.into(),
+            source,
+            line: None,
+            column: None,
+            length: None,
+        }
+    }
+
     /// A warning of the template pass.
     fn template(message: String, line: usize) -> Diagnostic {
         Diagnostic {
-            severity: "warning",
-            message,
-            source: "template",
             line: Some(line),
+            ..Diagnostic::plain("warning", message, "template")
         }
     }
 }

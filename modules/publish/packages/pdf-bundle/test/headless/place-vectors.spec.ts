@@ -33,7 +33,7 @@ import {
   validateValue,
   type HeadlessHost,
 } from "@paged-media/plugin-sdk";
-import type { SceneTreeNode } from "@paged-media/plugin-api";
+import type { ElementId, SceneTreeNode } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { hostHere } from "@paged-media/helpers";
@@ -116,6 +116,7 @@ interface Placed {
   format: string;
   counts: Record<string, number>;
   losses: { code: string; count: number; message: string }[];
+  outlinedFonts: string[];
   root?: { kind: string; id: string };
 }
 
@@ -142,8 +143,10 @@ describe("[editor-shell.import-svg-pdf-vectors] place a PDF page as vectors", ()
     expect(out.counts.clip_groups).toBeGreaterThanOrEqual(1);
     expect(out.counts.gradients).toBe(1);
     expect(out.counts.opacity_masks).toBe(1);
-    expect(out.counts.text_frames).toBe(1);
-    expect(out.losses.map((l) => l.code)).toContain("colours");
+    // The document has no Helvetica: the text came back as outlines.
+    expect(out.outlinedFonts).toEqual(["Helvetica"]);
+    expect(out.counts.text_frames).toBe(0);
+    expect(out.losses.map((l) => l.code)).toContain("outlinedFonts");
     const after = nodes(await h.host.document.tree());
     expect(after.length).toBeGreaterThan(before);
     expect(out.root).toBeDefined();
@@ -224,12 +227,21 @@ describe("[editor-shell.import-svg-pdf-vectors] convert a placed PDF frame", () 
       elementId: String(frame!.id),
     })) as Placed;
     expect(out.placed).toBe(true);
+    // Where the frame was, on a page that does not start at (0, 0).
+    const [now] = await h.host.document.elementGeometry([
+      out.root as ElementId,
+    ]);
+    expect(now!.pageId).toBe(pageId);
+    expect(now!.bounds.map(Math.round)).toEqual([100, 100, 250, 250]);
+    // The frame is gone (its id may be an artwork item's by now).
+    const holds = (all: SceneTreeNode[]) =>
+      all.some((n) => n.id?.id === frame!.id && n.id?.kind === frame!.kind);
     const after = nodes(await h.host.document.tree());
-    expect(after.some((n) => n.id?.id === frame!.id)).toBe(false);
+    expect(holds(after)).toBe(false);
     expect(after.length).toBeGreaterThan(before.length);
     await h.host.document.undo();
     const back = nodes(await h.host.document.tree());
-    expect(back.some((n) => n.id?.id === frame!.id)).toBe(true);
+    expect(holds(back)).toBe(true);
     expect(back.length).toBe(before.length);
   });
 
