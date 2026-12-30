@@ -160,38 +160,6 @@ impl Fixture {
     }
 }
 
-/// RFC 4180: quoted fields, doubled quotes, CRLF/LF records, newlines in quotes.
-fn parse_csv(text: &str) -> Vec<Vec<String>> {
-    let mut rows = Vec::new();
-    let mut row = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        match (quoted, c) {
-            (true, '"') if chars.peek() == Some(&'"') => {
-                chars.next();
-                field.push('"');
-            }
-            (true, '"') => quoted = false,
-            (true, c) => field.push(c),
-            (false, '"') => quoted = true,
-            (false, ',') => row.push(std::mem::take(&mut field)),
-            (false, '\r') => {}
-            (false, '\n') => {
-                row.push(std::mem::take(&mut field));
-                rows.push(std::mem::take(&mut row));
-            }
-            (false, c) => field.push(c),
-        }
-    }
-    if !field.is_empty() || !row.is_empty() {
-        row.push(field);
-        rows.push(row);
-    }
-    rows
-}
-
 fn fixtures() -> Vec<Fixture> {
     let spec = read_json(lane().join("fixtures.json"));
     let page = &spec["page"];
@@ -222,10 +190,11 @@ fn fixtures() -> Vec<Fixture> {
                 [b[0], b[1], b[2], b[3]]
             });
             let merge = &fx["merge"];
-            let mut csv = parse_csv(
-                &std::fs::read_to_string(lane().join("csv").join(format!("{id}.csv"))).unwrap(),
-            );
-            let header = csv.remove(0);
+            let csv = lane().join("csv").join(format!("{id}.csv"));
+            let csv = std::fs::read_to_string(csv).unwrap();
+            let mut csv = paged_fmt::delimited::records(&csv, ',')
+                .map(|r| r.iter().map(str::to_string).collect::<Vec<_>>());
+            let header = csv.next().unwrap();
             Fixture {
                 id,
                 text_bounds: [b[0], b[1], b[2], b[3]],
@@ -243,7 +212,7 @@ fn fixtures() -> Vec<Fixture> {
                 col_spacing: merge["columnSpacing"].as_f64().unwrap_or(0.0),
                 remove_blank: merge["removeBlankLines"] == true,
                 header,
-                rows: csv,
+                rows: csv.collect(),
                 content,
                 leading: f(&spec["text"]["leading"]),
             }

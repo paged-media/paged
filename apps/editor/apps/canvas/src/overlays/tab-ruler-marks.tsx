@@ -23,6 +23,7 @@
 // the selected one filled. Everything is placed in page points; only the
 // band's height and the markers' size are kept constant on screen.
 
+import { PT_PER_MM } from "@paged-media/helpers";
 import type { OverlayProps } from "@paged-media/shell";
 import { useDocumentUnit } from "@paged-media/ui";
 
@@ -30,8 +31,8 @@ import type { TabRuler } from "../panels/type/tab-ruler-state";
 
 /** Minor and major tick spacing in pt for each unit. */
 const TICKS: Record<string, [number, number]> = {
-  mm: [72 / 25.4, (72 / 25.4) * 10],
-  cm: [72 / 25.4, (72 / 25.4) * 10],
+  mm: [PT_PER_MM, PT_PER_MM * 10],
+  cm: [PT_PER_MM, PT_PER_MM * 10],
   in: [9, 72],
   pc: [12, 72],
   pt: [12, 72],

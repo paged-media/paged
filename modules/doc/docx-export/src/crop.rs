@@ -730,10 +730,9 @@ mod tests {
     #[test]
     fn the_inverse_of_the_lowerings_placement() {
         // 200 x 100 pixels shown at 72 x 72 points, l = r = 25 %.
-        let (l, t, r, b) = (0.25f32, 0.0f32, 0.25f32, 0.0f32);
         let (w, h) = (72.0f32, 72.0f32);
-        let (dw, dh) = (w / (1.0 - l - r), h / (1.0 - t - b));
-        let p = [dw / 200.0, 0.0, 0.0, dh / 100.0, -l * dw, -t * dh];
+        let p = dml_native::crop::placement([0.25, 0.0, 0.25, 0.0], (72.0, 72.0), (200, 100));
+        let p = p.unwrap().map(|v| v as f32);
         assert_eq!(
             crop_of_placement(Some(p), (w, h), (200, 100)),
             Ok(Some((25_000, 0, 25_000, 0)))

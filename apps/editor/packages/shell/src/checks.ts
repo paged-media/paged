@@ -55,7 +55,7 @@ export {
 } from "./state/check-results";
 export { runPdfCheck } from "./state/pdf-check";
 export { pdfDocumentFacts } from "./chrome/export-pdf/facts";
-export { formStandardLabel } from "./chrome/export-pdf/options";
+export { formStandardLabel, PRINT_FORM } from "./chrome/export-pdf/options";
 export { presetStandardLabel } from "./chrome/export-pdf/presets";
 export {
   useColorProfileNames,

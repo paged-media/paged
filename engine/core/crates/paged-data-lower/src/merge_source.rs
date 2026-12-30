@@ -44,6 +44,8 @@
 //! [`select_records`] reads InDesign's record selection (all, one record, a
 //! range such as `1-3, 7`) into the records' indexes.
 
+use paged_fmt::charset::{mac_roman, windows_1252};
+use paged_fmt::delimited;
 use serde::{Deserialize, Serialize};
 
 use data_core::{FieldType, RecordSet, Schema, Value};
@@ -310,106 +312,20 @@ fn decode(bytes: &[u8], encoding: SourceEncoding) -> Result<(String, SourceEncod
     Ok((text, encoding))
 }
 
-/// Windows-1252: Latin-1 but for 0x80–0x9F.
-fn windows_1252(b: u8) -> char {
-    const HIGH: [char; 32] = [
-        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
-        '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
-        'ž', 'Ÿ',
-    ];
-    match b {
-        0x80..=0x9F => HIGH[(b - 0x80) as usize],
-        _ => b as char,
-    }
-}
-
-/// Mac OS Roman.
-fn mac_roman(b: u8) -> char {
-    const HIGH: [char; 128] = [
-        'Ä', 'Å', 'Ç', 'É', 'Ñ', 'Ö', 'Ü', 'á', 'à', 'â', 'ä', 'ã', 'å', 'ç', 'é', 'è', //
-        'ê', 'ë', 'í', 'ì', 'î', 'ï', 'ñ', 'ó', 'ò', 'ô', 'ö', 'õ', 'ú', 'ù', 'û', 'ü', //
-        '†', '°', '¢', '£', '§', '•', '¶', 'ß', '®', '©', '™', '´', '¨', '≠', 'Æ', 'Ø', //
-        '∞', '±', '≤', '≥', '¥', 'µ', '∂', '∑', '∏', 'π', '∫', 'ª', 'º', 'Ω', 'æ', 'ø', //
-        '¿', '¡', '¬', '√', 'ƒ', '≈', '∆', '«', '»', '…', '\u{A0}', 'À', 'Ã', 'Õ', 'Œ',
-        'œ', //
-        '–', '—', '“', '”', '‘', '’', '÷', '◊', 'ÿ', 'Ÿ', '⁄', '€', '‹', '›', 'ﬁ', 'ﬂ', //
-        '‡', '·', '‚', '„', '‰', 'Â', 'Ê', 'Á', 'Ë', 'È', 'Í', 'Î', 'Ï', 'Ì', 'Ó', 'Ô', //
-        '\u{F8FF}', 'Ò', 'Ú', 'Û', 'Ù', 'ı', 'ˆ', '˜', '¯', '˘', '˙', '˚', '¸', '˝', '˛', 'ˇ',
-    ];
-    if b < 0x80 {
-        b as char
-    } else {
-        HIGH[(b - 0x80) as usize]
-    }
-}
-
-/// Split text into records of fields. A record that holds nothing (an
-/// empty line) is dropped.
+/// The text's records. A line with nothing on it is none, and a quoted field
+/// that never closes is refused.
 fn parse(text: &str, delimiter: Delimiter) -> Result<Vec<Vec<String>>, SourceError> {
-    let sep = delimiter.char();
-    let mut records: Vec<Vec<String>> = Vec::new();
-    let mut record: Vec<String> = Vec::new();
-    let mut field = String::new();
-    // Whether the current field opened with a quote, and whether that
-    // quote is still open.
-    let mut quoted = false;
-    let mut open = false;
-    // Whether anything of the current record was read: a lone line end
-    // ends no record.
-    let mut started = false;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if open {
-            if c == '"' {
-                if chars.peek() == Some(&'"') {
-                    chars.next();
-                    field.push('"');
-                } else {
-                    open = false;
-                }
-            } else {
-                field.push(c);
-            }
-            continue;
-        }
-        match c {
-            '"' if field.is_empty() && !quoted => {
-                quoted = true;
-                open = true;
-                started = true;
-            }
-            c if c == sep => {
-                record.push(std::mem::take(&mut field));
-                quoted = false;
-                started = true;
-            }
-            '\r' | '\n' => {
-                if c == '\r' && chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                if started {
-                    record.push(std::mem::take(&mut field));
-                    records.push(std::mem::take(&mut record));
-                }
-                quoted = false;
-                started = false;
-            }
-            other => {
-                field.push(other);
-                started = true;
-            }
-        }
+    let mut read = delimited::records(text, delimiter.char());
+    let filled = read.by_ref().filter(|r| !r.is_empty());
+    let records: Vec<Vec<String>> = filled
+        .map(|r| r.iter().map(str::to_string).collect())
+        .collect();
+    match read.unclosed() {
+        true => Err(SourceError::UnclosedQuote {
+            record: records.len() - 1,
+        }),
+        false => Ok(records),
     }
-    if open {
-        return Err(SourceError::UnclosedQuote {
-            record: records.len(),
-        });
-    }
-    if started {
-        record.push(field);
-        records.push(record);
-    }
-    Ok(records)
 }
 
 /// The records a selection names, as 0-based indexes into `count` records,

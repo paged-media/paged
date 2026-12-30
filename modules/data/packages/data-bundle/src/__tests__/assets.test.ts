@@ -173,7 +173,7 @@ describe("asset columns [data.assets.columns]", () => {
   it("reads a data URI without the network, and knows the media type by signature", async () => {
     const { pipeline, fetches } = setup([]);
     const a = await pipeline.resolve(
-      `data:image/png;base64,${btoa(String.fromCharCode(...PNG))}`,
+      `data:image/png;base64,${Buffer.from(PNG).toString("base64")}`,
       {},
     );
     expect(a.ok && a.mediaType).toBe("image/png");

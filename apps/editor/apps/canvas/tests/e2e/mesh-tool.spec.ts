@@ -26,6 +26,7 @@
 // "points" mode adds a point with a click, and one undo removes it.
 
 import { expect, test, type Page } from "@playwright/test";
+import { apply, type Affine } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
 
 import { Designer } from "../journey/driver/designer";
@@ -127,13 +128,7 @@ async function innerToPage(page: Page, ref: Ref) {
     const [g] = await c.elementGeometry([id]);
     return g?.itemTransform ?? null;
   }, ref);
-  return (p: Vec2): Vec2 =>
-    m
-      ? [
-          m[0]! * p[0] + m[2]! * p[1] + m[4]!,
-          m[1]! * p[0] + m[3]! * p[1] + m[5]!,
-        ]
-      : p;
+  return (p: Vec2): Vec2 => (m ? apply(m as Affine, ...p) : p);
 }
 
 async function undo(page: Page): Promise<void> {

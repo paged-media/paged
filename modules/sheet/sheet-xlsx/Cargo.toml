@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 sheet-core = { path = "../sheet-core" }
 # DOCUMENTED DEVIATION from the spec §4 dependency table (which lists xlsx ->
 # core only). The M1 style-map track (spec §8.3) has `VisualStyles` implement

@@ -21,6 +21,10 @@ base64 = { workspace = true }
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 
+[dev-dependencies]
+# The checksums of the PNG files the tests write.
+crc32fast = "1"
+
 [[test]]
 name = "it"
 path = "tests/it/main.rs"

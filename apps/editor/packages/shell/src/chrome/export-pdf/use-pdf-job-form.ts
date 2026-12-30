@@ -63,6 +63,7 @@ import {
   loadPdfForm,
   withField,
   type PdfFormState,
+  type PresetOptions,
   type SetPdfField,
 } from "./options";
 import {
@@ -72,7 +73,6 @@ import {
   withPreset,
   withSavedPreset,
   type Preset,
-  type PresetOptions,
 } from "./presets";
 import { settingsOf } from "./run";
 import { useOutputColour } from "./use-output-colour";

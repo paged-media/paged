@@ -23,6 +23,7 @@
 
 use std::collections::BTreeMap;
 
+use paged_pixel::{fnv1a_32_update, FNV1A_32_OFFSET};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -294,15 +295,11 @@ fn same_fields(a: &Map<String, Value>, b: &Map<String, Value>) -> bool {
 fn new_oid(element: &str, binding: &str, taken: &dyn Fn(&str) -> bool) -> String {
     (0u32..)
         .map(|n| {
-            let mut hash: u32 = 0x811c_9dc5;
-            for byte in element
-                .bytes()
-                .chain([0])
-                .chain(binding.bytes())
-                .chain(n.to_le_bytes())
-            {
-                hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
-            }
+            let n = n.to_le_bytes();
+            let named = [element.as_bytes(), &[0], binding.as_bytes(), &n];
+            let hash = named
+                .iter()
+                .fold(FNV1A_32_OFFSET, |h, b| fnv1a_32_update(h, b));
             format!("pd-{hash:08x}")
         })
         .find(|oid| !taken(oid))

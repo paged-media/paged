@@ -268,11 +268,7 @@ describe("faces @feat:plugin-web.web-fonts", () => {
 
 describe("@font-face faces reach the canvas @feat:plugin-web.web-fonts", () => {
   const brand = renamedFace("Brand");
-  const b64 = (bytes: Uint8Array) => {
-    let bin = "";
-    for (const b of bytes) bin += String.fromCharCode(b);
-    return btoa(bin);
-  };
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
   it("reads the rules a stylesheet declares: family, sources, weight and style", () => {
     const css =

@@ -278,14 +278,11 @@ fn num(n: f64) -> String {
 /// Points per unit for the units the expression language and coercion accept.
 pub fn points_per(unit: &str) -> Option<f64> {
     Some(match unit.to_ascii_lowercase().as_str() {
-        "pt" => 1.0,
-        "mm" => 72.0 / 25.4,
-        "cm" => 72.0 / 2.54,
-        "in" | "\"" => 72.0,
-        "pc" | "p" => 12.0,
+        "\"" => 72.0,
+        "p" => 12.0,
         // CSS pixels at 96 dpi; `PX(n, dpi)` takes another resolution.
         "px" => 72.0 / 96.0,
-        _ => return None,
+        unit => return paged_fmt::units::points_per(unit),
     })
 }
 

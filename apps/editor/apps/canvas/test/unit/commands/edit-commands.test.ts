@@ -308,7 +308,7 @@ describe("SH-201 (UX audit F-28): Cut, Copy, Paste and Duplicate for page items"
     expect(resolvePaste(null, ours)).toEqual({ kind: "items", snippet: "{S}" });
     expect(resolvePaste(null, null)).toEqual({ kind: "empty" });
     // Another tab's copy carries its snippet in the HTML form.
-    const b64 = btoa("{T}");
+    const b64 = Buffer.from("{T}").toString("base64");
     expect(
       resolvePaste(
         {

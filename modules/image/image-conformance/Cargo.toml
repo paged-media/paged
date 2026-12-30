@@ -33,6 +33,8 @@ bytemuck = { workspace = true }
 # optional test resources (`unavailable: <reason>`, PAGED_REQUIRE_<X>=1,
 # PAGED_CORPUS_DIR). This crate is test-only, like the helper.
 paged-test-resources = { workspace = true }
+# The corpus ledger's digests (abr_corpus/sha256.rs).
+sha2 = "0.11"
 
 [dev-dependencies]
 # Reads back the CMYK TIFF a commit puts in the frame (image ADR 493).

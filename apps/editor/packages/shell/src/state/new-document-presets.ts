@@ -29,7 +29,7 @@
 // then left/right pairs — and a left-hand page takes its inside margin on
 // its right.
 
-import { pageSize } from "@paged-media/helpers";
+import { pageSize, PT_PER_MM } from "@paged-media/helpers";
 import type { LengthUnit } from "@paged-media/ui";
 
 /** The purpose groups (the strategy's §6.5). */
@@ -90,9 +90,8 @@ export interface NewDocumentSetup {
  *  is (Letter in North America, A4 elsewhere). */
 export type PaperFamily = "a4" | "letter";
 
-const MM = 72 / 25.4;
 const IN = 72;
-const mm = (n: number) => n * MM;
+const mm = (n: number) => n * PT_PER_MM;
 const inch = (n: number) => n * IN;
 
 /** One preset: its group and the setup it fills in, for each paper

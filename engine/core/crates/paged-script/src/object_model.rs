@@ -1144,18 +1144,7 @@ pub const REFERENCES: &[(&str, &str, &str)] = &[
 
 /// The measurement units a script reads and writes lengths in, as points
 /// per unit; `px` is a point per pixel at `dpi` 72 and scales with it.
-pub const UNITS: &[(&str, f64)] = &[
-    ("pt", 1.0),
-    ("mm", 72.0 / 25.4),
-    ("cm", 72.0 / 2.54),
-    ("in", 72.0),
-    ("pc", 12.0),
-    ("px", 1.0),
-    // A cicero as InDesign measures it (twelve Didot points).
-    ("ci", 12.787_875),
-    // An agate: fourteen to the inch.
-    ("ag", 72.0 / 14.0),
-];
+pub use paged_fmt::units::UNITS;
 
 /// The document's ruler units (`doc.documentHorizontalUnits`, IDML's
 /// spelling) as the units above: what `units: "ruler"` reads in.

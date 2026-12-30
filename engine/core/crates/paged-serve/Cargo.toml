@@ -11,6 +11,7 @@ description = "The one HTTP server and runtime of paged (engine ADR 1324, PM-002
 workspace = true
 
 [dependencies]
+paged-fmt = { path = "../paged-fmt" }
 # HTTP/1.1 and HTTP/1.0 on one runtime thread. Only the server half of
 # hyper's HTTP/1 (no client, no HTTP/2); hyper-util for the tokio I/O and
 # timer adapters; http-body-util for the bounded body read. A core-ci guard

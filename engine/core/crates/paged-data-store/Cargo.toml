@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 paged-data-core = { path = "../paged-data-core" }
 paged-data-xlsx = { path = "../paged-data-xlsx" }
+paged-fmt = { path = "../paged-fmt" }
 # MIT. Default features off (no encryption, SIMD, autovacuum or full-text
 # search); 0.8 builds only with `fs` (core paths call `Database::open_file`)
 # and `uuid` (incremental/dbsp.rs), so both stay on although the store is
@@ -25,8 +26,6 @@ paged-data-xlsx = { path = "../paged-data-xlsx" }
 turso_core = { version = "=0.8.4", default-features = false, features = ["fs", "uuid", "time", "json", "series"] }
 # MIT, the parser half of turso_core: its lexer errors carry the offset.
 turso_parser = "=0.8.4"
-# MIT OR Unlicense.
-csv = "1"
 # Apache-2.0. The row reader only: no Arrow layer. Codecs in pure Rust
 # (snappy, gzip, brotli, lz4); zstd binds C and does not build for
 # wasm32-unknown-unknown, so a zstd-compressed file is refused with a reason.

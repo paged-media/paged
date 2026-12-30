@@ -544,6 +544,7 @@
       "name": "@paged-media/publish",
       "version": "0.1.1-canary.0",
       "dependencies": {
+        "@paged-media/helpers": "workspace:*",
         "@paged-media/strings": "workspace:*",
       },
       "devDependencies": {

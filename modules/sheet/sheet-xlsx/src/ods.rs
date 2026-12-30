@@ -51,6 +51,7 @@
 
 use std::collections::BTreeMap;
 
+use paged_fmt::calendar::days_from_civil;
 use quick_xml::events::{BytesStart, Event};
 
 use crate::error::XlsxError;
@@ -672,17 +673,6 @@ fn resolve_look(styles: &Styles, name: &str) -> Look {
 
 // ─────────────────────────────────────────────────────────── values
 
-/// Days from 1970-01-01 of a civil date (proleptic Gregorian).
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = (if y >= 0 { y } else { y - 399 }) / 400;
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
 /// An ISO `YYYY-MM-DD[THH:MM:SS[.f]]` date as days since 1970 (fractional).
 fn iso_days(s: &str) -> Option<f64> {
     let s = s.trim();
@@ -697,8 +687,8 @@ fn iso_days(s: &str) -> Option<f64> {
     };
     let y: i64 = first.parse().ok()?;
     let y = if neg { -y } else { y };
-    let m: i64 = it.next()?.parse().ok()?;
-    let d: i64 = it.next()?.get(..2).unwrap_or("").parse().ok()?;
+    let m: u32 = it.next()?.parse().ok()?;
+    let d: u32 = it.next()?.get(..2).unwrap_or("").parse().ok()?;
     let mut days = days_from_civil(y, m, d) as f64;
     if let Some(t) = time {
         let t = t.trim_end_matches('Z');

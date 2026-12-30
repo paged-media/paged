@@ -1214,12 +1214,8 @@ pub fn parse_length_pt(s: &str) -> Option<f64> {
     let (num, unit) = s.split_at(split);
     let n: f64 = num.trim().parse().ok()?;
     let factor = match unit.trim() {
-        "" | "pt" | "px" => 1.0,
-        "mm" => 72.0 / 25.4,
-        "cm" => 72.0 / 2.54,
-        "in" => 72.0,
-        "pc" => 12.0,
-        _ => return None,
+        "" => 1.0,
+        unit => paged_fmt::units::points_per(unit)?,
     };
     let pt = n * factor;
     pt.is_finite().then_some(pt)

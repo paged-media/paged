@@ -50,6 +50,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { delimitedRows } from "../../../platform/shared/helpers/src/delimited.ts";
 import { formatFiles, readJson } from "./interaction-inventory.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -155,41 +156,6 @@ function tableRows(text, heading) {
   return rows.slice(2);
 }
 
-/** The records of a CSV text (RFC 4180 quoting). */
-export function parseCsv(input) {
-  // The sheet starts with a byte-order mark.
-  const text = input.replace(/^\uFEFF/, "");
-  const rows = [];
-  let row = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") {
-      row.push(field);
-      field = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      if (row.some((f) => f !== "")) rows.push(row);
-      row = [];
-      field = "";
-    } else field += ch;
-  }
-  if (field !== "" || row.length) {
-    row.push(field);
-    if (row.some((f) => f !== "")) rows.push(row);
-  }
-  return rows;
-}
-
 /**
  * Every id the brief defines, with the brief's fields, and the problems
  * found reading it. Pure: the caller reads the files.
@@ -212,7 +178,7 @@ export function parseBrief({ readme, catalogue, csv }) {
   }
 
   // The test sheet lists the same studies under the same names.
-  const sheet = parseCsv(csv);
+  const sheet = delimitedRows(csv, ",").filter((r) => r.some(Boolean));
   const header = sheet.shift() ?? [];
   const col = (name) => header.indexOf(name);
   if (col("Study") < 0 || col("Name") < 0)

@@ -11,6 +11,7 @@ description = "paged's asynchronous job API (engine ADRs 1360-1362, PM-0022): su
 workspace = true
 
 [dependencies]
+paged-fmt = { path = "../paged-fmt" }
 # The one HTTP server: the job API is a service of it, and a job runs on one
 # of its instances (the pool, its isolation, time limits and restarts).
 paged-serve = { path = "../paged-serve" }

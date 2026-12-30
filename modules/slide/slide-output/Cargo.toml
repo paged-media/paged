@@ -12,5 +12,6 @@ description = "paged.slide: the deck's printed and text outputs (PDF slides, han
 workspace = true
 
 [dependencies]
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 flate2.workspace = true
 serde.workspace = true

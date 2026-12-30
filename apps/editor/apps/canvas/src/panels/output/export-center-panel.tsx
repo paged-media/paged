@@ -56,6 +56,7 @@ import {
   StatusPill,
   notifyExportPdfDialog,
   pdfReadiness,
+  PRINT_FORM,
   useEditorScope,
   printOutputFacts,
   useCanvasClient,
@@ -164,17 +165,7 @@ export function ExportCenterPanel() {
   const links = useCollection<LinkSummary>("links");
   const stats = useDocumentStats();
   const issues = pdfReadiness(
-    {
-      standard: facts.standard,
-      outputIntentProfile: "",
-      colorPolicy: "preserveNumbers",
-      pageScope: "all",
-      pageFrom: "1",
-      pageTo: "1",
-      useDocumentBleed: true,
-      bleedPt: "0",
-      downsample: "off",
-    },
+    { ...PRINT_FORM, standard: facts.standard },
     {
       loaded,
       pageCount: meta?.pageCount ?? 0,

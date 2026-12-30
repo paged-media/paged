@@ -33,6 +33,7 @@
 // space (`spreadOutline`), or in a page's own coordinates (`pageOutline`) —
 // so a spec says what the user would see, not which ops were sent.
 
+import { apply as applyAffine, compose } from "@paged-media/helpers";
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import {
   ovalToPath,
@@ -75,18 +76,7 @@ interface Group {
 }
 
 const apply = (m: Affine | null, p: readonly number[]): Vec =>
-  m
-    ? [m[0] * p[0]! + m[2] * p[1]! + m[4], m[1] * p[0]! + m[3] * p[1]! + m[5]]
-    : [p[0]!, p[1]!];
-
-const compose = (o: Affine, i: Affine): Affine => [
-  o[0] * i[0] + o[2] * i[1],
-  o[1] * i[0] + o[3] * i[1],
-  o[0] * i[2] + o[2] * i[3],
-  o[1] * i[2] + o[3] * i[3],
-  o[0] * i[4] + o[2] * i[5] + o[4],
-  o[1] * i[4] + o[3] * i[5] + o[5],
-];
+  m ? applyAffine(m, p[0]!, p[1]!) : [p[0]!, p[1]!];
 
 const bboxOf = (triples: readonly Triple[]): Box => {
   let t = Infinity;

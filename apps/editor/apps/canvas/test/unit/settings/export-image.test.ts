@@ -163,7 +163,7 @@ describe("setting paged.export.image.v1", () => {
       scope: "range",
       range: "3,1",
     } as ImageSettings);
-    expect(range.files).toEqual(["brochure-p1.png", "brochure-p3.png"]);
+    expect(range.files).toEqual(["brochure-p3.png", "brochure-p1.png"]);
     const refused = await run({
       ...DEFAULTS,
       scope: "range",

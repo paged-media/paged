@@ -18,10 +18,8 @@
     {
       "name": "content-types-by-hand",
       "description": "write and patch [Content_Types].xml with paged_ooxml::content_types",
-      "owner": ["platform/shared/ooxml/src/content_types.rs"],
-      "patterns": ["<Override PartName="],
-      "extensions": [".rs"],
-      "baseline": [
+      "allowReason": "a test's own small package is the independent input of the reader under test: written by our writer, it would show only that the two agree",
+      "allow": [
         "modules/doc/docx-conformance/src/first_fit.rs",
         "modules/doc/docx-conformance/src/lib.rs",
         "modules/doc/docx-conformance/src/objects.rs",
@@ -34,10 +32,12 @@
         "modules/sheet/sheet-file/tests/it/w5_files.rs",
         "modules/sheet/sheet-file/tests/it/wave4_features.rs",
         "modules/sheet/sheet-file/tests/it/wave6_format.rs",
-        "modules/sheet/sheet-file/tests/it/wave9_colors.rs",
-        "modules/sheet/sheet-xlsx/src/lib.rs",
-        "modules/slide/pptx-export/src/presentation.rs"
-      ]
+        "modules/sheet/sheet-file/tests/it/wave9_colors.rs"
+      ],
+      "owner": ["platform/shared/ooxml/src/content_types.rs"],
+      "patterns": ["<Override PartName="],
+      "extensions": [".rs"],
+      "baseline": []
     },
     {
       "name": "paged-container-writer",
@@ -136,11 +136,20 @@
       "owner": ["platform/shared/helpers/"],
       "patterns": ["(?i)0xedb8_?8320"],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": ["apps/ml-host/crates/paged-ml-host/tests/it/support.rs"]
+      "baseline": []
     },
     {
       "name": "base64-alphabet",
       "description": "use the base64 crate in Rust and platform/shared/helpers in TypeScript",
+      "allowReason": "page.evaluate bodies are serialised into the browser page, which cannot import the helper; the public SDK cannot import platform/shared (PM-0002)",
+      "allow": [
+        "apps/editor/apps/canvas/tests/fidelity/canvas-driver.ts",
+        "apps/editor/apps/canvas/tests/journey/driver/designer.ts",
+        "apps/editor/apps/canvas/tests/save-paged.spec.ts",
+        "apps/editor/apps/canvas/tests/showcase/chapters/900-assemble.spec.ts",
+        "apps/editor/apps/canvas/tests/showcase/driver.ts",
+        "platform/extensions/packages/plugin-sdk/src/bytes.ts"
+      ],
       "owner": ["platform/shared/helpers/"],
       "patterns": [
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\\+/",
@@ -148,18 +157,7 @@
         "b'\\+'\\s*=>\\s*(Some\\()?62"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/test/unit/commands/edit-commands.test.ts",
-        "apps/editor/apps/canvas/tests/fidelity/canvas-driver.ts",
-        "apps/editor/apps/canvas/tests/journey/driver/designer.ts",
-        "apps/editor/apps/canvas/tests/save-paged.spec.ts",
-        "apps/editor/apps/canvas/tests/showcase/chapters/900-assemble.spec.ts",
-        "apps/editor/apps/canvas/tests/showcase/driver.ts",
-        "modules/data/packages/data-bundle/src/__tests__/assets.test.ts",
-        "modules/web/packages/web-bundle/test/engine-inputs.spec.ts",
-        "platform/extensions/packages/plugin-sdk/src/bytes.ts",
-        "tests/gpu/slide-transitions/harness.ts"
-      ]
+      "baseline": []
     },
     {
       "name": "bezier-fixed-step",
@@ -204,7 +202,7 @@
       "owner": [],
       "patterns": ["0x428a2f98"],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": ["modules/image/image-conformance/src/abr_corpus/sha256.rs"]
+      "baseline": []
     },
     {
       "name": "office-theme-palette",
@@ -258,13 +256,7 @@
         "\\ba1 \\* a2 \\+ c1 \\* b2\\b"
       ],
       "extensions": [".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/tests/e2e/gesture-width.spec.ts",
-        "apps/editor/apps/canvas/tests/e2e/mesh-tool.spec.ts",
-        "modules/draw/packages/draw-bundle/test/headless/shape-builder-regions.spec.ts",
-        "modules/draw/packages/draw-bundle/test/page-space/fake-engine.ts",
-        "modules/draw/packages/draw-bundle/test/roundtrip/view.ts"
-      ]
+      "baseline": []
     },
     {
       "name": "polygon-coverage-scan",
@@ -419,6 +411,8 @@
     {
       "name": "homography",
       "description": "solve a four-point homography with platform/shared/vector-geometry (TS), the SDK's transform-box (the public SDK cannot import it) or paged_warp::from_quads (Rust); a parity test holds the three to the same numbers",
+      "allowReason": "a test's own closed form (Heckbert's square to quad) pins the kernel, not our solve",
+      "allow": ["modules/image/image-conformance/tests/it/family_geom.rs"],
       "owner": [
         "platform/shared/vector-geometry/src/warp/homography.ts",
         "platform/extensions/packages/plugin-sdk/src/transform-box.ts",
@@ -429,10 +423,7 @@
         "function (homographyFromQuads|squareToQuad|quadToSquare|homography\\w*)\\s*\\(",
         "fn (homography\\w*|square_to_quad)\\s*\\("
       ],
-      "baseline": [
-        "modules/image/image-conformance/tests/it/family_geom.rs",
-        "modules/image/image-js/src/smart.rs"
-      ]
+      "baseline": []
     },
     {
       "name": "photoshop-adjustment-tables",
@@ -474,14 +465,15 @@
     {
       "name": "drawingml-crop",
       "description": "map a picture's a:srcRect onto its placement and back with dml_native::crop",
+      "allowReason": "a test's own calculation of the placement it expects of dml_native::crop",
+      "allow": [
+        "engine/core/crates/paged-canvas/tests/it/anchored_picture_crop.rs",
+        "modules/doc/docx-conformance/tests/it/crop_saveback.rs"
+      ],
       "owner": ["platform/shared/dml-native/src/crop.rs"],
       "extensions": [".rs", ".ts", ".tsx"],
       "patterns": ["1\\.0 - (l|cl) - (r|cr)\\b", "1\\.0 - (t|ct) - (b|cb)\\b"],
-      "baseline": [
-        "engine/core/crates/paged-canvas/tests/it/anchored_picture_crop.rs",
-        "modules/doc/docx-conformance/tests/it/crop_saveback.rs",
-        "modules/doc/docx-export/src/crop.rs"
-      ]
+      "baseline": []
     },
     {
       "name": "loss-report",
@@ -588,9 +580,7 @@
         "\\* 26 \\+ \\(?\\w+(\\.charCodeAt\\(0\\))? - (64|b'A'|b'@')"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/tests/showcase/pages/220-ledger/00-support.ts"
-      ]
+      "baseline": []
     },
     {
       "name": "rdp-polyline",
@@ -662,8 +652,12 @@
     },
     {
       "name": "csv-reader",
-      "description": "read comma- or tab-separated text with paged-data-store's reader (read.rs: the csv crate, the delimiter sniffed, a byte-order mark dropped), never with a scanner of your own: the copies differ in what they do with an unclosed quote, an empty line and a ragged row. A sheet reads into typed cells and a data merge refuses what the other readers mend, but the records under both are the same; the patterns are the csv crate's reader, a doubled quote read as one quote in a hand-written scanner, a table split at line breaks and tabs, and the names such readers have",
-      "owner": ["engine/core/crates/paged-data-store/src/read.rs"],
+      "description": "read comma- or tab-separated text with paged_fmt::delimited, in TypeScript with delimitedRows of @paged-media/helpers (held to the same cases), never with a scanner of your own: the copies differed in what they do with an unclosed quote, an empty line and a ragged row. A sheet reads into typed cells and a data merge refuses what the other readers mend, but the records under both are the same; the patterns are the csv crate's reader, a doubled quote read as one quote in a hand-written scanner, a table split at line breaks and tabs, and the names such readers have",
+      "owner": [
+        "engine/core/crates/paged-fmt/src/delimited.rs",
+        "engine/core/crates/paged-fmt/tests/delimited.rs",
+        "platform/shared/helpers/src/delimited.ts"
+      ],
       "patterns": [
         "\\bcsv::ReaderBuilder\\b",
         "^\\s*if chars\\.peek\\(\\) == Some\\(&'\"'\\) \\{",
@@ -674,16 +668,7 @@
         "\\bfunction (parseCsv|parseTsv|sniffDelimiter|tsvToRows)\\b"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/src/plugins/plugin-clipboard.ts",
-        "apps/editor/scripts/direct-layout-inventory.mjs",
-        "engine/core/crates/paged-data-lower/src/merge_source.rs",
-        "engine/core/crates/paged-data-store/tests/it.rs",
-        "modules/data/data-conformance/tests/it/oracle.rs",
-        "modules/data/packages/data-bundle/test/merge-real-core.spec.ts",
-        "modules/sheet/packages/sheet-bundle/src/session-helpers.ts",
-        "modules/sheet/sheet-file/src/session/csv.rs"
-      ]
+      "baseline": []
     },
     {
       "name": "preflight-rules",
@@ -725,12 +710,7 @@
         "^\\s*\"(print|print-marks|print-coated|print-x1a|print-x3|press|proof|small|screen)\"( \\| \"[\\w-]+\")* => (PdfExportOptions|print_pictures|base|\\{)"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/src/contract/assess.ts",
-        "apps/editor/apps/canvas/src/panels/output/export-center-panel.tsx",
-        "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
-        "modules/publish/packages/publish-bundle/src/commands.ts"
-      ]
+      "baseline": []
     },
     {
       "name": "find-replace",
@@ -748,7 +728,7 @@
     },
     {
       "name": "alignment-arithmetic",
-      "description": "the engine aligns, distributes and spaces objects (`alignItems`, `distributeItems`, engine ADR 1525; item_ops.rs), and measures the alignment and equal-spacing constraints (constraints.rs): a panel, a script and the command line name the operation. The patterns are the gap that spaces objects evenly and the names of such functions",
+      "description": "the engine aligns, distributes and spaces objects (`alignItems`, `distributeItems`, engine ADR 1528; item_ops.rs), and measures the alignment and equal-spacing constraints (constraints.rs): a panel, a script and the command line name the operation. The patterns are the gap that spaces objects evenly and the names of such functions",
       "owner": [
         "engine/core/crates/paged-canvas/src/model/item_ops.rs",
         "engine/core/crates/paged-canvas/src/constraints.rs"
@@ -769,10 +749,10 @@
     },
     {
       "name": "length-units",
-      "description": "points per unit come from one table a language: PT_PER_UNIT and parseLength of @paged-media/helpers (units.ts), and UNITS of the engine's object model (paged-script object_model.rs). A document's pixel is a point; only a data expression's `px` is CSS's 1/96 inch, by its own decision (modules/data ADR 558). The other tables disagree on which units there are, and that is how a length means one thing in a field and another on the command line; the patterns are the factor between millimetres and points or inches, written out. Tests write it out on purpose, so only sources are looked at",
+      "description": "points per unit come from one table a language: PT_PER_UNIT and parseLength of @paged-media/helpers (units.ts), and UNITS of the engine's shared formatting facts (paged-fmt units.rs), which the object model hands to scripts. A document's pixel is a point; only a data expression's `px` is CSS's 1/96 inch, by its own decision (modules/data ADR 558). The other tables disagree on which units there are, and that is how a length means one thing in a field and another on the command line; the patterns are the factor between millimetres and points or inches, written out. Tests write it out on purpose, so only sources are looked at",
       "owner": [
         "platform/shared/helpers/src/units.ts",
-        "engine/core/crates/paged-script/src/object_model.rs"
+        "engine/core/crates/paged-fmt/src/units.rs"
       ],
       "paths": [
         "apps/**/src/",
@@ -794,20 +774,7 @@
         "\\b0\\.352_?7"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs", ".js"],
-      "baseline": [
-        "apps/editor/apps/canvas/src/commands/insert/replace-picture-sheet.tsx",
-        "apps/editor/apps/canvas/src/overlays/tab-ruler-marks.tsx",
-        "apps/editor/apps/canvas/src/panels/output/print-check.tsx",
-        "apps/editor/packages/shell/src/lib/export-readiness.ts",
-        "apps/editor/packages/shell/src/state/new-document-presets.ts",
-        "engine/core/crates/paged-data-core/src/property.rs",
-        "engine/core/crates/paged-host-api/src/options.rs",
-        "engine/core/crates/paged-introspect/src/schema.rs",
-        "modules/draw/crates/draw-dxf/src/read.rs",
-        "modules/draw/crates/draw-dxf/src/write.rs",
-        "modules/image/glue/src/panels/sections/image-dialogs.tsx",
-        "modules/image/glue/src/workspace.ts"
-      ]
+      "baseline": []
     },
     {
       "name": "calendar-arithmetic",
@@ -819,15 +786,7 @@
         "\\.is_multiple_of\\(400\\)"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "engine/core/crates/paged-canvas/src/review.rs",
-        "engine/core/crates/paged-jobs/src/spec.rs",
-        "engine/core/crates/paged-model/src/word_field.rs",
-        "engine/core/crates/paged-pdf-annots/src/text.rs",
-        "engine/core/crates/paged-serve/src/admin.rs",
-        "modules/sheet/sheet-fn/src/families/fin2.rs",
-        "modules/sheet/sheet-xlsx/src/ods.rs"
-      ]
+      "baseline": []
     },
     {
       "name": "eps-bounding-box",
@@ -839,25 +798,30 @@
         "/\\^?%%(\\(\\?:HiRes\\)\\?|HiRes)?BoundingBox"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "engine/core/crates/paged-raster/src/eps.rs",
-        "platform/shared/ooxml/src/media.rs"
-      ]
+      "baseline": []
     },
     {
       "name": "page-list",
-      "description": "a page list (`1-3,5`, counted from 1) is read by paged-host's parse_page_list (render.rs). The copies disagree: whether pages count from 0 or 1, whether `7-3` is refused or turned round, whether a page past the end is refused or left out; the patterns are the regular expression of a page or a span of pages in TypeScript, and the refusals such a parser words in Rust",
-      "owner": ["engine/core/crates/paged-host/src/"],
+      "description": "a page list (`1-3,5`, counted from 1) is read by paged-host's parse_page_list (render.rs) and, for a field that answers while someone types, by parsePageList of @paged-media/helpers, held to the same cases. Other copies disagreed: whether pages count from 0 or 1, whether `7-3` is refused or turned round, whether a page past the end is refused or left out; the patterns are the regular expression of a page or a span of pages in TypeScript, and the refusals such a parser words in Rust",
+      "owner": [
+        "engine/core/crates/paged-host/src/",
+        "platform/shared/helpers/src/pages.ts"
+      ],
       "patterns": [
         "\\^\\(\\\\d\\+\\)(\\\\s\\*)?\\(\\?:(\\\\s\\*)?-\\\\s\\*\\(\\\\d\\+\\)\\)\\?",
         "\\bpages\\b\\W.*is not a page number",
         "\\bpages wants FROM-TO"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": [
-        "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
-        "modules/publish/packages/publish-bundle/src/commands.ts"
-      ]
+      "baseline": []
+    },
+    {
+      "name": "windows-1252-table",
+      "description": "read and write Windows-1252 and Mac OS Roman bytes with paged_fmt::charset, never with a table of your own; the pattern is the start of the 0x80-0x9F row",
+      "owner": ["engine/core/crates/paged-fmt/src/charset.rs"],
+      "patterns": ["(?i)0x201a, 0x0?192", "'‚', 'ƒ'"],
+      "extensions": [".rs", ".ts"],
+      "baseline": []
     }
   ]
 }

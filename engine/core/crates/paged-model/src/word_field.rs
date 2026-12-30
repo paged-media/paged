@@ -337,19 +337,8 @@ impl CivilDateTime {
 
     /// 0 = Sunday … 6 = Saturday.
     fn weekday(&self) -> u32 {
-        // Days from 1970-01-01 (a Thursday), Howard Hinnant's algorithm.
-        let y = if self.month <= 2 {
-            self.year - 1
-        } else {
-            self.year
-        };
-        let era = if y >= 0 { y } else { y - 399 } / 400;
-        let yoe = (y - era * 400) as i64;
-        let m = self.month as i64;
-        let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + self.day as i64 - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        let days = era as i64 * 146_097 + doe - 719_468;
-        ((days + 4).rem_euclid(7)) as u32
+        use paged_fmt::calendar::{days_from_civil, weekday};
+        weekday(days_from_civil(self.year.into(), self.month, self.day))
     }
 }
 

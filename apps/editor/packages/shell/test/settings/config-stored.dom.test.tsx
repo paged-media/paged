@@ -44,7 +44,7 @@ import {
 } from "../../src/chrome/rail/model";
 import {
   loadPdfForm,
-  PDF_FORM_DEFAULTS,
+  PRINT_FORM,
   storePdfForm,
 } from "../../src/chrome/export-pdf/options";
 import { NEW_DOCUMENT_SETTING } from "../../src/chrome/NewDocumentDialog";
@@ -225,14 +225,14 @@ describe("the configuration inventory: stored choices of the shell", () => {
     const presets = '[{"name":"A4 print","options":{}}]';
     const sa = recordingStorage({ "paged.exportPdf.presets.v1": presets });
     const a = editorOn(sa);
-    storePdfForm(a, { ...PDF_FORM_DEFAULTS, cropMarks: true, bleedPt: "9" });
+    storePdfForm(a, { ...PRINT_FORM, cropMarks: true, bleedPt: "9" });
     expect(new Set(sa.touched)).toEqual(
       new Set(["paged.exportPdf.options.v1"]),
     );
     expect(loadPdfForm(editorOn(sa)).cropMarks).toBe(true);
     expect(loadPdfForm(editorOn(recordingStorage())).cropMarks).toBe(false);
     expectResetRestores(a, "paged.exportPdf.options.v1", "stored");
-    expect(loadPdfForm(a)).toEqual(PDF_FORM_DEFAULTS);
+    expect(loadPdfForm(a)).toEqual(PRINT_FORM);
     // The presets are user data: no reset names them, and they stay.
     expect(planReset(a, "all").keys).not.toContain(
       "paged.exportPdf.presets.v1",
@@ -240,7 +240,7 @@ describe("the configuration inventory: stored choices of the shell", () => {
     expect(sa.data.get("paged.exportPdf.presets.v1")).toBe(presets);
     expect(localStorage.length).toBe(0);
     const scope = mount();
-    storePdfForm(scope, { ...PDF_FORM_DEFAULTS, tagged: true });
+    storePdfForm(scope, { ...PRINT_FORM, tagged: true });
     expect((await storedRow(scope, "paged.exportPdf.options.v1")).owner).toBe(
       "This browser",
     );

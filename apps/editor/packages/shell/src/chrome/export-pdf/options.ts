@@ -132,28 +132,6 @@ export function formStandardLabel(
   return printStandardLabel(form.standard, form.more.pdfVersion);
 }
 
-export const PDF_FORM_DEFAULTS: PdfFormState = {
-  standard: "pdfx4",
-  outputIntentProfile: "",
-  colorPolicy: "preserveNumbers",
-  pageScope: "all",
-  pageFrom: "1",
-  pageTo: "1",
-  useDocumentBleed: true,
-  bleedPt: "0",
-  cropMarks: false,
-  registrationMarks: false,
-  colorBars: false,
-  pageInfo: false,
-  downsample: "off",
-  bookmarks: false,
-  headingOutline: false,
-  tagged: false,
-  articlesReadingOrder: false,
-  comments: false,
-  more: {},
-};
-
 /** "off", or a resolution. */
 const isDownsample: FieldCheck = (value) =>
   value === "off" || (typeof value === "string" && Number(value) > 0);
@@ -170,6 +148,85 @@ export const FORM_CHECKS = {
   downsample: isDownsample,
   more: isRecord,
 } as const;
+
+/** What a preset sets: everything but the pages and the title, which
+ *  belong to the document at hand. */
+export type PresetOptions = Partial<ExportPdfWireOptions>;
+
+/** The form's fields as `options` set them; what they leave out is off. */
+export function presetForm(
+  options: PresetOptions,
+): Omit<
+  PdfFormState,
+  "pageScope" | "pageFrom" | "pageTo" | "outputIntentProfile"
+> {
+  const {
+    standard,
+    colorPolicy,
+    colorDestination,
+    cropMarks,
+    registrationMarks,
+    colorBars,
+    pageInfo,
+    bleedOverridePt,
+    downsamplePpi,
+    bookmarks,
+    headingOutline,
+    tagged,
+    articlesReadingOrder,
+    comments,
+    // The document's own, and the intent, which `withPreset` finds.
+    title: _title,
+    pageFrom: _from,
+    pageTo: _to,
+    outputIntentProfile: _intent,
+    outputCondition: _condition,
+    ...more
+  } = options;
+  const converts = colorPolicy === "convertToDestination";
+  return {
+    standard: FORM_CHECKS.standard(standard)
+      ? (standard as PdfStandard)
+      : "pdf17",
+    colorPolicy: !converts
+      ? "preserveNumbers"
+      : colorDestination === "srgb"
+        ? "convertToSrgb"
+        : "convertToDestination",
+    useDocumentBleed: !bleedOverridePt,
+    bleedPt: bleedOverridePt ? bleedText(bleedOverridePt) : "0",
+    cropMarks: cropMarks ?? false,
+    registrationMarks: registrationMarks ?? false,
+    colorBars: colorBars ?? false,
+    pageInfo: pageInfo ?? false,
+    downsample: downsamplePpi ? String(downsamplePpi) : "off",
+    bookmarks: bookmarks ?? false,
+    headingOutline: headingOutline ?? false,
+    tagged: tagged ?? false,
+    articlesReadingOrder: articlesReadingOrder ?? false,
+    comments: comments ?? false,
+    more,
+  };
+}
+
+/** A bleed as the dialog shows it: one length when every side is the same.
+ *  To 1/1000 pt, as the field takes it. */
+function bleedText(sides: readonly number[]): string {
+  const text = sides.map((n) => String(Math.round(n * 1000) / 1000));
+  return text.every((side) => side === text[0]) ? text[0]! : text.join(" ");
+}
+
+/** The form as the engine's `print` profile fills it, over every page: what
+ *  a first export starts from. */
+export const PRINT_FORM: PdfFormState = {
+  ...presetForm(
+    PDF_PROFILES.find((p) => p.name === "print")!.options as PresetOptions,
+  ),
+  outputIntentProfile: "",
+  pageScope: "all",
+  pageFrom: "1",
+  pageTo: "1",
+};
 
 /** A form stored before the page scope existed (`allPages: false`) reads
  *  as a range. */
@@ -192,7 +249,7 @@ const FORM_CODEC: SettingCodec<PdfFormState> = {
  *  the export (SH-103, ADR 247). */
 export const PDF_OPTIONS_SETTING = storedSetting<PdfFormState>(
   OPTIONS_KEY,
-  PDF_FORM_DEFAULTS,
+  PRINT_FORM,
   FORM_CHECKS,
   { codec: FORM_CODEC },
 );

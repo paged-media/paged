@@ -12,4 +12,5 @@ description = "paged.doc RTF reader (doc ADR 616): Rich Text Format onto the doc
 workspace = true
 
 [dependencies]
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 docx-core.workspace = true

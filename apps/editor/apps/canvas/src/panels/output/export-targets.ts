@@ -40,7 +40,7 @@ import {
   artboardNameOf,
   type PageSummaryLike,
 } from "@paged-media/tools";
-import { pageSize } from "@paged-media/helpers";
+import { pageSize, parsePageList } from "@paged-media/helpers";
 import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
@@ -257,39 +257,6 @@ export interface ImageSettings {
   range: string;
 }
 
-/** Parse a 1-based page range into ZERO-based indices, clamped to
- *  `pageCount` and de-duplicated, in ascending order.
- *
- *  Returns `null` for input that names no valid page, which the caller
- *  must treat as a REFUSAL rather than as "export everything" — a typo
- *  that silently writes 400 files is worse than one that writes none.
- *  Empty input is `null` for the same reason.
- *
- *  Deliberately tolerant of the shapes people actually type: spaces
- *  anywhere, a trailing comma, and a reversed pair (`7-3`) which reads
- *  as the same span rather than as nothing. */
-export function parsePageRange(
-  spec: string,
-  pageCount: number,
-): number[] | null {
-  if (pageCount <= 0) return null;
-  const out = new Set<number>();
-  for (const part of spec.split(",")) {
-    const t = part.trim();
-    if (t === "") continue;
-    const m = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(t);
-    if (!m) return null; // a malformed token invalidates the whole spec
-    const a = Number(m[1]);
-    const b = m[2] === undefined ? a : Number(m[2]);
-    if (!(a >= 1) || !(b >= 1)) return null;
-    const [lo, hi] = a <= b ? [a, b] : [b, a];
-    for (let n = lo; n <= hi; n++) {
-      if (n <= pageCount) out.add(n - 1);
-    }
-  }
-  return out.size === 0 ? null : [...out].sort((x, y) => x - y);
-}
-
 const IMAGE_KEY = "paged.export.image.v1";
 const IMAGE_DEFAULTS: ImageSettings = {
   dpi: 150,
@@ -395,7 +362,7 @@ export function imageExportPlan(args: {
   if (settings.scope === "current") {
     indices = [Math.min(Math.max(args.activePageIndex, 0), pageIds.length - 1)];
   } else if (settings.scope === "range") {
-    const parsed = parsePageRange(settings.range ?? "", pageIds.length);
+    const parsed = parsePageList(settings.range ?? "", pageIds.length);
     // REFUSE rather than fall back to every page. A range that parses
     // to nothing is a typo, and answering a typo with 400 files is the
     // worst of the three possible behaviours.

@@ -30,6 +30,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { delimitedRows } from "@paged-media/helpers";
 import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 import {
   createHeadlessHost,
@@ -51,42 +52,11 @@ const TODAY = 20613;
 const TOL = 0.5;
 
 const ready = ENGINE_ANCHOR !== null && existsSync(DATA_JS_WASM);
-/** RFC 4180, enough for the fixtures (quotes, doubled quotes). */
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
-      row.push(field);
-      field = "";
-    } else if (c === "\n") {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (c !== "\r") field += c;
-  }
-  if (field || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
-
 /** The CSV as a data-core RecordSet, every field TEXT, an empty field null. */
 function textRecordSet(id: string) {
-  const [header, ...rows] = parseCsv(
+  const [header, ...rows] = delimitedRows(
     readFileSync(join(LANE, "csv", `${id}.csv`), "utf8"),
+    ",",
   );
   return {
     schema: {

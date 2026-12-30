@@ -53,6 +53,7 @@
 //!   quasi periods of a long one stepped without the month-end rule, and the
 //!   extra discount period of a month-end first coupon.
 
+use paged_fmt::calendar::{days_in_month, days_in_year, is_leap_year};
 use sheet_core::{CellError, CellValue, DateSystem};
 use sheet_format::serial::{serial_to_ymd, ymd_to_serial};
 
@@ -96,22 +97,8 @@ struct Day {
     d: u32,
 }
 
-fn is_leap(y: i32) -> bool {
-    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
-}
-
 fn dim(y: i32, m: u32) -> u32 {
-    match m {
-        2 => {
-            if is_leap(y) {
-                29
-            } else {
-                28
-            }
-        }
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
+    days_in_month(y.into(), m)
 }
 
 fn day(serial: i64, sys: DateSystem) -> R<Day> {
@@ -236,12 +223,12 @@ fn yearfrac(a: Day, b: Day, basis: i64, sys: DateSystem) -> R {
             let within =
                 a.y == b.y || (b.y == a.y + 1 && (a.m > b.m || (a.m == b.m && a.d >= b.d)));
             let den = if within {
-                if a.y == b.y && is_leap(a.y) {
+                if a.y == b.y && is_leap_year(a.y.into()) {
                     366.0
                 } else {
                     let mut feb = false;
                     for y in [a.y, b.y] {
-                        if is_leap(y) {
+                        if is_leap_year(y.into()) {
                             let f = ymd(y, 2, 29, sys)?;
                             if a <= f && f <= b {
                                 feb = true;
@@ -255,9 +242,7 @@ fn yearfrac(a: Day, b: Day, basis: i64, sys: DateSystem) -> R {
                     }
                 }
             } else {
-                let total: f64 = (a.y..=b.y)
-                    .map(|y| if is_leap(y) { 366.0 } else { 365.0 })
-                    .sum();
+                let total: f64 = (a.y..=b.y).map(|y| f64::from(days_in_year(y.into()))).sum();
                 total / f64::from(b.y - a.y + 1)
             };
             (b.serial - a.serial) as f64 / den

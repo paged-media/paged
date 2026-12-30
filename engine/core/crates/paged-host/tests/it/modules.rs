@@ -165,6 +165,32 @@ for (const [id, args] of [
 
 /// Every command and kind a module declares is answered here or says why it
 /// is not. `PAGED_UPDATE_GOLDEN=1` writes the list.
+/// What the PDF command's schema says a setting is when nobody names it is
+/// what the engine's own options say.
+#[test]
+fn the_pdf_command_s_defaults_are_the_engine_s() {
+    let schema = include_str!(
+        "../../../../../../modules/publish/packages/publish-bundle/schema/export-pdf.args.json"
+    );
+    let schema: serde_json::Value = serde_json::from_str(schema).unwrap();
+    let fields = schema["fields"].as_object().unwrap().iter();
+    let given = fields.filter_map(|(k, f)| Some((k.clone(), f.get("default")?.clone())));
+    let given = serde_json::Value::Object(given.collect());
+    let out = log(
+        &mut app(),
+        &format!(
+            r#"
+const page = JSON.parse(paged.pages())[0].selfId;
+await paged.invoke("core.insertTextFrame", {{ pageId: `page:${{page}}`, bounds: [36, 36, 136, 236] }});
+const pdf = async (args) => JSON.parse(await paged.invoke("media.paged.publish.exportPdf", args)).bytes;
+const plain = await pdf({{}});
+console.log(plain.length > 1000, JSON.stringify(plain) === JSON.stringify(await pdf({given})));
+"#
+        ),
+    );
+    assert_eq!(out, ["true true"]);
+}
+
 #[test]
 fn the_register_of_module_commands_is_current() {
     let path = concat!(

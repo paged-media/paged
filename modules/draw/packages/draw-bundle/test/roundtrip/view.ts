@@ -40,6 +40,7 @@
 // scene tree is paint order, and InDesign's `z` comes from its own IDML
 // export (the DOM's `pageItems` is grouped by kind — see the reader).
 
+import { apply as applyAffine, type Affine } from "@paged-media/helpers";
 import type { ElementId, SceneTreeNode } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
@@ -165,9 +166,7 @@ const apply = (
   t: readonly number[] | null | undefined,
   p: [number, number],
 ): [number, number] =>
-  t
-    ? [t[0] * p[0] + t[2] * p[1] + t[4], t[1] * p[0] + t[3] * p[1] + t[5]]
-    : [p[0], p[1]];
+  t ? applyAffine(t as unknown as Affine, ...p) : [p[0], p[1]];
 
 /** Read our model as a `ViewNode` tree (the page's children, back to
  *  front). `defaults` collects every unset value compared as a default. */

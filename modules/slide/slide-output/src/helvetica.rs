@@ -36,23 +36,10 @@ const ASCII: [u16; 95] = [
     334, 260, 334, 584, // { | } ~
 ];
 
-/// The characters WinAnsiEncoding puts at 0x80…0x9F (cp1252); `\0` where
-/// it has none.
-const CP1252_HIGH: [char; 32] = [
-    '€', '\0', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\0', 'Ž', '\0', '\0', '‘',
-    '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\0', 'ž', 'Ÿ',
-];
-
-/// `c` in WinAnsiEncoding, or None when the encoding has no such character.
+/// `c` in WinAnsiEncoding (Windows-1252), or None when the encoding has no
+/// such character.
 pub fn win_ansi(c: char) -> Option<u8> {
-    let u = c as u32;
-    if (0x20..0x7f).contains(&u) || (0xa0..=0xff).contains(&u) {
-        return Some(u as u8);
-    }
-    CP1252_HIGH
-        .iter()
-        .position(|&h| h == c && h != '\0')
-        .map(|i| 0x80 + i as u8)
+    paged_fmt::charset::windows_1252_byte(c).filter(|b| *b >= 0x20 && *b != 0x7F)
 }
 
 /// The ASCII letter a Latin-1 letter is drawn on (its advance).

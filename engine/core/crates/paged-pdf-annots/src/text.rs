@@ -144,13 +144,7 @@ pub(crate) fn sort_key(iso: &str) -> Option<i64> {
         n(14, 2)?,
         n(17, 2)?,
     );
-    // Days from civil (Howard Hinnant).
-    let y2 = if mo <= 2 { y - 1 } else { y };
-    let era = y2.div_euclid(400);
-    let yoe = y2 - era * 400;
-    let doy = (153 * (if mo > 2 { mo - 3 } else { mo + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
+    let days = paged_fmt::calendar::days_from_civil(y, mo.try_into().ok()?, d.try_into().ok()?);
     let mut t = days * 86_400 + h * 3600 + mi * 60 + s;
     if let Some(zone) = iso.get(19..) {
         if let (Some(sign), Some(zh), Some(zm)) = (

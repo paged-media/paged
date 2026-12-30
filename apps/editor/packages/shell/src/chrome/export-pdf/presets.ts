@@ -23,9 +23,8 @@
 // message's spelling; a user's leaves the editor as a profile file the
 // command line reads too (engine ADR 1531).
 
-import type { ExportPdfWireOptions } from "@paged-media/client";
 import { PDF_PROFILES } from "@paged-media/helpers";
-import { isPdfX, type PdfStandard } from "../../lib/print-output";
+import { isPdfX } from "../../lib/print-output";
 import { isRecord, readStoredShape } from "../../lib/stored-settings";
 import type { EditorScope } from "../../state/editor-scope";
 import { storedSetting } from "../../state/stored-setting";
@@ -33,8 +32,10 @@ import { EXPORT_PDF } from "../messages";
 import {
   FORM_CHECKS,
   formStandardLabel,
-  PDF_FORM_DEFAULTS,
+  presetForm,
+  PRINT_FORM,
   type PdfFormState,
+  type PresetOptions,
 } from "./options";
 import { settingsOf } from "./run";
 
@@ -48,10 +49,6 @@ export const PDF_PRESETS_SETTING = storedSetting<unknown[]>(
   [],
   Array.isArray,
 );
-
-/** What a preset sets: everything but the pages and the title, which
- *  belong to the document at hand. */
-export type PresetOptions = Partial<ExportPdfWireOptions>;
 
 /** A user's preset as stored. */
 export interface StoredPreset {
@@ -98,69 +95,6 @@ export function presetChoices(
 /** The standard a preset writes, in words. */
 export function presetStandardLabel(preset: StoredPreset): string {
   return formStandardLabel(presetForm(preset.options));
-}
-
-/** The form's fields as `options` set them; what they leave out is off. */
-function presetForm(
-  options: PresetOptions,
-): Omit<
-  PdfFormState,
-  "pageScope" | "pageFrom" | "pageTo" | "outputIntentProfile"
-> {
-  const {
-    standard,
-    colorPolicy,
-    colorDestination,
-    cropMarks,
-    registrationMarks,
-    colorBars,
-    pageInfo,
-    bleedOverridePt,
-    downsamplePpi,
-    bookmarks,
-    headingOutline,
-    tagged,
-    articlesReadingOrder,
-    comments,
-    // The document's own, and the intent, which `withPreset` finds.
-    title: _title,
-    pageFrom: _from,
-    pageTo: _to,
-    outputIntentProfile: _intent,
-    outputCondition: _condition,
-    ...more
-  } = options;
-  const converts = colorPolicy === "convertToDestination";
-  return {
-    standard: FORM_CHECKS.standard(standard)
-      ? (standard as PdfStandard)
-      : "pdf17",
-    colorPolicy: !converts
-      ? "preserveNumbers"
-      : colorDestination === "srgb"
-        ? "convertToSrgb"
-        : "convertToDestination",
-    useDocumentBleed: !bleedOverridePt,
-    bleedPt: bleedOverridePt ? bleedText(bleedOverridePt) : "0",
-    cropMarks: cropMarks ?? false,
-    registrationMarks: registrationMarks ?? false,
-    colorBars: colorBars ?? false,
-    pageInfo: pageInfo ?? false,
-    downsample: downsamplePpi ? String(downsamplePpi) : "off",
-    bookmarks: bookmarks ?? false,
-    headingOutline: headingOutline ?? false,
-    tagged: tagged ?? false,
-    articlesReadingOrder: articlesReadingOrder ?? false,
-    comments: comments ?? false,
-    more,
-  };
-}
-
-/** A bleed as the dialog shows it: one length when every side is the same.
- *  To 1/1000 pt, as the field takes it. */
-function bleedText(sides: readonly number[]): string {
-  const text = sides.map((n) => String(Math.round(n * 1000) / 1000));
-  return text.every((side) => side === text[0]) ? text[0]! : text.join(" ");
 }
 
 /** What a document's colours go to: whether it has an output intent of its
@@ -231,7 +165,7 @@ export function loadPdfPresets(scope: EditorScope): StoredPreset[] {
       options: isRecord(entry.options)
         ? (entry.options as PresetOptions)
         : settingsOf({
-            ...readStoredShape(entry.fields, PDF_FORM_DEFAULTS, FORM_CHECKS),
+            ...readStoredShape(entry.fields, PRINT_FORM, FORM_CHECKS),
             outputIntentProfile: "",
           }),
     });

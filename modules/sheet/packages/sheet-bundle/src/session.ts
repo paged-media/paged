@@ -161,7 +161,12 @@ import type {
   JournalEntry,
   WorkbookAside,
 } from "./document-memory";
-import { DocumentLeft, holdDocument } from "@paged-media/helpers";
+import {
+  clipboardRows,
+  clipboardText,
+  DocumentLeft,
+  holdDocument,
+} from "@paged-media/helpers";
 import { seedSheetFromRecords } from "./seed-records";
 import {
   textFramesOf,
@@ -1101,7 +1106,6 @@ export {
   combinePaste,
   regionsOf,
   selectionRangeA1,
-  tsvToRows,
   usedRangeA1,
   type PasteOptions,
   type SessionNotice,
@@ -1115,7 +1119,6 @@ import {
   selectionRangeA1,
   styleEntryNum,
   styleEntryText,
-  tsvToRows,
   usedRangeA1,
   type PasteOptions,
   type SessionNotice,
@@ -5711,7 +5714,7 @@ export function createWorkbookSession(
         }
       }
       const tabular: TabularClipboard = { rows: grid };
-      const text = grid.map((r) => r.join("\t")).join("\n");
+      const text = clipboardText(grid);
       try {
         await host.clipboard.write({ text, tabular });
       } catch (err) {
@@ -5769,7 +5772,7 @@ export function createWorkbookSession(
       // Prefer the rich grid; fall back to parsing the TSV text half.
       const grid =
         payload.tabular?.rows ??
-        (payload.text !== undefined ? tsvToRows(payload.text) : []);
+        (payload.text !== undefined ? clipboardRows(payload.text) : []);
       if (grid.length === 0) {
         return {
           ok: false as const,

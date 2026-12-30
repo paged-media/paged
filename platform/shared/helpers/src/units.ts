@@ -20,6 +20,9 @@
 // document pixel is one point, as in InDesign, the engine and every length
 // field. A CSS pixel is 1/96 in: `PT_PER_PX`, for web content only.
 
+/** Points in a millimetre. */
+export const PT_PER_MM = 72 / 25.4;
+
 /** Points per one unit of each length unit a field accepts. `pc` and `p`
  *  are picas. The SDK's public `parseLength` (plugin-sdk object-schema) reads
  *  the same table; a test holds the two equal. */
@@ -27,7 +30,7 @@ export const PT_PER_UNIT: Readonly<Record<string, number>> = Object.freeze({
   pt: 1,
   px: 1,
   in: 72,
-  mm: 72 / 25.4,
+  mm: PT_PER_MM,
   cm: 72 / 2.54,
   pc: 12,
   p: 12,

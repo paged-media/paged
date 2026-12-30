@@ -20,9 +20,8 @@
 //! never empty) with a [`ColumnType`], and the rows' [`Cell`]s already in the
 //! form the store writes (a date as ISO text, a boolean as a bool, …).
 //!
-//! - **CSV / TSV**: the `csv` crate. The delimiter of a `.csv` is sniffed
-//!   (`,`, `;`, tab, `|`: the one that gives every line of the sample the same
-//!   number of fields, more than one); a `.tsv` is tab-separated. Types are
+//! - **CSV / TSV**: the records of `paged_fmt::delimited`, which also finds
+//!   the delimiter of a `.csv`; a `.tsv` is tab-separated. Types are
 //!   inferred from the fields ([`infer_column`]); the same file is also read
 //!   as written, every column text.
 //! - **JSON**: an array of objects, or one object per line (NDJSON). Columns
@@ -33,6 +32,7 @@
 //! - **XLSX**: `data-xlsx` (over `sheet-xlsx`), one worksheet.
 
 use data_core::temporal::civil_from_days;
+use paged_fmt::delimited::{records, separator, Record};
 use serde::Serialize;
 use serde_json::Value as Json;
 
@@ -122,7 +122,7 @@ pub fn read(format: Format, bytes: &[u8], sheet: Option<&str>, today: i32) -> Re
     match format {
         Format::Csv | Format::Tsv => {
             let text = crate::text::decode(bytes).text;
-            let delimiter = (format == Format::Tsv).then_some(b'\t');
+            let delimiter = (format == Format::Tsv).then_some('\t');
             let (table, as_written) = csv(&text, delimiter)?;
             Ok(Read {
                 table,
@@ -328,64 +328,20 @@ pub fn cell_of(field: &str, ty: ColumnType) -> Cell {
 
 // ---------------------------------------------------------------- CSV
 
-/// The delimiter of a CSV: of `,`, `;`, tab and `|`, the one that splits the
-/// first lines into the same number (> 1) of fields, the most fields winning;
-/// `,` when none does.
-pub fn sniff_delimiter(text: &str) -> u8 {
-    let sample: String = text.lines().take(20).collect::<Vec<_>>().join("\n");
-    let mut best = (b',', 1usize);
-    for d in *b",;\t|" {
-        let mut rdr = csv::ReaderBuilder::new()
-            .delimiter(d)
-            .has_headers(false)
-            .flexible(true)
-            .from_reader(sample.as_bytes());
-        let counts: Vec<usize> = rdr
-            .records()
-            .filter_map(|r| r.ok())
-            .map(|r| r.len())
-            .collect();
-        // The header's field count, matched by at least 4 of 5 lines (a
-        // short last line or a stray one does not decide against it; in a
-        // sample of a few lines, all but one).
-        let Some(&first) = counts.first() else {
-            continue;
-        };
-        let agree = counts.iter().filter(|&&c| c == first).count();
-        if first > best.1 && (agree * 5 >= counts.len() * 4 || agree + 1 >= counts.len()) {
-            best = (d, first);
-        }
-    }
-    best.0
-}
-
-/// A CSV text, typed and as written. `delimiter`: `None` sniffs it.
-pub fn csv(text: &str, delimiter: Option<u8>) -> Result<(Table, Table)> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let delimiter = delimiter.unwrap_or_else(|| sniff_delimiter(text));
-    let mut rdr = csv::ReaderBuilder::new()
-        .delimiter(delimiter)
-        .has_headers(true)
-        .flexible(true)
-        .from_reader(text.as_bytes());
-    let header = rdr
-        .headers()
-        .map_err(|e| StoreError::Read(format!("the CSV does not read ({e})")))?
-        .clone();
-    if header.is_empty() {
+/// A CSV text, typed and as written. `delimiter`: `None` finds it
+/// ([`separator`]). A line with nothing on it is no record.
+pub fn csv(text: &str, delimiter: Option<char>) -> Result<(Table, Table)> {
+    let delimiter = delimiter.unwrap_or_else(|| separator(text));
+    let mut records = records(text, delimiter).filter(|r| !r.is_empty());
+    let Some(header) = records.next() else {
         return Err(StoreError::Read(
             "the CSV is empty — the first line must name the columns".into(),
         ));
-    }
+    };
     let names = unique_names(header.iter().map(str::to_owned));
     let width = names.len();
-    let mut records: Vec<csv::StringRecord> = Vec::new();
-    for (i, r) in rdr.records().enumerate() {
-        records.push(r.map_err(|e| {
-            StoreError::Read(format!("line {} of the CSV does not read ({e})", i + 2))
-        })?);
-    }
-    fn field(r: &csv::StringRecord, c: usize) -> &str {
+    let records: Vec<Record> = records.collect();
+    fn field(r: &Record, c: usize) -> &str {
         r.get(c).unwrap_or("")
     }
     let types: Vec<ColumnType> = (0..width)

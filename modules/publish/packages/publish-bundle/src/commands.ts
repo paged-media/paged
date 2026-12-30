@@ -37,7 +37,7 @@
 // `StructField`): `host.objects.invoke` fills the defaults before the
 // handler runs, so a caller passes only what it means (`{}` exports every
 // page with the defaults); an absent optional field means "not set", never a
-// stand-in value. `PDF_EXPORT_DEFAULTS` is read from the schema file.
+// stand-in value.
 //
 // `preflight` answers what the engine's preflight finds in the document
 // (`paged.preflight`, engine ADR 1352: what `paged preflight` reports) and
@@ -52,6 +52,7 @@ import type {
   ValueType,
 } from "@paged-media/plugin-api";
 
+import { pageSpan } from "@paged-media/helpers";
 import { lossDiagnostics } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -234,50 +235,6 @@ export interface PdfExportArgs {
   tagged: boolean;
 }
 
-/** The fields the schema DEFAULTS (every other field is optional). */
-export type PdfExportDefaults = Pick<
-  PdfExportArgs,
-  | "standard"
-  | "colorPolicy"
-  | "cropMarks"
-  | "registrationMarks"
-  | "colorBars"
-  | "pageInfo"
-  | "effectDpi"
-  | "restrictedFontPolicy"
-  | "bookmarks"
-  | "tagged"
-  | "hyperlinks"
-  | "includeSlug"
-  | "richBlack"
->;
-
-/** The schema's struct-field defaults, read from `schema/export-pdf.args.json`
- *  (the ONE source the manifest, the CLI's options form and
- *  `host.objects.invoke` all see). */
-export const PDF_EXPORT_DEFAULTS: Readonly<PdfExportDefaults> = Object.freeze(
-  Object.fromEntries(
-    Object.entries(
-      (exportPdfArgs as { fields: Record<string, { default?: unknown }> })
-        .fields,
-    )
-      .filter(([, f]) => "default" in f)
-      .map(([k, f]) => [k, f.default]),
-  ) as unknown as PdfExportDefaults,
-);
-
-/** The defaults with `overrides` applied: a complete, valid args record
- *  (what `invoke` hands the handler for the same partial args). */
-export function pdfExportArgs(
-  overrides: Partial<PdfExportArgs> = {},
-): PdfExportArgs {
-  return {
-    ...PDF_EXPORT_DEFAULTS,
-    ...overrides,
-    ...(overrides.bleed ? { bleed: [...overrides.bleed] } : {}),
-  };
-}
-
 /** A refusal the registry reports as `invalidValue: …` (the code prefix
  *  `host.objects.invoke` uses for every refusal). */
 function invalid(reason: string): Error {
@@ -291,12 +248,11 @@ export function parsePageRange(pages: string): {
 } {
   const range = pages.trim().toLowerCase();
   if (range === "" || range === "all") return { pageFrom: null, pageTo: null };
-  const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(range);
-  if (!m) throw invalid(t(M.pagesNotRange, { pages }));
-  const from = Number(m[1]);
-  const to = m[2] === undefined ? from : Number(m[2]);
-  if (from < 1 || to < from) throw invalid(t(M.pagesNotAscending, { pages }));
-  return { pageFrom: from - 1, pageTo: to - 1 };
+  const span = pageSpan(range);
+  if (span === "malformed") throw invalid(t(M.pagesNotRange, { pages }));
+  if (typeof span === "string")
+    throw invalid(t(M.pagesNotAscending, { pages }));
+  return { pageFrom: span.from - 1, pageTo: span.to - 1 };
 }
 
 /** The checked args as the engine's wire options. Ranges a struct field

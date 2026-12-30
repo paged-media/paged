@@ -18,6 +18,8 @@
 
 //! A delimited file's bytes as text.
 
+use paged_fmt::charset::windows_1252;
+
 /// The text of a CSV or TSV file, and how it was read.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Decoded {
@@ -85,21 +87,6 @@ pub fn decode(bytes: &[u8]) -> Decoded {
                 },
             }
         }
-    }
-}
-
-/// The character a byte is in Windows-1252: Latin-1 but for 0x80–0x9F. The
-/// five it leaves undefined stay the control characters they are in Latin-1.
-fn windows_1252(byte: u8) -> char {
-    const HIGH: [u16; 32] = [
-        0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-        0x2039, 0x0152, 0x8D, 0x017D, 0x8F, 0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013,
-        0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178,
-    ];
-    match byte {
-        0x80..=0x9F => char::from_u32(u32::from(HIGH[usize::from(byte - 0x80)]))
-            .expect("a character of the table"),
-        _ => char::from(byte),
     }
 }
 

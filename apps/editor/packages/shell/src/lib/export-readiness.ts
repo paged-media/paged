@@ -46,7 +46,7 @@ import type {
   FontSummary,
   LinkSummary,
 } from "@paged-media/client";
-import { LOW_PPI } from "@paged-media/helpers";
+import { LOW_PPI, PT_PER_MM } from "@paged-media/helpers";
 
 import {
   isPdfX,
@@ -398,7 +398,6 @@ const round = (n: number, digits = 1) => {
   const f = 10 ** digits;
   return String(Math.round(n * f) / f);
 };
-const MM_PER_PT = 25.4 / 72;
 
 /** What becomes of the placed pictures. */
 function imagesFact(plan: PdfExportPlan): string {
@@ -451,8 +450,8 @@ export function pdfPreviewFacts(
           : t(M.sizeOne, {
               w: round(w),
               h: round(h),
-              wmm: round(w * MM_PER_PT),
-              hmm: round(h * MM_PER_PT),
+              wmm: round(w / PT_PER_MM),
+              hmm: round(h / PT_PER_MM),
             }),
     });
   }

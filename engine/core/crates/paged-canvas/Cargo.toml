@@ -20,6 +20,7 @@ cpu = ["paged-renderer/cpu", "paged-gpu/cpu"]
 [dependencies]
 # The OCF package writer (one owner).
 paged-ocf = { path = "../paged-ocf" }
+paged-fmt = { path = "../paged-fmt" }
 paged-pixel = { path = "../paged-pixel" }
 paged-blend = { path = "../paged-blend" }
 paged-renderer = { path = "../paged-renderer", default-features = false }

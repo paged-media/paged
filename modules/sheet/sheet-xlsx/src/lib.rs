@@ -1115,12 +1115,19 @@ mod tests {
                 zip.start_file(name, opts).unwrap();
                 zip.write_all(body.as_bytes()).unwrap();
             };
-            add(
-                &mut zip,
-                "[Content_Types].xml",
-                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#,
+            const PART: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+            let mut types = paged_ooxml::content_types::ContentTypes::new();
+            types.add_default(
+                "rels",
+                "application/vnd.openxmlformats-package.relationships+xml",
             );
+            types.add_default("xml", "application/xml");
+            types.add_override("/xl/workbook.xml", &format!("{PART}.sheet.main+xml"));
+            types.add_override(
+                "/xl/worksheets/sheet1.xml",
+                &format!("{PART}.worksheet+xml"),
+            );
+            add(&mut zip, "[Content_Types].xml", &types.render());
             add(
                 &mut zip,
                 "_rels/.rels",

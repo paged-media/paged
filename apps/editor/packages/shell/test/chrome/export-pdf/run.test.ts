@@ -25,7 +25,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { PreflightFinding } from "@paged-media/client";
 
-import { PDF_FORM_DEFAULTS } from "../../../src/chrome/export-pdf/options";
+import { PRINT_FORM } from "../../../src/chrome/export-pdf/options";
 import {
   exportStatus,
   findingLines,
@@ -54,13 +54,7 @@ describe("pdfWireOptions", () => {
   const print = { outputIntent: "Coated FOGRA39" };
 
   test("the whole document is sent as no range", () => {
-    const o = pdfWireOptions(
-      PDF_FORM_DEFAULTS,
-      { from: 0, to: 3 },
-      4,
-      print,
-      "Doc",
-    );
+    const o = pdfWireOptions(PRINT_FORM, { from: 0, to: 3 }, 4, print, "Doc");
     expect(o.pageFrom).toBeNull();
     expect(o.pageTo).toBeNull();
     expect(o.title).toBe("Doc");
@@ -68,18 +62,12 @@ describe("pdfWireOptions", () => {
   });
 
   test("part of the document is sent as its 0-based pages", () => {
-    const o = pdfWireOptions(
-      PDF_FORM_DEFAULTS,
-      { from: 1, to: 2 },
-      4,
-      print,
-      "Doc",
-    );
+    const o = pdfWireOptions(PRINT_FORM, { from: 1, to: 2 }, 4, print, "Doc");
     expect([o.pageFrom, o.pageTo]).toEqual([1, 2]);
   });
 
   test("PDF/X-4 names the working space's output intent unless a profile was picked", () => {
-    const form = { ...PDF_FORM_DEFAULTS, standard: "pdfx4" as const };
+    const form = { ...PRINT_FORM, standard: "pdfx4" as const };
     const span = { from: 0, to: 0 };
     expect(pdfWireOptions(form, span, 1, print, "d").outputCondition).toBe(
       "Coated FOGRA39",
@@ -105,10 +93,10 @@ describe("pdfWireOptions", () => {
   test("a custom bleed is sent on all four sides; the document's is no override", () => {
     const span = { from: 0, to: 0 };
     expect(
-      pdfWireOptions(PDF_FORM_DEFAULTS, span, 1, print, "d").bleedOverridePt,
+      pdfWireOptions(PRINT_FORM, span, 1, print, "d").bleedOverridePt,
     ).toBeNull();
     const custom = {
-      ...PDF_FORM_DEFAULTS,
+      ...PRINT_FORM,
       useDocumentBleed: false,
       bleedPt: "9",
     };
@@ -124,15 +112,15 @@ describe("pdfWireOptions", () => {
   test("downsampling is sent as pixels per inch, off as none", () => {
     const span = { from: 0, to: 0 };
     expect(
-      pdfWireOptions(PDF_FORM_DEFAULTS, span, 1, print, "d").downsamplePpi,
+      pdfWireOptions(PRINT_FORM, span, 1, print, "d").downsamplePpi,
     ).toBeNull();
-    const form = { ...PDF_FORM_DEFAULTS, downsample: "150" as const };
+    const form = { ...PRINT_FORM, downsample: "150" as const };
     expect(pdfWireOptions(form, span, 1, print, "d").downsamplePpi).toBe(150);
   });
 
   test("the include and mark choices go through as they are", () => {
     const form = {
-      ...PDF_FORM_DEFAULTS,
+      ...PRINT_FORM,
       cropMarks: true,
       registrationMarks: true,
       colorBars: true,
@@ -157,7 +145,7 @@ describe("pdfWireOptions", () => {
   });
 
   test("the articles' reading order is sent with a tagged PDF only (engine ADR 1500)", () => {
-    const form = { ...PDF_FORM_DEFAULTS, articlesReadingOrder: true };
+    const form = { ...PRINT_FORM, articlesReadingOrder: true };
     expect(
       pdfWireOptions(
         { ...form, tagged: true },

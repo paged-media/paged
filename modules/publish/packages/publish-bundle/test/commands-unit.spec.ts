@@ -32,6 +32,7 @@ import type {
   WorkerToMain,
 } from "@paged-media/plugin-api";
 import {
+  applyDefaults,
   createBundleHost,
   type CreateBundleHostOptions,
   silentConsole as silent,
@@ -47,13 +48,17 @@ import { activate } from "../src/activate";
 import {
   EXPORT_IDML_COMMAND,
   EXPORT_PAGED_COMMAND,
+  EXPORT_PDF_ARGS_TYPE,
   EXPORT_PDF_COMMAND,
   IMPORT_IDML_COMMAND,
-  pdfExportArgs,
   PREFLIGHT_COMMAND,
   type ExportResult,
   type PreflightResult,
 } from "../src/commands";
+
+/** The arguments the registry hands the command for `given`. */
+const pdfExportArgs = (given = {}) =>
+  applyDefaults(EXPORT_PDF_ARGS_TYPE, given);
 
 type Reply = { kind: string; payload?: unknown };
 

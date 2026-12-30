@@ -11,6 +11,8 @@ import type { IndexedPalette } from "../../mode-engine";
 import { defineMessages, t } from "@paged-media/strings";
 import { Checkbox, color, FieldSelect, space } from "@paged-media/panel-kit";
 
+import { PER_INCH } from "../../workspace";
+
 import { mono, note, row } from "./styles";
 import { NumberField } from "./number-field";
 
@@ -107,7 +109,6 @@ function Buttons({
 }
 
 export type SizeUnit = "in" | "cm" | "mm";
-const PER_INCH: Record<SizeUnit, number> = { in: 1, cm: 2.54, mm: 25.4 };
 
 /** px ↔ printed length at `ppi` in `unit`. */
 export const pxToLength = (px: number, ppi: number, unit: SizeUnit) =>

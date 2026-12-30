@@ -1579,6 +1579,7 @@ dependencies = [
  "paged-data-query",
  "paged-data-sources",
  "paged-data-store",
+ "paged-fmt",
  "proptest",
  "rqrr",
  "serde",
@@ -1860,6 +1861,7 @@ name = "docx-rtf"
 version = "0.0.0"
 dependencies = [
  "docx-core",
+ "paged-fmt",
 ]
 
 [[package]]
@@ -3266,6 +3268,7 @@ dependencies = [
  "pollster",
  "proptest",
  "serde_json",
+ "sha2",
  "zune-core",
  "zune-png",
 ]
@@ -4696,6 +4699,7 @@ dependencies = [
  "paged-composition",
  "paged-data-barcode",
  "paged-export-pdf",
+ "paged-fmt",
  "paged-gen",
  "paged-geom",
  "paged-gpu",
@@ -5000,6 +5004,7 @@ version = "0.0.0"
 dependencies = [
  "paged-data-barcode",
  "paged-data-core",
+ "paged-fmt",
  "serde",
  "serde_json",
 ]
@@ -5055,10 +5060,10 @@ name = "paged-data-store"
 version = "0.0.0"
 dependencies = [
  "bytes",
- "csv",
  "js-sys",
  "paged-data-core",
  "paged-data-xlsx",
+ "paged-fmt",
  "parquet",
  "serde",
  "serde_json",
@@ -5140,6 +5145,10 @@ dependencies = [
 [[package]]
 name = "paged-fmt"
 version = "0.0.0"
+dependencies = [
+ "csv",
+ "serde_json",
+]
 
 [[package]]
 name = "paged-gen"
@@ -5260,6 +5269,7 @@ name = "paged-host-api"
 version = "0.0.0"
 dependencies = [
  "paged-canvas",
+ "paged-fmt",
  "paged-merge",
  "paged-sniff",
  "roxmltree",
@@ -5287,6 +5297,7 @@ dependencies = [
  "idml-import",
  "paged-blend",
  "paged-compose",
+ "paged-fmt",
  "paged-gen",
  "paged-model",
  "paged-mutate",
@@ -5320,6 +5331,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "paged-data-lower",
+ "paged-fmt",
  "paged-host",
  "paged-host-api",
  "paged-merge",
@@ -5405,6 +5417,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "paged-colour-math",
+ "paged-fmt",
  "paged-loss",
  "paged-math",
  "paged-pixel",
@@ -5473,6 +5486,7 @@ name = "paged-pdf-annots"
 version = "0.0.0"
 dependencies = [
  "hayro-syntax",
+ "paged-fmt",
  "paged-model",
  "serde",
 ]
@@ -5788,6 +5802,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "paged-fmt",
  "ring",
  "serde_json",
  "tempfile",
@@ -7546,6 +7561,7 @@ dependencies = [
  "dml-geom",
  "dml-native",
  "flate2",
+ "paged-fmt",
  "paged-ooxml",
  "paged-pixel",
  "quick-xml 0.41.0",
@@ -7738,6 +7754,7 @@ name = "slide-output"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "paged-fmt",
  "serde",
 ]
 

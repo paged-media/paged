@@ -1757,17 +1757,11 @@ fn strip_para(props: &mut ParaProps, style: &Style, by_id: &HashMap<String, Styl
     }
 }
 
-/// Windows-1252 to Unicode (0x80–0x9F differ from Latin-1).
+/// Windows-1252 to Unicode; a byte it leaves undefined is U+FFFD.
 fn cp1252(b: u8) -> char {
-    const HIGH: [u16; 32] = [
-        0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-        0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD, 0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
-        0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178,
-    ];
-    if (0x80..0xA0).contains(&b) {
-        char::from_u32(u32::from(HIGH[usize::from(b - 0x80)])).unwrap_or('\u{FFFD}')
-    } else {
-        char::from(b)
+    match paged_fmt::charset::windows_1252(b) {
+        '\u{80}'..='\u{9F}' => char::REPLACEMENT_CHARACTER,
+        c => c,
     }
 }
 

@@ -27,6 +27,7 @@ import {
   ModalDialogTitle,
   useEscapeHandler,
 } from "@paged-media/shell";
+import { PT_PER_MM } from "@paged-media/helpers";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -50,8 +51,7 @@ const M = defineMessages("app.replacePicture", {
   cancel: "Cancel",
 });
 
-const MM_PER_PT = 25.4 / 72;
-const mm = (pt: number) => (Math.round(pt * MM_PER_PT * 10) / 10).toString();
+const mm = (pt: number) => (Math.round((pt / PT_PER_MM) * 10) / 10).toString();
 
 export function ReplacePictureBody({
   facts,

@@ -17,8 +17,8 @@
  */
 
 //! Formatting facts the built-in modules share (docs/adr/PM-0002): the
-//! calendar, the locale table, digit grouping, XML escaping and JavaScript's
-//! spelling of a number. Standard library only.
+//! calendar, the length units, the locale table, digit grouping, XML escaping
+//! and JavaScript's spelling of a number. Standard library only.
 //!
 //! What it is not: a number-format or date-format grammar. Each formatter
 //! keeps its own (Excel's in sheet-format, which slide's charts use too;
@@ -27,7 +27,10 @@
 //! (modules/data ADR 550 D-9).
 
 pub mod calendar;
+pub mod charset;
+pub mod delimited;
 pub mod digits;
 pub mod json;
 pub mod locale;
+pub mod units;
 pub mod xml;
