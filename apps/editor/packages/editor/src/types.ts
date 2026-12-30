@@ -245,8 +245,8 @@ export interface EditorPermissions {
   readonly export?: boolean;
   /** Start, open or import another file, from a menu or a drop. In the
    *  presets `template-fill`, `form` and `viewer` the host brings the
-   *  document, and this is false unless it is set to true. The handle's
-   *  `load`, `open` and `newDocument` are the host's and never withheld. */
+   *  document, and this is false unless it is set to true. It never
+   *  withholds the handle's `load` and `newDocument`. */
   readonly open?: boolean;
   /** Place a file into the document. */
   readonly place?: boolean;
