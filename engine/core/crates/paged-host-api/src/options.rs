@@ -962,7 +962,7 @@ pub struct PrintSpec {
 
 impl Default for PrintSpec {
     fn default() -> Self {
-        let mm = 72.0 / 25.4;
+        let mm = paged_fmt::units::PT_PER_MM;
         PrintSpec {
             output_intent: "PSO Coated v3".into(),
             bleed_pt: 3.0 * mm,
@@ -1080,7 +1080,7 @@ pub fn template_values(parsed: serde_json::Value) -> Result<Vec<TemplateFieldVal
 
 /// Millimetres in points.
 const fn mm(length: f32) -> f32 {
-    length * 72.0 / 25.4
+    (length as f64 * paged_fmt::units::PT_PER_MM) as f32
 }
 
 /// Page sizes worth not making the caller look up, in points: the ISO ones

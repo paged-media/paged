@@ -33,6 +33,7 @@
 //! everything else text. A leading `=` stays TEXT (a CSV is data, not
 //! formulas — no formula injection through an import).
 
+use paged_fmt::delimited;
 use paged_ooxml::xml::escape_attr as esc;
 use sheet_core::{CellError, CellValue, DateSystem, Locale};
 use sheet_format::entry::{parse_entry, EntryCtx, FormatHint};
@@ -72,81 +73,6 @@ pub fn locale_from_tag(tag: &str) -> Locale {
         "it" => Locale::ItIt,
         _ => Locale::EnUs,
     }
-}
-
-/// Split delimited text into records (RFC 4180: `"…"` fields, `""` escapes a
-/// quote, newlines inside quotes are data; CRLF or LF row ends).
-pub fn parse_records(text: &str, delim: char) -> Vec<Vec<String>> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    let mut row: Vec<String> = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    let mut any = false;
-    while let Some(c) = chars.next() {
-        any = true;
-        if quoted {
-            if c == '"' {
-                if chars.peek() == Some(&'"') {
-                    field.push('"');
-                    chars.next();
-                } else {
-                    quoted = false;
-                }
-            } else {
-                field.push(c);
-            }
-            continue;
-        }
-        match c {
-            '"' if field.is_empty() => quoted = true,
-            c if c == delim => row.push(std::mem::take(&mut field)),
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                row.push(std::mem::take(&mut field));
-                rows.push(std::mem::take(&mut row));
-            }
-            '\n' => {
-                row.push(std::mem::take(&mut field));
-                rows.push(std::mem::take(&mut row));
-            }
-            c => field.push(c),
-        }
-    }
-    if any && (!field.is_empty() || !row.is_empty()) {
-        row.push(field);
-        rows.push(row);
-    }
-    rows
-}
-
-/// Pick the delimiter: the explicit one, else whichever of tab / `;` / `,`
-/// occurs most (outside quotes) in the first line — so a German Excel CSV
-/// (`;`, because `,` is its decimal) imports without being told.
-pub fn sniff_delimiter(text: &str) -> char {
-    let first = text.lines().next().unwrap_or("");
-    let mut counts = [('\t', 0usize), (';', 0), (',', 0)];
-    let mut quoted = false;
-    for c in first.chars() {
-        if c == '"' {
-            quoted = !quoted;
-        } else if !quoted {
-            for (d, n) in counts.iter_mut() {
-                if c == *d {
-                    *n += 1;
-                }
-            }
-        }
-    }
-    counts
-        .iter()
-        .max_by_key(|(_, n)| *n)
-        .filter(|(_, n)| *n > 0)
-        .map(|(d, _)| *d)
-        .unwrap_or(',')
 }
 
 /// One typed field.
@@ -217,9 +143,8 @@ pub fn csv_to_xlsx_at(
     sheet_name: &str,
     now_serial: f64,
 ) -> Vec<u8> {
-    let delim = delim.unwrap_or_else(|| sniff_delimiter(text));
+    let delim = delim.unwrap_or_else(|| delimited::separator(text));
     let sys = DateSystem::Date1900;
-    let records = parse_records(text, delim);
 
     // Implied formats beyond the fixed date/percent ones: each distinct code
     // gets a custom numFmt and an xf, appended after the fixed four (and the
@@ -236,7 +161,7 @@ pub fn csv_to_xlsx_at(
         XF_FIRST_EXTRA + i as u32
     };
     let mut sheet = String::new();
-    for (r, rec) in records.iter().enumerate() {
+    for (r, rec) in delimited::records(text, delim).enumerate() {
         let mut cells = String::new();
         for (c, field) in rec.iter().enumerate() {
             let a1 = minimal::a1(r as u32, c as u32);
@@ -355,19 +280,6 @@ impl SheetSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn records_quotes_newlines_and_bom() {
-        let r = parse_records("\u{feff}a,\"b,\"\"c\"\"\",d\r\n1,\"x\ny\",\n", ',');
-        assert_eq!(r, vec![vec!["a", "b,\"c\"", "d"], vec!["1", "x\ny", ""]]);
-    }
-
-    #[test]
-    fn sniffs_semicolon_and_tab() {
-        assert_eq!(sniff_delimiter("a;b;\"c,d\"\n1;2;3"), ';');
-        assert_eq!(sniff_delimiter("a\tb\n"), '\t');
-        assert_eq!(sniff_delimiter("plain"), ',');
-    }
 
     #[test]
     fn types_by_locale() {

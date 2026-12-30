@@ -872,13 +872,17 @@ mod tests {
 
     #[test]
     fn a_page_list_names_pages_once_in_order() {
-        assert_eq!(parse_page_list("1-3,5", 6).unwrap(), vec![0, 1, 2, 4]);
-        assert_eq!(parse_page_list("4, 2-4", 6).unwrap(), vec![3, 1, 2]);
-        assert_eq!(parse_page_list("All", 3).unwrap(), vec![0, 1, 2]);
-        assert!(parse_page_list("0", 6).is_err());
-        assert!(parse_page_list("3-1", 6).is_err());
-        assert!(parse_page_list("7", 6).is_err());
-        assert!(parse_page_list("", 6).is_err());
+        // The editor's fields read the same cases (platform/shared/helpers
+        // `parsePageList`).
+        let cases = include_str!("../../../../../platform/shared/helpers/test/page-lists.json");
+        let cases: Vec<(&str, usize, Option<Vec<usize>>)> = serde_json::from_str(cases).unwrap();
+        for (spec, count, pages) in cases {
+            assert_eq!(
+                parse_page_list(spec, count).ok(),
+                pages,
+                "{spec} of {count}"
+            );
+        }
     }
 
     #[test]

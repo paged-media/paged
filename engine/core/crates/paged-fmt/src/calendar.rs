@@ -95,6 +95,46 @@ pub const fn days_in_year(y: i64) -> u32 {
     }
 }
 
+/// A moment in UTC, to the millisecond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Utc {
+    pub year: i64,
+    pub month: u32,
+    pub day: u32,
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+    pub milli: u32,
+}
+
+/// The moment `ms` milliseconds after 1970-01-01T00:00:00Z (before it, for a
+/// negative count).
+pub const fn utc(ms: i64) -> Utc {
+    let (year, month, day) = civil_from_days(ms.div_euclid(86_400_000));
+    let rest = ms.rem_euclid(86_400_000) as u32;
+    Utc {
+        year,
+        month,
+        day,
+        hour: rest / 3_600_000,
+        minute: rest / 60_000 % 60,
+        second: rest / 1000 % 60,
+        milli: rest % 1000,
+    }
+}
+
+impl Utc {
+    /// `2026-03-09`.
+    pub fn date(&self) -> String {
+        format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+
+    /// `14:05:09`.
+    pub fn time(&self) -> String {
+        format!("{:02}:{:02}:{:02}", self.hour, self.minute, self.second)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +160,22 @@ mod tests {
         assert_eq!(civil_from_days(-1), (1969, 12, 31));
         assert_eq!(weekday(0), 4); // Thursday
         assert_eq!(weekday(days_from_civil(2026, 3, 9)), 1); // Monday
+    }
+
+    #[test]
+    fn a_moment_is_read_to_the_millisecond_on_both_sides_of_the_epoch() {
+        let at = utc(1_709_210_096_789);
+        assert_eq!(
+            (at.date(), at.time()),
+            ("2024-02-29".into(), "12:34:56".into())
+        );
+        assert_eq!(at.milli, 789);
+        let before = utc(-1);
+        assert_eq!(
+            (before.date(), before.time()),
+            ("1969-12-31".into(), "23:59:59".into())
+        );
+        assert_eq!(before.milli, 999);
     }
 
     /// Day 0 and a day past the month's end are linear in `d`, which is

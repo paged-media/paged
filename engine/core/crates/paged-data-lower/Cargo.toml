@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 paged-data-core = { path = "../paged-data-core" }
 paged-data-barcode = { path = "../paged-data-barcode" }
+paged-fmt = { path = "../paged-fmt" }
 serde = { version = "1", features = ["derive"] }
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }

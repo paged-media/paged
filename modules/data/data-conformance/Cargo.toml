@@ -32,6 +32,7 @@ serde_norway.workspace = true
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 proptest.workspace = true
 # An independent QR decoder for the barcode round-trip oracle (MIT OR Apache-2.0).
 rqrr = "0.11"

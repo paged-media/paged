@@ -40,6 +40,7 @@ import {
   type EngineFinding,
 } from "@paged-media/shell";
 import { onDocumentChange } from "@paged-media/client";
+import { PT_PER_MM } from "@paged-media/helpers";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { FindingGroup } from "./finding-group";
@@ -91,7 +92,7 @@ const M = defineMessages("app.printCheck", {
 type Strings = ReturnType<typeof useStrings>;
 
 const mm = (pt: unknown) =>
-  Math.round(((Number(pt ?? 0) * 25.4) / 72) * 100) / 100;
+  Math.round((Number(pt ?? 0) / PT_PER_MM) * 100) / 100;
 const oneDecimal = (n: unknown) => Math.round(Number(n ?? 0) * 10) / 10;
 const count = (list: unknown) => (Array.isArray(list) ? list.length : 0);
 

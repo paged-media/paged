@@ -83,7 +83,6 @@ export {
   columnLabel,
   usedRangeA1,
   selectionRangeA1,
-  tsvToRows,
   REFRESH_DEBOUNCE_MS,
   regionsOf,
   type CellRegion,

@@ -251,21 +251,8 @@ pub fn pixel_size(b: &[u8]) -> Option<(u32, u32)> {
         }
         PicFormat::Eps => {
             // The bounding box, in points: a pixel per point.
-            let head = String::from_utf8_lossy(&b[..b.len().min(64 * 1024)]);
-            let line = head
-                .lines()
-                .find(|l| l.starts_with("%%BoundingBox:") && !l.contains("atend"))?;
-            let v: Vec<f64> = line[14..]
-                .split_whitespace()
-                .filter_map(|x| x.parse().ok())
-                .collect();
-            if v.len() < 4 {
-                return None;
-            }
-            (
-                (v[2] - v[0]).abs().round() as u32,
-                (v[3] - v[1]).abs().round() as u32,
-            )
+            let (w, h) = paged_sniff::dsc::eps_size(b)?;
+            (w.round() as u32, h.round() as u32)
         }
         PicFormat::Svg => svg_size(b)?,
         PicFormat::Jxl | PicFormat::Exr => return None,

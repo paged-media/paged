@@ -39,6 +39,8 @@ import type { Page } from "@playwright/test";
 
 import { expect } from "@playwright/test";
 
+import { cellOfA1, columnLetters } from "@paged-media/sheet-host-model/a1";
+
 import type { ShowcaseDoc } from "../../driver";
 import { geometryOf } from "../../plugin-support";
 import type { PageContext } from "../../types";
@@ -234,28 +236,6 @@ export async function importWorkbook(
 // target click is computed from them, and the binding is verified —
 // with a nudge loop for rounding — before anything is typed.
 
-const columnLabel = (col: number): string => {
-  let label = "";
-  let c = col;
-  for (;;) {
-    label = String.fromCharCode(65 + (c % 26)) + label;
-    c = Math.floor(c / 26) - 1;
-    if (c < 0) return label;
-  }
-};
-
-/** Parse the formula bar's cell badge ("C3") into zero-based (row, col);
- *  null for the unbound "—". */
-const parseCellRef = (
-  text: string | null,
-): { row: number; col: number } | null => {
-  const m = /^([A-Z]+)(\d+)$/.exec((text ?? "").trim());
-  if (!m) return null;
-  let col = 0;
-  for (const ch of m[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
-  return { row: Number(m[2]) - 1, col: col - 1 };
-};
-
 /** Click cell (row, col) in the grid SVG so the formula bar binds, and
  *  ASSERT it bound to that cell (the drive is honest about which cell
  *  it hit) — then the caller types. */
@@ -288,7 +268,7 @@ export async function selectGridCell(
   ): Promise<{ row: number; col: number } | null> => {
     await svg.click({ position: { x, y } });
     await page.waitForTimeout(150);
-    return parseCellRef(await badge.textContent());
+    return cellOfA1((await badge.textContent())?.trim() ?? "");
   };
 
   // Two probes: near the origin, and a point far enough to cross both
@@ -322,8 +302,8 @@ export async function selectGridCell(
     }
   }
   throw new Error(
-    `the formula bar would not bind ${columnLabel(col)}${row + 1} — last ` +
-      `bound ${got ? `${columnLabel(got.col)}${got.row + 1}` : "nothing"} ` +
+    `the formula bar would not bind ${columnLetters(col)}${row + 1} — last ` +
+      `bound ${got ? `${columnLetters(got.col)}${got.row + 1}` : "nothing"} ` +
       `(steps ${colStep.toFixed(1)}×${rowStep.toFixed(1)})`,
   );
 }

@@ -33,6 +33,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
+import { apply, type Affine } from "@paged-media/helpers";
 import type { CanvasPointerEvent, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import { pointInAnchorPath } from "@paged-media/vector-geometry";
@@ -158,11 +159,8 @@ async function elementsAt(h: HeadlessHost, point: [number, number]) {
         itemTransform: g.itemTransform ?? null,
       };
     }
-    const m = t.itemTransform ?? [1, 0, 0, 1, 0, 0];
-    const at = (p: [number, number]): [number, number] => [
-      m[0] * p[0] + m[2] * p[1] + m[4],
-      m[1] * p[0] + m[3] * p[1] + m[5],
-    ];
+    const m = t.itemTransform as Affine | null;
+    const at = (p: [number, number]) => (m ? apply(m, ...p) : p);
     const anchors = t.anchors.map((a) => ({
       anchor: at(a.anchor),
       left: at(a.left),

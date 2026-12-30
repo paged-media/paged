@@ -33,6 +33,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { apply, IDENTITY, type Affine } from "@paged-media/helpers";
+
 import { rail } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import {
@@ -138,7 +140,7 @@ test("WD-01 — a Width-tool drag on the selected path's stroke gives it a live 
   // The width tool arms only within 8px of a REAL anchor, so read the
   // path's anchors off the wire and start the drag on a middle one
   // (page space = itemTransform applied to the local anchor).
-  const anchorPt = await page.evaluate(async (ref) => {
+  const drawnAnchor = await page.evaluate(async (ref) => {
     const c = (
       globalThis as unknown as {
         __canvas: {
@@ -155,19 +157,20 @@ test("WD-01 — a Width-tool drag on the selected path's stroke gives it a live 
     const res = await c.client.pathAnchors(ref);
     if (!res || res.anchors.length === 0) return null;
     const a = res.anchors[Math.floor(res.anchors.length / 2)].anchor;
-    const m = res.itemTransform ?? [1, 0, 0, 1, 0, 0];
-    return {
-      x: m[0] * a[0] + m[2] * a[1] + m[4],
-      y: m[1] * a[0] + m[3] * a[1] + m[5],
-    };
+    return { anchor: a, transform: res.itemTransform ?? null };
   }, drawn!);
-  expect(anchorPt, "the drawn path exposes anchors on the wire").not.toBeNull();
+  expect(
+    drawnAnchor,
+    "the drawn path exposes anchors on the wire",
+  ).not.toBeNull();
+  const { anchor, transform } = drawnAnchor!;
+  const [x, y] = apply((transform as Affine | null) ?? IDENTITY, ...anchor);
 
   // Width is one of the vector brushes (its slot's flyout), or in All
   // tools when a short rail leaves the slot out (editor ADR 1255).
   await rail.select(page, "Width");
-  const at = await screenPoint(page, anchorPt!.x, anchorPt!.y);
-  const out = await screenPoint(page, anchorPt!.x, anchorPt!.y - 40);
+  const at = await screenPoint(page, x, y);
+  const out = await screenPoint(page, x, y - 40);
   await dragMouse(page, at, out);
 
   // WP6.4 — the Width tool's default result is LIVE width points (engine

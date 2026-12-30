@@ -176,7 +176,7 @@ pub fn dxf_to_svg(bytes: &[u8]) -> Result<DxfImport, String> {
 
 /// Points per drawing unit for `$INSUNITS`.
 fn points_per_unit(u: Units) -> f64 {
-    const MM: f64 = 72.0 / 25.4;
+    const MM: f64 = paged_fmt::units::PT_PER_MM;
     match u {
         Units::Inches => 72.0,
         Units::Feet => 864.0,
@@ -473,7 +473,7 @@ impl<'a> Reader<'a> {
         let mean = m_scale(m);
         let width = match width_units {
             Some(w) => w * mean * self.k,
-            None => f64::from(lineweight) / 100.0 * 72.0 / 25.4,
+            None => f64::from(lineweight) / 100.0 * paged_fmt::units::PT_PER_MM,
         };
         // A zero weight is AutoCAD's thinnest line, one pixel on screen.
         let width = if width > 0.0 { width } else { 0.25 };

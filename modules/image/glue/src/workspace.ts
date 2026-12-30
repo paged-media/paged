@@ -18,6 +18,7 @@
 //     Show Grid and Snap to Grid are the host's View menu, handed over
 //     through the lane's `workspaceView`.
 
+import { PT_PER_UNIT } from "@paged-media/helpers";
 import type {
   BindingGuideEdit,
   BindingProvider,
@@ -40,10 +41,11 @@ import {
 export type RulerUnit = "px" | "in" | "cm" | "mm";
 export const RULER_UNITS: readonly RulerUnit[] = ["px", "in", "cm", "mm"];
 
-const PER_INCH: Record<Exclude<RulerUnit, "px">, number> = {
+/** Units per inch: how long pixels are at a resolution. */
+export const PER_INCH: Record<Exclude<RulerUnit, "px">, number> = {
   in: 1,
-  cm: 2.54,
-  mm: 25.4,
+  cm: PT_PER_UNIT.in / PT_PER_UNIT.cm,
+  mm: PT_PER_UNIT.in / PT_PER_UNIT.mm,
 };
 
 /** The resolution the rulers follow when the image declares none. */

@@ -32,6 +32,7 @@ import {
   outputIntentLabel,
   PAGED_FILE_PUBLICATION_SETUP,
   pdfReadiness,
+  PRINT_FORM,
   type EngineContractCheck,
   type EngineFinding,
   type PrintOutputFacts,
@@ -483,17 +484,7 @@ export function assessContract(
   // bleed: its blockers and warnings, as it words them.
   const minPpi = contract.minImagePpi;
   for (const c of pdfReadiness(
-    {
-      standard: contract.standard,
-      outputIntentProfile: "",
-      colorPolicy: "preserveNumbers",
-      pageScope: "all",
-      pageFrom: "1",
-      pageTo: "1",
-      useDocumentBleed: true,
-      bleedPt: "0",
-      downsample: "off",
-    },
+    { ...PRINT_FORM, standard: contract.standard },
     {
       loaded: facts.loaded,
       pageCount: facts.pages?.length ?? 0,

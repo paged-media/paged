@@ -33,7 +33,6 @@ import {
   checkInventory,
   defaultPlacement,
   parseBrief,
-  parseCsv,
   planTracks,
   readBrief,
   stateSlug,
@@ -103,13 +102,6 @@ describe("the brief", () => {
     expect(noHeading.problems).toContain(
       'README.md: no heading "### 07.01 · All panels"',
     );
-  });
-
-  it("reads quoted CSV fields, doubled quotes and line breaks in a field", () => {
-    expect(parseCsv('a,b\n"x, y","say ""hi""\nthere"\n')).toEqual([
-      ["a", "b"],
-      ["x, y", 'say "hi"\nthere'],
-    ]);
   });
 
   it("names a state by its words", () => {

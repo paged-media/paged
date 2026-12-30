@@ -256,7 +256,7 @@ pub fn rect_quad(x: f64, y: f64, w: f64, h: f64) -> Quad {
 }
 
 /// The homography taking the `w × h` source rectangle onto `q`.
-pub fn homography(w: f64, h: f64, q: &Quad) -> Option<paged_warp::Homography> {
+pub fn onto_quad(w: f64, h: f64, q: &Quad) -> Option<paged_warp::Homography> {
     paged_warp::from_quads(
         [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)],
         [(q[0], q[1]), (q[2], q[3]), (q[4], q[5]), (q[6], q[7])],
@@ -370,7 +370,7 @@ pub fn render_placed(
         } else {
             ((&raster.rgba[..]).into(), raster.width, raster.height)
         };
-    let fwd = homography(f64::from(sw), f64::from(sh), q).ok_or_else(|| {
+    let fwd = onto_quad(f64::from(sw), f64::from(sh), q).ok_or_else(|| {
         IngestError::Unsupported("the smart object's placement folds it flat".into())
     })?;
     let inv = paged_warp::invert(fwd).ok_or_else(|| {

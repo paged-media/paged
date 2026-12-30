@@ -385,6 +385,7 @@ pub fn write_custom_shows(pres: &str, shows: &[WrittenShow]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use paged_ooxml::content_types::ContentTypes;
 
     const PRES: &str = r#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/></p:sldIdLst><p:sldSz cx="1" cy="1"/><p:defaultTextStyle/></p:presentation>"#;
 
@@ -465,11 +466,15 @@ mod tests {
 
     #[test]
     fn the_main_content_type_is_switched() {
-        let ct = r#"<Types><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/a" ContentType="b"/></Types>"#;
-        let t = set_main_content_type(ct, "ppt/presentation.xml", CT_TEMPLATE);
-        assert!(t.contains(CT_TEMPLATE));
-        assert!(!t.contains(CT_PRESENTATION));
-        assert!(t.contains(r#"<Override PartName="/a" ContentType="b"/>"#));
+        let types = |main| {
+            let mut types = ContentTypes::new();
+            types.add_override("/ppt/presentation.xml", main);
+            types.add_override("/a", "b");
+            types.render()
+        };
+        let ct = types(CT_PRESENTATION);
+        let t = set_main_content_type(&ct, "ppt/presentation.xml", CT_TEMPLATE);
+        assert_eq!(t, types(CT_TEMPLATE));
         assert_eq!(
             set_main_content_type(&t, "ppt/presentation.xml", CT_PRESENTATION),
             ct

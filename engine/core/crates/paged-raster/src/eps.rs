@@ -95,15 +95,6 @@ fn sections(bytes: &[u8]) -> Result<Sections<'_>> {
     })
 }
 
-/// The DSC header comments: the lines up to `%%EndComments` (or the first
-/// line that is not a comment), at most 64 KiB in.
-fn header_lines(ps: &[u8]) -> impl Iterator<Item = &[u8]> {
-    let head = &ps[..ps.len().min(64 << 10)];
-    head.split(|b| *b == b'\n' || *b == b'\r')
-        .filter(|l| !l.is_empty())
-        .take_while(|l| l.starts_with(b"%") && !l.starts_with(b"%%EndComments"))
-}
-
 fn numbers(rest: &[u8]) -> Vec<f64> {
     String::from_utf8_lossy(rest)
         .split_whitespace()
@@ -113,29 +104,17 @@ fn numbers(rest: &[u8]) -> Vec<f64> {
 
 /// The artwork's bounding box in PostScript points, `[llx, lly, urx, ury]`:
 /// `%%HiResBoundingBox` when the header has one, else `%%BoundingBox`.
-/// `None` for bytes that are not an EPS, and for a box that is absent,
-/// deferred (`(atend)`) or empty.
+/// `None` for bytes that are not an EPS, and for a box that is absent or
+/// empty.
 pub fn bounding_box(bytes: &[u8]) -> Option<[f64; 4]> {
     if crate::sniff(bytes) != Some(Format::Eps) {
         return None;
     }
-    let ps = sections(bytes).ok()?.ps;
-    let mut plain = None;
-    for line in header_lines(ps) {
-        let parsed = |tag: &[u8]| {
-            line.strip_prefix(tag).and_then(|rest| {
-                let n = numbers(rest);
-                (n.len() == 4 && n[2] > n[0] && n[3] > n[1]).then(|| [n[0], n[1], n[2], n[3]])
-            })
-        };
-        if let Some(b) = parsed(b"%%HiResBoundingBox:") {
-            return Some(b);
-        }
-        if plain.is_none() {
-            plain = parsed(b"%%BoundingBox:");
-        }
-    }
-    plain
+    let dsc = paged_sniff::dsc::parse(sections(bytes).ok()?.ps);
+    let drawn = |b: &[f64; 4]| b[2] > b[0] && b[3] > b[1];
+    dsc.hires_bbox
+        .filter(drawn)
+        .or_else(|| dsc.bbox.filter(drawn))
 }
 
 /// An EPSI preview: its header and the hexadecimal data lines.

@@ -32,6 +32,7 @@ import {
   createLayerRenderer,
   type LayerRenderer,
 } from "../../../modules/slide/packages/slide-bundle/src/show/effects/index.ts";
+import { bytesToBase64 } from "../../../platform/shared/helpers/src/base64.ts";
 
 const FORMAT: GPUTextureFormat = "rgba8unorm";
 
@@ -96,14 +97,6 @@ const slideCache = new Map<
     bytes: { from: Uint8Array; to: Uint8Array };
   }
 >();
-
-function b64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(s);
-}
 
 function unb64(s: string): Uint8Array<ArrayBuffer> {
   const bin = atob(s);
@@ -225,7 +218,7 @@ window.slideTransitions = {
 
   slides(w, h) {
     const s = slides(w, h);
-    return { from: b64(s.bytes.from), to: b64(s.bytes.to) };
+    return { from: bytesToBase64(s.bytes.from), to: bytesToBase64(s.bytes.to) };
   },
 
   async render(kind, params, progress, w, h) {
@@ -245,7 +238,7 @@ window.slideTransitions = {
         params: { time: 0, ...params },
         target: target.createView(),
       });
-      out.push(b64(await readTexture(target, w, h)));
+      out.push(bytesToBase64(await readTexture(target, w, h)));
     }
     target.destroy();
     return out;
@@ -281,7 +274,7 @@ window.slideTransitions = {
     if (err) throw new Error(err.message);
     const bytes = await readTexture(target, w, h);
     target.destroy();
-    return b64(bytes);
+    return bytesToBase64(bytes);
   },
 
   async png(rgba, w, h) {
@@ -293,7 +286,7 @@ window.slideTransitions = {
       0,
     );
     const blob = await canvas.convertToBlob({ type: "image/png" });
-    return b64(new Uint8Array(await blob.arrayBuffer()));
+    return bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
   },
 
   async unpng(png) {
@@ -309,7 +302,7 @@ window.slideTransitions = {
     ctx.drawImage(bmp, 0, 0);
     const data = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
     return {
-      rgba: b64(new Uint8Array(data.buffer)),
+      rgba: bytesToBase64(new Uint8Array(data.buffer)),
       w: bmp.width,
       h: bmp.height,
     };

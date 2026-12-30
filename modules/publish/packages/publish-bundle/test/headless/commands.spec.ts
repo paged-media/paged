@@ -43,10 +43,8 @@ import {
   EXPORT_PDF_COMMAND,
   EXPORT_RESULT_TYPE,
   IMPORT_IDML_COMMAND,
-  PDF_EXPORT_DEFAULTS,
   type ExportResult,
   parsePageRange,
-  pdfExportArgs,
   pdfWireOptions,
   type PdfExportArgs,
   PREFLIGHT_COMMAND,
@@ -69,6 +67,10 @@ const IDML = new URL(
   "../../../../../../engine/core/crates/idml-export/tests/fixtures/indesign-20.0.1-navigation.idml",
   import.meta.url,
 );
+
+/** The arguments the registry hands the command for `given`. */
+const pdfExportArgs = (given: Partial<PdfExportArgs> = {}) =>
+  applyDefaults(EXPORT_PDF_ARGS_TYPE, given) as PdfExportArgs;
 
 let h: HeadlessHost;
 let pageCount: number;
@@ -116,9 +118,7 @@ describe("[plugin-publish.typed-commands] import and export as typed commands", 
 
   it("exportPdf with the defaults writes a PDF of every page in the ExportResult shape", async () => {
     covers("command:media.paged.publish.exportPdf");
-    expect(
-      validateValue(EXPORT_PDF_ARGS_TYPE, { ...PDF_EXPORT_DEFAULTS }),
-    ).toBeNull();
+    expect(validateValue(EXPORT_PDF_ARGS_TYPE, pdfExportArgs())).toBeNull();
     const out = (await h.objects.invoke(
       EXPORT_PDF_COMMAND,
       pdfExportArgs(),
@@ -231,18 +231,9 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
   type Fields = Record<string, { default?: unknown; optional?: true }>;
   const pdfFields = (exportPdfArgsFile as { fields: Fields }).fields;
 
-  it("PDF_EXPORT_DEFAULTS is exactly the schema file's defaults; every other field is optional", () => {
-    const defaults = Object.fromEntries(
-      Object.entries(pdfFields)
-        .filter(([, f]) => "default" in f)
-        .map(([k, f]) => [k, f.default]),
-    );
-    expect(PDF_EXPORT_DEFAULTS).toEqual(defaults);
+  it("every field of the schema has a default or is optional", () => {
     for (const [k, f] of Object.entries(pdfFields))
       expect("default" in f || f.optional === true, k).toBe(true);
-    expect(applyDefaults(EXPORT_PDF_ARGS_TYPE, {})).toEqual(
-      PDF_EXPORT_DEFAULTS,
-    );
     expect(validateValue(EXPORT_PDF_ARGS_TYPE, {})).toBeNull();
     // The other commands: linkBase optional, import's bytes required, name defaulted.
     expect(
@@ -277,7 +268,7 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
     });
     // A present marksOffset of 0 is a real offset, not "the engine's default".
     expect(
-      pdfWireOptions({ ...PDF_EXPORT_DEFAULTS, marksOffset: 0 }).marksOffsetPt,
+      pdfWireOptions(pdfExportArgs({ marksOffset: 0 })).marksOffsetPt,
     ).toBe(0);
   });
 

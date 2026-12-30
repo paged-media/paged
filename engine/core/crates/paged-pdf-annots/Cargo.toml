@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 paged-model = { path = "../paged-model" }
+paged-fmt = { path = "../paged-fmt" }
 serde = { workspace = true }
 # The object model of the PDF reader the renderer and the PDF import already
 # use (hayro-interpret depends on it); `default-features = false` leaves the

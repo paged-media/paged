@@ -21,8 +21,9 @@
 #![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
 
 use data_core::{FieldType, Value};
-use data_store::read::{csv, infer_column, normal_timestamp, sniff_delimiter, timestamp_ms};
+use data_store::read::{csv, infer_column, normal_timestamp, timestamp_ms};
 use data_store::{ColumnType, Format, Store, StoreError};
+use paged_fmt::delimited;
 
 fn lane(parts: &[&str]) -> std::path::PathBuf {
     let mut p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -67,9 +68,6 @@ fn csv_columns_are_typed_from_their_fields__feat__data_store_turso() {
 
 #[test]
 fn a_csv_delimiter_is_sniffed_and_its_header_named__feat__data_store_turso() {
-    assert_eq!(sniff_delimiter("a;b;c\n1;2;3\n"), b';');
-    assert_eq!(sniff_delimiter("a\tb\n1\t2\n"), b'\t');
-    assert_eq!(sniff_delimiter("name\nPen, blue\n"), b',');
     let (typed, written) = csv("\u{feff}sku;;sku\nA;1;x\nB\n", None).unwrap();
     let names: Vec<&str> = typed.columns.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["sku", "column_2", "sku_2"]);
@@ -188,10 +186,8 @@ fn indesign_merge_csvs_read_as_written__feat__data_store_turso() {
             .query_as_written("SELECT * FROM m", &["m".to_string()])
             .unwrap()
             .expect("a CSV has a twin");
-        let mut rdr =
-            ::csv::ReaderBuilder::new().from_reader(raw.trim_start_matches('\u{feff}').as_bytes());
-        for (r, rec) in rdr.records().enumerate() {
-            for (c, f) in rec.unwrap().iter().enumerate() {
+        for (r, rec) in delimited::records(&raw, ',').skip(1).enumerate() {
+            for (c, f) in rec.iter().enumerate() {
                 fields += 1;
                 if text(rs.value(r, c).unwrap()) == f {
                     same += 1;

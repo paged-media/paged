@@ -51,7 +51,7 @@ use crate::aci;
 use crate::Report;
 
 /// Millimetres per point.
-const MM: f64 = 25.4 / 72.0;
+const MM: f64 = 1.0 / paged_fmt::units::PT_PER_MM;
 /// DXF's line weights, in 1/100 mm.
 const WEIGHTS: [i16; 24] = [
     0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200,

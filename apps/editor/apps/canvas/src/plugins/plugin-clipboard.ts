@@ -56,7 +56,11 @@
 // throw the SDK door swallows (read → null, write → logged no-op), so this
 // module never has to special-case them.
 
-import { escapeXmlText } from "@paged-media/helpers";
+import {
+  clipboardRows,
+  clipboardText,
+  escapeXmlText,
+} from "@paged-media/helpers";
 import type { ClipboardBackend } from "@paged-media/plugin-sdk";
 import type {
   ClipboardPayload,
@@ -87,22 +91,6 @@ function hasRichWrite(): boolean {
     typeof navigator.clipboard.write === "function" &&
     typeof ClipboardItem !== "undefined"
   );
-}
-
-/** Rows → TSV: tabs between cells, newlines between rows. The spreadsheet
- *  paste interchange every host (Excel/Sheets/Word) understands. */
-function rowsToTsv(rows: readonly (readonly string[])[]): string {
-  return rows.map((r) => r.join("\t")).join("\n");
-}
-
-/** TSV → rows: the inverse. Splits on \n then \t. A trailing newline yields
- *  no spurious empty row (Excel appends one on copy); CRLF is tolerated. */
-function tsvToRows(text: string): string[][] {
-  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  // Drop a single trailing newline so a copied range doesn't gain a blank row.
-  const body = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
-  if (body === "") return [];
-  return body.split("\n").map((line) => line.split("\t"));
 }
 
 /** Rows → a minimal `<table>` HTML fragment. Excel/Sheets/Word read this
@@ -150,7 +138,7 @@ export function createEditorClipboardBackend(): ClipboardBackend {
       const svg = svgText ?? svgDocumentOf(svgFlavour);
       if (text === "" && !svg) return null;
       // SVG code is not a grid.
-      const rows = svgText ? [] : tsvToRows(text);
+      const rows = svgText ? [] : clipboardRows(text);
       const tabular: TabularClipboard | undefined =
         rows.length > 0 ? { rows } : undefined;
       return {
@@ -167,7 +155,7 @@ export function createEditorClipboardBackend(): ClipboardBackend {
       // tabular grid (a grid copy always wants a TSV fallback).
       const text =
         payload.text ??
-        (payload.tabular ? rowsToTsv(payload.tabular.rows) : payload.svg) ??
+        (payload.tabular ? clipboardText(payload.tabular.rows) : payload.svg) ??
         "";
       const svg = payload.svg && clipboardTakes(SVG_MIME) ? payload.svg : null;
 

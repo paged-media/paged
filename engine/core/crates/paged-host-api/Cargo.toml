@@ -26,6 +26,7 @@ xml = ["dep:roxmltree"]
 paged-canvas = { path = "../paged-canvas" }
 # The one table of picture formats (engine ADR 1537).
 paged-sniff = { path = "../paged-sniff" }
+paged-fmt = { path = "../paged-fmt" }
 # Data merge (engine ADR 1350): its options, and the merge a script runs on
 # a document's model.
 paged-merge = { path = "../paged-merge" }

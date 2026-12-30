@@ -343,73 +343,20 @@ fn mac_roman(b: u8) -> char {
     }
 }
 
-/// Split text into records of fields. A record that holds nothing (an
-/// empty line) is dropped.
+/// The text's records. A line with nothing on it is none, and a quoted field
+/// that never closes is refused.
 fn parse(text: &str, delimiter: Delimiter) -> Result<Vec<Vec<String>>, SourceError> {
-    let sep = delimiter.char();
-    let mut records: Vec<Vec<String>> = Vec::new();
-    let mut record: Vec<String> = Vec::new();
-    let mut field = String::new();
-    // Whether the current field opened with a quote, and whether that
-    // quote is still open.
-    let mut quoted = false;
-    let mut open = false;
-    // Whether anything of the current record was read: a lone line end
-    // ends no record.
-    let mut started = false;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if open {
-            if c == '"' {
-                if chars.peek() == Some(&'"') {
-                    chars.next();
-                    field.push('"');
-                } else {
-                    open = false;
-                }
-            } else {
-                field.push(c);
-            }
-            continue;
-        }
-        match c {
-            '"' if field.is_empty() && !quoted => {
-                quoted = true;
-                open = true;
-                started = true;
-            }
-            c if c == sep => {
-                record.push(std::mem::take(&mut field));
-                quoted = false;
-                started = true;
-            }
-            '\r' | '\n' => {
-                if c == '\r' && chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                if started {
-                    record.push(std::mem::take(&mut field));
-                    records.push(std::mem::take(&mut record));
-                }
-                quoted = false;
-                started = false;
-            }
-            other => {
-                field.push(other);
-                started = true;
-            }
-        }
+    let mut read = delimited::records(text, delimiter.char());
+    let filled = read.by_ref().filter(|r| !r.is_empty());
+    let records: Vec<Vec<String>> = filled
+        .map(|r| r.iter().map(str::to_string).collect())
+        .collect();
+    match read.unclosed() {
+        true => Err(SourceError::UnclosedQuote {
+            record: records.len() - 1,
+        }),
+        false => Ok(records),
     }
-    if open {
-        return Err(SourceError::UnclosedQuote {
-            record: records.len(),
-        });
-    }
-    if started {
-        record.push(field);
-        records.push(record);
-    }
-    Ok(records)
 }
 
 /// The records a selection names, as 0-based indexes into `count` records,

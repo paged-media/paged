@@ -1,7 +1,7 @@
 // Local file import into the query store (wave 6; ADR 561): which formats
 // there are, and the SQL quoting that keeps a name from becoming SQL.
 // Transport only — the engine reads every format (data-store):
-//   csv / tsv  the `csv` crate; a CSV's delimiter is sniffed, each column
+//   csv / tsv  `paged_fmt::delimited`; a CSV's delimiter is found, each column
 //              typed from its fields, and the file also kept as written.
 //   json       an array of objects or one object per line; nested values
 //              are kept as their JSON text.
@@ -120,7 +120,7 @@ export interface LoadOutcome {
 
 /** Load one imported file into the store as the table `source`, replacing
  *  it. Every format is read by the engine (data-store): CSV and TSV through
- *  the `csv` crate (a CSV's delimiter sniffed), JSON as an array of objects
+ *  `paged_fmt::delimited` (which finds a CSV's delimiter), JSON as an array of objects
  *  or one object per line, Parquet through the row reader, XLSX one
  *  worksheet (`sheet`, else the first). Throws the engine's reason when the
  *  file does not read. */

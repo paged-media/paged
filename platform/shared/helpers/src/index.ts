@@ -66,7 +66,15 @@ export {
   type PdfOptions,
   type PdfProfileProblem,
 } from "./pdf-profile.ts";
-export { PT_PER_PX, PT_PER_UNIT, PX_PER_PT, parseLength } from "./units.ts";
+export { clipboardRows, clipboardText, delimitedRows } from "./delimited.ts";
+export { pageSpan, parsePageList } from "./pages.ts";
+export {
+  PT_PER_MM,
+  PT_PER_PX,
+  PT_PER_UNIT,
+  PX_PER_PT,
+  parseLength,
+} from "./units.ts";
 export {
   HARMONY_RULES,
   cmykToRgb,

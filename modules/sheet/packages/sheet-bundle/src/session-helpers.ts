@@ -129,18 +129,6 @@ export function combinePaste(
   return String(r);
 }
 
-/** K-6 — parse a TSV `text` clipboard half into a rectangular grid (the
- *  fallback when the platform offered no rich `tabular`). Tabs split cells,
- *  newlines split rows; CRLF tolerated; a single trailing newline dropped
- *  (so a copied range doesn't gain a blank row). Pure transport — never
- *  spreadsheet semantics. */
-export function tsvToRows(text: string): string[][] {
-  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const body = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
-  if (body === "") return [];
-  return body.split("\n").map((line) => line.split("\t"));
-}
-
 /** The regions (one bounding box per sheet) covering `cells`. */
 export function regionsOf(
   cells: readonly { sheet: number; row: number; col: number }[],
