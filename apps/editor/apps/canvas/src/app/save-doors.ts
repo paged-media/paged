@@ -116,6 +116,7 @@ export function registerSaveDoors(
     );
   const unregister = setSaveDoors(c.instance.scope, {
     hostStores: c.instance.actions.save !== undefined,
+    asksWhere: () => !["filler", "viewer"].includes(c.instance.role.get()),
     retry: run("retry"),
     overwrite: run("overwrite"),
     toLibrary: (name) =>

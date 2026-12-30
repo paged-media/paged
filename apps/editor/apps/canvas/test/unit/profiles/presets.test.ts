@@ -110,6 +110,19 @@ describe("the presets that fill in or look at a document", () => {
     });
   }
 
+  test("⌘S saves for who fills in and is no key for who looks; Save a copy is neither's", () => {
+    const save: FeatureId = "keybinding:cmd+s→paged.file.savePaged";
+    const copy: FeatureId = "keybinding:cmd+shift+s→paged.file.saveCopy";
+    const keys = (preset: string) => {
+      const features = featuresOf({ extends: preset });
+      return [features.isEnabled(save), features.isEnabled(copy)];
+    };
+    expect(keys("template-fill")).toEqual([true, false]);
+    expect(keys("form")).toEqual([true, false]);
+    expect(keys("viewer")).toEqual([false, false]);
+    expect(keys("full")).toEqual([true, true]);
+  });
+
   test("the presets that edit a publication keep them", () => {
     for (const preset of ["full", "embed-anonymous", "template-constrained"]) {
       const features = featuresOf({ extends: preset });

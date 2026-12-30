@@ -100,6 +100,9 @@ const NO_DESIGN_CHROME: NonNullable<EditorProfile["features"]> = {
   "chrome:all-tools": false,
   "chrome:settings": false,
   "keybinding:*→paged.settings.open": false,
+  // ⌘⇧S, "Save a copy…": where a copy goes is the author's question. ⌘S is
+  // the host's save, or a download.
+  "keybinding:*→paged.file.saveCopy": false,
 };
 
 /** Fill in a template (docs/composable-editor.md §5.4): the canvas and the
@@ -223,7 +226,11 @@ const VIEWER: EditorProfile = {
     palette: null,
   },
   canvas: { rulers: false, titleBar: false, thumbnails: true },
-  features: NO_DESIGN_CHROME,
+  features: {
+    ...NO_DESIGN_CHROME,
+    // Nothing to save, and no button that does.
+    "keybinding:*→paged.file.savePaged": false,
+  },
   storageScope: ".viewer",
 };
 
