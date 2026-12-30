@@ -340,6 +340,9 @@ is not written yet.
 | [1539](1539-modules-commands-without-an-editor.md) | The modules' commands and objects without an editor: the host has the plug-in host's registry, checks calls against the modules' manifests and answers with their Rust; what only the editor can do says why (extends 131, 132, 187 and 1317, applies PM-0026) | Accepted 2026-12-30 |
 | [1550](1550-drawing-operations-on-paths.md) | Drawing operations on paths: cut, erase, join, reshape, compound, convert, outline and build shapes are eleven operations over `paged-vector-ops`; a preview asks the operation through the lookup `outlines` (extends 1529) | Accepted 2026-12-30 |
 | [1551](1551-recipes-are-engine-operations.md) | Recipes (repeat, pattern, blend, objects on a path) are made, updated, released and saved as a swatch by eight operations; the lookup `recipes` says what is out of date; the stored form is unchanged (extends 1550) | Accepted 2026-12-30 |
+| [1552](1552-live-paint-is-an-engine-operation.md) | Live paint is the fifth recipe kind, with `makeLivePaint`, `paintLivePaint` and `closeLivePaintGap`; the lookup `livePaint` answers regions, edges, gaps and what an update asks (extends 1551) | Accepted 2026-12-30 |
+| [1553](1553-envelopes-are-made-by-the-engine.md) | `makeEnvelope` (warp, mesh, or the frontmost item's outline) and `expandEnvelope`; an item is bent in its own box | Accepted 2026-12-30 |
+| [1554](1554-the-perspective-grid-is-in-the-engine.md) | The perspective grid of a page and artwork on its planes: five operations and the lookup `perspectiveGrids`; a grid is no undo step | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

@@ -274,6 +274,14 @@ const SYMBOL_SETUP: Mut = {
     replace: false,
   },
 };
+const LIVE_PAINT: Mut = {
+  op: "makeLivePaint",
+  args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+};
+const PERSPECTIVE: Mut = {
+  op: "setPerspectiveGrid",
+  args: { page: P.page, visible: true },
+};
 const MIRRORED: Mut = {
   op: "makeRepeat",
   args: {
@@ -1233,6 +1241,116 @@ export const PARITY_CASES: readonly ParityCase[] = [
     setup: [MIRRORED],
     args: { recipe: "rep-1", keepArtwork: true },
     boa: () => `paged.releaseRecipe("rep-1", { keepArtwork: true })`,
+  },
+  {
+    op: "makeLivePaint",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      settings: { gapSize: 2 },
+      name: "Paint",
+    },
+    boa: () =>
+      `paged.makeLivePaint([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { settings: { gapSize: 2 }, name: "Paint" })`,
+  },
+  {
+    op: "paintLivePaint",
+    setup: [LIVE_PAINT],
+    args: { recipe: "lp-1", faces: ["0-1#0"], edges: [], fill: "Color/Black" },
+    boa: () =>
+      `paged.paintLivePaint("lp-1", { faces: ["0-1#0"], edges: [], fill: "Color/Black" })`,
+  },
+  {
+    op: "closeLivePaintGap",
+    setup: [
+      {
+        op: "makeLivePaint",
+        args: {
+          items: [E("polygon", P.open), E("rectangle", P.frame)],
+          settings: { gapSize: 1000 },
+        },
+      },
+    ],
+    args: { recipe: "lp-1", gaps: [] },
+    boa: () => `paged.closeLivePaintGap("lp-1", { gaps: [] })`,
+  },
+  {
+    op: "makeEnvelope",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      topObject: true,
+    },
+    boa: () =>
+      `paged.makeEnvelope([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { topObject: true })`,
+  },
+  {
+    op: "makeEnvelope",
+    variant: "warp",
+    args: {
+      items: [E("rectangle", P.frame)],
+      warp: { style: "flag", bendPct: 30 },
+    },
+    boa: (a) =>
+      `paged.makeEnvelope([${q(A("rectangle", P.frame))}], { warp: ${q(a.warp)} })`,
+  },
+  {
+    op: "expandEnvelope",
+    setup: [
+      {
+        op: "makeEnvelope",
+        args: { items: [E("rectangle", P.frame)], warp: { style: "arch" } },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.expandEnvelope([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "setPerspectiveGrid",
+    args: { page: P.page, kind: 1, activePlane: "floor" },
+    boa: () =>
+      `paged.setPerspectiveGrid(${q(P.page)}, { kind: 1, activePlane: "floor" })`,
+  },
+  {
+    op: "putOnPerspective",
+    setup: [PERSPECTIVE],
+    args: { items: [E("rectangle", P.frame)], plane: "right" },
+    boa: () =>
+      `paged.putOnPerspective([${q(A("rectangle", P.frame))}], { plane: "right" })`,
+  },
+  {
+    op: "moveOnPerspective",
+    setup: [
+      PERSPECTIVE,
+      { op: "putOnPerspective", args: { items: [E("rectangle", P.frame)] } },
+    ],
+    args: {
+      items: [E("rectangle", P.frame)],
+      from: [200, 200],
+      to: [220, 230],
+    },
+    boa: () =>
+      `paged.moveOnPerspective([${q(A("rectangle", P.frame))}], [200, 200], [220, 230])`,
+  },
+  {
+    op: "drawOnPerspective",
+    setup: [PERSPECTIVE],
+    args: {
+      page: P.page,
+      shape: "rectangle",
+      from: [100, 300],
+      to: [180, 380],
+      plane: "left",
+    },
+    boa: () =>
+      `paged.drawOnPerspective(${q(P.page)}, "rectangle", [100, 300], [180, 380], { plane: "left" })`,
+  },
+  {
+    op: "releaseFromPerspective",
+    setup: [
+      PERSPECTIVE,
+      { op: "putOnPerspective", args: { items: [E("rectangle", P.frame)] } },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseFromPerspective([${q(A("rectangle", P.frame))}])`,
   },
   {
     op: "insertBarcode",

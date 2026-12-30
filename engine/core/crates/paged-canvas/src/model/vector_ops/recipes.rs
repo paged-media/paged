@@ -26,6 +26,7 @@ use paged_model::FrameRef;
 use paged_mutate::{PropertyPath, Value, ZOrderTarget};
 use paged_vector_ops::path::{box_through, Box4};
 use paged_vector_ops::P;
+use paged_wire::live_paint_ops::LivePaintSettings;
 use paged_wire::recipe_ops::{
     BlendSettings, OnPathSettings, PatternSettings, RecipeKind, ReleaseRecipe, RepeatSettings,
     UpdateRecipe, UpdateRecipes,
@@ -44,12 +45,15 @@ use crate::PageId;
 mod blend;
 mod info;
 mod links;
+mod live_paint;
 mod on_path;
 mod pattern;
 mod repeat;
 mod store;
 
-use links::{linked_copy, spec, stamped, Recipe, Spec};
+pub(super) use links::stamped;
+use links::{linked_copy, spec, Linked, Recipe, Role, Spec};
+pub(super) use store::{at, part};
 
 /// Settings by the names a library keeps them under. One that is missing, or
 /// that no build wrote, has its default.
@@ -230,6 +234,9 @@ impl CanvasModel {
                     self.new_on_path(plan, &m.items, &m.path)
                 })
             }
+            Mutation::MakeLivePaint(m) => self.make_live_paint(m),
+            Mutation::PaintLivePaint(p) => self.paint_live_paint(p),
+            Mutation::CloseLivePaintGap(c) => self.close_live_paint_gap(c),
             Mutation::UpdateRecipe(u) => self.update_recipe(u),
             Mutation::UpdateRecipes(u) => self.update_recipes(u),
             Mutation::SavePatternSwatch(s) => self.save_pattern_swatch(s),
@@ -256,6 +263,7 @@ impl CanvasModel {
             RecipeKind::Repeat => repeat::default_name(&params, number),
             RecipeKind::Blend => format!("Blend {number}"),
             RecipeKind::ObjectsOnPath => format!("On path {number}"),
+            RecipeKind::LivePaint => format!("Live Paint {number}"),
         });
         draw(&Plan {
             op,
@@ -277,6 +285,7 @@ impl CanvasModel {
             of(RecipeKind::Pattern, given(u.pattern.as_ref())),
             of(RecipeKind::Blend, given(u.blend.as_ref())),
             of(RecipeKind::ObjectsOnPath, given(u.on_path.as_ref())),
+            of(RecipeKind::LivePaint, given(u.live_paint.as_ref())),
         ];
         if every
             .iter()
@@ -316,7 +325,7 @@ impl CanvasModel {
             params: Params::of(recipe.params(), &given, &u.unset),
             before: Some(&recipe),
         };
-        if u.settings_only {
+        if u.settings_only && kind != RecipeKind::LivePaint {
             return self.settled(&plan);
         }
         let straight = u.unset.iter().any(|name| name == "path");
@@ -325,6 +334,7 @@ impl CanvasModel {
             RecipeKind::Pattern => self.pattern(&plan, &recipe.source_ids()),
             RecipeKind::Blend => self.blend_again(&plan, &recipe, u.path.as_ref(), straight),
             RecipeKind::ObjectsOnPath => self.on_path_again(&plan, &recipe, u.path.as_ref()),
+            RecipeKind::LivePaint => self.update_live_paint(u),
         }
     }
 
@@ -336,6 +346,8 @@ impl CanvasModel {
             RecipeKind::Pattern => self.kept(plan, none, &pattern::settings(p), no_lists),
             RecipeKind::Blend => self.kept(plan, none, &blend::settings(p), no_lists),
             RecipeKind::ObjectsOnPath => self.kept(plan, none, &on_path::settings(p), no_lists),
+            // Its update keeps them itself.
+            RecipeKind::LivePaint => Ok(none),
         }
     }
 
@@ -382,18 +394,16 @@ impl CanvasModel {
         let recipe = self.recipe(op, &r.recipe)?;
         let mut ops = Vec::new();
         if r.keep_artwork {
-            ops.extend(recipe.linked().map(|(l, role)| l.unlinked(role)));
+            ops.extend(recipe.linked().map(Linked::unlinked));
         } else {
             if recipe.spec.kind == RecipeKind::ObjectsOnPath {
                 ops.extend(on_path::put_back(&recipe));
             }
             ops.extend(self.taken_away(&recipe));
-            let stays = |link: &str| {
-                let gone = [recipe.spec.made, repeat::clip_role(recipe.spec)];
-                !gone.iter().flatten().any(|role| role.link == link)
-            };
-            let left = recipe.linked().filter(|(_, role)| stays(role.link));
-            ops.extend(left.map(|(l, role)| l.unlinked(role)));
+            let clip = repeat::clip_role(recipe.spec);
+            let goes = |role: Role| recipe.spec.made.contains(&role) || clip == Some(role);
+            let left = recipe.linked().filter(|l| !goes(l.role));
+            ops.extend(left.map(Linked::unlinked));
         }
         if recipe.record.is_some() {
             let without = self.with_record(recipe.spec, &recipe.id, None);
@@ -445,7 +455,7 @@ impl CanvasModel {
         let before = plan.before.and_then(|r| r.record.clone());
         let mut record = before.unwrap_or_default();
         // The links say what a recipe made: new items have no id to list yet.
-        if let Some(made) = plan.spec.made {
+        for made in plan.spec.made {
             record.remove(made.list);
         }
         let params = serde_json::to_value(settings).map_err(|e| format!("{}: {e}", plan.op))?;
@@ -632,6 +642,7 @@ fn has_setting(kind: RecipeKind, name: &str) -> bool {
         RecipeKind::Repeat => known::<RepeatSettings>(name),
         RecipeKind::Blend => name == "path" || known::<BlendSettings>(name),
         RecipeKind::ObjectsOnPath => known::<OnPathSettings>(name),
+        RecipeKind::LivePaint => known::<LivePaintSettings>(name),
     }
 }
 
@@ -647,5 +658,6 @@ fn kind_word(kind: RecipeKind) -> &'static str {
         RecipeKind::Repeat => "a repeat",
         RecipeKind::Blend => "a blend",
         RecipeKind::ObjectsOnPath => "objects on a path",
+        RecipeKind::LivePaint => "a live paint group",
     }
 }

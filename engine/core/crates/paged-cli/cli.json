@@ -13786,7 +13786,17 @@
             "updateRecipe",
             "updateRecipes",
             "releaseRecipe",
-            "savePatternSwatch"
+            "savePatternSwatch",
+            "makeLivePaint",
+            "paintLivePaint",
+            "closeLivePaintGap",
+            "makeEnvelope",
+            "expandEnvelope",
+            "setPerspectiveGrid",
+            "putOnPerspective",
+            "moveOnPerspective",
+            "drawOnPerspective",
+            "releaseFromPerspective"
           ],
           "repeatable": false,
           "required": true,

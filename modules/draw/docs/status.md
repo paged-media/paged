@@ -259,8 +259,7 @@ first consumers' fix-ups, §12.7 the panel property row). It is on `main` and pu
   profile… row) raises that section.
 - **Updating the recipes a source feeds.** `updateLinkedRecipes { targets, all }` runs, for
   every recipe whose sources are among the targets (or, with `all`, every recipe in the
-  document), the update its own panel runs (`updateRepeat`, `updateBlend`,
-  `editPatternField`, `updateObjectsOnPath`, `regenerateLivePaint`), and answers the
+  document), the engine's `updateRecipes`, in one undo step, and answers the
   addresses of the recipes it rebuilt. A source is what the make linked as one: a repeat's or
   a pattern's source items, a blend's keys and spine, the objects and the path of an
   objects-on-path, a live-paint group's inputs. A script or `paged-node invoke` that edits a
@@ -416,12 +415,11 @@ Recolouring a raster is pixel work and is not registered.
   a script run that called `paged.undo()` / `paged.redo()` or that an edit split carries no
   step (engine ADR 1004 amendment), so it is only fingerprinted and `updateLinkedRecipes`
   rebuilds it; and recipe and library writes made by a COMMAND are container parts, which
-  are outside every undo step (extensions ADR 337, consequences) — a make or update records
-  the ids its own batch minted, so the record can only be written after the batch. Writes
-  through the object model are undoable (below). Both need a host with `storage.parts@1`.
+  are outside every undo step (extensions ADR 337, consequences), except the recipes', which
+  the engine writes with the artwork. Writes through the object model are undoable (below). Both need a host with `storage.parts@1`.
 - **Undo steps.** Almost every command is one batch and one undo step, however many items
   it creates or rebuilds (pattern, symbols, live paint, blend, repeat, compound path, brush
-  strokes, SVG import, image trace and re-trace, recolour). A clipped repeat takes two.
+  strokes, SVG import, image trace and re-trace, recolour).
 - **Appearance.** An unbaked stack shows only its front fill and front stroke. Bake refuses
   a source with more than one contour.
 - **Pattern** produces copies of the artwork, not a fill: at most 400, and no text frames.

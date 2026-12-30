@@ -75,15 +75,9 @@ import type {
   BundleHost,
   DocumentChangeEvent,
   Disposable,
-  ElementId,
 } from "@paged-media/plugin-api";
 
-import {
-  RECIPE_KINDS,
-  livePaintInputs,
-  updateRecipe,
-  type RecipeRef,
-} from "./recipe-update";
+import { RECIPE_KINDS, updateRecipe, type RecipeRef } from "./recipe-update";
 import { recipes } from "./recipes";
 import { takeRecipesRebuiltIn } from "./recipe-steps";
 import { linkIndex } from "../link-index";
@@ -175,24 +169,6 @@ type Pending = DocumentChangeEvent | "baseline" | "open" | "setting";
 
 const keyOf = (r: RecipeRef): string => `${r.kind}/${r.id}`;
 
-/** The inputs of a live paint group as they are now: geometry and
- *  properties. */
-async function fingerprintOf(
-  host: BundleHost,
-  sources: readonly ElementId[],
-): Promise<string> {
-  const parts = await Promise.all(
-    sources.map(async (id) => {
-      const [anchors, props] = await Promise.all([
-        host.document.pathAnchors(id).catch(() => null),
-        host.document.elementProperties(id).catch(() => null),
-      ]);
-      return JSON.stringify([id.kind, String(id.id), anchors, props]);
-    }),
-  );
-  return parts.sort().join("\n");
-}
-
 /** Every recipe with the fingerprint of its sources. */
 async function printsOf(
   host: BundleHost,
@@ -201,11 +177,6 @@ async function printsOf(
   for (const { kind, id, state } of await recipes(host)) {
     const recipe = { kind, id };
     if (id !== "") out.set(keyOf(recipe), { recipe, print: state });
-  }
-  for (const [id, inputs] of await livePaintInputs(host)) {
-    const recipe: RecipeRef = { kind: "livePaint", id };
-    const print = await fingerprintOf(host, inputs);
-    out.set(keyOf(recipe), { recipe, print });
   }
   return out;
 }

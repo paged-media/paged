@@ -29,6 +29,13 @@ import type {
 } from "@paged-media/plugin-api";
 import { refusalWords } from "@paged-media/helpers";
 import { refusalText } from "@paged-media/panel-kit";
+import { t } from "@paged-media/strings";
+
+/** What the operation `O` takes. */
+export type ArgsOf<O extends Mutation["op"]> = Extract<
+  Mutation,
+  { op: O }
+>["args"];
 
 export type Drawing =
   | {
@@ -90,13 +97,18 @@ export async function leaves(host: BundleHost): Promise<ElementId[]> {
   return out;
 }
 
-const shapeOf = (pageId: string, o: PlannedOutline): ToolPreviewShape[] => {
+/** `o` as the overlay draws it: one path per contour. */
+export const outlineShapes = (
+  pageId: string,
+  o: PlannedOutline,
+  dashed = true,
+): ToolPreviewShape[] => {
   const starts = o.subpathStarts.length > 0 ? o.subpathStarts : [0];
   return starts.map((from, i) => ({
     pageId,
     anchors: o.anchors.slice(from, starts[i + 1]),
     close: !(o.subpathOpen[i] ?? false),
-    dashed: true,
+    ...(dashed ? { dashed } : {}),
   }));
 };
 
@@ -130,5 +142,31 @@ export async function drawingPreview(
   pageId: string,
 ): Promise<ToolPreviewShape[]> {
   const outlines = await plannedOutlines(host, mutation, pageId);
-  return outlines.flatMap((o) => shapeOf(pageId, o));
+  return outlines.flatMap((o) => outlineShapes(pageId, o));
 }
+
+/** Refuse a command, as a typed call reports it. */
+export const failed = (why: string): never => {
+  throw new Error(`failed: ${why}`);
+};
+
+/** The handler of a command that can be refused: a typed call (one with a
+ *  payload) throws the reason, a click in a menu tells the person. `action`
+ *  is a message ("bend the artwork"). */
+export const fromMenu =
+  <T>(
+    host: BundleHost,
+    id: string,
+    action: string,
+    run: (payload: unknown, paged: unknown) => Promise<T>,
+  ) =>
+  async (paged: unknown, payload: unknown): Promise<T | null> => {
+    if (payload !== undefined) return run(payload, paged);
+    try {
+      return await run(payload, paged);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      sayRefused(host, id, t(action), why.replace(/^failed: /, ""));
+      return null;
+    }
+  };

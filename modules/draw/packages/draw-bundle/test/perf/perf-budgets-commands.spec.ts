@@ -252,8 +252,14 @@ describe("perf budgets — commands over a busy document", () => {
       applySelectLivePaintFaces(host, id ? { groupId: id } : {}),
   };
 
-  /** The four the engine makes, each with a lookup for its answer. */
-  const ENGINE = ["blend", "repeat", "pattern", "objectsOnPath"] as const;
+  /** The recipes the engine makes, each with a lookup for its answer. */
+  const ENGINE = [
+    "blend",
+    "repeat",
+    "pattern",
+    "objectsOnPath",
+    "livePaint",
+  ] as const;
 
   // Every scenario in this describe hands its command a FRESH view of
   // the host — a cold link index — so what it counts is what a walk
@@ -269,7 +275,7 @@ describe("perf budgets — commands over a busy document", () => {
           [],
           (host) => SELECT[feature](host, recordOf(feature)),
         );
-        expect(result).toHaveLength(2);
+        expect(result).toHaveLength(feature === "livePaint" ? 1 : 2);
         expect(work.mutations).toEqual([]);
         // As found: every leaf of the document, for a record that owns 5
         // at most.
@@ -307,47 +313,6 @@ describe("perf budgets — commands over a busy document", () => {
       },
     );
 
-    it("livePaint, named by id: 1 403 reads to find its one leaf", async () => {
-      const { work, result } = await counted(
-        w,
-        "livePaint select by id",
-        [],
-        (host) => SELECT.livePaint(host, recordOf("livePaint")),
-      );
-      expect(result).toHaveLength(1);
-      expect(work.mutations).toEqual([]);
-      expect(work.count("document.tree")).toBe(1);
-      // TARGET: the record's own leaves; the recipe already names them.
-      expect(work.count("document.getMetadata")).toBe(LEAVES * perLeaf);
-    });
-
-    it("livePaint, resolved from the selection: the same walk, no extra read", async () => {
-      const { work, result } = await counted(
-        w,
-        "livePaint select from selection",
-        [handleOf("livePaint")],
-        (host) => SELECT.livePaint(host),
-      );
-      expect(result.length).toBeGreaterThan(0);
-      // The link index reads each leaf ONCE per revision, so the walk skips
-      // the one the resolve already read. On a C-65 engine only the
-      // selected leaf's own read is left.
-      expect(work.count("document.getMetadata")).toBe(perLeaf ? LEAVES : 1);
-    });
-
-    it("livePaint, nothing selected: answered from its recipe alone", async () => {
-      const { work, result } = await counted(
-        w,
-        "livePaint select from nothing",
-        [],
-        (host) => SELECT.livePaint(host),
-      );
-      expect(result).toEqual([]);
-      // The same no-op, for one read, the document's label that names the
-      // library's state (draw ADR 375).
-      expect(work.reads()).toBe(1);
-    });
-
     it("symbols: enumerating 50 instances reads every leaf", async () => {
       const { work, result } = await counted(
         w,
@@ -369,29 +334,6 @@ describe("perf budgets — commands over a busy document", () => {
   // there is ONE host for the bundle's life: a walk is paid once per
   // document REVISION, by whichever command or panel asks first.
   describe("one host, several commands — the walk is paid once per revision", () => {
-    it("symbols and live paint, ONE walk: whoever asks first pays, and the other reads nothing", async () => {
-      const { host, work } = countingHost(w.h.host);
-
-      expect(
-        await symbolInstances(host, w.linked.symbols!.symbolId),
-      ).toHaveLength(50);
-      expect(work.count("document.tree")).toBe(1);
-      expect(work.count("document.getMetadata")).toBe(LEAVES * perLeaf);
-
-      work.reset();
-      expect(await SELECT.livePaint(host, recordOf("livePaint"))).toHaveLength(
-        1,
-      );
-      expect(work.count("document.tree")).toBe(0);
-      expect(work.count("document.getMetadata")).toBe(0);
-      // Its library, and the label that names the library's state.
-      expect(work.reads()).toBe(1);
-      expect(work.count("parts.read")).toBe(1);
-      report("live paint on a warm index", work.snapshot());
-
-      await w.h.host.selection.set([]);
-    });
-
     it("blend: select, update, select what the update built", async () => {
       const mark = await undoMark(w);
       const { host, work } = countingHost(w.h.host);
@@ -601,21 +543,14 @@ describe("perf budgets — commands over a busy document", () => {
           }),
       );
       expect(result).toHaveLength(1);
-      // insert, bind, fill, stroke, face link. As found: TWO batches (1,
-      // then 3) and 2 undo steps. The sixth puts the fill under the
-      // group's strokes (draw ADR 378).
-      expect(work.mutations).toEqual([{ op: "batch", ops: 6 }]);
+      expect(work.mutations).toEqual([{ op: "paintLivePaint", ops: 1 }]);
       expect(undoSteps).toBe(1);
       expect(added).toEqual(["polygon"]);
       expect(restored).toBe(true);
-      // TARGET 0 — the recipe can name its fills.
-      expect(work.count("document.getMetadata")).toBe(LEAVES * perLeaf);
-      // The link walk's. As found: 3 — the walk's and the before/after
-      // diff. TARGET 0.
-      expect(work.count("document.tree")).toBe(1);
-      // The point query, then the full arrangement for the same two
-      // members. TARGET 1.
-      expect(work.count("document.planarRegions")).toBe(2);
+      // The engine reads the document itself.
+      expect(work.count("document.getMetadata")).toBe(0);
+      expect(work.count("document.tree")).toBe(0);
+      expect(work.count("document.planarRegions")).toBe(0);
     });
 
     it("live paint, regenerate one group", async () => {
@@ -627,18 +562,13 @@ describe("perf budgets — commands over a busy document", () => {
           applyRegenerateLivePaint(host, { groupId: recordOf("livePaint") }),
       );
       expect(result).toEqual({ rebuilt: 1, dropped: [], asked: [] });
-      // insert, put under the strokes, bind, the old fill deleted, fill,
-      // stroke, face link. As found: TWO batches (1, then 4) and 2 undo
-      // steps.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 7 }]);
+      expect(work.mutations).toEqual([{ op: "updateRecipe", ops: 1 }]);
       expect(undoSteps).toBe(1);
       // One fill out, one in.
       expect(added).toEqual(["polygon"]);
       expect(restored).toBe(true);
-      // TARGET 0.
-      expect(work.count("document.getMetadata")).toBe(LEAVES * perLeaf);
-      // The link walk's. As found: 3. TARGET 0.
-      expect(work.count("document.tree")).toBe(1);
+      expect(work.count("document.getMetadata")).toBe(0);
+      expect(work.count("document.tree")).toBe(0);
     });
   });
 

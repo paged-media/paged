@@ -224,6 +224,9 @@ export const READ_CASES: readonly ReadCase[] = [
       },
       // Engine ADR 1551 — the document's recipes.
       { kind: "recipes", of: [] },
+      // Engine ADRs 1552 and 1554 — a live paint group, and a page's grid.
+      { kind: "livePaint", recipe: "lp-1" },
+      { kind: "perspectiveGrids", page: P.page },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

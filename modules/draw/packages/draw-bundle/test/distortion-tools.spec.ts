@@ -28,22 +28,17 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import type { ElementId, Mutation } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
-import { PERSPECTIVE_PART } from "../src";
 import { bootWarpKernel } from "../src/warp-kernel";
 import { rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
+import { gridReply } from "./recipe-records";
 
 const T = "media.paged.draw.tool";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 
 const doc = () => [rectEl("polygon", "ua", [100, 100, 300, 300])];
 
-/** The perspective-grid part as the fake holds it (the parts door
- *  prefixes the bundle's namespace). */
-const gridPart = (r: UnitRig) =>
-  Object.entries(r.parts()).find(([k]) => k.endsWith(PERSPECTIVE_PART))?.[1];
-
 function rig(selection: ElementId[]): { r: UnitRig; g: GestureDsl } {
-  const r = unitRig(doc(), { selection });
+  const r = unitRig(doc(), { selection, reply: gridReply() });
   return { r, g: gestures(r.fake) };
 }
 
@@ -185,52 +180,33 @@ describe("Puppet Warp through the gesture DSL [plugin-draw.distortion-tools]", (
 });
 
 describe("the Perspective tools through the gesture DSL [plugin-draw.distortion-tools]", () => {
-  it("Perspective Grid: dragging the origin moves the grid — a view setting, saved in its part, no undo step", async () => {
+  it("Perspective Grid: a drag asks for the grid with its point moved; one write", async () => {
     covers("tool:media.paged.draw.tool.perspectiveGrid");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveGrid`);
-    // Activation showed the page's default grid (origin at 50 % / 72 %
-    // of a Letter page).
-    await slowDrag(g, [306, 570.24], [326, 560]);
+    await slowDrag(g, [306, 570], [326, 560]);
     await g.settle();
-    expect(r.sent()).toEqual([]);
-    expect(r.steps()).toBe(0);
-    const lib = gridPart(r) as {
-      grids: Record<string, { origin: [number, number] }>;
-    };
-    const grid = Object.values(lib.grids)[0]!;
-    expect(grid.origin[0]).toBeCloseTo(326, 6);
-    expect(grid.origin[1]).toBeCloseTo(560, 6);
+    const args = { page: "page-1", handle: "origin", to: [326, 560] };
+    expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
   });
 
   it("Perspective Grid: keys 1–4 switch the active plane", async () => {
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveGrid`);
     await g.key("3").settle();
-    const lib = gridPart(r) as {
-      grids: Record<string, { activePlane: string }>;
-    };
-    expect(Object.values(lib.grids)[0]!.activePlane).toBe("right");
+    await g.key("1").settle();
+    const args = { page: "page-1", activePlane: "right" };
+    expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
   });
 
-  it("Perspective Selection: dragging free artwork onto the active plane attaches it — geometry and link in ONE batch, one undo step", async () => {
+  it("Perspective Selection: dragging free artwork onto the active plane puts it there in one write", async () => {
     covers("tool:media.paged.draw.tool.perspectiveSelect");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveSelect`);
-    const before = r.picture();
     await slowDrag(g, [150, 150], [240, 520]);
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(r.leaves().map((m) => m.op)).toEqual([
-      "setElementProperty",
-      "setElementProperty",
-      "setPluginMetadata",
-    ]);
-    const env = r.metaOf(A) as unknown as {
-      data: { perspective: { plane: string } };
-    };
-    expect(env.data.perspective.plane).toBe("left");
-    await oneUndoStep(r, before);
+    const args = { items: [A], from: [150, 150], to: [240, 520] };
+    expect(r.sent()).toEqual([{ op: "putOnPerspective", args }]);
     await escapeSendsNothing(
       `${T}.perspectiveSelect`,
       [],

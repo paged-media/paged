@@ -38,7 +38,6 @@ import {
   recipesOfKind,
 } from "../../src";
 import * as graphicStyles from "../../src/commands/graphic-styles";
-import * as livePaint from "../../src/commands/live-paint";
 import * as symbols from "../../src/commands/symbols";
 import { checkRecipes } from "../../src/recipe-health";
 import { RECIPE_VERSIONS } from "../../src/recipe-store";
@@ -128,7 +127,7 @@ it("the store knows every library's version", () => {
     [graphicStyles.GRAPHIC_STYLES_PART]:
       graphicStyles.GRAPHIC_STYLES_LIBRARY_VERSION_NATIVE,
     [symbols.SYMBOLS_PART]: symbols.SYMBOLS_LIBRARY_VERSION,
-    [livePaint.LIVE_PAINT_PART]: livePaint.LIVE_PAINT_LIBRARY_VERSION,
+    "live-paint.json": 2,
     "pattern.json": 1,
     "repeat.json": 1,
     "blend.json": 1,

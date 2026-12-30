@@ -39,10 +39,9 @@ import {
   applyPaintLivePaintEdge,
   applySetLivePaintGapSize,
   drawBundle,
-  livePaintArrangement,
-  livePaintLinks,
+  livePaintFacts,
+  livePaintGroups,
   makeLivePaintPanel,
-  readLivePaintLibrary,
 } from "../../src";
 import { setRecipeAutoUpdate } from "../../src/commands/recipe-auto-update";
 import { getLivePaintStroke } from "../../src/handlers/live-paint";
@@ -103,14 +102,14 @@ describe("Live paint panel — edges, gaps and questions", () => {
     await applyMakeLivePaintGroup(h.host);
   });
 
-  const group = async () => (await readLivePaintLibrary(h.host)).groups[0]!;
-  const look = async () =>
-    (await livePaintArrangement(h.host, await group(), "spec"))!;
+  const group = async () => (await livePaintGroups(h.host))[0]!;
+  const paint = async () => (await group()).livePaint;
   const bandFace = async () =>
-    `${(await group()).inputs.findIndex((i) => i.id === "band0")}#0`;
+    `${(await group()).sources.findIndex((i) => i.id === "band0")}#0`;
 
   it("lists a painted edge, selects its stroke and takes it off", async () => {
-    const edge = (await look()).edges[0]!.id;
+    const facts = (await livePaintFacts(h.host, "lp-1"))!;
+    const edge = facts.edges[0]!.id;
     await applyPaintLivePaintEdge(h.host, {
       edge,
       stroke: "Color/Black",
@@ -124,11 +123,9 @@ describe("Live paint panel — edges, gaps and questions", () => {
       "2 pt",
     );
     await panel.click("[data-draw-live-paint-edge-select]");
-    expect(h.host.selection.get()).toEqual([
-      (await livePaintLinks(h.host)).edges[0]!.id,
-    ]);
+    expect(h.host.selection.get()).toEqual([(await paint()).edges[0]!.item!]);
     await panel.click("[data-draw-live-paint-edge-delete]");
-    expect((await livePaintLinks(h.host)).edges).toEqual([]);
+    expect((await paint()).edges).toEqual([]);
     expect(panel.count("[data-draw-live-paint-edge]")).toBe(0);
   });
 
@@ -164,12 +161,12 @@ describe("Live paint panel — edges, gaps and questions", () => {
     const panel = await mountPanel(h, makeLivePaintPanel);
     await panel.click("[data-draw-live-paint-regenerate]");
     expect(panel.count("[data-draw-live-paint-question]")).toBe(1);
-    expect((await livePaintLinks(h.host)).fills).toHaveLength(1);
+    expect((await paint()).faces).toHaveLength(1);
     await act(async () =>
       panel.change("[data-draw-live-paint-question]", "all"),
     );
     await panel.click("[data-draw-live-paint-questions-update]");
-    expect((await livePaintLinks(h.host)).fills).toHaveLength(2);
+    expect((await paint()).faces).toHaveLength(2);
     expect(panel.count("[data-draw-live-paint-questions]")).toBe(0);
   });
 });

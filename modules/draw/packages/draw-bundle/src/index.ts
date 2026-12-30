@@ -344,17 +344,10 @@ export {
   type RegionCache,
   type RegionCacheHooks,
 } from "./handlers/planar-regions";
-// Illustrator Phase 2 (the last unbuilt row) — LIVE PAINT v0:
-// REGENERABLE, NOT LIVE. The engine has no LivePaintGroup node and no
-// persistent face/edge ids — only a per-call planar query whose ids
-// index into the ORDERED member list — so a group here is a recipe in a
-// document container part and a painted face is real inserted artwork.
-// Pure model + the exact wire builders exported for the conformance spec
-// (the no-second-copy rule).
+// Live paint (engine ADR 1552): the commands over the engine's operations,
+// and a group's regions as its panel lists them (draw ADR 371).
 export {
   LIVE_PAINT_COMMAND_CATEGORY,
-  LIVE_PAINT_PART,
-  LIVE_PAINT_LIBRARY_VERSION,
   LIVE_PAINT_KINDS,
   LIVE_PAINT_DEFAULT_FILL,
   BIND_LIVE_PAINT_FACE,
@@ -364,77 +357,34 @@ export {
   SELECT_LIVE_PAINT_FACES_COMMAND_ID,
   DELETE_LIVE_PAINT_FACE_COMMAND_ID,
   RELEASE_LIVE_PAINT_COMMAND_ID,
-  parseLivePaintLibrary,
-  serializeLivePaintLibrary,
-  mintLivePaintId,
-  findLivePaintGroup,
-  upsertLivePaintGroup,
-  removeLivePaintGroupFrom,
-  withLivePaintFace,
-  withoutLivePaintFace,
-  livePaintMemberOf,
-  livePaintFillOf,
-  withLivePaintKey,
-  faceTableOf,
-  livePaintContourCounts,
-  bindLivePaintFaces,
-  livePaintInsertBatchFor,
-  livePaintFinishBatchFor,
-  livePaintMemberBatchFor,
-  livePaintReleaseBatchFor,
-  livePaintDeleteBatchFor,
-  readLivePaintLibrary,
-  writeLivePaintLibrary,
-  livePaintInputs,
-  livePaintLinks,
-  selectedLivePaintGroup,
-  resolveLivePaintGroup,
-  livePaintArrangement,
-  livePaintFaceAt,
-  emitLivePaint,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+  livePaintGroup,
+  livePaintGroups,
+  livePaintFacts,
   fillLivePaintFaces,
+  paintLivePaintEdges,
   applyMakeLivePaintGroup,
   applyFillLivePaintFace,
+  applyRegenerateLivePaint,
   applySelectLivePaintFaces,
   applyDeleteLivePaintFace,
   applyReleaseLivePaint,
-  type LivePaintFaceRecord,
-  type LivePaintRecipe,
-  type LivePaintLibrary,
-  type LivePaintMemberRef,
-  type LivePaintFillRef,
-  type LivePaintFacePlan,
-  type LivePaintFillPlan,
-  type LivePaintFaceBinding,
+  applyPaintLivePaintEdge,
+  applySetLivePaintGapSize,
+  applyCloseLivePaintGap,
+  type LivePaintGroup,
 } from "./commands/live-paint";
 export {
   LIVE_PAINT_COMMAND_IDS,
   contributeLivePaintCommands,
 } from "./commands/live-paint-commands";
 export {
-  applyRegenerateLivePaint,
-  planLivePaintUpdate,
-} from "./commands/live-paint-update";
-export {
-  applyPaintLivePaintEdge,
-  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
-} from "./commands/live-paint-edges";
-export {
-  applyCloseLivePaintGap,
-  applySetLivePaintGapSize,
-  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
-  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
-} from "./commands/live-paint-gaps";
-export {
-  livePaintFaceOutline,
   livePaintFillOutline,
   livePaintGapMarks,
-  livePaintRegenerateLoss,
-} from "./commands/live-paint-preview";
-// Draw ADR 371 — a group's regions as its panel lists them, and the gaps
-// that open them (engine ADR 1395).
-export {
   livePaintOpenedFills,
+  livePaintRegenerateLoss,
   livePaintRegionShown,
   livePaintRegionsOf,
   readLivePaintRegions,
@@ -443,8 +393,7 @@ export {
   type LivePaintRegionFilter,
   type LivePaintRegionList,
 } from "./commands/live-paint-regions";
-// LIVE PAINT v0 — the two gesture tools (one handler factory, two
-// commits) and the module-level bucket swatch the panel drives.
+// The two live paint tools, and what the Bucket paints with.
 export {
   createLivePaintHandler,
   createLivePaintBucketHandler,
@@ -453,10 +402,6 @@ export {
   setLivePaintFill,
   type LivePaintToolMode,
 } from "./handlers/live-paint";
-// The LIVE PAINT panel (React, the Layers / Appearance / Graphic Styles
-// / Symbols idiom) — the recipe list, the per-face rows that make
-// "select individual faces" reachable without a pointer, and the honest
-// note stating regenerable-not-live, no gaps, no edges, the caps.
 export {
   makeLivePaintPanel,
   livePaintRowLabel,
@@ -1325,19 +1270,13 @@ export {
   PUPPET_COMMAND_IDS,
 } from "./commands/puppet-warp";
 export {
-  makeWithWarp,
-  makeWithMesh,
-  makeWithTopObject,
+  makeEnvelope,
   expandEnvelope,
   expandAppearance,
-  expandEnvelopeOps,
   envelopeIndexOf,
-  meshEntry,
   objectStackMutation,
   readObjectStack,
   readEnvelopeTargets,
-  DEFAULT_WARP,
-  DEFAULT_MESH,
   ENVELOPE_COMMAND_IDS,
   ENVELOPE_WARP_COMMAND_ID,
   ENVELOPE_MESH_COMMAND_ID,
@@ -1351,30 +1290,21 @@ export {
   type StackEntry,
 } from "./commands/envelope";
 export {
-  gridFor,
-  saveGrid,
-  readPerspectiveLibrary,
-  writePerspectiveLibrary,
-  parsePerspectiveLibrary,
-  serializePerspectiveLibrary,
-  perspectiveGridShapes,
-  renderPerspectiveLayer,
+  attachToPerspective,
+  drawOnPerspective,
   installPerspectiveLayer,
-  perspectiveLinkOf,
-  withPerspectiveLink,
-  readPerspectiveLink,
-  writeOnPlane,
-  insertOnPlane,
-  runAttachToPerspective,
-  runReleaseFromPerspective,
-  runMoveOnPerspective,
-  runDrawOnPerspective,
+  moveOnPerspective,
+  perspectiveGrid,
+  perspectiveGrids,
+  perspectiveGridShapes,
+  perspectiveOf,
+  releaseFromPerspective,
+  renderPerspectiveLayer,
+  setPerspectiveGrid,
   PERSPECTIVE_COMMAND,
   PERSPECTIVE_COMMAND_IDS,
-  PERSPECTIVE_PART,
   PERSPECTIVE_LAYER_ID,
-  type PerspectiveLibrary,
-  type PerspectiveLink,
+  type GridDrag,
 } from "./commands/perspective";
 export {
   createLiquifyHandler,
@@ -1395,9 +1325,8 @@ export {
 export {
   createPerspectiveGridHandler,
   createPerspectiveSelectHandler,
-  widgetCells,
-  widgetShapes,
 } from "./handlers/perspective";
+export { widgetCells, widgetShapes } from "./handlers/plane-widget";
 export {
   polyShape,
   ellipseShape,

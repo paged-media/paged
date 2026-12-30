@@ -40,7 +40,7 @@ import {
   getLivePaintFill,
   getTextOnPathStory,
   LIVE_PAINT_DEFAULT_FILL,
-  readPerspectiveLibrary,
+  perspectiveGrids,
   recipeAutoUpdateOf,
   setLivePaintFill,
   setTextOnPathStory,
@@ -282,7 +282,7 @@ describe("draw conformance — several open documents", () => {
   it("a perspective tool in hand makes no grid in a document that only came on screen", async () => {
     const { b, A, B } = await two(F6_RING_PAIR.bytes);
     const grids = async (host: BundleHost) =>
-      Object.keys((await readPerspectiveLibrary(host)).grids).length;
+      (await perspectiveGrids(host)).length;
     const tool = createPerspectiveGridHandler(h.host);
     tool.onActivate(undefined as never, "pick");
     const deadline = Date.now() + 5_000;

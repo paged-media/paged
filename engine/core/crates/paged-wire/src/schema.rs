@@ -335,6 +335,14 @@ mod tests {
             recipe_ops::UpdateRecipes,
             recipe_ops::ReleaseRecipe,
             recipe_ops::SavePatternSwatch,
+            live_paint_ops::MakeLivePaint,
+            live_paint_ops::PaintLivePaint,
+            live_paint_ops::CloseLivePaintGap,
+            artwork_ops::MakeEnvelope,
+            artwork_ops::SetPerspectiveGrid,
+            artwork_ops::PutOnPerspective,
+            artwork_ops::MoveOnPerspective,
+            artwork_ops::DrawOnPerspective,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

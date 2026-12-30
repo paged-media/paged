@@ -80,6 +80,11 @@ const releases = (keepArtwork: boolean) => ({
   args: { recipe: "r-1", keepArtwork },
 });
 
+const paints = (args: object) => ({
+  op: "paintLivePaint",
+  args: { recipe: "r-1", ...args },
+});
+
 /** `run` sent nothing and logged why (a refusal is never silent). */
 async function refuses(
   selection: ElementId[],
@@ -107,6 +112,11 @@ const one = (kind: RecipeKind) =>
       pattern: {},
       blend: { reverseSpine: false, reverseFrontToBack: true },
       onPath: {},
+      livePaint: {
+        gapSize: 0,
+        faces: [{ face: "0#0", fill: "Color/Black", item: MADE }],
+        edges: [],
+      },
     }),
   );
 
@@ -214,6 +224,60 @@ const RECIPES: Record<RecipeKind, { make: Row[]; have: Row[] }> = {
       ["releaseObjectsOnPath", {}, releases(false), [A, B]],
     ],
   },
+  livePaint: {
+    make: [
+      [
+        "makeLivePaintGroup",
+        { name: "Shield" },
+        { op: "makeLivePaint", args: { items: [A, B], name: "Shield" } },
+      ],
+    ],
+    have: [
+      [
+        "fillLivePaintFace",
+        { face: "0#0", fill: "Color/Cyan" },
+        paints({ faces: ["0#0"], fill: "Color/Cyan" }),
+      ],
+      [
+        "fillLivePaintFace",
+        { x: 1, y: 2, fill: null },
+        paints({ point: [1, 2], fill: "Swatch/None" }),
+      ],
+      [
+        "paintLivePaintEdge",
+        { edge: "0~0", weight: 2 },
+        paints({ edges: ["0~0"], stroke: "Color/Black", weight: 2 }),
+      ],
+      [
+        "paintLivePaintEdge",
+        { edge: "0~0", stroke: null },
+        paints({ edges: ["0~0"], clear: true }),
+      ],
+      [
+        "deleteLivePaintFace",
+        { faces: ["0#0"] },
+        paints({ faces: ["0#0"], clear: true }),
+      ],
+      ["selectLivePaintFaces", {}, null, [MADE]],
+      ["selectLivePaintFaces", { face: "1#0" }, null, []],
+      [
+        "setLivePaintGapSize",
+        { size: 3 },
+        updates({ livePaint: { gapSize: 3 }, settingsOnly: true }),
+      ],
+      [
+        "closeLivePaintGap",
+        { gap: "0/0" },
+        { op: "closeLivePaintGap", args: { recipe: "r-1", gaps: ["0/0"] } },
+      ],
+      [
+        "regenerateLivePaint",
+        { answers: { q: "all" } },
+        updates({ answers: [{ question: "q", answer: "all" }] }),
+      ],
+      ["releaseLivePaint", {}, releases(true)],
+    ],
+  },
 };
 
 describe.each(Object.keys(RECIPES) as RecipeKind[])(
@@ -251,190 +315,6 @@ it("paged.draw commands, no engine — replaceBlendSpine: the selected path that
   await r.run(`${C}.replaceBlendSpine`);
   expect(r.sent()).toMatchObject([updates({ path: POLY })]);
   await refuses([POLY], `${C}.replaceBlendSpine`);
-});
-
-describe("paged.draw commands, no engine — live paint", () => {
-  const square = (x0: number, y0: number, x1: number, y1: number) =>
-    [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ].map((p) => ({ anchor: p, left: p, right: p }));
-  /** The engine's planar regions of the overlapping pair: A alone, B
-   *  alone, and the overlap. */
-  const regions = (m: { kind: string }) =>
-    m.kind === "requestPlanarRegions"
-      ? {
-          kind: "planarRegions",
-          payload: {
-            result: {
-              found: true,
-              inputCount: 2,
-              complete: true,
-              faces: [
-                {
-                  id: "0#0",
-                  signature: [0],
-                  anchors: square(100, 100, 300, 200),
-                  subpathStarts: [0],
-                  area: 20000,
-                  inside: [150, 150],
-                },
-                {
-                  id: "1#0",
-                  signature: [1],
-                  anchors: square(300, 200, 400, 400),
-                  subpathStarts: [0],
-                  area: 20000,
-                  inside: [350, 350],
-                },
-                {
-                  id: "0-1#0",
-                  signature: [0, 1],
-                  anchors: square(200, 200, 300, 300),
-                  subpathStarts: [0],
-                  area: 10000,
-                  inside: [250, 250],
-                },
-              ],
-              edges: [
-                {
-                  id: "0~0",
-                  inputs: [0],
-                  anchors: square(200, 200, 300, 300).slice(0, 3),
-                  closed: false,
-                  drawn: true,
-                  edgeIds: ["0~0"],
-                  faceIds: ["1#0", OVERLAP],
-                },
-              ],
-              gaps: [
-                {
-                  id: "0/0",
-                  input: 0,
-                  subpath: 0,
-                  from: [100, 102],
-                  to: [100, 100],
-                  dangling: [true, true],
-                  edgeIds: [],
-                  chordEdgeIds: [],
-                  faceIds: ["0#0"],
-                },
-              ],
-            },
-          },
-        }
-      : undefined;
-  const OVERLAP = "0-1#0";
-
-  async function painted(fill = true) {
-    const r = unitRig(doc(), { selection: [A, B], reply: regions });
-    await r.run(`${C}.makeLivePaintGroup`);
-    if (fill) await r.run(`${C}.fillLivePaintFace`, { face: OVERLAP });
-    r.reset();
-    return r;
-  }
-
-  it("Make live paint group records the pair's regions; one path sends nothing", async () => {
-    covers("command:media.paged.draw.command.makeLivePaintGroup");
-    const r = unitRig(doc(), { selection: [A, B], reply: regions });
-    await r.run(`${C}.makeLivePaintGroup`);
-    expect(r.steps()).toBe(1);
-    expect(r.metaOf(A)?.data).toHaveProperty("livePaintMember");
-    expect(part(r, "live-paint")).toContain("lp-1");
-    const one = unitRig(doc(), { selection: [A], reply: regions });
-    await one.run(`${C}.makeLivePaintGroup`);
-    expect(one.sent()).toEqual([]);
-  });
-
-  it("Fill face inserts the overlap's artwork and records it, in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.fillLivePaintFace");
-    const r = await painted(false);
-    await r.run(`${C}.fillLivePaintFace`, { face: OVERLAP });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(1);
-    await refuses([POLY], `${C}.fillLivePaintFace`, { face: OVERLAP });
-  });
-
-  it("Regenerate re-cuts the painted faces in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.regenerateLivePaint");
-    const r = await painted();
-    await r.run(`${C}.regenerateLivePaint`, { groupId: "lp-1" });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(1);
-    await refuses([POLY], `${C}.regenerateLivePaint`, { groupId: "lp-1" });
-  });
-
-  it("Select faces selects the painted faces and writes nothing; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.selectLivePaintFaces");
-    const r = await painted();
-    await r.run(`${C}.selectLivePaintFaces`, { groupId: "lp-1" });
-    expect(r.fake.selection()).toHaveLength(1);
-    expect(r.sent()).toEqual([]);
-    await refuses([POLY], `${C}.selectLivePaintFaces`, { groupId: "lp-1" });
-  });
-
-  it("Delete face removes the painted face in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.deleteLivePaintFace");
-    const r = await painted();
-    await r.run(`${C}.deleteLivePaintFace`, { groupId: "lp-1", face: OVERLAP });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "deleteFrame")).toBe(1);
-    await refuses([POLY], `${C}.deleteLivePaintFace`, {
-      groupId: "lp-1",
-      face: OVERLAP,
-    });
-  });
-
-  it("Paint edge puts a stroke on the edge, in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.paintLivePaintEdge");
-    const r = await painted();
-    await r.run(`${C}.paintLivePaintEdge`, {
-      groupId: "lp-1",
-      edge: "0~0",
-      weight: 2,
-    });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(1);
-    expect(part(r, "live-paint")).toContain("0~0");
-    await refuses([POLY], `${C}.paintLivePaintEdge`, {
-      groupId: "lp-1",
-      edge: "0~0",
-    });
-  });
-
-  it("Set gap size keeps the size with the group; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.setLivePaintGapSize");
-    const r = await painted(false);
-    await r.run(`${C}.setLivePaintGapSize`, { groupId: "lp-1", size: 3 });
-    expect(part(r, "live-paint")).toContain('"gapSize":3');
-    await refuses([POLY], `${C}.setLivePaintGapSize`, {
-      groupId: "lp-1",
-      size: 3,
-    });
-  });
-
-  it("Close gap closes the open path, in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.closeLivePaintGap");
-    const r = await painted(false);
-    await r.run(`${C}.closeLivePaintGap`, { groupId: "lp-1", gap: "0/0" });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "closePath")).toBe(1);
-    await refuses([POLY], `${C}.closeLivePaintGap`, {
-      groupId: "lp-1",
-      gap: "0/0",
-    });
-  });
-
-  it("Release live paint drops the group's records and keeps the paths, in one batch; with no group it sends nothing", async () => {
-    covers("command:media.paged.draw.command.releaseLivePaint");
-    const r = await painted();
-    await r.run(`${C}.releaseLivePaint`, { groupId: "lp-1" });
-    expect(r.steps()).toBe(1);
-    expect(r.metaOf(A)?.data ?? {}).not.toHaveProperty("livePaintMember");
-    await refuses([POLY], `${C}.releaseLivePaint`, { groupId: "lp-1" });
-  });
 });
 
 describe("paged.draw commands, no engine — symbols", () => {

@@ -60,64 +60,32 @@ const entriesWritten = (r: UnitRig) =>
   ).args.value.value.entries;
 
 describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelope-distort]", () => {
-  it("Make with warp appends a warp entry in one batch", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithWarp");
-    const r = unitRig(
-      [rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([]))],
-      {
-        selection: [A],
-      },
-    );
-    await r.run(`${C}.envelopeMakeWithWarp`, { style: "flag", bendPct: 30 });
-    expect(r.sent()).toHaveLength(1);
-    expect(paths(r.leaves())).toEqual(["frameEffectStack"]);
-    expect(entriesWritten(r)).toMatchObject([
-      { kind: "warp", style: "flag", bendPct: 30 },
-    ]);
+  it("the Make commands ask the engine to bend the selection; with nothing selected they send nothing", async () => {
+    const warp = { style: "flag", bendPct: 30 };
+    const mesh = { rows: 3, columns: 2 };
+    const rows = [
+      ["envelopeMakeWithWarp", warp, { warp }],
+      ["envelopeMakeWithMesh", mesh, { mesh }],
+      ["envelopeMakeWithTopObject", {}, { topObject: true }],
+    ] as const;
+    for (const [id, payload, how] of rows) {
+      covers(`command:media.paged.draw.command.${id}`);
+      const square = rectEl("polygon", "ua", [100, 100, 300, 300]);
+      const r = unitRig([square], { selection: [A, B] });
+      await r.run(`${C}.${id}`, payload);
+      const args = { items: [A, B], ...how };
+      expect(r.sent()).toEqual([{ op: "makeEnvelope", args }]);
+      const none = unitRig([square], { selection: [] });
+      await expect(none.run(`${C}.${id}`, payload)).rejects.toThrow(
+        /nothing is selected/,
+      );
+      // From the menu (no payload) the refusal is told, the click settles.
+      await none.run(`${C}.${id}`);
+      expect(none.sent()).toEqual([]);
+    }
   });
 
-  it("Make with mesh appends a flat mesh; a group or nothing takes none", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithMesh");
-    const r = unitRig(
-      [rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([]))],
-      {
-        selection: [A],
-      },
-    );
-    await r.run(`${C}.envelopeMakeWithMesh`, { rows: 3, columns: 2 });
-    const [e] = entriesWritten(r) as unknown as {
-      rows: number;
-      columns: number;
-      mesh: unknown[];
-    }[];
-    expect([e!.rows, e!.columns, e!.mesh.length]).toEqual([3, 2, 10 * 7]);
-    const none = unitRig([rectEl("polygon", "ua", [100, 100, 300, 300])], {
-      selection: [],
-    });
-    await expect(
-      none.run(`${C}.envelopeMakeWithMesh`, { rows: 2, columns: 2 }),
-    ).rejects.toThrow(/select a rectangle/);
-    expect(none.sent()).toEqual([]);
-  });
-
-  it("Make with top object bends the back item into the front one and deletes it, in one batch", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithTopObject");
-    const r = unitRig(
-      [
-        rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([])),
-        rectEl("polygon", "ub", [120, 80, 280, 320], stackOf([])),
-      ],
-      { selection: [A, B] },
-    );
-    await r.run(`${C}.envelopeMakeWithTopObject`, {});
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "deleteFrame"]);
-    expect(entriesWritten(r)).toMatchObject([
-      { kind: "envelope", rows: 1, columns: 1 },
-    ]);
-  });
-
-  it("Expand and Expand appearance send expandAppearance; with nothing live they send nothing", async () => {
+  it("Expand asks the engine; Expand appearance goes item by item, and with nothing live sends nothing", async () => {
     covers("command:media.paged.draw.command.envelopeExpand");
     covers("command:media.paged.draw.command.expandAppearance");
     const r = unitRig(
@@ -127,7 +95,8 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
       },
     );
     await r.run(`${C}.envelopeExpand`, {});
-    expect(ops(r)).toEqual(["expandAppearance"]);
+    const args = { items: [A] };
+    expect(r.sent()).toEqual([{ op: "expandEnvelope", args }]);
     r.reset();
     await r.run(`${C}.expandAppearance`, {});
     expect(ops(r)).toEqual(["expandAppearance"]);
@@ -136,9 +105,6 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
       {
         selection: [A],
       },
-    );
-    await expect(flat.run(`${C}.envelopeExpand`, {})).rejects.toThrow(
-      /no envelope/,
     );
     // From the menu (no payload) the refusal is logged, the click settles.
     await flat.run(`${C}.expandAppearance`);

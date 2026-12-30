@@ -27,9 +27,11 @@ mod declared_fonts;
 mod export_tags;
 mod find_place;
 mod glyphs;
+mod live_paint;
 mod master_items;
 mod numbering;
 mod page_delete;
+mod perspective;
 mod tables;
 mod usage;
 mod wrap;
@@ -38,10 +40,15 @@ pub use cross_references::CrossReferenceResult;
 pub use declared_fonts::DeclaredFont;
 pub use export_tags::StyleExportTag;
 pub use glyphs::GlyphCoverage;
+pub use live_paint::{
+    LivePaintChange, LivePaintEdge, LivePaintFace, LivePaintFacts, LivePaintGap, LivePaintInfo,
+    LivePaintQuestion, LivePaintTarget, PaintedEdge, PaintedFace,
+};
 pub use master_items::MasterItemOnPage;
 pub use numbering::ParagraphNumbering;
 pub(crate) use page_delete::story_excerpt;
 pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
+pub use perspective::{PerspectiveFacts, PerspectiveHandleAt, PerspectivePlaneAt};
 pub use tables::{TableCellFacts, TableFacts};
 pub use usage::{ConditionUse, PrintedField, SwatchUse, TextFieldKind, TextFieldOccurrence};
 pub use wrap::WrapContour;
@@ -49,6 +56,7 @@ pub use wrap::WrapContour;
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
+use paged_wire::artwork_ops::PerspectiveHandle;
 use paged_wire::recipe_ops::{
     BlendSettings, OnPathSettings, PatternSettings, RecipeKind, RepeatSettings,
 };
@@ -154,6 +162,21 @@ pub enum LookupQuery {
         #[serde(default)]
         of: Vec<ElementId>,
     },
+    /// Engine ADR 1552 — what the paths of the live paint group `recipe`
+    /// divide the page into: its regions, edges and gaps as the paths are
+    /// now, and what an update would ask or take away.
+    LivePaint { recipe: String },
+    /// Engine ADR 1554 — the perspective grid of every page that has one, or
+    /// of `page`: its planes, their lines and the points that can be moved.
+    /// With `handle` and `to`, as `setPerspectiveGrid` would leave it.
+    PerspectiveGrids {
+        #[serde(default)]
+        page: Option<PageId>,
+        #[serde(default)]
+        handle: Option<PerspectiveHandle>,
+        #[serde(default)]
+        to: Option<[f32; 2]>,
+    },
     /// Engine ADR 1533 — the document's design constraints, measured:
     /// whether each holds, what was measured on which boxes, and the fix
     /// that would make it hold. `ids` keeps those.
@@ -204,6 +227,7 @@ pub struct RecipeInfo {
     pub pattern: Option<PatternSettings>,
     pub blend: Option<BlendSettings>,
     pub on_path: Option<OnPathSettings>,
+    pub live_paint: Option<LivePaintInfo>,
     /// The length of the line a blend or objects on a path follow, in points.
     pub length: Option<f64>,
     /// The swatch a pattern was last saved as.
@@ -236,6 +260,8 @@ pub enum LookupAnswer {
     PathCut(Option<[f32; 2]>),
     Outlines(PlannedOutlines),
     Recipes(Vec<RecipeInfo>),
+    LivePaint(LivePaintFacts),
+    PerspectiveGrids(Vec<PerspectiveFacts>),
     Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
@@ -284,6 +310,13 @@ impl CanvasModel {
                 LookupAnswer::Outlines(self.planned_outlines(of, page))
             }
             LookupQuery::Recipes { of } => LookupAnswer::Recipes(self.recipe_infos(of)),
+            LookupQuery::LivePaint { recipe } => {
+                LookupAnswer::LivePaint(self.live_paint_facts(recipe))
+            }
+            LookupQuery::PerspectiveGrids { page, handle, to } => {
+                let drag = handle.zip(*to);
+                LookupAnswer::PerspectiveGrids(self.perspective_facts(page.as_ref(), drag))
+            }
             LookupQuery::Constraints { ids } => {
                 LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
             }

@@ -91,6 +91,9 @@ export function coversDoor(
         case "clearProperty":
           covers("script:paged.clearProperty");
           return;
+        case "closeLivePaintGap":
+          covers("script:paged.closeLivePaintGap");
+          return;
         case "closePath":
           covers("script:paged.closePath");
           return;
@@ -271,6 +274,9 @@ export function coversDoor(
         case "distributeColumns":
           covers("script:paged.distributeColumns");
           return;
+        case "drawOnPerspective":
+          covers("script:paged.drawOnPerspective");
+          return;
         case "duplicateElements":
           covers("script:paged.duplicateElements");
           return;
@@ -312,6 +318,9 @@ export function coversDoor(
           return;
         case "expandAppearance":
           covers("script:paged.expandAppearance");
+          return;
+        case "expandEnvelope":
+          covers("script:paged.expandEnvelope");
           return;
         case "findReplace":
           covers("script:paged.findReplace");
@@ -457,6 +466,12 @@ export function coversDoor(
         case "makeCompoundPath":
           covers("script:paged.makeCompoundPath");
           return;
+        case "makeEnvelope":
+          covers("script:paged.makeEnvelope");
+          return;
+        case "makeLivePaint":
+          covers("script:paged.makeLivePaint");
+          return;
         case "makePattern":
           covers("script:paged.makePattern");
           return;
@@ -481,6 +496,9 @@ export function coversDoor(
         case "moveGuide":
           covers("script:paged.moveGuide");
           return;
+        case "moveOnPerspective":
+          covers("script:paged.moveOnPerspective");
+          return;
         case "movePage":
           covers("script:paged.movePage");
           return;
@@ -498,6 +516,9 @@ export function coversDoor(
           return;
         case "overrideMasterItems":
           covers("script:paged.overrideMasterItems");
+          return;
+        case "paintLivePaint":
+          covers("script:paged.paintLivePaint");
           return;
         case "pasteElements":
           covers("script:paged.pasteElements");
@@ -556,6 +577,9 @@ export function coversDoor(
         case "putObjectsOnPath":
           covers("script:paged.putObjectsOnPath");
           return;
+        case "putOnPerspective":
+          covers("script:paged.putOnPerspective");
+          return;
         case "recordChange":
           covers("script:paged.recordChange");
           return;
@@ -582,6 +606,9 @@ export function coversDoor(
           return;
         case "releaseFrom":
           covers("script:paged.releaseFrom");
+          return;
+        case "releaseFromPerspective":
+          covers("script:paged.releaseFromPerspective");
           return;
         case "releaseOpacityMask":
           covers("script:paged.releaseOpacityMask");
@@ -732,6 +759,9 @@ export function coversDoor(
           return;
         case "setPerson":
           covers("script:paged.setPerson");
+          return;
+        case "setPerspectiveGrid":
+          covers("script:paged.setPerspectiveGrid");
           return;
         case "setPluginMetadata":
           covers("script:paged.setPluginMetadata");

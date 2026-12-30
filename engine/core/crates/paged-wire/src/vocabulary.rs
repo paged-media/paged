@@ -320,6 +320,16 @@ mutation_vocabulary! {
     UpdateRecipes,
     ReleaseRecipe,
     SavePatternSwatch,
+    MakeLivePaint,
+    PaintLivePaint,
+    CloseLivePaintGap,
+    MakeEnvelope,
+    ExpandEnvelope,
+    SetPerspectiveGrid,
+    PutOnPerspective,
+    MoveOnPerspective,
+    DrawOnPerspective,
+    ReleaseFromPerspective,
 }
 
 #[cfg(feature = "mutations")]

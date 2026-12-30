@@ -15,7 +15,7 @@ Cargo workspace (`crates/draw-trace`, `crates/trace-js`, Rust pinned to 1.99.1 w
 ones. Pure path math over one vocabulary, `AnchorTriple` (anchor plus two handles) and
 `AnchorTable` (anchors plus contour boundaries): polyline simplification, Bézier split and
 closest-point, handle derivation, a smooth fit through points, affine helpers, arc-length
-placement (`along-path.ts`), repeat placement (`repeat.ts`), blend interpolation, brush and
+placement (`along-path.ts`), brush and
 width profiles, parametric shapes, contour re-winding for compound paths (`compound.ts`),
 and an SVG reader and writer with its own XML scanner (`svg-doc.ts`, `svg-path.ts`,
 `svg-arc.ts`, `svg-shapes.ts`, `svg-color.ts`).
@@ -119,18 +119,14 @@ only. See [ADR 351](adr/351-shapes-are-native-page-items.md).
 the six region pathfinder commands each send an engine operation; the bundle builds it and
 reports a refusal. The brushes compose the same operations: insert a centreline, outline
 it, and for Blob Brush and Eraser unite it with or subtract it from the selection. The
-Width tool applies a variable-width outline to an existing open path. The Shape Builder and
-Live Paint tools read the planar arrangement of the inputs through
+Width tool applies a variable-width outline to an existing open path. The Shape Builder and the
+Live Paint bucket read the regions of the paths through
 `host.document.planarRegions`; `handlers/planar-regions.ts` is the one place that calls it,
 caches the answer per gesture, and maps between page space and the raw path space the
-engine works in. The Shape Builder builds its result from those faces, the way the Knife builds
-its pieces: `planShapeBuild` (vector-tools) decides which faces merge, which an input keeps in
-place and which become new pieces, and `commands/shape-build.ts` sends it as one batch, with
-the merged faces united by the engine's `pathfinderFaces`. An oval has no path in the engine
-(the arrangement reads its bounding box), so at release an oval set is read through stand-in
-paths of its curve (`handlers/oval-stand-ins.ts`, the Knife's probe-and-undo). TypeScript
-geometry is used for what a gesture needs synchronously, for an oval's κ ellipse, and for
-re-winding nested contours so that the engine's non-zero fill cuts holes. See
+engine works in. At the release each sends one operation (`buildShapes`, `paintLivePaint`),
+and so do the Knife (`cutPath`), the erasers and the joining tools
+(engine ADR 1550, [ADR 379](adr/379-a-command-is-an-engine-operation.md)). TypeScript
+geometry is used for what a gesture needs synchronously. See
 [ADR 353](adr/353-path-algebra-runs-in-the-engine.md).
 
 **Page space and the stored transform.** The geometry reads answer an item's transform in
@@ -140,11 +136,8 @@ reports none). The document stores the transform in spread space, and two writes
 the `frameTransform` property, and `framePath` on a path `insertPath` has just made
 (`insertPath` adds the page's origin, `framePath` stores its table as given).
 `src/page-origin.ts` holds the one conversion, stored = translate(`pageOrigin`) ∘
-`itemTransform`, with an absent origin read as `[0, 0]` — exact on both engines. Objects on a Path
-plans in spread space (Reflect and Transform Again, now the host's, do the same) and write the stored matrix (an
-object's remembered home is that matrix too); a new path that `framePath` re-tables gets the
-origin added; the Shape Builder's pieces and oval stand-ins store their raw table and the
-stored transform of the input they came from. The two spaces differ only on a page that does
+`itemTransform`, with an absent origin read as `[0, 0]` — exact on both engines. A new path that `framePath`
+re-tables gets the origin added. The two spaces differ only on a page that does
 not start at its spread's origin: a verso, and every page of an InDesign document. A GROUP's
 stored transform is relative to the group holding it (spread space only at the top level), so
 the host's Reflect writes a nested group's in its parent's frame (`G ∘ E⁻¹ ∘ R ∘ E`, which is
@@ -156,17 +149,15 @@ the source frame stays as the carrier of the metadata, with its own paint cleare
 path per paint is inserted (fills, then strokes) and grouped with it. "Release" is the
 inverse. See [ADR 354](adr/354-multi-paint-bakes-to-a-group.md).
 
-**Recipes.** Graphic styles, symbols, live paint, pattern fields, repeats, blends and
-objects on a path have no object in the engine. Each is a recipe stored with the document
-plus ordinary page items stamped with a link to it. The result changes when a command
-(Update, Regenerate, Redefine) rebuilds it, and, for pattern, repeat, blend, objects on a
-path and live paint, when a source is edited: on a host that can amend an undo step the
-automatic update (`commands/recipe-auto-update.ts`, engine ADR 1004) rebuilds the recipes an
-edit changed the sources of inside that edit's step. A command that moves its own recipe's
-sources while rebuilding it (Objects on a Path's Update) notes the step
-(`commands/recipe-steps.ts`), so the automatic update does not place them a second time.
-Objects on a Path is the exception in kind: it inserts nothing and writes one
-`frameTransform` per selected object. See [ADR 356](adr/356-live-constructs-are-recipes.md).
+**Recipes.** Live paint, pattern fields, repeats, blends and objects on a path have no
+object in the document model. Each is a recipe stored with the document plus ordinary page
+items stamped with a link to it. The engine makes, updates and releases them (engine ADRs
+1551 and 1552); a command of this module sends one operation. The result changes when a
+command asks for it and when a source is edited: on a host that can amend an undo step the
+automatic update (`commands/recipe-auto-update.ts`, engine ADR 1004) runs the engine's
+`updateRecipes` inside that edit's step. A command that moves its own recipe's sources notes
+the step (`commands/recipe-steps.ts`), so the automatic update does not place them a second
+time. See ADRs [380](adr/380-recipes-are-made-and-updated-by-the-engine.md) and [ADR 356](adr/356-live-constructs-are-recipes.md).
 
 **Image trace.** `commands/image-trace.ts` fetches the placed image's original bytes with
 `host.assets.getPlacedImage`, has the engine decode them through `host.assets.decodeImage`

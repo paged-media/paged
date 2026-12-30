@@ -66,8 +66,10 @@ pub mod composite_ops;
 pub mod content;
 mod element_id;
 pub use element_id::{ElementId, PageId, TextCellAddr};
+pub mod artwork_ops;
 mod find;
 pub mod item_ops;
+pub mod live_paint_ops;
 pub mod recipe_ops;
 mod references;
 mod selection;
@@ -658,28 +660,16 @@ pub enum Mutation {
         #[serde(default)]
         text_column_count: Option<u32>,
     },
-    /// Concept 2 — replace the document's colour-management
-    /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
-    /// (the editor reads `DocumentMeta`, modifies, writes back the
-    /// full set). One undo step (engine ADR 1520), and unlike the
-    /// defaults it FORCES a full rebuild —
-    /// switching the CMYK working space must visibly change the
-    /// canvas (AC-3).
+    /// Replace the document's colour settings, all of them: read
+    /// `DocumentMeta`, change, write back. One undo step (engine ADR 1520)
+    /// and a full rebuild.
     ///
-    /// `cmyk_profile_name` resolves against the
-    /// `RegisterColorProfile` registry; `None` restores the
-    /// load-time profile (the `LoadDocument` `cmykIccProfile` bytes
-    /// or a registry hit on the designmap's profile name). An
-    /// unknown name fails the mutation. `intent` is one of the four
-    /// ICC rendering-intent names; `None` ⇒ Relative Colorimetric.
-    /// `rgb_policy` is carried for Concept 3 ("preserve" |
-    /// "convertToWorkingSpace" | "off"); display ignores it today.
-    ///
-    /// `output_intent_profile_name` (v93, engine ADR 1398): the document's
-    /// output intent, a registered profile by name, which an export takes
-    /// when it names none itself. Absent keeps the one the document has;
-    /// an empty name clears it, and the output intent is the working space
-    /// again.
+    /// `cmyk_profile_name` names a registered profile, `None` the one the
+    /// document was loaded with; an unknown name is refused. `intent` is
+    /// an ICC intent's name, `None` relative colorimetric. `rgb_policy` is
+    /// kept and not displayed. `output_intent_profile_name` (v93, engine
+    /// ADR 1398) is what an export takes when it names none itself: absent
+    /// keeps it, an empty name clears it.
     SetColorSettings {
         cmyk_profile_name: Option<String>,
         rgb_policy: Option<String>,
@@ -689,21 +679,11 @@ pub enum Mutation {
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         output_intent_profile_name: Option<String>,
     },
-    /// Concept 2 — soft-proofing (InDesign "Proof Colors" / "Proof
-    /// Setup"). `profile_name: Some` simulates the named output
-    /// condition on the canvas: CMYK content renders through the
-    /// PROOF profile instead of the working space (the numbers go
-    /// to the device unconverted — printing's native semantics);
-    /// `simulate_paper_white` switches the proof transform to
-    /// absolute-colorimetric so CMYK 0/0/0/0 lands on the
-    /// condition's media white instead of display white.
-    /// `profile_name: None` turns proofing off and keeps the setup (the
-    /// condition, its intent and paper white) for the next time it is on;
-    /// the other two fields say nothing then. One undo step (engine
-    /// ADR 1520); forces a full rebuild. v1 scope: CMYK content proofs on both
-    /// targets; RGB/Lab content stays display-resolved (the full
-    /// cross-space proofing transform is native-lcms2 territory and
-    /// lands with Concept 3's export work).
+    /// Soft-proofing (InDesign's Proof Setup): CMYK content as the output
+    /// condition `profile_name` prints it, `simulate_paper_white` with its
+    /// paper; RGB and Lab content is displayed as before. `None` turns
+    /// proofing off and keeps the setup for the next time. One undo step
+    /// (engine ADR 1520) and a full rebuild.
     SetProofSetup {
         profile_name: Option<String>,
         #[serde(default)]
@@ -742,22 +722,11 @@ pub enum Mutation {
     SetUseStandardLabForSpots {
         enabled: bool,
     },
-    /// Track J — insert a new anchor into a path-bearing element's
-    /// PathPointArray at flat `index`. UI dispatches from a segment
-    /// click in path-edit mode; `anchor` is the de Casteljau split
-    /// result so the curve's visible shape is preserved.
-    ///
-    /// `element_id` accepts any of the four path-bearing kinds —
-    /// Polygon (the original v1 target), TextFrame, Rectangle, and
-    /// GraphicLine. The apply layer routes via the kind discriminant.
-    ///
-    /// `prev_subpath_starts` is the closing-edge override path: when
-    /// inserting at a subpath boundary (the wraparound segment from
-    /// the last anchor of a closed subpath back to its first), the
-    /// apply layer's default "strictly-greater" increment rule would
-    /// make the new anchor join the NEXT subpath. Passing the
-    /// desired post-Insert starts here overrides that rule. Omit
-    /// (`None`) for the common internal-segment insert.
+    /// A new anchor at flat `index` of a polygon, text frame, rectangle or
+    /// line; `anchor` is the split curve, so the shape stays as it is. An
+    /// anchor in the closing segment of a closed contour would join the
+    /// next contour: `prev_subpath_starts` then says where the contours
+    /// start after the insert.
     PathPointInsert {
         element_id: ElementId,
         index: u32,
@@ -912,22 +881,16 @@ pub enum Mutation {
     ReleaseOpacityMask {
         target_id: ElementId,
     },
-    /// v58 (C-29) — InDesign's **Type on a Path**: flow an existing
-    /// story along an existing path element. `element_id` must be a
-    /// Rectangle / GraphicLine / Polygon (the kinds the renderer's
-    /// text-path pass walks); the story must exist and must not already
-    /// flow onto another path. A story in text frames moves onto the path
-    /// (v93, engine ADR 1398) with its id and comments; its frames take a
-    /// new, empty story; one undo step. The
-    /// optional knobs are the ones the renderer HONOURS:
-    /// `path_type_alignment` (`BaselinePathType` default /
-    /// `CenterPathType` / `AscenderPathType` / `DescenderPathType`),
-    /// `flip_path_effect` (`Flipped` / `NotFlipped`), and the
-    /// `start_bracket` / `end_bracket` arc-length window (text is
-    /// centred in the window when it fits; glyphs past the end are
-    /// dropped and reported as overset). `PathEffect` is deliberately
-    /// absent — only `RainbowPathEffect` renders, so there is no knob
-    /// to set. Rides `Operation::AttachTextToPath`.
+    /// v58 (C-29) — type on a path: a story flows along a rectangle, line
+    /// or polygon. A story of text frames moves onto it (v93, engine ADR
+    /// 1398) with its id and comments, and its frames take a new, empty
+    /// one. One on a path already is refused.
+    ///
+    /// `path_type_alignment` is `BaselinePathType` (default),
+    /// `CenterPathType`, `AscenderPathType` or `DescenderPathType`,
+    /// `flip_path_effect` `Flipped` or `NotFlipped`; the brackets are the
+    /// window along the path the text is centred in, and what does not fit
+    /// is overset.
     AttachTextToPath {
         element_id: ElementId,
         story_id: String,
@@ -949,20 +912,14 @@ pub enum Mutation {
     DetachTextFromPath {
         element_id: ElementId,
     },
-    /// B-04 (protocol v32) — group page items on one spread.
-    /// Reference-based and z-order-neutral (the group takes the
-    /// earliest member's paint slot). Reply carries the minted group
-    /// id as `createdId` so the editor can select it. W1.20 (groups
-    /// v2): `member_ids` may include existing `Group`s, producing a
-    /// nested group-of-groups.
+    /// B-04 (v32) — group page items, groups among them, of one spread.
+    /// The group takes the place of its lowest member; the reply's
+    /// `createdId` is the group.
     ///
-    /// Engine ADR 1010 (additive, rides v76): `clip: true` makes a CLIP
-    /// GROUP — Illustrator's Make Clipping Mask: the top-most member is
-    /// the clipping path, the rest paint inside its outline, and the
-    /// path itself paints nothing. Refused unless the top-most member is
-    /// a Rectangle, Oval or Polygon hosting no pasted-in content.
-    /// Release is `dissolveGroup` (or `groupClip` false to keep the
-    /// group).
+    /// `clip: true` (engine ADR 1010) makes a clipping mask: the top-most
+    /// member, a rectangle, oval or polygon without content, is the
+    /// outline the rest shows in and paints nothing itself.
+    /// `dissolveGroup` releases it.
     CreateGroup {
         member_ids: Vec<ElementId>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -977,69 +934,37 @@ pub enum Mutation {
     DissolveGroup {
         group_id: String,
     },
-    /// C-64 (rides v65) — duplicate page items. Each of `elementIds`
-    /// gets a clone translated by `offset` (`[dx, dy]`, points, spread
-    /// space), inserted DIRECTLY ABOVE its source — in the spread's
-    /// z-order, or inside the group / container that holds the source —
-    /// all in one undo step. A clone is the whole item: every property,
-    /// its plugin metadata, a container's pasted-in children, a group's
-    /// members (nested groups too), and a text frame's story, copied
-    /// under a fresh id.
+    /// C-64 (v65) — a copy of each item, moved by `offset` on the spread,
+    /// directly above its source: whole, with its metadata, what is pasted
+    /// into it, a group's members, and a frame's story under a new id, its
+    /// hyperlinks copied too (v69). The reply's `minted` lists the copies
+    /// in the order of `elementIds`.
     ///
-    /// The reply's `minted` lists the clones in `elementIds` order (one
-    /// per source — a group's clone is its group id; its members are
-    /// reached through it), and `createdId` is the last of them.
-    ///
-    /// Refused as a whole, by name, when any source cannot be cloned
-    /// completely: not a page item on a body spread; anchored in a
-    /// story; serving as or carrying an opacity mask; a threaded text
-    /// frame; a text frame whose story holds a table, an anchored
-    /// object or a footnote; an element named together with a group or
-    /// container that holds it. Rides `Operation::DuplicateNodes`.
-    ///
-    /// v69 (D-24) — a story holding hyperlink SOURCES (every Data Merge
-    /// placeholder is one) is copied: the copy's sources get fresh ids
-    /// and each owning hyperlink is copied onto them, same destination.
+    /// All of them are refused when one cannot be copied whole: an item
+    /// anchored in a story or in an opacity mask, a threaded frame, a
+    /// story with a table, an anchored object or a footnote, an item named
+    /// with a group that holds it.
     DuplicateElements {
         element_ids: Vec<ElementId>,
         offset: (f32, f32),
     },
-    /// ADR 193 (rides v74, added before first consumer sync) — paste
-    /// page items copied with `exportElements`: `snippet` is the JSON that
-    /// request answered. The copies land on `page_id`'s spread, on top of
-    /// its z-order, as one undo step: centred on `center` (a point in
-    /// `page_id`'s page space; InDesign's Paste, at the centre of the
-    /// view), or with no `center` in place — at the position they had on
-    /// their own page, carried to this one (Paste in Place). A copy is
-    /// whole, as a duplicate is (every property, metadata, pasted-in
-    /// children, group members, a copy of each story), and works across
-    /// documents: the swatches, styles and conditions the items name are
-    /// added where this document lacks them; an item whose layer it lacks
-    /// goes to the default layer.
-    ///
-    /// The reply's `minted` lists the copies' roots, back to front;
-    /// `createdId` is the last. Refused, by name, for a snippet this
-    /// engine cannot read. Rides `Operation::InsertSnippet`.
+    /// Editor ADR 193 (v74) — paste what `exportElements` answered onto
+    /// the spread of `page_id`, on top: centred on `center`, a point of
+    /// the page, or without one at the place it had on its own page. The
+    /// copies are whole, and the swatches, styles and conditions they name
+    /// are added where the document has none; an item of an unknown layer
+    /// goes to the default one. The reply's `minted` lists the copies,
+    /// back to front.
     PasteElements {
         snippet: String,
         page_id: PageId,
         #[serde(default)]
         center: Option<(f32, f32)>,
     },
-    /// W1.20 (groups v2, rides v35) — move/scale/rotate a group as a
-    /// unit. The engine sets the group's own `ItemTransform` and
-    /// rebases every descendant member's effective transform by the
-    /// delta so the members follow rigidly; the hit-tester sees them at
-    /// their transformed positions automatically. `transform: None` ⇒
-    /// identity.
-    ///
-    /// `transform` is the group's STORED transform, the one the group's
-    /// `frameTransform` / `groupTransform` reads answer: relative to the
-    /// group that holds it, as IDML stores it (spread space for a
-    /// top-level group). Nested groups keep theirs and move with it. To
-    /// move a group by `(dx, dy)` on the spread, add `(dx, dy)` seen from
-    /// its parent's frame: for a top-level group, or one whose ancestors
-    /// only translate, that is `(dx, dy)` itself.
+    /// W1.20 (v35) — move, scale or turn a group with all its members;
+    /// `None` is the identity. `transform` is the stored one, which
+    /// `frameTransform` answers: relative to the group that holds this
+    /// one, or to the spread. Groups in it keep theirs and go along.
     SetGroupTransform {
         group_id: String,
         #[serde(default)]
@@ -1113,32 +1038,16 @@ pub enum Mutation {
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         label: Option<String>,
     },
-    /// C-15 (v57) — name the element the most recent CREATING child of
-    /// this batch minted, so LATER children can address it as
-    /// `$h:<handle>` (anywhere an id is expected: an `elementId` /
-    /// `frameId` / `memberIds` entry, or a `storyId` when the handle
-    /// names a text frame — the frame's minted `ParentStory`). Any
-    /// number of handles may be live at once; the v34 `$created`
-    /// sentinel names only the LAST creation, for two mutation kinds.
+    /// C-15 (v57) — name what the last creating child of this batch made.
+    /// Later children address it as `$h:<handle>` wherever an id is
+    /// expected, or as a story where the handle names a text frame; any
+    /// number of handles may be there at once. After `insertPage` or
+    /// `duplicatePage` it names the page (v69), for the places that take a
+    /// page.
     ///
-    /// Legal ONLY as a direct child of a `Batch` — standalone it
-    /// addresses nothing and is rejected. It contributes no operation
-    /// and no undo entry of its own; a batch that uses handles is still
-    /// exactly ONE undo step. Binding before any creating child fails
-    /// the batch (nothing to name). Scope is the batch that declares it:
-    /// visible to its own later children INCLUDING nested batches,
-    /// never outward.
-    ///
-    /// See `batch_handles` for the resolution rules — notably that a
-    /// `$h:` in a text payload is content and is never rewritten.
-    ///
-    /// v69 (paged.data D-22) — a PAGE is named too: after an
-    /// `insertPage` / `duplicatePage` child, `bindCreated` binds the page
-    /// it minted, and `$h:<handle>` resolves in a page position
-    /// (`pageId`, `afterPageId`, `page`, `atPage`) — and only there; an
-    /// element handle in a page position, or a page handle anywhere
-    /// else, fails the batch. Pages and their content are then ONE undo
-    /// step. A page is not an element, so it is not listed in `minted`.
+    /// Only in a batch: seen by the children after it and the batches in
+    /// them, and no undo step of its own. A `$h:` in text is text. See
+    /// `batch_handles`.
     BindCreated {
         handle: String,
     },
@@ -1191,24 +1100,16 @@ pub enum Mutation {
         path: paged_mutate::PropertyPath,
         value: paged_mutate::Value,
     },
-    /// ADR 132 — set one property on any object, named by `(address,
-    /// path)`. `path` is a `PropertyPath` name or a virtual path from the
-    /// catalog's `propertySchemas` (`name`, `tint`, `labels[x-paged:k]`,
-    /// `rows[2].height`, …). The engine resolves it to the ONE existing
-    /// operation that already writes that property (`SetProperty`,
-    /// `EditSwatch` with the spec read and merged, `LayerSetName`, …), so
-    /// there is no second apply path: one undo step, legal in a batch,
-    /// `$h:` handles resolve inside `address`. The value is checked
-    /// against the path's schema first (enum members, ranges; `Number`,
-    /// `Enum`, `Ref` normalise).
+    /// Engine ADR 132 — set one property of any object. `path` is a
+    /// `PropertyPath` or a virtual path of the catalog's `propertySchemas`
+    /// (`name`, `tint`, `labels[x-paged:k]`, `rows[2].height`, …); the
+    /// value is checked against its schema, and the operation that writes
+    /// that property is applied. Legal in a batch, `$h:` handles included.
     ///
-    /// `address` is ONE address string (ADR 131) — `"doc"`,
-    /// `"swatch:Color/Red"`, `"cell:u2f/0,1"`, `"frame:u12"`,
-    /// `"page:#3"`. A SELECTOR is not a target: resolve it with
-    /// `RequestQuery` first and send one `Set` per address (in one
-    /// `Batch` for one undo step). The protocol-70 target object
-    /// (`{ "kind": "layer", "layerId": "ua" }`) still parses here as a
-    /// deprecated alias; replies and re-encodings use the string.
+    /// `address` is one address (engine ADR 131): `"doc"`, `"swatch:Color/Red"`,
+    /// `"cell:u2f/0,1"`, `"frame:u12"`, `"page:#3"`. A selector is none:
+    /// resolve it with `RequestQuery`, and send one `Set` for each. The
+    /// target object of protocol 70 is still read.
     Set {
         #[serde(with = "address_wire")]
         #[tsify(type = "string")]
@@ -2548,4 +2449,39 @@ pub enum Mutation {
     /// v93 (engine ADR 1551) — a pattern saved as a swatch, which any fill or
     /// stroke can take.
     SavePatternSwatch(recipe_ops::SavePatternSwatch),
+    /// v93 (engine ADR 1552) — make a live paint group of paths: their overlaps
+    /// become regions to paint. The paths stay as they are.
+    MakeLivePaint(live_paint_ops::MakeLivePaint),
+    /// v93 (engine ADR 1552) — paint regions and edges of a live paint group,
+    /// or take their paint off.
+    PaintLivePaint(live_paint_ops::PaintLivePaint),
+    /// v93 (engine ADR 1552) — close gaps of a live paint group for good: the
+    /// open path is joined, or its loose ends move onto the path they stop
+    /// short of.
+    CloseLivePaintGap(live_paint_ops::CloseLivePaintGap),
+    /// v93 (engine ADR 1553) — bend items live: by a warp, by a mesh, or into
+    /// the outline of the frontmost.
+    MakeEnvelope(artwork_ops::MakeEnvelope),
+    /// v93 (engine ADR 1553) — make the bent outline of items with an envelope
+    /// their path; the effects over the envelope stay live.
+    ExpandEnvelope {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1554) — show, hide, lock or change the perspective grid
+    /// of a page. It is saved with the document and no step of the history.
+    SetPerspectiveGrid(artwork_ops::SetPerspectiveGrid),
+    /// v93 (engine ADR 1554) — put paths on a plane of the perspective grid,
+    /// foreshortened as the plane is.
+    PutOnPerspective(artwork_ops::PutOnPerspective),
+    /// v93 (engine ADR 1554) — move artwork along the perspective plane it is
+    /// on.
+    MoveOnPerspective(artwork_ops::MoveOnPerspective),
+    /// v93 (engine ADR 1554) — draw a rectangle or an ellipse on a plane of the
+    /// perspective grid.
+    DrawOnPerspective(artwork_ops::DrawOnPerspective),
+    /// v93 (engine ADR 1554) — keep artwork as it is seen and let it forget its
+    /// perspective plane.
+    ReleaseFromPerspective {
+        items: Vec<ElementId>,
+    },
 }

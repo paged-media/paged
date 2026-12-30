@@ -703,39 +703,6 @@
       "why": "one expandAppearance per selected item"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
-      "in": "expandEnvelope",
-      "kind": "core",
-      "function": "paged.expandAppearance",
-      "why": "expands the envelope only and keeps the item's other effects; the core function expands all"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
-      "in": "makeWithMesh",
-      "kind": "ui",
-      "why": "the same flat mesh on each selected item"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
-      "in": "makeWithTopObject",
-      "kind": "core",
-      "function": "paged.makeEnvelope",
-      "missing": true,
-      "why": "bends the selection into the outline of its top item, which it takes away"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
-      "in": "makeWithWarp",
-      "kind": "ui",
-      "why": "the same warp on each selected item"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
-      "in": "send",
-      "kind": "helper",
-      "why": "wraps the envelope operations it is given"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/fill-gradient.ts",
       "in": "applyFillGradientPreset",
       "kind": "ui",
@@ -821,62 +788,6 @@
       "why": "one corner style and radius on the four corners"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint-gaps.ts",
-      "in": "applyCloseLivePaintGap",
-      "kind": "core",
-      "function": "paged.makeLivePaint",
-      "missing": true,
-      "why": "closes a gap with an invisible path and adds it to the group"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintBatchFor",
-      "kind": "core",
-      "function": "paged.makeLivePaint",
-      "missing": true,
-      "why": "the whole fill, or a new one in the old one's place"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintDeleteBatchFor",
-      "kind": "core",
-      "function": "paged.releaseLivePaint",
-      "missing": true,
-      "why": "deletes the painted faces"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintFinishBatchFor",
-      "kind": "core",
-      "function": "paged.makeLivePaint",
-      "missing": true,
-      "why": "the faces' fills, records and group"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintInsertBatchFor",
-      "kind": "core",
-      "function": "paged.makeLivePaint",
-      "missing": true,
-      "why": "the painted faces as paths"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintMemberBatchFor",
-      "kind": "core",
-      "function": "paged.makeLivePaint",
-      "missing": true,
-      "why": "the group's record on each member"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
-      "in": "livePaintReleaseBatchFor",
-      "kind": "core",
-      "function": "paged.releaseLivePaint",
-      "missing": true,
-      "why": "drops the group's records"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/path-ops.ts",
       "in": "commitEach",
       "kind": "ui",
@@ -893,30 +804,6 @@
       "in": "simplifyMutationFor",
       "kind": "ui",
       "why": "one simplifyPath per selected path"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
-      "in": "insertOnPlane",
-      "kind": "core",
-      "function": "paged.setPerspective",
-      "missing": true,
-      "why": "a shape drawn on a plane of the grid"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
-      "in": "runReleaseFromPerspective",
-      "kind": "core",
-      "function": "paged.releasePerspective",
-      "missing": true,
-      "why": "drops the plane's links"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
-      "in": "writeOnPlane",
-      "kind": "core",
-      "function": "paged.setPerspective",
-      "missing": true,
-      "why": "projects artwork onto a plane of the grid"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/rasterize.ts",

@@ -37,7 +37,9 @@ use crate::channel::PathAnchorTriple;
 use crate::element_selection::ElementId;
 use crate::lookup::{PlannedOutline, PlannedOutlines};
 
+mod envelope;
 mod paths;
+mod perspective;
 mod recipes;
 
 type Ops = Result<Vec<Mutation>, String>;
@@ -184,14 +186,18 @@ fn leaves(spread: &Spread, r: FrameRef, out: &mut Vec<FrameRef>) {
     }
 }
 
+/// The items of a spread side by side, back to front.
+fn in_order(spread: &Spread) -> Vec<FrameRef> {
+    match spread.frames_in_order.is_empty() {
+        true => paged_mutate::implicit_order(spread),
+        false => spread.frames_in_order.clone(),
+    }
+}
+
 /// Every leaf item of a spread, back to front.
 fn stacked(spread: &Spread) -> Vec<FrameRef> {
     let mut out = Vec::new();
-    let order = match spread.frames_in_order.is_empty() {
-        true => paged_mutate::implicit_order(spread),
-        false => spread.frames_in_order.clone(),
-    };
-    for r in order {
+    for r in in_order(spread) {
         leaves(spread, r, &mut out);
     }
     out
@@ -212,6 +218,13 @@ impl CanvasModel {
             Mutation::JoinPathsAlong(j) => self.join_paths_along(j),
             Mutation::BuildShapes(b) => self.build_shapes(b),
             Mutation::ReshapePath(r) => self.reshape_path(r),
+            Mutation::MakeEnvelope(m) => self.make_envelope(m),
+            Mutation::ExpandEnvelope { items } => self.expand_envelope(items),
+            Mutation::SetPerspectiveGrid(s) => self.set_perspective_grid(s),
+            Mutation::PutOnPerspective(p) => self.put_on_perspective(p),
+            Mutation::MoveOnPerspective(m) => self.move_on_perspective(m),
+            Mutation::DrawOnPerspective(d) => self.draw_on_perspective(d),
+            Mutation::ReleaseFromPerspective { items } => self.release_from_perspective(items),
             _ => return self.lower_recipe(mutation),
         })
     }
@@ -472,6 +485,40 @@ impl CanvasModel {
         look
     }
 
+    /// The paint a drawing tool gives a new shape where the document names no
+    /// default of its own: its graphics frame style, or a black line.
+    fn graphic_paint(&self) -> Vec<(PropertyPath, Value)> {
+        let own = &self.document_defaults;
+        let style = self.style_properties(
+            paged_mutate::StyleCollection::Object,
+            "ObjectStyle/$ID/[Normal Graphics Frame]",
+        );
+        let mut paint = match style {
+            Some(style) => {
+                let entries = style.entries.into_iter();
+                entries.filter_map(|e| Some((e.path, e.value?))).collect()
+            }
+            None => vec![
+                (
+                    PropertyPath::FrameStrokeColor,
+                    Value::ColorRef(Some("Color/Black".to_string())),
+                ),
+                (PropertyPath::FrameStrokeWeight, Value::Length(Some(1.0))),
+            ],
+        };
+        paint.retain(|(path, value)| match (path, value) {
+            (PropertyPath::FrameFillColor, Value::ColorRef(Some(_))) => own.fill_color.is_none(),
+            (PropertyPath::FrameStrokeColor, Value::ColorRef(Some(_))) => {
+                own.stroke_color.is_none()
+            }
+            (PropertyPath::FrameStrokeWeight, Value::Length(Some(_))) => {
+                own.stroke_weight.is_none()
+            }
+            _ => false,
+        });
+        paint
+    }
+
     /// `items` with the topmost first.
     fn topmost_first(&self, items: &[ElementId]) -> Vec<ElementId> {
         let mut out: Vec<ElementId> = Vec::new();
@@ -557,6 +604,21 @@ impl Draft {
         if contours.len() > 1 {
             self.ops.extend(rewritten(&id, on_spread));
         }
+        id
+    }
+
+    /// The same, painted as a drawing tool paints it.
+    fn shape(
+        &mut self,
+        model: &CanvasModel,
+        page: &PageId,
+        origin: P,
+        on_spread: &Table,
+    ) -> ElementId {
+        let id = self.insert(page, origin, on_spread);
+        let paint = model.graphic_paint().into_iter();
+        self.ops
+            .extend(paint.map(|(path, value)| set(&id, path, value)));
         id
     }
 

@@ -41,6 +41,7 @@ import {
 } from "@paged-media/test-kit";
 
 import { drawBundle } from "../src";
+import { recipesReply } from "./recipe-records";
 
 const PATH = { kind: "polygon", id: "p1" } as ElementId;
 const SQUARE = {
@@ -71,6 +72,7 @@ function drawHarness(options: FakeEditorOptions = {}) {
             itemTransform: null,
           }
         : null,
+    reply: recipesReply(),
     ...options,
   });
   loadBundle(() => fake.editor, drawBundle, {

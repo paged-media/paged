@@ -34,7 +34,6 @@ import { openEl, rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
 import { recipeInfo, recipesReply, someItems } from "./recipe-records";
 
 const T = "media.paged.draw.tool";
-const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 const B = { kind: "polygon", id: "ub" } as ElementId;
 const POLY = { kind: "polygon", id: "upoly" } as ElementId;
@@ -110,6 +109,24 @@ const PAIR_FACES = regionsOf([
   { id: "1#0", signature: [1], box: [301, 201, 400, 400] },
   { id: "0-1#0", signature: [0, 1], box: [200, 200, 300, 300] },
 ]);
+
+const [FILL] = someItems(1) as [ElementId];
+/** A live paint group of the pair, the overlap painted. */
+const LIVE_PAIR = recipesReply(
+  recipeInfo({
+    kind: "livePaint",
+    id: "lp-1",
+    sources: [A, B],
+    made: [FILL],
+    livePaint: {
+      gapSize: 0,
+      faces: [{ face: "0-1#0", fill: "Color/Black", item: FILL }],
+      edges: [],
+    },
+  }),
+);
+const PAINTED_PAIR = (message: { kind: string; payload?: unknown }) =>
+  LIVE_PAIR(message) ?? PAIR_FACES(message);
 
 function rig(
   selection: ElementId[],
@@ -422,27 +439,21 @@ describe("paged.draw tools through the gesture DSL — reading and selecting", (
 describe("paged.draw tools through the gesture DSL — live constructs", () => {
   it("Live Paint Bucket: a click in the overlap paints that face, as one undo step", async () => {
     covers("tool:media.paged.draw.tool.livePaintBucket");
-    const { r, g } = rig([A, B], { reply: PAIR_FACES });
-    await r.run(`${C}.makeLivePaintGroup`);
+    const { r, g } = rig([A, B], { reply: PAINTED_PAIR });
     await arm(r, g, `${T}.livePaintBucket`);
     const before = r.picture();
     await slowDrag(g, [250, 250], [251, 251]);
-    expect(leafOps(r.leaves()).filter((o) => o === "insertPath")).toHaveLength(
-      1,
-    );
+    const args = { recipe: "lp-1", faces: ["0-1#0"], fill: "Color/Black" };
+    expect(r.sent()).toEqual([{ op: "paintLivePaint", args }]);
     await oneUndoStep(r, before);
   });
 
   it("Live Paint Selection: a click on a painted face selects its fill and commits nothing", async () => {
     covers("tool:media.paged.draw.tool.livePaintSelect");
-    const { r, g } = rig([A, B], { reply: PAIR_FACES });
-    await r.run(`${C}.makeLivePaintGroup`);
-    await r.run(`${C}.fillLivePaintFace`, { face: "0-1#0" });
-    const fill = r.elements().at(-1)!;
-    r.fake.setSelection([A, B]);
+    const { r, g } = rig([A, B], { reply: PAINTED_PAIR });
     await arm(r, g, `${T}.livePaintSelect`);
     await slowDrag(g, [250, 250], [251, 251]);
-    expect(r.fake.selection()).toEqual([fill]);
+    expect(r.fake.selection()).toEqual([FILL]);
     expect(r.sent()).toEqual([]);
   });
 

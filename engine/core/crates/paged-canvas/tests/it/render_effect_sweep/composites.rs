@@ -20,7 +20,10 @@
 //! names or arranges prints nothing.
 
 use super::*;
+use paged_canvas::lookup::{LookupAnswer, LookupQuery};
+use paged_wire::artwork_ops as art;
 use paged_wire::composite_ops as ops;
+use paged_wire::live_paint_ops as paint;
 use paged_wire::recipe_ops as recipe;
 use paged_wire::vector_ops as draw;
 use paged_wire::Address;
@@ -342,6 +345,14 @@ fn table_cases(c: &mut Vec<Case>) {
     ));
 }
 
+fn corner(x: f32, y: f32) -> paged_mutate::operation::PathAnchorSpec {
+    paged_mutate::operation::PathAnchorSpec {
+        anchor: [x, y],
+        left: [x, y],
+        right: [x, y],
+    }
+}
+
 /// Two overlapping open paths, painted with a wide line.
 fn lines(m: &mut CanvasModel) -> [ElementId; 2] {
     let color = some_color(m);
@@ -352,11 +363,6 @@ fn lines(m: &mut CanvasModel) -> [ElementId; 2] {
     })
     .expect("set defaults");
     let page_id = first_page(m);
-    let corner = |x: f32, y: f32| paged_mutate::operation::PathAnchorSpec {
-        anchor: [x, y],
-        left: [x, y],
-        right: [x, y],
-    };
     [[300.0, 380.0], [420.0, 500.0]].map(|[from, to]| {
         let insert = Mutation::InsertPath {
             page_id: page_id.clone(),
@@ -482,6 +488,8 @@ fn mirrored(m: &mut CanvasModel) -> (ElementId, String) {
 }
 
 fn recipes(c: &mut Vec<Case>) {
+    live_paint(c);
+    bent_and_in_perspective(c);
     c.push(paints("MakeRepeat", "geometry", |m| {
         Mutation::MakeRepeat(recipe::MakeRepeat {
             items: vec![hexagon(m)],
@@ -566,6 +574,150 @@ fn recipes(c: &mut Vec<Case>) {
                 name: None,
                 release: false,
             })
+        },
+    ));
+}
+
+fn live_paint_group(items: Vec<ElementId>, gap_size: f64) -> Mutation {
+    Mutation::MakeLivePaint(paint::MakeLivePaint {
+        items,
+        settings: Some(paint::LivePaintSettings {
+            gap_size: Some(gap_size),
+        }),
+        name: None,
+    })
+}
+
+fn live_paint(c: &mut Vec<Case>) {
+    c.push(inert(
+        "MakeLivePaint",
+        "geometry",
+        "none of its regions is painted yet",
+        |m| live_paint_group(two(m), 0.0),
+    ));
+    c.push(paints("PaintLivePaint", "geometry", |m| {
+        let made = live_paint_group(two(m), 0.0);
+        m.apply_mutation(&made).expect("a group");
+        Mutation::PaintLivePaint(paint::PaintLivePaint {
+            recipe: "lp-1".into(),
+            faces: vec!["0-1#0".into()],
+            fill: Some("Color/Black".into()),
+            ..Default::default()
+        })
+    }));
+    // Three sides of a square: its fourth is the gap.
+    c.push(paints("CloseLivePaintGap", "geometry", |m| {
+        let [line, _] = lines(m);
+        let corners = [
+            [300.0, 200.0],
+            [400.0, 200.0],
+            [400.0, 300.0],
+            [300.0, 300.0],
+        ];
+        let insert = Mutation::InsertPath {
+            page_id: first_page(m),
+            anchors: corners.map(|[x, y]| corner(x, y)).to_vec(),
+            open: true,
+            smooth: false,
+        };
+        let open = m.apply_mutation(&insert).expect("a path").created_id;
+        let made = live_paint_group(vec![open.expect("its id"), line], 0.0);
+        m.apply_mutation(&made).expect("a group");
+        let LookupAnswer::LivePaint(facts) = m.lookup(&LookupQuery::LivePaint {
+            recipe: "lp-1".into(),
+        }) else {
+            panic!("a group");
+        };
+        Mutation::CloseLivePaintGap(paint::CloseLivePaintGap {
+            recipe: "lp-1".into(),
+            gaps: facts.gaps.iter().take(1).map(|g| g.id.clone()).collect(),
+        })
+    }));
+}
+
+fn bent_and_in_perspective(c: &mut Vec<Case>) {
+    fn arched(m: &mut CanvasModel) -> ElementId {
+        let item = hexagon(m);
+        let bend = Mutation::MakeEnvelope(art::MakeEnvelope {
+            items: vec![item.clone()],
+            ..Default::default()
+        });
+        m.apply_mutation(&bend).expect("an envelope");
+        item
+    }
+    fn grid(m: &mut CanvasModel) -> Mutation {
+        Mutation::SetPerspectiveGrid(art::SetPerspectiveGrid {
+            page: first_page(m),
+            kind: Some(2),
+            visible: None,
+            locked: None,
+            active_plane: Some(art::PerspectivePlane::Right),
+            handle: None,
+            to: None,
+        })
+    }
+    fn put(m: &mut CanvasModel) -> (ElementId, Mutation) {
+        let item = hexagon(m);
+        let set = grid(m);
+        m.apply_mutation(&set).expect("a grid");
+        let put = Mutation::PutOnPerspective(art::PutOnPerspective {
+            items: vec![item.clone()],
+            plane: None,
+            from: None,
+            to: None,
+        });
+        (item, put)
+    }
+    fn on_plane(m: &mut CanvasModel) -> ElementId {
+        let (item, put) = put(m);
+        m.apply_mutation(&put).expect("on the plane");
+        item
+    }
+    c.push(paints("MakeEnvelope", "geometry", |m| {
+        Mutation::MakeEnvelope(art::MakeEnvelope {
+            items: vec![hexagon(m)],
+            ..Default::default()
+        })
+    }));
+    c.push(inert(
+        "ExpandEnvelope",
+        "geometry",
+        "the path is what the envelope drew",
+        |m| Mutation::ExpandEnvelope {
+            items: vec![arched(m)],
+        },
+    ));
+    c.push(inert(
+        "SetPerspectiveGrid",
+        "geometry",
+        "the grid is a guide of the editor",
+        grid,
+    ));
+    c.push(paints("PutOnPerspective", "geometry", |m| put(m).1));
+    c.push(paints("MoveOnPerspective", "geometry", |m| {
+        Mutation::MoveOnPerspective(art::MoveOnPerspective {
+            items: vec![on_plane(m)],
+            from: [200.0, 300.0],
+            to: [260.0, 340.0],
+        })
+    }));
+    c.push(paints("DrawOnPerspective", "geometry", |m| {
+        let set = grid(m);
+        m.apply_mutation(&set).expect("a grid");
+        Mutation::DrawOnPerspective(art::DrawOnPerspective {
+            page: first_page(m),
+            shape: art::PerspectiveShape::Ellipse,
+            from: [320.0, 300.0],
+            to: [420.0, 460.0],
+            plane: None,
+        })
+    }));
+    c.push(inert(
+        "ReleaseFromPerspective",
+        "geometry",
+        "the artwork stays as it is seen",
+        |m| Mutation::ReleaseFromPerspective {
+            items: vec![on_plane(m)],
         },
     ));
 }

@@ -322,17 +322,7 @@ export function activate(host: BundleHost): BundleHandle {
     icon: "tool-contentPlacer",
     ...makeSymbolsPanel(host),
   });
-  // Illustrator Phase 2 (the last unbuilt row) — LIVE PAINT v0. The
-  // panel is where the honest framing lives, because the feature NAME
-  // promises a document-resident face/edge object this engine does not
-  // have: what is built is a REGENERABLE RECIPE (the ordered members +
-  // a paint per face id, in a third `.paged` container part) plus real
-  // artwork inserted over each painted face. commands/live-paint.ts
-  // states the measured undo counts, the 12-input / 256-face refusals,
-  // and the two catalog halves that are NOT built — gap tolerance (the
-  // arrangement door takes no tolerance and the kernel names gap
-  // detection as out of scope) and edge stroking (there are no edge ids
-  // on the wire at all).
+  // The live paint groups of the document (engine ADR 1552).
   host.contribute.panel({
     id: LIVE_PAINT_PANEL_ID,
     icon: "tool-gradientSwatch",
@@ -483,14 +473,6 @@ export function activate(host: BundleHost): BundleHandle {
   // the engine's native appearance when the host draws it, on open, in
   // one undo step; a migrated document has nothing left to move.
   const appearanceMigrationSub = installAppearanceMigration(host);
-  // Illustrator Phase 2 (the last unbuilt row) — LIVE PAINT v0 (make
-  // group / fill face / regenerate / select faces / delete face /
-  // release). Faces come from the B-22 planar arrangement, which is a
-  // per-call QUERY: its ids are indices into the ordered member list, so
-  // nothing here survives a member edit by itself. The recipe is a
-  // document container part and a painted face is inserted artwork —
-  // see commands/live-paint.ts for why that is the honest shape, and
-  // RFI C-30 for the persistent object it is standing in for.
   const livePaintCommandsSub = contributeLivePaintCommands(host);
   // Illustrator/InDesign Phase 2 — TYPE ON A PATH over the C-29
   // protocol-58 pair (plus the tool above). The renderer has always

@@ -31,7 +31,7 @@
 // update off, or when only the name changes, it writes the settings alone and
 // the artwork follows on the recipe's own update command. `create` and
 // `delete` are the typed make / release commands, which build and remove
-// artwork. Live paint still keeps its library here.
+// artwork.
 
 import type {
   BundleHost,
@@ -55,11 +55,6 @@ import {
   blendParams,
   type BlendParams,
 } from "../commands/blend";
-import {
-  LIVE_PAINT_PART,
-  readLivePaintLibrary,
-  serializeLivePaintLibrary,
-} from "../commands/live-paint";
 import {
   OBJECTS_ON_PATH_DEFAULTS,
   onPathParams,
@@ -296,95 +291,6 @@ const NAME = row("name", TEXT, {
 
 // ----------------------------------------------------- the factory
 
-interface RecipeRecord {
-  id: string;
-  name: string;
-}
-
-interface RecipeSpec<L> {
-  kind: string;
-  title: string;
-  part: string;
-  schema: readonly PropertySchema[];
-  read(host: BundleHost): Promise<L>;
-  records(lib: L): RecipeRecord[];
-  withRecords(lib: L, records: RecipeRecord[]): L;
-  serialize(lib: L): Uint8Array;
-  /** Read-only rows computed from a record. */
-  extra(record: RecipeRecord): Record<string, unknown>;
-  /** The typed verbs that build / remove the artwork (for refusals). */
-  verbs: { make: string; release: string };
-}
-
-function makeRecipeKind<L>(
-  host: BundleHost,
-  spec: RecipeSpec<L>,
-): ObjectKindContribution & Planner {
-  const writable = new Set(
-    spec.schema
-      .filter((r) => (r.access ?? "readWrite") === "readWrite")
-      .map((r) => r.path),
-  );
-  const find = async (address: string) => {
-    const id = localIdOf(address, spec.kind);
-    if (!id) return null;
-    return spec.records(await spec.read(host)).find((r) => r.id === id) ?? null;
-  };
-  return {
-    kind: spec.kind,
-    title: spec.title,
-    schema: spec.schema,
-    hostOf: () => "doc",
-    async list() {
-      return spec
-        .records(await spec.read(host))
-        .map((r) => addressOf(spec.kind, r.id));
-    },
-    async get(address, path): Promise<ObjectValue> {
-      const rec = await find(address);
-      if (!rec) return refuse("unknownAddress", `no ${spec.kind} ${address}`);
-      if (path === "name") return val(rec.name);
-      const extra = spec.extra(rec);
-      if (path in extra) return val(extra[path]);
-      return refuse("unknownPath", `${spec.kind} has no "${path}"`);
-    },
-    batch: (ops: readonly ObjectOp[]) => kindBatch(host, planOps)(ops),
-    plan: (ops: readonly ObjectOp[]) => planOps(ops),
-  };
-
-  async function planOps(ops: readonly ObjectOp[]): Promise<Planned> {
-    const lib = await spec.read(host);
-    const records = spec.records(lib).map((r) => ({ ...r }));
-    for (const op of ops) {
-      if (op.op === "create") {
-        return rejected(
-          `a ${spec.kind} is built from artwork — invoke ${spec.verbs.make}`,
-        );
-      }
-      if (op.op === "delete") {
-        return rejected(
-          `removing a ${spec.kind} removes artwork — invoke ${spec.verbs.release}`,
-        );
-      }
-      if (op.op !== "set") return rejected(`${spec.kind} cannot ${op.op}`);
-      const id = localIdOf(op.address, spec.kind);
-      const rec = records.find((r) => r.id === id);
-      if (!rec) return rejected(`no ${spec.kind} ${op.address}`);
-      if (!writable.has(op.path))
-        return rejected(`${spec.kind} has no writable "${op.path}"`);
-      rec.name = String(op.value);
-    }
-    return plan({
-      libraries: [
-        {
-          legacyPart: spec.part,
-          bytes: spec.serialize(spec.withRecords(lib, records)),
-        },
-      ],
-    });
-  }
-}
-
 /** A recipe of the engine's as an object kind. */
 interface EngineSpec {
   kind: RecipeInfo["kind"];
@@ -611,32 +517,24 @@ export function makeRecipeKinds(
       }),
       verbs: { make: `${C}.blendSelected`, release: `${C}.releaseBlend` },
     }),
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "livePaint",
       title: "Live paint group",
-      part: LIVE_PAINT_PART,
       schema: LIVE_PAINT_SCHEMA,
-      read: readLivePaintLibrary,
-      records: (l) => l.groups,
-      withRecords: (l, r) => ({ ...l, groups: r as typeof l.groups }),
-      serialize: serializeLivePaintLibrary,
+      params: () => ({}),
+      defaults: {},
       extra: (r) => {
-        const x = r as unknown as {
-          inputs: ElementRef[];
-          faces: { face: string; fill: string | null }[];
-          edges?: { edge: string; stroke: string; weight: number }[];
-          gapSize?: number;
-        };
+        const { faces = [], edges = [], gapSize = 0 } = r.livePaint ?? {};
         return {
-          inputs: refs(x.inputs),
-          faces: x.faces.map((f) => ({ face: f.face, fill: f.fill ?? "" })),
-          faceCount: x.faces.filter((f) => f.fill !== null).length,
-          edges: (x.edges ?? []).map(({ edge, stroke, weight }) => ({
+          inputs: refs(r.sources),
+          faces: faces.map((f) => ({ face: f.face, fill: f.fill ?? "" })),
+          faceCount: faces.filter((f) => f.fill !== null).length,
+          edges: edges.map(({ edge, stroke, weight }) => ({
             edge,
             stroke,
             weight,
           })),
-          gapSize: x.gapSize ?? 0,
+          gapSize,
         };
       },
       verbs: {

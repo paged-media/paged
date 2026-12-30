@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "hostFunctions": 361,
-    "operations": 267
+    "hostFunctions": 371,
+    "operations": 277
   },
   "environment": {
     "cli": true
@@ -983,6 +983,60 @@
       },
       "fn": "paged.lookup",
       "read": "paged.lookup/recipes"
+    },
+    {
+      "cells": {
+        "automation": {
+          "status": "parity"
+        },
+        "boa": {
+          "status": "parity"
+        },
+        "cli": {
+          "status": "parity"
+        },
+        "editor-ui": {
+          "status": "gap"
+        },
+        "mcp": {
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "status": "gap"
+        }
+      },
+      "fn": "paged.lookup",
+      "read": "paged.lookup/livePaint"
+    },
+    {
+      "cells": {
+        "automation": {
+          "status": "parity"
+        },
+        "boa": {
+          "status": "parity"
+        },
+        "cli": {
+          "status": "parity"
+        },
+        "editor-ui": {
+          "status": "gap"
+        },
+        "mcp": {
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "status": "gap"
+        }
+      },
+      "fn": "paged.lookup",
+      "read": "paged.lookup/perspectiveGrids"
     },
     {
       "cells": {
@@ -17296,6 +17350,617 @@
       },
       "changes": true,
       "op": "savePatternSwatch"
+    },
+    {
+      "cases": [
+        "makeLivePaint"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "makeLivePaint"
+    },
+    {
+      "cases": [
+        "paintLivePaint"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "paintLivePaint"
+    },
+    {
+      "cases": [
+        "closeLivePaintGap"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "closeLivePaintGap"
+    },
+    {
+      "cases": [
+        "makeEnvelope",
+        "makeEnvelope/warp"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "makeEnvelope"
+    },
+    {
+      "cases": [
+        "expandEnvelope"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "expandEnvelope"
+    },
+    {
+      "cases": [
+        "setPerspectiveGrid"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": false,
+      "op": "setPerspectiveGrid"
+    },
+    {
+      "cases": [
+        "putOnPerspective"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "putOnPerspective"
+    },
+    {
+      "cases": [
+        "moveOnPerspective"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "moveOnPerspective"
+    },
+    {
+      "cases": [
+        "drawOnPerspective"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "drawOnPerspective"
+    },
+    {
+      "cases": [
+        "releaseFromPerspective"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "releaseFromPerspective"
     }
   ],
   "summary": {
@@ -17306,27 +17971,27 @@
       "named": 15,
       "none": 1,
       "not-run": 1,
-      "parity": 263,
-      "typed": 244
+      "parity": 273,
+      "typed": 254
     },
     "boa": {
       "differs": 0,
       "gap": 1,
       "generic": 1,
-      "named": 263,
+      "named": 273,
       "none": 1,
       "not-run": 1,
-      "parity": 265,
+      "parity": 275,
       "typed": 2
     },
     "cli": {
       "differs": 0,
       "gap": 1,
       "generic": 0,
-      "named": 263,
+      "named": 273,
       "none": 1,
       "not-run": 1,
-      "parity": 265,
+      "parity": 275,
       "typed": 3
     },
     "editor-ui": {
@@ -17336,17 +18001,17 @@
       "named": 15,
       "none": 8,
       "not-run": 1,
-      "parity": 256,
-      "typed": 244
+      "parity": 266,
+      "typed": 254
     },
     "mcp": {
       "differs": 0,
       "gap": 1,
       "generic": 3,
-      "named": 263,
+      "named": 273,
       "none": 1,
       "not-run": 3,
-      "parity": 263,
+      "parity": 273,
       "typed": 0
     },
     "plugin-api": {
@@ -17356,15 +18021,15 @@
       "named": 0,
       "none": 1,
       "not-run": 1,
-      "parity": 265,
-      "typed": 259
+      "parity": 275,
+      "typed": 269
     },
     "viewer-sdk": {
       "differs": 0,
-      "gap": 267,
+      "gap": 277,
       "generic": 0,
       "named": 0,
-      "none": 267,
+      "none": 277,
       "not-run": 0,
       "parity": 0,
       "typed": 0

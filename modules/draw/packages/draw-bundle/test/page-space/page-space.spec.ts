@@ -34,11 +34,6 @@ import type { ElementId } from "@paged-media/plugin-api";
 import { type Affine, type AnchorTable } from "@paged-media/vector-geometry";
 
 import {
-  faceTableOf,
-  livePaintArrangement,
-  livePaintBatchFor,
-} from "../../src/commands/live-paint";
-import {
   bindTraceRegions,
   pixelToPageAffine,
   traceFinishBatchFor,
@@ -51,14 +46,7 @@ import {
   spreadTableOf,
   storedTransformOf,
 } from "../../src/page-origin";
-import {
-  FakeEngine,
-  RT,
-  SHAPES,
-  VERSO,
-  fakeHost,
-  outlineDelta,
-} from "./fake-engine";
+import { FakeEngine, RT, SHAPES, VERSO, outlineDelta } from "./fake-engine";
 
 type Vec = [number, number];
 
@@ -69,13 +57,6 @@ const square = (n: number, at: Vec = [0, 0]): Vec[] => [
   [at[0] + n, at[1] + n],
   [at[0], at[1] + n],
 ];
-const mapOutline = (m: Affine, contours: readonly Vec[][]): Vec[][] =>
-  contours.map((c) =>
-    c.map(
-      ([x, y]) =>
-        [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]] as Vec,
-    ),
-  );
 const outlineOf = (t: AnchorTable): Vec[][] => {
   const starts = t.subpathStarts.length > 0 ? t.subpathStarts : [0];
   return starts.map((s, i) =>
@@ -133,53 +114,6 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
   // ---------------------------------------------- framePath on a new path
 
   describe("a new path re-tabled by framePath lands on its page", () => {
-    it("Live Paint: a holed face's fill lands on the face", async () => {
-      engine.addPath("a", VERSO, square(100), RT(10, 200, 200));
-      engine.addPath("b", VERSO, square(100), RT(10, 250, 250));
-      const raw = [...square(80, [10, 10]), ...square(20, [40, 40]).reverse()];
-      engine.planarFaces = [
-        {
-          id: "sig#0",
-          signature: [0],
-          anchors: raw.map((p) => ({ anchor: p, left: p, right: p })),
-          subpathStarts: [0, 4],
-        },
-      ];
-      const group = {
-        id: "lp-1",
-        name: "Live paint 1",
-        inputs: [
-          { kind: "polygon", id: "a" },
-          { kind: "polygon", id: "b" },
-        ],
-        faces: [],
-      };
-      const arrangement = await livePaintArrangement(
-        fakeHost(engine),
-        group,
-        "spec",
-      );
-      expect(arrangement).not.toBeNull();
-      const face = arrangement!.faces[0]!;
-      const out = engine.mutate(
-        livePaintBatchFor({
-          pageId: arrangement!.pageId,
-          pageOrigin: arrangement!.pageOrigin,
-          groupId: group.id,
-          faces: [{ face: face.id, fill: null, table: faceTableOf(face) }],
-          stale: [],
-        }),
-      );
-      expect(out.applied).toBe(true);
-      near(
-        engine.spreadOutline(String(out.minted[0]!.id)),
-        mapOutline(engine.storedTransform("a")!, [
-          raw.slice(0, 4),
-          raw.slice(4),
-        ]),
-      );
-    });
-
     it("Image Trace: a holed region lands on the frame", async () => {
       engine.addPath("frame", VERSO, square(100), RT(5, 150, 150));
       const [g] = engine.elementGeometry([poly("frame")]);

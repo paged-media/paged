@@ -253,9 +253,7 @@ export {
 } from "./star-machine";
 
 // WP6.7 — the distortion tools' machines: the Liquify family (one machine,
-// the kernel an option), the Puppet Warp session (mesh, pins, ARAP), and
-// the Perspective Grid / Perspective Selection gestures with the plane
-// widget's layout.
+// the kernel an option) and the Puppet Warp session (mesh, pins, ARAP).
 export {
   LiquifyMachine,
   LIQUIFY_DEFAULTS,
@@ -289,24 +287,6 @@ export {
   type PuppetPin,
   type WarpKernel,
 } from "./warp-kernel";
-export {
-  PerspectiveGridMachine,
-  PerspectiveSelectMachine,
-  planeForKey,
-  planeWidgetHit,
-  planeWidgetLayout,
-  type GridEvent,
-  type GridMachineOptions,
-  type GridSnapshot,
-  type PerspectiveCommit,
-  type PerspectiveHit,
-  type PerspectiveSelectEvent,
-  type PerspectiveSelectOptions,
-  type PerspectiveSelectSnapshot,
-  type PlaneChoice,
-  type PlaneWidgetCell,
-} from "./perspective-machine";
-
 // WP6.8 — the Symbolism tools' machine (draw ADR 365): the Symbol Sprayer
 // and the six modifiers, one gesture one batch.
 export {

@@ -16,87 +16,34 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE PERSPECTIVE GRID — the grid store, its overlay layer, the artwork
-// link, and the commands (Draw ▸ Perspective, its Perspective grid among them).
+// THE PERSPECTIVE GRID: the commands (Draw ▸ Perspective, its Perspective grid
+// among them) and the layer that draws it. The grid, its planes and what
+// happens to artwork on them are the engine's (engine ADR 1554).
 //
-// THE GRID IS PER PAGE and lives in the EIGHTH `.paged` container part,
-// `perspective-grid.json` (`{ v: 1, grids: { <pageId>: PerspectiveGrid } }`),
-// through the recipe store's COMMAND lane (`recipe-store.ts`): a grid edit
-// is a view setting, not artwork, so — like Illustrator, where moving a
-// vanishing point is not an undoable document change — it stays OFF the
-// undo stack.
-//
-// THE GRID IS DRAWN in a RETAINED overlay layer of this bundle
-// (`host.overlay.layer`), so it stays on the canvas whatever tool is
-// active, exactly while the grid is VISIBLE: the active plane's lines
-// solid, the other planes' dashed, the horizon dashed across the page.
-// The handles and the plane widget are drawn by the two perspective
-// tools, in the tool-preview slot, while one of them is active.
-//
-// ARTWORK ON A PLANE carries a link on its own metadata envelope (key
-// `perspective`): the plane, the page and the FLAT geometry — the
-// artwork in the plane's object frame. Moving it along the plane
-// re-projects the flat geometry, so a hundred moves are as exact as one;
-// Release drops the link and leaves the projected geometry. Every
-// artwork write (attach, move, draw, release) is ONE batch: the geometry
-// and the link together, one undo step.
+// A grid is a setting of the view, not artwork: changing it is no undo step.
+// It is drawn in a retained overlay layer of this bundle, so it stays on the
+// canvas whatever tool is active while it is visible: the active plane solid,
+// the others and the horizon dashed. The handles and the plane widget are
+// drawn by the two perspective tools (`handlers/perspective.ts`).
 
 import type {
   BundleHost,
   Disposable,
   ElementId,
   Mutation,
-  MutationInput,
-  PluginMetadataEnvelope,
+  PerspectiveFacts,
+  PerspectiveHandle,
+  PerspectivePlane,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
-import {
-  attachToPlane,
-  defaultGrid,
-  flatEllipse,
-  flatRect,
-  moveOnPlane,
-  pageToPlane,
-  parseGrid,
-  planeGridLines,
-  planeQuad,
-  projectOntoPlane,
-  tableBounds,
-  PLANE_IDS,
-  type AnchorTable,
-  type GridKind,
-  type PerspectiveGrid,
-  type PlaneId,
-} from "@paged-media/vector-geometry";
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
 import { announceRecipeChange } from "../link-index";
-import { readRecipeBytes, writeRecipeInPlace } from "../recipe-store";
 import { resolveTargetPage } from "../target-page";
-import {
-  graphicPaintFor,
-  graphicPaintOps,
-  type GraphicPaint,
-} from "../handlers/graphic-default";
-import { insertPathMutationFor } from "../handlers/insert-path";
 import { polyShape } from "../handlers/preview-shapes";
-import { stampDrawMetadata } from "./draw-metadata";
-import {
-  batchMutationFor,
-  bindCreatedMutationFor,
-  handleElementId,
-} from "./batch-handles";
-import {
-  failed,
-  payloadOf,
-  pointOf,
-  readDistortTargets,
-  rewriteFromPage,
-  type DistortTarget,
-  type Pt,
-} from "./distort-shared";
-import { EDITABLE_PATH_KINDS } from "./path-rewrite";
+import { payloadOf, pointOf } from "./distort-shared";
+import { draw, failed, fromMenu, pageOf, type ArgsOf } from "./drawing";
 import { editorOf, hostHere, isOnScreen } from "../open-document";
 
 const M = defineMessages("draw.perspective", {
@@ -112,6 +59,15 @@ const M = defineMessages("draw.perspective", {
   release: "Release the selection from perspective",
   move: "Move the selection along its perspective plane",
   draw: "Draw a shape on the active perspective plane",
+});
+
+/** What a notice says could not be done. */
+const DOING = defineMessages("draw.perspectiveDoing", {
+  grid: "change the perspective grid",
+  attach: "put the artwork on the plane",
+  release: "release the artwork from the plane",
+  move: "move the artwork along the plane",
+  draw: "draw the shape on the plane",
 });
 
 const C = "media.paged.draw.command";
@@ -131,119 +87,45 @@ export const PERSPECTIVE_COMMAND = {
 } as const;
 export const PERSPECTIVE_COMMAND_IDS = Object.values(PERSPECTIVE_COMMAND);
 
-export const PERSPECTIVE_PART = "perspective-grid.json";
 export const PERSPECTIVE_LAYER_ID = "perspective-grid";
 
-// ------------------------------------------------------------ the store
-
-export interface PerspectiveLibrary {
-  v: 1;
-  grids: Record<string, PerspectiveGrid>;
+/** A point of the grid, and where it is dragged to. */
+export interface GridDrag {
+  handle: PerspectiveHandle;
+  to: [number, number];
 }
 
-const empty = (): PerspectiveLibrary => ({ v: 1, grids: {} });
-
-/** Parse the part (tolerant: a damaged grid is dropped, not fatal). */
-export function parsePerspectiveLibrary(
-  bytes: Uint8Array | null,
-): PerspectiveLibrary {
-  if (!bytes || bytes.byteLength === 0) return empty();
-  try {
-    const raw = JSON.parse(new TextDecoder().decode(bytes)) as {
-      grids?: Record<string, unknown>;
-    };
-    const out = empty();
-    for (const [page, g] of Object.entries(raw.grids ?? {})) {
-      const grid = parseGrid(g);
-      if (grid) out.grids[page] = grid;
-    }
-    return out;
-  } catch {
-    return empty();
-  }
-}
-
-export const serializePerspectiveLibrary = (
-  lib: PerspectiveLibrary,
-): Uint8Array => new TextEncoder().encode(JSON.stringify(lib));
-
-export async function readPerspectiveLibrary(
+/** The perspective grids of the document, or of `page`; with `drag`, as the
+ *  drag would leave them. */
+export async function perspectiveGrids(
   host: BundleHost,
-): Promise<PerspectiveLibrary> {
-  try {
-    return parsePerspectiveLibrary(
-      await readRecipeBytes(host, PERSPECTIVE_PART),
-    );
-  } catch (e) {
-    host.log.warn(`perspective grid: read failed (${String(e)})`);
-    return empty();
-  }
+  page?: string,
+  drag?: GridDrag,
+): Promise<PerspectiveFacts[]> {
+  const query = { kind: "perspectiveGrids" as const, page, ...drag };
+  const answer = await host.document.lookup(query);
+  return answer.kind === "perspectiveGrids" ? answer.answer : [];
 }
 
-export async function writePerspectiveLibrary(
+export const perspectiveGrid = async (
   host: BundleHost,
-  lib: PerspectiveLibrary,
-): Promise<void> {
-  try {
-    await writeRecipeInPlace(
-      host,
-      PERSPECTIVE_PART,
-      serializePerspectiveLibrary(lib),
-    );
-    announceRecipeChange(host);
-  } catch (e) {
-    host.log.warn(`perspective grid: write failed (${String(e)})`);
-  }
-  await renderPerspectiveLayer(host, lib);
-}
+  page: string,
+  drag?: GridDrag,
+): Promise<PerspectiveFacts | null> =>
+  (await perspectiveGrids(host, page, drag))[0] ?? null;
 
-/** A page's size (pt) from the `pages` collection; Letter when unknown. */
-async function pageSize(
+/** Change the grid of `page` (a page without one gets it) and draw it. */
+export async function setPerspectiveGrid(
   host: BundleHost,
-  pageId: string,
-): Promise<[number, number]> {
-  try {
-    const pages = await host.document.collection<{
-      selfId?: string;
-      sizePt?: [number, number];
-    }>("pages");
-    const row = pages.find((p) => p?.selfId === pageId);
-    if (row?.sizePt && row.sizePt[0] > 0 && row.sizePt[1] > 0)
-      return [row.sizePt[0], row.sizePt[1]];
-  } catch {
-    /* fall through */
-  }
-  return [612, 792];
-}
-
-/** The page's grid; with `create`, a default two-point grid when it has
- *  none (written). */
-export async function gridFor(
-  host: BundleHost,
-  pageId: string,
-  create = false,
-): Promise<PerspectiveGrid | null> {
-  host = hostHere(host);
-  const lib = await readPerspectiveLibrary(host);
-  const g = lib.grids[pageId];
-  if (g || !create) return g ?? null;
-  const [w, h] = await pageSize(host, pageId);
-  const grid = defaultGrid(2, w, h);
-  lib.grids[pageId] = grid;
-  await writePerspectiveLibrary(host, lib);
-  return grid;
-}
-
-/** Replace the page's grid. */
-export async function saveGrid(
-  host: BundleHost,
-  pageId: string,
-  grid: PerspectiveGrid,
+  page: string,
+  change: Omit<ArgsOf<"setPerspectiveGrid">, "page">,
 ): Promise<void> {
   host = hostHere(host);
-  const lib = await readPerspectiveLibrary(host);
-  lib.grids[pageId] = grid;
-  await writePerspectiveLibrary(host, lib);
+  const args = { page, ...change };
+  const r = await draw(host, { op: "setPerspectiveGrid", args });
+  if (!r.done) failed(r.why);
+  announceRecipeChange(host);
+  await renderPerspectiveLayer(host);
 }
 
 // ------------------------------------------------------------ the layer
@@ -254,46 +136,32 @@ const layers = new WeakMap<
   ReturnType<BundleHost["overlay"]["layer"]>
 >();
 
-/** The shapes that draw one page's grid (pure). */
+/** The shapes that draw a grid (pure). */
 export function perspectiveGridShapes(
-  pageId: string,
-  grid: PerspectiveGrid,
-  pageWidth = 612,
+  grid: PerspectiveFacts,
 ): ToolPreviewShape[] {
   if (!grid.visible) return [];
-  const out: ToolPreviewShape[] = [];
-  const x0 = Math.min(0, grid.vpLeft, grid.vpCenter, grid.origin[0]) - 20;
-  const x1 =
-    Math.max(pageWidth, grid.vpRight, grid.vpCenter, grid.origin[0]) + 20;
-  out.push(
-    polyShape(
-      pageId,
-      [
-        [x0, grid.horizonY],
-        [x1, grid.horizonY],
-      ],
-      { dashed: true },
-    ),
-  );
-  for (const plane of PLANE_IDS) {
-    const active = grid.activePlane === plane;
-    for (const [a, b] of planeGridLines(grid, plane))
-      out.push(polyShape(pageId, [a!, b!], { dashed: !active }));
-    const quad = planeQuad(grid, plane);
-    if (quad)
-      out.push(polyShape(pageId, quad, { close: true, dashed: !active }));
+  const { page, horizon, activePlane } = grid;
+  const out = [polyShape(page, horizon, { dashed: true })];
+  for (const { plane, corners, lines } of grid.planes) {
+    const dashed = plane !== activePlane;
+    for (const line of lines) out.push(polyShape(page, line, { dashed }));
+    if (corners) out.push(polyShape(page, corners, { close: true, dashed }));
   }
   return out;
 }
 
-/** Draw every visible grid in the bundle's retained layer. */
+/** Draw every visible grid, or `grids`, in the bundle's retained layer. */
 export async function renderPerspectiveLayer(
   host: BundleHost,
-  lib?: PerspectiveLibrary,
+  grids?: readonly PerspectiveFacts[],
 ): Promise<void> {
-  const library = lib ?? (await readPerspectiveLibrary(host));
+  const shapes = (grids ?? (await perspectiveGrids(host))).flatMap(
+    perspectiveGridShapes,
+  );
   let layer = layers.get(editorOf(host));
   if (!layer) {
+    if (shapes.length === 0) return;
     try {
       layer = host.overlay.layer(PERSPECTIVE_LAYER_ID);
       layers.set(editorOf(host), layer);
@@ -301,32 +169,39 @@ export async function renderPerspectiveLayer(
       return;
     }
   }
-  const shapes: ToolPreviewShape[] = [];
-  for (const [page, grid] of Object.entries(library.grids)) {
-    const [w] = grid.visible ? await pageSize(host, page) : [612];
-    shapes.push(...perspectiveGridShapes(page, grid, w));
-  }
   // The layer is drawn over the document on screen.
   if (isOnScreen(host)) layer.set(shapes);
 }
 
-/** Draw the stored grids now and whenever a document is opened (each
- *  brings its own grids). Not on every edit: the grid only changes
- *  through this bundle's own writes, which redraw it themselves — and a
- *  part read per document change would tax every other command. */
+/** Draw the grids of the document on screen: now, when a document is opened,
+ *  and when one may have been changed (a script or an assistant sets a grid
+ *  as the commands do). One read at a time, however many changes come. */
 export function installPerspectiveLayer(host: BundleHost): Disposable {
-  const redraw = () =>
-    void renderPerspectiveLayer(hostHere(host)).catch(() => {});
-  redraw();
-  let sub: Disposable | null = null;
+  let reading = false;
+  let stale = false;
+  let disposed = false;
+  const redraw = async () => {
+    stale = true;
+    if (reading) return;
+    reading = true;
+    while (stale && !disposed) {
+      stale = false;
+      await renderPerspectiveLayer(hostHere(host)).catch(() => {});
+    }
+    reading = false;
+  };
+  void redraw();
+  const subs: Disposable[] = [];
   try {
-    sub = host.document.onDidOpen(redraw);
+    subs.push(host.document.onDidOpen(() => void redraw()));
+    subs.push(host.document.onDidChange(() => void redraw()));
   } catch {
-    sub = null;
+    // A host without the events: the commands draw what they change.
   }
   return {
     dispose() {
-      sub?.dispose();
+      disposed = true;
+      for (const sub of subs) sub.dispose();
       const layer = layers.get(editorOf(host));
       layer?.dispose();
       layers.delete(editorOf(host));
@@ -334,140 +209,26 @@ export function installPerspectiveLayer(host: BundleHost): Disposable {
   };
 }
 
-// ------------------------------------------------------- the artwork link
+// ------------------------------------------------------------ artwork
 
-export interface PerspectiveLink {
-  plane: PlaneId;
-  page: string;
-  flat: AnchorTable;
-}
-
-export function perspectiveLinkOf(
-  env: PluginMetadataEnvelope | null,
-): PerspectiveLink | null {
-  const raw = (env?.data as { perspective?: unknown } | undefined)?.perspective;
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Partial<PerspectiveLink>;
-  if (!r.plane || !PLANE_IDS.includes(r.plane) || typeof r.page !== "string")
-    return null;
-  const f = r.flat as AnchorTable | undefined;
-  if (!f || !Array.isArray(f.anchors) || !Array.isArray(f.subpathStarts))
-    return null;
-  return { plane: r.plane, page: r.page, flat: f };
-}
-
-/** Merge (or, with null, drop) the perspective link, keeping every other
- *  draw key. Pure. */
-export function withPerspectiveLink(
-  prev: PluginMetadataEnvelope | null,
-  link: PerspectiveLink | null,
-): PluginMetadataEnvelope | null {
-  const data: Record<string, unknown> = { ...(prev?.data ?? {}) };
-  if (link === null) {
-    delete data.perspective;
-    if (Object.keys(data).length === 0) return null;
-  } else data.perspective = link;
-  return {
-    v: prev?.v ?? 1,
-    data,
-    ...(prev?.engine ? { engine: prev.engine } : {}),
-  };
-}
-
-export async function readPerspectiveLink(
+/** The plane `id` is on and the page whose grid it is of; null for neither. */
+export async function perspectiveOf(
   host: BundleHost,
   id: ElementId,
-): Promise<{
-  link: PerspectiveLink | null;
-  envelope: PluginMetadataEnvelope | null;
-}> {
-  const envelope = await host.document.getMetadata(id).catch(() => null);
-  return { link: perspectiveLinkOf(envelope), envelope };
+): Promise<{ plane: PerspectivePlane; page: string } | null> {
+  const label = await host.document.getMetadata(id).catch(() => null);
+  const on = label?.data.perspective as
+    { plane?: PerspectivePlane; page?: string } | undefined;
+  return on?.plane && on.page ? { plane: on.plane, page: on.page } : null;
 }
-
-// ---------------------------------------------------- artwork writes
-
-/** Write projected geometry and its link onto existing artwork — one
- *  batch for all of them. */
-export async function writeOnPlane(
-  host: BundleHost,
-  label: string,
-  edits: readonly {
-    target: Pick<DistortTarget, "id" | "matrix">;
-    page: AnchorTable;
-    link: PerspectiveLink;
-    envelope: PluginMetadataEnvelope | null;
-  }[],
-): Promise<boolean> {
-  const ops: MutationInput[] = [];
-  for (const e of edits) {
-    const rw = rewriteFromPage(e.target, e.page);
-    if (!rw) continue;
-    ops.push(
-      ...rw,
-      stampDrawMetadata(e.target.id, withPerspectiveLink(e.envelope, e.link)),
-    );
-  }
-  if (ops.length === 0) return false;
-  const outcome = await host.document.mutate(
-    batchMutationFor(ops as Mutation[]),
-  );
-  if (!outcome.applied)
-    host.log.warn(
-      `${label}: the engine refused: ${JSON.stringify(outcome.error)}`,
-    );
-  return outcome.applied;
-}
-
-/** Insert a shape drawn on a plane — path, paint, link: one batch.
- *  Answers the new id. */
-export async function insertOnPlane(
-  host: BundleHost,
-  pageId: string,
-  page: AnchorTable,
-  link: PerspectiveLink,
-): Promise<ElementId | null> {
-  host = hostHere(host);
-  const paint: GraphicPaint | null = await graphicPaintFor(host).catch(
-    () => null,
-  );
-  const handle = "perspective-shape";
-  const id = handleElementId(handle);
-  const ops: MutationInput[] = [
-    insertPathMutationFor(pageId, page.anchors, false),
-  ];
-  if (paint)
-    ops.push(...(graphicPaintOps("insertPath", paint) as MutationInput[]));
-  ops.push(
-    bindCreatedMutationFor(handle),
-    stampDrawMetadata(id, withPerspectiveLink(null, link)),
-  );
-  const outcome = await host.document.mutate(
-    batchMutationFor(ops as Mutation[]),
-  );
-  if (!outcome.applied) {
-    host.log.warn(
-      `perspective draw: the engine refused: ${JSON.stringify(outcome.error)}`,
-    );
-    return null;
-  }
-  const created = outcome.createdId ?? null;
-  if (created) await host.selection.set([created]);
-  return created;
-}
-
-// ------------------------------------------------------------ commands
 
 async function pageOfPayload(
   host: BundleHost,
   p: Record<string, unknown>,
 ): Promise<string> {
   if (typeof p.page === "string" && p.page !== "") return p.page;
-  const [first] = host.selection.get();
-  if (first) {
-    const read = await host.document.pathAnchors(first).catch(() => null);
-    if (read?.pageId) return read.pageId;
-  }
+  const of = await pageOf(host, host.selection.get()).catch(() => null);
+  if (of) return of;
   let active: string | null = null;
   try {
     // The viewport is the editor's: it shows the document on screen.
@@ -482,228 +243,123 @@ async function pageOfPayload(
   );
 }
 
-async function editGrid(
+/** Send `mutation`; answers what it changed and made. */
+async function apply(host: BundleHost, mutation: Mutation) {
+  const r = await draw(host, mutation);
+  return r.done ? r : failed(r.why);
+}
+
+const selected = (host: BundleHost): ElementId[] => {
+  const items = host.selection.get();
+  return items.length > 0 ? items : failed("nothing is selected");
+};
+
+/** The planes `items` are on. */
+async function onPlanes(
   host: BundleHost,
-  payload: unknown,
-  edit: (g: PerspectiveGrid, size: [number, number]) => PerspectiveGrid,
-): Promise<{ page: string; grid: PerspectiveGrid }> {
+  items: readonly ElementId[],
+): Promise<PerspectivePlane[]> {
+  const on = await Promise.all(items.map((id) => perspectiveOf(host, id)));
+  return on.flatMap((o) => o?.plane ?? []);
+}
+
+export async function attachToPerspective(host: BundleHost) {
   host = hostHere(host);
-  const page = await pageOfPayload(host, payloadOf(payload));
-  const lib = await readPerspectiveLibrary(host);
-  const size = await pageSize(host, page);
-  const grid = edit(lib.grids[page] ?? defaultGrid(2, size[0], size[1]), size);
-  lib.grids[page] = grid;
-  await writePerspectiveLibrary(host, lib);
-  return { page, grid };
+  const items = selected(host);
+  await apply(host, { op: "putOnPerspective", args: { items } });
+  const planes = await onPlanes(host, items);
+  return { attached: planes.length, plane: planes[0] ?? null };
 }
 
-const presetOf =
-  (kind: GridKind) => (g: PerspectiveGrid, size: [number, number]) => ({
-    ...defaultGrid(kind, size[0], size[1]),
-    activePlane: g.activePlane,
-    locked: false,
-    visible: true,
-  });
-
-const asPlane = (v: unknown): PlaneId | "none" =>
-  v === "left" || v === "right" || v === "floor" || v === "none"
-    ? v
-    : failed("plane is left, right, floor or none");
-
-/** The active plane of the page's grid, or a refusal. */
-async function activePlaneOf(
-  host: BundleHost,
-  page: string,
-): Promise<{ grid: PerspectiveGrid; plane: PlaneId }> {
-  const grid =
-    (await gridFor(host, page)) ??
-    failed("the page has no perspective grid — show it first");
-  if (grid.activePlane === "none")
-    failed("no plane is active — pick one with the plane widget or keys 1–3");
-  return { grid, plane: grid.activePlane as PlaneId };
-}
-
-/** The selection's editable paths, read. */
-async function selectedPaths(host: BundleHost): Promise<DistortTarget[]> {
-  const ids = host.selection
-    .get()
-    .filter((i) => EDITABLE_PATH_KINDS.has(i.kind));
-  if (ids.length === 0) failed("select the paths");
-  return readDistortTargets(host, ids);
-}
-
-export async function runAttachToPerspective(
-  host: BundleHost,
-  payload: unknown,
-) {
+export async function releaseFromPerspective(host: BundleHost) {
   host = hostHere(host);
-  const targets = await selectedPaths(host);
-  const page =
-    targets[0]?.pageId ?? (await pageOfPayload(host, payloadOf(payload)));
-  const { grid, plane } = await activePlaneOf(host, page);
-  const edits = [];
-  for (const t of targets) {
-    if (t.pageId !== page) continue;
-    const box = tableBounds(t.page);
-    if (!box) continue;
-    // Bounds are [top, left, bottom, right]: attach in place, the
-    // artwork's centre staying where it is.
-    const centre: Pt = [(box[1] + box[3]) / 2, (box[0] + box[2]) / 2];
-    const r = attachToPlane(grid, plane, t.page, centre, centre);
-    if (!r) continue;
-    const { envelope } = await readPerspectiveLink(host, t.id);
-    edits.push({
-      target: t,
-      page: r.page,
-      link: { plane, page, flat: r.flat },
-      envelope,
-    });
-  }
-  if (edits.length === 0) failed("nothing could be put on the plane");
-  if (!(await writeOnPlane(host, "attach to perspective", edits)))
-    failed("the engine refused the attach");
-  return { attached: edits.length, plane };
+  const items = host.selection.get();
+  const released = (await onPlanes(host, items)).length;
+  if (released > 0)
+    await apply(host, { op: "releaseFromPerspective", args: { items } });
+  return { released };
 }
 
-export async function runReleaseFromPerspective(host: BundleHost) {
-  host = hostHere(host);
-  const ids = host.selection.get();
-  const ops: MutationInput[] = [];
-  for (const id of ids) {
-    const { link, envelope } = await readPerspectiveLink(host, id);
-    if (link)
-      ops.push(stampDrawMetadata(id, withPerspectiveLink(envelope, null)));
-  }
-  if (ops.length === 0) return { released: 0 };
-  const outcome = await host.document.mutate(
-    batchMutationFor(ops as Mutation[]),
-  );
-  if (!outcome.applied)
-    failed(`the engine refused: ${JSON.stringify(outcome.error)}`);
-  return { released: ops.length };
-}
-
-export async function runMoveOnPerspective(host: BundleHost, payload: unknown) {
+export async function moveOnPerspective(host: BundleHost, payload: unknown) {
   host = hostHere(host);
   const p = payloadOf(payload);
   const from = pointOf(p.from) ?? failed("a move needs from");
   const to = pointOf(p.to) ?? failed("a move needs to");
-  const targets = await selectedPaths(host);
-  const edits = [];
-  for (const t of targets) {
-    const { link, envelope } = await readPerspectiveLink(host, t.id);
-    if (!link) continue;
-    const grid = await gridFor(host, link.page);
-    if (!grid) continue;
-    const r = moveOnPlane(grid, link.plane, link.flat, from, to);
-    if (!r) continue;
-    edits.push({
-      target: t,
-      page: r.page,
-      link: { ...link, flat: r.flat },
-      envelope,
-    });
-  }
-  if (edits.length === 0)
-    failed("the selection holds nothing attached to a plane");
-  if (!(await writeOnPlane(host, "move on perspective", edits)))
-    failed("the engine refused the move");
-  return { moved: edits.length };
+  const items = selected(host);
+  await apply(host, { op: "moveOnPerspective", args: { items, from, to } });
+  return { moved: (await onPlanes(host, items)).length };
 }
 
-export async function runDrawOnPerspective(host: BundleHost, payload: unknown) {
+export async function drawOnPerspective(host: BundleHost, payload: unknown) {
   host = hostHere(host);
   const p = payloadOf(payload);
   const page = await pageOfPayload(host, p);
   const from = pointOf(p.from) ?? failed("a shape needs from");
   const to = pointOf(p.to) ?? failed("a shape needs to");
-  const shape =
-    p.shape === "ellipse"
-      ? "ellipse"
-      : p.shape === "rectangle"
-        ? "rectangle"
-        : failed("shape is rectangle or ellipse");
-  const { grid, plane } = await activePlaneOf(host, page);
-  const a = pageToPlane(grid, plane, from);
-  const b = pageToPlane(grid, plane, to);
-  if (!a || !b || a[0] === b[0] || a[1] === b[1])
-    failed("the drag spans no area on the plane");
-  const flat = shape === "rectangle" ? flatRect(a!, b!) : flatEllipse(a!, b!);
-  const projected =
-    projectOntoPlane(grid, plane, flat) ?? failed("the shape leaves the plane");
-  const id = await insertOnPlane(host, page, projected, { plane, page, flat });
-  if (!id) failed("the engine refused the shape");
-  return { plane };
+  const shape: ArgsOf<"drawOnPerspective">["shape"] =
+    p.shape === "ellipse" || p.shape === "rectangle"
+      ? p.shape
+      : failed("shape is rectangle or ellipse");
+  const args = { page, shape, from, to };
+  const { made } = await apply(host, { op: "drawOnPerspective", args });
+  await host.selection.set(made);
+  const [plane] = await onPlanes(host, made);
+  return { plane: plane ?? null };
 }
 
+const asPlane = (v: unknown): PerspectivePlane =>
+  v === "left" || v === "right" || v === "floor" || v === "none"
+    ? v
+    : failed("plane is left, right, floor or none");
+
 export function contributePerspectiveCommands(host: BundleHost): Disposable {
-  const quiet =
-    <T>(id: string, run: (payload: unknown) => Promise<T>) =>
-    async (_paged: unknown, payload: unknown): Promise<T | null> => {
-      if (payload !== undefined) return run(payload);
-      try {
-        return await run(payload);
-      } catch (e) {
-        host.log.info(`${id}: ${String(e)}`);
-        return null;
-      }
-    };
   const P = PERSPECTIVE_COMMAND;
   const reg = (
     id: string,
     title: string,
+    doing: string,
     run: (payload: unknown) => Promise<unknown>,
   ) =>
     registerCommand(host, {
       id,
       title,
       category: "Perspective",
-      handler: quiet(id, run),
+      handler: fromMenu(host, id, doing, run),
     });
+  /** A command that changes the grid and answers what it set. */
+  const grid = (
+    id: string,
+    title: string,
+    changeOf: (payload: unknown) => Omit<ArgsOf<"setPerspectiveGrid">, "page">,
+    answer: (payload: unknown) => object = changeOf,
+  ) =>
+    reg(id, title, DOING.grid, async (payload) => {
+      const change = changeOf(payload);
+      const page = await pageOfPayload(hostHere(host), payloadOf(payload));
+      await setPerspectiveGrid(host, page, change);
+      return { page, ...answer(payload) };
+    });
+  const planeIn = (payload: unknown) => asPlane(payloadOf(payload).plane);
   const subs = [
-    reg(P.show, M.show, (x) =>
-      editGrid(host, x, (g) => ({ ...g, visible: true })).then((r) => ({
-        page: r.page,
-        visible: true,
-      })),
+    grid(P.show, M.show, () => ({ visible: true })),
+    grid(P.hide, M.hide, () => ({ visible: false })),
+    grid(P.lock, M.lock, () => ({ locked: true })),
+    grid(P.unlock, M.unlock, () => ({ locked: false })),
+    grid(P.onePoint, M.onePoint, () => ({ kind: 1 })),
+    grid(P.twoPoint, M.twoPoint, () => ({ kind: 2 })),
+    grid(P.threePoint, M.threePoint, () => ({ kind: 3 })),
+    grid(
+      P.setPlane,
+      M.setPlane,
+      (payload) => ({ activePlane: planeIn(payload) }),
+      (payload) => ({ plane: planeIn(payload) }),
     ),
-    reg(P.hide, M.hide, (x) =>
-      editGrid(host, x, (g) => ({ ...g, visible: false })).then((r) => ({
-        page: r.page,
-        visible: false,
-      })),
+    reg(P.attach, M.attach, DOING.attach, () => attachToPerspective(host)),
+    reg(P.release, M.release, DOING.release, () =>
+      releaseFromPerspective(host),
     ),
-    reg(P.lock, M.lock, (x) =>
-      editGrid(host, x, (g) => ({ ...g, locked: true })).then((r) => ({
-        page: r.page,
-        locked: true,
-      })),
-    ),
-    reg(P.unlock, M.unlock, (x) =>
-      editGrid(host, x, (g) => ({ ...g, locked: false })).then((r) => ({
-        page: r.page,
-        locked: false,
-      })),
-    ),
-    reg(P.onePoint, M.onePoint, (x) =>
-      editGrid(host, x, presetOf(1)).then((r) => ({ page: r.page, kind: 1 })),
-    ),
-    reg(P.twoPoint, M.twoPoint, (x) =>
-      editGrid(host, x, presetOf(2)).then((r) => ({ page: r.page, kind: 2 })),
-    ),
-    reg(P.threePoint, M.threePoint, (x) =>
-      editGrid(host, x, presetOf(3)).then((r) => ({ page: r.page, kind: 3 })),
-    ),
-    reg(P.setPlane, M.setPlane, (x) => {
-      const plane = asPlane(payloadOf(x).plane);
-      return editGrid(host, x, (g) => ({ ...g, activePlane: plane })).then(
-        (r) => ({ page: r.page, plane }),
-      );
-    }),
-    reg(P.attach, M.attach, (x) => runAttachToPerspective(host, x)),
-    reg(P.release, M.release, () => runReleaseFromPerspective(host)),
-    reg(P.move, M.move, (x) => runMoveOnPerspective(host, x)),
-    reg(P.draw, M.draw, (x) => runDrawOnPerspective(host, x)),
+    reg(P.move, M.move, DOING.move, (x) => moveOnPerspective(host, x)),
+    reg(P.draw, M.draw, DOING.draw, (x) => drawOnPerspective(host, x)),
   ];
   return {
     dispose() {

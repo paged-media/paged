@@ -21,32 +21,28 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { defineMessages } from "@paged-media/strings";
 
-import { registerCommand } from "../command-registry";
 import {
+  applyCloseLivePaintGap,
   applyDeleteLivePaintFace,
   applyFillLivePaintFace,
   applyMakeLivePaintGroup,
+  applyPaintLivePaintEdge,
+  applyRegenerateLivePaint,
   applyReleaseLivePaint,
   applySelectLivePaintFaces,
+  applySetLivePaintGapSize,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
   DELETE_LIVE_PAINT_FACE_COMMAND_ID,
   FILL_LIVE_PAINT_FACE_COMMAND_ID,
   LIVE_PAINT_COMMAND_CATEGORY,
   MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
   REGENERATE_LIVE_PAINT_COMMAND_ID,
   RELEASE_LIVE_PAINT_COMMAND_ID,
   SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-} from "./live-paint";
-import {
-  applyPaintLivePaintEdge,
-  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
-} from "./live-paint-edges";
-import {
-  applyCloseLivePaintGap,
-  applySetLivePaintGapSize,
-  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
   SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
-} from "./live-paint-gaps";
-import { applyRegenerateLivePaint } from "./live-paint-update";
+} from "./live-paint";
+import { payloadOf, recipeCommands } from "./recipes";
 
 /** Every contributed command id, in registration order. */
 export const LIVE_PAINT_COMMAND_IDS = [
@@ -75,94 +71,58 @@ const M = defineMessages("draw.livePaint", {
   release: "Live Paint: Release group (keep the artwork, drop the recipe)",
 });
 
-const payloadOf = (payload: unknown): Record<string, unknown> =>
-  payload && typeof payload === "object"
-    ? (payload as Record<string, unknown>)
-    : {};
-
 /** Register the Live Paint commands. Payloads:
  *  make `{ name? }`, fill `{ groupId?, face? | faces? | x,y, fill? }`,
- *  regenerate / release `{ groupId? }`, select `{ groupId?, face? |
- *  faces? | edges? }`, delete `{ groupId?, face? | faces? }`, paint edge
- *  `{ groupId?, edge? | edges? | x,y, stroke?, weight? }`, set gap size
- *  `{ groupId?, size }`, close gap `{ groupId?, gap? }`. */
-export function contributeLivePaintCommands(host: BundleHost): Disposable {
-  const disposers = [
-    registerCommand(host, {
-      id: MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
-      title: M.make,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyMakeLivePaintGroup(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: FILL_LIVE_PAINT_FACE_COMMAND_ID,
-      title: M.fill,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyFillLivePaintFace(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: REGENERATE_LIVE_PAINT_COMMAND_ID,
-      title: M.regenerate,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyRegenerateLivePaint(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-      title: M.select,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applySelectLivePaintFaces(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: DELETE_LIVE_PAINT_FACE_COMMAND_ID,
-      title: M.delete,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyDeleteLivePaintFace(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: RELEASE_LIVE_PAINT_COMMAND_ID,
-      title: M.release,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyReleaseLivePaint(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
-      title: M.edge,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyPaintLivePaintEdge(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
-      title: M.gapSize,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applySetLivePaintGapSize(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
-      title: M.closeGap,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyCloseLivePaintGap(host, payloadOf(payload)).then(() => undefined),
-    }),
-  ];
-  return {
-    dispose() {
-      for (const d of disposers) d.dispose();
-    },
-  };
-}
+ *  regenerate `{ groupId?, answers? }`, release `{ groupId? }`, select
+ *  `{ groupId?, face? | faces? | edges? }`, delete `{ groupId?, face? |
+ *  faces? }`, paint edge `{ groupId?, edge? | edges? | x,y, stroke?,
+ *  weight? }`, set gap size `{ groupId?, size }`, close gap `{ groupId?,
+ *  gap? | gaps? }`. */
+export const contributeLivePaintCommands = (host: BundleHost): Disposable =>
+  recipeCommands(host, LIVE_PAINT_COMMAND_CATEGORY, [
+    [
+      MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
+      M.make,
+      (payload) => applyMakeLivePaintGroup(host, payloadOf(payload)),
+    ],
+    [
+      FILL_LIVE_PAINT_FACE_COMMAND_ID,
+      M.fill,
+      (payload) => applyFillLivePaintFace(host, payloadOf(payload)),
+    ],
+    [
+      REGENERATE_LIVE_PAINT_COMMAND_ID,
+      M.regenerate,
+      (payload) => applyRegenerateLivePaint(host, payloadOf(payload)),
+    ],
+    [
+      SELECT_LIVE_PAINT_FACES_COMMAND_ID,
+      M.select,
+      (payload) => applySelectLivePaintFaces(host, payloadOf(payload)),
+    ],
+    [
+      DELETE_LIVE_PAINT_FACE_COMMAND_ID,
+      M.delete,
+      (payload) => applyDeleteLivePaintFace(host, payloadOf(payload)),
+    ],
+    [
+      RELEASE_LIVE_PAINT_COMMAND_ID,
+      M.release,
+      (payload) => applyReleaseLivePaint(host, payloadOf(payload)),
+    ],
+    [
+      PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+      M.edge,
+      (payload) => applyPaintLivePaintEdge(host, payloadOf(payload)),
+    ],
+    [
+      SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+      M.gapSize,
+      (payload) => applySetLivePaintGapSize(host, payloadOf(payload)),
+    ],
+    [
+      CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+      M.closeGap,
+      (payload) => applyCloseLivePaintGap(host, payloadOf(payload)),
+    ],
+  ]);

@@ -96,7 +96,7 @@ export interface ConditionFact {
  * `paged-mutate`, and the read-only viewer SDK must not link that.
  * See the crate docs.
  */
-export type Mutation = { op: "insertText"; args: { storyId: string; offset: number; text: string; cell?: TextCellAddr | null } } | { op: "deleteRange"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null } } | { op: "formatInsertedText"; args: { storyId: string; offset: number; formatting: string; cell?: TextCellAddr | null } } | { op: "applyStyle"; args: { storyId: string; start: number; end: number; style: string; scope: StyleScope; cell?: TextCellAddr | null; paragraph?: number | null } } | { op: "insertField"; args: { storyId: string; offset: number; field: FieldKind; contentOffset?: number } } | { op: "insertAnchoredFrame"; args: { storyId: string; offset: number; width: number; height: number; imageUri?: string | null; paragraph?: number | null; kind?: AnchoredFrameInsertKind | null; layout?: AnchoredLayoutSpec | null; cell?: TextCellAddr | null } } | { op: "insertHyperlink"; args: { storyId: string; start: number; end: number; url: string; page?: PageId | null; anchor?: string | null } } | { op: "insertFootnote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string } } | { op: "deleteFootnote"; args: { storyId: string; footnoteId: string } } | { op: "deleteHyperlink"; args: { hyperlinkId: string } } | { op: "insertItemHyperlink"; args: { item: string; url?: string; page?: PageId | null; name?: string | null } } | { op: "editHyperlink"; args: { hyperlinkId: string; name?: string | null; url?: string | null; page?: PageId | null; anchor?: string | null } } | { op: "updateTableOfContents"; args: { storyId: string } } | { op: "generateIndex"; args: { storyId: string } } | { op: "updateCrossReferences"; args: { sourceId?: string | null } } | { op: "insertNote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string; user?: string | null; date?: string | null } } | { op: "editNote"; args: { noteId: string; text: string; date?: string | null } } | { op: "deleteNote"; args: { noteId: string } } | { op: "acceptTrackedChange"; args: { storyId: string; offset: number } } | { op: "rejectTrackedChange"; args: { storyId: string; offset: number } } | { op: "convertNoteToText"; args: { noteId: string } } | { op: "createBookmark"; args: { name: string; page?: PageId | null; destination?: string | null; parent?: string | null; index?: number | null } } | { op: "deleteBookmark"; args: { bookmarkId: string } } | { op: "renameBookmark"; args: { bookmarkId: string; name: string } } | { op: "insertEndnote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string } } | { op: "deleteEndnote"; args: { endnoteId: string } } | { op: "convertFootnoteToEndnote"; args: { storyId: string; footnoteId: string } } | { op: "moveBookmark"; args: { bookmarkId: string; parent?: string | null; index?: number | null } } | { op: "setFieldValue"; args: { storyId: string; offset: number; value?: string | null } } | { op: "placeImage"; args: { elementId: string; uri: string; fit?: string | null } } | { op: "replaceImageBytes"; args: { elementId: string; bytes?: number[] | null } } | { op: "relinkImage"; args: { elementId: string; uri: string; bytes?: number[] | null } } | { op: "moveFrame"; args: { frameId: string; transform: [number, number, number, number, number, number] } } | { op: "resizeFrame"; args: { frameId: string; bounds: [number, number, number, number] } } | { op: "linkFrames"; args: { from: string; to: string } } | { op: "unlinkFrames"; args: { frame: string } } | { op: "insertPage"; args: { afterPageId: PageId | null; masterId: string | null } } | { op: "deletePage"; args: { pageId: PageId } } | { op: "setFacingPages"; args: { facing: boolean } } | { op: "resizePage"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertFrame"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertTextFrame"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "deleteFrame"; args: { frameId: string; withStory?: boolean } } | { op: "insertLine"; args: { pageId: PageId; start: [number, number]; end: [number, number] } } | { op: "insertPath"; args: { pageId: PageId; anchors: PathAnchorSpec[]; open: boolean; smooth?: boolean } } | { op: "setDocumentDefaults"; args: { fillColor: string | null; strokeColor: string | null; strokeWeight: number | null } } | { op: "setTextDefaults"; args: { paragraphStyle?: string | null; characterStyle?: string | null; fontFamily?: string | null; fontStyle?: string | null; pointSize?: number | null; leading?: number | null; textColumnCount?: number | null } } | { op: "setColorSettings"; args: { cmykProfileName: string | null; rgbPolicy: string | null; intent: string | null; bpc: boolean | null; outputIntentProfileName?: string } } | { op: "setProofSetup"; args: { profileName: string | null; simulatePaperWhite?: boolean; intent: string | null } } | { op: "importSwatchLibrary"; args: { bytes: number[]; groupName?: string | null } } | { op: "setInkSetting"; args: { spotId: string; convertToProcess?: boolean; aliasTo?: string | null } } | { op: "setUseStandardLabForSpots"; args: { enabled: boolean } } | { op: "pathPointInsert"; args: { elementId: ElementId; index: number; anchor: PathAnchorSpec; prevSubpathStarts?: number[] | null } } | { op: "pathPointRemove"; args: { elementId: ElementId; index: number } } | { op: "pathOpenAt"; args: { elementId: ElementId; index: number } } | { op: "outlineStroke"; args: { elementId: ElementId; width: number; cap: string; join: string; miterLimit: number } } | { op: "offsetPath"; args: { elementId: ElementId; delta: number; join: string; miterLimit: number; side?: string | null } } | { op: "simplifyPath"; args: { elementId: ElementId; tolerance: number; cornerAngle?: number } } | { op: "closePath"; args: { elementId: ElementId; subpath?: number | null } } | { op: "joinPaths"; args: { elementId: ElementId; otherId: ElementId } } | { op: "pasteInto"; args: { containerId: ElementId; childId: ElementId } } | { op: "releaseFrom"; args: { childId: ElementId } } | { op: "reorderElement"; args: { elementId: ElementId; to: ZOrderTarget } } | { op: "applyOpacityMask"; args: { targetId: ElementId; maskId: ElementId; maskType?: string | null; invert?: boolean | null; clip?: boolean | null } } | { op: "releaseOpacityMask"; args: { targetId: ElementId } } | { op: "attachTextToPath"; args: { elementId: ElementId; storyId: string; pathTypeAlignment?: string | null; flipPathEffect?: string | null; startBracket?: number | null; endBracket?: number | null } } | { op: "detachTextFromPath"; args: { elementId: ElementId } } | { op: "createGroup"; args: { memberIds: ElementId[]; clip?: boolean } } | { op: "dissolveGroup"; args: { groupId: string } } | { op: "duplicateElements"; args: { elementIds: ElementId[]; offset: [number, number] } } | { op: "pasteElements"; args: { snippet: string; pageId: PageId; center?: [number, number] | null } } | { op: "setGroupTransform"; args: { groupId: string; transform?: [number, number, number, number, number, number] | null } } | { op: "setPluginMetadata"; args: { elementId: ElementId; key: string; value?: string | null; caller?: string | null } } | { op: "setPageMetadata"; args: { page: PageId; key: string; value?: string | null; caller?: string | null } } | { op: "setDocumentMetadata"; args: { key: string; value?: string | null; caller?: string | null } } | { op: "pathPointCurveType"; args: { elementId: ElementId; index: number; smooth: boolean } } | { op: "pathPointSet"; args: { elementId: ElementId; index: number; role: PathPointRole; position: [number, number] } } | { op: "batch"; args: { ops: Mutation[]; label?: string } } | { op: "bindCreated"; args: { handle: string } } | { op: "layerSetVisible"; args: { layerId: string; visible: boolean } } | { op: "layerSetLocked"; args: { layerId: string; locked: boolean } } | { op: "layerSetPrintable"; args: { layerId: string; printable: boolean } } | { op: "layerSetName"; args: { layerId: string; name: string } } | { op: "layerMove"; args: { layerId: string; newIndex: number } } | { op: "layerInsert"; args: { position: number; name: string } } | { op: "layerRemove"; args: { layerId: string } } | { op: "setElementProperty"; args: { elementId: ElementId; path: PropertyPath; value: Value } } | { op: "set"; args: { address: string; path: string; value: Value } } | { op: "clearProperty"; args: { address: string; path: string } } | { op: "pathfinderBoolean"; args: { kept: ElementId; others: ElementId[]; kind: PathfinderKind } } | { op: "pathfinderDivide"; args: { elementIds: ElementId[] } } | { op: "pathfinderTrim"; args: { elementIds: ElementId[] } } | { op: "pathfinderMerge"; args: { elementIds: ElementId[] } } | { op: "pathfinderCrop"; args: { elementIds: ElementId[] } } | { op: "pathfinderOutline"; args: { elementIds: ElementId[] } } | { op: "pathfinderMinusBack"; args: { elementIds: ElementId[] } } | { op: "pathfinderFaces"; args: { elementIds: ElementId[]; faces: string[]; mode: FaceSelectMode } } | { op: "splitPath"; args: { elementId: ElementId; pieces: PathPieceSpec[] } } | { op: "createSwatch"; args: { spec: SwatchSpec } } | { op: "editSwatch"; args: { swatchId: string; spec: SwatchSpec } } | { op: "deleteSwatch"; args: { swatchId: string } } | { op: "createGradient"; args: { spec: GradientSpec } } | { op: "editGradient"; args: { gradientId: string; spec: GradientSpec } } | { op: "deleteGradient"; args: { gradientId: string } } | { op: "createColorGroup"; args: { spec: ColorGroupSpec } } | { op: "editColorGroup"; args: { groupId: string; spec: ColorGroupSpec } } | { op: "deleteColorGroup"; args: { groupId: string } } | { op: "createNumberingList"; args: { spec: NumberingListSpec } } | { op: "editNumberingList"; args: { listId: string; spec: NumberingListSpec } } | { op: "deleteNumberingList"; args: { listId: string } } | { op: "createParagraphStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameParagraphStyle"; args: { styleId: string; name: string } } | { op: "deleteParagraphStyle"; args: { styleId: string } } | { op: "createCharacterStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameCharacterStyle"; args: { styleId: string; name: string } } | { op: "deleteCharacterStyle"; args: { styleId: string } } | { op: "createObjectStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameObjectStyle"; args: { styleId: string; name: string } } | { op: "deleteObjectStyle"; args: { styleId: string } } | { op: "createCellStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameCellStyle"; args: { styleId: string; name: string } } | { op: "deleteCellStyle"; args: { styleId: string } } | { op: "createTableStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameTableStyle"; args: { styleId: string; name: string } } | { op: "deleteTableStyle"; args: { styleId: string } } | { op: "setStyleProperty"; args: { collection: StyleCollection; styleId: string; path: PropertyPath; value: Value } } | { op: "setStyleBasedOn"; args: { collection: StyleCollection; styleId: string; basedOn?: string | null } } | { op: "setListLevel"; args: { storyId: string; start: number; end: number; level?: number | null; delta?: number | null } } | { op: "restartNumbering"; args: { storyId: string; start: number; end: number; startAt?: number | null; continueNumbering?: boolean } } | { op: "findReplace"; args: FindReplace } | { op: "updateFields"; args: { storyId?: string | null; offset?: number | null; now?: string | null } } | { op: "insertTextAnchor"; args: { storyId: string; offset: number; contentOffset?: number | null; name: string } } | { op: "deleteTextAnchor"; args: { anchorId: string } } | { op: "insertCrossReference"; args: { storyId: string; offset: number; contentOffset?: number | null; target: CrossReferenceTarget; referTo?: CrossReferenceKind; hyperlink?: boolean | null } } | { op: "insertTableOfContents"; args: { storyId: string; offset: number; contentOffset?: number | null; levels: TocLevelSpec[]; title?: string | null; tocStyleName?: string | null; pageNumbers?: boolean | null; leader?: string | null; tabPosition?: number | null } } | { op: "insertIndexMarker"; args: { storyId: string; offset: number; contentOffset?: number | null; topic: string[]; sortOrder?: string | null } } | { op: "recordChange"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null; paragraph?: number | null; change: ChangeSpec } } | { op: "acceptChange"; args: { storyId?: string | null; id?: string | null; author?: string | null } } | { op: "rejectChange"; args: { storyId?: string | null; id?: string | null; author?: string | null } } | { op: "insertComment"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null; comment: CommentSpec } } | { op: "replyComment"; args: { parentId: string; comment: CommentSpec } } | { op: "resolveComment"; args: { commentId: string; resolved: boolean } } | { op: "deleteComment"; args: { commentId: string } } | { op: "editComment"; args: { commentId: string; text: string; date?: string | null } } | { op: "insertCommentThread"; args: { anchor: CommentAnchorSpec; threadKind?: string | null; comment: CommentSpec } } | { op: "setCommentAnchor"; args: { threadId: string; anchor: CommentAnchorSpec } } | { op: "setPerson"; args: { person: PersonSpec } } | { op: "setTheme"; args: { theme: ThemeSpec } } | { op: "setThemeColor"; args: { slot: string; value: string } } | { op: "setThemeFonts"; args: { which: string; fonts: ThemeFontsSpec } } | { op: "createThemeFromSwatches"; args: { name?: string; slots: ThemeSlotSwatchSpec[]; relink?: boolean } } | { op: "setStyleThemeFont"; args: { collection: StyleCollection; styleId: string; which?: string | null } } | { op: "insertOval"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertGuide"; args: { spreadId: string; orientation: GuideOrientationSpec; position: number; pageIndex?: number; spread?: boolean } } | { op: "moveGuide"; args: { guideId: string; position: number; page?: PageId } } | { op: "deleteGuide"; args: { guideId: string } } | { op: "setConditionVisible"; args: { condition: string; visible: boolean } } | { op: "setFlowGrowRule"; args: { storyId: string; grow: boolean; maxPages?: number | null; copyFrameOptions?: boolean | null; master?: string | null; firstMaster?: string | null; evenMaster?: string | null; sectionStart?: SectionStartSpec | null } } | { op: "createTextVariable"; args: { name: string; contents?: string | null; textBefore?: string | null; textAfter?: string | null } } | { op: "deleteTextVariable"; args: { variableId: string } } | { op: "createXmlTag"; args: { name: string; color?: string | null } } | { op: "deleteXmlTag"; args: { name: string } } | { op: "tagItem"; args: { item: string; tag: string; selfId?: string | null } } | { op: "untagItem"; args: { item: string } } | { op: "tagRange"; args: { storyId: string; start: number; end: number; tag: string; selfId?: string | null } } | { op: "untagRange"; args: { element: string } } | { op: "setXmlAttribute"; args: { element: string; name: string; value?: string | null } } | { op: "activateConditionSet"; args: { set: string } } | { op: "applyMasterToPage"; args: { page: PageId; master?: string | null } } | { op: "duplicatePage"; args: { page: PageId } } | { op: "onMaster"; args: { master: string; mutation: Mutation } } | { op: "createMaster"; args: { master: string; name?: string | null; widthPt?: number; heightPt?: number; duplicateOf?: string | null } } | { op: "deleteMaster"; args: { master: string } } | { op: "renameMaster"; args: { master: string; name?: string | null } } | { op: "setPageOverrides"; args: { page: PageId; overrides: string[] } } | { op: "overrideMasterItems"; args: { page: PageId; items: string[]; emptyText?: boolean } } | { op: "movePage"; args: { page: PageId; after?: PageId | null } } | { op: "placePage"; args: { page: PageId; originPt?: [number, number] | null } } | { op: "createSymbol"; args: { name: string; elementIds: ElementId[]; symbolId?: string | null; replace?: boolean | null; nineSlice?: [number, number, number, number] | null } } | { op: "redefineSymbol"; args: { symbolId: string; elementIds?: ElementId[]; name?: string | null; nineSlice?: number[] | null; replace?: boolean | null } } | { op: "placeSymbolInstance"; args: { symbolId: string; pageId: PageId; at?: [number, number] | null; linear?: [number, number, number, number] | null; nineSlice?: [number, number, number, number] | null } } | { op: "breakSymbolLink"; args: { elementId: ElementId } } | { op: "deleteSymbol"; args: { symbolId: string } } | { op: "expandAppearance"; args: { elementId: ElementId } } | { op: "insertSection"; args: { atPage: PageId; prefix?: string | null; numberingStyle?: string | null; startAt?: number | null } } | { op: "editSection"; args: { sectionId: string; prefix?: string | null | null; numberingStyle?: string | null; startAt?: number | null | null } } | { op: "deleteSection"; args: { sectionId: string } } | { op: "setRowHeight"; args: { storyId: string; tableId: string; row: number; height?: number | null; autoGrow?: boolean | null } } | { op: "setColumnWidth"; args: { storyId: string; tableId: string; col: number; width?: number | null } } | { op: "insertTableRow"; args: { storyId: string; tableId: string; at: number } } | { op: "deleteTableRow"; args: { storyId: string; tableId: string; at: number } } | { op: "insertTableColumn"; args: { storyId: string; tableId: string; at: number } } | { op: "deleteTableColumn"; args: { storyId: string; tableId: string; at: number } } | { op: "insertHeaderRow"; args: { storyId: string; tableId: string } } | { op: "removeHeaderRow"; args: { storyId: string; tableId: string } } | { op: "insertFooterRow"; args: { storyId: string; tableId: string } } | { op: "removeFooterRow"; args: { storyId: string; tableId: string } } | { op: "setCellSpan"; args: { storyId: string; tableId: string; row: number; col: number; rowSpan: number; columnSpan: number } } | { op: "insertTable"; args: { storyId: string; rows: number; cols: number; headerRows?: number; footerRows?: number; columnWidths?: number[]; rowHeights?: number[]; cell?: TextCellAddr | null; paragraph?: number | null; word?: WordTableSpec | null } } | { op: "deleteTable"; args: { storyId: string; tableId: string } } | { op: "setContentControlValue"; args: { storyId: string; controlId: string; value: string } } | { op: "toggleContentControl"; args: { storyId: string; controlId: string } } | { op: "chooseContentControlItem"; args: { storyId: string; controlId: string; index: number } } | { op: "replaceFont"; args: { family: string; style?: string | null; withFamily: string; withStyle?: string | null } } | { op: "setBookmarkDestination"; args: { bookmarkId: string; page?: PageId | null; destination?: string | null } } | { op: "createArticle"; args: { name: string; members?: string[]; index?: number | null } } | { op: "renameArticle"; args: { articleId: string; name: string } } | { op: "deleteArticle"; args: { articleId: string } } | { op: "addArticleMember"; args: { articleId: string; item: string; index?: number | null } } | { op: "removeArticleMember"; args: { articleId: string; item: string } } | { op: "moveArticleMember"; args: { articleId: string; item: string; index: number } } | { op: "anchorFrame"; args: { frameId: string; storyId: string; offset: number; paragraph?: number | null; position?: string | null; xOffset?: number; yOffset?: number } } | { op: "releaseAnchoredFrame"; args: { frameId: string } } | { op: "setStyleExportTag"; args: { styleId: string; exportType: string; tag?: string | null; class?: string | null } } | { op: "removePicture"; args: { elementId: string } } | { op: "fitFrame"; args: { elementId: string; fit: string } } | { op: "setHiddenTextView"; args: { show?: boolean | null } } | { op: "duplicateSpread"; args: { spread: string } } | { op: "setTargetEffectProperty"; args: { elementId: ElementId; target: EffectTargetName; path: PropertyPath; value: Value } } | { op: "setGuideLocked"; args: { guideId: string; locked: boolean } } | { op: "moveFrameToPage"; args: { frameId: string; pageId: PageId; transform: [number, number, number, number, number, number] } } | { op: "applyFieldRemedy"; args: { field: string; frameId: string; remedy?: OverflowRemedy | null } } | { op: "alignItems"; args: AlignItems } | { op: "transformItems"; args: TransformItems } | { op: "resizeItems"; args: ResizeItems } | { op: "arrangeItems"; args: { items: ElementId[]; to: ZOrderTarget } } | { op: "deleteItems"; args: { items: ElementId[] } } | { op: "mergeCells"; args: MergeCells } | { op: "distributeColumns"; args: { tableId: string } } | { op: "repairConstraint"; args: { constraintId: string } } | { op: "createCellStyleFrom"; args: CreateCellStyleFrom } | { op: "createGuides"; args: CreateGuides } | { op: "moveSwatchesToGroup"; args: MoveSwatchesToGroup } | { op: "replaceMaster"; args: ReplaceMaster } | { op: "makeClippingMask"; args: { items: ElementId[] } } | { op: "releaseClippingMask"; args: { items: ElementId[] } } | { op: "clearOverrides"; args: { address: string } } | { op: "insertPolygon"; args: InsertPolygon } | { op: "editAnchors"; args: EditAnchors } | { op: "arrangeArtboards"; args: ArrangeArtboards } | { op: "resizeArtboard"; args: ResizeArtboard } | { op: "setTemplateField"; args: SetTemplateField } | { op: "makeAlternates"; args: MakeAlternates } | { op: "cutPathAt"; args: CutPathAt } | { op: "insertBarcode"; args: InsertBarcode } | { op: "redefineStyle"; args: RedefineStyle } | { op: "createParagraphStyleFrom"; args: CreateParagraphStyleFrom } | { op: "formatText"; args: FormatText } | { op: "reversePath"; args: { items: ElementId[] } } | { op: "averageEndpoints"; args: { items: ElementId[] } } | { op: "makeCompoundPath"; args: { items: ElementId[] } } | { op: "releaseCompoundPath"; args: { items: ElementId[] } } | { op: "convertToPath"; args: { items: ElementId[] } } | { op: "createOutlines"; args: { items: ElementId[] } } | { op: "cutPathsAlong"; args: CutPathsAlong } | { op: "erasePathsAlong"; args: ErasePathsAlong } | { op: "joinPathsAlong"; args: JoinPathsAlong } | { op: "buildShapes"; args: BuildShapes } | { op: "reshapePath"; args: ReshapePath } | { op: "makeRepeat"; args: MakeRepeat } | { op: "makePattern"; args: MakePattern } | { op: "makeBlend"; args: MakeBlend } | { op: "putObjectsOnPath"; args: PutObjectsOnPath } | { op: "updateRecipe"; args: UpdateRecipe } | { op: "updateRecipes"; args: UpdateRecipes } | { op: "releaseRecipe"; args: ReleaseRecipe } | { op: "savePatternSwatch"; args: SavePatternSwatch };
+export type Mutation = { op: "insertText"; args: { storyId: string; offset: number; text: string; cell?: TextCellAddr | null } } | { op: "deleteRange"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null } } | { op: "formatInsertedText"; args: { storyId: string; offset: number; formatting: string; cell?: TextCellAddr | null } } | { op: "applyStyle"; args: { storyId: string; start: number; end: number; style: string; scope: StyleScope; cell?: TextCellAddr | null; paragraph?: number | null } } | { op: "insertField"; args: { storyId: string; offset: number; field: FieldKind; contentOffset?: number } } | { op: "insertAnchoredFrame"; args: { storyId: string; offset: number; width: number; height: number; imageUri?: string | null; paragraph?: number | null; kind?: AnchoredFrameInsertKind | null; layout?: AnchoredLayoutSpec | null; cell?: TextCellAddr | null } } | { op: "insertHyperlink"; args: { storyId: string; start: number; end: number; url: string; page?: PageId | null; anchor?: string | null } } | { op: "insertFootnote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string } } | { op: "deleteFootnote"; args: { storyId: string; footnoteId: string } } | { op: "deleteHyperlink"; args: { hyperlinkId: string } } | { op: "insertItemHyperlink"; args: { item: string; url?: string; page?: PageId | null; name?: string | null } } | { op: "editHyperlink"; args: { hyperlinkId: string; name?: string | null; url?: string | null; page?: PageId | null; anchor?: string | null } } | { op: "updateTableOfContents"; args: { storyId: string } } | { op: "generateIndex"; args: { storyId: string } } | { op: "updateCrossReferences"; args: { sourceId?: string | null } } | { op: "insertNote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string; user?: string | null; date?: string | null } } | { op: "editNote"; args: { noteId: string; text: string; date?: string | null } } | { op: "deleteNote"; args: { noteId: string } } | { op: "acceptTrackedChange"; args: { storyId: string; offset: number } } | { op: "rejectTrackedChange"; args: { storyId: string; offset: number } } | { op: "convertNoteToText"; args: { noteId: string } } | { op: "createBookmark"; args: { name: string; page?: PageId | null; destination?: string | null; parent?: string | null; index?: number | null } } | { op: "deleteBookmark"; args: { bookmarkId: string } } | { op: "renameBookmark"; args: { bookmarkId: string; name: string } } | { op: "insertEndnote"; args: { storyId: string; offset: number; paragraph?: number | null; text?: string } } | { op: "deleteEndnote"; args: { endnoteId: string } } | { op: "convertFootnoteToEndnote"; args: { storyId: string; footnoteId: string } } | { op: "moveBookmark"; args: { bookmarkId: string; parent?: string | null; index?: number | null } } | { op: "setFieldValue"; args: { storyId: string; offset: number; value?: string | null } } | { op: "placeImage"; args: { elementId: string; uri: string; fit?: string | null } } | { op: "replaceImageBytes"; args: { elementId: string; bytes?: number[] | null } } | { op: "relinkImage"; args: { elementId: string; uri: string; bytes?: number[] | null } } | { op: "moveFrame"; args: { frameId: string; transform: [number, number, number, number, number, number] } } | { op: "resizeFrame"; args: { frameId: string; bounds: [number, number, number, number] } } | { op: "linkFrames"; args: { from: string; to: string } } | { op: "unlinkFrames"; args: { frame: string } } | { op: "insertPage"; args: { afterPageId: PageId | null; masterId: string | null } } | { op: "deletePage"; args: { pageId: PageId } } | { op: "setFacingPages"; args: { facing: boolean } } | { op: "resizePage"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertFrame"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertTextFrame"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "deleteFrame"; args: { frameId: string; withStory?: boolean } } | { op: "insertLine"; args: { pageId: PageId; start: [number, number]; end: [number, number] } } | { op: "insertPath"; args: { pageId: PageId; anchors: PathAnchorSpec[]; open: boolean; smooth?: boolean } } | { op: "setDocumentDefaults"; args: { fillColor: string | null; strokeColor: string | null; strokeWeight: number | null } } | { op: "setTextDefaults"; args: { paragraphStyle?: string | null; characterStyle?: string | null; fontFamily?: string | null; fontStyle?: string | null; pointSize?: number | null; leading?: number | null; textColumnCount?: number | null } } | { op: "setColorSettings"; args: { cmykProfileName: string | null; rgbPolicy: string | null; intent: string | null; bpc: boolean | null; outputIntentProfileName?: string } } | { op: "setProofSetup"; args: { profileName: string | null; simulatePaperWhite?: boolean; intent: string | null } } | { op: "importSwatchLibrary"; args: { bytes: number[]; groupName?: string | null } } | { op: "setInkSetting"; args: { spotId: string; convertToProcess?: boolean; aliasTo?: string | null } } | { op: "setUseStandardLabForSpots"; args: { enabled: boolean } } | { op: "pathPointInsert"; args: { elementId: ElementId; index: number; anchor: PathAnchorSpec; prevSubpathStarts?: number[] | null } } | { op: "pathPointRemove"; args: { elementId: ElementId; index: number } } | { op: "pathOpenAt"; args: { elementId: ElementId; index: number } } | { op: "outlineStroke"; args: { elementId: ElementId; width: number; cap: string; join: string; miterLimit: number } } | { op: "offsetPath"; args: { elementId: ElementId; delta: number; join: string; miterLimit: number; side?: string | null } } | { op: "simplifyPath"; args: { elementId: ElementId; tolerance: number; cornerAngle?: number } } | { op: "closePath"; args: { elementId: ElementId; subpath?: number | null } } | { op: "joinPaths"; args: { elementId: ElementId; otherId: ElementId } } | { op: "pasteInto"; args: { containerId: ElementId; childId: ElementId } } | { op: "releaseFrom"; args: { childId: ElementId } } | { op: "reorderElement"; args: { elementId: ElementId; to: ZOrderTarget } } | { op: "applyOpacityMask"; args: { targetId: ElementId; maskId: ElementId; maskType?: string | null; invert?: boolean | null; clip?: boolean | null } } | { op: "releaseOpacityMask"; args: { targetId: ElementId } } | { op: "attachTextToPath"; args: { elementId: ElementId; storyId: string; pathTypeAlignment?: string | null; flipPathEffect?: string | null; startBracket?: number | null; endBracket?: number | null } } | { op: "detachTextFromPath"; args: { elementId: ElementId } } | { op: "createGroup"; args: { memberIds: ElementId[]; clip?: boolean } } | { op: "dissolveGroup"; args: { groupId: string } } | { op: "duplicateElements"; args: { elementIds: ElementId[]; offset: [number, number] } } | { op: "pasteElements"; args: { snippet: string; pageId: PageId; center?: [number, number] | null } } | { op: "setGroupTransform"; args: { groupId: string; transform?: [number, number, number, number, number, number] | null } } | { op: "setPluginMetadata"; args: { elementId: ElementId; key: string; value?: string | null; caller?: string | null } } | { op: "setPageMetadata"; args: { page: PageId; key: string; value?: string | null; caller?: string | null } } | { op: "setDocumentMetadata"; args: { key: string; value?: string | null; caller?: string | null } } | { op: "pathPointCurveType"; args: { elementId: ElementId; index: number; smooth: boolean } } | { op: "pathPointSet"; args: { elementId: ElementId; index: number; role: PathPointRole; position: [number, number] } } | { op: "batch"; args: { ops: Mutation[]; label?: string } } | { op: "bindCreated"; args: { handle: string } } | { op: "layerSetVisible"; args: { layerId: string; visible: boolean } } | { op: "layerSetLocked"; args: { layerId: string; locked: boolean } } | { op: "layerSetPrintable"; args: { layerId: string; printable: boolean } } | { op: "layerSetName"; args: { layerId: string; name: string } } | { op: "layerMove"; args: { layerId: string; newIndex: number } } | { op: "layerInsert"; args: { position: number; name: string } } | { op: "layerRemove"; args: { layerId: string } } | { op: "setElementProperty"; args: { elementId: ElementId; path: PropertyPath; value: Value } } | { op: "set"; args: { address: string; path: string; value: Value } } | { op: "clearProperty"; args: { address: string; path: string } } | { op: "pathfinderBoolean"; args: { kept: ElementId; others: ElementId[]; kind: PathfinderKind } } | { op: "pathfinderDivide"; args: { elementIds: ElementId[] } } | { op: "pathfinderTrim"; args: { elementIds: ElementId[] } } | { op: "pathfinderMerge"; args: { elementIds: ElementId[] } } | { op: "pathfinderCrop"; args: { elementIds: ElementId[] } } | { op: "pathfinderOutline"; args: { elementIds: ElementId[] } } | { op: "pathfinderMinusBack"; args: { elementIds: ElementId[] } } | { op: "pathfinderFaces"; args: { elementIds: ElementId[]; faces: string[]; mode: FaceSelectMode } } | { op: "splitPath"; args: { elementId: ElementId; pieces: PathPieceSpec[] } } | { op: "createSwatch"; args: { spec: SwatchSpec } } | { op: "editSwatch"; args: { swatchId: string; spec: SwatchSpec } } | { op: "deleteSwatch"; args: { swatchId: string } } | { op: "createGradient"; args: { spec: GradientSpec } } | { op: "editGradient"; args: { gradientId: string; spec: GradientSpec } } | { op: "deleteGradient"; args: { gradientId: string } } | { op: "createColorGroup"; args: { spec: ColorGroupSpec } } | { op: "editColorGroup"; args: { groupId: string; spec: ColorGroupSpec } } | { op: "deleteColorGroup"; args: { groupId: string } } | { op: "createNumberingList"; args: { spec: NumberingListSpec } } | { op: "editNumberingList"; args: { listId: string; spec: NumberingListSpec } } | { op: "deleteNumberingList"; args: { listId: string } } | { op: "createParagraphStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameParagraphStyle"; args: { styleId: string; name: string } } | { op: "deleteParagraphStyle"; args: { styleId: string } } | { op: "createCharacterStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameCharacterStyle"; args: { styleId: string; name: string } } | { op: "deleteCharacterStyle"; args: { styleId: string } } | { op: "createObjectStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameObjectStyle"; args: { styleId: string; name: string } } | { op: "deleteObjectStyle"; args: { styleId: string } } | { op: "createCellStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameCellStyle"; args: { styleId: string; name: string } } | { op: "deleteCellStyle"; args: { styleId: string } } | { op: "createTableStyle"; args: { selfId?: string | null; name?: string | null; basedOn?: string | null } } | { op: "renameTableStyle"; args: { styleId: string; name: string } } | { op: "deleteTableStyle"; args: { styleId: string } } | { op: "setStyleProperty"; args: { collection: StyleCollection; styleId: string; path: PropertyPath; value: Value } } | { op: "setStyleBasedOn"; args: { collection: StyleCollection; styleId: string; basedOn?: string | null } } | { op: "setListLevel"; args: { storyId: string; start: number; end: number; level?: number | null; delta?: number | null } } | { op: "restartNumbering"; args: { storyId: string; start: number; end: number; startAt?: number | null; continueNumbering?: boolean } } | { op: "findReplace"; args: FindReplace } | { op: "updateFields"; args: { storyId?: string | null; offset?: number | null; now?: string | null } } | { op: "insertTextAnchor"; args: { storyId: string; offset: number; contentOffset?: number | null; name: string } } | { op: "deleteTextAnchor"; args: { anchorId: string } } | { op: "insertCrossReference"; args: { storyId: string; offset: number; contentOffset?: number | null; target: CrossReferenceTarget; referTo?: CrossReferenceKind; hyperlink?: boolean | null } } | { op: "insertTableOfContents"; args: { storyId: string; offset: number; contentOffset?: number | null; levels: TocLevelSpec[]; title?: string | null; tocStyleName?: string | null; pageNumbers?: boolean | null; leader?: string | null; tabPosition?: number | null } } | { op: "insertIndexMarker"; args: { storyId: string; offset: number; contentOffset?: number | null; topic: string[]; sortOrder?: string | null } } | { op: "recordChange"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null; paragraph?: number | null; change: ChangeSpec } } | { op: "acceptChange"; args: { storyId?: string | null; id?: string | null; author?: string | null } } | { op: "rejectChange"; args: { storyId?: string | null; id?: string | null; author?: string | null } } | { op: "insertComment"; args: { storyId: string; start: number; end: number; cell?: TextCellAddr | null; comment: CommentSpec } } | { op: "replyComment"; args: { parentId: string; comment: CommentSpec } } | { op: "resolveComment"; args: { commentId: string; resolved: boolean } } | { op: "deleteComment"; args: { commentId: string } } | { op: "editComment"; args: { commentId: string; text: string; date?: string | null } } | { op: "insertCommentThread"; args: { anchor: CommentAnchorSpec; threadKind?: string | null; comment: CommentSpec } } | { op: "setCommentAnchor"; args: { threadId: string; anchor: CommentAnchorSpec } } | { op: "setPerson"; args: { person: PersonSpec } } | { op: "setTheme"; args: { theme: ThemeSpec } } | { op: "setThemeColor"; args: { slot: string; value: string } } | { op: "setThemeFonts"; args: { which: string; fonts: ThemeFontsSpec } } | { op: "createThemeFromSwatches"; args: { name?: string; slots: ThemeSlotSwatchSpec[]; relink?: boolean } } | { op: "setStyleThemeFont"; args: { collection: StyleCollection; styleId: string; which?: string | null } } | { op: "insertOval"; args: { pageId: PageId; bounds: [number, number, number, number] } } | { op: "insertGuide"; args: { spreadId: string; orientation: GuideOrientationSpec; position: number; pageIndex?: number; spread?: boolean } } | { op: "moveGuide"; args: { guideId: string; position: number; page?: PageId } } | { op: "deleteGuide"; args: { guideId: string } } | { op: "setConditionVisible"; args: { condition: string; visible: boolean } } | { op: "setFlowGrowRule"; args: { storyId: string; grow: boolean; maxPages?: number | null; copyFrameOptions?: boolean | null; master?: string | null; firstMaster?: string | null; evenMaster?: string | null; sectionStart?: SectionStartSpec | null } } | { op: "createTextVariable"; args: { name: string; contents?: string | null; textBefore?: string | null; textAfter?: string | null } } | { op: "deleteTextVariable"; args: { variableId: string } } | { op: "createXmlTag"; args: { name: string; color?: string | null } } | { op: "deleteXmlTag"; args: { name: string } } | { op: "tagItem"; args: { item: string; tag: string; selfId?: string | null } } | { op: "untagItem"; args: { item: string } } | { op: "tagRange"; args: { storyId: string; start: number; end: number; tag: string; selfId?: string | null } } | { op: "untagRange"; args: { element: string } } | { op: "setXmlAttribute"; args: { element: string; name: string; value?: string | null } } | { op: "activateConditionSet"; args: { set: string } } | { op: "applyMasterToPage"; args: { page: PageId; master?: string | null } } | { op: "duplicatePage"; args: { page: PageId } } | { op: "onMaster"; args: { master: string; mutation: Mutation } } | { op: "createMaster"; args: { master: string; name?: string | null; widthPt?: number; heightPt?: number; duplicateOf?: string | null } } | { op: "deleteMaster"; args: { master: string } } | { op: "renameMaster"; args: { master: string; name?: string | null } } | { op: "setPageOverrides"; args: { page: PageId; overrides: string[] } } | { op: "overrideMasterItems"; args: { page: PageId; items: string[]; emptyText?: boolean } } | { op: "movePage"; args: { page: PageId; after?: PageId | null } } | { op: "placePage"; args: { page: PageId; originPt?: [number, number] | null } } | { op: "createSymbol"; args: { name: string; elementIds: ElementId[]; symbolId?: string | null; replace?: boolean | null; nineSlice?: [number, number, number, number] | null } } | { op: "redefineSymbol"; args: { symbolId: string; elementIds?: ElementId[]; name?: string | null; nineSlice?: number[] | null; replace?: boolean | null } } | { op: "placeSymbolInstance"; args: { symbolId: string; pageId: PageId; at?: [number, number] | null; linear?: [number, number, number, number] | null; nineSlice?: [number, number, number, number] | null } } | { op: "breakSymbolLink"; args: { elementId: ElementId } } | { op: "deleteSymbol"; args: { symbolId: string } } | { op: "expandAppearance"; args: { elementId: ElementId } } | { op: "insertSection"; args: { atPage: PageId; prefix?: string | null; numberingStyle?: string | null; startAt?: number | null } } | { op: "editSection"; args: { sectionId: string; prefix?: string | null | null; numberingStyle?: string | null; startAt?: number | null | null } } | { op: "deleteSection"; args: { sectionId: string } } | { op: "setRowHeight"; args: { storyId: string; tableId: string; row: number; height?: number | null; autoGrow?: boolean | null } } | { op: "setColumnWidth"; args: { storyId: string; tableId: string; col: number; width?: number | null } } | { op: "insertTableRow"; args: { storyId: string; tableId: string; at: number } } | { op: "deleteTableRow"; args: { storyId: string; tableId: string; at: number } } | { op: "insertTableColumn"; args: { storyId: string; tableId: string; at: number } } | { op: "deleteTableColumn"; args: { storyId: string; tableId: string; at: number } } | { op: "insertHeaderRow"; args: { storyId: string; tableId: string } } | { op: "removeHeaderRow"; args: { storyId: string; tableId: string } } | { op: "insertFooterRow"; args: { storyId: string; tableId: string } } | { op: "removeFooterRow"; args: { storyId: string; tableId: string } } | { op: "setCellSpan"; args: { storyId: string; tableId: string; row: number; col: number; rowSpan: number; columnSpan: number } } | { op: "insertTable"; args: { storyId: string; rows: number; cols: number; headerRows?: number; footerRows?: number; columnWidths?: number[]; rowHeights?: number[]; cell?: TextCellAddr | null; paragraph?: number | null; word?: WordTableSpec | null } } | { op: "deleteTable"; args: { storyId: string; tableId: string } } | { op: "setContentControlValue"; args: { storyId: string; controlId: string; value: string } } | { op: "toggleContentControl"; args: { storyId: string; controlId: string } } | { op: "chooseContentControlItem"; args: { storyId: string; controlId: string; index: number } } | { op: "replaceFont"; args: { family: string; style?: string | null; withFamily: string; withStyle?: string | null } } | { op: "setBookmarkDestination"; args: { bookmarkId: string; page?: PageId | null; destination?: string | null } } | { op: "createArticle"; args: { name: string; members?: string[]; index?: number | null } } | { op: "renameArticle"; args: { articleId: string; name: string } } | { op: "deleteArticle"; args: { articleId: string } } | { op: "addArticleMember"; args: { articleId: string; item: string; index?: number | null } } | { op: "removeArticleMember"; args: { articleId: string; item: string } } | { op: "moveArticleMember"; args: { articleId: string; item: string; index: number } } | { op: "anchorFrame"; args: { frameId: string; storyId: string; offset: number; paragraph?: number | null; position?: string | null; xOffset?: number; yOffset?: number } } | { op: "releaseAnchoredFrame"; args: { frameId: string } } | { op: "setStyleExportTag"; args: { styleId: string; exportType: string; tag?: string | null; class?: string | null } } | { op: "removePicture"; args: { elementId: string } } | { op: "fitFrame"; args: { elementId: string; fit: string } } | { op: "setHiddenTextView"; args: { show?: boolean | null } } | { op: "duplicateSpread"; args: { spread: string } } | { op: "setTargetEffectProperty"; args: { elementId: ElementId; target: EffectTargetName; path: PropertyPath; value: Value } } | { op: "setGuideLocked"; args: { guideId: string; locked: boolean } } | { op: "moveFrameToPage"; args: { frameId: string; pageId: PageId; transform: [number, number, number, number, number, number] } } | { op: "applyFieldRemedy"; args: { field: string; frameId: string; remedy?: OverflowRemedy | null } } | { op: "alignItems"; args: AlignItems } | { op: "transformItems"; args: TransformItems } | { op: "resizeItems"; args: ResizeItems } | { op: "arrangeItems"; args: { items: ElementId[]; to: ZOrderTarget } } | { op: "deleteItems"; args: { items: ElementId[] } } | { op: "mergeCells"; args: MergeCells } | { op: "distributeColumns"; args: { tableId: string } } | { op: "repairConstraint"; args: { constraintId: string } } | { op: "createCellStyleFrom"; args: CreateCellStyleFrom } | { op: "createGuides"; args: CreateGuides } | { op: "moveSwatchesToGroup"; args: MoveSwatchesToGroup } | { op: "replaceMaster"; args: ReplaceMaster } | { op: "makeClippingMask"; args: { items: ElementId[] } } | { op: "releaseClippingMask"; args: { items: ElementId[] } } | { op: "clearOverrides"; args: { address: string } } | { op: "insertPolygon"; args: InsertPolygon } | { op: "editAnchors"; args: EditAnchors } | { op: "arrangeArtboards"; args: ArrangeArtboards } | { op: "resizeArtboard"; args: ResizeArtboard } | { op: "setTemplateField"; args: SetTemplateField } | { op: "makeAlternates"; args: MakeAlternates } | { op: "cutPathAt"; args: CutPathAt } | { op: "insertBarcode"; args: InsertBarcode } | { op: "redefineStyle"; args: RedefineStyle } | { op: "createParagraphStyleFrom"; args: CreateParagraphStyleFrom } | { op: "formatText"; args: FormatText } | { op: "reversePath"; args: { items: ElementId[] } } | { op: "averageEndpoints"; args: { items: ElementId[] } } | { op: "makeCompoundPath"; args: { items: ElementId[] } } | { op: "releaseCompoundPath"; args: { items: ElementId[] } } | { op: "convertToPath"; args: { items: ElementId[] } } | { op: "createOutlines"; args: { items: ElementId[] } } | { op: "cutPathsAlong"; args: CutPathsAlong } | { op: "erasePathsAlong"; args: ErasePathsAlong } | { op: "joinPathsAlong"; args: JoinPathsAlong } | { op: "buildShapes"; args: BuildShapes } | { op: "reshapePath"; args: ReshapePath } | { op: "makeRepeat"; args: MakeRepeat } | { op: "makePattern"; args: MakePattern } | { op: "makeBlend"; args: MakeBlend } | { op: "putObjectsOnPath"; args: PutObjectsOnPath } | { op: "updateRecipe"; args: UpdateRecipe } | { op: "updateRecipes"; args: UpdateRecipes } | { op: "releaseRecipe"; args: ReleaseRecipe } | { op: "savePatternSwatch"; args: SavePatternSwatch } | { op: "makeLivePaint"; args: MakeLivePaint } | { op: "paintLivePaint"; args: PaintLivePaint } | { op: "closeLivePaintGap"; args: CloseLivePaintGap } | { op: "makeEnvelope"; args: MakeEnvelope } | { op: "expandEnvelope"; args: { items: ElementId[] } } | { op: "setPerspectiveGrid"; args: SetPerspectiveGrid } | { op: "putOnPerspective"; args: PutOnPerspective } | { op: "moveOnPerspective"; args: MoveOnPerspective } | { op: "drawOnPerspective"; args: DrawOnPerspective } | { op: "releaseFromPerspective"; args: { items: ElementId[] } };
 
 /**
  * A data or template binding on the item or its text.
@@ -312,7 +312,7 @@ export type Override = "allow" | "deny" | "defer";
 /**
  * A lookup\'s answer: `kind` names the query\'s.
  */
-export type LookupAnswer = { kind: "glyphCoverage"; answer: GlyphCoverage } | { kind: "numbering"; answer: ParagraphNumbering[] } | { kind: "table"; answer: TableFacts | null } | { kind: "conditionUsage"; answer: ConditionUse[] } | { kind: "swatchUsage"; answer: SwatchUse[] } | { kind: "textFields"; answer: TextFieldOccurrence[] } | { kind: "crossReferences"; answer: CrossReferenceResult[] } | { kind: "wrapContour"; answer: WrapContour | null } | { kind: "exportTags"; answer: StyleExportTag[] } | { kind: "masterItems"; answer: MasterItemOnPage[] } | { kind: "declaredFonts"; answer: DeclaredFont[] } | { kind: "alignMoves"; answer: ItemMove[] } | { kind: "guideGrid"; answer: PlannedGuide[] | null } | { kind: "artboardGrid"; answer: PlacedPage[] } | { kind: "pathCut"; answer: [number, number] | null } | { kind: "outlines"; answer: PlannedOutlines } | { kind: "recipes"; answer: RecipeInfo[] } | { kind: "constraints"; answer: ConstraintResult[] };
+export type LookupAnswer = { kind: "glyphCoverage"; answer: GlyphCoverage } | { kind: "numbering"; answer: ParagraphNumbering[] } | { kind: "table"; answer: TableFacts | null } | { kind: "conditionUsage"; answer: ConditionUse[] } | { kind: "swatchUsage"; answer: SwatchUse[] } | { kind: "textFields"; answer: TextFieldOccurrence[] } | { kind: "crossReferences"; answer: CrossReferenceResult[] } | { kind: "wrapContour"; answer: WrapContour | null } | { kind: "exportTags"; answer: StyleExportTag[] } | { kind: "masterItems"; answer: MasterItemOnPage[] } | { kind: "declaredFonts"; answer: DeclaredFont[] } | { kind: "alignMoves"; answer: ItemMove[] } | { kind: "guideGrid"; answer: PlannedGuide[] | null } | { kind: "artboardGrid"; answer: PlacedPage[] } | { kind: "pathCut"; answer: [number, number] | null } | { kind: "outlines"; answer: PlannedOutlines } | { kind: "recipes"; answer: RecipeInfo[] } | { kind: "livePaint"; answer: LivePaintFacts } | { kind: "perspectiveGrids"; answer: PerspectiveFacts[] } | { kind: "constraints"; answer: ConstraintResult[] };
 
 /**
  * A malformed address or selector, with the byte offset the problem
@@ -410,6 +410,11 @@ export interface PictureOnPage {
 }
 
 /**
+ * A plane of a perspective grid.
+ */
+export type PerspectivePlane = "left" | "right" | "floor" | "none";
+
+/**
  * A plugin gradient paint for [`SceneItem::FillPathGradient`] (C-1.3).
  * Coordinates are frame-content points (mapped by the frame transform
  * like the filled path). Colours are sRGB, linearised at lowering to
@@ -436,6 +441,11 @@ export interface PixelLayer {
 export interface SceneLayer {
     items: SceneItem[];
 }
+
+/**
+ * A point of a perspective grid that can be moved.
+ */
+export type PerspectiveHandle = "origin" | "horizon" | "vpLeft" | "vpRight" | "vpCenter" | "vpVertical" | "extentLeft" | "extentRight" | "extentHeight" | "cell";
 
 /**
  * A point of an item\'s own box: the bounds of its path, grown by the stroke
@@ -490,6 +500,7 @@ export interface RecipeInfo {
     pattern: PatternSettings | null;
     blend: BlendSettings | null;
     onPath: OnPathSettings | null;
+    livePaint: LivePaintInfo | null;
     /**
      * The length of the line a blend or objects on a path follow, in points.
      */
@@ -558,6 +569,11 @@ export interface TemplateFieldSummary {
      */
     fits: boolean;
 }
+
+/**
+ * A shape drawn on a plane.
+ */
+export type PerspectiveShape = "rectangle" | "ellipse";
 
 /**
  * A single-line text run in frame-content coordinates (C-1.1).
@@ -2705,6 +2721,34 @@ export type PressSelect = "replace" | "toggle" | "keep";
  * How a repeat lays its copies out.
  */
 export type RepeatKind = "radial" | "grid" | "mirror";
+
+/**
+ * How a warp bends.
+ */
+export interface WarpSettings {
+    /**
+     * `arc`, `arcLower`, `arcUpper`, `arch`, `bulge`, `shellLower`,
+     * `shellUpper`, `flag`, `wave`, `fish`, `rise`, `fisheye`, `inflate`,
+     * `squeeze` or `twist`; `arc`.
+     */
+    style?: string;
+    /**
+     * Along the horizontal axis; true.
+     */
+    horizontal?: boolean;
+    /**
+     * -100 to 100; 50.
+     */
+    bendPct?: number;
+    /**
+     * -100 to 100; 0.
+     */
+    distortHPct?: number;
+    /**
+     * -100 to 100; 0.
+     */
+    distortVPct?: number;
+}
 
 /**
  * How an SVG lands on the page. Every field is optional.
@@ -5591,6 +5635,47 @@ export interface PreviewReport {
 }
 
 /**
+ * The answer to a question an update of a live paint group left.
+ */
+export interface RecipeAnswer {
+    /**
+     * The id of the question, as the lookup `livePaint` answers it.
+     */
+    question: string;
+    /**
+     * `all` to paint every part, `none` for no paint, or the swatch to keep.
+     */
+    answer: string;
+}
+
+/**
+ * The arrangement of a live paint group\'s paths; positions are on `page`.
+ */
+export interface LivePaintFacts {
+    page: PageId | null;
+    faces: LivePaintFace[];
+    edges: LivePaintEdge[];
+    gaps: LivePaintGap[];
+    /**
+     * Whether the regions cover all the paths enclose; a sliver may be
+     * missing.
+     */
+    complete: boolean;
+    /**
+     * What an update would have to be told; it leaves that paint as it is.
+     */
+    questions: LivePaintQuestion[];
+    /**
+     * The painted regions and edges an update would take away, by id.
+     */
+    gone: string[];
+    /**
+     * Why there is no arrangement.
+     */
+    refusal: string | null;
+}
+
+/**
  * The axis `transformItems` mirrors across: `horizontal` swaps left and
  * right, `vertical` top and bottom.
  */
@@ -5609,6 +5694,20 @@ export type ShearAxis = "x" | "y";
  * tree, so they\'re top-level variants rather than `InsertNode`.
  */
 export type Operation = { kind: "SetProperty"; node: NodeId; path: PropertyPath; value: Value } | { kind: "InsertNode"; parent: NodeId; position: number; node: NodeSpec; z_slot?: number | null } | { kind: "RemoveNode"; node: NodeId } | { kind: "MoveNode"; node: NodeId; new_parent: NodeId; position: number } | { kind: "ReorderNode"; node: NodeId; target: ZOrderTarget } | { kind: "Batch"; ops: Operation[] } | { kind: "RemoveStory"; story_id: string } | { kind: "RestoreStory"; position: number; story_json: string } | { kind: "ReplaceStoryParagraphs"; story_id: string; paragraphs_json: string } | { kind: "RestoreParagraphs"; story_id: string; cell: CellAddr | null; first: number; count: number; paragraphs_json: string } | { kind: "InsertPage"; after_page_id?: string | null; master_id?: string | null; spread_self_id?: string | null; page_self_id?: string | null; restore_spread_json?: string | null } | { kind: "RemovePage"; page_id: string } | { kind: "SetFacingPages"; facing: boolean } | { kind: "RestoreSpreads"; first: number; capture_json: string } | { kind: "MoveLayer"; layer_id: string; new_index: number } | { kind: "InsertLayer"; position: number; name: string; self_id?: string | null; restore?: string } | { kind: "RemoveLayer"; layer_id: string } | { kind: "CreateSwatch"; spec: SwatchSpec } | { kind: "EditSwatch"; swatch_id: string; spec: SwatchSpec } | { kind: "DeleteSwatch"; swatch_id: string } | { kind: "CreateParagraphStyle"; self_id?: string | null; name?: string | null; based_on?: string | null; restore_json?: string | null } | { kind: "RenameParagraphStyle"; style_id: string; name: string } | { kind: "DeleteParagraphStyle"; style_id: string } | { kind: "CreateCharacterStyle"; self_id?: string | null; name?: string | null; based_on?: string | null; restore_json?: string | null } | { kind: "RenameCharacterStyle"; style_id: string; name: string } | { kind: "DeleteCharacterStyle"; style_id: string } | { kind: "CreateObjectStyle"; self_id?: string | null; name?: string | null; based_on?: string | null; restore_json?: string | null } | { kind: "RenameObjectStyle"; style_id: string; name: string } | { kind: "DeleteObjectStyle"; style_id: string } | { kind: "CreateCellStyle"; self_id?: string | null; name?: string | null; based_on?: string | null; restore_json?: string | null } | { kind: "RenameCellStyle"; style_id: string; name: string } | { kind: "DeleteCellStyle"; style_id: string } | { kind: "CreateTableStyle"; self_id?: string | null; name?: string | null; based_on?: string | null; restore_json?: string | null } | { kind: "RenameTableStyle"; style_id: string; name: string } | { kind: "DeleteTableStyle"; style_id: string } | { kind: "CreateGroup"; spec: GroupSpec } | { kind: "DissolveGroup"; group_id: string; restore_slots?: number[] | null } | { kind: "DuplicateNodes"; sources: NodeId[]; dx: number; dy: number; ids?: string[]; story_ids?: string[]; bare?: boolean } | { kind: "RemoveDuplicates"; sources: NodeId[]; dx: number; dy: number; ids?: string[]; story_ids?: string[]; bare?: boolean } | { kind: "InsertSnippet"; snippet: string; spread: string; dx: number; dy: number; ids?: string[]; story_ids?: string[]; added?: string[] } | { kind: "RemoveSnippet"; snippet: string; spread: string; dx: number; dy: number; ids?: string[]; story_ids?: string[]; added?: string[] } | { kind: "ExpandAppearance"; node: NodeId; restore?: string | null } | { kind: "CreateSymbol"; symbol_id: string; name: string; sources: NodeId[]; replace?: boolean; instance_id?: string | null; nine_slice?: [number, number, number, number] | null } | { kind: "RedefineSymbol"; symbol_id: string; sources?: NodeId[]; name?: string | null; nine_slice?: number[] | null; replace?: boolean; instance_id?: string | null } | { kind: "PlaceSymbolInstance"; symbol_id: string; spread: string; transform: [number, number, number, number, number, number]; instance_id?: string | null; nine_slice?: [number, number, number, number] | null } | { kind: "BreakSymbolLink"; instance: string; ids?: string[]; story_ids?: string[] } | { kind: "DeleteSymbol"; symbol_id: string } | { kind: "RestoreSymbolState"; state: string } | { kind: "SetGroupTransform"; group: string; transform?: [number, number, number, number, number, number] | null; prev?: [number, number, number, number, number, number] | null; leaves?: ([number, number, number, number, number, number] | null)[] } | { kind: "CreateGradient"; spec: GradientSpec } | { kind: "EditGradient"; gradient_id: string; spec: GradientSpec } | { kind: "DeleteGradient"; gradient_id: string } | { kind: "CreateColorGroup"; spec: ColorGroupSpec } | { kind: "EditColorGroup"; group_id: string; spec: ColorGroupSpec } | { kind: "DeleteColorGroup"; group_id: string } | { kind: "CreateNumberingList"; spec: NumberingListSpec } | { kind: "EditNumberingList"; list_id: string; spec: NumberingListSpec } | { kind: "DeleteNumberingList"; list_id: string } | { kind: "SetStyleProperty"; collection: StyleCollection; style_id: string; path: PropertyPath; value: Value } | { kind: "SetStyleBasedOn"; collection: StyleCollection; style_id: string; based_on?: string | null } | { kind: "SetListLevel"; story_id: string; start: number; end: number; level?: number | null; delta?: number | null } | { kind: "RestartNumbering"; story_id: string; start: number; end: number; start_at?: number | null; continue_numbering?: boolean } | { kind: "SetParagraphListState"; story_id: string; entries: ParagraphListState[] } | { kind: "InsertTextAnchor"; story_id: string; paragraph: number; offset: number; self_id: string; name?: string | null; index?: number | null } | { kind: "DeleteTextAnchor"; anchor_id: string } | { kind: "SetStoryDestinations"; story_id: string; destinations_json: string } | { kind: "InsertIndexMarker"; story_id: string; paragraph: number; topic: string[]; sort_order?: string | null } | { kind: "RestoreIndexMarkers"; story_id: string; paragraph: number; markers_json: string; topics_json: string; parents_json: string } | { kind: "SetContentControlValue"; story_id: string; control_id: string; value: string } | { kind: "RestoreContentControl"; story_id: string; control_id: string; runs_json: string } | { kind: "SetTocStyle"; toc_style_id: string; def_json?: string | null } | { kind: "PathfinderBoolean"; kept: NodeId; others: NodeId[]; opKind: PathfinderKind } | { kind: "PathfinderRegion"; elements: NodeId[]; verb: PathfinderRegionVerb } | { kind: "PathfinderFaces"; elements: NodeId[]; faces: string[]; mode: FaceSelectMode } | { kind: "SplitPath"; node: NodeId; pieces: PathPieceSpec[]; ids?: string[]; story_ids?: string[] } | { kind: "JoinPaths"; kept: NodeId; other: NodeId } | { kind: "PasteInto"; container: NodeId; child: NodeId; child_index?: number | null } | { kind: "ReleaseFrom"; child: NodeId; restore_slot?: number | null } | { kind: "ApplyOpacityMask"; target: NodeId; mask: NodeId; mask_type?: OpacityMaskMode; invert?: boolean; clip?: boolean } | { kind: "ReleaseOpacityMask"; target: NodeId; restore_slot?: number | null } | { kind: "AttachTextToPath"; host: NodeId; story_id: string; spec?: TextPathSpec } | { kind: "DetachTextFromPath"; host: NodeId; index?: number | null; restore?: TextPathSpec | null } | { kind: "LinkFrames"; from: string; to: string } | { kind: "UnlinkFrames"; frame: string; prev_next?: string | null; restore_target?: [string, string | null, string | null] | null } | { kind: "ApplyStyle"; story_id: string; start: number; end: number; style: string; scope: StyleScope; cell?: CellAddr | null; paragraph?: number | null } | { kind: "InsertField"; story_id: string; offset: number; field: FieldKind; content_offset?: number } | { kind: "DeleteField"; story_id: string; offset: number; field: FieldKind } | { kind: "InsertAnchoredFrame"; story_id: string; offset: number; width: number; height: number; image_uri?: string | null; self_id: string; paragraph?: number | null; frame_kind?: AnchoredFrameInsertKind; frame_story?: string | null; layout?: AnchoredLayoutSpec | null; restore?: string | null; cell?: CellAddr | null } | { kind: "RemoveAnchoredFrame"; story_id: string; self_id: string } | { kind: "InsertHyperlink"; story_id: string; start: number; end: number; url: string; source_id: string; dest_id: string; hyperlink_id: string; page?: string | null; anchor: string | null } | { kind: "InsertFootnote"; story_id: string; offset: number; paragraph?: number | null; footnote_id: string; text: string; restore?: string | null } | { kind: "RemoveFootnote"; story_id: string; footnote_id: string } | { kind: "InsertNote"; story_id: string; offset: number; paragraph?: number | null; note_id: string; text: string; user?: string | null; date?: string | null; restore?: string | null } | { kind: "EditNote"; note_id: string; text: string; modification_date?: string | null } | { kind: "DeleteNote"; note_id: string } | { kind: "AcceptTrackedChange"; story_id: string; offset: number } | { kind: "RejectTrackedChange"; story_id: string; offset: number } | { kind: "RestoreTrackedChange"; story_id: string; offset: number; remove: number; change: string } | { kind: "RecordChange"; story_id: string; cell?: CellAddr | null; start: number; end: number; paragraph?: number | null; change: ChangeSpec } | { kind: "AcceptChange"; story_id?: string | null; id?: string | null; author?: string | null } | { kind: "RejectChange"; story_id?: string | null; id?: string | null; author?: string | null } | { kind: "InsertComment"; story_id: string; cell?: CellAddr | null; start: number; end: number; comment: CommentSpec } | { kind: "ResolveComment"; comment_id: string; resolved: boolean } | { kind: "DeleteComment"; comment_id: string } | { kind: "EditComment"; comment_id: string; text: string; date?: string | null } | { kind: "InsertCommentThread"; anchor: CommentAnchorSpec; thread_kind?: string | null; comment: CommentSpec } | { kind: "ReplyCommentThread"; thread_id: string; comment: CommentSpec } | { kind: "SetCommentAnchor"; thread_id: string; anchor: CommentAnchorSpec } | { kind: "SetPerson"; person: PersonSpec } | { kind: "SetTheme"; theme: ThemeSpec } | { kind: "SetThemeColor"; slot: string; value: string } | { kind: "SetThemeFonts"; which: string; fonts: ThemeFontsSpec } | { kind: "RestoreTheme"; theme_json?: string | null; swatches_json?: string | null; refs_json?: string | null; styles_json?: string | null } | { kind: "CreateThemeFromSwatches"; name?: string; slots: ThemeSlotSwatchSpec[]; relink?: boolean } | { kind: "SetStyleThemeFont"; collection: StyleCollection; style_id: string; which?: string | null } | { kind: "RestoreCommentThreads"; threads_json: string; people_json: string } | { kind: "RestoreStoryReview"; story_id: string; paragraphs_json?: string | null; comments_json: string } | { kind: "CreateBookmark"; bookmark_id: string; name: string; parent?: string | null; index?: number | null; destination?: string | null; page?: string | null; dest_id: string } | { kind: "DeleteBookmark"; bookmark_id: string } | { kind: "RenameBookmark"; bookmark_id: string; name: string } | { kind: "MoveBookmark"; bookmark_id: string; parent?: string | null; index?: number | null } | { kind: "InsertEndnote"; story_id: string; offset: number; paragraph?: number | null; endnote_id: string; range_id: string; text: string; restore?: string | null } | { kind: "DeleteEndnote"; endnote_id: string } | { kind: "CreateEndnoteStory"; spread_id?: string | null; page_id?: string | null; frame_id: string; story_id: string } | { kind: "RestoreBookmarks"; state: string } | { kind: "SetBookmarkDestination"; bookmark_id: string; destination: string | null; page: string | null; dest_id: string } | { kind: "CreateArticle"; article_id: string; name: string; members?: string[]; index: number | null } | { kind: "RenameArticle"; article_id: string; name: string } | { kind: "DeleteArticle"; article_id: string } | { kind: "AddArticleMember"; article_id: string; item: string; index: number | null } | { kind: "RemoveArticleMember"; article_id: string; item: string } | { kind: "MoveArticleMember"; article_id: string; item: string; index: number } | { kind: "RestoreArticles"; state: string } | { kind: "AnchorFrame"; node: NodeId; story_id: string; offset: number; paragraph: number | null; custom?: boolean; x_offset?: number; y_offset?: number } | { kind: "ReleaseAnchoredFrame"; self_id: string; at: [string, [number, number]] | null } | { kind: "SetStyleExportTag"; style_id: string; export_type: string; tag: string | null; class: string | null } | { kind: "ApplyFieldRemedy"; field: string; frame_id: string; remedy: OverflowRemedy | null } | { kind: "ReplaceFont"; family: string; style: string | null; with_family: string; with_style: string | null } | { kind: "RemoveHyperlink"; story_id: string; start: number; end: number; url: string; source_id: string; dest_id: string; hyperlink_id: string; page?: string | null } | { kind: "InsertItemHyperlink"; item_id: string; url: string; page?: string | null; name?: string | null; source_id: string; dest_id: string; hyperlink_id: string } | { kind: "DeleteHyperlink"; hyperlink_id: string } | { kind: "EditHyperlink"; hyperlink_id: string; name?: string | null; url?: string | null; page?: string | null; dest_id: string; anchor: string | null } | { kind: "RestoreHyperlink"; state: string } | { kind: "SetFieldValue"; story_id: string; offset: number; value?: string | null } | { kind: "PlaceImage"; frame: NodeId; image_uri?: string | null; fit?: string | null } | { kind: "ReplaceImageBytes"; frame: NodeId; bytes?: number[] | null; prior_has_image_element?: boolean | null } | { kind: "RelinkImage"; frame: NodeId; image_uri?: string | null; bytes?: number[] | null; image_transform?: [number, number, number, number, number, number] | null; metadata_json?: string | null; has_image_element?: boolean | null } | { kind: "InsertGuide"; spread_id: string; orientation: GuideOrientationSpec; position: number; page_index?: number; guide_id?: string | null; locked?: boolean; spread?: boolean } | { kind: "MoveGuide"; guide_id: string; position: number } | { kind: "DeleteGuide"; guide_id: string } | { kind: "SetConditionVisible"; condition: string; visible: boolean } | { kind: "SetFlowGrowRule"; story_id: string; rule: FlowGrowRule | null } | { kind: "ActivateConditionSet"; set: string } | { kind: "RestoreConditionVisibility"; states: [string, boolean][] } | { kind: "ApplyMasterToPage"; page: string; master?: string | null } | { kind: "CreateMaster"; master_id: string; name?: string | null; width_pt: number; height_pt: number; duplicate_of?: string | null; restore_json?: string | null } | { kind: "DeleteMaster"; master_id: string } | { kind: "RestoreMaster"; master_json: string } | { kind: "RenameMaster"; master_id: string; name?: string | null } | { kind: "SetPageOverrides"; page: string; overrides: string[] } | { kind: "OverrideMasterItems"; page: string; items: string[]; ids?: string[]; story_ids?: string[]; empty_text?: boolean } | { kind: "OnMaster"; master_id: string; op: Operation } | { kind: "MovePage"; page_id: string; after_page_id?: string | null } | { kind: "SetSpreadOrder"; spreads: SpreadPlacement[] } | { kind: "DuplicatePage"; page: string; clone_spread_json?: string | null } | { kind: "RemovePageClone"; page: string; cloned_page: string; story_ids?: string[]; hyperlink_ids?: string[] } | { kind: "InsertSection"; at_page: string; prefix?: string | null; numbering_style?: string | null; start_at?: number | null; self_id?: string | null } | { kind: "EditSection"; section_id: string; prefix?: string | null | null; numbering_style?: string | null; start_at?: number | null | null } | { kind: "SetDocumentMetadata"; key: string; value?: string | null; caller?: string | null } | { kind: "CreateTextVariable"; self_id: string; name: string; variable_type?: string | null; contents?: string | null; text_before?: string | null; text_after?: string | null } | { kind: "DeleteTextVariable"; variable_id: string } | { kind: "CreateXmlTag"; name: string; color?: string | null } | { kind: "DeleteXmlTag"; name: string } | { kind: "TagItem"; item: string; tag: string; self_id: string } | { kind: "UntagItem"; item: string } | { kind: "TagRange"; story_id: string; start: number; end: number; tag: string; self_id: string } | { kind: "UntagRange"; element: string } | { kind: "SetXmlAttribute"; element: string; name: string; value?: string | null } | { kind: "RestoreXmlStructure"; state: string } | { kind: "DeleteSection"; section_id: string } | { kind: "SetRowHeight"; story_id: string; table_id: string; row: number; height?: number | null; auto_grow?: boolean | null; clear_auto_grow?: boolean } | { kind: "SetColumnWidth"; story_id: string; table_id: string; col: number; width?: number | null } | { kind: "InsertTableRow"; story_id: string; table_id: string; at: number; restore?: TableLineRestoreJson | null } | { kind: "DeleteTableRow"; story_id: string; table_id: string; at: number } | { kind: "InsertTableColumn"; story_id: string; table_id: string; at: number; restore?: TableLineRestoreJson | null } | { kind: "DeleteTableColumn"; story_id: string; table_id: string; at: number } | { kind: "InsertHeaderRow"; story_id: string; table_id: string; restore?: TableLineRestoreJson | null } | { kind: "RemoveHeaderRow"; story_id: string; table_id: string } | { kind: "InsertFooterRow"; story_id: string; table_id: string; restore?: TableLineRestoreJson | null } | { kind: "RemoveFooterRow"; story_id: string; table_id: string } | { kind: "SetCellSpan"; story_id: string; table_id: string; row: number; col: number; row_span: number; column_span: number } | { kind: "SetTargetEffectProperty"; node: NodeId; target: EffectTargetName; path: PropertyPath; value: Value } | { kind: "SetGuideLocked"; guide_id: string; locked: boolean } | { kind: "SetFrameStory"; frame_id: string; story_id: string | null };
+
+/**
+ * The cells of a mesh, 1 to 50 each way.
+ */
+export interface EnvelopeMesh {
+    /**
+     * 4.
+     */
+    rows?: number;
+    /**
+     * 4.
+     */
+    columns?: number;
+}
 
 /**
  * The discriminated payload of a `MainToWorker` message. Tagged so
@@ -5889,6 +5988,18 @@ export interface PreviewSnapshot {
 export type ConstraintMargin = "outer" | "inner" | "left" | "right" | "top" | "bottom";
 
 /**
+ * The paint of a live paint group.
+ */
+export interface LivePaintInfo {
+    /**
+     * A gap between the paths no wider than this counts as closed, in points.
+     */
+    gapSize: number;
+    faces: PaintedFace[];
+    edges: PaintedEdge[];
+}
+
+/**
  * The payload of `alignItems`.
  */
 export interface AlignItems {
@@ -5935,6 +6046,21 @@ export interface BuildShapes {
      * Take the regions away instead of uniting them.
      */
     remove?: boolean;
+}
+
+/**
+ * The payload of `closeLivePaintGap`.
+ */
+export interface CloseLivePaintGap {
+    /**
+     * The id of the group, as the lookup `recipes` answers it.
+     */
+    recipe: string;
+    /**
+     * Gaps, by the ids the lookup `livePaint` answers, at any width; every gap
+     * the group\'s gap size bridges when absent.
+     */
+    gaps?: string[];
 }
 
 /**
@@ -6011,6 +6137,26 @@ export interface CutPathsAlong {
      * What is cut; none: everything the line passes over.
      */
     items?: ElementId[];
+}
+
+/**
+ * The payload of `drawOnPerspective`.
+ */
+export interface DrawOnPerspective {
+    page: PageId;
+    shape: PerspectiveShape;
+    /**
+     * One corner, on the page.
+     */
+    from: [number, number];
+    /**
+     * The corner across from it.
+     */
+    to: [number, number];
+    /**
+     * The grid\'s active plane when absent.
+     */
+    plane?: PerspectivePlane;
 }
 
 /**
@@ -6176,6 +6322,46 @@ export interface MakeBlend {
 }
 
 /**
+ * The payload of `makeEnvelope`: one of `warp`, `mesh` and `topObject`, a warp
+ * with its defaults when none is given.
+ */
+export interface MakeEnvelope {
+    /**
+     * The rectangles, ovals, paths and text frames to bend; a group takes no
+     * envelope.
+     */
+    items: ElementId[];
+    /**
+     * Bend each in one of the styles of Effect › Warp.
+     */
+    warp?: WarpSettings;
+    /**
+     * Lay a flat mesh over each, to be bent at its points.
+     */
+    mesh?: EnvelopeMesh;
+    /**
+     * Bend the others into the outline of the frontmost of `items`, which
+     * goes.
+     */
+    topObject?: boolean;
+}
+
+/**
+ * The payload of `makeLivePaint`.
+ */
+export interface MakeLivePaint {
+    /**
+     * Two or more paths; their overlaps are the regions.
+     */
+    items: ElementId[];
+    settings?: LivePaintSettings;
+    /**
+     * How the recipe is listed.
+     */
+    name?: string;
+}
+
+/**
  * The payload of `makePattern`.
  */
 export interface MakePattern {
@@ -6213,6 +6399,19 @@ export interface MergeCells {
 }
 
 /**
+ * The payload of `moveOnPerspective`. Each item goes along the plane it is on,
+ * as far as the plane is from `from` to `to`; one on no plane stays.
+ */
+export interface MoveOnPerspective {
+    items: ElementId[];
+    /**
+     * On the page.
+     */
+    from: [number, number];
+    to: [number, number];
+}
+
+/**
  * The payload of `moveSwatchesToGroup`: a swatch belongs to one group, so
  * the others give up the ones named. With neither `group` nor `new_group`
  * they are in none.
@@ -6230,6 +6429,53 @@ export interface MoveSwatchesToGroup {
 }
 
 /**
+ * The payload of `paintLivePaint`. Each region is a filled shape among the
+ * paths, and each edge an open stroked path over them.
+ */
+export interface PaintLivePaint {
+    /**
+     * The id of the group, as the lookup `recipes` answers it.
+     */
+    recipe: string;
+    /**
+     * Regions, by the ids the lookup `livePaint` answers.
+     */
+    faces?: string[];
+    /**
+     * Edges, by the ids the lookup `livePaint` answers.
+     */
+    edges?: string[];
+    /**
+     * The page `point` is on; the first path\'s when absent.
+     */
+    page?: PageId;
+    /**
+     * A place that names one more region or edge.
+     */
+    point?: [number, number];
+    /**
+     * What `point` names; a region.
+     */
+    part?: LivePaintPart;
+    /**
+     * The swatch of the regions; Black. `Swatch/None` for no fill.
+     */
+    fill?: string;
+    /**
+     * The swatch of the edges; Black.
+     */
+    stroke?: string;
+    /**
+     * The weight of the edges, in points; 1.
+     */
+    weight?: number;
+    /**
+     * Take the paint off instead.
+     */
+    clear?: boolean;
+}
+
+/**
  * The payload of `putObjectsOnPath`.
  */
 export interface PutObjectsOnPath {
@@ -6240,6 +6486,29 @@ export interface PutObjectsOnPath {
      * How the recipe is listed.
      */
     name?: string;
+}
+
+/**
+ * The payload of `putOnPerspective`.
+ */
+export interface PutOnPerspective {
+    /**
+     * Paths, each on a page with a perspective grid.
+     */
+    items: ElementId[];
+    /**
+     * The grid\'s active plane when absent.
+     */
+    plane?: PerspectivePlane;
+    /**
+     * The point of the artwork that is seen at `to`, on the page; the middle
+     * of each item.
+     */
+    from?: [number, number];
+    /**
+     * `from` when absent.
+     */
+    to?: [number, number];
 }
 
 /**
@@ -6354,6 +6623,38 @@ export interface SavePatternSwatch {
 }
 
 /**
+ * The payload of `setPerspectiveGrid`. The grid is a setting of the view: it
+ * is saved with the document and no step of the history.
+ */
+export interface SetPerspectiveGrid {
+    /**
+     * A page that has none gets the grid of two vanishing points.
+     */
+    page: PageId;
+    /**
+     * Start again from the grid of 1, 2 or 3 vanishing points.
+     */
+    kind?: number;
+    visible?: boolean;
+    /**
+     * Whether its points stay where they are when the tool drags them.
+     */
+    locked?: boolean;
+    /**
+     * The plane new artwork is put on.
+     */
+    activePlane?: PerspectivePlane;
+    /**
+     * The point to move to `to`.
+     */
+    handle?: PerspectiveHandle;
+    /**
+     * On the page.
+     */
+    to?: [number, number];
+}
+
+/**
  * The payload of `setTemplateField`: an item\'s template policy, its name
  * and (a text or picture field) the XML tag that carries the field through
  * IDML, written together.
@@ -6402,6 +6703,11 @@ export interface UpdateRecipe {
     pattern?: PatternSettings;
     blend?: BlendSettings;
     onPath?: OnPathSettings;
+    livePaint?: LivePaintSettings;
+    /**
+     * Answers to the questions of a live paint group.
+     */
+    answers?: RecipeAnswer[];
     /**
      * The path a blend follows, or the one objects stand on, in place of the
      * present one.
@@ -6433,6 +6739,30 @@ export interface UpdateRecipes {
      * Items: every recipe made from one of them.
      */
     of?: ElementId[];
+}
+
+/**
+ * The perspective grid of a page.
+ */
+export interface PerspectiveFacts {
+    page: PageId;
+    /**
+     * How many vanishing points it has.
+     */
+    kind: number;
+    visible: boolean;
+    locked: boolean;
+    activePlane: PerspectivePlane;
+    /**
+     * The horizon, past the page and every vanishing point on it.
+     */
+    horizon: [[number, number], [number, number]];
+    /**
+     * The side of a cell where the planes meet.
+     */
+    cell: number;
+    planes: PerspectivePlaneAt[];
+    handles: PerspectiveHandleAt[];
 }
 
 /**
@@ -6581,6 +6911,17 @@ export interface BlendSettings {
      * Leave out the steps that would leave the page; true.
      */
     fitToArtboard?: boolean;
+}
+
+/**
+ * The settings of a live paint group.
+ */
+export interface LivePaintSettings {
+    /**
+     * A gap between the paths no wider than this counts as closed, in points;
+     * 0.
+     */
+    gapSize?: number;
 }
 
 /**
@@ -7329,7 +7670,7 @@ export type FrameGridReference = "topOfPage" | "topOfMargin" | "topOfFrame" | "t
 /**
  * What a lookup asks.
  */
-export type LookupQuery = { kind: "glyphCoverage"; family: string; style?: string | null; text: string } | { kind: "numbering"; storyId: string; start?: number | null; end?: number | null } | { kind: "table"; tableId: string; storyId?: string | null } | { kind: "conditionUsage" } | { kind: "swatchUsage" } | { kind: "textFields"; storyId?: string | null } | { kind: "crossReferences"; storyId?: string | null } | { kind: "wrapContour"; itemId: string } | { kind: "exportTags" } | { kind: "masterItems"; pageId: string } | { kind: "declaredFonts" } | { kind: "alignMoves"; align: AlignItems } | { kind: "guideGrid"; grid: CreateGuides } | { kind: "artboardGrid"; columns: number; spacing: number } | { kind: "pathCut"; cut: CutPathAt } | { kind: "outlines"; of: Mutation; page: PageId } | { kind: "recipes"; of?: ElementId[] } | { kind: "constraints"; ids?: string[] | null };
+export type LookupQuery = { kind: "glyphCoverage"; family: string; style?: string | null; text: string } | { kind: "numbering"; storyId: string; start?: number | null; end?: number | null } | { kind: "table"; tableId: string; storyId?: string | null } | { kind: "conditionUsage" } | { kind: "swatchUsage" } | { kind: "textFields"; storyId?: string | null } | { kind: "crossReferences"; storyId?: string | null } | { kind: "wrapContour"; itemId: string } | { kind: "exportTags" } | { kind: "masterItems"; pageId: string } | { kind: "declaredFonts" } | { kind: "alignMoves"; align: AlignItems } | { kind: "guideGrid"; grid: CreateGuides } | { kind: "artboardGrid"; columns: number; spacing: number } | { kind: "pathCut"; cut: CutPathAt } | { kind: "outlines"; of: Mutation; page: PageId } | { kind: "recipes"; of?: ElementId[] } | { kind: "livePaint"; recipe: string } | { kind: "perspectiveGrids"; page?: PageId | null; handle?: PerspectiveHandle | null; to?: [number, number] | null } | { kind: "constraints"; ids?: string[] | null };
 
 /**
  * What a paint layer paints: an extra `fill` or `stroke`, or the item\'s
@@ -7339,9 +7680,14 @@ export type LookupQuery = { kind: "glyphCoverage"; family: string; style?: strin
 export type PaintLayerKind = "fill" | "stroke" | "frameFill" | "frameStroke";
 
 /**
+ * What a point of a live paint group names.
+ */
+export type LivePaintPart = "face" | "edge";
+
+/**
  * What a recipe makes.
  */
-export type RecipeKind = "pattern" | "repeat" | "blend" | "objectsOnPath";
+export type RecipeKind = "pattern" | "repeat" | "blend" | "objectsOnPath" | "livePaint";
 
 /**
  * What a request asks for: the story, optionally one frame\'s lines and a
@@ -9430,6 +9776,66 @@ export interface FrameBounds {
     bottom: number;
 }
 
+export interface LivePaintEdge {
+    id: string;
+    /**
+     * The numbers of the paths that draw it.
+     */
+    inputs: number[];
+    outline: PlannedOutline;
+    /**
+     * Whether a path draws it; one that only closes a path cannot be
+     * painted.
+     */
+    drawn: boolean;
+}
+
+export interface LivePaintFace {
+    id: string;
+    outline: PlannedOutline;
+    /**
+     * The gaps that open it: it cannot be painted.
+     */
+    gaps: string[];
+}
+
+export interface LivePaintGap {
+    id: string;
+    /**
+     * The number of the open path.
+     */
+    input: number;
+    from: [number, number];
+    to: [number, number];
+    /**
+     * Which of the two ends meets no other path.
+     */
+    dangling: [boolean, boolean];
+    /**
+     * Whether the group\'s gap size closes it.
+     */
+    bridged: boolean;
+}
+
+export interface LivePaintQuestion {
+    /**
+     * `updateRecipe` takes the answer under it.
+     */
+    id: string;
+    /**
+     * `split`: a painted region or edge is in parts. `merged`: differently
+     * painted ones are one.
+     */
+    kind: LivePaintChange;
+    target: LivePaintTarget;
+    from: string[];
+    to: string[];
+    /**
+     * The swatches concerned; none for no fill.
+     */
+    paints: (string | null)[];
+}
+
 export interface NumberingListSummary {
     selfId: string;
     name: string;
@@ -9443,6 +9849,45 @@ export interface NumberingListSummary {
      * `false`.
      */
     continueAcrossDocuments: boolean;
+}
+
+export interface PaintedEdge {
+    edge: string;
+    stroke: string;
+    weight: number;
+    /**
+     * The path that strokes it.
+     */
+    item: ElementId | null;
+}
+
+export interface PaintedFace {
+    face: string;
+    /**
+     * Its swatch; none for no fill.
+     */
+    fill: string | null;
+    /**
+     * The shape that fills it.
+     */
+    item: ElementId | null;
+}
+
+export interface PerspectiveHandleAt {
+    handle: PerspectiveHandle;
+    point: [number, number];
+}
+
+export interface PerspectivePlaneAt {
+    plane: PerspectivePlane;
+    /**
+     * None for a plane seen from its edge.
+     */
+    corners: [[number, number], [number, number], [number, number], [number, number]] | null;
+    /**
+     * The sides of its cells, each from end to end.
+     */
+    lines: [[number, number], [number, number]][];
 }
 
 export interface PlannedOutline {
@@ -9490,6 +9935,10 @@ export type ConstraintKind = "align" | "equal-spacing" | "max-lines" | "min-gap"
 export type ConstraintStatus = "holds" | "broken" | "unknown";
 
 export type GuideOrientationWire = "vertical" | "horizontal";
+
+export type LivePaintChange = "split" | "merged";
+
+export type LivePaintTarget = "face" | "edge";
 
 export type PageId = string;
 

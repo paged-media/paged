@@ -174,11 +174,14 @@ describe("perf budget — a 10-op object-model batch", () => {
     //     merge the `x-paged:media.paged.draw.recipes` sub-key into it.
     //     The appearance stack shares the write with a library, so it is
     //     a full-envelope stamp (no second label read).
+    //   · the perspective layer: 1 lookup of the document's grids, after
+    //     the step (draw ADR 381).
     // None of it grows with the op count except per touched element.
     expect(counts).toEqual({
       "send:requestElementProperties": 2,
       pathAnchors: 1,
       "send:readPagedPart": 2,
+      "send:requestLookup": 1,
       documentMeta: 1,
       "send:writePagedPart": 3,
       mutate: 1,

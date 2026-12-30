@@ -55,7 +55,7 @@ impl CanvasModel {
             _ => vec![id.clone()],
         };
         let leaves: Vec<ElementId> = of.iter().flat_map(leaves).collect();
-        let named = |r: &Recipe| r.linked().any(|(l, _)| leaves.contains(&l.id));
+        let named = |r: &Recipe| r.linked().any(|l| leaves.contains(&l.id));
         self.recipes_here()
             .iter()
             .filter(|r| of.is_empty() || named(r))
@@ -78,6 +78,7 @@ impl CanvasModel {
             pattern: is(RecipeKind::Pattern).then(|| pattern::settings(&params)),
             blend: is(RecipeKind::Blend).then(|| blend::settings(&params)),
             on_path: is(RecipeKind::ObjectsOnPath).then(|| on_path::settings(&params)),
+            live_paint: is(RecipeKind::LivePaint).then(|| self.live_paint_info(r)),
             length: match kind {
                 RecipeKind::Blend => self.blend_length(r),
                 RecipeKind::ObjectsOnPath => {

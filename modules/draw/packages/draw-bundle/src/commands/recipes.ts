@@ -42,6 +42,7 @@ const DOING = defineMessages("draw.recipes", {
   pattern: "make the pattern",
   blend: "blend the artwork",
   objectsOnPath: "put the objects on the path",
+  livePaint: "update the live paint",
 });
 
 /** The recipes `of` belong to, or all; in the order they are updated. */
@@ -195,6 +196,7 @@ const FIELD = {
   pattern: "pattern",
   blend: "blend",
   objectsOnPath: "onPath",
+  livePaint: "livePaint",
 } as const satisfies Record<RecipeKind, string>;
 
 /** What makes the recipe called `id` again, with the settings of `payload`

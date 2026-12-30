@@ -16,45 +16,23 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The two LIVE PAINT gesture tools, over ONE handler factory because
-// they are one gesture with two commits:
+// The two LIVE PAINT tools, one handler with two ways to end:
 //
-//   · BUCKET (`"fill"`)  — hover highlights the face under the cursor
-//     through the overlay tool-preview; a click paints it; a drag paints
-//     every face it crosses. Commit = the shared `fillLivePaintFaces`
-//     lane — ONE batch ⇒ 1 undo step, however many faces the gesture
-//     painted (`commands/live-paint.ts`; the two-batch lane is only the
-//     fallback for an engine that refuses the one batch) — so the recipe
-//     and the artwork always move together.
-//   · FACE SELECTION (`"select"`) — the identical resolve/collect, but
-//     the commit puts the MATERIALISED FILLS of those faces on the
-//     selection so they can be restyled or deleted with the ordinary
-//     tools. A face that carries no paint has NO ELEMENT to select — v0
-//     has no face object — so the tool publishes the resolved face id on
-//     `media.paged.draw.livePaintFace` and keeps the picked faces marked
-//     on an overlay layer while it is in hand, rather than looking like a
-//     dead click.
-//
-// THE PREVIEW FILLS (Direct Layout 10.09): the face under the pointer is
-// filled before the click — the Bucket shows the paint it will put there
-// (the swatch's display colour), the Selection the region tint — and a
-// paint drag fills every face it has collected.
+//   · BUCKET (`"fill"`): the region under the pointer is filled with the
+//     paint a click puts there; a drag fills every region it crosses. One
+//     undo step.
+//   · SELECTION (`"select"`): the same, but what the shapes that fill those
+//     regions end up as is the selection. A region without paint has no
+//     shape, so the regions picked stay marked while the tool is in hand and
+//     the one under the pointer is published on `BIND_LIVE_PAINT_FACE`.
 //
 // SHIFT works on EDGES (draw ADR 378): the edge nearest the pointer is
 // marked, and a click or a drag paints it (Bucket, with the stroke set in
 // the panel) or selects its paint (Selection).
 //
-// EVERY engine touch goes through the shared seam
-// (`handlers/planar-regions.ts`): one enumeration per gesture scope,
-// cold-start + face-cap point queries, refusals surfaced with the
-// engine's own words. This handler adds no round trip of its own.
-//
-// WHAT THE TOOL OPERATES ON: the RECIPE resolved from the selection (a
-// selected member or fill names its group; a document with exactly one
-// group falls back to it). That is deliberate — the arrangement is the
-// recipe's ORDERED member list, and re-deriving from "whatever is
-// selected right now" would silently change the signature basis and
-// re-point every recorded face id.
+// The tool works on the group the selection belongs to, or on the only one of
+// the document. Regions and edges are read once per gesture scope
+// (`handlers/planar-regions.ts`) and only looked up while the pointer moves.
 
 import type {
   BundleHost,
@@ -74,18 +52,13 @@ import {
 import {
   BIND_LIVE_PAINT_FACE,
   LIVE_PAINT_DEFAULT_FILL,
-  fillLivePaintFaces,
-  livePaintInputs,
-  livePaintLinks,
-  selectedLivePaintGroup,
-  type LivePaintRecipe,
-} from "../commands/live-paint";
-import {
   LIVE_PAINT_DEFAULT_STROKE,
   LIVE_PAINT_DEFAULT_WEIGHT,
+  fillLivePaintFaces,
+  livePaintGroup,
   paintLivePaintEdges,
-} from "../commands/live-paint-edges";
-import { livePaintEdgeOutline } from "../commands/live-paint-preview";
+  type LivePaintGroup,
+} from "../commands/live-paint";
 import {
   createRegionCache,
   nearestEdge,
@@ -128,6 +101,11 @@ export function setLivePaintStroke(stroke: LivePaintStroke): void {
   activeStroke = stroke;
 }
 
+/** The shapes that carry these paints. */
+const shapesOf = (
+  painted: readonly { item?: ElementId | null }[],
+): ElementId[] => painted.flatMap(({ item }) => (item ? [item] : []));
+
 /** How near the pointer is to be to an edge, in CSS px. */
 const EDGE_REACH_PX = 8;
 
@@ -141,7 +119,7 @@ export function createLivePaintHandler(
   let machine: LivePaintMachine | null = null;
   let pageId: string | null = null;
   /** The recipe this gesture scope operates on. */
-  let group: LivePaintRecipe | null = null;
+  let group: LivePaintGroup | null = null;
   /** Its members, as the ordered arrangement basis. */
   let inputs: ElementId[] = [];
   let subs: Disposable[] = [];
@@ -176,7 +154,7 @@ export function createLivePaintHandler(
       ? cache
           .edges()
           .filter((e) => ids.has(e.id))
-          .map((e) => livePaintEdgeOutline(e, at))
+          .map((e) => ({ pageId: at, anchors: e.anchors, close: e.closed }))
       : [];
     if (shapes.length === 0) host.overlay.setToolPreview(null);
     else host.overlay.setToolPreviews(shapes);
@@ -264,14 +242,13 @@ export function createLivePaintHandler(
     else host.overlay.setToolPreviews(shapes);
   };
 
-  /** Re-resolve which recipe this scope paints. Costs one library read
-   *  plus one metadata read per selected element, so it runs on ACTIVATE
-   *  and on selection change — never per pointermove. */
+  /** Read which group the tool works on: with the tool and on a selection
+   *  change, never on a pointer move. */
   const refreshGroup = async (): Promise<void> => {
-    const next = await selectedLivePaintGroup(host);
+    const next = await livePaintGroup(host);
     if (next?.id === group?.id) return;
     group = next;
-    inputs = next ? livePaintInputs(next) : [];
+    inputs = next?.sources ?? [];
     dropCache();
     if (!next) {
       host.log.debug(
@@ -291,37 +268,20 @@ export function createLivePaintHandler(
   /** Paint the faces the gesture collected. */
   const commitFill = async (faces: readonly string[]): Promise<void> => {
     if (!group || faces.length === 0) return;
-    const painted = await fillLivePaintFaces(
-      host,
-      group,
-      faces,
-      activeFill,
-      label,
-    );
-    if (painted.length > 0) {
-      // The arrangement itself did not change (the fills are new artwork
-      // ABOVE the members, not new members), but the document did, and
-      // the cached answers were given for the document as it was.
-      dropCache();
-    }
+    const painted = await fillLivePaintFaces(host, group, faces, activeFill);
+    // The cached regions were read from the document as it was.
+    if (painted.length > 0) dropCache();
   };
 
   /** Select the materialised fills of the faces the gesture collected. */
   const commitSelect = async (faces: readonly string[]): Promise<void> => {
     if (!group || faces.length === 0) return;
     const here = hostHere(host);
-    const links = await livePaintLinks(here, group.id);
-    const chosen = links.fills.filter((f) => faces.includes(f.ref.face));
-    const missing = faces.filter(
-      (face) => !links.fills.some((f) => f.ref.face === face),
+    const now = await livePaintGroup(here, group.id);
+    const chosen = (now?.livePaint.faces ?? []).filter((f) =>
+      faces.includes(f.face),
     );
-    if (missing.length > 0) {
-      host.log.debug(
-        `${label}: face(s) ${missing.join(", ")} carry no paint, so no ` +
-          "element is selected — the faces stay marked until the next pick",
-      );
-    }
-    await here.selection.set(chosen.map((f) => f.id));
+    await here.selection.set(shapesOf(chosen));
     // The faces picked stay marked while the tool is in hand (Direct
     // Layout 10.09), painted or not: an unpainted face is no element, so
     // this mark is the only sign it was picked.
@@ -345,10 +305,11 @@ export function createLivePaintHandler(
       return;
     }
     const here = hostHere(host);
-    const links = await livePaintLinks(here, group.id);
-    await here.selection.set(
-      links.edges.filter((e) => edges.includes(e.ref.edge)).map((e) => e.id),
+    const now = await livePaintGroup(here, group.id);
+    const chosen = (now?.livePaint.edges ?? []).filter((e) =>
+      edges.includes(e.edge),
     );
+    await here.selection.set(shapesOf(chosen));
   };
 
   /** The faces the Selection last picked, kept on a layer of their own. */

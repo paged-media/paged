@@ -43,13 +43,11 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
-import { linkIndex } from "../link-index";
 import { addressOf, localIdOf } from "../object-model/shared";
 import { defineMessages } from "@paged-media/strings";
 import { hostHere, isOnScreen } from "../open-document";
 import { applyUpdateBlend } from "./blend";
-import { livePaintMemberOf, readLivePaintLibrary } from "./live-paint";
-import { applyRegenerateLivePaint } from "./live-paint-update";
+import { applyRegenerateLivePaint } from "./live-paint";
 import { applyUpdateObjectsOnPath } from "./objects-on-path";
 import { applyEditPattern } from "./pattern";
 import { recipes, sourcesOf } from "./recipes";
@@ -99,19 +97,6 @@ const inOrder = (a: RecipeRef, b: RecipeRef): number =>
 const same = (a: ElementId, b: ElementId): boolean =>
   a.kind === b.kind && String(a.id) === String(b.id);
 
-/** The inputs of each live paint group. */
-export async function livePaintInputs(
-  host: BundleHost,
-): Promise<Map<string, ElementId[]>> {
-  const out = new Map<string, ElementId[]>();
-  if ((await readLivePaintLibrary(host)).groups.length === 0) return out;
-  for (const { id, envelope } of (await linkIndex(host).snapshot()).linked) {
-    const group = livePaintMemberOf(envelope)?.group;
-    if (group) out.set(group, [...(out.get(group) ?? []), id]);
-  }
-  return out;
-}
-
 /** The recipes made from the given elements, each once, in
  *  {@link RECIPE_KINDS} order. A group stands for all it holds. */
 export async function recipesOfSources(
@@ -121,24 +106,14 @@ export async function recipesOfSources(
   if (ids.length === 0) return [];
   const from = (sources: readonly ElementId[]) =>
     ids.some((id) => id.kind === "group" || sources.some((s) => same(s, id)));
-  const found: RecipeRef[] = (await recipes(host, ids)).filter((r) =>
-    from(sourcesOf(r)),
-  );
-  for (const [id, inputs] of await livePaintInputs(host))
-    if (inputs.some((i) => ids.some((s) => same(s, i))))
-      found.push({ kind: "livePaint", id });
+  const found = (await recipes(host, ids)).filter((r) => from(sourcesOf(r)));
   return found.map(({ kind, id }) => ({ kind, id })).sort(inOrder);
 }
 
 /** Every recipe the document keeps, in {@link RECIPE_KINDS} order. */
 export async function allRecipes(host: BundleHost): Promise<RecipeRef[]> {
   const kept = (await recipes(host)).filter((r) => r.id !== "");
-  const { groups } = await readLivePaintLibrary(host);
-  const all: RecipeRef[] = [
-    ...kept.map(({ kind, id }) => ({ kind, id })),
-    ...groups.map((g) => ({ kind: "livePaint" as const, id: g.id })),
-  ];
-  return all.sort(inOrder);
+  return kept.map(({ kind, id }) => ({ kind, id })).sort(inOrder);
 }
 
 /** Each generator's options panel (the panels' own ids, held to them by
@@ -166,8 +141,6 @@ export async function recipeSources(
   host: BundleHost,
   recipe: RecipeRef,
 ): Promise<ElementId[]> {
-  if (recipe.kind === "livePaint")
-    return (await livePaintInputs(host)).get(recipe.id) ?? [];
   const all = await recipes(host);
   const found = all.find((r) => r.kind === recipe.kind && r.id === recipe.id);
   return found ? sourcesOf(found) : [];

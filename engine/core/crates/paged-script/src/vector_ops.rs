@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The script functions of the drawing operations (engine ADRs 1550 and 1551). One row
+//! The script functions of the drawing operations (engine ADRs 1550 to 1554). One row
 //! each: the names its arguments have in the operation's payload, and those of
 //! the options object after them. An operation that makes items answers their
 //! addresses, any other `true`.
@@ -61,6 +61,20 @@ pub(crate) fn functions(
         ("updateRecipes", on_document(update_recipes), 1),
         ("releaseRecipe", on_document(release_recipe), 1),
         ("savePatternSwatch", on_document(save_pattern_swatch), 1),
+        ("makeLivePaint", on_document(make_live_paint), 1),
+        ("paintLivePaint", on_document(paint_live_paint), 1),
+        ("closeLivePaintGap", on_document(close_live_paint_gap), 1),
+        ("makeEnvelope", on_document(make_envelope), 1),
+        ("expandEnvelope", on_document(expand_envelope), 1),
+        ("setPerspectiveGrid", on_document(set_perspective_grid), 1),
+        ("putOnPerspective", on_document(put_on_perspective), 1),
+        ("moveOnPerspective", on_document(move_on_perspective), 3),
+        ("drawOnPerspective", on_document(draw_on_perspective), 4),
+        (
+            "releaseFromPerspective",
+            on_document(release_from_perspective),
+            1,
+        ),
     ]
 }
 
@@ -80,10 +94,20 @@ drawing! {
     make_pattern = Mutation::MakePattern(_), made, "makePattern", ["items"], ["settings", "name"];
     make_blend = Mutation::MakeBlend(_), made, "makeBlend", ["items"], ["spine", "settings", "name"];
     put_objects_on_path = Mutation::PutObjectsOnPath(_), changed, "putObjectsOnPath", ["items", "path"], ["settings", "name"];
-    update_recipe = Mutation::UpdateRecipe(_), changed, "updateRecipe", ["recipe"], ["repeat", "pattern", "blend", "onPath", "path", "unset", "name", "settingsOnly"];
+    update_recipe = Mutation::UpdateRecipe(_), changed, "updateRecipe", ["recipe"], ["repeat", "pattern", "blend", "onPath", "livePaint", "path", "unset", "answers", "name", "settingsOnly"];
     update_recipes = Mutation::UpdateRecipes(_), changed, "updateRecipes", [], ["recipes", "of"];
     release_recipe = Mutation::ReleaseRecipe(_), changed, "releaseRecipe", ["recipe"], ["keepArtwork"];
     save_pattern_swatch = Mutation::SavePatternSwatch(_), changed, "savePatternSwatch", ["recipe"], ["settings", "name", "release"];
+    make_live_paint = Mutation::MakeLivePaint(_), changed, "makeLivePaint", ["items"], ["settings", "name"];
+    paint_live_paint = Mutation::PaintLivePaint(_), changed, "paintLivePaint", ["recipe"], ["faces", "edges", "page", "point", "part", "fill", "stroke", "weight", "clear"];
+    close_live_paint_gap = Mutation::CloseLivePaintGap(_), changed, "closeLivePaintGap", ["recipe"], ["gaps"];
+    make_envelope = Mutation::MakeEnvelope(_), changed, "makeEnvelope", ["items"], ["warp", "mesh", "topObject"];
+    expand_envelope = Mutation::ExpandEnvelope { .. }, changed, "expandEnvelope", ["items"], [];
+    set_perspective_grid = Mutation::SetPerspectiveGrid(_), changed, "setPerspectiveGrid", ["page"], ["kind", "visible", "locked", "activePlane", "handle", "to"];
+    put_on_perspective = Mutation::PutOnPerspective(_), changed, "putOnPerspective", ["items"], ["plane", "from", "to"];
+    move_on_perspective = Mutation::MoveOnPerspective(_), changed, "moveOnPerspective", ["items", "from", "to"], [];
+    draw_on_perspective = Mutation::DrawOnPerspective(_), made, "drawOnPerspective", ["page", "shape", "from", "to"], ["plane"];
+    release_from_perspective = Mutation::ReleaseFromPerspective { .. }, changed, "releaseFromPerspective", ["items"], [];
 }
 
 /// The operation `op` of these arguments. Items are addresses here and

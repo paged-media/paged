@@ -137,15 +137,6 @@ export class FakeEngine {
   /** What `requestTextOutlines` answers per frame id (PAGE space, as
    *  core's door does), when a spec sets it. */
   readonly textOutlines = new Map<string, unknown>();
-  /** What `planarRegions` answers (RAW space), when a spec sets it. */
-  planarFaces:
-    | {
-        id: string;
-        signature: number[];
-        anchors: Triple[];
-        subpathStarts: number[];
-      }[]
-    | null = null;
   private seq = 0;
 
   constructor(
@@ -573,15 +564,6 @@ export function fakeHost(
               ...(engine.shape === "page" ? { pageOrigin: [...p.origin] } : {}),
             }))
           : [],
-      planarRegions: async () =>
-        engine.planarFaces
-          ? { found: true, complete: true, faces: engine.planarFaces }
-          : {
-              found: false,
-              complete: false,
-              faces: [],
-              reason: "no arrangement in this spec",
-            },
       mutate: async (m: unknown) => {
         const out = engine.mutate(m);
         return out.applied

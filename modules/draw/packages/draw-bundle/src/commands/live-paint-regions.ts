@@ -15,36 +15,28 @@
  *  @copyright  Copyright (c) And The Next GmbH
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
+// The REGIONS of a live paint group as its panel lists them (draw ADR 371):
+// every region the engine answers, in its order, so "Region n" is the n-th,
+// then the painted ones an edit retired, whose fill stays on the page until
+// the group is updated. A region a gap opens says so: it loses its fill with
+// the next update, and Show edge marks where the gap is.
 
-// The REGIONS of a Live paint group as its panel lists them (draw ADR
-// 371): every face of the members' arrangement in the engine's order, so
-// "Region n" is the n-th face, then the recorded painted faces the
-// arrangement no longer has (an edit retired them; their fill stays on
-// the page until the group is updated). Each region says whether it is
-// filled and which gaps open it (engine ADR 1395): a region whose outline
-// is closed only by a segment no member draws loses its fill on the next
-// update, and Show edge marks where that segment is.
-//
-// The arrangement is read once per document revision per member list
-// (the link index's revision cache), quietly: a refusal here is no
-// region list, and the commands still report it when they run.
+import type {
+  BundleHost,
+  ElementId,
+  LivePaintEdge,
+  LivePaintFacts,
+  LivePaintGap,
+  LivePaintQuestion,
+  PaintedEdge,
+  PaintedFace,
+  PlannedOutline,
+  ToolPreviewShape,
+} from "@paged-media/plugin-api";
+import { applyAffine } from "@paged-media/vector-geometry";
 
-import type { BundleHost } from "@paged-media/plugin-api";
-import type { RegionFace } from "@paged-media/vector-tools";
-
-import {
-  planarInputKey,
-  type PageEdge,
-  type PageGap,
-} from "../handlers/planar-regions";
 import { linkIndex } from "../link-index";
-import {
-  livePaintArrangement,
-  livePaintInputs,
-  type LivePaintArrangement,
-  type LivePaintFaceRecord,
-  type LivePaintRecipe,
-} from "./live-paint";
+import { livePaintFacts, type LivePaintGroup } from "./live-paint";
 
 /** The panel's filter: every region, the painted ones, the rest. */
 export type LivePaintRegionFilter = "all" | "filled" | "empty";
@@ -57,19 +49,18 @@ export const LIVE_PAINT_REGION_FILTERS: readonly LivePaintRegionFilter[] = [
 
 /** One region row. */
 export interface LivePaintRegion {
-  /** The engine's face id. */
+  /** The engine's id of it. */
   face: string;
-  /** Its number for people: "Region n", 1-based. */
+  /** Its number for people: "Region n", from 1. */
   n: number;
-  /** The recorded paint, or null for a region nobody painted. */
-  record: LivePaintFaceRecord | null;
-  /** Whether the arrangement still has the face (false: an edit retired
-   *  it, and only its recorded fill is left). */
+  /** Its paint, or null for a region nobody painted. */
+  record: PaintedFace | null;
+  /** Whether the paths still enclose it (false: only its fill is left). */
   present: boolean;
-  /** The gaps that open it, in page space. */
-  gaps: PageGap[];
-  /** Its outline in page space (null for a retired one). */
-  outline: RegionFace | null;
+  /** The gaps that open it. */
+  gaps: LivePaintGap[];
+  /** Its outline on the page; null for a retired one. */
+  outline: PlannedOutline | null;
 }
 
 /** A group's regions and the page they are on. */
@@ -77,28 +68,28 @@ export interface LivePaintRegionList {
   pageId: string;
   regions: LivePaintRegion[];
   counts: Record<LivePaintRegionFilter, number>;
-  /** The arrangement's edges, and the gaps the group's size bridges. */
-  edges?: readonly PageEdge[];
-  bridged?: readonly PageGap[];
+  edges: readonly LivePaintEdge[];
+  /** The gaps the group's gap size closes. */
+  bridged: readonly LivePaintGap[];
 }
 
-/** The regions of `group` over its arrangement (pure). */
+/** The regions of `group`, from what the engine answers about it. */
 export function livePaintRegionsOf(
-  group: LivePaintRecipe,
-  arrangement: Pick<LivePaintArrangement, "faces" | "gaps" | "pageId"> &
-    Partial<Pick<LivePaintArrangement, "edges" | "bridged">>,
+  group: LivePaintGroup,
+  facts: LivePaintFacts,
 ): LivePaintRegionList {
-  const recorded = new Map(group.faces.map((f) => [f.face, f]));
-  const regions: LivePaintRegion[] = arrangement.faces.map((f, i) => ({
+  const { faces } = group.livePaint;
+  const recorded = new Map(faces.map((f) => [f.face, f]));
+  const regions: LivePaintRegion[] = facts.faces.map((f, i) => ({
     face: f.id,
     n: i + 1,
     record: recorded.get(f.id) ?? null,
     present: true,
-    gaps: arrangement.gaps.filter((g) => g.faceIds.includes(f.id)),
-    outline: f,
+    gaps: facts.gaps.filter((g) => f.gaps.includes(g.id)),
+    outline: f.outline,
   }));
-  const present = new Set(arrangement.faces.map((f) => f.id));
-  for (const record of group.faces) {
+  const present = new Set(facts.faces.map((f) => f.id));
+  for (const record of faces) {
     if (present.has(record.face)) continue;
     regions.push({
       face: record.face,
@@ -111,11 +102,11 @@ export function livePaintRegionsOf(
   }
   const filled = regions.filter((r) => r.record !== null).length;
   return {
-    pageId: arrangement.pageId,
+    pageId: facts.page ?? "",
     regions,
     counts: { all: regions.length, filled, empty: regions.length - filled },
-    ...(arrangement.edges ? { edges: arrangement.edges } : {}),
-    ...(arrangement.bridged ? { bridged: arrangement.bridged } : {}),
+    edges: facts.edges,
+    bridged: facts.gaps.filter((g) => g.bridged),
   };
 }
 
@@ -137,14 +128,87 @@ export function livePaintOpenedFills(
   return list.regions.filter((r) => r.record !== null && r.gaps.length > 0);
 }
 
-/** Read `group`'s regions; null when its arrangement cannot be read. */
+/** `group`'s regions, read once per document revision; null when its paths
+ *  have none. */
 export async function readLivePaintRegions(
   host: BundleHost,
-  group: LivePaintRecipe,
+  group: LivePaintGroup,
 ): Promise<LivePaintRegionList | null> {
-  const key = `live-paint-arrangement:${group.gapSize ?? 0}:${planarInputKey(livePaintInputs(group))}`;
-  const arrangement = await linkIndex(host).cached(key, () =>
-    livePaintArrangement(host, group, "Live paint panel", { quiet: true }),
+  const facts = await linkIndex(host).cached(`live-paint:${group.id}`, () =>
+    livePaintFacts(host, group.id),
   );
-  return arrangement ? livePaintRegionsOf(group, arrangement) : null;
+  return facts?.page ? livePaintRegionsOf(group, facts) : null;
+}
+
+/** What an update would take from `group` now. */
+export interface LivePaintLoss {
+  /** The fills it removes, and those of them whose region a gap opens. */
+  lost: PaintedFace[];
+  opened: PaintedFace[];
+  /** The edges that are gone. */
+  edges: PaintedEdge[];
+  /** What it would ask. */
+  questions: LivePaintQuestion[];
+}
+
+export async function livePaintRegenerateLoss(
+  host: BundleHost,
+  group: LivePaintGroup,
+): Promise<LivePaintLoss | null> {
+  const facts = await livePaintFacts(host, group.id);
+  if (!facts?.page) return null;
+  const gone = new Set(facts.gone);
+  const open = new Set(
+    facts.faces.filter((f) => f.gaps.length > 0).map((f) => f.id),
+  );
+  const lost = group.livePaint.faces.filter((f) => gone.has(f.face));
+  return {
+    lost,
+    opened: lost.filter((f) => open.has(f.face)),
+    edges: group.livePaint.edges.filter((e) => gone.has(e.edge)),
+    questions: facts.questions,
+  };
+}
+
+/** The outline of the shape that fills a region, one dashed path per
+ *  contour; empty when it cannot be read. */
+export async function livePaintFillOutline(
+  host: BundleHost,
+  fill: ElementId,
+): Promise<ToolPreviewShape[]> {
+  const table = await host.document.pathAnchors(fill).catch(() => null);
+  if (!table?.pageId || table.anchors.length < 2) return [];
+  const { pageId, itemTransform } = table;
+  const at = (p: readonly [number, number]): [number, number] =>
+    itemTransform ? applyAffine(itemTransform, p[0], p[1]) : [p[0], p[1]];
+  const starts = table.subpathStarts.length > 0 ? table.subpathStarts : [0];
+  return starts.map((start, i) => ({
+    pageId,
+    anchors: table.anchors.slice(start, starts[i + 1]).map((a) => ({
+      anchor: at(a.anchor),
+      left: at(a.left),
+      right: at(a.right),
+    })),
+    close: table.subpathOpen?.[i] !== true,
+    dashed: true,
+  }));
+}
+
+/** Show edge: where `gap` is, on page `pageId`: a solid line from one end to
+ *  the other (the region's own outline is dashed), and a round mark on each
+ *  end that meets nothing. */
+export function livePaintGapMarks(
+  gap: LivePaintGap,
+  pageId: string,
+): ToolPreviewShape[] {
+  const at = (p: [number, number]) => ({ anchor: p, left: p, right: p });
+  const marks: ToolPreviewShape[] = [
+    { pageId, anchors: [at(gap.from), at(gap.to)], close: false },
+  ];
+  gap.dangling.forEach((dangling, i) => {
+    if (!dangling) return;
+    const [x, y] = i === 0 ? gap.from : gap.to;
+    marks.push({ kind: "handle", pageId, x, y, shape: "round" });
+  });
+  return marks;
 }

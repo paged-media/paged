@@ -47,31 +47,36 @@ The tools and object kinds are below the commands.
 
 ## Distortion and perspective
 
-| Command                                                                                                                                                                                    | Where the work is done |                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------ |
-| `liquifyStroke`, `puppetWarp`                                                                                                                                                              | module                 |                                      |
-| `puppetWarpTool`, `envelopeMeshTool`                                                                                                                                                       | editor                 | picks a tool                         |
-| `envelopeMakeWithWarp`, `envelopeMakeWithMesh`, `envelopeMakeWithTopObject`                                                                                                                | module                 |                                      |
-| `envelopeEditContents`                                                                                                                                                                     | editor                 | turns the handles of the contents on |
-| `envelopeExpand`                                                                                                                                                                           | `expandAppearance`     |                                      |
-| `perspectiveShowGrid`, `perspectiveHideGrid`, `perspectiveLockGrid`, `perspectiveUnlockGrid`, `perspectiveOnePoint`, `perspectiveTwoPoint`, `perspectiveThreePoint`, `perspectiveSetPlane` | editor                 | the grid is a setting of the view    |
-| `attachToPerspective`, `releaseFromPerspective`, `moveOnPerspective`, `drawOnPerspective`                                                                                                  | module                 |                                      |
+| Command                                                                                                                                                                                    | Where the work is done    |                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | -------------------------------------------- |
+| `liquifyStroke`, `puppetWarp`                                                                                                                                                              | module                    |                                              |
+| `puppetWarpTool`, `envelopeMeshTool`                                                                                                                                                       | editor                    | picks a tool                                 |
+| `envelopeMakeWithWarp`, `envelopeMakeWithMesh`, `envelopeMakeWithTopObject`                                                                                                                | `makeEnvelope`            | with `warp`, `mesh` or `topObject`           |
+| `envelopeEditContents`                                                                                                                                                                     | editor                    | selects the items and picks Direct Selection |
+| `envelopeExpand`                                                                                                                                                                           | `expandEnvelope`          |                                              |
+| `perspectiveShowGrid`, `perspectiveHideGrid`, `perspectiveLockGrid`, `perspectiveUnlockGrid`, `perspectiveOnePoint`, `perspectiveTwoPoint`, `perspectiveThreePoint`, `perspectiveSetPlane` | `setPerspectiveGrid`      | saved with the document, no undo step        |
+| `attachToPerspective`                                                                                                                                                                      | `putOnPerspective`        |                                              |
+| `releaseFromPerspective`, `moveOnPerspective`, `drawOnPerspective`                                                                                                                         | the operation of its name |                                              |
 
 ## Recipes
 
-| Command                                                                                                                                                                       | Where the work is done |                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------ |
-| `makePatternFromSelection`                                                                                                                                                    | `makePattern`          |                                                  |
-| `editPatternField`, `updateRepeat`, `updateBlend`, `replaceBlendSpine`, `reverseBlendSpine`, `reverseBlendFrontToBack`, `updateObjectsOnPath`                                 | `updateRecipe`         | with the settings the command names              |
-| `deletePatternTiles`, `releasePatternField`, `expandRepeat`, `releaseRepeat`, `expandBlend`, `releaseBlend`, `expandObjectsOnPath`, `releaseObjectsOnPath`                    | `releaseRecipe`        | `keepArtwork` keeps what the recipe made         |
-| `savePatternSwatch`                                                                                                                                                           | `savePatternSwatch`    |                                                  |
-| `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`                                                                                                                      | `makeRepeat`           |                                                  |
-| `blendSelected`                                                                                                                                                               | `makeBlend`            |                                                  |
-| `makeObjectsOnPath`                                                                                                                                                           | `putObjectsOnPath`     |                                                  |
-| `makeLivePaintGroup`, `fillLivePaintFace`, `regenerateLivePaint`, `deleteLivePaintFace`, `releaseLivePaint`, `paintLivePaintEdge`, `setLivePaintGapSize`, `closeLivePaintGap` | module                 |                                                  |
-| `updateLinkedRecipes`                                                                                                                                                         | `updateRecipes`        | live paint and symbols still in the module       |
-| `openRecipeOptions`                                                                                                                                                           | editor                 | selects the sources and opens the recipe's panel |
-| `selectPatternTiles`, `selectRepeatInstances`, `selectBlendObjects`, `selectObjectsOnPath`, `selectLivePaintFaces`                                                            | editor                 | changes the selection                            |
+| Command                                                                                                                                                    | Where the work is done    |                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------ |
+| `makePatternFromSelection`                                                                                                                                 | `makePattern`             |                                                  |
+| `editPatternField`, `updateRepeat`, `updateBlend`, `replaceBlendSpine`, `reverseBlendSpine`, `reverseBlendFrontToBack`, `updateObjectsOnPath`              | `updateRecipe`            | with the settings the command names              |
+| `deletePatternTiles`, `releasePatternField`, `expandRepeat`, `releaseRepeat`, `expandBlend`, `releaseBlend`, `expandObjectsOnPath`, `releaseObjectsOnPath` | `releaseRecipe`           | `keepArtwork` keeps what the recipe made         |
+| `savePatternSwatch`                                                                                                                                        | `savePatternSwatch`       |                                                  |
+| `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`                                                                                                   | `makeRepeat`              |                                                  |
+| `blendSelected`                                                                                                                                            | `makeBlend`               |                                                  |
+| `makeObjectsOnPath`                                                                                                                                        | `putObjectsOnPath`        |                                                  |
+| `makeLivePaintGroup`                                                                                                                                       | `makeLivePaint`           |                                                  |
+| `fillLivePaintFace`, `deleteLivePaintFace`, `paintLivePaintEdge`                                                                                           | `paintLivePaint`          |                                                  |
+| `closeLivePaintGap`                                                                                                                                        | the operation of its name |                                                  |
+| `regenerateLivePaint`, `setLivePaintGapSize`                                                                                                               | `updateRecipe`            |                                                  |
+| `releaseLivePaint`                                                                                                                                         | `releaseRecipe`           |                                                  |
+| `updateLinkedRecipes`                                                                                                                                      | `updateRecipes`           |                                                  |
+| `openRecipeOptions`                                                                                                                                        | editor                    | selects the sources and opens the recipe's panel |
+| `selectPatternTiles`, `selectRepeatInstances`, `selectBlendObjects`, `selectObjectsOnPath`, `selectLivePaintFaces`                                         | editor                    | changes the selection                            |
 
 ## Styles, symbols and colour
 
@@ -118,12 +123,13 @@ sends.
 | Lasso Select                                                                              | nothing: it changes the selection                                                  |
 | Width                                                                                     | the stroke's width profile                                                         |
 | Paintbrush, Blob Brush, Eraser Brush                                                      | a batch built in the module                                                        |
-| Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle, Puppet Warp, Envelope Mesh     | a batch built in the module                                                        |
+| Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle, Puppet Warp                    | a batch built in the module                                                        |
+| Envelope Mesh                                                                             | the item's effect stack, with the point moved                                      |
 | Live Paint Bucket, Live Paint Select, Repeat, Perspective Grid, Perspective Select, Flare | as their commands                                                                  |
 | Symbol Sprayer, Shifter, Scruncher, Sizer, Spinner, Stainer, Screener, Nine-Slice         | a batch built in the module                                                        |
 
 ## Object kinds
 
-`path`, `appearance` and `symbol` read and write what the engine keeps. `repeat`, `pattern`, `blend`
-and `objectsOnPath` read the lookup `recipes` and write with `updateRecipe`. `graphicStyle` and
-`livePaint` read the module's libraries.
+`path`, `appearance` and `symbol` read and write what the engine keeps. `repeat`, `pattern`, `blend`,
+`objectsOnPath` and `livePaint` read the lookup `recipes` and write with `updateRecipe`. `graphicStyle`
+reads the module's library.

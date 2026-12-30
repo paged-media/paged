@@ -22,6 +22,7 @@
 
 import type {
   BundleHost,
+  LivePaintQuestion,
   SwatchSummary,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
@@ -29,20 +30,19 @@ import { color, FieldSelect, font } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { applySelectLivePaintFaces } from "../commands/live-paint";
-import { paintLivePaintEdges } from "../commands/live-paint-edges";
+import { outlineShapes } from "../commands/drawing";
 import {
   applyCloseLivePaintGap,
+  applyRegenerateLivePaint,
+  applySelectLivePaintFaces,
   applySetLivePaintGapSize,
-} from "../commands/live-paint-gaps";
+  paintLivePaintEdges,
+  type LivePaintGroup,
+} from "../commands/live-paint";
 import {
-  livePaintEdgeOutline,
   livePaintGapMarks,
-} from "../commands/live-paint-preview";
-import type { LivePaintRecipe } from "../commands/live-paint-recipe";
-import type { LivePaintRegionList } from "../commands/live-paint-regions";
-import type { LivePaintQuestion } from "../commands/live-paint-succession";
-import { applyRegenerateLivePaint } from "../commands/live-paint-update";
+  type LivePaintRegionList,
+} from "../commands/live-paint-regions";
 import { getLivePaintStroke, setLivePaintStroke } from "../handlers/live-paint";
 import { NumberRow } from "./panel-parts";
 
@@ -142,7 +142,7 @@ export const EdgeStrokeRow: React.FC<{
 /** A group's gap size, and the gaps it bridges. */
 export const GapSizeRow: React.FC<{
   host: BundleHost;
-  group: LivePaintRecipe;
+  group: LivePaintGroup;
   list: LivePaintRegionList | undefined;
   run: Run;
 }> = ({ host, group, list, run }) => {
@@ -161,7 +161,7 @@ export const GapSizeRow: React.FC<{
         <NumberRow
           host={host}
           label={s.t(M.gapSize)}
-          value={group.gapSize ?? 0}
+          value={group.livePaint.gapSize}
           min={0}
           suffix="pt"
           attr={["data-draw-live-paint-field", "gapSize"]}
@@ -215,10 +215,7 @@ export const CloseGapButton: React.FC<{
       title={s.t(M.closeGapHint)}
       data-draw-live-paint-close-gap
       onClick={() =>
-        void run(async () => {
-          for (const gap of gaps)
-            await applyCloseLivePaintGap(host, { groupId, gap });
-        })
+        void run(() => applyCloseLivePaintGap(host, { groupId, gaps }))
       }
     >
       {s.t(M.closeGap)}
@@ -229,21 +226,21 @@ export const CloseGapButton: React.FC<{
 /** A group's painted edges; the one pointed at is marked on the page. */
 export const PaintedEdges: React.FC<{
   host: BundleHost;
-  group: LivePaintRecipe;
+  group: LivePaintGroup;
   list: LivePaintRegionList | undefined;
   swatchName: (id: string) => string;
   run: Run;
 }> = ({ host, group, list, swatchName, run }) => {
   const s = useStrings();
   const [at, setAt] = React.useState<string | null>(null);
-  const outline = list?.edges?.find((e) => e.id === at);
+  const edge = list?.edges.find((e) => e.id === at);
   useMarks(
     host,
-    outline && list ? [livePaintEdgeOutline(outline, list.pageId)] : [],
+    edge && list ? outlineShapes(list.pageId, edge.outline, false) : [],
   );
   return (
     <>
-      {(group.edges ?? []).map((record, i) => (
+      {group.livePaint.edges.map((record, i) => (
         <div
           key={record.edge}
           className="pg-row"

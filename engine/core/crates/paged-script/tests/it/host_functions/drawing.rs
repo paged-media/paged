@@ -134,6 +134,70 @@ fn along_a_line() {
 }
 
 #[test]
+fn live_paint() {
+    covers!("script:paged.makeLivePaint");
+    covers!("script:paged.paintLivePaint");
+    covers!("script:paged.closeLivePaintGap");
+    let (mut m, _, made) = drawn();
+    let group = format!("paged.makeLivePaint([{:?}, {:?}])", made[0], made[1]);
+    writes(&mut m, &group, "true");
+    let facts = "JSON.parse(paged.lookup({ kind: 'livePaint', recipe: 'lp-1' })).answer";
+    let faces = format!("{facts}.faces.map((f) => f.id).join()");
+    assert_eq!(ok(&mut m, &faces), "0#0,0-1#0,1#0");
+    let fill = "paged.paintLivePaint('lp-1', { faces: ['0-1#0'], fill: 'Color/Black' })";
+    writes(&mut m, fill, "true");
+    let painted = "JSON.parse(paged.lookup({ kind: 'recipes', of: [] })).answer[0].livePaint";
+    let painted = format!("{painted}.faces.map((f) => f.face + ' ' + f.fill).join()");
+    assert_eq!(ok(&mut m, &painted), "0-1#0 Color/Black");
+    let clear = "paged.paintLivePaint('lp-1', { faces: ['0-1#0'], clear: true })";
+    writes(&mut m, clear, "true");
+    assert_eq!(ok(&mut m, &painted), "");
+    let gap = "paged.closeLivePaintGap('lp-1')";
+    throws(&mut m, gap, "there is no gap");
+}
+
+#[test]
+fn envelopes_and_perspective() {
+    covers!("script:paged.makeEnvelope");
+    covers!("script:paged.expandEnvelope");
+    covers!("script:paged.setPerspectiveGrid");
+    covers!("script:paged.putOnPerspective");
+    covers!("script:paged.moveOnPerspective");
+    covers!("script:paged.drawOnPerspective");
+    covers!("script:paged.releaseFromPerspective");
+    let (mut m, pid, made) = drawn();
+    let warp = format!(
+        "paged.makeEnvelope([{:?}], {{ warp: {{ style: 'flag' }} }})",
+        made[0]
+    );
+    writes(&mut m, &warp, "true");
+    let expand = format!("paged.expandEnvelope([{:?}])", made[0]);
+    writes(&mut m, &expand, "true");
+    throws(&mut m, &expand, "has an envelope");
+
+    let put = format!("paged.putOnPerspective([{:?}])", made[1]);
+    throws(&mut m, &put, "no perspective grid");
+    let grid = format!("paged.setPerspectiveGrid({pid:?}, {{ kind: 2, activePlane: 'right' }})");
+    assert_eq!(ok(&mut m, &grid), "true");
+    let kind = format!(
+        "JSON.parse(paged.lookup({{ kind: 'perspectiveGrids', page: {pid:?} }})).answer[0].activePlane"
+    );
+    assert_eq!(ok(&mut m, &kind), "right");
+    writes(&mut m, &put, "true");
+    let along = format!(
+        "paged.moveOnPerspective([{:?}], [200, 200], [220, 210])",
+        made[1]
+    );
+    writes(&mut m, &along, "true");
+    let release = format!("paged.releaseFromPerspective([{:?}])", made[1]);
+    writes(&mut m, &release, "true");
+    throws(&mut m, &along, "none of the items is on a plane");
+    let draw =
+        format!("paged.drawOnPerspective({pid:?}, 'ellipse', [100, 300], [180, 380]).length");
+    writes(&mut m, &draw, "1");
+}
+
+#[test]
 fn recipes() {
     covers!("script:paged.makeRepeat");
     covers!("script:paged.makePattern");

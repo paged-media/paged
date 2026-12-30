@@ -45,7 +45,7 @@ import {
   createEnvelopeMeshHandler,
   drawBundle,
   expandAppearance,
-  makeWithTopObject,
+  makeEnvelope,
   envelopeIndexOf,
   meshWrite,
   readMeshSessions,
@@ -172,7 +172,9 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
 
   it("Make with top object refuses a single item and says why", async () => {
     await h.host.selection.set([SQ]);
-    await expect(makeWithTopObject(h.host)).rejects.toThrow(/envelope shape/);
+    await expect(makeEnvelope(h.host, { topObject: true })).rejects.toThrow(
+      /outline to bend it into/,
+    );
     // From the menu the refusal is logged and the click settles.
     await h.objects.invoke(`${C}.envelopeMakeWithTopObject`, { targets: [] });
     expect(await stack(h, SQ)).toEqual([]);

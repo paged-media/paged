@@ -66,7 +66,8 @@ pub(super) fn ascii(value: &Value) -> String {
     out
 }
 
-fn part(name: &str) -> String {
+/// The path of a part of the draw module.
+pub(in crate::model::vector_ops) fn part(name: &str) -> String {
     format!("{}{MODULE}/{name}", idml_export::PAGED_PREFIX)
 }
 
@@ -75,7 +76,7 @@ fn content_part(library: &str, hash: &str) -> String {
 }
 
 /// A record of a label or of a library, by its key.
-pub(super) fn at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
+pub(in crate::model::vector_ops) fn at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
     path.iter().try_fold(value, |v, key| v.get(key))
 }
 
@@ -90,7 +91,7 @@ impl CanvasModel {
     }
 
     /// A part as the operations before this one left it.
-    fn recipe_part(&self, path: &str) -> Option<String> {
+    pub(in crate::model::vector_ops) fn recipe_part(&self, path: &str) -> Option<String> {
         let pending = self.pending_parts.borrow();
         let written = pending.iter().flatten().rev().find(|(p, _)| p == path);
         let bytes = match written {
@@ -202,7 +203,7 @@ impl CanvasModel {
         })
     }
 
-    fn write_later(&self, path: String, text: String) {
+    pub(in crate::model::vector_ops) fn write_later(&self, path: String, text: String) {
         if let Some(parts) = self.pending_parts.borrow_mut().as_mut() {
             parts.push((path, text.into_bytes()));
         }

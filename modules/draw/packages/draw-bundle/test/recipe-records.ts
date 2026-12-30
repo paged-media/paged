@@ -19,7 +19,9 @@
 import type {
   BundleHost,
   ElementId,
+  LivePaintFacts,
   LookupQuery,
+  PerspectiveFacts,
   RecipeInfo,
   RecipeKind,
 } from "@paged-media/plugin-api";
@@ -39,13 +41,14 @@ export async function recipeIdOf(
 /** A recipe record with the given fields, for a label or a panel. */
 export const recipeInfo = (
   fields: Partial<
-    Omit<RecipeInfo, "repeat" | "pattern" | "blend" | "onPath">
+    Omit<RecipeInfo, "repeat" | "pattern" | "blend" | "onPath" | "livePaint">
   > & {
     kind: RecipeKind;
     repeat?: object;
     pattern?: object;
     blend?: object;
     onPath?: object;
+    livePaint?: object;
   },
 ): RecipeInfo =>
   ({
@@ -58,6 +61,7 @@ export const recipeInfo = (
     pattern: null,
     blend: null,
     onPath: null,
+    livePaint: null,
     length: null,
     swatch: null,
     state: "",
@@ -68,13 +72,29 @@ export const recipeInfo = (
 export const someItems = (count: number): ElementId[] =>
   Array.from({ length: count }, (_, i) => ({ kind: "polygon", id: `i${i}` }));
 
+const UNDIVIDED: LivePaintFacts = {
+  page: "page-1",
+  faces: [],
+  edges: [],
+  gaps: [],
+  complete: true,
+  questions: [],
+  gone: [],
+  refusal: null,
+};
+
 /** What an engine whose document has `recipes` answers about them. */
 export const recipesReply =
   (...recipes: RecipeInfo[]) =>
   (message: { kind: string; payload?: unknown }) => {
     const query = message.payload as LookupQuery;
-    if (message.kind !== "requestLookup" || query.kind !== "recipes")
-      return undefined;
+    if (message.kind !== "requestLookup") return undefined;
+    if (query.kind === "livePaint")
+      return {
+        kind: "lookup",
+        payload: { kind: "livePaint", answer: UNDIVIDED },
+      };
+    if (query.kind !== "recipes") return undefined;
     const asked = (query.of ?? []).map((e) => JSON.stringify(e));
     const answer = recipes.filter(
       ({ sources, made }) =>
@@ -82,4 +102,33 @@ export const recipesReply =
         [...sources, ...made].some((e) => asked.includes(JSON.stringify(e))),
     );
     return { kind: "lookup", payload: { kind: "recipes", answer } };
+  };
+
+/** What an engine answers whose `page-1` has a perspective grid, its origin at
+ *  (306, 570). */
+export const gridReply =
+  (of: Partial<PerspectiveFacts> = {}) =>
+  (message: { kind: string; payload?: unknown }) => {
+    const query = message.payload as LookupQuery;
+    if (message.kind !== "requestLookup" || query.kind !== "perspectiveGrids")
+      return undefined;
+    const grid: PerspectiveFacts = {
+      page: "page-1",
+      kind: 2,
+      visible: true,
+      locked: false,
+      activePlane: "left",
+      horizon: [
+        [-20, 356],
+        [632, 356],
+      ],
+      cell: 24,
+      planes: [],
+      handles: [{ handle: "origin", point: [306, 570] }],
+      ...of,
+    };
+    return {
+      kind: "lookup",
+      payload: { kind: "perspectiveGrids", answer: [grid] },
+    };
   };

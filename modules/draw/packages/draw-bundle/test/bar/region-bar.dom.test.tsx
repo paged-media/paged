@@ -28,13 +28,11 @@ import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   LIVE_PAINT_DEFAULT_FILL,
-  LIVE_PAINT_PART,
   applyMakeLivePaintGroup,
   drawBundle,
   fillLivePaintFaces,
-  livePaintArrangement,
-  livePaintLinks,
-  serializeLivePaintLibrary,
+  livePaintFacts,
+  livePaintGroup,
   setLivePaintFill,
 } from "../../src";
 import { F4_OVERLAP } from "../fixtures/corpus";
@@ -59,10 +57,6 @@ describe("DL-09.42 — Region editing on the bar", () => {
 
   async function scene() {
     await h.load(F4_OVERLAP.bytes());
-    await h.host.parts.write(
-      LIVE_PAINT_PART,
-      serializeLivePaintLibrary({ v: 1, groups: [] }),
-    );
     setLivePaintFill(LIVE_PAINT_DEFAULT_FILL);
     const swatch = await h.host.document.mutate({
       op: "createSwatch",
@@ -84,15 +78,17 @@ describe("DL-09.42 — Region editing on the bar", () => {
 
   /** Every painted region: its face, fill element and paint. */
   async function regions(groupId: string) {
-    const links = await livePaintLinks(h.host, groupId);
+    const faces =
+      (await livePaintGroup(h.host, groupId))?.livePaint.faces ?? [];
     const out: Record<string, { id: string; paint: unknown }> = {};
-    for (const f of links.fills) {
-      const table = (await h.host.document.elementProperties(f.id)) as {
+    for (const { face, item } of faces) {
+      if (!item) continue;
+      const table = (await h.host.document.elementProperties(item)) as {
         entries: { path: string; value: { value?: unknown } }[];
       };
       const paint = table.entries.find((e) => e.path === "frameFillColor");
-      out[f.ref.face] = {
-        id: String(f.id.id),
+      out[face] = {
+        id: String(item.id),
         paint: paint?.value.value ?? null,
       };
     }
@@ -119,11 +115,11 @@ describe("DL-09.42 — Region editing on the bar", () => {
 
   it("DL-09.42 — select the third face, apply vermilion and undo once: no neighbour changes, the group stays editable", async () => {
     const group = await scene();
-    const arrangement = (await livePaintArrangement(h.host, group, "spec"))!;
-    expect(arrangement.faces.length).toBe(3);
-    const [f1, f2, f3] = arrangement.faces.map((f) => f.id);
+    const facts = (await livePaintFacts(h.host, group.id))!;
+    expect(facts.faces.length).toBe(3);
+    const [f1, f2, f3] = facts.faces.map((f) => f.id);
     // The neighbours carry paint already.
-    await fillLivePaintFaces(h.host, group, [f1!, f2!], "Color/Black", "spec");
+    await fillLivePaintFaces(h.host, group, [f1!, f2!], "Color/Black");
     const neighbours = await regions(group.id);
     expect(Object.keys(neighbours).sort()).toEqual([f1!, f2!].sort());
 
@@ -145,7 +141,7 @@ describe("DL-09.42 — Region editing on the bar", () => {
       .find((sh) => "anchors" in sh && sh.close === true) as
       { anchors: { anchor: [number, number] }[] } | undefined;
     expect(outline?.anchors.map((a) => a.anchor)).toEqual(
-      arrangement.faces[2]!.anchors.map((a) => [a.anchor[0], a.anchor[1]]),
+      facts.faces[2]!.outline.anchors.map((a) => [a.anchor[0], a.anchor[1]]),
     );
 
     bar.change('[data-draw-bar-field="region.paint"]', VERMILION);
@@ -175,13 +171,12 @@ describe("DL-09.42 — Region editing on the bar", () => {
 
   it("DL-09.42 — selecting a region selects its fill and leaves the paint intact", async () => {
     const group = await scene();
-    const arrangement = (await livePaintArrangement(h.host, group, "spec"))!;
+    const facts = (await livePaintFacts(h.host, group.id))!;
     await fillLivePaintFaces(
       h.host,
       group,
-      [arrangement.faces[0]!.id],
+      [facts.faces[0]!.id],
       "Color/Black",
-      "spec",
     );
     const before = await regions(group.id);
     await h.host.selection.set([A]);
@@ -190,7 +185,7 @@ describe("DL-09.42 — Region editing on the bar", () => {
     await bar.click('[data-bar-step="next"]');
     await bar.click('[data-bar-action="region.select"]');
     await settle();
-    const fill = before[arrangement.faces[0]!.id]!;
+    const fill = before[facts.faces[0]!.id]!;
     expect(h.host.selection.get().map((i) => String(i.id))).toEqual([fill.id]);
     expect(await regions(group.id)).toEqual(before);
   });

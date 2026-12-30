@@ -22,6 +22,8 @@
 use paged_geom::affine64::{self, Affine64};
 use paged_model::PathAnchor;
 
+use crate::locate::{segment, segment_count, split, Cubic};
+
 /// A point, `[x, y]`.
 pub type P = [f64; 2];
 
@@ -214,6 +216,50 @@ impl Table {
         }
     }
 
+    /// The table through a map that bends it, none when a point has no image.
+    /// A straight segment stays one; a curve is halved until its image is
+    /// within `tolerance` of what is drawn, halfway along each part.
+    pub fn through(&self, map: impl Fn(P) -> Option<P>, tolerance: f64) -> Option<Table> {
+        let mut out = Table {
+            open: self.open.clone(),
+            ..Table::default()
+        };
+        for c in self.contours() {
+            let run = &self.nodes[c.from..c.to];
+            let first = out.nodes.len();
+            out.starts.push(first);
+            let node = &run[0];
+            out.nodes.push(Node {
+                anchor: map(node.anchor)?,
+                left: map(node.left)?,
+                right: map(node.right)?,
+            });
+            let segments = segment_count(run.len(), !c.open);
+            for i in 0..segments {
+                let parts = parts_through(segment(run, i), &map, tolerance)?;
+                let last = parts.len() - 1;
+                for (k, [_, right, left, anchor]) in parts.into_iter().enumerate() {
+                    let before = out.nodes.len() - 1;
+                    out.nodes[before].right = right;
+                    if k == last && i + 1 == segments && !c.open {
+                        out.nodes[first].left = left;
+                    } else {
+                        out.nodes.push(Node {
+                            anchor,
+                            left,
+                            right: anchor,
+                        });
+                    }
+                }
+            }
+            if c.open {
+                let end = out.nodes.len() - 1;
+                out.nodes[end].right = map(run[run.len() - 1].right)?;
+            }
+        }
+        Some(out)
+    }
+
     /// The box around every anchor and handle.
     pub fn bounds(&self) -> Option<Box4> {
         let points = self.nodes.iter().flat_map(|n| [n.anchor, n.left, n.right]);
@@ -233,6 +279,42 @@ impl Table {
             open: self.open.clone(),
         }
     }
+}
+
+/// How far a handle may be off the chord of a segment that counts as
+/// straight: the engine keeps coordinates to 1/64 pt.
+const STRAIGHT: f64 = 0.02;
+
+fn is_straight([a, b, c, d]: Cubic) -> bool {
+    let by = sub(d, a);
+    let long = by[0].hypot(by[1]);
+    let off = |p: P| match long > 0.0 {
+        true => (by[0] * (p[1] - a[1]) - by[1] * (p[0] - a[0])).abs() / long,
+        false => dist(p, a),
+    };
+    off(b) <= STRAIGHT && off(c) <= STRAIGHT
+}
+
+/// The images of the parts of a segment.
+fn parts_through(of: Cubic, map: &impl Fn(P) -> Option<P>, tolerance: f64) -> Option<Vec<Cubic>> {
+    let image = |[a, b, c, d]: Cubic| Some([map(a)?, map(b)?, map(c)?, map(d)?]);
+    let middle = |[a, b, c, d]: Cubic| cubic_at(a, b, c, d, 0.5);
+    if is_straight(of) {
+        return Some(vec![image(of)?]);
+    }
+    let mut out = Vec::new();
+    let mut waiting = vec![of];
+    while let Some(part) = waiting.pop() {
+        let there = image(part)?;
+        let off = dist(middle(there), map(middle(part))?);
+        if off > tolerance && out.len() + waiting.len() < 256 {
+            let (head, tail) = split(part, 0.5);
+            waiting.extend([tail, head]);
+        } else {
+            out.push(there);
+        }
+    }
+    Some(out)
 }
 
 /// The box around `points`; none for none.
@@ -339,15 +421,21 @@ pub fn in_polygon(p: P, ring: &[P]) -> bool {
     inside
 }
 
+/// The contours of `table` as polygons, each closed.
+pub fn rings(table: &Table) -> Vec<Vec<P>> {
+    let contours = table.contours();
+    let ring = |c: &Contour| flatten(&table.nodes[c.from..c.to], true, SAMPLES);
+    contours.iter().map(ring).collect()
+}
+
+/// Whether `p` is inside `rings` (even-odd).
+pub fn in_rings(p: P, rings: &[Vec<P>]) -> bool {
+    rings.iter().filter(|ring| in_polygon(p, ring)).count() % 2 == 1
+}
+
 /// Whether `p` is inside `table` (even-odd over its contours, each closed).
 pub fn in_table(p: P, table: &Table) -> bool {
-    table
-        .contours()
-        .iter()
-        .filter(|c| in_polygon(p, &flatten(&table.nodes[c.from..c.to], true, SAMPLES)))
-        .count()
-        % 2
-        == 1
+    in_rings(p, &rings(table))
 }
 
 #[cfg(test)]

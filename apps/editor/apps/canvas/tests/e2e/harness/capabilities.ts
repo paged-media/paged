@@ -1125,6 +1125,56 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1551; {recipe, settings, name, release}",
   },
   {
+    op: "makeLivePaint",
+    status: "supported",
+    note: "ADR 1552; {items, settings, name}",
+  },
+  {
+    op: "paintLivePaint",
+    status: "supported",
+    note: "ADR 1552; {recipe, faces, edges, page, point, part, fill, stroke, weight, clear}",
+  },
+  {
+    op: "closeLivePaintGap",
+    status: "supported",
+    note: "ADR 1552; {recipe, gaps}",
+  },
+  {
+    op: "makeEnvelope",
+    status: "supported",
+    note: "ADR 1553; {items, warp | mesh | topObject}",
+  },
+  {
+    op: "expandEnvelope",
+    status: "supported",
+    note: "ADR 1553; {items}",
+  },
+  {
+    op: "setPerspectiveGrid",
+    status: "supported",
+    note: "ADR 1554; {page, kind, visible, locked, activePlane, handle, to}; no undo step",
+  },
+  {
+    op: "putOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {items, plane, from, to}",
+  },
+  {
+    op: "moveOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {items, from, to}",
+  },
+  {
+    op: "drawOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {page, shape, from, to, plane}",
+  },
+  {
+    op: "releaseFromPerspective",
+    status: "supported",
+    note: "ADR 1554; {items}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

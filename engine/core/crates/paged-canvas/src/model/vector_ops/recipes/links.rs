@@ -31,8 +31,8 @@ use crate::model::item_ops::{holder, slots};
 use crate::model::CanvasModel;
 
 /// A kind of item link: the name it has in an item's label, and the list of
-/// the record that names the same items.
-#[derive(Clone, Copy)]
+/// the record that names the same items (empty when none does).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Role {
     pub link: &'static str,
     pub list: &'static str,
@@ -47,13 +47,13 @@ pub(super) struct Spec {
     /// The name a link gives the recipe's id.
     pub id: &'static str,
     pub source: Role,
-    pub made: Option<Role>,
+    pub made: &'static [Role],
     /// The one item that is neither: a clip frame, a spine, a path.
     pub aside: Option<Role>,
 }
 
-const fn role(link: &'static str, list: &'static str) -> Option<Role> {
-    Some(Role { link, list })
+const fn role(link: &'static str, list: &'static str) -> Role {
+    Role { link, list }
 }
 
 const fn library(name: &'static str, list: &'static str) -> Library {
@@ -66,17 +66,14 @@ const fn library(name: &'static str, list: &'static str) -> Library {
 
 /// In the order they are updated: a repeat of a pattern sees the pattern as
 /// the same update left it.
-pub(super) static SPECS: [Spec; 4] = [
+pub(super) static SPECS: [Spec; 5] = [
     Spec {
         kind: RecipeKind::Pattern,
         library: library("pattern", "fields"),
         prefix: "pat-",
         id: "pattern",
-        source: Role {
-            link: "patternSource",
-            list: "sources",
-        },
-        made: role("patternTile", "tiles"),
+        source: role("patternSource", "sources"),
+        made: &[role("patternTile", "tiles")],
         aside: None,
     },
     Spec {
@@ -84,36 +81,39 @@ pub(super) static SPECS: [Spec; 4] = [
         library: library("repeat", "repeats"),
         prefix: "rep-",
         id: "repeat",
-        source: Role {
-            link: "repeatSource",
-            list: "sources",
-        },
-        made: role("repeatInstance", "instances"),
-        aside: role("repeatClip", "clipFrame"),
+        source: role("repeatSource", "sources"),
+        made: &[role("repeatInstance", "instances")],
+        aside: Some(role("repeatClip", "clipFrame")),
     },
     Spec {
         kind: RecipeKind::Blend,
         library: library("blend", "blends"),
         prefix: "bl-",
         id: "blend",
-        source: Role {
-            link: "blendKey",
-            list: "keys",
-        },
-        made: role("blendStep", "steps"),
-        aside: role("blendSpine", "spine"),
+        source: role("blendKey", "keys"),
+        made: &[role("blendStep", "steps")],
+        aside: Some(role("blendSpine", "spine")),
     },
     Spec {
         kind: RecipeKind::ObjectsOnPath,
         library: library("objects-on-path", "associations"),
         prefix: "op-",
         id: "onPath",
-        source: Role {
-            link: "onPathObject",
-            list: "objects",
+        source: role("onPathObject", "objects"),
+        made: &[],
+        aside: Some(role("onPathSpine", "path")),
+    },
+    Spec {
+        kind: RecipeKind::LivePaint,
+        library: Library {
+            version: 2,
+            ..library("live-paint", "groups")
         },
-        made: None,
-        aside: role("onPathSpine", "path"),
+        prefix: "lp-",
+        id: "group",
+        source: role("livePaintMember", "inputs"),
+        made: &[role("livePaintFill", ""), role("livePaintEdge", "")],
+        aside: None,
     },
 ];
 
@@ -128,6 +128,7 @@ pub(super) fn spec(kind: RecipeKind) -> &'static Spec {
 #[derive(Clone, Debug)]
 pub(super) struct Linked {
     pub id: ElementId,
+    pub role: Role,
     /// The item's whole label of the module.
     pub label: Value,
     /// The link itself; for an item only a record names, what that says.
@@ -141,9 +142,9 @@ impl Linked {
             .unwrap_or_default()
     }
 
-    /// The operation that takes the link of `role` off.
-    pub fn unlinked(&self, role: Role) -> Mutation {
-        stamped(&self.id, &self.label, role.link, None)
+    /// The operation that takes the link off.
+    pub fn unlinked(&self) -> Mutation {
+        stamped(&self.id, &self.label, self.role.link, None)
     }
 }
 
@@ -170,20 +171,9 @@ impl Recipe {
         of.and_then(Value::as_object).cloned().unwrap_or_default()
     }
 
-    /// Every item that carries a link, with the role it has.
-    pub fn linked(&self) -> impl Iterator<Item = (&Linked, Role)> {
-        let sources = self.sources.iter().map(|l| (l, self.spec.source));
-        let made = self
-            .spec
-            .made
-            .into_iter()
-            .flat_map(|role| self.made.iter().map(move |l| (l, role)));
-        let aside = self
-            .spec
-            .aside
-            .into_iter()
-            .flat_map(|role| self.aside.iter().map(move |l| (l, role)));
-        sources.chain(made).chain(aside)
+    /// Every item that carries a link.
+    pub fn linked(&self) -> impl Iterator<Item = &Linked> {
+        self.sources.iter().chain(&self.made).chain(&self.aside)
     }
 
     pub fn source_ids(&self) -> Vec<ElementId> {
@@ -216,7 +206,12 @@ fn relinked(label: &Value, key: &str, link: Option<Value>) -> Option<Value> {
 }
 
 /// The operation that writes `link` into the item's label, or takes it off.
-pub(super) fn stamped(id: &ElementId, label: &Value, key: &str, link: Option<Value>) -> Mutation {
+pub(in crate::model::vector_ops) fn stamped(
+    id: &ElementId,
+    label: &Value,
+    key: &str,
+    link: Option<Value>,
+) -> Mutation {
     Mutation::SetPluginMetadata {
         element_id: id.clone(),
         key: LABEL.to_string(),
@@ -253,7 +248,7 @@ fn next_id(spec: &Spec, records: &[Value]) -> String {
 
 /// The items a list of a record names, with what it says about each; a single
 /// one is a list of one.
-fn named(record: Option<&Map<String, Value>>, list: &str) -> Vec<(ElementId, Value)> {
+pub(super) fn named(record: Option<&Map<String, Value>>, list: &str) -> Vec<(ElementId, Value)> {
     let Some(value) = record.and_then(|r| r.get(list)) else {
         return Vec::new();
     };
@@ -268,7 +263,7 @@ fn named(record: Option<&Map<String, Value>>, list: &str) -> Vec<(ElementId, Val
 
 impl CanvasModel {
     /// The draw module's label of an item; an empty one when it has none.
-    pub(super) fn recipe_links(&self, id: &ElementId) -> Value {
+    pub(in crate::model::vector_ops) fn recipe_links(&self, id: &ElementId) -> Value {
         let mut spreads = self.scene.spreads.iter();
         let label = spreads.find_map(|s| own_label(s.spread.labels.get(id.raw_id())));
         label.unwrap_or_else(|| json!({ "v": 1, "data": {} }))
@@ -337,18 +332,24 @@ impl CanvasModel {
                 let link = at(label, &["data", role.link])?;
                 (recipe_id(spec, link) == Some(&id)).then(|| Linked {
                     id: item.clone(),
+                    role,
                     label: label.clone(),
                     link: link.clone(),
                 })
             });
             let mut out: Vec<Linked> = linked.collect();
             // Items of an older document, which only the record names.
-            let every = out.is_empty() || Some(role.link) == spec.made.map(|r| r.link);
+            let every = out.is_empty() || spec.made.contains(&role);
             for (id, link) in named(record, role.list) {
                 let there = self.named_slots(std::slice::from_ref(&id), None).is_ok();
                 if every && there && !out.iter().any(|l| l.id == id) {
                     let label = self.recipe_links(&id);
-                    out.push(Linked { id, label, link });
+                    out.push(Linked {
+                        id,
+                        role,
+                        label,
+                        link,
+                    });
                 }
             }
             out.sort_by_key(Linked::index);
@@ -356,7 +357,7 @@ impl CanvasModel {
         };
         Recipe {
             sources: with(spec.source),
-            made: spec.made.map(with).unwrap_or_default(),
+            made: spec.made.iter().copied().flat_map(with).collect(),
             aside: spec.aside.map(with).unwrap_or_default(),
             record: record.cloned(),
             spec,
@@ -382,7 +383,7 @@ impl CanvasModel {
         let FrameRef::Group(g) = holder else {
             return None;
         };
-        let own: Vec<&str> = recipe.linked().map(|(l, _)| l.id.raw_id()).collect();
+        let own: Vec<&str> = recipe.linked().map(|l| l.id.raw_id()).collect();
         let members = &spread.groups.get(g)?.members;
         let ours = |m: &FrameRef| {
             let mut leaves = Vec::new();
@@ -442,9 +443,8 @@ fn recipe_id<'a>(spec: &Spec, link: &'a Value) -> Option<&'a str> {
 
 impl Spec {
     fn roles(&self) -> impl Iterator<Item = Role> {
-        [Some(self.source), self.made, self.aside]
-            .into_iter()
-            .flatten()
+        let made = self.made.iter().copied();
+        std::iter::once(self.source).chain(made).chain(self.aside)
     }
 
     /// The recipes of this kind an item's label names.

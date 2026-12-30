@@ -1088,6 +1088,15 @@
 //   - Mutations `makeRepeat`, `makePattern`, `makeBlend`, `putObjectsOnPath`, `updateRecipe`,
 //     `updateRecipes`, `releaseRecipe` and `savePatternSwatch`. Additive.
 //   - Lookup `recipes`: every recipe with its sources, its settings and what it made.
+//
+// v93 — live paint (engine ADR 1552), envelopes (engine ADR 1553) and perspective (engine ADR
+// 1554), riding the v93 bump:
+//   - Mutations `makeLivePaint`, `paintLivePaint`, `closeLivePaintGap`, `makeEnvelope`,
+//     `expandEnvelope`, `setPerspectiveGrid`, `putOnPerspective`, `moveOnPerspective`,
+//     `drawOnPerspective` and `releaseFromPerspective`; `updateRecipe` takes `livePaint` and
+//     `answers`. Additive.
+//   - Lookups `livePaint` (the regions, edges and gaps of a group, and what an update would ask)
+//     and `perspectiveGrids`.
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

@@ -2263,6 +2263,114 @@
           "summary": null
         },
         {
+          "name": "CloseLivePaintGap",
+          "kind": "type",
+          "signature": "CloseLivePaintGap",
+          "summary": null
+        },
+        {
+          "name": "LivePaintFacts",
+          "kind": "type",
+          "signature": "LivePaintFacts",
+          "summary": null
+        },
+        {
+          "name": "LivePaintInfo",
+          "kind": "type",
+          "signature": "LivePaintInfo",
+          "summary": null
+        },
+        {
+          "name": "LivePaintSettings",
+          "kind": "type",
+          "signature": "LivePaintSettings",
+          "summary": null
+        },
+        {
+          "name": "MakeLivePaint",
+          "kind": "type",
+          "signature": "MakeLivePaint",
+          "summary": null
+        },
+        {
+          "name": "PaintLivePaint",
+          "kind": "type",
+          "signature": "PaintLivePaint",
+          "summary": null
+        },
+        {
+          "name": "RecipeAnswer",
+          "kind": "type",
+          "signature": "RecipeAnswer",
+          "summary": null
+        },
+        {
+          "name": "DrawOnPerspective",
+          "kind": "type",
+          "signature": "DrawOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "EnvelopeMesh",
+          "kind": "type",
+          "signature": "EnvelopeMesh",
+          "summary": null
+        },
+        {
+          "name": "MakeEnvelope",
+          "kind": "type",
+          "signature": "MakeEnvelope",
+          "summary": null
+        },
+        {
+          "name": "MoveOnPerspective",
+          "kind": "type",
+          "signature": "MoveOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveFacts",
+          "kind": "type",
+          "signature": "PerspectiveFacts",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveHandle",
+          "kind": "type",
+          "signature": "PerspectiveHandle",
+          "summary": null
+        },
+        {
+          "name": "PerspectivePlane",
+          "kind": "type",
+          "signature": "PerspectivePlane",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveShape",
+          "kind": "type",
+          "signature": "PerspectiveShape",
+          "summary": null
+        },
+        {
+          "name": "PutOnPerspective",
+          "kind": "type",
+          "signature": "PutOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "SetPerspectiveGrid",
+          "kind": "type",
+          "signature": "SetPerspectiveGrid",
+          "summary": null
+        },
+        {
+          "name": "WarpSettings",
+          "kind": "type",
+          "signature": "WarpSettings",
+          "summary": null
+        },
+        {
           "name": "FindReplace",
           "kind": "type",
           "signature": "FindReplace",

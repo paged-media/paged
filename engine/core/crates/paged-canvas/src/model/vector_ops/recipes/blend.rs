@@ -28,11 +28,11 @@ use paged_vector_ops::blend::{
 };
 use paged_vector_ops::path::{box_of, Box4, Table};
 use paged_vector_ops::P;
-use paged_wire::recipe_ops::{StepOrientation, BlendSettings, StepSpacing, RecipeEasing};
+use paged_wire::recipe_ops::{BlendSettings, RecipeEasing, StepOrientation, StepSpacing};
 use paged_wire::Mutation;
 use serde_json::json;
 
-use super::links::Recipe;
+use super::links::{Linked, Recipe};
 use super::{is_shape, item_ref, item_refs, set, stamped, Draft, Ops, Params, Plan};
 use crate::element_selection::ElementId;
 use crate::model::color::{rgb_to_hex, working_color_of};
@@ -194,10 +194,8 @@ impl CanvasModel {
         let present = recipe.aside.first().map(|l| &l.id);
         let spine = path.or(present.filter(|_| !straight));
         let mut ops = self.blend(plan, &keys, groups, spine)?;
-        if let Some(role) = plan.spec.aside {
-            let left = recipe.aside.iter().filter(|l| Some(&l.id) != spine);
-            ops.extend(left.map(|l| l.unlinked(role)));
-        }
+        let left = recipe.aside.iter().filter(|l| Some(&l.id) != spine);
+        ops.extend(left.map(Linked::unlinked));
         Ok(ops)
     }
 

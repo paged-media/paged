@@ -36,11 +36,7 @@ import {
 import type { ElementId, PathAnchorsResult } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import { covers } from "@paged-media/test-kit";
-import {
-  pageToPlane,
-  planeToPage,
-  type Vec2,
-} from "@paged-media/vector-geometry";
+import type { Vec2 } from "@paged-media/vector-geometry";
 
 import {
   createLiquifyHandler,
@@ -48,8 +44,8 @@ import {
   createPerspectiveSelectHandler,
   createPuppetWarpHandler,
   drawBundle,
-  gridFor,
-  perspectiveLinkOf,
+  perspectiveGrid,
+  perspectiveOf,
   DISTORTION_TOOL_IDS,
 } from "../../src";
 import { packageWithSpread } from "../fixtures/build-idml";
@@ -81,6 +77,12 @@ const picture = async (h: HeadlessHost) =>
       ),
     ),
   );
+
+/** Where the planes of the page's grid meet. */
+const originOf = async (h: HeadlessHost): Promise<[number, number]> => {
+  const { handles } = (await perspectiveGrid(h.host, PAGE_ID))!;
+  return handles.find((p) => p.handle === "origin")!.point;
+};
 
 const drag = async (
   handler: ReturnType<typeof createLiquifyHandler>,
@@ -239,9 +241,7 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       targets: [`rectangle:${String(box.id)}`],
     });
     expect((await h.host.document.pathAnchors(box))!.anchors).toHaveLength(4);
-    expect(
-      perspectiveLinkOf(await h.host.document.getMetadata(box)),
-    ).not.toBeNull();
+    expect(await perspectiveOf(h.host, box)).not.toBeNull();
     await h.host.document.undo();
     expect((await h.host.document.pathAnchors(box))!.anchors).toEqual([]);
   });
@@ -312,7 +312,7 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
   });
 
   describe("the perspective grid", () => {
-    it("View ▸ Perspective grid: show / hide / lock / unlock / the presets / the plane change the grid and write NO mutation", async () => {
+    it("View ▸ Perspective grid: show / hide / lock / unlock / the presets / the plane change the grid and leave NO undo step", async () => {
       covers("command:media.paged.draw.command.perspectiveShowGrid");
       covers("command:media.paged.draw.command.perspectiveHideGrid");
       covers("command:media.paged.draw.command.perspectiveLockGrid");
@@ -321,28 +321,30 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       covers("command:media.paged.draw.command.perspectiveTwoPoint");
       covers("command:media.paged.draw.command.perspectiveThreePoint");
       covers("command:media.paged.draw.command.perspectiveSetPlane");
-      const { host, work } = countingHost(h.host);
-      void host;
+      const steps = async () => (await h.host.document.undoLog()).undoLen;
+      const before = await steps();
       await h.objects.invoke(`${C}.perspectiveShowGrid`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.visible).toBe(true);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.visible).toBe(true);
       await h.objects.invoke(`${C}.perspectiveHideGrid`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.visible).toBe(false);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.visible).toBe(false);
       await h.objects.invoke(`${C}.perspectiveLockGrid`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.locked).toBe(true);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.locked).toBe(true);
       await h.objects.invoke(`${C}.perspectiveUnlockGrid`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.locked).toBe(false);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.locked).toBe(false);
       await h.objects.invoke(`${C}.perspectiveThreePoint`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.kind).toBe(3);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.kind).toBe(3);
       await h.objects.invoke(`${C}.perspectiveOnePoint`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.kind).toBe(1);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.kind).toBe(1);
       await h.objects.invoke(`${C}.perspectiveTwoPoint`, { page: PAGE_ID });
-      expect((await gridFor(h.host, PAGE_ID))!.kind).toBe(2);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.kind).toBe(2);
       await h.objects.invoke(`${C}.perspectiveSetPlane`, {
         page: PAGE_ID,
         plane: "right",
       });
-      expect((await gridFor(h.host, PAGE_ID))!.activePlane).toBe("right");
-      expect(work.mutations).toHaveLength(0);
+      expect((await perspectiveGrid(h.host, PAGE_ID))!.activePlane).toBe(
+        "right",
+      );
+      expect(await steps()).toBe(before);
     });
 
     it("attach in place, move along the plane, release — each ONE undo step; the link carries the flat geometry", async () => {
@@ -354,18 +356,14 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       await h.objects.invoke(`${C}.attachToPerspective`, {
         targets: ["polygon:sq"],
       });
-      const env = await h.host.document.getMetadata(SQ);
-      const link = perspectiveLinkOf(env)!;
-      expect(link.plane).toBe("left");
-      expect(link.page).toBe(PAGE_ID);
+      const on = { plane: "left", page: PAGE_ID };
+      expect(await perspectiveOf(h.host, SQ)).toMatchObject(on);
       const attached = await tableOf(h, SQ);
       expect(attached.anchors).toHaveLength(4);
       expect(await picture(h)).not.toBe(before);
       // Move along the plane.
-      const grid = (await gridFor(h.host, PAGE_ID))!;
       const from = attached.anchors[0]!.anchor;
-      const q = pageToPlane(grid, "left", from)!;
-      const to = planeToPage(grid, "left", [q[0] - 30, q[1]])!;
+      const to: Vec2 = [from[0] - 30, from[1] + 12];
       const atAttach = await picture(h);
       await h.objects.invoke(`${C}.moveOnPerspective`, {
         targets: ["polygon:sq"],
@@ -381,14 +379,10 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       await h.objects.invoke(`${C}.releaseFromPerspective`, {
         targets: ["polygon:sq"],
       });
-      expect(
-        perspectiveLinkOf(await h.host.document.getMetadata(SQ)),
-      ).toBeNull();
+      expect(await perspectiveOf(h.host, SQ)).toBeNull();
       expect(await picture(h)).toBe(atAttach);
       await h.host.document.undo();
-      expect(
-        perspectiveLinkOf(await h.host.document.getMetadata(SQ)),
-      ).not.toBeNull();
+      expect(await perspectiveOf(h.host, SQ)).not.toBeNull();
       await h.host.document.undo();
       expect(await picture(h)).toBe(before);
     });
@@ -396,9 +390,9 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
     it("drawOnPerspective inserts a linked rectangle on the active plane — ONE undo step", async () => {
       covers("command:media.paged.draw.command.drawOnPerspective");
       await h.objects.invoke(`${C}.perspectiveShowGrid`, { page: PAGE_ID });
-      const grid = (await gridFor(h.host, PAGE_ID))!;
-      const a = planeToPage(grid, "left", [-150, -100])!;
-      const b = planeToPage(grid, "left", [-40, -20])!;
+      const origin = await originOf(h);
+      const a: Vec2 = [origin[0] - 120, origin[1] - 90];
+      const b: Vec2 = [origin[0] - 30, origin[1] - 40];
       const leaves = (await leafIds(h)).length;
       await h.objects.invoke(`${C}.drawOnPerspective`, {
         page: PAGE_ID,
@@ -409,31 +403,26 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       const ids = await leafIds(h);
       expect(ids).toHaveLength(leaves + 1);
       const created = h.host.selection.get()[0]!;
-      const link = perspectiveLinkOf(
-        await h.host.document.getMetadata(created),
-      )!;
-      expect(link.plane).toBe("left");
+      expect((await perspectiveOf(h.host, created))?.plane).toBe("left");
       expect((await tableOf(h, created)).anchors).toHaveLength(4);
       await h.host.document.undo();
       expect(await leafIds(h)).toHaveLength(leaves);
     });
 
-    it("the Grid tool drags the origin (no mutation); the Selection tool attaches what it drags (ONE mutation)", async () => {
+    it("the Grid tool drags the origin (no undo step); the Selection tool attaches what it drags (ONE mutation)", async () => {
       covers("tool:media.paged.draw.tool.perspectiveGrid");
       covers("tool:media.paged.draw.tool.perspectiveSelect");
       const { host, work } = countingHost(h.host);
       const grid = createPerspectiveGridHandler(host);
       grid.onActivate(undefined as never);
       await settle();
-      const g0 = (await gridFor(h.host, PAGE_ID))!;
+      const [x, y] = await originOf(h);
       await drag(grid as never, [
-        g0.origin,
-        [g0.origin[0] + 10, g0.origin[1]],
-        [g0.origin[0] + 20, g0.origin[1]],
+        [x, y],
+        [x + 10, y],
+        [x + 20, y],
       ]);
-      const g1 = (await gridFor(h.host, PAGE_ID))!;
-      expect(g1.origin[0]).toBeCloseTo(g0.origin[0] + 20, 6);
-      expect(work.mutations).toHaveLength(0);
+      expect((await originOf(h))[0]).toBeCloseTo(x + 20, 3);
       grid.onDeactivate("switch" as never);
       const kinds: string[] = [];
       const select = createPerspectiveSelectHandler(host, {
@@ -441,22 +430,17 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
       });
       select.onActivate(undefined as never);
       await settle();
-      const drop = planeToPage(g1, "left", [-60, -40])!;
+      const drop: Vec2 = [x - 40, y - 45];
+      const before = work.mutations.length;
       await drag(select as never, [[150, 150], [180, 300], drop]);
       expect(kinds).toEqual(["attach"]);
-      expect(work.mutations).toHaveLength(1);
-      expect(
-        perspectiveLinkOf(await h.host.document.getMetadata(SQ))!.plane,
-      ).toBe("left");
+      expect(work.mutations).toHaveLength(before + 1);
+      expect((await perspectiveOf(h.host, SQ))?.plane).toBe("left");
       // …and dragging it again moves it ALONG the plane.
-      const at = (await tableOf(h, SQ)).anchors[0]!.anchor;
-      const along = planeToPage(g1, "left", [
-        pageToPlane(g1, "left", at)![0] - 20,
-        pageToPlane(g1, "left", at)![1],
-      ])!;
+      const along: Vec2 = [drop[0] - 20, drop[1]];
       await drag(select as never, [drop, along]);
       expect(kinds).toEqual(["attach", "move"]);
-      expect(work.mutations).toHaveLength(2);
+      expect(work.mutations).toHaveLength(before + 2);
     });
   });
 });

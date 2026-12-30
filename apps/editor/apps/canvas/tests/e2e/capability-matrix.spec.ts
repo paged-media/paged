@@ -3769,6 +3769,136 @@ const COMPOSITE_PROBES: Probe[] = [
     setupUndo: 2,
   },
   {
+    op: "makeLivePaint",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      return { op: "makeLivePaint", args: { items } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "paintLivePaint",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      const args = { items };
+      const made = await tryMutate(page, { op: "makeLivePaint", args });
+      if (!made.ok) return null;
+      return {
+        op: "paintLivePaint",
+        args: { recipe: "lp-1", faces: ["0#0", "0-1#0"] },
+      };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "closeLivePaintGap",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId, 0, 0, true);
+      const other = item && (await newPath(page, pageId, 200, 0));
+      if (!item || !other) return null;
+      const settings = { gapSize: 100 };
+      const args = { items: [item, other], settings };
+      const made = await tryMutate(page, { op: "makeLivePaint", args });
+      if (!made.ok) return null;
+      return { op: "closeLivePaintGap", args: { recipe: "lp-1" } };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "makeEnvelope",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return { op: "makeEnvelope", args: { items: [item] } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "expandEnvelope",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { items: [item] };
+      const made = await tryMutate(page, { op: "makeEnvelope", args });
+      if (!made.ok) return null;
+      return { op: "expandEnvelope", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "setPerspectiveGrid",
+    build: async ({ fx }) => {
+      return {
+        op: "setPerspectiveGrid",
+        args: { page: fx.pages[0].pageId, kind: 3 },
+      };
+    },
+    undo: 0,
+  },
+  {
+    op: "putOnPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      return { op: "putOnPerspective", args: { items: [item] } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "moveOnPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      const put = { op: "putOnPerspective", args: { items: [item] } };
+      if (!(await tryMutate(page, put)).ok) return null;
+      return {
+        op: "moveOnPerspective",
+        args: { items: [item], from: [200, 200], to: [220, 230] },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "drawOnPerspective",
+    build: async ({ page, fx }) => {
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      return {
+        op: "drawOnPerspective",
+        args: {
+          page: fx.pages[0].pageId,
+          shape: "ellipse",
+          from: [100, 300],
+          to: [180, 380],
+        },
+      };
+    },
+  },
+  {
+    op: "releaseFromPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      const put = { op: "putOnPerspective", args: { items: [item] } };
+      if (!(await tryMutate(page, put)).ok) return null;
+      return { op: "releaseFromPerspective", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
     op: "createGuides",
     build: async ({ fx }) => ({
       op: "createGuides",

@@ -35,118 +35,16 @@ toolset via `contributeTool` (the Add/Delete/Convert anchor editors in
 the pen flyout, plus the Curvature/Shape-Builder pro tools; the Pencil is the host's, built on this repo's
 `PencilMachine`, ADR 359), the (since deleted) Stroke + Fill schema panels, the
 Appearance/Dash/Path-Ops/Select-Same/Live-Corners commands, the
-Compound-Path pair (Make / Release), PATTERN EDITING v1 (a re-editable
-tile FIELD — pattern ARTWORK, the copies that preview a tile — and,
-since WP6.9 / draw ADR 368, the PATTERN SWATCH it saves: Save swatch /
-Done write the engine's pattern paint (engine ADR 1041, which closed RFI
-C-31) through `createSwatch` with a `pattern`, one undo step, behind
-`supports("document.patternPaint@1")`; the Swatches panel applies it as a
-fill or stroke. What v1 delivered before that is everything else the
-catalog row asks for, and each item was
-one of v0's measured ceilings: real parameters — grid/brick/hex
-lattices, tile size, spacing where NEGATIVE is a geometric overlap, copy
-counts, dimming as a real `frameOpacity` on the copies, and `overlap` =
-which copy paints in FRONT, expressible only because insertion order IS
-paint order (so the vertical choice wins, being the outer sort, and the
-SOURCE can never be lifted above its copies); an ARTBOARD-AWARE tile
-count read from the `pages` collection's `sizePt`, so v0's off-page tiles
-— created, grouped and unreadable, because `pathAnchors`/`elementGeometry`
-are page-keyed (RFI C-23) — now happen only behind an explicit
-`fitToArtboard: false` the spec still pins; and RE-EDITABILITY: re-plan
-with new parameters AND fresh source geometry, release, un-bake, select
-tiles. The recipe is a `.paged` container part — the fourth in this
-repo, after graphic styles / symbols / live paint — with per-leaf links,
-so Release and un-bake work even on a host with no container writer
-(only the PARAMETERS are lost there). The Pattern Options React panel is
-where artwork and swatch are told apart for the user (Save swatch /
-Done per field), and its wording is pinned by a test. A v0 `patternTile` stamp
-reads as the legacy field `""`: releasable and un-bakeable, not
-re-plannable. Two batch-ORDERING rules are measured and load-bearing —
-inserts go before deletes (a batch that deletes then inserts is refused
-up to core 0.71.7), and a group must be DISSOLVED before its members are
-deleted), IMAGE TRACE v0,
+Compound-Path pair (Make / Release), the RECIPES (pattern
+fields, repeats, blends, objects on a path, live paint: see RECIPES below),
+IMAGE TRACE v0,
 GRAPHIC STYLES (a named, LINKED complete appearance — the library is a
 document-resident `.paged` container part written through `host.parts`
 and declared in `contributes.partTypes`; the link is a reference on the
 element's own metadata envelope, a direct appearance edit marks the
 element OVERRIDDEN without breaking the link, and a redefine overwrites
-that override), SYMBOLS v0 (its sibling, same shape: a named artwork
-DEFINITION in a SECOND container part + INSTANCES re-emitted from it with
-a per-LEAF link — superseded by the engine's symbols, see LIVE SYMBOLS
-below; a v0 document is migrated on open), LIVE
-PAINT v0 (the last unbuilt Illustrator Phase-2 row — and the third
-library-in-a-container-part feature. Read the word REGENERABLE before
-the word LIVE: the engine has NO `LivePaintGroup` node and no persistent
-face/edge ids, only B-22's per-call planar QUERY whose ids
-(`<signature>#<component>`) index into the REQUEST's own ordered
-`elementIds`. So a group is a RECIPE — the ordered members plus a paint
-per face id — and a painted face is REAL ARTWORK inserted over the
-region; editing a member repaints nothing until Regenerate re-derives,
-and a face id an edit retires loses its paint with a report. GAP options
-and EDGE stroking are NOT built and the code says exactly why: the
-arrangement door takes no tolerance, the kernel names gap detection as
-out of scope, every input subpath is implicitly CLOSED, and the wire
-carries no edge id at all. The 12-input / 256-face caps REFUSE with the
-engine's own sentence on the pathfinder status binding. Filed as RFI
-C-30), REPEATS v1 (the Illustrator §12.4 row, and the catalog's SIBLING
-of pattern — read the difference before the code: a PATTERN is a
-swatch-shaped FILL, a REPEAT is an object TRANSFORM with expand/release.
-Radial / grid / mirror, one AFFINE per instance in
-`vector-geometry/src/repeat.ts` because a repeat rotates and REFLECTS where
-a tile field only translates. It is the FIRST feature in this repo that
-builds in ONE UNDO STEP: plugin-sdk `bc52766` put C-15's `bindCreated`
-in the contract, so one batch inserts, binds, paints, links and groups —
-measured, 200 instances in ~12 ms, one undo removes all of them.
-EXPAND and RELEASE are Illustrator's two verbs and mean different things
-(expand keeps every instance as artwork; release removes them and keeps
-the source) — note this is pattern v1's pair spelled the OTHER way
-round. CLIPPING is a CLIP GROUP since engine ADR 1010 (`document.clipGroups@1`):
-the instances and the clip frame, the frame on top, are one `createGroup
-{ clip: true }` in the same batch — one undo step, a group, and every
-instance in the tree. On a host without the flag it falls back to B-18's
-`pasteInto`, which costs a second undo step and the measured consequences
-`repeat.spec.ts` asserts in its paste-into lane: no group, `deleteFrame`
-REFUSES a pasted-in child, and the frame is deleted last. The
-recipe is the FIFTH `.paged` container part here. The on-canvas control
-is REAL but bounded and the code says where: a drag steers ONE parameter
-and the overlay draws a GUIDE, because `setToolPreview` takes ONE
-polyline; the artwork is rebuilt once on RELEASE, because a re-plan per
-pointer-move would be an undo step per sample),
-BLENDS v1 (§16.2 — wave 2's v0 was ONE command and two undo steps; the
-CATALOG ROW is the three SPACING MODES, and all three reduce to a step
-count: Specified Steps IS the count, Specified Distance divides the
-SPINE's arc length, Smooth Color divides the COLOUR distance — the
-largest per-channel difference between the two key fills. A TYPED count
-over the 200 ceiling REFUSES and a DERIVED one CLAMPS, because a typo is
-not data. THE SPINE is the path the intermediates follow and its default
-— the straight line between the two keys — is PROVABLY INERT: a
-default-options v1 blend places exactly the lerp v0 placed, so the spine
-offset and the orientation turn both vanish and every deviation is
-opt-in. TWO DELIBERATE DIFFERENCES FROM ILLUSTRATOR, both named in the
-code: a replaced spine KEEPS ITS OWN PAINT (clearing a stroke the user
-drew, unasked, is a worse surprise than a visible spine) and is NOT put
-in the blend's group (so it stays selectable — the whole reason to
-replace one). The two REVERSES are different verbs and both are built:
-reverse SPINE moves geometry, reverse FRONT-TO-BACK moves nothing and
-costs no `reorderElement`, because insertion order IS paint order. Easing
-has a STRENGTH that is a blend, not an exponent, so strength 0 is the
-identity for every curve; colour gets its own curve only when
-`colorEasing` is non-null — that IS "independent colour acceleration".
-The catalog's "live Blend panel preview" is honest about its scope: the
-panel previews the PLAN — the resolved count and where it came from —
-not the artwork, because re-rendering per keystroke is an undo step per
-keystroke. SECOND consumer of C-15, so make/update/replace-spine/both
-reverses/expand/release are ONE undo step EACH),
-OBJECTS ON A PATH (§16.3 — and read this before the code: IT MOVES YOUR
-OBJECTS AND CREATES NOTHING, which is the opposite of every other
-arranging row here. One `setElementProperty { frameTransform }` per
-object, so the objects on the path ARE the selected ones: element ids
-survive, a foreign plugin's metadata on them survives, TEXT IS NOT
-REFUSED (nothing copies a story because nothing is copied), and RELEASE
-is an exact restore rather than an inverse. Nothing is grouped, nothing
-is scaled to fit, and the count mode's count IS the object count —
-there is deliberately no way to ask for more slots than objects, because
-that is what a Repeat is), TYPE ON
+that override), SYMBOLS (the engine's, see LIVE SYMBOLS
+below; a v0 document is migrated on open), TYPE ON
 A PATH (the protocol-58 row — see the v58 seam note below; opacity masks are the
 host's Transparency panel, PM-0017),
 INTERCHANGE (ADR 364 — and read it before adding a reader: SVG in and out
@@ -168,26 +66,26 @@ draw:test` runs both and prints the counts; the skipped specs are opt-in
 lanes (the InDesign round-trip generator behind `PAGED_ROUNDTRIP_WRITE`,
 the real SVG corpus, and fake-engine cases).
 
-**ONE SHARED KERNEL, AND ONLY ONE.** §16.2 (blend spines) and §16.3
-(objects on a path) landed together, so the "is there a common placement
-kernel?" question had to be answered with facts. There is, and it is
-`vector-geometry/src/along-path.ts`: BOTH rows need _point + tangent at a
-fraction of a path's ARC LENGTH_, which means flattening, cumulative
-lengths, a lookup and a tangent — ~150 lines that go wrong twice if
-written twice — plus the same count/spacing distribution rule on top
-(`endpoints: "interior"` keeps a blend's intermediates off its keys;
-`"inclusive"` puts the first and last object on an open path's ends).
-What is deliberately NOT shared is everything ABOVE the slot list,
-because there the two rows need DIFFERENT facts: a blend interpolates NEW
-geometry between two shapes and offsets it onto the spine; objects-on-a-
-path moves EXISTING elements — their own geometry, their own ids — about
-a pivot. Those are three lines each and share nothing but the word
-"affine". One measured detail the kernel carries because it would
-otherwise be silently wrong: a COUNT distribution survives a
-ZERO-LENGTH path (two CONCENTRIC key objects give a blend exactly that,
-and collapsing it to one intermediate would drop every step of an
-ordinary concentric blend); only SPACING collapses, because a zero-length
-path has no gaps to walk.
+**RECIPES ARE THE ENGINE'S** (engine ADRs 1551 and 1552, draw ADRs 380 and
+381). A pattern field, a repeat, a blend, objects on a path and a live paint
+group are ordinary page items made from others, with a record in the
+document and a link on each item. The engine makes, updates and releases
+them (`makePattern`, `makeRepeat`, `makeBlend`, `putObjectsOnPath`,
+`makeLivePaint`, `paintLivePaint`, `updateRecipe`, `updateRecipes`,
+`releaseRecipe`): each is one undo step, the same from the editor, a script,
+the CLI and an assistant, and a refusal is the engine's sentence. This
+bundle holds what an editor adds:
+
+- reading them: the `recipes` lookup (`commands/recipes.ts`), the object
+  kinds (`object-model/recipe-kinds.ts`) and the `livePaint` lookup;
+- WHEN to update: `commands/recipe-auto-update.ts` runs `updateRecipes`
+  inside the edit that changed a source (engine ADR 1004's step amend);
+- the panels, the bars, the tools' previews (the `outlines` lookup draws what
+  an operation would make) and the selection after a command.
+
+Never plan copies, faces or placements here. The same holds for envelopes and
+the perspective grid (engine ADRs 1553 and 1554) and for cutting, joining and
+building paths (engine ADR 1550, draw ADR 379).
 
 **THE STRUCTURAL VERBS ARE NOT THIS BUNDLE'S.** Group / Ungroup /
 Select parent group used to be `media.paged.draw.command.*`, which meant
@@ -311,86 +209,19 @@ read from the art's BOTTOM-LEFT, Y up — the probe's header). A v0 library
 `migrated` map; the v0 lane itself is gone (built-ins always run on a host
 with the flag).
 
-**`.paged` CONTAINER PARTS: there are now EIGHT** — graphic styles,
-symbols, live paint, pattern, repeat, blend (`blend.json`), objects-on-
-path (`objects-on-path.json`) and, since WP6.7, the perspective grids
-(`perspective-grid.json`, one grid per page: a VIEW setting written off
-the undo stack, ADR 363 — the artwork on a plane carries its own link). The last one is the only feature whose
-recipe is NOT load-bearing: each object's HOME transform rides its own
-metadata link, so release and update work on a host with no container
-writer and only the distribution PARAMETERS are lost there.
+**`.paged` CONTAINER PARTS: there are EIGHT** — graphic styles,
+symbols (v0 documents only), live paint, pattern, repeat, blend
+(`blend.json`), objects-on-path (`objects-on-path.json`) and the perspective
+grids (`perspective-grid.json`, one grid per page: a VIEW setting written off
+the undo stack, ADR 363 — the artwork on a plane carries its own link). The
+engine writes all but the first two; their format is what it was.
 
-**RFI C-15 IS NOW IN THE CONTRACT AND THE TWO-BATCH FLOOR IS BROKEN.**
-This section used to say C-15 had landed in core but was unreachable
-here, blocked purely by `@paged-media/plugin-api`. That changed:
-plugin-sdk `bc52766` ("plugin-api: carry `bindCreated` — the op that
-collapses two-batch flows") added `BindCreatedMutation` to the
-protocol-ahead `PendingMutation` delta, and the `0.2.28-canary.0` repin
-INSTALLS it. `bindCreatedMutationFor` returns a real `PendingMutation`;
-the cast it used to ride is gone. What remains is the batch-shaped gap
-described above — `PendingMutation` has no batch variant, so the one
-`batchMutationFor` cast is the only thing between this op and a fully
-typed path.
-
-REPEATS v1 is the first consumer and builds in ONE UNDO STEP. Everything
-measured against the booted engine (protocol **60** — the local wasm
-carries `LayerSummary.parentId`; the harness booted 60, not the 59 an
-earlier note claimed while correcting a staler 58) and pinned in
-`repeat.spec.ts`:
-
-- the bind must come AFTER its creating child; before it the batch is
-  refused BY NAME ("has nothing to name — no creating child ran before
-  it in this batch");
-- it is its OWN op — a handle inside a creating op's `args` is SILENTLY
-  ignored and the later `$h:` then fails with "node not found";
-- `"$h:<handle>"` resolves in every id position this repo uses: an
-  `ElementId.id`, a bare-string `deleteFrame.frameId`, a
-  `setElementProperty.elementId` (INCLUDING the `framePath` compound
-  re-merge door), a `createGroup.memberIds` entry, and BOTH ends of
-  `pasteInto`;
-- 200 inserts + binds + property writes apply in one batch in ~12 ms and
-  ONE undo removes all of them.
-
-ONE MEASURED EDGE — now DIAGNOSED AND FIXED IN CORE, and still worked
-around here (`commands/repeat.ts` reads the previous group from the tree). With an
-EARLIER `bindCreated` in the same batch, a `bindCreated` placed after a
-`createGroup` bound the PREVIOUS creation, so `dissolveGroup { groupId:
-"$h:g" }` refused with "node not found: Group(<the earlier insert's
-id>)". The cause was not the resolver: a wire `createGroup` translated
-with `spec.self_id: None` and let the APPLIER mint the id, while a
-handle-using batch translates every child BEFORE applying any of them —
-so it could only learn a created id from the translated op, and `None`
-there bound nothing. Core now mints the group id at translation time.
-Repeats still reads the previous group out of the TREE before it builds,
-because this bundle runs against whatever wasm the host booted.
-
-BLENDS v1 is the SECOND consumer and is likewise ONE undo step for every
-verb (`blend.spec.ts` measures make / update / both reverses / expand /
-release). OBJECTS ON A PATH is one too, and for a different reason worth
-keeping separate: it creates NOTHING, so it needs no `bindCreated`, no
-batch-ordering rule and no group — just N `frameTransform` writes in one
-batch.
-
-BLEND AND REPEAT (make and update) were one batch already; what they
-still paid was learning what the batch built — a before/after tree diff,
-a metadata read per new leaf to tell steps / instances / the clip frame
-apart, and a third tree read for the new group. They read the handles
-and the group off the reply now (`commands/minted.ts`): a make reads no
-tree, an update only the link walk's one. The new GROUP's id relies on
-core minting it at translation time (the fixed edge above); on an engine
-that does not list it, the reply does not match the batch and both fall
-back to their links. A CLIPPED repeat is one batch as well: its instances
-and the clip frame form a clip group (engine ADR 1010) in the build batch.
-
-PATTERN (make and re-plan) IS ONE BATCH TOO, and the first flow CONVERTED
-rather than built that way: the inserts are named, and the batch that was
-"batch 2" follows them in the same mutation, addressing the copies by
-handle (`patternBatchFor` = the inserts + `patternFinishBatchFor`'s ops,
-so the two lanes cannot drift). THE TWO-BATCH LANE IS KEPT as the
-fallback for an engine that refuses the one batch, and
-`pattern.spec.ts` runs every bake through both — and through hosts that
-cannot say what a batch created — requiring the SAME document from each
-(`test/headless/one-batch.ts` has the hosts and the comparison).
+**ONE UNDO STEP PER COMMAND.** A flow that still composes wire operations here
+names what it creates with `bindCreated` and addresses it as `"$h:<handle>"`.
+The bind comes right AFTER its creating child, and it is its own operation: a
+handle inside a creating operation's `args` is ignored. A handle resolves in
+every id position: an `ElementId.id`, a bare-string id, a
+`createGroup.memberIds` entry, both ends of `pasteInto`.
 
 THE APPEARANCE BAKE AND IMAGE TRACE ARE ONE BATCH (ADR 360). Their
 records used to name the ids the batch minted inside JSON metadata, where
@@ -412,11 +243,6 @@ gone; its library and instances survive only as what a document made
 before the engine kept symbols carries, and `symbols-migrate.ts` moves
 them onto the engine on open with the place plan and finish batch of
 `commands/symbols.ts`.
-
-LIVE PAINT fill and regenerate are ONE BATCH (`livePaintBatchFor`): the
-face contours inserted and named, then the replaced fills deleted, the
-holes re-merged, the faces painted and linked. The two-batch lane is the
-fallback.
 
 IMAGE TRACE is ONE batch since ADR 360 (the paragraph that used to say
 two was stale), and so is RE-TRACE (WP6.6): the new regions are inserted,

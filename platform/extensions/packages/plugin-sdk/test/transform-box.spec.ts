@@ -125,6 +125,40 @@ describe("homography [editor-tools.free-transform]", () => {
   });
 });
 
+// The engine solves the same corners (`paged_warp::from_quads`,
+// engine/core/crates/paged-warp/tests/ts_parity.rs); an extension's box and the
+// engine's warp are held to one set of numbers.
+describe("homography parity with paged-warp [editor-tools.free-transform]", () => {
+  it.each([
+    {
+      to: [
+        [3, 2],
+        [70, -4],
+        [58, 52],
+        [-6, 44],
+      ],
+      h: [0.7734375, -0.1875, 3, -0.078125, 0.875, 2, -0.00390625, 0, 1],
+    },
+    {
+      to: [
+        [1, 1],
+        [50, 5],
+        [61, 47],
+        [-3, 40],
+      ],
+      h: [
+        0.7395933071620069, -0.06904283160985573, 1, 0.05989683071620069,
+        0.6219599770202987, 1, -0.0005206338567598621, -0.004763500574492531, 1,
+      ],
+    },
+  ])("solves the pinned quads", ({ to, h }) => {
+    const [a, b, c, d] = to as [BoxPoint, BoxPoint, BoxPoint, BoxPoint];
+    const from = rectQuad(0, 0, 64, 48);
+    const got = homographyFromQuads(from, [a, b, c, d])!;
+    got.forEach((v, i) => expect(Math.abs(v - h[i]!)).toBeLessThan(1e-12));
+  });
+});
+
 describe("hit-testing [editor-tools.free-transform]", () => {
   it("handles, then the rotate zone outside a corner, then inside / outside", () => {
     expect(hitTestBox(box, [100, 100], 1)).toEqual({

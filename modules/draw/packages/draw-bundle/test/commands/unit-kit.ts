@@ -91,8 +91,9 @@ export interface UnitRig {
   fake: FakeEditor;
   /** The bundle's own host (its published bindings, its storage). */
   host: BundleHost;
-  /** Run a command through its registered handler and let it settle. */
-  run(id: string, payload?: unknown): Promise<void>;
+  /** Run a command through its registered handler and let it settle; its
+   *  answer. */
+  run(id: string, payload?: unknown): Promise<unknown>;
   /** The mutations sent since the rig was built (or `reset`), but not the
    *  writes of a recipe library into the document's label,
    *  which join the artwork's undo step (draw ADR 375). */
@@ -685,8 +686,9 @@ export function unitRig(
     fake,
     host,
     async run(id, payload) {
-      await fake.invokeCommand(id, payload);
+      const answer = await fake.invokeCommand(id, payload);
       await fake.settle();
+      return answer;
     },
     sent: () =>
       fake

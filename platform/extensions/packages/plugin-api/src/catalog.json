@@ -632,10 +632,10 @@
     },
     {
       "name": "paged.updateRecipe",
-      "params": "(recipeId, { repeat?, pattern?, blend?, onPath?, path?, unset?, name?, settingsOnly? }?)",
+      "params": "(recipeId, { repeat?, pattern?, blend?, onPath?, livePaint?, path?, unset?, answers?, name?, settingsOnly? }?)",
       "returns": "bool",
       "kind": "author",
-      "summary": "Make a recipe again from what it was made from, with the settings given for its kind; unset names those that go back to their default; settingsOnly: true leaves the artwork until the next update. The ids: paged.lookup({ kind: 'recipes', of: [] })."
+      "summary": "Make a recipe again from what it was made from, with the settings given for its kind; unset names those that go back to their default; settingsOnly: true leaves the artwork until the next update. answers settle what an update of live paint asked: { question, answer } with 'all', 'none' or a swatch. The ids: paged.lookup({ kind: 'recipes', of: [] })."
     },
     {
       "name": "paged.updateRecipes",
@@ -657,6 +657,76 @@
       "returns": "bool",
       "kind": "author",
       "summary": "Save a pattern as a swatch any fill or stroke can take (Pattern/<name>); saving it again changes that swatch. release: true takes the pattern's tiles away then."
+    },
+    {
+      "name": "paged.makeLivePaint",
+      "params": "(itemIds, { settings?, name? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make overlapping paths a live paint group: the regions and edges they divide the page into can be painted on their own, and follow the paths. settings.gapSize closes gaps up to that width. Kept as a recipe: paged.lookup({ kind: 'livePaint', recipe }) answers its regions, edges and gaps."
+    },
+    {
+      "name": "paged.paintLivePaint",
+      "params": "(recipeId, { faces?, edges?, page?, point?, part?, fill?, stroke?, weight?, clear? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Paint regions with the swatch fill, and edges with stroke and weight, of a live paint group: by their ids, or the one at point of page (part: 'edge' for the nearest edge). clear: true takes the paint off."
+    },
+    {
+      "name": "paged.closeLivePaintGap",
+      "params": "(recipeId, { gaps? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Close gaps in the paths of a live paint group for good, those named or every one its gap size bridges: the path is closed, or its loose ends move to what they nearly reach."
+    },
+    {
+      "name": "paged.makeEnvelope",
+      "params": "(itemIds, { warp?, mesh?, topObject? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Bend shapes and text frames live: warp { style, horizontal, bendPct, distortHPct, distortVPct }, mesh { rows, columns }, or topObject: true to bend them into the outline of the frontmost, which goes. The envelope is the last entry of frameEffectStack."
+    },
+    {
+      "name": "paged.expandEnvelope",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Make the bent outline of items with an envelope their path, with the effects under it; the effects over it stay live."
+    },
+    {
+      "name": "paged.setPerspectiveGrid",
+      "params": "(pageId, { kind?, visible?, locked?, activePlane?, handle?, to? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "The perspective grid of a page: kind starts again with 1, 2 or 3 vanishing points, activePlane is left, right, floor or none, handle and to move one of its points. It is saved with the document and is no undo step; paged.lookup({ kind: 'perspectiveGrids' }) answers those of the document."
+    },
+    {
+      "name": "paged.putOnPerspective",
+      "params": "(itemIds, { plane?, from?, to? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put paths on a plane of their page's perspective grid (the active one), foreshortened as it is; the point from of the artwork is then seen at to, both on the page."
+    },
+    {
+      "name": "paged.moveOnPerspective",
+      "params": "(itemIds, from, to)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move artwork along the perspective plane it is on, as far as from from to to, points of the page; items on no plane stay."
+    },
+    {
+      "name": "paged.drawOnPerspective",
+      "params": "(pageId, 'rectangle' | 'ellipse', from, to, { plane? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw a rectangle or an ellipse on a plane of the page's perspective grid, between two points of the page; answers it."
+    },
+    {
+      "name": "paged.releaseFromPerspective",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Keep artwork as it is seen on its perspective plane and let it forget the plane."
     },
     {
       "name": "paged.insertBarcode",
@@ -3264,7 +3334,17 @@
     "updateRecipe",
     "updateRecipes",
     "releaseRecipe",
-    "savePatternSwatch"
+    "savePatternSwatch",
+    "makeLivePaint",
+    "paintLivePaint",
+    "closeLivePaintGap",
+    "makeEnvelope",
+    "expandEnvelope",
+    "setPerspectiveGrid",
+    "putOnPerspective",
+    "moveOnPerspective",
+    "drawOnPerspective",
+    "releaseFromPerspective"
   ],
   "elements": [
     {

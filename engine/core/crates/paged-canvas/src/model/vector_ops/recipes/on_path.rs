@@ -116,10 +116,8 @@ impl CanvasModel {
         let objects = recipe.sources.iter().filter(|l| l.id != *path);
         let objects = objects.filter_map(from_home).collect();
         let mut ops = self.on_path(plan, objects, path)?;
-        if let Some(role) = plan.spec.aside {
-            let left = recipe.aside.iter().filter(|l| l.id != *path);
-            ops.extend(left.map(|l| l.unlinked(role)));
-        }
+        let left = recipe.aside.iter().filter(|l| l.id != *path);
+        ops.extend(left.map(Linked::unlinked));
         Ok(ops)
     }
 

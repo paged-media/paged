@@ -276,12 +276,9 @@ export {
   type ShaperRecognition,
   type ShaperOptions,
 } from "./shaper";
-// WP6.7 — the distortion tools' projective kernels: homographies and the
-// perspective grid (Puppet Warp and Liquify are paged-warp's).
-export * from "./warp";
 // WP6.8 — the Symbolism tools' kernels (draw ADR 365) and 9-slice scaling.
 export * from "./symbolism";
 export * from "./nine-slice";
-// Draw ADR 367 — Envelope Distort: the engine's envelope mesh map, the
-// net edits of the Envelope Mesh tool, and Make with Top Object's patch.
+// Draw ADR 367 — Envelope Distort: the engine's envelope mesh map and the
+// net edits of the Envelope Mesh tool.
 export * from "./envelope";

@@ -1908,7 +1908,7 @@
           ]
         },
         {
-          "description": "Concept 2 — replace the document's colour-management\nsettings. WHOLE-STATE semantics like `SetDocumentDefaults`\n(the editor reads `DocumentMeta`, modifies, writes back the\nfull set). One undo step (engine ADR 1520), and unlike the\ndefaults it FORCES a full rebuild —\nswitching the CMYK working space must visibly change the\ncanvas (AC-3).\n\n`cmyk_profile_name` resolves against the\n`RegisterColorProfile` registry; `None` restores the\nload-time profile (the `LoadDocument` `cmykIccProfile` bytes\nor a registry hit on the designmap's profile name). An\nunknown name fails the mutation. `intent` is one of the four\nICC rendering-intent names; `None` ⇒ Relative Colorimetric.\n`rgb_policy` is carried for Concept 3 (\"preserve\" |\n\"convertToWorkingSpace\" | \"off\"); display ignores it today.\n\n`output_intent_profile_name` (v93, engine ADR 1398): the document's\noutput intent, a registered profile by name, which an export takes\nwhen it names none itself. Absent keeps the one the document has;\nan empty name clears it, and the output intent is the working space\nagain.",
+          "description": "Replace the document's colour settings, all of them: read\n`DocumentMeta`, change, write back. One undo step (engine ADR 1520)\nand a full rebuild.\n\n`cmyk_profile_name` names a registered profile, `None` the one the\ndocument was loaded with; an unknown name is refused. `intent` is\nan ICC intent's name, `None` relative colorimetric. `rgb_policy` is\nkept and not displayed. `output_intent_profile_name` (v93, engine\nADR 1398) is what an export takes when it names none itself: absent\nkeeps it, an empty name clears it.",
           "type": "object",
           "properties": {
             "op": {
@@ -1958,7 +1958,7 @@
           ]
         },
         {
-          "description": "Concept 2 — soft-proofing (InDesign \"Proof Colors\" / \"Proof\nSetup\"). `profile_name: Some` simulates the named output\ncondition on the canvas: CMYK content renders through the\nPROOF profile instead of the working space (the numbers go\nto the device unconverted — printing's native semantics);\n`simulate_paper_white` switches the proof transform to\nabsolute-colorimetric so CMYK 0/0/0/0 lands on the\ncondition's media white instead of display white.\n`profile_name: None` turns proofing off and keeps the setup (the\ncondition, its intent and paper white) for the next time it is on;\nthe other two fields say nothing then. One undo step (engine\nADR 1520); forces a full rebuild. v1 scope: CMYK content proofs on both\ntargets; RGB/Lab content stays display-resolved (the full\ncross-space proofing transform is native-lcms2 territory and\nlands with Concept 3's export work).",
+          "description": "Soft-proofing (InDesign's Proof Setup): CMYK content as the output\ncondition `profile_name` prints it, `simulate_paper_white` with its\npaper; RGB and Lab content is displayed as before. `None` turns\nproofing off and keeps the setup for the next time. One undo step\n(engine ADR 1520) and a full rebuild.",
           "type": "object",
           "properties": {
             "op": {
@@ -2086,7 +2086,7 @@
           ]
         },
         {
-          "description": "Track J — insert a new anchor into a path-bearing element's\nPathPointArray at flat `index`. UI dispatches from a segment\nclick in path-edit mode; `anchor` is the de Casteljau split\nresult so the curve's visible shape is preserved.\n\n`element_id` accepts any of the four path-bearing kinds —\nPolygon (the original v1 target), TextFrame, Rectangle, and\nGraphicLine. The apply layer routes via the kind discriminant.\n\n`prev_subpath_starts` is the closing-edge override path: when\ninserting at a subpath boundary (the wraparound segment from\nthe last anchor of a closed subpath back to its first), the\napply layer's default \"strictly-greater\" increment rule would\nmake the new anchor join the NEXT subpath. Passing the\ndesired post-Insert starts here overrides that rule. Omit\n(`None`) for the common internal-segment insert.",
+          "description": "A new anchor at flat `index` of a polygon, text frame, rectangle or\nline; `anchor` is the split curve, so the shape stays as it is. An\nanchor in the closing segment of a closed contour would join the\nnext contour: `prev_subpath_starts` then says where the contours\nstart after the insert.",
           "type": "object",
           "properties": {
             "op": {
@@ -2544,7 +2544,7 @@
           ]
         },
         {
-          "description": "v58 (C-29) — InDesign's **Type on a Path**: flow an existing\nstory along an existing path element. `element_id` must be a\nRectangle / GraphicLine / Polygon (the kinds the renderer's\ntext-path pass walks); the story must exist and must not already\nflow onto another path. A story in text frames moves onto the path\n(v93, engine ADR 1398) with its id and comments; its frames take a\nnew, empty story; one undo step. The\noptional knobs are the ones the renderer HONOURS:\n`path_type_alignment` (`BaselinePathType` default /\n`CenterPathType` / `AscenderPathType` / `DescenderPathType`),\n`flip_path_effect` (`Flipped` / `NotFlipped`), and the\n`start_bracket` / `end_bracket` arc-length window (text is\ncentred in the window when it fits; glyphs past the end are\ndropped and reported as overset). `PathEffect` is deliberately\nabsent — only `RainbowPathEffect` renders, so there is no knob\nto set. Rides `Operation::AttachTextToPath`.",
+          "description": "v58 (C-29) — type on a path: a story flows along a rectangle, line\nor polygon. A story of text frames moves onto it (v93, engine ADR\n1398) with its id and comments, and its frames take a new, empty\none. One on a path already is refused.\n\n`path_type_alignment` is `BaselinePathType` (default),\n`CenterPathType`, `AscenderPathType` or `DescenderPathType`,\n`flip_path_effect` `Flipped` or `NotFlipped`; the brackets are the\nwindow along the path the text is centred in, and what does not fit\nis overset.",
           "type": "object",
           "properties": {
             "op": {
@@ -2628,7 +2628,7 @@
           ]
         },
         {
-          "description": "B-04 (protocol v32) — group page items on one spread.\nReference-based and z-order-neutral (the group takes the\nearliest member's paint slot). Reply carries the minted group\nid as `createdId` so the editor can select it. W1.20 (groups\nv2): `member_ids` may include existing `Group`s, producing a\nnested group-of-groups.\n\nEngine ADR 1010 (additive, rides v76): `clip: true` makes a CLIP\nGROUP — Illustrator's Make Clipping Mask: the top-most member is\nthe clipping path, the rest paint inside its outline, and the\npath itself paints nothing. Refused unless the top-most member is\na Rectangle, Oval or Polygon hosting no pasted-in content.\nRelease is `dissolveGroup` (or `groupClip` false to keep the\ngroup).",
+          "description": "B-04 (v32) — group page items, groups among them, of one spread.\nThe group takes the place of its lowest member; the reply's\n`createdId` is the group.\n\n`clip: true` (engine ADR 1010) makes a clipping mask: the top-most\nmember, a rectangle, oval or polygon without content, is the\noutline the rest shows in and paints nothing itself.\n`dissolveGroup` releases it.",
           "type": "object",
           "properties": {
             "op": {
@@ -2684,7 +2684,7 @@
           ]
         },
         {
-          "description": "C-64 (rides v65) — duplicate page items. Each of `elementIds`\ngets a clone translated by `offset` (`[dx, dy]`, points, spread\nspace), inserted DIRECTLY ABOVE its source — in the spread's\nz-order, or inside the group / container that holds the source —\nall in one undo step. A clone is the whole item: every property,\nits plugin metadata, a container's pasted-in children, a group's\nmembers (nested groups too), and a text frame's story, copied\nunder a fresh id.\n\nThe reply's `minted` lists the clones in `elementIds` order (one\nper source — a group's clone is its group id; its members are\nreached through it), and `createdId` is the last of them.\n\nRefused as a whole, by name, when any source cannot be cloned\ncompletely: not a page item on a body spread; anchored in a\nstory; serving as or carrying an opacity mask; a threaded text\nframe; a text frame whose story holds a table, an anchored\nobject or a footnote; an element named together with a group or\ncontainer that holds it. Rides `Operation::DuplicateNodes`.\n\nv69 (D-24) — a story holding hyperlink SOURCES (every Data Merge\nplaceholder is one) is copied: the copy's sources get fresh ids\nand each owning hyperlink is copied onto them, same destination.",
+          "description": "C-64 (v65) — a copy of each item, moved by `offset` on the spread,\ndirectly above its source: whole, with its metadata, what is pasted\ninto it, a group's members, and a frame's story under a new id, its\nhyperlinks copied too (v69). The reply's `minted` lists the copies\nin the order of `elementIds`.\n\nAll of them are refused when one cannot be copied whole: an item\nanchored in a story or in an opacity mask, a threaded frame, a\nstory with a table, an anchored object or a footnote, an item named\nwith a group that holds it.",
           "type": "object",
           "properties": {
             "op": {
@@ -2728,7 +2728,7 @@
           ]
         },
         {
-          "description": "ADR 193 (rides v74, added before first consumer sync) — paste\npage items copied with `exportElements`: `snippet` is the JSON that\nrequest answered. The copies land on `page_id`'s spread, on top of\nits z-order, as one undo step: centred on `center` (a point in\n`page_id`'s page space; InDesign's Paste, at the centre of the\nview), or with no `center` in place — at the position they had on\ntheir own page, carried to this one (Paste in Place). A copy is\nwhole, as a duplicate is (every property, metadata, pasted-in\nchildren, group members, a copy of each story), and works across\ndocuments: the swatches, styles and conditions the items name are\nadded where this document lacks them; an item whose layer it lacks\ngoes to the default layer.\n\nThe reply's `minted` lists the copies' roots, back to front;\n`createdId` is the last. Refused, by name, for a snippet this\nengine cannot read. Rides `Operation::InsertSnippet`.",
+          "description": "Editor ADR 193 (v74) — paste what `exportElements` answered onto\nthe spread of `page_id`, on top: centred on `center`, a point of\nthe page, or without one at the place it had on its own page. The\ncopies are whole, and the swatches, styles and conditions they name\nare added where the document has none; an item of an unknown layer\ngoes to the default one. The reply's `minted` lists the copies,\nback to front.",
           "type": "object",
           "properties": {
             "op": {
@@ -2776,7 +2776,7 @@
           ]
         },
         {
-          "description": "W1.20 (groups v2, rides v35) — move/scale/rotate a group as a\nunit. The engine sets the group's own `ItemTransform` and\nrebases every descendant member's effective transform by the\ndelta so the members follow rigidly; the hit-tester sees them at\ntheir transformed positions automatically. `transform: None` ⇒\nidentity.\n\n`transform` is the group's STORED transform, the one the group's\n`frameTransform` / `groupTransform` reads answer: relative to the\ngroup that holds it, as IDML stores it (spread space for a\ntop-level group). Nested groups keep theirs and move with it. To\nmove a group by `(dx, dy)` on the spread, add `(dx, dy)` seen from\nits parent's frame: for a top-level group, or one whose ancestors\nonly translate, that is `(dx, dy)` itself.",
+          "description": "W1.20 (v35) — move, scale or turn a group with all its members;\n`None` is the identity. `transform` is the stored one, which\n`frameTransform` answers: relative to the group that holds this\none, or to the spread. Groups in it keep theirs and go along.",
           "type": "object",
           "properties": {
             "op": {
@@ -3055,7 +3055,7 @@
           ]
         },
         {
-          "description": "C-15 (v57) — name the element the most recent CREATING child of\nthis batch minted, so LATER children can address it as\n`$h:<handle>` (anywhere an id is expected: an `elementId` /\n`frameId` / `memberIds` entry, or a `storyId` when the handle\nnames a text frame — the frame's minted `ParentStory`). Any\nnumber of handles may be live at once; the v34 `$created`\nsentinel names only the LAST creation, for two mutation kinds.\n\nLegal ONLY as a direct child of a `Batch` — standalone it\naddresses nothing and is rejected. It contributes no operation\nand no undo entry of its own; a batch that uses handles is still\nexactly ONE undo step. Binding before any creating child fails\nthe batch (nothing to name). Scope is the batch that declares it:\nvisible to its own later children INCLUDING nested batches,\nnever outward.\n\nSee `batch_handles` for the resolution rules — notably that a\n`$h:` in a text payload is content and is never rewritten.\n\nv69 (paged.data D-22) — a PAGE is named too: after an\n`insertPage` / `duplicatePage` child, `bindCreated` binds the page\nit minted, and `$h:<handle>` resolves in a page position\n(`pageId`, `afterPageId`, `page`, `atPage`) — and only there; an\nelement handle in a page position, or a page handle anywhere\nelse, fails the batch. Pages and their content are then ONE undo\nstep. A page is not an element, so it is not listed in `minted`.",
+          "description": "C-15 (v57) — name what the last creating child of this batch made.\nLater children address it as `$h:<handle>` wherever an id is\nexpected, or as a story where the handle names a text frame; any\nnumber of handles may be there at once. After `insertPage` or\n`duplicatePage` it names the page (v69), for the places that take a\npage.\n\nOnly in a batch: seen by the children after it and the batches in\nthem, and no undo step of its own. A `$h:` in text is text. See\n`batch_handles`.",
           "type": "object",
           "properties": {
             "op": {
@@ -3316,7 +3316,7 @@
           ]
         },
         {
-          "description": "ADR 132 — set one property on any object, named by `(address,\npath)`. `path` is a `PropertyPath` name or a virtual path from the\ncatalog's `propertySchemas` (`name`, `tint`, `labels[x-paged:k]`,\n`rows[2].height`, …). The engine resolves it to the ONE existing\noperation that already writes that property (`SetProperty`,\n`EditSwatch` with the spec read and merged, `LayerSetName`, …), so\nthere is no second apply path: one undo step, legal in a batch,\n`$h:` handles resolve inside `address`. The value is checked\nagainst the path's schema first (enum members, ranges; `Number`,\n`Enum`, `Ref` normalise).\n\n`address` is ONE address string (ADR 131) — `\"doc\"`,\n`\"swatch:Color/Red\"`, `\"cell:u2f/0,1\"`, `\"frame:u12\"`,\n`\"page:#3\"`. A SELECTOR is not a target: resolve it with\n`RequestQuery` first and send one `Set` per address (in one\n`Batch` for one undo step). The protocol-70 target object\n(`{ \"kind\": \"layer\", \"layerId\": \"ua\" }`) still parses here as a\ndeprecated alias; replies and re-encodings use the string.",
+          "description": "Engine ADR 132 — set one property of any object. `path` is a\n`PropertyPath` or a virtual path of the catalog's `propertySchemas`\n(`name`, `tint`, `labels[x-paged:k]`, `rows[2].height`, …); the\nvalue is checked against its schema, and the operation that writes\nthat property is applied. Legal in a batch, `$h:` handles included.\n\n`address` is one address (engine ADR 131): `\"doc\"`, `\"swatch:Color/Red\"`,\n`\"cell:u2f/0,1\"`, `\"frame:u12\"`, `\"page:#3\"`. A selector is none:\nresolve it with `RequestQuery`, and send one `Set` for each. The\ntarget object of protocol 70 is still read.",
           "type": "object",
           "properties": {
             "op": {
@@ -8968,6 +8968,198 @@
             },
             "args": {
               "$ref": "#/$defs/SavePatternSwatch"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1552) — make a live paint group of paths: their overlaps\nbecome regions to paint. The paths stay as they are.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeLivePaint"
+            },
+            "args": {
+              "$ref": "#/$defs/MakeLivePaint"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1552) — paint regions and edges of a live paint group,\nor take their paint off.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "paintLivePaint"
+            },
+            "args": {
+              "$ref": "#/$defs/PaintLivePaint"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1552) — close gaps of a live paint group for good: the\nopen path is joined, or its loose ends move onto the path they stop\nshort of.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "closeLivePaintGap"
+            },
+            "args": {
+              "$ref": "#/$defs/CloseLivePaintGap"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1553) — bend items live: by a warp, by a mesh, or into\nthe outline of the frontmost.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeEnvelope"
+            },
+            "args": {
+              "$ref": "#/$defs/MakeEnvelope"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1553) — make the bent outline of items with an envelope\ntheir path; the effects over the envelope stay live.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "expandEnvelope"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1554) — show, hide, lock or change the perspective grid\nof a page. It is saved with the document and no step of the history.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setPerspectiveGrid"
+            },
+            "args": {
+              "$ref": "#/$defs/SetPerspectiveGrid"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1554) — put paths on a plane of the perspective grid,\nforeshortened as the plane is.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "putOnPerspective"
+            },
+            "args": {
+              "$ref": "#/$defs/PutOnPerspective"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1554) — move artwork along the perspective plane it is\non.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "moveOnPerspective"
+            },
+            "args": {
+              "$ref": "#/$defs/MoveOnPerspective"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1554) — draw a rectangle or an ellipse on a plane of the\nperspective grid.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "drawOnPerspective"
+            },
+            "args": {
+              "$ref": "#/$defs/DrawOnPerspective"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1554) — keep artwork as it is seen and let it forget its\nperspective plane.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "releaseFromPerspective"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
             }
           },
           "required": [
@@ -19105,6 +19297,24 @@
           ],
           "default": null
         },
+        "livePaint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LivePaintSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "answers": {
+          "description": "Answers to the questions of a live paint group.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecipeAnswer"
+          }
+        },
         "path": {
           "description": "The path a blend follows, or the one objects stand on, in place of the\npresent one.",
           "anyOf": [
@@ -19138,6 +19348,40 @@
       },
       "required": [
         "recipe"
+      ]
+    },
+    "LivePaintSettings": {
+      "description": "The settings of a live paint group.",
+      "type": "object",
+      "properties": {
+        "gapSize": {
+          "description": "A gap between the paths no wider than this counts as closed, in points;\n0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "RecipeAnswer": {
+      "description": "The answer to a question an update of a live paint group left.",
+      "type": "object",
+      "properties": {
+        "question": {
+          "description": "The id of the question, as the lookup `livePaint` answers it.",
+          "type": "string"
+        },
+        "answer": {
+          "description": "`all` to paint every part, `none` for no paint, or the swatch to keep.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer"
       ]
     },
     "UpdateRecipes": {
@@ -19212,6 +19456,596 @@
       },
       "required": [
         "recipe"
+      ]
+    },
+    "MakeLivePaint": {
+      "description": "The payload of `makeLivePaint`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Two or more paths; their overlaps are the regions.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LivePaintSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "How the recipe is listed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "PaintLivePaint": {
+      "description": "The payload of `paintLivePaint`. Each region is a filled shape among the\npaths, and each edge an open stroked path over them.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "description": "The id of the group, as the lookup `recipes` answers it.",
+          "type": "string"
+        },
+        "faces": {
+          "description": "Regions, by the ids the lookup `livePaint` answers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edges": {
+          "description": "Edges, by the ids the lookup `livePaint` answers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "page": {
+          "description": "The page `point` is on; the first path's when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "point": {
+          "description": "A place that names one more region or edge.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "part": {
+          "description": "What `point` names; a region.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LivePaintPart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fill": {
+          "description": "The swatch of the regions; Black. `Swatch/None` for no fill.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "stroke": {
+          "description": "The swatch of the edges; Black.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "weight": {
+          "description": "The weight of the edges, in points; 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "clear": {
+          "description": "Take the paint off instead.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe"
+      ]
+    },
+    "LivePaintPart": {
+      "description": "What a point of a live paint group names.",
+      "oneOf": [
+        {
+          "description": "The region under it.",
+          "type": "string",
+          "const": "face"
+        },
+        {
+          "description": "The edge nearest it, within 6 points.",
+          "type": "string",
+          "const": "edge"
+        }
+      ]
+    },
+    "CloseLivePaintGap": {
+      "description": "The payload of `closeLivePaintGap`.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "description": "The id of the group, as the lookup `recipes` answers it.",
+          "type": "string"
+        },
+        "gaps": {
+          "description": "Gaps, by the ids the lookup `livePaint` answers, at any width; every gap\nthe group's gap size bridges when absent.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "recipe"
+      ]
+    },
+    "MakeEnvelope": {
+      "description": "The payload of `makeEnvelope`: one of `warp`, `mesh` and `topObject`, a warp\nwith its defaults when none is given.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "The rectangles, ovals, paths and text frames to bend; a group takes no\nenvelope.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "warp": {
+          "description": "Bend each in one of the styles of Effect › Warp.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WarpSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mesh": {
+          "description": "Lay a flat mesh over each, to be bent at its points.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnvelopeMesh"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "topObject": {
+          "description": "Bend the others into the outline of the frontmost of `items`, which\ngoes.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "WarpSettings": {
+      "description": "How a warp bends.",
+      "type": "object",
+      "properties": {
+        "style": {
+          "description": "`arc`, `arcLower`, `arcUpper`, `arch`, `bulge`, `shellLower`,\n`shellUpper`, `flag`, `wave`, `fish`, `rise`, `fisheye`, `inflate`,\n`squeeze` or `twist`; `arc`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "horizontal": {
+          "description": "Along the horizontal axis; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "bendPct": {
+          "description": "-100 to 100; 50.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "distortHPct": {
+          "description": "-100 to 100; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "distortVPct": {
+          "description": "-100 to 100; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeMesh": {
+      "description": "The cells of a mesh, 1 to 50 each way.",
+      "type": "object",
+      "properties": {
+        "rows": {
+          "description": "4.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "columns": {
+          "description": "4.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      }
+    },
+    "SetPerspectiveGrid": {
+      "description": "The payload of `setPerspectiveGrid`. The grid is a setting of the view: it\nis saved with the document and no step of the history.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "description": "A page that has none gets the grid of two vanishing points.",
+          "$ref": "#/$defs/PageId"
+        },
+        "kind": {
+          "description": "Start again from the grid of 1, 2 or 3 vanishing points.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "visible": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "locked": {
+          "description": "Whether its points stay where they are when the tool drags them.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "activePlane": {
+          "description": "The plane new artwork is put on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerspectivePlane"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "handle": {
+          "description": "The point to move to `to`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerspectiveHandle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "description": "On the page.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "PerspectivePlane": {
+      "description": "A plane of a perspective grid.",
+      "oneOf": [
+        {
+          "description": "The left wall; the front one of a grid with one vanishing point.",
+          "type": "string",
+          "const": "left"
+        },
+        {
+          "description": "The right wall.",
+          "type": "string",
+          "const": "right"
+        },
+        {
+          "description": "The ground.",
+          "type": "string",
+          "const": "floor"
+        },
+        {
+          "description": "No plane.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "PerspectiveHandle": {
+      "description": "A point of a perspective grid that can be moved.",
+      "oneOf": [
+        {
+          "description": "Where the planes meet; the whole grid goes with it.",
+          "type": "string",
+          "const": "origin"
+        },
+        {
+          "description": "The horizon.",
+          "type": "string",
+          "const": "horizon"
+        },
+        {
+          "description": "The left vanishing point.",
+          "type": "string",
+          "const": "vpLeft"
+        },
+        {
+          "description": "The right vanishing point.",
+          "type": "string",
+          "const": "vpRight"
+        },
+        {
+          "description": "The vanishing point of a grid that has one.",
+          "type": "string",
+          "const": "vpCenter"
+        },
+        {
+          "description": "The vanishing point above or below.",
+          "type": "string",
+          "const": "vpVertical"
+        },
+        {
+          "description": "The end of the left wall.",
+          "type": "string",
+          "const": "extentLeft"
+        },
+        {
+          "description": "The end of the right wall.",
+          "type": "string",
+          "const": "extentRight"
+        },
+        {
+          "description": "The top of the walls.",
+          "type": "string",
+          "const": "extentHeight"
+        },
+        {
+          "description": "The far corner of the first cell of the right wall.",
+          "type": "string",
+          "const": "cell"
+        }
+      ]
+    },
+    "PutOnPerspective": {
+      "description": "The payload of `putOnPerspective`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Paths, each on a page with a perspective grid.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "plane": {
+          "description": "The grid's active plane when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerspectivePlane"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "from": {
+          "description": "The point of the artwork that is seen at `to`, on the page; the middle\nof each item.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "to": {
+          "description": "`from` when absent.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "MoveOnPerspective": {
+      "description": "The payload of `moveOnPerspective`. Each item goes along the plane it is on,\nas far as the plane is from `from` to `to`; one on no plane stays.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "from": {
+          "description": "On the page.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "items",
+        "from",
+        "to"
+      ]
+    },
+    "DrawOnPerspective": {
+      "description": "The payload of `drawOnPerspective`.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "shape": {
+          "$ref": "#/$defs/PerspectiveShape"
+        },
+        "from": {
+          "description": "One corner, on the page.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "description": "The corner across from it.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "plane": {
+          "description": "The grid's active plane when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerspectivePlane"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "shape",
+        "from",
+        "to"
+      ]
+    },
+    "PerspectiveShape": {
+      "description": "A shape drawn on a plane.",
+      "type": "string",
+      "enum": [
+        "rectangle",
+        "ellipse"
       ]
     }
   }

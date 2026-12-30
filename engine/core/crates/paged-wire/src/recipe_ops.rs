@@ -23,6 +23,7 @@
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
+use crate::live_paint_ops::{LivePaintSettings, RecipeAnswer};
 use crate::ElementId;
 
 /// What a recipe makes.
@@ -35,6 +36,7 @@ pub enum RecipeKind {
     Repeat,
     Blend,
     ObjectsOnPath,
+    LivePaint,
 }
 
 /// How a repeat lays its copies out.
@@ -537,6 +539,14 @@ pub struct UpdateRecipe {
     #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub on_path: Option<OnPathSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+    #[tsify(optional)]
+    pub live_paint: Option<LivePaintSettings>,
+    /// Answers to the questions of a live paint group.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[tsify(optional)]
+    pub answers: Vec<RecipeAnswer>,
     /// The path a blend follows, or the one objects stand on, in place of the
     /// present one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
