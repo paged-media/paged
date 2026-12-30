@@ -180,6 +180,8 @@ pub fn host_error(e: HostError) -> Error {
 
 impl App {
     pub fn new(options: AppOptions) -> App {
+        // Before the first script: its `paged.actions` starts with them.
+        paged_script::provide_actions(crate::actions::builtin);
         App {
             docs: Vec::new(),
             next: 1,

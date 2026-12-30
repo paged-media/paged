@@ -91,18 +91,13 @@ struct SessionPart {
 #[derive(Deserialize)]
 struct AssetColumn {
     #[serde(default)]
-    chain: Vec<ActionStep>,
-}
-
-#[derive(Deserialize)]
-struct ActionStep {
-    action: String,
+    chain: Vec<Step>,
 }
 
 /// The actions the document's asset columns send their pictures through
 /// before one is placed, by `<query>.<field>`; the columns without any are
 /// left out.
-pub(super) fn column_actions(session: &mut Session) -> BTreeMap<String, Vec<String>> {
+pub(super) fn column_actions(session: &mut Session) -> BTreeMap<String, Vec<Step>> {
     // A part that cannot be read is refused where its files are ([`complete`]).
     let part = read_part(session, SESSION_PART).ok().flatten();
     part.and_then(|bytes| serde_json::from_slice::<SessionPart>(&bytes).ok())
@@ -110,7 +105,7 @@ pub(super) fn column_actions(session: &mut Session) -> BTreeMap<String, Vec<Stri
             kept.assets
                 .into_iter()
                 .filter(|(_, column)| !column.chain.is_empty())
-                .map(|(key, column)| (key, column.chain.into_iter().map(|s| s.action).collect()))
+                .map(|(key, column)| (key, column.chain))
                 .collect()
         })
         .unwrap_or_default()

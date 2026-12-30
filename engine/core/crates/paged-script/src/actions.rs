@@ -28,21 +28,44 @@
 //!   cached }`: the key is the one the SDK's `actions@1` computes.
 //!
 //! The registry lives as long as the engine (the editor's worker, a CLI
-//! run): a later script runs what an earlier one registered.
+//! run): a later script runs what an earlier one registered. What the host
+//! itself offers (the built-in modules' actions, engine ADR 1570) is in it
+//! from the start ([`provide_actions`]).
 
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use boa_engine::object::ObjectInitializer;
 use boa_engine::{
     js_string, Context, JsArgs, JsNativeError, JsObject, JsResult, JsValue, NativeFunction,
 };
 use paged_action::js::{JsAction, JsBudget};
-use paged_action::{ActionKind, ActionValue, Registry, Step};
+use paged_action::{Action, ActionKind, ActionValue, Registry, Step};
 use serde_json::{Map, Value};
 
+type Provider = fn() -> Vec<Arc<dyn Action>>;
+
+/// The host's own actions, for every thread's registry.
+static HOST: OnceLock<Provider> = OnceLock::new();
+
+/// Offer the host's actions to every script, under `paged.actions` beside
+/// what a script registers. Called before the first script runs; the first
+/// call decides.
+pub fn provide_actions(host: Provider) {
+    let _ = HOST.set(host);
+}
+
+fn registry() -> Registry {
+    let mut registry = Registry::new();
+    for action in HOST.get().into_iter().flat_map(|host| host()) {
+        // Two of one host never share an id: each module's carry its own.
+        let _ = registry.register(action);
+    }
+    registry
+}
+
 thread_local! {
-    static ACTIONS: RefCell<Registry> = RefCell::new(Registry::new());
+    static ACTIONS: RefCell<Registry> = RefCell::new(registry());
 }
 
 fn type_error(message: impl Into<String>) -> boa_engine::JsError {
@@ -199,8 +222,8 @@ pub(crate) fn object(ctx: &mut Context, guard: fn(HostFn) -> NativeFunction) -> 
         .build()
 }
 
-/// Forget every registered action (a test starts clean).
+/// Forget every action a script registered (a test starts clean).
 #[doc(hidden)]
 pub fn clear_actions() {
-    ACTIONS.with(|r| *r.borrow_mut() = Registry::new());
+    ACTIONS.with(|r| *r.borrow_mut() = registry());
 }

@@ -55,11 +55,13 @@ use data_session::labels::{
     document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef, HostFacts,
     LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
 };
+use paged_action::Step;
 use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToMainKind};
 use paged_wire::ElementId;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::actions::{media_type_of, run_chain, ChainError};
 use crate::session::DocSession as Session;
 
 mod apply;
@@ -655,7 +657,7 @@ struct DocumentAssets {
     /// The index, once read: `Err` says why there is none.
     index: Option<std::result::Result<Value, String>>,
     /// The asset columns whose pictures go through actions, once read.
-    actions: Option<std::collections::BTreeMap<String, Vec<String>>>,
+    actions: Option<std::collections::BTreeMap<String, Vec<Step>>>,
 }
 
 impl DocumentAssets {
@@ -669,7 +671,7 @@ impl DocumentAssets {
 
     /// The actions the asset column `binding` reads sends its pictures
     /// through, none when it reads no such column.
-    fn actions_of(&mut self, session: &mut Session, binding: &Binding) -> Option<&[String]> {
+    fn actions_of(&mut self, session: &mut Session, binding: &Binding) -> Option<&[Step]> {
         let Binding::Image { query, expr, .. } = binding else {
             return None;
         };
@@ -779,11 +781,13 @@ fn read_part(session: &mut Session, path: &str) -> Result<Option<Vec<u8>>> {
 /// (`ReplaceImageBytes`, the lane `paged place` uses: a link would resolve
 /// against a resolver this door never populates), then its fit. A local
 /// path is read relative to the `--source` files' folders; a remote uri is
-/// fetched only from an origin the run lists (`crate::fetch`).
+/// fetched only from an origin the run lists (`crate::fetch`). A column with
+/// actions places what they make of the picture (data ADR 563), as the
+/// editor does.
 fn apply_image(
     session: &mut Session,
     data: &mut DataSession,
-    id: &BindingId,
+    (id, def): (&BindingId, &Binding),
     record: usize,
     facts: &HostFacts,
     read_image: &mut ReadImage<'_>,
@@ -809,6 +813,11 @@ fn apply_image(
     let address = match frame_address(session, &host.element_id) {
         Ok(a) => a,
         Err(e) => return failed(binding, e.to_string()),
+    };
+    // What the picture's name says of its type, where `shown` says more.
+    let name = match &image.reference {
+        ImageReference::Uri { uri } => Some(uri.as_str()),
+        _ => None,
     };
     let (bytes, shown) = match &image.reference {
         ImageReference::Uri { uri } => match doc_assets.carried(session, uri) {
@@ -849,6 +858,23 @@ fn apply_image(
             }
         }
     };
+    let (bytes, key) = match doc_assets.actions_of(session, def) {
+        None => (bytes, None),
+        Some(chain) => {
+            let media_type = media_type_of(&bytes, name.unwrap_or(&shown)).to_string();
+            match run_chain(chain, bytes, media_type) {
+                Ok(acted) => (acted.bytes, Some(acted.key)),
+                // The picture as it came would be another one, so the frame
+                // keeps what it has.
+                Err(ChainError::NotHere(why)) => {
+                    return Applied::new(binding, "notHeadless").because(format!(
+                        "{shown}: {why}: the frame keeps the picture it has"
+                    ))
+                }
+                Err(ChainError::Failed(why)) => return failed(binding, format!("{shown}: {why}")),
+            }
+        }
+    };
     if let Err(e) = paged_raster::probe(&bytes) {
         return failed(
             binding,
@@ -880,7 +906,11 @@ fn apply_image(
     let mut row = Applied::new(binding, "written");
     row.path = Some("image".into());
     row.targets = vec![address.clone()];
-    row.value = Some(json!({ "image": shown, "fit": fit }));
+    let mut value = json!({ "image": shown, "fit": fit });
+    if let Some(key) = key {
+        value["actions"] = json!(key);
+    }
+    row.value = Some(value);
     row
 }
 
