@@ -142,7 +142,10 @@ function sentence(text: string): string {
 
 /** An engine `what`, in words. `subject` names the action ("Intersect"). */
 function engineWhat(what: string, subject: string | undefined): string {
-  let text = what.trim();
+  // The operation's name in front ("SetSectionHeaders: ").
+  let text = what
+    .trim()
+    .replace(/^[A-Za-z][a-z0-9]*(?:[A-Z][a-z0-9]*)+:\s+/, "");
   // Internal heads: "frame mutation failed: invalid value for FramePath on
   // X: <reason>" — the reason is the last clause.
   for (;;) {

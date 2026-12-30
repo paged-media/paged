@@ -152,6 +152,12 @@ describe("refusalText", () => {
   });
 
   it("says what an error kind or a result code means, never the token", () => {
+    expect(
+      refusalText({
+        kind: "notImplemented",
+        details: { what: "AlignItems: two objects are needed" },
+      }),
+    ).toBe("Two objects are needed.");
     expect(refusalText({ kind: "noDocument" })).toBe("No document is open.");
     expect(refusalText({ kind: "unknownPage", details: { pageId: "p" } })).toBe(
       "That page is no longer in the document.",
