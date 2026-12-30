@@ -352,7 +352,7 @@ test.describe.serial("plugin menus — paged.draw", () => {
     expect(out.after, "nothing selected has a brush").toBe(out.before);
   });
 
-  test("Draw/Stroke/New brush from selection — keeps the artwork as a document brush; the page is unchanged", async () => {
+  test("Draw/Stroke/New brush from selection — keeps the artwork as a brush of the document, and one Undo takes it back", async () => {
     covers("menu:Draw/Stroke/New brush from selection");
     await expectGreyedAndInert(bare, "Draw/Stroke/New brush from selection");
     const out = await clickEntry(
@@ -361,7 +361,10 @@ test.describe.serial("plugin menus — paged.draw", () => {
       "media.paged.draw.command.newBrush",
     );
     expect(out.shell).toEqual([]);
-    expect(out.after, "a brush library write is not a page edit").toBe(
+    expect(out.after, "the document holds the brush").not.toBe(out.before);
+    await expectOneUndoRestores(
+      live,
+      "Draw/Stroke/New brush from selection",
       out.before,
     );
   });
