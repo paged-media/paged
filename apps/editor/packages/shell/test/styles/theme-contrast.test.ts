@@ -33,6 +33,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  brandTokens,
+  colourChannels,
+  parseTokenColour,
+} from "../../src/styles/brand";
+
 const css = readFileSync(
   join(import.meta.dir, "..", "..", "src", "styles", "theme.css"),
   "utf8",
@@ -257,6 +263,73 @@ describe("the theme's contrast", () => {
     });
   }
 
+  // A host's brand colour gives the interface its accent (styles/brand.ts):
+  // the same pairs at the same bars, whatever the colour.
+  const BRANDS = {
+    green: "#16a34a",
+    "dark green, as channels": "142 72% 29%",
+    yellow: "#ffd400",
+    red: "#e2001a",
+    navy: "#0b1f4d",
+    pink: "#ff66cc",
+    cyan: "#0ff",
+    grey: "#808080",
+    black: "#000000",
+    white: "#ffffff",
+  };
+  for (const [theme, tokens] of Object.entries(THEMES))
+    test(`${theme}: a host's brand colour reads where the interface draws it`, () => {
+      const more = theme.startsWith("high");
+      const variant = { dark: theme.endsWith("dark"), more };
+      const below: string[] = [];
+      for (const [name, value] of Object.entries(BRANDS)) {
+        const brand = parseTokenColour(value)!;
+        const branded = new Map([
+          ...tokens,
+          ["--paged-primary", colourChannels(brand)] as const,
+          ...Object.entries(brandTokens(brand, variant)),
+        ]);
+        const check = (pairs: Array<[string, string]>, min: number) => {
+          for (const [fg, bg] of pairs) {
+            // The host's own fill is its exact colour in high contrast too.
+            const bar = bg === "--primary" ? 4.5 : min;
+            const ratio = contrast(colour(branded, fg), colour(branded, bg));
+            if (ratio < bar)
+              below.push(`${name}: ${fg} on ${bg} ${ratio.toFixed(2)}`);
+          }
+        };
+        check(TEXT, more ? 7 : 4.5);
+        check(GLYPHS, more ? 4.5 : 3);
+        // Hover answers, and the accent on the hovered fill still reads.
+        expect(branded.get("--pg-primary-hover")).not.toBe(
+          branded.get("--pg-primary"),
+        );
+        check([["--pg-primary-fg", "--pg-primary-hover"]], 4.5);
+      }
+      expect(below).toEqual([]);
+    });
+
+  test("a filled button and the active tool are the brand's exact colour", () => {
+    for (const brand of ["#16a34a", "#ffd400", "#e2001a"])
+      for (const dark of [false, true])
+        expect(
+          brandTokens(parseTokenColour(brand)!, { dark, more: false }),
+        ).toMatchObject({
+          "--pg-tool-active": brand,
+          "--chrome-slot-active": brand,
+        });
+  });
+
+  test("a colour token is read as hex, as channels and as hsl(); nothing else is a colour", () => {
+    const green = [34, 197, 94] as const;
+    for (const value of ["#22c55e", "142.09 70.56% 45.29%"])
+      expect(parseTokenColour(value)).toEqual([...green]);
+    expect(parseTokenColour("hsl(120deg, 100%, 50%)")).toEqual([0, 255, 0]);
+    expect(colourChannels(green)).toBe("142.09 70.56% 45.29%");
+    for (const value of ["", "green", "var(--brand)", "12px", "1 2 3"])
+      expect(parseTokenColour(value)).toBeNull();
+  });
+
   // The secondary text classes are at their least contrast already: faded,
   // the same colour falls below 4.5:1 (3.19:1 at 0.75).
   test("no secondary text is faded below its token", async () => {
@@ -357,5 +430,35 @@ describe("the theme's contrast", () => {
     ]) {
       for (const name of block(head).keys()) expect(light.has(name)).toBe(true);
     }
+  });
+
+  test("what the accent fills carries the ink that reads on it", () => {
+    // `--pg-selected-ref-fg` is the ink of the tint (`--pg-selected-ref`);
+    // on the accent itself it is the accent again in light. A filled
+    // control is `--pg-primary` with `--pg-primary-fg`. A picked tool's fill
+    // (`--chrome-slot-active`) has its own ink, `--chrome-icon-active`,
+    // which follows a brand colour; a surface's colour does not.
+    const PAIRS = [
+      [
+        /background(-color|Color)?: ?"?var\(--pg-(focus|primary)\b/,
+        /\bcolor: ?"?var\(--pg-selected-ref-fg\b/,
+      ],
+      [
+        /background(-color|Color)?: ?[^;,]*var\(--chrome-slot-active\b/,
+        /\bcolor: ?[^;,]*var\(--elevated\b/,
+      ],
+    ] as const;
+    const root = join(import.meta.dir, "..", "..", "..", "..");
+    const sources = new Bun.Glob(
+      "{packages,apps}/*/src/**/*.{ts,tsx,css}",
+    ).scanSync(root);
+    const wrong: string[] = [];
+    for (const file of sources)
+      for (const [style] of readFileSync(join(root, file), "utf8").matchAll(
+        /\{[^{}]*\}/g,
+      ))
+        if (PAIRS.some(([fill, ink]) => fill.test(style) && ink.test(style)))
+          wrong.push(file);
+    expect(wrong).toEqual([]);
   });
 });

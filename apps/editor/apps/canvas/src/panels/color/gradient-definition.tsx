@@ -679,7 +679,7 @@ const buttonStyle: CSSProperties = {
 
 const primaryStyle: CSSProperties = {
   ...buttonStyle,
-  border: "1px solid var(--pg-focus)",
-  background: "var(--pg-focus)",
-  color: "var(--pg-selected-ref-fg)",
+  border: "1px solid var(--pg-primary)",
+  background: "var(--pg-primary)",
+  color: "var(--pg-primary-fg)",
 };

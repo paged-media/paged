@@ -137,6 +137,7 @@ export {
   usePortalContainer,
   type EditorKeys,
 } from "./state/editor-root";
+export { setHostTokens } from "./state/host-tokens";
 export {
   debugHandlesEnabled,
   debugHandlesOf,
@@ -1940,6 +1941,7 @@ export {
   useSessionRole,
   useSetSessionRole,
 } from "./state/session-role";
+export { useItemPermission } from "./state/item-permission";
 export {
   ChromeRegionsProvider,
   chromeRegionsOf,

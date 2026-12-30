@@ -91,8 +91,8 @@ promise rejects with an `EditorError` whose `code` you branch on and whose messa
 closest valid word. A document that does not open is `documentRejected`, and field values the
 template refuses are `invalidValues`, with `problems`.
 
-Everything else the editor does not know (an option, a region, a panel, a command, a service) is
-left out and told as a diagnostic, with "Did you mean …": in the console, in
+Everything else the editor does not know (an option, a region, a panel, a command, a service, a
+design token) is left out and told as a diagnostic, with "Did you mean …": in the console, in
 `editor.diagnose().diagnostics`, and as `{ type: "diagnostic" }` to every listener you add with
 `editor.on`. In a frame, `connectEditor`'s `onDiagnostic` hears them as well, before the handle
 resolves.

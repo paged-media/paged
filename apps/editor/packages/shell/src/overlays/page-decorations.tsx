@@ -31,6 +31,7 @@ import {
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useDocument } from "../state/document-context";
 import { getViewToggle, subscribeViewToggles } from "../state/view-toggles";
+import { useCamera } from "../state/camera-context";
 import { useEditorScope } from "../state/editor-scope";
 import { capitalise, useDeclaredPageNoun } from "../state/page-noun";
 import { zoomTier } from "../state/semantic-zoom";
@@ -87,6 +88,27 @@ export function captionPlace(
   const beside = pageNeighbours(rects, i);
   if (!beside.left) return "side";
   return beside.right ? null : "right";
+}
+
+/** A caption beside its page starts this far from it, CSS px. */
+const CAPTION_GAP_PX = 8;
+/** A character of the caption's 11 px type at its widest, CSS px. */
+const CAPTION_CHAR_PX = 6.5;
+
+/**
+ * What of a caption beside a page fits the `room` between the page and the
+ * viewport's edge (CSS px): the words, the number alone (a phone fits a page
+ * to its width, with 40 px at each side), or nothing. A caption is never
+ * cut.
+ */
+export function captionThatFits(
+  words: string,
+  number: number,
+  room: number,
+): string | null {
+  for (const text of [words, String(number)])
+    if (CAPTION_GAP_PX + text.length * CAPTION_CHAR_PX <= room) return text;
+  return null;
 }
 
 /** The arm of a bleed corner, CSS px. */
@@ -148,6 +170,7 @@ function PageDecorationsRender(props: OverlayProps) {
   const inv = 1 / props.camera.scale;
   const out: ReactNode[] = [];
   const pages = useCollection<PageBleed>("pages");
+  const { viewportSize } = useCamera();
 
   const rects = [...props.pageRects.values()];
   if (pages && zoomTier(props.camera.scale) !== "overview") {
@@ -179,9 +202,31 @@ function PageDecorationsRender(props: OverlayProps) {
     const below = place === "below";
     const { x, anchor } = {
       below: { x: r.x + r.w / 2, anchor: "middle" as const },
-      side: { x: r.x - 8 * inv, anchor: "end" as const },
-      right: { x: r.x + r.w + 8 * inv, anchor: "start" as const },
+      side: { x: r.x - CAPTION_GAP_PX * inv, anchor: "end" as const },
+      right: {
+        x: r.x + r.w + CAPTION_GAP_PX * inv,
+        anchor: "start" as const,
+      },
     }[place];
+    const words = noun
+      ? t(M.captionNamed, { noun: capitalise(noun.one), n: i + 1 })
+      : t(M.caption, { n: i + 1 });
+    // On an upright view: a turned page has its margins elsewhere.
+    const { scale, tx, rotation } = props.camera;
+    const text =
+      below || rotation || !(viewportSize[0] > 0)
+        ? words
+        : captionThatFits(
+            words,
+            i + 1,
+            place === "side"
+              ? r.x * scale + tx
+              : viewportSize[0] - (r.x + r.w) * scale - tx,
+          );
+    if (text === null) {
+      i += 1;
+      continue;
+    }
     const y = r.y + (below ? r.h : 0) + CAPTION_BASELINE_PX * inv;
     out.push(
       <g
@@ -196,9 +241,7 @@ function PageDecorationsRender(props: OverlayProps) {
           fontFamily="var(--font-sans)"
           fill="var(--canvas-surround-fg)"
         >
-          {noun
-            ? t(M.captionNamed, { noun: capitalise(noun.one), n: i + 1 })
-            : t(M.caption, { n: i + 1 })}
+          {text}
         </text>
       </g>,
     );

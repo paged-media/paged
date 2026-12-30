@@ -88,6 +88,8 @@ const SOURCES = [
   "packages/shell/src/layout/direct/DirectHeader.tsx",
   "packages/shell/src/cockpit/CanvasColumn.tsx",
   "packages/shell/src/chrome/CanvasContextMenu.tsx",
+  "packages/shell/src/chrome/rail/ToolRail.tsx",
+  "packages/shell/src/chrome/rail/RailSettings.tsx",
 ];
 for (const file of SOURCES) {
   const src = readFileSync(join(HERE, "..", file), "utf8");

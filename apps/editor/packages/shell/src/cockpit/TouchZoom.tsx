@@ -17,10 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Zoom buttons over the canvas of a fill shape on a touch screen (editor
-// ADR 294): zoom out, fit the page, zoom in, each a 44 px target. They run
-// the View menu's own commands, so they zoom as the keys do; a pinch zooms
-// the same camera. A desktop editor never renders them.
+// Zoom buttons under the canvas on a touch screen, where the editor has no
+// other zoom control (editor ADR 294): zoom out, fit the page, zoom in,
+// each a 44 px target. They stand at the end of the page strip, or in a row
+// of their own where there is none; never on the canvas, where they covered
+// the page's bottom corner. They run the View menu's own commands, so they
+// zoom as the keys do; a pinch zooms the same camera. A desktop editor
+// never renders them.
 
 import { useStrings } from "@paged-media/strings";
 
@@ -45,19 +48,7 @@ export function TouchZoomControls() {
       data-touch-zoom
       role="toolbar"
       aria-label={strings.t(COCKPIT.zoom)}
-      style={{
-        position: "absolute",
-        right: "var(--space-3)",
-        bottom: "var(--space-3)",
-        zIndex: 20,
-        display: "flex",
-        gap: "var(--space-1)",
-        padding: "var(--space-1)",
-        borderRadius: "var(--radius-lg)",
-        border: "1px solid var(--chrome-border)",
-        background: "var(--chrome-panel-bg)",
-        boxShadow: "var(--shadow-2)",
-      }}
+      style={{ display: "flex", flexShrink: 0, gap: "var(--space-1)" }}
     >
       {BUTTONS.map(([id, label, icon]) =>
         commands.get(id) ? (
@@ -85,6 +76,25 @@ export function TouchZoomControls() {
           </button>
         ) : null,
       )}
+    </div>
+  );
+}
+
+/** The buttons in a row of their own under the canvas. */
+export function TouchZoomRow() {
+  return (
+    <div
+      data-touch-zoom-row
+      style={{
+        flexShrink: 0,
+        display: "flex",
+        justifyContent: "flex-end",
+        padding: "var(--space-1) var(--space-3)",
+        borderTop: "1px solid var(--chrome-border)",
+        background: "var(--chrome-panel-bg)",
+      }}
+    >
+      <TouchZoomControls />
     </div>
   );
 }

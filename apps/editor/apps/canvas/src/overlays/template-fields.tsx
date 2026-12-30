@@ -24,7 +24,10 @@
 //
 // The outline is drawn in document space inside the overlay host's camera
 // group; the label and the button are scaled by 1 / zoom so they keep their
-// size on screen. The button is the one interactive part of the overlay.
+// size on screen, and stand where field-label-layout.ts finds room: a label
+// covers no other field, a button stays in its picture's frame. The button
+// is the one interactive part of the overlay. Both are drawn for paper, as
+// the page under them is, in every theme.
 
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -36,6 +39,7 @@ import type {
 import {
   applyAffine,
   chooseFiles,
+  Icon,
   useCanvasClient,
   useCollection,
   useSessionRole,
@@ -47,6 +51,13 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { PREFLIGHT, findingText } from "../panels/data/template/messages";
+import {
+  LABEL_FONT_PX,
+  LABEL_PAD,
+  placeLabels,
+  placeReplace,
+  type Box,
+} from "./field-label-layout";
 
 const M = defineMessages("app.overlaysTemplateFields", {
   replaceLabel: "Replace {label}",
@@ -65,6 +76,19 @@ const IMAGE_TYPES = [
   ".webp",
 ];
 
+const ICON_PX = 16;
+
+/** The box around `points` (document pt), in screen px at 1 / `k`. */
+function screenBox(
+  points: ReadonlyArray<readonly [number, number]>,
+  k: number,
+): Box {
+  const xs = points.map(([x]) => x / k);
+  const ys = points.map(([, y]) => y / k);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
   const role = useSessionRole();
   const strings = useStrings();
@@ -74,11 +98,9 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
   const findings = useCollection<TemplateFinding>("templateFindings");
   const [geometry, setGeometry] = useState<readonly ElementGeometryItem[]>([]);
   const shown = role === "author" || role === "filler";
-  // A fill shape on a touch screen: the Replace button is a 44 px target
-  // (editor ADR 294).
+  // On a touch screen the Replace button is a 44 px target (editor ADR 294).
   const touch = useTouchSized();
-  const buttonW = touch ? 96 : 64;
-  const buttonH = touch ? TOUCH_TARGET_PX : 20;
+  const buttonSize = touch ? TOUCH_TARGET_PX : 28;
   const ids = (rows ?? []).flatMap((r) => (r.elementId ? [r.elementId] : []));
   const idsKey = JSON.stringify(ids);
 
@@ -112,8 +134,7 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
     );
   };
 
-  const out: ReactElement[] = [];
-  for (const row of rows) {
+  const fields = rows.flatMap((row) => {
     // Matched by kind and id: the two replies spell the id's keys in a
     // different order, so the objects do not compare as strings.
     const g = geometry.find(
@@ -124,7 +145,7 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
         JSON.stringify(item.id.id) === JSON.stringify(row.elementId.id),
     );
     const pr = g?.pageId ? props.pageRects.get(g.pageId) : undefined;
-    if (!g || !pr) continue;
+    if (!g || !pr) return [];
     const [top, left, bottom, right] = g.bounds;
     const corners = (
       [
@@ -133,9 +154,10 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
         [right, bottom],
         [left, bottom],
       ] as const
-    ).map(([x, y]) => applyAffine(g.itemTransform, x, y));
-    const points = corners.map(([x, y]) => `${pr.x + x},${pr.y + y}`).join(" ");
-    const [lx, ly] = corners[0]!;
+    ).map(([x, y]) => {
+      const [px, py] = applyAffine(g.itemTransform, x, y);
+      return [pr.x + px, pr.y + py] as const;
+    });
     const label = row.field.label ?? row.field.name;
     // Engine ADR 1017: an alternates field is outlined on the member it
     // shows, and says which one.
@@ -147,24 +169,51 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
       active !== null
         ? strings.t(M.alternate, { label, member: active })
         : label;
+    return [
+      {
+        row,
+        corners,
+        label,
+        active,
+        // The layout is in screen px from the document's origin.
+        box: screenBox(corners, k),
+        page: screenBox(
+          [
+            [pr.x, pr.y],
+            [pr.x + pr.w, pr.y + pr.h],
+          ],
+          k,
+        ),
+        text: row.field.required ? `${caption} *` : caption,
+      },
+    ];
+  });
+  const labels = placeLabels(fields);
+
+  const out = fields.map(({ row, corners, label, active, box }, i) => {
     const problems =
       role === "author"
         ? (findings ?? []).filter((f) => f.item === row.targetId)
         : [];
     const [rx, ry] = corners[1]!;
-    out.push(
+    const tag = labels[i];
+    const button =
+      row.field.kind === "image"
+        ? placeReplace(box, strings.t(M.replace), buttonSize)
+        : null;
+    return (
       <g
         key={row.field.name}
         data-template-field-outline={row.field.name}
         data-template-field-alternate={active ?? undefined}
       >
         <polygon
-          points={points}
+          points={corners.map(([x, y]) => `${x},${y}`).join(" ")}
           fill="none"
           style={{
             stroke: problems.length
               ? "var(--status-error, #d92d20)"
-              : "var(--pg-primary)",
+              : "var(--paper-selection)",
           }}
           strokeWidth={1.25}
           strokeDasharray="5 3"
@@ -174,7 +223,7 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
         {problems.length ? (
           <g
             data-template-field-problem={row.field.name}
-            transform={`translate(${pr.x + rx} ${pr.y + ry}) scale(${k})`}
+            transform={`translate(${rx} ${ry}) scale(${k})`}
           >
             <title>
               {strings.t(PREFLIGHT.marker, {
@@ -193,21 +242,35 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
             </text>
           </g>
         ) : null}
-        <g transform={`translate(${pr.x + lx} ${pr.y + ly}) scale(${k})`}>
-          <text
-            x={2}
-            y={-4}
-            style={{
-              fill: "var(--pg-primary)",
-              fontFamily: "var(--font-sans)",
-            }}
-            fontSize={10.5}
-            pointerEvents="none"
-          >
-            {caption}
-            {row.field.required ? " *" : ""}
-          </text>
-          {row.field.kind === "image" ? (
+        <g transform={`scale(${k})`}>
+          {tag ? (
+            <g
+              data-template-field-label={row.field.name}
+              data-label-side={tag.side}
+              transform={`translate(${tag.x} ${tag.y})`}
+              pointerEvents="none"
+            >
+              <rect
+                width={tag.w}
+                height={tag.h}
+                rx={3}
+                style={{ fill: "var(--paper)", fillOpacity: 0.92 }}
+              />
+              <text
+                x={tag.side === "left" ? tag.w - LABEL_PAD : LABEL_PAD}
+                y={tag.h / 2 + 4}
+                textAnchor={tag.side === "left" ? "end" : "start"}
+                fontSize={LABEL_FONT_PX}
+                style={{
+                  fill: "var(--paper-selection)",
+                  fontFamily: "var(--font-sans)",
+                }}
+              >
+                {tag.text}
+              </text>
+            </g>
+          ) : null}
+          {button ? (
             <g
               data-template-field-replace={row.field.name}
               role="button"
@@ -215,37 +278,48 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
               tabIndex={0}
               pointerEvents="all"
               style={{ cursor: "pointer" }}
-              transform="translate(4 4)"
+              transform={`translate(${button.x} ${button.y})`}
               onClick={() => void replace(row.targetId)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ")
                   void replace(row.targetId);
               }}
             >
+              <title>{strings.t(M.replaceLabel, { label })}</title>
               <rect
-                width={buttonW}
-                height={buttonH}
-                rx={touch ? 8 : 4}
-                style={{ fill: "var(--pg-primary)" }}
+                width={button.w}
+                height={button.h}
+                rx={touch ? 8 : 6}
+                style={{ fill: "var(--pg-tool-active)" }}
               />
-              <text
-                x={buttonW / 2}
-                y={buttonH / 2 + 4}
-                textAnchor="middle"
-                fontSize={touch ? 14 : 11}
-                style={{
-                  fill: "var(--pg-primary-fg, #fff)",
-                  fontFamily: "var(--font-sans)",
-                }}
-              >
-                {strings.t(M.replace)}
-              </text>
+              {button.words ? (
+                <text
+                  x={button.w / 2}
+                  y={button.h / 2 + 4.5}
+                  textAnchor="middle"
+                  fontSize={touch ? 14 : 12}
+                  style={{
+                    fill: "var(--pg-tool-active-fg)",
+                    fontFamily: "var(--font-sans)",
+                  }}
+                >
+                  {strings.t(M.replace)}
+                </text>
+              ) : (
+                <g
+                  data-replace-icon=""
+                  transform={`translate(${(button.w - ICON_PX) / 2} ${(button.h - ICON_PX) / 2})`}
+                  style={{ color: "var(--pg-tool-active-fg)" }}
+                >
+                  <Icon name="ui-image" size={ICON_PX} aria-hidden />
+                </g>
+              )}
             </g>
           ) : null}
         </g>
-      </g>,
+      </g>
     );
-  }
+  });
   return <>{out}</>;
 }
 

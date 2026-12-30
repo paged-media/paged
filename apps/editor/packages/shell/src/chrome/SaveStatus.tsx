@@ -49,13 +49,9 @@ import { recoveryGap, type RecoveryGap } from "../state/recovery";
 import { documentSaver } from "../state/replace-guard";
 import { openFileConflict, saveDoorsOf } from "../state/save-dialogs";
 import { useSaveState } from "../state/save-status";
-import { useCompactLayout, useEditorWidth } from "../state/compact";
 import { SAVE_STATUS } from "./messages";
 
 type Tone = "quiet" | "pending" | "local" | "saved" | "warn" | "error";
-
-/** The editor width from which the header shows the label beside the dot. */
-const LABEL_MIN_WIDTH = 1400;
 
 const DOT: Record<Tone, string> = {
   quiet: "var(--status-draft)",
@@ -161,23 +157,12 @@ function retrySave(
   if (save) void Promise.resolve(save()).catch(() => undefined);
 }
 
-/** Does the header show the save status's label (not the dot alone)? */
-export function useSaveStatusLabelShown(): boolean {
-  const compact = useCompactLayout() !== null;
-  const width = useEditorWidth();
-  return !compact && width >= LABEL_MIN_WIDTH;
-}
-
 export function SaveStatus() {
   const strings = useStrings();
   const scope = useEditorScope();
   const state = useSaveState();
   const { handle } = useDocument();
   const client = useOptionalCanvasClient();
-  // The label needs room the header has from LABEL_MIN_WIDTH on; below it
-  // the dot carries the state (and the label is its name and tooltip), so
-  // nothing in the header is cut.
-  const narrow = !useSaveStatusLabelShown();
   if (!handle && state.kind !== "read-only") return null;
   const { label, tone } = saveStatusLabel(state, strings);
   const time = (at: number) =>
@@ -202,10 +187,13 @@ export function SaveStatus() {
           data-save-state={state.kind}
           aria-label={label}
           title={label}
-          style={narrow ? dotTriggerStyle : triggerStyle}
+          style={triggerStyle}
         >
           <span aria-hidden style={{ ...dotStyle, background: DOT[tone] }} />
-          {!narrow && <span style={labelStyle}>{label}</span>}
+          {/* The document row hides the words beside many tabs. */}
+          <span data-row-words style={labelStyle}>
+            {label}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -364,8 +352,9 @@ function RecoveryGapLine({ after }: { after: number | null }) {
 const triggerStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
+  justifyContent: "center",
   gap: 6,
-  minWidth: 0,
+  minWidth: "var(--target, 28px)",
   maxWidth: 210,
   height: "var(--target, 28px)",
   padding: "0 6px",
@@ -375,14 +364,6 @@ const triggerStyle: React.CSSProperties = {
   color: "var(--pg-muted-fg)",
   fontSize: "var(--dock-text-2)",
   cursor: "pointer",
-  flexShrink: 0,
-};
-
-const dotTriggerStyle: React.CSSProperties = {
-  ...triggerStyle,
-  justifyContent: "center",
-  width: "var(--target, 28px)",
-  padding: 0,
 };
 
 const dotStyle: React.CSSProperties = {

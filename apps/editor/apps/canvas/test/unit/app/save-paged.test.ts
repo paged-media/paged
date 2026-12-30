@@ -32,8 +32,10 @@ import {
   getOpenFileHandle,
   operationFeedbackOf,
   saveStateOf,
+  saveTargetOf,
   setLibrary,
   setOpenFileHandle,
+  setSaveDoors,
   type WritableFileHandle,
 } from "@paged-media/shell";
 
@@ -474,5 +476,46 @@ describe("work that is not in the document", () => {
     expect(downloads).toEqual([]);
     expect(c.savedAt).toBeNull();
     expect(store.get().dirty).toBe(true);
+  });
+});
+
+describe("who fills a template in is asked nothing (editor ADR 274, 2026-12-30)", () => {
+  /** The first save of a document with no destination; `asksWhere` is the
+   *  session's answer. */
+  const first = async (asksWhere?: () => boolean) => {
+    const s = setup();
+    const asked: string[] = [];
+    setSaveDoors(s.scope, {
+      retry: async () => {},
+      overwrite: async () => {},
+      saveCopy: async () => {},
+      toLibrary: async () => {},
+      ...(asksWhere ? { asksWhere } : {}),
+    });
+    await savePagedFile({
+      scope: s.scope,
+      client: client(),
+      willSave: noPlugins,
+      sourceName: "Annual",
+      download: s.download,
+      chooseDestination: async (name) => {
+        asked.push(name);
+        return { kind: "cancelled" };
+      },
+    });
+    return { ...s, asked };
+  };
+
+  test("the first save of a document asks an editor where it goes", async () => {
+    const s = await first();
+    expect(s.asked).toEqual(["Annual.paged"]);
+    expect(s.downloads).toEqual([]);
+  });
+
+  test("a filler's save is a download at once, with no question about copies and libraries", async () => {
+    const s = await first(() => false);
+    expect(s.asked).toEqual([]);
+    expect(s.downloads).toEqual(["Annual.paged"]);
+    expect(saveTargetOf(s.scope)).toEqual({ kind: "download" });
   });
 });

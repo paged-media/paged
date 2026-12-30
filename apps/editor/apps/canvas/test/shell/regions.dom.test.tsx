@@ -34,7 +34,7 @@ import {
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect } from "react";
 
-import { CanvasClient } from "@paged-media/client";
+import { CanvasClient, type DocumentHandle } from "@paged-media/client";
 import {
   createEditorScope,
   memoryStorage,
@@ -42,11 +42,13 @@ import {
   setEditorStorage,
   setPublicationReadiness,
   setReadinessOpener,
+  useDocument,
   useRegistries,
   type EditorProfile,
   type EditorScope,
   type ModeContribution,
 } from "@paged-media/shell";
+import { gestureFixture } from "@paged-media/test-kit";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
@@ -91,13 +93,26 @@ function HistoryCommands() {
   return null;
 }
 
-async function mount(profile?: EditorProfile, scope?: EditorScope) {
+/** The loaded document in the shell's hands, as the canvas app puts it. */
+function Loaded({ handle }: { handle: DocumentHandle }) {
+  const { setHandle } = useDocument();
+  useEffect(() => setHandle(handle), [handle, setHandle]);
+  return null;
+}
+
+async function mount(
+  profile?: EditorProfile,
+  scope?: EditorScope,
+  /** A document to load; without one, a blank page nobody opened. */
+  bytes?: Uint8Array,
+) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
     workerFactory: () => engine as unknown as Worker,
   });
-  await client.newBlankDocument(612, 792);
+  const handle = bytes ? await client.loadDocument(bytes) : null;
+  if (!handle) await client.newBlankDocument(612, 792);
   const resolved = profile ? resolveProfile(profile, {}).profile : undefined;
   let view!: ReturnType<typeof render>;
   await act(async () => {
@@ -116,6 +131,7 @@ async function mount(profile?: EditorProfile, scope?: EditorScope) {
         compactLayout={resolved?.compact ?? null}
       >
         <HistoryCommands />
+        {handle && <Loaded handle={handle} />}
       </TestShell>,
     );
   });
@@ -444,9 +460,13 @@ describe("the document row and the page strip", () => {
       },
       canvas: { titleBar: false, rulers: false, thumbnails: true },
     };
-    const view = await mount(viewer);
+    const view = await mount(viewer, undefined, gestureFixture("targets"));
     expect(view.has('[data-dl-region="document-row"]')).toBe(false);
     expect(view.has(THUMBNAILS)).toBe(true);
+    cleanup();
+    // One page is no strip.
+    const one = await mount(viewer, undefined, gestureFixture("paths"));
+    expect(one.has(THUMBNAILS)).toBe(false);
     cleanup();
     // The full workspace shows the pages in the Pages group and the shelf.
     const full = await mount({});

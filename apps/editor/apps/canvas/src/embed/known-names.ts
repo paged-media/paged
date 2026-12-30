@@ -183,6 +183,32 @@ export async function unknownFeatures(
     );
 }
 
+/** The design tokens the editor does not paint with
+ *  (`docs/theme-tokens.json`): set all the same, for a host's own CSS may
+ *  read them, and told. */
+export async function unknownTokens(
+  names: readonly string[],
+): Promise<Diagnostic[]> {
+  if (names.length === 0) return [];
+  const { default: list } = await import("../../../../docs/theme-tokens.json", {
+    with: { type: "json" },
+  });
+  const known = Object.keys(list.tokens);
+  return names
+    .filter((n) => !known.includes(n))
+    .map((n) => {
+      const suggestion = closestName(n, known);
+      return diagnostic(
+        "unknownOption",
+        `setTheme names "${n}", which is no token of the editor.${suggestion ? ` Did you mean "${suggestion}"?` : ""}`,
+        {
+          option: `setTheme.tokens.${n}`,
+          ...(suggestion ? { suggestion } : {}),
+        },
+      );
+    });
+}
+
 /** What `profile` names that the editor does not have. */
 export async function unknownNames(
   profile: EditorProfile,

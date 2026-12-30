@@ -1631,6 +1631,7 @@ impl CanvasModel {
                 P::Select,
                 P::ItemMove,
                 P::ItemResize,
+                P::ItemRotate,
                 P::ItemDelete,
                 P::TextEdit,
                 P::ImageReplace,

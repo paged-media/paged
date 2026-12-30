@@ -43,6 +43,7 @@ import {
   onEachDocument,
   pageStorage,
   setHostSettingsPolicy,
+  setHostTokens,
   type StorageAdapter,
   type EditorProfile,
   type FeatureId,
@@ -59,7 +60,7 @@ import { openSideDocument } from "../compare/side-engine";
 import { enter, type Stay } from "./stay";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
 import { assertRole, bytesOf, checkConfig, localeOf } from "./config";
-import { unknownFeatures, unknownNames } from "./known-names";
+import { unknownFeatures, unknownNames, unknownTokens } from "./known-names";
 import {
   hostPolicyOf,
   settingsStorage,
@@ -833,18 +834,18 @@ async function start(
       // On the editor's root element: its popovers and floating panels
       // portal inside it and read the same tokens; the host's page keeps
       // its own.
-      const root = shell.root.style;
-      for (const [name, value] of Object.entries(tokens ?? {})) {
+      const names = Object.keys(tokens ?? {});
+      for (const name of names)
         if (!name.startsWith("--"))
           throw new Error(`setTheme: "${name}" is not a token (--name)`);
-        if (value === null) {
-          root.removeProperty(name);
-          themed.delete(name);
-        } else {
-          root.setProperty(name, value);
-          themed.add(name);
-        }
-      }
+      // The interface's other accent tokens follow the brand colour.
+      setHostTokens(mounted.instance.scope, shell.root, tokens ?? {});
+      // Each new name is looked at once: a host sets its theme again and
+      // again as the customer picks a colour.
+      void unknownTokens(names.filter((name) => !themed.has(name))).then(
+        (found) => found.forEach(tell),
+      );
+      for (const name of names) themed.add(name);
     },
     hostSlot: (id) =>
       element.querySelector<HTMLElement>(

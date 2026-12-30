@@ -36,9 +36,11 @@
 //   `.redo`), never the workspace's (Window ▸ Undo workspace change).
 // · In a narrow row the page and the selection give way to the name
 //   (globals.css, `.pg-document-row`): the shelf and the bar say them too.
-// · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
-//   view, Outline, Overprint and Pixel Preview), checked as the menu
-//   checks them.
+// · Proof ▾ lists Normal and the View menu's screen modes (its "proof"
+//   group: Proof view, Outline, Overprint and Pixel Preview), checked as
+//   the menu checks them; Normal is what none of them is.
+// · State, history and views are groups with a divider between them. One
+//   that shows nothing is not drawn, nor its divider (globals.css).
 // · The document tabs (DocumentTabs.tsx, editor ADR 1250) show from the
 //   second open document on, where the profile allows several.
 
@@ -63,7 +65,10 @@ import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
+import { useEditorScope } from "../../state/editor-scope";
+import { SCREEN_MODE } from "../../state/messages";
 import { useScreenMode } from "../../state/screen-mode-context";
+import { setViewToggle, viewModeOf } from "../../state/view-toggles";
 import { useSelection } from "../../state/selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import {
@@ -94,13 +99,17 @@ export function DocumentRow({ status }: { status?: string }) {
       <DocumentTabs />
       <Breadcrumb status={status} />
       <span style={{ flex: 1 }} />
-      <SaveStatus />
-      {/* Editor ADR 1236: the publication contract's readiness. */}
-      <ReadinessBadge />
-      <span style={dividerStyle} aria-hidden />
-      <HistoryButtons />
-      <span style={dividerStyle} aria-hidden />
-      <ProofChooser />
+      <span data-row-group="state">
+        <SaveStatus />
+        {/* Editor ADR 1236: the publication contract's readiness. */}
+        <ReadinessBadge />
+      </span>
+      <span data-row-group="history">
+        <HistoryButtons />
+      </span>
+      <span data-row-group="views">
+        <ProofChooser />
+      </span>
     </div>
   );
 }
@@ -242,18 +251,23 @@ function HistoryButtons() {
   const menus = useRegistryView(registries.menus);
   const uid = useId();
   const paged = useOptionalPaged();
+  const steps = (
+    [
+      [DOCUMENT_UNDO, "ui-undo"],
+      [DOCUMENT_REDO, "ui-redo"],
+    ] as const
+  ).flatMap(([id, icon]) => {
+    const command = commands.get(id);
+    // A profile that lists the header's buttons may have put it there.
+    const listed = header?.kind === "list" && header.items.includes(id);
+    return !command || commands.offered?.(id) === false || listed
+      ? []
+      : [{ id, icon, command }];
+  });
+  if (steps.length === 0) return null;
   return (
     <div role="group" style={{ display: "inline-flex", gap: 2 }}>
-      {(
-        [
-          [DOCUMENT_UNDO, "ui-undo"],
-          [DOCUMENT_REDO, "ui-redo"],
-        ] as const
-      ).map(([id, icon]) => {
-        const command = commands.get(id);
-        if (!command || commands.offered?.(id) === false) return null;
-        // A profile that lists the header's buttons may have put it there.
-        if (header?.kind === "list" && header.items.includes(id)) return null;
+      {steps.map(({ id, icon, command }) => {
         const route = menus.route(id);
         const { state, reason } = entryApplicability(
           route?.when,
@@ -328,6 +342,9 @@ function ProofChooser() {
   );
 }
 
+/** The view modes the engine draws, off in the normal view. */
+const ENGINE_VIEWS = ["outline", "overprintPreview", "pixelPreview"] as const;
+
 /** The menu's rows. Mounted when the menu opens, so each opening reads
  *  the screen mode as it is then. */
 function ProofItems({
@@ -342,8 +359,20 @@ function ProofItems({
   const strings = useStrings();
   const commands = useRegistryView(useRegistries().commands);
   const paged = useOptionalPaged();
+  const scope = useEditorScope();
+  const { screenMode, setScreenMode } = useScreenMode();
   return (
     <>
+      <DropdownMenuCheckboxItem
+        data-dl-proof-item="normal"
+        checked={screenMode === "normal" && viewModeOf(scope) === "preview"}
+        onSelect={() => {
+          setScreenMode("normal");
+          for (const mode of ENGINE_VIEWS) setViewToggle(scope, mode, false);
+        }}
+      >
+        {strings.t(SCREEN_MODE.normal)}
+      </DropdownMenuCheckboxItem>
       {items.map((m) => (
         <DropdownMenuCheckboxItem
           key={m.path}

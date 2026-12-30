@@ -35,7 +35,7 @@
 //   sizeOverrides  consistency: text whose size overrides its paragraph
 //                  style's: clear the override, so the style governs.
 
-import { srgbToLinear } from "@paged-media/helpers";
+import { contrastRatio, hexToRgb } from "@paged-media/helpers";
 import { fileNameOf } from "@paged-media/panel-kit";
 
 import type { ShellObjectsSurface } from "../catalog/object-model-types";
@@ -248,21 +248,11 @@ async function smallText(
   return items;
 }
 
-/** WCAG 2.2 relative luminance of `#rrggbb`. */
-export function luminance(hex: string): number {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return 1;
-  const n = parseInt(m[1]!, 16);
-  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) =>
-    srgbToLinear(c / 255),
-  );
-  return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
-}
-
-/** The contrast ratio of two colours (1..21). */
-export function contrastRatio(a: string, b: string): number {
-  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-  return (x! + 0.05) / (y! + 0.05);
+/** The contrast ratio of two `#rrggbb` (1..21); what cannot be read counts
+ *  as paper. */
+function contrastOf(a: string, b: string): number {
+  const rgb = (hex: string) => hexToRgb(hex) ?? ([255, 255, 255] as const);
+  return contrastRatio(rgb(a), rgb(b));
 }
 
 const NONE = /(^|\/)none$/i;
@@ -284,8 +274,8 @@ async function contrast(
       typeof fill === "string" && fill && !NONE.test(fill)
         ? ((await doors.colorHex(fill)) ?? "#ffffff")
         : "#ffffff";
-    const blackOnIt = contrastRatio("#000000", background);
-    const whiteOnIt = contrastRatio("#ffffff", background);
+    const blackOnIt = contrastOf("#000000", background);
+    const whiteOnIt = contrastOf("#ffffff", background);
     const better = blackOnIt >= whiteOnIt ? "Color/Black" : "Color/Paper";
     for (const [s, e] of paragraphRanges(story.text)) {
       const budget = { reads: 24 };
@@ -312,7 +302,7 @@ async function contrast(
           ),
         );
         const need = size !== null && size >= 18 ? 3 : 4.5;
-        const ratio = contrastRatio(hex, background);
+        const ratio = contrastOf(hex, background);
         if (ratio >= need || run.value === better) continue;
         items.push({
           id: itemId(),

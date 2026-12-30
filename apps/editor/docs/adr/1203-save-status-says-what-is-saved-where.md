@@ -211,3 +211,10 @@ Only an imported source was asked about.
 
 Tests: `apps/canvas/test/unit/app/save-paged.test.ts`,
 `apps/canvas/test/unit/commands/save-label.test.ts`.
+
+## Amendment 5 (2026-12-30): the words always show, and who fills in is not asked
+
+The save status shows its label at every width; its dot stands alone only beside the tabs of
+several documents, below 1100 px. A filler's or a viewer's session is not asked where a document
+goes (amendment 4): its save goes to the host's `save` action, else it is a download. See
+[ADR 274](274-the-editor-profile-is-runtime-data.md), amendment of 2026-12-30.

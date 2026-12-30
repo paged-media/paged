@@ -788,8 +788,10 @@ export interface EditorHandle {
    * The editor's look: its dark or light theme, and design tokens
    * (`--paged-*`, `--chrome-*`, … from `@paged-media/editor/theme-tokens.json`)
    * the host overrides with its brand. A token set to null returns to the
-   * editor's own. Both are set on the editor's root element
-   * (`[data-paged-editor]`), never on the host's page.
+   * editor's own. `--paged-primary` (hex or `H S% L%`) is the brand colour:
+   * the interface's other accent tokens follow it in light, dark and high
+   * contrast, except the ones the host sets too. All are set on the editor's
+   * root element (`[data-paged-editor]`), never on the host's page.
    */
   setTheme(theme: {
     mode?: "dark" | "light";

@@ -107,6 +107,34 @@ describe("template field outlines", () => {
     ).toBeNull();
   });
 
+  test("the labels are 12 px and cover no other field; Replace is 28 px high in its picture", async () => {
+    covers("panel:paged.template.form");
+    const h = await mountPanel(overlayAs("filler"), {
+      id: "paged.template.form",
+      document: "blank",
+    });
+    await makeFields(h);
+    await h.settle();
+    await h.settle();
+    const labels = [
+      ...h.root.querySelectorAll<SVGGElement>("[data-template-field-label]"),
+    ];
+    expect(labels.map((l) => l.textContent).sort()).toEqual([
+      "headline",
+      "photo",
+    ]);
+    for (const label of labels)
+      expect(label.querySelector("text")!.getAttribute("font-size")).toBe("12");
+    const replace = h.root.querySelector(
+      '[data-template-field-replace="photo"]',
+    )!;
+    const rect = replace.querySelector("rect")!;
+    expect(rect.getAttribute("height")).toBe("28");
+    // At 200 %: the frame is 320 × 200 px at (80, 400).
+    expect(replace.getAttribute("transform")).toBe("translate(84 404)");
+    expect(replace.getAttribute("aria-label")).toBe("Replace photo");
+  });
+
   test("an editor sees the document as it prints", async () => {
     covers("panel:paged.template.form");
     const h = await mountPanel(overlayAs("editor"), {

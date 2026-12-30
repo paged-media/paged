@@ -611,6 +611,17 @@
   display: none !important;
 }
 
+/* The page strip on a phone: a finger scrolls it, and the arrows' room goes
+   to the pages. */
+[data-thumbnail-rail] {
+  container: pg-thumbnail-rail / inline-size;
+}
+@container pg-thumbnail-rail (max-width: 420px) {
+  [data-thumbnail-arrow] {
+    display: none !important;
+  }
+}
+
 /* The document row in a narrow editor: the document's name stays readable,
    and the crumbs after it give way first. The shelf names the page in view
    and the pages picked, the bar what is selected. */
@@ -626,6 +637,38 @@
 @container pg-document-row (max-width: 720px) {
   [data-dl-crumb="selection"] {
     display: none !important;
+  }
+}
+/* What the row says and offers after the name, in groups: a divider stands
+   between two that show something. */
+.pg-document-row > [data-row-group] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.pg-document-row > [data-row-group]:empty {
+  display: none;
+}
+.pg-document-row
+  > [data-row-group]:not(:empty)
+  ~ [data-row-group]:not(:empty)::before {
+  content: "";
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  background: var(--pg-group-perimeter);
+}
+.pg-document-row > [data-row-group="history"],
+.pg-document-row > [data-row-group="views"] {
+  flex-shrink: 0;
+}
+/* The save state and the readiness say their words; only where the tabs of
+   several documents need the room does the dot stand alone, with the words
+   as its name and tooltip. */
+@container pg-document-row (max-width: 1100px) {
+  [data-dl-document-tabs] ~ [data-row-group="state"] [data-row-words] {
+    display: none;
   }
 }
 /* Beside the tabs the breadcrumb only adds the page and the selection: the

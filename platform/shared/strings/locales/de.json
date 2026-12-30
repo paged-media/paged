@@ -69,6 +69,7 @@
   "templateProblem.tooLong": "Der Text ist länger, als das Feld erlaubt.",
   "templateProblem.variableUnaddressable": "Die Variable des Feldes wurde nicht gefunden.",
   "templateProblem.wrongKind": "Der Wert passt nicht zum Feld.",
+  "templateTable.cell": "{column}, Zeile {row}",
   "writeCode.badAddress": "Das Objekt ist nicht mehr im Dokument.",
   "writeCode.denied": "Diese Änderung ist hier nicht erlaubt.",
   "writeCode.failed": "Die Änderung wurde nicht übernommen.",

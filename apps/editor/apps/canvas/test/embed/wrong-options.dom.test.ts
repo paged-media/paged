@@ -28,7 +28,7 @@ import { checkConfig, localeOf } from "../../src/embed/config";
 import { connectEditor } from "../../src/embed/connect";
 import { createEditor, type EditorConfig } from "../../src/embed/create-editor";
 import { isEditorError, type EditorError } from "../../src/embed/errors";
-import { unknownNames } from "../../src/embed/known-names";
+import { unknownNames, unknownTokens } from "../../src/embed/known-names";
 import { hostProfile } from "../../src/profiles/refuse";
 import { PRESETS } from "../../src/profiles/presets";
 
@@ -267,6 +267,21 @@ describe("what a host may write is taken", () => {
 });
 
 describe("a name the editor does not know is reported", () => {
+  test("a design token of `setTheme`, with the closest one", async () => {
+    expect(
+      await unknownTokens(["--paged-primary", "--pagd-primary", "--shop-blue"]),
+    ).toMatchObject([
+      {
+        code: "unknownOption",
+        detail: {
+          option: "setTheme.tokens.--pagd-primary",
+          suggestion: "--paged-primary",
+        },
+      },
+      { detail: { option: "setTheme.tokens.--shop-blue" } },
+    ]);
+  });
+
   test("a config's own: with the closest option", () => {
     const { diagnostics } = checkConfig({
       profil: "viewer",
