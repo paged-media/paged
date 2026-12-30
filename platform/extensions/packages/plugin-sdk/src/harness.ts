@@ -166,7 +166,7 @@ import {
   inMemoryToolSettings,
   inMemoryWillSave,
 } from "./harness-stores.js";
-import { documentChangeOf } from "./document-change.js";
+import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createObjectRegistry,
   type ObjectRegistry,
@@ -720,11 +720,10 @@ function makeEngineEditor(
       mode: SelectionMode,
     ): Promise<ElementId[]> {
       const reply = dispatch("setElementSelection", { ids, mode });
-      if (reply.kind === "elementSelectionApplied") {
-        fanOut(reply);
-        return reply.payload.ids;
-      }
-      throw new Error(`unexpected reply: ${reply.kind}`);
+      const selected = selectionOf(reply);
+      if (!selected) throw new Error(`unexpected reply: ${reply.kind}`);
+      fanOut(reply);
+      return selected;
     },
     async send(message: MainToWorkerKind): Promise<WorkerToMain> {
       const m = message as { kind: string; payload?: unknown };
@@ -741,11 +740,9 @@ function makeEngineEditor(
       // `mutate`/`undo`/`redo`) reaches the subscribers, as the editor's
       // client hands every reply to them (ADR 327). Pure reads (hitTest,
       // requestSceneTree, a read-only script, …) do not.
-      // So does the selection a script left (engine ADR 1538).
-      const selected =
-        reply.kind === "scriptResult" ? reply.payload.selection : undefined;
-      if (selected) elementSelection = selected;
-      if (selected || documentChangeOf(reply) !== null) fanOut(reply);
+      const ids = selectionOf(reply);
+      if (ids) elementSelection = ids;
+      if (ids || documentChangeOf(reply) !== null) fanOut(reply);
       return reply;
     },
     subscribe(listener) {

@@ -213,7 +213,7 @@ import {
   createMlSurface,
   type MlBackend,
 } from "./doors-ml.js";
-import { documentChangeOf } from "./document-change.js";
+import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createDocumentEvents,
   createDocumentsDoor,
@@ -3654,12 +3654,8 @@ export function createBundleHost(
     },
     onDidChange(listener) {
       const heard = documentEvents.subscribe((msg) => {
-        if (msg.kind === "elementSelectionApplied") {
-          listener(msg.payload.ids);
-        } else if (msg.kind === "scriptResult" && msg.payload.selection) {
-          // A script that moved the selection (engine ADR 1538).
-          listener(msg.payload.selection);
-        }
+        const ids = selectionOf(msg);
+        if (ids) listener(ids);
       });
       const next = documentEvents.onSelectionOfNext(listener);
       return toDisposable(() => {

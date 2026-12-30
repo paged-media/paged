@@ -43,12 +43,23 @@
 // fresher or staler than what a bundle is told. The editor's client counts
 // the same replies as edits.
 
-import type { DocumentChangeEvent, PagedEditor } from "@paged-media/plugin-api";
+import type {
+  DocumentChangeEvent,
+  ElementId,
+  PagedEditor,
+} from "@paged-media/plugin-api";
 
 /** A message on the editor client's broadcast. */
 export type ClientMessage = Parameters<
   Parameters<PagedEditor["client"]["subscribe"]>[0]
 >[0];
+
+/** The items a message says are selected now: a selection's own reply, or a
+ *  script that moved it (engine ADR 1538). Null for every other message. */
+export function selectionOf(msg: ClientMessage): ElementId[] | null {
+  if (msg.kind === "elementSelectionApplied") return msg.payload.ids;
+  return (msg.kind === "scriptResult" && msg.payload.selection) || null;
+}
 
 /** The bundle-facing event for a reply that committed a change to the
  *  document, or `null` for every other message. */
