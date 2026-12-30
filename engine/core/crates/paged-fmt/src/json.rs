@@ -56,7 +56,7 @@ fn even_tie(v: f64) -> Option<String> {
     let longer = format!("{v:.digits$e}");
     let (longer, _) = longer.split_once('e')?;
     let last: u8 = last.parse().ok()?;
-    if last % 2 == 0 || !longer.ends_with('5') || !longer.starts_with(head) {
+    if last.is_multiple_of(2) || !longer.ends_with('5') || !longer.starts_with(head) {
         return None;
     }
     let exact = format!("{v:.1100e}");
@@ -85,6 +85,8 @@ fn positional(scientific: &str) -> String {
 mod tests {
     use super::js_number;
 
+    // The tie is the case: its digits are the number.
+    #[allow(clippy::excessive_precision)]
     #[test]
     fn numbers_as_javascript_writes_them() {
         for (v, s) in [

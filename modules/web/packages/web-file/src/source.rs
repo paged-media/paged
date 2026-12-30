@@ -92,14 +92,14 @@ pub(crate) fn bound_values(model: &CanvasModel, frame: &WebFrame) -> Vars {
     }
     let meta = model.document_meta();
     let envelope = meta.plugin_metadata.iter().flatten();
-    let envelope = envelope
+    let mut envelope = envelope
         .filter(|e| e.key == LABEL)
         .map(|e| e.value.as_str());
     let mut out: Vars = vec![
         ("doc.title".into(), meta.document_name.clone()),
         ("doc.pages".into(), meta.page_count.to_string()),
     ];
-    for (key, value) in document_values(envelope.last(), || part(model, DOCUMENT_VALUES_PART)) {
+    for (key, value) in document_values(envelope.next_back(), || part(model, DOCUMENT_VALUES_PART)) {
         if key != "title" && key != "pages" {
             out.push((format!("doc.{key}"), value));
         }
