@@ -348,4 +348,47 @@ describe("the tools' German (plan E10)", () => {
       setActiveStrings(createStrings());
     }
   });
+
+  it("names every built-in tool and its options from the catalogue, when shown", () => {
+    // A locale of its own: each message reads as its key, so a word that
+    // does not come from the catalogue shows.
+    const keys = Object.keys(englishSource());
+    const byKey = Object.fromEntries(keys.map((k) => [k, `<${k}>`]));
+    const plain = () =>
+      BUILT_IN_TOOLS.flatMap((tool) =>
+        [
+          tool.title,
+          tool.description,
+          ...(tool.options?.fields ?? []).flatMap((f) => [
+            f.label,
+            ...(f.kind === "select" ? f.options.map((o) => o.label) : []),
+          ]),
+        ].filter((word) => word !== undefined && !/^<tools\./.test(word)),
+      );
+    setActiveStrings(createStrings("de", byKey));
+    try {
+      expect(plain()).toEqual([]);
+    } finally {
+      setActiveStrings(createStrings());
+    }
+    const titleOf = (id: string) =>
+      BUILT_IN_TOOLS.find((tool) => tool.id === `paged.tool.${id}`)!.title;
+    expect(titleOf("rectangleFrame")).toBe("Rectangle Frame");
+    setActiveStrings(createStrings("de", BUILT_IN_LOCALES.de));
+    try {
+      expect(
+        ["select", "directSelect", "type", "pen", "rectangleFrame"].map(
+          titleOf,
+        ),
+      ).toEqual([
+        "Auswahl",
+        "Direktauswahl",
+        "Text",
+        "Zeichenstift",
+        "Rechteckrahmen",
+      ]);
+    } finally {
+      setActiveStrings(createStrings());
+    }
+  });
 });

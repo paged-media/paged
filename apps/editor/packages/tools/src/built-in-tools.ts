@@ -43,6 +43,9 @@
 // Registration order == toolbox reading order, so the rail's slot
 // order (first-seen group order) and section order come out right.
 //
+// A tool's words are getters over the catalogue (`./messages`), so the
+// rail, the bar and the palette read them in the locale they are shown in.
+//
 // Direct Layout BUD-2 — a `gesture` is `lazyGesture` over a dynamic
 // import: a handler's code is fetched when its tool is first armed (or its
 // rail slot first hovered or focused), never with the first paint, and a
@@ -78,14 +81,24 @@ import {
   PENCIL_TOOL_ID,
   POLYGON_OPTION_FIELDS,
 } from "./tool-options";
-import { MESH_TOOL, TOOL_FAMILIES } from "./messages";
+import {
+  MESH_TOOL,
+  SMOOTH_TOOL,
+  TOOL_FAMILIES,
+  TOOL_HELP,
+  TOOL_NAMES,
+} from "./messages";
 
 export const BUILT_IN_TOOLS: ToolContribution[] = [
   // ── A · Selection tools ──────────────────────────────────────
   {
     id: "paged.tool.select",
-    title: "Selection",
-    description: "Select, move and resize whole objects.",
+    get title() {
+      return t(TOOL_NAMES.select);
+    },
+    get description() {
+      return t(TOOL_HELP.select);
+    },
     icon: "tool-select",
     shortcut: "v",
     group: "select",
@@ -105,8 +118,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // (`path-edit/direct-select-session.ts`, over paged.draw's machine).
   {
     id: "paged.tool.directSelect",
-    title: "Direct Selection",
-    description: "Select the points of a path and reshape it.",
+    get title() {
+      return t(TOOL_NAMES.directSelect);
+    },
+    get description() {
+      return t(TOOL_HELP.directSelect);
+    },
     icon: "tool-directSelect",
     needs: "item.resize",
     shortcut: "a",
@@ -118,9 +135,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.page",
-    title: "Page",
-    description:
-      "Click a page to select it, drag to resize it; Alt-click inserts a page after it.",
+    get title() {
+      return t(TOOL_NAMES.page);
+    },
+    get description() {
+      return t(TOOL_HELP.page);
+    },
     icon: "tool-page",
     needs: "document.pages",
     shortcut: "shift+p",
@@ -141,9 +161,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     // Engine ADR 1011 — pages as artboards placed freely on the canvas.
     // `shift+o` was the one free key (modules/draw/CLAUDE.md).
     id: "paged.tool.artboard",
-    title: "Artboard",
-    description:
-      "Click an artboard to select it, drag to move it (snapping to the others), drag a handle to resize it; Alt-drag duplicates it.",
+    get title() {
+      return t(TOOL_NAMES.artboard);
+    },
+    get description() {
+      return t(TOOL_HELP.artboard);
+    },
     icon: "tool-artboard",
     needs: "document.pages",
     shortcut: "shift+o",
@@ -163,8 +186,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // reserved, not bound.
   {
     id: "paged.tool.gap",
-    title: "Gap",
-    description: "Resize the space between neighboring objects.",
+    get title() {
+      return t(TOOL_NAMES.gap);
+    },
+    get description() {
+      return t(TOOL_HELP.gap);
+    },
     icon: "tool-gap",
     needs: "item.resize",
     shortcut: "u",
@@ -180,8 +207,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // pair cannot be built editor-side today. `b` is reserved, not bound.
   {
     id: "paged.tool.contentCollector",
-    title: "Content Collector",
-    description: "Collect objects to place copies of them elsewhere.",
+    get title() {
+      return t(TOOL_NAMES.contentCollector);
+    },
+    get description() {
+      return t(TOOL_HELP.contentCollector);
+    },
     icon: "tool-contentCollector",
     needs: "item.duplicate",
     shortcut: "b",
@@ -194,8 +225,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.contentPlacer",
-    title: "Content Placer",
-    description: "Place the objects you collected.",
+    get title() {
+      return t(TOOL_NAMES.contentPlacer);
+    },
+    get description() {
+      return t(TOOL_HELP.contentPlacer);
+    },
     icon: "tool-contentPlacer",
     needs: "document.add-item",
     group: "content",
@@ -208,8 +243,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // ── B · Drawing and Type tools ───────────────────────────────
   {
     id: "paged.tool.type",
-    title: "Type",
-    description: "Click to place a text caret; drag to draw a text frame.",
+    get title() {
+      return t(TOOL_NAMES.type);
+    },
+    get description() {
+      return t(TOOL_HELP.type);
+    },
     icon: "tool-type",
     needs: "text.edit",
     shortcut: "t",
@@ -237,8 +276,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // `typeOnPath` (that assignment lives in the plugin's own repo).
   {
     id: "paged.tool.line",
-    title: "Line",
-    description: "Drag to draw a straight line.",
+    get title() {
+      return t(TOOL_NAMES.line);
+    },
+    get description() {
+      return t(TOOL_HELP.line);
+    },
     icon: "tool-line",
     needs: "document.add-item",
     shortcut: "\\",
@@ -260,9 +303,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // paths — orthogonal to authoring a new one here.
   {
     id: "paged.tool.pen",
-    title: "Pen",
-    description:
-      "Click for corner points, drag for curves; Enter finishes the path.",
+    get title() {
+      return t(TOOL_NAMES.pen);
+    },
+    get description() {
+      return t(TOOL_HELP.pen);
+    },
     icon: "tool-pen",
     needs: "document.add-item",
     shortcut: "p",
@@ -277,8 +323,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.pencil",
-    title: "Pencil",
-    description: "Drag to draw a freehand path.",
+    get title() {
+      return t(TOOL_NAMES.pencil);
+    },
+    get description() {
+      return t(TOOL_HELP.pencil);
+    },
     icon: "tool-pencil",
     needs: "document.add-item",
     shortcut: "n",
@@ -297,8 +347,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.smooth",
-    title: "Smooth",
-    description: "Click a path to smooth it.",
+    get title() {
+      return t(TOOL_NAMES.smooth);
+    },
+    get description() {
+      return t(TOOL_HELP.smooth);
+    },
     icon: "tool-smooth",
     needs: "item.resize",
     group: "pencil",
@@ -316,7 +370,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
         {
           kind: "number",
           key: "tolerance",
-          label: "Tolerance",
+          get label() {
+            return t(SMOOTH_TOOL.tolerance);
+          },
           min: 0.1,
           max: 20,
           step: 0.1,
@@ -342,8 +398,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // toolbar), not a second, parallel implementation.
   {
     id: "paged.tool.rectangleFrame",
-    title: "Rectangle Frame",
-    description: "Drag to draw a rectangular frame for an image or text.",
+    get title() {
+      return t(TOOL_NAMES.rectangleFrame);
+    },
+    get description() {
+      return t(TOOL_HELP.rectangleFrame);
+    },
     icon: "tool-rectangleFrame",
     needs: "document.add-item",
     shortcut: "f",
@@ -360,8 +420,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.ellipseFrame",
-    title: "Ellipse Frame",
-    description: "Drag to draw an elliptical frame for an image or text.",
+    get title() {
+      return t(TOOL_NAMES.ellipseFrame);
+    },
+    get description() {
+      return t(TOOL_HELP.ellipseFrame);
+    },
     icon: "tool-ellipseFrame",
     needs: "document.add-item",
     group: "frame",
@@ -376,8 +440,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.polygonFrame",
-    title: "Polygon Frame",
-    description: "Drag to draw a polygonal frame for an image or text.",
+    get title() {
+      return t(TOOL_NAMES.polygonFrame);
+    },
+    get description() {
+      return t(TOOL_HELP.polygonFrame);
+    },
     icon: "tool-polygonFrame",
     needs: "document.add-item",
     group: "frame",
@@ -399,8 +467,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.rectangle",
-    title: "Rectangle",
-    description: "Drag to draw a rectangle.",
+    get title() {
+      return t(TOOL_NAMES.rectangle);
+    },
+    get description() {
+      return t(TOOL_HELP.rectangle);
+    },
     icon: "tool-rectangle",
     needs: "document.add-item",
     shortcut: "m",
@@ -418,8 +490,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.ellipse",
-    title: "Ellipse",
-    description: "Drag to draw an ellipse; Shift makes a circle.",
+    get title() {
+      return t(TOOL_NAMES.ellipse);
+    },
+    get description() {
+      return t(TOOL_HELP.ellipse);
+    },
     icon: "tool-ellipse",
     needs: "document.add-item",
     shortcut: "l",
@@ -437,9 +513,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.polygon",
-    title: "Polygon",
-    description:
-      "Drag to draw a polygon or star; double-click for its settings.",
+    get title() {
+      return t(TOOL_NAMES.polygon);
+    },
+    get description() {
+      return t(TOOL_HELP.polygon);
+    },
     icon: "tool-polygon",
     needs: "document.add-item",
     group: "shape",
@@ -463,8 +542,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // ── C · Transformation tools ─────────────────────────────────
   {
     id: "paged.tool.scissors",
-    title: "Scissors",
-    description: "Click a point on a path to cut the path there.",
+    get title() {
+      return t(TOOL_NAMES.scissors);
+    },
+    get description() {
+      return t(TOOL_HELP.scissors);
+    },
     icon: "tool-scissors",
     needs: "item.resize",
     shortcut: "c",
@@ -485,9 +568,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // reference-point grid, the modes and a numeric shear while it is on.
   {
     id: "paged.tool.freeTransform",
-    title: "Free Transform",
-    description:
-      "Move, scale, rotate, shear and distort the selection from one box.",
+    get title() {
+      return t(TOOL_NAMES.freeTransform);
+    },
+    get description() {
+      return t(TOOL_HELP.freeTransform);
+    },
     icon: "tool-freeTransform",
     needs: "item.resize",
     shortcut: "e",
@@ -511,8 +597,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // selection centroid; Shift constrains engine-side.
   {
     id: "paged.tool.rotate",
-    title: "Rotate",
-    description: "Drag to rotate the selection around its reference point.",
+    get title() {
+      return t(TOOL_NAMES.rotate);
+    },
+    get description() {
+      return t(TOOL_HELP.rotate);
+    },
     icon: "tool-rotate",
     needs: "item.rotate",
     shortcut: "r",
@@ -526,8 +616,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.scale",
-    title: "Scale",
-    description: "Drag to scale the selection from its reference point.",
+    get title() {
+      return t(TOOL_NAMES.scale);
+    },
+    get description() {
+      return t(TOOL_HELP.scale);
+    },
     icon: "tool-scale",
     needs: "item.resize",
     shortcut: "s",
@@ -541,8 +635,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.shear",
-    title: "Shear",
-    description: "Drag to slant the selection.",
+    get title() {
+      return t(TOOL_NAMES.shear);
+    },
+    get description() {
+      return t(TOOL_HELP.shear);
+    },
     icon: "tool-shear",
     needs: "item.resize",
     shortcut: "o",
@@ -557,9 +655,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.gradientSwatch",
-    title: "Gradient Swatch",
-    description:
-      "Drag across an object to set its gradient's direction and length.",
+    get title() {
+      return t(TOOL_NAMES.gradientSwatch);
+    },
+    get description() {
+      return t(TOOL_HELP.gradientSwatch);
+    },
     icon: "tool-gradientSwatch",
     needs: "appearance.fill",
     shortcut: "g",
@@ -608,8 +709,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.gradientFeather",
-    title: "Gradient Feather",
-    description: "Drag across an object to fade it to transparent.",
+    get title() {
+      return t(TOOL_NAMES.gradientFeather);
+    },
+    get description() {
+      return t(TOOL_HELP.gradientFeather);
+    },
     icon: "tool-gradientFeather",
     needs: "appearance.effects",
     shortcut: "shift+g",
@@ -638,8 +743,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // to reserve.
   {
     id: "paged.tool.note",
-    title: "Note",
-    description: "Add an editorial note to text.",
+    get title() {
+      return t(TOOL_NAMES.note);
+    },
+    get description() {
+      return t(TOOL_HELP.note);
+    },
     icon: "tool-note",
     needs: "text.edit",
     group: "note",
@@ -663,9 +772,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // the same name used to do.
   {
     id: "paged.tool.eyedropper",
-    title: "Eyedropper",
-    description:
-      "Click the page to pick up a color, or (Sample: Object appearance) click an object to copy its fill, stroke, effects and opacity onto the selection.",
+    get title() {
+      return t(TOOL_NAMES.eyedropper);
+    },
+    get description() {
+      return t(TOOL_HELP.eyedropper);
+    },
     icon: "tool-eyedropper",
     needs: "appearance.fill",
     shortcut: "i",
@@ -689,9 +801,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   // gone.
   {
     id: "paged.tool.measure",
-    title: "Measure",
-    description:
-      "Drag to measure a distance and an angle in pt; Shift snaps to 45 degrees.",
+    get title() {
+      return t(TOOL_NAMES.measure);
+    },
+    get description() {
+      return t(TOOL_HELP.measure);
+    },
     icon: "tool-measure",
     shortcut: "shift+m",
     group: "measure",
@@ -706,8 +821,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.hand",
-    title: "Hand",
-    description: "Drag to pan the view. Hold Space for it at any time.",
+    get title() {
+      return t(TOOL_NAMES.hand);
+    },
+    get description() {
+      return t(TOOL_HELP.hand);
+    },
     icon: "tool-hand",
     shortcut: "h",
     group: "hand",
@@ -717,8 +836,12 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   },
   {
     id: "paged.tool.zoom",
-    title: "Zoom",
-    description: "Click to zoom in; Alt-click zooms out.",
+    get title() {
+      return t(TOOL_NAMES.zoom);
+    },
+    get description() {
+      return t(TOOL_HELP.zoom);
+    },
     icon: "tool-zoom",
     shortcut: "z",
     group: "zoom",

@@ -17,12 +17,96 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The words of the built-in tools that follow the editor's locale (plan
-// E10). The older tools' titles are still plain English in
-// `built-in-tools.ts`; the tools added since read theirs from here,
-// through getters, so the words are looked up when shown.
+// The words of the built-in tools, which follow the editor's locale (plan
+// E10). `built-in-tools.ts` and `tool-options.ts` read them through
+// getters, so they are looked up when shown.
 
 import { defineMessages } from "@paged-media/strings";
+
+/** What each tool is called: in the rail, All tools and the palette. */
+export const TOOL_NAMES = defineMessages("tools.names", {
+  select: "Selection",
+  directSelect: "Direct Selection",
+  page: "Page",
+  artboard: "Artboard",
+  gap: "Gap",
+  contentCollector: "Content Collector",
+  contentPlacer: "Content Placer",
+  type: "Type",
+  line: "Line",
+  pen: "Pen",
+  pencil: "Pencil",
+  smooth: "Smooth",
+  rectangleFrame: "Rectangle Frame",
+  ellipseFrame: "Ellipse Frame",
+  polygonFrame: "Polygon Frame",
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  polygon: "Polygon",
+  scissors: "Scissors",
+  freeTransform: "Free Transform",
+  rotate: "Rotate",
+  scale: "Scale",
+  shear: "Shear",
+  gradientSwatch: "Gradient Swatch",
+  gradientFeather: "Gradient Feather",
+  note: "Note",
+  eyedropper: "Eyedropper",
+  measure: "Measure",
+  hand: "Hand",
+  zoom: "Zoom",
+});
+
+/** What each tool does, in one sentence: its tooltip and its card. */
+export const TOOL_HELP = defineMessages("tools.help", {
+  select: "Select, move and resize whole objects.",
+  directSelect: "Select the points of a path and reshape it.",
+  page: "Click a page to select it, drag to resize it; Alt-click inserts a page after it.",
+  artboard:
+    "Click an artboard to select it, drag to move it (snapping to the others), drag a handle to resize it; Alt-drag duplicates it.",
+  gap: "Resize the space between neighboring objects.",
+  contentCollector: "Collect objects to place copies of them elsewhere.",
+  contentPlacer: "Place the objects you collected.",
+  type: "Click to place a text caret; drag to draw a text frame.",
+  line: "Drag to draw a straight line.",
+  pen: "Click for corner points, drag for curves; Enter finishes the path.",
+  pencil: "Drag to draw a freehand path.",
+  smooth: "Click a path to smooth it.",
+  rectangleFrame: "Drag to draw a rectangular frame for an image or text.",
+  ellipseFrame: "Drag to draw an elliptical frame for an image or text.",
+  polygonFrame: "Drag to draw a polygonal frame for an image or text.",
+  rectangle: "Drag to draw a rectangle.",
+  ellipse: "Drag to draw an ellipse; Shift makes a circle.",
+  polygon: "Drag to draw a polygon or star; double-click for its settings.",
+  scissors: "Click a point on a path to cut the path there.",
+  freeTransform:
+    "Move, scale, rotate, shear and distort the selection from one box.",
+  rotate: "Drag to rotate the selection around its reference point.",
+  scale: "Drag to scale the selection from its reference point.",
+  shear: "Drag to slant the selection.",
+  gradientSwatch:
+    "Drag across an object to set its gradient's direction and length.",
+  gradientFeather: "Drag across an object to fade it to transparent.",
+  note: "Add an editorial note to text.",
+  eyedropper:
+    "Click the page to pick up a color, or (Sample: Object appearance) click an object to copy its fill, stroke, effects and opacity onto the selection.",
+  measure:
+    "Drag to measure a distance and an angle in pt; Shift snaps to 45 degrees.",
+  hand: "Drag to pan the view. Hold Space for it at any time.",
+  zoom: "Click to zoom in; Alt-click zooms out.",
+});
+
+export const PENCIL_TOOL = defineMessages("tools.pencil", {
+  fidelity: "Fidelity",
+  smoothing: "Smoothing",
+  smoothCurves: "Smooth curves",
+  cornerPoints: "Corner points",
+  closeWithin: "Close within",
+});
+
+export const SMOOTH_TOOL = defineMessages("tools.smooth", {
+  tolerance: "Tolerance",
+});
 
 export const MESH_TOOL = defineMessages("tools.mesh", {
   title: "Mesh",

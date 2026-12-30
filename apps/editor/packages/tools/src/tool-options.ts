@@ -34,6 +34,7 @@ import {
   GRADIENT_TOOL,
   MEASURE_TOOL,
   PEN_TOOL,
+  PENCIL_TOOL,
   POLYGON_TOOL,
 } from "./messages";
 import { ARTBOARD_TOOL, PAGE_TOOL } from "./pages/messages";
@@ -342,7 +343,9 @@ export const PENCIL_OPTION_FIELDS: ToolOptionField[] = [
   {
     kind: "number",
     key: "fidelity",
-    label: "Fidelity",
+    get label() {
+      return t(PENCIL_TOOL.fidelity);
+    },
     min: 0.5,
     max: 20,
     step: 0.5,
@@ -352,16 +355,30 @@ export const PENCIL_OPTION_FIELDS: ToolOptionField[] = [
     // The default first: an unset select shows its first option.
     kind: "select",
     key: "smoothing",
-    label: "Smoothing",
+    get label() {
+      return t(PENCIL_TOOL.smoothing);
+    },
     options: [
-      { value: "smooth", label: "Smooth curves" },
-      { value: "corners", label: "Corner points" },
+      {
+        value: "smooth",
+        get label() {
+          return t(PENCIL_TOOL.smoothCurves);
+        },
+      },
+      {
+        value: "corners",
+        get label() {
+          return t(PENCIL_TOOL.cornerPoints);
+        },
+      },
     ],
   },
   {
     kind: "number",
     key: "closeDistance",
-    label: "Close within",
+    get label() {
+      return t(PENCIL_TOOL.closeWithin);
+    },
     min: 0,
     max: 50,
     step: 1,
