@@ -514,7 +514,7 @@ const secondaryStyle: CSSProperties = {
 };
 const primaryStyle: CSSProperties = {
   ...secondaryStyle,
-  border: "1px solid var(--pg-focus, var(--chrome-slot-active))",
-  background: "var(--pg-focus, var(--chrome-slot-active))",
-  color: "var(--pg-selected-ref-fg)",
+  border: "1px solid var(--pg-primary)",
+  background: "var(--pg-primary)",
+  color: "var(--pg-primary-fg)",
 };

@@ -431,4 +431,27 @@ describe("the theme's contrast", () => {
       for (const name of block(head).keys()) expect(light.has(name)).toBe(true);
     }
   });
+
+  test("nothing filled with the accent carries the tint's ink", () => {
+    // `--pg-selected-ref-fg` is the ink of the tint (`--pg-selected-ref`);
+    // on the accent itself it is the accent again in light. A filled
+    // control is `--pg-primary` with `--pg-primary-fg`.
+    const root = join(import.meta.dir, "..", "..", "..", "..");
+    const sources = new Bun.Glob(
+      "{packages,apps}/*/src/**/*.{ts,tsx,css}",
+    ).scanSync(root);
+    const wrong: string[] = [];
+    for (const file of sources)
+      for (const [style] of readFileSync(join(root, file), "utf8").matchAll(
+        /\{[^{}]*\}/g,
+      ))
+        if (
+          /background(-color|Color)?: ?"?var\(--pg-(focus|primary)\b/.test(
+            style,
+          ) &&
+          /\bcolor: ?"?var\(--pg-selected-ref-fg\b/.test(style)
+        )
+          wrong.push(file);
+    expect(wrong).toEqual([]);
+  });
 });
