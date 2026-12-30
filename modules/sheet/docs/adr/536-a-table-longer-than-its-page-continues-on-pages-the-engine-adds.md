@@ -35,7 +35,9 @@ of a table were added with `ops.push(...list)`, which passes one argument per op
 5. **One placement puts at most 10,000 rows on pages**, the first ones, and a message says how many
    the range has. The workbook keeps every row, and any other range of it can be placed. The
    engine adds 2,000 pages at most, some 94,000 rows; past a few hundred pages the document is
-   slow to work in.
+   slow to work in. *Amended 2026-12-30:* and at most 260,000 cells, the 10,000 rows of the columns
+   A to Z, so a wider range shows fewer rows. An empty cell takes as much of the document as a full
+   one, and a sheet whose one far cell makes its used range millions of cells did not open.
 
 ## Consequences
 

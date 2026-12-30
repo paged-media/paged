@@ -38,11 +38,18 @@ const HEADING_ROW_PT: f64 = 15.0;
 /// at most, and a document is slow to work in long before.
 pub const MAX_PLACED_ROWS: u32 = 10_000;
 
+/// The cells one placement makes at most: as many rows as that of the
+/// columns A to Z, fewer of a wider range. Each cell of a table takes room
+/// in the document, an empty one too.
+pub const MAX_PLACED_CELLS: u32 = MAX_PLACED_ROWS * 26;
+
 impl SheetInfo {
-    /// The cells it uses, from A1.
+    /// The cells it uses, from A1; that cell for an empty sheet.
     pub fn used_range(&self) -> String {
-        let last = |n: u32| n.saturating_sub(1);
-        let end = sheet_core::format_a1(last(self.rows), last(self.cols), false, false);
+        if self.rows == 0 || self.cols == 0 {
+            return "A1".into();
+        }
+        let end = sheet_core::format_a1(self.rows - 1, self.cols - 1, false, false);
         format!("A1:{end}")
     }
 }
@@ -113,7 +120,9 @@ impl SheetSession {
     pub fn first_rows(&self, sheet: u16, range: &str) -> Result<Option<FirstRows>, SessionError> {
         let (at, r) = self.resolve_range(sheet, range)?;
         let (top, total) = (r.r0.min(r.r1), r.r0.abs_diff(r.r1) + 1);
-        if total <= MAX_PLACED_ROWS {
+        let wide = r.c0.abs_diff(r.c1) + 1;
+        let shown = (MAX_PLACED_CELLS / wide).clamp(1, MAX_PLACED_ROWS);
+        if total <= shown {
             return Ok(None);
         }
         let a1 = |r, c| sheet_core::format_a1(r, c, false, false);
@@ -125,9 +134,9 @@ impl SheetSession {
             range: format!(
                 "{of}{}:{}",
                 a1(top, r.c0.min(r.c1)),
-                a1(top + MAX_PLACED_ROWS - 1, r.c0.max(r.c1))
+                a1(top + shown - 1, r.c0.max(r.c1))
             ),
-            shown: MAX_PLACED_ROWS,
+            shown,
             total,
         }))
     }

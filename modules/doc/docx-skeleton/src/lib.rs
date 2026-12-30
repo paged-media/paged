@@ -49,6 +49,8 @@ pub mod look;
 pub mod native;
 mod props;
 
+use std::sync::LazyLock;
+
 use docx_core::{DocxDocument, Section};
 use docx_lower::ir::{Diagnostic, LoweredDoc, LoweredSection};
 use docx_lower::sections::{LowerOptions, StoryColumns};
@@ -139,6 +141,15 @@ impl SkeletonPage {
 /// sections change the columns mid-page gets the frame columns the lowering
 /// chose for it (span or split columns, ADR 029).
 pub fn story_sections(doc: &DocxDocument, options: LowerOptions) -> Vec<(&Section, StoryColumns)> {
+    static WORDS_OWN: LazyLock<Section> = LazyLock::new(Section::default);
+    // A body without any `sectPr` is one section with Word's page.
+    if doc.sections.is_empty() {
+        let frame = StoryColumns {
+            count: 1,
+            gutter_pt: 0.0,
+        };
+        return vec![(&WORDS_OWN, frame)];
+    }
     let placements =
         docx_lower::sections::place_sections_with(&doc.sections, options, &mut Vec::new());
     let mut out = Vec::new();

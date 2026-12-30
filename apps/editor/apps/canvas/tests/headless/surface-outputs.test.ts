@@ -335,11 +335,12 @@ test("the table says so", () => {
     files: string[];
     surfaces: Record<string, unknown>;
   };
-  const written = JSON.stringify(
-    { ...table, surfaces: { ...table.surfaces, ...ROWS } },
-    null,
-    2,
+  // In the order the command line's test writes.
+  const rows = Object.entries({ ...table.surfaces, ...ROWS });
+  const surfaces = Object.fromEntries(
+    rows.sort(([a], [b]) => (a < b ? -1 : 1)),
   );
+  const written = JSON.stringify({ ...table, surfaces }, null, 2);
   if (process.env["PARITY_WRITE"] === "1") writeFileSync(TABLE, `${written}\n`);
   else
     for (const [surface, row] of Object.entries(ROWS))

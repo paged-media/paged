@@ -23,6 +23,7 @@ use std::io::Write;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use paged_canvas::channel::SceneTreeNode;
 use paged_canvas::CanvasModel;
 use paged_host::export::ExportFormat;
 use paged_host::{
@@ -33,6 +34,7 @@ use paged_host_api::DocHandle;
 use paged_model::Table;
 use sheet_file::page::binding::{Binding, Sizing, BINDING_KEY};
 use sheet_file::page::content::PageContent;
+use sheet_file::page::shapes::Stamp;
 use sheet_file::session::SheetSession;
 
 const WORKBOOK_PART: &str = "paged/media.paged.sheet/workbook.xlsx";
@@ -352,6 +354,29 @@ fn a_csv_opens_by_its_name_in_the_language_asked_for() {
     let other = dir.path().join("prices.txt");
     std::fs::copy(&file, &other).unwrap();
     assert!(app.open_file(&other, &OpenOptions::default()).is_err());
+}
+
+#[test]
+fn the_shapes_of_a_sheet_are_on_its_page() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/sheet/packages/sheet-bundle/test/fixtures/shapes.xlsx");
+    let mut app = app();
+    let doc = open(&mut app, &file);
+    let model = app.session(doc).unwrap().model().unwrap();
+    let shapes = shapes_shown(model.scene_tree());
+    assert_eq!(shapes.len(), 4, "{shapes:?}");
+}
+
+/// The shapes the items of the document say they show.
+fn shapes_shown(nodes: Vec<SceneTreeNode>) -> Vec<String> {
+    let mut ids = Vec::new();
+    for n in nodes {
+        let labels = n.plugin_metadata.into_iter().flatten();
+        let ours = labels.filter(|m| m.key == BINDING_KEY);
+        ids.extend(ours.filter_map(|m| Some(Stamp::parse(&m.value)?.id)));
+        ids.extend(shapes_shown(n.children));
+    }
+    ids
 }
 
 #[test]

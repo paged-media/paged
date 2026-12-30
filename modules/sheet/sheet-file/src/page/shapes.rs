@@ -66,11 +66,14 @@ pub struct Stamp {
     pub table: Option<String>,
 }
 
-/// The metadata value: `{v: 1, shape}`, without the `data` of a binding, so
-/// nothing takes the item for a placed frame.
+/// The metadata value: `{v: 1, data: {}, shape}`. The engine takes no label
+/// without a `data`; this one names no cells, so nothing takes the item for a
+/// placed frame.
 #[derive(Serialize, Deserialize)]
 struct Envelope {
     v: u32,
+    #[serde(default)]
+    data: serde_json::Map<String, serde_json::Value>,
     shape: Stamp,
 }
 
@@ -79,6 +82,7 @@ impl Stamp {
     pub fn value(&self) -> String {
         js_json(&Envelope {
             v: 1,
+            data: serde_json::Map::new(),
             shape: self.clone(),
         })
     }

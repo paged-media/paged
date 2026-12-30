@@ -67,7 +67,7 @@ pub(crate) fn read(
         Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
         Some(DocumentFile::Pdf) => read_pdf(bytes, name, opts.pdf).map(Some),
         Some(DocumentFile::Html) => read_html(bytes, name, fonts(), beside).map(Some),
-        _ if is_word(bytes) => read_word(bytes, name).map(Some),
+        _ if is_word(bytes) => read_word(bytes, file, name).map(Some),
         Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
         _ => match picture_of(bytes) {
             Some(format) => read_picture(bytes, name, format, fonts()).map(Some),
@@ -138,8 +138,8 @@ fn read_presentation(bytes: &[u8], name: &str) -> Result<Read> {
 }
 
 /// A Word file, or a text file its reader takes.
-fn read_word(bytes: &[u8], name: &str) -> Result<Read> {
-    let word = doc_file::open(bytes, name)
+fn read_word(bytes: &[u8], file: &str, name: &str) -> Result<Read> {
+    let word = doc_file::open(bytes, file, name)
         .map_err(|e| Error::engine(format!("read the document {name}: {e}")))?;
     Ok(Read {
         paged: word.paged,

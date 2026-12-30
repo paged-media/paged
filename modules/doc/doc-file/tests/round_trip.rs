@@ -42,7 +42,7 @@ fn fixture(name: &str) -> Vec<u8> {
 
 /// Open the fixture, edit the document and write it back.
 fn edited(name: &str, edit: impl FnOnce(&mut Document, &Label)) -> (Vec<u8>, Vec<String>) {
-    let opened = doc_file::open(&fixture(name), name).unwrap();
+    let opened = doc_file::open(&fixture(name), name, name).unwrap();
     let mut doc = read_document(&opened.paged).unwrap();
     let word = WordDocument::all(&doc);
     assert!(!word[0].is_placed());
@@ -185,7 +185,7 @@ fn a_deleted_table_keeps_its_word_text_and_says_so__feat__plugin_doc_save_back()
 
 #[test]
 fn a_document_that_came_from_no_word_file_is_written_as_a_new_one__feat__plugin_doc_file_entry() {
-    let opened = doc_file::open(&fixture("theme-styles.docx"), "theme").unwrap();
+    let opened = doc_file::open(&fixture("theme-styles.docx"), "theme.docx", "theme").unwrap();
     let doc = read_document(&opened.paged).unwrap();
     let mut plain = doc.clone();
     for s in &mut plain.spreads {
@@ -206,7 +206,7 @@ fn a_document_that_came_from_no_word_file_is_written_as_a_new_one__feat__plugin_
 
 #[test]
 fn a_document_carries_the_faces_it_embeds__feat__plugin_doc_file_entry() {
-    let opened = doc_file::open(&fixture("embedded-fonts.docx"), "fonts").unwrap();
+    let opened = doc_file::open(&fixture("embedded-fonts.docx"), "fonts.docx", "fonts").unwrap();
     let usable = opened.report.fonts.iter().filter(|f| f.use_ == "editable");
     let faces = doc_file::embedded_faces(&opened.paged);
     assert!(!faces.is_empty());
@@ -457,7 +457,7 @@ fn plain(doc: &Document) -> (String, Vec<String>) {
 fn saves_wrong(name: &str, doc: &Document, kept: &BlobParts, removed: bool) -> Option<String> {
     let paged = wrap_document_with_parts(doc, name, 612.0, 792.0, kept).unwrap();
     let out = doc_file::export(&paged, Some(Format::Docx), None, &shown(doc)).unwrap();
-    let again = doc_file::open(&out.bytes, name).unwrap();
+    let again = doc_file::open(&out.bytes, name, name).unwrap();
     let again = read_document(&again.paged).unwrap();
     let (saved, now) = (body_text(&again), body_text(doc));
     let losses: Vec<String> = out.losses.into_iter().map(|l| l.message).collect();
@@ -525,7 +525,7 @@ fn every_document() -> Vec<(String, Document, Vec<String>, BlobParts)> {
         .collect();
     names.sort();
     let open = |name: String| {
-        let opened = doc_file::open(&fixture(&name), &name).unwrap();
+        let opened = doc_file::open(&fixture(&name), &name, &name).unwrap();
         let doc = read_document(&opened.paged).unwrap();
         let ids = WordDocument::all(&doc).remove(0).label.sections.unwrap();
         (name, doc, ids, parts_below(&opened.paged, PREFIX))
@@ -608,4 +608,23 @@ fn several_edits_in_one_save_land_where_they_were_made__feat__plugin_doc_save_ba
         }
     }
     none_wrong(&wrong);
+}
+
+#[test]
+fn a_file_without_a_section_has_word_s_own_page__feat__plugin_doc_file_entry() {
+    let mut package = OpcPackage::read(&fixture("direct-format.docx")).unwrap();
+    let part = "word/document.xml";
+    let xml = String::from_utf8(package.part(part).unwrap().to_vec()).unwrap();
+    let (body, rest) = xml.split_once("<w:sectPr").unwrap();
+    let rest = rest.split_once("</w:sectPr>").unwrap().1;
+    package.set_part(part, format!("{body}{rest}").into_bytes());
+    let bytes = package.write().unwrap();
+
+    let opened = doc_file::open(&bytes, "letter.v2.docx", "letter.v2").unwrap();
+    assert_eq!(opened.report.file.save_name, "letter.v2.docx");
+    let doc = read_document(&opened.paged).unwrap();
+    let whole = doc_file::open(&fixture("direct-format.docx"), "whole.docx", "whole").unwrap();
+    let whole = read_document(&whole.paged).unwrap();
+    assert_eq!(doc.spreads.len(), 1);
+    assert_eq!(body_text(&doc), body_text(&whole));
 }

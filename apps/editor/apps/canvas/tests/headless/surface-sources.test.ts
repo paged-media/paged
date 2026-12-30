@@ -75,6 +75,7 @@ const FILES: readonly string[] = [
   `${SHEET}/09-chart.xlsx`,
   `${SHEET}/14-textstyles.xlsx`,
   `${SHEET}/16-structure.xlsx`,
+  "modules/sheet/packages/sheet-bundle/test/fixtures/shapes.xlsx",
   "modules/data/conformance/publication/lighting/rows-v1.csv",
 ];
 const FALLBACK = join(REPO, "engine/core/corpus/fonts/Inter.ttf");

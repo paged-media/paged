@@ -53,10 +53,10 @@ pub struct Report {
     pub losses: Vec<Diagnostic>,
 }
 
-/// Read a Word, RTF or OpenDocument file (its bytes decide) into the
-/// document `name`.
-pub fn open(bytes: &[u8], name: &str) -> Result<Opened, String> {
-    let (session, file) = DocSession::open_file(bytes, name)?;
+/// Read the Word, RTF or OpenDocument file `file` (its bytes decide) into
+/// the document `name`.
+pub fn open(bytes: &[u8], file: &str, name: &str) -> Result<Opened, String> {
+    let (session, file) = DocSession::open_file(bytes, file)?;
     session.open(name, file)
 }
 

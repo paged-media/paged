@@ -75,7 +75,9 @@ Engine ADR 1096 makes an Office preset an engine live shape (`Polygon::preset`).
   origin (`PageSummary.pageOrigin`) is added to them, which also fixes a multi-contour shape on a
   page whose origin is not the spread's.
 - **Kept, not redrawn.** Every shape item carries a stamp in the plugin's metadata
-  (`{v: 1, shape: {id, item, hash, sheet, table}}`, no `data`, so no binding reader takes it).
+  (`{v: 1, data: {}, shape: {id, item, hash, sheet, table}}`: a `data` without cells, so no
+  binding reader takes it; the engine refuses a label without one, which until 2026-12-30 kept a
+  sheet with shapes off the page).
   A refresh reads the scene tree for the table's stamped items (`placedShapesIn`) and keeps a
   shape whose hash (of what the workbook draws) is unchanged as the user left it, draws one whose
   hash changed again, creates a missing one and removes one the workbook no longer has. The

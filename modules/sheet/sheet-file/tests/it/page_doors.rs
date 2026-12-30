@@ -486,6 +486,10 @@ fn a_range_longer_than_a_placement_holds_shows_its_first_rows() {
         s.first_rows(0, "B3:B99999").unwrap().unwrap().range,
         "B3:B10002"
     );
+    // A sheet wider than A to Z: as many cells, fewer rows.
+    assert_eq!(s.first_rows(0, "A1:Z10000").unwrap(), None);
+    let wide = s.first_rows(0, "A1:DZ32770").unwrap().unwrap();
+    assert_eq!((wide.range.as_str(), wide.shown), ("A1:DZ2000", 2_000));
 }
 
 #[test]
