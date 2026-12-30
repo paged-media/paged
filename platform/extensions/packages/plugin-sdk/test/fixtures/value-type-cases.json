@@ -908,5 +908,45 @@
       "box": {}
     },
     "refused": "value.box.w is missing"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": "AQL/"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": "data:application/pdf;base64,AQL/"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": 5,
+    "refused": "value must be bytes"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": "AAA",
+    "refused": "value must be bytes"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": "not base64!",
+    "refused": "value must be bytes"
+  },
+  {
+    "type": {
+      "kind": "bytes"
+    },
+    "value": "data:application/pdf,AAAA",
+    "refused": "value must be bytes"
   }
 ]

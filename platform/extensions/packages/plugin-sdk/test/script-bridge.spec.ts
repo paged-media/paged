@@ -25,6 +25,7 @@
 // The workspace engine carries the bridge (protocol 71 on).
 
 import { afterEach, describe, expect, it } from "bun:test";
+import type { ObjectsSurface } from "@paged-media/plugin-api";
 
 import { answerHostObjects } from "../src/script-bridge";
 import { createHeadlessHost, type HeadlessHost } from "../src/harness";
@@ -98,6 +99,15 @@ describe("answerHostObjects (registry side, no engine)", () => {
     expect(answers[1]).toEqual({ value: [] });
     expect(answers[2]!.error).toMatchObject({ code: "unknownCommand" });
     expect(answers[3]!.error).toMatchObject({ code: "invalidValue" });
+  });
+
+  it("a command's bytes are base64 text to a script", async () => {
+    const invoke = async () => ({ files: [new Uint8Array([1, 2, 255])] });
+    const objects = { invoke } as unknown as ObjectsSurface;
+    const answers = await answerHostObjects(objects, [
+      { op: "invoke", id: "acme.export", args: {} },
+    ]);
+    expect(answers).toEqual([{ value: { files: ["AQL/"] } }]);
   });
 });
 

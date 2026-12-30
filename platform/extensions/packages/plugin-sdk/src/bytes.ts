@@ -28,3 +28,16 @@ export function toBase64(bytes: Uint8Array): string {
     bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** The bytes of base64 text, or of a `data:` URI that carries them; null
+ *  when it is neither. */
+export function fromBase64(text: string): Uint8Array | null {
+  const comma = text.startsWith("data:") ? text.indexOf(",") : -1;
+  if (text.startsWith("data:") && !text.slice(0, comma).endsWith(";base64"))
+    return null;
+  const payload = text.slice(comma + 1).trim();
+  if (!BASE64.test(payload) || payload.length % 4 !== 0) return null;
+  return Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+}
