@@ -39,6 +39,7 @@ type Canvas = {
       mutate(mutation: unknown): Promise<{ kind: string }>;
       exportPaged(): Promise<Uint8Array>;
       exportPdf(options: unknown): Promise<{ bytes: Uint8Array }>;
+      sceneTree(): Promise<unknown[]>;
     };
   };
 };
@@ -113,17 +114,37 @@ async function bytesOf(page: Page, what: "paged" | "pdf"): Promise<Buffer> {
   return Buffer.from(made);
 }
 
-/** Open the CMYK picture as a document of its own, in Image. */
-async function openCmyk(page: Page): Promise<void> {
+/** Open the CMYK picture as a document of its own, and its frame in Image. */
+async function openCmyk(page: Page, designer: Designer): Promise<void> {
   const input = page.locator('input[type="file"]').first();
   await input.setInputFiles({
     name: "patches.psd",
     mimeType: "application/octet-stream",
     buffer: readFileSync(FIXTURE),
   });
+  const frame = () =>
+    page.evaluate(async () => {
+      type Node = {
+        id?: { kind: string; id: unknown } | null;
+        children?: Node[];
+      };
+      const { client } = (globalThis as unknown as Canvas).__canvas;
+      const find = (nodes: Node[]): string | null => {
+        for (const n of nodes) {
+          if (n.id?.kind === "rectangle") return String(n.id.id);
+          const inner = find(n.children ?? []);
+          if (inner) return inner;
+        }
+        return null;
+      };
+      return find((await client.sceneTree()) as Node[]);
+    });
+  await expect.poll(frame, { timeout: 60_000 }).not.toBeNull();
+  await designer.selectElement("rectangle", (await frame())!);
+  await designer.runCommand(`${command}.adjustSelected`);
   await expect
     .poll(() => sourceReadout(page), { timeout: 60_000 })
-    .toContain("patches");
+    .toContain("64×64");
 }
 
 test("journey · a CMYK picture is four inks in the PDF, before and after an edit and on reopening @feat:image.cms.print @level:gesture", async ({
@@ -133,7 +154,7 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
   const designer = new Designer(page);
   await designer.open();
   await designer.newDocument();
-  await openCmyk(page);
+  await openCmyk(page, designer);
   const keep = async (name: string) => {
     const pdf = await bytesOf(page, "pdf");
     if (process.env.PAGED_KEEP_PDF)

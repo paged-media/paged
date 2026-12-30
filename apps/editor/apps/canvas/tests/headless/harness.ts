@@ -857,6 +857,8 @@ export async function createHeadlessEditor(
     },
     mutateWithBytes: (mutation: never, bytes: Uint8Array, transfer?: boolean) =>
       client.mutateWithBytes(mutation, bytes, transfer),
+    pictureInfo: (bytes: Uint8Array, page?: number) =>
+      client.pictureInfoBinary(bytes, page),
     images: {
       claim: (claim: never) => client.claimImageResource(claim),
       release: (imageId: string) => client.releaseImageResource(imageId),

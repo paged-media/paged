@@ -1223,7 +1223,7 @@ test.describe("plugin surface · paged.pdf", () => {
 
     // ONE contribution, and it is live.
     expect(live.importer, "the pdf importer is registered").toBeTruthy();
-    expect(live.importer!.title).toBe("PDF");
+    expect(live.importer!.title).toBe("PDF or AI");
     expect(live.importer!.extensions).toContain(".pdf");
     expect(live.importer!.mimeTypes).toContain("application/pdf");
 

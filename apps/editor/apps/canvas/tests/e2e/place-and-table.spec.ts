@@ -189,7 +189,7 @@ const magicOf = (page: Page, frame: ElementId) =>
       globalThis as unknown as CanvasGlobal
     ).__canvas.client.send({
       kind: "requestPlacedAssetBytes",
-      payload: { elementId },
+      payload: { elementId: elementId.id },
     });
     return String.fromCharCode(...(reply.payload.encoded ?? []).slice(0, 4));
   }, frame);

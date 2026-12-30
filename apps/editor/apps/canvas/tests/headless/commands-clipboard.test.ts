@@ -33,8 +33,6 @@ import {
   covers,
   gestureFixture,
   GESTURE_TARGETS as T,
-  stubGlobal,
-  unstubAllGlobals,
 } from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 
@@ -44,7 +42,6 @@ import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 let ed: HeadlessEditor | null = null;
 afterEach(async () => {
   pageItemClipboard.set(null);
-  unstubAllGlobals();
   await ed?.dispose();
   ed = null;
 });
@@ -92,28 +89,22 @@ async function box(
   return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
 }
 
-/** One pixel of PNG. */
-const PIXEL = Uint8Array.from(
+/** A PNG of 100 × 50 pixels. */
+const PICTURE = Uint8Array.from(
   atob(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "iVBORw0KGgoAAAANSUhEUgAAAGQAAAAyAQAAAACCTkMTAAAAD0lEQVR42mNgGAWjYGgCAAK8AAEBGqtHAAAAAElFTkSuQmCC",
   ),
   (c) => c.charCodeAt(0),
 );
 
-/** Another application copied a picture (the browser says it is 100 × 50
- *  pixels). */
+/** Another application copied {@link PICTURE}. */
 function screenshot(e: HeadlessEditor): void {
   Object.assign(e.hostApp.systemClipboard, {
     text: "",
     html: "",
     svg: "",
-    image: { bytes: PIXEL, mimeType: "image/png" },
+    image: { bytes: PICTURE, mimeType: "image/png" },
   });
-  stubGlobal("createImageBitmap", async () => ({
-    width: 100,
-    height: 50,
-    close: () => undefined,
-  }));
 }
 
 describe("SH-201 (UX audit F-28): the page-item clipboard", () => {

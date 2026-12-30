@@ -357,3 +357,25 @@ fn the_document_holds_its_growth_and_note_settings() {
     assert_eq!(notes.restart_numbering.as_deref(), Some("PageRestart"));
     assert_eq!(doc.designmap.document_preference.track_changes, Some(true));
 }
+
+/// A section that changes the columns mid-page sets them on its paragraphs
+/// (doc ADR 029).
+#[test]
+fn a_sections_columns_are_set_on_its_paragraphs() {
+    for docx in [
+        docx_conformance::continuous_docx(),
+        docx_conformance::columns_docx(),
+    ] {
+        let (_, ir) = read(&docx);
+        let body = native_body(&ir);
+        assert!(
+            !codes(&body).contains(&"docx.property"),
+            "{:?}",
+            body.losses
+        );
+        let set = body.blocks.iter().any(
+            |b| matches!(b, NativeBlock::Paragraph(p) if p.span_columns.column_type.is_some()),
+        );
+        assert!(set, "no paragraph with columns of its own");
+    }
+}

@@ -223,13 +223,16 @@ test.describe("Direct Layout: stress", () => {
       ["xlsx", "is not a spreadsheet"],
       ["docx", "is not a Word document"],
       ["pptx", "is not a PowerPoint presentation"],
-      ["png", "is not a picture Paged can read"],
+      // A picture opens as a document does, by its content.
+      ["png", "uses something Paged cannot read"],
     ] as const) {
       const name = `damaged.${kind}`;
       await openBytes(page, name, Buffer.from("PK\u0003\u0004 cut short"));
       const toast = toasts(page).filter({ hasText: name });
       await expect(toast).toContainText(`the file is damaged or ${words}.`);
-      await expect(toast).toContainText("Nothing changed.");
+      await expect(toast).toContainText(
+        kind === "png" ? "The open document is unchanged." : "Nothing changed.",
+      );
       expect(await open(page)).toEqual(before);
     }
     // An empty document is not an empty shell: nothing is out of place.

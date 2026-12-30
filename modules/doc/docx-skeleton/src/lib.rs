@@ -47,6 +47,7 @@ pub mod endnote;
 pub mod items;
 pub mod look;
 pub mod native;
+mod props;
 
 use docx_core::{DocxDocument, Section};
 use docx_lower::ir::{Diagnostic, LoweredDoc, LoweredSection};

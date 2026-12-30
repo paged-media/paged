@@ -43,50 +43,13 @@ fn only(
 
 /// The paths the native body builds, found by what it reads back.
 fn is_para_path(k: &str) -> bool {
-    matches!(
-        k,
-        "paragraphJustification"
-            | "paragraphLeftIndent"
-            | "paragraphRightIndent"
-            | "paragraphFirstLineIndent"
-            | "paragraphSpaceBefore"
-            | "paragraphSpaceAfter"
-            | "paragraphAutoLeading"
-            | "paragraphStartParagraph"
-            | "paragraphListType"
-            | "paragraphBulletCharacter"
-            | "paragraphNumberingFormat"
-            | "paragraphKeepWithNext"
-            | "paragraphKeepFirstLines"
-            | "paragraphKeepLastLines"
-            | "paragraphKeepLinesTogether"
-            | "paragraphKeepAllLinesTogether"
-    )
+    // The export tag is a style's.
+    k.starts_with("paragraph") && k != "paragraphStylePdfExportTag"
 }
 
 fn is_char_path(k: &str) -> bool {
-    matches!(
-        k,
-        "characterFontFamily"
-            | "characterFontStyle"
-            | "characterCase"
-            | "characterPosition"
-            | "characterFontSize"
-            | "characterLeading"
-            | "characterTracking"
-            | "characterBaselineShift"
-            | "characterUnderline"
-            | "characterStrikethru"
-            | "characterFillColor"
-            | "characterEastAsianFont"
-            | "characterComplexFont"
-            | "characterComplexFontSize"
-            | "characterComplexBold"
-            | "characterComplexItalic"
-            | "characterComplexScript"
-            | "characterDirection"
-            | "characterFontHint"
-    )
+    // The language is left out, and said so (doc ADR 614).
+    k.starts_with("character") && k != "characterLanguage"
 }
 
 fn overlay(
@@ -375,6 +338,8 @@ fn direct_formatting_resolves_the_same_without_synthesized_styles() {
             docx_conformance::paragraph_spacing_docx(None),
         ),
         ("line spacing", docx_conformance::line_spacing_docx()),
+        ("continuous sections", docx_conformance::continuous_docx()),
+        ("columns", docx_conformance::columns_docx()),
         ("run specials", docx_conformance::run_specials_docx()),
         ("symbols", docx_conformance::symbols_docx()),
         ("memo", docx_conformance::memo_docx()),

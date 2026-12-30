@@ -382,6 +382,20 @@ describe("library document", () => {
     expect(currentLibraryDocument(scope)?.id).toBe("a");
   });
 
+  test("of a picture the library keeps the document made for it; one that cannot be written keeps nothing", async () => {
+    const f = fakeLibrary();
+    setLibrary(scope, f.lib);
+    rememberOpenedFile(scope, Promise.resolve(new Uint8Array([1])), "a.psd");
+    await settle();
+    expect(f.calls).toEqual(["import a.psd"]);
+    f.resolveImport(0, entry("a"));
+    await settle();
+    expect(currentLibraryDocument(scope)?.id).toBe("a");
+    rememberOpenedFile(scope, Promise.reject(new Error("no")), "b.psd");
+    await settle();
+    expect(currentLibraryDocument(scope)).toBeNull();
+  });
+
   test("a save that races the open waits for it instead of minting a second document", async () => {
     const f = fakeLibrary();
     setLibrary(scope, f.lib);

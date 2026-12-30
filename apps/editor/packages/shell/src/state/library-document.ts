@@ -143,10 +143,11 @@ export function setCurrentLibraryRef(
   changed(scope.get(LIBRARY));
 }
 
-/** A file was opened: it becomes a library document. Never throws. */
+/** A file was opened: it becomes a library document, from its bytes or from
+ *  those of the document made for it. Never throws. */
 export function rememberOpenedFile(
   scope: EditorScope,
-  bytes: Uint8Array,
+  bytes: Uint8Array | Promise<Uint8Array>,
   name: string,
 ): void {
   const st = scope.get(LIBRARY);
@@ -157,8 +158,11 @@ export function rememberOpenedFile(
   open.head = null;
   if (!st.library) return changed(st);
   const lib = st.library;
-  const run: Promise<void> = lib
-    .importFile(bytes, name)
+  const imported =
+    bytes instanceof Promise
+      ? bytes.then((made) => lib.importFile(made, name))
+      : lib.importFile(bytes, name);
+  const run: Promise<void> = imported
     .then((entry) => {
       if (open.opening !== run) return;
       open.entry = entry;

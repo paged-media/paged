@@ -206,7 +206,7 @@ export async function loadDocumentFile(
   const loading: LoadingState = { name: file.name, bytes: file.size };
   cb.setLoading({ ...loading, stage: "recognized" });
 
-  let forLibrary: Uint8Array | null = null;
+  let forLibrary: Uint8Array | "document" | null = null;
   let handle: DocumentHandle;
   try {
     // Inside the try: a file that was moved, is not downloaded yet or is
@@ -215,9 +215,9 @@ export async function loadDocumentFile(
     const fontBytes = await fetchDefaultFont();
     if (!fontBytes) warnDefaultFontUnavailable(cb);
     // loadDocument TRANSFERS the buffer to the worker; the library keeps a
-    // copy.
+    // copy. Of a picture it keeps the document made for it.
     if (!cb.libraryDocument && cb.remember !== false)
-      forLibrary = bytes.slice();
+      forLibrary = isPackage(bytes) ? bytes.slice() : "document";
     // v84 (engine ADR 1314) — the first page is composed first; the
     // worker composes the rest after it, the pages in view first.
     handle = await client.loadDocument(bytes, fontBytes, undefined, {
@@ -269,7 +269,12 @@ export async function loadDocumentFile(
 
   if (cb.libraryDocument)
     setCurrentLibraryDocument(cb.scope, cb.libraryDocument);
-  else if (forLibrary) rememberOpenedFile(cb.scope, forLibrary, file.name);
+  else if (forLibrary)
+    rememberOpenedFile(
+      cb.scope,
+      forLibrary === "document" ? client.exportPaged() : forLibrary,
+      file.name,
+    );
   else setCurrentLibraryDocument(cb.scope, null);
   // Editor ADR 264 — the source this document came from, which a grant
   // remembered for it is keyed by: the library document it is, the file
@@ -314,6 +319,12 @@ export async function loadDocumentFile(
   // while the tail ran. A document that cannot say is taken as edited: the
   // flag errs on the side of asking.
   opened.editedWhileLoading = await engineReportsEdited(client);
+}
+
+/** Whether a file is a package (`.paged`, IDML), which the library reads
+ *  itself: a Zip archive. */
+function isPackage(bytes: Uint8Array): boolean {
+  return bytes[0] === 0x50 && bytes[1] === 0x4b;
 }
 
 /** What a document opened from the file `fileName` is called: the file's

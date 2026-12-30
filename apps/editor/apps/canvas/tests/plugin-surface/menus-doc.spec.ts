@@ -68,10 +68,10 @@ test.describe.serial("plugin menus — paged.doc", () => {
     );
     expect(out.shell).toEqual([
       // Every Word file the importer reads (doc ADR 616): the macro-enabled
-      // document and template, and RTF.
+      // document and template, RTF and OpenDocument.
       {
         door: "pickFile",
-        arg: '{"accept":[".docx",".dotx",".docm",".dotm",".rtf"]}',
+        arg: '{"accept":[".docx",".dotx",".docm",".dotm",".rtf",".odt",".ott"]}',
       },
     ]);
     expect(out.after, "a cancelled pick leaves the document alone").toBe(

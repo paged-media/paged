@@ -44,7 +44,6 @@ use docx_lower::ir::{
 };
 use paged_loss::LossLog;
 use paged_model::equation::Equation;
-use paged_model::script::{CharacterDirection, FontHint};
 use paged_model::text_warp::TextWarp;
 use paged_model::{
     AnchoredFrame, AnchoredFrameKind, AnchoredLayout, AnchoredObjectSetting, Bounds, CellWidth,
@@ -53,12 +52,13 @@ use paged_model::{
 };
 use paged_model::{Change, ChangeKind, Comment, FormatChange, ParaPropsChange};
 use paged_model::{
-    EndnoteReference, Footnote, StartParagraph, StoryDestination, ENDNOTE_REFERENCE_MARKER,
+    EndnoteReference, Footnote, StoryDestination, ENDNOTE_REFERENCE_MARKER,
     FOOTNOTE_REFERENCE_MARKER,
 };
 
 use crate::endnote::NativeEndnote;
 use crate::look::{paint_frame, LookNeeds};
+use crate::props;
 
 /// The id prefix of the styles the lowering synthesizes for direct
 /// formatting (`docx-lower` `synthesize`).
@@ -212,185 +212,16 @@ fn keeps_paragraph_style(
         })
 }
 
-fn len_of(v: &PropValue) -> Option<f32> {
-    match v {
-        PropValue::Length(f) => Some(*f),
-        _ => None,
-    }
-}
-
-fn bool_of(v: &PropValue) -> Option<bool> {
-    match v {
-        PropValue::Bool(b) => Some(*b),
-        _ => None,
-    }
-}
-
-fn text_of(v: &PropValue) -> Option<&str> {
-    match v {
-        PropValue::Text(t) => Some(t),
-        _ => None,
-    }
-}
-
-fn count(f: f32) -> u32 {
-    f.max(0.0).round() as u32
-}
-
-/// Set one paragraph property on the model, as the engine's
-/// `setElementProperty` does. `false`: the path (or its value shape) is not
-/// one slice 1 builds.
-pub fn set_paragraph_prop(p: &mut Paragraph, prop: &StyleProp) -> bool {
-    let v = &prop.value;
-    match prop.path.as_str() {
-        "paragraphJustification" => match text_of(v).and_then(Justification::from_idml) {
-            Some(j) => p.justification = Some(j),
-            None => return false,
-        },
-        "paragraphLeftIndent" => return len_of(v).map(|f| p.left_indent = Some(f)).is_some(),
-        "paragraphRightIndent" => return len_of(v).map(|f| p.right_indent = Some(f)).is_some(),
-        "paragraphFirstLineIndent" => {
-            return len_of(v).map(|f| p.first_line_indent = Some(f)).is_some();
-        }
-        "paragraphSpaceBefore" => return len_of(v).map(|f| p.space_before = Some(f)).is_some(),
-        "paragraphSpaceAfter" => return len_of(v).map(|f| p.space_after = Some(f)).is_some(),
-        "paragraphAutoLeading" => {
-            return len_of(v)
-                .map(|f| p.line_setting.auto_leading = Some(f))
-                .is_some();
-        }
-        "paragraphListType" => {
-            return text_of(v)
-                .map(|t| p.bullets_list_type = (!t.is_empty()).then(|| t.to_owned()))
-                .is_some();
-        }
-        "paragraphBulletCharacter" => {
-            return text_of(v)
-                .map(|t| p.bullet_character = t.chars().next().map(|c| c as u32))
-                .is_some();
-        }
-        "paragraphNumberingFormat" => {
-            return text_of(v)
-                .map(|t| p.numbering_format = (!t.is_empty()).then(|| t.to_owned()))
-                .is_some();
-        }
-        "paragraphStartParagraph" => {
-            return text_of(v)
-                .and_then(StartParagraph::from_idml)
-                .map(|x| p.start_paragraph = Some(x))
-                .is_some();
-        }
-        "paragraphKeepWithNext" => {
-            return len_of(v)
-                .map(|f| p.keep_with_next = Some(count(f)))
-                .is_some();
-        }
-        "paragraphKeepFirstLines" => {
-            return len_of(v)
-                .map(|f| p.keep_first_lines = Some(count(f)))
-                .is_some();
-        }
-        "paragraphKeepLastLines" => {
-            return len_of(v)
-                .map(|f| p.keep_last_lines = Some(count(f)))
-                .is_some();
-        }
-        "paragraphKeepLinesTogether" => {
-            return bool_of(v)
-                .map(|b| p.keep_lines_together = Some(b))
-                .is_some();
-        }
-        "paragraphKeepAllLinesTogether" => {
-            return bool_of(v)
-                .map(|b| p.keep_all_lines_together = Some(b))
-                .is_some();
-        }
-        _ => return false,
-    }
-    true
-}
-
-fn opt_text(v: &PropValue) -> Option<Option<String>> {
-    text_of(v).map(|t| (!t.is_empty()).then(|| t.to_owned()))
-}
-
-/// Set one character property on a model run (see [`set_paragraph_prop`]).
-pub fn set_run_prop(r: &mut CharacterRun, prop: &StyleProp) -> bool {
-    let v = &prop.value;
-    match prop.path.as_str() {
-        "characterFontFamily" => return opt_text(v).map(|t| r.font = t).is_some(),
-        "characterFontStyle" => return opt_text(v).map(|t| r.font_style = t).is_some(),
-        "characterCase" => return opt_text(v).map(|t| r.capitalization = t).is_some(),
-        "characterPosition" => return opt_text(v).map(|t| r.position = t).is_some(),
-        "characterFontSize" => return len_of(v).map(|f| r.point_size = Some(f)).is_some(),
-        "characterLeading" => return len_of(v).map(|f| r.leading = Some(f)).is_some(),
-        "characterTracking" => return len_of(v).map(|f| r.tracking = Some(f)).is_some(),
-        "characterBaselineShift" => {
-            return len_of(v).map(|f| r.baseline_shift = Some(f)).is_some();
-        }
-        "characterUnderline" => return bool_of(v).map(|b| r.underline = Some(b)).is_some(),
-        "characterStrikethru" => return bool_of(v).map(|b| r.strikethru = Some(b)).is_some(),
-        // Engine ADR 1051 — the script slots (doc ADR 620).
-        "characterEastAsianFont" => {
-            return opt_text(v).map(|t| r.script.east_asian_font = t).is_some();
-        }
-        "characterComplexFont" => {
-            return opt_text(v).map(|t| r.script.complex_font = t).is_some();
-        }
-        "characterComplexFontSize" => {
-            return len_of(v)
-                .filter(|f| f.is_finite() && *f > 0.0)
-                .map(|f| r.script.complex_point_size = Some(f))
-                .is_some();
-        }
-        "characterComplexBold" => {
-            return bool_of(v)
-                .map(|b| r.script.complex_bold = Some(b))
-                .is_some();
-        }
-        "characterComplexItalic" => {
-            return bool_of(v)
-                .map(|b| r.script.complex_italic = Some(b))
-                .is_some();
-        }
-        "characterComplexScript" => {
-            return bool_of(v).map(|b| r.script.complex = Some(b)).is_some();
-        }
-        "characterDirection" => match text_of(v).and_then(CharacterDirection::from_name) {
-            Some(d) => r.script.direction = Some(d),
-            None => return false,
-        },
-        "characterFontHint" => match text_of(v).and_then(FontHint::from_name) {
-            Some(h) => r.script.hint = Some(h),
-            None => return false,
-        },
-        "characterFillColor" => match v {
-            PropValue::ColorRef(c) => r.fill_color = Some(c.clone()),
-            _ => return false,
-        },
-        // The applied language (doc ADR 614): left out. The old pour's
-        // engine refused it as a style property, so no paragraph ever took
-        // it; setting it on the run would give the native open a hyphenation
-        // the old one never had. `put_char` says so.
-        "characterLanguage" => return text_of(v).is_some(),
-        _ => return false,
-    }
-    true
-}
-
-/// The property left out for want of a model field (see `set_run_prop`).
-const LANGUAGE: &str = "characterLanguage";
-
-/// [`set_run_prop`], noting a property it leaves out.
+/// Set a run's property, noting one the model does not take.
 fn put_char(r: &mut CharacterRun, prop: &StyleProp, minted: &mut Minted) {
-    if !set_run_prop(r, prop) || prop.path == LANGUAGE {
+    if !props::on_run(r, prop) {
         minted.unmodelled(&prop.path);
     }
 }
 
-/// [`set_paragraph_prop`], noting a property it leaves out.
+/// Set a paragraph's property, noting one the model does not take.
 fn put_paragraph(p: &mut Paragraph, prop: &StyleProp, minted: &mut Minted) {
-    if is_char_path(&prop.path) || !set_paragraph_prop(p, prop) {
+    if is_char_path(&prop.path) || !props::on_paragraph(p, prop) {
         minted.unmodelled(&prop.path);
     }
 }
@@ -439,6 +270,49 @@ pub fn read_paragraph_props(p: &Paragraph) -> BTreeMap<String, PropValue> {
     if let Some(t) = &p.numbering_format {
         put("paragraphNumberingFormat", PropValue::Text(t.clone()));
     }
+    let span = &p.span_columns;
+    for (k, v) in [
+        ("paragraphSplitColumnInsideGutter", span.inside_gutter),
+        ("paragraphSplitColumnOutsideGutter", span.outside_gutter),
+    ] {
+        if let Some(f) = v {
+            put(k, PropValue::Length(f));
+        }
+    }
+    for (k, v) in [
+        (
+            "paragraphSpanColumnType",
+            span.column_type.map(|t| t.as_idml().to_string()),
+        ),
+        (
+            "paragraphSpanSplitColumnCount",
+            span.count.map(|c| c.as_idml()),
+        ),
+        (
+            "paragraphComposer",
+            p.composer.as_ref().map(|c| c.as_idml().to_string()),
+        ),
+        (
+            "paragraphDirection",
+            p.direction.map(|d| d.as_name().to_string()),
+        ),
+    ] {
+        if let Some(t) = v {
+            put(k, PropValue::Text(t));
+        }
+    }
+    if let Some(h) = p.hyphenation {
+        put("paragraphHyphenation", PropValue::Bool(h));
+    }
+    if !p.tab_list.is_empty() {
+        let stops = p.tab_list.iter().map(|t| docx_lower::ir::LoweredTabStop {
+            position: t.position,
+            alignment: t.alignment.clone(),
+            alignment_character: t.alignment_character.clone(),
+            leader: t.leader.clone(),
+        });
+        put("paragraphTabStops", PropValue::TabStops(stops.collect()));
+    }
     if let Some(sp) = p.start_paragraph {
         put(
             "paragraphStartParagraph",
@@ -468,6 +342,7 @@ pub fn read_run_props(r: &CharacterRun) -> BTreeMap<String, PropValue> {
         ("characterFontStyle", &r.font_style),
         ("characterCase", &r.capitalization),
         ("characterPosition", &r.position),
+        ("characterKerningMethod", &r.kerning_method),
     ];
     for (k, v) in texts {
         if let Some(t) = v {
@@ -517,6 +392,9 @@ pub fn read_run_props(r: &CharacterRun) -> BTreeMap<String, PropValue> {
     }
     if let Some(b) = r.strikethru {
         put("characterStrikethru", PropValue::Bool(b));
+    }
+    if let Some(b) = r.ligatures_on {
+        put("characterLigatures", PropValue::Bool(b));
     }
     if let Some(c) = &r.fill_color {
         put("characterFillColor", PropValue::ColorRef(c.clone()));
