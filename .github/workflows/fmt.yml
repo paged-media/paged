@@ -13,6 +13,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  # proto and moon load their plugins from ghcr.io; the tools' organization is
+  # now `titon`, and the pinned versions still ask for the old name.
+  PROTO_BUILTIN_REGISTRY_NAMESPACE: titon
+  MOON_BUILTIN_REGISTRY_NAMESPACE: titon
+
 permissions:
   contents: read
 
@@ -35,7 +41,7 @@ jobs:
 
       # Bun at the version in /.prototools, installed by proto; bunx then
       # fetches the pinned canary that has `bun fmt`.
-      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+      - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
         with:
           auto-install: true
           proto-version: "0.63.1"
@@ -97,7 +103,7 @@ jobs:
       # The checks' own tests (bun at the version in /.prototools): each
       # guard under tooling/ci, tooling/js and tooling/docs is run against a
       # violating fixture and must fail on it.
-      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+      - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
         if: ${{ !cancelled() }}
         with:
           auto-install: true

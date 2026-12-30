@@ -88,7 +88,7 @@ repository reads nothing in `modules/publish` and is not an edge.
 ### CI: `moon ci` beside the component workflows
 
 `.github/workflows/moon.yml` installs the `.prototools` tools with
-`moonrepo/setup-toolchain` and runs `moon ci` against the pull request's base. It is
+`titon/setup-toolchain` and runs `moon ci` against the pull request's base. It is
 non-blocking (`continue-on-error`); the component workflows stay the gates. A later CI-speed
 step compares the two (the workflow uploads `.moon/cache/ciReport.json`; the baseline is in
 `ci-port.md`) before anything switches. Under `moon ci`, `rust-fmt`, `rust-lint`,
