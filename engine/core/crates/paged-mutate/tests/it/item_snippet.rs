@@ -564,6 +564,15 @@ fn a_masked_named_item_pastes_with_its_mask_and_name__feat__editor_shell_import_
             .map(String::as_str),
         Some("Placed art")
     );
+    // Engine ADR 1546: the mask leaves with the item, and comes back on it.
+    let pasted = snapshot(&doc);
+    let node = NodeId::Polygon(ids[0].clone());
+    let deleted = apply(&mut doc, &Operation::RemoveNode { node }).expect("delete");
+    assert!(locate(&doc, &ids[1]).is_none(), "the mask left with it");
+    assert!(!doc.spreads[si].spread.opacity_masks.contains_key(&ids[0]));
+    apply(&mut doc, &deleted.inverse).expect("undo the deletion");
+    assert_eq!(snapshot(&doc), pasted, "masked as it was");
+
     apply(&mut doc, &applied.inverse).expect("undo");
     assert_eq!(
         snapshot(&doc),

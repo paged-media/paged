@@ -1792,11 +1792,12 @@ fn opacity_mask_rejects_the_cases_it_cannot_render_faithfully() {
     .is_err());
 }
 
-/// A live mask item (and a masked target) cannot be deleted out from
-/// under the relation — the RemoveNode inverse would restore the
-/// artwork TOP-LEVEL and break the mutate-then-undo identity.
+/// A live mask item cannot be deleted out from under the relation — the
+/// RemoveNode inverse would restore the artwork TOP-LEVEL and break the
+/// mutate-then-undo identity. The item it masks goes with it and comes
+/// back masked (engine ADR 1546).
 #[test]
-fn remove_node_refuses_to_delete_a_live_mask_or_its_target() {
+fn a_live_mask_is_not_deleted_and_a_masked_item_goes_with_its_mask() {
     let mut doc = idml_import::import_idml_doc(&fixture_bytes()).expect("open");
     insert_rect(&mut doc, "c23DelT", [0.0, 0.0, 100.0, 100.0]);
     insert_rect(&mut doc, "c23DelM", [0.0, 0.0, 100.0, 100.0]);
@@ -1818,13 +1819,28 @@ fn remove_node_refuses_to_delete_a_live_mask_or_its_target() {
         },
     )
     .is_err());
-    assert!(apply(
+    let masked = |doc: &paged_scene::Document| {
+        let spread = &doc.spreads[0].spread;
+        let there = |id: &str| {
+            let ids = spread.rectangles.iter().map(|r| r.self_id.as_deref());
+            ids.into_iter().any(|r| r == Some(id))
+        };
+        let mask = spread.opacity_masks.get("c23DelT");
+        let mask = mask.map(|m| m.mask_item.clone());
+        (there("c23DelT"), there("c23DelM"), mask)
+    };
+    let before = masked(&doc);
+    assert_eq!(before, (true, true, Some("c23DelM".to_string())));
+    let deleted = apply(
         &mut doc,
         &Operation::RemoveNode {
             node: NodeId::Rectangle("c23DelT".to_string()),
         },
     )
-    .is_err());
+    .expect("the masked item goes, its mask with it");
+    assert_eq!(masked(&doc), (false, false, None));
+    apply(&mut doc, &deleted.inverse).expect("undo");
+    assert_eq!(masked(&doc), before);
     // Released, both delete normally.
     apply(
         &mut doc,

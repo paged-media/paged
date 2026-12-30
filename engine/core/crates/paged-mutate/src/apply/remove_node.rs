@@ -30,6 +30,23 @@ use crate::operation::{
 // RemoveNode
 // ---------------------------------------------------------------------------
 
+/// Remove `node` by `ops`, the batch the user could have sent.
+fn remove_as(
+    doc: &mut Document,
+    node: &NodeId,
+    ops: Vec<Operation>,
+) -> Result<AppliedOperation, OperationError> {
+    let applied = super::apply_inner(doc, &Operation::Batch { ops })?;
+    Ok(AppliedOperation {
+        op: Operation::RemoveNode { node: node.clone() },
+        inverse: applied.inverse,
+        invalidation: InvalidationHint {
+            structural: true,
+            ..Default::default()
+        },
+    })
+}
+
 pub(super) fn apply_remove_node(
     doc: &mut Document,
     node: &NodeId,
@@ -56,16 +73,19 @@ pub(super) fn apply_remove_node(
                 .to_string(),
         });
     }
-    // C-28: deleting a MASKED item would strand its mask artwork
-    // outside `frames_in_order` — invisible and unreachable. Release
-    // the mask first so the artwork returns to the z-table.
-    if super::opacity_mask::is_masked_target(doc, node) {
-        return Err(OperationError::InvalidValue {
-            node: node.clone(),
-            path: crate::operation::PropertyPath::FrameTransform,
-            reason: "C-28: the item carries an opacity mask — release it before removing"
-                .to_string(),
-        });
+    // Engine ADR 1546: a masked item takes its mask's artwork along, which
+    // stands in no z-order and is part of how the item looks. The undo puts
+    // both back and masks the one with the other.
+    if let Some(artwork) = super::opacity_mask::artwork_of(doc, node) {
+        let ops = vec![
+            Operation::ReleaseOpacityMask {
+                target: node.clone(),
+                restore_slot: None,
+            },
+            Operation::RemoveNode { node: artwork },
+            Operation::RemoveNode { node: node.clone() },
+        ];
+        return remove_as(doc, node, ops);
     }
     // C-76: a CONTAINER takes what was pasted into it along, the way
     // InDesign deletes a frame's pasted-in content with the frame. It
@@ -96,15 +116,7 @@ pub(super) fn apply_remove_node(
             }
         }
         ops.push(Operation::RemoveNode { node: node.clone() });
-        let applied = super::apply_inner(doc, &Operation::Batch { ops })?;
-        return Ok(AppliedOperation {
-            op: Operation::RemoveNode { node: node.clone() },
-            inverse: applied.inverse,
-            invalidation: InvalidationHint {
-                structural: true,
-                ..Default::default()
-            },
-        });
+        return remove_as(doc, node, ops);
     }
     // A threaded text frame leaves its chain whole: the frame before it
     // takes over its link (InDesign closes the thread around a deleted
