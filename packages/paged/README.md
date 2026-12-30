@@ -112,13 +112,13 @@ or Bun. It is the command line that runs JavaScript: it hosts extension bundles 
 
 ```sh
 npx paged-node --help
-npx paged-node get brochure.idml 'swatch[name=Black]' --plugins ./my-plugin
-npx paged-node invoke brochure.paged com.example.hello.command.report '{}' --plugins ./my-plugin
+npx paged-node get brochure.idml 'swatch[name=Black]' --plugins ./my-plugin/src/index.ts
+npx paged-node invoke brochure.paged com.example.hello.command.report '{}' --plugins ./my-plugin/src/index.ts
 npx paged-node ai brochure.idml "set the title in the brand colour"   # needs ANTHROPIC_API_KEY
 ```
 
 Plugin bundles load only on request, because a bundle is code that runs with the command's
-rights: `--plugins <a,b>` loads exactly those (package names or paths), and `--plugins auto`
+rights: `--plugins <a,b>` loads exactly those (names of installed packages, or paths of module files), and `--plugins auto`
 discovers the ones installed in the current directory. `PAGED_PLUGINS` in the environment
 takes the same values. Without either, no bundle is loaded; use `auto` only in a directory
 whose packages you trust. Its verbs read and write any property core or a loaded bundle
