@@ -114,6 +114,8 @@ function client(opts: {
 }) {
   const loads: Array<{ bytes: number; font: boolean }> = [];
   const c = {
+    // What the library keeps of a file that is no package.
+    exportPaged: async () => new Uint8Array(),
     async loadDocument(bytes: Uint8Array, font?: Uint8Array) {
       loads.push({ bytes: bytes.length, font: Boolean(font) });
       if (opts.failLoad) throw new Error("not an IDML package");
@@ -162,6 +164,8 @@ describe("loading a file", () => {
     const asked: unknown[] = [];
     const snapshots: string[] = [];
     const c = {
+      // What the library keeps of a file that is no package.
+      exportPaged: async () => new Uint8Array(),
       async loadDocument(
         _bytes: Uint8Array,
         _font?: Uint8Array,
@@ -250,6 +254,8 @@ describe("loading a file", () => {
     let waited = 0;
     const snapshots: string[] = [];
     const c = {
+      // What the library keeps of a file that is no package.
+      exportPaged: async () => new Uint8Array(),
       loadDocument: async () => handle,
       async requestSnapshot(pageId: string) {
         snapshots.push(pageId);

@@ -97,6 +97,8 @@ function harness(opts: {
       if (opts.loadFails) throw new Error("engine said no");
       return handle;
     },
+    // What the library keeps of a file that is no package.
+    exportPaged: async () => new Uint8Array(),
     async loadDocument(bytes: Uint8Array, font?: Uint8Array) {
       log("loadDocument")(Array.from(bytes), font ?? null);
       if (opts.loadFails) throw new Error("not an IDML package");

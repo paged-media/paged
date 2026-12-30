@@ -76,6 +76,8 @@ function engine() {
     );
   let composed = Promise.resolve();
   const c = {
+    // What the library keeps of a file that is no package.
+    exportPaged: async () => new Uint8Array(),
     async loadDocument() {
       const n = handles.length + 1;
       const handle = {
