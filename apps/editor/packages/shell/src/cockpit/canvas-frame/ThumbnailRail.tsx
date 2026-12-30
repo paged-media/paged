@@ -35,7 +35,7 @@
 
 import { useStrings } from "@paged-media/strings";
 import { COCKPIT, PAGES } from "../messages";
-import { Fragment, ViewTransition } from "react";
+import { Fragment, useId, ViewTransition } from "react";
 
 import { Icon } from "../../icons";
 import { useDocument } from "../../state/document-context";
@@ -58,6 +58,8 @@ import { useEditorScope } from "../../state/editor-scope";
 
 export function ThumbnailRail() {
   const root = useEditorRoot();
+  // The document names view transitions, so each editor on it has its own.
+  const ringName = `filmstrip-selection${useId()}`;
   const navigateToPages = usePageNavigation();
   const strings = useStrings();
   const { handle, snapshots } = useDocument();
@@ -157,7 +159,7 @@ export function ThumbnailRail() {
                   >
                     {sel && (
                       <ViewTransition
-                        name="filmstrip-selection"
+                        name={ringName}
                         share={SHARE_MOVE}
                         default="none"
                       >

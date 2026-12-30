@@ -313,3 +313,5 @@ into the same element silently took the first one's place. Decided:
   bundled by Vite into a plain page and driven in Chrome, with foreign styles both ways, self-hosted
   files, a page without the isolation headers, a small box in a long page, two editors, and one whole
   order. `editor-tests.yml` runs it after the build.
+- **The README's samples are type-checked** against the published types with every `typecheck`
+  (`scripts/readme-samples.mjs`): four of them had an outdated `submit`.

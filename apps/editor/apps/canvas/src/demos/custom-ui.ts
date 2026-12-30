@@ -19,10 +19,11 @@
 
 // Demo: a custom host UI around the editor. No editor header; an actions
 // bar the host composes (its own price display in a host slot, Undo,
-// Submit), and the template form.
+// Submit), and the template form. The host gives its price (`setQuote`), so
+// Submit asks the customer to review the card at that price first.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage } from "./page";
+import { accepted, demoPage } from "./page";
 import { businessCard } from "./templates";
 
 const page = demoPage({
@@ -49,8 +50,9 @@ editor = await createEditor(page.stage, {
     },
   },
   actions: {
-    submit() {
+    submit(request) {
       page.status("ordered: 250 cards");
+      return accepted(request, "NP-1001");
     },
     back() {
       page.status("back to the shop");
@@ -62,6 +64,14 @@ editor = await createEditor(page.stage, {
 });
 await businessCard(editor);
 await editor.setRole("filler");
+editor.setQuote({
+  quoteId: "demo-250",
+  quantity: 250,
+  unit: "cards",
+  total: "39.00",
+  currency: "EUR",
+  terms: "A demo: nothing is printed or charged.",
+});
 const slot = editor.hostSlot("price");
 if (slot) {
   slot.textContent = "250 cards · 39.00";

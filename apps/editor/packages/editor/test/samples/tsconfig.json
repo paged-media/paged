@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@paged-media/editor": ["../../src/index.ts"],
+      "@paged-media/editor/iframe": ["../../src/iframe.ts"],
+      "@paged-media/paged": [
+        "../../../../../../engine/core/packages/canvas-wasm/paged_canvas_wasm.d.ts"
+      ]
+    }
+  },
+  "include": [
+    ".out/*.ts",
+    "page.d.ts",
+    "../../src/virtual.d.ts",
+    "../../../../apps/canvas/src/plugins/virtual-paged-modules.d.ts"
+  ]
+}

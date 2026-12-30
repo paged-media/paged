@@ -38,7 +38,8 @@
     "README.md"
   ],
   "scripts": {
-    "typecheck": "bun check -p tsconfig.json && bun check -p test/tsconfig.json",
+    "typecheck": "bun check -p tsconfig.json && bun check -p test/tsconfig.json && bun run check:readme",
+    "check:readme": "bun scripts/readme-samples.mjs && bun check -p test/samples/tsconfig.json",
     "test": "bun test ./test",
     "test:page": "playwright test --config e2e/playwright.config.mjs",
     "build": "bun scripts/build.mjs",

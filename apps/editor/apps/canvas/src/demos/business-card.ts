@@ -19,14 +19,15 @@
 
 // Demo: design placeholders. A locked business card whose name, title,
 // e-mail and portrait are the only open parts (profile `template-fill`,
-// role filler). Submit hands the values to the host. It works on a phone
+// role filler). Submit hands the design to the host, which confirms the
+// order with a number the customer sees. It works on a phone
 // (editor ADR 294): the card fills the screen, a tapped field opens in a
 // sheet below it, and the portrait can come from the camera. With
 // `?layout=form` it is the `form` preset instead: the form first, the
 // card as a preview.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, downloadLink, section } from "./page";
+import { accepted, demoPage, downloadLink, section } from "./page";
 import { businessCard, valuesOf } from "./templates";
 
 const page = demoPage({
@@ -51,7 +52,7 @@ editor = await createEditor(page.stage, {
     },
   },
   actions: {
-    async submit() {
+    async submit(request) {
       pre.textContent = JSON.stringify(
         valuesOf(await editor.fields()),
         null,
@@ -61,6 +62,7 @@ editor = await createEditor(page.stage, {
       result.append(
         downloadLink(bytes, "business-card.paged", "application/x-paged+zip"),
       );
+      return accepted(request, "NP-1001");
     },
   },
 });

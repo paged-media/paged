@@ -23,7 +23,7 @@
 // left one can be disposed and mounted again in place.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, section } from "./page";
+import { accepted, demoPage, section } from "./page";
 import { businessCard, valuesOf } from "./templates";
 
 const page = demoPage({
@@ -66,12 +66,13 @@ async function mount(side: Side): Promise<void> {
       compact: null,
     },
     actions: {
-      async submit() {
+      async submit(request) {
         results[side].textContent = JSON.stringify(
           valuesOf(await editor.fields()),
           null,
           2,
         );
+        return accepted(request, side === "left" ? "NP-1001" : "NP-1002");
       },
     },
   });

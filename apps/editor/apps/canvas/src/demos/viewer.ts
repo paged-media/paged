@@ -17,10 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Demo: the viewer. The canvas and its pages, nothing to change (profile
-// `viewer`, role viewer).
+// Demo: the viewer. A real publication, its pages and nothing to change
+// (profile `viewer`, role viewer). It comes from the sample catalogue on
+// modules.paged.media; a page that cannot read that shows the photobook.
 
-import { createEditor } from "../embed";
+import { createEditor, isEditorError, type EditorHandle } from "../embed";
 import { demoPage } from "./page";
 import { photobook } from "./templates";
 
@@ -29,9 +30,17 @@ const page = demoPage({
   intro:
     "Proofing inside a review workflow: the document as it prints, read-only.",
 });
-const editor = await createEditor(page.stage, {
-  profile: "viewer",
-});
-await photobook(editor);
-await editor.setRole("viewer");
+page.status("opening the publication…");
+let editor: EditorHandle;
+try {
+  editor = await createEditor(page.stage, {
+    profile: "viewer",
+    sample: "gaggenau",
+  });
+} catch (error) {
+  if (!isEditorError(error) || error.code !== "unknownSample") throw error;
+  editor = await createEditor(page.stage, { profile: "viewer" });
+  await photobook(editor);
+  await editor.setRole("viewer");
+}
 page.status("ready");
