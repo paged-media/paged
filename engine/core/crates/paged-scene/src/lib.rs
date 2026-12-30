@@ -72,9 +72,8 @@ pub struct Document {
     pub palette: Graphic,
     pub spreads: Vec<ParsedSpread>,
     pub stories: Vec<ParsedStory>,
-    /// Master spreads, indexed by their `Self` id (e.g.
-    /// `MasterSpread/uad`). Pages reference these via
-    /// `Page::applied_master`.
+    /// Master spreads by their `Self` id (e.g. `MasterSpread/uad`), which
+    /// `Page::applied_master` names.
     #[serde(serialize_with = "paged_model::order::sorted")]
     pub master_spreads: HashMap<String, ParsedMasterSpread>,
     /// `(spread_idx, frame_idx)` of the `TextFrame` that hosts each story,

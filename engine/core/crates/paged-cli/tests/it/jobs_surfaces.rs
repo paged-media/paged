@@ -57,6 +57,24 @@ impl Drop for JobServer {
 }
 
 pub(crate) fn job_server(stub: &Stub) -> JobServer {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        let mut server = start(stub);
+        loop {
+            if http(server.port, "GET", "/healthz", None).0 == 200 {
+                return server;
+            }
+            assert!(Instant::now() < deadline, "paged jobs serve listens");
+            // Gone: a test beside this one took the port in between.
+            if server.child.try_wait().unwrap().is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+fn start(stub: &Stub) -> JobServer {
     let port = free_port();
     let store = tempfile::tempdir().unwrap();
     let child = Command::new(env!("CARGO_BIN_EXE_paged"))
@@ -74,17 +92,11 @@ pub(crate) fn job_server(stub: &Stub) -> JobServer {
         .stderr(Stdio::null())
         .spawn()
         .expect("spawn paged jobs serve");
-    let server = JobServer {
+    JobServer {
         child,
         port,
         _store: store,
-    };
-    let deadline = Instant::now() + Duration::from_secs(60);
-    while http(port, "GET", "/healthz", None).0 != 200 {
-        assert!(Instant::now() < deadline, "paged jobs serve listens");
-        std::thread::sleep(Duration::from_millis(50));
     }
-    server
 }
 
 /// One exchange on a connection of its own: the status and the body.
