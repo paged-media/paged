@@ -2319,7 +2319,7 @@ pub enum WorkerToMainKind {
         /// selection alone, so a read-only run says nothing about it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
-        selection: Option<Vec<ElementId>>,
+        selection: Option<Vec<crate::element_selection::ElementId>>,
         /// v91 (engine ADR 1389) — the document and its revision after the
         /// run (a script's writes arrive with no other reply). Absent with
         /// no document.
