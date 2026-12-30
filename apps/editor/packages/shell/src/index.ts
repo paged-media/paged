@@ -1936,6 +1936,7 @@ export {
   useSessionRole,
   useSetSessionRole,
 } from "./state/session-role";
+export { useItemPermission } from "./state/item-permission";
 export {
   ChromeRegionsProvider,
   chromeRegionsOf,

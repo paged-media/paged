@@ -42,7 +42,7 @@ const ROTATE_R = 5;
  */
 function RotateHandleRender(props: OverlayProps) {
   const elementGeometry = useLiveGeometry();
-  const shown = useFrameHandlesShown();
+  const shown = useFrameHandlesShown("item.rotate");
   if (!shown) return null;
   if (elementGeometry.length === 0) return null;
   if (elementGeometry.length === 1) {

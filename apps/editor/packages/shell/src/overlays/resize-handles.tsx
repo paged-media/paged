@@ -28,6 +28,7 @@ import type {
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useSelection } from "../state/selection-context";
 import { useLiveGeometry } from "../state/use-live-geometry";
+import { useItemPermission } from "../state/item-permission";
 import { useLockedKeys } from "../state/locked";
 
 import { useFrameHandlesShown } from "./frame-handles";
@@ -61,7 +62,7 @@ import { useLineSlope } from "./use-line-slope";
 function ResizeHandlesRender(props: OverlayProps) {
   const { elementSelection } = useSelection();
   const elementGeometry = useLiveGeometry();
-  const shown = useFrameHandlesShown();
+  const shown = useFrameHandlesShown("item.resize");
   // D-08 — a locked selection's handles say they will not move it: hollow,
   // dashed, the not-allowed cursor (`UXI-TRN-006`).
   const locked = useLockedKeys(elementSelection);
@@ -70,12 +71,15 @@ function ResizeHandlesRender(props: OverlayProps) {
     elementSelection.every((id) =>
       locked.has(`${id.kind}:${String((id as { id?: unknown }).id)}`),
     );
+  // A band to rotate by only where the session may rotate it.
+  const rotates = useItemPermission("item.rotate", elementSelection);
   if (!shown) return null;
   if (elementGeometry.length === 0) return null;
+  const how: HandleMode = { locked: allLocked, rotates };
   const handles =
     elementGeometry.length === 1
-      ? renderSingle(elementGeometry[0], props, allLocked)
-      : renderUnion(elementGeometry, props, allLocked);
+      ? renderSingle(elementGeometry[0], props, how)
+      : renderUnion(elementGeometry, props, how);
   return allLocked ? (
     <g data-handles-locked="" opacity={0.55}>
       {handles}
@@ -85,23 +89,29 @@ function ResizeHandlesRender(props: OverlayProps) {
   );
 }
 
+/** What a set of handles offers. */
+interface HandleMode {
+  /** Every item is locked: the handles say they move nothing. */
+  locked: boolean;
+  /** A corner's outer band rotates. */
+  rotates: boolean;
+}
+
 function renderSingle(
   item: ElementGeometryItem,
   props: OverlayProps,
-  locked = false,
+  how: HandleMode,
 ) {
   // C-23 — no page found for it ⇒ no space to draw in.
   if (!item.pageId) return null;
   const { scale } = props.camera;
   if (item.id.kind === "graphicLine")
-    return (
-      <LineHandles item={item} pageId={item.pageId} {...{ props, locked }} />
-    );
+    return <LineHandles item={item} pageId={item.pageId} {...{ props, how }} />;
   return (
     <HandleSet
       handles={handlesOf(item, scale)}
       pageId={item.pageId}
-      {...{ props, locked }}
+      {...{ props, how }}
     />
   );
 }
@@ -109,7 +119,7 @@ function renderSingle(
 function renderUnion(
   geometry: ReadonlyArray<ElementGeometryItem>,
   props: OverlayProps,
-  locked = false,
+  how: HandleMode,
 ) {
   const out: ReactNode[] = [];
   for (const [pageId, items] of groupByPage(geometry)) {
@@ -126,7 +136,7 @@ function renderUnion(
         key={pageId}
         handles={handlesOf({ bounds }, props.camera.scale)}
         pageId={pageId}
-        {...{ props, locked }}
+        {...{ props, how }}
       />,
     );
   }
@@ -139,12 +149,12 @@ function LineHandles({
   item,
   pageId,
   props,
-  locked,
+  how,
 }: {
   item: ElementGeometryItem;
   pageId: PageId;
   props: OverlayProps;
-  locked: boolean;
+  how: HandleMode;
 }) {
   const slope = useLineSlope(item);
   if (slope === "unread") return null;
@@ -152,7 +162,7 @@ function LineHandles({
   return (
     <HandleSet
       handles={slope ? lineEndsOf(item, slope, scale) : handlesOf(item, scale)}
-      {...{ pageId, props, locked }}
+      {...{ pageId, props, how }}
     />
   );
 }
@@ -161,12 +171,12 @@ function HandleSet({
   handles,
   pageId,
   props,
-  locked,
+  how,
 }: {
   handles: readonly PlacedHandle[];
   pageId: PageId;
   props: OverlayProps;
-  locked: boolean;
+  how: HandleMode;
 }) {
   const pr = props.pageRects.get(pageId);
   if (!pr) return null;
@@ -181,9 +191,10 @@ function HandleSet({
       // The way the handle pulls, on screen (`UXI-OVR-010`, IC7): its
       // direction from the centre through the item's transform and the
       // view's rotation picks the resize cursor.
-      locked ? "not-allowed" : resizeCursor(outward, rotation),
+      how.locked ? "not-allowed" : resizeCursor(outward, rotation),
       name,
       outward,
+      how.rotates,
     ),
   );
 }
@@ -214,6 +225,7 @@ function renderHandle(
   /** From the selection's centre to this handle, page space: which way
    *  is OUTSIDE (only its signs are read). */
   outward: Point,
+  rotates: boolean,
 ) {
   const visiblePx = 8;
   const hitPx = HANDLE_HIT_PX;
@@ -245,7 +257,7 @@ function renderHandle(
         data-handle={name}
         style={{ cursor, pointerEvents: "all" }}
       />
-      {corner ? (
+      {corner && rotates ? (
         <rect
           x={sx * ROTATE_BAND_OFFSET_PX - ROTATE_BAND_PX / 2}
           y={sy * ROTATE_BAND_OFFSET_PX - ROTATE_BAND_PX / 2}

@@ -72,6 +72,7 @@ import {
   useEditContextEntry,
   useEditContextStack,
   useEditorScope,
+  useItemPermission,
   useOptionalTool,
   useSelection,
   useEditorKeys,
@@ -104,6 +105,9 @@ export function usePathEditMode() {
   } = useSelection();
   const client = useCanvasClient();
   const scope = useEditorScope();
+  // Enter edits a path only where the session may reshape the object: a
+  // template's filler has no points to drag (editor ADR 274).
+  const reshapes = useItemPermission("item.resize", elementSelection);
   // The tool the user PICKED, not the effective one: holding Cmd
   // spring-loads Direct Selection over every Cmd chord, and that is
   // modifier posture, not a request to edit points.
@@ -243,7 +247,7 @@ export function usePathEditMode() {
           return;
         }
         if (elementSelection.length !== 1) return;
-        if (!elementSupportsPathEdit(elementSelection[0])) return;
+        if (!elementSupportsPathEdit(elementSelection[0]) || !reshapes) return;
         e.preventDefault();
         setPathEditMode(true);
         return;
@@ -270,6 +274,7 @@ export function usePathEditMode() {
     pathEditMode,
     pathEditSession,
     elementSelection,
+    reshapes,
     activeContext,
     single,
     singleKey,
