@@ -27,6 +27,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "bun:test";
 
 import { FeedbackToasts } from "../../src/chrome/FeedbackToasts";
+import { EditorRoot } from "../../src/state/editor-root";
 import {
   createEditorScope,
   EditorScopeProvider,
@@ -258,5 +259,42 @@ describe("FeedbackToasts", () => {
     fireEvent.click(close);
     expect(toastsIn(view.container)).toHaveLength(0);
     expect(announcer(view.container, "assertive").textContent).toBe("");
+  });
+});
+
+describe("where the messages go", () => {
+  const region = (root: Element) =>
+    root.querySelector<HTMLElement>("[data-feedback-toasts]")!;
+  const inEditor = (ownsPage: boolean) => {
+    const scope = createEditorScope();
+    const view = render(
+      <EditorScopeProvider scope={scope}>
+        <EditorRoot ownsPage={ownsPage}>
+          <FeedbackToasts />
+        </EditorRoot>
+      </EditorScopeProvider>,
+    );
+    const root = view.container.querySelector("[data-paged-editor]")!;
+    root.getBoundingClientRect = () => new DOMRect(400, 100, 400, 300);
+    act(() => {
+      operationFeedbackOf(scope).report({
+        action: "paste",
+        outcome: "blocked",
+        reason: "nothing to paste",
+        document: "unchanged",
+      });
+    });
+    return region(view.container).style;
+  };
+
+  test("over the foot of an editor in a host's page, not over the page", () => {
+    const style = inEditor(false);
+    expect(style.left).toBe("600px");
+    expect(style.bottom).toBe(`${window.innerHeight - 400 + 52}px`);
+    expect(style.width).toBe("368px");
+  });
+
+  test("over the window's foot in the editor's own page", () => {
+    expect(inEditor(true).left).toBe("50%");
   });
 });

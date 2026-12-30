@@ -220,6 +220,19 @@ describe("a wrong value is refused before anything mounts", () => {
 });
 
 describe("what a host may write is taken", () => {
+  test("the services its origin offers; one the editor does not know is told", () => {
+    const { config, diagnostics } = checkConfig({
+      services: { assistant: true, model: true },
+    });
+    expect(config.services).toEqual({ assistant: true, model: true } as never);
+    expect(diagnostics).toMatchObject([
+      {
+        code: "unknownOption",
+        detail: { option: "services.model", suggestion: "models" },
+      },
+    ]);
+  });
+
   test("null is absent, an ArrayBuffer is bytes, and no deadline is a long one", () => {
     const { config, diagnostics } = checkConfig({
       role: null,

@@ -48,6 +48,9 @@ export type EditorErrorCode =
   | "documentRejected"
   /** A host action did not answer in time (editor ADR 1253). */
   | "hostTimeout"
+  /** A later `createEditor` took the element over (editor ADR 1253,
+   *  amendment of 2026-12-30). */
+  | "replaced"
   /** The session may not do this: the host or the profile forbids it
    *  (editor ADR 1253, the one permission check). */
   | "notPermitted";
@@ -70,6 +73,7 @@ const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   "invalidValues",
   "documentRejected",
   "hostTimeout",
+  "replaced",
   "notPermitted",
 ]);
 

@@ -38,12 +38,20 @@
 // the one its outcome calls for. The visible toast carries no live role of
 // its own (it would be announced twice).
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { onDocumentChange, type CanvasClient } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
 
 import { Icon } from "../icons";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
+import { useEditorScope } from "../state/editor-scope";
+import { editorOwnsPage, useEditorRoot } from "../state/editor-root";
 import {
   FEEDBACK_STRINGS as M,
   FEEDBACK_UNDO_COMMAND,
@@ -93,13 +101,14 @@ export function FeedbackToasts() {
     return () => clearTimeout(timer);
   }, [feedback, next]);
 
+  const within = useWithinEditor(toasts.length > 0);
   const failures = toasts.filter((x) => isFailure(x.report.outcome));
   const others = toasts.filter((x) => !isFailure(x.report.outcome));
   return (
     <section
       aria-label={strings.t(M.region)}
       data-feedback-toasts
-      style={regionStyle}
+      style={{ ...regionStyle, ...within }}
     >
       <div
         role="status"
@@ -320,6 +329,60 @@ function Toast({ toast }: { toast: FeedbackToast }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Where the messages go in an editor that is not the page: over the foot of
+ * the part of it the window shows, never over the host's own content. Null
+ * for the editor's own page, whose window is the editor.
+ */
+function useWithinEditor(on: boolean): React.CSSProperties | null {
+  const scope = useEditorScope();
+  const root = useEditorRoot();
+  const [at, setAt] = useState<{
+    left: number;
+    bottom: number;
+    width: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (!on || !root || editorOwnsPage(scope)) return;
+    const measure = () => {
+      const r = root.getBoundingClientRect();
+      const next = {
+        left: r.left + r.width / 2,
+        bottom: Math.max(0, window.innerHeight - r.bottom) + 52,
+        width: r.width,
+      };
+      setAt((was) =>
+        was?.left === next.left &&
+        was.bottom === next.bottom &&
+        was.width === next.width
+          ? was
+          : next,
+      );
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(root);
+    // Any scroller around the editor, not only the window.
+    window.addEventListener("scroll", measure, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("resize", measure);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener("scroll", measure, { capture: true });
+      window.removeEventListener("resize", measure);
+    };
+  }, [on, root, scope]);
+  return at
+    ? {
+        left: at.left,
+        bottom: at.bottom,
+        width: Math.min(480, Math.max(0, at.width - 32)),
+      }
+    : null;
 }
 
 const regionStyle: React.CSSProperties = {

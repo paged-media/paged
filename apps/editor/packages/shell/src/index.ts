@@ -1542,6 +1542,7 @@ export {
   type EditorAgentRequest,
 } from "./ai/editor-ai";
 export {
+  admitAiService,
   AI_UNAVAILABLE_TEXT,
   aiUnavailableText,
   getAiAvailability,
@@ -1549,6 +1550,7 @@ export {
   resetAiAvailability,
   setAiAvailability,
   useAiAvailability,
+  withholdAiService,
   type AiAvailability,
 } from "./ai/availability";
 export {

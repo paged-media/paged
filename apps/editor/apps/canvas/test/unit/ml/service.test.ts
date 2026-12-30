@@ -136,7 +136,11 @@ const codec = {
   encode: async () => new Uint8Array([0]),
 };
 
-function setup(settings = memorySettings(), withWorker = true) {
+function setup(
+  settings = memorySettings(),
+  withWorker = true,
+  withHost = true,
+) {
   const backend = createMlRegistry();
   const net = fixtureFetch();
   const host = fakeHost();
@@ -150,7 +154,7 @@ function setup(settings = memorySettings(), withWorker = true) {
       fetch: net.fetch,
     }),
     worker: withWorker ? () => worker : null,
-    host,
+    host: withHost ? host : null,
     codec,
     settings,
     detectGpu: async () => ({ webgpu: false, adapter: null, reason: "test" }),
@@ -180,6 +184,15 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
     });
     expect(bundle.supports("ml.matting@1")).toBe(false);
     expect(bundle.supports("ml.segment@1")).toBe(false);
+    service.dispose();
+  });
+
+  test("a page that names no local model host is asked for none (an embedding host's)", async () => {
+    const { service, bundle } = setup(memorySettings(), true, false);
+    await service.start();
+    await service.refreshHost();
+    expect(bundle.supports("ml.generate@1")).toBe(false);
+    expect(service.snapshot().host.health).toBeNull();
     service.dispose();
   });
 

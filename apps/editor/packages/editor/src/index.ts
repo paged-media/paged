@@ -112,6 +112,7 @@ export async function mountEditor(
     engineWasm: engineWasm(options),
     ...(options.storage ? { storage: options.storage } : {}),
     ...(options.permissions ? { permissions: options.permissions } : {}),
+    services: options.services ?? {},
   });
   return { dispose: () => mounted.dispose() };
 }

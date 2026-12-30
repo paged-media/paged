@@ -36,6 +36,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import postcss from "postcss";
+import { isScoped } from "./scope-styles.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = resolve(process.argv[2] ?? join(PKG, "dist"));
@@ -147,6 +149,23 @@ for (const f of ["index.js", "iframe.js", "presets.js", "style.css"])
   if (!has.has(f)) fail(`${f} is missing`);
 for (const f of ["index.d.ts", "iframe.d.ts", "presets.d.ts", "types.d.ts"])
   if (!has.has(f)) fail(`${f} is missing`);
+if (has.has("style.css")) {
+  // The stylesheet is the host page's too: no rule of it may reach past the
+  // editor's root (scope-styles.mjs, editor ADR 294).
+  const loose = [];
+  const sheet = postcss.parse(readFileSync(join(DIST, "style.css"), "utf8"));
+  sheet.walkRules((rule) => {
+    if (/keyframes$/.test(rule.parent?.name ?? "")) return;
+    loose.push(...rule.selectors.filter((s) => !isScoped(s)));
+  });
+  sheet.walkAtRules(/keyframes$/, (at) => {
+    if (!/^(pg|paged)-/.test(at.params)) loose.push(`@keyframes ${at.params}`);
+  });
+  if (loose.length > 0)
+    fail(
+      `style.css: ${loose.length} rules reach the host's page: ${loose.slice(0, 5).join(", ")}`,
+    );
+}
 if (has.has("iframe.js")) {
   const code = readFileSync(join(DIST, "iframe.js"), "utf8");
   const reach = new Set(["iframe.js"]);

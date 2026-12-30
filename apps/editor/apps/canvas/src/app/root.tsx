@@ -413,8 +413,13 @@ export function CanvasAppRoot() {
       modes={instance.surfaces.modes}
       canvasComponent={CanvasPanel}
       // The corpus picker is an Envato IDML-pack browser — DTP
-      // furniture with no meaning in a drawing app.
-      headerExtras={instance.surfaces.plain ? <CorpusPicker /> : null}
+      // furniture with no meaning in a drawing app — of the dev server:
+      // an embedding host is never asked for its list.
+      headerExtras={
+        instance.surfaces.plain && instance.devTools && DEV_TOOLS ? (
+          <CorpusPicker />
+        ) : null
+      }
       // A template opened as a document says so and offers "Edit
       // template" (ADR 293); a URL profile that names no preset, a canvas
       // drawn on the CPU and a desktop editor on a phone say so too

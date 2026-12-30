@@ -24,6 +24,8 @@ import "./strings";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  admitAiService,
+  withholdAiService,
   setLibrary,
   setChromeStorageScope,
   recoveryCloseFor,
@@ -67,6 +69,7 @@ import {
   type ShellAccess,
   type EditorInstance,
   type HostActions,
+  type HostServices,
 } from "./instance";
 import { PRESETS } from "../profiles/presets";
 import {
@@ -113,6 +116,10 @@ export interface MountOptions {
   /** What the customer may do beyond filling the document (editor ADR
    *  1253): a permission set to false is withheld at every door. */
   permissions?: EditorPermissions;
+  /** The services the page's origin offers (`HostServices`). Absent, the
+   *  page is the editor's own and both are asked for; an embedding host's
+   *  origin is asked only for what it names. */
+  services?: HostServices;
   /** Start the local document library (OPFS). Default: the plain editor only. */
   library?: boolean;
   /** Keep a recovery journal of unsaved work (OPFS; editor ADR 1204) and
@@ -192,6 +199,7 @@ export function createEditorInstance(
     actions: options.actions ?? {},
     denials: permissionDenials(options.permissions).denials,
     overrides: permissionOverrides(options.permissions),
+    hostServices: options.services ?? { assistant: true, models: true },
     problems,
     onClient: options.onClient,
     onShell: options.onShell,
@@ -252,6 +260,9 @@ export function mountEditor(
   // The words of what is built before the first render (the profile's
   // panels and modes) follow the editor's locale too.
   setActiveStrings(strings);
+  if (options.services && options.services.assistant !== true)
+    withholdAiService();
+  else admitAiService();
   // The editor's engine client, once it exists: whether its engine stopped
   // decides how the recovery session closes.
   let client: CanvasClient | null = null;

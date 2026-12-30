@@ -152,6 +152,18 @@ export interface HostActions {
 }
 
 /**
+ * The services of the page's own origin an editor may ask for. The editor's
+ * own deployment has both; a host's site usually has neither, and an
+ * embedded editor asks it for one only when the host names it.
+ */
+export interface HostServices {
+  /** The assistant: the editor's proxy at `/api/ai`. */
+  readonly assistant?: boolean;
+  /** The local image models: `paged-ml-host` behind `/api/ml`. */
+  readonly models?: boolean;
+}
+
+/**
  * The host's actions as commands (concept §8.3): one per action the host
  * supplied, so a profile can place it in a region (the actions bar, the
  * header) and a feature can switch it off. `save` is not one: it replaces
@@ -391,6 +403,8 @@ export interface EditorInstance {
   readonly onShell?: (shell: ShellAccess) => void;
   /** The session's role; the profile's at mount. */
   readonly role: RoleStore;
+  /** What the page's origin offers the editor. */
+  readonly hostServices: HostServices;
   /** Renders the page's dev and demo tools (`MountOptions.devTools`). */
   readonly devTools: boolean;
   /** The editor is the page (`MountOptions.ownsPage`). */

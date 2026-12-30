@@ -230,3 +230,24 @@ commands with it, so the palette, the menus and the keys offer no door to it. Ev
 `apps/canvas/tests/e2e/direct-layout/menus/profiles.spec.ts` ("DL-RC4", "DL-08.08"),
 `apps/canvas/test/unit/profiles/apply.test.ts` and
 `packages/shell/test/registries/command-applicability.test.ts`.
+
+## Amendment — 2026-12-30: a host's configuration is checked before anything mounts
+
+A check of the embedded editor found that a misspelt option handed a customer more than the host
+meant to: `role: "Filler"` gave full rights, `{ profil: "viewer" }` and `{ extend: "template-fill" }`
+opened the full editor, and an unknown region, panel or command was dropped without a word.
+`validateProfile` existed and only its test called it. Now one check stands before `createEditor`,
+`mountEditor` and the frame bridge (`apps/canvas/src/embed/config.ts`, `checkConfig`), with one rule:
+
+- **What decides the customer's rights is refused.** An unknown role, an unknown preset, a profile
+  object without a preset it extends: nothing mounts, and the promise rejects with a coded
+  `EditorError` that names the closest valid word. `setRole` refuses the same way. In a frame the
+  refusal is answered (`paged:failed`, with its code and problems); it no longer ends in the time
+  limit.
+- **Everything else is told and left out.** An unknown option, region, panel, command or value
+  becomes a diagnostic with "Did you mean …" (the console, and `onDiagnostic` where the host
+  listens), and the editor starts without it.
+
+The words come from the registries and the committed `feature-ids.json`, so a new id needs no second
+list. Evidence: `apps/canvas/test/embed/wrong-options.dom.test.ts`, a table of wrong options run
+directly and through the frame: each is refused or told, and none hangs.

@@ -113,6 +113,18 @@ describe("strings", () => {
           : new Response("", { status: 404 })) as unknown as typeof fetch,
     });
     expect(fetched.strings.t(M.only)).toBe("Geladen");
+    // A host that serves the editor's files and has none for the language:
+    // the shipped German, as without an `assetBase`.
+    const none = (async () =>
+      new Response("", { status: 404 })) as unknown as typeof fetch;
+    const shipped = await loadLocale("de", { assetBase: "/pe/", fetch: none });
+    expect(shipped.problem).toBeNull();
+    expect(shipped.strings.t(M.only)).toBe(
+      (await loadLocale("de")).strings.t(M.only),
+    );
+    const own = defineMessages("test-own", { hi: "Hi" });
+    defineTranslations("de", { [own.hi]: "Servus" });
+    expect(shipped.strings.t(own.hi)).toBe("Servus");
     const missing = await loadLocale("fr", {
       fetch: (async () =>
         new Response("", { status: 404 })) as unknown as typeof fetch,

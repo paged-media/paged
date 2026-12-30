@@ -145,7 +145,8 @@ function ownBytes(bytes: Uint8Array): ArrayBuffer {
 }
 
 export function PluginBundles() {
-  const { surfaces, scope, services } = useEditorInstance();
+  const { surfaces, scope, services, hostServices } = useEditorInstance();
+  const hostHasModels = hostServices.models === true;
   const paged = usePaged();
   const registries = useRegistries();
   // ADR 323 — the editor's object registry's core seam reads this editor.
@@ -412,7 +413,9 @@ export function PluginBundles() {
     // scripts reach generation through paged.ml.generate / paged.ml.edit.
     const mlBackend = hostOptions.shared.ml;
     const mlService = mlBackend
-      ? createEditorMlService(mlBackend, scope)
+      ? createEditorMlService(mlBackend, scope, {
+          host: hostHasModels,
+        })
       : null;
     const mlCommands = mlBackend
       ? objects.registry.register({
@@ -503,6 +506,6 @@ export function PluginBundles() {
     // Mount-once by design; the ref keeps the handle live. The services
     // are the instance's and the registries the shell's, fixed for the
     // editor's lifetime.
-  }, [surfaces.bundles, services, scope, registries]);
+  }, [surfaces.bundles, services, scope, registries, hostHasModels]);
   return null;
 }

@@ -43,6 +43,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { aiServiceIsThere } from "../ai-fixtures";
 import {
   SHELL,
   clickMenuRow,
@@ -1212,11 +1213,9 @@ test.describe("the host menu bar", () => {
         "menu:Help/Search commands…",
         "menu:Data/Data workspace…",
       );
-      // An AI service answers (its proxy refuses a bare GET as anything but
-      // 503): New from a brief is offered only with one (ADR 252, F-25).
-      await page.route("**/api/ai/**", (route) =>
-        route.fulfill({ status: 405, body: "" }),
-      );
+      // An AI service answers: New from a brief is offered only with one
+      // (ADR 252, F-25).
+      await aiServiceIsThere(page);
       await openShell(page, { doc: true });
       const inUnit = (r: MenuRow) => unitOf(r.path) === unit;
       // Edit ▸ Undo and Redo enable with a step each way: two edits, one

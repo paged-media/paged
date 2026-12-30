@@ -286,6 +286,14 @@ export interface HostActions {
   restart?(): void;
 }
 
+/** The services of the page's own origin (`EditorConfig.services`). */
+export interface HostServices {
+  /** The assistant: the editor's proxy at `/api/ai`. */
+  readonly assistant?: boolean;
+  /** The local image models: `paged-ml-host` behind `/api/ml`. */
+  readonly models?: boolean;
+}
+
 export interface EditorConfig {
   /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile.
    *  One that extends no preset refuses with an `EditorError` of code
@@ -336,6 +344,13 @@ export interface EditorConfig {
   /** Settings the host provides: the editor's Settings show them as the
    *  host's, and a local reset never changes them. */
   settings?: HostSettings;
+  /**
+   * The services the page's own origin offers the editor. An embedded
+   * editor asks it for nothing that is not named here: `assistant`, the
+   * editor's proxy at `/api/ai`, and `models`, a local model host behind
+   * `/api/ml`. The editor's own deployment (`embed.html`) has the first.
+   */
+  services?: HostServices;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -698,6 +713,9 @@ export type EditorErrorCode =
   | "documentRejected"
   /** A host action did not answer within `hostTimeoutMs`. */
   | "hostTimeout"
+  /** Another editor was created in the same element since; the last one
+   *  stays, this one is disposed. */
+  | "replaced"
   /** The editor's permissions do not allow what was asked. */
   | "notPermitted";
 
@@ -814,6 +832,8 @@ export interface MountOptions {
   profile?: string | EditorProfile;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
+  /** As `EditorConfig.services`. */
+  services?: HostServices;
   /** As `EditorConfig.assetBase`. */
   assetBase?: string;
   /** As `EditorConfig.engineWasm`. */

@@ -81,3 +81,10 @@ the file is placed by its name through the field's own check, then its bytes go 
 document, so the field holds a value and the link reads embedded.
 
 - Tests: `apps/canvas/test/panels/template-submit-gate.dom.test.tsx` (`DL-22.19`).
+
+## Amendment 2026-12-30: a refused value counts as what the form shows
+
+Progress, Next field and the submit gate read the form's own state beside the engine's fields: a
+required field the customer emptied counts as empty although the engine kept its last valid value
+([ADR 1253](1253-embedded-jobs.md), amendment of this date). Without a price from the host the review
+says "Submit", and without a `submit` action there is no review: the form ends with Save and Export.

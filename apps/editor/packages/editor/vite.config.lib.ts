@@ -54,6 +54,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import shellTailwind from "@paged-media/shell/tailwind.config";
 import { reactCompiler } from "../../../../tooling/js/react-compiler.mjs";
+import { scopeStyles } from "./scripts/scope-styles.mjs";
 import {
   buildModuleManifest,
   MODULE_HOST,
@@ -385,6 +386,9 @@ export default defineConfig({
           ],
         }),
         autoprefixer(),
+        // The host's page is not the editor's: every rule stays inside the
+        // editor's root, and the page's own rules stop at it.
+        scopeStyles(),
       ],
     },
   },

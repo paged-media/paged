@@ -188,3 +188,31 @@ Amended 2026-12-18 by Direct Layout track EM-1 (09.76, 14.01, 14.02, 14.04, 14.0
 
 Tests: `apps/canvas/test/panels/em1-template.dom.test.tsx` (DL-14.01, DL-14.02, DL-14.04,
 DL-14.05), `apps/canvas/test/control-bar/copy-field.dom.test.tsx` (DL-09.76).
+
+## Amendment — 2026-12-30: an order says what the form shows
+
+The check of the embedded editor of this date found orders that could go wrong, and shop words where
+there was no shop. The checkout keeps its steps; these rules are new:
+
+- **A value the engine refuses belongs to the form.** The engine keeps the last valid name when a
+  customer empties a required field, and the form showed the empty input while progress, the proof
+  and the submission read the old name. The form's state is now one store per document
+  (`panels/data/template/form-state.ts`: drafts, refusals, the modules' fields), read by the form,
+  the progress line, the submit gate and the proof. A refusal closes the gate with the field's name,
+  and a proof taken before it no longer counts.
+- **The review speaks of a shop only where there is one.** Without the host's `submit` action the
+  form ends with its own Save and Export. With one and no quote it says "Submit" and "Submitted".
+  With a quote it is the basket, with the host's `terms` beside the price.
+- **What a host answers is checked.** An acknowledgement without `accepted` is reported to the host
+  as `malformedAnswer`, an action that throws as `hostActionFailed`, an answer to another request
+  as `ackMismatch`; the customer is not told that the shop refused. A missing `requestId` is that of
+  the call it answers. Without a `submitStatus` action there is no "Check status": "Try again" sends
+  the same idempotency key.
+- **A customer's undo starts at their own work.** `setRole("filler")` or `"viewer"`, and a job
+  handed over by `load`, start the undo history there (`client.startHistory()`), so Undo cannot
+  take the template apart.
+
+Evidence: `apps/canvas/test/embed/checkout.dom.test.tsx`,
+`apps/canvas/test/embed/job-session.dom.test.ts`,
+`apps/canvas/test/panels/template-submit-gate.dom.test.tsx`, and the whole order against the built
+package in `packages/editor/e2e/host-page.spec.mjs`.

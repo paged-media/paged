@@ -54,8 +54,9 @@ import {
 } from "@paged-media/shell";
 import { loadLocale } from "@paged-media/strings";
 
-import type { HostActions, ShellAccess } from "../app/instance";
+import type { HostActions, HostServices, ShellAccess } from "../app/instance";
 import { openSideDocument } from "../compare/side-engine";
+import { enter, type Stay } from "./stay";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
 import { assertRole, bytesOf, checkConfig, localeOf } from "./config";
 import { unknownFeatures, unknownNames } from "./known-names";
@@ -183,6 +184,13 @@ export interface EditorConfig {
   /** Settings the host provides (the brief's 12.31): shown as the host's
    *  in the Settings directory and kept through a local reset. */
   settings?: HostSettings;
+  /**
+   * The services the page's own origin offers the editor. An embedded
+   * editor asks it for nothing that is not named here: `assistant`, the
+   * editor's proxy at `/api/ai`, and `models`, a local model host behind
+   * `/api/ml`. The editor's own deployment (`embed.html`) has the first.
+   */
+  services?: HostServices;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -450,6 +458,21 @@ export async function createEditor(
   assertEmbeddable();
   if (element?.nodeType !== 1)
     throw invalidConfig("element", "the element the editor is mounted into");
+  const stay = enter(element);
+  return Promise.race([
+    start(element, input, stay).catch((error: unknown) => {
+      stay.left();
+      throw error;
+    }),
+    stay.replaced,
+  ]);
+}
+
+async function start(
+  element: HTMLElement,
+  input: EditorConfig,
+  stay: Stay,
+): Promise<EditorHandle> {
   const { config, diagnostics: setup } = checkConfig(input);
   /** What the integrator must hear about the config: said once in the
    *  console, then to every listener and in the report. */
@@ -502,6 +525,8 @@ export async function createEditor(
     document === undefined || jobDocument?.is(document) ? session?.tag() : null;
   let emitLater: ((event: EditorEvent) => void) | null = null;
   const storage = storageOf(config.storage);
+  let leave = () => {};
+  stay.take(() => leave());
   const mounted = mountEditor(element, {
     profile,
     menuDeprecations,
@@ -521,10 +546,12 @@ export async function createEditor(
     library: false,
     strings,
     ...(config.permissions ? { permissions: config.permissions } : {}),
+    services: config.services ?? {},
     onShell: (shell) => resolveShell(shell),
     ...(config.engineWasm ? { engineWasm: config.engineWasm } : {}),
     storage,
   });
+  leave = () => mounted.dispose();
   // The Settings directory's view of the host (the brief's 12.31; the
   // shell's host policy): set before the shell first renders.
   setHostSettingsPolicy(
@@ -536,6 +563,7 @@ export async function createEditor(
   );
   const shell = await shellReady;
   await mounted.instance.services.boot.settled();
+  stay.check();
   const { client, paged, registries } = shell;
   const aliases = mounted.instance.idAliases;
   // The instance has said its own in the console.
@@ -677,6 +705,7 @@ export async function createEditor(
     return jobs.load({ ...request, bytes });
   };
 
+  let disposed = false;
   const handle: EditorHandle = {
     load: (request) =>
       loadJob(request).catch((error: unknown) => {
@@ -826,8 +855,11 @@ export async function createEditor(
     },
     objects: mounted.instance.services.objects.model.objects,
     dispose() {
+      if (disposed) return;
+      disposed = true;
       offClient();
       offDocuments();
+      stay.left();
       offFatal();
       offForm();
       offAliases();
@@ -841,6 +873,7 @@ export async function createEditor(
     },
   };
 
+  leave = () => handle.dispose();
   const jobId = config.jobId ?? null;
   try {
     if (config.document) {

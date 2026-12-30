@@ -74,6 +74,7 @@ const TAKES: {
     "a number of milliseconds above 0 (Infinity for no limit)",
   ],
   permissions: [isObject, "an object of names and booleans"],
+  services: [isObject, "an object: { assistant, models }"],
   settings: [isObject, "an object: { provided, managed, collaboration }"],
   locale: [isString, 'a language ("de")'],
   messages: [isObject, "an object of message keys and texts"],
@@ -98,6 +99,8 @@ function isString(v: unknown): boolean {
 
 /** What `settings` holds. */
 const SETTINGS = ["provided", "managed", "collaboration"];
+/** What `services` holds. */
+const SERVICES = ["assistant", "models"];
 
 function unknown(
   option: string,
@@ -138,7 +141,7 @@ export function checkConfig(input: unknown): {
     config[name] = value;
   }
 
-  const { role, document, hostTimeoutMs, actions, settings } = config;
+  const { role, document, hostTimeoutMs, actions, services, settings } = config;
   if (role !== undefined) assertRole(role);
   if (document !== undefined) {
     const file = document as Record<string, unknown>;
@@ -162,6 +165,12 @@ export function checkConfig(input: unknown): {
       else if (typeof action !== "function")
         throw invalidConfig(`actions.${name}`, "a function");
     }
+  if (services !== undefined)
+    for (const name of Object.keys(services as object))
+      if (!SERVICES.includes(name))
+        diagnostics.push(
+          unknown(`services.${name}`, name, SERVICES, "service"),
+        );
   if (settings !== undefined) {
     const known = settings as Record<string, unknown>;
     for (const name of Object.keys(known))

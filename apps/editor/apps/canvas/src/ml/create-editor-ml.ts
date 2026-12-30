@@ -46,6 +46,8 @@ export function createEditorMlService(
   backend: MlBackend,
   /** The editor, whose storage keeps its settings. */
   scope: Parameters<typeof adapterSettingsStorage>[0],
+  /** Whether the page's origin has the local model host (`/api/ml`). */
+  { host }: { host: boolean },
 ): MlService {
   const opfs =
     typeof navigator !== "undefined" &&
@@ -64,7 +66,7 @@ export function createEditorMlService(
       admitted: reachableOrigin,
     }),
     worker: MlWorker ? () => (worker ??= workerClient(new MlWorker())) : null,
-    host: createMlHostClient({ baseUrl: "" }),
+    host: host ? createMlHostClient({ baseUrl: "" }) : null,
     codec: browserPngCodec,
     settings: adapterSettingsStorage(scope),
     detectGpu: () => detectGpu(),
