@@ -30,8 +30,10 @@ use crate::export::PdfOptions;
 use crate::options::DocumentOptions;
 
 /// The links and fonts as `paged links list` and `paged fonts` report them
-/// (engine ADRs 1330, 1331): resolved on disk.
-fn reports(session: &Session) -> Result<paged_preflight::Reports> {
+/// (engine ADRs 1330, 1331): resolved on disk; and the document's web frames
+/// on its pages, for the checks of these.
+fn reports(session: &mut Session) -> Result<paged_preflight::Reports> {
+    session.show_web_frames()?;
     Ok(paged_preflight::Reports {
         links: paged_host::links::list(session)?,
         fonts: paged_host::links::fonts(session)?,
@@ -73,7 +75,7 @@ pub fn run(doc: &Path, assets: &DocumentOptions, ask: &Ask) -> Result<()> {
     }
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
-    let reports = reports(&session)?;
+    let reports = reports(&mut session)?;
     let report =
         paged_preflight::preflight(session.model()?, &options, &reports).map_err(|e| anyhow!(e))?;
     if ask.json {
@@ -202,7 +204,7 @@ pub fn sign_off(
     let format = crate::export::format_for(out)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
-    let reports = reports(&session)?;
+    let reports = reports(&mut session)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)

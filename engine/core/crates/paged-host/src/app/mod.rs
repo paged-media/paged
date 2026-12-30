@@ -883,6 +883,18 @@ impl DocumentHost for App {
         Ok(self.place_file(doc, frame, &native, options)?.report())
     }
 
+    fn show_module_content(&mut self, doc: DocHandle) -> std::result::Result<(), HostError> {
+        Ok(self.session(doc)?.show_web_frames()?)
+    }
+
+    fn bake_web_frame(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        Ok(self.session(doc)?.bake_web_frame(frame)?)
+    }
+
     fn import_xml(
         &mut self,
         doc: DocHandle,

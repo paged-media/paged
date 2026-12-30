@@ -19,6 +19,8 @@
 //! JavaScript's reading of text, for the rules the bundle's panels and a
 //! native host share: a source written in the editor reads the same here.
 
+use paged_fmt::json::js_number;
+
 /// White space as a JavaScript `\s` and `trim()` take it.
 pub fn is_space(c: char) -> bool {
     matches!(
@@ -86,23 +88,6 @@ pub fn find_ci(text: &str, needle: &str, from: usize) -> Option<usize> {
     (from..=last).find(|&i| (b[i] == lo || b[i] == up) && b[i..i + n.len()].eq_ignore_ascii_case(n))
 }
 
-/// `String(value)` of a finite number.
-pub fn number_text(v: f64) -> String {
-    if v == 0.0 {
-        return "0".to_string();
-    }
-    let abs = v.abs();
-    if (1e-6..1e21).contains(&abs) {
-        return format!("{v}");
-    }
-    // `1.5e-7`, `1e+21`: Rust writes the exponent without its plus.
-    let text = format!("{v:e}");
-    match text.split_once('e') {
-        Some((m, e)) if !e.starts_with('-') => format!("{m}e+{e}"),
-        _ => text,
-    }
-}
-
 /// `Number(text)`, `None` for what is not a number.
 pub fn number(text: &str) -> Option<f64> {
     let t = trim(text);
@@ -168,7 +153,7 @@ pub fn parse_float(text: &str) -> Option<f64> {
 /// `value.toFixed(decimals)` of a number that is not negative.
 pub fn to_fixed(v: f64, decimals: usize) -> String {
     if v >= 1e21 {
-        return number_text(v);
+        return js_number(v);
     }
     let text = format!("{v:.decimals$}");
     // Of two results as near, JavaScript takes the larger, Rust the even
@@ -216,19 +201,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numbers_are_written_as_javascript_writes_them() {
-        for (v, text) in [
-            (0.0, "0"),
-            (-0.0, "0"),
-            (3.0, "3"),
-            (0.1, "0.1"),
-            (123456789012345680000.0, "123456789012345680000"),
-            (1e21, "1e+21"),
-            (1.5e-7, "1.5e-7"),
-            (0.000001, "0.000001"),
-        ] {
-            assert_eq!(number_text(v), text);
-        }
+    fn a_number_with_decimals_is_written_as_javascript_writes_it() {
         for (v, d, text) in [
             (0.5, 0, "1"),
             (2.5, 0, "3"),

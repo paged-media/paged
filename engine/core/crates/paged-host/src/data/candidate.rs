@@ -38,6 +38,7 @@ pub fn candidate(session: &Session, run: &mut ApplyRun<'_>) -> Result<(Value, Se
     let revision = session.model()?.document_revision();
     let mut copy = session.sandbox()?;
     let report = apply(&mut copy, run)?;
+    copy.show_web_frames()?;
     let model = copy.model()?;
     let mut preflight = paged_preflight::preflight(
         model,

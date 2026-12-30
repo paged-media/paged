@@ -1,0 +1,25 @@
+[package]
+name = "web-file"
+workspace = "../../../../engine/core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "paged.web without an editor: a document's web frames drawn and baked, an HTML file opened and placed."
+
+[lints]
+workspace = true
+
+[dependencies]
+# The layout engine, and what a web frame's source means.
+web-render = { path = "../web-render", features = ["blitz"] }
+paged-canvas = { path = "../../../../engine/core/crates/paged-canvas" }
+paged-compose = { path = "../../../../engine/core/crates/paged-compose" }
+# The shared loss report.
+paged-loss = { path = "../../../../engine/core/crates/paged-loss" }
+paged-renderer = { path = "../../../../engine/core/crates/paged-renderer" }
+paged-wire = { path = "../../../../engine/core/crates/paged-wire" }
+base64 = { workspace = true }
+bytes = { workspace = true }
+serde_json = "1"

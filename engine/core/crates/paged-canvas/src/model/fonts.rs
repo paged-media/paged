@@ -510,7 +510,7 @@ impl CanvasModel {
 
     /// Engine ADR 1390 — the face `family`/`style` sets in, as a build
     /// resolves it: the asked face, else a substitute (`substituted`).
-    pub(crate) fn resolve_face(
+    pub fn resolve_face(
         &self,
         family: &str,
         style: Option<&str>,

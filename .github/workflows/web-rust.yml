@@ -30,6 +30,7 @@ on:
       - "engine/core/vendor/blitz-dom/**"
       - "engine/core/vendor/usvg-0.46/**"
       - "engine/core/crates/paged-pixel/**"
+      - "engine/core/crates/paged-fmt/**"
       - "engine/core/crates/paged-loss/**"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
@@ -45,6 +46,7 @@ on:
       - "engine/core/vendor/blitz-dom/**"
       - "engine/core/vendor/usvg-0.46/**"
       - "engine/core/crates/paged-pixel/**"
+      - "engine/core/crates/paged-fmt/**"
       - "engine/core/crates/paged-loss/**"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
@@ -80,12 +82,13 @@ jobs:
           prefix-key: v0-rust-web
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt -p web-render --check
+      - run: cargo fmt -p web-render -p web-file --check
       # Both feature sets: the default build is the pure lowering lane, the
       # `blitz` build adds the capture layer and the flow fragmentation.
       - run: cargo clippy -p web-render --all-targets -- -D warnings
       - run: cargo clippy -p web-render --all-targets --features blitz -- -D warnings
       - run: cargo clippy -p web-render --all-targets --features blitz,perf-counters -- -D warnings
+      - run: cargo clippy -p web-file --all-targets -- -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -112,7 +115,7 @@ jobs:
       # (the step below runs under !cancelled()). `--features blitz` is the
       # superset — the default-feature tests run in it too.
       - name: cargo nextest (blitz — lowering, capture, flow fragmentation)
-        run: cargo nextest run -p web-render --features blitz --profile ci --no-tests=fail
+        run: cargo nextest run -p web-render -p web-file --features web-render/blitz --profile ci --no-tests=fail
       - name: cargo test (default features — the pure lowering build)
         run: cargo test -p web-render --no-fail-fast
       # Count budgets (docs/design/perf-baseline-2026-10-05.md): a pinned

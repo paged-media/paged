@@ -249,9 +249,9 @@ impl std::fmt::Display for ExportFormat {
 
 /// The extensions of the documents the host opens, besides the pictures
 /// (each a document of its size, engine ADR 1537).
-pub const DOCUMENT_EXTENSIONS: [&str; 14] = [
+pub const DOCUMENT_EXTENSIONS: [&str; 16] = [
     "paged", "idml", "pptx", "potx", "ppsx", "docx", "dotx", "docm", "dotm", "rtf", "odt", "ott",
-    "pdf", "ai",
+    "pdf", "ai", "html", "htm",
 ];
 
 /// Whether `ext` is the extension of a file a person means as a document:

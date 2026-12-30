@@ -36,6 +36,7 @@ use crate::options::DocumentOptions;
 pub fn run(doc: &Path, opts: &DocumentOptions, as_json: bool, story_lines: bool) -> Result<()> {
     let mut session = Session::new();
     let handle = opts.open(&mut session, doc)?;
+    session.show_web_frames()?;
     let model = session.model()?;
 
     let colour = model.color_settings_state();
@@ -165,7 +166,7 @@ pub fn describe(compact: bool) -> Result<()> {
 pub fn digest(doc: &Path, opts: &DocumentOptions, compact: bool) -> Result<()> {
     let mut session = Session::new();
     opts.open(&mut session, doc)?;
-    let payload = crate::session::digest_payload(session.model()?);
+    let payload = crate::session::digest_payload(&mut session)?;
     println!(
         "{}",
         if compact {

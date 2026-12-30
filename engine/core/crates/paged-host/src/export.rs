@@ -179,7 +179,7 @@ fn export_wire(
         ExportFormat::Docx => crate::files::word_bytes(session, format, Word::Docx)?,
         ExportFormat::Docm => crate::files::word_bytes(session, format, Word::Docm)?,
         ExportFormat::Pdf => {
-            session.notice_web_frames();
+            session.show_web_frames()?;
             let out = export_pdf(session, pdf)?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });

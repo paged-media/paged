@@ -26,6 +26,8 @@
 //! which undo restores, always names the live source. The editor's bundle
 //! and the native host read and write it here and nowhere else.
 
+use paged_fmt::json::js_number;
+
 use crate::js;
 use crate::json::{in_js_order, object, string, Json};
 
@@ -66,7 +68,7 @@ impl Media {
 }
 
 /// What happens to content taller than its frame.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Overflow {
     /// Cut at the frame's edge.
     #[default]
@@ -145,6 +147,20 @@ pub struct SourceRef {
 }
 
 impl SourceRef {
+    /// The reference a label's `ref` is; none for anything malformed.
+    pub fn from_json(reference: &Json) -> Option<SourceRef> {
+        let hash = reference.get("hash")?.as_str()?;
+        let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+        if hash.len() != 16 || !hash.bytes().all(hex) {
+            return None;
+        }
+        let bytes = reference.get("bytes")?.as_f64()?;
+        (bytes.is_finite() && bytes >= 0.0).then(|| SourceRef {
+            hash: hash.to_string(),
+            bytes,
+        })
+    }
+
     /// The part's path within the module's parts.
     pub fn part_path(&self) -> String {
         format!("sources/{}.json", self.hash)
@@ -181,11 +197,26 @@ pub fn normalize_vars(value: Option<&Json>) -> Option<Vars> {
             .iter()
             .filter_map(|(k, v)| match v {
                 Json::Str(s) => Some((k.clone(), s.clone())),
-                Json::Num(n) if n.is_finite() => Some((k.clone(), js::number_text(*n))),
+                Json::Num(n) if n.is_finite() => Some((k.clone(), js_number(*n))),
                 _ => None,
             })
             .collect(),
     )
+}
+
+/// Where a document older than its metadata keeps its values.
+pub const DOCUMENT_VALUES_PART: &str = "web/document-values.json";
+
+/// The document's own values, which a template names `doc.<key>`: from the
+/// module's envelope in the document's metadata, else from the older part.
+pub fn document_values(envelope: Option<&str>, part: impl FnOnce() -> Option<Vec<u8>>) -> Vars {
+    let values = match envelope.map(Json::parse) {
+        Some(envelope) => envelope.and_then(|e| e.get("data")?.get("documentValues").cloned()),
+        None => part().and_then(|b| Json::parse(&String::from_utf8_lossy(&b))),
+    };
+    let mut values = normalize_vars(values.as_ref()).unwrap_or_default();
+    values.retain(|(key, _)| crate::template::is_name(key));
+    values
 }
 
 /// A flow chain from an envelope: each frame once, malformed ones left out.
@@ -233,17 +264,7 @@ pub fn content_hash(text: &str) -> String {
 
 /// The part a label points at; none for a label that holds its source.
 pub fn source_ref(label: &Json) -> Option<SourceRef> {
-    let reference = data(label)?.get("ref")?;
-    let hash = reference.get("hash")?.as_str()?;
-    let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
-    if hash.len() != 16 || !hash.bytes().all(hex) {
-        return None;
-    }
-    let bytes = reference.get("bytes")?.as_f64()?;
-    (bytes.is_finite() && bytes >= 0.0).then(|| SourceRef {
-        hash: hash.to_string(),
-        bytes,
-    })
+    SourceRef::from_json(data(label)?.get("ref")?)
 }
 
 /// The `data` of an envelope of this version.

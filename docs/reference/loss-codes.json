@@ -2082,6 +2082,24 @@
       "meaning": "A chart could not be made live on paged.sheet's engine; it is drawn as stored."
     },
     {
+      "code": "html.file.missing",
+      "component": "web/web-file",
+      "severity": "dropped",
+      "meaning": "A picture, stylesheet or font an HTML file names that is not beside it, so it is not shown. Nothing is fetched (web ADR 411)."
+    },
+    {
+      "code": "html.file.shared",
+      "component": "web/web-file",
+      "severity": "approximated",
+      "meaning": "An HTML file placed beside another web frame names a file of the same path with other content: the frame shows the file the document already has."
+    },
+    {
+      "code": "html.removed",
+      "component": "web/web-file",
+      "severity": "dropped",
+      "meaning": "Something in an HTML file that would run or reach out, taken out on open or place: a script, an event handler, an embedded frame, named in the message (web ADR 408)."
+    },
+    {
       "code": "backgroundBlendMode",
       "component": "web/web-render",
       "severity": "dropped",

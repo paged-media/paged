@@ -34,6 +34,7 @@ use paged_sniff::picture::{picture_of, PictureFormat};
 
 use crate::error::{Error, Result};
 use crate::export::ExportFormat;
+use crate::link::Beside;
 use crate::session::{DocSession, Notice};
 
 /// A file read into a document.
@@ -50,17 +51,19 @@ const OLD_OFFICE: &str = "is in the binary format Office wrote before 2007, whic
      read: open it in Word, PowerPoint or Excel and save it as .docx, .pptx or .xlsx";
 
 /// Read the file `bytes` into the document `name`, a PDF as `pdf` says, a
-/// drawing's text set in `fonts`; `None` for a package the engine loads
-/// itself.
+/// drawing's text set in `fonts`, what an HTML file names found `beside` it;
+/// `None` for a package the engine loads itself.
 pub(crate) fn read(
     bytes: &[u8],
     name: &str,
     pdf: PdfOpenOptions,
     fonts: impl FnOnce() -> CanvasOptions,
+    beside: Option<&Beside>,
 ) -> Result<Option<Read>> {
     match document_file(bytes) {
         Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
         Some(DocumentFile::Pdf) => read_pdf(bytes, name, pdf).map(Some),
+        Some(DocumentFile::Html) => read_html(bytes, name, fonts(), beside).map(Some),
         _ if is_word(bytes) => read_word(bytes, name).map(Some),
         Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
         _ => match picture_of(bytes) {
@@ -161,6 +164,28 @@ fn read_pdf(bytes: &[u8], name: &str, how: PdfOpenOptions) -> Result<Read> {
     Ok(Read {
         lost: said.collect(),
         paged: pdf.paged,
+        template: false,
+    })
+}
+
+/// An HTML file: its content in a web frame through as many pages as it
+/// takes (web ADR 419).
+fn read_html(
+    bytes: &[u8],
+    name: &str,
+    fonts: CanvasOptions,
+    beside: Option<&Beside>,
+) -> Result<Read> {
+    let file = |path: &str| beside?.read(path);
+    let html = web_file::open(bytes, &file, &fonts)
+        .map_err(|e| Error::engine(format!("read the HTML file {name}: {e}")))?;
+    let lost = html.lost.into_iter().map(|loss| Notice::FileLoss {
+        format: "html",
+        message: loss.message,
+    });
+    Ok(Read {
+        lost: lost.collect(),
+        paged: html.paged,
         template: false,
     })
 }

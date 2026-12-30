@@ -131,6 +131,13 @@ pub fn run(
             }
             format!("Word document, {} items", done.items)
         }
+        // HTML is the frame's own content.
+        Placed::Html(notes) => {
+            for note in notes {
+                eprintln!("html: {note}");
+            }
+            "HTML".into()
+        }
         Placed::Raster { bytes } => format!("{bytes} bytes"),
     };
 

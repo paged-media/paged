@@ -164,6 +164,7 @@ members = [
     "../../modules/sheet/sheet-chart",
     "../../modules/sheet/sheet-js",
     "../../modules/sheet/sheet-conformance",
+    "../../modules/web/packages/web-file",
     "../../modules/web/packages/web-render",
 ]
 # A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
@@ -335,6 +336,8 @@ slide-output = { path = "../../modules/slide/slide-output" }
 slide-file = { path = "../../modules/slide/slide-file" }
 # paged.draw (modules/draw)
 draw-dxf = { path = "../../modules/draw/crates/draw-dxf" }
+# paged.web (modules/web)
+web-file = { path = "../../modules/web/packages/web-file" }
 # paged.publish (modules/publish)
 pdf-import = { path = "../../modules/publish/crates/pdf-import" }
 # paged.sheet (modules/sheet)

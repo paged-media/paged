@@ -19,12 +19,11 @@
 //! What a painted path is: a rectangle, a rectangle with one corner radius,
 //! or its subpaths.
 
+use paged_geom::KAPPA;
+
 use super::{dec, round3, Anchor, Bounds};
 use crate::js;
 use crate::wire::ScenePathSeg;
-
-/// The control point distance of a quarter circle, per radius.
-const KAPPA: f64 = 0.552_284_749_830_793_6;
 
 /// The bounds of a path that is an upright rectangle: four corners (a fifth
 /// point may repeat the first), two x and two y, no curve.

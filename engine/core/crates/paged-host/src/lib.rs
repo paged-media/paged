@@ -89,6 +89,7 @@ pub mod render;
 mod session;
 pub mod template;
 pub mod warm;
+mod web;
 mod whole;
 pub mod xml;
 

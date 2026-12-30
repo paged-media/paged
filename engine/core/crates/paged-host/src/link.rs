@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
 pub use paged_host_api::options::PlaceOptions;
 use paged_mutate::{PropertyPath, Value};
+use paged_sniff::office::{document_file, DocumentFile};
 use paged_sniff::picture::{picture_of, PictureFormat, PICTURE_FORMATS};
 use paged_wire::{ElementId, PageId};
 
@@ -59,6 +60,8 @@ pub fn extension(path: &Path) -> String {
 enum Content {
     /// Text the Word reader takes.
     Word,
+    /// HTML.
+    Html,
     /// A picture, as the one table lists it (engine ADR 1537).
     Picture(&'static PictureFormat),
 }
@@ -84,11 +87,19 @@ pub fn check_drawn(path: &Path, bytes: &[u8]) -> Result<()> {
 fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content> {
     let refused = |why: &str| Err(Error::invalid(format!("{} {why}", path.display())));
     let word = crate::files::is_word(bytes);
+    if document_file(bytes) == Some(DocumentFile::Html) {
+        return match (opts.layers, opts.page, opts.artwork) {
+            (true, ..) => refused("has no layers to place as frames: it is HTML"),
+            (_, Some(_), _) => refused("has no pages to choose from: it is HTML"),
+            (.., true) => refused("is no drawing to place as items: it is HTML"),
+            _ => Ok(Content::Html),
+        };
+    }
     let picture = picture_of(bytes).filter(|_| !word);
     if picture.is_none() && !word {
         let known: Vec<&str> = PICTURE_FORMATS.iter().map(|f| f.label).collect();
         return refused(&format!(
-            "is no picture Paged reads ({}) and no Word, RTF or OpenDocument text",
+            "is no picture Paged reads ({}), no HTML and no Word, RTF or OpenDocument text",
             known.join(", ")
         ));
     }
@@ -161,11 +172,14 @@ pub enum Placed {
     PsdLayers(PlacedItems),
     /// A Word file's text and floats, in the frame's place.
     Word(PlacedItems),
+    /// HTML, in the frame; and what the file lost.
+    Html(Vec<String>),
 }
 
 impl Placed {
     /// What was placed, as a report: `{ kind: "raster", bytes }` or
-    /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word", items, notes }`.
+    /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word", items, notes }`
+    /// or `{ kind: "html", notes }`.
     pub fn report(&self) -> serde_json::Value {
         match self {
             Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
@@ -178,6 +192,7 @@ impl Placed {
             Placed::Word(done) => {
                 serde_json::json!({ "kind": "word", "items": done.items, "notes": done.notes })
             }
+            Placed::Html(notes) => serde_json::json!({ "kind": "html", "notes": notes }),
         }
     }
 }
@@ -196,7 +211,8 @@ pub fn place_file(
 /// Put the file `image`, whose contents are `bytes`, into the graphic
 /// frame `frame`: a picture into it, a drawing (SVG, DXF; with `artwork` a
 /// PDF's page or an EPS) and a PSD's layers (`layers`) as items in its
-/// place, a Word file as text frames. What it is, its content says. The
+/// place, a Word file as text frames, HTML as the frame's own content. What
+/// it is, its content says. The
 /// checks that need no document ([`check_placeable`], [`frame_address`])
 /// a caller may make first, so a mistake costs no load.
 pub fn place(
@@ -207,8 +223,13 @@ pub fn place(
     opts: &PlaceOptions,
 ) -> Result<Placed> {
     let content = content_of(image, &bytes, opts)?;
-    frame_address(frame)?;
+    let address = frame_address(frame)?;
     Ok(match content {
+        Content::Html => {
+            let roots = session.assets().and_then(|a| a.links().roots.clone());
+            let beside = Beside::new(image, roots.as_deref());
+            Placed::Html(session.place_html(&address, &bytes, &|path| beside.read(path))?)
+        }
         Content::Word => Placed::Word(place_word(session, frame, image, &bytes)?),
         Content::Picture(_) if opts.layers => {
             Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
@@ -230,6 +251,34 @@ pub fn place(
             Placed::Raster { bytes: n }
         }
     })
+}
+
+/// The files at or below a file's own folder, which is as far as an HTML
+/// file's names reach.
+pub(crate) struct Beside {
+    folder: PathBuf,
+    within: LinkResolution,
+}
+
+impl Beside {
+    /// The files beside `file`, below `roots` where there are any.
+    pub(crate) fn new(file: &Path, roots: Option<&[PathBuf]>) -> Beside {
+        let folder = file.parent().filter(|p| !p.as_os_str().is_empty());
+        let folder = folder.unwrap_or(Path::new(".")).to_path_buf();
+        let mut within = LinkResolution::default().confined_to(std::slice::from_ref(&folder));
+        if let Some(roots) = roots {
+            let real: Vec<PathBuf> = roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
+            let below = |own: &PathBuf| real.iter().any(|r| own.starts_with(r));
+            within.roots.iter_mut().for_each(|own| own.retain(below));
+        }
+        Beside { folder, within }
+    }
+
+    /// The file at `path`, relative to the folder.
+    pub(crate) fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let file = self.folder.join(path);
+        std::fs::read(self.within.admits(&file).then_some(file)?).ok()
+    }
 }
 
 /// Where a document's links are looked for on disk (engine ADRs 1317,
@@ -890,7 +939,7 @@ pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<E
         let mut opts = PlaceOptions::default();
         let format = match content_of(&path, &bytes, &opts) {
             Ok(Content::Picture(format)) => format,
-            Ok(Content::Word) => {
+            Ok(Content::Word | Content::Html) => {
                 done.unresolved.push(format!(
                     "{frame} → {} is a text document, not a picture",
                     path.display()

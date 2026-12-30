@@ -958,6 +958,20 @@ pub fn render_web_flow_rooted(
     flow_result_to_wire(render_web_flow_variable_rooted(html, frames, flow_root))
 }
 
+/// The same, each frame lowered with what a bake of it reads; and whether
+/// content is left past the last one.
+pub fn render_and_lower_flow(
+    html: &str,
+    frames: &[(u32, u32)],
+    flow_root: Option<&str>,
+) -> (Vec<crate::lower::Lowered>, bool) {
+    let result = render_web_flow_variable_rooted(html, frames, flow_root);
+    (
+        result.frames.iter().map(crate::lower::lower).collect(),
+        result.overset,
+    )
+}
+
 fn flow_result_to_wire(result: FlowResult) -> FlowWire {
     let mut advances = Vec::with_capacity(result.frames.len());
     let mut effects = Vec::with_capacity(result.frames.len());

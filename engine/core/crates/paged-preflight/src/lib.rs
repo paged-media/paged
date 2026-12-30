@@ -142,6 +142,7 @@ pub fn on_host<H: DocumentHost + ?Sized>(
 ) -> Result<PreflightReport, HostError> {
     let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
     profile_of(options).map_err(invalid)?;
+    host.show_module_content(doc)?;
     let reports = Reports::of_host(host, doc)?;
     preflight(host.model(doc)?, options, &reports).map_err(invalid)
 }
@@ -156,6 +157,7 @@ pub fn sign_off_on_host<H: DocumentHost + ?Sized>(
     options: &SignOffOptions,
 ) -> Result<serde_json::Value, HostError> {
     let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
+    host.show_module_content(doc)?;
     let reports = Reports::of_host(host, doc)?;
     let now = host.unix_ms() as i64;
     sign_off::sign(host.model(doc)?, options, &reports, Some(now)).map_err(invalid)

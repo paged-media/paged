@@ -1673,7 +1673,6 @@
       "in": "applyBake",
       "kind": "core",
       "function": "paged.bakeWebFrame",
-      "missing": true,
       "why": "a web page as native text, shapes, pictures and swatches"
     },
     {

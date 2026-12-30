@@ -209,7 +209,7 @@ pub fn styles_used(doc: &str) -> Vec<Option<&'static str>> {
             }
             let v = js::skip_space(doc, colon + 1);
             let holds = |w: &&str| js::starts_with_ci(doc, v, w) && js::boundary(doc, v + w.len());
-            if values.iter().any(|w| holds(w)) {
+            if values.iter().any(holds) {
                 return true;
             }
         }

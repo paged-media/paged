@@ -21,6 +21,12 @@ repeated here.
   `POST /run` and MCP as they do in the editor, told by their content. A Word or PowerPoint document is
   written back into the file it came from; one nobody edited comes back byte for byte. A template opens
   untitled. What could not be read is in the report.
+- **Every surface:** web frames show their HTML and CSS in every PDF, image, SVG, digest and check the command
+  line, scripts, jobs, `POST /run` and MCP make, as in the editor. Drawing them does not change the document, and
+  nothing is loaded from a network; what a frame lacks is said. `paged bake`, `frame.bake()` and
+  `paged.bakeWebFrame` turn a web frame into page items.
+- **Every surface:** an HTML file opens as a document, on pages of its `@page` size or A4, and `paged place`
+  puts one into a frame. Pictures, stylesheets and fonts beside the file are stored with it.
 - **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
   embeds. A document with text is written as a new Word file (`-o x.docx`).
 - **Every surface:** a picture is known by its content, whatever its name: JPEG, PNG, TIFF, Photoshop, PDF,

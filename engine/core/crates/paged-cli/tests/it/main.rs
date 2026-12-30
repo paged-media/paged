@@ -46,3 +46,4 @@ mod session_role;
 mod session_subcommand;
 mod soak;
 mod template;
+mod web_frames;

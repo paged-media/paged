@@ -342,14 +342,16 @@ pub enum Command {
         #[command(subcommand)]
         what: crate::read::ReadCommand,
     },
-    /// Put a file into a frame: a picture, an SVG or a Word document.
+    /// Put a file into a frame: a picture, an SVG, HTML or a Word document.
     ///
     /// A picture becomes the frame's content, its bytes in the document. An
     /// `.svg` goes through the engine's SVG import instead: native, editable
     /// page items fitted proportionally and centred in the frame's box, which
     /// they replace. A Word document (also RTF and OpenDocument text) takes
     /// the frame's place with its text, tables and pictures; the frame may be
-    /// a text frame then, and the Word file is kept to be written back.
+    /// a text frame then, and the Word file is kept to be written back. HTML
+    /// becomes the frame's own content, laid out in it wherever the document
+    /// is drawn; the files it names beside it go into the document.
     Place {
         /// The document: any file Paged opens (`paged --help` lists them).
         doc: PathBuf,
@@ -358,7 +360,7 @@ pub enum Command {
         frame: String,
         /// The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF,
         /// Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a
-        /// drawing (SVG, DXF), or a .docx, .rtf or .odt.
+        /// drawing (SVG, DXF), an .html, or a .docx, .rtf or .odt.
         image: PathBuf,
         #[command(flatten)]
         how: crate::place::PlaceFlags,
@@ -370,6 +372,7 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    Bake(crate::bake::BakeArgs),
     /// Set one property of any object (ADR 132, `Mutation::Set`).
     ///
     /// TARGET is one address (ADR 131): `doc`, `rectangle:<id>`,

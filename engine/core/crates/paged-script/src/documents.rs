@@ -330,6 +330,23 @@ pub(crate) fn place_file(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
     json_value(&report, ctx)
 }
 
+/// `paged.bakeWebFrame(frame)` → `{items, leftOut}`, in the document the call
+/// acts on.
+pub(crate) fn bake_web_frame(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let frame = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let report = on_host("baking a web frame", ctx, |h| h.bake_web_frame(doc, &frame))?;
+    json_value(&report, ctx)
+}
+
 /// `paged.fillTemplate(values)` → `true`, in the document the call acts on.
 pub(crate) fn fill_template(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let json =
@@ -385,8 +402,9 @@ type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
 /// Install the production-job functions on `paged`: the data functions
 /// (engine ADR 1350) — `dataMerge`, `dataBindings` and `dataApply` on the
 /// document the call acts on (`on_document`'s guard), `dataBatch` on none
-/// (`anywhere`'s) — `preflight` (engine ADR 1352), and the snippets
-/// `exportSnippet` and `placeSnippet` (engine ADR 1351).
+/// (`anywhere`'s) — `preflight` (engine ADR 1352), the snippets
+/// `exportSnippet` and `placeSnippet` (engine ADR 1351), and
+/// `bakeWebFrame` (engine ADR 1545).
 pub(crate) fn install_jobs(
     paged: &boa_engine::JsObject,
     on_document: fn(Native) -> boa_engine::NativeFunction,
@@ -395,7 +413,7 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 13] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 14] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
@@ -409,6 +427,7 @@ pub(crate) fn install_jobs(
         ("exportSnippet", on_document(export_snippet), 2),
         ("placeSnippet", on_document(place_snippet), 2),
         ("inkAt", on_document(ink_at), 3),
+        ("bakeWebFrame", on_document(bake_web_frame), 1),
     ];
     for (name, native, length) in functions {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
@@ -798,7 +817,11 @@ pub(crate) fn read(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult
 
 /// `paged.digest()` → the verification oracle's JSON (`paged digest`'s):
 /// every page's display-list digest, their fold, the state hash.
-pub(crate) fn digest(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+pub(crate) fn digest(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    if let Some(Err(e)) = with_host(|h| h.show_module_content(doc)) {
+        return Err(host_error(e, ctx));
+    }
     let report = crate::with_model(|m| m.digest_report());
     Ok(js_string!(serde_json::to_string(&report).unwrap_or_default()).into())
 }

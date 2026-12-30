@@ -54,6 +54,7 @@ runs:
           'modules/sheet/sheet-*/**', 'modules/sheet/registry/functions/**',
           'modules/slide/pptx-*/**', 'modules/slide/slide-*/**',
           'modules/web/packages/web-render/**',
+          'modules/web/packages/web-file/**',
           'platform/shared/dml-*/**', 'platform/shared/ooxml/**',
           '.cargo/config.toml', 'tooling/rust/**') }}
 

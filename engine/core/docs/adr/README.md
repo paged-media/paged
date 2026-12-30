@@ -337,6 +337,7 @@ is not written yet.
 | [1536](1536-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
 | [1537](1537-a-picture-is-known-by-its-content-from-one-table.md) | A picture is known by its content, from one table of formats; the engine says its size and opens it as a document, and an EPS can become page items (amends 1030, editor 262, draw 364 and 372, image 490) | Accepted 2026-12-30 |
 | [1538](1538-a-script-says-when-it-moved-the-selection.md) | A script run's reply names the items selected when the run left another selection than it found; nobody asks after it (applies 1533) | Accepted 2026-12-30 |
+| [1545](1545-web-frames-on-every-surface.md) | Web frames on every surface: the host lays their HTML out before it draws or checks a page, which is no edit, and bakes them into page items (extends 1317, 1521 and 1535, applies PM-0026) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

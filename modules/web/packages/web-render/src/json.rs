@@ -24,9 +24,8 @@
 use std::collections::HashMap;
 use std::fmt;
 
+use paged_fmt::json::js_number;
 use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
-
-use crate::js;
 
 /// A JSON value.
 #[derive(Debug, Clone, PartialEq)]
@@ -143,7 +142,7 @@ impl fmt::Display for Json {
         match self {
             Json::Null => f.write_str("null"),
             Json::Bool(b) => write!(f, "{b}"),
-            Json::Num(n) if n.is_finite() => f.write_str(&js::number_text(*n)),
+            Json::Num(n) if n.is_finite() => f.write_str(&js_number(*n)),
             Json::Num(_) => f.write_str("null"),
             Json::Str(s) => f.write_str(&quoted(s)),
             Json::Arr(items) => {

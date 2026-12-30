@@ -194,6 +194,26 @@ pub trait DocumentHost {
         Err(unsupported("place"))
     }
 
+    /// Have the document's module content (its web frames, engine ADR 1545)
+    /// on its pages as it is now: what a check or a digest of the pages asks
+    /// for first. No edit. A host that draws none has nothing to do.
+    fn show_module_content(&mut self, doc: DocHandle) -> Result<(), HostError> {
+        let _ = doc;
+        Ok(())
+    }
+
+    /// Put the content of the web frame `frame` (an address) on its page as
+    /// page items, one undo step; the frame keeps its HTML. Answers
+    /// `{ items, leftOut }`.
+    fn bake_web_frame(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, frame);
+        Err(unsupported("bake web frames"))
+    }
+
     /// Ask one of the engine's diagnostic reads of a document: a wire
     /// request that only answers (`paged read`'s), as the wire's JSON
     /// (`{ kind, payload }`), answered with the reply's JSON text, as

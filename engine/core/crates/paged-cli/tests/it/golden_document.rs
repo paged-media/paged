@@ -625,6 +625,25 @@ fn place() {
     assert_pdf(&fx.read("moved.pdf"), 1);
 }
 
+#[test]
+fn bake() {
+    covers!("cli:paged bake");
+    let fx = crate::web_frames::web_document("bake");
+    fx.help("paged bake");
+    fx.run(&["bake", "web.paged"])
+        .code(2)
+        .golden("paged bake", "usage-no-output");
+    fx.run(&["bake", "seed.paged", "-o", "baked.paged"])
+        .code(1)
+        .golden("paged bake", "input-no-web-frame");
+    fx.run(&["bake", "web.paged", "rectangle:u5x", "-o", "baked.paged"])
+        .code(1)
+        .golden("paged bake", "input-not-a-web-frame");
+    fx.run(&["bake", "web.paged", "rectangle:u5", "-o", "baked.paged"])
+        .code(0)
+        .golden("paged bake", "one-frame");
+}
+
 /// Finding CLI-5 (fixed): a write to an object that does not exist says
 /// the target does not exist (notFound), as the read twin `get` does —
 /// not "not implemented".

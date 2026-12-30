@@ -57,10 +57,12 @@
 //! The bundle's engine artifact (`scripts/build-wasm.sh --engine`) exports
 //! `render_web_frame` (one frame) and `render_web_flow` (one flow threaded
 //! across a frame chain, see [`flow`]); both take strings and answer JSON
-//! (ADR 403). `engine_source_hash` answers the hash of the sources the
+//! (ADR 403). Without the engine the crate is `web_source`, the module's rules
+//! for the bundle's panels ([`calls`]). `engine_source_hash` answers the hash of the sources the
 //! artifact was built from, so the bundle's test suite can refuse a stale one.
 
 pub mod bake;
+pub mod calls;
 pub mod display_list;
 pub mod effects;
 pub mod fit;
@@ -81,7 +83,8 @@ mod boundary;
 #[cfg(feature = "blitz")]
 pub use boundary::{
     register_font_json, register_resource_bytes, render_web_flow_boundary_json,
-    render_web_frame_json, take_effects_json, take_resource_misses_json, take_text_advances_json,
+    render_web_frame_fit_json, render_web_frame_json, take_effects_json, take_resource_misses_json,
+    take_text_advances_json,
 };
 pub mod wire;
 
@@ -140,6 +143,23 @@ pub use wire::{
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn render_web_frame(html: &str, width_px: u32, height_px: u32) -> String {
     render_web_frame_json(html, width_px, height_px)
+}
+
+/// The wasm entry for one frame under its overflow policy (`clip`, `shrink`,
+/// `grow` or `thread`): `{ layer, scale, contentHeightPx, overset }` as JSON
+/// (see [`fit`]).
+#[cfg(all(feature = "blitz", target_arch = "wasm32"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn render_web_frame_fit(html: &str, width_px: u32, height_px: u32, policy: &str) -> String {
+    boundary::render_web_frame_fit_json(html, width_px, height_px, policy)
+}
+
+/// The family a face's bytes name themselves, which a run shaped with it
+/// names.
+#[cfg(all(feature = "blitz", target_arch = "wasm32"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn face_family(bytes: &[u8]) -> Option<String> {
+    fonts::own_family(bytes)
 }
 
 /// The wasm entry for an INSPECTED frame render: the same layer as

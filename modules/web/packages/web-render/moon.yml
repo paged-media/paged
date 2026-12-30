@@ -1,7 +1,8 @@
 $schema: "../../../../.moon/cache/schemas/project.json"
 
 # web-render: the crate of modules/web that lowers Blitz's paint output to the
-# scene-layer IR. modules/web builds its wasm.
+# scene-layer IR, and web-file beside it, which draws and bakes a document's
+# web frames for the hosts without an editor. modules/web builds the wasm.
 language: "rust"
 layer: "library"
 stack: "systems"
@@ -16,13 +17,13 @@ project:
 # crate with -p instead of the inherited --workspace / --all.
 tasks:
   rust-fmt:
-    command: "cargo fmt -p web-render --check"
+    command: "cargo fmt -p web-render -p web-file --check"
 
   rust-check:
-    command: "cargo check -p web-render --all-targets --features blitz"
+    command: "cargo check -p web-render -p web-file --all-targets --features web-render/blitz"
 
   rust-build:
-    command: "cargo build -p web-render --features blitz"
+    command: "cargo build -p web-render -p web-file --features web-render/blitz"
 
   rust-lint:
     description: "clippy as web-rust runs it: default features, blitz, blitz + perf-counters."
@@ -30,12 +31,13 @@ tasks:
       cargo clippy -p web-render --all-targets -- -D warnings
       && cargo clippy -p web-render --all-targets --features blitz -- -D warnings
       && cargo clippy -p web-render --all-targets --features blitz,perf-counters -- -D warnings
+      && cargo clippy -p web-file --all-targets -- -D warnings
 
   rust-test:
     description: >-
       web-rust's test lanes: nextest with blitz, cargo test with default features
       (unit and doc tests), and the perf budgets.
     script: >-
-      cargo nextest run -p web-render --features blitz
+      cargo nextest run -p web-render -p web-file --features web-render/blitz
       && cargo test -p web-render --no-fail-fast
       && cargo test -p web-render --features blitz,perf-counters --test perf_budgets

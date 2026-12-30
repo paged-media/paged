@@ -90,9 +90,12 @@ pub const DEFAULT_WIDOWS: u32 = 2;
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PageBox {
     pub margin_px: [f32; 4],
-    /// Whether an `@page` rule declared `size` (not applied: the frame's
-    /// size is the page size).
-    pub declares_size: bool,
+    /// Whether an `@page` rule declared a margin.
+    pub declares_margin: bool,
+    /// The size an `@page` rule declared, `[width, height]` in CSS px. No
+    /// frame takes it (the frame's size is the page size); a file opened as
+    /// a document of its own does.
+    pub size_px: Option<[f32; 2]>,
 }
 
 impl PageBox {
@@ -294,7 +297,8 @@ pub fn scan_stylesheet(css: &str) -> ScannedSheet {
                         out.page.margin_px[k] = *m;
                     }
                 }
-                out.page.declares_size |= page.declares_size;
+                out.page.declares_margin |= page.margin_set.contains(&true);
+                out.page.size_px = page.size_px.or(out.page.size_px);
             }
             continue; // every other at-rule (incl. `@media`) is skipped
         }
@@ -389,14 +393,14 @@ fn within(v: &str) -> Option<Within> {
 struct PageBlock {
     margin_px: [f32; 4],
     margin_set: [bool; 4],
-    declares_size: bool,
+    size_px: Option<[f32; 2]>,
 }
 
 fn parse_page_block(body: &str) -> PageBlock {
     let mut out = PageBlock {
         margin_px: [0.0; 4],
         margin_set: [false; 4],
-        declares_size: false,
+        size_px: None,
     };
     // Nested margin boxes (`@top-center { … }`) are not page margins.
     let flat: String = {
@@ -438,11 +442,55 @@ fn parse_page_block(body: &str) -> PageBlock {
             "margin-right" => set(1, length_px(&value)),
             "margin-bottom" => set(2, length_px(&value)),
             "margin-left" => set(3, length_px(&value)),
-            "size" => out.declares_size = true,
+            "size" => out.size_px = page_size_px(&value).or(out.size_px),
             _ => {}
         }
     }
     out
+}
+
+/// The named page sizes of CSS Paged Media, upright, in mm.
+const PAGE_SIZES: [(&str, f32, f32); 10] = [
+    ("a5", 148.0, 210.0),
+    ("a4", 210.0, 297.0),
+    ("a3", 297.0, 420.0),
+    ("b5", 176.0, 250.0),
+    ("b4", 250.0, 353.0),
+    ("jis-b5", 182.0, 257.0),
+    ("jis-b4", 257.0, 364.0),
+    ("letter", 215.9, 279.4),
+    ("legal", 215.9, 355.6),
+    ("ledger", 279.4, 431.8),
+];
+
+/// The value of `size` in px: one or two lengths, or a named size and an
+/// orientation in either order. `None` for `auto` and what makes no page.
+fn page_size_px(value: &str) -> Option<[f32; 2]> {
+    let value = value.to_ascii_lowercase();
+    let (mut lengths, mut named, mut landscape) = (Vec::new(), None, None);
+    for word in value.split_whitespace() {
+        match word {
+            "landscape" => landscape = Some(true),
+            "portrait" => landscape = Some(false),
+            _ => match PAGE_SIZES.iter().find(|(name, ..)| *name == word) {
+                Some((_, w, h)) => named = Some([w * 96.0 / 25.4, h * 96.0 / 25.4]),
+                None => lengths.push(length_px(word).filter(|v| *v > 0.0)?),
+            },
+        }
+    }
+    let [w, h] = match (named, &lengths[..]) {
+        (Some(size), []) => size,
+        (None, [side]) => [*side, *side],
+        (None, [w, h]) => [*w, *h],
+        // An orientation alone turns the default sheet.
+        (None, []) if landscape.is_some() => [210.0 * 96.0 / 25.4, 297.0 * 96.0 / 25.4],
+        _ => return None,
+    };
+    Some(match landscape {
+        Some(true) => [w.max(h), w.min(h)],
+        Some(false) if named.is_some() => [w.min(h), w.max(h)],
+        _ => [w, h],
+    })
 }
 
 /// A CSS length in px (`0`, `px`, `pt`, `pc`, `in`, `cm`, `mm`, `q`; `em`
@@ -501,7 +549,20 @@ mod tests {
             "@page { size: A4; margin: 0.5in 10px; @top-center { margin: 99px } }\n\
              @page :first { margin-bottom: 12pt }",
         );
-        assert!(s.page.declares_size);
+        assert!(s.page.declares_margin);
+        let size = |css: &str| {
+            scan_stylesheet(&format!("@page {{ size: {css} }}"))
+                .page
+                .size_px
+        };
+        let mm = |w: f32, h: f32| Some([w * 96.0 / 25.4, h * 96.0 / 25.4]);
+        assert_eq!(s.page.size_px, mm(210.0, 297.0));
+        assert_eq!(size("landscape A5"), mm(210.0, 148.0));
+        assert_eq!(size("landscape"), mm(297.0, 210.0));
+        assert_eq!(size("8in 4in"), Some([768.0, 384.0]));
+        assert_eq!(size("5in"), Some([480.0, 480.0]));
+        assert_eq!(size("auto"), None);
+        assert_eq!(size("0 4in"), None);
         assert_eq!(s.page.margin_px[0], 48.0);
         assert_eq!(s.page.margin_px[1], 10.0);
         assert_eq!(s.page.margin_px[2], 16.0);

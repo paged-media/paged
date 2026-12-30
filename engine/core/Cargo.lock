@@ -5237,6 +5237,7 @@ dependencies = [
  "slide-file",
  "tempfile",
  "ttf-parser",
+ "web-file",
  "zip",
 ]
 
@@ -9251,6 +9252,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-file"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "paged-canvas",
+ "paged-compose",
+ "paged-loss",
+ "paged-renderer",
+ "paged-wire",
+ "serde_json",
+ "web-render",
+]
+
+[[package]]
 name = "web-render"
 version = "0.0.0"
 dependencies = [
@@ -9262,6 +9278,8 @@ dependencies = [
  "blitz-traits",
  "criterion",
  "kurbo 0.13.2",
+ "paged-fmt",
+ "paged-geom",
  "paged-loss",
  "paged-pixel",
  "parley",

@@ -244,6 +244,15 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "place",
         script(&["frame.place", "paged.placeFile"], Some("place_file")),
     ),
+    (
+        "bake",
+        noted(
+            &["frame.bake", "paged.bakeWebFrame"],
+            Some("web_frames"),
+            "the command line bakes the frames named, or every one, and writes the document \
+             after; a script saves it (doc.save)",
+        ),
+    ),
     ("set", script(&["paged.set"], Some("set_property"))),
     ("get", script(&["paged.get"], Some("get_property"))),
     (
@@ -609,6 +618,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.renderDocument", Ok("render")),
     ("paged.packageDocument", Ok("package")),
     ("paged.placeFile", Ok("place")),
+    ("paged.bakeWebFrame", Ok("bake")),
     ("paged.fillTemplate", Ok("template fill")),
     ("paged.dataMerge", Ok("data merge")),
     ("paged.preflight", Ok("preflight")),

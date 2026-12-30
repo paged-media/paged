@@ -16,12 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Module content a headless session cannot draw as the editor does (editor
-// plan G4): a web frame is baked to native items for every PDF the CLI
-// writes and the bake is taken back afterwards; an object a module marks
-// `pending` is reported (src/module-content.ts).
+// Module content in what the CLI writes: a web frame the plug-in inserted is
+// in the PDF, which the native program draws (engine ADR 1545), the native
+// `paged bake` makes the items the plug-in's own command makes (web ADR 418),
+// and an object a module marks `pending` is reported (src/module-content.ts).
 
-import { existsSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -30,12 +30,8 @@ import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import {
-  pendingContent,
-  pendingLine,
-  withModuleContentDrawn,
-} from "../src/module-content";
-import { openSession } from "../src/session";
+import { pendingContent, pendingLine } from "../src/module-content";
+import { captureNative } from "../src/native";
 import {
   cli,
   engineOptions,
@@ -46,14 +42,20 @@ import {
 } from "./helpers";
 
 const WEB = join(REPO_ROOT, "modules/web/packages/web-bundle/src/index.ts");
-// The bake renders with paged.web's engine wasm; without it the web cases
-// say so and skip.
-const BUILT = existsSync(
-  join(REPO_ROOT, "modules/web/packages/web-bundle/bin/blitz_web_bg.wasm"),
-);
-
 let tmp: ReturnType<typeof tempDir>;
 let docPath = "";
+let bakedPath = "";
+
+/** A box with a gradient, rounded corners and a shadow, a picture, text of
+ *  two weights over two lines, and a group at half its opacity. */
+const HTML = `<div class="card"><b>Tide</b> tables for the harbour, week by week</div>
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+<div class="dim"><p>Low water</p></div>`;
+const CSS = `body { margin: 0; color: navy; }
+.card { background: linear-gradient(90deg, #ffcc00, #ff6600); border-radius: 6px;
+  box-shadow: 2px 3px 4px rgba(0, 0, 0, 0.4); padding: 8px; width: 160px; }
+img { width: 24px; height: 12px; }
+.dim { opacity: 0.5; background: #0055aa; color: white; }`;
 
 beforeAll(async () => {
   tmp = tempDir();
@@ -65,60 +67,73 @@ beforeAll(async () => {
     await h.load(minimalIdml());
     const { webBundle } = (await import(WEB)) as { webBundle: PagedBundle };
     h.loadBundle(webBundle);
-    await h.objects.invoke("media.paged.web.command.insertWebFrame", {
-      page: "page:#1",
-      bounds: [10, 10, 120, 300],
-      html: "<p>Baked for the PDF</p>",
-      css: "p { color: navy; }",
-    });
-    const { bytes } = await h.exportDocument("paged");
-    docPath = join(tmp.dir, "web.paged");
-    writeFileSync(docPath, bytes);
+    const made = (await h.objects.invoke(
+      "media.paged.web.command.insertWebFrame",
+      { page: "page:#1", bounds: [10, 10, 160, 190], html: HTML, css: CSS },
+    )) as { frame: string };
+    const save = async (name: string) => {
+      const { bytes } = await h.exportDocument("paged");
+      writeFileSync(join(tmp.dir, name), bytes);
+      return join(tmp.dir, name);
+    };
+    docPath = await save("web.paged");
+    const baked = await h.objects.invoke(
+      "media.paged.web.command.bakeWebFrame",
+      { frame: made.frame },
+    );
+    expect(baked).toMatchObject({ baked: true });
+    bakedPath = await save("editor.paged");
   } finally {
     h.dispose();
   }
 }, 60_000);
 afterAll(() => tmp.done());
 
-describe.skipIf(!BUILT)(
-  `web frames in a headless PDF${BUILT ? "" : " (unavailable: the web engine wasm, moon run web:wasm)"}`,
-  () => {
-    it("bakes every web frame for the PDF and takes the bake back", async () => {
-      const s = await openSession(docPath, { plugins: [WEB] });
-      try {
-        const items = async () =>
-          (await s.h.objects.query("textFrame")).length +
-          (await s.h.objects.query("rectangle")).length;
-        const before = await items();
-        let during = 0;
-        const { notes } = await withModuleContentDrawn(s, async () => {
-          during = await items();
-        });
-        expect(notes[0]).toBe(
-          "baked 1 web frame(s) to native items for the PDF",
-        );
-        // The bake made native items for the export, and they are gone after.
-        expect(during).toBeGreaterThan(before);
-        expect(await items()).toBe(before);
-      } finally {
-        s.dispose();
-      }
-    }, 60_000);
+describe("web frames in a headless PDF", () => {
+  itNative(
+    "export -o x.pdf shows a web frame's content and leaves its frame",
+    async () => {
+      const out = join(tmp.dir, "web.pdf");
+      const r = await cli(["export", docPath, "-o", out, `--plugins=${WEB}`]);
+      expect(r.code, r.out + r.err).toBe(0);
+      expect(r.err).not.toContain("web frame");
+      // What the PDF's page shows.
+      const drawn = await captureNative(
+        ["render", "web.pdf", "-o", "web.svg"],
+        tmp.dir,
+      );
+      expect(drawn.code, drawn.stderr).toBe(0);
+      const svg = readFileSync(join(tmp.dir, "web.svg"), "utf8");
+      expect(svg).toContain("#000080");
+      expect(svg).toContain("#ffffff");
+    },
+    60_000,
+  );
+});
 
-    itNative(
-      "export -o x.pdf says what it baked",
-      async () => {
-        const out = join(tmp.dir, "web.pdf");
-        const r = await cli(["export", docPath, "-o", out, `--plugins=${WEB}`]);
-        expect(r.code, r.out + r.err).toBe(0);
-        expect(r.err).toContain(
-          "paged-node: baked 1 web frame(s) to native items for the PDF",
-        );
-      },
-      60_000,
-    );
-  },
-);
+describe("a web frame made into page items", () => {
+  itNative(
+    "paged bake makes the items the module's command makes",
+    async () => {
+      const bake = await captureNative(
+        ["bake", docPath, "-o", "native.paged"],
+        tmp.dir,
+      );
+      expect(bake.code, bake.stderr).toBe(0);
+      const idml = async (doc: string, out: string) => {
+        const r = await captureNative(["export", doc, "-o", out], tmp.dir);
+        expect(r.code, r.stderr).toBe(0);
+        return readFileSync(join(tmp.dir, out));
+      };
+      const ours = await idml("native.paged", "native.idml");
+      const theirs = await idml(bakedPath, "editor.idml");
+      expect(ours.equals(theirs)).toBe(true);
+      const before = await idml(docPath, "web.idml");
+      expect(ours.length).toBeGreaterThan(before.length);
+    },
+    60_000,
+  );
+});
 
 describe("pending module content", () => {
   it("reports a module object marked pending", async () => {

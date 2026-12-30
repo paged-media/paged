@@ -72,10 +72,9 @@ pub enum Notice {
     SvgLoss { message: String },
     /// The PDF export's preflight found this many problems.
     PdfFindings { count: usize },
-    /// These frames hold HTML, which only the editor renders (engine ADR
-    /// 1521): what is drawn here is the native content last baked for
-    /// them, nothing where none was.
-    WebFrames { frames: Vec<String> },
+    /// Something of the HTML the frame holds that is not drawn as its
+    /// source says (engine ADR 1545).
+    WebFrame { frame: String, message: String },
 }
 
 impl std::fmt::Display for Notice {
@@ -104,14 +103,7 @@ impl std::fmt::Display for Notice {
             Notice::FileLoss { format, message } => write!(f, "{format}: {message}"),
             Notice::SvgLoss { message } => write!(f, "svg: {message}"),
             Notice::PdfFindings { count } => write!(f, "pdf: {count} preflight finding(s)"),
-            Notice::WebFrames { frames } => write!(
-                f,
-                "warning: {} web frame(s) hold HTML, which only the editor renders ({}): drawn \
-                 here is what was last baked for them, nothing where nothing was. Bake them in \
-                 the editor and save.",
-                frames.len(),
-                frames.join(", ")
-            ),
+            Notice::WebFrame { frame, message } => write!(f, "web frame {frame}: {message}"),
         }
     }
 }
@@ -139,6 +131,8 @@ pub struct DocSession {
     /// What the session reads links and faces through (engine ADRs 1330, 1331).
     assets: Option<std::sync::Arc<crate::assets::HostAssets>>,
     pub(crate) made_from: MadeFrom,
+    /// The web frames drawn on the document's pages.
+    pub(crate) web_shown: Option<crate::web::Shown>,
 }
 
 /// What the document of a session was opened from.
@@ -176,6 +170,7 @@ impl DocSession {
             kept: Vec::new(),
             assets: None,
             made_from: MadeFrom::default(),
+            web_shown: None,
         }
     }
 
@@ -195,16 +190,6 @@ impl DocSession {
             }
         }
         self.kept.push(notice);
-    }
-
-    /// Say which of the document's frames are web frames: called by
-    /// whatever draws its pages.
-    pub(crate) fn notice_web_frames(&mut self) {
-        let Ok(model) = self.model() else { return };
-        let frames = paged_renderer::import_losses::web_frames(model.scene());
-        if !frames.is_empty() {
-            self.notice(Notice::WebFrames { frames });
-        }
     }
 
     /// The notices since the last call, those written to standard error

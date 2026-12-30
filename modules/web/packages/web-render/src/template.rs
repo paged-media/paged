@@ -30,6 +30,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use paged_fmt::json::js_number;
 use serde::Serialize;
 
 use crate::js;
@@ -120,7 +121,7 @@ fn line_of(text: &str, at: usize) -> usize {
 
 /// A variable's name: a letter or `_`, then letters, digits, `_`, `.`, `-`.
 /// The dot is part of the name; nothing is looked up inside a value.
-fn is_name(text: &str) -> bool {
+pub(crate) fn is_name(text: &str) -> bool {
     let b = text.as_bytes();
     b.first()
         .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
@@ -157,7 +158,7 @@ fn format_number(n: f64, decimals: Option<usize>) -> String {
     let abs = n.abs();
     let fixed = match decimals {
         Some(d) => js::to_fixed(abs, d),
-        None => js::number_text(abs),
+        None => js_number(abs),
     };
     let (int, frac) = fixed.split_once('.').unwrap_or((&fixed, ""));
     let mut out = String::new();
@@ -486,11 +487,8 @@ pub fn bound_names(html: &str, css: &str) -> Vec<String> {
 /// not: it can neither close the attribute it stands in nor start another.
 pub fn escape_html(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
-    for c in value.chars() {
+    for c in paged_fmt::xml::escape_text(value).chars() {
         match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
             '"' | '\'' | '`' | '=' => out.push_str(&format!("&#{};", u32::from(c))),
             c => out.push(c),
         }

@@ -177,6 +177,11 @@ pub fn face_family(font: &FontData) -> Option<String> {
     name
 }
 
+/// The family a font file names itself, which a run shaped with it names.
+pub fn own_family(bytes: &[u8]) -> Option<String> {
+    name_table_family(&blitz_dom::decode_font_bytes(bytes), 0)
+}
+
 /// The face a shaped run asked for: its CSS weight and slope (Parley's
 /// matching attributes for the run), and its shaped advance in points.
 pub fn run_face(run: &parley::Run<'_, blitz_dom::node::TextBrush>, advance_pt: f32) -> RunFace {

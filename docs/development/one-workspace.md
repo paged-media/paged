@@ -101,7 +101,8 @@ Smallest and least coupled first; the evidence is the path dependencies of each 
    requires `image =0.25.6` exactly, and Cargo allows one `0.25` of `image` in a lock, so as
    published it would take the whole engine's `image` back from 0.25.10 (and `gif` and
    `imagesize` with it). `engine/core/vendor/blitz-dom` is the published crate with that one
-   requirement relaxed (`vendor/README.md`), and the lock only gained packages.
+   requirement relaxed (`vendor/README.md`), and the lock only gained packages. `web-file` stands
+   beside it: what `paged-host` links to draw web frames (engine ADR 1545).
    `apps/ml-host` and `apps/server` stay separate for their own reasons (the server's
    Cloudflare worker build and Dockerfile copy the engine by path; ml-host is a sidecar
    with a different toolchain story).

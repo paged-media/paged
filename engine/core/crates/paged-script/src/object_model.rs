@@ -962,6 +962,15 @@ pub const KINDS: &[Kind] = &[
                 "Place a file of the sandbox in the frame (PlaceOptions).",
             ),
             method(
+                "bake",
+                "paged.bakeWebFrame",
+                This::Address,
+                &[],
+                Returns::Value,
+                "Put the content of a web frame on the page as page items; the frame keeps its \
+                 HTML. Answers { items, leftOut }.",
+            ),
+            method(
                 "markup",
                 "paged.markupItem",
                 This::Address,
