@@ -225,6 +225,7 @@ pub(crate) fn install(
         .chain(panel_gaps::functions(on_document))
         .chain(crate::item_ops::functions(on_document))
         .chain(crate::composite_ops::functions(on_document))
+        .chain(crate::composite_ops::structure::functions(on_document))
     {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
             .name(js_string!(name))

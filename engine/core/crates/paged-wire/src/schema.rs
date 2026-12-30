@@ -322,6 +322,17 @@ mod tests {
             composite_ops::RedefineStyle,
             composite_ops::CreateParagraphStyleFrom,
             composite_ops::FormatText,
+            slide_ops::InsertSlide,
+            slide_ops::SetSlideLayout,
+            slide_ops::SetSlideSection,
+            slide_ops::InsertPlaceholder,
+            slide_ops::SetPlaceholderStyle,
+            slide_ops::SetSmartArtText,
+            structure_ops::InsertBreak,
+            structure_ops::SetPageSetup,
+            structure_ops::SetSectionHeaders,
+            structure_ops::InsertMedia,
+            structure_ops::ReplaceItem,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

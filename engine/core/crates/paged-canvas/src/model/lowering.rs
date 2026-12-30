@@ -259,13 +259,14 @@ impl CanvasModel {
         page_id: &PageId,
     ) -> Option<(String, (f32, f32), &paged_model::Spread)> {
         // Engine ADR 1026 — a master page: an insert wrapped in `onMaster`
-        // lands on the master spread, which is the only spread it sees.
-        if let Some(m) = self.master_of_page(page_id) {
-            let page = m
-                .spread
-                .pages
-                .iter()
-                .find(|p| p.self_id.as_deref() == Some(page_id.as_str()))?;
+        // lands on the master spread, which is the only spread it sees. A
+        // master's own id names its first page (engine ADR 1581): an operation
+        // that made the master does not know the page's.
+        let named = || self.scene.master_spreads.get(page_id.as_str());
+        if let Some(m) = self.master_of_page(page_id).or_else(named) {
+            let is_it = |p: &&paged_model::Page| p.self_id.as_deref() == Some(page_id.as_str());
+            let page = m.spread.pages.iter().find(is_it);
+            let page = page.or(m.spread.pages.first())?;
             let b = crate::hit::transform_bbox(page.bounds, page.item_transform);
             let id = m
                 .spread

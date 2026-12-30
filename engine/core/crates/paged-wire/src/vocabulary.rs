@@ -301,6 +301,21 @@ mutation_vocabulary! {
     RedefineStyle,
     CreateParagraphStyleFrom,
     FormatText,
+    InsertSlide,
+    DeleteSlides,
+    SetSlideLayout,
+    ResetSlides,
+    SetSlideSection,
+    InsertPlaceholder,
+    DeletePlaceholder,
+    SetPlaceholderStyle,
+    ApplySlideTheme,
+    SetSmartArtText,
+    InsertBreak,
+    SetPageSetup,
+    SetSectionHeaders,
+    InsertMedia,
+    ReplaceItem,
 }
 
 #[cfg(feature = "mutations")]

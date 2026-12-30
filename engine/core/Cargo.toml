@@ -37,6 +37,7 @@ members = [
     "crates/paged-sdk",
     "crates/paged-mutate",
     "crates/paged-template",
+    "crates/paged-deck",
     "crates/paged-introspect",
     "crates/paged-introspect-wasm",
     "crates/paged-gen",

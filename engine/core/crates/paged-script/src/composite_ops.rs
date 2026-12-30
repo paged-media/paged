@@ -20,6 +20,8 @@
 //! reads its arguments into one wire mutation, and the engine works out the
 //! edits it is made of.
 
+pub(crate) mod structure;
+
 use super::item_ops::{apply_items, read, read_items, refuse, Native};
 use super::*;
 use paged_canvas::element_selection::ElementId;
@@ -74,7 +76,7 @@ pub(crate) fn functions(
 }
 
 /// Argument 0 as one page item.
-fn read_item(args: &[JsValue], ctx: &mut Context) -> JsResult<ElementId> {
+pub(crate) fn read_item(args: &[JsValue], ctx: &mut Context) -> JsResult<ElementId> {
     let address: String = read(args, 0, "item", ctx)?;
     parse_element_id(&address).ok_or_else(|| refuse(format!("{address}: not a page item")))
 }
@@ -358,27 +360,20 @@ fn create_paragraph_style_from(
     ))
 }
 
-/// `paged.formatText(storyId, start, end, writes, { cell? }?)`; a write is
-/// `{ path, value, extent? }`, its value as `paged.set` takes one.
-fn format_text(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Write {
-        path: String,
-        value: serde_json::Value,
-        extent: Option<TextExtent>,
-    }
-    #[derive(Default, serde::Deserialize)]
-    #[serde(default, deny_unknown_fields)]
-    struct Options {
-        cell: Option<TextCellAddr>,
-    }
-    let story_id: String = read(args, 0, "storyId", ctx)?;
-    let writes: Vec<Write> = read(args, 3, "writes", ctx)?;
-    let options = read::<Option<Options>>(args, 4, "options", ctx)?.unwrap_or_default();
-    // Any range of the story says what kind of value a path takes.
+/// One property a script writes to a text, its value as `paged.set` takes one.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Write {
+    path: String,
+    value: serde_json::Value,
+    extent: Option<TextExtent>,
+}
+
+/// `writes` with the kind of value each path takes on a text of `story`.
+pub(crate) fn typed_writes(writes: Vec<Write>, story: &str) -> JsResult<Vec<TextWrite>> {
+    // Any range says what kind of value a path takes.
     let text = Address::StoryRange {
-        story_id: story_id.clone(),
+        story_id: story.to_string(),
         start: 0,
         end: 0,
         cell: None,
@@ -398,11 +393,26 @@ fn format_text(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult
             extent: w.extent,
         })
     };
+    writes.into_iter().map(typed).collect()
+}
+
+/// `paged.formatText(storyId, start, end, writes, { cell? }?)`; a write is
+/// `{ path, value, extent? }`, its value as `paged.set` takes one.
+fn format_text(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        cell: Option<TextCellAddr>,
+    }
+    let story_id: String = read(args, 0, "storyId", ctx)?;
+    let writes: Vec<Write> = read(args, 3, "writes", ctx)?;
+    let options = read::<Option<Options>>(args, 4, "options", ctx)?.unwrap_or_default();
+    let writes = typed_writes(writes, &story_id)?;
     apply_items(&Mutation::FormatText(FormatText {
         story_id,
         start: read(args, 1, "start", ctx)?,
         end: read(args, 2, "end", ctx)?,
         cell: options.cell,
-        writes: writes.into_iter().map(typed).collect::<JsResult<_>>()?,
+        writes,
     }))
 }

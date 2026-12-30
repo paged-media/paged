@@ -25,6 +25,9 @@ repeated here.
   documents, with the first sheet on the pages and the whole workbook kept. `paged place` puts cells (`--sheet`,
   `--range`) or a chart (`--chart`) into a frame's place. The workbook is written back as `.xlsx`, `.xlsm`, `.csv` or
   `.tsv`; one nobody edited comes back byte for byte.
+- **Every surface:** a slide deck is edited in scripts, jobs, `POST /run`, MCP and on the command line as in the
+  editor: slides, layouts, sections, placeholders, themes and SmartArt text. So are a text's breaks, a page's size,
+  margins and columns with its text, and a Word section's headers and footers; movies and sounds go on a page.
 - **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
   embeds. A document with text is written as a new Word file (`-o x.docx`).
 - **Every surface:** a picture is known by its content, whatever its name: JPEG, PNG, TIFF, Photoshop, PDF,

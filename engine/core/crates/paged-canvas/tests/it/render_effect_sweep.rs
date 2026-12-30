@@ -299,6 +299,7 @@ mod composites;
 mod core_gaps;
 mod direct_layout;
 mod item_sets;
+mod structure;
 const SWEEP_CMYK: &str = "Sweep CMYK";
 
 /// Load a `paged-gen` sample as a `CanvasModel`. Generated in memory
@@ -1450,6 +1451,7 @@ fn cases() -> Vec<Case> {
     core_gaps::core_gap_cases(&mut c);
     item_sets::item_set_cases(&mut c);
     composites::composite_cases(&mut c);
+    structure::structure_cases(&mut c);
     c
 }
 

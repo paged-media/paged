@@ -1,0 +1,16 @@
+[package]
+name = "paged-deck"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "What a slide deck keeps in its document's labels, read once for the engine's slide operations, the importer and the exporter: each slide's layout, notes and section, each layout's kind, each shape's placeholder (slide ADRs 703, 712, 720)."
+
+[lints]
+workspace = true
+
+[dependencies]
+paged-model = { path = "../paged-model" }
+paged-scene = { path = "../paged-scene" }
+serde_json = "1"

@@ -582,6 +582,111 @@
       "summary": "Move the items a broken design constraint's fix moves (paged.lookup({ kind: \"constraints\" }) lists the constraints with their fixes)."
     },
     {
+      "name": "paged.insertSlide",
+      "params": "({ after?, layout? }?)",
+      "returns": "string (page selfId) | null",
+      "kind": "author",
+      "summary": "Insert a slide after one (at the end by default) on a layout, by its master id (by default the layout of the slide before it, or the one after a title slide's), with the layout's placeholders as its own empty shapes."
+    },
+    {
+      "name": "paged.deleteSlides",
+      "params": "(slides)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Delete slides (page ids) with what is on them; a section that starts at one starts at the next slide it keeps. A deck keeps one slide."
+    },
+    {
+      "name": "paged.setSlideLayout",
+      "params": "(slides, layout)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put slides on a layout: a shape goes to the placeholder of its role there, a missing placeholder is added, an empty one the layout has no place for goes."
+    },
+    {
+      "name": "paged.resetSlides",
+      "params": "(slides)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put the placeholders of slides back where their layout has them, in its size."
+    },
+    {
+      "name": "paged.setSlideSection",
+      "params": "(slide, name | null)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Start a section named name at a slide, rename the one that starts there, or remove it (null); its slides stay."
+    },
+    {
+      "name": "paged.insertPlaceholder",
+      "params": "(layout, role, [t, l, b, r]?)",
+      "returns": "string (item address) | null",
+      "kind": "author",
+      "summary": "Add an empty placeholder to a slide layout or slide master: title|body|pic|chart|tbl|media|dt (date)|ftr (footer)|sldNum, where PowerPoint puts one or in the given bounds. Its prompt is no content of the slides."
+    },
+    {
+      "name": "paged.deletePlaceholder",
+      "params": "(item)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Delete the placeholder an item belongs to, all of its items, from a layout, a slide master or a slide."
+    },
+    {
+      "name": "paged.setPlaceholderStyle",
+      "params": "(item, [{ path, value }])",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Set text properties of a placeholder of a layout or slide master, and of the slides' placeholders that follow it and do not say otherwise."
+    },
+    {
+      "name": "paged.applySlideTheme",
+      "params": "({ name, colors: [[slot, hex]], major, minor, variant? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give a deck a theme's twelve colours (dk1, lt1, dk2, lt2, accent1-accent6, hlink, folHlink) and its heading (major) and body (minor) fonts: swatches, styles and text that follow the theme change with it."
+    },
+    {
+      "name": "paged.setSmartArtText",
+      "params": "(item, point, text)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Write the text of a point of the SmartArt diagram an item belongs to, in every shape that shows it; a line is a paragraph."
+    },
+    {
+      "name": "paged.insertBreak",
+      "params": "(storyId, offset, kind)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Break a story's text at a caret offset: page|oddPage|evenPage|column|frame|continuous; the text after it starts a paragraph there."
+    },
+    {
+      "name": "paged.setPageSetup",
+      "params": "(pageId, { size?, margins?, columns?, gutter? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Set a page's size [w, h], margins [top, left, bottom, right] and columns, with the text frames that fill the margins; the pages a section adds as its text grows take after it."
+    },
+    {
+      "name": "paged.setSectionHeaders",
+      "params": "(storyId, { differentFirstPage?, differentOddEven?, linkToPrevious? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give a section (the story whose frames grow by pages) its own header and footer on its first page or its even pages, or show the section before's (paged.lookup({ kind: \"sectionHeaders\" }) lists them)."
+    },
+    {
+      "name": "paged.insertMedia",
+      "params": "(pageId, media, { poster?, size?, center? }?)",
+      "returns": "string (item address) | null",
+      "kind": "author",
+      "summary": "Insert a movie or a sound (media: what frameMedia holds) in a frame on a page, centred by default, showing the poster picture (a file's bytes)."
+    },
+    {
+      "name": "paged.replaceItem",
+      "params": "(item, snippet)",
+      "returns": "string (item address) | null",
+      "kind": "author",
+      "summary": "Put a copied item (paged.copyElements) in an item's place: its page, its position in the stack."
+    },
+    {
       "name": "paged.createCellStyleFrom",
       "params": "(cell, name, applyTo?)",
       "returns": "bool",
@@ -2196,7 +2301,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. alignMoves { align }: what an alignItems with these arguments would move, each item with its dx and dy on its spread; empty when nothing moves or it would be refused. guideGrid { grid }: the guides a createGuides with these arguments would make, each with its orientation and position on the page; null when the gutters leave no room. artboardGrid { columns, spacing }: where an arrangeArtboards with these arguments would put every page, each with its originPt; empty when it would be refused. pathCut { cut }: the point of the page a cutPathAt with these arguments would cut at; null where it cuts nothing. constraints { ids? }: the document's design constraints, each with its members, status (holds, broken, unknown with a reason), what was measured, the members' boxes on their pages and the fix that would make it hold (repairConstraint does a move). A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. alignMoves { align }: what an alignItems with these arguments would move, each item with its dx and dy on its spread; empty when nothing moves or it would be refused. guideGrid { grid }: the guides a createGuides with these arguments would make, each with its orientation and position on the page; null when the gutters leave no room. artboardGrid { columns, spacing }: where an arrangeArtboards with these arguments would put every page, each with its originPt; empty when it would be refused. pathCut { cut }: the point of the page a cutPathAt with these arguments would cut at; null where it cuts nothing. constraints { ids? }: the document's design constraints, each with its members, status (holds, broken, unknown with a reason), what was measured, the members' boxes on their pages and the fix that would make it hold (repairConstraint does a move). sectionHeaders: each section that adds pages as its text grows, with its story, the page it starts on, its top and bottom margin, whether it shows the headers of the one before, and the masters of its pages, its first page and its even pages, each with the header and footer frame, their stories and boxes. A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -3112,7 +3217,22 @@
     "insertBarcode",
     "redefineStyle",
     "createParagraphStyleFrom",
-    "formatText"
+    "formatText",
+    "insertSlide",
+    "deleteSlides",
+    "setSlideLayout",
+    "resetSlides",
+    "setSlideSection",
+    "insertPlaceholder",
+    "deletePlaceholder",
+    "setPlaceholderStyle",
+    "applySlideTheme",
+    "setSmartArtText",
+    "insertBreak",
+    "setPageSetup",
+    "setSectionHeaders",
+    "insertMedia",
+    "replaceItem"
   ],
   "elements": [
     {

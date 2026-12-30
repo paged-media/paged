@@ -4247,6 +4247,7 @@ dependencies = [
  "paged-compose",
  "paged-composition",
  "paged-data-barcode",
+ "paged-deck",
  "paged-export-pdf",
  "paged-gen",
  "paged-geom",
@@ -4623,6 +4624,15 @@ dependencies = [
  "sheet-format",
  "sheet-xlsx",
  "thiserror",
+]
+
+[[package]]
+name = "paged-deck"
+version = "0.0.0"
+dependencies = [
+ "paged-model",
+ "paged-scene",
+ "serde_json",
 ]
 
 [[package]]

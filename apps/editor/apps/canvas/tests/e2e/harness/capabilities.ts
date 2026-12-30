@@ -1066,6 +1066,64 @@ export const CAPABILITIES: Capability[] = [
     status: "supported",
     note: "ADR 1533; {constraintId}; probed with three frames kept in line",
   },
+  // A slide deck (engine ADR 1580): probed on the masters fixture with slide
+  // labels on its first page and that page's master.
+  {
+    op: "insertSlide",
+    status: "supported",
+    note: "ADR 1580; {afterPageId, layout}",
+  },
+  { op: "deleteSlides", status: "supported", note: "ADR 1580; {slides}" },
+  {
+    op: "setSlideLayout",
+    status: "supported",
+    note: "ADR 1580; {slides, layout}",
+  },
+  { op: "resetSlides", status: "supported", note: "ADR 1580; {slides}" },
+  {
+    op: "setSlideSection",
+    status: "supported",
+    note: "ADR 1580; {slide, name}",
+  },
+  {
+    op: "insertPlaceholder",
+    status: "supported",
+    note: "ADR 1580; {layout, role}",
+  },
+  { op: "deletePlaceholder", status: "supported", note: "ADR 1580; {item}" },
+  {
+    op: "setPlaceholderStyle",
+    status: "supported",
+    note: "ADR 1580; {item, writes}",
+  },
+  { op: "applySlideTheme", status: "supported", note: "ADR 1580; {theme}" },
+  {
+    op: "setSmartArtText",
+    status: "supported",
+    note: "ADR 1580; {item, point, text}; probed on a text frame labelled as a diagram",
+  },
+  // A document's structure (engine ADR 1581), on the text fixture.
+  {
+    op: "insertBreak",
+    status: "supported",
+    note: "ADR 1581; {storyId, offset, kind}",
+  },
+  {
+    op: "setPageSetup",
+    status: "supported",
+    note: "ADR 1581; {page, size, margins}",
+  },
+  {
+    op: "setSectionHeaders",
+    status: "supported",
+    note: "ADR 1581; {storyId, differentFirstPage}; probed on a story that grows on a new master",
+  },
+  {
+    op: "insertMedia",
+    status: "supported",
+    note: "ADR 1581; {pageId, media}",
+  },
+  { op: "replaceItem", status: "supported", note: "ADR 1581; {item, snippet}" },
 ];
 
 export function expectedStatus(op: string): Capability | undefined {

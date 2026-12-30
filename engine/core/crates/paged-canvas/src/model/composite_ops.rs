@@ -21,7 +21,9 @@
 //! another master, clipping masks, clear overrides, a live polygon, edits of
 //! several anchors, a cut path, a barcode, styles from a text, a
 //! selection's formatting, the artboard grid, a template field with its tag,
-//! and what a design constraint's fix moves.
+//! what a design constraint's fix moves, the edits of a slide deck (engine
+//! ADR 1580), and breaks, page setup, headers and footers, media and an item
+//! in another's place (engine ADR 1581).
 //!
 //! Each reads the document when it applies and answers the wire operations it
 //! is made of; [`CanvasModel::apply_mutation`] applies those as one batch, so
@@ -49,6 +51,10 @@ use crate::explain::ValueSource;
 
 mod barcode;
 mod cut;
+mod placing;
+mod sections;
+mod slide_content;
+mod slides;
 mod styles;
 mod text;
 
@@ -205,7 +211,13 @@ impl CanvasModel {
             Mutation::RedefineStyle(r) => self.redefine_style(r),
             Mutation::CreateParagraphStyleFrom(c) => self.create_paragraph_style_from(c),
             Mutation::FormatText(f) => self.format_text(f),
-            _ => return None,
+            Mutation::InsertMedia(m) => self.insert_media(m),
+            Mutation::ReplaceItem(r) => self.replace_item(r),
+            other => {
+                return self
+                    .lower_slide_op(other)
+                    .or_else(|| self.lower_section_op(other));
+            }
         };
         let Some(master) = master else {
             return Some(ops);
@@ -1014,6 +1026,9 @@ pub(super) fn creates(m: &Mutation) -> bool {
         Mutation::InsertPolygon { .. }
             | Mutation::InsertBarcode { .. }
             | Mutation::MakeClippingMask { .. }
+            | Mutation::InsertPlaceholder { .. }
+            | Mutation::InsertMedia { .. }
+            | Mutation::ReplaceItem { .. }
     )
 }
 

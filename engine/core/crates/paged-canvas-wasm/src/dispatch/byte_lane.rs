@@ -157,7 +157,8 @@ impl WorkerCore {
 
     /// v66 — `mutateWithBytesDirect`: apply `mutation_json` (one wire
     /// `Mutation`, a `batch` included) after handing `bytes` to its FIRST
-    /// `replaceImageBytes` whose `bytes` is an empty array — the slot the
+    /// `replaceImageBytes` whose `bytes`, or `insertMedia` whose `poster`, is
+    /// an empty array — the slot the
     /// caller leaves for the transferred buffer. A mutation with no such
     /// slot is refused rather than applied without the bytes it was sent
     /// with. Reply: the `Mutate` reply (`mutationApplied` /
@@ -286,6 +287,13 @@ pub(super) fn fill_bytes_slot(m: &mut paged_canvas::channel::Mutation, slot: &mu
         {
             if let Some(v) = slot.take() {
                 *b = v.into();
+            }
+        }
+        M::InsertMedia(media) => {
+            if let Some(b) = media.poster.as_mut().filter(|b| b.as_slice().is_empty()) {
+                if let Some(v) = slot.take() {
+                    *b = v.into();
+                }
             }
         }
         M::Batch { ops, .. } => {

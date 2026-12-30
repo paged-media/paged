@@ -203,6 +203,9 @@ fn is_reference(s: &str) -> bool {
 /// (engine ADR 1026), so a link on an item the same batch created (a placed
 /// picture or shape, paged.sheet ADR 531) rides that batch too.
 ///
+/// `setPageOverrides` names the master items a page does not show in
+/// `overrides` (engine ADR 1580): one the same batch adds is hidden there.
+///
 /// The `tableCell` address spells its keys in snake_case
 /// (`{ story_id, table_id, row, col }` — the `ElementId` struct variants
 /// keep Rust field names), so `story_id` / `table_id` are named too:
@@ -217,18 +220,19 @@ fn is_address_key(key: &str) -> bool {
         || key.ends_with("Ids")
         || matches!(
             key,
-            "from" | "to" | "frame" | "item" | "story_id" | "table_id"
+            "from" | "to" | "frame" | "item" | "overrides" | "story_id" | "table_id"
         )
         || is_page_key(key)
 }
 
 /// A PAGE position: where a page handle resolves (and an element handle
 /// is refused). `duplicatePage` / `applyMasterToPage` spell it `page`,
-/// `insertSection` `atPage`.
+/// `insertSection` `atPage`, the operations on a slide deck `slide` and
+/// `slides`.
 fn is_page_key(key: &str) -> bool {
     matches!(
         key,
-        "pageId" | "afterPageId" | "page" | "atPage" | "page_id"
+        "pageId" | "afterPageId" | "page" | "atPage" | "page_id" | "slide" | "slides"
     )
 }
 

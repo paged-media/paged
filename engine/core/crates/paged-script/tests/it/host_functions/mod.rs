@@ -65,6 +65,7 @@ mod paths;
 mod reads;
 mod review;
 mod selection;
+mod structure;
 mod styles;
 mod swatches;
 mod symbols;
@@ -93,6 +94,7 @@ const ROW_SOURCES: &[&str] = &[
     include_str!("reads.rs"),
     include_str!("review.rs"),
     include_str!("selection.rs"),
+    include_str!("structure.rs"),
     include_str!("styles.rs"),
     include_str!("swatches.rs"),
     include_str!("symbols.rs"),

@@ -337,6 +337,8 @@ is not written yet.
 | [1536](1536-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
 | [1537](1537-a-picture-is-known-by-its-content-from-one-table.md) | A picture is known by its content, from one table of formats; the engine says its size and opens it as a document, and an EPS can become page items (amends 1030, editor 262, draw 364 and 372, image 490) | Accepted 2026-12-30 |
 | [1538](1538-a-script-says-when-it-moved-the-selection.md) | A script run's reply names the items selected when the run left another selection than it found; nobody asks after it (applies 1533) | Accepted 2026-12-30 |
+| [1580](1580-the-engine-edits-a-slide-deck.md) | The engine edits a slide deck: slides, layouts, sections, placeholders, themes and SmartArt text as ten operations over the labels `paged-deck` reads (applies PM-0026, extends 1529) | Accepted 2026-12-30 |
+| [1581](1581-breaks-page-setup-headers-media-and-replacement.md) | Breaks, page setup, a section's headers and footers (three switches and the lookup `sectionHeaders`), a movie or a sound on a page, an item in another's place (applies PM-0026, extends 1529 and 1390) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

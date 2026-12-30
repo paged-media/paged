@@ -30,6 +30,7 @@ mod glyphs;
 mod master_items;
 mod numbering;
 mod page_delete;
+mod section_headers;
 mod tables;
 mod usage;
 mod wrap;
@@ -42,6 +43,7 @@ pub use master_items::MasterItemOnPage;
 pub use numbering::ParagraphNumbering;
 pub(crate) use page_delete::story_excerpt;
 pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
+pub use section_headers::{HeaderFrame, HeaderMaster, SectionHeaders};
 pub use tables::{TableCellFacts, TableFacts};
 pub use usage::{ConditionUse, PrintedField, SwatchUse, TextFieldKind, TextFieldOccurrence};
 pub use wrap::WrapContour;
@@ -144,6 +146,9 @@ pub enum LookupQuery {
         #[serde(default)]
         ids: Option<Vec<String>>,
     },
+    /// Engine ADR 1581 — the sections of a document whose stories make pages
+    /// as they grow, with the headers and footers their pages show.
+    SectionHeaders,
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -169,6 +174,7 @@ pub enum LookupAnswer {
     ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
     PathCut(Option<[f32; 2]>),
     Constraints(Vec<crate::constraints::ConstraintResult>),
+    SectionHeaders(Vec<SectionHeaders>),
 }
 
 impl CanvasModel {
@@ -215,6 +221,7 @@ impl CanvasModel {
             LookupQuery::Constraints { ids } => {
                 LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
             }
+            LookupQuery::SectionHeaders => LookupAnswer::SectionHeaders(self.section_headers()),
         }
     }
 }
