@@ -249,9 +249,9 @@ impl std::fmt::Display for ExportFormat {
 
 /// The extensions of the files a person means as a document: those the host
 /// opens, and InDesign's own (which it refuses, naming IDML).
-pub const DOCUMENT_EXTENSIONS: [&str; 14] = [
+pub const DOCUMENT_EXTENSIONS: [&str; 16] = [
     "paged", "idml", "pptx", "potx", "ppsx", "docx", "dotx", "docm", "dotm", "rtf", "odt", "ott",
-    "indd", "indt",
+    "pdf", "ai", "indd", "indt",
 ];
 
 #[cfg(test)]

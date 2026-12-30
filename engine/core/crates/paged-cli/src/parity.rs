@@ -673,6 +673,9 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("no-system-fonts", &["noSystemFonts"]),
             ("link-folder", &["linkFolders"]),
             ("link-map", &["linkMap"]),
+            ("pdf-mode", &["pdf"]),
+            ("pdf-max-pages", &["pdf"]),
+            ("no-pdf-comments", &["pdf"]),
         ],
         unflagged: &[
             (

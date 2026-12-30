@@ -45,6 +45,6 @@ Options:
   -h, --help     Print help
   -V, --version  Print version
 
-Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott
+Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott, .pdf, .ai
 --- stderr
 (empty)

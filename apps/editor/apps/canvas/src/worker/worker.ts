@@ -251,6 +251,7 @@ interface CanvasWorkerInstance {
   decodeImageDirect?(
     bytes: Uint8Array,
     maxDim: number | undefined,
+    page: number | undefined,
   ): { width: number; height: number; rgba: Uint8Array } | undefined;
   mutateWithBytesDirect?(
     seq: number,
@@ -618,6 +619,7 @@ type DirectMessage = { doc?: string | null } & (
       seq: number;
       bytes: Uint8Array;
       maxDim: number | null;
+      page: number | null;
     }
   | {
       kind: "direct";
@@ -1108,7 +1110,12 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
     }
     case "decodeImage": {
       if (!w.decodeImageDirect) return missing();
-      const asset = w.decodeImageDirect(m.bytes, m.maxDim ?? undefined) ?? null;
+      const asset =
+        w.decodeImageDirect(
+          m.bytes,
+          m.maxDim ?? undefined,
+          m.page ?? undefined,
+        ) ?? null;
       scope.postMessage(
         { kind: "directBytesReply", seq: m.seq, asset },
         asset ? [asset.rgba.buffer] : [],

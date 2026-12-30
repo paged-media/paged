@@ -127,7 +127,8 @@ impl WorkerCore {
     }
 
     /// The faces a face read serves (`RequestFontFaceBytes`): the mounted
-    /// document's own, then the session's.
+    /// document's own, then the session's, then those the document carries
+    /// (engine ADR 1535).
     pub(super) fn readable_faces(&self) -> Vec<FontEntry> {
         let mounted = self.docs.mounted;
         let own = self.docs.slots.iter().find(|s| Some(s.key) == mounted);
@@ -135,6 +136,7 @@ impl WorkerCore {
             .unwrap_or_default()
             .iter()
             .chain(&self.font_registry)
+            .chain(self.model.iter().flat_map(|m| m.carried_fonts()))
             .cloned()
             .collect()
     }

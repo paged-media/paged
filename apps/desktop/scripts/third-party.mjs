@@ -26,12 +26,11 @@
 // they resolve into this checkout. It needs cargo (the crate walk).
 //
 // 1. The editor's bundled data and fonts: apps/editor/NOTICE, as it stands.
-// 2. PDFium (the publish module's prebuilt PDF reader): its licence texts.
-// 3. The npm packages the editor's chunks inline (from their source maps)
+// 2. The npm packages the editor's chunks inline (from their source maps)
 //    and the main process inlines (scripts/build.mjs's inputs), written by
 //    tooling/js/npm-notices.mjs, the writer of every bundle the repository
 //    ships.
-// 4. The Rust crates of the engine's wasm, of every module's wasm (the crates
+// 3. The Rust crates of the engine's wasm, of every module's wasm (the crates
 //    each modules/<m>/scripts/build-wasm.sh builds) and of the native
 //    `paged` for both Mac targets: packages/paged/scripts/third-party-notices.mjs.
 //
@@ -67,10 +66,6 @@ const REPO = resolve(ROOT, "..", "..");
 const CRATE_NOTICES = join(
   REPO,
   "packages/paged/scripts/third-party-notices.mjs",
-);
-const PDFIUM_LICENSES = join(
-  REPO,
-  "modules/publish/packages/pdf-bundle/bin/PDFIUM-LICENSES.txt",
 );
 
 const args = process.argv.slice(2);
@@ -142,7 +137,7 @@ const NPM_WASM = [{ prefix: "ort-wasm", package: "onnxruntime-web" }];
 // prefix, never by parsing the hash.
 const isStem = (name, stem) => name === stem || name.startsWith(`${stem}-`);
 
-// 3. npm: the editor's chunks, from their maps; the main process, from its inputs.
+// 2. npm: the editor's chunks, from their maps; the main process, from its inputs.
 const real = (path) => {
   try {
     return realpathSync(path);
@@ -171,7 +166,7 @@ const mainPackages = npmPackages(
   (await buildMain()).map(real).filter((p) => p.includes("/node_modules/")),
 );
 
-const STEMS = [...ENGINE_STEMS, ...modules.map((m) => m.stem), "pdfium.esm"];
+const STEMS = [...ENGINE_STEMS, ...modules.map((m) => m.stem)];
 const unnamed = built
   .filter((f) => f.endsWith(".wasm"))
   .map((f) => basename(f, ".wasm"))
@@ -189,7 +184,7 @@ if (unnamed.length)
     `the build has wasm these notices do not name: ${[...new Set(unnamed)].join(", ")}`,
   );
 
-// 4. The Rust crates.
+// 3. The Rust crates.
 const scratch = mkdtempSync(join(tmpdir(), "paged-notices-"));
 const crates = (name, { crate = [], target, workspace, title, intro }) => {
   const file = join(scratch, `${name}.md`);
@@ -274,7 +269,6 @@ const doc = [
   "",
   "- **Electron**, with Chromium and Node.js: `LICENSE.electron.txt` and `LICENSES.chromium.html`, beside this file.",
   "- **The editor's bundled data and fonts**: the colour libraries, Inter and ONNX Runtime.",
-  "- **PDFium**, the PDF reader of the publish module.",
   `- **JavaScript packages**: ${editorPackages.length} in the editor, ${mainPackages.length} in the app's main process.`,
   "- **Rust crates**: the engine's and the modules' WebAssembly, and the native `paged`.",
   "",
@@ -283,12 +277,6 @@ const doc = [
   "## The editor's bundled data and fonts",
   "",
   fenced(notice.trim()),
-  "",
-  "## PDFium",
-  "",
-  "PDFium, the PDF library of the Chromium project, compiled to WebAssembly (`pdfium.esm.wasm`). Its licence texts:",
-  "",
-  fenced(readFileSync(PDFIUM_LICENSES, "utf8").trim()),
   "",
   demote(
     npmNotices(

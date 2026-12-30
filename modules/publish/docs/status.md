@@ -25,13 +25,13 @@ What this repository ships and what it does not, read from the code at commit `6
 - **Save a `.paged` container.** The engine's save calls `write_paged`: the IDML parts,
   plugin and native-model parts under `paged/`, and a `manifest.json` with a hash of the
   IDML parts and an index of the container parts.
-- **Open a PDF as an editable document.** The `media.paged.pdf` importer reads the PDF with
-  PDFium and opens a native document with one page per PDF page: text frames with size and
-  fill colour, vector shapes with fill, stroke and stroke width, and placed images. The PDF's
-  review comments (sticky notes, free text, text markup, replies, review states) come in as
-  engine comment threads on their pages (engine ADR 1055; the `comments` option of the open,
-  on by default); other annotation types are logged as not imported. `paged comments` lists
-  them on the command line.
+- **Open a PDF or Illustrator file as a document** ([ADR 661](adr/661-one-reader-for-every-pdf.md)). In the
+  editor and on every headless surface: stories in threaded frames, paragraph and character styles,
+  tables as tabbed rows, masters, folios, pictures in their frames, and the drawing as native items, every
+  page of the file. The PDF's review comments (sticky notes, free text, text markup, replies, review
+  states) come in as comment threads on their pages (engine ADR 1055; the `comments` option of the open,
+  on by default). What cannot be carried is reported with how often it happened. `paged comments` lists a
+  PDF's comments on the command line without opening it.
 - **Place a PDF or Illustrator page as vectors** ([ADR 658](adr/658-a-pdf-page-places-as-native-vectors.md)).
   File ▸ Import artwork ▸ PDF or AI as vectors… (the editor's dialog, page picker) places one page into
   the open document as native items — exact paths with their fill rule, strokes with caps, joins
@@ -40,10 +40,9 @@ What this repository ships and what it does not, read from the code at commit `6
   masks, text frames (outlines where the document lacks the font) — as one paste, one undo step,
   with a loss report. PDF ▸ Convert placed PDF to vectors does it for a placed PDF frame, in
   place and clipped to the frame. An `.ai` file reads through its PDF; Illustrator's private
-  data is not parsed; a file saved without PDF content is refused with the reason. Opening a PDF
-  takes its vectors from the same reader.
-- **Open a PDF as page images.** When the editable path fails, each page is rendered at
-  150 dpi and opened as one full-page image.
+  data is not parsed; a file saved without PDF content is refused with the reason.
+- **Open a PDF as pictures of its pages.** With the mode `image` each page holds one frame that shows
+  that page of the PDF itself (engine ADR 1003), at any resolution.
 - **A template field for a placed PDF's page.** `media.paged.pdf.page` (`{ frame?, allowed? }`)
   lets a filler choose which page of a placed PDF a frame shows: a number from 1 to the PDF's
   page count, or a choice of the pages the definition allows. It reads and writes the frame's
@@ -76,31 +75,21 @@ What this repository ships and what it does not, read from the code at commit `6
   engine's older spelling is rewritten on every export.
 - **The writer needs the original package.** It patches a source; it cannot produce an IDML
   package from a model alone.
-- **PDF page caps.** The editable path reads at most 12 pages and the fallback at most 20
-  unless `maxPages` (up to 2000) asks for more; the caps keep File ▸ Open of a large PDF from
-  building hundreds of pages in one go. Pages left out are said: the importer logs "read N of
-  M pages" and the typed `importPdf` answers `sourcePageCount` beside `pageCount`.
-- **PDF text.** One text frame per line segment, one paragraph per frame. A run carries its
-  text, size and fill colour; font family, bold and italic are never set.
-- **PDF graphics.** Curve segments become straight polygon vertices. An image is placed in
-  the bounding box of its transform, so rotation and skew are lost. Paths and images inside
-  a form object are not read. The intermediate representation has no field for gradients,
-  patterns, clipping, opacity or dashes, and a colour's partial transparency is dropped.
-  On each page, text is stacked above all vectors and images.
-- **Both PDF paths need PDFium.** If its wasm cannot load, the file does not open and an
-  error is logged. No password is passed to PDFium.
-- **The mapper wasm has no freshness stamp.** `packages/pdf-bundle/bin/pdf_import*` is
+- **A PDF's fonts are named, not carried.** The document asks for the families the PDF names. Where they
+  are not installed the text sets in the stand-in's widths and a frame may run over; `paged preflight`
+  and the editor name the missing fonts.
+- **What a PDF does not say stays unknown.** Structure is read from where things stand: a table is tabbed
+  rows, an indent from the right is not told from a narrow frame. Colours are read as sRGB. Links and
+  form fields are reported, not brought. The invisible text of a scan is left out and reported.
+- **No password** is asked for: a protected PDF is refused.
+- **The reader's wasm has no freshness stamp.** `packages/pdf-bundle/bin/pdf_import*` is
   build output (since B3b; it was committed, and lagged its crate by months), built from
   the checkout in CI, but nothing compares a local build with the crate the way image's and
   sheet's `wasm-fresh.spec.ts` do.
-- **PDFium is vendored as a binary.** The 5.2 MB module is not declared in the manifest's
-  `capabilities.wasm`, and the repository holds no notice file for it.
 - **Manifests and comments lag.** The manifest versions (0.1.0-canary.0 and 0.2.3-canary.0)
-  are behind the package versions. `readNative` is declared and unused. Comments in
-  `crates/pdf-import`, `scripts/build-wasm.sh` and `packages/pdf-bundle/src/` still name
-  pdf.js as the reader, and two call `bin/` gitignored; it is tracked.
+  are behind the package versions. `readNative` is declared and unused.
 - **Test coverage.** CI does not run InDesign (one recorded InDesign probe is asserted, see
-  above), the ten corpus tests do not run in CI, the PDFium path has no test, and
+  above), the ten corpus tests do not run in CI, and
   `packages/publish-bundle` has no tests.
 
 ## Not built
@@ -111,9 +100,6 @@ What this repository ships and what it does not, read from the code at commit `6
 - A host door for IDML export, or the IDML crates shipped as wasm inside
   `@paged-media/publish`; the bundle's comments name both as the successors of the raw
   handle ([ADR 651](adr/651-idml-compiled-into-engine-wasm.md)).
-- Merging PDF lines into flowing paragraphs: every line segment stays its own frame.
-- A page-image background under a partly recovered PDF page: the field
-  `background_png_b64` and the Rust code that draws it exist, but the bundle never sets it.
 - Removing a page, or creating a master spread, on IDML export.
 - A build of the shipped `pdf-import` artifact (`scripts/build-wasm.sh`, the `wasm-bindgen`
   output in `packages/pdf-bundle/bin/`) in CI or in the publish workflow. CI compiles the

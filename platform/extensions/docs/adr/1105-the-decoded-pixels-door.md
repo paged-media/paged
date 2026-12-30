@@ -44,3 +44,12 @@ bundle may call.
   shows, and runs headlessly on the real engine.
 - A host without the door refuses the trace with a sentence naming it, as before.
 - Contract canary `0.74.3-canary.89` (with ADR 1104).
+
+## Amendment, 2026-12-30: a page of a PDF
+
+`decodeImage(bytes, { maxDimension?, page? })` also takes a PDF, and an Illustrator file through the
+PDF it carries: the 1-based `page` (absent: the first) is drawn as a frame that shows it draws it
+(engine ADR 154), over nothing, its longer side `maxDimension` pixels, or one pixel a point without
+it. A page the file does not have answers `null`, and so does an older engine, which never decoded a
+PDF. paged.publish's import panel shows and places a page's pixels through it instead of through a
+PDF reader of its own (publish ADR 661). Contract canary `0.74.3-canary.206`.

@@ -20,7 +20,7 @@
 // Journey: the paged.pdf plugin through the editor host.
 //
 // File ▸ Open PDF… host-integration smoke: the menu command's picker feeds
-// the pdf importer (pdf.js reconstruction → IDML → destructive
+// the pdf importer (the PDF reader → destructive
 // nativeDocument.open) and the opened document's pages actually paint.
 // This also guards the command's known silent-no-op failure mode (it
 // returns quietly if the importer never registered): a no-op leaves the
@@ -76,7 +76,7 @@ test.describe("journey · paged.pdf plugin", () => {
     await opened;
 
     // Destructive open swaps the document; the handle refreshes. The pdf
-    // lane (pdf.js + wasm mapper) is the slowest importer — poll generously.
+    // lane (the reader, then the open) is the slowest importer — poll generously.
     await expect
       .poll(async () => (await designer.handle()).pageCount, {
         timeout: 30_000,

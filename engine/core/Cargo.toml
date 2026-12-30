@@ -253,8 +253,8 @@ schemars = "1.2.3"
 wasm-bindgen = "0.2"
 # paged.publish's PDF page reader (pdf-import): the engine's own PDF interpreter
 # (engine ADR 154) at the engine's version, hayro's geometry, and the PNGs the
-# page's images become. No embedded base-14 fonts or CMaps: the bundle's text
-# comes from PDFium.
+# page's images become. Its stand-in fonts and CMaps are a feature its users
+# turn on.
 hayro-interpret = { version = "0.10", default-features = false }
 kurbo = "0.13"
 png = "0.18"
@@ -332,6 +332,8 @@ slide-js = { path = "../../modules/slide/slide-js" }
 slide-anim = { path = "../../modules/slide/slide-anim" }
 slide-output = { path = "../../modules/slide/slide-output" }
 slide-file = { path = "../../modules/slide/slide-file" }
+# paged.publish (modules/publish)
+pdf-import = { path = "../../modules/publish/crates/pdf-import" }
 # paged.sheet (modules/sheet)
 compact_str = { version = "0.10", features = ["serde"] }
 smallvec = "1"
@@ -597,10 +599,28 @@ opt-level = "z"
 [profile.wasm-doc.package.paged-scene]
 opt-level = "z"
 
-# The native body builder (doc ADR 625) runs once per open, like the model
-# crates it builds: size-first codegen keeps the doc wasm under its manifest
-# ceiling.
+# What reads and writes a Word file (doc ADRs 625, 631) runs once per open or
+# save, like the model crates it builds: size-first codegen keeps the doc wasm
+# under its manifest ceiling.
 [profile.wasm-doc.package.docx-skeleton]
+opt-level = "z"
+
+[profile.wasm-doc.package.doc-file]
+opt-level = "z"
+
+[profile.wasm-doc.package.docx-export]
+opt-level = "z"
+
+[profile.wasm-doc.package.docx-import]
+opt-level = "z"
+
+[profile.wasm-doc.package.docx-lower]
+opt-level = "z"
+
+[profile.wasm-doc.package.docx-odt]
+opt-level = "z"
+
+[profile.wasm-doc.package.docx-rtf]
 opt-level = "z"
 
 [profile.wasm-doc.package.paged-store]

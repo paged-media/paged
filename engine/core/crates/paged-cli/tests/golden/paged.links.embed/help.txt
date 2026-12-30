@@ -171,6 +171,17 @@ Options:
       --link-map <FROM=TO>
           Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
 
+      --pdf-mode <MODE>
+          How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)
+          
+          [possible values: editable, image]
+
+      --pdf-max-pages <N>
+          Open only the first N pages of a PDF
+
+      --no-pdf-comments
+          Leave a PDF's review comments out of the document it opens as
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

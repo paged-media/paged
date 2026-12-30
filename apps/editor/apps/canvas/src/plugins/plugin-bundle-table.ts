@@ -70,11 +70,11 @@ export const PLUGIN_BUNDLES: readonly BundleEntry<PluginBundle>[] = [
     lane: "boot",
     load: () => import("@paged-media/publish").then((m) => m.publishBundle),
   },
-  // paged.pdf: the importer (PDFium reconstruction → nativeDocument.open),
+  // paged.pdf: the importer (the PDF reader → nativeDocument.open),
   // the typed commands File ▸ Import ▸ PDF or AI as Vectors… drives and
   // Object ▸ Convert Placed PDF to Vectors (publish ADR 658). Boot, not on
   // demand: the menu row and the dialog's commands must be there before a
-  // first PDF is opened; its wasm (PDFium, the mapper) still loads on first
+  // first PDF is opened; its wasm still loads on first
   // use. The placeholder restates the importer `contributePdfIo` registers.
   {
     id: "media.paged.pdf",
@@ -83,9 +83,9 @@ export const PLUGIN_BUNDLES: readonly BundleEntry<PluginBundle>[] = [
     importers: [
       {
         id: "media.paged.pdf.importer.pdf",
-        title: "PDF",
-        extensions: [".pdf"],
-        mimeTypes: ["application/pdf"],
+        title: "PDF or AI",
+        extensions: [".pdf", ".ai"],
+        mimeTypes: ["application/pdf", "application/illustrator"],
       },
     ],
   },

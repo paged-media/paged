@@ -300,8 +300,8 @@ export function registerCanvasCommands({
     onUndoStepsChange: (listener) => ({
       dispose: onDocumentStepsChange(client, listener),
     }),
-    // File ▸ Open PDF… — pick a `.pdf` and route it to the paged.pdf
-    // importer (pdf.js reconstruction → host.nativeDocument.open). The
+    // File ▸ Open PDF… — pick a PDF or Illustrator file and route it to the
+    // paged.pdf importer (the PDF reader → host.nativeDocument.open). The
     // menu-driven counterpart to drag-drop; resolves the importer by the
     // file's extension, so it degrades quietly if the plugin isn't loaded.
     //
@@ -309,7 +309,9 @@ export function registerCanvasCommands({
     // asks the replace question (ADR 230); the parked name lets it name
     // the file, as File ▸ Open… and a drop do.
     openPdf: async () => {
-      const [file] = await pickFiles({ accept: [".pdf", "application/pdf"] });
+      const [file] = await pickFiles({
+        accept: [".pdf", ".ai", "application/pdf"],
+      });
       if (!file) return;
       const importer = registries.importers.resolve(file.name);
       if (!importer) return;
@@ -319,7 +321,7 @@ export function registerCanvasCommands({
           importer.import({
             name: file.name,
             bytes: file.bytes,
-            mimeType: "application/pdf",
+            mimeType: file.mimeType,
           }),
         )
         .catch((err: unknown) => {

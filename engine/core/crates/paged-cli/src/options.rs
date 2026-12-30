@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use paged_canvas::DocumentHandle;
 use paged_host::{OpenOptions, OpenOptionsExt};
+use paged_host_api::options::{PdfOpenMode, PdfOpenOptions};
 
 use crate::engine::Session;
 
@@ -110,6 +111,26 @@ pub struct DocumentOptions {
     /// repeatable: `--link-map "S:/Jobs=/srv/jobs"`.
     #[arg(long = "link-map", value_name = "FROM=TO")]
     pub link_map: Vec<String>,
+
+    /// How a PDF opens: `editable` (live text, pictures and drawing, the
+    /// default) or `image` (every page as a picture of itself).
+    #[arg(long = "pdf-mode", value_name = "MODE", value_enum)]
+    pub pdf_mode: Option<PdfMode>,
+
+    /// Open only the first N pages of a PDF.
+    #[arg(long = "pdf-max-pages", value_name = "N")]
+    pub pdf_max_pages: Option<std::num::NonZeroU32>,
+
+    /// Leave a PDF's review comments out of the document it opens as.
+    #[arg(long = "no-pdf-comments")]
+    pub no_pdf_comments: bool,
+}
+
+/// `--pdf-mode`: the host's [`PdfOpenMode`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum PdfMode {
+    Editable,
+    Image,
 }
 
 impl DocumentOptions {
@@ -130,6 +151,14 @@ impl DocumentOptions {
             no_system_fonts: self.no_system_fonts,
             link_folders: self.link_folders.clone(),
             link_map: self.link_map.clone(),
+            pdf: PdfOpenOptions {
+                mode: self.pdf_mode.map(|mode| match mode {
+                    PdfMode::Editable => PdfOpenMode::Editable,
+                    PdfMode::Image => PdfOpenMode::Image,
+                }),
+                max_pages: self.pdf_max_pages,
+                comments: self.no_pdf_comments.then_some(false),
+            },
             link_roots: None,
             for_output: false,
         }

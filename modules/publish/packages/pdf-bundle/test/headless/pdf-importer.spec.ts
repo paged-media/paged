@@ -20,7 +20,7 @@
 // editor routes a PDF to, on a host whose native-document door loads the
 // package it produces as the active document (the editor's arrangement).
 // The PDF is built in code (test/fixtures/tiny-pdf.ts): real text in the
-// standard Helvetica, so the editable reconstruction has words to find.
+// standard Helvetica, so the reader has words to find.
 
 import {
   afterAll,
@@ -46,7 +46,7 @@ import { covers } from "@paged-media/test-kit";
 
 import manifestJson from "../../manifest.json";
 import { activate } from "../../src/activate";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { PDF_IMPORTER_ID } from "../../src/io/pdf";
 import { tinyPdf } from "../fixtures/tiny-pdf";
 
@@ -102,7 +102,7 @@ beforeAll(async () => {
   importer = h.importersContributed().find((c) => c.id === PDF_IMPORTER_ID)!;
 }, 60_000);
 
-beforeEach(() => _resetPdfMapperCache());
+beforeEach(() => _resetPdfReaderCache());
 
 afterAll(() => {
   dispose?.();
@@ -139,7 +139,7 @@ describe("the PDF importer on the real engine", () => {
         bytes: new TextEncoder().encode("not a pdf at all"),
         mimeType: "application/pdf",
       }),
-    ).rejects.toThrow("could not open");
+    ).rejects.toThrow("the file is damaged or is not a PDF");
     expect(await h.host.document.collection("pages")).toEqual(before);
     expect(errors.some((e) => e.includes("not.pdf"))).toBe(true);
   }, 60_000);

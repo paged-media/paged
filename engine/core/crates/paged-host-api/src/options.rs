@@ -42,7 +42,8 @@ use serde::{Deserialize, Serialize};
 /// `--font-folder`, `--no-system-fonts`, `--link-folder`, `--link-map`)
 /// fill the assets; a script's option object deserialises into all of it
 /// (`copy`, `fonts`, `fontFamily`, `font`, `noDefaultFont`, `cmykProfile`,
-/// `fontFolders`, `noSystemFonts`, `linkFolders`, `linkMap`, `saveTo`).
+/// `fontFolders`, `noSystemFonts`, `linkFolders`, `linkMap`, `saveTo`,
+/// `pdf`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct OpenOptions {
@@ -86,6 +87,9 @@ pub struct OpenOptions {
     /// from: its name, and where saving it in place writes (engine ADR
     /// 1332). Absent, the document is the file it was read from.
     pub save_to: Option<PathBuf>,
+    /// How a PDF opens as a document. Read for a PDF (or an Illustrator
+    /// file) only.
+    pub pdf: PdfOpenOptions,
     /// When set, the only folders a document's links are read from (engine
     /// ADR 1366): a link found anywhere else is missing. A server's host
     /// sets it (an application host adds its mounts and the operator's
@@ -99,6 +103,41 @@ pub struct OpenOptions {
     /// carry it.
     #[serde(skip)]
     pub for_output: bool,
+}
+
+/// How a PDF opens as a document (publish ADR 661): the arguments of the
+/// editor's `importPdf` command. What is not said is the host's setting,
+/// else the default named here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PdfOpenOptions {
+    /// `editable` (the default) or `image`.
+    pub mode: Option<PdfOpenMode>,
+    /// Read only the first pages, at least one. Absent, all of them.
+    pub max_pages: Option<std::num::NonZeroU32>,
+    /// Bring the review comments (the default).
+    pub comments: Option<bool>,
+}
+
+/// How the pages of a PDF arrive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PdfOpenMode {
+    /// Live text, pictures and drawing.
+    Editable,
+    /// Every page as a picture of itself.
+    Image,
+}
+
+impl PdfOpenOptions {
+    /// These options, with `base`'s where they say nothing.
+    pub fn or(self, base: PdfOpenOptions) -> PdfOpenOptions {
+        PdfOpenOptions {
+            mode: self.mode.or(base.mode),
+            max_pages: self.max_pages.or(base.max_pages),
+            comments: self.comments.or(base.comments),
+        }
+    }
 }
 
 /// One `FROM=TO` entry of [`OpenOptions::link_map`]: `None` without the

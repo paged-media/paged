@@ -20,7 +20,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-350 codes in 27 components.
+352 codes in 27 components.
 
 ## doc/doc-file
 
@@ -309,6 +309,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `mask.text_target`           | dropped  | A masked text frame shows unmasked (a text frame cannot take an opacity mask).            |
 | `mask.too_deep`              | dropped  | A nested soft mask was left out.                                                          |
 | `mask.transfer`              | dropped  | A soft mask's transfer function was not carried.                                          |
+| `page.unreadable`            | dropped  | A page of a PDF could not be read and is empty.                                           |
 | `pattern.tiling_expanded`    | dropped  | A pattern fill was expanded into copies of its tile.                                      |
 | `pattern.tiling_flattened`   | dropped  | A pattern fill with too many tiles was filled with the tile's color.                      |
 | `pattern.too_deep`           | dropped  | A nested pattern was left out.                                                            |
@@ -336,6 +337,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `text.stroked`               | dropped  | A run of outlined text keeps only its fill.                                               |
 | `text.type3_as_paths`        | dropped  | A Type 3 glyph run arrived as paths.                                                      |
 | `text.unmatched_outlined`    | dropped  | A text run the text reader did not recover was placed as outlines.                        |
+| `text.unreadable_font`       | dropped  | Text in a font that cannot be read was left out.                                          |
 
 ## publish/publish-bundle
 

@@ -16,83 +16,95 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The MAPPER LOADER — the bundle-side half of Phase 1. It loads the
-// `pdf-import` wasm mapper (built by `scripts/build-wasm.sh` to
-// `bin/pdf_import.{js,_bg.wasm}`, manifest `capabilities.wasm`) and exposes a
-// single call: `mapIrToPaged(documentIr) -> Uint8Array | null` — the native
-// `.paged` bytes the importer hands to `host.nativeDocument.open`.
-//
-// HONESTY: this never fabricates a document. `loadPdfMapper` resolves to
-// `null` (and the importer falls back to the Phase 0 image-only path) whenever
-// the wasm can't load — no glue resolvable, instantiation failed, or a realm
-// that can't fetch the sibling asset. The Rust mapper itself is PDF-blind: it
-// only turns the reading-ordered Document IR this bundle produced into the
-// native model, so a load failure loses editable text, never correctness.
+// The Rust reader of PDF and Illustrator files (`modules/publish/crates/
+// pdf-import`, built by `scripts/build-wasm.sh` to `bin/pdf_import.{js,
+// _bg.wasm}`), as this bundle calls it. The native `paged` runs the same
+// crate, so a file opens as the same document on every surface (publish ADR
+// 661).
 //
 // The import mechanics are @paged-media/wasm-boot's (relative `import()` so
 // the glue stays its own module with its own `import.meta.url` when Vite
-// builds the editor, plus the `_bg.wasm?url` asset hand-off — the
+// builds the editor, plus the `_bg.wasm?url` asset hand-off: the
 // bare-relative wasm-bindgen fetch 404s under the editor's Vite SPA
 // fallback), and so is the single flight: every load shares one boot.
 
-import type { BundleHost } from "@paged-media/plugin-api";
+import type { BundleHost, LossEntry } from "@paged-media/plugin-api";
 import { instantiateWasmBindgen, singleFlight } from "@paged-media/wasm-boot";
 
-import type { DocumentIr } from "./ir";
-import type { PdfCommentsReport } from "./io/comments";
 import type { PdfInfo, PlaceRequest, PlaceResult } from "./vectors/ir";
 
-/** The minimal surface of the wasm-bindgen `--target web` glue we use —
+/** How a PDF is opened (the crate's `OpenAs`). */
+export interface OpenAs {
+  /** Live text, pictures and drawing, or every page as a picture. */
+  pages: "editable" | "pictures";
+  /** Read only the first ones. */
+  maxPages?: number;
+  /** Bring the review comments. */
+  comments: boolean;
+}
+
+/** What became of the PDF (the crate's `Report`). */
+export interface OpenReport {
+  pages: OpenAs["pages"];
+  /** Pages of the document, and of the PDF. */
+  pageCount: number;
+  sourcePageCount: number;
+  /** Comment threads that came with it. */
+  threads: number;
+  losses: LossEntry[];
+}
+
+/** The document a PDF became: a `.paged` container and the report. */
+export interface OpenedPdf {
+  paged: Uint8Array;
+  report: OpenReport;
+}
+
+/** The minimal surface of the wasm-bindgen `--target web` glue we use,
  *  declared locally so typecheck never depends on the GENERATED (gitignored)
- *  `bin/pdf_import.d.ts`. `default` is `__wbg_init`. */
-interface PdfMapperGlue {
+ *  `bin/pdf_import.d.ts`. `default` is `__wbg_init`. Every call throws
+ *  `"<code>: <why>"`. */
+interface PdfReaderGlue {
   default: (init?: { module_or_path: unknown } | unknown) => Promise<unknown>;
-  /** `pdf_ir_to_paged_wasm(ir_json) -> Uint8Array` (throws a JS error on a
-   *  malformed IR or a model-build failure). */
-  pdf_ir_to_paged_wasm: (irJson: string) => Uint8Array;
-  /** `pdf_to_paged_wasm(bytes, ir_json)`: the open path with the page
-   *  reader's vectors (publish ADR 658). */
-  pdf_to_paged_wasm: (bytes: Uint8Array, irJson: string) => Uint8Array;
-  /** `pdf_inspect_wasm(bytes) -> PdfInfo JSON`; throws `"<code>: <why>"`. */
   pdf_inspect_wasm: (bytes: Uint8Array) => string;
-  /** `pdf_comments_wasm(bytes) -> PdfCommentsReport JSON` (engine ADR 1055);
-   *  throws `"unreadable: <why>"`. Absent from a wasm built before it. */
-  pdf_comments_wasm?: (bytes: Uint8Array) => string;
-  /** `pdf_place_wasm(bytes, request_json) -> PlaceResult JSON`; throws
-   *  `"<code>: <why>"`. */
   pdf_place_wasm: (bytes: Uint8Array, requestJson: string) => string;
+  PdfOpening: new (
+    bytes: Uint8Array,
+    name: string,
+    howJson: string,
+  ) => {
+    step(): boolean;
+    /** Takes the opening. */
+    finish(): { takePaged(): Uint8Array; report: string; free(): void };
+    free(): void;
+  };
 }
 
-/** A loaded mapper: turn a Document IR into native `.paged` bytes, or `null`
- *  if the wasm threw (the importer then reports + falls back). */
-export interface PdfMapper {
-  mapIrToPaged(ir: DocumentIr): Uint8Array | null;
-  /** The open path with the PDF's own bytes: vectors and images from the
-   *  page reader, text from the IR. `null` when the wasm threw. */
-  mapPdfToPaged(bytes: Uint8Array, ir: DocumentIr): Uint8Array | null;
-  /** What a file is; throws `"<code>: <why>"` (place-as-vectors). */
+/** The loaded reader. Every call throws `"<code>: <why>"`. */
+export interface PdfReader {
+  /** What a file is. */
   inspect(bytes: Uint8Array): PdfInfo;
-  /** A page lowered into a snippet; throws `"<code>: <why>"`. */
+  /** A page lowered into a snippet (place-as-vectors). */
   place(bytes: Uint8Array, request: PlaceRequest): PlaceResult;
-  /** The PDF's review comments (engine ADR 1055); `null` when the wasm
-   *  predates the reader or the file cannot be read. */
-  comments?(bytes: Uint8Array): PdfCommentsReport | null;
+  /** The whole file as a document, a page at a time: the window draws and
+   *  answers between pages. */
+  open(bytes: Uint8Array, name: string, how: OpenAs): Promise<OpenedPdf>;
 }
 
-export interface LoadMapperOptions {
+export interface LoadReaderOptions {
   /** Resolve + import the wasm-bindgen glue. Defaults to the bundle-relative
    *  `bin/pdf_import.js`. Tests inject a stub / disk-loaded module. */
-  importGlue?: () => Promise<PdfMapperGlue>;
+  importGlue?: () => Promise<PdfReaderGlue>;
 }
 
 /** The default glue importer: the bundle-relative wasm-bindgen ESM,
  *  instantiated from the bundler's `?url` asset URL in a browser and from the
  *  bytes beside the glue under Node (the headless host, the Node CLI). */
-function importBundledGlue(): Promise<PdfMapperGlue> {
-  return instantiateWasmBindgen<PdfMapperGlue>({
+function importBundledGlue(): Promise<PdfReaderGlue> {
+  return instantiateWasmBindgen<PdfReaderGlue>({
     // bin/pdf_import.js is the wasm-bindgen glue (build output of
     // scripts/build-wasm.sh from crates/pdf-import), its own module in the
-    // editor's build; typed via PdfMapperGlue.
+    // editor's build; typed via PdfReaderGlue.
     // @ts-ignore — absent until built.
     glue: () => import("../bin/pdf_import.js"),
     // @ts-ignore — `?url` is a bundler affordance (untyped); Vite resolves it
@@ -103,85 +115,72 @@ function importBundledGlue(): Promise<PdfMapperGlue> {
   });
 }
 
-/**
- * Load the `pdf-import` wasm mapper, or `null` when it cannot be loaded.
- * Idempotent + memoized; never throws — a load failure resolves to `null`
- * (logged through the host) so the importer stays on the Phase 0 image path.
- */
-export function loadPdfMapper(
+/** Load the reader, once per window; `null` (and a line in the host's log)
+ *  when it cannot be loaded. */
+export function loadPdfReader(
   host: BundleHost,
-  options: LoadMapperOptions = {},
-): Promise<PdfMapper | null> {
-  return mapperOnce(host, options);
+  options: LoadReaderOptions = {},
+): Promise<PdfReader | null> {
+  return readerOnce(host, options);
 }
 
-const mapperOnce = singleFlight(
+/** Let the window draw and take input. A message, not a timer: timers of a
+ *  tab in the background are held back to one a second. */
+function breathe(): Promise<void> {
+  return new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(null);
+  });
+}
+
+const readerOnce = singleFlight(
   async (
     host: BundleHost,
-    options: LoadMapperOptions,
-  ): Promise<PdfMapper | null> => {
+    options: LoadReaderOptions,
+  ): Promise<PdfReader | null> => {
     try {
       const glue = await (options.importGlue ?? importBundledGlue)();
       // Idempotent boot (a no-op if the glue arrived pre-instantiated).
       await glue.default();
       return {
-        mapIrToPaged(ir): Uint8Array | null {
-          try {
-            return glue.pdf_ir_to_paged_wasm(JSON.stringify(ir));
-          } catch (err) {
-            host.log.warn(
-              `pdf mapper: pdf_ir_to_paged_wasm threw — ${stringifyErr(err)}`,
-            );
-            return null;
-          }
-        },
-        mapPdfToPaged(bytes, ir): Uint8Array | null {
-          try {
-            return glue.pdf_to_paged_wasm(bytes, JSON.stringify(ir));
-          } catch (err) {
-            host.log.warn(
-              `pdf mapper: pdf_to_paged_wasm threw — ${stringifyErr(err)}`,
-            );
-            return null;
-          }
-        },
-        inspect(bytes): PdfInfo {
-          return JSON.parse(glue.pdf_inspect_wasm(bytes)) as PdfInfo;
-        },
-        comments(bytes): PdfCommentsReport | null {
-          if (!glue.pdf_comments_wasm) return null;
-          try {
-            return JSON.parse(
-              glue.pdf_comments_wasm(bytes),
-            ) as PdfCommentsReport;
-          } catch (err) {
-            host.log.warn(
-              `pdf mapper: pdf_comments_wasm threw — ${stringifyErr(err)}`,
-            );
-            return null;
-          }
-        },
-        place(bytes, request): PlaceResult {
-          return JSON.parse(
+        inspect: (bytes) => JSON.parse(glue.pdf_inspect_wasm(bytes)) as PdfInfo,
+        place: (bytes, request) =>
+          JSON.parse(
             glue.pdf_place_wasm(bytes, JSON.stringify(request)),
-          ) as PlaceResult;
+          ) as PlaceResult,
+        async open(bytes, name, how) {
+          const opening = new glue.PdfOpening(bytes, name, JSON.stringify(how));
+          try {
+            while (opening.step()) await breathe();
+          } catch (err) {
+            opening.free();
+            throw err;
+          }
+          const opened = opening.finish();
+          try {
+            return {
+              paged: opened.takePaged(),
+              report: JSON.parse(opened.report) as OpenReport,
+            };
+          } finally {
+            opened.free();
+          }
         },
       };
     } catch (err) {
-      host.log.info(
-        `pdf mapper: not loaded (${stringifyErr(err)}) — image-only import`,
+      host.log.warn(
+        `the PDF reader did not load: ${err instanceof Error ? err.message : String(err)}`,
       );
       return null;
     }
   },
 );
 
-/** Reset the memoized mapper — for tests (each loads fresh). */
-export function _resetPdfMapperCache(): void {
-  mapperOnce.reset();
-}
-
-function stringifyErr(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
+/** Reset the memoized reader — for tests (each loads fresh). */
+export function _resetPdfReaderCache(): void {
+  readerOnce.reset();
 }

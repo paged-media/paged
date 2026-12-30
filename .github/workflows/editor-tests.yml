@@ -16,8 +16,7 @@ concurrency:
 # outputs are gitignored, so the jobs build them first:
 # .github/actions/engine-wasm fills the engine's packages and
 # .github/actions/module-wasm the bundles' engine wasm (doc, slide, sheet,
-# data, web, draw, image and publish's pdf mapper; pdf's pdfium is a
-# committed third-party prebuilt). Both
+# data, web, draw, image and publish's PDF reader). Both
 # restore from actions/cache when their sources are unchanged. The vite dev
 # server (spawned by playwright.config's `webServer`) sets the COOP/COEP
 # headers SharedArrayBuffer needs; that middleware runs in the server

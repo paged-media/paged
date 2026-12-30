@@ -17,67 +17,35 @@
  */
 
 // Place as vectors (publish ADR 658), the pure halves: the loss report's
-// words, the placement of a placed PDF's page box, a font name read as a
-// family and style, and the mapper's refusals.
+// words, the placement of a placed PDF's page box and the reader's refusals.
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "bun:test";
 
-import { splitFontName } from "../src/pdfium";
 import { refusalOf } from "../src/vectors/ir";
 import { WORDED_LOSS_CODES, lossLines } from "../src/vectors/losses";
 import { frameOutline, placedPdfPlacement } from "../src/vectors/place";
 
-/** Every loss code the Rust side can emit (`vectors/` and `lower.rs`). */
-const MAPPER_CODES = [
-  "shading.function_sampled",
-  "shading.mesh_sampled",
-  "shading.mesh_too_large",
-  "shading.mesh_function",
-  "shading.mesh_background",
-  "shading.mesh_patches",
-  "shading.focal_sampled",
-  "shading.skewed_sampled",
-  "shading.degenerate",
-  "shading.no_extend",
-  "pattern.tiling_expanded",
-  "pattern.tiling_flattened",
-  "pattern.too_deep",
-  "stroke.nonuniform",
-  "stroke.pattern",
-  "stroke.gradient",
-  "stroke.hairline",
-  "stroke.dash_phase",
-  "gradient.nonuniform",
-  "text.invisible",
-  "text.stroked",
-  "text.type3_as_paths",
-  "text.pattern_fill",
-  "text.unmatched_outlined",
-  "text.rotated_outlined",
-  "text.missing_font_outlined",
-  "text.missing_font",
-  "text.nonuniform_scale",
-  "mask.too_deep",
-  "mask.backdrop",
-  "mask.transfer",
-  "mask.complex_dropped",
-  "mask.text_target",
-  "mask.per_item",
-  "mask.nested_dropped",
-  "image.stencil_pattern",
-  "image.undecodable",
-];
+/** Every loss code the reader can report: the table of
+ *  `pdf-import/src/losses.rs`. */
+const READER_CODES = [
+  ...readFileSync(
+    new URL("../../../crates/pdf-import/src/losses.rs", import.meta.url),
+    "utf8",
+  ).matchAll(/^\s*\(?\s*"([a-z]+\.[a-z0-9_]+)",/gm),
+].map((m) => m[1]!);
 
 describe("[editor-shell.import-svg-pdf-vectors] the loss report", () => {
-  it("words every code the mapper emits", () => {
-    expect([...WORDED_LOSS_CODES].sort()).toEqual([...MAPPER_CODES].sort());
+  it("words every code the reader emits", () => {
+    expect([...WORDED_LOSS_CODES].sort()).toEqual([...READER_CODES].sort());
   });
 
   it("counts, adds the shared facts, and keeps an unknown code", () => {
     const lines = lossLines(
       [
-        { code: "shading.focal_sampled", count: 2 },
-        { code: "something.new", count: 1 },
+        { code: "shading.focal_sampled", count: 2, severity: "approximated" },
+        { code: "something.new", count: 1, severity: "dropped" },
       ],
       {
         format: "ai",
@@ -137,22 +105,8 @@ describe("[editor-shell.import-svg-pdf-vectors] a placed PDF's page box on the p
   });
 });
 
-describe("[editor-shell.import-svg-pdf-vectors] font names and refusals", () => {
-  it("reads a PostScript name as family and style", () => {
-    expect(splitFontName("ABCDEF+Helvetica-BoldOblique")).toEqual({
-      family: "Helvetica",
-      bold: true,
-      italic: true,
-    });
-    expect(splitFontName("ArialMT")).toEqual({
-      family: "Arial",
-      bold: false,
-      italic: false,
-    });
-    expect(splitFontName("TimesNewRomanPS-ItalicMT").italic).toBe(true);
-  });
-
-  it("splits a mapper error into code and message", () => {
+describe("[editor-shell.import-svg-pdf-vectors] refusals", () => {
+  it("splits a reader error into code and message", () => {
     expect(refusalOf(new Error("aiWithoutPdf: no PDF"))).toEqual({
       code: "aiWithoutPdf",
       message: "no PDF",

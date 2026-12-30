@@ -31,6 +31,9 @@
 //! the fonts to set it in, names, and fixes.
 
 pub mod fonts;
+mod live;
+mod names;
+mod read;
 pub mod recipe;
 mod styles;
 mod text;
@@ -52,7 +55,11 @@ use crate::vectors::{self, ReadOptions};
 use crate::Error;
 
 pub use fonts::FontBook;
-pub use recipe::Recipe;
+pub(crate) use live::{live_text, LiveText};
+pub use read::Reading;
+pub use recipe::{Layout, Recipe};
+
+use read::Pages;
 
 use styles::{CharKey, ParaKey, Styles};
 use text::{Block, Para};
@@ -113,6 +120,12 @@ pub struct Report {
     pub story_lines: BTreeMap<String, Vec<(u32, String, String)>>,
 }
 
+impl Report {
+    fn lose(&mut self, code: &str, count: u32) {
+        *self.losses.entry(code.to_string()).or_default() += count;
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct StyleReport {
     pub name: String,
@@ -164,126 +177,23 @@ pub fn reconstruct(
     recipe: &Recipe,
     book: &FontBook,
 ) -> Result<Reconstruction, Error> {
-    let info = vectors::inspect(bytes).map_err(|e| Error::Build(format!("{}: {e}", e.code())))?;
-    let n = info.pages.len();
-    if n == 0 {
-        return Err(Error::Build("the PDF has no pages".into()));
-    }
-    let (from, to) = match recipe.pages {
-        Some([a, b]) => (a.max(1) - 1, b.min(n).max(1) - 1),
-        None => (0, n - 1),
-    };
-    if from > to {
-        return Err(Error::Build(format!(
-            "the page range starts after page {n}, the PDF's last"
-        )));
-    }
-    let sizes: Vec<(usize, f32, f32)> = (from..=to)
-        .map(|i| (i, info.pages[i].width_pt, info.pages[i].height_pt))
-        .collect();
-    let plan = plan_spreads(&sizes, recipe.layout);
-    let mut report = Report {
-        pdf_pages: sizes.len(),
-        ..Report::default()
-    };
+    let mut reading = Reading::begin(bytes, recipe.clone())?;
+    while reading.step() {}
+    reading.finish(book)
+}
 
-    // Pass 1: read every page; its glyphs, in spread coordinates.
-    let reader =
-        vectors::Reader::open(bytes).map_err(|e| Error::Build(format!("{}: {e}", e.code())))?;
-    // Words the document spells with a hyphen in mid-line: a hyphen at a
-    // line's end inside one of them is a hard hyphen, not hyphenation.
-    let mut hyphenated_words: BTreeSet<String> = BTreeSet::new();
-    let mut fonts = FontTable {
-        faces: reader.font_faces(),
-        programs: reader.font_programs_by_key(),
-        ..FontTable::default()
-    };
-    let mut read: HashMap<usize, VectorPage> = HashMap::new();
-    // Per spread: its blocks (frames of text), each with its page.
-    let mut spread_blocks: Vec<Vec<(usize, Block)>> = Vec::new();
-    for sp in &plan {
-        let mut blocks_here = Vec::new();
-        for &(pdf, dx) in &sp.pdf {
-            let page = match reader.page(pdf, &ReadOptions::default()) {
-                Ok(p) => p,
-                Err(e) => {
-                    *report
-                        .losses
-                        .entry(format!("page.unreadable: {e}"))
-                        .or_default() += 1;
-                    continue;
-                }
-            };
-            for l in &page.losses {
-                *report.losses.entry(l.code.to_string()).or_default() += l.count as u32;
-            }
-            let mut page = page;
-            if std::env::var("PAGED_PDF_DEBUG_ITEMS").ok() == Some((pdf + 1).to_string()) {
-                dump_items(&page.items, 0);
-            }
-            if !recipe.outline_fonts.is_empty() {
-                mark_outlined(&mut page.items, &fonts.faces, &recipe.outline_fonts);
-            }
-            drop_off_page_text(&mut page.items, page.width_pt, page.height_pt);
-            mark_unreadable(&mut page.items, &mut fonts);
-            drop_repeated_text(&mut page.items, &mut HashSet::new());
-            bake_image_masks(&mut page.items);
-            // Glyphs by reading direction (tenths of a degree; 0 upright),
-            // each turned direction read in its own axes.
-            let mut by_turn: BTreeMap<i32, Vec<Glyph>> = BTreeMap::new();
-            let mut order = 0u32;
-            collect_glyphs(&page.items, dx, &mut fonts, &mut by_turn, &mut order, false);
-            let mut paint = Vec::new();
-            painted(&page.items, dx, &mut paint);
-            for (turn_key, glyphs) in by_turn {
-                let turn = turn_key as f32 / 1800.0 * std::f32::consts::PI;
-                // Page edges: a line does not run across one (the spine).
-                let cuts: Vec<f32> = if turn_key == 0 {
-                    sp.pages.iter().flat_map(|p| [p.x, p.x + p.w]).collect()
-                } else {
-                    Vec::new()
-                };
-                let lines = text::lines(glyphs, &cuts);
-                for line in &lines {
-                    hyphenated_words.extend(mid_line_compounds(&line.text()));
-                }
-                let groups: Vec<Vec<text::Line>> = text::blocks(lines)
-                    .into_iter()
-                    .flat_map(text::split_display)
-                    .flat_map(text::split_far)
-                    .flat_map(text::split_measures)
-                    .collect();
-                let boxes: Vec<Vec<[f32; 4]>> = groups
-                    .iter()
-                    .map(|g| g.iter().map(text::line_box).collect())
-                    .collect();
-                for (gi, b) in groups.into_iter().enumerate() {
-                    let others: Vec<[f32; 4]> = boxes
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, _)| *j != gi)
-                        .flat_map(|(_, v)| v.iter().copied())
-                        .collect();
-                    let mut block = text::build_block_among(b, &others, &paint);
-                    block.turn = turn;
-                    // The frame's centre on the spread (its axes turned back).
-                    let (lx, ly) = (
-                        0.5 * (block.frame[0] + block.frame[2]),
-                        0.5 * (block.frame[1] + block.frame[3]),
-                    );
-                    let cx = lx * turn.cos() - ly * turn.sin();
-                    let pi = sp
-                        .pages
-                        .iter()
-                        .position(|p| cx >= p.x && cx < p.x + p.w)
-                        .unwrap_or(if cx < 0.0 { 0 } else { sp.pages.len() - 1 });
-                    blocks_here.push((pi, block));
-                }
-            }
-            read.insert(pdf, page);
-        }
-        spread_blocks.push(blocks_here);
-    }
+/// Pass 2: the document of the pages read.
+fn build(pages: Pages, book: &FontBook) -> Result<Reconstruction, Error> {
+    let Pages {
+        recipe,
+        plan,
+        mut report,
+        hyphenated_words,
+        fonts,
+        mut read,
+        mut spread_blocks,
+    } = pages;
+    let recipe = &recipe;
 
     // Reading order (before anything keys on a block's index) within each spread: by page, then column, then top.
     for blocks in spread_blocks.iter_mut() {
@@ -449,14 +359,20 @@ pub fn reconstruct(
     styles.character = styles::infer_chars(&char_uses, &font_style);
     spacing(&mut styles, &all_blocks);
     // Tracking per style (the metric fit), before any story is built.
+    let mut set_in: HashMap<&str, Vec<(&Para, &Block)>> = HashMap::new();
+    for b in &all_blocks {
+        for p in &b.paras {
+            if let Some(s) = styles.paragraph.get(&ParaKey::of(p)) {
+                set_in.entry(&s.name).or_default().push((p, *b));
+            }
+        }
+    }
     let tracked: Vec<(ParaKey, f32)> = styles
         .paragraph
         .iter()
         .map(|(k, s)| {
-            (
-                *k,
-                style_tracking(k, &s.name, &styles, &all_blocks, &fonts, recipe, book),
-            )
+            let mine = set_in.get(s.name.as_str()).map_or(&[][..], |v| v);
+            (*k, style_tracking(k, mine, &fonts, recipe, book))
         })
         .collect();
     for (k, t) in tracked {
@@ -566,13 +482,9 @@ pub fn reconstruct(
         }
         // Graphics: lowered as place-as-vectors lowers them, text left out.
         for &(pdf, dx) in &sp.pdf {
-            let Some(vp) = read.get(&pdf) else { continue };
-            let items: Vec<Item> = vp
-                .items
-                .iter()
-                .filter(|it| !masters.is_master_graphic(si, pdf, it))
-                .cloned()
-                .collect();
+            let Some(vp) = read.remove(&pdf) else {
+                continue;
+            };
             let mut low = Lowering::new(
                 &mut spread,
                 &mut stories,
@@ -585,9 +497,9 @@ pub fn reconstruct(
                     mode: TextMode::Skip,
                 },
             );
-            let roots = low.items(&items);
+            let roots = low.items(&vp.items);
             for (code, n) in &low.losses {
-                *report.losses.entry(code.to_string()).or_default() += n;
+                report.lose(code, *n);
             }
             spread.frames_in_order.extend(roots);
         }
@@ -1336,30 +1248,18 @@ fn folio_text(t: &str, runs: &[usize], k: &mut usize) -> String {
     out
 }
 
-/// A style's tracking: the PDF's, plus what makes the substitute set the
+/// A style's tracking, from the paragraphs set in it: the PDF's, plus what makes the substitute set the
 /// style's lines where the PDF sets them. The mean fit matches the style's
 /// text width overall; the line fit then keeps it inside what every line
 /// allows — no line may run past its frame, and no soft break may close
 /// up because the next word now fits.
 fn style_tracking(
     k: &ParaKey,
-    name: &str,
-    styles: &Styles,
-    blocks: &[&Block],
+    mine: &[(&Para, &Block)],
     fonts: &FontTable,
     recipe: &Recipe,
     book: &FontBook,
 ) -> f32 {
-    let mine: Vec<(&Para, &Block)> = blocks
-        .iter()
-        .flat_map(|b| b.paras.iter().map(move |p| (p, *b)))
-        .filter(|(p, _)| {
-            styles
-                .paragraph
-                .get(&ParaKey::of(p))
-                .is_some_and(|s| s.name == name)
-        })
-        .collect();
     let n: usize = mine.iter().map(|(p, _)| p.adv_n).sum();
     let orig: f32 = mine.iter().map(|(p, _)| p.adv_em).sum();
     // The PDF's tracking: its paragraphs' measured letter spacing,
@@ -1416,7 +1316,7 @@ fn style_tracking(
     // The other faces the style's lines mix in (a character style's), each
     // measured over the lines' text.
     let mut others: HashMap<u32, Option<fonts::Metrics>> = HashMap::new();
-    for (p, _) in &mine {
+    for (p, _) in mine {
         for l in &p.fit_lines {
             for (_, f) in &l.segments {
                 if *f != k.font && !others.contains_key(f) {
@@ -1464,7 +1364,7 @@ fn style_tracking(
     // read too narrow) does not set a whole style's tracking.
     let mut his: Vec<f32> = Vec::new();
     let mut los: Vec<f32> = Vec::new();
-    for (p, b) in &mine {
+    for (p, b) in mine {
         if p.align == text::Align::Justify {
             continue;
         }
@@ -1534,13 +1434,13 @@ fn name_swatches(palette: &mut Palette, recipe: &Recipe) {
 /// The fonts the page names, interned.
 #[derive(Default)]
 struct FontTable {
-    /// The file's fonts by the interpreter's key.
-    faces: HashMap<u128, vectors::ir::FontFace>,
-    /// Embedded font programs by the same key, and the text their glyph
-    /// names give (for glyphs the PDF maps to none), read once each.
-    programs: HashMap<u128, Vec<u8>>,
+    faces: vectors::Fonts,
+    /// The text the programs' glyph names give (for glyphs the PDF maps to
+    /// none), read once each.
     named: HashMap<(u128, u32), Option<String>>,
     names: Vec<String>,
+    /// Per name: the family and style it spells.
+    spelled: Vec<(String, String)>,
     index: HashMap<String, u32>,
     counts: Vec<usize>,
     chars: Vec<BTreeSet<char>>,
@@ -1550,20 +1450,16 @@ impl FontTable {
     /// The text the font program's name for a glyph gives (`s.sc` is an
     /// s), read once per glyph.
     fn named_text(&mut self, key: u128, gid: u32) -> Option<String> {
-        let programs = &self.programs;
-        self.named
-            .entry((key, gid))
-            .or_insert_with(|| {
-                programs
-                    .get(&key)
-                    .and_then(|p| vectors::glyph_name_text(p, gid))
-            })
-            .clone()
+        let known = self.named.entry((key, gid));
+        let read = known.or_insert_with(|| self.faces.glyph_text(key, gid));
+        read.clone()
     }
-    fn intern(&mut self, name: &str) -> u32 {
+    fn intern(&mut self, face: &vectors::ir::FontFace) -> u32 {
+        let name = face.postscript_name.as_str();
         if let Some(&i) = self.index.get(name) {
             return i;
         }
+        self.spelled.push(names::family_and_style(face));
         let i = self.names.len() as u32;
         self.names.push(name.to_string());
         self.index.insert(name.to_string(), i);
@@ -1571,19 +1467,14 @@ impl FontTable {
         self.chars.push(BTreeSet::new());
         i
     }
-    /// The family and style the recipe sets this font in, or what its
-    /// PostScript name spells.
+    /// The family and style the recipe sets this font in, or the ones its
+    /// names spell.
     fn choice(&self, f: u32, recipe: &Recipe) -> (String, String) {
         let ps = &self.names[f as usize];
         if let Some(c) = recipe.fonts.get(ps) {
             return (c.family.clone(), c.style.clone());
         }
-        let (fam, sty) = match ps.split_once('-') {
-            Some((a, b)) => (a.to_string(), b.to_string()),
-            None => (ps.clone(), "Regular".to_string()),
-        };
-        let fam = fam.trim_end_matches("MT").trim_end_matches("PS");
-        (split_camel(fam), split_camel(&sty))
+        self.spelled[f as usize].clone()
     }
     /// The horizontal scale the recipe sets this font at (1 = 100 %).
     fn scale(&self, f: u32, recipe: &Recipe) -> f32 {
@@ -1616,18 +1507,6 @@ impl FontTable {
     }
 }
 
-fn split_camel(s: &str) -> String {
-    let mut out = String::new();
-    let chars: Vec<char> = s.chars().collect();
-    for (i, &c) in chars.iter().enumerate() {
-        if i > 0 && c.is_uppercase() && chars[i - 1].is_lowercase() {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// Walk the page's items for its glyphs (not those inside a soft mask).
 fn collect_glyphs(
     items: &[Item],
@@ -1642,7 +1521,7 @@ fn collect_glyphs(
             Item::Group(g) => {
                 collect_glyphs(&g.items, dx, fonts, out, order, in_mask);
             }
-            Item::Text(t) if !in_mask && (!t.rotated || t.turn.is_some()) && !t.outline => {
+            Item::Text(t) if !in_mask && t.is_live() => {
                 let turn = if t.rotated {
                     t.turn.unwrap_or(0.0)
                 } else {
@@ -1652,16 +1531,8 @@ fn collect_glyphs(
                 let turn = turn_key as f32 / 1800.0 * std::f32::consts::PI;
                 let (cos, sin) = (turn.cos(), turn.sin());
                 *order += 1;
-                let face = t
-                    .font_key
-                    .and_then(|k| fonts.faces.get(&k).cloned())
-                    .or_else(|| t.face.clone().filter(|f| !f.postscript_name.is_empty()));
-                let name = face
-                    .as_ref()
-                    .map(|f| f.postscript_name.clone())
-                    .or_else(|| t.font_name.clone().map(|n| vectors::strip_subset(&n)))
-                    .unwrap_or_else(|| "Unknown".to_string());
-                let font = fonts.intern(&name);
+                let face = fonts.faces.of(t);
+                let font = fonts.intern(&face);
                 let color = match &t.fill {
                     Some(Paint::Solid { rgb, .. }) => {
                         rgb.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
@@ -1901,9 +1772,6 @@ struct MasterDef {
 impl MasterPlan {
     fn is_master_block(&self, si: usize, bi: usize) -> bool {
         self.blocks.contains(&(si, bi))
-    }
-    fn is_master_graphic(&self, _si: usize, _pdf: usize, _it: &Item) -> bool {
-        false
     }
 }
 
@@ -2647,24 +2515,11 @@ impl MetricsCache {
 }
 
 /// Mark the runs set in a font the recipe draws as outlines.
-fn mark_outlined(
-    items: &mut [Item],
-    faces: &HashMap<u128, vectors::ir::FontFace>,
-    outline: &[String],
-) {
+fn mark_outlined(items: &mut [Item], faces: &vectors::Fonts, outline: &[String]) {
     for it in items.iter_mut() {
         match it {
             Item::Group(g) => mark_outlined(&mut g.items, faces, outline),
-            Item::Text(t) => {
-                let name = t
-                    .font_key
-                    .and_then(|k| faces.get(&k).map(|f| f.postscript_name.clone()))
-                    .or_else(|| t.face.as_ref().map(|f| f.postscript_name.clone()))
-                    .or_else(|| t.font_name.clone().map(|n| vectors::strip_subset(&n)));
-                if name.is_some_and(|n| outline.contains(&n)) {
-                    t.outline = true;
-                }
-            }
+            Item::Text(t) if outline.contains(&faces.of(t).postscript_name) => t.outline = true,
             _ => {}
         }
     }
@@ -2905,11 +2760,7 @@ fn mark_unreadable(items: &mut [Item], fonts: &mut FontTable) {
     tally(items, fonts, &mut counts);
     if std::env::var_os("PAGED_PDF_DEBUG_FONTS").is_some() {
         for (k, l) in &counts {
-            let name = fonts
-                .faces
-                .get(k)
-                .map(|f| f.postscript_name.clone())
-                .unwrap_or_default();
+            let name = fonts.faces.name(*k).unwrap_or_default();
             let (plain, moved) = font_texts(items, *k, reads_shifted(items, *k).unwrap_or(29));
             eprintln!(
                 "font {name}: inked {} unread {} symbols {} named {} contra {} conf {} letters {} vowels {} | illegible {} shifted {}\n  plain {:?}\n  moved {:?}",
@@ -3323,7 +3174,6 @@ fn dump_items(items: &[Item], depth: usize) {
 /// clipped to the rectangle. Exact, and it renders wherever an image does.
 fn bake_image_masks(items: &mut [Item]) {
     use crate::vectors::ir::{ClipIr, GroupItem, ImageItem};
-    use base64::Engine as _;
     for it in items.iter_mut() {
         let Item::Group(g) = it else { continue };
         bake_image_masks(&mut g.items);
@@ -3341,11 +3191,7 @@ fn bake_image_masks(items: &mut [Item]) {
         if p.stroke.is_some() || crate::lower::axis_rect(&p.contours).is_none() {
             continue;
         }
-        let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(mi.data_b64.as_bytes())
-        else {
-            continue;
-        };
-        let Ok(img) = image::load_from_memory(&bytes) else {
+        let Ok(img) = image::load_from_memory(&mi.bytes) else {
             continue;
         };
         let lum = img.to_luma8();
@@ -3367,7 +3213,7 @@ fn bake_image_masks(items: &mut [Item]) {
             transform: mi.transform,
             width_px: lum.width(),
             height_px: lum.height(),
-            data_b64: base64::engine::general_purpose::STANDARD.encode(&png),
+            bytes: png.into(),
             mime: "image/png",
             opacity: 1.0,
             blend: p.blend.or(g.blend),
@@ -3454,7 +3300,6 @@ mod tests {
             opacity: 1.0,
             blend: None,
             glyphs,
-            face: None,
             font_key: Some(key),
             outline: false,
             turn: None,

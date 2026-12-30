@@ -41,7 +41,7 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = resolve(process.argv[2] ?? join(PKG, "dist"));
 
 /** The budget, in bytes. The whole of dist/ is mostly the module wasm the
- *  bundles ship (doc, web, pdfium, image, sheet, slide, …); a rise past it
+ *  bundles ship (doc, web, pdf, image, sheet, slide, …); a rise past it
  *  is a decision, not a drift. */
 export const BUDGET = {
   dist: 100 * 1024 * 1024, // 100 MiB, PM-0013 amendment 9 (the owner's decision)

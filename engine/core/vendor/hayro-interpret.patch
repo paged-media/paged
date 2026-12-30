@@ -19,10 +19,12 @@ diff -ruN a/Cargo.toml b/Cargo.toml
 diff -ruN a/src/color/mod.rs b/src/color/mod.rs
 --- a/src/color/mod.rs
 +++ b/src/color/mod.rs
-@@ -295,6 +295,16 @@
-         Self(Arc::new(ColorSpaceType::DeviceCmyk(DeviceCmyk)))
-     }
+@@ -293,6 +293,16 @@
  
+     pub(crate) fn device_cmyk() -> Self {
+         Self(Arc::new(ColorSpaceType::DeviceCmyk(DeviceCmyk)))
++    }
++
 +    /// Whether this is `DeviceCMYK`.
 +    pub fn is_device_cmyk(&self) -> bool {
 +        matches!(self.0.as_ref(), ColorSpaceType::DeviceCmyk(_))
@@ -31,8 +33,91 @@ diff -ruN a/src/color/mod.rs b/src/color/mod.rs
 +    /// Whether this is `DeviceGray`.
 +    pub fn is_device_gray(&self) -> bool {
 +        matches!(self.0.as_ref(), ColorSpaceType::DeviceGray(_))
-+    }
-+
+     }
+ 
      pub(crate) fn pattern() -> Self {
-         Self(Arc::new(ColorSpaceType::Pattern(Pattern::new(
-             Self::device_gray(),
+diff -ruN a/src/context.rs b/src/context.rs
+--- a/src/context.rs
++++ b/src/context.rs
+@@ -387,6 +387,8 @@
+     }
+ 
+     pub(crate) fn resolve_font(&mut self, font_dict: &Dict<'a>) -> Option<TextStateFont<'a>> {
++        self.text_state_mut().font_dict = Some(font_dict.clone());
++
+         let resolved = self.interpreter_cache.font_cache.font(
+             font_dict,
+             &self.settings.font_resolver,
+diff -ruN a/src/font/mod.rs b/src/font/mod.rs
+--- a/src/font/mod.rs
++++ b/src/font/mod.rs
+@@ -7,6 +7,7 @@
+ use crate::util::hash128;
+ use crate::{CacheKey, InterpreterSettings, Paint};
+ use hayro_cmap::{BfString, WritingMode};
++use hayro_syntax::object::Dict;
+ use hayro_syntax::page::Resources;
+ use hayro_syntax::xref::XRef;
+ use kurbo::{Affine, Rect};
+@@ -71,6 +72,7 @@
+ pub struct GlyphRun<'run, 'a> {
+     pub(crate) glyphs: &'run [PositionedGlyph<'a>],
+     pub(crate) writing_mode: WritingMode,
++    pub(crate) font: Option<&'run Dict<'a>>,
+ }
+ 
+ impl<'run, 'a> GlyphRun<'run, 'a> {
+@@ -83,6 +85,11 @@
+     pub fn writing_mode(&self) -> WritingMode {
+         self.writing_mode
+     }
++
++    /// Return the dictionary of the font the run was shown with, if the page has it.
++    pub fn font(&self) -> Option<&'run Dict<'a>> {
++        self.font
++    }
+ }
+ 
+ /// A type3 glyph.
+diff -ruN a/src/interpret/mod.rs b/src/interpret/mod.rs
+--- a/src/interpret/mod.rs
++++ b/src/interpret/mod.rs
+@@ -496,6 +496,7 @@
+             }
+             TypedInstruction::TextFont(t) => {
+                 let name = t.0;
++                context.text_state_mut().font_dict = None;
+ 
+                 let font = if let Some(font_dict) = font_dict_cache.get(name).cloned() {
+                     context.resolve_font(&font_dict)
+diff -ruN a/src/interpret/state.rs b/src/interpret/state.rs
+--- a/src/interpret/state.rs
++++ b/src/interpret/state.rs
+@@ -121,6 +121,8 @@
+     pub(crate) horizontal_scaling: f32,
+     pub(crate) leading: f32,
+     pub(crate) font: Option<TextStateFont<'a>>,
++    /// The dictionary the current font was selected by.
++    pub(crate) font_dict: Option<Dict<'a>>,
+     pub(crate) font_size: f32,
+     pub(crate) rise: f32,
+     pub(crate) render_mode: TextRenderingMode,
+@@ -218,6 +220,7 @@
+             horizontal_scaling: 100.0,
+             leading: 0.0,
+             font: None,
++            font_dict: None,
+             // Unspecified; defaulted to avoid an `Option`.
+             font_size: 1.0,
+             render_mode: TextRenderingMode::default(),
+diff -ruN a/src/interpret/text.rs b/src/interpret/text.rs
+--- a/src/interpret/text.rs
++++ b/src/interpret/text.rs
+@@ -88,6 +88,7 @@
+         let run = GlyphRun {
+             glyphs: &ctx.glyph_scratch,
+             writing_mode,
++            font: ctx.text_state().font_dict.as_ref(),
+         };
+ 
+         let clip_path = if matches!(

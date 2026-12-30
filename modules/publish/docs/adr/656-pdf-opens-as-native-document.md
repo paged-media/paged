@@ -1,6 +1,6 @@
 # ADR 656 — A PDF opens as a native document: editable first, page images as the fallback
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
+- **Status:** Superseded by [ADR 661](661-one-reader-for-every-pdf.md) (2026-12-30). Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
 - **Scope:** `packages/pdf-bundle` (`@paged-media/pdf`, plugin id `media.paged.pdf`), and
   the packaging step in `crates/pdf-import/src/lib.rs`
 

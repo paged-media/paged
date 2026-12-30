@@ -19,13 +19,14 @@ earlier; their status says so.
 | [651](651-idml-compiled-into-engine-wasm.md) | IDML is compiled into the engine wasm; the bundle is a registration shim | Accepted, recorded retroactively 2026-10-02 |
 | [652](652-idml-save-back-patches.md) | IDML save-back patches the source package | Accepted, recorded retroactively 2026-10-02 |
 | [653](653-indesign-is-the-oracle.md) | InDesign's own reading is the conformance oracle | Accepted, recorded retroactively 2026-10-02 |
-| [654](654-pdf-ir-and-mapper.md) | PDF understanding lives in TypeScript; a PDF-blind mapper builds the model | Accepted, recorded retroactively 2026-10-02 |
-| [655](655-pdfium-reader.md) | PDFium is the PDF reader | Accepted, recorded retroactively 2026-10-02 |
-| [656](656-pdf-opens-as-native-document.md) | A PDF opens as a native document: editable first, page images as the fallback | Accepted, recorded retroactively 2026-10-02 |
+| [654](654-pdf-ir-and-mapper.md) | PDF understanding lives in TypeScript; a PDF-blind mapper builds the model | Superseded by 661 (2026-12-30) |
+| [655](655-pdfium-reader.md) | PDFium is the PDF reader | Superseded by 661 (2026-12-30) |
+| [656](656-pdf-opens-as-native-document.md) | A PDF opens as a native document: editable first, page images as the fallback | Superseded by 661 (2026-12-30) |
 | [657](657-one-bundle-per-format.md) | One repo for foreign formats, one bundle per format | Accepted, recorded retroactively 2026-10-02 |
-| [658](658-a-pdf-page-places-as-native-vectors.md) | A PDF or Illustrator page places into the open document as native vectors | Accepted 2026-10-27 (amended by 659; amended 2026-12-18: the placement on the control bar; 2026-12-24: the file, pixels, the page picker) |
+| [658](658-a-pdf-page-places-as-native-vectors.md) | A PDF or Illustrator page places into the open document as native vectors | Accepted 2026-10-27 (amended by 659; amended 2026-12-18: the placement on the control bar; 2026-12-24: the file, pixels, the page picker; amended by 661) |
 | [659](659-pdf-mesh-shadings-import-as-native-meshes.md) | PDF mesh shadings (types 4–7) import as the engine's native gradient mesh | Accepted 2026-11-01 |
-| [660](660-a-pdf-reads-back-into-its-document.md) | A PDF reads back into the document it was set from: stories, threads, styles, masters | Accepted 2026-11-17 |
+| [660](660-a-pdf-reads-back-into-its-document.md) | A PDF reads back into the document it was set from: stories, threads, styles, masters | Accepted 2026-11-17 (amended by 661) |
+| [661](661-one-reader-for-every-pdf.md) | One reader for every PDF, on every surface | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

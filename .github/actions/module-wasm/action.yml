@@ -13,8 +13,7 @@ description: >-
 # does not boot without it; data and slide load theirs at runtime. Where it
 # lands: `packages/<m>-bundle/bin/` for doc, slide, sheet, data and web;
 # draw's `packages/draw-bundle/wasm/`; image's `glue/wasm/` (and the copy in
-# `manifest/wasm/`); publish's `packages/pdf-bundle/bin/pdf_import*` (pdfium,
-# a third-party prebuilt, stays committed beside it).
+# `manifest/wasm/`); publish's `packages/pdf-bundle/bin/`.
 #
 # Replaces the plugin-doc-from-source and plugin-slide-from-source stopgaps.
 #
@@ -58,9 +57,7 @@ runs:
           web)   GLUE=blitz_web.js; BUILD_ARGS=--engine ;;
           draw)  OUT=modules/draw/packages/draw-bundle/wasm; PATHS="$OUT"; GLUE=trace_js.js ;;
           image) OUT=modules/image/glue/wasm; PATHS="$OUT"$'\n'"modules/image/manifest/wasm"; GLUE=image_js.js; JS_DIRS="glue manifest" ;;
-          # The pdf-import mapper only; pdfium.esm.* in the same directory is
-          # committed and must not be cached over.
-          publish) OUT=modules/publish/packages/pdf-bundle/bin; PATHS="$OUT/pdf_import*"; GLUE=pdf_import.js ;;
+          publish) OUT=modules/publish/packages/pdf-bundle/bin; PATHS="$OUT"; GLUE=pdf_import.js ;;
           *) echo "::error::module-wasm: unknown module '$M' (doc, slide, sheet, data, web, draw, image, publish)"; exit 1 ;;
         esac
         CRATE="modules/$M"

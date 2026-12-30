@@ -18,7 +18,7 @@
 
 // The vector placement's control bar (Direct Layout 09.70, publish ADR 658, amendment 2026-12-18),
 // RENDERED (happy-dom) on the headless host over the real engine, with the
-// real PDFium and mapper wasm: once a file is open in Import artwork ▸ PDF
+// real pdf-import wasm: once a file is open in Import artwork ▸ PDF
 // or AI as vectors, the bar carries the placement in the host's layout
 // contexts, edits the panel's own values, places in one undo step, and is
 // gone when the flow closes.
@@ -51,7 +51,7 @@ import {
 } from "@testing-library/react";
 
 import { pdfBundle } from "../../src/activate";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { IMPORT_BAR_CONTEXTS } from "../../src/vectors/import-bar";
 import { IMPORT_VECTORS_PANEL } from "../../src/vectors/import-panel";
 import { PT_PER_MM, sizedPdf } from "../fixtures/sized-pdf";
@@ -69,7 +69,7 @@ const nextPick: Array<{ name: string; bytes: Uint8Array; mimeType: string }> =
   [];
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: silent,

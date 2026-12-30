@@ -29,19 +29,13 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import type {
-  ExporterContribution,
-  Mutation,
-  MutationOutcome,
-} from "@paged-media/plugin-api";
+import type { Mutation, MutationOutcome } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { docxPresent, fixture, requireDocx } from "../conformance/harness";
 import { docHost, drive, settlePages, type DocHarness } from "./harness";
 
 const PANEL = "media.paged.doc.panel.outline";
-const KEEPS =
-  "Word export keeps the original text. Save a Paged copy to keep your edits.";
 const harnesses: DocHarness[] = [];
 
 afterEach(() => {
@@ -78,7 +72,7 @@ function expectExportLineBesideFilename(
 describe.skipIf(!docxPresent)(
   "the Document outline's export line (unavailable without bin/docx_js_bg.wasm)",
   () => {
-    it("DL-26.01 — going to the second “Fold tests” lands on page 6 with the export limits beside the filename after scrolling; where nothing maps back, the header and the export say Word export keeps the original text", async () => {
+    it("DL-26.01 — going to the second “Fold tests” lands on page 6 with the export limits beside the filename after scrolling; a refused placement says that nothing changed", async () => {
       covers("panel:media.paged.doc.panel.outline");
 
       // 1. The document opened whole: the second "Fold tests" is found by
@@ -151,9 +145,8 @@ describe.skipIf(!docxPresent)(
         /^Import details · \d+ notes?$/,
       );
 
-      // 3. Where nothing on the canvas maps back: a placement the host
-      //    refused leaves no frame and no story. The header says so where
-      //    the export line is, and so does the export.
+      // 3. A placement the engine refuses leaves nothing behind, and the
+      //    panel says so.
       const r = await docHost({ picker: true });
       harnesses.push(r);
       const doc = r.host.document as {
@@ -179,38 +172,14 @@ describe.skipIf(!docxPresent)(
       );
       await waitFor(
         () =>
-          expect(
-            refused.container.querySelector('[data-doc-panel="ready"]'),
-          ).not.toBeNull(),
+          expect(refused.container.textContent).toContain(
+            "outline-occurrences.docx could not be inserted. Nothing changed.",
+          ),
         { timeout: 4000 },
       );
-      const kept = expectExportLineBesideFilename(
-        refused.container,
-        "outline-occurrences.docx",
-      );
-      const warning = kept.querySelector<HTMLElement>(
-        '[data-doc-readiness="verbatim"]',
-      )!;
-      expect(warning.getAttribute("role")).toBe("status");
-      expect(warning.textContent).toBe(KEEPS);
-      expect(kept.querySelector("[data-doc-export-limits]")).toBeNull();
-
-      const exporter = r.h
-        .exportersContributed()
-        .find(
-          (c) => c.id === "media.paged.doc.exporter.docx",
-        ) as ExporterContribution;
-      const out = (await exporter.export()) as {
-        bytes: Uint8Array;
-        fileName: string;
-      };
-      expect(out.fileName).toBe("outline-occurrences.docx");
-      expect(out.bytes).toEqual(source);
-      expect(r.notified.at(-1)).toMatchObject({
-        outcome: "recoverable-failure",
-        reason: KEEPS,
-        documentChanged: false,
-      });
+      expect(
+        refused.container.querySelector('[data-doc-panel="ready"]'),
+      ).toBeNull();
     }, 90000);
   },
 );

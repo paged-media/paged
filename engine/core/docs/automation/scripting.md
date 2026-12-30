@@ -133,6 +133,11 @@ path, the open options' `linkMap` (`FROM=TO`, and a host's mounts), the document
 A path in the open options is a sandbox path, as the document's own is: a relative one starts at
 the sandbox's root.
 
+A PDF opens as a document: `pdf: { mode, maxPages, comments }` says how. `mode` is `editable` (live
+text, pictures and drawing, the default) or `image` (every page as a picture of itself), `maxPages`
+reads only the first pages, and `comments: false` leaves the review comments out. The flags are
+`--pdf-mode`, `--pdf-max-pages` and `--no-pdf-comments`.
+
 ```js
 const doc = paged.open("jobs/flyer.idml", {
   linkFolders: ["/assets"],

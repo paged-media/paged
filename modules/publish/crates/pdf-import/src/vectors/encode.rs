@@ -18,8 +18,6 @@
 
 //! Image bytes for the image frames a page's images become.
 
-use base64::Engine as _;
-
 /// Tightly packed RGBA8 as PNG bytes: RGB when every pixel is opaque.
 pub(super) fn png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
     let n = width as usize * height as usize;
@@ -47,10 +45,6 @@ pub(super) fn png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
         writer.write_image_data(&data).ok()?;
     }
     Some(out)
-}
-
-pub(super) fn b64(bytes: &[u8]) -> String {
-    base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
 #[cfg(test)]

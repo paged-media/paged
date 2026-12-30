@@ -265,6 +265,7 @@ impl App {
                 .chain(mounts)
                 .collect(),
             save_to: options.save_to.clone(),
+            pdf: options.pdf.or(base.pdf),
             fonts: base.fonts.iter().chain(&options.fonts).cloned().collect(),
             font_family: base
                 .font_family

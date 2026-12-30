@@ -39,11 +39,11 @@ use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
 
 use super::encode;
 use super::ir::{
-    Anchor, ClipIr, Contour, FontFace, GlyphPos, GroupItem, ImageItem, Item, Loss, MaskIr, Paint,
-    PathItem, StrokeIr, TextItem,
+    Anchor, ClipIr, Contour, GlyphPos, GroupItem, ImageItem, Item, Loss, MaskIr, Paint, PathItem,
+    StrokeIr, TextItem,
 };
 use super::paint::{self, Shaded};
-use super::ReadOptions;
+use super::{Fonts, ReadOptions};
 
 /// Soft masks and tiling cells nest at most this deep; a deeper one is
 /// left out and reported.
@@ -69,11 +69,13 @@ pub(super) struct Collector {
     losses: BTreeMap<String, u32>,
     page: Rect,
     opts: ReadOptions,
+    /// The file's fonts, noted as runs name them.
+    fonts: Fonts,
     depth: u32,
 }
 
 impl Collector {
-    pub(super) fn new(page: Rect, opts: ReadOptions) -> Collector {
+    pub(super) fn new(page: Rect, opts: ReadOptions, fonts: Fonts) -> Collector {
         Collector {
             stack: vec![Open {
                 kind: OpenKind::Root,
@@ -82,12 +84,13 @@ impl Collector {
             losses: BTreeMap::new(),
             page,
             opts,
+            fonts,
             depth: 0,
         }
     }
 
     fn nested(&self) -> Collector {
-        let mut c = Collector::new(self.page, self.opts);
+        let mut c = Collector::new(self.page, self.opts, self.fonts.clone());
         c.depth = self.depth + 1;
         c
     }
@@ -769,13 +772,11 @@ impl<'a> Device<'a> for Collector {
         let _ = stroke_only;
         let mut outlines = Vec::new();
         let mut text = String::new();
-        let mut font_name = None;
         let mut size = 0.0f32;
         let mut rotated = false;
         let mut origins = Vec::new();
         let mut glyphs = Vec::new();
-        let mut face: Option<FontFace> = None;
-        let mut font_key: Option<u128> = None;
+        let font_key = run.font().map(|f| self.fonts.key(f));
         let mut turn: Option<f32> = None;
         // A turn whose glyphs are also scaled across (a line set narrower
         // or wider): a reading direction too where the run is a line of
@@ -838,23 +839,7 @@ impl<'a> Device<'a> for Collector {
             let mut ink_bottom: Option<f32> = None;
             match &**g {
                 Glyph::Outline(o) => {
-                    if font_name.is_none() {
-                        font_name = o.font_data().and_then(|d| d.postscript_name);
-                    }
-                    if face.is_none() {
-                        face = o.font_data().map(|d| FontFace {
-                            postscript_name: strip_subset(
-                                d.postscript_name.as_deref().unwrap_or(""),
-                            ),
-                            weight: d.weight,
-                            italic: d.is_italic,
-                            serif: d.is_serif,
-                        });
-                    }
                     advance = o.advance_width().map(|w| w * sx / 1000.0);
-                    if font_key.is_none() {
-                        font_key = Some(o.identifier().font_key());
-                    }
                     let glyph_path = m * o.outline();
                     // The ink's height above the baseline, in ems: a
                     // lowercase letter drawn at cap height is All Caps.
@@ -918,7 +903,7 @@ impl<'a> Device<'a> for Collector {
                 bbox.height() as f32,
             ],
             text,
-            font_name,
+            font_name: font_key.and_then(|k| self.fonts.name(k)),
             font_size_pt: size,
             fill,
             outlines,
@@ -926,7 +911,6 @@ impl<'a> Device<'a> for Collector {
             opacity: 1.0,
             blend: None,
             glyphs,
-            face,
             font_key,
             outline: false,
             turn,
@@ -986,7 +970,7 @@ impl<'a> Device<'a> for Collector {
             transform: unit.as_coeffs().map(|v| v as f32),
             width_px: w,
             height_px: h,
-            data_b64: encode::b64(&bytes),
+            bytes: bytes.into(),
             mime,
             opacity: 1.0,
             blend: None,

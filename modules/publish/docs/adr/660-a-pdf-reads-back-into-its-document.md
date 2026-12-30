@@ -1,6 +1,8 @@
 # ADR 660 — A PDF reads back into the document it was set from
 
-- **Status:** Accepted 2026-11-17.
+- **Status:** Accepted 2026-11-17. Amended by [ADR 661](661-one-reader-for-every-pdf.md) (2026-12-30):
+  every surface opens a PDF with this reader; without a recipe the document keeps the PDF's own font
+  names and is not fitted to a substitute.
 - **Scope:** `crates/pdf-import` — the structure reader `reconstruct/` (`mod.rs`, `text.rs`,
   `styles.rs`, `fonts.rs`, `recipe.rs`), `pdf_reconstruct` in `lib.rs`, the
   `paged-pdf-import` binary, the glyph records the page reader keeps (`vectors/device.rs`,

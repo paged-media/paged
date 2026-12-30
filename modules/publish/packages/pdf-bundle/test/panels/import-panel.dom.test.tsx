@@ -17,7 +17,7 @@
  */
 
 // File ▸ Import artwork ▸ PDF or AI as vectors, RENDERED (happy-dom) on the
-// headless host over the real engine, with the real PDFium and mapper wasm
+// headless host over the real engine, with the real pdf-import wasm
 // (Direct Layout 29.01): the panel groups the source page, the placement and
 // the text handling above a preview of the page as it will land, shows the
 // final size before Place, and places the chosen page on the chosen page at
@@ -50,7 +50,7 @@ import {
 } from "@testing-library/react";
 
 import { pdfBundle } from "../../src/activate";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { IMPORT_VECTORS_PANEL } from "../../src/vectors/import-panel";
 import { PT_PER_MM, sizedPdf } from "../fixtures/sized-pdf";
 
@@ -66,7 +66,7 @@ const nextPick: Array<{ name: string; bytes: Uint8Array; mimeType: string }> =
   [];
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: silent,

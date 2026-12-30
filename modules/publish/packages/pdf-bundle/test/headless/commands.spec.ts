@@ -17,11 +17,8 @@
  */
 
 // `media.paged.pdf.importPdf` through `host.objects.invoke` on the real
-// engine (headless) and the real PDFium + pdf-import wasm under Node — the
-// Node CLI's `paged import x.pdf` path. The PDF is the engine's own export
-// of an InDesign-saved fixture, so the lane needs no binary PDF fixture.
-// The image path rasterises through a canvas, which Node lacks: it must
-// refuse honestly and leave the open document alone.
+// engine (headless) and the real pdf-import wasm. The PDF is the engine's own
+// export of an InDesign-saved fixture, so the lane needs no binary PDF fixture.
 
 import { readFileSync } from "node:fs";
 
@@ -41,7 +38,7 @@ import {
   IMPORT_PDF_COMMAND,
   IMPORT_PDF_RESULT_TYPE,
 } from "../../src/commands";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { PDF_IMPORT_DEFAULTS } from "../../src/io/pdf";
 import { fileURLToPath } from "node:url";
 
@@ -67,7 +64,7 @@ async function enginePdf(): Promise<Uint8Array> {
 }
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({ resolveFrom: ENGINE_ANCHOR });
   h.loadBundle(pdfBundle);
   sourcePages = (await h.load(new Uint8Array(readFileSync(IDML)))).length;
@@ -79,8 +76,6 @@ afterEach(() => h.dispose());
 const args = (over: Record<string, unknown> = {}) => ({
   bytes: pdf,
   name: "navigation.pdf",
-  mode: "auto",
-  dpi: 150,
   ...over,
 });
 
@@ -108,7 +103,7 @@ describe("[plugin-pdf.typed-commands] importPdf as a typed command", () => {
     });
     expect(await h.objects.query("page")).toHaveLength(sourcePages);
     // (The headless engine has no fonts registered, so its PDF carries no
-    // text to reconstruct; the editable text path is extract.test.ts's.)
+    // text; the text is pdf-importer.spec.ts's.)
   }, 60_000);
 
   it("honours the page cap", async () => {
@@ -130,9 +125,6 @@ describe("[plugin-pdf.typed-commands] importPdf as a typed command", () => {
       h.objects.invoke(IMPORT_PDF_COMMAND, args({ mode: "vector" })),
     ).rejects.toThrow(/invalidValue/);
     await expect(
-      h.objects.invoke(IMPORT_PDF_COMMAND, args({ dpi: 10 })),
-    ).rejects.toThrow(/invalidValue/);
-    await expect(
       h.objects.invoke(IMPORT_PDF_COMMAND, args({ maxPages: -1 })),
     ).rejects.toThrow(/invalidValue/);
     await expect(
@@ -144,14 +136,28 @@ describe("[plugin-pdf.typed-commands] importPdf as a typed command", () => {
     expect(await h.objects.query("page")).toEqual(before);
   });
 
-  it("the image path rasterises without a canvas: under Node it opens the page images", async () => {
+  it("as pictures: a frame on every page shows that page of the PDF", async () => {
     covers("command:media.paged.pdf.importPdf");
     const out = (await h.objects.invoke(
       IMPORT_PDF_COMMAND,
       args({ mode: "image" }),
     )) as { mode: string; pageCount: number };
     expect(out.mode).toBe("image");
-    expect(out.pageCount).toBeGreaterThan(0);
+    expect(out.pageCount).toBe(sourcePages);
+    const links = await h.host.document.collection<{ hostSelfId: string }>(
+      "links",
+    );
+    expect(links).toHaveLength(sourcePages);
+    const shown = await Promise.all(
+      links.map(async ({ hostSelfId: id }) => {
+        const props = await h.host.document.elementProperties({
+          kind: "rectangle",
+          id,
+        });
+        return props!.entries.find((e) => e.path === "framePdfPage")?.value;
+      }),
+    );
+    expect(shown).toMatchObject(links.map((_, i) => ({ value: i + 1 })));
   }, 60_000);
 });
 
@@ -166,7 +172,7 @@ describe("[plugin-pdf.typed-commands] partial args: struct defaults and optional
     expect("maxPages" in filled).toBe(false);
   });
 
-  it("opens a PDF from { bytes } alone — every page, mode auto", async () => {
+  it("opens a PDF from { bytes } alone — every page, editable", async () => {
     covers("command:media.paged.pdf.importPdf");
     const out = await h.objects.invoke(IMPORT_PDF_COMMAND, { bytes: pdf });
     expect(out).toEqual({

@@ -196,6 +196,14 @@ original-text warning whenever that is the case and the true limits otherwise.
 lands on page 6, the line stays the sticky first block of the scrolled panel, and a placement the
 host refused shows the original-text warning there and at export.
 
+## Amendment 2026-12-30 — the outline has no "original text" state
+
+Every Word file is built by the engine's own reader (ADR 631), whose text is always mapped back, and a
+refused placement leaves nothing in the document. No document on the canvas can therefore be one whose
+export "keeps the original text", and the panel no longer says so: its line states what export writes
+back and what it keeps from the original. A placement that is refused says that nothing changed. The
+file is written back byte for byte where nothing in it was edited.
+
 ## Related
 
 - [ADR 601](601-own-package-container.md), [ADR 600](600-docx-lowered-onto-native-model.md), [ADR 603](603-two-entry-points.md) — the container that carries untouched parts; the lowering that is diffed; where the source bytes come from

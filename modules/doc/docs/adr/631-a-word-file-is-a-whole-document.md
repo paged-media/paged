@@ -49,6 +49,10 @@ every text after it by one place, so a save wrote each into the next paragraph's
   object model: where the engine put each block, run and cell (`places.ts`).
 - A document saved before this decision opens and saves as before: its label says how it was lowered,
   and the editor takes its faces from the Word file it keeps.
+- The doc wasm reads whole Paged documents, which a save needs: 1.6 MB of decoding code beside the
+  Word reader. With the Word crates built for size it is 11,313,172 B, so the manifest's `maxBytes`
+  goes from 10,485,760 B to 11,534,336 B (11 MiB; ADR 627 lets it follow the need). The editor as a
+  whole gets smaller: PDFium leaves with publish ADR 661.
 - The bundle no longer asks which engine it runs on. The engine and the module are one build.
 
 ## Evidence

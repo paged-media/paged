@@ -496,6 +496,7 @@ pub fn interpret<'a>(
             }
             TypedInstruction::TextFont(t) => {
                 let name = t.0;
+                context.text_state_mut().font_dict = None;
 
                 let font = if let Some(font_dict) = font_dict_cache.get(name).cloned() {
                     context.resolve_font(&font_dict)

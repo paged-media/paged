@@ -17,16 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// plugin-doc.verbatim-export — the zero-edit .docx exporter through the
+// plugin-doc.verbatim-export — an unedited Word document through the
 // editor's Export Center registry. The doc journey asserts "some valid
-// .docx came back"; this spec pins what the FEATURE promises: the
-// exporter registers in the host exporter registry (the Export Center's
-// source), answers an honest NULL with nothing placed, and on the
-// verbatim lane re-emits the retained OPC source BYTE-IDENTICAL — the
-// preservation invariant delivered through the editor door. When a
-// future host serves the v54 read door the edited lane takes over; the
-// lane is read from the panel's readiness attribute so this spec stays
-// honest on both.
+// .docx came back"; this spec pins what the FEATURE promises: the exporter
+// registers in the host exporter registry (the Export Center's source),
+// says why it writes nothing when there is no text, and gives a document
+// nobody edited back BYTE-IDENTICAL (doc ADR 631).
 
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -58,10 +54,10 @@ type CanvasGlobal = {
           title: string;
           extension: string;
           mimeType?: string;
-          export: () =>
-            | Promise<{ bytes: Uint8Array; fileName: string } | null>
-            | { bytes: Uint8Array; fileName: string }
-            | null;
+          export: () => Promise<{
+            bytes: Uint8Array;
+            fileName: string;
+          } | null>;
         }>;
       };
     };
@@ -96,8 +92,9 @@ const runExport = (page: Page) =>
     if (!reg) return { reason: "host serves no exporter registry" };
     const exp = reg.list().find((e) => e.id === exporterId);
     if (!exp) return { reason: `exporter ${exporterId} not registered` };
-    const result = await exp.export();
-    if (!result) return { nulled: true as const };
+    const result = await exp.export().catch((err: unknown) => String(err));
+    if (typeof result === "string") return { refused: result };
+    if (!result) return { reason: "the exporter answered no file" };
     return {
       fileName: result.fileName,
       bytes: Array.from(result.bytes),
@@ -105,7 +102,7 @@ const runExport = (page: Page) =>
   }, EXPORTER_ID);
 
 test.describe("plugin-doc — verbatim export (Export Center door)", () => {
-  test("AC-DOCVE-1 — the Word exporter registers in the Export Center registry and answers NULL before any doc is placed @feat:plugin-doc.verbatim-export @level:happy", async ({
+  test("AC-DOCVE-1 — the Word exporter registers in the Export Center registry and says why it writes nothing before any doc is placed @feat:plugin-doc.verbatim-export @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -127,14 +124,13 @@ test.describe("plugin-doc — verbatim export (Export Center door)", () => {
     expect(info?.mimeType).toBe(DOCX_MIME);
     expect(info?.title).toContain("Word");
 
-    // Honesty before capability: with nothing placed there is no source
-    // package to re-emit, and the exporter says so with null — it never
-    // fabricates bytes.
+    // Nothing placed and no text: there is no Word file to write, and the
+    // exporter gives the reason.
     const empty = await runExport(page);
-    expect(empty).toEqual({ nulled: true });
+    expect(empty).toHaveProperty("refused");
   });
 
-  test("AC-DOCVE-2 — a placed Word document exports as a valid .docx; the verbatim lane re-emits the source BYTE-IDENTICAL @feat:plugin-doc.verbatim-export @level:happy", async ({
+  test("AC-DOCVE-2 — a placed Word document exports as a valid .docx; unedited, it is the source BYTE-IDENTICAL @feat:plugin-doc.verbatim-export @level:happy", async ({
     page,
   }) => {
     const source = readFileSync(DOCX_FIXTURE);
@@ -160,33 +156,18 @@ test.describe("plugin-doc — verbatim export (Export Center door)", () => {
       timeout: 15_000,
     });
 
-    // Which lane can run is the HOST's fact — read it off the panel's
-    // readiness line rather than assuming.
-    const readiness = await page
-      .locator("[data-doc-readiness]")
-      .getAttribute("data-doc-readiness");
-    expect(["live", "verbatim"]).toContain(readiness);
-
     const out = await runExport(page);
     if ("reason" in out) throw new Error(out.reason);
-    if ("nulled" in out) throw new Error("exporter returned null after place");
+    if ("refused" in out) throw new Error(out.refused);
     // A .docx is an OPC ZIP: local-file magic + a plausible package size.
     const bytes = Buffer.from(out.bytes);
     expect(bytes.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
     expect(bytes.length).toBeGreaterThan(500);
     expect(out.fileName.endsWith(".docx")).toBe(true);
 
-    if (readiness === "verbatim") {
-      // The feature's invariant: the retained OPC package comes back
-      // UNCHANGED — byte-identical to what went in.
-      expect(bytes.length).toBe(source.length);
-      expect(bytes.equals(source)).toBe(true);
-    } else {
-      // eslint-disable-next-line no-console
-      console.log(
-        "[doc-verbatim-export] host serves the read door — edited lane ran; " +
-          "verbatim byte-identity not applicable this run",
-      );
-    }
+    // The feature's invariant: an unedited Word document comes back
+    // UNCHANGED — byte-identical to what went in.
+    expect(bytes.length).toBe(source.length);
+    expect(bytes.equals(source)).toBe(true);
   });
 });

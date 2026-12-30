@@ -23,7 +23,7 @@
 //! grafted on top of the target spread under fresh ids, the colours and
 //! gradients they name added where the document lacks them.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 use kurbo::Affine;
 use paged_model::{FrameRef, Group, PathAnchor, Polygon, Spread};
@@ -31,8 +31,9 @@ use paged_scene::snippet::{ItemSnippet, SnippetResources, SNIPPET_FORMAT};
 use paged_scene::ParsedStory;
 use serde::{Deserialize, Serialize};
 
-use crate::ir::TextFrameIr;
+use crate::losses::entry;
 use crate::lower::{bounds_of_refs, IdGen, Lowering, Palette, TextMode, TextPlan, IDENTITY};
+use crate::reconstruct::live_text;
 use crate::vectors::{self, ir::Loss, PageBox, ReadError, ReadOptions};
 
 /// What to place, and how (the bundle's `placeVectors` request).
@@ -46,10 +47,6 @@ pub struct PlaceRequest {
     /// The page box's points (top-left origin, y down) → the target
     /// page's coordinates, `[a, b, c, d, e, f]`.
     pub placement: [f64; 6],
-    /// The page's text frames as the bundle's text reader recovered them,
-    /// in the page box's points.
-    #[serde(default)]
-    pub text_frames: Vec<TextFrameIr>,
     /// Font families the host does not have.
     #[serde(default)]
     pub missing_fonts: Vec<String>,
@@ -97,6 +94,8 @@ pub struct PlaceResult {
     /// What lands, target page coordinates: `[top, left, bottom, right]`.
     pub bounds: [f32; 4],
     pub counts: Counts,
+    /// The font families the placed text is set in.
+    pub fonts: BTreeSet<String>,
     /// Every loss, the page reader's and the lowering's, by code.
     pub losses: Vec<Loss>,
 }
@@ -140,14 +139,19 @@ pub fn place(bytes: &[u8], req: &PlaceRequest) -> Result<PlaceResult, PlaceError
             .clamp(36.0, 600.0),
         ..defaults
     };
-    let page = vectors::read_page(bytes, req.page, &opts)?;
+    let reader = vectors::Reader::open(bytes)?;
+    let mut page = reader.page(req.page, &opts)?;
+    let mode = match req.text.as_deref() {
+        Some("outlines") => TextMode::Outlines,
+        _ => TextMode::Frames,
+    };
     let plan = TextPlan {
-        frames: req.text_frames.clone(),
-        missing_fonts: req.missing_fonts.iter().cloned().collect::<HashSet<_>>(),
-        mode: match req.text.as_deref() {
-            Some("outlines") => TextMode::Outlines,
-            _ => TextMode::Frames,
+        frames: match mode {
+            TextMode::Frames => live_text(&reader, &mut page),
+            _ => Vec::new(),
         },
+        missing_fonts: req.missing_fonts.iter().cloned().collect(),
+        mode,
     };
     let mut spread = Spread {
         self_id: Some("pdf-place".into()),
@@ -248,6 +252,11 @@ pub fn place(bytes: &[u8], req: &PlaceRequest) -> Result<PlaceResult, PlaceError
             .count(),
         colors: palette.graphic.colors.len(),
     };
+    let runs = stories.iter().flat_map(|s| &s.story.paragraphs);
+    let fonts = runs
+        .flat_map(|p| &p.runs)
+        .filter_map(|r| r.font.clone())
+        .collect();
     let text = stories
         .iter()
         .map(|s| {
@@ -285,9 +294,10 @@ pub fn place(bytes: &[u8], req: &PlaceRequest) -> Result<PlaceResult, PlaceError
         height_pt: page.height_pt,
         bounds,
         counts,
+        fonts,
         losses: losses
             .into_iter()
-            .map(|(code, count)| Loss::counted(code, count))
+            .map(|(code, count)| entry(code, count))
             .collect(),
     })
 }

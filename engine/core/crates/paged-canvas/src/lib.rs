@@ -132,10 +132,22 @@ pub use view::{ViewMode, ViewSettings};
 /// The decoded-pixels door (`decodeImageDirect`): `bytes` decoded the way
 /// the renderer decodes a placed picture (`paged_raster::decode_rgba8`:
 /// colour converted to sRGB, straight alpha, a PSD's composite, a TIFF's
-/// first page), no side larger than `max_dim` when given. `None` when the
-/// bytes do not decode. A bundle's image trace reads its pixels here
-/// instead of the browser's decoders.
-pub fn decode_image_rgba8(bytes: &[u8], max_dim: Option<u32>) -> Option<(u32, u32, Vec<u8>)> {
+/// first page), no side larger than `max_dim` when given. A PDF, and an
+/// Illustrator file through the PDF it carries, is drawn: its 1-based `page`
+/// (absent: the first) over nothing, the longer side `max_dim` pixels, or a
+/// pixel a point without one. `None` when the bytes do not decode, or the
+/// page is not there. A bundle's image trace reads its pixels here instead
+/// of the browser's decoders.
+pub fn decode_image_rgba8(
+    bytes: &[u8],
+    max_dim: Option<u32>,
+    page: Option<u32>,
+) -> Option<(u32, u32, Vec<u8>)> {
+    if paged_renderer::pipeline::is_placed_pdf(bytes) {
+        let page = (page.unwrap_or(1) as usize).checked_sub(1)?;
+        let (list, w, h) = paged_renderer::pipeline::placed_pdf_page_list(bytes, page)?;
+        return pdf_page_rgba8(&list, w, h, max_dim);
+    }
     // A JPEG is read at full size by `decode_rgba8`: one larger than
     // `max_dim` is decoded once, at the size asked, from its header's
     // dimensions (at its DCT scale, engine ADR 1311).
@@ -165,6 +177,52 @@ pub fn decode_image_rgba8(bytes: &[u8], max_dim: Option<u32>) -> Option<(u32, u3
         }
         _ => Some((w, h, img.data)),
     }
+}
+
+/// The pixels a page drawn by itself may take: 100 megapixels, four bytes
+/// each.
+#[cfg(feature = "cpu")]
+const PAGE_PIXELS: f64 = 1e8;
+
+/// The page `list` of `w` × `h` points as straight sRGB pixels.
+#[cfg(feature = "cpu")]
+fn pdf_page_rgba8(
+    list: &paged_compose::DisplayList,
+    w: f32,
+    h: f32,
+    max_dim: Option<u32>,
+) -> Option<(u32, u32, Vec<u8>)> {
+    let mut options = paged_gpu::RasterOptions::new(w, h);
+    // A hair under, so that rounding up does not make the longer side a
+    // pixel more than was asked.
+    let scale = max_dim
+        .filter(|m| *m > 0)
+        .map_or(1.0, |m| m as f32 / w.max(h) * (1.0 - 1e-6));
+    if f64::from(w * scale) * f64::from(h * scale) > PAGE_PIXELS {
+        return None;
+    }
+    options.dpi = 72.0 * scale;
+    options.background = paged_compose::Color {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: 0.0,
+    };
+    let image = paged_gpu::vcpu::rasterize(list, &options);
+    let (width, height) = image.dimensions();
+    let mut data = image.into_raw();
+    snapshot::unpremultiply(&mut data);
+    Some((width, height, data))
+}
+
+#[cfg(not(feature = "cpu"))]
+fn pdf_page_rgba8(
+    _: &paged_compose::DisplayList,
+    _: f32,
+    _: f32,
+    _: Option<u32>,
+) -> Option<(u32, u32, Vec<u8>)> {
+    None
 }
 
 /// Engine ADR 1311 — what the decoded-picture store holds and has done on
@@ -266,13 +324,30 @@ mod decode_door_tests {
             }
         }
         let png = paged_raster::encode_rgba8_png(&px, 4, 2).expect("encode");
-        let (w, h, data) = super::decode_image_rgba8(&png, None).expect("decode");
+        let (w, h, data) = super::decode_image_rgba8(&png, None, None).expect("decode");
         assert_eq!((w, h), (4, 2));
         assert_eq!(&data[..4], &[255, 0, 0, 255]);
         assert_eq!(&data[12..16], &[0, 0, 255, 255]);
-        let (w, h, data) = super::decode_image_rgba8(&png, Some(2)).expect("fit");
+        let (w, h, data) = super::decode_image_rgba8(&png, Some(2), None).expect("fit");
         assert_eq!((w, h), (2, 1));
         assert_eq!(data.len(), 2 * 4);
-        assert!(super::decode_image_rgba8(b"not an image", None).is_none());
+        assert!(super::decode_image_rgba8(b"not an image", None, None).is_none());
+    }
+
+    /// A PDF's page is drawn over nothing, as the frame that shows it does.
+    #[test]
+    fn decodes_a_page_of_a_pdf() {
+        const ART: &[u8] =
+            include_bytes!("../../../corpus/generated/placed-pdf-Links/placed-art.pdf");
+        let (w, h, data) = super::decode_image_rgba8(ART, None, None).expect("a pixel a point");
+        assert_eq!((w, h), (200, 120));
+        let alphas = || data.as_chunks::<4>().0.iter().map(|p| p[3]);
+        assert!(alphas().any(|a| a == 0) && alphas().any(|a| a == 255));
+        // The art's red is opaque and straight.
+        assert!(data.as_chunks::<4>().0.contains(&[255, 0, 0, 255]));
+        let (w, h, data) = super::decode_image_rgba8(ART, Some(400), Some(1)).expect("larger");
+        assert_eq!((w, h, data.len()), (400, 240, 400 * 240 * 4));
+        assert!(super::decode_image_rgba8(ART, None, Some(2)).is_none());
+        assert!(super::decode_image_rgba8(ART, None, Some(0)).is_none());
     }
 }

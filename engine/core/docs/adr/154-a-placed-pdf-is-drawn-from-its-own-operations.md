@@ -157,3 +157,10 @@ group is isolated or a knockout group. The wasm builds compile the interpreter a
 size (`[profile.wasm-release.package.hayro-*]`): the PDF import is 80 KB smaller and the introspect
 module 57 KB, and placing a page as vectors takes 0.6% longer, measured over 22 pages with the same
 output.
+
+## Amendment, 2026-12-30: a run names its font
+
+The PDF reader (publish ADR 661) walks a page through the same interpreter and names a run's font as
+the PDF does. A run set in a font the file does not embed did not say which one it was: Arial and
+Helvetica are drawn with one substitute. The vendored patch adds `GlyphRun::font`, the font's
+dictionary. The drawing of a placed page is unchanged.

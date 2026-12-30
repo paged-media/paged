@@ -18,7 +18,7 @@
 
 // The PDF bundle's typed command and its importer, UNIT: the bundle on the
 // in-process host over a recording fake editor (no engine), with the real
-// PDFium and pdf-import wasm under Node. What reaches the door that opens
+// pdf-import wasm. What reaches the door that opens
 // the document, which door, when it refuses, and that an open is never an
 // edit of the document that was open. The same command on the real engine:
 // test/headless/commands.spec.ts.
@@ -49,7 +49,8 @@ import {
   IMPORT_VECTORS_PANEL,
 } from "../src/vectors/import-panel";
 import { aiWithoutPdfContent, vectorPdf } from "./fixtures/vector-pdf";
-import { _resetPdfMapperCache } from "../src/engine-loader";
+import { _resetPdfReaderCache } from "../src/engine-loader";
+import { IMPORT_DIAGNOSTICS } from "../src/io/pdf";
 import { tinyPdf } from "./fixtures/tiny-pdf";
 
 const PDF = tinyPdf([["Hello PDF"], ["Page two", "a second line"]]);
@@ -107,7 +108,7 @@ function boot(options: Partial<CreateBundleHostOptions> = {}) {
 
 const isPackage = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b;
 
-beforeEach(() => _resetPdfMapperCache());
+beforeEach(() => _resetPdfReaderCache());
 
 describe("media.paged.pdf.importPdf (unit)", () => {
   it("reconstructs the PDF as an editable package and hands it to the native-document door", async () => {
@@ -138,10 +139,8 @@ describe("media.paged.pdf.importPdf (unit)", () => {
     ).toEqual({ mode: "editable", pageCount: 1, sourcePageCount: 2 });
     // The page left out is said, never silent.
     expect(
-      b.logs.some(
-        (l) => l.startsWith("warn") && l.includes("read 1 of 2 pages"),
-      ),
-    ).toBe(true);
+      b.host.diagnostics.get(IMPORT_DIAGNOSTICS).map((d) => d.message),
+    ).toEqual(["1 page past the limit asked for was left out"]);
     b.dispose();
   }, 60_000);
 
@@ -172,13 +171,10 @@ describe("media.paged.pdf.importPdf (unit)", () => {
     b.dispose();
   }, 60_000);
 
-  it("refuses out-of-range options and a host with no door, opening nothing", async () => {
+  it("refuses a page cap below one and a host with no door, opening nothing", async () => {
     covers("command:media.paged.pdf.importPdf");
     const opened: Uint8Array[] = [];
     const b = boot({ nativeDocument: nativeDoor(opened) });
-    await expect(
-      b.host.objects.invoke(IMPORT_PDF_COMMAND, { bytes: PDF, dpi: 10 }),
-    ).rejects.toThrow(/invalidValue/);
     await expect(
       b.host.objects.invoke(IMPORT_PDF_COMMAND, { bytes: PDF, maxPages: 0 }),
     ).rejects.toThrow(/invalidValue/);
@@ -192,7 +188,7 @@ describe("media.paged.pdf.importPdf (unit)", () => {
     none.dispose();
   });
 
-  it("the image path rasterises without a canvas: under Node it opens the page images", async () => {
+  it("as pictures: every page the PDF's own", async () => {
     covers("command:media.paged.pdf.importPdf");
     const opened: Uint8Array[] = [];
     const b = boot({ nativeDocument: nativeDoor(opened) });
@@ -213,7 +209,7 @@ describe("the PDF importer (unit)", () => {
     const opened: Uint8Array[] = [];
     const b = boot({ nativeDocument: nativeDoor(opened) });
     const importer = b.importer();
-    expect(importer.extensions).toEqual([".pdf"]);
+    expect(importer.extensions).toEqual([".pdf", ".ai"]);
     await importer.import({
       name: "two.pdf",
       bytes: PDF,
@@ -221,9 +217,9 @@ describe("the PDF importer (unit)", () => {
     });
     expect(opened).toHaveLength(1);
     expect(isPackage(opened[0]!)).toBe(true);
-    expect(
-      b.logs.some((l) => l.includes("opened two.pdf as an editable document")),
-    ).toBe(true);
+    expect(b.logs.some((l) => l.includes("opened two.pdf (2 page(s))"))).toBe(
+      true,
+    );
     b.dispose();
   }, 60_000);
 

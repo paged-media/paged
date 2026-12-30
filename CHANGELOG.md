@@ -16,6 +16,30 @@ repeated here.
 
 ### Added
 
+- **Every surface:** Word (`.docx`, `.dotx`, `.docm`, `.dotm`), RTF, OpenDocument text (`.odt`, `.ott`),
+  PowerPoint (`.pptx`, `.potx`, `.ppsx`), PDF and Illustrator files open on the command line, in scripts, jobs,
+  `POST /run` and MCP as they do in the editor, told by their content. A Word or PowerPoint document is
+  written back into the file it came from; one nobody edited comes back byte for byte. A template opens
+  untitled. What could not be read is in the report.
+- **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
+  embeds. A document with text is written as a new Word file (`-o x.docx`).
+- **PDF:** a PDF opens as a document with threaded text, styles, master pages, pictures and comments, whatever
+  its length. `--pdf-mode`, `--pdf-max-pages` and `--no-pdf-comments` (a script's `pdf` option) say how.
+- **Every surface:** pages are drawn as WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG beside PNG and JPEG (`paged
+render`, scripts, jobs, `/run`, MCP).
+- **MCP:** tools for package, preflight, sign-off, data, template, links and fonts; a script there opens, saves,
+  exports and packages files of the library, as on the command line.
+- **Command line:** `paged library` pushes, pulls and clones documents of a paged.server; `--role` limits what
+  `invoke`, `session` and `mcp` may change.
+- **Engine:** align, distribute, transform each, transform again, resize, arrange, delete with groups, merge
+  cells with their text, distribute columns, clear overrides, redefine a style, create guides and replace found
+  text are operations every surface has (`paged ops`).
+- **Alternative text** is a property of a page item (Object Options, scripts, IDML). A tagged PDF carries it.
+- **Preflight:** the profile `design` checks a document's design constraints, small text, contrast and
+  overrides; the editor's live check and `paged preflight` find the same.
+- **PDF export:** a preset can be saved as a profile file the command line reads (`--profile <file>.json`).
+- **A document carries its embedded fonts,** which go before the fonts installed on the machine.
+- **Viewer:** says when the profile a document names is missing, and which effects it approximates.
 - **Engine:** `splitPath` (`paged.splitPath`) cuts a path into complete copies of itself; `createGroup` groups
   siblings inside the group they are in.
 - **Engine:** an SVG `<pattern>` is imported as a pattern swatch, on fills and strokes; it was dropped.
@@ -59,11 +83,26 @@ repeated here.
 - **Engine:** a golden native part per format version; a sweep that runs every mutation
   through apply, undo and redo with a scene integrity check.
 - **Sheet:** a formula depth limit.
-- `SECURITY.md`, this changelog, and a record of the prebuilt PDFium binary
-  (`modules/publish/packages/pdf-bundle/bin/PDFIUM.md`).
+- `SECURITY.md` and this changelog.
 
 ### Changed
 
+- **`paged-node`:** the commands it shares with `paged` run the native binary; the JavaScript host remains for
+  plug-ins, `run`, `ai` and `ml`. `apply` and `merge` are `paged data apply` and `paged data merge`; `mcp` is
+  `paged mcp`; `--pdf-standard` is `--standard`; nothing is saved in place without `-o`.
+- **Command line:** pages count from 1 in every page list. A file is written under the name of its format: an
+  extension that contradicts `--format` is refused.
+- **`POST /run`:** refuses an option it does not know.
+- **Extension SDK:** 1 px is 1 pt in lengths, as everywhere else. Data expressions keep 96 px per inch.
+- **Editor:** the Export dialog lists the engine's PDF profiles. "Press" is the engine's (PDF 1.4, converted to
+  the output intent); the former preset is "Print with marks".
+- **Editor:** File ▸ Open of an Illustrator file opens it as a document. A PDF that cannot be read is refused
+  with the reason; it no longer opens as page images on its own.
+- **PDF:** a page placed as artwork has its text as paragraphs, not a frame per line; placed as pixels, it is
+  transparent where the PDF paints nothing. The command `importPdf` has the modes `editable` and `image`.
+- **Editor:** overset text is an error in the live check. A new document's setup is no undo step.
+- **Fonts:** text set in the stand-in face is reported on every surface.
+- **A document's working profile** applies wherever it is opened, not only in the editor.
 - **PDF export:** about three times faster from the command line on a document with photographs
   (one layout instead of two, pictures compressed on several cores), and a picture placed several
   times is stored once.
@@ -121,6 +160,18 @@ repeated here.
 
 ### Fixed
 
+- **Scripts:** a sign-off without a date is dated today; it was dated 1970.
+- **Command line:** `paged new` with facing pages swaps the inside and outside margins on left pages.
+- **Data:** `paged data apply` says when an image column's actions were not applied.
+- **Preflight:** exceptions of a publication contract count in `paged preflight` and in sign-off, not only in the
+  editor's panel.
+- **Package:** a picture found through `--link-folder` is collected.
+- **Server:** `save_document` keeps to the branch the document was opened from; the engine image builds again.
+- **Settings:** ink, color and proof settings undo through their own operations.
+- **Word:** paragraphs typed or removed without change tracking are saved at their place; text typed into an
+  empty paragraph is kept; removing a character format from rewritten text holds; a line end inside a run is a
+  space.
+- **PowerPoint:** a resolved comment with replies stays resolved.
 - **Editor:** a PDF holds a CMYK picture's own inks while the picture is still open in the image editor, and
   open edits go into the document before the export; the PDF took the screen's RGB.
 - **Image:** a type layer stays text when the canvas is turned, flipped or straightened, also in the

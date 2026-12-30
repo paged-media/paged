@@ -813,7 +813,7 @@ fn trim_to_drawn(img: image::RgbaImage) -> Option<(image::RgbaImage, (u32, u32))
 /// Premultiplied RGBA8 (what the rasterizer leaves on a transparent
 /// ground) to straight alpha, in place.
 #[cfg(feature = "cpu")]
-fn unpremultiply(rgba: &mut [u8]) {
+pub(crate) fn unpremultiply(rgba: &mut [u8]) {
     for px in rgba.as_chunks_mut::<4>().0 {
         let a = px[3] as u32;
         if a == 0 {

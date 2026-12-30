@@ -16,80 +16,51 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! `pdf-import` — the `@paged-media/pdf` bundle's Rust half: the mapper from
-//! a reading-ordered Document IR (produced by the bundle's PDFium
-//! reconstruction) into a native paged document, and the page reader of
-//! place-as-vectors.
+//! `pdf-import` — a PDF or an Illustrator file, read by the engine's own PDF
+//! interpreter: as a document, or as page items of another one.
 //!
-//! Pipeline: [`ir::DocumentIr`] JSON → [`build::build_document`] →
-//! `paged_scene::Document` → [`paged_store::package::wrap_document`] → `.paged`
-//! OCF bytes that the editor opens through the existing
-//! `host.nativeDocument.open` door with **no IDML parse** (the model rides inside `paged/core/model/document.pgm`).
-//!
-//! The mapper itself is PDF-blind: every text heuristic lives in the TS
-//! bundle next to PDFium, and a model-shape change is a compile error here
-//! rather than silent data loss in hand-rolled JSON.
-//!
-//! Beside it, [`vectors`] reads a page's drawing (paths, paints, clips,
-//! groups, masks, images, glyph outlines) with the engine's own PDF
-//! interpreter, and [`snippet`] lowers it — through the same model mapping
-//! ([`lower`]) the open path uses — into an engine snippet the editor pastes:
-//! place-as-vectors (publish ADR 658). [`pdf_to_paged`] opens a PDF with its
-//! vectors read that way and its text from the IR.
+//! [`open()`] is the one way in as a document, for every surface (publish ADR
+//! 661): the structure reader ([`reconstruct`], ADR 660) recovers text,
+//! styles, threads and masters, and [`lower`] maps the drawing to native
+//! items. [`snippet`] places one page onto an open document through the same
+//! two (place-as-vectors, ADR 658). [`vectors`] is the page reader under both.
+//! The editor calls them through the wasm surface below, every headless
+//! surface through `paged-host`.
 
-pub mod build;
-pub mod ir;
+mod comments;
+mod losses;
 mod lower;
+mod open;
+mod pictures;
 pub mod reconstruct;
 pub mod snippet;
 pub mod vectors;
 
-pub use lower::TextMode;
+pub use open::{open, As, OpenAs, Opened, Opening, Report};
 
-/// Errors mapping a Document IR into `.paged` bytes.
+/// Why a PDF did not become a document.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("invalid Document IR json: {0}")]
+    #[error("invalid recipe: {0}")]
     Json(#[from] serde_json::Error),
-    /// pgm encode of the built model (distinct from IR parse so drift is
-    /// attributable). Constructed from [`paged_store::package::wrap_document`].
+    /// The document could not be written ([`paged_store::package::wrap_document`]).
     #[error("native pgm encode failed: {0}")]
     Pgm(serde_json::Error),
-    #[error("base64 image decode: {0}")]
-    Base64(#[from] base64::DecodeError),
+    /// The file is not one the reader opens.
+    #[error(transparent)]
+    Read(#[from] vectors::ReadError),
     #[error("model build: {0}")]
     Build(String),
 }
 
-/// Map a Document-IR JSON string to `.paged` OCF bytes. The single entry the
-/// wasm binding and the native tests share.
-pub fn pdf_ir_to_paged(ir_json: &str) -> Result<Vec<u8>, Error> {
-    let ir: ir::DocumentIr = serde_json::from_str(ir_json)?;
-    let doc = build::build_document(&ir)?;
-    // The container is core's one `.paged` writer (shared with every native
-    // producer, so the format cannot drift between plugins). Its IDML fallback
-    // skeleton (only parsed if the pgm ever fails to decode) takes the first
-    // page's size so a drift-degraded open is at least the right paper size;
-    // Letter if the document has no pages.
-    let (w, h) = ir
-        .pages
-        .first()
-        .map(|p| (p.width_pt, p.height_pt))
-        .unwrap_or((612.0, 792.0));
-    paged_store::package::wrap_document(&doc, FALLBACK_NAME, w, h).map_err(Error::Pgm)
-}
-
-/// [`pdf_ir_to_paged`] with the PDF's bytes: vectors and images come from
-/// the page reader, text from the IR ([`build::build_document_from`]).
-pub fn pdf_to_paged(bytes: &[u8], ir_json: &str) -> Result<Vec<u8>, Error> {
-    let ir: ir::DocumentIr = serde_json::from_str(ir_json)?;
-    let doc = build::build_document_from(&ir, Some(bytes))?;
-    let (w, h) = ir
-        .pages
-        .first()
-        .map(|p| (p.width_pt, p.height_pt))
-        .unwrap_or((612.0, 792.0));
-    paged_store::package::wrap_document(&doc, FALLBACK_NAME, w, h).map_err(Error::Pgm)
+impl Error {
+    /// `"<code>: <why>"`, as the bundle reads a refusal.
+    pub fn coded(&self) -> String {
+        match self {
+            Error::Read(e) => format!("{}: {e}", e.code()),
+            e => format!("failed: {e}"),
+        }
+    }
 }
 
 /// A PDF read back into the document it was set from (publish ADR 660):
@@ -135,51 +106,80 @@ pub fn pdf_place(bytes: &[u8], request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| format!("invalidRequest: {e}"))
 }
 
-/// The document name the fallback designmap carries. The IR has no source
-/// file name, so this stays the fixed name the private writer always used.
-/// The review comments a PDF carries (engine ADR 1055), as the JSON of
-/// [`paged_pdf_annots::PdfCommentsReport`]: threads in page space and one loss
-/// line per annotation type left out. The bundle turns it into the engine's
-/// comment operations after the document is open.
-pub fn pdf_comments(bytes: &[u8]) -> Result<String, String> {
-    let report =
-        paged_pdf_annots::read_pdf_comments(bytes).map_err(|e| format!("unreadable: {e}"))?;
-    serde_json::to_string(&report).map_err(|e| format!("unreadable: {e}"))
-}
-
+/// The name of a document the recipe does not name.
 const FALLBACK_NAME: &str = "Imported.pdf";
 
-/// wasm-bindgen surface consumed by the bundle's `engine-loader.ts`. Returns
-/// the `.paged` bytes or a JS error carrying the mapper's message.
+/// The bundle's surface.
 #[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn pdf_ir_to_paged_wasm(ir_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsError> {
-    pdf_ir_to_paged(ir_json).map_err(|e| wasm_bindgen::JsError::new(&e.to_string()))
-}
+mod wasm {
+    use wasm_bindgen::prelude::*;
 
-/// wasm-bindgen: [`pdf_to_paged`].
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn pdf_to_paged_wasm(bytes: &[u8], ir_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsError> {
-    pdf_to_paged(bytes, ir_json).map_err(|e| wasm_bindgen::JsError::new(&e.to_string()))
-}
+    use crate::{Opened, Opening};
 
-/// wasm-bindgen: [`pdf_inspect`].
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn pdf_inspect_wasm(bytes: &[u8]) -> Result<String, wasm_bindgen::JsError> {
-    pdf_inspect(bytes).map_err(|e| wasm_bindgen::JsError::new(&e))
-}
+    fn thrown(e: impl std::fmt::Display) -> JsError {
+        JsError::new(&e.to_string())
+    }
 
-/// wasm-bindgen: [`pdf_place`].
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn pdf_comments_wasm(bytes: &[u8]) -> Result<String, wasm_bindgen::JsError> {
-    pdf_comments(bytes).map_err(|e| wasm_bindgen::JsError::new(&e))
-}
+    #[wasm_bindgen]
+    pub fn pdf_inspect_wasm(bytes: &[u8]) -> Result<String, JsError> {
+        crate::pdf_inspect(bytes).map_err(thrown)
+    }
 
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn pdf_place_wasm(bytes: &[u8], request_json: &str) -> Result<String, wasm_bindgen::JsError> {
-    pdf_place(bytes, request_json).map_err(|e| wasm_bindgen::JsError::new(&e))
+    #[wasm_bindgen]
+    pub fn pdf_place_wasm(bytes: &[u8], request_json: &str) -> Result<String, JsError> {
+        crate::pdf_place(bytes, request_json).map_err(thrown)
+    }
+
+    /// A PDF being opened, a page at a time.
+    #[wasm_bindgen]
+    pub struct PdfOpening(Opening);
+
+    #[wasm_bindgen]
+    impl PdfOpening {
+        /// `how` is an `OpenAs` as JSON.
+        #[wasm_bindgen(constructor)]
+        pub fn new(bytes: &[u8], name: &str, how: &str) -> Result<PdfOpening, JsError> {
+            let how = serde_json::from_str(how).map_err(thrown)?;
+            Opening::begin(bytes, name, how)
+                .map(PdfOpening)
+                .map_err(|e| thrown(e.coded()))
+        }
+
+        #[wasm_bindgen(getter)]
+        pub fn left(&self) -> usize {
+            self.0.left()
+        }
+
+        /// Read the next page; `false` when there is none.
+        pub fn step(&mut self) -> bool {
+            self.0.step()
+        }
+
+        pub fn finish(self) -> Result<PdfOpened, JsError> {
+            let Opened { paged, report } = self.0.finish().map_err(|e| thrown(e.coded()))?;
+            let report = serde_json::to_string(&report).map_err(thrown)?;
+            Ok(PdfOpened { paged, report })
+        }
+    }
+
+    #[wasm_bindgen]
+    pub struct PdfOpened {
+        paged: Vec<u8>,
+        report: String,
+    }
+
+    #[wasm_bindgen]
+    impl PdfOpened {
+        /// The `.paged` container, given once.
+        #[wasm_bindgen(js_name = takePaged)]
+        pub fn take_paged(&mut self) -> Vec<u8> {
+            std::mem::take(&mut self.paged)
+        }
+
+        /// The report as JSON.
+        #[wasm_bindgen(getter)]
+        pub fn report(&self) -> String {
+            self.report.clone()
+        }
+    }
 }

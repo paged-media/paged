@@ -36,7 +36,10 @@
 //      either and is listed like a registry crate;
 //   3. for each crate its name, version, licence expression and repository,
 //      and the licence and notice files in its source directory, each
-//      distinct text printed once with the crates it belongs to.
+//      distinct text printed once with the crates it belongs to. The data a
+//      crate carries (fonts, CMaps, profiles) has its own: the licence files
+//      of its assets/, or the text under scripts/notices/ (DATA) where the
+//      crate names the licence without shipping it.
 //
 // What it cannot promise: features are resolved for the whole workspace, so
 // the list may name a crate that no shipped module links (never fewer); and
@@ -64,8 +67,14 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { fenced } from "../../../tooling/js/npm-notices.mjs";
@@ -100,6 +109,9 @@ const named = option("crate").map((spec) => {
 const SHIPPED = named.length > 0 ? named : PAGED;
 const TARGET = option("target")[0] ?? "wasm32-unknown-unknown";
 const LICENCE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
+const ASSET_LICENCE = /licen[sc]e|copying|copyright|notice/i;
+/** Licences of data a crate carries without the text, by crate. */
+const DATA = { "hayro-font": "hayro-font-foxit.txt" };
 // A licence file larger than this is not a licence text.
 const MAX_LICENCE_BYTES = 200_000;
 
@@ -214,19 +226,28 @@ const texts = new Map(); // hash -> { text, name, users: string[] }
 const without = [];
 for (const p of crates) {
   const dir = dirname(p.manifest_path);
-  let names;
+  let files;
   try {
-    names = readdirSync(dir)
-      .filter((n) => LICENCE_FILE.test(n))
-      .sort();
+    const assets = join(dir, "assets");
+    files = [
+      ...readdirSync(dir)
+        .filter((n) => LICENCE_FILE.test(n))
+        .sort()
+        .map((n) => join(dir, n)),
+      ...(existsSync(assets) ? readdirSync(assets) : [])
+        .filter((n) => ASSET_LICENCE.test(n))
+        .sort()
+        .map((n) => join(assets, n)),
+      ...(DATA[p.name] ? [join(pkg, "scripts", "notices", DATA[p.name])] : []),
+    ];
   } catch (error) {
     fail(
       `the source of ${label(p)} is not readable (${dir}): ${error.message}`,
     );
   }
   let found = 0;
-  for (const name of names) {
-    const file = join(dir, name);
+  for (const file of files) {
+    const name = basename(file);
     const stat = statSync(file);
     if (!stat.isFile() || stat.size > MAX_LICENCE_BYTES) continue;
     const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim();

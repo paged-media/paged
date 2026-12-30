@@ -3,6 +3,8 @@
 - **Status:** Accepted 2026-10-27. Amended by [ADR 659](659-pdf-mesh-shadings-import-as-native-meshes.md)
   (2026-11-01): mesh shadings, types 4–7, are no longer sampled but become native gradient meshes.
   Amended 2026-12-24: the file itself and pixels as ways to arrive; the page picker.
+  Amended by [ADR 661](661-one-reader-for-every-pdf.md) (2026-12-30): the text comes from the same
+  reader as the drawing, in paragraphs, and the pixels from the engine; PDFium is gone.
 - **Scope:** `crates/pdf-import` (`vectors/`, `lower.rs`, `snippet.rs`, `build.rs`,
   the wasm exports `pdf_inspect_wasm`, `pdf_place_wasm`, `pdf_to_paged_wasm`);
   `packages/pdf-bundle` (`src/vectors/`, the typed commands `media.paged.pdf.inspectPdf`,

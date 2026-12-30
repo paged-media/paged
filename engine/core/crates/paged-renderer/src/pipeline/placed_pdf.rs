@@ -45,7 +45,7 @@ use paint::paint;
 
 /// True for bytes that open as a PDF: `%PDF-` within the first KB (an
 /// Illustrator file may carry a header before it).
-pub(crate) fn is_pdf(bytes: &[u8]) -> bool {
+pub fn is_pdf(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(1024)]
         .windows(5)
         .any(|w| w == b"%PDF-")
@@ -87,6 +87,23 @@ pub fn page_count(bytes: &[u8]) -> Option<usize> {
     }
     let pdf = Pdf::new(bytes.to_vec()).ok()?;
     Some(pdf.pages().len())
+}
+
+/// Page `page` (0-based) of a PDF drawn by itself, one unit a point, with
+/// its crop box's size: the display list a frame that shows it would hold.
+/// `None` for bytes that are no PDF and for a page the file does not have.
+pub fn page_list(bytes: &[u8], page: usize) -> Option<(DisplayList, f32, f32)> {
+    if page_count(bytes)? <= page {
+        return None;
+    }
+    let view = PdfView {
+        page,
+        ..PdfView::default()
+    };
+    let (w, h) = page_size(bytes, view)?;
+    let mut list = DisplayList::default();
+    draw_placed_pdf(bytes, view, Transform::IDENTITY, None, &mut list)?;
+    Some((list, w, h))
 }
 
 /// The size (pt) of the viewed page's box, or `None`.

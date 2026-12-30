@@ -26,23 +26,21 @@ by path and re-parses source parts with it. `src/lib.rs` drives one writer, `wri
 parts for objects created after load; `src/paged.rs` adds the container manifest; each other
 module owns one lane (fonts, images, guides, text wrap, transparency, navigation, resources).
 
-**`crates/pdf-import`** (`cdylib` and `rlib`) maps a JSON intermediate representation to a
-native document and returns `.paged` bytes (`pdf_ir_to_paged`). It contains no PDF reader.
-The `wasm-bindgen` export `pdf_ir_to_paged_wasm` is compiled only for `wasm32`.
+**`crates/pdf-import`** (`cdylib` and `rlib`) reads a PDF, or an Illustrator file through the PDF it
+carries: `open` gives the whole of it as a `.paged` container, `snippet::place` one page as page items
+for an open document. The page reader (`vectors`) is the engine's PDF interpreter; the structure reader
+(`reconstruct`) makes stories, styles, threads and masters of what it saw. The editor calls it through
+the wasm, the native `paged` through `paged-host` ([ADR 661](adr/661-one-reader-for-every-pdf.md)).
 
 **`packages/publish-bundle`** is the plugin `media.paged.publish`, published as
 `@paged-media/publish`. Three TypeScript files, no wasm: it registers an `.idml` importer
 and an `.idml` exporter and forwards both to the engine.
 
-**`packages/pdf-bundle`** is the plugin `media.paged.pdf`, published as `@paged-media/pdf`
-(`dist`, `bin` and `manifest.json`). It holds the PDF reader (`src/pdfium.ts`), the text
-reconstruction heuristics (`src/extract.ts`), the TypeScript copy of the intermediate
-representation (`src/ir.ts`), the wasm loader (`src/engine-loader.ts`), the image fallback
-(`src/idml-fallback.ts`) and the importer (`src/io/pdf.ts`). `bin/` holds two wasm modules
-with their JavaScript glue: the `pdf-import` mapper, build output of `scripts/build-wasm.sh`
-(gitignored; `moon run publish:wasm`, and in CI `.github/actions/module-wasm`), and a
-committed prebuilt PDFium. The
-two bundles do not import each other and the editor loads them as two plugins
+**`packages/pdf-bundle`** is the plugin `media.paged.pdf`. It holds the wasm loader
+(`src/engine-loader.ts`), the importer (`src/io/pdf.ts`), the typed commands (`src/commands.ts`) and
+the import panel with its placement (`src/vectors/`); `bin/` holds the reader's wasm, build output of
+`scripts/build-wasm.sh` (gitignored; `moon run publish:wasm`, and in CI `.github/actions/module-wasm`).
+The two bundles do not import each other and the editor loads them as two plugins
 ([ADR 657](adr/657-one-bundle-per-format.md)).
 
 ```
@@ -54,7 +52,7 @@ engine/core (engine workspace)                   modules/publish (this workspace
         | built into the engine wasm
         v
 editor  <-- workspace --  @paged-media/publish   TypeScript only
-        <-- workspace --  @paged-media/pdf       TypeScript + pdf-import wasm + PDFium wasm
+        <-- workspace --  @paged-media/pdf       TypeScript + pdf-import wasm
 ```
 
 - The IDML adapter (`idml-import`, `idml-export`) and its coverage tool moved into the
@@ -62,16 +60,17 @@ editor  <-- workspace --  @paged-media/publish   TypeScript only
   [PM-0005](../../../docs/adr/PM-0005-workspace-policy.md), which supersedes
   [ADR 650](adr/650-mutual-git-revision-pins.md).
 - `pdf-import` takes `paged-scene`, `paged-model` and `paged-store` from the engine by path,
-  and `idml-import` as a dev-dependency for its round-trip tests. A CI guard
+  and `idml-import` as a dev-dependency for its tests. A CI guard
   (`cargo tree -i flo_curves` is empty) keeps this workspace off `paged-mutate`, whose
   geometry kernel the engine patches.
 - So the IDML code reaches a user inside the engine build, not inside
   `@paged-media/publish`. Only `pdf-import` is compiled to a wasm module that a bundle here
   ships. See [ADR 651](adr/651-idml-compiled-into-engine-wasm.md).
-- No TypeScript is generated from Rust: the intermediate representation is written twice,
-  in `crates/pdf-import/src/ir.rs` and `packages/pdf-bundle/src/ir.ts`.
+- No TypeScript is generated from Rust: what a placement asks and answers is written twice, in
+  `crates/pdf-import/src/snippet.rs` and `packages/pdf-bundle/src/vectors/ir.ts`, and what an open asks
+  and answers in `open.rs` and `engine-loader.ts`.
 - Towards the host, `@paged-media/plugin-api` and `@paged-media/plugin-sdk` are peer
-  dependencies of both bundles. The PDF bundle also uses `jszip`, inlined into its build.
+  dependencies of both bundles.
 
 ## Opening an IDML file
 
@@ -138,32 +137,21 @@ documents that have no IDML source; the `pdf-import` crate source calls it.
 
 ## Opening a PDF
 
-1. `@paged-media/pdf` registers an importer for `.pdf` and `application/pdf`
-   (`packages/pdf-bundle/src/io/pdf.ts:121-143`).
-2. Editable path. `loadPdfMapper` loads the `pdf-import` wasm on first use and keeps it.
-   `extractPdf` loads PDFium on first use and walks each page: path objects become vector
-   shapes (consecutive paths with the same fill, stroke and width merge into one), image
-   objects become image frames, and the page's characters become text items.
-   `itemsToPositionedFrames` groups the items into lines by baseline, splits a line at wide
-   gaps, recovers spaces, merges items of one style into runs, and emits one text frame per
-   line segment. The result is a `DocumentIr`: pages, each a list of text, image and vector
-   frames in points with a top-left origin.
-3. The bundle passes the IR as a JSON string to `pdf_ir_to_paged_wasm`.
-   `build_document` (`crates/pdf-import/src/build.rs`) creates one single-page spread per
-   IR page, a rectangle with inline image bytes per image, a text frame and a story per
-   text frame, a polygon per vector shape, and one RGB swatch per distinct colour. It also
-   fills the designmap's spread and story lists. In the crate source, `wrap_document`
-   packages the model as a `.paged` file whose IDML half is a one-page skeleton; the
-   committed binary in `bin/` was built before that call was introduced (commit `7b30b3d`).
-4. The importer hands those bytes to `host.nativeDocument.open`.
-5. Fallback path. If the mapper does not load, or extraction or mapping fails,
-   `rasterizePdf` renders each page with PDFium at 150 dpi and `buildIdmlFromRasters`
-   (`packages/pdf-bundle/src/idml-fallback.ts`) builds an IDML package in TypeScript with
-   one full-page image rectangle per page, opened through the same door and parsed as IDML.
+1. `@paged-media/pdf` registers an importer for `.pdf` and `.ai`
+   (`packages/pdf-bundle/src/io/pdf.ts`). `loadPdfReader` loads the `pdf-import` wasm on first use and
+   keeps it.
+2. The reader reads the pages one by one (`PdfOpening::step`), then finishes: `reconstruct` finds the
+   lines, frames, paragraphs, threads, styles and masters, `lower` maps paths, paints, clips, masks and
+   images to native items, `comments` brings the review comments. `wrap_document` packs the model as a
+   `.paged` container.
+3. The importer hands those bytes to `host.nativeDocument.open`, and what the reader could not carry
+   (`losses.rs`) to the Problems panel in the person's language (`src/vectors/losses.ts`).
+4. A PDF that cannot be read, or an Illustrator file saved without its PDF, is refused with the reason.
 
-Decisions: the split between TypeScript and Rust, [ADR 654](adr/654-pdf-ir-and-mapper.md);
-the reader, [ADR 655](adr/655-pdfium-reader.md); the two paths,
-[ADR 656](adr/656-pdf-opens-as-native-document.md).
+With `pages: "pictures"` every page holds one frame that shows that page of the PDF itself. The native
+`paged` opens a PDF through the same `open` (`paged-host/src/files.rs`), into the same bytes. Placing one
+page into an open document is [ADR 658](adr/658-a-pdf-page-places-as-native-vectors.md); the decision for
+one reader is [ADR 661](adr/661-one-reader-for-every-pdf.md).
 
 ## Typed commands and template fields
 
@@ -198,7 +186,7 @@ model). In memory, the engine keeps the original package bytes and the decompres
 | ------------------------------------------ | -------------- | --------------------------------------------------------------------------------- |
 | `defineBundle` (`@paged-media/plugin-sdk`) | both bundles   | the exported `publishBundle` and `pdfBundle`                                      |
 | `host.supports`                            | both bundles   | probing `contribute.importer@1`, `contribute.exporter@1`, `document.openNative@1` |
-| `host.contribute.importer`                 | both bundles   | `.idml` and `.pdf`                                                                |
+| `host.contribute.importer`                 | both bundles   | `.idml`; `.pdf` and `.ai`                                                         |
 | `host.contribute.exporter`                 | publish bundle | `.idml`                                                                           |
 | `host.nativeDocument.open`                 | both bundles   | replace the active document with a package                                        |
 | `host.editor.client.send`                  | publish bundle | the engine message `exportIdml`; the raw editor handle                            |
@@ -207,7 +195,7 @@ model). In memory, the engine keeps the original package bytes and the decompres
 Neither bundle contributes a panel, a command or a menu entry, and neither calls
 `host.document`. The manifests declare `document.read: "broad"` and `openNative: true`; the
 publish bundle also declares `readNative: true`, which no code path uses. The PDF manifest
-declares one wasm module, `pdf-import` (at most 4 MiB). The PDFium module is not declared.
+declares one wasm module, `pdf-import` (at most 6 MiB).
 
 In the other direction this repository offers the engine a Rust API, not a door: the
 functions named above, the model re-exports of `idml-import`, and `PAGED_PREFIX`, which the
@@ -234,5 +222,5 @@ engine uses for the plugin namespace of container parts (`core: crates/paged-can
   `crates/idml-export/tests/fixtures/indesign-20.0.1-navigation.idml`. Ten tests in
   `idml-export` are `#[ignore]`d: they read a private document corpus when
   `PAGED_IDML_CORPUS` is set and do not run in CI.
-- TypeScript tests (`bun test`): two files in `packages/pdf-bundle/test/` cover the text heuristics
-  and the fallback builder. The PDFium path is browser-only and untested; the IDML bundle has no tests.
+- TypeScript tests (`bun test`): `packages/pdf-bundle/test/headless/` opens and places PDFs on the real
+  engine with the real reader; the IDML bundle has no tests.

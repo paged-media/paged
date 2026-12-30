@@ -5,7 +5,7 @@
   "$ref": "#/$defs/Mutation",
   "$defs": {
     "Mutation": {
-      "description": "A content-space mutation. Phase 1 carries the *envelope* only —\nthe worker rejects each variant with `WorkerError::NotImplemented`.\nPhase 3 lights these up incrementally.\n\nBehind the default `mutations` feature: its payload types come from\n`paged-mutate`, and the read-only viewer SDK must not link that.\nSee the crate docs.",
+      "description": "A content-space mutation.\n\nBehind the default `mutations` feature: its payload types come from\n`paged-mutate`, and the read-only viewer SDK must not link that.\nSee the crate docs.",
       "oneOf": [
         {
           "type": "object",

@@ -17,8 +17,8 @@
  */
 
 // paged.pdf TYPED COMMAND (plugin-sdk ADR 323): `media.paged.pdf.importPdf`
-// opens a PDF with validated options, so the Node CLI and scripts choose the
-// editable or the image path, the page cap and the raster resolution — the
+// opens a PDF with validated options, so a script chooses live text or page
+// pictures, the page cap and whether the comments come along — the
 // importer (File ▸ Open) runs the same code with `PDF_IMPORT_DEFAULTS` —
 // the schema's own struct-field defaults, which `host.objects.invoke` fills
 // in, so a caller passes `{ bytes }` alone (SDK 0.2.43 StructField).
@@ -46,7 +46,7 @@ import placeArgs from "../schema/place-vectors.args.json";
 import placeResult from "../schema/place-vectors.result.json";
 import convertArgs from "../schema/convert-placed.args.json";
 
-import { openPdf, type PdfImportOptions } from "./io/pdf";
+import { openPdf, type PdfImportOptions, type PdfImportResult } from "./io/pdf";
 import {
   convertPlacedToVectors,
   inspectPdf,
@@ -81,7 +81,7 @@ export const IMPORT_PDF_ARGS_TYPE = importPdfArgs as ValueType;
 export const IMPORT_PDF_RESULT_TYPE = importPdfResult as ValueType;
 
 /** The args after `host.objects.invoke` filled the schema's defaults:
- *  `name`, `mode` and `dpi` are always there, `maxPages` only when given. */
+ *  `maxPages` alone is there only when given. */
 export interface PdfImportArgs extends PdfImportOptions {
   bytes: Uint8Array;
   name: string;
@@ -124,20 +124,15 @@ export function contributePdfCommands(
   host: BundleHost,
   flow: ImportFlow = importFlow(host),
 ): ObjectModelHandle {
-  const importPdf: TypedCommandContribution<
-    PdfImportArgs,
-    { mode: "editable" | "image"; pageCount: number; sourcePageCount: number }
-  > = {
+  const importPdf: TypedCommandContribution<PdfImportArgs, PdfImportResult> = {
     id: IMPORT_PDF_COMMAND,
     title: t(M.openPdf),
     args: IMPORT_PDF_ARGS_TYPE,
     result: IMPORT_PDF_RESULT_TYPE,
-    async handler(_ctx, args) {
-      const open = openDoor(host, args.name);
+    async handler(_ctx, { bytes, name, ...options }) {
+      const open = openDoor(host, name);
       if (!open) throw new Error(`failed: ${t(M.hostCannotOpen)}`);
-      const options: PdfImportOptions = { mode: args.mode, dpi: args.dpi };
-      if (args.maxPages !== undefined) options.maxPages = args.maxPages;
-      return openPdf(host, args.bytes, options, open);
+      return openPdf(host, bytes, name, options, open);
     },
   };
   const inspect: TypedCommandContribution<{ bytes: Uint8Array }, unknown> = {

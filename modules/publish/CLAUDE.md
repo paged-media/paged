@@ -8,11 +8,10 @@ repository until 2026-10-18): the foreign-format publishing bundles, a built-in 
 ## Layout
 
 - `packages/publish-bundle` (`@paged-media/publish`) — IDML open/save, PDF export, preflight.
-- `packages/pdf-bundle` (`@paged-media/pdf`) — PDF open and place. `bin/` holds its
-  `pdf-import` wasm (build output) and the committed prebuilt PDFium
-  (`bin/PDFIUM.md` records its origin and what is not known about it).
-- `crates/pdf-import` — the PDF IR → document mapper, a member of `engine/core`'s Cargo
-  workspace. The IDML reader and writer are engine crates
+- `packages/pdf-bundle` (`@paged-media/pdf`) — PDF and Illustrator files, opened and placed.
+  `bin/` holds its `pdf-import` wasm (build output).
+- `crates/pdf-import` — the PDF reader (ADR 660, 661), a member of `engine/core`'s Cargo
+  workspace; the native `paged` links it too. The IDML reader and writer are engine crates
   (`engine/core/crates/idml-import`, `idml-export`).
 
 Both bundles are private workspace packages, built into the editor (PM-0008).

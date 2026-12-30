@@ -261,11 +261,11 @@ describe("wasmBytes", () => {
       return new Response(new Uint8Array([9, 8, 7]));
     }) as unknown as typeof fetch;
     const bytes = await wasmBytes({
-      wasmUrl: async () => ({ default: "/assets/pdfium.wasm" }),
+      wasmUrl: async () => ({ default: "/assets/reader.wasm" }),
       wasmFile: () => "unused",
       isNode: () => false,
     });
-    expect(asked).toEqual(["/assets/pdfium.wasm"]);
+    expect(asked).toEqual(["/assets/reader.wasm"]);
     expect([...bytes]).toEqual([9, 8, 7]);
   });
 

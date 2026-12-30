@@ -524,15 +524,17 @@ mod wasm {
         /// renderer decodes a placed picture (colour converted to sRGB,
         /// straight alpha), shrunk so neither side exceeds `max_dim` when
         /// given, as `{ width, height, rgba }` with `rgba` a `Uint8Array`;
-        /// `undefined` when the bytes do not decode. A pure read: no
-        /// document is touched.
+        /// `undefined` when the bytes do not decode. A PDF's or Illustrator
+        /// file's 1-based `page` (absent: the first) is drawn, its longer
+        /// side `max_dim` pixels. A pure read: no document is touched.
         #[wasm_bindgen(js_name = decodeImageDirect)]
         pub fn decode_image_direct(
             &self,
             bytes: &[u8],
             max_dim: Option<u32>,
+            page: Option<u32>,
         ) -> Option<js_sys::Object> {
-            let (width, height, data) = paged_canvas::decode_image_rgba8(bytes, max_dim)?;
+            let (width, height, data) = paged_canvas::decode_image_rgba8(bytes, max_dim, page)?;
             let out = js_sys::Object::new();
             let set = |k: &str, v: JsValue| {
                 let _ = js_sys::Reflect::set(&out, &JsValue::from_str(k), &v);

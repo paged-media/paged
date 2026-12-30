@@ -1,7 +1,7 @@
 # Contributing to plugin-publish
 
 Thanks for your interest. This module holds the **foreign-format publishing
-bundles** for [paged](https://paged.media) and the `pdf-import` mapper. The
+bundles** for [paged](https://paged.media) and the `pdf-import` PDF reader. The
 IDML adapter it used to hold (`idml-import` / `idml-export`, ADR-022, and the
 `idml-coverage` tool) is now part of the engine workspace,
 `engine/core/crates/`. It is **open**
@@ -26,7 +26,7 @@ verbatim from the top of any existing `crates/**/*.rs`.
 
 The toolchain is pinned in `rust-toolchain.toml`. `pdf-import` depends on the
 Paged model crates (`paged-model`, `paged-scene`, `paged-store`) and, for its
-round-trip test, on `idml-import`, all by path into `engine/core/crates/`:
+tests, on `idml-import`, all by path into `engine/core/crates/`:
 it always builds against the engine at the same commit, and there is no pin
 to move.
 
@@ -36,7 +36,7 @@ moon run publish:test    # nextest + doctests, then the bundle tests (from anywh
 cargo build --workspace --all-targets
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
-# the pdf-import mapper ships as wasm in the pdf bundle:
+# the PDF reader ships as wasm in the pdf bundle:
 cargo build -p pdf-import --target wasm32-unknown-unknown
 ```
 

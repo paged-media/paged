@@ -17,8 +17,8 @@
  */
 
 // File ▸ Open of a deck, against a recording host: the importer is declared,
-// opens the package the engine wrote, keeps the source and the report as
-// container parts, and reports what it could not draw. The engine is the
+// opens the package the engine wrote, which keeps the source and the report as
+// parts, and reports what it could not draw. The engine is the
 // real slide wasm; the host is a recording fake (the open itself is the
 // conformance spec's business).
 
@@ -28,6 +28,7 @@ import { CUSTOM_SHOWS_PANEL } from "../src/output/commands";
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "bun:test";
+import { unzip } from "@paged-media/helpers";
 import { covers, waitFor, inertSurface } from "@paged-media/test-kit";
 
 import type {
@@ -190,13 +191,15 @@ describe("paged.slide importer", () => {
     const head = new TextDecoder().decode(r.opened[0].subarray(30, 38 + 43));
     expect(head).toContain("mimetype");
     expect(head).toContain("application/vnd.adobe.indesign-idml-package");
-    expect(new TextDecoder().decode(r.opened[0])).toContain(
-      "paged/core/model/document.pgm",
-    );
+    const parts = new Map(await unzip(r.opened[0]));
+    expect(parts.has("paged/core/model/document.pgm")).toBe(true);
 
-    expect(r.parts.get(SOURCE_PART)).toEqual(bytes);
+    // The deck and its report are in that package, not written beside it.
+    const kept = (path: string) => parts.get(`paged/media.paged.slide/${path}`);
+    expect(r.parts.size).toBe(0);
+    expect(Buffer.from(kept(SOURCE_PART)!).equals(bytes)).toBe(true);
     const report = JSON.parse(
-      new TextDecoder().decode(r.parts.get(REPORT_PART)),
+      new TextDecoder().decode(kept(REPORT_PART)),
     ) as ImportReport;
     expect(report.slides.length).toBeGreaterThan(5);
     expect(report.slides.every((s) => s.pageId.length > 0)).toBe(true);

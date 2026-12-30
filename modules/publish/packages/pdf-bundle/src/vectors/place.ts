@@ -19,17 +19,15 @@
 // Place as vectors (publish ADR 658): one page of a PDF or an Illustrator
 // file into the OPEN document as native page items — paths, clip groups,
 // gradients, images, text frames — in one batch and one undo step, with
-// a loss report. The page is read by the mapper wasm (its hayro reader:
-// paths, paints, clips, groups, masks, images, glyph outlines) and its
-// text by PDFium (the editable frames, as File ▸ Open reads them); the
-// mapper lowers both into an engine snippet, which `pasteElements` grafts
-// on top of the target page. Converting a placed PDF frame is the same
-// placement under the frame's own transform, clipped to the frame, with
-// the frame deleted in the same batch.
+// a loss report. The reader wasm lowers the page into an engine snippet,
+// its text set in paragraphs as File ▸ Open reads them, which
+// `pasteElements` grafts on top of the target page. Converting a placed PDF
+// frame is the same placement under the frame's own transform, clipped to
+// the frame, with the frame deleted in the same batch.
 //
-// The wasm, the text reader and the fonts all take their time, so each
-// placement holds the document it was asked in (`hostHere`): what it reads,
-// its batch and the amend of that batch are that document's.
+// The wasm and the fonts take their time, so each placement holds the
+// document it was asked in (`hostHere`): what it reads, its batch and the
+// amend of that batch are that document's.
 
 import { apply, compose, hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
@@ -41,9 +39,7 @@ import type {
   MutationOutcome,
 } from "@paged-media/plugin-api";
 
-import { loadPdfMapper, type PdfMapper } from "../engine-loader";
-import { extractPdfPageText } from "../pdfium";
-import type { TextFrameIr } from "../ir";
+import { loadPdfReader, type PdfReader } from "../engine-loader";
 import { lossLines, type LossLine } from "./losses";
 import {
   refusalOf,
@@ -53,7 +49,7 @@ import {
 } from "./ir";
 
 const M = defineMessages("publish.pdfVectors", {
-  noMapper: "the PDF reader is not available",
+  noReader: "the PDF reader is not available",
   noDocument: "no document is open",
   noPage: "the document has no page to place onto",
   pageRange: "page {page} does not exist (the file has {count})",
@@ -124,11 +120,21 @@ export interface PlaceVectorsResult {
   outlinedFonts: string[];
 }
 
-/** The mapper, or a `failed:` throw. */
-async function mapper(host: BundleHost): Promise<PdfMapper> {
-  const m = await loadPdfMapper(host);
-  if (!m) throw new Error(`failed: ${t(M.noMapper)}`);
-  return m;
+/** The reader, or a `failed:` throw. */
+async function pdfReader(host: BundleHost): Promise<PdfReader> {
+  const r = await loadPdfReader(host);
+  if (!r) throw new Error(`failed: ${t(M.noReader)}`);
+  return r;
+}
+
+/** The reader's answer, a refusal as `"<code>: <why>"`. */
+function asked<T>(ask: () => T): T {
+  try {
+    return ask();
+  } catch (err) {
+    const r = refusalOf(err);
+    throw new Error(`${r.code}: ${r.message}`);
+  }
 }
 
 /** What a file is, or a throw that names why it cannot be read
@@ -137,13 +143,8 @@ export async function inspectPdf(
   host: BundleHost,
   bytes: Uint8Array,
 ): Promise<PdfInfo> {
-  const m = await mapper(host);
-  try {
-    return m.inspect(bytes);
-  } catch (err) {
-    const r = refusalOf(err);
-    throw new Error(`${r.code}: ${r.message}`);
-  }
+  const reader = await pdfReader(host);
+  return asked(() => reader.inspect(bytes));
 }
 
 interface PageRow {
@@ -175,44 +176,20 @@ async function targetPage(
   };
 }
 
-/** The page's text frames from PDFium, in the page box's points; none
- *  when text lands as outlines (the outlines come from the page itself). */
-async function textFrames(
-  bytes: Uint8Array,
-  pageIndex: number,
-  text: TextChoice,
-): Promise<TextFrameIr[]> {
-  if (text === "outlines") return [];
-  try {
-    return (await extractPdfPageText(bytes, pageIndex)).frames;
-  } catch {
-    // No text reader: every run lands as its outlines.
-    return [];
-  }
-}
-
 /** The families `families` names that the document cannot resolve (the
  *  `fonts` collection's `isMissing`, which the engine derives from what
  *  its build resolved). */
 async function missingFamilies(
   host: BundleHost,
-  families: ReadonlySet<string>,
+  families: readonly string[],
 ): Promise<string[]> {
-  if (families.size === 0) return [];
+  if (families.length === 0) return [];
   const rows = await host.document
     .collection<{ family: string; isMissing?: boolean }>("fonts")
     .catch(() => [] as readonly { family: string; isMissing?: boolean }[]);
   return rows
-    .filter((r) => r.isMissing === true && families.has(r.family))
+    .filter((r) => r.isMissing === true && families.includes(r.family))
     .map((r) => r.family);
-}
-
-function familiesOf(frames: readonly TextFrameIr[]): Set<string> {
-  const out = new Set<string>();
-  for (const f of frames)
-    for (const p of f.paragraphs)
-      for (const r of p.runs) if (r.font_family) out.add(r.font_family);
-  return out;
 }
 
 /** A page item's own id (an element id may also name a text range). */
@@ -247,7 +224,7 @@ async function commit(
  */
 async function pasteLowered(
   host: BundleHost,
-  m: PdfMapper,
+  reader: PdfReader,
   bytes: Uint8Array,
   request: PlaceRequest,
   pageId: string,
@@ -257,13 +234,7 @@ async function pasteLowered(
   root: ElementId | null;
   outlinedFonts: string[];
 }> {
-  let result: PlaceResult;
-  try {
-    result = m.place(bytes, request);
-  } catch (err) {
-    const r = refusalOf(err);
-    throw new Error(`${r.code}: ${r.message}`);
-  }
+  const result = asked(() => reader.place(bytes, request));
   const paste: MutationInput = {
     op: "pasteElements",
     args: { snippet: result.snippet, pageId },
@@ -275,17 +246,14 @@ async function pasteLowered(
     );
   }
   let root = rootOf(outcome);
-  const missing = await missingFamilies(
-    host,
-    familiesOf(request.text_frames ?? []),
-  );
+  const missing = await missingFamilies(host, result.fonts);
   const rootId = root ? rawId(root) : null;
   if (missing.length === 0 || !rootId || outcome.appliedSeq === undefined) {
     return { result, root, outlinedFonts: [] };
   }
   let again: PlaceResult;
   try {
-    again = m.place(bytes, { ...request, missing_fonts: missing });
+    again = reader.place(bytes, { ...request, missing_fonts: missing });
   } catch {
     return { result, root, outlinedFonts: [] };
   }
@@ -311,10 +279,10 @@ function pageIndexOf(info: PdfInfo, page: number): number {
   return page - 1;
 }
 
-/** The mapper's request for `args`, and the page it lands on. */
+/** The reader's request for `args`, and the page it lands on. */
 async function placeRequest(
   host: BundleHost,
-  m: PdfMapper,
+  reader: PdfReader,
   args: PlaceVectorsArgs,
 ): Promise<{
   info: PdfInfo;
@@ -331,21 +299,19 @@ async function placeRequest(
   }
   const target = await targetPage(host, args.pageId);
   const [pw, ph] = target.size;
-  const text = args.text ?? "frames";
   const base: PlaceRequest = {
     page: index,
     ...(args.pageBox ? { page_box: args.pageBox } : {}),
     placement: [1, 0, 0, 1, 0, 0],
-    text_frames: await textFrames(args.bytes, index, text),
-    text,
+    text: args.text ?? "frames",
     group: true,
     name: args.name.replace(/\.(pdf|ai)$/i, ""),
   };
   // The chosen box's size: the crop box is the one the file reports; any
-  // other is read from the mapper.
+  // other is read from the page.
   const size =
     args.pageBox && args.pageBox !== "crop"
-      ? sizeOf(m, args.bytes, base)
+      ? sizeOf(reader, args.bytes, base)
       : null;
   const page = info.pages[index]!;
   const bw = size?.[0] ?? page.width_pt;
@@ -362,14 +328,14 @@ async function placeRequest(
   };
 }
 
-/** The placed box's size in points, as the mapper reads it. */
+/** The placed box's size in points, as the reader reads it. */
 function sizeOf(
-  m: PdfMapper,
+  reader: PdfReader,
   bytes: Uint8Array,
   request: PlaceRequest,
 ): [number, number] | null {
   try {
-    const r = m.place(bytes, request);
+    const r = reader.place(bytes, request);
     return [r.width_pt, r.height_pt];
   } catch {
     return null;
@@ -383,19 +349,10 @@ export async function previewVectors(
   args: PlaceVectorsArgs,
 ): Promise<PreviewVectorsResult> {
   const here = hostHere(host);
-  const m = await mapper(host);
-  const { info, request, target } = await placeRequest(here, m, args);
-  let result: PlaceResult;
-  try {
-    result = m.place(args.bytes, request);
-  } catch (err) {
-    const r = refusalOf(err);
-    throw new Error(`${r.code}: ${r.message}`);
-  }
-  const outlinedFonts = await missingFamilies(
-    here,
-    familiesOf(request.text_frames ?? []),
-  );
+  const reader = await pdfReader(host);
+  const { info, request, target } = await placeRequest(here, reader, args);
+  const result = asked(() => reader.place(args.bytes, request));
+  const outlinedFonts = await missingFamilies(here, result.fonts);
   return {
     format: info.format,
     pageCount: info.pages.length,
@@ -412,11 +369,11 @@ export async function placeVectors(
   args: PlaceVectorsArgs,
 ): Promise<PlaceVectorsResult> {
   const here = hostHere(host);
-  const m = await mapper(host);
-  const { info, request, target } = await placeRequest(here, m, args);
+  const reader = await pdfReader(host);
+  const { info, request, target } = await placeRequest(here, reader, args);
   const { result, root, outlinedFonts } = await pasteLowered(
     here,
-    m,
+    reader,
     args.bytes,
     request,
     target.id,
@@ -513,7 +470,7 @@ export async function convertPlacedToVectors(
   args: ConvertPlacedArgs,
 ): Promise<PlaceVectorsResult> {
   const here = hostHere(host);
-  const m = await mapper(host);
+  const reader = await pdfReader(host);
   let id: ElementId | null = null;
   if (args.elementId) {
     id = { kind: "rectangle", id: args.elementId } as ElementId;
@@ -533,7 +490,7 @@ export async function convertPlacedToVectors(
   if (!asset) throw new Error(`failed: ${t(M.noBytes)}`);
   let info: PdfInfo;
   try {
-    info = m.inspect(asset.bytes);
+    info = reader.inspect(asset.bytes);
   } catch (err) {
     const r = refusalOf(err);
     if (r.code === "notPdf") throw new Error(`failed: ${t(M.notPlaced)}`);
@@ -560,18 +517,16 @@ export async function convertPlacedToVectors(
     origin,
   );
   if (!placement) throw new Error(`failed: ${t(M.notPlaced)}`);
-  const text = args.text ?? "frames";
   const request: PlaceRequest = {
     page: index,
     placement,
-    text_frames: await textFrames(asset.bytes, index, text),
-    text,
+    text: args.text ?? "frames",
     group: true,
     clip: frameOutline(geo.bounds, geo.itemTransform, origin),
   };
   const { result, root, outlinedFonts } = await pasteLowered(
     here,
-    m,
+    reader,
     asset.bytes,
     request,
     geo.pageId,

@@ -1,6 +1,6 @@
 # ADR 655 — PDFium is the PDF reader
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
+- **Status:** Superseded by [ADR 661](661-one-reader-for-every-pdf.md) (2026-12-30). Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
 - **Scope:** `packages/pdf-bundle/src/pdfium.ts` and the two files it loads,
   `packages/pdf-bundle/bin/pdfium.esm.js` and `packages/pdf-bundle/bin/pdfium.esm.wasm`
 

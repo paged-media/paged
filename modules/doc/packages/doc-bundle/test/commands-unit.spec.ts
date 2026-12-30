@@ -17,23 +17,28 @@
  */
 
 // The doc bundle's commands, UNIT: the bundle on the in-process host over a
-// recording fake editor (no engine; the docx wasm is real). "Insert Word
-// document…" (the palette command): no picker, a cancelled pick, a picked
-// file placed as a text frame inside the Word page's margins, the outline
-// panel raised. The typed commands: placeDoc places the bytes it is given;
-// exportDocx and fillMergeFields refuse an address that is not a placed
-// Word document, with the document untouched. The same commands on the real
-// engine: test/headless/object-model.spec.ts.
+// recording fake editor. "Insert Word document…" (the palette command): no
+// picker, a cancelled pick and, on the real engine, a picked file placed as a
+// text frame inside the Word page's margins, the outline panel raised. The
+// typed commands: exportDocx and fillMergeFields refuse an address that is
+// not a placed Word document, with the document untouched. The commands on
+// the real engine: test/headless/object-model.spec.ts.
 
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "bun:test";
 
-import type { Mutation, PluginManifest } from "@paged-media/plugin-api";
+import type {
+  CommandContribution,
+  PluginManifest,
+} from "@paged-media/plugin-api";
 import {
   createBundleHost,
   type CreateBundleHostOptions,
+  createHeadlessHost,
   type ShellBackend,
+  silentConsole,
 } from "@paged-media/plugin-sdk";
 import { covers, createFakeEditor, waitFor } from "@paged-media/test-kit";
 
@@ -102,14 +107,34 @@ function boot(options: Partial<CreateBundleHostOptions> = {}) {
   };
 }
 
-/** The text frame a placement starts with: the first child of the ONE
- *  batch the placement is (DOC-1: one undo step). */
-function frameOf(fake: ReturnType<typeof createFakeEditor>) {
-  const [first] = fake.mutations();
-  expect(first?.op).toBe("batch");
-  const [frame] = (first as Extract<Mutation, { op: "batch" }>).args.ops;
-  expect(frame?.op).toBe("insertTextFrame");
-  return (frame as Extract<Mutation, { op: "insertTextFrame" }>).args;
+/** The bundle over the real engine and its picker: a placement is page items
+ *  the engine makes (doc ADR 631), so a recording editor has none to answer. */
+async function bootOnEngine(options: Partial<CreateBundleHostOptions> = {}) {
+  const h = await createHeadlessHost({
+    resolveFrom: fileURLToPath(new URL(".", import.meta.url)),
+    console: silentConsole,
+  });
+  const [page] = await h.newBlank(612, 792);
+  const handle = createBundleHost(
+    () => h.host.editor,
+    docBundle.manifest as PluginManifest,
+    { console: silentConsole, ...options },
+  );
+  const bundle = docBundle.activate(handle.host);
+  return {
+    host: handle.host,
+    page: page!,
+    place: () =>
+      (
+        h.contributions.find((c) => c.kind === "command" && c.id === PLACE)!
+          .value as CommandContribution
+      ).handler(undefined),
+    dispose() {
+      bundle.dispose();
+      handle.dispose();
+      h.dispose();
+    },
+  };
 }
 
 describe("media.paged.doc.command.placeDoc — the palette command (unit)", () => {
@@ -119,25 +144,34 @@ describe("media.paged.doc.command.placeDoc — the palette command (unit)", () =
     async () => {
       covers("command:media.paged.doc.command.placeDoc");
       const s = shell([{ name: "letter.docx", bytes: LETTER }]);
-      const b = boot({ shell: s.backend });
+      const b = await bootOnEngine({ shell: s.backend });
       // The command answers at once; the placement runs after the pick.
-      await b.command().handler(undefined);
+      await b.place();
       await waitFor(() => expect(s.opened).toContain(PANEL), {
         timeout: 4_000,
       });
       // Doc ADR 616: every Word format the engine reads (not the refused .doc).
       expect(s.asked).toEqual([
-        { accept: [".docx", ".dotx", ".docm", ".dotm", ".rtf"] },
+        {
+          accept: [".docx", ".dotx", ".docm", ".dotm", ".rtf", ".odt", ".ott"],
+        },
       ]);
-      const args = frameOf(b.fake);
-      expect(args.pageId).toBe("page-1");
+      const frames = await b.host.objects.query("textFrame");
+      expect(frames).toHaveLength(1);
+      const id = frames[0]!.replace(/^textFrame:/, "");
+      const [at] = await b.host.document.elementGeometry([
+        { kind: "textFrame", id },
+      ]);
+      expect(at!.pageId).toBe(b.page);
       // [top, left, bottom, right] inside the Word page: positive margins.
-      const [top, left, bottom, right] = args.bounds as number[];
+      const [top, left, bottom, right] = at!.bounds;
       expect(top).toBeGreaterThan(0);
       expect(left).toBeGreaterThan(0);
-      expect(bottom).toBeGreaterThan(top!);
-      expect(right).toBeGreaterThan(left!);
-      expect(s.opened).toContain(PANEL);
+      expect(bottom).toBeGreaterThan(top);
+      expect(right).toBeGreaterThan(left);
+      // One undo step takes the whole placement back.
+      await b.host.document.undo();
+      expect(await b.host.objects.query("textFrame")).toEqual([]);
       b.dispose();
     },
   );
@@ -189,21 +223,6 @@ describe("media.paged.doc.command.placeDoc — the palette command (unit)", () =
 });
 
 describe("the typed commands (unit)", () => {
-  it.skipIf(!docxPresent)(
-    `placeDoc places the bytes it is given, starting with the frame ${NEEDS_DOCX}`,
-    async () => {
-      covers("command:media.paged.doc.command.placeDoc");
-      const b = boot();
-      const out = (await b.host.objects.invoke(PLACE, {
-        bytes: LETTER,
-        fileName: "letter.docx",
-      })) as { document: string; frame: string };
-      frameOf(b.fake);
-      expect(out.document).toMatch(/^plugin:media\.paged\.doc\/docxDocument\//);
-      b.dispose();
-    },
-  );
-
   it("exportDocx refuses an address that is not a placed Word document", async () => {
     covers("command:media.paged.doc.command.exportDocx");
     const b = boot();
@@ -220,12 +239,17 @@ describe("the typed commands (unit)", () => {
     `saveAsDocx refuses a document with no text to write, writing nothing ${NEEDS_DOCX}`,
     async () => {
       covers("command:media.paged.doc.command.saveAsDocx");
-      const b = boot();
+      const h = await createHeadlessHost({
+        resolveFrom: fileURLToPath(new URL(".", import.meta.url)),
+        console: silentConsole,
+      });
+      await h.newBlank(300, 300);
+      h.loadBundle(docBundle);
       await expect(
-        b.host.objects.invoke("media.paged.doc.command.saveAsDocx", {}),
-      ).rejects.toThrow(/failed: the document has no text/);
-      expect(b.fake.mutations()).toEqual([]);
-      b.dispose();
+        h.host.objects.invoke("media.paged.doc.command.saveAsDocx", {}),
+      ).rejects.toThrow(/failed: this document has no text to write/);
+      expect((await h.host.document.meta()).dirty).toBe(false);
+      h.dispose();
     },
   );
 

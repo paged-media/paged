@@ -26,7 +26,6 @@
 mod support;
 
 use paged_scene::snippet::{ItemSnippet, SNIPPET_FORMAT};
-use pdf_import::ir::DocumentIr;
 use pdf_import::snippet::{place, PlaceRequest};
 use support::{obj, pdf, Obj};
 
@@ -141,37 +140,46 @@ fn a_soft_mask_lands_as_an_opacity_mask__feat__editor_shell_import_svg_pdf_vecto
 #[test]
 #[allow(non_snake_case)]
 fn text_frames_land_where_their_runs_paint__feat__editor_shell_import_svg_pdf_vectors() {
-    // A rectangle, then text the reader cannot draw (an unembedded font):
-    // the recovered frame lands on top, with its run's font and size.
+    // A rectangle, two lines of text, a rectangle over them: the text lands
+    // as one frame between the two.
     let bytes = pdf(
         200.0,
         200.0,
         "/Font << /F0 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>",
-        "0.9 g 0 0 200 200 re f BT /F0 12 Tf 20 150 Td (Hello) Tj ET",
+        "0.9 g 0 0 200 200 re f 0 g BT /F0 12 Tf 14 TL 20 150 Td (Hello there) Tj T* (again) Tj ET \
+         1 0 0 rg 20 20 10 10 re f",
         &[],
     );
     let mut req = request(0);
-    req.text_frames = serde_json::from_value(serde_json::json!([{
-        "kind": "text", "x_pt": 18.0, "y_pt": 38.0, "width_pt": 40.0, "height_pt": 16.0,
-        "paragraphs": [{ "runs": [{ "text": "Hello", "font_size_pt": 12.0, "font_family": "Helvetica" }] }]
-    }]))
-    .expect("frames");
+    req.placement = [2.0, 0.0, 0.0, 2.0, 50.0, 60.0];
     let r = place(&bytes, &req).expect("placed");
     assert_eq!(r.counts.text_frames, 1);
+    assert_eq!(r.fonts.iter().collect::<Vec<_>>(), ["Helvetica"]);
     let s = snippet(&r.snippet);
-    let story = s
-        .stories
-        .iter()
-        .find(|s| {
-            s.story
-                .paragraphs
-                .iter()
-                .any(|p| p.runs.iter().any(|r| r.text == "Hello"))
-        })
-        .expect("the story landed");
-    let run = &story.story.paragraphs[0].runs[0];
+    let paragraph = &s.stories[0].story.paragraphs[0];
+    // Its look is on the text: the document it lands in has other styles.
+    assert_eq!(paragraph.paragraph_style, None);
+    let run = &paragraph.runs[0];
+    assert!(run.text.starts_with("Hello there"), "{:?}", run.text);
     assert_eq!(run.font.as_deref(), Some("Helvetica"));
-    assert_eq!(run.point_size, Some(12.0));
+    assert_eq!(run.point_size, Some(24.0));
+    let order = &s.spread.groups.last().expect("the group").members;
+    assert!(
+        matches!(
+            order.as_slice(),
+            [
+                paged_model::FrameRef::Polygon(_),
+                paged_model::FrameRef::TextFrame(_),
+                paged_model::FrameRef::Polygon(_)
+            ]
+        ),
+        "{order:?}"
+    );
+
+    // A family the host lacks: the same text as outlines.
+    req.missing_fonts = vec!["Helvetica".into()];
+    let r = place(&bytes, &req).expect("placed");
+    assert_eq!((r.counts.text_frames, r.counts.paths > 2), (0, true));
 }
 
 #[test]
@@ -205,42 +213,4 @@ fn a_bad_request_is_refused__feat__editor_shell_import_svg_pdf_vectors() {
     assert_eq!(place(&bytes, &request(3)).unwrap_err().code(), "noSuchPage");
     let empty = pdf(200.0, 200.0, "", "", &[]);
     assert_eq!(place(&empty, &request(0)).unwrap_err().code(), "empty");
-}
-
-#[test]
-#[allow(non_snake_case)]
-fn opening_a_pdf_takes_its_vectors_from_the_page_reader__feat__editor_shell_import_svg_pdf_vectors()
-{
-    // The open path: the IR's polyline vectors are replaced by the page
-    // reader's items — the curve keeps its handles, the clip is a clip
-    // group — and the IR's text frames stay.
-    let content = format!("{ART} 0 0 0 rg 20 190 m 60 199 100 199 140 190 c 140 195 l h f");
-    let bytes = pdf(200.0, 200.0, "", &content, &[]);
-    let ir: DocumentIr = serde_json::from_value(serde_json::json!({ "pages": [{
-        "width_pt": 200.0, "height_pt": 200.0,
-        "frames": [
-            { "kind": "vector", "subpaths": [{ "points": [{ "x_pt": 0.0, "y_pt": 0.0 }, { "x_pt": 9.0, "y_pt": 9.0 }], "closed": false }] },
-            { "kind": "text", "x_pt": 10.0, "y_pt": 10.0, "width_pt": 50.0, "height_pt": 14.0,
-              "paragraphs": [{ "runs": [{ "text": "Kept", "font_size_pt": 10.0 }] }] }
-        ]
-    }]}))
-    .expect("ir");
-    let doc = pdf_import::build::build_document_from(&ir, Some(&bytes)).expect("built");
-    let spread = &doc.spreads[0].spread;
-    assert!(spread.groups.iter().any(|g| g.clip), "a clip group");
-    assert!(
-        spread.polygons.iter().any(|p| p
-            .anchors
-            .iter()
-            .any(|a| a.left != a.anchor || a.right != a.anchor)),
-        "a curve keeps its handles"
-    );
-    assert_eq!(spread.text_frames.len(), 1, "the IR's text frame");
-    assert!(!spread
-        .polygons
-        .iter()
-        .any(|p| p.anchors.len() == 2 && p.anchors[1].anchor == (9.0, 9.0)));
-    // Without the bytes the IR alone builds the page, as before.
-    let ir_only = pdf_import::build::build_document(&ir).expect("built");
-    assert_eq!(ir_only.spreads[0].spread.polygons.len(), 1);
 }

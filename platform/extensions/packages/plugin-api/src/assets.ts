@@ -157,14 +157,17 @@ export interface AssetSurface {
    * format the engine places: PNG, JPEG, TIFF, PSD, WebP, …) the way the
    * renderer decodes a placed picture (colour converted to sRGB, straight
    * alpha, a PSD's composite), shrunk so neither side exceeds
-   * `maxDimension` when given. `null` when the bytes do not decode or the
-   * host has no engine to decode with. A pure read: no capability gate,
+   * `maxDimension` when given. A PDF, or an Illustrator file through the
+   * PDF it carries, is drawn as a frame shows it, over nothing: its 1-based
+   * `page` (absent: the first), the longer side `maxDimension` pixels, or
+   * one pixel a point without it. `null` when the bytes do not decode, the
+   * page is not there, or the host has no engine to decode with. A pure read: no capability gate,
    * since a bundle hands in bytes it already holds. Probe
    * `supports("assets.decodeImage@1")`.
    */
   decodeImage?(
     bytes: Uint8Array,
-    options?: { maxDimension?: number },
+    options?: { maxDimension?: number; page?: number },
   ): Promise<DecodedImage | null>;
   /**
    * W-15 — the ONE write on this door: hand the engine a face (the bytes

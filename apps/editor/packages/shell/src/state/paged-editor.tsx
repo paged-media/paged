@@ -227,6 +227,7 @@ export interface PagedEditor {
   decodeImage(
     bytes: Uint8Array,
     maxDim?: number,
+    page?: number,
   ): ReturnType<CanvasClient["decodeImageBinary"]>;
 
   /**

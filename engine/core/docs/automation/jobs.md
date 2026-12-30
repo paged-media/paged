@@ -100,7 +100,7 @@ the id is known while its job is (engine ADR 1360, amendment of 2026-12-13).
 | `script`      | `script` (a file of the job), `runner` (`paged` by default; `ids-extendscript`, `ids-uxp`, `ids-capability` with the InDesign adapter), `args`, `options`; the document's, optional                                                                                                                                                                                                                                                                                                                                 | what the script writes below `/out`                                                                                                  |
 
 The document's parameters: `document`, `open` (`fontFolders`, `linkFolders` of the job,
-`missingFonts`: `fallback` or `fail`) and `relink`. A parameter an operation does not take fails the
+`missingFonts`: `fallback` or `fail`, `pdf`: how a PDF opens, `mode`, `maxPages`, `comments`) and `relink`. A parameter an operation does not take fails the
 job (`invalid-params`); an option the build does not have, `unsupported`.
 
 ### Status

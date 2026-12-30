@@ -323,9 +323,10 @@ protocol it always saw.
  "fonts":["corpus/fonts"],                  // directories or files
  "fontFamily":["Inter/Bold=/path/Bold.ttf"],
  "defaultFont":"corpus/fonts/Inter.ttf",    // the fallback face
- "cmykProfile":"Coated FOGRA39 (ISO 12647-2:2004)"}
+ "cmykProfile":"Coated FOGRA39 (ISO 12647-2:2004)",
+ "pdf":{"mode":"image","maxPages":3,"comments":false}}  // how a PDF opens
 
-{"cmd":"new-blank","width":612,"height":792, /* …same four fields… */ }
+{"cmd":"new-blank","width":612,"height":792, /* …the font and profile fields… */ }
 {"cmd":"register-font","family":"Inter","style":null,"path":"…"}
 {"cmd":"register-color-profile","name":"Coated FOGRA39","path":"…"}
 {"cmd":"export","format":"pdf","out":"out.pdf","options":{"standard":"pdfx4"}}

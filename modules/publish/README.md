@@ -1,8 +1,9 @@
 # Publish module (`modules/publish`)
 
 Home of the foreign-format publishing bundles for [Paged](https://paged.media)
-and the **`crates/pdf-import`** mapper (a reading-ordered PDF Document IR →
-Paged `Document` → native `.paged` bytes).
+and the **`crates/pdf-import`** PDF reader (a PDF or Illustrator file → native
+`.paged` bytes, or one page → items of an open document), which the native
+`paged` links too.
 
 The **IDML adapter** this module was created for (ADR-022, Option A) is
 now part of the engine workspace:

@@ -18,7 +18,7 @@
         "name": "pdf-import",
         "path": "bin/pdf_import_bg.wasm",
         "purpose": "codec",
-        "maxBytes": 4194304
+        "maxBytes": 6291456
       }
     ],
     "assets": ["images"]

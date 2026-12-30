@@ -22,7 +22,7 @@
 // place that page into the open document as native page items in one undo
 // step, with a report of what could not be carried exactly. Before anything
 // is placed the panel says what the page converts to and what it cannot
-// carry (Direct Layout 13.10: a dry run of the mapper, `previewVectors`). The panel is this bundle's: it calls the
+// carry (Direct Layout 13.10: a dry run of the reader, `previewVectors`). The panel is this bundle's: it calls the
 // reading and the lowering (`inspectPdf`, `placeVectors`) directly, with no
 // typed-command hop through the host (the host dialog this replaces was a
 // client of those two commands, which stay for scripts and the CLI).
@@ -40,7 +40,6 @@ import {
 } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
-import { rasterizePdfPage } from "../pdfium";
 import { AS_LABEL, AS_NOTE, BLOCKED, BOX_LABEL, M } from "./import-text";
 import { contributeImportBar } from "./import-bar";
 import {
@@ -57,6 +56,7 @@ import {
   SCALE_MIN,
   splitReport,
 } from "./import-plan";
+import { pagePicture } from "./page-picture";
 import { PAGE_BOXES } from "./place";
 
 // The menu's segments stay English (they are identities); the shell shows
@@ -115,28 +115,29 @@ export function makeImportVectorsPanel(
       const bar = contributeImportBar(host, flow);
       return () => bar.dispose();
     }, [barOpen]);
-    // The source page drawn by PDFium, for the file and page it shows.
+    // The source page drawn by the engine, for the file and page it shows.
     const [preview, setPreview] = useState<{
       bytes: Uint8Array;
       page: number;
       url: string | null;
-      /** Why there is no picture: the page is missing (an empty string), or
-       *  PDFium's error. */
+      /** Why there is no picture: the page cannot be drawn (an empty
+       *  string), or the error. */
       why: string | null;
     } | null>(null);
 
     // The chosen source page, drawn once per file and page.
     useEffect(() => {
-      if (!file || !info) return;
+      const size = info?.pages[page - 1];
+      if (!file || !size) return;
       let stale = false;
-      void rasterizePdfPage(file.bytes, page - 1, PREVIEW_PX).then(
-        (r) => {
+      void pagePicture(host, file.bytes, page, size, PREVIEW_PX).then(
+        (png) => {
           if (stale) return;
           setPreview({
             bytes: file.bytes,
             page,
-            url: r ? dataUrl("image/png", r.pngBytes) : null,
-            why: r ? null : "",
+            url: png ? dataUrl("image/png", png) : null,
+            why: png ? null : "",
           });
         },
         (err: unknown) => {

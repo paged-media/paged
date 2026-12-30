@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! **Place as vectors** — the page reader (publish ADR 658).
+//! The page reader (publish ADR 658).
 //!
 //! One page of a PDF (or of an Illustrator file, through the PDF it
 //! carries) becomes the items it paints: paths with their fills and
@@ -25,15 +25,12 @@
 //! soft mask, axial and radial shadings as native ramps, patch and
 //! triangle mesh shadings (types 4–7) as native gradient meshes (publish
 //! ADR 659; anything else sampled to an image and reported), images, and text runs with their
-//! glyph outlines. The bundle lowers them to native page items in one
-//! batch ([`ir`] is the contract).
+//! glyphs and their outlines. [`crate::lower`] maps them to native page
+//! items ([`ir`] is the contract).
 //!
 //! The page is walked by `hayro-interpret`, the interpreter the engine
 //! draws a placed PDF with (engine ADR 154), so a placed PDF converted to
-//! vectors comes out as the engine already showed it. The bundle's other
-//! reader, PDFium (ADR 655), stays the reader of text and of page rasters:
-//! its public API exposes no shading, blend mode or soft mask, which is
-//! what this reader is for.
+//! vectors comes out as the engine already showed it.
 
 pub mod ir;
 
@@ -41,16 +38,23 @@ mod ai;
 mod device;
 pub(crate) use device::{glyph_name_text, strip_subset};
 mod encode;
+mod fonts;
 mod paint;
 mod tidy;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use hayro_interpret::hayro_syntax::page::Page;
 use hayro_interpret::hayro_syntax::Pdf;
-use hayro_interpret::{interpret_page, Context, InterpreterCache, InterpreterSettings};
+use hayro_interpret::{
+    interpret_page, Context, InterpreterCache, InterpreterSettings, InterpreterWarning,
+};
 use kurbo::Affine;
 
 pub use ai::sniff as sniff_format;
-use ir::{PageInfo, PdfInfo, VectorPage};
+pub(crate) use fonts::Fonts;
+use ir::{Loss, PageInfo, PdfInfo, VectorPage};
 pub use paint::MAX_MESH_PATCHES;
 
 /// Which box of the page a read is cropped to and measured from: the
@@ -197,13 +201,23 @@ pub fn read_page(
 pub struct Reader {
     pdf: Pdf,
     format: ai::Format,
+    fonts: Fonts,
 }
 
 impl Reader {
     pub fn open(bytes: &[u8]) -> Result<Reader, ReadError> {
         let format = ai::sniff(bytes);
         let pdf = open(bytes)?;
-        Ok(Reader { pdf, format })
+        Ok(Reader {
+            pdf,
+            format,
+            fonts: Fonts::default(),
+        })
+    }
+
+    /// The fonts of the pages read so far.
+    pub(crate) fn fonts(&self) -> Fonts {
+        self.fonts.clone()
     }
 
     pub fn page_count(&self) -> usize {
@@ -222,14 +236,26 @@ impl Reader {
         let (initial, w, h, boxed) = geometry(page, opts.page_box);
         let page_rect = kurbo::Rect::new(0.0, 0.0, w as f64, h as f64);
         let cache = InterpreterCache::new();
+        // Fonts the interpreter could not load: their text is not drawn.
+        let unread = Arc::new(AtomicUsize::new(0));
         let mut ctx = Context::new(
             initial,
             page_rect,
             &cache,
             pdf.xref(),
-            InterpreterSettings::default(),
+            InterpreterSettings {
+                warning_sink: Arc::new({
+                    let unread = unread.clone();
+                    move |w| {
+                        if matches!(w, InterpreterWarning::UnsupportedFont) {
+                            unread.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                }),
+                ..InterpreterSettings::default()
+            },
         );
-        let mut collector = device::Collector::new(page_rect, *opts);
+        let mut collector = device::Collector::new(page_rect, *opts, self.fonts());
         if boxed {
             // A box other than the crop box crops: what lies outside it does
             // not show (engine ADR 1003's rule for a placed PDF).
@@ -237,6 +263,10 @@ impl Reader {
         }
         interpret_page(page, &mut ctx, &mut collector);
         let (items, mut losses) = collector.finish();
+        let unread = unread.load(Ordering::Relaxed);
+        if unread > 0 {
+            losses.push(Loss::counted("text.unreadable_font", unread));
+        }
         let items = tidy::tidy(items, page_rect);
         if format.ai && format.has_private_data && ai::is_stand_in(page, &items) {
             return Err(ReadError::AiWithoutPdf(ai::STAND_IN));
@@ -290,110 +320,6 @@ impl Reader {
             }
         }
         out
-    }
-
-    /// Every embedded font program, keyed as the interpreter keys its font
-    /// (its program's key): what a glyph's name is read from
-    /// when the PDF maps it to no text.
-    pub fn font_programs_by_key(&self) -> std::collections::HashMap<u128, Vec<u8>> {
-        use hayro_interpret::hayro_syntax::object::dict::keys::{
-            BASE_FONT, DESCENDANT_FONTS, FONT_DESC, FONT_FILE2, FONT_FILE3,
-        };
-        use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, Stream};
-        let mut out = std::collections::HashMap::new();
-        let fonts = hayro_font::FontCache::new();
-        for obj in self.pdf.objects() {
-            let Object::Dict(d) = obj else { continue };
-            if d.get::<Name<'_>>(BASE_FONT).is_none() {
-                continue;
-            }
-            let desc = d.get::<Dict<'_>>(FONT_DESC).or_else(|| {
-                d.get::<Array<'_>>(DESCENDANT_FONTS)
-                    .and_then(|a| a.iter::<Dict<'_>>().next())
-                    .and_then(|df| df.get::<Dict<'_>>(FONT_DESC))
-            });
-            let Some(desc) = desc else { continue };
-            let Some(stream) = desc
-                .get::<Stream<'_>>(FONT_FILE3)
-                .or_else(|| desc.get::<Stream<'_>>(FONT_FILE2))
-            else {
-                continue;
-            };
-            let Some(key) = program_key(&fonts, &d) else {
-                continue;
-            };
-            if let Ok(bytes) = stream.decoded() {
-                out.insert(key, bytes.into_owned());
-            }
-        }
-        out
-    }
-
-    /// Every font the file defines, keyed as the interpreter keys it (the
-    /// key of its program, so fonts the file does not embed and that take the
-    /// same substitute share one): its PostScript name and what its descriptor says. A Type 1
-    /// font's program does not name itself to the interpreter; its
-    /// dictionary does.
-    pub fn font_faces(&self) -> std::collections::HashMap<u128, ir::FontFace> {
-        use hayro_interpret::hayro_syntax::object::dict::keys::{
-            BASE_FONT, DESCENDANT_FONTS, FLAGS, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE,
-        };
-        use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object};
-        let mut out = std::collections::HashMap::new();
-        let fonts = hayro_font::FontCache::new();
-        for obj in self.pdf.objects() {
-            let Object::Dict(d) = obj else { continue };
-            let Some(base) = d.get::<Name<'_>>(BASE_FONT) else {
-                continue;
-            };
-            let Some(key) = program_key(&fonts, &d) else {
-                continue;
-            };
-            let ps = strip_subset(base.as_str());
-            let desc = d.get::<Dict<'_>>(FONT_DESC).or_else(|| {
-                d.get::<Array<'_>>(DESCENDANT_FONTS)
-                    .and_then(|a| a.iter::<Dict<'_>>().next())
-                    .and_then(|df| df.get::<Dict<'_>>(FONT_DESC))
-            });
-            let weight = desc
-                .as_ref()
-                .and_then(|d| d.get::<f32>(FONT_WEIGHT))
-                .map(|w| w as u32);
-            let italic_angle = desc
-                .as_ref()
-                .and_then(|d| d.get::<f32>(ITALIC_ANGLE))
-                .unwrap_or(0.0);
-            let flags = desc.as_ref().and_then(|d| d.get::<i32>(FLAGS)).unwrap_or(0);
-            let lower = ps.to_ascii_lowercase();
-            out.insert(
-                key,
-                ir::FontFace {
-                    postscript_name: ps,
-                    weight,
-                    italic: italic_angle.abs() > 0.1
-                        || flags & (1 << 6) != 0
-                        || lower.contains("italic")
-                        || lower.contains("oblique"),
-                    serif: flags & (1 << 1) != 0,
-                },
-            );
-        }
-        out
-    }
-}
-
-/// The key of the program a font dictionary draws with, as a glyph's
-/// identifier returns it.
-fn program_key<'a>(
-    fonts: &hayro_font::FontCache<'a>,
-    dict: &hayro_interpret::hayro_syntax::object::Dict<'a>,
-) -> Option<u128> {
-    let settings = hayro_interpret::InterpreterSettings::default();
-    let font = fonts.font(dict, &settings.font_resolver, &settings.cmap_resolver)?;
-    let code = hayro_font::CharCode { value: 0, len: 1 };
-    match font.glyph(hayro_font::GlyphId::NOTDEF, code) {
-        hayro_font::FontGlyph::Outline(glyph) => Some(glyph.identifier().font_key()),
-        hayro_font::FontGlyph::Type3(_) => None,
     }
 }
 

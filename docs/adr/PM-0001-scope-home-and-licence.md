@@ -65,7 +65,7 @@ would run through directories and through single files.
   for them cannot be withdrawn and is not. The relicense applies from the relicense commit on.
 - **Third-party material** keeps its own licence: fonts under the SIL Open Font License,
   spreadsheet fixtures derived from Apache POI, the hyphenation patterns, vendored binaries such
-  as DuckDB-WASM and PDFium, each with the licence files next to it.
+  as DuckDB-WASM, each with the licence files next to it.
 - **Dependencies** stay permissive. Because the work ships under the commercial PMEL as well as
   the AGPL, no dependency may be GPL or AGPL. Each `deny.toml` allows permissive licences and
   MPL-2.0 (weak, file-level copyleft), and LicenseRef-PMEL for first-party crates reached from

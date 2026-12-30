@@ -28,10 +28,8 @@ import type {
   BundleHost,
   ExporterContribution,
   ImporterContribution,
-  PluginManifest,
 } from "@paged-media/plugin-api";
 import {
-  createBundleHost,
   createHeadlessHost,
   type HeadlessHost,
   silentConsole as silent,
@@ -86,7 +84,6 @@ describe.skipIf(!docxPresent)(
   () => {
     let h: HeadlessHost;
     let host: BundleHost;
-    let dispose: () => void = () => {};
 
     async function start(): Promise<void> {
       h = await createHeadlessHost({
@@ -103,27 +100,8 @@ describe.skipIf(!docxPresent)(
           ),
         ),
       });
-      const handle = createBundleHost(
-        () => h.host.editor,
-        docBundle.manifest as PluginManifest,
-        {
-          console: silent,
-          nativeDocument: {
-            readModel: async () => null,
-            readComposition: async () => null,
-            listParts: async () => [],
-            open: async (bytes) => {
-              await h.load(bytes);
-            },
-          },
-        },
-      );
-      host = handle.host;
-      const active = docBundle.activate(host);
-      dispose = () => {
-        active.dispose();
-        handle.dispose();
-      };
+      h.loadBundle(docBundle);
+      host = h.host;
       await h.newBlank(300, 300);
     }
 
@@ -147,7 +125,6 @@ describe.skipIf(!docxPresent)(
     }
 
     afterEach(() => {
-      dispose();
       h?.dispose();
     });
 

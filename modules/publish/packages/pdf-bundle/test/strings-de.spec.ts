@@ -70,8 +70,8 @@ describe("pdf in German", () => {
           {
             bytes: new Uint8Array(),
             name: "a.pdf",
-            mode: "auto",
-            dpi: 150,
+            mode: "editable",
+            comments: true,
           } as never,
         ),
       ),

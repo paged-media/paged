@@ -31,6 +31,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "bun:test";
 
+import { unzip } from "@paged-media/helpers";
 import type {
   MainToWorkerKind,
   Mutation,
@@ -48,6 +49,7 @@ import {
   type FakeEditorOptions,
 } from "@paged-media/test-kit";
 
+import { REPORT_PART, SOURCE_PART } from "../src/activate";
 import slideBundle from "../src/index";
 import {
   ADD_COMMENT_COMMAND,
@@ -390,7 +392,6 @@ describe("media.paged.slide.importPptx (unit)", () => {
   it("opens the deck's .paged package through the native-document door, then writes the deck label as one batch", async () => {
     covers("command:media.paged.slide.importPptx");
     const opened: Uint8Array[] = [];
-    const parts = new Map<string, number[]>();
     const b = boot(
       {},
       {
@@ -401,7 +402,6 @@ describe("media.paged.slide.importPptx (unit)", () => {
           open: async (bytes) => void opened.push(bytes),
         },
       },
-      parts,
     );
     const out = (await b.host.objects.invoke(IMPORT_PPTX_COMMAND, {
       bytes: PPTX,
@@ -423,10 +423,10 @@ describe("media.paged.slide.importPptx (unit)", () => {
     // label back from the engine).
     expect(b.fake.mutations()).toEqual([]);
     // The source deck rides along as a container part (export reads it).
-    const part = (suffix: string) =>
-      [...parts.entries()].find(([k]) => k.endsWith(suffix))?.[1];
-    expect(Uint8Array.from(part("/source/original.pptx") ?? [])).toEqual(PPTX);
-    expect(part("/import/report.json")).toBeDefined();
+    const parts = new Map(await unzip(opened[0]!));
+    const part = (path: string) => parts.get(`paged/media.paged.slide/${path}`);
+    expect(part(SOURCE_PART)).toEqual(PPTX);
+    expect(part(REPORT_PART)).toBeDefined();
     b.dispose();
   });
 

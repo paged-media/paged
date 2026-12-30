@@ -884,8 +884,8 @@ function makeEngineEditor(
   // serves it (`host.assets.decodeImage`).
   const decodeImageDirect = worker.decodeImageDirect?.bind(worker);
   if (decodeImageDirect) {
-    editor.decodeImage = async (bytes, maxDim) =>
-      decodeImageDirect(bytes, maxDim) ?? null;
+    editor.decodeImage = async (bytes, maxDim, page) =>
+      decodeImageDirect(bytes, maxDim, page) ?? null;
   }
 
   return { editor, fanOut, loads, dispatch, addressed };

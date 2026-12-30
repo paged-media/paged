@@ -27,10 +27,8 @@ import type {
   BundleHost,
   ExporterContribution,
   ImporterContribution,
-  PluginManifest,
 } from "@paged-media/plugin-api";
 import {
-  createBundleHost,
   createHeadlessHost,
   type HeadlessHost,
   silentConsole as silent,
@@ -60,7 +58,6 @@ describe.skipIf(!docxPresent)(
     let host: BundleHost;
     let importer: ImporterContribution;
     let exporter: ExporterContribution;
-    let dispose: () => void;
     const errors: string[] = [];
 
     /** A fresh session: a headless host with the bundle activated. */
@@ -68,32 +65,13 @@ describe.skipIf(!docxPresent)(
       errors.length = 0;
       h = await createHeadlessHost({
         resolveFrom: ENGINE_ANCHOR,
-        console: silent,
-      });
-      const handle = createBundleHost(
-        () => h.host.editor,
-        docBundle.manifest as PluginManifest,
-        {
-          console: {
-            ...silent,
-            error: (...a: unknown[]) => void errors.push(a.join(" ")),
-          },
-          nativeDocument: {
-            readModel: async () => null,
-            readComposition: async () => null,
-            listParts: async () => [],
-            open: async (bytes) => {
-              await h.load(bytes);
-            },
-          },
+        console: {
+          ...silent,
+          error: (...a: unknown[]) => void errors.push(a.join(" ")),
         },
-      );
-      host = handle.host;
-      const bundle = docBundle.activate(host);
-      dispose = () => {
-        bundle.dispose();
-        handle.dispose();
-      };
+      });
+      h.loadBundle(docBundle);
+      host = h.host;
       importer = h
         .importersContributed()
         .find((c) => c.id === "media.paged.doc.importer.docx")!;
@@ -108,9 +86,14 @@ describe.skipIf(!docxPresent)(
     }, 60_000);
 
     afterEach(() => {
-      dispose?.();
       h?.dispose();
     });
+
+    /** What the last written Word file leaves out, as the user reads it. */
+    const saveBack = () =>
+      host.diagnostics.get("media.paged.doc/save-back")?.map((d) => d.message);
+    const PLACED_NOTE =
+      "what is written is price-table.docx, placed in this document, not the pages around it";
 
     /** Every story's paragraphs, in document order. */
     async function allText(): Promise<string[]> {
@@ -203,7 +186,6 @@ describe.skipIf(!docxPresent)(
         applied: true,
       });
       const { bytes: saved } = await h.exportDocument("paged");
-      dispose();
       h.dispose();
       // Another session opens the saved document: the importing session's
       // record is gone, the label and the parts are not.
@@ -312,7 +294,10 @@ describe.skipIf(!docxPresent)(
       } finally {
         back.dispose();
       }
-      expect(host.diagnostics.get("media.paged.doc/save-back")).toEqual([]);
+      expect(saveBack()).toEqual([
+        "1 table(s) made on the canvas are not written into the Word file",
+        PLACED_NOTE,
+      ]);
       expect(errors).toEqual([]);
     });
 
@@ -367,13 +352,14 @@ describe.skipIf(!docxPresent)(
       } finally {
         back.dispose();
       }
-      expect(host.diagnostics.get("media.paged.doc/save-back")).toEqual([]);
+      expect(saveBack()).toEqual([PLACED_NOTE]);
       expect(errors).toEqual([]);
     });
 
-    it("with no Word document open there is nothing to export", async () => {
+    it("a document with no text says there is nothing to write", async () => {
       covers("exporter:media.paged.doc.exporter.docx");
-      expect(await exporter.export()).toBeNull();
+      const refused = Promise.resolve(exporter.export());
+      await expect(refused).rejects.toThrow(/has no text to write/);
     });
   },
 );

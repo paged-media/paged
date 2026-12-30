@@ -18,7 +18,7 @@
  */
 
 // Import artwork (Direct Layout 13.10), headless over the real engine,
-// PDFium and the mapper: the panel's two steps, the dry run that says what
+// the PDF reader: the panel's two steps, the dry run that says what
 // a page and box convert to and what cannot be carried exactly before
 // anything is placed (`previewVectors`), then the placement on the page the
 // user is on (`placeVectors`), one undo step.
@@ -32,7 +32,7 @@ import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 import type { SceneTreeNode } from "@paged-media/plugin-api";
 
 import { pdfBundle } from "../../src/activate";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { placeVectors, previewVectors } from "../../src/vectors/place";
 import { threePagePdf } from "../fixtures/vector-pdf";
 
@@ -45,7 +45,7 @@ const IDML = new URL(
 let h: HeadlessHost;
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({ resolveFrom: ENGINE_ANCHOR });
   h.loadBundle(pdfBundle);
   await h.load(new Uint8Array(readFileSync(IDML)));

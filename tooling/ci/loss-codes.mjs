@@ -103,6 +103,14 @@ export const DYNAMIC_SITES = {
       "`kind` is the unsupported annotation's /Subtype (or the reply kind) the loop above names: the same family",
     codes: ["<annotation subtype>"],
   },
+  "modules/publish/crates/pdf-import/src/reconstruct/read.rs#.lose(&l.code": {
+    reason:
+      "the page's losses, recorded by the reader in pdf-import/src/vectors, which are read",
+  },
+  "modules/publish/crates/pdf-import/src/reconstruct/mod.rs#.lose(code": {
+    reason:
+      "the lowering's losses, recorded in pdf-import/src/lower.rs, which are read",
+  },
   "modules/publish/crates/pdf-import/src/snippet.rs#Loss::counted(code": {
     reason:
       'the map of the page\'s and the lowering\'s loss codes, recorded by `.loss("…")` and `losses.push("…")` in pdf-import, which are read',

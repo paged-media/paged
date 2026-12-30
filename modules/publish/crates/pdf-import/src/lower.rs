@@ -18,12 +18,12 @@
 
 //! Vector items → native page items (publish ADR 658).
 //!
-//! The one mapping both of the bundle's ways in write through: opening a
-//! PDF as a new document ([`crate::build`]) and placing a page into the
-//! open one ([`crate::snippet`]). It takes the page reader's items
-//! ([`crate::vectors::ir`]) and the text frames the bundle's text reader
-//! recovered ([`crate::ir::TextFrameIr`]), and pushes model items into a
-//! [`Spread`] under a placement transform:
+//! The one mapping both ways in write through: opening a PDF as a new
+//! document ([`crate::open()`]) and placing a page into the open one
+//! ([`crate::snippet`]). It takes the page reader's items
+//! ([`crate::vectors::ir`]) and, for a placement, the page's text as frames
+//! ([`crate::reconstruct`]), and pushes model items into a [`Spread`] under a
+//! placement transform:
 //!
 //! - a path becomes a `Polygon`: its anchors, every contour's open flag,
 //!   the fill rule, the fill and stroke (swatches deduped by colour), the
@@ -40,23 +40,22 @@
 //! - a soft mask becomes a native opacity mask (C-28) where the engine's
 //!   model can say it — one mask item over graphic items — and is
 //!   reported where it cannot;
-//! - a text run either places the recovered text frame it belongs to, at
+//! - a text run either places the text frame it belongs to, at
 //!   the run's place in the paint order, or — when the host lacks the
 //!   font, the text is turned, or no frame claims it — its glyph outlines
 //!   as one compound path.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kurbo::{Affine, BezPath, Point, Shape, Vec2};
 use paged_model::{
-    Bounds, CharacterRun, ColorEntry, ColorModel, ColorSpace, FrameRef, GradientEntry,
-    GradientKind, GradientMesh, GradientStopRef, Graphic, Group, MeshColor, MeshFill, OpacityMask,
-    OpacityMaskType, Paragraph, PatchInput, PathAnchor, Polygon, Rectangle, Spread, Story,
-    TargetTransparency, TextFrame,
+    Bounds, ColorEntry, ColorModel, ColorSpace, FrameRef, GradientEntry, GradientKind,
+    GradientMesh, GradientStopRef, Graphic, Group, MeshColor, MeshFill, OpacityMask,
+    OpacityMaskType, PatchInput, PathAnchor, Polygon, Rectangle, Spread, TargetTransparency,
 };
 use paged_scene::ParsedStory;
 
-use crate::ir::{RectIr, TextFrameIr};
+use crate::reconstruct::LiveText;
 use crate::vectors::ir::{Contour, GroupItem, ImageItem, Item, MaskIr, Paint, PathItem, TextItem};
 
 pub(crate) const IDENTITY: [f32; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
@@ -183,13 +182,13 @@ pub enum TextMode {
     Skip,
 }
 
-/// The text frames the bundle's text reader recovered for the page, and
-/// what may become of them.
-pub struct TextPlan {
-    pub frames: Vec<TextFrameIr>,
+/// The page's text as frames ([`crate::reconstruct::live_text`]), and what
+/// may become of them.
+pub(crate) struct TextPlan {
+    pub frames: Vec<LiveText>,
     /// Font families the host does not have: a frame set in one is drawn
     /// as its outlines where the page's runs carry them.
-    pub missing_fonts: HashSet<String>,
+    pub missing_fonts: BTreeSet<String>,
     pub mode: TextMode,
 }
 
@@ -264,9 +263,7 @@ impl<'a> Lowering<'a> {
         out
     }
 
-    /// The recovered frames no run placed: text the page reader saw no
-    /// glyphs for (a font it could not load). They go on top, where the
-    /// open path always put text.
+    /// The frames no run placed. They go on top.
     pub(crate) fn remaining_text(&mut self) -> Vec<FrameRef> {
         let mut out = Vec::new();
         for k in 0..self.text.frames.len() {
@@ -534,10 +531,6 @@ impl<'a> Lowering<'a> {
     /// An image frame: the bytes stretched over the frame's bounds (no
     /// image transform), the frame placed by the image's own transform.
     fn image(&mut self, i: &ImageItem) -> Option<Rectangle> {
-        use base64::Engine as _;
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(i.data_b64.as_bytes())
-            .ok()?;
         let [a, b, c, d, e, f] = i.transform.map(|v| v as f64);
         let t = self.place * Affine::new([a, b, c, d, e, f]);
         let [a, b, c, d, e, f] = t.as_coeffs();
@@ -571,7 +564,7 @@ impl<'a> Lowering<'a> {
         };
         let mut r = Rectangle {
             item_transform: Some(item_transform),
-            image_bytes: Some(bytes.into()),
+            image_bytes: Some(i.bytes.clone()),
             has_image_element: true,
             stroke_weight: Some(0.0),
             ..Rectangle::new(id, bounds)
@@ -708,10 +701,6 @@ impl<'a> Lowering<'a> {
         {
             return None;
         }
-        use base64::Engine as _;
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(image.data_b64.as_bytes())
-            .ok()?;
         let a = self.place.as_coeffs();
         let (sx, ox, sy, oy) = (a[0], a[4], a[3], a[5]);
         // The placement is a similarity here; frames carry an identity
@@ -733,7 +722,7 @@ impl<'a> Lowering<'a> {
         let mut r = Rectangle {
             item_transform: Some(IDENTITY),
             image_item_transform: Some(t.as_coeffs().map(|v| v as f32)),
-            image_bytes: Some(bytes.into()),
+            image_bytes: Some(image.bytes.clone()),
             has_image_element: true,
             stroke_weight: Some(0.0),
             ..Rectangle::new(id, bounds)
@@ -847,23 +836,20 @@ impl<'a> Lowering<'a> {
     }
 
     fn frame_missing_font(&self, k: usize) -> bool {
-        self.text.frames[k].paragraphs.iter().any(|p| {
-            p.runs.iter().any(|r| {
-                r.font_family
-                    .as_deref()
-                    .is_some_and(|f| self.text.missing_fonts.contains(f))
-            })
-        })
+        let missing = &self.text.missing_fonts;
+        !self.text.frames[k].families.is_disjoint(missing)
     }
 
-    /// The recovered frame the run at `bbox` belongs to: the one holding
+    /// The frame the run at `bbox` belongs to: the one holding
     /// the most of it, and at least half.
     fn frame_for(&self, bbox: kurbo::Rect) -> Option<usize> {
         let area = bbox.area().max(1e-6);
         let mut best = None;
         let mut best_share = 0.5;
         for (k, f) in self.text.frames.iter().enumerate() {
-            let r = rect_of(f.rect);
+            let b = &f.frame.bounds;
+            let edges = [b.left, b.top, b.right, b.bottom].map(f64::from);
+            let r = kurbo::Rect::new(edges[0], edges[1], edges[2], edges[3]);
             let share = bbox.intersect(r).area() / area;
             if share >= best_share {
                 best_share = share;
@@ -874,18 +860,18 @@ impl<'a> Lowering<'a> {
     }
 
     fn text_item(&mut self, t: &TextItem, in_mask: bool) -> Option<FrameRef> {
-        if self.text.mode == TextMode::Skip
-            && !in_mask
-            && (!t.rotated || t.turn.is_some())
-            && !t.outline
-        {
+        if self.text.mode == TextMode::Skip && !in_mask && t.is_live() {
             return None;
         }
         let [x, y, w, h] = t.bbox.map(|v| v as f64);
         let bbox = kurbo::Rect::new(x, y, x + w, y + h);
-        let frame = self.frame_for(bbox);
-        let outline = in_mask
-            || self.text.mode == TextMode::Outlines
+        let frames = !in_mask && self.text.mode == TextMode::Frames;
+        if frames && t.rotated {
+            self.loss("text.rotated_outlined");
+        }
+        let live = frames && !t.rotated;
+        let frame = self.frame_for(bbox).filter(|_| live && t.is_live());
+        let outline = !live
             || match frame {
                 None => {
                     if !t.text.trim().is_empty() {
@@ -897,11 +883,7 @@ impl<'a> Lowering<'a> {
                     FrameState::Placed => return None,
                     FrameState::Outlined => true,
                     FrameState::Pending => {
-                        if t.rotated {
-                            self.loss("text.rotated_outlined");
-                            self.frame_state[k] = FrameState::Outlined;
-                            true
-                        } else if self.frame_missing_font(k) {
+                        if self.frame_missing_font(k) {
                             self.loss("text.missing_font_outlined");
                             self.frame_state[k] = FrameState::Outlined;
                             true
@@ -932,53 +914,24 @@ impl<'a> Lowering<'a> {
         self.path(&path).map(|p| self.push_polygon(p))
     }
 
-    /// Recovered frame `k` as a text frame and its story.
+    /// Frame `k` and its story.
     fn text_frame(&mut self, k: usize) -> Option<FrameRef> {
         self.frame_state[k] = FrameState::Placed;
-        let tf = self.text.frames[k].clone();
         if !self.similar {
             self.loss("text.nonuniform_scale");
         }
-        let scale = self.scale as f32;
-        let mut story = Story::default();
-        for p in &tf.paragraphs {
-            let mut para = Paragraph::default();
-            for run in &p.runs {
-                if run.text.is_empty() {
-                    continue;
-                }
-                para.runs.push(CharacterRun {
-                    font: run.font_family.clone(),
-                    font_style: font_style(run.bold, run.italic),
-                    point_size: Some(run.font_size_pt * scale),
-                    fill_color: run.color_rgb.map(|c| self.palette.color_id(c)),
-                    text: run.text.clone(),
-                    ..Default::default()
-                });
-            }
-            if !para.runs.is_empty() {
-                story.paragraphs.push(para);
-            }
-        }
-        if story.paragraphs.is_empty() {
-            return None;
-        }
-        // The frame's own box is its rect at the placement's scale; the
-        // rest of the placement (a turn, the offset) is its transform.
-        let r = tf.rect;
+        // The frame's own box is its box on the page at the placement's
+        // scale; the rest of the placement (a turn, the offset) is its
+        // transform.
         let s = self.scale.max(1e-9);
-        let bounds = Bounds {
-            top: (r.y_pt as f64 * s) as f32,
-            left: (r.x_pt as f64 * s) as f32,
-            bottom: ((r.y_pt + r.height_pt) as f64 * s) as f32,
-            right: ((r.x_pt + r.width_pt) as f64 * s) as f32,
-        };
+        let LiveText {
+            mut frame, story, ..
+        } = self.text.frames[k].clone().scaled(s as f32);
         let rest = self.place * Affine::scale(1.0 / s);
         let story_id = self.ids.id("pdfs");
-        let frame = TextFrame {
-            item_transform: Some(rest.as_coeffs().map(|v| v as f32)),
-            ..TextFrame::new(self.ids.id("pdft"), Some(story_id.clone()), bounds)
-        };
+        frame.self_id = Some(self.ids.id("pdft"));
+        frame.parent_story = Some(story_id.clone());
+        frame.item_transform = Some(rest.as_coeffs().map(|v| v as f32));
         self.spread.text_frames.push(frame);
         self.stories.push(ParsedStory {
             src: format!("Stories/Story_{story_id}.xml"),
@@ -1048,15 +1001,6 @@ fn set_object(
     *blend = b.map(str::to_string);
 }
 
-fn rect_of(r: RectIr) -> kurbo::Rect {
-    kurbo::Rect::new(
-        r.x_pt as f64,
-        r.y_pt as f64,
-        (r.x_pt + r.width_pt) as f64,
-        (r.y_pt + r.height_pt) as f64,
-    )
-}
-
 /// Append one contour of mapped anchors to `path` (for its bounds).
 fn append_bez(path: &mut BezPath, anchors: &[PathAnchor], closed: bool) {
     let Some(first) = anchors.first() else {
@@ -1071,16 +1015,6 @@ fn append_bez(path: &mut BezPath, anchors: &[PathAnchor], closed: bool) {
         let last = anchors[anchors.len() - 1];
         path.curve_to(p(last.right), p(first.left), p(first.anchor));
         path.close_path();
-    }
-}
-
-/// IDML expresses bold/italic through the font *style* string, not flags.
-pub(crate) fn font_style(bold: bool, italic: bool) -> Option<String> {
-    match (bold, italic) {
-        (true, true) => Some("Bold Italic".to_string()),
-        (true, false) => Some("Bold".to_string()),
-        (false, true) => Some("Italic".to_string()),
-        (false, false) => None,
     }
 }
 

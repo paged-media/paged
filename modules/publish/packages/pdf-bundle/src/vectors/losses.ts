@@ -16,15 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The loss report of a placement (publish ADR 658): every construct the
-// page reader or the lowering could not carry exactly, worded, with how
-// often it happened. Codes are the mapper's (`vectors::ir::Loss`); a code
-// this table does not know is still reported, by its code.
+// What a PDF could not bring exactly, in the person's language: of a page
+// placed as vectors (publish ADR 658) and of a file opened (ADR 661). The
+// codes are the reader's (`pdf-import/src/losses.rs`), and an annotation that
+// is no comment is told by its type; a code this table does not know is told
+// in the reader's own words.
 
 import type { LossEntry } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
-import type { LossIr, PdfInfo } from "./ir";
+import type { PdfInfo } from "./ir";
 
 const M = defineMessages("publish.pdfVectorLosses", {
   shadingFunctionSampled:
@@ -65,6 +66,8 @@ const M = defineMessages("publish.pdfVectorLosses", {
     "{count, plural, one {# dash pattern starts} other {# dash patterns start}} at an offset that native dashes do not carry",
   gradientNonuniform:
     "{count, plural, one {# gradient was} other {# gradients were}} placed under an uneven scale",
+  textUnreadableFont:
+    "{count, plural, one {# text run in a font that cannot be read was} other {# text runs in fonts that cannot be read were}} left out",
   textInvisible:
     "{count, plural, one {# run of invisible text (a scan's text layer) was} other {# runs of invisible text (a scan's text layer) were}} left out",
   textStroked:
@@ -74,7 +77,7 @@ const M = defineMessages("publish.pdfVectorLosses", {
   textPatternFill:
     "{count, plural, one {# run of pattern-filled text was} other {# runs of pattern-filled text were}} set in black",
   textUnmatchedOutlined:
-    "{count, plural, one {# text run the text reader did not recover was} other {# text runs the text reader did not recover were}} placed as outlines",
+    "{count, plural, one {# text run that could not be set as text was} other {# text runs that could not be set as text were}} placed as outlines",
   textRotatedOutlined:
     "{count, plural, one {# rotated text frame was} other {# rotated text frames were}} placed as outlines",
   textMissingFontOutlined:
@@ -101,6 +104,18 @@ const M = defineMessages("publish.pdfVectorLosses", {
     "{count, plural, one {# pattern-painted image mask was} other {# pattern-painted image masks were}} painted gray",
   imageUndecodable:
     "{count, plural, one {# image could not be decoded and was} other {# images could not be decoded and were}} left out",
+  pageUnreadable:
+    "{count, plural, one {# page that cannot be read is} other {# pages that cannot be read are}} empty",
+  pageLimit:
+    "{count, plural, one {# page past the limit asked for was} other {# pages past the limit asked for were}} left out",
+  commentRegion:
+    "{count, plural, one {# comment on marked text stands} other {# comments on marked text stand}} at the text's top left",
+  commentPageLeftOut:
+    "{count, plural, one {# comment on a page that was not read was} other {# comments on pages that were not read were}} left out",
+  annotationLink:
+    "{count, plural, one {# link of the PDF was} other {# links of the PDF were}} left out",
+  annotationWidget:
+    "{count, plural, one {# form field was} other {# form fields were}} left out",
   unknown: "{code}: {count, plural, one {# object} other {# objects}}",
   colours:
     "Colors arrive as RGB: CMYK, spot and Lab colors of the file were converted",
@@ -129,6 +144,7 @@ const KEYS: Record<string, string> = {
   "stroke.hairline": M.strokeHairline,
   "stroke.dash_phase": M.strokeDashPhase,
   "gradient.nonuniform": M.gradientNonuniform,
+  "text.unreadable_font": M.textUnreadableFont,
   "text.invisible": M.textInvisible,
   "text.stroked": M.textStroked,
   "text.type3_as_paths": M.textType3AsPaths,
@@ -147,30 +163,43 @@ const KEYS: Record<string, string> = {
   "mask.nested_dropped": M.maskNestedDropped,
   "image.stencil_pattern": M.imageStencilPattern,
   "image.undecodable": M.imageUndecodable,
+  "page.unreadable": M.pageUnreadable,
+  "page.limit": M.pageLimit,
+  "comment.region": M.commentRegion,
+  "comment.page_left_out": M.commentPageLeftOut,
 };
 
-/** One worded loss: the shared `LossEntry` (`code` is the mapper's code, or
+/** The annotations a person meets most that are no comments, by the type the
+ *  reader tells them by (`paged-pdf-annots`). */
+const ANNOTATIONS: Record<string, string> = {
+  Link: M.annotationLink,
+  Widget: M.annotationWidget,
+};
+
+/** One loss in words. */
+export function wordLoss({ code, count, message }: LossEntry): string {
+  const key = KEYS[code] ?? ANNOTATIONS[code];
+  if (key) return t(key, { count });
+  return message ? `${code}: ${message}` : t(M.unknown, { code, count });
+}
+
+/** One worded loss: the shared `LossEntry` (`code` is the reader's code, or
  *  `"colours"`, `"aiPrivate"`, `"outlinedFonts"`). */
 export type LossLine = LossEntry;
 
-/** The report of one placement: the mapper's losses worded, then the two
+/** The report of one placement: the reader's losses worded, then the two
  *  facts every placement shares (colours arrive as RGB; an Illustrator
  *  file's own data is not read), then the fonts drawn as outlines. */
 export function lossLines(
-  losses: readonly LossIr[],
+  losses: readonly LossEntry[],
   info: PdfInfo,
   outlinedFonts: readonly string[] = [],
 ): LossLine[] {
-  const out: LossLine[] = losses.map((l) => {
-    const key = KEYS[l.code];
-    return {
-      code: l.code,
-      count: l.count,
-      message: key
-        ? t(key, { count: l.count })
-        : t(M.unknown, { code: l.code, count: l.count }),
-    };
-  });
+  const out: LossLine[] = losses.map((l) => ({
+    code: l.code,
+    count: l.count,
+    message: wordLoss(l),
+  }));
   out.push({ code: "colours", count: 1, message: t(M.colours) });
   if (info.format === "ai" && info.ai?.has_private_data) {
     out.push({ code: "aiPrivate", count: 1, message: t(M.aiPrivate) });
@@ -186,5 +215,5 @@ export function lossLines(
 }
 
 /** Every code the table words — for the spec that holds it to the
- *  mapper's list. */
+ *  reader's list. */
 export const WORDED_LOSS_CODES: readonly string[] = Object.keys(KEYS);

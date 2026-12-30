@@ -29,9 +29,9 @@ import type {
 } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { rasterizePdfPage } from "../pdfium";
 import { placedSize, rasterProblem } from "./import-plan";
 import type { PageInfo } from "./ir";
+import { pagePicture } from "./page-picture";
 
 const M = defineMessages("publish.pdfPlacePage", {
   refused: "the document refused the placement: {why}",
@@ -71,10 +71,11 @@ export async function placePage(
   } else {
     if (rasterProblem(args.source, args.scale, args.ppi))
       throw new Error(t(M.tooLarge));
-    const width = Math.max(1, Math.round((widthPt * args.ppi) / 72));
-    const r = await rasterizePdfPage(args.bytes, args.page - 1, width);
-    if (!r) throw new Error(t(M.noPixels, { page: args.page }));
-    uri = `data:image/png;base64,${bytesToBase64(r.pngBytes)}`;
+    const { bytes, page, source } = args;
+    const width = (widthPt * args.ppi) / 72;
+    const png = await pagePicture(here, bytes, page, source, width);
+    if (!png) throw new Error(t(M.noPixels, { page }));
+    uri = `data:image/png;base64,${bytesToBase64(png)}`;
   }
   const elementId = { kind: "rectangle", id: FRAME } as ElementId;
   const set = (path: string, value: unknown): MutationInput =>

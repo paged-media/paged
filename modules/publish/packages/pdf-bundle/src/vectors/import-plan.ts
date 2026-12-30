@@ -25,7 +25,7 @@
 import type { LossLine } from "./losses";
 import type { PageInfo } from "./ir";
 
-/** The bounds the mapper takes a scale in (`placeVectors`' check). */
+/** The bounds a placement takes a scale in (`placeVectors`' check). */
 export const SCALE_MIN = 1;
 export const SCALE_MAX = 10000;
 

@@ -47,14 +47,14 @@ all times. Plugin data and the native model ride along as extra ZIP entries that
 `designmap.xml` does not reference. One writer produces both the `.idml` and the `.paged`.
 <!-- source: crates/idml-export/src/paged.rs:21-25; crates/idml-export/src/lib.rs:329-345 -->
 
-**Opening a PDF as an editable document.** The TypeScript bundle reads the PDF and
-reconstructs text frames, vector shapes and images into a small intermediate representation;
-the `pdf-import` crate turns that into a native document. When the editable path cannot run,
-the importer falls back to one image per page.
-<!-- source: crates/pdf-import/src/lib.rs:19-31; packages/pdf-bundle/src/index.ts:19-22; packages/pdf-bundle/src/io/pdf.ts:31-34 -->
+**Opening a PDF as a document, on every surface.** The `pdf-import` crate reads the PDF back into
+stories, styles, threads, masters, pictures and drawing, and gives a native document. The editor
+reaches it through the bundle's wasm, the command line, scripts and servers through the native `paged`:
+one reader, the same document ([ADR 661](adr/661-one-reader-for-every-pdf.md)).
+<!-- source: crates/pdf-import/src/open.rs; packages/pdf-bundle/src/io/pdf.ts; core: crates/paged-host/src/files.rs -->
 
 **Reaching the user through the plugin host.** Two bundles register with the editor's plugin
-host: `@paged-media/publish` for `.idml` and `@paged-media/pdf` for `.pdf`.
+host: `@paged-media/publish` for `.idml` and `@paged-media/pdf` for `.pdf` and `.ai`.
 <!-- source: packages/publish-bundle/src/activate.ts:19-25; packages/publish-bundle/src/io/idml.ts:19-35; packages/pdf-bundle/src/index.ts:19-22; packages/pdf-bundle/src/io/pdf.ts:19-23 -->
 
 ## What it will never do
@@ -68,15 +68,14 @@ host: `@paged-media/publish` for `.idml` and `@paged-media/pdf` for `.pdf`.
   `manifest.json` and everything under `paged/`.
 - **Depend on anything that does not build for `wasm32`.** The IDML crates run inside the
   engine's wasm; they take no native-only dependency.
-- **Put PDF knowledge into the Rust mapper.** Every heuristic stays in the TypeScript bundle.
+- **Put PDF knowledge into the TypeScript bundle.** Every heuristic is in the crate, for every surface.
 - **Re-implement IDML in the plugin bundle.** The `.idml` bundle only routes files to the
   engine, which parses and writes with the crates above.
-- **Fabricate a document, or throw past the host.** A mapper that cannot load resolves to
-  `null`, and a failed import is logged.
+- **Fabricate a document.** A PDF that cannot be read is refused with the reason, and the open document
+  stays.
 
 <!-- source, in list order: CONTRIBUTING.md:43-48; crates/idml-export/src/lib.rs:26-31;
      crates/idml-import/src/story.rs:162-165, crates/idml-import/src/spread.rs:538-542;
      crates/idml-import/src/lib.rs:93-110; crates/idml-export/src/paged.rs:58-65;
-     CONTRIBUTING.md:34-35, crates/idml-export/Cargo.toml:18-20; crates/pdf-import/src/lib.rs:28-31;
-     packages/publish-bundle/src/io/idml.ts:23-25; packages/pdf-bundle/src/engine-loader.ts:25-30,
-     packages/pdf-bundle/src/io/pdf.ts:37-38 -->
+     CONTRIBUTING.md:34-35, crates/idml-export/Cargo.toml:18-20; crates/pdf-import/src/reconstruct;
+     packages/publish-bundle/src/io/idml.ts:23-25; packages/pdf-bundle/src/io/pdf.ts -->

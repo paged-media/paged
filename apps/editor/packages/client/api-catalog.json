@@ -674,8 +674,8 @@
         {
           "name": "CanvasClient.decodeImageBinary",
           "kind": "method",
-          "signature": "decodeImageBinary(bytes: Uint8Array, maxDim?: number): Promise<{ width: number; height: number; rgba: Uint8Array } | null>",
-          "summary": "Extensions ADR 1105 — `bytes` decoded by the engine as it decodes a placed picture (straight-alpha sRGB RGBA8), no side above `maxDim` when given; `null` when they do not decode."
+          "signature": "decodeImageBinary(bytes: Uint8Array, maxDim?: number, page?: number): Promise<{ width: number; height: number; rgba: Uint8Array } | null>",
+          "summary": "Extensions ADR 1105 — `bytes` decoded by the engine as it decodes a placed picture (straight-alpha sRGB RGBA8), no side above `maxDim` when given, of a PDF its 1-based `page`; `null` when they do not decode."
         },
         {
           "name": "CanvasClient.mutateWithBytes",

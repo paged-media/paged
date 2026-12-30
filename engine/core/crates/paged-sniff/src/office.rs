@@ -32,6 +32,7 @@ pub enum DocumentFile {
     OpenText,
     /// Rich Text Format.
     Rtf,
+    /// A PDF, or an Illustrator file, which carries one.
     Pdf,
     /// Office's binary format before 2007 (`.doc`, `.ppt`, `.xls`), which no
     /// reader takes.
@@ -44,9 +45,10 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
     if bytes.starts_with(b"{\\rtf") {
         return Some(DocumentFile::Rtf);
     }
-    // A PDF's header may follow up to a kilobyte of anything.
+    // A PDF's header may follow up to a kilobyte of anything but a package,
+    // which can hold a PDF that near its start.
     let head = &bytes[..bytes.len().min(1024)];
-    if head.windows(5).any(|w| w == b"%PDF-") {
+    if !bytes.starts_with(b"PK") && head.windows(5).any(|w| w == b"%PDF-") {
         return Some(DocumentFile::Pdf);
     }
     if bytes.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
@@ -172,6 +174,7 @@ mod tests {
             document_file(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1\0\0"),
             Some(DocumentFile::OldOffice)
         );
+        assert_eq!(document_file(b"PK\x03\x04 %PDF-1.7"), None);
         assert_eq!(document_file(b"plain text"), None);
         assert_eq!(document_file(b""), None);
     }

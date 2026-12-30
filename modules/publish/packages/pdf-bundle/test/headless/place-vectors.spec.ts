@@ -17,7 +17,7 @@
  */
 
 // Place as vectors (publish ADR 658) on the real engine, headless, with the
-// real PDFium and mapper wasm under Node: a PDF page lands in the open
+// real pdf-import wasm: a PDF page lands in the open
 // document as native items — a clip group, a gradient-filled path, an
 // opacity mask, a text frame — in ONE undo step, with its loss report; an
 // Illustrator file without PDF content is refused with the reason; a placed
@@ -44,7 +44,7 @@ import {
   INSPECT_PDF_COMMAND,
   PLACE_VECTORS_COMMAND,
 } from "../../src/commands";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import placeResult from "../../schema/place-vectors.result.json";
 import type { ValueType } from "@paged-media/plugin-api";
 import { aiWithoutPdfContent, vectorPdf } from "../fixtures/vector-pdf";
@@ -58,7 +58,7 @@ const IDML = new URL(
 let h: HeadlessHost;
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({ resolveFrom: ENGINE_ANCHOR });
   h.loadBundle(pdfBundle);
   await h.load(new Uint8Array(readFileSync(IDML)));

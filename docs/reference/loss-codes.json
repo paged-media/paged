@@ -1284,6 +1284,12 @@
       "meaning": "A soft mask's transfer function was not carried."
     },
     {
+      "code": "page.unreadable",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A page of a PDF could not be read and is empty."
+    },
+    {
       "code": "pattern.tiling_expanded",
       "component": "publish/pdf-import",
       "severity": "dropped",
@@ -1444,6 +1450,12 @@
       "component": "publish/pdf-import",
       "severity": "dropped",
       "meaning": "A text run the text reader did not recover was placed as outlines."
+    },
+    {
+      "code": "text.unreadable_font",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "Text in a font that cannot be read was left out."
     },
     {
       "code": "pdf",

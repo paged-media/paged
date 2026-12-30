@@ -98,6 +98,3 @@ modules/image/glue/object-model/**                                    linguist-g
 modules/image/manifest/object-model/**                                linguist-generated
 docs/development/surface-parity-matrix.json                           linguist-generated
 docs/development/surface-parity-matrix.md                             linguist-generated
-
-# Third-party code carried in the tree.
-modules/publish/packages/pdf-bundle/bin/pdfium.esm.js                 linguist-vendored

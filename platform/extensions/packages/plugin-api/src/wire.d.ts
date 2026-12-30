@@ -90,9 +90,7 @@ export interface ConditionFact {
 }
 
 /**
- * A content-space mutation. Phase 1 carries the *envelope* only —
- * the worker rejects each variant with `WorkerError::NotImplemented`.
- * Phase 3 lights these up incrementally.
+ * A content-space mutation.
  *
  * Behind the default `mutations` feature: its payload types come from
  * `paged-mutate`, and the read-only viewer SDK must not link that.
@@ -8977,10 +8975,11 @@ export class CanvasWorker {
      * renderer decodes a placed picture (colour converted to sRGB,
      * straight alpha), shrunk so neither side exceeds `max_dim` when
      * given, as `{ width, height, rgba }` with `rgba` a `Uint8Array`;
-     * `undefined` when the bytes do not decode. A pure read: no
-     * document is touched.
+     * `undefined` when the bytes do not decode. A PDF's or Illustrator
+     * file's 1-based `page` (absent: the first) is drawn, its longer
+     * side `max_dim` pixels. A pure read: no document is touched.
      */
-    decodeImageDirect(bytes: Uint8Array | number[], max_dim?: number | null): object | undefined;
+    decodeImageDirect(bytes: Uint8Array | number[], max_dim?: number | null, page?: number | null): object | undefined;
     /**
      * Why the GPU device was lost (a GPU-process crash, a driver
      * reset), once it has been; `undefined` while it serves or when
@@ -9340,7 +9339,7 @@ export interface InitOutput {
     readonly canvasworker_activeDocument: (a: number) => [number, number];
     readonly canvasworker_amendWithBytesDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly canvasworker_caretGeometryJson: (a: number, b: number, c: number) => [number, number];
-    readonly canvasworker_decodeImageDirect: (a: number, b: number, c: number, d: number) => any;
+    readonly canvasworker_decodeImageDirect: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly canvasworker_gpuLostReason: (a: number) => [number, number];
     readonly canvasworker_gpuReady: (a: number) => number;
     readonly canvasworker_handleMessage: (a: number, b: number, c: number) => [number, number];
@@ -9400,12 +9399,12 @@ export interface InitOutput {
     readonly dav1d_version: () => number;
     readonly dav1d_version_api: () => number;
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__49: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__50: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true__50: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDevice__GpuDevice__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

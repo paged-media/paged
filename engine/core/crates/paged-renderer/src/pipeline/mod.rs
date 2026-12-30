@@ -93,6 +93,8 @@ pub use images::{cached_picture, inline_image_cache_key};
 /// The page count of a placed PDF's bytes (`None`: not a PDF), what the
 /// object model's derived `pdfPageCount` answers (engine ADR 1003).
 pub use placed_pdf::page_count as placed_pdf_page_count;
+/// One page of a PDF as a frame draws it: the decoded-pixels door's pages.
+pub use placed_pdf::{is_pdf as is_placed_pdf, page_list as placed_pdf_page_list};
 mod links;
 mod metrics;
 mod nested_styles;

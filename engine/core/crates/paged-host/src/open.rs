@@ -281,7 +281,7 @@ impl DocSession {
         title: &str,
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
-        let read = crate::files::read(&bytes, title)?;
+        let read = crate::files::read(&bytes, title, opts.pdf)?;
         self.made_from = match &read {
             None => MadeFrom::Itself,
             Some(r) if r.template => MadeFrom::Template,

@@ -1150,6 +1150,24 @@
             "linkMap"
           ],
           "flag": "link-map"
+        },
+        {
+          "fields": [
+            "pdf"
+          ],
+          "flag": "pdf-mode"
+        },
+        {
+          "fields": [
+            "pdf"
+          ],
+          "flag": "pdf-max-pages"
+        },
+        {
+          "fields": [
+            "pdf"
+          ],
+          "flag": "no-pdf-comments"
         }
       ],
       "flags": "DocumentOptions",

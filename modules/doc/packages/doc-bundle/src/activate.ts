@@ -283,15 +283,16 @@ export function activate(host: BundleHost): BundleHandle {
     });
     const file = picked[0];
     if (!file) return;
+    const failed = (message: string) => {
+      into.store.setNotice({ severity: "error", message });
+      if (into.stays()) host.shell.openPanel(PANEL_ID);
+    };
     try {
-      await ingest(file.name, file.bytes, "place", into);
+      if (!(await ingest(file.name, file.bytes, "place", into)))
+        failed(t(OUTLINE.notInserted, { name: file.name }));
     } catch (err) {
       host.log.warn(`paged.doc: could not insert ${file.name}: ${String(err)}`);
-      into.store.setNotice({
-        severity: "error",
-        message: t(OUTLINE.cannotRead, { name: file.name }),
-      });
-      if (into.stays()) host.shell.openPanel(PANEL_ID);
+      failed(t(OUTLINE.cannotRead, { name: file.name }));
     }
   }
 
@@ -329,8 +330,7 @@ export function activate(host: BundleHost): BundleHandle {
       ...makeOutlinePanel(docStore, {
         insert: () => void pickAndIngest(),
         canInsert: () => host.supports("shell.pickFile@1"),
-        // Direct Layout 26.01 — the folio a shown heading landed on, and a
-        // Paged copy when the Word export would keep the original text.
+        // Direct Layout 26.01 — the folio a shown heading landed on.
         pageInView: async () => {
           if (!host.supports("viewport.pages@1")) return null;
           const at = host.viewport.activePage();
@@ -342,22 +342,6 @@ export function activate(host: BundleHost): BundleHandle {
           const i = pages.findIndex((p) => p.selfId === at);
           return i < 0 ? null : (pages[i]!.name ?? String(i + 1));
         },
-        ...(host.supports("shell.saveFile@1")
-          ? {
-              saveCopy: () => {
-                const name = docStore.get()?.fileName ?? "document";
-                return host.documents
-                  .exportPaged()
-                  .then((bytes) =>
-                    host.shell.saveFile({
-                      suggestedName: `${name.replace(/\.docx$/i, "")}.paged`,
-                      bytes,
-                    }),
-                  )
-                  .catch(() => false);
-              },
-            }
-          : {}),
         selectFrame: (frameId) =>
           void host.selection.set([frameId as ElementId]),
         // A heading click goes to the heading's text in the placed story.

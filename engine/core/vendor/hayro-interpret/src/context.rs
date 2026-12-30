@@ -387,6 +387,8 @@ impl<'a> Context<'a> {
     }
 
     pub(crate) fn resolve_font(&mut self, font_dict: &Dict<'a>) -> Option<TextStateFont<'a>> {
+        self.text_state_mut().font_dict = Some(font_dict.clone());
+
         let resolved = self.interpreter_cache.font_cache.font(
             font_dict,
             &self.settings.font_resolver,

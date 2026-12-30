@@ -25,7 +25,7 @@ export interface AppCommandHandlers {
   /** Tells when there is something to undo or redo, or no longer. */
   onUndoStepsChange?: (listener: () => void) => { dispose(): void };
   /** Pick a `.pdf` and open it as an editable native document through the
-   *  paged.pdf importer (pdf.js reconstruction → host.nativeDocument.open).
+   *  paged.pdf importer (the PDF reader → host.nativeDocument.open).
    *  The counterpart to the shell's "Open IDML…", for the plugin format. */
   openPdf: () => void | Promise<void>;
   /** W3.B2 — serialise the loaded document to an `.idml` package and

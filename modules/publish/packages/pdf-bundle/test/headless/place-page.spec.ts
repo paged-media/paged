@@ -18,7 +18,7 @@
  */
 
 // The other two ways a PDF page arrives (publish ADR 658, amendment
-// 2026-12-24), on the real engine and PDFium: the file itself in a frame
+// 2026-12-24), on the real engine: the file itself in a frame
 // that shows the page chosen, and the page's pixels. Each is one undo step.
 // And the page picker's door, `choosePage`.
 
@@ -33,7 +33,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { pdfBundle } from "../../src/activate";
 import { CHOOSE_PAGE_COMMAND, contributePdfCommands } from "../../src/commands";
-import { _resetPdfMapperCache } from "../../src/engine-loader";
+import { _resetPdfReaderCache } from "../../src/engine-loader";
 import { flowView, importFlow } from "../../src/vectors/import-flow";
 import { IMPORT_VECTORS_PANEL } from "../../src/vectors/import-panel";
 import { inspectPdf } from "../../src/vectors/place";
@@ -55,7 +55,7 @@ const BOARDS = sizedPdf([
 let h: HeadlessHost;
 
 beforeEach(async () => {
-  _resetPdfMapperCache();
+  _resetPdfReaderCache();
   h = await createHeadlessHost({ resolveFrom: ENGINE_ANCHOR });
   await h.load(new Uint8Array(readFileSync(IDML)));
 }, 60_000);

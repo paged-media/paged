@@ -45,6 +45,7 @@ use std::path::{Path, PathBuf};
 
 use paged_host::render::ImageFormat;
 use paged_host::{App, ExportFormat, PdfExportOptions, RenderOptions};
+use paged_host_api::options::PdfOpenOptions;
 use paged_host_api::{
     DataApplyOptions, DataMergeOptions, DocHandle, DocumentHost, FontStatus, HostError,
     HostErrorKind, OpenOptions, PackageOptions, PreflightOptions, VPath,
@@ -229,6 +230,9 @@ struct OpenParams {
     /// face) or `fail` (the job fails).
     #[serde(default)]
     missing_fonts: Option<String>,
+    /// How a PDF opens as a document.
+    #[serde(default)]
+    pdf: PdfOpenOptions,
 }
 
 /// One relink: the link (by id, or every link with a URI) and the file of
@@ -401,6 +405,7 @@ impl OpContext<'_> {
                 .iter()
                 .map(|f| folder("open.linkFolders", f))
                 .collect::<Result<_, _>>()?,
+            pdf: d.open.pdf,
             ..OpenOptions::default()
         };
         let doc = DocumentHost::open(&mut *self.app, &path, &options)

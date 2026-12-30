@@ -18,7 +18,7 @@
 
 // One vector placement in progress (File ▸ Import artwork ▸ PDF or AI as
 // vectors): the file read, the source page and box, the destination page,
-// the scale, the text handling, the dry run of the mapper for those, and
+// the scale, the text handling, the dry run of the reader for those, and
 // the answer once placed. The import panel and the control bar (Direct
 // Layout 09.70) both show and edit this one flow, so the panel's fields and
 // the bar's are the same values. A plain subscribe/snapshot store; `open()`

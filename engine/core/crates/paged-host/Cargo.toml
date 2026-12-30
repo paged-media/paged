@@ -31,6 +31,7 @@ paged-introspect = { path = "../paged-introspect", default-features = false }
 paged-sniff = { path = "../paged-sniff" }
 paged-store = { path = "../paged-store" }
 doc-file.workspace = true
+pdf-import.workspace = true
 slide-file.workspace = true
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }

@@ -67,7 +67,8 @@ export function engineDoorsOf(client: CanvasClient): EngineDoors {
       read: (path) => client.readPagedPartBinary(path),
       delete: (path, caller) => client.deletePagedPart(path, caller),
     },
-    decodeImage: (bytes, maxDim) => client.decodeImageBinary(bytes, maxDim),
+    decodeImage: (bytes, maxDim, page) =>
+      client.decodeImageBinary(bytes, maxDim, page),
     mutateWithBytes: (mutation, bytes, transfer) =>
       client.mutateWithBytes(mutation, bytes, transfer),
     amendWithBytes: (appliedSeq, mutation, bytes, transfer) =>

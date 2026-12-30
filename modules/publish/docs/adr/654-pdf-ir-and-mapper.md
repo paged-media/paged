@@ -1,6 +1,6 @@
 # ADR 654 — PDF understanding lives in TypeScript; a PDF-blind mapper builds the model
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
+- **Status:** Superseded by [ADR 661](661-one-reader-for-every-pdf.md) (2026-12-30). Recorded retroactively on 2026-10-02 from the code at `6994ad1`.
 - **Scope:** `crates/pdf-import`, and in `packages/pdf-bundle` the files `src/ir.ts`,
   `src/extract.ts`, `src/pdfium.ts` and `src/engine-loader.ts`
 

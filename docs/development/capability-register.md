@@ -672,4 +672,4 @@ Export PDF dialog keeps `CanvasClient.exportPdf` beneath the plugin contract (si
 | slide   | PresentationML, the inheritance resolver, table styles, show and presenter view, animation and transitions, video output, handout layouts, the PowerPoint chart profile |
 | data    | Data Merge, catalogues, record flow, record templates, sources, the `data@1` implementation, the SQL editor                                                             |
 | web     | Blitz layout, CSS to native mapping, fragmentation, the source editor, baking                                                                                           |
-| publish | IDML adapters, PDF IR to native mapper, PDFium bundle                                                                                                                   |
+| publish | IDML adapters, the PDF reader (`pdf-import`: a whole document, a page as items), the import panel                                                                       |

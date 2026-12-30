@@ -18,10 +18,10 @@
 
 // Place as vectors (publish ADR 658) — the TypeScript twin of the Rust
 // crate's `vectors::ir::PdfInfo` and `snippet::{PlaceRequest,
-// PlaceResult}`: the JSON the mapper wasm's `pdf_inspect_wasm` and
+// PlaceResult}`: the JSON the reader wasm's `pdf_inspect_wasm` and
 // `pdf_place_wasm` answer and take. The two sides move together.
 
-import type { TextFrameIr } from "../ir";
+import type { LossEntry } from "@paged-media/plugin-api";
 
 /** One page's size in points (its crop box). */
 export interface PageInfo {
@@ -51,7 +51,8 @@ export interface PlaceRequest {
   page_box?: "crop" | "media" | "trim" | "bleed" | "art";
   /** Page-box points (top-left, y down) → target page coordinates. */
   placement: [number, number, number, number, number, number];
-  text_frames?: TextFrameIr[];
+  /** Font families the document does not have: their text lands as
+   *  outlines. */
   missing_fonts?: string[];
   text?: "frames" | "outlines";
   group?: boolean;
@@ -75,12 +76,6 @@ export interface PlaceCounts {
   colors: number;
 }
 
-/** One kind of loss on the page, with how often it happened. */
-export interface LossIr {
-  code: string;
-  count: number;
-}
-
 /** What `pdf_place_wasm` answers. */
 export interface PlaceResult {
   /** The engine snippet (`pasteElements`' `snippet`). */
@@ -90,10 +85,12 @@ export interface PlaceResult {
   /** `[top, left, bottom, right]`, target page coordinates. */
   bounds: [number, number, number, number];
   counts: PlaceCounts;
-  losses: LossIr[];
+  /** The font families the placed text is set in. */
+  fonts: string[];
+  losses: LossEntry[];
 }
 
-/** A refusal the mapper throws: `"<code>: <message>"`. */
+/** A refusal the reader throws: `"<code>: <message>"`. */
 export interface ReadRefusal {
   code:
     | "notPdf"
@@ -106,11 +103,10 @@ export interface ReadRefusal {
   message: string;
 }
 
-/** Split a mapper error (`"<code>: <message>"`) into its parts. */
+/** Split a reader error (`"<code>: <message>"`) into its parts. */
 export function refusalOf(err: unknown): ReadRefusal {
   const text = err instanceof Error ? err.message : String(err);
   const m = /^([A-Za-z]+): (.*)$/s.exec(text);
-  return m
-    ? { code: m[1]!, message: m[2]! }
-    : { code: "unreadable", message: text };
+  const [code, message] = m ? [m[1]!, m[2]!] : ["unreadable", text];
+  return { code, message };
 }

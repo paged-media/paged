@@ -98,6 +98,7 @@ use serde_json::{json, Value};
 
 use paged_host::template::Filled;
 use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions, RenderOptions};
+use paged_host_api::options::PdfOpenOptions;
 use paged_host_api::{DocHandle, DocumentHost as _, NewDocument, SaveChoice};
 use paged_jobs::fetch::FetchPolicy;
 
@@ -124,6 +125,9 @@ enum Request {
         /// glyphs without this.
         #[serde(default)]
         default_font: Option<String>,
+        /// How a PDF opens as a document, as `paged.open`'s `pdf`.
+        #[serde(default)]
+        pdf: PdfOpenOptions,
     },
     #[serde(rename_all = "camelCase")]
     NewBlank {
@@ -381,13 +385,17 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             font_family,
             cmyk_profile,
             default_font,
+            pdf,
         } => {
-            let opts = live.options(
-                &fonts,
-                &font_family,
-                cmyk_profile.as_deref(),
-                default_font.as_deref(),
-            );
+            let opts = OpenOptions {
+                pdf,
+                ..live.options(
+                    &fonts,
+                    &font_family,
+                    cmyk_profile.as_deref(),
+                    default_font.as_deref(),
+                )
+            };
             let doc = live.app.open_file(std::path::Path::new(&path), &opts)?;
             let page_ids = live.take(doc)?;
             Ok(json!({

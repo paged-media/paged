@@ -70,8 +70,8 @@ caller-only imports belong to `loadBundleWasm`, which has no caller outside this
 tests. A glue-loaded module runs in the bundle's realm; plugin-image chose that path
 because there "WebGPU is reachable".
 
-Nothing compares what a bundle loads with what it declares. The PDF bundle loads
-`bin/pdfium.esm.wasm`, and its manifest lists only `pdf-import`
+Nothing compares what a bundle loads with what it declares. The PDF bundle loaded
+`bin/pdfium.esm.wasm` (until publish ADR 661, 2026-12-30), and its manifest listed only `pdf-import`
 (`plugin-publish: packages/pdf-bundle/src/pdfium.ts:90`,
 `plugin-publish: packages/pdf-bundle/manifest.json:9-16`). plugin-data declares
 `duckdb-engine` at one path as "the GOVERNANCE anchor" and at run time picks one of three

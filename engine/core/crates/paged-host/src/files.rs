@@ -27,6 +27,7 @@
 
 use std::collections::BTreeMap;
 
+use paged_host_api::options::{PdfOpenMode, PdfOpenOptions};
 use paged_sniff::office::{document_file, zip_names, DocumentFile};
 
 use crate::error::{Error, Result};
@@ -46,11 +47,12 @@ pub(crate) struct Read {
 const OLD_OFFICE: &str = "is in the binary format Office wrote before 2007, which Paged does not \
      read: open it in Word, PowerPoint or Excel and save it as .docx, .pptx or .xlsx";
 
-/// Read the file `bytes` into the document `name`; `None` for a package the
-/// engine loads itself.
-pub(crate) fn read(bytes: &[u8], name: &str) -> Result<Option<Read>> {
+/// Read the file `bytes` into the document `name`, a PDF as `pdf` says;
+/// `None` for a package the engine loads itself.
+pub(crate) fn read(bytes: &[u8], name: &str, pdf: PdfOpenOptions) -> Result<Option<Read>> {
     match document_file(bytes) {
         Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
+        Some(DocumentFile::Pdf) => read_pdf(bytes, name, pdf).map(Some),
         _ if is_word(bytes) => read_word(bytes, name).map(Some),
         Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
         _ => Ok(None),
@@ -92,6 +94,29 @@ fn read_word(bytes: &[u8], name: &str) -> Result<Read> {
         paged: word.paged,
         template: word.report.file.untitled,
         lost: lost(ExportFormat::Docx, word.report.losses),
+    })
+}
+
+/// A PDF, or an Illustrator file through the PDF it carries.
+fn read_pdf(bytes: &[u8], name: &str, how: PdfOpenOptions) -> Result<Read> {
+    let how = pdf_import::OpenAs {
+        pages: match how.mode {
+            Some(PdfOpenMode::Image) => pdf_import::As::Pictures,
+            Some(PdfOpenMode::Editable) | None => pdf_import::As::Editable,
+        },
+        max_pages: how.max_pages.map(|n| n.get() as usize),
+        comments: how.comments.unwrap_or(true),
+    };
+    let pdf = pdf_import::open(bytes, name, how)
+        .map_err(|e| Error::engine(format!("read the PDF {name}: {e}")))?;
+    let said = pdf.report.lines().map(|message| Notice::FileLoss {
+        format: ExportFormat::Pdf,
+        message,
+    });
+    Ok(Read {
+        lost: said.collect(),
+        paged: pdf.paged,
+        template: false,
     })
 }
 

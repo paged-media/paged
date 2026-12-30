@@ -5191,8 +5191,7 @@ export function createBundleHost(
       }
     },
     async decodeImage(bytes, options) {
-      // Extensions ADR 1105 — the engine's decoder; no gate (the bundle
-      // hands in bytes it already holds), null without an engine lane.
+      // Extensions ADR 1105 — the engine's decoder; null without one.
       const decode = getEditor().decodeImage;
       if (typeof decode !== "function") return null;
       const max = options?.maxDimension;
@@ -5201,6 +5200,7 @@ export function createBundleHost(
           getEditor(),
           bytes,
           max !== undefined && max > 0 ? Math.floor(max) : undefined,
+          options?.page,
         );
         if (!out) return null;
         return {

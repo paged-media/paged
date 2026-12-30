@@ -27,7 +27,7 @@ use paged_host::links::{fonts, FontOrigin, FontStatus};
 use paged_host::{
     App, AppOptions, ErrorKind, MadeFrom, Notice, NoticeSink, OpenOptions, PdfExportOptions,
 };
-use paged_host_api::DocumentHost;
+use paged_host_api::{DocumentHost, NewDocument};
 
 fn deck(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -308,6 +308,96 @@ fn as_template(path: &Path) -> Vec<u8> {
         to.write_all(&bytes).unwrap();
     }
     to.finish().unwrap().into_inner()
+}
+
+/// A PDF opens as a document with the text it shows, and is never written
+/// over (publish ADR 661).
+#[test]
+fn a_pdf_opens_as_a_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app();
+    let source = app
+        .open_file(&word("two-columns.docx"), &OpenOptions::default())
+        .unwrap();
+    let file = dir.path().join("Columns.pdf");
+    let options = PdfExportOptions::default();
+    app.export_file(source, &file, ExportFormat::Pdf, &options)
+        .unwrap();
+    let written = std::fs::read(&file).unwrap();
+
+    let doc = app.open_file(&file, &OpenOptions::default()).unwrap();
+    assert_eq!(app.session(doc).unwrap().made_from(), MadeFrom::File);
+    assert_eq!(app.info(doc).unwrap().name, "Columns");
+    assert!(!app.modified(doc).unwrap());
+    let e = app.save_file(doc, None, false).unwrap_err();
+    assert!(e.to_string().starts_with("Columns has no file"), "{e}");
+    assert_eq!(std::fs::read(&file).unwrap(), written);
+
+    let pages = |app: &mut App, d| app.session(d).unwrap().model().unwrap().page_count();
+    assert_eq!(pages(&mut app, doc), pages(&mut app, source));
+    let words = |app: &mut App, d| {
+        let scene = app.session(d).unwrap().model().unwrap().scene().clone();
+        let runs = scene.stories.iter().flat_map(|s| &s.story.paragraphs);
+        let text: Vec<String> = runs
+            .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect())
+            .collect();
+        let mut words: Vec<String> = text
+            .join(" ")
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        words.sort();
+        words
+    };
+    assert_eq!(words(&mut app, doc), words(&mut app, source));
+}
+
+/// How a PDF opens is said with it, or by the host for every one it opens.
+#[test]
+fn a_pdf_opens_as_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("three.pdf");
+    let mut app = app();
+    let three = NewDocument {
+        size: Some("a5".into()),
+        pages: 3,
+        ..Default::default()
+    };
+    let source = app.create_document(&three).unwrap();
+    let options = PdfExportOptions::default();
+    app.export_file(source, &file, ExportFormat::Pdf, &options)
+        .unwrap();
+
+    let how = |json: serde_json::Value| -> OpenOptions { serde_json::from_value(json).unwrap() };
+    let opened = |app: &mut App, options: &OpenOptions| {
+        let doc = app.open_file(&file, options).unwrap();
+        let model = app.session(doc).unwrap().model().unwrap();
+        (model.page_count(), model.links().len())
+    };
+    let first_two = how(serde_json::json!({ "pdf": { "maxPages": 2 } }));
+    assert_eq!(opened(&mut app, &OpenOptions::default()), (3, 0));
+    assert_eq!(opened(&mut app, &first_two), (2, 0));
+    let image = serde_json::json!({ "pdf": { "mode": "image", "maxPages": 1 } });
+    assert_eq!(opened(&mut app, &how(image.clone())), (1, 1));
+
+    // The host's own setting holds where an open says nothing.
+    let mut host = App::new(AppOptions {
+        assets: OpenOptions {
+            no_system_fonts: true,
+            ..how(image)
+        },
+        ..AppOptions::default()
+    });
+    assert_eq!(opened(&mut host, &OpenOptions::default()), (1, 1));
+    assert_eq!(opened(&mut host, &first_two), (2, 2));
+
+    for wrong in [
+        serde_json::json!({ "pdf": { "maxPages": 0 } }),
+        serde_json::json!({ "pdf": { "mode": "auto" } }),
+        serde_json::json!({ "pdf": { "dpi": 300 } }),
+    ] {
+        assert!(serde_json::from_value::<OpenOptions>(wrong).is_err());
+    }
 }
 
 #[test]

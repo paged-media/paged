@@ -1333,13 +1333,6 @@
       "why": "the baked pixels and the marker that names the stored session"
     },
     {
-      "file": "modules/publish/packages/pdf-bundle/src/io/comments.ts",
-      "in": "importPdfComments",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "a PDF's comments, placed on the imported pages; the engine opens no PDF yet"
-    },
-    {
       "file": "modules/publish/packages/pdf-bundle/src/vectors/place-page.ts",
       "in": "placePage",
       "kind": "core",

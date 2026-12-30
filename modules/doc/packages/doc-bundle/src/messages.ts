@@ -37,6 +37,7 @@ export const OUTLINE = defineMessages("doc.outline", {
   noPicker:
     "This editor has no file picker. Open the .docx with File ▸ Open, or drop it on the canvas.",
   cannotRead: "{name} could not be read as a Word document.",
+  notInserted: "{name} could not be inserted. Nothing changed.",
   error: "Error",
   warning: "Warning",
   note: "Note",
@@ -49,7 +50,6 @@ export const OUTLINE = defineMessages("doc.outline", {
   // Direct Layout 26.01 — the export line, the heading search, the folds.
   keepsOriginal:
     "Word export keeps the original text. Save a Paged copy to keep your edits.",
-  saveCopy: "Save a copy",
   // The export limits beside the filename: what a byte splice (doc ADR 602)
   // keeps from the original rather than writing it from the canvas.
   limitsBoth:

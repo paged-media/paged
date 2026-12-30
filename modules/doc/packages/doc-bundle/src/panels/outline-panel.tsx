@@ -68,8 +68,6 @@ export interface OutlinePanelActions {
   revealHeading?: (text: string, occurrence: number) => Promise<boolean>;
   /** The printed folio of the page in view (after a heading is shown). */
   pageInView?: () => Promise<string | null>;
-  /** Save the open document as a Paged copy; absent without a save door. */
-  saveCopy?: () => Promise<boolean>;
 }
 
 /** "First occurrence" … for a heading whose words repeat. */
@@ -235,10 +233,6 @@ const header: React.CSSProperties = {
   background: "var(--pg-panel, var(--pg-bg, #ffffff))",
   paddingBottom: 6,
 };
-const warnLine: React.CSSProperties = {
-  fontSize: "var(--dock-text, 14px)",
-  color: "var(--pg-warning-fg, #953912)",
-};
 
 export function makeOutlinePanel(
   store: DocStore,
@@ -285,7 +279,6 @@ export function makeOutlinePanel(
     const summary = summarize(ir);
     const outline = outlineEntries(ir);
     const diagnostics = sortedDiagnostics(ir);
-    const saveBackLive = doc.storyId != null;
     const limits = exportLimits(ir);
     const counts = [
       t(OUTLINE.paragraphs, { count: summary.paragraphs }),
@@ -332,38 +325,22 @@ export function makeOutlinePanel(
               keeps from the original instead (approximated here, not
               shown here, refused at export). */}
           <div role="group" aria-label={t(OUTLINE.savingBack)} data-doc-export>
-            <div
-              data-doc-readiness={saveBackLive ? "live" : "verbatim"}
-              role={saveBackLive ? undefined : "status"}
-              style={saveBackLive ? note : warnLine}
-            >
-              {t(saveBackLive ? OUTLINE.live : OUTLINE.keepsOriginal)}
-              {!saveBackLive && actions.saveCopy ? (
-                <button
-                  type="button"
-                  data-doc-save-copy
-                  onClick={() => void actions.saveCopy!()}
-                  style={{ marginLeft: 6 }}
-                >
-                  {t(OUTLINE.saveCopy)}
-                </button>
-              ) : null}
+            <div data-doc-readiness="live" style={note}>
+              {t(OUTLINE.live)}
             </div>
-            {saveBackLive ? (
-              <div style={note} data-doc-export-limits>
-                {t(
-                  limits.approximated > 0 && limits.omitted > 0
-                    ? OUTLINE.limitsBoth
-                    : limits.approximated > 0
-                      ? OUTLINE.limitsApproximated
-                      : limits.omitted > 0
-                        ? OUTLINE.limitsOmitted
-                        : OUTLINE.limitsNone,
-                  limits,
-                )}{" "}
-                {t(OUTLINE.limitsSkips)}
-              </div>
-            ) : null}
+            <div style={note} data-doc-export-limits>
+              {t(
+                limits.approximated > 0 && limits.omitted > 0
+                  ? OUTLINE.limitsBoth
+                  : limits.approximated > 0
+                    ? OUTLINE.limitsApproximated
+                    : limits.omitted > 0
+                      ? OUTLINE.limitsOmitted
+                      : OUTLINE.limitsNone,
+                limits,
+              )}{" "}
+              {t(OUTLINE.limitsSkips)}
+            </div>
           </div>
         </StickyBar>
         <InsertButton actions={actions} style={{ marginTop: 8 }} />

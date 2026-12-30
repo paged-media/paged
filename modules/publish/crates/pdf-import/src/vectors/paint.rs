@@ -553,7 +553,7 @@ pub(super) fn sampled(
             transform: unit.as_coeffs().map(|v| v as f32),
             width_px: tex.width,
             height_px: tex.height,
-            data_b64: encode::b64(&png),
+            bytes: png.into(),
             mime: "image/png",
             opacity: 1.0,
             blend: None,

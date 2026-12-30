@@ -398,6 +398,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": null,
@@ -573,6 +619,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -1311,6 +1403,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -2190,6 +2328,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Author a document by running a `.js` file against it.\n\nEvery image link the script makes with `paged.placeImage(frame, uri)` is then embedded from disk — the uri absolute, `file://`, or relative to the script's folder, the document's folder, then the working directory — an `.svg` as native page items in the frame's box. A link no file serves stays a link, with a warning.\n\nThe script runs on the application host: it can open, create, save, export and close documents itself (`paged.open`, `paged.create`, `doc.save`, `doc.export`, `doc.close`), in the sandbox `--mount` names (the working directory at `/` when none is named). DOC, when given, is open and active when the script starts.",
@@ -3026,6 +3210,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Collect the document, its linked files and its fonts into one folder (InDesign's File ▸ Package).\n\nWrites `<name>.idml` with its links pointed into `Links/`, copies every linked file there, copies the faces of each used family from those given with `--fonts` / `--font-family` / `--font` into `Document fonts/` (a face whose licence restricts copying is listed, not copied), and writes `Instructions.txt`, `<name> Report.txt` and `<name>.paged`, the whole document with the module content IDML cannot carry. OUT must not exist or be empty.",
@@ -3229,6 +3459,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -4024,6 +4300,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": null,
@@ -4520,6 +4842,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -4681,6 +5049,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -4861,6 +5275,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Story `Self` id (from `paged read collection <doc> stories`)",
               "long": null,
               "name": "story_id",
@@ -5033,6 +5493,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -5227,6 +5733,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "paragraph | character | object | cell | table",
               "long": null,
               "name": "collection",
@@ -5414,6 +5966,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -5575,6 +6173,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -5751,6 +6395,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -5973,6 +6663,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Gradient `Self` id",
               "long": null,
               "name": "gradient_id",
@@ -6145,6 +6881,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -6325,6 +7107,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`kind:id` addresses",
               "long": null,
               "name": "ids",
@@ -6497,6 +7325,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -6677,6 +7551,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Group `Self` id (bare, not an address)",
               "long": null,
               "name": "group_id",
@@ -6849,6 +7769,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -7029,6 +7995,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`textFrame:<id>` address",
               "long": null,
               "name": "id",
@@ -7201,6 +8213,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -7451,6 +8509,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`kind:id` addresses, front to back",
               "long": null,
               "name": "ids",
@@ -7652,6 +8756,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -7876,6 +9026,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Element `Self` id of the frame holding the image",
               "long": null,
               "name": "element_id",
@@ -8062,6 +9258,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -8270,6 +9512,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Limit to one colour group",
               "long": "group",
               "name": "group",
@@ -8460,6 +9748,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Object-model addresses: `storyRange:<story>@<a>..<b>`, `story:<id>`, `textFrame:<id>`, `style:paragraph/<id or name>`, …",
               "long": null,
               "name": "addresses",
@@ -8646,6 +9980,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -8854,6 +10234,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`kind:id` address or `storyRange:<storyId>@<start>..<end>`",
               "long": null,
               "name": "id",
@@ -9040,6 +10466,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -9248,6 +10720,52 @@
             },
             {
               "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "The query, as JSON: `{\"kind\":\"table\",\"tableId\":\"u12\"}`, `{\"kind\":\"conditionUsage\"}`, `{\"kind\":\"glyphCoverage\",\"family\": \"Minion Pro\",\"text\":\"ſ\"}`, `{\"kind\":\"wrapContour\",\"itemId\": \"rectangle:u5\"}`, …",
               "long": null,
               "name": "query",
@@ -9420,6 +10938,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             },
             {
@@ -10231,6 +11795,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Put a file into a frame: a picture, an SVG or a Word document.\n\nA picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back.",
@@ -10997,6 +12607,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Set one property of any object (ADR 132, `Mutation::Set`).\n\nTARGET is one address (ADR 131): `doc`, `rectangle:<id>`, `frame:<id>`, `storyRange:…`, `page:#2`, `layer:<id>`, `swatch:Color/Red`, `style:object/<id>`, `cell:<table>/0,1`, `textVariable:<id>`, … — a selector is not a target (`paged query` lists what one matches). The protocol-70 target object (`{\"kind\":\"layer\",\"layerId\":\"ua\"}`) is accepted, deprecated. PATH is any `propertySchemas` row for the target's kind. VALUE is JSON when it parses (`12`, `true`, `[0,0,100,100]`), a string otherwise (`3mm`, `CenterAlign`), coerced by the path's schema. Prints the value read back.",
@@ -11172,6 +12828,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -12194,6 +13896,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Apply one wire operation to a document (`Mutation`, by its tag).\n\nOP is any operation the catalog lists (`paged ops`), so every op is a verb here, not only through `paged script`. ARGS are the op's arguments as the wire takes them: inline JSON (`'{\"pageId\":\"u1\",\"bounds\":[0,0,100,100]}'`), `-` for stdin, or a JSON file; none means `{}`. Prints `{op, appliedSeq, createdId, minted}`. `bindCreated` is invoked only inside a `batch`.",
@@ -12397,6 +14145,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -13164,6 +14958,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -13355,6 +15195,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -14192,6 +16078,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": "Resolve the bindings at one record and write their values.\n\nEach `--source ID=FILE` is imported into the store under the recipe's source id; every query passes the query guard first (a document's queries are code it carries). Property bindings are written on the objects their selectors name, variable bindings on their text variables, as `paged set` writes; tables, local images, barcodes and rules in their frames. A binding placed at a record by its key resolves at that record wherever the data has moved it; a key that is gone or names several records fails its binding. A record flow is paginated into one frame per page from the page of its bound frame, adding pages, and replaces the flow an earlier apply placed; like a rule, it places every record, so `--record` does not restrict it. A remote image is fetched only from an origin `--allow-origin` lists; a document asset id (`asset:<id>`) is placed from the bytes a `.paged` container carries. Bindings the headless lane cannot write (a remote image of an unlisted origin, an asset id the document does not carry) are listed, not skipped. A binding that fails makes the command exit non-zero, after the report is printed and `--out` written, naming each failed binding. `--out` is written whole or not at all (a temporary file renamed over it); `--strict` withholds it when anything the report lists went wrong.",
@@ -14465,6 +16397,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -15357,6 +17335,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -16320,6 +18344,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -17183,6 +19253,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -18104,6 +20220,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": "Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document.\n\nThe data source is read by InDesign's Data Merge rules: a CSV (comma) or a TXT (tab), the first record naming the fields, `@name` fields holding image references (read beside the data source), every value merged verbatim. One record per page by default, or with `--per-page multiple` as many as the template page's margin box holds. The template page holds the first output page unless `--keep-template`. The report names the output pages, every record's frames and the overset ones.",
@@ -18275,6 +20437,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -18451,6 +20659,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -18656,6 +20910,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": "Write one part and save the container back.\n\nThe write lands in the loaded model; `--save` is what puts it on disk. Without it the command reports what it would have written and changes nothing — a container write is not something to do by accident.",
@@ -18846,6 +21146,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": "Delete one part and save the container back.\n\nLike `write`, the delete lands in the loaded model and `--save` is what puts it on disk. Deleting a part that is not there is not an error; the command says so.",
@@ -19023,6 +21369,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -19243,6 +21635,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -19495,6 +21933,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -19831,6 +22315,52 @@
           "valueNames": [
             "FROM=TO"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
         }
       ],
       "longAbout": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane).\n\n`engine-serve` is the same command under its earlier name, which the deployments of the headless lane start (engine ADR 1324).",
@@ -19998,6 +22528,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -20737,6 +23313,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -20913,6 +23535,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -21082,6 +23750,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -21835,6 +24549,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -22573,6 +25333,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -22736,6 +25542,52 @@
           "takesValues": true,
           "valueNames": [
             "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
           ]
         }
       ],
@@ -23557,6 +26409,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -24309,6 +27207,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -24499,6 +27443,52 @@
               "valueNames": [
                 "FROM=TO"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
+              ]
             }
           ],
           "longAbout": null,
@@ -24688,6 +27678,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -25194,6 +28230,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],
@@ -25818,6 +28900,52 @@
               "takesValues": true,
               "valueNames": [
                 "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+              "long": "pdf-mode",
+              "name": "pdf_mode",
+              "positional": false,
+              "possibleValues": [
+                "editable",
+                "image"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Open only the first N pages of a PDF",
+              "long": "pdf-max-pages",
+              "name": "pdf_max_pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave a PDF's review comments out of the document it opens as",
+              "long": "no-pdf-comments",
+              "name": "no_pdf_comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_PDF_COMMENTS"
               ]
             }
           ],

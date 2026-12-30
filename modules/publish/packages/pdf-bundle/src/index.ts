@@ -16,20 +16,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// @paged-media/pdf — the paged.pdf plugin bundle. PDFium (wasm) reads the PDF:
-// text/vector/image objects → a Document IR → the pdf-import wasm mapper →
-// native .paged (editable). A PDFium page raster is the Phase-0 image fallback
-// when the editable path can't run. No pdf.js.
+// @paged-media/pdf — the paged.pdf plugin bundle: a PDF or Illustrator file
+// opened as a document, or one of its pages placed as vectors, as the file
+// itself or as pixels. The pdf-import wasm reads the file, the engine draws
+// its pages.
 
 export { pdfBundle, activate } from "./activate";
 export {
   contributePdfIo,
   openPdf,
+  IMPORT_DIAGNOSTICS,
   PDF_IMPORT_DEFAULTS,
   PDF_IMPORTER_ID,
   PDF_MIME,
 } from "./io/pdf";
-export type { PdfImportOptions } from "./io/pdf";
+export type { PdfImportOptions, PdfImportResult } from "./io/pdf";
 export {
   contributePdfCommands,
   IMPORT_PDF_ARGS_TYPE,
@@ -46,28 +47,11 @@ export {
   IMPORT_VECTORS_MENU_PATH,
   IMPORT_VECTORS_PANEL,
 } from "./vectors/import-panel";
-export { buildIdmlFromRasters } from "./idml-fallback";
-export type { PdfPageRaster } from "./idml-fallback";
-// The PDFium reader engine — editable reconstruction + the raster fallback.
-export { extractPdf, rasterizePdf, loadPdfium, _resetPdfium } from "./pdfium";
-export type { ExtractOptions, RasterOptions } from "./pdfium";
-export { loadPdfMapper, _resetPdfMapperCache } from "./engine-loader";
-export type { PdfMapper, LoadMapperOptions } from "./engine-loader";
-export {
-  itemsToParagraphs,
-  groupLines,
-  lineToParagraph,
-  textBBox,
-  textCharCount,
-  DEFAULT_OPTIONS,
-} from "./extract";
-export type { PositionedItem, ReconstructOptions } from "./extract";
+export { loadPdfReader, _resetPdfReaderCache } from "./engine-loader";
 export type {
-  DocumentIr,
-  PageIr,
-  FrameIr,
-  TextFrameIr,
-  ImageFrameIr,
-  ParagraphIr,
-  RunIr,
-} from "./ir";
+  LoadReaderOptions,
+  OpenAs,
+  OpenedPdf,
+  OpenReport,
+  PdfReader,
+} from "./engine-loader";

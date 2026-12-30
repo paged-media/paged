@@ -70,8 +70,6 @@ ignorePatterns = [
   "**/*.d.ts",
   "**/*.d.mts",
   "**/*.d.cts",
-  # A third-party prebuilt (pdfium), committed as shipped.
-  "modules/publish/packages/pdf-bundle/bin/**",
   # ExtendScript (ES3) that InDesign, Illustrator and Photoshop run: the
   # oracle and probe scripts. Not part of the JavaScript workspace.
   "**/*.jsx",

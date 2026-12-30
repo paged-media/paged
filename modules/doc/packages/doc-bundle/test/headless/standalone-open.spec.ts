@@ -321,7 +321,9 @@ describe.skipIf(!docxPresent)(
       expect(ins.applied).toBe(true);
       const back = await reimported();
       expect(back.cells[2]).toBe("Red Apples");
-      expect(saveBackDiagnostics()).toEqual([]);
+      expect(saveBackDiagnostics().map((d) => d.message)).toEqual([
+        "1 table(s) made on the canvas are not written into the Word file",
+      ]);
     });
   },
 );

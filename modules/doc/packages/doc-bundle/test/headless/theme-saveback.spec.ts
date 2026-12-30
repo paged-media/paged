@@ -29,10 +29,8 @@ import type {
   BundleHost,
   ExporterContribution,
   ImporterContribution,
-  PluginManifest,
 } from "@paged-media/plugin-api";
 import {
-  createBundleHost,
   createHeadlessHost,
   type HeadlessHost,
   silentConsole as silent,
@@ -93,34 +91,14 @@ describe.skipIf(!docxPresent)(
     let host: BundleHost;
     let importer: ImporterContribution;
     let exporter: ExporterContribution;
-    let dispose: () => void;
 
     async function start(): Promise<void> {
       h = await createHeadlessHost({
         resolveFrom: ENGINE_ANCHOR,
         console: silent,
       });
-      const handle = createBundleHost(
-        () => h.host.editor,
-        docBundle.manifest as PluginManifest,
-        {
-          console: silent,
-          nativeDocument: {
-            readModel: async () => null,
-            readComposition: async () => null,
-            listParts: async () => [],
-            open: async (bytes) => {
-              await h.load(bytes);
-            },
-          },
-        },
-      );
-      host = handle.host;
-      const bundle = docBundle.activate(host);
-      dispose = () => {
-        bundle.dispose();
-        handle.dispose();
-      };
+      h.loadBundle(docBundle);
+      host = h.host;
       importer = h
         .importersContributed()
         .find((c) => c.id === "media.paged.doc.importer.docx")!;
@@ -135,7 +113,6 @@ describe.skipIf(!docxPresent)(
     }, 60_000);
 
     afterEach(() => {
-      dispose?.();
       h?.dispose();
     });
 
@@ -288,7 +265,6 @@ describe.skipIf(!docxPresent)(
       covers("exporter:media.paged.doc.exporter.docx");
       await open();
       const { bytes: saved } = await h.exportDocument("paged");
-      dispose();
       h.dispose();
       // Another session: the importing session's record is gone; the label
       // and the stored original .docx part are not.

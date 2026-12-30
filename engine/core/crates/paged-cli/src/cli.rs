@@ -18,16 +18,10 @@
 
 //! The command tree — the CLI's surface as a TYPE, and as data.
 //!
-//! These lived in `main.rs`, which meant the only way to ask what the
-//! CLI could do was to run `--help` and read prose. docs.paged.media had
-//! no `paged` page at all for exactly that reason: the alternative to
-//! generating one was writing a second copy of this tree by hand, which
-//! drifts the first time a flag is added.
-//!
-//! So the tree lives in the library, and [`surface`] walks it. The
-//! committed artifact `crates/paged-cli/cli.json` is what the docs
-//! generate from, and `cli_json_artifact_is_current` fails when the two
-//! disagree.
+//! The tree lives in the library, and [`surface`] walks it: the committed
+//! artifact `crates/paged-cli/cli.json` is what docs.paged.media generates
+//! its `paged` page from, and `cli_json_artifact_is_current` fails when the
+//! two disagree.
 
 use std::path::PathBuf;
 

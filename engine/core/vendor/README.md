@@ -229,13 +229,17 @@ re-lock both workspaces.
 
 **Why.** A colour hands out its components but not which space they are in, so
 black text in a placed PDF would print in four inks. The patch adds two
-methods, `ColorSpace::is_device_cmyk` and `ColorSpace::is_device_gray`.
+methods, `ColorSpace::is_device_cmyk` and `ColorSpace::is_device_gray`. A run
+of glyphs does not say which font it is set in when the file does not embed it
+(Arial and Helvetica are drawn with one substitute); `GlyphRun::font` gives the
+font's dictionary, by which the PDF reader names it (publish ADR 661).
 
 **What the copy leaves out.** The examples, `Cargo.lock` and cargo's
 `.cargo_vcs_info.json`. Every other file is byte-identical to the published
 crate, except for the patch.
 
-**Drop** when a release says which space a colour is in: delete
+**Drop** when a release says which space a colour is in and which font a run
+is set in: delete
 `vendor/hayro-interpret`, `hayro-interpret.patch`, this section and the
 `hayro-interpret` lines of both `[patch.crates-io]` tables, then re-lock.
 

@@ -1,14 +1,17 @@
 {
   "kind": "struct",
   "fields": {
-    "bytes": { "kind": "bytes", "mime": ["application/pdf"] },
+    "bytes": {
+      "kind": "bytes",
+      "mime": ["application/pdf", "application/illustrator"]
+    },
     "name": { "kind": "text", "default": "document.pdf" },
     "mode": {
       "kind": "enum",
-      "members": ["auto", "editable", "image"],
-      "default": "auto"
+      "members": ["editable", "image"],
+      "default": "editable"
     },
     "maxPages": { "kind": "number", "integer": true, "optional": true },
-    "dpi": { "kind": "number", "unit": "ppi", "default": 150 }
+    "comments": { "kind": "bool", "default": true }
   }
 }

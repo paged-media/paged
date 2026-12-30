@@ -1318,9 +1318,8 @@ impl WorkerCore {
                 // v43 (W-06) — pure READ over the WORKER's font registry
                 // (not the model's load-time copy: the worker list is the
                 // superset — it persists across loads and includes faces
-                // registered after LoadDocument). IDML packages carry no
-                // font binaries, so registered faces are the only bytes
-                // the engine can honestly serve.
+                // registered after LoadDocument), and over the faces a
+                // `.paged` carries.
                 // v93 (engine ADR 1396) — the document's own faces first.
                 match paged_canvas::font_face_lookup(
                     &self.readable_faces(),

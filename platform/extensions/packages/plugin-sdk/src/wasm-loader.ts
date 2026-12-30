@@ -138,6 +138,7 @@ export interface HeadlessCanvasWorker {
   decodeImageDirect?(
     bytes: Uint8Array,
     maxDim: number | undefined,
+    page: number | undefined,
   ): { width: number; height: number; rgba: Uint8Array } | undefined;
   free(): void;
 }

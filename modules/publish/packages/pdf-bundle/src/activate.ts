@@ -16,14 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// @paged-media/pdf — the paged.pdf plugin bundle (Phase 0: image-only PDF
-// import, zero Rust/wasm).
+// @paged-media/pdf — the paged.pdf plugin bundle.
 //
-// Registration happens HERE, through the public contribution surface: a PDF
-// importer that rasterizes pages (pdf.js) and wraps them in a minimal IDML
-// package routed to `host.nativeDocument.open` (the engine owns the parse +
-// inline-image path). The host tracks the registration; disposing the bundle
-// removes it cleanly.
+// Registration happens HERE, through the public contribution surface: the
+// importer of PDF and Illustrator files, its typed commands, the convert
+// command and the import panel. The host tracks the registrations;
+// disposing the bundle removes them cleanly.
 
 import { defineBundle } from "@paged-media/plugin-sdk";
 import type {
@@ -47,9 +45,8 @@ import { contributeImportVectors } from "./vectors/import-panel";
 defineTranslations("de", de);
 
 export function activate(host: BundleHost): BundleHandle {
-  // Phase 0 — the PDF importer, capability-gated. Surfaces the engine's
-  // EXISTING IDML/inline-image path (via the native-document door) through
-  // the plugin registry.
+  // File ▸ Open of a PDF or Illustrator file, through the native-document
+  // door.
   const pdfIoSub = contributePdfIo(host);
   // One placement in progress: the panel shows it, `choosePage` hands it a file.
   const flow = importFlow(host);
