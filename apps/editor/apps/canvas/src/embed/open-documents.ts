@@ -55,6 +55,7 @@ import type { Strings } from "@paged-media/strings";
 
 import { formStore, type FormState } from "../panels/data/template/form-state";
 import { bytesOf } from "./config";
+import type { Opened } from "./job";
 import { editorError, invalidConfig, notPermitted } from "./errors";
 
 /** One open document of an editor that holds several. */
@@ -94,12 +95,6 @@ const refuse = (what: string) =>
     what,
     `the editor's profile holds one document (its feature "${MULTIPLE_DOCUMENTS_FEATURE}" is off)`,
   );
-
-/** What a document's opening came to: it landed, or why it did not. */
-export interface Opened {
-  readonly landed: boolean;
-  readonly why?: string;
-}
 
 /** Where a load says what went wrong, kept for the refusal. */
 export function listening() {

@@ -106,6 +106,37 @@ async function touch(
 test.describe("journey · fill presets on a phone (Pixel 7)", () => {
   test.use(onChromium("Pixel 7"));
 
+  test("UXI-T73 — a tall page opens whole above the sheet, and stays where a finger put it @feat:editor-shell.solo-mode @level:happy", async ({
+    page,
+  }) => {
+    await page.goto("/demos/price-list.html");
+    await ready(page);
+    const fields = page.locator("[data-template-field-outline] polygon");
+    await expect(fields).toHaveCount(4, { timeout: 15_000 });
+    // The sheet takes its height once the template is read; the page is
+    // fitted into what is left.
+    const inView = async () => {
+      const view = (await page.locator("canvas").first().boundingBox())!;
+      const boxes = await Promise.all(
+        (await fields.all()).map((field) => field.boundingBox()),
+      );
+      return boxes.every(
+        (b) => b && b.y >= view.y && b.y + b.height <= view.y + view.height,
+      );
+    };
+    await expect.poll(inView, { timeout: 10_000 }).toBe(true);
+
+    // Zoomed in by its reader, the page keeps that view as the sheet grows.
+    const width = async () => (await fields.first().boundingBox())!.width;
+    const fitted = await width();
+    await page.locator('[data-touch-zoom-command="paged.view.zoomIn"]').tap();
+    await expect.poll(width).toBeGreaterThan(fitted * 1.1);
+    const zoomed = await width();
+    await page.locator("[data-sheet-all]").tap();
+    await expect(page.locator("[data-sheet-all]")).toHaveCount(0);
+    expect(await width()).toBeCloseTo(zoomed, 0);
+  });
+
   test("UXI-T73 — template-fill on a phone: tap a field, type (one undo step), take a photo, pan and zoom; targets sized @feat:editor-shell.solo-mode @level:happy", async ({
     page,
   }) => {

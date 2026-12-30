@@ -28,7 +28,11 @@ export {
   isActiveDocumentScope,
   useOwnEditorScope,
 } from "../editor-scope";
-export { takeFirstFit } from "../camera-context";
+export {
+  inOpeningView,
+  noteOpeningView,
+  takeFirstFit,
+} from "../camera-context";
 export {
   closeDocumentTab,
   confirmLeave,

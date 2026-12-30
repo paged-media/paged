@@ -128,6 +128,9 @@ interface DocumentCamera {
   /** The document the view was fitted for when it opened, so a switch back
    *  to it keeps the view it had. */
   fittedFor: string | null;
+  /** The `revision` that fit left; still the current one while nobody has
+   *  taken the camera since. */
+  openedAt: number | null;
 }
 
 const CAMERA_STATE = documentState<Camera>("camera", () => IDENTITY_CAMERA);
@@ -139,6 +142,7 @@ const CAMERA = documentScoped("documentCamera", (scope): DocumentCamera => ({
   shift: [0, 0],
   seen: [0, 0],
   fittedFor: null,
+  openedAt: null,
 }));
 
 /** Should the document `docId` of `scope` be fitted as it opens? True the
@@ -148,6 +152,20 @@ export function takeFirstFit(scope: EditorScope, docId: string): boolean {
   if (view.fittedFor === docId) return false;
   view.fittedFor = docId;
   return true;
+}
+
+/** The camera shows the view `scope`'s document opens in: note it. */
+export function noteOpeningView(scope: EditorScope): void {
+  const view = scope.get(CAMERA);
+  view.openedAt = view.revision;
+}
+
+/** Is `scope`'s document still in the view it opened in? A phone's form
+ *  takes its height from the canvas once it is there; the page is fitted
+ *  again then, as long as nobody has moved the view. */
+export function inOpeningView(scope: EditorScope): boolean {
+  const view = scope.get(CAMERA);
+  return view.openedAt !== null && view.openedAt === view.revision;
 }
 
 /** Write the camera of `scope`'s document. The buffer the render worker

@@ -56,8 +56,8 @@ import {
   type JobToken,
   type JobVerification,
   type SubmissionPause,
+  type Opened,
 } from "./job";
-import type { Opened } from "./open-documents";
 import { documentRevision } from "./revision";
 import {
   createSubmissions,

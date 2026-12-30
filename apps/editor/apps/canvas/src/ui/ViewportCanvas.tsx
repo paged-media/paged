@@ -48,7 +48,10 @@ import {
   useOverlaySignals,
   useSelection,
   setDebugHandle,
+  inOpeningView,
+  noteOpeningView,
   takeFirstFit,
+  useCompactLayout,
   useEditorScope,
   type MarqueeRectPageLocal,
   type SelectionState,
@@ -296,9 +299,20 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // The last laid-out size, kept across a hide (an <Activity> unmounts this
   // effect): the canvas shown again anchors from the size it left at.
   const anchorSizeRef = useRef<readonly [number, number]>([0, 0]);
+  const compact = useCompactLayout() !== null;
+  const showOpeningView = (width: number, height: number) => {
+    props.onCameraChange(fitCamera(width, height, openingView(rects)));
+    noteOpeningView(scope);
+  };
   const onResized = useEffectEvent(
-    (from: readonly [number, number], to: readonly [number, number]) =>
-      props.onViewportResize?.(from, to),
+    (from: readonly [number, number], to: readonly [number, number]) => {
+      // On a phone the form and the bars around the canvas take their height
+      // as the document opens: the page is shown whole again until somebody
+      // moves the view.
+      if (compact && rects.length > 0 && inOpeningView(scope))
+        showOpeningView(to[0], to[1]);
+      else props.onViewportResize?.(from, to);
+    },
   );
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -349,6 +363,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     if (width < 10 || height < 10) return;
     if (!takeFirstFit(scope, props.docId)) return;
     props.onCameraChange(fitCamera(width, height, openingView(rects)));
+    noteOpeningView(scope);
   }, [scope, rects, props]);
 
   /** Where a mouse or pointer event is in the document, pt. */
