@@ -301,9 +301,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   };
   const onResized = useEffectEvent(
     (from: readonly [number, number], to: readonly [number, number]) => {
-      // On a phone the form and the bars around the canvas take their height
-      // as the document opens: the page is fitted again until somebody moves
-      // the view.
+      // A phone's form takes its height as the document opens: fitted again.
       if (compact && rects.length > 0 && inOpeningView(scope))
         showOpeningView(to[0], to[1]);
       else props.onViewportResize?.(from, to);

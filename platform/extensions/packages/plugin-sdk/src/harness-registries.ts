@@ -92,8 +92,25 @@ type MenuRegistry = NonNullable<PagedEditor["registries"]["menus"]>;
  *  `MenuContribution` with its scope turned into the `when` predicate. */
 export type RecordedMenuEntry = Parameters<MenuRegistry["register"]>[0];
 
+/** The registries of one harness (see {@link recordingRegistries}). */
+export interface RecordingRegistries {
+  /** A registry of contributions that carry an id. */
+  recordingRegistry<
+    T extends Extract<RecordedContribution["value"], { id: string }>,
+    K extends Exclude<RecordedContribution["kind"], "keybinding" | "menu">,
+  >(
+    kind: K,
+  ): { register(contribution: T): Disposable };
+  readonly keybindingRegistry: {
+    register(contribution: KeybindingContribution): Disposable;
+  };
+  readonly menuRegistry: MenuRegistry;
+}
+
 /** The registries of one harness, all writing to `recorder`. */
-export function recordingRegistries(recorder: RecordedContribution[]) {
+export function recordingRegistries(
+  recorder: RecordedContribution[],
+): RecordingRegistries {
   const recordingRegistry = <
     T extends Extract<RecordedContribution["value"], { id: string }>,
     K extends Exclude<RecordedContribution["kind"], "keybinding" | "menu">,
