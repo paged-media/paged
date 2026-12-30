@@ -88,6 +88,16 @@ this pin can take, so `web-render` builds `vendor/usvg`, 0.46.0 with that change
 The paint, mask or filter is left out and the frame renders. Blitz itself is untouched, and the
 engine's own usvg has the same fix (engine ADR 1031).
 
+## Amendment — 2026-12-30 (web-render is a member of the engine's workspace)
+
+`blitz-dom` requires `image =0.25.6`, which kept web-render in a Cargo workspace of its own and
+out of every native program. The engine workspace now builds a vendored `blitz-dom` with that one
+requirement relaxed to `0.25` (`engine/core/vendor/blitz-dom`, PM-0017 amendment 2); the patched
+usvg moved to `engine/core/vendor/usvg-0.46`. The Blitz, Stylo and anyrender pins are unchanged,
+the lock that records them is `engine/core/Cargo.lock`, and the crates web-render shares with the
+engine are at the engine's versions (`image` 0.25.10 for 0.25.6). The tests against the recorded
+Chrome layout pass unchanged; the wasm is 9,316,619 bytes (9,154,826 before).
+
 ## Related
 
 - [ADR 011](011-web-rendering-fork-defer-to-scenelayer.md) — the engine choice and the scene-layer route

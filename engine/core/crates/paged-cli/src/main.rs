@@ -244,6 +244,7 @@ fn run() -> Result<()> {
             pdf,
             assets,
         } => paged_cli::place::run(&doc, &assets, &frame, &image, &how, out.as_ref(), &pdf),
+        Command::Bake(args) => paged_cli::bake::run(args),
         Command::Set {
             doc,
             target,

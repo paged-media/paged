@@ -20,7 +20,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-355 codes in 27 components.
+358 codes in 28 components.
 
 ## doc/doc-file
 
@@ -497,6 +497,14 @@ keeping every meaning, and a new code fails until its meaning is written.
 | Code                 | Severity     | Meaning                                                                        |
 | -------------------- | ------------ | ------------------------------------------------------------------------------ |
 | `pptx.chart.notLive` | approximated | A chart could not be made live on paged.sheet's engine; it is drawn as stored. |
+
+## web/web-file
+
+| Code                | Severity     | Meaning                                                                                                                                                               |
+| ------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html.file.missing` | dropped      | A picture, stylesheet or font an HTML file names that is not beside it, so it is not shown. Nothing is fetched (web ADR 411).                                         |
+| `html.file.shared`  | approximated | An HTML file placed beside another web frame names a file of the same path with other content: the frame shows the file the document already has.                     |
+| `html.removed`      | dropped      | Something in an HTML file that would run or reach out, taken out on open or place: a script, an event handler, an embedded frame, named in the message (web ADR 408). |
 
 ## web/web-render
 

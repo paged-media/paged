@@ -114,6 +114,7 @@ export function diagnoseHtml(html: string): WebDiagnostic[] {
     }
     if (
       !closing &&
+      /on[a-z]+\s*=/i.test(m[0]) &&
       (/\son[a-z]+\s*=/.test(attrs ?? "") ||
         scanTagAttributes(m[0]).some(isEventHandlerAttribute))
     ) {

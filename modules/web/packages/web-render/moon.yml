@@ -1,7 +1,8 @@
 $schema: "../../../../.moon/cache/schemas/project.json"
 
-# web-render: the standalone Cargo workspace inside modules/web that lowers
-# Blitz's paint output to the scene-layer IR. modules/web builds its wasm.
+# web-render: the crate of modules/web that lowers Blitz's paint output to the
+# scene-layer IR, and web-file beside it, which draws and bakes a document's
+# web frames for the hosts without an editor. modules/web builds the wasm.
 language: "rust"
 layer: "library"
 stack: "systems"
@@ -11,24 +12,32 @@ project:
   title: "modules/web/packages/web-render"
   description: "Blitz display list to scene-layer lowering (paged.web engine)."
 
+# A member of the engine's Cargo workspace (docs/development/one-workspace.md):
+# cargo finds the workspace from the crate's manifest, so the tasks select the
+# crate with -p instead of the inherited --workspace / --all.
 tasks:
   rust-fmt:
-    command: "cargo fmt --check"
+    command: "cargo fmt -p web-render -p web-file --check"
+
+  rust-check:
+    command: "cargo check -p web-render -p web-file --all-targets --features web-render/blitz"
+
+  rust-build:
+    command: "cargo build -p web-render -p web-file --features web-render/blitz"
 
   rust-lint:
     description: "clippy as web-rust runs it: default features, blitz, blitz + perf-counters."
     script: >-
-      cargo clippy --all-targets -- -D warnings
-      && cargo clippy --all-targets --features blitz -- -D warnings
-      && cargo clippy --all-targets --features blitz,perf-counters -- -D warnings
+      cargo clippy -p web-render --all-targets -- -D warnings
+      && cargo clippy -p web-render --all-targets --features blitz -- -D warnings
+      && cargo clippy -p web-render --all-targets --features blitz,perf-counters -- -D warnings
+      && cargo clippy -p web-file --all-targets -- -D warnings
 
   rust-test:
     description: >-
       web-rust's test lanes: nextest with blitz, cargo test with default features
       (unit and doc tests), and the perf budgets.
     script: >-
-      profile=default;
-      if [ -n "${CI:-}" ] && grep -qs '^\[profile\.ci\]' .config/nextest.toml; then profile=ci; fi;
-      cargo nextest run --features blitz --profile "$profile"
-      && cargo test --no-fail-fast
-      && cargo test --features blitz,perf-counters --test perf_budgets
+      cargo nextest run -p web-render -p web-file --features web-render/blitz
+      && cargo test -p web-render --no-fail-fast
+      && cargo test -p web-render --features blitz,perf-counters --test perf_budgets

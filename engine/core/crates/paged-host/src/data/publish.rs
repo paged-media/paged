@@ -157,6 +157,7 @@ pub fn publish(
     }
     if report["disposition"] == "released" {
         let applied = apply(session, run)?;
+        session.show_web_frames()?;
         let drawn = session.model()?.digest_report();
         report["reproduced"] = json!(drawn["pageDigests"] == cand["digest"]["pageDigests"]);
         report["apply"] = applied;

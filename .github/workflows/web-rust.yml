@@ -13,8 +13,9 @@ concurrency:
 # real-Blitz capture and the whole flow-fragmentation ladder) ran in no
 # workflow at all: the vitest lane only BUILT the crate to wasm.
 #
-# The crate is its own workspace with its own Cargo.lock (the Blitz tree pins
-# its own kurbo/peniko/stylo), so every step runs inside it.
+# The crate is a member of the engine's Cargo workspace (PM-0017,
+# docs/development/one-workspace.md): every step runs cargo in engine/core and
+# selects it with -p.
 #
 # MONOREPO (step A3): ported from paged-media/plugin-web
 # .github/workflows/rust.yml; the crate is now modules/web/packages/web-render.
@@ -24,6 +25,13 @@ on:
     paths:
       - "modules/web/**"
       - ".github/workflows/web-rust.yml"
+      # The lock, the patched crates and the engine crates it depends on.
+      - "engine/core/Cargo.*"
+      - "engine/core/vendor/blitz-dom/**"
+      - "engine/core/vendor/usvg-0.46/**"
+      - "engine/core/crates/paged-pixel/**"
+      - "engine/core/crates/paged-fmt/**"
+      - "engine/core/crates/paged-loss/**"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
@@ -33,6 +41,13 @@ on:
     paths:
       - "modules/web/**"
       - ".github/workflows/web-rust.yml"
+      # The lock, the patched crates and the engine crates it depends on.
+      - "engine/core/Cargo.*"
+      - "engine/core/vendor/blitz-dom/**"
+      - "engine/core/vendor/usvg-0.46/**"
+      - "engine/core/crates/paged-pixel/**"
+      - "engine/core/crates/paged-fmt/**"
+      - "engine/core/crates/paged-loss/**"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
@@ -45,7 +60,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: modules/web/packages/web-render
+    working-directory: engine/core
 
 jobs:
   check:
@@ -63,16 +78,17 @@ jobs:
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: modules/web/packages/web-render -> target
+          workspaces: engine/core -> target
           prefix-key: v0-rust-web
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt --check
+      - run: cargo fmt -p web-render -p web-file --check
       # Both feature sets: the default build is the pure lowering lane, the
       # `blitz` build adds the capture layer and the flow fragmentation.
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo clippy --all-targets --features blitz -- -D warnings
-      - run: cargo clippy --all-targets --features blitz,perf-counters -- -D warnings
+      - run: cargo clippy -p web-render --all-targets -- -D warnings
+      - run: cargo clippy -p web-render --all-targets --features blitz -- -D warnings
+      - run: cargo clippy -p web-render --all-targets --features blitz,perf-counters -- -D warnings
+      - run: cargo clippy -p web-file --all-targets -- -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -88,7 +104,7 @@ jobs:
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: modules/web/packages/web-render -> target
+          workspaces: engine/core -> target
           prefix-key: v0-rust-web
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -99,19 +115,19 @@ jobs:
       # (the step below runs under !cancelled()). `--features blitz` is the
       # superset — the default-feature tests run in it too.
       - name: cargo nextest (blitz — lowering, capture, flow fragmentation)
-        run: cargo nextest run --features blitz --profile ci --no-tests=fail
+        run: cargo nextest run -p web-render -p web-file --features web-render/blitz --profile ci --no-tests=fail
       - name: cargo test (default features — the pure lowering build)
-        run: cargo test --no-fail-fast
+        run: cargo test -p web-render --no-fail-fast
       # Count budgets (docs/design/perf-baseline-2026-10-05.md): a pinned
       # count that moves fails here; wall-clock is printed, never gated.
       - name: cargo test (perf budgets — engine work counts)
-        run: cargo test --features blitz,perf-counters --test perf_budgets
+        run: cargo test -p web-render --features blitz,perf-counters --test perf_budgets
       - name: upload nextest results artifact
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nextest-junit
-          path: modules/web/packages/web-render/target/nextest/ci/junit.xml
+          path: engine/core/target/nextest/ci/junit.xml
           if-no-files-found: error
           retention-days: 14
       # A silent fallback to the default linker fails here: mold stamps

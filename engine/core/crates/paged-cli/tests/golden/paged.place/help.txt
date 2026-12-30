@@ -1,9 +1,9 @@
 $ paged place --help
 --- exit: 0
 --- stdout
-Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook.
+Put a file into a frame: a picture, an SVG, HTML, a Word document or cells of a workbook.
 
-A picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back. Cells of a workbook (Excel, OpenDocument, CSV) take its place as a table, longer ones over further pages, and a chart as artwork of its size.
+A picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back. Cells of a workbook (Excel, OpenDocument, CSV) take its place as a table, longer ones over further pages, and a chart as artwork of its size. HTML becomes the frame's own content, laid out in it wherever the document is drawn; the files it names beside it go into the document.
 
 Usage: paged place [OPTIONS] <DOC> <FRAME> <IMAGE>
 
@@ -15,7 +15,7 @@ Arguments:
           The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and textFrame: for a Word document or a workbook)
 
   <IMAGE>
-          The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), a .docx, .rtf or .odt, or a .xlsx, .ods or .csv
+          The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), an .html, a .docx, .rtf or .odt, or a .xlsx, .ods or .csv
 
 Options:
       --fit <FIT>

@@ -6,15 +6,15 @@ Cargo workspace and the Bun workspace, every day. The decision is
 [PM-0011](../adr/PM-0011-dependency-updates-and-supply-chain.md); this page records what is in
 place and the numbers before and after.
 
-| File                                                                                                              | What it does                                                                   |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `.github/renovate.json5`                                                                                          | Renovate: groups, schedule, automerge policy, holds, custom managers           |
-| `.github/workflows/supply-chain.yml`                                                                              | `rust`, `js` and `renovate` jobs on dependency changes and daily at 04:17 UTC  |
-| `tooling/supply-chain/rust-audit.mjs`                                                                             | cargo deny + cargo audit over every tracked `Cargo.lock`                       |
-| `tooling/supply-chain/bun-audit.mjs`                                                                              | `bun audit` against an allowlist with expiry dates                             |
-| `tooling/supply-chain/bun-audit-allowlist.json`                                                                   | the advisories allowed, each with owner, reason and expiry                     |
-| `modules/draw/deny.toml`, `modules/web/packages/web-render/deny.toml`, `platform/shared/test-resources/deny.toml` | the engine's policy for the three workspaces that had none                     |
-| `.github/workflows/moon.yml`                                                                                      | `moon ci` stays advisory, except on `renovate/*` branches, where it is binding |
+| File                                                                 | What it does                                                                   |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `.github/renovate.json5`                                             | Renovate: groups, schedule, automerge policy, holds, custom managers           |
+| `.github/workflows/supply-chain.yml`                                 | `rust`, `js` and `renovate` jobs on dependency changes and daily at 04:17 UTC  |
+| `tooling/supply-chain/rust-audit.mjs`                                | cargo deny + cargo audit over every tracked `Cargo.lock`                       |
+| `tooling/supply-chain/bun-audit.mjs`                                 | `bun audit` against an allowlist with expiry dates                             |
+| `tooling/supply-chain/bun-audit-allowlist.json`                      | the advisories allowed, each with owner, reason and expiry                     |
+| `modules/draw/deny.toml`, `platform/shared/test-resources/deny.toml` | the engine's policy for the workspaces that had none                           |
+| `.github/workflows/moon.yml`                                         | `moon ci` stays advisory, except on `renovate/*` branches, where it is binding |
 
 ## Renovate
 
@@ -26,7 +26,7 @@ does nothing else.
 
 | Group                                  | What it holds                                                                                                                                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rust: <project>`                      | non-major updates of one Cargo workspace: core, publish, image, draw, sheet (with its fuzz harness), data, doc, slide, web-render, test-resources, server                                               |
+| `rust: <project>`                      | non-major updates of one Cargo workspace: core, publish, image, draw, sheet (with its fuzz harness), data, doc, slide, web, test-resources, server                                                      |
 | `js: <project>`                        | non-major updates of one Moon project's package.json files: core, core-idml-viewer, publish, image, draw, sheet, data, doc, slide, web, platform-shared, extensions, editor, and `js: root and catalog` |
 | `js: dev tooling`, `rust: dev tooling` | patch and minor updates of devDependencies / dev-dependencies, across projects: the only groups that merge themselves                                                                                   |
 | `rust toolchain`                       | every `rust-toolchain.toml` and the `toolchain:` pins in workflows, together                                                                                                                            |
@@ -118,9 +118,8 @@ A missing tool fails the run; `--allow-missing` reports it as `unavailable` inst
 
 So cargo deny went from 6 of 13 lockfiles to 11 (the two exempt ones are satellites of a
 checked workspace), and cargo audit from 0 to 13. All 11 pass locally with cargo-deny 0.19.8.
-web-render needed the two unmaintained-crate ignores the engine already carries (ttf-parser,
-rustybuzz, both via usvg), now that its `deny.toml` checks every feature, the Blitz stack
-included. The component workflows keep their own cargo-deny steps: they gate pull requests on
+web-render is checked with the engine since it joined its workspace (2026-12-30); the Blitz
+stack brought the engine's `deny.toml` one more unmaintained-crate ignore (rustybuzz, via usvg). The component workflows keep their own cargo-deny steps: they gate pull requests on
 their paths, while this job sees every workspace and runs daily.
 
 ## bun audit

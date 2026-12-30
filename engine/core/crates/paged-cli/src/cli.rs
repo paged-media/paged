@@ -345,8 +345,8 @@ pub enum Command {
         #[command(subcommand)]
         what: crate::read::ReadCommand,
     },
-    /// Put a file into a frame: a picture, an SVG, a Word document or cells
-    /// of a workbook.
+    /// Put a file into a frame: a picture, an SVG, HTML, a Word document or
+    /// cells of a workbook.
     ///
     /// A picture becomes the frame's content, its bytes in the document. An
     /// `.svg` goes through the engine's SVG import instead: native, editable
@@ -355,7 +355,9 @@ pub enum Command {
     /// the frame's place with its text, tables and pictures; the frame may be
     /// a text frame then, and the Word file is kept to be written back. Cells
     /// of a workbook (Excel, OpenDocument, CSV) take its place as a table,
-    /// longer ones over further pages, and a chart as artwork of its size.
+    /// longer ones over further pages, and a chart as artwork of its size. HTML
+    /// becomes the frame's own content, laid out in it wherever the document
+    /// is drawn; the files it names beside it go into the document.
     Place {
         /// The document: any file Paged opens (`paged --help` lists them).
         doc: PathBuf,
@@ -364,8 +366,8 @@ pub enum Command {
         frame: String,
         /// The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF,
         /// Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a
-        /// drawing (SVG, DXF), a .docx, .rtf or .odt, or a .xlsx, .ods or
-        /// .csv.
+        /// drawing (SVG, DXF), an .html, a .docx, .rtf or .odt, or a .xlsx,
+        /// .ods or .csv.
         image: PathBuf,
         #[command(flatten)]
         how: crate::place::PlaceFlags,
@@ -377,6 +379,7 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    Bake(crate::bake::BakeArgs),
     /// Set one property of any object (ADR 132, `Mutation::Set`).
     ///
     /// TARGET is one address (ADR 131): `doc`, `rectangle:<id>`,

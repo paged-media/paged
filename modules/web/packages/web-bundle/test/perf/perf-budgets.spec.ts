@@ -165,7 +165,7 @@ describe.skipIf(!bundledPresent)(
       // Behaviour: the frame rendered to a layer carrying the article's top.
       // (The headless host wires no scene channel, so `submit` is not reached:
       // in the editor it adds ONE door call here.)
-      expect(layerWords(JSON.parse(lane.stats.lastOutput))).toContain(
+      expect(layerWords(JSON.parse(lane.stats.lastOutput).layer)).toContain(
         articleMarker(0),
       );
 
@@ -406,7 +406,10 @@ const BUDGET = {
   // bytesOut lowered by the engine optimisations: the transparent canvas fill no
   // longer crosses the wire (frame 12 788 -> 12 564, flow 78 153 -> 75 467),
   // nor do zero-extent border subpaths (frame -> 6 302, flow -> 31 873).
-  renderFrame: { doorCalls: 6, reads: 2, bytesIn: 8936, bytesOut: 6302 },
+  // Since the engine applies the overflow policy (ADR 418): bytesIn 8936 ->
+  // 8940, its name ("clip"); bytesOut 6302 -> 6362, the 60 bytes around the
+  // same layer that say how it was fitted.
+  renderFrame: { doorCalls: 6, reads: 2, bytesIn: 8940, bytesOut: 6362 },
   // 9 before the single source reader (ADR 409), 11 with its legacy-part
   // read (two source loads: the chain resolve and the render), 7 now.
   renderFlow: { doorCalls: 7, reads: 3, bytesIn: 9309, bytesOut: 31873 },

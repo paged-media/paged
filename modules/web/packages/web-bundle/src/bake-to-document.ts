@@ -35,8 +35,8 @@
 //
 // What bakes is listed in bake-plan.ts: text in its own face (family +
 // style per run, sized to the engine's shaped advance), fills, strokes,
-// gradients, opacity, drop shadows and images (PNG-encoded here, inline in
-// the batch), and the CSS effects the engine reports beside the render
+// gradients, opacity, drop shadows and images (PNG files, inline in the
+// batch), and the CSS effects the engine reports beside the render
 // (ADR 415: blend modes, element opacity, drop-shadow filters, inner
 // shadows, clip groups, opacity masks). Every other kind is reported (never
 // faked) via the plan's `deferred` counts. Vertical text placement is baseline-exact when
@@ -48,6 +48,7 @@ import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 import { PX_PER_PT } from "@paged-media/helpers";
 import { asFrameTarget, type WebDiagnostic } from "../../web-model/src";
 
+import { resolveBindings } from "./bindings";
 import { bakeWebFlow } from "./bake";
 import {
   bakeBatchOps,
@@ -59,8 +60,7 @@ import {
 import { keepDocumentFaces, provideDocumentFaces } from "./document-faces";
 import { engineDocument } from "./engine-document";
 import { prepareEngineInputs, resourceDiagnostics } from "./engine-inputs";
-import { encodePng } from "./png";
-import { loadWebEngine, type WebEngine } from "./engine-loader";
+import { loadWebEngine, renderFrame, type WebEngine } from "./engine-loader";
 import { hostHere } from "./open-document";
 import { publishRenderReport } from "./render-report";
 import { resolveFlowChain } from "./render-flow-command";
@@ -158,14 +158,18 @@ export async function bakeWebFrameToDocument(
     return fail(t(M.engineNotLoaded));
   }
 
-  const { html } = engineDocument(source);
+  // What the frame shows: its bound values and its overflow policy count.
+  const bound = (await resolveBindings(here, id, source)).vars;
+  const { html } = engineDocument(source, bound);
   await prepareEngineInputs(here, engine, html);
-  const layer = engine.render(
+  const fit = renderFrame(
+    engine,
     html,
     Math.round(frameWidthPt * PX_PER_PT),
     Math.round(frameHeightPt * PX_PER_PT),
+    source.options.overflow,
   );
-  if (layer === null) {
+  if (fit === null) {
     return fail(t(M.engineNotLoaded));
   }
 
@@ -173,7 +177,7 @@ export async function bakeWebFrameToDocument(
   const advances = engine.takeTextAdvances?.()[0] ?? [];
   // The CSS effect groups of the render (ADR 415).
   const effects = engine.takeEffects?.()[0];
-  const plan = sceneLayerToBakePlan(layer, advances, effects);
+  const plan = sceneLayerToBakePlan(fit.layer, advances, effects);
   // The faces the text names, in the document before the runs are measured.
   const faces = await provideDocumentFaces(here, engine, textFamilies([plan]));
   const placed = await placePlan(here, plan, pageId, top, left);
@@ -216,31 +220,7 @@ async function placePlan(
   left: number,
 ): Promise<PlacedBakePlan> {
   const metrics = await Promise.all(plan.texts.map((t) => measureRun(host, t)));
-  const imageBytes = await Promise.all(
-    plan.images.map(async (img) => {
-      try {
-        return await encodePng(img.rgba, img.width, img.height);
-      } catch {
-        return null;
-      }
-    }),
-  );
-  for (const b of imageBytes)
-    if (b === null)
-      plan.deferred["image.encode"] = (plan.deferred["image.encode"] ?? 0) + 1;
-  // The image masks' pixels (ADR 415); a gradient mask needs none.
-  const maskBytes = await Promise.all(
-    (plan.masks ?? []).map(async (m) => {
-      if (m.kind !== "image") return null;
-      try {
-        return await encodePng(m.rgba, m.width, m.height);
-      } catch {
-        plan.deferred["mask.encode"] = (plan.deferred["mask.encode"] ?? 0) + 1;
-        return null;
-      }
-    }),
-  );
-  return { plan, pageId, top, left, metrics, imageBytes, maskBytes };
+  return { plan, pageId, top, left, metrics };
 }
 
 /** The swatch ids the document already holds (one read per bake). A failed

@@ -149,8 +149,7 @@ definitions (engine ADR 1013): the model (`KernelDef` and its types), the `kerne
 `paged-kernels` (`image-kernels` re-exports them; its `reference` / `cpu` features forward to `paged-kernels`); the families only paged.image runs (~10k lines in `image-kernels/families`: gen, geom, warp, morph, resample, render, style, distort, pixelate, gallery_ext) stay, by the
 rule in the record, each behind the registry gate and the conformance goldens. Decoders: `paged-export-pdf/image.rs` decodes an encoded-only image through
 `paged_raster::decode_rgba8_at_with` (a TIFF or PSD converts through its profile; PNG, WebP and the other
-`image` formats are byte-identical to before), and `web-bundle`'s PNG writer is `@paged-media/helpers`'
-`encodePng` with `storeBelow` (output byte-identical, pinned). Not routed, with reasons: the renderer's
+`image` formats are byte-identical to before), and the web bake's PNG writer is `web_render::bake`'s. Not routed, with reasons: the renderer's
 `image_decode.rs` keeps `jpeg-decoder` for the DCT-scaled decode of oversized JPEGs (`paged-raster` has no
 DCT scaling) and `image::load_from_memory` as the fallback for a file `paged-raster` could not read (HDR);
 `pdf-import`'s `encode::png` writes through the `png` crate, whose bytes differ from `paged-raster`'s encoder
@@ -188,7 +187,7 @@ Fixed-step f32 flattening is `paged_geom::flatten` (`cubic_point_f64` for the en
 mask/dash-fit, text frame shapes; bit-identical, tested against the old copies). Left: `winding.rs`
 (`paged-model` sits below `paged-geom`), `image-js` masking (no engine geometry dependency in the
 image bundle) and the tolerance-driven ones (`psd_vector_mask`, kurbo in `paged-ps`). Kappa:
-`paged_geom::KAPPA` / `KAPPA_F32`, and `KAPPA` from `@paged-media/helpers` in TypeScript (`bake-plan.ts` and the full-precision
+`paged_geom::KAPPA` / `KAPPA_F32`, and `KAPPA` from `@paged-media/helpers` in TypeScript (the full-precision
 specs import it; the `paged-gen` samples and the specs that pin a truncated literal stay, allowed).
 The TS sRGB curve is `srgbToLinear` / `linearToSrgb` there (four editor and draw copies removed);
 `paged-gpu`'s filter tables use `paged_colour_math`; the image conformance twin uses `paged_color::math`.
@@ -218,7 +217,7 @@ is the filter stack's `colorReplace` (engine ADR 1037, amendment 2026-11-11).
 Picture corrections and crop (engine ADR 1037, amendment 2026-11-11): one model, `paged_model::RasterOp`, for a
 Word, PowerPoint and Excel picture correction and a CSS `filter:` on a web picture; DrawingML's reader and writer
 are `dml-native` (`Mapper::picture_at`, `picture::effects_of` / `splice_blip`, used by slide, doc and pptx/docx
-export), CSS's is web-bundle's `css-filter-ops.ts`. The crop is `dml_native::crop` (forward for doc, slide,
+export), CSS's is `web_render::bake::filters`. The crop is `dml_native::crop` (forward for doc, slide,
 sheet; inverse for docx-export and pptx-export; single-owner rule `drawingml-crop`, its baseline the tests that
 restate the OOXML definition). sheet-xlsx keeps drawings byte for byte and edits no picture, so it writes none.
 The stack's evaluator is `paged-image-adjust` (renderer, sheet's in-frame grid, image's `actions@1` `adjust`).
@@ -675,5 +674,5 @@ Export PDF dialog keeps `CanvasClient.exportPdf` beneath the plugin contract (si
 | doc     | WordprocessingML model and import/export, Word layout quirks, the Word skin, RTF, content controls, save-back splice                                                    |
 | slide   | PresentationML, the inheritance resolver, table styles, show and presenter view, animation and transitions, video output, handout layouts, the PowerPoint chart profile |
 | data    | Data Merge, catalogues, record flow, record templates, sources, the `data@1` implementation, the SQL editor                                                             |
-| web     | Blitz layout, CSS to native mapping, fragmentation, the source editor, baking                                                                                           |
+| web     | the source model, Blitz layout, CSS to native mapping, fragmentation, the source editor, baking, HTML files                                                             |
 | publish | IDML adapters, the PDF reader (`pdf-import`: a whole document, a page as items), the import panel                                                                       |

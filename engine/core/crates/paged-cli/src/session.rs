@@ -373,8 +373,9 @@ fn emit(out: &mut impl Write, value: &Value) -> Result<()> {
 /// Shared by the NDJSON `{"cmd":"digest"}` and the `paged digest`
 /// subcommand, so the two surfaces cannot answer the same question
 /// differently — which two copies of a hash fold eventually always do.
-pub fn digest_payload(m: &paged_canvas::CanvasModel) -> Value {
-    m.digest_report()
+pub fn digest_payload(session: &mut paged_host::DocSession) -> Result<Value> {
+    session.show_web_frames()?;
+    Ok(session.model()?.digest_report())
 }
 
 fn handle(live: &mut Live, req: Request) -> Result<Value> {
@@ -528,7 +529,8 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             Ok(json!({ "ok": true, "pages": m.pages() }))
         }
         Request::Digest => {
-            let mut payload = digest_payload(live.model()?);
+            let doc = live.current()?;
+            let mut payload = digest_payload(live.app.session(doc)?)?;
             payload["ok"] = json!(true);
             Ok(payload)
         }

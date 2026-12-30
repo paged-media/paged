@@ -182,7 +182,7 @@ fn export_wire(
             crate::files::workbook_bytes(session, format)?
         }
         ExportFormat::Pdf => {
-            session.notice_web_frames();
+            session.show_web_frames()?;
             let out = export_pdf(session, pdf)?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });

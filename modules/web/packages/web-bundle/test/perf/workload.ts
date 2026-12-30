@@ -58,6 +58,12 @@ interface Glue {
   default: (init?: unknown) => Promise<unknown>;
   initSync: (m: { module: Uint8Array }) => unknown;
   render_web_frame: (html: string, w: number, h: number) => string;
+  render_web_frame_fit: (
+    html: string,
+    w: number,
+    h: number,
+    policy: string,
+  ) => string;
   render_web_flow: (
     html: string,
     framesJson: string,
@@ -132,6 +138,19 @@ export async function bootEngine(host: BundleHost): Promise<EngineLane> {
       stats.frameCalls += 1;
       stats.bytesIn += utf8(html);
       const out = glue.render_web_frame(html, w, h);
+      stats.bytesOut += utf8(out);
+      stats.lastOutput = out;
+      return out;
+    },
+    render_web_frame_fit: (
+      html: string,
+      w: number,
+      h: number,
+      policy: string,
+    ): string => {
+      stats.frameCalls += 1;
+      stats.bytesIn += utf8(html) + utf8(policy);
+      const out = glue.render_web_frame_fit(html, w, h, policy);
       stats.bytesOut += utf8(out);
       stats.lastOutput = out;
       return out;

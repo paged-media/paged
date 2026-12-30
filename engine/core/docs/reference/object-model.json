@@ -4271,6 +4271,14 @@
           "this": "address"
         },
         {
+          "args": [],
+          "calls": "paged.bakeWebFrame",
+          "name": "bake",
+          "returns": "value",
+          "summary": "Put the content of a web frame on the page as page items; the frame keeps its HTML. Answers { items, leftOut }.",
+          "this": "address"
+        },
+        {
           "args": [
             "value"
           ],

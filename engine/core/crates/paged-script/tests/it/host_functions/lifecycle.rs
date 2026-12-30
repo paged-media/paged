@@ -284,6 +284,19 @@ fn place_file() {
 }
 
 #[test]
+fn bake_web_frame() {
+    covers!("script:paged.bakeWebFrame");
+    // The test host lays no HTML out; the command line's conformance test
+    // bakes with the real one (engine ADR 1545).
+    let out = output(
+        r#"paged.open("/in/a.idml");
+           try { paged.bakeWebFrame("rectangle:u1") } catch (e) { console.log(e.code) }"#,
+    );
+    assert_eq!(out, ["[log] unsupported"]);
+    needs_a_host(r#"paged.bakeWebFrame("rectangle:u1")"#);
+}
+
+#[test]
 fn fill_template() {
     covers!("script:paged.fillTemplate");
     let out = output(

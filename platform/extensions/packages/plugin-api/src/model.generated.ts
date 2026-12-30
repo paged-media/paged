@@ -1681,6 +1681,8 @@ export interface ModelFrame extends ModelObjectBase<"frame"> {
   duplicate(dx: number, dy: number): Promise<Array<ModelFrame>>;
   /** Place a file of the sandbox in the frame (PlaceOptions). (`paged.placeFile`) */
   place(path: unknown, options?: unknown): Promise<unknown>;
+  /** Put the content of a web frame on the page as page items; the frame keeps its HTML. Answers { items, leftOut }. (`paged.bakeWebFrame`) */
+  bake(): Promise<unknown>;
   /** Tag the frame with an XML element (its id): a text frame's story keeps its text, which becomes the element's (engine ADR 1358). (`paged.markupItem`) */
   markup(elementId: unknown): Promise<unknown>;
   /** Raise or lower the item: front, back, forward, backward or { index }. (`paged.reorderElement`) */
@@ -2296,7 +2298,7 @@ export interface ModelKindMap {
     object: ModelFrame;
     properties: ModelFrameProperties;
     writes: ModelFrameWrites;
-    methods: "delete" | "duplicate" | "place" | "markup" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit" | "find" | "change";
+    methods: "delete" | "duplicate" | "place" | "bake" | "markup" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit" | "find" | "change";
   };
   layer: {
     object: ModelLayer;

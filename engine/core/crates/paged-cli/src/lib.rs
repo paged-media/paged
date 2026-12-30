@@ -26,6 +26,7 @@
 //! existing exactly as it is while `paged session` speaks the same
 //! protocol from the same code.
 
+pub mod bake;
 pub mod cli;
 pub mod comments;
 pub mod data;

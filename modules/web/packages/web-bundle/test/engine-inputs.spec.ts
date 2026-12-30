@@ -25,7 +25,7 @@ import { describe, expect, it } from "bun:test";
 
 import { ASSET_BUDGETS } from "@paged-media/plugin-sdk";
 
-import { fontFaceRules, sfntFamily } from "../src/css-faces";
+import { fontFaceRules } from "../src/css-faces";
 import {
   faceDiagnostics,
   prepareEngineInputs,
@@ -53,6 +53,8 @@ function fakeEngine() {
     hasResource: (url) => resources.has(url),
     takeResourceMisses: () => ["missing.png", "https://example.com/a.png"],
     bundledFont: () => new Uint8Array(7),
+    // The engine reads a face's name table; the test's one face is Brand.
+    faceFamily: (bytes) => (bytes.byteLength > 100 ? "Brand" : null),
   };
   return { engine, fonts, resources };
 }
@@ -295,11 +297,6 @@ describe("@font-face faces reach the canvas @feat:plugin-web.web-fonts", () => {
         "@font-face{font-family:V;src:url(v.ttf);font-weight:100 900}",
       )[0].style,
     ).toBeUndefined();
-  });
-
-  it("reads a face's own family from its name table", () => {
-    expect(sfntFamily(brand)).toBe("Brand");
-    expect(sfntFamily(new Uint8Array([0x77, 0x4f, 0x46, 0x32]))).toBeNull();
   });
 
   it("hands a container face to the canvas under the CSS family, once per host and bytes", async () => {

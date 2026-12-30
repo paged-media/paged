@@ -27,7 +27,7 @@ verbs of the native `paged`, which runs them with the same arguments unless --pl
   data <doc>                                                                                   the document's data through data@1: its tables, a table's records, or a query
   apply <doc>                                                                                  apply data bindings (bindings.json) for one record of --data, through the paged.data bundle
   merge <template>                                                                             Data Merge: template + records → merged document(s) in --out, as pdf | idml | paged through the paged.data bundle
-  preflight <doc>                                                                              check the document against a profile (the native `paged preflight`, with its options); a web frame is checked as the PDF shows it
+  preflight <doc>                                                                              check the document against a profile (the native `paged preflight`, with its options)
   package <doc>                                                                                collect the document, its linked files and its fonts into one folder (the native `paged package`, with its options)
   describe [doc]                                                                               kinds × schemas × typed commands × verbs, as one JSON document (for agents and the docs)
   template fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>   template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded module's fields included; ingest a document tagged for XML as a template

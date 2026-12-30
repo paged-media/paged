@@ -18,18 +18,17 @@
 
 // Is the wasm these specs execute the one the Rust sources build?
 //
-// Every spec that boots the engine runs bin/blitz_web_bg.wasm, which is
-// build output (gitignored) — whatever scripts/build-wasm.sh last left
-// there. A Rust change not followed by a rebuild would leave the suite
+// Every spec runs bin/web_source_bg.wasm (the source rules and the bake),
+// and those that boot the engine bin/blitz_web_bg.wasm, which are build
+// output (gitignored) — whatever scripts/build-wasm.sh last left there. A Rust change not followed by a rebuild would leave the suite
 // testing the OLD engine and passing. The build script stamps the source
 // hash into the wasm (`engine_source_hash()`) and beside it
 // (bin/SOURCE_HASH); this recomputes the hash from the checkout and
 // compares all three.
 //
-// Same dual gate as engine.spec.ts: no artifact at all skips locally (the
-// pure-TS lane needs no Rust toolchain) and FAILS under
-// REQUIRE_REAL_ENGINE=1. A PRESENT artifact is always checked — a stale
-// one is never silently tested.
+// Same dual gate as engine.spec.ts: no artifact at all skips locally and
+// FAILS under REQUIRE_REAL_ENGINE=1. A PRESENT artifact is always checked —
+// a stale one is never silently tested.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -46,9 +45,10 @@ setDefaultTimeout(30_000);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = join(HERE, "..", "bin");
-const WASM = join(BIN, "blitz_web_bg.wasm");
+const ARTIFACTS = ["web_source", "blitz_web"];
+const wasmOf = (name: string) => join(BIN, `${name}_bg.wasm`);
 const STAMP = join(BIN, "SOURCE_HASH");
-const present = existsSync(WASM);
+const present = ARTIFACTS.some((name) => existsSync(wasmOf(name)));
 const required = process.env.REQUIRE_REAL_ENGINE === "1";
 
 const REBUILD = "rebuild it with `bash scripts/build-wasm.sh --engine`";
@@ -56,8 +56,11 @@ const REBUILD = "rebuild it with `bash scripts/build-wasm.sh --engine`";
 describe.skipIf(!present && !required)(
   "the engine wasm in bin/ matches the Rust sources",
   () => {
-    it("the wasm and its SOURCE_HASH are present", () => {
-      expect(existsSync(WASM), `${WASM} missing — ${REBUILD}`).toBe(true);
+    it("both wasm files and their SOURCE_HASH are present", () => {
+      for (const name of ARTIFACTS) {
+        const wasm = wasmOf(name);
+        expect(existsSync(wasm), `${wasm} missing — ${REBUILD}`).toBe(true);
+      }
       expect(existsSync(STAMP), `${STAMP} missing — ${REBUILD}`).toBe(true);
     });
 
@@ -71,22 +74,25 @@ describe.skipIf(!present && !required)(
       ).toBe(sourceHash("web"));
     });
 
-    it("the wasm itself carries the same hash (the stamp file was not edited by hand)", async () => {
-      const glue = (await import(
-        /* @vite-ignore */ join(BIN, "blitz_web.js")
-      )) as {
-        initSync(o: { module: Buffer }): unknown;
-        engine_source_hash?: () => string;
-      };
-      glue.initSync({ module: readFileSync(WASM) });
-      expect(
-        typeof glue.engine_source_hash,
-        `the wasm exports no engine_source_hash — it predates the stamp; ${REBUILD}`,
-      ).toBe("function");
-      const stamped = existsSync(STAMP)
-        ? readFileSync(STAMP, "utf8").trim()
-        : "(none)";
-      expect(glue.engine_source_hash!()).toBe(stamped);
-    });
+    it.each(ARTIFACTS)(
+      "%s itself carries the same hash (the stamp file was not edited by hand)",
+      async (name) => {
+        const glue = (await import(
+          /* @vite-ignore */ join(BIN, `${name}.js`)
+        )) as {
+          initSync(o: { module: Buffer }): unknown;
+          engine_source_hash?: () => string;
+        };
+        glue.initSync({ module: readFileSync(wasmOf(name)) });
+        expect(
+          typeof glue.engine_source_hash,
+          `the wasm exports no engine_source_hash — it predates the stamp; ${REBUILD}`,
+        ).toBe("function");
+        const stamped = existsSync(STAMP)
+          ? readFileSync(STAMP, "utf8").trim()
+          : "(none)";
+        expect(glue.engine_source_hash!()).toBe(stamped);
+      },
+    );
   },
 );

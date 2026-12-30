@@ -60,6 +60,38 @@ impl CanvasModel {
         self.put_scene_layer(caller, element_id, layer, false)
     }
 
+    /// Engine ADR 1545 — make `layers` the scene layers `caller` has, whole,
+    /// and `faces` the scene-scoped faces, with one rebuild for all of it: a
+    /// host that draws a document's module content before it writes a file.
+    /// A frame another caller has a layer on keeps that one.
+    pub fn replace_scene_layers_as(
+        &mut self,
+        caller: &str,
+        layers: Vec<(String, paged_compose::SceneLayer)>,
+        faces: Vec<FontEntry>,
+    ) -> Result<(), crate::channel::LoadError> {
+        let owned = self.scene_layer_owner.iter();
+        let owned: Vec<String> = owned
+            .filter(|(_, owner)| *owner == caller)
+            .map(|(frame, _)| frame.clone())
+            .collect();
+        for frame in &owned {
+            self.scene_layers.remove(frame);
+            self.scene_layer_owner.remove(frame);
+        }
+        for (frame, layer) in layers {
+            if !self.scene_layers.contains_key(&frame) {
+                self.scene_layer_owner
+                    .insert(frame.clone(), caller.to_string());
+                self.scene_layers.insert(frame, layer);
+            }
+        }
+        self.scene_font_resolver = build_font_resolver(&faces, None, None);
+        self.scene_font_registry = faces;
+        self.pending_dirty_scope = DirtyScope::Everything;
+        self.rebuild_after_mutation()
+    }
+
     /// Store `layer` on `element_id` for `caller` and rebuild; `picture`
     /// says the layer is the frame's picture (the scene-image door).
     fn put_scene_layer(

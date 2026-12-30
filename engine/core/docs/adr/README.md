@@ -339,6 +339,7 @@ is not written yet.
 | [1538](1538-a-script-says-when-it-moved-the-selection.md) | A script run's reply names the items selected when the run left another selection than it found; nobody asks after it (applies 1533) | Accepted 2026-12-30 |
 | [1539](1539-modules-commands-without-an-editor.md) | The modules' commands and objects without an editor: the host has the plug-in host's registry, checks calls against the modules' manifests and answers with their Rust; what only the editor can do says why (extends 131, 132, 187 and 1317, applies PM-0026) | Accepted 2026-12-30 |
 | [1540](1540-a-documents-workbook-is-live-on-every-surface.md) | A document's workbook is live on every surface: the host holds it, a write is one undo step of workbook, stored version and pages, and the tables, chains and charts follow (extends 1539; sheet ADRs 537, 539, 540) | Accepted 2026-12-30 |
+| [1545](1545-web-frames-on-every-surface.md) | Web frames on every surface: the host lays their HTML out before it draws or checks a page, which is no edit, and bakes them into page items (extends 1317, 1521 and 1535, applies PM-0026) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

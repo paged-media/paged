@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
 pub use paged_host_api::options::PlaceOptions;
 use paged_mutate::{PropertyPath, Value};
+use paged_sniff::office::{document_file, DocumentFile};
 use paged_sniff::picture::{picture_of, PictureFormat, PICTURE_FORMATS};
 use paged_wire::{ElementId, PageId};
 
@@ -61,6 +62,8 @@ enum Content {
     Word,
     /// A spreadsheet (sheet ADR 538).
     Workbook,
+    /// HTML.
+    Html,
     /// A picture, as the one table lists it (engine ADR 1537).
     Picture(&'static PictureFormat),
 }
@@ -87,15 +90,16 @@ fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content>
     let refused = |why: &str| Err(Error::invalid(format!("{} {why}", path.display())));
     let file = if crate::files::is_word(bytes) {
         Some((Content::Word, "a text document"))
+    } else if crate::workbook::is_workbook(bytes, &path.to_string_lossy()) {
+        Some((Content::Workbook, "a workbook"))
     } else {
-        crate::workbook::is_workbook(bytes, &path.to_string_lossy())
-            .then_some((Content::Workbook, "a workbook"))
+        (document_file(bytes) == Some(DocumentFile::Html)).then_some((Content::Html, "HTML"))
     };
     let picture = picture_of(bytes).filter(|_| file.is_none());
     if picture.is_none() && file.is_none() {
         let known: Vec<&str> = PICTURE_FORMATS.iter().map(|f| f.label).collect();
         return refused(&format!(
-            "is no picture Paged reads ({}), no Word, RTF or OpenDocument text and no \
+            "is no picture Paged reads ({}), no HTML, no Word, RTF or OpenDocument text and no \
              workbook",
             known.join(", ")
         ));
@@ -110,12 +114,12 @@ fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content>
     if opts.page.is_some() && picture.is_none_or(|f| f.name != "pdf") {
         return refused(&format!("has no pages to choose from: it is {label}"));
     }
+    if opts.artwork && !picture.is_some_and(|f| f.placed.as_items()) {
+        return refused(&format!("is no drawing to place as items: it is {label}"));
+    }
     let Some(format) = picture else {
         return Ok(file.map_or(Content::Word, |(content, _)| content));
     };
-    if opts.artwork && !format.placed.as_items() {
-        return refused(&format!("is no drawing to place as items: it is {label}"));
-    }
     // A DXF is read when it is placed.
     let page = opts.page.map(std::num::NonZeroU32::get);
     if format.name != "dxf" && paged_canvas::picture::picture_info(bytes, page).is_none() {
@@ -174,12 +178,14 @@ pub enum Placed {
     Word(PlacedItems),
     /// Cells or a chart of a workbook, in the frame's place.
     Workbook(PlacedItems),
+    /// HTML, in the frame; and what the file lost.
+    Html(Vec<String>),
 }
 
 impl Placed {
     /// What was placed, as a report: `{ kind: "raster", bytes }` or
     /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word" | "workbook",
-    /// items, notes }`.
+    /// items, notes }` or `{ kind: "html", notes }`.
     pub fn report(&self) -> serde_json::Value {
         match self {
             Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
@@ -195,6 +201,7 @@ impl Placed {
             Placed::Workbook(done) => {
                 serde_json::json!({ "kind": "workbook", "items": done.items, "notes": done.notes })
             }
+            Placed::Html(notes) => serde_json::json!({ "kind": "html", "notes": notes }),
         }
     }
 }
@@ -214,7 +221,8 @@ pub fn place_file(
 /// frame `frame`: a picture into it, a drawing (SVG, DXF; with `artwork` a
 /// PDF's page or an EPS) and a PSD's layers (`layers`) as items in its
 /// place, a Word file as text frames, a workbook's cells as a table or a
-/// chart of it as artwork. What it is, its content says. The
+/// chart of it as artwork, HTML as the frame's own content. What it is, its
+/// content says. The
 /// checks that need no document ([`check_placeable`], [`frame_address`])
 /// a caller may make first, so a mistake costs no load.
 pub fn place(
@@ -225,8 +233,13 @@ pub fn place(
     opts: &PlaceOptions,
 ) -> Result<Placed> {
     let content = content_of(image, &bytes, opts)?;
-    frame_address(frame)?;
+    let address = frame_address(frame)?;
     Ok(match content {
+        Content::Html => {
+            let roots = session.assets().and_then(|a| a.links().roots.clone());
+            let beside = Beside::new(image, roots.as_deref());
+            Placed::Html(session.place_html(&address, &bytes, &|path| beside.read(path))?)
+        }
         Content::Word => Placed::Word(place_word(session, frame, image, &bytes)?),
         Content::Workbook => Placed::Workbook(place_workbook(session, frame, image, &bytes, opts)?),
         Content::Picture(_) if opts.layers => {
@@ -249,6 +262,34 @@ pub fn place(
             Placed::Raster { bytes: n }
         }
     })
+}
+
+/// The files at or below a file's own folder, which is as far as an HTML
+/// file's names reach.
+pub(crate) struct Beside {
+    folder: PathBuf,
+    within: LinkResolution,
+}
+
+impl Beside {
+    /// The files beside `file`, below `roots` where there are any.
+    pub(crate) fn new(file: &Path, roots: Option<&[PathBuf]>) -> Beside {
+        let folder = file.parent().filter(|p| !p.as_os_str().is_empty());
+        let folder = folder.unwrap_or(Path::new(".")).to_path_buf();
+        let mut within = LinkResolution::default().confined_to(std::slice::from_ref(&folder));
+        if let Some(roots) = roots {
+            let real: Vec<PathBuf> = roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
+            let below = |own: &PathBuf| real.iter().any(|r| own.starts_with(r));
+            within.roots.iter_mut().for_each(|own| own.retain(below));
+        }
+        Beside { folder, within }
+    }
+
+    /// The file at `path`, relative to the folder.
+    pub(crate) fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let file = self.folder.join(path);
+        std::fs::read(self.within.admits(&file).then_some(file)?).ok()
+    }
 }
 
 /// Where a document's links are looked for on disk (engine ADRs 1317,
@@ -940,7 +981,7 @@ pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<E
         let mut opts = PlaceOptions::default();
         let format = match content_of(&path, &bytes, &opts) {
             Ok(Content::Picture(format)) => format,
-            Ok(Content::Word | Content::Workbook) => {
+            Ok(Content::Word | Content::Workbook | Content::Html) => {
                 done.unresolved.push(format!(
                     "{frame} → {} is a document, not a picture",
                     path.display()

@@ -1,8 +1,8 @@
 $schema: "../../.moon/cache/schemas/project.json"
 
 # paged.web: the JS packages (web-model, web-bundle, web-conformance).
-# packages/web-render is a separate Cargo workspace and its own project
-# (web-render); the engine wasm this workspace ships is built from it.
+# packages/web-render is a member of the engine's Cargo workspace and its own
+# project (web-render); the engine wasm this workspace ships is built from it.
 language: "typescript"
 layer: "library"
 stack: "frontend"
@@ -27,15 +27,24 @@ fileGroups:
     - "/bun.lock"
     - "!docs/**"
     - "!packages/web-render/**"
+    - "!packages/web-file/**"
   js-tests:
     - "**/*"
     - "!docs/**"
     - "!**/*.md"
     - "!packages/web-render/**"
+    - "!packages/web-file/**"
   web-render-sources:
     - "packages/web-render/**/*.rs"
     - "packages/web-render/Cargo.toml"
-    - "packages/web-render/Cargo.lock"
+    - "/engine/core/Cargo.toml"
+    - "/engine/core/Cargo.lock"
+    - "/engine/core/vendor/blitz-dom/**/*"
+    - "/engine/core/vendor/usvg-0.46/**/*"
+    - "/engine/core/crates/paged-loss/**/*.rs"
+    - "/engine/core/crates/paged-pixel/**/*.rs"
+    - "/engine/core/crates/paged-fmt/**/*.rs"
+    - "/engine/core/crates/paged-geom/**/*.rs"
     - "packages/web-render/assets/**/*"
     - "/.cargo/*.toml"
 
@@ -45,7 +54,7 @@ tasks:
     deps: ["~:wasm"]
 
   wasm:
-    description: "The Blitz engine wasm (web-render, `blitz` feature) into packages/web-bundle/bin/ (scripts/build-wasm.sh --engine)."
+    description: "The module's two wasm artifacts (web-render: web_source, and blitz_web with the `blitz` feature) into packages/web-bundle/bin/ (scripts/build-wasm.sh --engine)."
     toolchains: ["rust"]
     command: "bash scripts/build-wasm.sh --engine"
     inputs:
@@ -56,9 +65,10 @@ tasks:
       - "packages/web-bundle/manifest.json"
     outputs:
       - "packages/web-bundle/bin/blitz_web*"
+      - "packages/web-bundle/bin/web_source*"
       - "packages/web-bundle/bin/SOURCE_HASH"
     options:
-      # Needs wasm-bindgen-cli at web-render's Cargo.lock version; web-vitest
+      # Needs wasm-bindgen-cli at the engine workspace's Cargo.lock version; web-vitest
       # builds it in CI.
       runInCI: "skip"
 

@@ -36,6 +36,8 @@ pub enum DocumentFile {
     Rtf,
     /// A PDF, or an Illustrator file, which carries one.
     Pdf,
+    /// An HTML page, or a part of one.
+    Html,
     /// Office's binary format before 2007 (`.doc`, `.ppt`, `.xls`), which no
     /// reader takes.
     OldOffice,
@@ -57,7 +59,7 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
         return Some(DocumentFile::OldOffice);
     }
     if !bytes.starts_with(b"PK") {
-        return None;
+        return is_html(bytes).then_some(DocumentFile::Html);
     }
     let mut open_packaging = false;
     let mut kind = None;
@@ -86,6 +88,94 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
         named
             .starts_with(b"spreadsheet")
             .then_some(DocumentFile::OpenWorkbook)
+    }
+}
+
+/// The elements an HTML file, or a part of one, starts with.
+const HTML_STARTS: [&str; 44] = [
+    "html",
+    "head",
+    "body",
+    "title",
+    "meta",
+    "link",
+    "base",
+    "style",
+    "script",
+    "noscript",
+    "template",
+    "div",
+    "p",
+    "span",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "header",
+    "footer",
+    "main",
+    "nav",
+    "section",
+    "article",
+    "aside",
+    "figure",
+    "table",
+    "ul",
+    "ol",
+    "dl",
+    "blockquote",
+    "pre",
+    "form",
+    "img",
+    "a",
+    "b",
+    "i",
+    "em",
+    "strong",
+    "center",
+    "hr",
+    "br",
+];
+
+/// Whether the text is HTML: its first tag is one of HTML's, or its document
+/// type says so. In a file with an XML declaration only `<html>` counts.
+fn is_html(bytes: &[u8]) -> bool {
+    let mut rest = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let past = |text: &'_ [u8], end: &[u8]| {
+        let at = text.windows(end.len()).position(|w| w == end);
+        at.map(|i| i + end.len())
+    };
+    let mut xml = false;
+    loop {
+        rest = rest.trim_ascii_start();
+        let skip = if rest.starts_with(b"<!--") {
+            past(rest, b"-->")
+        } else if rest.starts_with(b"<?") {
+            xml |= rest.starts_with(b"<?xml");
+            past(rest, b"?>")
+        } else {
+            break;
+        };
+        let Some(skip) = skip else { return false };
+        rest = &rest[skip..];
+    }
+    let word = |text: &'_ [u8]| {
+        let ends = |c: &u8| c.is_ascii_whitespace() || matches!(c, b'>' | b'/');
+        let word = &text[..text.iter().position(ends)?];
+        String::from_utf8(word.to_ascii_lowercase()).ok()
+    };
+    match word(rest) {
+        Some(tag) if tag == "<!doctype" => {
+            word(rest[tag.len()..].trim_ascii_start()).as_deref() == Some("html")
+        }
+        Some(tag) => match tag.strip_prefix('<') {
+            Some(name) if xml => name == "html",
+            Some(name) => HTML_STARTS.contains(&name),
+            None => false,
+        },
+        None => false,
     }
 }
 
@@ -202,6 +292,36 @@ mod tests {
         assert_eq!(document_file(b"PK\x03\x04 %PDF-1.7"), None);
         assert_eq!(document_file(b"plain text"), None);
         assert_eq!(document_file(b""), None);
+    }
+
+    #[test]
+    fn html_is_told_by_its_first_tag() {
+        for html in [
+            "<!DOCTYPE html><html>",
+            "\u{feff}\n<!-- a page --> <!doctype HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\">",
+            "<?xml version=\"1.0\"?>\n<!DOCTYPE html PUBLIC \"x\">",
+            "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\">",
+            "<HTML lang=en>",
+            "  <p>A part of a page",
+            "<br/>",
+        ] {
+            assert_eq!(
+                document_file(html.as_bytes()),
+                Some(DocumentFile::Html),
+                "{html}"
+            );
+        }
+        for other in [
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+            "<!DOCTYPE svg PUBLIC \"x\">",
+            "<?xml version=\"1.0\"?><table/>",
+            "<catalog><p/></catalog>",
+            "<!-- never closed <p>",
+            "<",
+            "p { color: red }",
+        ] {
+            assert_eq!(document_file(other.as_bytes()), None, "{other}");
+        }
     }
 
     #[test]

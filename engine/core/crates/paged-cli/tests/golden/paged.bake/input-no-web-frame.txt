@@ -1,0 +1,6 @@
+$ paged bake seed.paged -o baked.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: seed.paged has no web frame

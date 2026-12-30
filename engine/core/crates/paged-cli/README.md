@@ -46,6 +46,7 @@ paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] [--format paged|idml] -o <file>
 paged place   <doc> <frame> <picture> [--fit MODE] [--page N] [--artwork] -o <file>   # bytes in; an SVG as native items
 paged place   <doc> <frame> <workbook> [--sheet NAME] [--range CELLS] [--chart N] -o <file>   # cells as a table, or a chart
+paged bake    <doc> [frame]… -o <file>   # a web frame's content as page items
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
 paged gen     emit --sample NAME | emit-all [--out DIR]
 paged read    <question> <doc> [args]     # the engine's diagnostic reads
@@ -188,6 +189,11 @@ table, or a chart of it, as large as the frame (sheet ADR 538): `--sheet`,
 `--range` (`B2:D9`, a name or a table), `--chart N`, `--headings` and
 `--gridlines` say what; without them it is all used cells of the first
 sheet shown. A script gives the same as options of `paged.placeFile`.
+An HTML file placed makes the frame a web frame; opened (`paged export
+page.html -o page.pdf`) it is a document of its own, with the files it
+names beside it (engine ADR 1545, web ADR 419). A web frame shows its
+HTML in every file the command line writes; `paged bake` makes text,
+paths and pictures of it.
 
 `paged place --layers <doc> <frame> file.psd` places a PSD's LAYERS
 instead (`RequestPsdLayersPlace`, engine ADR 1099): each pixel layer a

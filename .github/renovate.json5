@@ -197,8 +197,8 @@
     },
     {
       matchManagers: ["cargo"],
-      matchFileNames: ["modules/web/packages/web-render/**"],
-      groupName: "rust: web-render",
+      matchFileNames: ["modules/web/**"],
+      groupName: "rust: web",
     },
     {
       matchManagers: ["cargo"],

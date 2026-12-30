@@ -17,7 +17,8 @@ Commands:
   gen        Emit the built-in corpus fixtures
   diff       Compare two PNGs — ΔE2000 and SSIM. Exits 1 when they differ beyond the budget
   read       Ask the engine one of its diagnostic questions
-  place      Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook
+  place      Put a file into a frame: a picture, an SVG, HTML, a Word document or cells of a workbook
+  bake       Put the content of web frames on their pages as page items
   set        Set one property of any object (ADR 132, `Mutation::Set`)
   get        Read one property of any object, as its wire value JSON (`RequestGet`, the read twin of `set`)
   invoke     Apply one operation to a document: the engine's (`Mutation`, by its tag) or a module's command
@@ -45,6 +46,6 @@ Options:
   -h, --help     Print help
   -V, --version  Print version
 
-Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott, .xlsx, .xlsm, .xltx, .xltm, .ods, .ots, .csv, .tsv, .pdf, .ai; a picture opens as a document of its size: .jpg, .png, .tif, .psd, .eps, .svg, .dxf, .webp, .avif, .jxl, .gif, .bmp, .dng, .exr, .hdr, .tga, .qoi, .ico
+Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott, .xlsx, .xlsm, .xltx, .xltm, .ods, .ots, .csv, .tsv, .pdf, .ai, .html, .htm; a picture opens as a document of its size: .jpg, .png, .tif, .psd, .eps, .svg, .dxf, .webp, .avif, .jxl, .gif, .bmp, .dng, .exr, .hdr, .tga, .qoi, .ico
 --- stderr
 (empty)

@@ -54,6 +54,10 @@
       "function": "paged.placeFile"
     },
     {
+      "command": "bake",
+      "function": "paged.bakeWebFrame"
+    },
+    {
       "command": "template fill",
       "function": "paged.fillTemplate"
     },
@@ -573,6 +577,18 @@
           "paged.placeFile"
         ],
         "note": ""
+      }
+    },
+    {
+      "command": "bake",
+      "counterpart": {
+        "conformance": "web_frames",
+        "kind": "script",
+        "members": [
+          "frame.bake",
+          "paged.bakeWebFrame"
+        ],
+        "note": "the command line bakes the frames named, or every one, and writes the document after; a script saves it (doc.save)"
       }
     },
     {
@@ -2595,10 +2611,10 @@
     }
   ],
   "summary": {
-    "capabilities": 35,
-    "capabilitiesWithACommand": 29,
-    "commands": 90,
-    "pairs": 64,
+    "capabilities": 36,
+    "capabilitiesWithACommand": 30,
+    "commands": 91,
+    "pairs": 65,
     "pending": 2,
     "process": 24
   }

@@ -101,6 +101,26 @@ pub fn render_web_frame_json(html: &str, width_px: u32, height_px: u32) -> Strin
     out
 }
 
+/// The body of the `render_web_frame_fit` export: one frame under the
+/// overflow policy `policy` ([`crate::fit`]), as
+/// `{ layer, scale, contentHeightPx, overset }`.
+pub fn render_web_frame_fit_json(html: &str, width: u32, height: u32, policy: &str) -> String {
+    perf::bump(Counter::BytesIn, html.len() as u64);
+    let policy = crate::source::Overflow::from_name(policy);
+    let fit = crate::fit::render(html, width, height, policy);
+    set_text_advances(vec![fit.lowered.text_advances]);
+    set_effects(vec![fit.lowered.effects]);
+    let out = serde_json::json!({
+        "layer": fit.lowered.layer,
+        "scale": fit.scale,
+        "contentHeightPx": fit.content_height_px,
+        "overset": fit.overset,
+    })
+    .to_string();
+    perf::bump(Counter::BytesOut, out.len() as u64);
+    out
+}
+
 /// The body of the `render_web_flow` export (see
 /// [`crate::flow::render_web_flow_json`]).
 pub fn render_web_flow_boundary_json(html: &str, frames_json: &str, flow_root: &str) -> String {

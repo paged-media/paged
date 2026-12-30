@@ -39,6 +39,7 @@ sheet-file.workspace = true
 regress = "0.12.0"
 # FNV-1a, the key of what a document keeps beside its workbook.
 paged-pixel = { path = "../paged-pixel" }
+web-file.workspace = true
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"

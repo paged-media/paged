@@ -69,7 +69,7 @@ import {
 } from "./plugins";
 import { cliMlBackend, mlHostUrl, nodePngCodec } from "./ml";
 import { installNodeShims } from "./node-shims";
-import { withModuleContentDrawn } from "./module-content";
+import { notePending } from "./module-content";
 import { facesOf, fontOptions } from "./fonts";
 import {
   type Captured,
@@ -618,9 +618,8 @@ export async function openSession(
             say,
           );
         };
-        if (format === "pdf")
-          (await withModuleContentDrawn(session, write)).notes.forEach(note);
-        else await write();
+        await write();
+        if (format === "pdf") await notePending(session);
         return wrote();
       }
       const exporter = h

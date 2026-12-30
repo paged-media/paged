@@ -18,26 +18,19 @@
 
 // `export`, `preflight` and `package` with plug-ins (without, they are the
 // native program's, src/native.ts). The JavaScript host loads the document
-// with its bundles, lets them settle what they hold and draw what only they
-// can (a web frame, src/module-content.ts), and the native `paged` runs the
-// command the user typed on the `.paged` that results: the same options, the
+// with its bundles, lets them settle what they hold, and the native `paged`
+// runs the command the user typed on the `.paged` that results: the same options, the
 // same output, the same exit status as without plug-ins. Only a plug-in's
 // own format is written here, by its exporter.
 
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 
 import { flagBool, flagStr, type ParsedArgs } from "./args";
 import { CliError, EXIT } from "./errors";
-import { withModuleContentDrawn } from "./module-content";
-import {
-  must,
-  NATIVE_OPTIONS,
-  nativeOnly,
-  runOver,
-  WRITE_OPTIONS,
-} from "./native";
+import { notePending } from "./module-content";
+import { NATIVE_OPTIONS, nativeOnly, runOver, WRITE_OPTIONS } from "./native";
 import type { NativeCommand } from "./native-options";
-import { baseName, isNativeFormat, type CliSession } from "./session";
+import { isNativeFormat, type CliSession } from "./session";
 import type { Verb, VerbResult } from "./verbs";
 
 /** Run `paged <command>` on the session's document as it stands; its answer
@@ -59,16 +52,14 @@ async function handOver(
   return { json: null, said: stdout.trimEnd(), exit: code };
 }
 
-/** `handOver` with the content only a plug-in draws baked into the pages. */
-async function handOverDrawn(
+/** `handOver` for a command that shows the pages, and what they show as an
+ *  older picture. */
+async function handOverPages(
   ...run: Parameters<typeof handOver>
 ): Promise<VerbResult> {
-  const [s] = run;
-  const { value, notes } = await withModuleContentDrawn(s, () =>
-    handOver(...run),
-  );
-  notes.forEach(s.note);
-  return value;
+  const done = await handOver(...run);
+  await notePending(run[0]);
+  return done;
 }
 
 /** Those of the native options given that `paged export` takes for a file. */
@@ -94,7 +85,7 @@ export const exportVerb: Verb = {
     const format = flagStr(args, "format") ?? extname(out);
     const s = await session(doc);
     if (format === "" || isNativeFormat(format)) {
-      const run = /^\.?(paged|idml)$/i.test(format) ? handOver : handOverDrawn;
+      const run = /^\.?(paged|idml)$/i.test(format) ? handOver : handOverPages;
       return run(s, cwd, "export", args.native);
     }
     const given = nativeOnly({ native: writeOptions(args) });
@@ -116,14 +107,14 @@ export const preflight: Verb = {
   native: ["preflight"],
   usage: "<doc>",
   summary:
-    "check the document against a profile (the native `paged preflight`, with its options); a web frame is checked as the PDF shows it",
+    "check the document against a profile (the native `paged preflight`, with its options)",
   min: 1,
   max: 1,
   options: NATIVE_OPTIONS.preflight,
   reaches: ["commands", "invoke"],
   async run({ args, session, cwd }) {
     const s = await session(args.positionals[0]!);
-    return handOverDrawn(s, cwd, "preflight", args.native);
+    return handOverPages(s, cwd, "preflight", args.native);
   },
 };
 
@@ -142,24 +133,8 @@ export const packageVerb: Verb = {
     const out = flagStr(args, "out");
     if (!out) throw new CliError(EXIT.usage, "package needs -o <folder>");
     const s = await session(doc);
-    // The folder's `.paged` keeps the plug-ins' content as it is; only its PDF
-    // is written from the pages with that content drawn.
     const done = await handOver(s, cwd, "package", args.native);
-    if (done.exit === EXIT.ok && flagBool(args, "pdf")) {
-      const { notes } = await withModuleContentDrawn(s, async (baked) => {
-        if (baked === 0) return;
-        must(
-          await runOver(await s.paged(), s.docPath, cwd, "export", [
-            ...writeOptions(args),
-            "-o",
-            join(out, `${baseName(doc)}.pdf`),
-          ]),
-          "export",
-          s.say,
-        );
-      });
-      notes.forEach(s.note);
-    }
+    if (done.exit === EXIT.ok && flagBool(args, "pdf")) await notePending(s);
     return done;
   },
 };

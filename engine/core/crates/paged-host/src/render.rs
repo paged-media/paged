@@ -203,7 +203,7 @@ pub fn render_pages(
         return Err(Error::invalid("the resolution is a positive number"));
     }
     check_options(opts, format)?;
-    session.notice_web_frames();
+    session.show_web_frames()?;
     let count = handle.page_ids.len();
     let subjects = subjects(session, handle, opts, count)?;
     // CLI-1: `all` always writes `<dir>/page-NNN.png`, however many
@@ -508,6 +508,7 @@ fn item_on_page(
 /// cannot hold the item as it is. `None` for one that is on no page or
 /// draws nothing.
 pub(crate) fn item_png(session: &mut DocSession, item: &str, dpi: f32) -> Result<Option<Vec<u8>>> {
+    session.show_web_frames()?;
     let handle = session.model()?.handle();
     let Ok((id, page)) = item_on_page(session, &handle, item) else {
         return Ok(None);

@@ -11484,7 +11484,7 @@
       ]
     },
     {
-      "about": "Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook",
+      "about": "Put a file into a frame: a picture, an SVG, HTML, a Word document or cells of a workbook",
       "args": [
         {
           "defaults": [],
@@ -11516,7 +11516,7 @@
         },
         {
           "defaults": [],
-          "help": "The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), a .docx, .rtf or .odt, or a .xlsx, .ods or .csv",
+          "help": "The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), an .html, a .docx, .rtf or .odt, or a .xlsx, .ods or .csv",
           "long": null,
           "name": "image",
           "positional": true,
@@ -12431,8 +12431,806 @@
           ]
         }
       ],
-      "longAbout": "Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook.\n\nA picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back. Cells of a workbook (Excel, OpenDocument, CSV) take its place as a table, longer ones over further pages, and a chart as artwork of its size.",
+      "longAbout": "Put a file into a frame: a picture, an SVG, HTML, a Word document or cells of a workbook.\n\nA picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back. Cells of a workbook (Excel, OpenDocument, CSV) take its place as a table, longer ones over further pages, and a chart as artwork of its size. HTML becomes the frame's own content, laid out in it wherever the document is drawn; the files it names beside it go into the document.",
       "name": "place",
+      "subcommands": []
+    },
+    {
+      "about": "Put the content of web frames on their pages as page items",
+      "args": [
+        {
+          "defaults": [],
+          "help": "The document: any file Paged opens (`paged --help` lists them)",
+          "long": null,
+          "name": "doc",
+          "positional": true,
+          "repeatable": false,
+          "required": true,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DOC"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The web frames, as `rectangle:<id>` (default: every one)",
+          "long": null,
+          "name": "frames",
+          "positional": true,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FRAMES"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the result here. The format follows the extension",
+          "long": "out",
+          "name": "out",
+          "positional": false,
+          "repeatable": false,
+          "required": true,
+          "short": "o",
+          "takesValues": true,
+          "valueNames": [
+            "OUT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
+          "defaults": [
+            "pdf17"
+          ],
+          "help": "\"pdf17\" (default), \"pdfx4\", \"pdfx1a\" or \"pdfx3\". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve",
+          "long": "standard",
+          "name": "standard",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "STANDARD"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the document's, else the working space",
+          "long": "output-intent",
+          "name": "output_intent",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "OUTPUT_INTENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Human-readable output condition for the OutputIntent dict",
+          "long": "output-condition",
+          "name": "output_condition",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "OUTPUT_CONDITION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Crop marks, registration marks, colour bars, page info",
+          "long": "marks",
+          "name": "marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "long": "pages",
+          "name": "pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the document's bookmarks as the PDF outline",
+          "long": "bookmarks",
+          "name": "bookmarks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+          "long": "tagged",
+          "name": "tagged",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "TAGGED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+          "long": "comments",
+          "name": "comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COMMENTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused",
+          "long": "flattener",
+          "name": "flattener",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The flattener's resolutions: `high` (the default), `medium` or `low`",
+          "long": "flattener-preset",
+          "name": "flattener_preset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PRESET"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Text on a flattened page: `live` (the default) or `outlines`",
+          "long": "flatten-text",
+          "name": "flatten_text",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Where `convertToDestination` converts colours: `outputIntent` (the default: the output intent's CMYK) or `srgb` (every colour as the sRGB the document shows)",
+          "long": "color-destination",
+          "name": "color_destination",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "SPACE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Which colour spaces carry their ICC profile: `all` (the default), `rgb`, `tagged` (only pictures that carry one) or `none`",
+          "long": "icc-profiles",
+          "name": "icc_profiles",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution effects (shadows, glows, feathers) are drawn at (default 150)",
+          "long": "effect-dpi",
+          "name": "effect_dpi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How effect rasters are compressed: `zip` (the default, lossless) or `jpeg` (at --jpeg-quality)",
+          "long": "effect-compression",
+          "name": "effect_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Font file or directory to make available, repeatable",
+          "long": "fonts",
+          "name": "fonts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+          "long": "font-family",
+          "name": "font_family",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "NAME[/STYLE]=PATH"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+          "long": "font",
+          "name": "font",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+          "long": "no-default-font",
+          "name": "no_default_font",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_DEFAULT_FONT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+          "long": "cmyk-profile",
+          "name": "cmyk_profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How a PDF opens: `editable` (live text, pictures and drawing, the default) or `image` (every page as a picture of itself)",
+          "long": "pdf-mode",
+          "name": "pdf_mode",
+          "positional": false,
+          "possibleValues": [
+            "editable",
+            "image"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Open only the first N pages of a PDF",
+          "long": "pdf-max-pages",
+          "name": "pdf_max_pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave a PDF's review comments out of the document it opens as",
+          "long": "no-pdf-comments",
+          "name": "no_pdf_comments",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_PDF_COMMENTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "long": "csv-locale",
+          "name": "csv_locale",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "LANG"
+          ]
+        }
+      ],
+      "longAbout": "Put the content of web frames on their pages as page items.\n\nA web frame holds HTML, which is laid out in it wherever the document is drawn. This makes text, paths and pictures of it to edit; the frame keeps its HTML.",
+      "name": "bake",
       "subcommands": []
     },
     {

@@ -726,34 +726,6 @@ fn sign_off__feat__data_sign_off() {
     same_file(&fx, "cli.paged", "script.paged");
 }
 
-/// A web frame's HTML is rendered by the editor alone: a PDF or an image
-/// made here says so instead of showing an empty frame in silence.
-#[test]
-fn a_web_frame_that_is_not_drawn_is_said() {
-    covers!("cli:paged export", "script:paged.exportDocument");
-    let fx = Fx::new("conformance-web-frame");
-    fx.seeded("seed.paged");
-    let out = script(
-        &fx,
-        r#"const d = paged.open("seed.paged");
-           console.log(d.export("before.pdf").diagnostics.length);
-           paged.setPluginMetadata("rectangle:u5", "x-paged:media.paged.web",
-             JSON.stringify({ v: 1, data: { html: "<p>Hello</p>" } }));
-           console.log(d.export("script.pdf").diagnostics.join("|"));
-           d.save("web.paged");"#,
-    );
-    assert_eq!(out[0], "0");
-    assert!(out[1].contains("1 web frame(s) hold HTML"), "{}", out[1]);
-    assert!(out[1].contains("(u5)"), "{}", out[1]);
-    for args in [
-        ["export", "web.paged", "-o", "cli.pdf"],
-        ["render", "web.paged", "-o", "cli.png"],
-    ] {
-        let run = fx.run(&args).code(0);
-        assert!(run.stderr.contains("web frame(s) hold HTML"), "{args:?}");
-    }
-}
-
 /// A sign-off that names no time is dated by the wall clock through both
 /// doors: the approval's `at` is milliseconds since 1970.
 #[test]

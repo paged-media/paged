@@ -190,7 +190,7 @@ fn options(mut args: Map<String, Value>) -> Answer<PdfExportOptions> {
 /// The document as a PDF, and what the writer says of it.
 fn pdf(doc: &mut DocSession, args: Map<String, Value>) -> Answer<(Vec<u8>, Vec<Value>)> {
     let options = options(args)?;
-    doc.notice_web_frames();
+    doc.show_web_frames().map_err(failed)?;
     let out = export::export_pdf(doc, options.wire_options()).map_err(failed)?;
     let known = |line: &str| out.findings.iter().any(|f| line.contains(&f.message));
     let findings = out.findings.iter().map(|f| {

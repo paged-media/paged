@@ -17,14 +17,13 @@
  */
 
 // CSS Regions SYNTAX (spec Phase 4) — `flow-into` / `flow-from`. Stylo/Blitz
-// do not implement these (deprecated) properties, so the plugin parses them
-// itself and drives the flow from them. This is a SCANNER (like diagnose.ts),
-// not a real CSS parser: it matches flat `selector { … }` rule blocks and
-// never throws. It recognises the syntax + names the flow's content root; the
-// engine flows that root's content across the frame chain (single-named-flow
-// MVP — the first `flow-into` rule wins).
+// do not implement these (deprecated) properties, so the module reads them
+// itself (web-render's `flow_syntax.rs`: flat `selector { … }` rules) and
+// drives the flow from them: the rule names the flow's content root, which
+// the engine flows across the frame chain.
 
 import type { WebDiagnostic } from "./diagnose";
+import { ask } from "./rust";
 
 /** One `flow-into` / `flow-from` rule: the rule's selector + the flow name. */
 export interface NamedFlowRule {
@@ -32,30 +31,9 @@ export interface NamedFlowRule {
   name: string;
 }
 
-/** Scan a stylesheet for `<prop>: <name>` rules (`prop` = `flow-into` /
- *  `flow-from`), returning each rule's selector + flow name in source order.
- *  `<name>` of `none` is skipped (the initial value = not flowed). Never
- *  throws; ignores at-rules / nesting (flat block match). */
-function scanFlowProp(css: string, prop: string): NamedFlowRule[] {
-  const out: NamedFlowRule[] = [];
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const decl = new RegExp(
-    `(?:^|[;{\\s])${prop}\\s*:\\s*([A-Za-z_][\\w-]*)`,
-    "i",
-  );
-  let m: RegExpExecArray | null;
-  while ((m = rule.exec(css)) !== null) {
-    const d = decl.exec(m[2]);
-    if (d && d[1].toLowerCase() !== "none") {
-      out.push({ selector: m[1].trim(), name: d[1] });
-    }
-  }
-  return out;
-}
-
 /** The `flow-into` rules in a stylesheet (content pulled into a named flow). */
 export function parseFlowInto(css: string): NamedFlowRule[] {
-  return scanFlowProp(css, "flow-into");
+  return ask("flows", css, "flow-into");
 }
 
 /** One flow a source offers to thread into — the panel flow picker's model. */
@@ -96,7 +74,7 @@ export function flowThreadOptions(css: string): FlowThreadOption[] {
  *  In paged.web the recipients are usually publication FRAMES (the host chain),
  *  so DOM `flow-from` is informational — surfaced via {@link namedFlowDiagnostics}. */
 export function parseFlowFrom(css: string): NamedFlowRule[] {
-  return scanFlowProp(css, "flow-from");
+  return ask("flows", css, "flow-from");
 }
 
 /**
@@ -105,7 +83,7 @@ export function parseFlowFrom(css: string): NamedFlowRule[] {
  * no `flow-into`, so the whole `<body>` flows.
  */
 export function flowRootSelector(css: string): string | undefined {
-  return parseFlowInto(css)[0]?.selector;
+  return flowSelectorFor(css, "");
 }
 
 /**
@@ -115,9 +93,7 @@ export function flowRootSelector(css: string): string | undefined {
  * `undefined` when no such rule exists (the group then flows the whole body).
  */
 export function flowSelectorFor(css: string, name: string): string | undefined {
-  const rules = parseFlowInto(css);
-  if (name === "") return rules[0]?.selector;
-  return rules.find((r) => r.name === name)?.selector;
+  return ask<string | null>("flowSelector", css, name) ?? undefined;
 }
 
 /**

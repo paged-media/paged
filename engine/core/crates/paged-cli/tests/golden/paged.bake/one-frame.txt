@@ -1,0 +1,6 @@
+$ paged bake web.paged rectangle:u5 -o baked.paged
+--- exit: 0
+--- stdout
+baked.paged — paged, <N> bytes: 2 item(s) from 1 web frame(s)
+--- stderr
+(empty)

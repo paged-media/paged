@@ -30,9 +30,9 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   `PANEL_FIELDS` lists, rendered by the host's `PropertyField`. Editor plan G4: the typed
   `importHtml` (a whole file split into its lanes and sanitised) and `makeWebFrame` (an
   existing frame made a web frame), and the derived rows `webFrame.diagnostics` (what the
-  source panel lints) and `webFrame.page` (the page number `{{frame.page}}` renders as). Every
-  PDF `paged-node --plugins` writes bakes the web frames to native items first and takes the bake back
-  afterwards, so a headless PDF shows them (`apps/cli/src/module-content.ts`).
+  source panel lints) and `webFrame.page` (the page number `{{frame.page}}` renders as). Without
+  the editor, every PDF, image and SVG shows the web frames, and `paged bake` turns them into page
+  items (engine ADR 1545).
 - **Source panel.** HTML and CSS editors, a sandboxed browser preview at the frame's content
   size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter, font diagnostics, template variables (`{{name}}` plus four
   filters), a tag outline, sanitised clipboard paste, an explicit "Save to document", and a
@@ -75,7 +75,8 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
 - **Import.** A `.html` or `.htm` file opens as a new web frame: `<style>` blocks become the
   CSS, the content of `<body>` becomes the HTML, and the sanitiser runs on it. Comments and
   the content of raw-text elements (`<script>`, `<title>`, …) are text: a `<style>` or `<body>`
-  they name is not read as one.
+  they name is not read as one. On every other surface an HTML file opens as a document of its own and
+  is placed in a frame, with the files beside it ([ADR 419](adr/419-html-files-open-and-place-everywhere.md)).
 - **Render to canvas.** Web frames render through the wasm engine to a scene layer by
   themselves: on activation, when a document opens, and after a save, an undo or redo, a
   resize (a resize by the frame's handles included: the editor commits it as a canvas

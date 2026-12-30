@@ -275,9 +275,10 @@ fn every_flag_maps_to_a_field_of_its_host_type_and_back() {
 const UNTESTED: &[(&str, &str)] = &[];
 
 /// Where the conformance tests are.
-const CONFORMANCE: [&str; 2] = [
+const CONFORMANCE: [&str; 3] = [
     include_str!("script_conformance.rs"),
     include_str!("script_conformance_pairs.rs"),
+    include_str!("web_frames.rs"),
 ];
 
 /// What is wrong with the pairs (a command and the test it names): a pair

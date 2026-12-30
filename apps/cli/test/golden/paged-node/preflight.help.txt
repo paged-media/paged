@@ -3,7 +3,7 @@ $ paged-node preflight --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # stdout
 paged-node preflight <doc>
 
-check the document against a profile (the native `paged preflight`, with its options); a web frame is checked as the PDF shows it
+check the document against a profile (the native `paged preflight`, with its options)
 
 With --plugins. Without, this is `paged preflight`.
 

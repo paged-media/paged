@@ -144,7 +144,6 @@ export {
   isRendered,
   renderWebFlow,
   renderWebFrame,
-  scaleSceneLayer,
   type FlowId,
   type SceneCssFilter,
   type SceneDropShadowItem,

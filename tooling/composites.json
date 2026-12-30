@@ -1549,10 +1549,8 @@
     {
       "file": "modules/web/packages/web-bundle/src/bake-to-document.ts",
       "in": "applyBake",
-      "kind": "core",
-      "function": "paged.bakeWebFrame",
-      "missing": true,
-      "why": "a web page as native text, shapes, pictures and swatches"
+      "kind": "door",
+      "why": "sends the batch the one bake planner wrote (web-render, which paged.bakeWebFrame runs too)"
     },
     {
       "file": "modules/web/packages/web-bundle/src/insert.ts",

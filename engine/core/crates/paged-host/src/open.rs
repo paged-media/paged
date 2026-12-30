@@ -45,6 +45,7 @@ use paged_color::profiles::{given, GivenProfile};
 
 use crate::error::{Error, IoContext, Result};
 use crate::expect_reply;
+use crate::link::Beside;
 use crate::session::{DocSession, MadeFrom, Notice};
 
 pub use paged_host_api::options::{FontBinding, OpenOptions};
@@ -254,7 +255,8 @@ impl DocSession {
         let assets = crate::assets::HostAssets::for_document(Some(path), opts)?;
         self.set_assets(Some(std::sync::Arc::new(assets)));
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-        self.load_registered(bytes, &path.display().to_string(), &stem, opts)
+        let name = path.display().to_string();
+        self.load_registered(bytes, &name, &stem, Some(path), opts)
     }
 
     /// [`Self::open`] for a document already in memory; `name` is what
@@ -269,21 +271,24 @@ impl DocSession {
         self.register_fonts(opts)?;
         let assets = crate::assets::HostAssets::for_document(None, opts)?;
         self.set_assets(Some(std::sync::Arc::new(assets)));
-        self.load_registered(bytes, name, name, opts)
+        self.load_registered(bytes, name, name, None, opts)
     }
 
     /// The load and the colour settlement, once the fonts are in. A document
-    /// read from another application's file is called `title`.
+    /// read from another application's file is called `title`, and may name
+    /// files `beside` it.
     fn load_registered(
         &mut self,
         bytes: Vec<u8>,
         name: &str,
         title: &str,
+        beside: Option<&Path>,
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
         let font = opts.fallback_font()?;
         let faces = || self.load_options(font.clone().map(|f| f.into_vec()));
-        let read = crate::files::read(&bytes, (name, title), opts, faces)?;
+        let beside = beside.map(|file| Beside::new(file, opts.link_roots.as_deref()));
+        let read = crate::files::read(&bytes, (name, title), opts, faces, beside.as_ref())?;
         self.title = title.to_string();
         self.made_from = match &read {
             None => MadeFrom::Itself,
@@ -301,6 +306,7 @@ impl DocSession {
             }
         };
         self.set_for_output(opts.for_output);
+        self.web_shown = None;
 
         // A profile given as a file is handed to the load; the ones the
         // document names the load finds itself, among the host's
@@ -325,6 +331,7 @@ impl DocSession {
                 .carry_fonts(&uncarried)
                 .map_err(|e| Error::engine(format!("set {name} in its own faces: {e:?}")))?;
         }
+        self.carry_kept_faces()?;
 
         let color = self.model()?.color_settings_state();
         let (active, missing) = (color.cmyk_profile_name.clone(), color.missing.clone());

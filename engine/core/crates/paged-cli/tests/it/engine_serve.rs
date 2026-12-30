@@ -53,7 +53,7 @@ fn free_port() -> u16 {
         .port()
 }
 
-fn call(port: u16, body: &Value) -> (u16, Value) {
+pub(crate) fn call(port: u16, body: &Value) -> (u16, Value) {
     let text = body.to_string();
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     write!(s, "POST /run HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{text}", text.len()).unwrap();
@@ -124,9 +124,9 @@ fn one_call_loads_scripts_renders_and_exports() {
 }
 
 /// A server on its own port with `extra` flags, and a blank A5 document.
-struct Served {
+pub(crate) struct Served {
     child: std::process::Child,
-    port: u16,
+    pub(crate) port: u16,
     dir: std::path::PathBuf,
     file: String,
 }
@@ -139,7 +139,7 @@ impl Drop for Served {
     }
 }
 
-fn serve(tag: &str, extra: &[&str]) -> Served {
+pub(crate) fn serve(tag: &str, extra: &[&str]) -> Served {
     let dir = std::env::temp_dir().join(format!("paged-engine-serve-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let doc = dir.join("d.paged");
