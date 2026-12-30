@@ -12,7 +12,7 @@
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6491,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6294,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6109,
-    "engine/core/crates/paged-script/src/lib.rs": 5991,
+    "engine/core/crates/paged-script/src/lib.rs": 5990,
     "engine/core/crates/idml-import/src/spread.rs": 5780,
     "modules/data/packages/data-bundle/src/session.ts": 5288,
     "engine/core/crates/idml-import/src/story.rs": 4698,
