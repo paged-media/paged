@@ -16352,7 +16352,7 @@
           "status": "gap"
         }
       },
-      "changes": false,
+      "changes": true,
       "op": "resetSlides"
     },
     {

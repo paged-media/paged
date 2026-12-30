@@ -1155,7 +1155,22 @@ export const PARITY_CASES: readonly ParityCase[] = [
   },
   {
     op: "resetSlides",
-    setup: [...DECK_SETUP, TITLE_SETUP],
+    // The second slide's title is not where its layout has it.
+    setup: [
+      ...DECK_SETUP,
+      TITLE_SETUP,
+      {
+        op: "setSlideLayout",
+        args: { slides: [P.page2], layout: P.master },
+      },
+      (pre) => ({
+        op: "resizeFrame",
+        args: {
+          frameId: mintedId(pre, "textFrame"),
+          bounds: [300, 72, 360, 300],
+        },
+      }),
+    ],
     args: { slides: [P.page, P.page2] },
     boa: (a) => `paged.resetSlides(${q(a.slides)})`,
   },

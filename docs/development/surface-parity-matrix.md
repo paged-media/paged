@@ -279,7 +279,7 @@ Doors per surface:
 | `insertSlide` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `deleteSlides` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `setSlideLayout` | 1 | =t | =t | =n | =t | =n | =n | – |
-| `resetSlides` | 1 (no-op) | =t | =t | =n | =t | =n | =n | – |
+| `resetSlides` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `setSlideSection` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `insertPlaceholder` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `deletePlaceholder` | 1 | =t | =t | =n | =t | =n | =n | – |
