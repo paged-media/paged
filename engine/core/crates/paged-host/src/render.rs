@@ -540,12 +540,14 @@ fn box_on_page(g: &paged_canvas::channel::ElementGeometryItem) -> Option<Snapsho
     let [a, b, c, d, tx, ty] = m.map(f64::from);
     let corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
         .map(|(x, y)| (a * x + c * y + tx, b * x + d * y + ty));
-    let (x, y) = corners
-        .iter()
-        .fold((f64::INFINITY, f64::INFINITY), |m, p| (m.0.min(p.0), m.1.min(p.1)));
+    let (x, y) = corners.iter().fold((f64::INFINITY, f64::INFINITY), |m, p| {
+        (m.0.min(p.0), m.1.min(p.1))
+    });
     let (x1, y1) = corners
         .iter()
-        .fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |m, p| (m.0.max(p.0), m.1.max(p.1)));
+        .fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |m, p| {
+            (m.0.max(p.0), m.1.max(p.1))
+        });
     let clip = SnapshotClip {
         x: x as f32,
         y: y as f32,
