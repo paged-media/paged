@@ -160,9 +160,13 @@ describe.skipIf(!built)("paged.doc's Properties panel in the editor", () => {
     await h.settle();
 
     // Run 2 of paragraph 18, chosen in the Run list.
-    const runRow = h.root
-      .querySelector(`[data-list-row="${runOf(18, 2)}"]`)
-      ?.querySelector<HTMLElement>("[data-list-row-select]");
+    // The list reads the paragraph's runs from the module: wait for them.
+    const run18 = () =>
+      h.root
+        .querySelector(`[data-list-row="${runOf(18, 2)}"]`)
+        ?.querySelector<HTMLElement>("[data-list-row-select]");
+    for (let i = 0; i < 50 && !run18(); i++) await h.settle();
+    const runRow = run18();
     expect(runRow).toBeDefined();
     await h.click(runRow!);
     await h.settle();
