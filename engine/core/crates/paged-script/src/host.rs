@@ -284,6 +284,7 @@ pub fn run_on_host_in(
         writes: Some(u32::try_from(writes).unwrap_or(u32::MAX)),
         page_ids,
         applied_seq: None,
+        selection: None,
     }
 }
 

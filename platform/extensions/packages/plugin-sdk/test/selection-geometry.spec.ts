@@ -107,3 +107,19 @@ describe("selection.set refreshes the selection geometry", () => {
     expect(fake.geometryWrites).toEqual([]);
   });
 });
+
+describe("selection.onDidChange", () => {
+  it("hears the selection a script left, and nothing of a script that left it alone", () => {
+    const { fake, host } = setup();
+    const frame = { kind: "textFrame", id: "uFrame" } as ElementId;
+    const heard: ElementId[][] = [];
+    host.selection.onDidChange((ids) => heard.push(ids));
+    fake.emit({ kind: "scriptResult", payload: { output: [], error: null } });
+    expect(heard).toEqual([]);
+    fake.emit({
+      kind: "scriptResult",
+      payload: { output: [], error: null, selection: [frame] },
+    });
+    expect(heard).toEqual([[frame]]);
+  });
+});

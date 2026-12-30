@@ -167,7 +167,7 @@ import {
   inMemoryToolSettings,
   inMemoryWillSave,
 } from "./harness-stores.js";
-import { documentChangeOf } from "./document-change.js";
+import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createObjectRegistry,
   type ObjectRegistry,
@@ -721,11 +721,10 @@ function makeEngineEditor(
       mode: SelectionMode,
     ): Promise<ElementId[]> {
       const reply = dispatch("setElementSelection", { ids, mode });
-      if (reply.kind === "elementSelectionApplied") {
-        fanOut(reply);
-        return reply.payload.ids;
-      }
-      throw new Error(`unexpected reply: ${reply.kind}`);
+      const selected = selectionOf(reply);
+      if (!selected) throw new Error(`unexpected reply: ${reply.kind}`);
+      fanOut(reply);
+      return selected;
     },
     async send(message: MainToWorkerKind): Promise<WorkerToMain> {
       const m = message as { kind: string; payload?: unknown };
@@ -737,12 +736,13 @@ function makeEngineEditor(
       }
       const reply = dispatch(m.kind, m.payload);
       fonts.note(m.kind, m.payload, reply);
-      // A reply that committed a change (a gesture's `gestureCommitted`, a
-      // script's `scriptResult` unless it only read, a raw
-      // `mutate`/`undo`/`redo`) reaches the subscribers, as the editor's
-      // client hands every reply to them (ADR 327). Pure reads (hitTest,
-      // requestSceneTree, a read-only script, …) do not.
-      if (documentChangeOf(reply) !== null) fanOut(reply);
+      // A reply that committed a change (a gesture's commit, a script that
+      // wrote, a raw `mutate`/`undo`/`redo`) or moved the selection reaches
+      // the subscribers, as every reply does in the editor (ADR 327). Pure
+      // reads (hitTest, requestSceneTree, a read-only script, …) do not.
+      const ids = selectionOf(reply);
+      if (ids) elementSelection = ids;
+      if (ids || documentChangeOf(reply) !== null) fanOut(reply);
       return reply;
     },
     subscribe(listener) {

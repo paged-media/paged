@@ -214,7 +214,7 @@ import {
   type MlBackend,
 } from "./doors-ml.js";
 import { pictureDoors, pictureFeatures } from "./doors-pictures.js";
-import { documentChangeOf } from "./document-change.js";
+import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createDocumentEvents,
   createDocumentsDoor,
@@ -3655,9 +3655,8 @@ export function createBundleHost(
     },
     onDidChange(listener) {
       const heard = documentEvents.subscribe((msg) => {
-        if (msg.kind === "elementSelectionApplied") {
-          listener(msg.payload.ids);
-        }
+        const ids = selectionOf(msg);
+        if (ids) listener(ids);
       });
       const next = documentEvents.onSelectionOfNext(listener);
       return toDisposable(() => {

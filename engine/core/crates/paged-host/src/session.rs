@@ -394,7 +394,7 @@ impl DocSession {
             // A native host has no object registry: `plugin:` throws noHost.
             host_objects: false,
         })?;
-        let (output, error, budget_kind, writes, page_ids, applied_seq) = crate::expect_reply!(
+        let (output, error, budget_kind, writes, page_ids, applied_seq, selection) = crate::expect_reply!(
             reply,
             WorkerToMainKind::ScriptResult {
                 output,
@@ -403,8 +403,9 @@ impl DocSession {
                 writes,
                 page_ids,
                 applied_seq,
+                selection,
                 ..
-            } => (output, error, budget_kind, writes, page_ids, applied_seq),
+            } => (output, error, budget_kind, writes, page_ids, applied_seq, selection),
             "run script"
         )?;
         Ok(paged_script::ScriptResult {
@@ -423,6 +424,7 @@ impl DocSession {
             writes,
             page_ids,
             applied_seq,
+            selection,
         })
     }
 
