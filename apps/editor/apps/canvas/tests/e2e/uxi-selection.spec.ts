@@ -250,10 +250,15 @@ test.describe("UXI selection — the selection model of ADR 1201 (IC6)", () => {
     await page.keyboard.press("Shift+F10");
     const menu = page.getByTestId("canvas-context-menu");
     await expect(menu).toBeVisible();
-    // Near the selection: the menu's corner is within the item's box.
-    const box = (await menu.boundingBox())!;
+    // Near the selection: the menu's corner is within the item's box, once
+    // the menu has finished growing out of its corner.
     const c = await clientPointOfTarget(page, A.free.id);
-    expect(Math.hypot(box.x - c.x, box.y - c.y)).toBeLessThan(120);
+    await expect
+      .poll(async () => {
+        const box = (await menu.boundingBox())!;
+        return Math.hypot(box.x - c.x, box.y - c.y);
+      })
+      .toBeLessThan(120);
     // Keyboard only: Duplicate, from the menu.
     await page.keyboard.press("ArrowDown");
     await menu.locator('[data-command="paged.edit.duplicate"]').focus();

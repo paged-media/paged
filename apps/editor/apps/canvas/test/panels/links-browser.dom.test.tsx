@@ -126,10 +126,12 @@ async function linkOf(h: PanelHarness<unknown>, id: string) {
   return { uri: l.uri, imageTransform: l.imageTransform ?? null };
 }
 
-/** Wait (at most ten seconds) until `ready` holds. */
+/** Wait until `ready` holds. By the clock, not by a count of settles: the
+ *  review is loaded on the first click, which the engine being quiet says
+ *  nothing about. */
 async function until(h: PanelHarness<unknown>, ready: () => boolean) {
-  const end = Date.now() + 10_000;
-  while (!ready() && Date.now() < end) await h.settle();
+  const end = performance.now() + 10_000;
+  while (!ready() && performance.now() < end) await h.settle();
   expect(ready()).toBe(true);
 }
 

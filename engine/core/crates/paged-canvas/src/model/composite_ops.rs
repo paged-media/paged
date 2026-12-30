@@ -710,9 +710,9 @@ impl CanvasModel {
         ) {
             let item = &member_ids[member_ids.len() - 1];
             return Err(format!(
-                "the topmost object, {} {}, cannot be a clipping path; only a rectangle, an oval \
-                 or a polygon can. Bring one of those to the front",
-                item.kind_label().to_lowercase(),
+                "the topmost object, {} {}, cannot be a clipping path; only a rectangle, an \
+                 ellipse or a path can. Bring one of those to the front",
+                item.noun(),
                 item.raw_id()
             ));
         }
