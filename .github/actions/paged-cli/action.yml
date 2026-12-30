@@ -53,6 +53,7 @@ runs:
           'modules/publish/crates/pdf-import/**',
           'modules/sheet/sheet-*/**', 'modules/sheet/registry/functions/**',
           'modules/slide/pptx-*/**', 'modules/slide/slide-*/**',
+          'modules/web/packages/web-render/**',
           'platform/shared/dml-*/**', 'platform/shared/ooxml/**',
           '.cargo/config.toml', 'tooling/rust/**') }}
 

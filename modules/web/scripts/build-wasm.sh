@@ -17,10 +17,10 @@
 # bin/SOURCE_HASH, so packages/web-bundle/test/wasm-fresh.spec.ts can tell a
 # wasm built from these sources from one built from older ones.
 #
-# The steps, the pin check against packages/web-render/Cargo.lock, wasm-opt
-# and the size gates are the shared tooling/rust/build-wasm.sh. The crate's
-# `wasm-release` profile (Cargo.toml: release + fat LTO in one codegen unit)
-# is what the shipped size depends on. The ceiling is the manifest's
+# The steps, the pin check against the engine workspace's Cargo.lock
+# (docs/development/one-workspace.md), wasm-opt and the size gates are the
+# shared tooling/rust/build-wasm.sh. The workspace's `wasm-release` profile
+# (release + fat LTO in one codegen unit) is what the shipped size depends on. The ceiling is the manifest's
 # `capabilities.wasm[blitz].maxBytes` (read by the build, so the two cannot
 # drift): the shipped size plus a small margin, so growth fails the build and
 # a raise is a reviewed change. The app-wide sum is the editor's concern (its
@@ -39,7 +39,8 @@ fi
 echo "build-wasm: web, mode=$MODE"
 
 exec bash ../../tooling/rust/build-wasm.sh \
-  --crate-dir packages/web-render --artifact web_render --out-name blitz_web \
+  --manifest-path packages/web-render/Cargo.toml \
+  --package web-render --artifact web_render --out-name blitz_web \
   --profile wasm-release ${FEATURES[@]+"${FEATURES[@]}"} \
   --out packages/web-bundle/bin \
   --source-hash web --hash-env WEB_RENDER_SOURCE_HASH \

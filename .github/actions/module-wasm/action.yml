@@ -22,9 +22,9 @@ description: >-
 #
 # The cache key hashes the module's tracked files except its JS packages and docs
 # (git's blob ids, so it costs no reads) plus web's Rust crate under
-# packages/web-render, every engine crate and shared Rust crate for a module
-# built in the engine's workspace (and slide's and sheet's crates for doc and
-# slide), .cargo/config.toml, the shared build script and source hash under
+# packages/web-render, every engine crate, patched crate and shared Rust crate
+# for a module built in the engine's workspace (and slide's and sheet's crates
+# for doc and slide), .cargo/config.toml, the shared build script and source hash under
 # tooling/ and the wasm-bindgen/binaryen pins.
 
 inputs:
@@ -61,16 +61,10 @@ runs:
           *) echo "::error::module-wasm: unknown module '$M' (doc, slide, sheet, data, web, draw, image, publish)"; exit 1 ;;
         esac
         CRATE="modules/$M"
-        [ "$M" = web ] && CRATE=modules/web/packages/web-render
         # A module that is a member of the engine's Cargo workspace
         # (docs/development/one-workspace.md) builds in engine/core/target.
-        case "$M" in publish | draw | data | image | sheet | slide | doc) CRATE=engine/core ;; esac
-        # modules/<m>/rust-toolchain.toml; web-render has none, and web-vitest
-        # pins 1.93.0 for it.
-        TOOLCHAIN=1.93.0
-        if [ -f "modules/$M/rust-toolchain.toml" ]; then
-          TOOLCHAIN=$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "modules/$M/rust-toolchain.toml" | head -1)
-        fi
+        case "$M" in publish | draw | data | image | sheet | slide | doc | web) CRATE=engine/core ;; esac
+        TOOLCHAIN=$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "modules/$M/rust-toolchain.toml" | head -1)
         inputs() {
           EXCLUDES=(":(exclude)modules/$M/docs")
           for d in $JS_DIRS; do EXCLUDES+=(":(exclude)modules/$M/$d"); done
@@ -83,8 +77,8 @@ runs:
           # missed paged-svg and paged-warp), and a stale restore is a wasm
           # that does not match its sources with nothing to say so.
           case "$M" in
-            publish | draw | data | image | sheet | slide | doc)
-              git ls-files -s -- engine/core/Cargo.toml engine/core/Cargo.lock engine/core/crates platform/shared \
+            publish | draw | data | image | sheet | slide | doc | web)
+              git ls-files -s -- engine/core/Cargo.toml engine/core/Cargo.lock engine/core/vendor engine/core/crates platform/shared \
                 ':(exclude)platform/shared/*/test' ':(exclude)platform/shared/*/docs'
               ;;
           esac

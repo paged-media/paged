@@ -96,14 +96,22 @@ export const MODULES = {
   },
   web: {
     root: "modules/web",
-    // Its own Cargo workspace (Cargo.lock beside it); no path dependencies.
     crate: "packages/web-render",
-    walk: false,
-    // assets/: the vendored font is compiled in. vendor/: patched crates.
-    crateDirs: ["src", "assets", "vendor"],
-    crateFiles: ["Cargo.toml", "Cargo.lock"],
-    extra: [],
-    rootFiles: [],
+    walk: true,
+    // assets/: the vendored font is compiled in.
+    crateDirs: ["src", "assets"],
+    crateFiles: ["Cargo.toml"],
+    // The crates of the engine's vendor/ that only this wasm is built from.
+    extra: [
+      { dir: "../../engine/core/vendor/blitz-dom", ext: "" },
+      { dir: "../../engine/core/vendor/usvg-0.46", ext: "" },
+    ],
+    // web-render is a member of engine/core's Cargo workspace.
+    rootFiles: [
+      "../../engine/core/Cargo.toml",
+      "../../engine/core/Cargo.lock",
+      "rust-toolchain.toml",
+    ],
   },
 };
 

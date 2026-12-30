@@ -118,3 +118,19 @@ real CI, reversible by `git revert`. The plan and operating manual is
   as a set of members with `workspace = "…/engine/core"` in each crate; hoisting the root to
   `/Cargo.toml` is the last step.
 - **First step: publish.** See one-workspace.md for the measured wasm sizes and the CI runs.
+
+## Amendment 2 (2026-12-30): web-render joins
+
+The last module crate outside, `modules/web/packages/web-render`, is a member. What kept it out
+was one line of `blitz-dom`: it requires `image =0.25.6`, and Cargo holds one 0.25 of `image` in a
+lock, so the engine's decoders would have gone back with it. `blitz-dom` is now a vendored copy
+with that requirement relaxed to `0.25` (`engine/core/vendor/blitz-dom`, as `hayro-interpret` is),
+and the patched usvg 0.46.0 Blitz needs moves beside the engine's own.
+
+- The engine's lock only gained packages: no crate the engine or a module already used moved.
+  web-render takes the lock's newer versions of what they share (`image` 0.25.10, `kurbo`,
+  `smallvec`); its layout is held to the recorded Chrome one by its own tests.
+- Its features stay its own: the default build is the lowering alone, and only what asks for
+  `blitz` builds Stylo, Taffy and Parley.
+- The reason to do it now: a native host can render a web frame (web ADR 418), which the
+  workspace boundary had made impossible.

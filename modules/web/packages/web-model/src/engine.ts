@@ -22,7 +22,7 @@
 // same pins must yield the same scene. This module is the pin's single
 // source of truth, stamped into the source envelope's `engine` field on
 // save so a later render can detect a stack drift. It must equal the
-// versions in packages/web-render/Cargo.lock — web-bundle's
+// versions in engine/core/Cargo.lock — web-bundle's
 // engine-pin.spec.ts fails when it does not.
 
 /** The pinned web-engine stack (ADR 401: the Blitz stack is pinned

@@ -15,11 +15,12 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Same profile as the shipped engine (`wasm-release`, Cargo.toml), so the
+# Same profile as the shipped engine (`wasm-release`), so the
 # wall-clock the perf spec prints is the shipped build's.
 CRATE="$PWD/packages/web-render"
 exec bash ../../tooling/rust/build-wasm.sh \
-  --crate-dir "$CRATE" --artifact web_render --out-name blitz_web \
+  --manifest-path "$CRATE/Cargo.toml" \
+  --package web-render --artifact web_render --out-name blitz_web \
   --profile wasm-release --features blitz,perf-counters \
   --target-dir "$CRATE/target/perf" \
   --out "$CRATE/target/perf-wasm" \

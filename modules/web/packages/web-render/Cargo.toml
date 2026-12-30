@@ -18,17 +18,18 @@
 #     versions = core's vello/wgpu line) — opt-in so the default build, the
 #     bundle's CI gate, and the lowering tests never touch it.
 #
-# STANDALONE crate with its OWN workspace + lock (like the spike): the
-# Blitz tree pins its own kurbo/peniko/stylo and must stay out of any
-# engine lock. Dual-licensed AGPL-3.0-only OR PMEL (And The Next GmbH), like
-# the rest of the repository.
+# A member of the engine's workspace (PM-0017, amendment of 2026-12-30): the
+# engine's vendored `blitz-dom` takes the engine's `image`. Dual-licensed
+# AGPL-3.0-only OR PMEL (And The Next GmbH), like the rest of the repository.
 
 [package]
 name = "web-render"
-license = "AGPL-3.0-only OR LicenseRef-PMEL"
-version = "0.0.0"
-edition = "2021"
-publish = false
+workspace = "../../../../engine/core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 description = "paged.web: Blitz display-list → C-1 SceneLayer lowering (ADR-011 Option B)."
 
 [lib]
@@ -65,7 +66,7 @@ paged-pixel = { path = "../../../../engine/core/crates/paged-pixel" }
 # The shared loss report (capability register C18), dependency-free but serde.
 paged-loss = { path = "../../../../engine/core/crates/paged-loss" }
 # `data:` URL bodies (the version the lock already holds).
-base64 = "0.22"
+base64.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -138,23 +139,3 @@ required-features = ["blitz", "perf-counters"]
 name = "render"
 harness = false
 required-features = ["blitz"]
-
-[workspace]
-
-# The profile the engine wasm ships with (scripts/build-wasm.sh,
-# scripts/build-wasm-perf.sh). Whole-program LTO in one codegen unit lets the
-# optimiser drop and merge code across the Blitz/Stylo/Parley crates that the
-# default release profile (thin local LTO, 16 units) keeps. It only changes how
-# the same code is compiled: the native tests and benches keep the default
-# profiles.
-[profile.wasm-release]
-inherits = "release"
-lto = "fat"
-codegen-units = 1
-
-# usvg 0.46.0 (Blitz's pin) with linebender/resvg#1330 carried over: a
-# pattern, mask or filter region that leaves the f32 range is skipped. The
-# published crate unwraps it, and a panic ends the wasm renderer (web ADR 401,
-# amendment of 2026-12-28). `vendor/README.md` says when to drop it.
-[patch.crates-io]
-usvg = { path = "vendor/usvg" }

@@ -66,7 +66,7 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
   and keeps doing so.
 
 - **Patches apply to every member.** The engine's `[patch.crates-io]` (flo_curves,
-  vello_shaders) now reaches the modules that joined. publish-ci's guard that kept
+  vello_shaders, …) now reaches the modules that joined. publish-ci's guard that kept
   `flo_curves` out of pdf-import's graph stays as a statement of what the mapper links.
 - **Lockfiles.** A joined module has no `Cargo.lock`; `engine/core/Cargo.lock` is its lock.
   `cargo metadata --locked`, `cargo deny` and `cargo audit` run on it through the
@@ -97,19 +97,16 @@ Smallest and least coupled first; the evidence is the path dependencies of each 
 4. `modules/image`.
 5. `platform/shared/{test-resources,fmt,ooxml,dml-*}`, then `modules/sheet`, `modules/slide`,
    `modules/doc` (they path-depend on the shared crates).
-6. `modules/web/packages/web-render` (the Blitz alpha line): **blocked, and left out on
-   purpose.** Added as a member of the engine workspace it resolves, and builds a graph
-   without `links` conflicts, but `blitz-dom` (alpha.4 and alpha.6) requires `image =0.25.6`
-   exactly. Cargo allows one `0.25` of `image` in a lock, so the whole engine drops from
-   `image` 0.25.10 to 0.25.6 (and `gif` 0.14.2 to 0.13.3, `imagesize` 0.15 to 0.14): the
-   decoders of every module would change under it, which is an engine-wide change that
-   needs its own review against the corpus, not a side effect of a workspace move. web-render
-   joins when Blitz relaxes the pin or the engine accepts `image` 0.25.6 on purpose.
+6. `modules/web/packages/web-render` (the Blitz alpha line): joined 2026-12-30. `blitz-dom`
+   requires `image =0.25.6` exactly, and Cargo allows one `0.25` of `image` in a lock, so as
+   published it would take the whole engine's `image` back from 0.25.10 (and `gif` and
+   `imagesize` with it). `engine/core/vendor/blitz-dom` is the published crate with that one
+   requirement relaxed (`vendor/README.md`), and the lock only gained packages.
    `apps/ml-host` and `apps/server` stay separate for their own reasons (the server's
    Cloudflare worker build and Dockerfile copy the engine by path; ml-host is a sidecar
    with a different toolchain story).
 7. Hoist the root to `/Cargo.toml`, one `Cargo.lock`, one `deny.toml`, one `target/`.
-   **Not taken while any workspace remains outside** (web-render, apps/server, apps/ml-host,
+   **Not taken while any workspace remains outside** (apps/server, apps/ml-host,
    the sheet fuzz harness and the Blitz and Turso spikes keep their own locks): the hoist
    moves `engine/core/Cargo.lock`, `.config/nextest.toml`, `rust-toolchain.toml`,
    `deny.toml` and the `target/` directory in one commit, and about eighty references

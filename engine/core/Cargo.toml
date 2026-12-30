@@ -164,10 +164,11 @@ members = [
     "../../modules/sheet/sheet-chart",
     "../../modules/sheet/sheet-js",
     "../../modules/sheet/sheet-conformance",
+    "../../modules/web/packages/web-render",
 ]
 # A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
 # alone (vendor/README.md).
-exclude = ["vendor/vello_shaders", "vendor/flo_curves", "vendor/hayro-interpret"]
+exclude = ["vendor/vello_shaders", "vendor/flo_curves", "vendor/hayro-interpret", "vendor/blitz-dom"]
 
 [workspace.package]
 version = "0.0.0"
@@ -418,6 +419,14 @@ hayro-interpret = { path = "vendor/hayro-interpret" }
 # worker, so one SVG would take the session down (engine ADR 1031, amendment
 # of 2026-12-28). `vendor/usvg.patch`; `vendor/README.md` says when to drop it.
 usvg = { path = "vendor/usvg" }
+# The same fix for the usvg 0.46.0 Blitz draws a web frame's SVG with (web ADR
+# 401, amendment of 2026-12-28). `vendor/usvg-0.46.patch`.
+usvg-046 = { package = "usvg", path = "vendor/usvg-0.46" }
+# blitz-dom 0.3.0-alpha.6 with its exact `image` pin (`=0.25.6`) relaxed to
+# `0.25`: Cargo allows one `image` 0.25 in a lock, and the engine's decoders
+# are not to change for a web frame (PM-0017, amendment of 2026-12-30).
+# `vendor/blitz-dom.patch`; `vendor/README.md` says when to drop it.
+blitz-dom = { path = "vendor/blitz-dom" }
 # tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the engine's one CMM
 # on every target (engine ADR 003, amendment of 2026-11-30). Every change to
 # the published crate is `vendor/tintbox.patch`, and none may change a

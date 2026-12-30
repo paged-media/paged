@@ -9,7 +9,7 @@ next to the code you change. This file holds only what crosses components.
 - `engine/core` — Rust engine (own Cargo workspace and `rust-toolchain.toml`).
 - `modules/<name>` — built-in modules. Each still has its own Cargo workspace except those
   that have joined `engine/core`'s workspace (PM-0017, staged; docs/development/one-workspace.md).
-  Joined so far: every module but web (publish, draw, data, image, sheet, slide, doc; web-render is blocked by blitz-dom's exact `image =0.25.6` pin) and the Rust crates of platform/shared. A joined module has no `Cargo.toml` at its root: run cargo in
+  Joined so far: every module (publish, draw, data, image, sheet, slide, doc, web) and the Rust crates of platform/shared. A joined module has no `Cargo.toml` at its root: run cargo in
   `engine/core` (or pass `--manifest-path`) and select its crates with `-p`.
 - JavaScript: ONE Bun workspace at the root (`package.json` `workspaces`, `bun.lock`,
   `bunfig.toml`; Bun from `.prototools`). `bun install` at the root installs every
@@ -98,7 +98,7 @@ tools and asks before anything that writes.
 - `moon` (`moon mcp`): projects, tasks, changed files. Speaks the stateless MCP
   protocol `2026-07-28`, so it needs a client that does too.
 - `serena` (Serena 2.0.0, `.serena/project.yml`): symbol navigation and edits
-  for Rust (rust-analyzer, all eleven Cargo workspaces via `linkedProjects`) and
+  for Rust (rust-analyzer, all three Cargo workspaces via `linkedProjects`) and
   TypeScript/JavaScript. Setup and caveats: `docs/development/code-intelligence.md`.
 
 ## npm packages

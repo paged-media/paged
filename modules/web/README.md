@@ -59,9 +59,9 @@ published to npm; a plugin outside this repository takes the contract from
 ```bash
 bun install
 bash scripts/build-wasm.sh --engine   # the engine wasm the tests boot (needs the
-                                      # wasm-bindgen-cli version in web-render's Cargo.lock)
+                                      # wasm-bindgen-cli version in engine/core/Cargo.lock)
 bun run typecheck && REQUIRE_REAL_ENGINE=1 bun run test
-(cd packages/web-render && cargo test --features blitz)
+(cd ../../engine/core && cargo test -p web-render --features blitz)
 # or, through Moon from anywhere in the repository:
 moon run web:test web-render:test
 ```

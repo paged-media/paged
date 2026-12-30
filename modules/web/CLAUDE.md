@@ -84,7 +84,7 @@ module crate outside `engine/core`'s, PM-0017).
   `host.supports()` only for a backend a host may not wire.
 - **Engine wasm freshness:** after any Rust change run
   `bash scripts/build-wasm.sh --engine` (wasm-bindgen-cli must equal the
-  version in `packages/web-render/Cargo.lock`); `wasm-fresh.spec.ts` fails on
+  version in `engine/core/Cargo.lock`); `wasm-fresh.spec.ts` fails on
   a stale artifact. The bundle is a private workspace package, never
   published on its own (PM-0008).
 
@@ -93,7 +93,7 @@ module crate outside `engine/core`'s, PM-0017).
 ```bash
 bun install && bash scripts/build-wasm.sh --engine
 bun run typecheck && REQUIRE_REAL_ENGINE=1 bun run test
-(cd packages/web-render && cargo fmt --check && cargo clippy --all-targets --features blitz -- -D warnings && cargo test --features blitz)
+(cd ../../engine/core && cargo fmt -p web-render --check && cargo clippy -p web-render --all-targets --features blitz -- -D warnings && cargo test -p web-render --features blitz)
 # The same through Moon, from anywhere: engine wasm + bun test, and web-render's lanes
 moon run web:test web-render:test
 ```

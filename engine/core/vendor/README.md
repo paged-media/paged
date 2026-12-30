@@ -2,7 +2,8 @@
 
 Crates the engine builds from a patched copy of a published release, wired
 through `[patch.crates-io]` in `engine/core/Cargo.toml` (and repeated in
-`fuzz/Cargo.toml`, which is its own workspace root). A copy keeps upstream's
+`fuzz/Cargo.toml`, which is its own workspace root, for the crates its targets
+reach: not `blitz-dom` and `usvg-0.46`). A copy keeps upstream's
 formatting and licence files; it is not a workspace member, so `cargo fmt
 --all` and `cargo clippy --workspace` leave it alone. Each change to a copy is
 a unified diff against the published crate, `<crate>.patch` in this directory.
@@ -269,3 +270,60 @@ patch.
 `vendor/usvg`, `usvg.patch`, this section and the `usvg` lines of both
 `[patch.crates-io]` tables, then re-lock. The `svg_import-*-bbox-*` files in
 `fuzz/regressions` hold the release to it.
+
+## blitz-dom
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/dioxuslabs/blitz>, `packages/blitz-dom`     |
+| Version     | 0.3.0-alpha.6 from crates.io, web-render's pin                  |
+| `.crate`    | sha256 `f0992bd73891039d327374ae9f9148477cd23c898ef33b0930229c06cd077b20` |
+| Licence     | MIT OR Apache-2.0 (its `Cargo.toml`; the crate carries no licence file) |
+| Patch       | `blitz-dom.patch`: the `image` requirement, `=0.25.6` as `0.25` |
+| Decision    | `docs/adr/PM-0017-*`, the amendment of 2026-12-30               |
+
+**Why.** Cargo holds one 0.25 of `image` in a lock. With the published
+requirement, web-render in this workspace would take the engine's `image` from
+0.25.10 back to 0.25.6 (and `gif` and `imagesize` with it), and with it the
+decoders of every module; so web-render was a workspace of its own and nothing
+native could be built with it. blitz-dom uses `image` to decode a picture to
+RGBA, which every 0.25 does the same way.
+
+**What the copy leaves out.** `Cargo.lock` and cargo's `.cargo_vcs_info.json`.
+Every other file is byte-identical to the published crate, except for the
+patch.
+
+**Refresh** (the Blitz pin moves): unpack the release into `vendor/blitz-dom`
+without those two files, apply the patch, move the pins in web-render's
+`Cargo.toml` and `ENGINE_PIN`, update this table, re-lock, and run
+web-render's tests, which hold the layout to the recorded Chrome one.
+
+**Drop** when a Blitz release takes any `image` 0.25: delete
+`vendor/blitz-dom`, `blitz-dom.patch`, this section, its `[patch.crates-io]`
+line and its `exclude` entry, then re-lock.
+
+## usvg-0.46
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/linebender/resvg>, `crates/usvg`            |
+| Version     | 0.46.0 from crates.io, the version `blitz-dom` 0.3.0-alpha.6 needs |
+| `.crate`    | sha256 `e419dff010bb12512b0ae9e3d2f318dfbdf0167fde7eb05465134d4e8756076f` |
+| Licence     | Apache-2.0 OR MIT (`usvg-0.46/LICENSE-APACHE`, `LICENSE-MIT`)   |
+| Patch       | `usvg-0.46.patch`: linebender/resvg#1330, carried over to 0.46.0 |
+| Decision    | `modules/web/docs/adr/401-layout-engine-pinned.md`, the amendment of 2026-12-28 |
+
+**Why.** The panic described under `usvg`, for an SVG in a web frame, inline
+or as a picture. Upstream's change covers four calls; 0.46.0 has two more, for
+the region of a filter primitive, and the patch covers them the same way. The
+engine draws its own SVG with 0.51.0, which Blitz cannot take, so both are
+here.
+
+**What the copy leaves out.** `Cargo.lock` and cargo's own marker files.
+Every other file is byte-identical to the published crate, except for the
+patch.
+
+**Drop** when Blitz moves to a usvg release with #1330: delete
+`vendor/usvg-0.46`, `usvg-0.46.patch`, this section, its `[patch.crates-io]`
+line and its `exclude` entry, then re-lock. web-render's
+`tests/svg_regions.rs` holds the release to it.
