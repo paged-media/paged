@@ -36,18 +36,25 @@ pub mod composite_ops;
 pub mod content;
 mod element_id;
 pub use element_id::{ElementId, PageId, TextCellAddr};
+#[cfg(feature = "mutations")]
 pub mod artwork_ops;
+#[cfg(feature = "mutations")]
 pub mod brush_ops;
 mod find;
 pub mod item_ops;
+#[cfg(feature = "mutations")]
 pub mod live_paint_ops;
+#[cfg(feature = "mutations")]
 pub mod paint_ops;
+#[cfg(feature = "mutations")]
 pub mod recipe_ops;
 mod references;
 mod selection;
 #[cfg(feature = "mutations")]
 pub mod style_ops;
+#[cfg(feature = "mutations")]
 pub mod trace_ops;
+#[cfg(feature = "mutations")]
 pub mod vector_ops;
 mod virtual_target;
 mod vocabulary;
