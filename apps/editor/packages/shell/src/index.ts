@@ -137,6 +137,7 @@ export {
   usePortalContainer,
   type EditorKeys,
 } from "./state/editor-root";
+export { setHostTokens } from "./state/host-tokens";
 export {
   debugHandlesEnabled,
   debugHandlesOf,

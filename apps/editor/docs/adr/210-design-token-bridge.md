@@ -190,3 +190,24 @@ rule of the editor's `CLAUDE.md`).
 - [ADR 002](002-cockpit-over-dockview.md) — the layout substrate that replaced dockview
 - [ADR 204](204-declarative-property-panels.md) — the catalog leaves drawn with these tokens
 - [ADR 207](207-honest-seams.md) — the disabled, neutral rendering of an unbacked control
+
+## Amendment (2026-12-30): a host's brand colour is the interface's accent
+
+1. **One token colours the interface.** `setTheme({ tokens: { "--paged-primary": … } })` set the
+   one token it was given, and the interface paints its accent with sixteen others
+   (`--pg-tool-active`, `--pg-link`, `--pg-focus`, `--pg-selected-ref`, `--chrome-slot-active`,
+   `--paper-selection` and theirs), so a brand colour changed almost nothing. They are now
+   derived from it (`packages/shell/src/styles/brand.ts`, pure) and set beside it on the editor's
+   root (`state/host-tokens.ts`).
+2. **The brand's exact colour where it fills, its hue where it is ink.** The filled button and
+   the active tool are the colour itself, with white on it, or black where white does not reach
+   4.5:1. Links, the focus ring and outlines take the hue, darkened (light) or lightened (dark)
+   until they read at 4.5:1 on the surfaces they are drawn on; 7:1 in high contrast.
+3. **What the host sets wins.** A token the host names itself is never derived; `null` gives it
+   back to the brand, and `--paged-primary: null` gives every derived token back to the theme.
+   They are derived again when the theme or the contrast changes.
+4. **Values.** `--paged-primary` takes hex, the `H S% L%` channels or `hsl()`; another
+   `--paged-*` colour given as hex is read as its channels.
+5. **Tests.** `test/styles/theme-contrast.test.ts` holds ten brand colours, yellow, black and
+   white among them, to the same pairs and bars as the editor's own themes;
+   `test/settings/host-tokens.dom.test.tsx` holds the rest.

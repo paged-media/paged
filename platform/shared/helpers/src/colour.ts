@@ -174,6 +174,35 @@ export function rgbToHsl(c: Rgb): { h: number; s: number; l: number } {
   return { h: wrapHue(h * 60), s: d / (1 - Math.abs(2 * l - 1)), l };
 }
 
+/** HSL (H 0..360, S and L 0..1) → RGB (0..255): {@link rgbToHsl}'s
+ *  inverse. */
+export function hslToRgb(c: {
+  h: number;
+  s: number;
+  l: number;
+}): [number, number, number] {
+  const a = c.s * Math.min(c.l, 1 - c.l);
+  const f = (n: number): number => {
+    const k = (n + wrapHue(c.h) / 30) % 12;
+    return byte(255 * (c.l - a * clamp(Math.min(k - 3, 9 - k), -1, 1)));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+/** WCAG 2.2 relative luminance (0..1). */
+export function relativeLuminance(c: Rgb): number {
+  return (
+    0.2126 * toLinear(c[0]) + 0.7152 * toLinear(c[1]) + 0.0722 * toLinear(c[2])
+  );
+}
+
+/** WCAG 2.2 contrast ratio of two colours (1..21). */
+export function contrastRatio(a: Rgb, b: Rgb): number {
+  const x = relativeLuminance(a);
+  const y = relativeLuminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 const toLinear = (v: number): number => srgbToLinear(v / 255);
 const fromLinear = (v: number): number => linearToSrgb(v) * 255;
 

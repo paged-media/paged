@@ -42,6 +42,7 @@ import {
   onEachDocument,
   pageStorage,
   setHostSettingsPolicy,
+  setHostTokens,
   type StorageAdapter,
   type EditorProfile,
   type FeatureId,
@@ -706,18 +707,13 @@ export async function createEditor(
       // On the editor's root element: its popovers and floating panels
       // portal inside it and read the same tokens; the host's page keeps
       // its own.
-      const root = shell.root.style;
-      for (const [name, value] of Object.entries(tokens ?? {})) {
+      const names = Object.keys(tokens ?? {});
+      for (const name of names)
         if (!name.startsWith("--"))
           throw new Error(`setTheme: "${name}" is not a token (--name)`);
-        if (value === null) {
-          root.removeProperty(name);
-          themed.delete(name);
-        } else {
-          root.setProperty(name, value);
-          themed.add(name);
-        }
-      }
+      // The interface's other accent tokens follow the brand colour.
+      setHostTokens(mounted.instance.scope, shell.root, tokens ?? {});
+      for (const name of names) themed.add(name);
     },
     hostSlot: (id) =>
       element.querySelector<HTMLElement>(
