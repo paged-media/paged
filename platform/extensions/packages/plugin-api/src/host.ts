@@ -324,7 +324,9 @@ export interface ContributionSurface extends ControlBarDoors {
   /**
    * Register a MENU ENTRY. See {@link MenuContribution} for the two
    * scopes and why both are needed. The path's first segment may name an
-   * existing host menu (merging into it) or a new one.
+   * existing host menu (merging into it) or a new one. A path that is
+   * taken is refused (it throws). Probe `supports("contribute.menu@1")`:
+   * a host without menus registers nothing and says so once.
    */
   menu(contribution: MenuContribution): Disposable;
   overlay(contribution: OverlayContribution): Disposable;
@@ -2893,9 +2895,9 @@ export interface Diagnostic {
   loss?: LossEntry;
 }
 
-/** The diagnostics channel (paged.web §9.1.4): per-plugin keyed
- *  diagnostic sets, console-mirrored in v0; the problems-panel UI
- *  consumes the same store later. */
+/** What a bundle has found, in sets under keys of its own: the rows of
+ *  the host's Problems list, mirrored to the console. They go with the
+ *  bundle. */
 export interface DiagnosticsSurface {
   set(key: string, diagnostics: Diagnostic[]): void;
   clear(key?: string): void;

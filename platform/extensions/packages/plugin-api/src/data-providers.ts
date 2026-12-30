@@ -89,7 +89,8 @@ export interface DataProviderSnapshot {
 export interface DataProvidersSurface {
   /** PROVIDER side — register a named provider (gated on
    *  `capabilities.dataProviders.publish` ∋ category). Returns a handle to
-   *  signal refresh / dispose. */
+   *  signal refresh / dispose; the provider goes with its bundle. An id
+   *  that is taken is refused (it throws), whichever bundle has it. */
   register(registration: DataProviderRegistration): DataProviderHandle;
   /** CONSUMER side — enumerate providers by category (schema + revision, NO
    *  rows). Gated on `capabilities.dataProviders.consume`. Empty when no shared
