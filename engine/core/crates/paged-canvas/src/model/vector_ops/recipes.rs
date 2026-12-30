@@ -400,7 +400,7 @@ impl CanvasModel {
             // made again, for want of a source, say.
             match self.update_recipe(&update) {
                 Err(why) if !named => refused = refused.or(Some(why)),
-                _ => ops.push(Mutation::UpdateRecipe(update)),
+                _ => ops.push(Mutation::UpdateRecipe(Box::new(update))),
             }
         }
         match (ops.is_empty(), refused) {

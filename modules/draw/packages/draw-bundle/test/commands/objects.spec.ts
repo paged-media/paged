@@ -433,6 +433,14 @@ describe("paged.draw commands, no engine — the Path Options “…” commands
     await raises(`${C}.insertFlareOptions`, "flare");
   });
 
+  it("rasterize: with nothing selected it says so and sends nothing", async () => {
+    covers("command:media.paged.draw.command.rasterize");
+    const r = unitRig([], { selection: [] });
+    expect(await r.run(`${C}.rasterize`, { ppi: 72 })).toBeNull();
+    expect(r.sent()).toEqual([]);
+    expect(r.logs.join("\n")).toContain("select the objects to rasterize");
+  });
+
   it("Rasterize… raises Path Options at Rasterize [plugin-platform.render-snapshot-v2]", async () => {
     covers("command:media.paged.draw.command.rasterizeOptions");
     await raises(`${C}.rasterizeOptions`, "rasterize");

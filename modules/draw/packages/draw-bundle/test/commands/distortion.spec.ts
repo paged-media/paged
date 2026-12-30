@@ -113,6 +113,15 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
 
   it("the grid commands change the grid of the page named, and answer what they set", async () => {
     const page = "page-1";
+    covers(
+      "command:media.paged.draw.command.perspectiveShowGrid",
+      "command:media.paged.draw.command.perspectiveHideGrid",
+      "command:media.paged.draw.command.perspectiveLockGrid",
+      "command:media.paged.draw.command.perspectiveUnlockGrid",
+      "command:media.paged.draw.command.perspectiveOnePoint",
+      "command:media.paged.draw.command.perspectiveTwoPoint",
+      "command:media.paged.draw.command.perspectiveThreePoint",
+    );
     const rows = [
       ["perspectiveShowGrid", { visible: true }],
       ["perspectiveHideGrid", { visible: false }],
@@ -123,7 +132,6 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
       ["perspectiveThreePoint", { kind: 3 }],
     ] as const;
     for (const [id, change] of rows) {
-      covers(`command:media.paged.draw.command.${id}`);
       const r = unitRig(doc(), { reply: gridReply() });
       expect(await r.run(`${C}.${id}`, { page })).toEqual({ page, ...change });
       const args = { page, ...change };
@@ -145,13 +153,17 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
 
   it("attach, move and release are about the selection; without one they send nothing", async () => {
     const along = { from: [200, 200], to: [190, 210] };
+    covers(
+      "command:media.paged.draw.command.attachToPerspective",
+      "command:media.paged.draw.command.moveOnPerspective",
+      "command:media.paged.draw.command.releaseFromPerspective",
+    );
     const rows = [
       ["attachToPerspective", {}, "putOnPerspective", {}],
       ["moveOnPerspective", along, "moveOnPerspective", along],
       ["releaseFromPerspective", {}, "releaseFromPerspective", {}],
     ] as const;
     for (const [id, payload, op, more] of rows) {
-      covers(`command:media.paged.draw.command.${id}`);
       const on = { perspective: { plane: "left", page: "page-1" } };
       const r = unitRig(doc(), { selection: [A] });
       await r.host.document.setMetadata(A, { v: 1, data: on });

@@ -270,6 +270,44 @@ const RECIPES: Record<RecipeKind, { make: Row[]; have: Row[] }> = {
   },
 };
 
+// Every row above runs its command.
+covers(
+  "command:media.paged.draw.command.blendSelected",
+  "command:media.paged.draw.command.updateBlend",
+  "command:media.paged.draw.command.reverseBlendSpine",
+  "command:media.paged.draw.command.reverseBlendFrontToBack",
+  "command:media.paged.draw.command.selectBlendObjects",
+  "command:media.paged.draw.command.expandBlend",
+  "command:media.paged.draw.command.releaseBlend",
+  "command:media.paged.draw.command.makeRadialRepeat",
+  "command:media.paged.draw.command.makeGridRepeat",
+  "command:media.paged.draw.command.makeMirrorRepeat",
+  "command:media.paged.draw.command.updateRepeat",
+  "command:media.paged.draw.command.selectRepeatInstances",
+  "command:media.paged.draw.command.expandRepeat",
+  "command:media.paged.draw.command.releaseRepeat",
+  "command:media.paged.draw.command.makePatternFromSelection",
+  "command:media.paged.draw.command.editPatternField",
+  "command:media.paged.draw.command.selectPatternTiles",
+  "command:media.paged.draw.command.deletePatternTiles",
+  "command:media.paged.draw.command.releasePatternField",
+  "command:media.paged.draw.command.savePatternSwatch",
+  "command:media.paged.draw.command.makeObjectsOnPath",
+  "command:media.paged.draw.command.updateObjectsOnPath",
+  "command:media.paged.draw.command.selectObjectsOnPath",
+  "command:media.paged.draw.command.expandObjectsOnPath",
+  "command:media.paged.draw.command.releaseObjectsOnPath",
+  "command:media.paged.draw.command.makeLivePaintGroup",
+  "command:media.paged.draw.command.fillLivePaintFace",
+  "command:media.paged.draw.command.paintLivePaintEdge",
+  "command:media.paged.draw.command.deleteLivePaintFace",
+  "command:media.paged.draw.command.selectLivePaintFaces",
+  "command:media.paged.draw.command.setLivePaintGapSize",
+  "command:media.paged.draw.command.closeLivePaintGap",
+  "command:media.paged.draw.command.regenerateLivePaint",
+  "command:media.paged.draw.command.releaseLivePaint",
+);
+
 describe.each(Object.keys(RECIPES) as RecipeKind[])(
   "paged.draw commands, no engine — %s",
   (kind) => {
@@ -278,7 +316,6 @@ describe.each(Object.keys(RECIPES) as RecipeKind[])(
     it.each(make)(
       "%s: asks the engine to make it from the selection",
       async (id, payload, sends) => {
-        covers(`command:${C}.${id}`);
         const r = unitRig(doc(), { selection: [A, B], reply: one(kind) });
         await r.run(`${C}.${id}`, payload);
         expect(r.sent()).toMatchObject([sends!]);
@@ -288,7 +325,6 @@ describe.each(Object.keys(RECIPES) as RecipeKind[])(
     it.each(have.map(([id, p, sends, left]) => [id, p, sends, left ?? null]))(
       "%s %j: is about the recipe the selection belongs to; without one it sends nothing",
       async (id, payload, sends, selects) => {
-        covers(`command:${C}.${id}`);
         const r = unitRig(doc(), { selection: [A], reply: one(kind) });
         await r.run(`${C}.${id}`, payload);
         expect(r.sent()).toMatchObject(sends ? [sends] : []);
@@ -444,13 +480,13 @@ describe("paged.draw commands, no engine — graphic styles", () => {
     mutation: object,
     selection: ElementId[] = [A, POLY],
   ) => {
-    covers(`command:${C}.${id}`);
     const r = unitRig(doc(), { selection });
     await r.run(`${C}.${id}`, payload);
     expect(r.sent()).toEqual([mutation as Mutation]);
   };
 
   it("Save style takes the look of the first object, and the selection follows it; nothing selected sends nothing", async () => {
+    covers("command:media.paged.draw.command.saveGraphicStyle");
     await asks(
       "saveGraphicStyle",
       { name: "Heavy" },
@@ -463,6 +499,7 @@ describe("paged.draw commands, no engine — graphic styles", () => {
   });
 
   it("Apply style is for the selection; without a style it sends nothing", async () => {
+    covers("command:media.paged.draw.command.applyGraphicStyle");
     await asks(
       "applyGraphicStyle",
       { styleId: "gs-1" },
@@ -475,6 +512,7 @@ describe("paged.draw commands, no engine — graphic styles", () => {
   });
 
   it("Redefine style reads the first object", async () => {
+    covers("command:media.paged.draw.command.redefineGraphicStyle");
     await asks(
       "redefineGraphicStyle",
       { styleId: "gs-1" },
@@ -483,6 +521,7 @@ describe("paged.draw commands, no engine — graphic styles", () => {
   });
 
   it("Break style link is for the selection; nothing selected sends nothing", async () => {
+    covers("command:media.paged.draw.command.breakGraphicStyleLink");
     await asks("breakGraphicStyleLink", undefined, {
       op: "breakGraphicStyleLink",
       args: { items: [A, POLY] },
@@ -491,6 +530,7 @@ describe("paged.draw commands, no engine — graphic styles", () => {
   });
 
   it("Rename and Delete name the style", async () => {
+    covers("command:media.paged.draw.command.renameGraphicStyle");
     await asks(
       "renameGraphicStyle",
       { styleId: "gs-1", name: "Heavy rule" },
@@ -499,6 +539,7 @@ describe("paged.draw commands, no engine — graphic styles", () => {
         args: { style: "gs-1", name: "Heavy rule" },
       },
     );
+    covers("command:media.paged.draw.command.deleteGraphicStyle");
     await asks(
       "deleteGraphicStyle",
       { styleId: "gs-1" },

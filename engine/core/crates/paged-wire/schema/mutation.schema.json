@@ -19371,9 +19371,7 @@
       "oneOf": [
         {
           "type": "string",
-          "enum": [
-            "grid"
-          ]
+          "const": "grid"
         },
         {
           "description": "Every other row moved by `offset`.",

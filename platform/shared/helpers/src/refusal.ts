@@ -79,6 +79,11 @@ export function refusalWords(value: unknown): string | null {
   });
 }
 
+/** Did the engine answer that no document is open? */
+export const isNoDocument = (value: unknown): boolean =>
+  find(value, 0, ({ kind }) => (kind === "noDocument" ? true : undefined)) ===
+  true;
+
 /** What `read` makes of the error inside `value`'s envelopes: undefined from
  *  it looks further in. */
 function find<T>(

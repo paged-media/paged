@@ -63,13 +63,17 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
   it("the Make commands ask the engine to bend the selection; with nothing selected they send nothing", async () => {
     const warp = { style: "flag", bendPct: 30 };
     const mesh = { rows: 3, columns: 2 };
+    covers(
+      "command:media.paged.draw.command.envelopeMakeWithWarp",
+      "command:media.paged.draw.command.envelopeMakeWithMesh",
+      "command:media.paged.draw.command.envelopeMakeWithTopObject",
+    );
     const rows = [
       ["envelopeMakeWithWarp", warp, { warp }],
       ["envelopeMakeWithMesh", mesh, { mesh }],
       ["envelopeMakeWithTopObject", {}, { topObject: true }],
     ] as const;
     for (const [id, payload, how] of rows) {
-      covers(`command:media.paged.draw.command.${id}`);
       const square = rectEl("polygon", "ua", [100, 100, 300, 300]);
       const r = unitRig([square], { selection: [A, B] });
       await r.run(`${C}.${id}`, payload);

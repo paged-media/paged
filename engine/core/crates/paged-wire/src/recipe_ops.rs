@@ -149,6 +149,10 @@ pub struct RepeatSettings {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "schema",
+    schemars(transform = paged_mutate::schema::declaration_order::<PatternLayout>)
+)]
 pub enum PatternLayout {
     #[default]
     Grid,

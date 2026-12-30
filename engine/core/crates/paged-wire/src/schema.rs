@@ -165,10 +165,10 @@ mod tests {
                     .as_array()
                     .map(|r| r.iter().filter_map(Value::as_str).collect())
                     .unwrap_or_default();
-                let fields = args["properties"]
-                    .as_object()
-                    .expect("args has properties")
-                    .iter()
+                let fields = args["properties"].as_object();
+                let fields = fields
+                    .into_iter()
+                    .flatten()
                     .map(|(name, prop)| {
                         let presence = match (required.contains(&name.as_str()), nullable(prop)) {
                             (true, false) => Presence::Required,

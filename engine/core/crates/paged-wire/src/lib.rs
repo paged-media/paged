@@ -30,32 +30,18 @@ use tsify_next::Tsify;
 
 mod address;
 mod byte_buf;
-#[cfg(feature = "mutations")]
-pub mod composite_ops;
 #[cfg(feature = "content")]
 pub mod content;
 mod element_id;
 pub use element_id::{ElementId, PageId, TextCellAddr};
-#[cfg(feature = "mutations")]
-pub mod artwork_ops;
-#[cfg(feature = "mutations")]
-pub mod brush_ops;
 mod find;
 pub mod item_ops;
 #[cfg(feature = "mutations")]
-pub mod live_paint_ops;
+mod operations;
 #[cfg(feature = "mutations")]
-pub mod paint_ops;
-#[cfg(feature = "mutations")]
-pub mod recipe_ops;
+pub use operations::*;
 mod references;
 mod selection;
-#[cfg(feature = "mutations")]
-pub mod style_ops;
-#[cfg(feature = "mutations")]
-pub mod trace_ops;
-#[cfg(feature = "mutations")]
-pub mod vector_ops;
 mod virtual_target;
 mod vocabulary;
 pub use byte_buf::ByteBuf;
@@ -2365,7 +2351,7 @@ pub enum Mutation {
     PutObjectsOnPath(recipe_ops::PutObjectsOnPath),
     /// v93 (engine ADR 1551) — a recipe made again from what it was made from,
     /// with other settings if any are given.
-    UpdateRecipe(recipe_ops::UpdateRecipe),
+    UpdateRecipe(Box<recipe_ops::UpdateRecipe>),
     /// v93 (engine ADR 1551) — every recipe named, or made from the items
     /// named, made again in the order in which one feeds the next.
     UpdateRecipes(recipe_ops::UpdateRecipes),

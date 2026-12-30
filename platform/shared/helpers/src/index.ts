@@ -258,7 +258,12 @@ export {
 } from "./held-document.ts";
 export { IS_MAC } from "./platform.ts";
 export { snapBypassHeld } from "./snap-bypass.ts";
-export { policyRefusal, refusalWords, type PolicyRefusal } from "./refusal.ts";
+export {
+  isNoDocument,
+  policyRefusal,
+  refusalWords,
+  type PolicyRefusal,
+} from "./refusal.ts";
 export { isNotAmendable } from "./amend.ts";
 export {
   draftCopyOf,

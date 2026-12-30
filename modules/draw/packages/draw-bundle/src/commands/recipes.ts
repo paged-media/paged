@@ -31,7 +31,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
-import { hostHere } from "../open-document";
+import { hostHere, ifNoneOpen } from "../open-document";
 import { defineMessages, t } from "@paged-media/strings";
 import { draw, refused, sayRefused } from "./drawing";
 import { noteRecipeRebuilt } from "./recipe-steps";
@@ -50,8 +50,9 @@ export async function recipes(
   host: BundleHost,
   of: readonly ElementId[] = [],
 ): Promise<RecipeInfo[]> {
-  const answer = await host.document.lookup({ kind: "recipes", of: [...of] });
-  return answer.kind === "recipes" ? answer.answer : [];
+  const query = { kind: "recipes" as const, of: [...of] };
+  const answer = await host.document.lookup(query).catch(ifNoneOpen);
+  return answer?.kind === "recipes" ? answer.answer : [];
 }
 
 export async function recipesOfKind(

@@ -25,7 +25,7 @@
 // is another one (`isOnScreen`).
 
 import type { BundleHost } from "@paged-media/plugin-api";
-import { hostHere as keptHere } from "@paged-media/helpers";
+import { hostHere as keptHere, isNoDocument } from "@paged-media/helpers";
 
 import { shareLinkIndexWhileShown } from "./link-index";
 
@@ -46,6 +46,12 @@ export function hostHere(host: BundleHost): BundleHost {
     shareLinkIndexWhileShown(here, host, shown);
   }
   return here;
+}
+
+/** For `catch` on a question to the engine: null when no document is open. */
+export function ifNoneOpen(error: unknown): null {
+  if (isNoDocument(error)) return null;
+  throw error;
 }
 
 /** What stands for the EDITOR `host` is of, as a key: the same for its

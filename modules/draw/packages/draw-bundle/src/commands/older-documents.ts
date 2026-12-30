@@ -23,6 +23,7 @@
 // document that was moved before.
 
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
+import { isNoDocument } from "@paged-media/helpers";
 
 import { hostHere } from "../open-document";
 import { draw } from "./drawing";
@@ -36,7 +37,8 @@ const CONVERSIONS: readonly Mutation[] = [
 async function convert(host: BundleHost): Promise<void> {
   for (const conversion of CONVERSIONS) {
     const done = await draw(host, conversion);
-    if (!done.done) host.log.warn(`${conversion.op}: ${done.why}`);
+    if (!done.done && !isNoDocument(done.why))
+      host.log.warn(`${conversion.op}: ${done.why}`);
   }
 }
 

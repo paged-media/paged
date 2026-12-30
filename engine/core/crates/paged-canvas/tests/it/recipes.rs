@@ -227,7 +227,7 @@ fn a_clipped_repeat_is_a_clip_group_whose_frame_is_the_page() {
         repeat: Some(serde_json::from_value(json!({ "clip": false })).unwrap()),
         ..update(&r.id)
     };
-    once(&mut m, Mutation::UpdateRecipe(unclipped));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(unclipped)));
     assert_eq!(only(&m).aside, None);
     let spread = &m.scene().spreads[0].spread;
     assert!(!spread.groups.iter().any(|g| g.clip));
@@ -247,7 +247,7 @@ fn an_update_follows_the_original_and_keeps_the_settings() {
     assert_eq!(only(&m).repeat, before.repeat);
     // Once more changes nothing but the copies.
     let state = only(&m).state;
-    once(&mut m, Mutation::UpdateRecipe(update("rep-1")));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(update("rep-1"))));
     assert_eq!((made(&m), only(&m).state), (vec![[180, 300]], state));
 
     let settings = UpdateRecipe {
@@ -256,7 +256,7 @@ fn an_update_follows_the_original_and_keeps_the_settings() {
         name: Some("Tiles".into()),
         ..update("rep-1")
     };
-    once(&mut m, Mutation::UpdateRecipe(settings));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(settings)));
     assert_eq!(made(&m), [[182, 300], [150, 332], [182, 332]]);
     assert_eq!(only(&m).name, "Tiles");
 }
@@ -295,14 +295,14 @@ fn a_pattern_moves_its_rows_and_dims_its_tiles() {
         settings_only: true,
         ..update(&r.id)
     };
-    once(&mut m, Mutation::UpdateRecipe(wider));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(wider)));
     let kept = only(&m).pattern.unwrap();
     assert_eq!(kept.columns, Some(3));
     let overlap = json!({ "horizontal": "rightInFront", "vertical": "bottomInFront" });
     assert_eq!(serde_json::to_value(kept.overlap).unwrap(), overlap);
     assert_eq!(only(&m).made, r.made);
     let plan = m.lookup(&LookupQuery::Outlines {
-        of: Box::new(Mutation::UpdateRecipe(update(&r.id))),
+        of: Box::new(Mutation::UpdateRecipe(Box::new(update(&r.id)))),
         page: paged_canvas::PageId("p".into()),
     });
     let LookupAnswer::Outlines(plan) = plan else {
@@ -439,7 +439,7 @@ fn a_blend_follows_a_path_and_leaves_it() {
         unset: vec!["path".into()],
         ..update(&r.id)
     };
-    once(&mut m, Mutation::UpdateRecipe(back));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(back)));
     assert_eq!(only(&m).aside, None);
     assert_eq!(made(&m), [[150, 100]]);
     assert_eq!(only(&m).length, Some(100.0));
@@ -457,7 +457,7 @@ fn groups_blend_item_by_item() {
         all
     };
     assert_eq!(steps(&m), [[150, 300], [180, 300]]);
-    once(&mut m, Mutation::UpdateRecipe(update("bl-1")));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(update("bl-1"))));
     assert_eq!(steps(&m), [[150, 300], [180, 300]]);
     let one = blend(vec![group("g1"), shape("a")], None, json!({}));
     assert!(refusal(&mut load(), one).contains("one of the two is a group"));
@@ -512,7 +512,7 @@ fn objects_stand_on_a_path_and_go_back() {
         ),
         ..update("op-1")
     };
-    once(&mut m, Mutation::UpdateRecipe(spaced));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(spaced)));
     assert_eq!(places(&m), [[90, 480], [120, 480], [150, 480]]);
     let release = ReleaseRecipe {
         recipe: "op-1".into(),
@@ -605,19 +605,19 @@ fn what_cannot_be_made_says_why() {
     let group = of(vec![ElementId::Group("g1".into())]);
     assert!(refusal(&mut m, group).contains("g1 (a group; ungroup it first)"));
     assert!(refusal(&mut m, of(Vec::new())).contains("it needs at least one item"));
-    let gone = refusal(&mut m, Mutation::UpdateRecipe(update("rep-7")));
+    let gone = refusal(&mut m, Mutation::UpdateRecipe(Box::new(update("rep-7"))));
     assert_eq!(gone, "updateRecipe: there is no recipe \"rep-7\"");
     once(&mut m, repeat(json!({ "kind": "mirror" })));
     let other = UpdateRecipe {
         pattern: Some(serde_json::from_value(json!({ "rows": 2 })).unwrap()),
         ..update("rep-1")
     };
-    assert!(refusal(&mut m, Mutation::UpdateRecipe(other)).contains("it is a repeat"));
+    assert!(refusal(&mut m, Mutation::UpdateRecipe(Box::new(other))).contains("it is a repeat"));
     let odd = UpdateRecipe {
         unset: vec!["rowz".into()],
         ..update("rep-1")
     };
-    assert!(refusal(&mut m, Mutation::UpdateRecipe(odd)).contains("no setting \"rowz\""));
+    assert!(refusal(&mut m, Mutation::UpdateRecipe(Box::new(odd))).contains("no setting \"rowz\""));
 }
 
 /// The library as a build before this one wrote it: every item in its lists,
@@ -643,7 +643,7 @@ fn a_document_of_an_older_build_updates_as_before() {
     m.set_paged_part(part.into(), library.to_string().into_bytes())
         .unwrap();
     assert_eq!(only(&m).made, made);
-    once(&mut m, Mutation::UpdateRecipe(update("rep-1")));
+    once(&mut m, Mutation::UpdateRecipe(Box::new(update("rep-1"))));
     let now = only(&m).made;
     assert_eq!(now.len(), 1);
     assert_ne!(now, made);

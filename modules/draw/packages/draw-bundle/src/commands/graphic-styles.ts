@@ -38,7 +38,7 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
-import { hostHere } from "../open-document";
+import { hostHere, ifNoneOpen } from "../open-document";
 import { draw, failed, sayRefused, selected } from "./drawing";
 
 export type { GraphicStyleInfo, ItemAppearance };
@@ -95,8 +95,8 @@ export const GRAPHIC_STYLE_FILE_NAME = "graphic-styles.json";
  *  text of a library file too. */
 async function read(host: BundleHost, file?: string[]): Promise<GraphicStyles> {
   const query = { kind: "graphicStyles" as const, ...(file ? { file } : {}) };
-  const answer = await host.document.lookup(query);
-  const found = answer.kind === "graphicStyles" ? answer.answer : null;
+  const answer = await host.document.lookup(query).catch(ifNoneOpen);
+  const found = answer?.kind === "graphicStyles" ? answer.answer : null;
   if (found?.refusal) host.log.warn(found.refusal);
   return found ?? { styles: [] };
 }

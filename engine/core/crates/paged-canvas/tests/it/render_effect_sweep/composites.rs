@@ -525,14 +525,14 @@ fn recipes(c: &mut Vec<Case>) {
         })
     }));
     c.push(paints("UpdateRecipe", "geometry", |m| {
-        Mutation::UpdateRecipe(recipe::UpdateRecipe {
+        Mutation::UpdateRecipe(Box::new(recipe::UpdateRecipe {
             recipe: mirrored(m).1,
             repeat: Some(recipe::RepeatSettings {
                 offset_pt: Some(90.0),
                 ..Default::default()
             }),
             ..Default::default()
-        })
+        }))
     }));
     // The recipe follows what it was made from.
     c.push(paints("UpdateRecipes", "geometry", |m| {

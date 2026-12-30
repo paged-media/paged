@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { policyRefusal, refusalWords } from "../src/index.ts";
+import { isNoDocument, policyRefusal, refusalWords } from "../src/index.ts";
 
 /** The contract's typed refusal (plugin-api wire.d.ts `WorkerError`). */
 const error = {
@@ -125,6 +125,14 @@ describe("policyRefusal", () => {
       refusalWords({ kind: "locked", details: { node: "u3" } }),
     ).toBeNull();
     expect(refusalWords(null)).toBeNull();
+  });
+
+  it("tells that no document is open, however it is wrapped", () => {
+    const error = { kind: "noDocument" };
+    expect(isNoDocument(new Error("no", { cause: { error } }))).toBe(true);
+    expect(isNoDocument(JSON.stringify({ error }))).toBe(true);
+    expect(isNoDocument({ error: { kind: "locked" } })).toBe(false);
+    expect(isNoDocument(null)).toBe(false);
   });
 
   it("stops at a cycle", () => {

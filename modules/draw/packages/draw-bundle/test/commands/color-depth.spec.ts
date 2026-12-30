@@ -130,6 +130,7 @@ describe("paged.draw commands, no engine — Image Trace", () => {
   });
 
   it("Image Trace is one operation that keeps an older trace, from the default preset", async () => {
+    covers("command:media.paged.draw.command.imageTrace");
     const r = rig([TRACED]);
     await r.run(`${C}.imageTrace`, { mode: "bw" });
     const args = {
