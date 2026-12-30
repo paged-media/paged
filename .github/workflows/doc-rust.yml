@@ -85,6 +85,12 @@ on:
       - "!modules/doc/docs/**/*.md"
   workflow_dispatch:
 
+env:
+  # proto and moon load their plugins from ghcr.io; the tools' organization is
+  # now `titon`, and the pinned versions still ask for the old name.
+  PROTO_BUILTIN_REGISTRY_NAMESPACE: titon
+  MOON_BUILTIN_REGISTRY_NAMESPACE: titon
+
 permissions:
   contents: read
 
@@ -209,7 +215,7 @@ jobs:
       # (prebuilt; the build script checks the CLI against Cargo.lock).
       - uses: ./.github/actions/wasm-tools
       # Bun at the version in /.prototools (build-wasm.sh runs source-hash.mjs on it).
-      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+      - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
         with:
           auto-install: true
           proto-version: "0.63.1"
