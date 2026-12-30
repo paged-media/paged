@@ -24,7 +24,7 @@
         "name": "docx-engine",
         "path": "bin/docx_js_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 11534336
+        "maxBytes": 12582912
       }
     ]
   },

@@ -52,6 +52,9 @@ What a user can notice:
 - `placeDoc` takes the page, and `pasteRtf` the story and the offset, for callers without a screen.
 - A caret at the end of a paragraph is measured there, not at the start of the next one.
 
+The wasm grows by 0.29 MiB to 11,615,787 B: the model, beside the reader and the writer it already
+had. The manifest's `maxBytes` goes from 11 to 12 MiB. The bundle loses the TypeScript that did this.
+
 A run named twice in one batch takes the last text. Before, the write was refused.
 
 The template field kinds are still the bundle's: a form is filled in the editor or with `paged-node`.
