@@ -153,7 +153,7 @@ fn read_workbook(
     fonts: &CanvasOptions,
 ) -> Result<Read> {
     let made = crate::workbook::document(bytes, file, locale, fonts)?;
-    let lost = made.lost.into_iter().map(|message| Notice::FileLoss {
+    let lost = made.notes.into_iter().map(|message| Notice::FileLoss {
         format: ExportFormat::Xlsx.as_str(),
         message,
     });

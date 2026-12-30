@@ -1,0 +1,56 @@
+{
+  "exclusions": {
+    "batch": "the composition itself: host.objects.batch runs commands, sets, creates and deletes as ONE undo step",
+    "bindCreated": "a batch handle, not an operation: a creating command takes `handle` and binds what it made",
+    "set": "host.objects.set / a batch `set` op (ADR 132 Set) on the object's address",
+    "setElementProperty": "superseded by Set: host.objects.set on the item's address",
+    "setPluginMetadata": "labels are written by the registry's label-hash pattern under the caller's own x-paged:<pluginId> key (caller-checked); a free-form command would bypass that check",
+    "setPageMetadata": "labels: as setPluginMetadata (a plugin's page-hosted state write)",
+    "setDocumentMetadata": "labels: as setPluginMetadata (a plugin's doc-hosted state write)",
+    "onMaster": "wraps a raw Mutation; typed commands carry no raw wire (address a master's items as master:<id> > <item>)"
+  },
+  "creates": {
+    "insertFrame": { "by": "element", "kind": "frame" },
+    "insertTextFrame": { "by": "element", "kind": "frame" },
+    "insertOval": { "by": "element", "kind": "frame" },
+    "insertLine": { "by": "element", "kind": "frame" },
+    "insertPath": { "by": "element", "kind": "frame" },
+    "insertAnchoredFrame": { "by": "element", "kind": "frame" },
+    "insertMedia": { "by": "element", "kind": "frame" },
+    "insertPlaceholder": { "by": "element", "kind": "frame" },
+    "replaceItem": { "by": "element", "kind": "frame" },
+    "createGroup": { "by": "element", "kind": "frame" },
+    "duplicateElements": { "by": "element", "kind": "frame", "multi": true },
+    "insertTable": { "by": "element", "kind": "table" },
+    "insertPage": { "by": "page" },
+    "insertSlide": { "by": "page" },
+    "duplicatePage": { "by": "page" },
+    "layerInsert": { "by": "layer" },
+    "createSwatch": { "by": "named", "address": "swatch:{spec.selfId}" },
+    "createGradient": { "by": "named", "address": "gradient:{spec.selfId}" },
+    "createColorGroup": {
+      "by": "named",
+      "address": "colorGroup:{spec.selfId}"
+    },
+    "createNumberingList": {
+      "by": "named",
+      "address": "numberingList:{spec.selfId}"
+    },
+    "createParagraphStyle": {
+      "by": "named",
+      "address": "style:paragraph/{selfId}"
+    },
+    "createCharacterStyle": {
+      "by": "named",
+      "address": "style:character/{selfId}"
+    },
+    "createObjectStyle": { "by": "named", "address": "style:object/{selfId}" },
+    "createCellStyle": { "by": "named", "address": "style:cell/{selfId}" },
+    "createTableStyle": { "by": "named", "address": "style:table/{selfId}" },
+    "createMaster": { "by": "named", "address": "master:{master}" },
+    "createTextVariable": {
+      "by": "named",
+      "address": "textVariable:dTextVariablen{name}"
+    }
+  }
+}

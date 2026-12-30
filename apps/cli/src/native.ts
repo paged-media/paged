@@ -283,12 +283,10 @@ export function nativeHint(
   if (verb.name === "get" && words.length === 2)
     return "name a path; every property of an object is `paged read element-properties`";
   if (verb.name === "invoke" && words[1]?.includes("."))
-    return words[1].startsWith("core.")
-      ? `the operation is \`${words[1].slice("core.".length)}\`, as \`paged ops\` lists it`
-      : words[1].startsWith("paged.ml.")
-        ? `${words[1]} is \`${BIN} ml ${words[1].slice("paged.ml.".length)}\``
-        : words[1].startsWith("paged.")
-          ? `${words[1]} is a command of the JavaScript host: call it from a script (\`${BIN} run\`)`
-          : `${words[1]} is a plug-in's command: load the plug-in with --plugins`;
+    return words[1].startsWith("paged.ml.")
+      ? `${words[1]} is \`${BIN} ml ${words[1].slice("paged.ml.".length)}\``
+      : words[1].startsWith("paged.")
+        ? `${words[1]} is a command of the JavaScript host: call it from a script (\`${BIN} run\`)`
+        : `if ${words[1]} is a plug-in's command, load the plug-in with --plugins`;
   return null;
 }

@@ -26,7 +26,7 @@
 use std::path::Path;
 
 use anyhow::{anyhow, Result};
-use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
+use paged_canvas::channel::{HostObjectCall, MainToWorkerKind, WorkerToMainKind};
 
 use crate::engine::Session;
 use crate::options::DocumentOptions;
@@ -34,6 +34,22 @@ use crate::options::DocumentOptions;
 pub fn run(doc: &Path, assets: &DocumentOptions, selector: &str, json: bool) -> Result<()> {
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
+    // A step that names a module's objects is that module's to answer
+    // (engine ADR 1539).
+    if selector.contains("plugin:") {
+        let selector = selector.to_string();
+        let found = crate::object::call(&mut session, &HostObjectCall::Query { selector })?;
+        if json {
+            let reply =
+                serde_json::json!({ "kind": "queryResult", "payload": { "addresses": found } });
+            println!("{}", serde_json::to_string_pretty(&reply)?);
+        } else {
+            for a in found.as_array().into_iter().flatten() {
+                println!("{}", a.as_str().unwrap_or_default());
+            }
+        }
+        return Ok(());
+    }
     let reply = session.send(MainToWorkerKind::RequestQuery {
         selector: selector.to_string(),
     })?;

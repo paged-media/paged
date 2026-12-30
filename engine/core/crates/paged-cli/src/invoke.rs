@@ -31,6 +31,11 @@
 //! What the CLI does NOT invoke is [`NOT_INVOKABLE`], each with why, and
 //! `every_catalog_op_is_invokable_or_says_why` keeps the two total.
 //!
+//! A built-in module's typed command (`media.paged.sheet.command.place`)
+//! goes to that module (engine ADR 1539), with the arguments its manifest
+//! declares; `core.<op>` is an operation as a script's `paged.invoke` takes
+//! it, with addresses for its ids.
+//!
 //! This is not a second general door like a raw `paged wire <json>`: it
 //! sends one message kind (`Mutate`), refuses an op the catalog does not
 //! list before anything is opened, and the arguments are checked by the
@@ -41,7 +46,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use anyhow::{anyhow, bail, Context, Result};
-use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
+use paged_canvas::channel::{HostObjectCall, MainToWorkerKind, Mutation, WorkerToMainKind};
 use serde_json::{json, Value};
 
 use crate::engine::Session;
@@ -82,9 +87,41 @@ pub fn invokable() -> Vec<&'static str> {
 }
 
 /// The `<OP>` argument's parser: the invokable ops as clap's possible
-/// values, so `--help` and the generated `cli.json` list them.
-pub fn op_parser() -> clap::builder::PossibleValuesParser {
-    clap::builder::PossibleValuesParser::new(invokable())
+/// values, so `--help` and the generated `cli.json` list them; an id with a
+/// dot is a typed command's, which `paged ops` lists too.
+#[derive(Clone)]
+pub struct OpParser;
+
+impl clap::builder::TypedValueParser for OpParser {
+    type Value = String;
+
+    fn parse_ref(
+        &self,
+        cmd: &clap::Command,
+        arg: Option<&clap::Arg>,
+        value: &std::ffi::OsStr,
+    ) -> std::result::Result<String, clap::Error> {
+        if let Some(id) = value.to_str().filter(|v| v.contains('.')) {
+            return match paged_host::modules::command(id) {
+                Some(_) => Ok(id.to_string()),
+                None => Err(cmd.clone().error(
+                    clap::error::ErrorKind::InvalidValue,
+                    format!("no command {id:?} (`paged ops` lists them)"),
+                )),
+            };
+        }
+        clap::builder::PossibleValuesParser::new(invokable()).parse_ref(cmd, arg, value)
+    }
+
+    fn possible_values(
+        &self,
+    ) -> Option<Box<dyn Iterator<Item = clap::builder::PossibleValue> + '_>> {
+        Some(Box::new(
+            invokable()
+                .into_iter()
+                .map(clap::builder::PossibleValue::new),
+        ))
+    }
 }
 
 /// The arguments: inline JSON (`{…}`), `-` for stdin, a file path, or
@@ -119,15 +156,72 @@ pub fn mutation(op: &str, args: Value) -> Result<Mutation> {
         .map_err(|e| anyhow!("{op}: the arguments do not fit: {e}"))
 }
 
-pub fn run(
-    doc: &Path,
+/// Run a typed command, `core.<op>` or a module's (engine ADR 1539), and
+/// print what it answers.
+fn run_command(
+    call: &Call<'_>,
     assets: &DocumentOptions,
-    role: Option<paged_template::Role>,
-    op: &str,
-    args: Option<&str>,
+    result_out: Option<&Path>,
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
 ) -> Result<()> {
+    let id = call.op;
+    let command = paged_host::modules::command(id)
+        .ok_or_else(|| anyhow!("no command {id:?} (`paged ops` lists them)"))?;
+    if let Some(why) = command.editor_only {
+        bail!("{id} runs in the editor only: {why}");
+    }
+    let args = command.with_files(read_args(call.args)?, &mut |path| {
+        std::fs::read(path).with_context(|| format!("read {path}"))
+    })?;
+    let mut session = Session::new();
+    assets.open(&mut session, call.doc)?;
+    if let Some(role) = call.role {
+        session.set_role(role)?;
+    }
+    let mut result = crate::object::call(
+        &mut session,
+        &HostObjectCall::Invoke {
+            id: id.to_string(),
+            args,
+        },
+    )?;
+    if let Some(dest) = result_out {
+        let bytes = command.bytes_of(&result);
+        let bytes = bytes.ok_or_else(|| anyhow!("{id} answers no bytes to write"))?;
+        paged_host::write_whole(dest, &bytes)?;
+        result = json!({ "wrote": dest });
+    }
+    crate::object::written(&mut session, &format!("{id} ran"), out, pdf, Some(result))
+}
+
+/// What `paged invoke` was asked to run.
+pub struct Call<'a> {
+    pub doc: &'a Path,
+    pub op: &'a str,
+    pub args: Option<&'a str>,
+    pub role: Option<paged_template::Role>,
+}
+
+pub fn run(
+    call: &Call<'_>,
+    assets: &DocumentOptions,
+    result_out: Option<&Path>,
+    out: Option<&PathBuf>,
+    pdf: &PdfOptions,
+) -> Result<()> {
+    let Call {
+        doc,
+        op,
+        args,
+        role,
+    } = *call;
+    if op.contains('.') {
+        return run_command(call, assets, result_out, out, pdf);
+    }
+    if result_out.is_some() {
+        bail!("--result-out writes the bytes a module's command answers; {op} answers none");
+    }
     let mutation = mutation(op, read_args(args)?)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
@@ -173,6 +267,7 @@ pub fn list(json_out: bool) -> Result<()> {
             None => json!({ "op": op, "invokable": true }),
             Some(why) => json!({ "op": op, "invokable": false, "reason": why }),
         })
+        .chain(module_rows())
         .collect();
     if json_out {
         println!("{}", serde_json::to_string_pretty(&rows)?);
@@ -184,7 +279,34 @@ pub fn list(json_out: bool) -> Result<()> {
             Some(why) => println!("{op}  (not invoked on its own: {why})"),
         }
     }
+    for row in module_rows() {
+        let op = row["op"].as_str().unwrap_or_default();
+        match row["reason"].as_str() {
+            None => println!("{op}"),
+            Some(why) => println!("{op}  (in the editor only: {why})"),
+        }
+    }
     Ok(())
+}
+
+/// The modules' commands, as `paged ops` lists them after the engine's.
+fn module_rows() -> Vec<Value> {
+    let register = paged_host::modules::register();
+    let modules = register.as_object().into_iter().flatten();
+    modules
+        .flat_map(|(owner, m)| {
+            let commands = m["commands"].as_object().into_iter().flatten();
+            commands.map(move |(name, where_)| {
+                let op = name.clone();
+                match where_["editorOnly"].as_str() {
+                    None => json!({ "op": op, "invokable": true, "owner": owner }),
+                    Some(why) => {
+                        json!({ "op": op, "invokable": false, "owner": owner, "reason": why })
+                    }
+                }
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

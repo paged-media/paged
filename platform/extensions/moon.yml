@@ -52,7 +52,10 @@ tasks:
     command: "bun scripts/gen-core-commands.mjs --check"
     inputs:
       - "scripts/gen-core-commands.mjs"
+      - "scripts/core-command-table.json"
       - "packages/plugin-sdk/src/core-commands.generated.ts"
       - project: "core"
-        filter: ["crates/paged-wire/schema/mutation.schema.json"]
+        filter:
+          - "crates/paged-wire/schema/mutation.schema.json"
+          - "crates/paged-host/src/modules/core-commands.json"
     # extensions-vitest runs it with sync-wire.mjs --check.

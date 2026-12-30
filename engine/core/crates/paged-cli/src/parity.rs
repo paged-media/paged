@@ -249,18 +249,21 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     (
         "invoke",
         noted(
-            &["paged.batch"],
+            &["paged.batch", "paged.invoke"],
             Some("invoke_operation"),
-            "a wire operation by name and arguments: what paged.batch applies (scripts also \
-             call each by its named paged.* function)",
+            "an operation by name and arguments: what paged.batch applies (scripts also call \
+             each by its named paged.* function), or a typed command by its id, as \
+             paged.invoke runs it",
         ),
     ),
     (
         "ops",
-        Counterpart::Process {
-            reason: "lists the operations `invoke` takes: the scripting catalog's own list, \
-                     which documents paged.* rather than acting on a document",
-        },
+        noted(
+            &["paged.commands"],
+            Some("commands_are_the_same"),
+            "the operations and the modules' commands; a script's list has each one's argument \
+             types",
+        ),
     ),
     (
         "data batch",

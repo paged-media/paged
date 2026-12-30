@@ -441,7 +441,11 @@ fn get_property() {
 
 #[test]
 fn invoke_operation() {
-    covers!("cli:paged invoke", "script:paged.batch");
+    covers!(
+        "cli:paged invoke",
+        "script:paged.batch",
+        "script:paged.invoke"
+    );
     let fx = Fx::new("conformance-invoke");
     fx.seeded("doc.paged");
     let args = r#"{"pageId":"usp","bounds":[10,10,60,120]}"#;
@@ -463,6 +467,51 @@ fn invoke_operation() {
         ),
     );
     same_file(&fx, "cli.paged", "script.paged");
+    // The same operation as a typed command, with an address for its page.
+    let args = r#"{"pageId":"page:usp","bounds":[10,10,60,120]}"#;
+    let id = "core.insertTextFrame";
+    let cli = fx.run(&["invoke", "doc.paged", id, args, "-o", "cli2.paged"]);
+    let out = script(
+        &fx,
+        &format!(
+            r#"const d = paged.open("doc.paged");
+               console.log(await paged.invoke("{id}", {args}));
+               d.saveCopy("script2.paged");"#
+        ),
+    );
+    same_json(serde_json::from_str(&cli.code(0).stdout).unwrap(), &out[0]);
+    same_file(&fx, "cli2.paged", "script2.paged");
+    same_file(&fx, "cli.paged", "cli2.paged");
+}
+
+#[test]
+fn commands_are_the_same() {
+    covers!("cli:paged ops", "script:paged.commands");
+    let fx = Fx::new("conformance-commands");
+    let ops: Vec<Value> = serde_json::from_str(&fx.run(&["ops", "--json"]).code(0).stdout).unwrap();
+    let out = script(&fx, "paged.create();\nconsole.log(await paged.commands());");
+    let commands: Vec<Value> = serde_json::from_str(&out[0]).unwrap();
+    let ids = |module: bool| {
+        let ids = commands.iter().map(|c| c["id"].as_str().unwrap());
+        let mut ids: Vec<&str> = ids.filter(|id| id.starts_with("core.") != module).collect();
+        ids.sort_unstable();
+        ids
+    };
+    let named = |module: bool| {
+        let rows = ops.iter().filter(|r| r["owner"].is_string() == module);
+        let rows = rows.filter(|r| r["invokable"] == true);
+        let mut ops: Vec<&str> = rows.map(|r| r["op"].as_str().unwrap()).collect();
+        ops.sort_unstable();
+        ops
+    };
+    assert_eq!(ids(true), named(true), "the modules' commands");
+    // A command for every operation; what is none by itself is excused in the
+    // registry's own table, where a test holds the two together.
+    let operations = named(false);
+    for id in ids(false) {
+        let op = id.trim_start_matches("core.");
+        assert!(operations.contains(&op), "{id} is an operation");
+    }
 }
 
 #[test]

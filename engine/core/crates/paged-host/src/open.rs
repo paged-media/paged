@@ -284,6 +284,7 @@ impl DocSession {
         let font = opts.fallback_font()?;
         let faces = || self.load_options(font.clone().map(|f| f.into_vec()));
         let read = crate::files::read(&bytes, (name, title), opts, faces)?;
+        self.title = title.to_string();
         self.made_from = match &read {
             None => MadeFrom::Itself,
             Some(r) if r.template => MadeFrom::Template,

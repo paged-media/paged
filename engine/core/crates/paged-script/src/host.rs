@@ -30,6 +30,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use boa_engine::object::JsObject;
 use boa_engine::{js_string, Context, JsNativeError, JsResult, JsValue, NativeFunction};
 use paged_canvas::CanvasModel;
 use paged_host_api::{DocHandle, DocumentHost};
@@ -180,6 +181,7 @@ pub(crate) fn arm(
     budget: &ScriptBudget,
     clock: &Clock<'_>,
 ) -> HostGuard {
+    let has_objects = host.has_objects();
     // SAFETY: the pointer lives in `HOST` only while the guard does (it
     // clears it), and the caller keeps the host alive and leaves it to the
     // run until then.
@@ -191,7 +193,7 @@ pub(crate) fn arm(
     TOUCHED.with(|t| t.borrow_mut().clear());
     crate::begin_output();
     budget::arm(budget, clock);
-    crate::host_bridge::open_queue(false);
+    crate::host_bridge::open_queue(has_objects);
     HostGuard
 }
 
@@ -219,11 +221,46 @@ pub(crate) fn fold() -> (u64, Option<Vec<paged_canvas::PageId>>) {
     (writes, page_ids)
 }
 
+/// Run the script's jobs, and answer its calls on the modules' objects
+/// whenever it has run as far as it can without them, until neither is left
+/// (engine ADR 1539). Answers the promises that were rejected.
+fn run_to_the_end(ctx: &mut Context, outcome: &mut Outcome) -> Vec<JsObject> {
+    let mut rejected = Vec::new();
+    for round in 0.. {
+        if !matches!(outcome, Outcome::Failed(_)) {
+            if let Err(e) = ctx.run_jobs() {
+                *outcome = Outcome::Failed(crate::format_error(&e, ctx));
+            }
+        }
+        // What a failed script still had to ask is not asked.
+        let (queued, _) = crate::host_bridge::close_queue();
+        if queued.is_empty() || matches!(outcome, Outcome::Failed(_)) {
+            break;
+        }
+        if round >= crate::host_bridge::MAX_HOST_ROUNDS {
+            *outcome = Outcome::Failed(format!(
+                "runtime budget exceeded: more than {round} host round trips"
+            ));
+            break;
+        }
+        crate::host_bridge::open_queue(true);
+        for q in queued {
+            let answer = q.doc.and_then(|doc| {
+                touch_doc(doc);
+                with_host(|h| h.object_call(doc, &q.call))
+            });
+            crate::host_bridge::settle(q, answer.as_ref(), ctx, &mut rejected);
+        }
+    }
+    rejected
+}
+
 /// Run `source` on `host` (engine ADR 1323): its documents, the active one
 /// acted on by default, `paged.open` / `paged.create` and the documents'
 /// save, export and close reaching the host. The same evaluation, budgets
-/// and conclusion as a run on one model ([`crate::start_script`]); a
-/// plugin address finds no object registry (`noHost`).
+/// and conclusion as a run on one model ([`crate::start_script`]); a plugin
+/// address and a typed command reach the host's own registry
+/// ([`DocumentHost::object_call`]).
 pub fn run_on_host(
     host: &mut dyn DocumentHost,
     source: &str,
@@ -261,13 +298,8 @@ pub fn run_on_host_in(
             (ctx, 0, outcome)
         }
     };
-    if !matches!(outcome, Outcome::Failed(_)) {
-        if let Err(e) = ctx.run_jobs() {
-            outcome = Outcome::Failed(crate::format_error(&e, &mut ctx));
-        }
-    }
-    let _ = crate::host_bridge::close_queue();
-    let error = outcome::conclude(&outcome, &mut ctx, &[]);
+    let rejected = run_to_the_end(&mut ctx, &mut outcome);
+    let error = outcome::conclude(&outcome, &mut ctx, &rejected);
     let budget_kind = error.as_deref().and_then(crate::classify_budget_message);
     let (writes, page_ids) = fold();
     let output = crate::take_output();

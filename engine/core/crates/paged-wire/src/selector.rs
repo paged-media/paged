@@ -32,6 +32,7 @@
 //!            / "plugin:" pluginId "/" kind          ; a plugin kind (answered by its plugin)
 //! filter     = "[" key [ op value [ "=" value ] ] "]" / ":nth(" n ")"
 //! key        = "name" / "label" / "label." labelKey / "kind" / "layer" / "style"
+//!            / a property path                      ; on a plugin kind or object only
 //! op         = "=" / "!=" / "^=" / "*="
 //! value      = '"' chars '"' / "'" chars "'" / bare  ; bare stops at "]"
 //!                                                   ; in quotes, "\\" escapes the next char
@@ -52,6 +53,8 @@
 //!   style the story applies (the whole story, so every frame of a thread
 //!   answers): `textFrame[style="ParagraphStyle/Price"]`,
 //!   `textFrame[style=Price]`. `[style!=v]` holds when none of them is `v`.
+//! - On a step that names plugin objects every key is a property of theirs:
+//!   `plugin:media.paged.sheet/cell[value=12]`.
 //! - `:nth(n)` keeps the n-th match (1-based) under each parent.
 //! - The containment tree: doc → spread → page → page items (groups and
 //!   paste-into hosts nest); doc → master → master items; doc → layer →
@@ -144,6 +147,13 @@ pub enum Filter {
     Kind(AddressKind),
     Layer(Op, String),
     Style(Op, String),
+    /// A property of a plugin's object, on a step that names those: its
+    /// plugin answers it.
+    Property {
+        path: String,
+        op: Op,
+        value: String,
+    },
     Nth(u32),
 }
 
@@ -270,9 +280,13 @@ impl<'a> Parser<'a> {
             }
         };
         let mut filters = Vec::new();
+        let plugin = matches!(
+            head,
+            Head::PluginKind { .. } | Head::Address(Address::Plugin { .. })
+        );
         loop {
             match self.peek() {
-                Some('[') => filters.push(self.filter()?),
+                Some('[') => filters.push(self.filter(plugin)?),
                 Some(':') if self.rest().starts_with(":nth(") => {
                     self.pos += ":nth(".len();
                     let close = self
@@ -367,7 +381,8 @@ impl<'a> Parser<'a> {
         None
     }
 
-    fn filter(&mut self) -> Result<Filter, GrammarError> {
+    /// `plugin`: on a step that names a plugin's objects.
+    fn filter(&mut self, plugin: bool) -> Result<Filter, GrammarError> {
         let open = self.pos;
         self.pos += 1;
         self.skip_ws();
@@ -399,6 +414,12 @@ impl<'a> Parser<'a> {
             v.ok_or_else(|| GrammarError::new(key_at, format!("[{what}] needs a value")))
         };
         Ok(match key {
+            "" => return Err(GrammarError::new(key_at, "a filter needs a key")),
+            path if plugin => Filter::Property {
+                path: path.to_string(),
+                op,
+                value: value.unwrap_or_default(),
+            },
             "name" => Filter::Name(op, value.unwrap_or_default()),
             "label" => {
                 let k = need(value, "label=<key>")?;
@@ -428,7 +449,6 @@ impl<'a> Parser<'a> {
             }
             "layer" => Filter::Layer(op, value.unwrap_or_default()),
             "style" => Filter::Style(op, value.unwrap_or_default()),
-            "" => return Err(GrammarError::new(key_at, "a filter needs a key")),
             other => {
                 return Err(GrammarError::new(
                     key_at,
@@ -448,6 +468,28 @@ mod tests {
 
     fn p(s: &str) -> Selector {
         Selector::parse(s).unwrap_or_else(|e| panic!("{s:?}: {e}"))
+    }
+
+    #[test]
+    fn a_plugin_step_filters_by_the_plugin_s_own_properties() {
+        let s = p(r#"page:#1 plugin:media.paged.sheet/cell[value="12"][name!=x]:nth(2)"#);
+        assert_eq!(
+            s.chains[0].steps[1].1.filters,
+            [
+                Filter::Property {
+                    path: "value".into(),
+                    op: Op::Eq,
+                    value: "12".into()
+                },
+                Filter::Property {
+                    path: "name".into(),
+                    op: Op::Ne,
+                    value: "x".into()
+                },
+                Filter::Nth(2),
+            ]
+        );
+        assert!(Selector::parse("frame[value=12]").is_err());
     }
 
     #[test]

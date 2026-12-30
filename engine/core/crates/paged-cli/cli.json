@@ -13498,7 +13498,7 @@
       "subcommands": []
     },
     {
-      "about": "Apply one wire operation to a document (`Mutation`, by its tag)",
+      "about": "Apply one operation to a document: the engine's (`Mutation`, by its tag) or a module's command",
       "args": [
         {
           "defaults": [],
@@ -13516,7 +13516,7 @@
         },
         {
           "defaults": [],
-          "help": "The operation's wire tag (`insertTextFrame`, `linkFrames`, …)",
+          "help": "The operation's wire tag (`insertTextFrame`, `linkFrames`, …), or a command's id",
           "long": null,
           "name": "op",
           "positional": true,
@@ -13767,7 +13767,22 @@
             "insertBarcode",
             "redefineStyle",
             "createParagraphStyleFrom",
-            "formatText"
+            "formatText",
+            "insertSlide",
+            "deleteSlides",
+            "setSlideLayout",
+            "resetSlides",
+            "setSlideSection",
+            "insertPlaceholder",
+            "deletePlaceholder",
+            "setPlaceholderStyle",
+            "applySlideTheme",
+            "setSmartArtText",
+            "insertBreak",
+            "setPageSetup",
+            "setSectionHeaders",
+            "insertMedia",
+            "replaceItem"
           ],
           "repeatable": false,
           "required": true,
@@ -13803,6 +13818,20 @@
           "takesValues": true,
           "valueNames": [
             "OUT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the bytes a module's command answers to this file",
+          "long": "result-out",
+          "name": "result_out",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "RESULT_OUT"
           ]
         },
         {
@@ -14574,16 +14603,16 @@
           ]
         }
       ],
-      "longAbout": "Apply one wire operation to a document (`Mutation`, by its tag).\n\nOP is any operation the catalog lists (`paged ops`), so every op is a verb here, not only through `paged script`. ARGS are the op's arguments as the wire takes them: inline JSON (`'{\"pageId\":\"u1\",\"bounds\":[0,0,100,100]}'`), `-` for stdin, or a JSON file; none means `{}`. Prints `{op, appliedSeq, createdId, minted}`. `bindCreated` is invoked only inside a `batch`.",
+      "longAbout": "Apply one operation to a document: the engine's (`Mutation`, by its tag) or a module's command.\n\nOP is any operation `paged ops` lists, so every op is a verb here, not only through `paged script`. A module's command has its id (`media.paged.sheet.command.place`) and prints its result; a file for an argument that takes bytes is `\"@path\"`. ARGS are the op's arguments as the wire takes them: inline JSON (`'{\"pageId\":\"u1\",\"bounds\":[0,0,100,100]}'`), `-` for stdin, or a JSON file; none means `{}`. Prints `{op, appliedSeq, createdId, minted}`. `bindCreated` is invoked only inside a `batch`.",
       "name": "invoke",
       "subcommands": []
     },
     {
-      "about": "List every wire operation and whether `paged invoke` sends it",
+      "about": "List every operation and module command, and whether `paged invoke` runs it",
       "args": [
         {
           "defaults": [],
-          "help": "Emit JSON (`[{op, invokable, reason?}]`) instead of one per line",
+          "help": "Emit JSON (`[{op, invokable, owner?, reason?}]`) instead of one per line",
           "long": "json",
           "name": "json",
           "positional": false,

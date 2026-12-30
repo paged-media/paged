@@ -35,11 +35,14 @@
 // A schema form this mapping does not know fails the run rather than
 // guessing.
 //
-// Which ops are commands, which are excluded and why, and what each one
-// creates, live in packages/plugin-sdk/src/core-commands.ts (the guard spec
-// fails a catalog op that is neither).
+// Which ops are not commands and why, and what each one creates, live in
+// core-command-table.json beside this script (the guard spec fails a catalog
+// op that is neither a command nor there with a reason).
+//
+// The same rows go to the native host as JSON (engine ADR 1539), so a command
+// has one argument schema wherever it is run.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -52,6 +55,16 @@ export const SCHEMA = process.env.CORE_REPO
 export const TARGET = resolve(
   ROOT,
   "packages/plugin-sdk/src/core-commands.generated.ts",
+);
+
+/** The same table for the native host. */
+export const NATIVE_TARGET = resolve(
+  ROOT,
+  "../../engine/core/crates/paged-host/src/modules/core-commands.json",
+);
+
+const TABLE = JSON.parse(
+  readFileSync(new URL("core-command-table.json", import.meta.url), "utf8"),
 );
 
 /** Id positions: field name → ADR 131 address kind (`item` = any page item). */
@@ -95,8 +108,9 @@ function idKind(op, field) {
 const DEFS = "#/$defs/";
 const OPAQUE = () => ({ kind: "struct", fields: {}, open: true });
 
-/** `schemaText`: the JSON text of mutation.schema.json. */
-export function generate(schemaText) {
+/** One row per `Mutation` arm. `schemaText`: the JSON text of
+ *  mutation.schema.json. */
+function rowsOf(schemaText) {
   const schema = JSON.parse(schemaText);
   const defs = schema.$defs ?? {};
 
@@ -290,7 +304,36 @@ export function generate(schemaText) {
     }
     rows.push({ op, args: { kind: "struct", fields }, nullFill });
   }
-  const body = rows
+  return rows;
+}
+
+/** The native host's table. */
+export function generateNative(schemaText) {
+  const lines = (entries) =>
+    entries
+      .map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
+      .join(",\n");
+  const ops = rowsOf(schemaText).map((r) => [
+    r.op,
+    { args: r.args, nullFill: r.nullFill },
+  ]);
+  return `{
+  "ops": {
+${lines(ops)}
+  },
+  "exclusions": {
+${lines(Object.entries(TABLE.exclusions))}
+  },
+  "creates": {
+${lines(Object.entries(TABLE.creates))}
+  }
+}
+`;
+}
+
+/** The plugin SDK's table. */
+export function generate(schemaText) {
+  const body = rowsOf(schemaText)
     .map(
       (r) =>
         `  ${JSON.stringify(r.op)}: { args: ${JSON.stringify(r.args)}, nullFill: ${JSON.stringify(r.nullFill)} },`,
@@ -314,6 +357,23 @@ export interface CoreWireOpRow {
 export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
 ${body}
 };
+
+/** Wire ops that are NOT typed commands, each with the reason. */
+export const CORE_COMMAND_EXCLUSIONS: Readonly<Record<string, string>> = ${JSON.stringify(TABLE.exclusions, null, 2)};
+
+/** What a creating command makes. \`element\`: the engine mints it (reported
+ *  in \`minted\`, bindable by handle) — \`multi\` mints one per \`elementIds\`
+ *  entry; \`page\` / \`layer\`: found by diffing the page / layer list;
+ *  \`named\`: the address follows from the args (\`{path}\` is one of them). The
+ *  Rust side of this table is paged-canvas \`created_element_id\` (and
+ *  \`duplicate_roots\`). */
+export type CoreCommandCreates =
+  | { by: "element"; kind: "frame" | "table"; multi?: true }
+  | { by: "page" }
+  | { by: "layer" }
+  | { by: "named"; address: string };
+
+export const CORE_COMMAND_CREATES: Readonly<Record<string, CoreCommandCreates>> = ${JSON.stringify(TABLE.creates, null, 2)};
 `;
 }
 
@@ -321,18 +381,22 @@ const isMain =
   process.argv[1] &&
   pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 if (isMain) {
-  const out = generate(readFileSync(SCHEMA, "utf8"));
-  if (process.argv.includes("--check")) {
-    const cur = readFileSync(TARGET, "utf8");
-    if (cur !== out) {
-      console.error(
-        `${TARGET} is stale: run node scripts/gen-core-commands.mjs`,
-      );
-      process.exit(1);
+  const schema = readFileSync(SCHEMA, "utf8");
+  for (const [target, out] of [
+    [TARGET, generate(schema)],
+    [NATIVE_TARGET, generateNative(schema)],
+  ]) {
+    if (process.argv.includes("--check")) {
+      if (!existsSync(target) || readFileSync(target, "utf8") !== out) {
+        console.error(
+          `${target} is stale: run node scripts/gen-core-commands.mjs`,
+        );
+        process.exit(1);
+      }
+    } else {
+      writeFileSync(target, out);
+      console.log(`wrote ${target}`);
     }
-    console.log("core commands up to date");
-  } else {
-    writeFileSync(TARGET, out);
-    console.log(`wrote ${TARGET}`);
   }
+  if (process.argv.includes("--check")) console.log("core commands up to date");
 }

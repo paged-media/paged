@@ -4797,6 +4797,7 @@ dependencies = [
  "paged-wire",
  "pdf-import",
  "pptx-import",
+ "regress",
  "serde",
  "serde_json",
  "sha2",

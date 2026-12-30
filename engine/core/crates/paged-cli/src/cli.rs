@@ -32,6 +32,7 @@ use serde_json::{json, Value};
 
 use crate::export::PdfOptions;
 use crate::options::{DocumentOptions, RoleOption};
+use crate::render::ImageArgs;
 use crate::script::ScriptOptions;
 
 /// The files a command that takes a document opens.
@@ -417,10 +418,13 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
-    /// Apply one wire operation to a document (`Mutation`, by its tag).
+    /// Apply one operation to a document: the engine's (`Mutation`, by its
+    /// tag) or a module's command.
     ///
-    /// OP is any operation the catalog lists (`paged ops`), so every op is
-    /// a verb here, not only through `paged script`. ARGS are the op's
+    /// OP is any operation `paged ops` lists, so every op is
+    /// a verb here, not only through `paged script`. A module's command has
+    /// its id (`media.paged.sheet.command.place`) and prints its result;
+    /// a file for an argument that takes bytes is `"@path"`. ARGS are the op's
     /// arguments as the wire takes them: inline JSON
     /// (`'{"pageId":"u1","bounds":[0,0,100,100]}'`), `-` for stdin, or a
     /// JSON file; none means `{}`. Prints `{op, appliedSeq, createdId,
@@ -428,14 +432,18 @@ pub enum Command {
     Invoke {
         /// The document: any file Paged opens (`paged --help` lists them).
         doc: PathBuf,
-        /// The operation's wire tag (`insertTextFrame`, `linkFrames`, …).
-        #[arg(value_parser = crate::invoke::op_parser())]
+        /// The operation's wire tag (`insertTextFrame`, `linkFrames`, …), or
+        /// a command's id.
+        #[arg(value_parser = crate::invoke::OpParser)]
         op: String,
         /// The arguments: inline JSON, `-` for stdin, or a JSON file.
         args: Option<String>,
         /// Write the result here. The format follows the extension.
         #[arg(short, long)]
         out: Option<PathBuf>,
+        /// Write the bytes a module's command answers to this file.
+        #[arg(long)]
+        result_out: Option<PathBuf>,
         #[command(flatten)]
         role: RoleOption,
         #[command(flatten)]
@@ -443,9 +451,10 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
-    /// List every wire operation and whether `paged invoke` sends it.
+    /// List every operation and module command, and whether `paged invoke`
+    /// runs it.
     Ops {
-        /// Emit JSON (`[{op, invokable, reason?}]`) instead of one per line.
+        /// Emit JSON (`[{op, invokable, owner?, reason?}]`) instead of one per line.
         #[arg(long)]
         json: bool,
     },
@@ -1917,83 +1926,5 @@ mod tests {
             "these arguments carry no doc comment, so the generated page shows a \
              bare flag with nothing beside it: {bare:?}"
         );
-    }
-}
-
-/// Engine ADR 1356 — what `paged render` draws beside a page and how it
-/// encodes it.
-#[derive(Debug, Clone, Default, clap::Args)]
-pub struct ImageArgs {
-    /// Pages by number, `1-3,5`: one file each, the first at `-o`, the
-    /// others after it (`name-5.png`), or into a directory `-o` names.
-    #[arg(long, value_name = "LIST")]
-    pub pages: Option<String>,
-    /// Each image is the spread of the pages chosen, its pages side by side.
-    #[arg(long)]
-    pub spreads: bool,
-    /// An item by id: the image is that item alone, cropped to what it draws.
-    #[arg(long, value_name = "ID")]
-    pub item: Option<String>,
-    /// `png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`
-    /// (default: `-o`'s extension, else PNG).
-    #[arg(long, value_name = "FORMAT")]
-    pub format: Option<String>,
-    /// JPEG quality, 1 to 100 (default 90).
-    #[arg(long, value_name = "N")]
-    pub quality: Option<u8>,
-    /// `rgb` (the default) or `gray`.
-    #[arg(long, value_name = "SPACE")]
-    pub color_space: Option<String>,
-    /// No anti-aliasing (refused: the rasteriser always smooths edges).
-    #[arg(long)]
-    pub no_anti_alias: bool,
-    /// The document's bleed around the page.
-    #[arg(long)]
-    pub bleed: bool,
-    /// What nothing covers transparent instead of paper white (not a JPEG;
-    /// an SVG has no paper either way).
-    #[arg(long)]
-    pub transparent: bool,
-    /// Separations plates instead of the composite, as the press prints
-    /// them: `cyan,magenta,yellow,black` or spot swatch ids (`Color/<id>`).
-    #[arg(long, value_name = "LIST", value_delimiter = ',')]
-    pub plates: Option<Vec<String>>,
-    /// How the plates show: `color` (each in its ink, the default) or `gray`.
-    #[arg(long, value_name = "MODE")]
-    pub plate_mode: Option<String>,
-    /// An SVG's text: `outlines` (the default: the same everywhere) or
-    /// `text`, naming its font.
-    #[arg(long, value_name = "MODE")]
-    pub svg_text: Option<String>,
-    /// An SVG without line breaks, with two decimal places.
-    #[arg(long)]
-    pub minify: bool,
-    /// An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`).
-    #[arg(long, value_name = "N")]
-    pub precision: Option<u8>,
-}
-
-impl ImageArgs {
-    /// The render options these flags and the page flags spell.
-    pub fn options(&self, page: Option<String>, all: bool, dpi: f32) -> paged_host::RenderOptions {
-        paged_host::RenderOptions {
-            page,
-            all,
-            dpi,
-            pages: self.pages.clone(),
-            spreads: self.spreads,
-            item: self.item.clone(),
-            format: self.format.clone(),
-            quality: self.quality,
-            color_space: self.color_space.clone(),
-            anti_alias: self.no_anti_alias.then_some(false),
-            bleed: self.bleed,
-            transparent: self.transparent,
-            plates: self.plates.clone(),
-            plate_mode: self.plate_mode.clone(),
-            svg_text: self.svg_text.clone(),
-            minify: self.minify,
-            precision: self.precision,
-        }
     }
 }

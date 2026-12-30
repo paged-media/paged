@@ -275,3 +275,135 @@ export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
   "insertMedia": { args: {"kind":"struct","fields":{"pageId":{"kind":"ref","to":"page"},"media":{"kind":"struct","fields":{"kind":{"kind":"enum","members":["movie","sound"],"optional":true},"source":{"kind":"struct","fields":{},"open":true,"shape":"MediaSource"},"mime":{"kind":"text","optional":true},"name":{"kind":"text","optional":true},"durationMs":{"kind":"number","optional":true},"trimStartMs":{"kind":"number","optional":true},"trimEndMs":{"kind":"number","optional":true},"fadeInMs":{"kind":"number","optional":true},"fadeOutMs":{"kind":"number","optional":true},"play":{"kind":"enum","members":["onClick","auto"],"optional":true},"loop":{"kind":"bool","optional":true},"volume":{"kind":"number","optional":true},"hideWhileNotPlaying":{"kind":"bool","optional":true},"rewind":{"kind":"bool","optional":true},"fullScreen":{"kind":"bool","optional":true},"showControls":{"kind":"bool","optional":true}},"shape":"MediaItem","open":true},"poster":{"kind":"list","of":{"kind":"number"},"optional":true},"size":{"kind":"point","optional":true},"center":{"kind":"point","optional":true}}}, nullFill: [] },
   "replaceItem": { args: {"kind":"struct","fields":{"item":{"kind":"ref","to":"item"},"snippet":{"kind":"text"}}}, nullFill: [] },
 };
+
+/** Wire ops that are NOT typed commands, each with the reason. */
+export const CORE_COMMAND_EXCLUSIONS: Readonly<Record<string, string>> = {
+  "batch": "the composition itself: host.objects.batch runs commands, sets, creates and deletes as ONE undo step",
+  "bindCreated": "a batch handle, not an operation: a creating command takes `handle` and binds what it made",
+  "set": "host.objects.set / a batch `set` op (ADR 132 Set) on the object's address",
+  "setElementProperty": "superseded by Set: host.objects.set on the item's address",
+  "setPluginMetadata": "labels are written by the registry's label-hash pattern under the caller's own x-paged:<pluginId> key (caller-checked); a free-form command would bypass that check",
+  "setPageMetadata": "labels: as setPluginMetadata (a plugin's page-hosted state write)",
+  "setDocumentMetadata": "labels: as setPluginMetadata (a plugin's doc-hosted state write)",
+  "onMaster": "wraps a raw Mutation; typed commands carry no raw wire (address a master's items as master:<id> > <item>)"
+};
+
+/** What a creating command makes. `element`: the engine mints it (reported
+ *  in `minted`, bindable by handle) — `multi` mints one per `elementIds`
+ *  entry; `page` / `layer`: found by diffing the page / layer list;
+ *  `named`: the address follows from the args (`{path}` is one of them). The
+ *  Rust side of this table is paged-canvas `created_element_id` (and
+ *  `duplicate_roots`). */
+export type CoreCommandCreates =
+  | { by: "element"; kind: "frame" | "table"; multi?: true }
+  | { by: "page" }
+  | { by: "layer" }
+  | { by: "named"; address: string };
+
+export const CORE_COMMAND_CREATES: Readonly<Record<string, CoreCommandCreates>> = {
+  "insertFrame": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertTextFrame": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertOval": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertLine": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertPath": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertAnchoredFrame": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertMedia": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "insertPlaceholder": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "replaceItem": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "createGroup": {
+    "by": "element",
+    "kind": "frame"
+  },
+  "duplicateElements": {
+    "by": "element",
+    "kind": "frame",
+    "multi": true
+  },
+  "insertTable": {
+    "by": "element",
+    "kind": "table"
+  },
+  "insertPage": {
+    "by": "page"
+  },
+  "insertSlide": {
+    "by": "page"
+  },
+  "duplicatePage": {
+    "by": "page"
+  },
+  "layerInsert": {
+    "by": "layer"
+  },
+  "createSwatch": {
+    "by": "named",
+    "address": "swatch:{spec.selfId}"
+  },
+  "createGradient": {
+    "by": "named",
+    "address": "gradient:{spec.selfId}"
+  },
+  "createColorGroup": {
+    "by": "named",
+    "address": "colorGroup:{spec.selfId}"
+  },
+  "createNumberingList": {
+    "by": "named",
+    "address": "numberingList:{spec.selfId}"
+  },
+  "createParagraphStyle": {
+    "by": "named",
+    "address": "style:paragraph/{selfId}"
+  },
+  "createCharacterStyle": {
+    "by": "named",
+    "address": "style:character/{selfId}"
+  },
+  "createObjectStyle": {
+    "by": "named",
+    "address": "style:object/{selfId}"
+  },
+  "createCellStyle": {
+    "by": "named",
+    "address": "style:cell/{selfId}"
+  },
+  "createTableStyle": {
+    "by": "named",
+    "address": "style:table/{selfId}"
+  },
+  "createMaster": {
+    "by": "named",
+    "address": "master:{master}"
+  },
+  "createTextVariable": {
+    "by": "named",
+    "address": "textVariable:dTextVariablen{name}"
+  }
+};
