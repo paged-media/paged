@@ -29,6 +29,7 @@ mod live;
 mod parts;
 mod place;
 mod refresh;
+mod threads;
 
 use std::path::Path;
 
@@ -49,6 +50,7 @@ use place::{Cells, Spot, What};
 pub(crate) use commands::{adopt, place_ask, place_chart, style_refs, table_frame, Source};
 pub(crate) use live::{mutate, read as read_live, refusal, write as write_live, NO_WORKBOOK_OPEN};
 pub(crate) use place::Placed;
+pub(crate) use threads::{opened, settle as settle_threads};
 
 /// The language a CSV file's numbers and dates are read in unless told.
 const CSV_LOCALE: &str = "en-US";
@@ -137,9 +139,14 @@ fn clock_ms() -> f64 {
 }
 
 impl Workbook {
-    /// Read the spreadsheet `bytes`, the file `name`; a CSV's numbers and
-    /// dates in the language `locale`.
-    pub(crate) fn read(bytes: &[u8], name: &str, locale: Option<&str>) -> Result<Workbook> {
+    /// Read the spreadsheet `bytes`, the file `name`, for the document
+    /// `model`; a CSV's numbers and dates in the language `locale`.
+    fn read(
+        model: &CanvasModel,
+        bytes: &[u8],
+        name: &str,
+        locale: Option<&str>,
+    ) -> Result<Workbook> {
         let path = Path::new(name);
         let kind = document_file(bytes);
         let file = workbook_name(path, kind);
@@ -170,11 +177,26 @@ impl Workbook {
             Some(bytes) => bytes,
             None => session.save_xlsx().map_err(engine)?,
         };
-        Ok(Workbook {
+        let mut book = Workbook {
             session,
             name: file,
             bytes,
-        })
+        };
+        if kind.is_none() {
+            book.take_styles(model)?;
+        }
+        know_styles(&mut book.session, model)?;
+        Ok(book)
+    }
+
+    /// Give the cells the document's styles: those of a workbook that brings
+    /// none of its own.
+    fn take_styles(&mut self, model: &CanvasModel) -> Result<()> {
+        let styles = model.paragraph_styles().into_iter();
+        let styles: Vec<_> = styles.map(|s| (s.self_id, s.name)).collect();
+        self.session.use_document_styles(&styles).map_err(engine)?;
+        self.bytes = self.session.save_xlsx().map_err(engine)?;
+        Ok(())
     }
 
     /// The workbook the document keeps, if it keeps one, and the stored
@@ -346,9 +368,7 @@ pub(crate) fn document(
     locale: Option<&str>,
     fonts: &CanvasOptions,
 ) -> Result<Document> {
-    let mut book = Workbook::read(bytes, name, locale)?;
-    let title = book.name.clone();
-    let failed = |e: String| Error::engine(format!("open the workbook {title}: {e}"));
+    let failed = |e: String| Error::engine(format!("open the workbook {name}: {e}"));
     let opts = CanvasOptions {
         fonts: fonts.fonts.clone(),
         font_registry: fonts.font_registry.clone(),
@@ -357,7 +377,7 @@ pub(crate) fn document(
     };
     let mut model = CanvasModel::new_blank("workbook", PAGE_PT.0, PAGE_PT.1, opts)
         .map_err(|e| failed(e.to_string()))?;
-    know_styles(&mut book.session, &model)?;
+    let mut book = Workbook::read(&model, bytes, name, locale)?;
     let what = book.chosen(Choice::default())?;
     let page = model.page_ids().next().cloned();
     let spot = Spot {
@@ -365,10 +385,14 @@ pub(crate) fn document(
         frame: None,
     };
     let mut placing = place::plan(&model, &book, &what, &spot)?;
-    placing.apply(|batch| {
+    let apply = |model: &mut CanvasModel, batch| {
         let done = model.apply_mutation(&batch);
         done.map(|_| ()).map_err(|e| failed(format!("{e:?}")))
-    })?;
+    };
+    placing.apply(|batch| apply(&mut model, batch))?;
+    if let Some(threads) = threads::first(&mut book, &model)? {
+        apply(&mut model, threads)?;
+    }
     placing.keep(&mut model, &book)?;
     let paged = model
         .export_paged(PROTOCOL_VERSION.0)
@@ -420,8 +444,10 @@ pub(crate) fn export(
     let sheet = book
         .first_sheet()
         .ok_or_else(|| Error::invalid(NO_WORKBOOK))?;
+    // The mark tells Excel the encoding (sheet ADR 521).
     let options = CsvExportOptions {
         delimiter: delimiter.into(),
+        bom: true,
         ..CsvExportOptions::default()
     };
     let text = book
@@ -445,14 +471,14 @@ pub(crate) fn place(
     (frame, page, at): (&str, paged_wire::PageId, [f32; 4]),
 ) -> Result<Placed> {
     use paged_canvas::channel::{MainToWorkerKind, Mutation};
-    let mut book = Workbook::read(bytes, name, locale)?;
-    know_styles(&mut book.session, session.model()?)?;
+    let mut book = Workbook::read(session.model()?, bytes, name, locale)?;
     let what = book.chosen(choice)?;
     let spot = Spot {
         page,
         frame: Some(at.map(f64::from)),
     };
     let model = session.model()?;
+    let mark = model.last_applied_seq();
     let held = parts::read(model).filter(|kept| kept.bytes != book.bytes);
     let mut placing = place::plan(model, &book, &what, &spot)?;
     placing.also(Mutation::DeleteFrame {
@@ -463,7 +489,12 @@ pub(crate) fn place(
         let reply = session.send(MainToWorkerKind::Mutate(batch))?;
         crate::link::applied(reply, "place the workbook")
     })?;
+    if let Some(threads) = threads::replaced(&mut book, session)? {
+        mutate(session, vec![threads])?;
+        session.group_since(mark)?;
+    }
     placing.keep(session.model_mut()?, &book)?;
+    threads::agree(session, &book.session)?;
     if let Some(held) = held {
         placing.notes.push(format!(
             "the document's workbook is now {}: what it shows of {} stays as it is",

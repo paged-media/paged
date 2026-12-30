@@ -52,7 +52,7 @@ pub fn translate(x: f64, y: f64) -> Affine {
 /// Rotation (degrees, clockwise on a y-down page) and flips about the
 /// origin, as the resolver composes them.
 pub fn orient(rot_deg: f64, flip_h: bool, flip_v: bool) -> Affine {
-    let (s, c) = rot_deg.to_radians().sin_cos();
+    let (s, c) = libm::sincos(rot_deg.to_radians());
     let r = [c, s, -s, c, 0.0, 0.0];
     let f = [
         if flip_h { -1.0 } else { 1.0 },
@@ -184,7 +184,7 @@ impl Space {
         } else {
             (false, [o[0], o[1], o[2], o[3]])
         };
-        let mut rot = r[1].atan2(r[0]).to_degrees();
+        let mut rot = libm::atan2(r[1], r[0]).to_degrees();
         if rot < 0.0 {
             rot += 360.0;
         }

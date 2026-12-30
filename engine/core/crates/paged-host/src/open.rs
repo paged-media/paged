@@ -371,6 +371,7 @@ impl DocSession {
             }
         }
 
+        crate::workbook::opened(self)?;
         self.warn_if_nothing_shaped(&handle.stats);
         Ok(handle)
     }

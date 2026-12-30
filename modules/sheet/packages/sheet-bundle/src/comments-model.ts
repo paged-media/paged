@@ -19,33 +19,20 @@
 // An Excel workbook's threaded comments in the host's one comment model
 // (engine ADR 1055; sheet ADR 528 for the workbook side). A thread on a cell
 // is an engine comment thread anchored `Cell { item, address }`: `item` is
-// the sheet frame that shows the cell, `address` is `Sheet1!B3`. The comment
-// ids ARE the workbook's GUIDs, so the mapping between the two models needs
-// no table of its own and survives a reload of either side.
+// the sheet frame that shows the cell, `address` is `Sheet1!B3`.
 //
 // The workbook (the engine session, saved as the document's container part)
 // is the truth for the xlsx; the document's threads are what the host's
-// Comments panel reads and writes. `sync` reconciles the two three ways
-// against the snapshot of the last reconcile:
+// Comments panel reads and writes. What moved on either side since the two
+// last agreed is worked out by the sheet engine (`settleThreads`, the crate
+// `sheet-file`, module `page::threads`), the same for a document without an
+// editor: it writes the workbook's side and answers the document's. The
+// controller here says when, reads the document and applies the answer.
 //
-//   workbook -> panel   a thread the workbook has and the document lacks is
-//                       projected (on open, on import); a text or resolved
-//                       state that moved in the workbook is edited in the
-//                       document; a comment deleted in the workbook is
-//                       deleted in the document.
-//   panel -> workbook   a reply, an edit, a resolve or reopen, a delete made
-//                       in the panel is written to the workbook through the
-//                       session's thread doors, so saving writes it.
-//
-// A thread started on a cell through the comments door (the "New comment"
-// command) has no workbook twin yet: the next reconcile writes it into the
-// workbook (`addThread`, its replies after it) and swaps the document's thread
-// for one carrying the workbook's ids, so both sides name it alike. The host
-// panel itself starts item, page and text threads, not cell ones. A plain note
-// (no thread) is not projected.
-// When both sides changed the same text since the last reconcile, the
-// workbook wins. A cell whose frame is deleted becomes orphaned by the
-// engine's own rule; the workbook keeps the thread.
+// The host panel itself starts item, page and text threads, not cell ones; a
+// thread on a cell comes from the "New comment" command (`startThread`). A
+// cell whose frame is deleted becomes orphaned by the engine's own rule; the
+// workbook keeps the thread.
 
 import type {
   BundleHost,
@@ -54,110 +41,25 @@ import type {
 } from "@paged-media/plugin-api";
 
 import {
-  a1OfCell,
   cellOfA1,
   HEADING_INDEX,
   parseBinding,
   rectOfA1,
   type LoweredContent,
 } from "../../sheet-host-model/src";
-import type { CellThreadInfo, SheetEngine, ThreadAuthor } from "./engine";
+import type { AgreedThreads, SheetEngine, ThreadFrame } from "./engine";
 
-/** The format name a projected comment's source carries. */
-export const SOURCE_FORMAT = "xlsx";
-
-/** One comment of the workbook, flattened with where it stands. */
-export interface WbComment {
-  id: string;
-  /** The thread's root id; the comment's own id for a root. */
-  rootId: string;
-  sheet: number;
-  sheetName: string;
-  row: number;
-  col: number;
-  personId: string;
-  displayName: string;
-  userId: string;
-  providerId: string;
-  timestamp: string;
-  text: string;
-  /** Resolved; meaningful on a root. */
-  done: boolean;
-}
-
-/** One row of the engine's `comments` collection, as far as sheet reads it. */
-export interface EngineRow {
+/** One row of the engine's `comments` collection, as far as it is read here. */
+interface CommentRow {
   id: string;
   parentId?: string | null;
-  threadId?: string | null;
-  author?: string | null;
-  initials?: string | null;
-  date?: string | null;
-  text: string;
-  resolved: boolean;
-  person?: string | null;
-  orphaned?: boolean;
-  anchor?:
-    { kind: "cell"; item: string; address: string } | { kind: string } | null;
-  source?: { format: string; data: string } | null;
-}
-
-/** A sheet frame and the range it shows. */
-export interface FrameRange {
-  id: string;
-  sheet: string;
-  range: { r0: number; c0: number; r1: number; c1: number } | null;
-}
-
-/** What the last reconcile left standing on both sides, by comment id. */
-export type Snapshot = Map<string, { text: string; done: boolean }>;
-
-export type Mutation = { op: string; args: Record<string, unknown> };
-
-/** A change to write into the workbook. */
-export type WbAction =
-  | { kind: "edit"; sheet: number; id: string; text: string }
-  | { kind: "done"; sheet: number; row: number; col: number; done: boolean }
-  | { kind: "delete"; sheet: number; id: string };
-
-export interface Plan {
-  engine: Mutation[];
-  workbook: WbAction[];
-  /** Replies written in the panel that the workbook does not have yet. */
-  replies: Array<{ row: EngineRow; root: WbComment }>;
-  /** Cell threads started in the document that the workbook does not have. */
-  starts: Array<{
-    row: EngineRow;
-    sheet: number;
-    sheetName: string;
-    r: number;
-    c: number;
-    item: string;
-    replies: EngineRow[];
-  }>;
+  anchor?: { kind: string; item?: string; address?: string } | null;
 }
 
 // -- addresses ---------------------------------------------------------------
 
-/** A sheet name as a formula reference writes it: quoted when it has to be. */
-export function sheetRef(name: string): string {
-  const plain = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name);
-  const looksLikeCell =
-    /^[A-Za-z]{1,3}[0-9]+$/.test(name) || /^R\d*C\d*$/i.test(name);
-  return plain && !looksLikeCell ? name : `'${name.replaceAll("'", "''")}'`;
-}
-
-/** The thread anchor's address of a cell: `Sheet1!B3`. */
-export function cellAddress(
-  sheetName: string,
-  row: number,
-  col: number,
-): string {
-  return `${sheetRef(sheetName)}!${a1OfCell(row, col)}`;
-}
-
 /** The sheet name and zero-based cell an address names, or null. */
-export function parseAddress(
+function parseAddress(
   address: string,
 ): { sheet: string; row: number; col: number } | null {
   const bang = address.lastIndexOf("!");
@@ -171,31 +73,17 @@ export function parseAddress(
 }
 
 /** The corners of an A1 range (`B2:D9`, `C3`), or null. */
-export function parseRange(
+function parseRange(
   range: string,
 ): { r0: number; c0: number; r1: number; c1: number } | null {
   const r = rectOfA1(range);
   return r && { r0: r.top, c0: r.left, r1: r.bottom, c1: r.right };
 }
 
-/** The frame a thread on this cell is pinned to: one showing the cell, else
- *  the first frame of the sheet; null when no frame shows the sheet. */
-export function frameFor(
-  frames: readonly FrameRange[],
-  sheetName: string,
-  row: number,
-  col: number,
-): string | null {
-  const of = frames.filter((f) => f.sheet === sheetName);
-  const showing = of.find(
-    (f) =>
-      f.range &&
-      row >= f.range.r0 &&
-      row <= f.range.r1 &&
-      col >= f.range.c0 &&
-      col <= f.range.c1,
-  );
-  return (showing ?? of[0])?.id ?? null;
+/** Whether an A1 range holds the cell. */
+function shows(range: string, row: number, col: number): boolean {
+  const r = parseRange(range);
+  return !!r && row >= r.r0 && row <= r.r1 && col >= r.c0 && col <= r.c1;
 }
 
 // -- where an address points ----------------------------------------------------
@@ -278,325 +166,6 @@ export function anchorGeometry(
   };
 }
 
-// -- times and people ---------------------------------------------------------
-
-const DT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?$/;
-
-/** Excel's `dT` (`YYYY-MM-DDThh:mm:ss.ff`) of an ISO time; a time already
- *  in that form is kept as it is. */
-export function toDt(date?: string | null, now: () => Date = () => new Date()) {
-  if (date && DT.test(date)) return date;
-  let d = date ? new Date(date) : now();
-  if (Number.isNaN(d.getTime())) d = now();
-  const iso = d.toISOString();
-  return `${iso.slice(0, 19)}.${iso.slice(20, 22)}`;
-}
-
-/** Up to two initials of a name. */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  return words
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-}
-
-const norm = (s: string) => s.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
-
-// -- reading the workbook ------------------------------------------------------
-
-/** Every threaded comment of the workbook, flattened. */
-export function readWorkbook(engine: SheetEngine): WbComment[] {
-  const out: WbComment[] = [];
-  if (!engine.listThreads) return out;
-  for (const sheet of engine.listSheets()) {
-    let threads: CellThreadInfo[];
-    try {
-      threads = engine.listThreads(sheet.id);
-    } catch {
-      return out; // a wasm that predates the thread doors
-    }
-    for (const t of threads) {
-      const root = t.comments.find((c) => !c.parentId);
-      if (!root) continue;
-      for (const c of t.comments) {
-        const name = c.displayName || c.userId || "";
-        out.push({
-          id: c.id,
-          rootId: c.parentId || c.id,
-          sheet: sheet.id,
-          sheetName: sheet.name,
-          row: t.row,
-          col: t.col,
-          personId: c.personId,
-          displayName: name,
-          userId: c.userId || name,
-          providerId: c.providerId || "None",
-          timestamp: c.timestamp,
-          text: c.text,
-          done: !c.parentId && (c.done || t.resolved),
-        });
-      }
-    }
-  }
-  return out;
-}
-
-const isCellRoot = (r: EngineRow) =>
-  !r.parentId &&
-  r.anchor?.kind === "cell" &&
-  r.source?.format === SOURCE_FORMAT;
-
-/** A cell thread's root that the workbook has not taken yet: no source. */
-const isStartedRoot = (r: EngineRow) =>
-  !r.parentId &&
-  !r.orphaned &&
-  r.anchor?.kind === "cell" &&
-  !r.source &&
-  typeof (r.anchor as { address?: unknown }).address === "string";
-
-// -- the plan --------------------------------------------------------------------
-
-const specOf = (c: WbComment) => ({
-  id: c.id,
-  author: c.displayName,
-  initials: initialsOf(c.displayName),
-  date: c.timestamp,
-  text: c.text,
-  person: c.personId || null,
-  source: {
-    format: SOURCE_FORMAT,
-    data: JSON.stringify({
-      userId: c.userId,
-      providerId: c.providerId,
-      timestamp: c.timestamp,
-    }),
-  },
-});
-
-/**
- * What to change on each side so the two agree.
-
- */
-export function plan(
-  wb: readonly WbComment[],
-  rows: readonly EngineRow[],
-  snap: Snapshot,
-  frames: () => readonly FrameRange[],
-  sheets: ReadonlyArray<{ id: number; name: string }> = [],
-): Plan {
-  const out: Plan = { engine: [], workbook: [], replies: [], starts: [] };
-  const w = new Map(wb.map((c) => [c.id, c]));
-  const eRoots = new Map(rows.filter(isCellRoot).map((r) => [r.id, r]));
-  const eReplies = new Map(
-    rows
-      .filter((r) => r.parentId && eRoots.has(r.parentId))
-      .map((r) => [r.id, r]),
-  );
-  const people = new Set<string>();
-  const person = (c: WbComment) => {
-    if (!c.personId || people.has(c.personId)) return;
-    people.add(c.personId);
-    out.engine.push({
-      op: "setPerson",
-      args: {
-        person: {
-          id: c.personId,
-          name: c.displayName,
-          initials: initialsOf(c.displayName),
-        },
-      },
-    });
-  };
-
-  const gone = new Set<string>(); // roots deleted on either side
-  const inEngine = new Set<string>(eRoots.keys()); // roots there after this plan
-  const doneAfter = new Map<string, boolean>();
-  const reopened = new Set<string>(); // roots a projected reply may reopen
-  const resolves: Mutation[] = [];
-  let frameList: readonly FrameRange[] | null = null;
-
-  const rootIds = new Set<string>([
-    ...[...w.values()].filter((c) => c.id === c.rootId).map((c) => c.id),
-    ...eRoots.keys(),
-  ]);
-  for (const id of rootIds) {
-    const wc = w.get(id);
-    const er = eRoots.get(id);
-    const s = snap.get(id);
-    if (wc && er) {
-      syncText(wc, er, s);
-      const eDone = er.resolved;
-      let done = wc.done;
-      if (wc.done !== eDone) {
-        if (s === undefined || wc.done !== s.done) {
-          out.engine.push({
-            op: "resolveComment",
-            args: { commentId: id, resolved: wc.done },
-          });
-        } else {
-          out.workbook.push({
-            kind: "done",
-            sheet: wc.sheet,
-            row: wc.row,
-            col: wc.col,
-            done: eDone,
-          });
-          done = eDone;
-        }
-      }
-      doneAfter.set(id, done);
-    } else if (wc && !er) {
-      if (s) {
-        out.workbook.push({ kind: "delete", sheet: wc.sheet, id });
-        gone.add(id);
-      } else {
-        frameList ??= frames();
-        const item = frameFor(frameList, wc.sheetName, wc.row, wc.col);
-        if (!item) continue; // no frame shows this sheet (yet)
-        person(wc);
-        out.engine.push({
-          op: "insertCommentThread",
-          args: {
-            anchor: {
-              kind: "cell",
-              item,
-              address: cellAddress(wc.sheetName, wc.row, wc.col),
-            },
-            comment: specOf(wc),
-          },
-        });
-        inEngine.add(id);
-        reopened.add(id);
-        if (wc.done) resolves.push(resolveOp(id, true));
-        doneAfter.set(id, wc.done);
-      }
-    } else if (!wc && er) {
-      if (s) {
-        out.engine.push({ op: "deleteComment", args: { commentId: id } });
-        gone.add(id);
-        inEngine.delete(id);
-      }
-    }
-  }
-
-  // Cell threads started in the document (no workbook source): the workbook
-  // takes them, unless it already has a thread on that cell or no sheet of
-  // the workbook carries the address's name.
-  const taken = new Set(
-    [...w.values()].map((c) => `${c.sheet}:${c.row}:${c.col}`),
-  );
-  for (const row of rows) {
-    if (!isStartedRoot(row) || gone.has(row.id)) continue;
-    const a = parseAddress((row.anchor as { address: string }).address);
-    const sheet = a && sheets.find((x) => x.name === a.sheet);
-    if (!a || !sheet) continue;
-    const key = `${sheet.id}:${a.row}:${a.col}`;
-    if (taken.has(key)) continue;
-    taken.add(key);
-    out.starts.push({
-      row,
-      sheet: sheet.id,
-      sheetName: sheet.name,
-      r: a.row,
-      c: a.col,
-      item: (row.anchor as { item: string }).item,
-      replies: rows.filter((x) => x.parentId === row.id),
-    });
-  }
-
-  const replyIds = new Set<string>([
-    ...[...w.values()].filter((c) => c.id !== c.rootId).map((c) => c.id),
-    ...eReplies.keys(),
-  ]);
-  for (const id of replyIds) {
-    const wc = w.get(id);
-    const er = eReplies.get(id);
-    const s = snap.get(id);
-    const root = wc?.rootId ?? er?.parentId ?? "";
-    if (gone.has(root)) continue;
-    if (wc && er) {
-      syncText(wc, er, s);
-    } else if (wc && !er) {
-      if (s) {
-        out.workbook.push({ kind: "delete", sheet: wc.sheet, id });
-      } else if (inEngine.has(root)) {
-        person(wc);
-        out.engine.push({
-          op: "replyComment",
-          args: { parentId: root, comment: specOf(wc) },
-        });
-        reopened.add(root);
-      }
-    } else if (!wc && er) {
-      if (s) {
-        out.engine.push({ op: "deleteComment", args: { commentId: id } });
-      } else {
-        const rc = w.get(root);
-        if (rc) out.replies.push({ row: er, root: rc });
-      }
-    }
-  }
-
-  // A reply joins a resolved thread open; the thread stays resolved here.
-  for (const root of reopened) {
-    if (
-      doneAfter.get(root) &&
-      !resolves.some((r) => r.args.commentId === root)
-    ) {
-      resolves.push(resolveOp(root, true));
-    }
-  }
-  out.engine.push(...resolves);
-  return out;
-
-  function resolveOp(commentId: string, resolved: boolean): Mutation {
-    return { op: "resolveComment", args: { commentId, resolved } };
-  }
-
-  function syncText(
-    wc: WbComment,
-    er: EngineRow,
-    s: { text: string; done: boolean } | undefined,
-  ) {
-    const wt = norm(wc.text);
-    const et = norm(er.text);
-    if (wt === et) return;
-    if (s === undefined || wt !== s.text) {
-      out.engine.push({
-        op: "editComment",
-        args: { commentId: wc.id, text: wc.text, date: null },
-      });
-    } else {
-      out.workbook.push({
-        kind: "edit",
-        sheet: wc.sheet,
-        id: wc.id,
-        text: er.text,
-      });
-    }
-  }
-}
-
-/** The snapshot of two agreeing sides: every comment both hold. */
-export function snapshotOf(
-  wb: readonly WbComment[],
-  rows: readonly EngineRow[],
-): Snapshot {
-  const roots = new Set(rows.filter(isCellRoot).map((r) => r.id));
-  const inE = new Set(
-    rows
-      .filter((r) => roots.has(r.id) || (r.parentId && roots.has(r.parentId)))
-      .map((r) => r.id),
-  );
-  const snap: Snapshot = new Map();
-  for (const c of wb) {
-    if (inE.has(c.id)) snap.set(c.id, { text: norm(c.text), done: c.done });
-  }
-  return snap;
-}
-
 // -- the controller ------------------------------------------------------------------
 
 export interface SheetCommentsDeps {
@@ -639,7 +208,7 @@ export interface SheetComments {
 
 export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
   const { host } = deps;
-  let snap: Snapshot = new Map();
+  let agreed: AgreedThreads = {};
   let running: Promise<void> | null = null;
   let again = false;
   let disposed = false;
@@ -651,13 +220,20 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
   // thread was started in the document.
   let probe = false;
 
-  const rows = async (): Promise<EngineRow[]> => {
+  const rows = async (): Promise<CommentRow[]> => {
     const all: unknown = await host.document.collection("comments" as never);
-    return Array.isArray(all) ? (all as EngineRow[]) : [];
+    return Array.isArray(all) ? (all as CommentRow[]) : [];
   };
 
-  async function frames(): Promise<FrameRange[]> {
-    const out: FrameRange[] = [];
+  /** The threads of the workbook: each one's id, its sheet and its cell. */
+  const threads = (engine: SheetEngine) =>
+    engine
+      .listSheets()
+      .flatMap((sheet) => engine.listThreads?.(sheet.id) ?? [])
+      .map((t) => ({ ...t, id: t.comments[0]?.id ?? "" }));
+
+  async function frames(): Promise<ThreadFrame[]> {
+    const out: ThreadFrame[] = [];
     let roots: Awaited<ReturnType<BundleHost["document"]["tree"]>>;
     try {
       roots = await host.document.tree();
@@ -681,12 +257,7 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
             id,
           } as ElementId),
         );
-        if (b)
-          out.push({
-            id,
-            sheet: b.data.sheet,
-            range: parseRange(b.data.range),
-          });
+        if (b) out.push({ id, sheet: b.data.sheet, range: b.data.range });
       } catch {
         /* unreadable metadata is not a binding */
       }
@@ -694,7 +265,7 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
     return out;
   }
 
-  async function apply(ops: Mutation[]): Promise<boolean> {
+  async function apply(ops: readonly unknown[]): Promise<boolean> {
     if (ops.length === 0) return true;
     const m = { op: "batch", args: { ops } } as unknown as Parameters<
       BundleHost["document"]["mutate"]
@@ -707,177 +278,33 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
     return true;
   }
 
-  const author = (r: EngineRow): ThreadAuthor => {
-    const name = r.author?.trim() || "Unknown";
-    return { displayName: name, userId: r.person || name, providerId: "None" };
-  };
-
-  /** Write the plan's workbook side; true when the workbook changed. */
-  function writeWorkbook(
-    engine: SheetEngine,
-    p: Plan,
-  ): { changed: boolean; swaps: Mutation[] } {
-    let changed = false;
-    const swaps: Mutation[] = [];
-    for (const a of p.workbook) {
-      try {
-        if (a.kind === "edit") engine.editThreadComment!(a.sheet, a.id, a.text);
-        else if (a.kind === "done")
-          engine.setThreadDone!(a.sheet, a.row, a.col, a.done);
-        else engine.deleteThreadComment!(a.sheet, a.id);
-        changed = true;
-      } catch (err) {
-        host.log.warn("sheet comments: the workbook refused", err);
-      }
-    }
-    for (const { row, root } of p.replies) {
-      try {
-        const id = engine.replyThread!(
-          root.sheet,
-          root.row,
-          root.col,
-          author(row),
-          toDt(row.date, deps.now),
-          row.text,
-          deps.seed?.() ?? Math.floor(Math.random() * 0xffffffff),
-        );
-        changed = true;
-        // The panel minted its own id for the reply: the workbook's takes
-        // its place, so both sides name the comment alike.
-        swaps.push(
-          { op: "deleteComment", args: { commentId: row.id } },
-          {
-            op: "replyComment",
-            args: {
-              parentId: root.id,
-              comment: {
-                id,
-                author: row.author ?? null,
-                initials: row.initials ?? null,
-                date: row.date ?? null,
-                text: row.text,
-                person: row.person ?? null,
-                source: {
-                  format: SOURCE_FORMAT,
-                  data: JSON.stringify({
-                    userId: author(row).userId,
-                    providerId: "None",
-                    timestamp: toDt(row.date, deps.now),
-                  }),
-                },
-              },
-            },
-          },
-        );
-      } catch (err) {
-        host.log.warn("sheet comments: the workbook refused a reply", err);
-      }
-    }
-    for (const st of p.starts) {
-      try {
-        const a = author(st.row);
-        const when = toDt(st.row.date, deps.now);
-        const rootId = engine.addThread!(
-          st.sheet,
-          st.r,
-          st.c,
-          a,
-          when,
-          st.row.text,
-          deps.seed?.() ?? Math.floor(Math.random() * 0xffffffff),
-        );
-        changed = true;
-        const source = {
-          format: SOURCE_FORMAT,
-          data: JSON.stringify({
-            userId: a.userId,
-            providerId: "None",
-            timestamp: when,
-          }),
-        };
-        const comment = (id: string, r: EngineRow) => ({
-          id,
-          author: r.author ?? null,
-          initials: r.initials ?? null,
-          date: r.date ?? null,
-          text: r.text,
-          person: r.person ?? null,
-          source,
-        });
-        // The document's thread is replaced by one with the workbook's ids.
-        swaps.push(
-          { op: "deleteComment", args: { commentId: st.row.id } },
-          {
-            op: "insertCommentThread",
-            args: {
-              anchor: {
-                kind: "cell",
-                item: st.item,
-                address: cellAddress(st.sheetName, st.r, st.c),
-              },
-              comment: comment(rootId, st.row),
-            },
-          },
-        );
-        for (const reply of st.replies) {
-          const rid = engine.replyThread!(
-            st.sheet,
-            st.r,
-            st.c,
-            author(reply),
-            toDt(reply.date, deps.now),
-            reply.text,
-            deps.seed?.() ?? Math.floor(Math.random() * 0xffffffff),
-          );
-          swaps.push({
-            op: "replyComment",
-            args: { parentId: rootId, comment: comment(rid, reply) },
-          });
-        }
-        if (st.row.resolved) {
-          engine.setThreadDone!(st.sheet, st.r, st.c, true);
-          swaps.push({
-            op: "resolveComment",
-            args: { commentId: rootId, resolved: true },
-          });
-        }
-      } catch (err) {
-        host.log.warn("sheet comments: the workbook refused a new thread", err);
-      }
-    }
-    return { changed, swaps };
-  }
-
   async function once(): Promise<void> {
     const engine = deps.engine();
-    if (!engine?.listThreads || !engine.listSheets) return;
-    const wb = readWorkbook(engine);
+    if (!engine?.settleThreads || !engine.agreedThreads) return;
+    const own = threads(engine);
     const probing = probe;
     probe = false;
-    if (wb.length === 0 && snap.size === 0 && !probing) {
+    if (own.length === 0 && Object.keys(agreed).length === 0 && !probing) {
       idle = true;
       return;
     }
     idle = false;
     const current = await rows();
-    // The frames are read only when a thread has none in the document yet.
-    const placed = new Set(current.filter(isCellRoot).map((r) => r.id));
-    const frameList = wb.some((c) => c.id === c.rootId && !placed.has(c.id))
-      ? await frames()
-      : [];
-    const p = plan(wb, current, snap, () => frameList, engine.listSheets());
-    const w = writeWorkbook(engine, p);
-    if (w.changed) deps.edited();
-    const ok = await apply([...p.engine, ...w.swaps]);
-    if (!ok) return;
-    if (p.engine.length === 0 && w.swaps.length === 0 && !w.changed) {
-      snap = snapshotOf(wb, current);
-      idle = wb.length === 0 && snap.size === 0;
-      return;
-    }
-    const after = readWorkbook(engine);
-    snap = snapshotOf(after, await rows());
-    idle = after.length === 0 && snap.size === 0;
+    // The frames are read only when the document lacks a thread.
+    const there = new Set(current.map((r) => r.id));
+    const settled = engine.settleThreads({
+      rows: current,
+      agreed,
+      frames: own.some((t) => !there.has(t.id)) ? await frames() : [],
+      now: (deps.now?.() ?? new Date()).getTime(),
+      seed: deps.seed?.() ?? Math.floor(Math.random() * 0xffffffff),
+    });
+    for (const why of settled.refused)
+      host.log.warn("sheet comments: the workbook refused", why);
+    if (settled.changed) deps.edited();
+    if (!(await apply(settled.ops))) return;
+    agreed = engine.agreedThreads(settled.ops.length ? await rows() : current);
+    idle = threads(engine).length === 0 && Object.keys(agreed).length === 0;
   }
 
   function sync(): Promise<void> {
@@ -921,12 +348,8 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
     if (!engine || !sheet) return { ok: false, reason: "no workbook" };
     const text = at.text.trim();
     if (!text) return { ok: false, reason: "no text" };
-    const existing = readWorkbook(engine).find(
-      (c) =>
-        c.id === c.rootId &&
-        c.sheet === at.sheet &&
-        c.row === at.row &&
-        c.col === at.col,
+    const existing = threads(engine).find(
+      (t) => t.sheet === at.sheet && t.row === at.row && t.col === at.col,
     );
     let r: Awaited<ReturnType<BundleHost["comments"]["startThread"]>>;
     let threadId: string;
@@ -936,18 +359,20 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
       if (!rep.ok) return rep;
       threadId = existing.id;
     } else {
-      const list = await frames();
-      const item =
-        at.prefer &&
-        list.some((f) => f.id === at.prefer && f.sheet === sheet.name)
-          ? at.prefer
-          : frameFor(list, sheet.name, at.row, at.col);
-      if (!item) return { ok: false, reason: "no frame shows this sheet" };
+      const showing = (await frames()).filter((f) => f.sheet === sheet.name);
+      const item = (
+        showing.find((f) => f.id === at.prefer) ??
+        showing.find((f) => shows(f.range, at.row, at.col)) ??
+        showing[0]
+      )?.id;
+      const address = engine.cellAddress?.(at.sheet, at.row, at.col);
+      if (!item || !address)
+        return { ok: false, reason: "no frame shows this sheet" };
       r = await host.comments.startThread(
         {
           kind: "cell",
           item,
-          address: cellAddress(sheet.name, at.row, at.col),
+          address,
         },
         text,
         at.author,
@@ -965,7 +390,7 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
     sync,
     startThread,
     reset() {
-      snap = new Map();
+      agreed = {};
       idle = false;
     },
     dispose() {

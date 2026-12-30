@@ -15,6 +15,8 @@ paged-model = { path = "../paged-model" }
 # Held at 0.11: kurbo 0.12's new stroker and offsetter change the geometry
 # outline stroke and offset path produce (docs/archive/migration/rust-majors.md).
 kurbo = "0.11.3"
+# Sine, cosine and tangent, the same on every platform.
+libm = "0.2"
 # Not pinned with `=`: the workspace patches this to a build carrying the
 # upstream total-order fix (C-21, see the root Cargo.toml), and an exact pin
 # would exclude it. `Cargo.lock` is tracked, so the exact build stays

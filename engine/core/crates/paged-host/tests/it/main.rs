@@ -32,6 +32,7 @@ mod modules;
 mod pictures;
 mod render_all;
 mod sheet;
+mod sheet_comments;
 mod viewer;
 mod workbooks;
 mod xml;

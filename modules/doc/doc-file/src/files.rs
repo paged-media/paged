@@ -82,7 +82,7 @@ pub const MACROS_KEPT: &str =
     "This document contains macros. They are kept in the file and saved with it, but Paged never runs them.";
 
 /// The name of a file without its extension.
-fn stem(name: &str) -> &str {
+pub fn stem(name: &str) -> &str {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     match base.rfind('.') {
         Some(i) if i > 0 => &base[..i],

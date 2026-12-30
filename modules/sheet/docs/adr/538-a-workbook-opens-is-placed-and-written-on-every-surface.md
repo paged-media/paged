@@ -32,7 +32,7 @@ editor's alone.
    the old one stays as it is, no longer updated, and the report says so.
 6. **`xlsx`, `xlsm`, `csv` and `tsv` are written** from the workbook a document keeps. A workbook nobody edited is
    written back byte for byte. `xlsm` needs macros and `xlsx` refuses to lose them silently: each names the other.
-   CSV and TSV hold the first sheet shown, as its cells are shown.
+   CSV and TSV hold the first sheet shown, as its cells are shown, in UTF-8 with a byte-order mark (ADR 521).
 7. **CSV numbers and dates are read in `en-US`** unless `csvLocale` (`--csv-locale de-DE`) says otherwise: a
    server has no user whose language it could take. `TODAY()` and `NOW()` are UTC, as the data language's are.
 8. **The first sheet is the first one shown.** The editor took the first in the file, hidden or not; it follows.
@@ -42,7 +42,7 @@ editor's alone.
 - A document made on the command line is the editor's own: its bindings, its placement records and its workbook part
   are the same, so the editor finds the table current and refreshes it in place after an edit.
 - A chart sheet that comes first is placed as its chart.
-- A CSV opened on the command line does not take on the document's paragraph styles, because its document is new.
+- A CSV's cells take the document's paragraph styles, in a new document its basic one, as in the editor.
 - Not on every surface yet: placed cells following a workbook that changes. The editor does that.
 - The debug build of the native binary grew by 4 MB.
 
@@ -53,5 +53,7 @@ editor's alone.
 - `sheet-bundle/test/headless/native-document.headless.test.ts`: two documents made natively, opened in the real
   bundle: nothing is written into them, and an edit reaches the table, the chart and the chain. The Rust test holds
   the two files to what the host makes now.
+- `apps/editor/apps/canvas/tests/headless/surface-sources.test.ts`: workbooks and a CSV opened by the bundle and by
+  `paged`, the two documents and the files written from them the same.
 - `paged-cli/tests/it/script_conformance.rs`: the same cells through `paged place` and through a script, byte for
   byte.

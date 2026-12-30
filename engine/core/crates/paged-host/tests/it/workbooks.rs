@@ -347,7 +347,7 @@ fn a_csv_opens_by_its_name_in_the_language_asked_for() {
     let model = app.session(doc).unwrap().model().unwrap();
     assert_eq!(tables(model)[0][1], ["Lamp", "1.234,50"]);
     let out = export(&mut app, doc, ExportFormat::Tsv).unwrap();
-    assert_eq!(out, b"name\tprice\r\nLamp\t1.234,50\r\n");
+    assert_eq!(out, "\u{feff}name\tprice\r\nLamp\t1.234,50\r\n".as_bytes());
     // The same text under another name is no table.
     let other = dir.path().join("prices.txt");
     std::fs::copy(&file, &other).unwrap();

@@ -369,12 +369,12 @@ impl Guides {
                 }
             }
             "abs" => a(1).abs(),
-            "at2" => a(2).atan2(a(1)).to_degrees() * 60_000.0,
-            "cat2" => a(1) * a(3).atan2(a(2)).cos(),
-            "sat2" => a(1) * a(3).atan2(a(2)).sin(),
-            "cos" => a(1) * rad(a(2)).cos(),
-            "sin" => a(1) * rad(a(2)).sin(),
-            "tan" => a(1) * rad(a(2)).tan(),
+            "at2" => libm::atan2(a(2), a(1)).to_degrees() * 60_000.0,
+            "cat2" => a(1) * libm::cos(libm::atan2(a(3), a(2))),
+            "sat2" => a(1) * libm::sin(libm::atan2(a(3), a(2))),
+            "cos" => a(1) * libm::cos(rad(a(2))),
+            "sin" => a(1) * libm::sin(rad(a(2))),
+            "tan" => a(1) * libm::tan(rad(a(2))),
             "max" => a(1).max(a(2)),
             "min" => a(1).min(a(2)),
             "mod" => (a(1).powi(2) + a(2).powi(2) + a(3).powi(2)).sqrt(),
@@ -477,7 +477,10 @@ impl Builder {
         if wr <= 0.0 || hr <= 0.0 || sw == 0.0 {
             return;
         }
-        let param = |visual: f64| (wr * visual.sin()).atan2(hr * visual.cos());
+        let param = |visual: f64| {
+            let (s, c) = libm::sincos(visual);
+            libm::atan2(wr * s, hr * c)
+        };
         let vs = rad(st);
         let ve = rad(st + sw);
         let ts = param(vs);
@@ -496,18 +499,20 @@ impl Builder {
         if turns >= 1.0 && (delta.abs() - tau).abs() > 1e-9 {
             delta += delta.signum() * tau * turns;
         }
-        let (cx, cy) = (self.pen.0 - wr * ts.cos(), self.pen.1 - hr * ts.sin());
+        let (mut sin, mut cos) = libm::sincos(ts);
+        let (cx, cy) = (self.pen.0 - wr * cos, self.pen.1 - hr * sin);
         let (n, step) = paged_geom::ellipse::arc_split(delta);
         let k = paged_geom::arc_handle(step);
         let mut t = ts;
         for _ in 0..n {
-            let t2 = t + step;
-            let p0 = (cx + wr * t.cos(), cy + hr * t.sin());
-            let p3 = (cx + wr * t2.cos(), cy + hr * t2.sin());
-            let c1 = (p0.0 - k * wr * t.sin(), p0.1 + k * hr * t.cos());
-            let c2 = (p3.0 + k * wr * t2.sin(), p3.1 - k * hr * t2.cos());
-            self.cubic_to(c1, c2, p3);
-            t = t2;
+            t += step;
+            let (s2, c2) = libm::sincos(t);
+            let p0 = (cx + wr * cos, cy + hr * sin);
+            let p3 = (cx + wr * c2, cy + hr * s2);
+            let from = (p0.0 - k * wr * sin, p0.1 + k * hr * cos);
+            let to = (p3.0 + k * wr * s2, p3.1 - k * hr * c2);
+            self.cubic_to(from, to, p3);
+            (sin, cos) = (s2, c2);
         }
     }
 }

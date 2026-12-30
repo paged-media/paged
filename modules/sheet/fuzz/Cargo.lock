@@ -241,6 +241,7 @@ dependencies = [
 name = "dml-geom"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "paged-geom",
  "paged-model",
  "paged-ooxml",
@@ -721,6 +722,7 @@ version = "0.0.0"
 dependencies = [
  "flo_curves",
  "kurbo",
+ "libm",
  "paged-model",
 ]
 
@@ -818,6 +820,7 @@ version = "0.0.0"
 name = "paged-preset-geom"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "paged-geom",
  "paged-model",
  "serde",

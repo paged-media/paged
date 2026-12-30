@@ -26,7 +26,7 @@ use paged_canvas::channel::{
 use sheet_file::objects::{version, Book, Refusal, Written};
 use sheet_file::session::SheetSession;
 
-use super::{parts, refresh, Workbook};
+use super::{parts, refresh, threads, Workbook};
 use crate::error::{Error, Result};
 use crate::modules::{failed, refused, Answer};
 use crate::session::DocSession;
@@ -136,6 +136,7 @@ pub(crate) fn write<T>(
     if let Some(name) = &written.name {
         live.book.name.clone_from(name);
     }
+    let (comments, _) = threads::follow(doc, live.session()).map_err(failed)?;
     let now = save(&mut live)?;
     let mut done = Done { written, copies: 0 };
     if now.hash == before {
@@ -148,14 +149,54 @@ pub(crate) fn write<T>(
         let (removed, copies) = page.without_charts(&done.written.deleted_charts);
         done.copies = copies;
         let label = parts::name_version(doc.model()?, &now.hash);
-        mutate(doc, removed.into_iter().chain([label]).collect())?;
-        page.refresh(doc, &live.book.session, &done.written)
+        mutate(
+            doc,
+            removed.into_iter().chain(comments).chain([label]).collect(),
+        )?;
+        page.refresh(doc, &live.book.session, &done.written)?;
+        threads::agree(doc, &live.book.session)
     };
     follow().map_err(failed)?;
     live.label = Some(now.hash.clone());
     live.version = Some(now.hash);
     doc.modules.insert(live);
     Ok((value, done))
+}
+
+/// Bring the workbook's threaded comments and the document's together, as one
+/// step of the document.
+pub(super) fn settle(doc: &mut DocSession) -> Result<()> {
+    let Some(mut live) = take(doc)? else {
+        return Ok(());
+    };
+    let mark = doc.model()?.last_applied_seq();
+    let done = settle_with(doc, &mut live);
+    match done {
+        Ok(()) => {
+            doc.modules.insert(live);
+            doc.group_since(mark)
+        }
+        Err(e) => {
+            doc.take_back(mark);
+            Err(e)
+        }
+    }
+}
+
+/// [`settle`] while the workbook is at hand.
+pub(super) fn settle_with(doc: &mut DocSession, live: &mut Live) -> Result<()> {
+    let (mut ops, changed) = threads::follow(doc, live.session())?;
+    if changed {
+        let now = save(live).map_err(|e| Error::engine(e.reason))?;
+        parts::store(doc.model_mut()?, &now)?;
+        ops.push(parts::name_version(doc.model()?, &now.hash));
+        live.label = Some(now.hash.clone());
+        live.version = Some(now.hash);
+    }
+    if !ops.is_empty() {
+        mutate(doc, ops)?;
+    }
+    threads::agree(doc, &live.book.session)
 }
 
 fn save(live: &mut Live) -> Answer<version::Version> {

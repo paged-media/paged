@@ -124,3 +124,23 @@ way.
 Not done: a thread started from the host's own Comments panel on a cell (the panel starts item, page and
 text threads), plain notes as threads, thread edits in the sheet's own undo journal (the document's undo covers the panel's
 side and the reconcile mirrors it), a sheet no frame shows (its threads wait for one).
+
+## Amendment 2026-12-30 — settled by the engine, on every surface
+
+What the workbook and the document take of each other is worked out in Rust
+(`sheet-file/src/page/threads.rs`): `SheetSession::settle_threads` gets the document's comments, its
+frames and what the two last agreed on, writes the workbook's side and answers the document's
+operations. The bundle's controller keeps the when; the wasm has `list_threads`, `settle_threads`,
+`agreed_threads` and `cell_address`, and no single thread edits any more.
+
+A document made or changed without an editor has the threads too (engine crate `paged-host`,
+`workbook/threads.rs`):
+
+- Opening or placing a workbook brings its threads with it, in the same undo step. Placing another
+  one takes away those of the workbook before.
+- What a script or a job says in the document reaches the workbook with the workbook's next write,
+  and at the latest when a `.paged` or an Excel file is written.
+
+New on both: a thread follows its cell and the name of its sheet (`setCommentAnchor`); a comment
+that is missing in the document is deleted from the workbook only while a frame shows its sheet, so
+taking back a placement deletes nothing.

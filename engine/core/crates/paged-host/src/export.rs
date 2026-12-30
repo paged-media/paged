@@ -214,6 +214,7 @@ pub fn export_idml(session: &mut DocSession, link_base: Option<String>) -> Resul
 /// The model as a `.paged` container: the whole document, module content
 /// and all.
 pub fn export_paged(session: &mut DocSession) -> Result<Vec<u8>> {
+    crate::workbook::settle_threads(session)?;
     let reply = session.send(MainToWorkerKind::ExportPaged {})?;
     expect_reply!(reply, WorkerToMainKind::PagedExported { bytes } => bytes.into_vec(),
         "export paged")

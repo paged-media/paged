@@ -18,6 +18,10 @@
 
 //! Ellipses and circular arcs as cubic Béziers: the one oval outline and the
 //! one arc split every builder reads (capability register, geometry).
+//!
+//! The angles go through `libm`, not `f64::sin`: that one is the operating
+//! system's natively and Rust's in wasm, and a file read on both would not
+//! give the same outline to the last digit (engine ADR 1542).
 
 use paged_model::{Bounds, PathAnchor};
 
@@ -49,24 +53,27 @@ pub fn oval_anchors(b: Bounds) -> Vec<PathAnchor> {
 /// The handle length, in radii, of one cubic spanning `sweep` radians of a
 /// circle: `4/3 · tan(sweep / 4)` ([`KAPPA`](crate::KAPPA) at a quarter turn).
 pub fn arc_handle(sweep: f64) -> f64 {
-    4.0 / 3.0 * (sweep / 4.0).tan()
+    4.0 / 3.0 * libm::tan(sweep / 4.0)
 }
 
 /// [`arc_handle`] in single precision, for the `f32` path builders.
 pub fn arc_handle_f32(sweep: f32) -> f32 {
-    4.0 / 3.0 * (sweep / 4.0).tan()
+    4.0 / 3.0 * libm::tanf(sweep / 4.0)
 }
 
 /// How an arc of `sweep` radians splits into cubics: the piece count (each
-/// at most a quarter turn, at least one) and the signed sweep of each.
+/// at most a quarter turn, at least one) and the signed sweep of each. A
+/// sweep over whole quarter turns by no more than its rounding is them.
 pub fn arc_split(sweep: f64) -> (usize, f64) {
-    let n = (sweep.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+    let quarters = sweep.abs() / std::f64::consts::FRAC_PI_2;
+    let n = (quarters - 1e-9).ceil().max(1.0) as usize;
     (n, sweep / n as f64)
 }
 
 /// [`arc_split`] in single precision.
 pub fn arc_split_f32(sweep: f32) -> (usize, f32) {
-    let n = (sweep.abs() / std::f32::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+    let quarters = sweep.abs() / std::f32::consts::FRAC_PI_2;
+    let n = (quarters - 1e-5).ceil().max(1.0) as usize;
     (n, sweep / n as f32)
 }
 
@@ -87,10 +94,8 @@ pub fn arc_cubics(
 ) -> Vec<ArcCubic> {
     let at = |t: f64| ellipse_point(centre, major, minor, t);
     let tangent = |t: f64| {
-        (
-            major.0 * -t.sin() + minor.0 * t.cos(),
-            major.1 * -t.sin() + minor.1 * t.cos(),
-        )
+        let (s, c) = libm::sincos(t);
+        (major.0 * -s + minor.0 * c, major.1 * -s + minor.1 * c)
     };
     let (pieces, step) = arc_split(sweep);
     let k = arc_handle(step);
@@ -117,7 +122,7 @@ pub fn ellipse_point(
     minor: (f64, f64),
     t: f64,
 ) -> (f64, f64) {
-    let (c, s) = (t.cos(), t.sin());
+    let (s, c) = libm::sincos(t);
     (
         centre.0 + (major.0 * c + minor.0 * s),
         centre.1 + (major.1 * c + minor.1 * s),
@@ -134,6 +139,11 @@ mod tests {
         assert!((k - crate::KAPPA).abs() < 1e-15);
         assert_eq!(arc_split(std::f64::consts::PI).0, 2);
         assert_eq!(arc_split(0.0).0, 1);
+        // An end minus a start is a quarter turn to its last digit only.
+        let over = std::f64::consts::FRAC_PI_2 * (1.0 + 4.0 * f64::EPSILON);
+        assert_eq!(arc_split(over).0, 1);
+        assert_eq!(arc_split_f32(over as f32 * (1.0 + 2.0 * f32::EPSILON)).0, 1);
+        assert_eq!(arc_split(over + 1e-6).0, 2);
     }
 
     #[test]

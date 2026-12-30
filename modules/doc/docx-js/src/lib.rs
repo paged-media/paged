@@ -218,8 +218,8 @@ mod wasm {
             name: &str,
         ) -> Result<OpenedDocument, JsValue> {
             let (session, file) = DocSession::open_file(bytes, name).map_err(js)?;
-            let title = file.save_name.clone();
-            let Opened { paged, report } = session.open(&title, file).map_err(js)?;
+            let title = doc_file::files::stem(name);
+            let Opened { paged, report } = session.open(title, file).map_err(js)?;
             self.session = Some(session);
             Ok(OpenedDocument {
                 paged,

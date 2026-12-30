@@ -119,10 +119,7 @@
         "is": "same parts",
         "why": "the browser's build has another deflate: the same parts, packed otherwise"
       },
-      "source": {
-        "is": "none",
-        "why": "written by the module's bundle, on the code `paged` links; held to it by the bundles' own tests"
-      },
+      "source": "same",
       "package": {
         "is": "same parts",
         "why": "the browser's build has another deflate: the same parts, packed otherwise"

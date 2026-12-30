@@ -476,7 +476,22 @@ function kinds(
   };
 
   void host;
-  return [source, query, binding, dataSet, variable];
+  // A document that was just opened has its objects once the session it
+  // carries is back.
+  const restored =
+    <A extends unknown[], R>(f: (...args: A) => R) =>
+    async (...args: A): Promise<Awaited<R>> => {
+      await session.whenRestored();
+      return await f(...args);
+    };
+  return [source, query, binding, dataSet, variable].map((k) => ({
+    ...k,
+    hostOf: restored(k.hostOf),
+    list: restored(k.list),
+    get: restored(k.get),
+    ...(k.set && { set: restored(k.set) }),
+    ...(k.batch && { batch: restored(k.batch) }),
+  }));
 }
 
 /** Define (or redefine) a property binding the way host.objects does: a

@@ -193,7 +193,6 @@ import {
 import { followDocumentChanges, Placements } from "./document-changes";
 import {
   anchorGeometry,
-  cellAddress,
   createSheetComments,
   type AnchorGeometry,
   type SheetComments,
@@ -3166,6 +3165,13 @@ export function createWorkbookSession(
   const store = workbookStore(host);
   /** The bytes the document's workbook part has, or is about to have. */
   let saved: Uint8Array | null = null;
+
+  /** The workbook as the document keeps it, while nothing changed since: a
+   *  file nobody edited is written as it came. */
+  function unedited(): Uint8Array | null {
+    const same = !detached && !persistDirty && !state.engine?.isEdited?.();
+    return same ? saved : null;
+  }
 
   /** Queue the write of the workbook to its two homes (workbook-store.ts):
    *  the container part, which travels with the document, and the
@@ -6416,25 +6422,16 @@ export function createWorkbookSession(
     },
 
     saveWorkbook() {
-      if (!state.engine) {
-        host.log.warn("saveWorkbook: no workbook");
-        return null;
-      }
-      try {
-        const bytes = state.engine.saveXlsx();
-        const kind = state.engine.workbookKind?.() ?? "xlsx";
-        return { bytes, fileName: `${baseName()}.${kind}` };
-      } catch (err) {
-        host.log.error("saveWorkbook: engine save failed", err);
-        return null;
-      }
+      if (!state.engine) host.log.warn("saveWorkbook: no workbook");
+      return this.saveWorkbookAs(state.engine?.workbookKind?.() ?? "xlsx");
     },
 
     saveWorkbookAs(kind) {
       const e = state.engine;
       if (!e) return null;
       try {
-        const bytes = e.saveAs ? e.saveAs(kind) : e.saveXlsx();
+        const own = e.workbookKind?.() === kind ? unedited() : null;
+        const bytes = own ?? (e.saveAs ? e.saveAs(kind) : e.saveXlsx());
         return { bytes, fileName: `${baseName()}.${kind}` };
       } catch (err) {
         host.log.error(`saveWorkbookAs(${kind}) failed`, err);
@@ -7479,8 +7476,7 @@ export function createWorkbookSession(
       const engine = state.engine;
       if (!info || !at || !engine || info.sheet !== state.activeSheet)
         return null;
-      const sheet = engine.listSheets().find((x) => x.id === info.sheet);
-      return sheet ? cellAddress(sheet.name, at.row, at.col) : null;
+      return engine.cellAddress?.(info.sheet, at.row, at.col) ?? null;
     },
 
     editRevision: () => revision,

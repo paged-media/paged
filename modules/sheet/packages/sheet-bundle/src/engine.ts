@@ -195,11 +195,35 @@ export interface CellThreadInfo {
   comments: ThreadCommentInfo[];
 }
 
-/** Who writes a thread comment (an Excel person, found or made by account). */
-export interface ThreadAuthor {
-  displayName: string;
-  userId: string;
-  providerId: string;
+/** A frame that shows cells: its binding's sheet and range. */
+export interface ThreadFrame {
+  id: string;
+  sheet: string;
+  range: string;
+}
+
+/** What the workbook and the document last agreed on, by comment. */
+export type AgreedThreads = Record<string, { text: string; done: boolean }>;
+
+/** What the settling of the two takes (sheet ADR 528). */
+export interface ThreadsNow {
+  /** The rows of the document's `comments` collection. */
+  rows: readonly unknown[];
+  agreed: AgreedThreads;
+  frames: readonly ThreadFrame[];
+  /** The time (ms since 1970) of a comment that has none. */
+  now: number;
+  /** Where the ids of the workbook's new comments start from. */
+  seed: number;
+}
+
+export interface SettledThreads {
+  /** The operations the document has to take. */
+  ops: unknown[];
+  /** The workbook took something. */
+  changed: boolean;
+  /** What the workbook did not take, and why. */
+  refused: string[];
 }
 
 /** W2.3 — one hyperlink of a sheet. */
@@ -742,35 +766,14 @@ export interface SheetEngine
     text: string,
   ): void;
   deleteNote?(sheet: number, row: number, col: number): boolean;
-  /** Sheet ADR 528 — the threaded comments of a sheet and their edits. The
-   *  ids and times come from the caller (`seed` feeds the GUIDs). */
+  /** Sheet ADR 528 — the threaded comments of a sheet, and their settling
+   *  with the document's: it writes the workbook's side. */
   listThreads?(sheet: number): CellThreadInfo[];
-  addThread?(
-    sheet: number,
-    row: number,
-    col: number,
-    author: ThreadAuthor,
-    timestamp: string,
-    text: string,
-    seed: number,
-  ): string;
-  replyThread?(
-    sheet: number,
-    row: number,
-    col: number,
-    author: ThreadAuthor,
-    timestamp: string,
-    text: string,
-    seed: number,
-  ): string;
-  editThreadComment?(sheet: number, id: string, text: string): boolean;
-  deleteThreadComment?(sheet: number, id: string): boolean;
-  setThreadDone?(
-    sheet: number,
-    row: number,
-    col: number,
-    done: boolean,
-  ): boolean;
+  settleThreads?(request: ThreadsNow): SettledThreads;
+  /** What the workbook and the document's comments both say. */
+  agreedThreads?(rows: readonly unknown[]): AgreedThreads;
+  /** The address a comment on this cell names: `Sheet1!B3`. */
+  cellAddress?(sheet: number, row: number, col: number): string | undefined;
   /** W2.3 — the pictures of a sheet and a picture's bytes. */
   listPictures?(sheet: number): PictureInfo[];
   pictureBytes?(media: string): Uint8Array;
@@ -1462,36 +1465,9 @@ export interface SheetWasmEngine
   ): void;
   delete_note?(sheet: number, row: number, col: number): boolean;
   list_threads?(sheet: number): CellThreadInfo[];
-  add_thread?(
-    sheet: number,
-    row: number,
-    col: number,
-    display_name: string,
-    user_id: string,
-    provider_id: string,
-    timestamp: string,
-    text: string,
-    seed: number,
-  ): string;
-  reply_thread?(
-    sheet: number,
-    row: number,
-    col: number,
-    display_name: string,
-    user_id: string,
-    provider_id: string,
-    timestamp: string,
-    text: string,
-    seed: number,
-  ): string;
-  edit_thread_comment?(sheet: number, id: string, text: string): boolean;
-  delete_thread_comment?(sheet: number, id: string): boolean;
-  set_thread_done?(
-    sheet: number,
-    row: number,
-    col: number,
-    done: boolean,
-  ): boolean;
+  settle_threads?(request: string): string;
+  agreed_threads?(rows: string): string;
+  cell_address?(sheet: number, row: number, col: number): string | undefined;
   list_pictures?(sheet: number): PictureInfo[];
   picture_bytes?(media: string): Uint8Array;
   adjust_picture_rgba?(
@@ -1756,36 +1732,16 @@ export function wrapEngine(
     deleteNote: (sheet, row, col) =>
       need("delete_note")(sheet, row, col) as boolean,
     listThreads: (sheet) => need("list_threads")(sheet) as CellThreadInfo[],
-    addThread: (sheet, row, col, a, timestamp, text, seed) =>
-      need("add_thread")(
-        sheet,
-        row,
-        col,
-        a.displayName,
-        a.userId,
-        a.providerId,
-        timestamp,
-        text,
-        seed,
-      ) as string,
-    replyThread: (sheet, row, col, a, timestamp, text, seed) =>
-      need("reply_thread")(
-        sheet,
-        row,
-        col,
-        a.displayName,
-        a.userId,
-        a.providerId,
-        timestamp,
-        text,
-        seed,
-      ) as string,
-    editThreadComment: (sheet, id, text) =>
-      need("edit_thread_comment")(sheet, id, text) as boolean,
-    deleteThreadComment: (sheet, id) =>
-      need("delete_thread_comment")(sheet, id) as boolean,
-    setThreadDone: (sheet, row, col, done) =>
-      need("set_thread_done")(sheet, row, col, done) as boolean,
+    settleThreads: (request) =>
+      JSON.parse(
+        need("settle_threads")(JSON.stringify(request)) as string,
+      ) as SettledThreads,
+    agreedThreads: (rows) =>
+      JSON.parse(
+        need("agreed_threads")(JSON.stringify(rows)) as string,
+      ) as AgreedThreads,
+    cellAddress: (sheet, row, col) =>
+      need("cell_address")(sheet, row, col) as string | undefined,
     listPictures: (sheet) => need("list_pictures")(sheet) as PictureInfo[],
     pictureBytes: (media) => need("picture_bytes")(media) as Uint8Array,
     adjustPictureRgba: (rgba, width, height, ops) =>

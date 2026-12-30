@@ -212,6 +212,12 @@ bytes, for every file) or says what it is and why.
 | `paged-node`: it starts `paged`                                           | `apps/cli/test/cli-native.spec.ts`                               |
 | the viewer: page digests                                                  | `engine/core/web/idml-viewer/test/bundle.test.ts`                |
 
+Another application's file has a test before that one:
+`apps/editor/apps/canvas/tests/headless/surface-sources.test.ts` opens Word,
+PowerPoint, Excel, RTF, OpenDocument and CSV files with the module's bundle and
+with `paged`, and holds the two documents, and the files written back from
+them, to each other part by part.
+
 A difference without a reason fails the test that measures it. Each of the
 first two writes its own rows: `PAGED_UPDATE_GOLDEN=1 cargo nextest run -p
 paged-cli --test it -E 'test(surface_outputs)'`, and `PARITY_WRITE=1` with the

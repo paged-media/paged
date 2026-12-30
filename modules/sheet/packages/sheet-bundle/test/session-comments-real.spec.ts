@@ -85,26 +85,31 @@ describe.skipIf(!ENGINE_BUILT)(
       );
       const engine = session.state().engine!;
       const sheet = session.state().activeSheet!;
-      const root = engine.addThread!(
-        sheet,
-        0,
-        0,
-        {
-          displayName: "Ann Author",
-          userId: "ann@example.com",
-          providerId: "AD",
-        },
-        "2026-11-01T10:00:00.00",
-        "check this",
-        3,
-      );
+      // One the workbook came with.
+      const name = engine.listSheets().find((x) => x.id === sheet)!.name;
+      engine.settleThreads!({
+        rows: [
+          {
+            id: "new",
+            author: "Ann Author",
+            person: "ann@example.com",
+            date: "2026-11-01T10:00:00.00",
+            text: "check this",
+            anchor: { kind: "cell", item: "", address: `${name}!A1` },
+          },
+        ],
+        agreed: {},
+        frames: [],
+        now: 0,
+        seed: 3,
+      });
+      const root = engine.listThreads!(sheet)[0]!.comments[0]!.id;
       session.setRange("A1:B3");
       const frame = await session.lowerSelection();
       expect(frame).not.toBeNull();
       await settle();
       await session.syncComments();
 
-      const name = engine.listSheets().find((x) => x.id === sheet)!.name;
       let all = await rows();
       expect(all.map((r) => r.id)).toEqual([root]);
       expect(all[0]!.anchor).toEqual({

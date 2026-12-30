@@ -305,16 +305,18 @@ async function check(ctx: VerbContext, template: string, submission: string) {
       },
       temp,
     );
+    // Both as they are when just opened: a session also knows what was read
+    // from its sources since.
+    const refilled = join(temp, "refilled.paged");
+    writeFileSync(refilled, await expected.paged());
     const [wanted, actual] = [
-      await moduleObjects(expected),
-      await moduleObjects(submitted),
+      await moduleObjects(await ctx.session(refilled)),
+      await moduleObjects(await ctx.session(submission)),
     ];
     const differences = [
       ...new Set([...wanted.keys(), ...actual.keys()]),
     ].filter((address) => wanted.get(address) !== actual.get(address));
 
-    const refilled = join(temp, "refilled.paged");
-    writeFileSync(refilled, await expected.paged());
     const said = await captureNative(
       [
         "template",

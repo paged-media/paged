@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 # Arc splitting, the arc handle length and the f64 affine the live arithmetic uses.
 paged-geom = { path = "../paged-geom" }
+# A guide's angles, the same on every platform.
+libm = "0.2"
 # The model's preset live shape the `model` module draws and refits.
 paged-model = { path = "../paged-model" }
 serde = { workspace = true }

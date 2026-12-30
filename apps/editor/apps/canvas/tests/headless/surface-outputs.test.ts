@@ -39,8 +39,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
-import { inflateRawSync, inflateSync } from "node:zlib";
+import { inflateSync } from "node:zlib";
 
+import { differing, parts } from "./file-parts";
 import { createHeadlessEditor } from "./harness";
 import { pagedBinary, unavailable } from "./parity/doors";
 
@@ -48,8 +49,8 @@ const REPO = resolve(import.meta.dir, "../../../../../..");
 const TABLE = join(REPO, "engine/core/docs/reference/surface-outputs.json");
 
 /** The files, as paged-cli's test has them. An Office file is opened by its
- *  module's bundle, whose own tests hold it to `paged`; here the document
- *  `paged` makes of it is given to both. */
+ *  module's bundle, which `surface-sources.test.ts` holds to `paged`; here the
+ *  document `paged` makes of it is given to both. */
 const FILES: Readonly<Record<string, string>> = {
   "basic.idml": "engine/core/corpus/ids-scripts/templates/basic.idml",
   "data.paged":
@@ -85,10 +86,7 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, Cell>>>> = {
     svg: "same",
     paged: { is: "same parts", why: DEFLATE },
     idml: { is: "same parts", why: DEFLATE },
-    source: {
-      is: "none",
-      why: "written by the module's bundle, on the code `paged` links; held to it by the bundles' own tests",
-    },
+    source: "same",
     package: { is: "same parts", why: DEFLATE },
     preflight: {
       is: "same findings",
@@ -131,29 +129,6 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, Cell>>>> = {
     digest: "same",
   },
 };
-
-/** The files of a zip, a zip inside one by its own. */
-function parts(zip: Uint8Array): Map<string, Buffer> {
-  const b = Buffer.from(zip.buffer, zip.byteOffset, zip.byteLength);
-  const out = new Map<string, Buffer>();
-  const end = b.lastIndexOf("PK\x05\x06", undefined, "latin1");
-  let at = b.readUInt32LE(end + 16);
-  for (let left = b.readUInt16LE(end + 10); left > 0; left -= 1) {
-    const [name, extra, note] = [28, 30, 32].map((o) => b.readUInt16LE(at + o));
-    const local = b.readUInt32LE(at + 42);
-    const data =
-      local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
-    const raw = b.subarray(data, data + b.readUInt32LE(at + 20));
-    const bytes = b.readUInt16LE(at + 10) === 0 ? raw : inflateRawSync(raw);
-    const path = b.toString("utf8", at + 46, at + 46 + name!);
-    if (bytes.subarray(0, 4).equals(Buffer.from("PK\x03\x04", "latin1")))
-      for (const [inner, content] of parts(bytes))
-        out.set(`${path}/${inner}`, content);
-    else out.set(path, bytes);
-    at += 46 + name! + extra! + note!;
-  }
-  return out;
-}
 
 /** A PDF's objects, each stream unpacked. */
 function objects(pdf: Uint8Array): Map<string, Buffer> {
@@ -212,12 +187,6 @@ function pixels(png: Uint8Array): { width: number; rgb: Buffer } {
     above = row;
   }
   return { width, rgb };
-}
-
-/** The names under which `a` and `b` differ. */
-function differing(a: Map<string, Buffer>, b: Map<string, Buffer>): string[] {
-  const names = new Set([...a.keys(), ...b.keys()]);
-  return [...names].filter((n) => !a.get(n) || !b.get(n)?.equals(a.get(n)!));
 }
 
 function folder(root: string): Map<string, Buffer> {

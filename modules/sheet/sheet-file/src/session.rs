@@ -2623,7 +2623,7 @@ fn excerpt_of(text: &str) -> String {
 
 /// Parse a range string (`"A1:D9"` or a single cell `"A1"`) into a
 /// [`CellRange`] using `sheet_core::parse_a1` on each endpoint.
-fn parse_range(range: &str) -> Result<CellRange, SessionError> {
+pub(crate) fn parse_range(range: &str) -> Result<CellRange, SessionError> {
     let bad = || SessionError(format!("invalid range: {range:?}"));
     let (start, end) = match range.split_once(':') {
         Some((a, b)) => (a, b),

@@ -284,6 +284,7 @@ pub(crate) fn word_bytes(
 
 /// The workbook the session's document keeps, as an Excel or a CSV file.
 pub(crate) fn workbook_bytes(session: &mut DocSession, format: ExportFormat) -> Result<Vec<u8>> {
+    crate::workbook::settle_threads(session)?;
     let (bytes, note) = crate::workbook::export(session.model()?, format)?;
     if let Some(message) = note {
         session.notice(Notice::FileLoss {

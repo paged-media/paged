@@ -48,9 +48,11 @@ Doing it once found six defects:
 7. **A font file, font folder or link folder that is not there is refused** on every surface: by the
    flag's parser on the command line, as `NotFound` in a script or a job, on opening in a session.
 
-8. **The sRGB transfer curve is computed by `libm`** on every target (`paged-colour-math`). Angles still go
-   through the platform's functions: where an effect turns, two machines' digests can differ while
-   their files are the same.
+8. **What is stored in a document is computed by `libm`** on every target: the sRGB transfer curve
+   (`paged-colour-math`), arcs (`paged-geom`), the guides of a preset shape (`paged-preset-geom`) and the
+   place of a turned shape (`dml-geom`). A quarter turn a rounding error too long stays one curve.
+   Angles met only while drawing still go through the platform's functions: where an effect turns, two
+   machines' digests can differ while their files are the same.
 
 ## Consequences
 
@@ -62,4 +64,5 @@ Doing it once found six defects:
 ## Evidence
 
 - `paged-cli`: `tests/it/{surface_outputs,other_files}.rs`.
-- The editor: `tests/headless/surface-outputs.test.ts`.
+- The editor: `tests/headless/surface-outputs.test.ts`, and `surface-sources.test.ts` for the files of other
+  applications.

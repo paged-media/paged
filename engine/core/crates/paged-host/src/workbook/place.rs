@@ -201,11 +201,11 @@ pub(super) fn stamped(model: &CanvasModel) -> Vec<StampedItem> {
 }
 
 /// The version of the workbook the document's placements show: a new one
-/// shows the same.
+/// shows the same, and the first shows version 1, as the editor counts.
 pub(super) fn content_version(model: &CanvasModel) -> u64 {
     let bindings = stamped(model).into_iter();
     let versions = bindings.filter_map(|i| Some(Binding::parse(&i.value)?.content_version));
-    versions.max().unwrap_or(0)
+    versions.max().unwrap_or(1)
 }
 
 /// The ids a batch must not make a second time.

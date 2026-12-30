@@ -19,6 +19,7 @@
 //! What the sheet module's commands do with a document: another workbook
 //! taken in, and cells and charts put on its pages (engine ADR 1540).
 
+use paged_canvas::CanvasModel;
 use paged_sniff::office::{document_file, DocumentFile};
 use paged_wire::{ElementId, PageId};
 use sheet_file::objects::{self, Ask, Needs, Sizing, StyleRefs};
@@ -28,7 +29,7 @@ use sheet_file::session::{DocSwatchArg, SheetSession};
 use super::live::{self, mutate, Live, NO_WORKBOOK_OPEN};
 use super::place::{self, content_version, Cells, Size, Spot, What};
 use super::refresh::{at, text_frame, Chain, Page};
-use super::{clock_ms, engine, parts, Workbook};
+use super::{clock_ms, parts, threads, Workbook};
 use crate::error::{Error, Result};
 use crate::modules::{failed, invalid, Answer};
 use crate::session::{DocSession, Notice};
@@ -49,8 +50,9 @@ const NEW_WORKBOOK: &str = "Book1.xlsx";
 /// Make the workbook of `source` the document's. What the pages show of the
 /// one before stays as it is.
 pub(crate) fn adopt(doc: &mut DocSession, source: &Source) -> Result<()> {
+    let model = doc.model()?;
     let mut book = match source {
-        Source::New => empty()?,
+        Source::New => empty(model)?,
         Source::File(kind, bytes, name) => {
             if document_file(bytes) != Some(*kind) {
                 let what = match kind {
@@ -61,32 +63,31 @@ pub(crate) fn adopt(doc: &mut DocSession, source: &Source) -> Result<()> {
                     "{name} is not {what} the engine can read"
                 )));
             }
-            Workbook::read(bytes, name, None)?
+            Workbook::read(model, bytes, name, None)?
         }
-        Source::Text(text, name) => Workbook::read(text.as_bytes(), name, None)?,
+        Source::Text(text, name) => Workbook::read(model, text.as_bytes(), name, None)?,
     };
-    // Cells that bring no styles of their own take the document's.
-    if !matches!(source, Source::File(..)) {
-        let styles = doc.model()?.paragraph_styles().into_iter();
-        let styles: Vec<_> = styles.map(|s| (s.self_id, s.name)).collect();
-        book.session.use_document_styles(&styles).map_err(engine)?;
-        book.bytes = book.session.save_xlsx().map_err(engine)?;
+    let comments = threads::replaced(&mut book, doc)?;
+    parts::keep(doc.model_mut()?, &book.bytes, &book.name)?;
+    if let Some(comments) = comments {
+        mutate(doc, vec![comments])?;
     }
-    let model = doc.model_mut()?;
-    parts::keep(model, &book.bytes, &book.name)?;
+    threads::agree(doc, &book.session)?;
     doc.modules.remove::<Live>();
     Ok(())
 }
 
-fn empty() -> Result<Workbook> {
+fn empty(model: &CanvasModel) -> Result<Workbook> {
     let mut session = SheetSession::new();
     session.set_clock(clock_ms(), 0.0);
     session.set_document_name(NEW_WORKBOOK);
-    Ok(Workbook {
-        bytes: session.save_xlsx().map_err(engine)?,
+    let mut book = Workbook {
+        bytes: Vec::new(),
         session,
         name: NEW_WORKBOOK.into(),
-    })
+    };
+    book.take_styles(model)?;
+    Ok(book)
 }
 
 /// The page something is placed on where nothing says which: the first.
@@ -134,6 +135,7 @@ pub(crate) fn place_ask(doc: &mut DocSession, ask: &Ask) -> Answer<Vec<String>> 
             ranges: place.ranges,
         });
         let frames = put(doc, live, &what)?;
+        live::settle_with(doc, live).map_err(failed)?;
         let frames = frames.into_iter().filter_map(|made| match made {
             ElementId::TextFrame(id) => Some(id),
             _ => None,

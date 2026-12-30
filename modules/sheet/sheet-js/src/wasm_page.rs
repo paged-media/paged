@@ -50,11 +50,38 @@ fn arg<T: serde::de::DeserializeOwned>(v: JsValue) -> Result<T, JsValue> {
     serde_wasm_bindgen::from_value(v).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
+fn json_error(e: serde_json::Error) -> JsValue {
+    JsValue::from_str(&e.to_string())
+}
+
 #[wasm_bindgen]
 impl SheetEngine {
     /// Answer a request of the page modules, JSON both ways.
     pub fn page(&self, request: &str) -> Result<String, JsValue> {
         sheet_file::page::doors::answer(request).map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// Bring the workbook's threaded comments and the document's together:
+    /// `{rows, agreed, frames, now, seed}` in, `{ops, changed, refused}` out,
+    /// JSON both ways.
+    pub fn settle_threads(&mut self, with: &str) -> Result<String, JsValue> {
+        let with = serde_json::from_str(with).map_err(json_error)?;
+        serde_json::to_string(&self.session.settle_threads(&with)).map_err(json_error)
+    }
+
+    /// What the workbook and the document's comments (`rows`) both say, by
+    /// comment; JSON both ways.
+    pub fn agreed_threads(&self, rows: &str) -> Result<String, JsValue> {
+        let rows: Vec<sheet_file::page::threads::Row> =
+            serde_json::from_str(rows).map_err(json_error)?;
+        serde_json::to_string(&self.session.agreed_threads(&rows)).map_err(json_error)
+    }
+
+    /// The address of a cell as a comment on it names it: `Sheet1!B3`.
+    pub fn cell_address(&self, sheet: u16, row: u32, col: u32) -> Option<String> {
+        let sheets = self.session.list_sheets();
+        let sheet = sheets.iter().find(|s| s.id == sheet)?;
+        Some(sheet_file::page::threads::address(&sheet.name, row, col))
     }
 
     /// `{range, shown, total}` of a range longer than one placement takes;

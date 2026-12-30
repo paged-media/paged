@@ -52,6 +52,8 @@ export interface SheetEngineFiles {
   workbookKind?(): WorkbookKind;
   /** Whether the workbook carries a VBA project (kept, never run). */
   hasMacros?(): boolean;
+  /** Whether something changed since the workbook was read or saved. */
+  isEdited?(): boolean;
   /** The workbook as `kind`; as `.xlsx` a macro workbook leaves its VBA
    *  project out (the open workbook keeps it). */
   saveAs?(kind: WorkbookKind): Uint8Array;
@@ -71,6 +73,7 @@ export interface SheetEngineFiles {
 export interface SheetWasmEngineFiles {
   workbook_kind?(): string;
   has_macros?(): boolean;
+  metadata?(): { dirty: boolean };
   save_as?(ext: string): Uint8Array;
   load_ods?(bytes: Uint8Array): void;
   export_csv?(
@@ -104,6 +107,7 @@ export function wrapFiles(
   return {
     workbookKind: read<WorkbookKind>("workbook_kind"),
     hasMacros: read<boolean>("has_macros"),
+    isEdited: () => read<{ dirty: boolean }>("metadata")().dirty,
     saveAs: read<Uint8Array>("save_as"),
     loadOds: (bytes) => {
       tick();
