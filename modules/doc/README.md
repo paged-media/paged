@@ -37,8 +37,8 @@ true standalone open are on the roadmap. See [`docs/status.md`](docs/status.md).
 
 - `../../platform/shared/ooxml/` — `paged-ooxml`, the OPC container (with its memory
   budget) + carry-through + `ooxmlsdk` typed DOM, shared with slide and sheet (ADR 607).
-- `docx-core/`, `docx-import/`, `docx-lower/`, `docx-js/`, `docx-conformance/` —
-  the Word engine (AGPL-3.0-only OR PMEL).
+- `docx-core/`, `docx-import/`, `docx-lower/`, `doc-file/`, `doc-model/`, `docx-js/`,
+  `docx-conformance/` — the Word engine (AGPL-3.0-only OR PMEL).
 - `packages/doc-host-model/`, `packages/doc-bundle/` — the TS glue + the
   `@paged-media/doc` plugin bundle.
 - `docs/` — the concept, architecture, and status.

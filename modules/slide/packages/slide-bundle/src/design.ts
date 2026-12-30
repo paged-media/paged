@@ -39,7 +39,8 @@ import type {
   MutationInput,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { base64ToBytes, hostHere, ModelRefusal } from "@paged-media/helpers";
+import { base64ToBytes, hostHere } from "@paged-media/helpers";
+import { ModelRefusal } from "@paged-media/helpers/module-model";
 import { t } from "@paged-media/strings";
 
 import type { GalleryTheme, SlideEngine, ThemeIr } from "./engine.js";

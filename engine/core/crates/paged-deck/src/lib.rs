@@ -61,23 +61,8 @@ pub fn data(json: &str) -> Option<Data> {
 
 /// `data` as a label, `None` when it is empty: an empty label is no label.
 pub fn envelope(data: Data) -> Option<String> {
-    (!data.is_empty()).then(|| ascii(&serde_json::json!({ "v": 1, "data": data }).to_string()))
-}
-
-/// JSON text with every character beyond ASCII as a `\uXXXX` escape: labels
-/// travel through InDesign as XML attribute text.
-pub fn ascii(json: &str) -> String {
-    let mut out = String::with_capacity(json.len());
-    for c in json.chars() {
-        if c.is_ascii() {
-            out.push(c);
-            continue;
-        }
-        for unit in c.encode_utf16(&mut [0; 2]) {
-            out.push_str(&format!("\\u{unit:04x}"));
-        }
-    }
-    out
+    (!data.is_empty())
+        .then(|| paged_fmt::json::ascii(&serde_json::json!({ "v": 1, "data": data }).to_string()))
 }
 
 fn labelled(labels: &[(String, String)]) -> Option<Data> {

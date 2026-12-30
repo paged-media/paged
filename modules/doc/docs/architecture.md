@@ -18,16 +18,17 @@ The crates sit at the module's root, not under `crates/`; the two TypeScript pac
 | `docx-export`             | Save-back: the provenance map (`bindings.rs`), the line-up of the document's paragraphs with the file's (`lineup.rs`), the overlay of the document's text onto the lowering (`overlay.rs`), the differ (`diff.rs`) and the byte patcher (`splice.rs`, `rpr.rs`).                                                                                                                                                                                                                           |
 | `docx-skeleton`           | Builds the native document with the engine's model crates (`paged-model`, `paged-scene`): pages, masters, styles, stories with their tables, pictures, fields and notes (`body`, `catalog`, `look`), ADR 606 and 631.                                                                                                                                                                                                                                                                      |
 | `doc-file`                | The one door for every surface (ADR 631): a Word, RTF or OpenDocument file to a whole `.paged` container (`open`), to page items (`place`) or to text (`text_copy`), and a Word file from such a container (`export`).                                                                                                                                                                                                                                                                     |
-| `docx-js`                 | The one `cdylib`: a forwarding wasm surface over `doc-file`.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `doc-model`               | The document's objects and commands (ADR 632): what to read, which operations to send, what to answer, for the bundle and `paged-host`.                                                                                                                                                                                                                                                                                                                                                    |
+| `docx-js`                 | The one `cdylib`: a forwarding wasm surface over `doc-file` and `doc-model`.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `docx-conformance`        | Test-only: builders that assemble `.docx` packages in memory, the recorded answers of Microsoft Word (`fixtures/*.word.json`), and the integration tests.                                                                                                                                                                                                                                                                                                                                  |
-| `packages/doc-host-model` | `@paged-media/doc-host-model`, private. Pure TypeScript: a hand-written copy of the IR types (`src/lowered.ts`), and where the engine put each block, run and cell (`src/places.ts`), which the object model reads.                                                                                                                                                                                                                                                                        |
+| `packages/doc-host-model` | `@paged-media/doc-host-model`, private: a hand-written copy of the IR types (`src/lowered.ts`), for the outline panel.                                                                                                                                                                                                                                                                                                                                                                     |
 | `packages/doc-bundle`     | `@paged-media/doc`. The manifest, `activate(host)`, the engine facade, the importers and exporter, the Word editing chrome, the object model and the outline panel. The only package that touches the host.                                                                                                                                                                                                                                                                                |
 
 - `docx-import` depends on `paged-ooxml` and `docx-core`; `docx-lower` on `docx-core`;
   `docx-export` on `docx-core`, `docx-lower` and `paged-ooxml`; `docx-skeleton` on
   `docx-core`, `docx-lower` and the engine's `paged-model`, `paged-scene` and `paged-store`
   (path dependencies on `engine/core/crates`, built from the same commit, ADR 606);
-  `doc-file` on all of them, `docx-js` and the engine's `paged-host` on `doc-file`. `paged-ooxml` and `docx-import` are the only crates that name an
+  `doc-file` on all of them, `doc-model` on `doc-file` and the engine's `paged-module-model`, `docx-js` and the engine's `paged-host` on both. `paged-ooxml` and `docx-import` are the only crates that name an
   `ooxmlsdk` type.
 - `docx-skeleton` and `doc-file` depend on engine crates; no crate depends on
   another plugin, and `Cargo.toml` has no git dependency. `deny.toml` denies unknown registries and git sources;
@@ -87,14 +88,14 @@ paged-host (command line, scripts, MCP, server)  |  docx-js -> packages/doc-bund
 
 ## Two entry points
 
-Both run `ingest` in `packages/doc-bundle/src/activate.ts` and call `doc-file`
+Both are in `packages/doc-bundle/src/activate.ts` (`open`, `place`) and end in `doc-file`
 ([ADR 603](adr/603-two-entry-points.md), [ADR 631](adr/631-a-word-file-is-a-whole-document.md)).
 
 **Place.** The command `media.paged.doc.command.placeDoc` ("Place Word document…"), the
 panel button and the menu entry `Object/Insert Word document…` pick a file. `doc-file` makes a
 snippet of it: one text frame the size of the first section's text area with the whole story, the
-first page's floats and text boxes, the styles, the Word file and its faces. The bundle gives it to
-the page in view (else the first) with `pasteElements`, one undo step. No page is added. On the
+first page's floats and text boxes, the styles, the Word file and its faces. The model's `placeDoc`
+gives it to the page named, else the one in view, else the first, with `pasteElements`, one undo step. No page is added. On the
 command line `paged place` puts the same items where a frame is.
 
 **Open.** The importers `media.paged.doc.importer.docx` and `.odt` open the container `doc-file`
@@ -164,14 +165,28 @@ swatches show as.
   making missing parts with their relationship and content type. A paragraph holding a field,
   note, picture, link, content control, move or page break is refused and named.
 
+## Objects and commands
+
+The object kinds, and the commands that need no caret, are answered by `doc-model`
+([ADR 632](adr/632-a-word-document-is-edited-without-an-editor.md)) over the shared module protocol
+(engine ADR 1582): `src/model.ts` in the editor, `paged-host`'s `modules/doc.rs` everywhere else. It
+finds the documents by their labels in the item tree, lowers the stored Word file, and finds where a
+lowered block, run or cell is in the native text (`places.rs`; tables by what is in them,
+`doc-file/src/tables.rs`). A write checks that the text there is still what the file says, patches the
+file, and changes the text, the part and the label in one batch.
+
+Breaks, page setup and the header and footer options are engine operations (engine ADR 1581). The
+commands on a selection, the review chrome and the panels are the bundle's; `paged` says so when it is
+asked for one.
+
 ## Where data is stored
 
 - **In the document:** ordinary native content, plus a metadata envelope on one frame,
-  `{ v: 1, data: { part, lowered, blocks, fileName, midPageColumns, tableParagraphs, carriesFonts } }`
+  `{ v: 1, data: { part, blocks, fileName, midPageColumns, tableParagraphs, carriesFonts } }`
   (and `sections` after an open). The object type `wordDocument` matches a frame whose `data.part` is
   a string. A placement's label names no stories: its text is the frame's own story.
-- **As container parts** in the plug-in's namespace: the Word file (`sources/<sha256>.docx`) and its
-  lowering (`lowered/<sha256>.json`); the faces the file embeds under `paged/core/fonts/`.
+- **As container parts** in the plug-in's namespace: the Word file (`sources/<sha256>.docx`); the
+  faces the file embeds under `paged/core/fonts/`.
 - **In memory, for the session:** which document was opened or placed last, and the lowering for the
   panel. A save needs neither, so it works in any session.
 
@@ -186,7 +201,7 @@ swatches show as.
 | `host.document.meta`, `.collection("pages")`, `.hitTest`                               | the page to place on; the story of the new frame                                                                            |
 | `host.documents.exportPaged`, `host.document.swatchDisplay`                            | the document and the colours it shows, for the exporter                                                                     |
 | `host.nativeDocument.open`                                                             | open a file as the document                                                                                                 |
-| `host.parts.read`, `host.parts.write`                                                  | the stored file and its lowering, for the object model                                                                      |
+| `host.parts.read`, `host.parts.write`                                                  | the stored file, for the object model                                                                                       |
 | `host.diagnostics.set`                                                                 | what reading a file said (`media.paged.doc/file`), and the `/save-back` and `/embedded-fonts` keys                          |
 | `host.shell.pickFile`, `.openPanel`, `host.selection.set`, `host.supports`, `host.log` | pick a file; open the panel; the panel's "Select" button; probing optional doors; logging                                   |
 | `host.contribute.marginBand`, `.statusItem`, `.keybinding` (scoped)                    | doc ADR 613: the review balloons beside the page, the Track Changes status item, Cmd+Shift+E and Cmd+Alt+M                  |

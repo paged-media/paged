@@ -36,7 +36,7 @@ use docx_export::{
 };
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredItemKind};
 use docx_skeleton::Built;
-use paged_model::{AnchoredFrame, Paragraph, Story};
+use paged_model::{AnchoredFrame, Paragraph, Story, Table};
 use paged_mutate::style_fields;
 use paged_scene::Document;
 use paged_wire::content;
@@ -145,7 +145,8 @@ pub fn read(
     let mut body_pictures = Vec::new();
     let mut skips = Vec::new();
     let as_opened = OnceCell::new();
-    let mut live: Vec<Live<'_>> = Vec::new();
+    let mut live: Vec<Live> = Vec::new();
+    let mut held: Vec<&Table> = Vec::new();
     let mut places = PlacesIn::default();
     // The paragraph of each live table.
     let mut table_at: Vec<usize> = Vec::new();
@@ -220,7 +221,10 @@ pub fn read(
             });
         }
         let tables = story.paragraphs.iter().filter_map(|p| p.table.as_ref());
-        live.extend(tables.enumerate().map(|(n, table)| Live::new(k, n, table)));
+        for (n, table) in tables.enumerate() {
+            live.push(Live::new(k, n, table));
+            held.push(table);
+        }
     }
 
     let found = tables::find(ir, &live);
@@ -239,20 +243,20 @@ pub fn read(
         if !tables::is_native(b) {
             continue;
         }
-        let Some(now) = found.get(&block).map(|j| &live[*j]) else {
+        let Some((now, native)) = found.get(&block).map(|j| (&live[*j], held[*j])) else {
             skips.push(format!(
                 "block {block}: the table is no longer in the document (deleted, or columns \
                  added or removed); it keeps its Word text"
             ));
             continue;
         };
-        if now.rows() != table.rows {
+        if now.rows != table.rows {
             whole.push(TableContentIn {
                 block,
-                rows: (0..now.rows())
+                rows: (0..now.rows)
                     .map(|r| {
                         let cell = |c| now.cells.get(&(r, c)).cloned().unwrap_or_default();
-                        (0..now.table.column_count).map(cell).collect()
+                        (0..now.cols).map(cell).collect()
                     })
                     .collect(),
             });
@@ -260,7 +264,7 @@ pub fn read(
         }
         for (cell, c) in table.cells.iter().enumerate() {
             let at = Some((c.col, c.row));
-            let Some(held) = now.table.cells.iter().find(|x| x.coords() == at) else {
+            let Some(held) = native.cells.iter().find(|x| x.coords() == at) else {
                 skips.push(format!(
                     "block {block} cell {cell}: the cell is no longer in the document; it \
                      keeps its Word text"

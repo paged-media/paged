@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2026-12-30.
 - **Scope:** new crate `paged-module-model`; `paged-host` (`modules/model.rs`),
-  `@paged-media/helpers` (`module-model.ts`). Extends ADR 1539, applies PM-0026. First users:
+  `@paged-media/helpers/module-model`. Extends ADR 1539, applies PM-0026. First users:
   `slide-model` (slide ADR 729) and `doc-model` (doc ADR 632).
 
 ## Context
@@ -25,7 +25,8 @@ every read, asynchronously. An implementation that takes a document cannot serve
 3. **Files travel beside the JSON.** A file read, the file a command brings and a file written are
    bytes in the wasm's `ModelCall`, never base64 in a request.
 4. **One driver per host, for every module**: `Modeled` in `paged-host`, `ModuleModel` in
-   `@paged-media/helpers`. Each reads, stores, applies the batch as one undo step and reads again. A
+   `@paged-media/helpers/module-model` (its own entry, since it is the one helper that needs the
+   SDK's code). Each reads, stores, applies the batch as one undo step and reads again. A
    module adds its commands that need more than its document (an export, say) beside it.
 5. **What a write makes is named by the driver** (`Then`): the page, the item, whether anything
    changed, or a further command that is told what was made.

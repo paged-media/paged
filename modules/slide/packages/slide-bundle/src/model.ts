@@ -19,12 +19,8 @@
 // implementation of the module's objects and commands, which the application
 // host calls directly.
 
-import {
-  bytesToBase64,
-  hostHere,
-  ModuleModel,
-  type ModelCall,
-} from "@paged-media/helpers";
+import { bytesToBase64, hostHere } from "@paged-media/helpers";
+import { ModuleModel, type ModelCall } from "@paged-media/helpers/module-model";
 import { refusalText } from "@paged-media/panel-kit";
 import type {
   BundleHost,

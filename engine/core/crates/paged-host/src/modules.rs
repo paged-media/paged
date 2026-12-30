@@ -26,6 +26,7 @@
 //! module offers is read from its manifest, the one declaration both have.
 
 mod core;
+mod doc;
 mod manifest;
 mod model;
 mod publish;
@@ -141,7 +142,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &slide::Slide]
+    &[&publish::Publish, &slide::Slide, &doc::Doc]
 }
 
 /// The module with the id `id`.

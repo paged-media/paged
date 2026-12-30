@@ -31,6 +31,7 @@ paged-introspect = { path = "../paged-introspect", default-features = false }
 paged-sniff = { path = "../paged-sniff" }
 paged-store = { path = "../paged-store" }
 doc-file.workspace = true
+doc-model.workspace = true
 pdf-import.workspace = true
 draw-dxf.workspace = true
 slide-file.workspace = true
@@ -88,5 +89,7 @@ paged-test-resources.workspace = true
 # font-id memo and the work counters it reads.
 paged-gen = { path = "../paged-gen" }
 paged-compose = { path = "../paged-compose" }
+# What a written Word file says.
+docx-lower.workspace = true
 # The application host's tests: a sandbox of temporary folders.
 tempfile = "3"

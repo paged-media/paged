@@ -36,14 +36,12 @@
 import type {
   Address,
   BundleHost,
-  ObjectKindContribution,
   ObjectModelHandle,
-  ObjectValue,
   PropertySchema,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { labelKey, ModelRefusal } from "@paged-media/helpers";
-import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
+import { labelKey } from "@paged-media/helpers";
+import { formatAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import type { CommentsLift } from "./comments-model.js";
@@ -147,55 +145,28 @@ export function contributeSlideObjectModel(
   if (!host.supports("contribute.objectModel@1")) return null;
   const { model, comments } = options;
 
-  /** The object kind `kind`, whose object is hosted by the core object
-   *  `hostOf` makes of its id. */
-  const kind = (
-    name: string,
-    title: string,
-    schema: readonly PropertySchema[],
-    hostOf: (id: string) => Address,
-    more: Partial<ObjectKindContribution> = {},
-  ): ObjectKindContribution => {
-    const idOf = (address: Address) => {
-      const a = parseAddress(address);
-      const mine = a?.kind === "plugin" && a.plugin === PLUGIN_ID;
-      return mine && a.objectKind === name ? a.id : null;
-    };
-    return {
-      kind: name,
-      title,
-      schema,
-      ...more,
-      hostOf: (address) => {
-        const id = idOf(address);
-        return id === null ? null : hostOf(id);
-      },
-      async list(query) {
-        const ids = await model.list(name, query.within ?? null);
-        const all = ids.map((id) => own(name, id));
-        return query.limit ? all.slice(0, query.limit) : all;
-      },
-      async get(address, path): Promise<ObjectValue> {
-        try {
-          return await model.get(name, idOf(address) ?? "", path);
-        } catch (e) {
-          if (!(e instanceof ModelRefusal)) throw e;
-          const { code, reason } = e;
-          return { kind: "refused", code, reason };
-        }
-      },
-    };
-  };
-  const page = (id: string) => formatAddress({ kind: "page", id });
-  const master = (id: string) => formatAddress({ kind: "master", id });
-  const frame = (id: string) => formatAddress({ kind: "frame", id });
   const kinds = [
-    kind(DECK_KIND, t(MODEL.kindDeck), DECK_SCHEMA, () => "doc"),
+    model.kind(DECK_KIND, {
+      title: t(MODEL.kindDeck),
+      schema: DECK_SCHEMA,
+      hostOf: () => "doc",
+    }),
     // A slide IS its page: its label lives there, and `page:#2 > slide`
     // selects through it.
-    kind(SLIDE_KIND, t(MODEL.kindSlide), SLIDE_SCHEMA, page),
-    kind("layout", t(MODEL.kindLayout), LAYOUT_SCHEMA, master),
-    kind("placeholder", t(MODEL.kindPlaceholder), PLACEHOLDER_SCHEMA, frame, {
+    model.kind(SLIDE_KIND, {
+      title: t(MODEL.kindSlide),
+      schema: SLIDE_SCHEMA,
+      hostOf: (id) => formatAddress({ kind: "page", id }),
+    }),
+    model.kind("layout", {
+      title: t(MODEL.kindLayout),
+      schema: LAYOUT_SCHEMA,
+      hostOf: (id) => formatAddress({ kind: "master", id }),
+    }),
+    model.kind("placeholder", {
+      title: t(MODEL.kindPlaceholder),
+      schema: PLACEHOLDER_SCHEMA,
+      hostOf: (id) => formatAddress({ kind: "frame", id }),
       content: { kind: "text" },
     }),
   ];
@@ -308,16 +279,6 @@ export function contributeSlideObjectModel(
     ],
     // Editor plan G3a: a placeholder's text, whether a slide is shown.
     templateFields: slideTemplateFields(host),
-    async batch(ops) {
-      try {
-        const mutations = await model.plan(
-          ops.filter((op) => op.op !== "invoke"),
-        );
-        return { kind: "mutations", mutations };
-      } catch (e) {
-        if (!(e instanceof ModelRefusal)) throw e;
-        return { kind: "rejected", reason: e.reason };
-      }
-    },
+    batch: (ops) => model.answerBatch(ops),
   });
 }

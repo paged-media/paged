@@ -4,6 +4,17 @@
 > live, tested state of every capability is the capability record,
 > [docs.paged.media/state](https://docs.paged.media/state/).
 
+## Word documents edited on every surface (2026-12-30, ADR 632)
+
+- **One model.** `doc-model` answers the document, block, run and merge field objects and the commands
+  that need no caret, for the editor and for `paged`, scripts, the MCP server, jobs and `/run`.
+- **Breaks, page setup and the header and footer options** are engine operations, so a Word document
+  that was saved as `.paged` keeps its header editing when it is opened again.
+- **Only in the editor:** the commands on a text selection, going to a change or a comment, a new
+  comment at the caret, the panels and the Story view. A script edits text, comments and changes by
+  their place or id.
+- **Only in the editor and `paged-node`:** the template field kinds.
+
 ## Word files on every surface (2026-12-30, ADR 631)
 
 - **One door.** `doc-file` opens a `.docx`, `.dotx`, `.docm`, `.dotm`, `.rtf`, `.odt` or `.ott` as a
@@ -564,7 +575,7 @@ of 2026-10-24):
   before). A cell emptied on the canvas whose styled read holds no paragraph follows its text
   read (it was left as it was).
 - Native tables are found again by signature, not by their ordinal in the story
-  (`matchTables` in doc-host-model, `src/tables.ts`): the live tables of the document's
+  (`doc-file/src/tables.rs`): the live tables of the document's
   stories are read (`tableRowCount`, `tableColumnCount`, each cell's `text`) and paired with
   the poured ones of the same shape, most unchanged non-empty cells first, then the same story
   and the nearest ordinal; a table every cell of which was edited pairs by its place between

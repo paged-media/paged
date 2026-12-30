@@ -23,7 +23,8 @@
 // themselves.
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { hostHere, ModelRefusal } from "@paged-media/helpers";
+import { hostHere } from "@paged-media/helpers";
+import { ModelRefusal } from "@paged-media/helpers/module-model";
 import { fromElementId } from "@paged-media/plugin-sdk";
 
 import type { SlideEngine } from "../engine.js";

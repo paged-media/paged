@@ -25,10 +25,11 @@ Status/milestones: [`docs/status.md`](docs/status.md).
 top level; the OOXML foundation `paged-ooxml` — OPC with its memory
 budget + carry-through + ooxmlsdk typed DOM — is `platform/shared/ooxml`, shared with
 slide and sheet, ADR 607): `docx-core` (frozen semantic WML view), `docx-import` (WML → docx-core),
-`docx-lower` (docx-core → Lowered IR), `docx-js` (wasm-bindgen surface),
-`docx-rtf` (RTF → docx-core) and `docx-odt` (OpenDocument → docx-core, doc ADR 616),
-`docx-conformance` (TEST-ONLY). TS packages (`packages/*`): `doc-host-model` (pure
-IR → Mutation[]) + `doc-bundle` (`@paged-media/doc`: manifest + `activate`).
+`docx-lower` (docx-core → Lowered IR), `doc-file` (a Word file as a Paged document and back,
+doc ADR 631), `doc-model` (the document's objects and commands, doc ADR 632), `docx-js`
+(wasm-bindgen surface over the two), `docx-rtf` (RTF → docx-core) and `docx-odt` (OpenDocument → docx-core, doc ADR 616),
+`docx-conformance` (TEST-ONLY). TS packages (`packages/*`): `doc-host-model` (the IR's
+types) + `doc-bundle` (`@paged-media/doc`: manifest + `activate`).
 
 ## Project State & Feature Matrix (cockpit)
 
@@ -76,9 +77,9 @@ Rules for every code change in this repo:
   `/bunfig.toml`, PM-0003); what they need from another module comes through the
   host's doors. A capability another module or the engine also needs belongs in the
   engine or in `platform/shared`, not here (PM-0014, PM-0017).
-- **PURE LOWERING.** `docx-lower` is pure `docx-core → LoweredDoc`;
-  `doc-host-model` is pure `LoweredDoc → Mutation[]`. Every behavior change lands
-  with a test.
+- **PURE LOWERING.** `docx-lower` is pure `docx-core → LoweredDoc`; `doc-model` is
+  pure too: it answers what to read and which operations to send. Every behavior
+  change lands with a test.
 - **PRESERVATION INVARIANT.** "Paged never destroys a document." Unknown parts +
   unknown subtrees survive re-emission byte-identical; understood-but-untouched
   parts re-emit original bytes (lazy-verbatim). Zero-edit round-trip is per-part

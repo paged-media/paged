@@ -31,5 +31,6 @@ mod modules;
 mod pictures;
 mod render_all;
 mod viewer;
+mod words;
 mod workbooks;
 mod xml;

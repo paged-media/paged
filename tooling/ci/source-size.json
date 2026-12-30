@@ -33,7 +33,7 @@
     "modules/slide/pptx-export/src/slide.rs": 3068,
     "engine/core/crates/paged-scene/src/lib.rs": 3066,
     "engine/core/crates/paged-mutate/src/apply/layer.rs": 3063,
-    "modules/slide/slide-native/src/lib.rs": 2905,
+    "modules/slide/slide-native/src/lib.rs": 2890,
     "modules/sheet/sheet-file/src/session.rs": 2735,
     "modules/web/packages/web-render/src/capture.rs": 2660,
     "engine/core/crates/paged-gen/src/samples/annual_base.rs": 2613,

@@ -687,7 +687,7 @@ fn cell_at(cell: Option<usize>, para: Option<usize>) -> Result<Option<CellAt>, S
 
 /// Set one run's text: a body paragraph's (`block`), or a table cell
 /// paragraph's (`block` the table, `cell`, `para`).
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct RunTextEdit {
     pub block: usize,
     #[serde(default)]

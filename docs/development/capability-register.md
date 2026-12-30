@@ -302,6 +302,23 @@ provider); `apps/ml-host` runs a user-installed matting runner (`matting` job, A
 Oracle scripts live in `tooling/oracle/` (one place for the InDesign,
 Illustrator, Photoshop, Word, PowerPoint and Excel runners; windowless only).
 
+### Slide and Word: what runs without an editor (PM-0026)
+
+The list of every command and kind, checked by a test, is
+`engine/core/docs/reference/module-commands.json`; the reason of an editor-only command is there too.
+This table says who owns each group. Names are without the module's prefix.
+
+| Owner                                         | Slide                                                                                                                                                                                                                        | Word                                                                                                                                                                                |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine operation (engine ADR 1580, 1581)      | new, duplicate and reset slide, change layout, insert placeholder and its style, sections (add, rename, delete), apply theme, SmartArt text, insert video and audio: the command plans one operation                         | `insertBreak`, `setPageSetup`, `setSectionHeaders`: the editor's break, page setup and header commands send them                                                                    |
+| Module crate, on every host (engine ADR 1582) | `slide-model`: the four kinds, animations, comments, custom shows, layouts (rename, preserve, delete), move a section, theme references, SmartArt points, shapes, pictures and icons; `slide-file`: PPTX, POTX, PDF, outline | `doc-model`: the four kinds, `placeDoc`, `pasteRtf`, `fillMergeFields`, Track Changes and its views, accept, reject, reply, resolve, delete; `doc-file`: `exportDocx`, `saveAsDocx` |
+| Already core                                  | an item's properties, which copy and paste format read and set                                                                                                                                                               | the look of a range of text, styles, lists, notes, fields, bookmarks, tables of contents, new comments: `word.*` are Word's names for them at the selection                         |
+| Editor only                                   | the slide show, presenter view and previews, the slide sorter and the other views, the painter's memory, `importPptx`, `exportVideo` (the browser's encoder)                                                                 | every command on the selection or the caret, going to a change or comment, entering a header, the Story view and map, the dialogs                                                   |
+
+Open: the template field kinds of both modules (a form's placeholders, hidden slides and named
+paragraphs) are answered in TypeScript only, so a form is filled in the editor or by `paged-node`;
+the outline panel reads a paragraph's heading level itself (`panels/outline-model.ts`).
+
 ### Lowering
 
 `docx-lower` keeps a plugin-local IR and lowers through TS host commands; the target is Rust

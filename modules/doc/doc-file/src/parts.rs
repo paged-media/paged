@@ -60,6 +60,9 @@ pub struct Label {
     /// 1535); absent on documents opened before it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carries_fonts: Option<bool>,
+    /// What another version of the module keeps here.
+    #[serde(flatten)]
+    pub other: serde_json::Map<String, serde_json::Value>,
 }
 
 /// The envelope a label's data travels in.
@@ -72,10 +75,11 @@ struct Envelope<T> {
 impl Label {
     /// The label's text.
     pub fn text(&self) -> String {
-        serde_json::to_string(&Envelope { v: 1, data: self }).unwrap_or_default()
+        let label = serde_json::to_string(&Envelope { v: 1, data: self });
+        paged_fmt::json::ascii(&label.unwrap_or_default())
     }
 
-    fn parse(text: &str) -> Option<Label> {
+    pub fn parse(text: &str) -> Option<Label> {
         serde_json::from_str::<Envelope<Label>>(text)
             .ok()
             .map(|e| e.data)

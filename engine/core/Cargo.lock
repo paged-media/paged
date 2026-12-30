@@ -1491,6 +1491,7 @@ dependencies = [
  "docx-odt",
  "docx-rtf",
  "docx-skeleton",
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-ooxml",
@@ -1500,6 +1501,19 @@ dependencies = [
  "paged-wire",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "doc-model"
+version = "0.0.0"
+dependencies = [
+ "doc-file",
+ "docx-core",
+ "docx-lower",
+ "paged-module-model",
+ "paged-wire",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -1582,6 +1596,8 @@ version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
  "doc-file",
+ "doc-model",
+ "paged-module-model",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -4630,6 +4646,7 @@ dependencies = [
 name = "paged-deck"
 version = "0.0.0"
 dependencies = [
+ "paged-fmt",
  "paged-model",
  "paged-pixel",
  "paged-scene",
@@ -4767,6 +4784,8 @@ dependencies = [
  "base64",
  "bytes",
  "doc-file",
+ "doc-model",
+ "docx-lower",
  "draw-dxf",
  "idml-import",
  "paged-canvas",
@@ -7203,6 +7222,7 @@ dependencies = [
  "dml-geom",
  "dml-native",
  "flate2",
+ "paged-fmt",
  "paged-geom",
  "paged-model",
  "paged-ooxml",

@@ -106,8 +106,8 @@ jobs:
           prefix-key: v0-rust-slide
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --check
-      - run: cargo clippy -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --all-targets -- -D warnings
+      - run: cargo fmt -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p slide-file -p slide-model -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --check
+      - run: cargo clippy -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p slide-file -p slide-model -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --all-targets -- -D warnings
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: engine/core/Cargo.toml
@@ -142,7 +142,7 @@ jobs:
           # lane report marks them <skipped> in the JUnit and fails a run
           # that executed nothing (docs/development/testing.md).
           export PAGED_SKIP_LOG="$RUNNER_TEMP/paged-skips.tsv"
-          cargo nextest run -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --profile ci --no-tests=fail \
+          cargo nextest run -p pptx-core -p pptx-import -p pptx-fonts -p slide-chart -p slide-sheet -p slide-resolve -p slide-native -p slide-file -p slide-model -p pptx-export -p slide-js -p slide-shaders -p slide-anim -p slide-output --profile ci --no-tests=fail \
             || echo "RUST_FAILED=1" >> "$GITHUB_ENV"
           test -s target/nextest/ci/junit.xml
           python3 ../../tooling/rust/skip-report.py --lane "slide nextest" --junit target/nextest/ci/junit.xml \

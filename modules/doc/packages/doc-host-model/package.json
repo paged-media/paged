@@ -9,8 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "bun check",
-    "test": "bun test --timeout 30000 --parallel --preload ../../../../tooling/js/bun-test-setup.ts"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@paged-media/plugin-api": "workspace:*",

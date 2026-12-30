@@ -17,8 +17,8 @@
  */
 
 // Doc ADR 613 — the Review panel, a margin balloon and the Track Changes
-// status item, RENDERED (happy-dom) over a recording host: they read the
-// review store and each button is the review command's one mutation.
+// status item, RENDERED (happy-dom) over a recording model: they read the
+// review store and each button is one review command.
 
 import { afterEach, describe, expect, it } from "bun:test";
 
@@ -27,6 +27,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
+import type { WordModel } from "../../src/model";
 import { createReviewStore } from "../../src/word/review-model";
 import {
   makeBalloon,
@@ -38,7 +39,7 @@ import {
 afterEach(() => cleanup());
 
 function setup(props: Record<string, unknown>) {
-  const mutations: Array<{ op: string; args: unknown }> = [];
+  const asked: Array<[command: string, args: object]> = [];
   const host = {
     supports: () => true,
     log: { warn() {} },
@@ -83,24 +84,24 @@ function setup(props: Record<string, unknown>) {
         selfId: "s1",
         paragraphs: [{ runs: [{ text: "old text" }] }],
       }),
-      mutate: async (m: { op: string; args: unknown }) => {
-        mutations.push(m);
-        return { applied: true };
-      },
     },
   } as unknown as BundleHost;
   const store = createReviewStore(host);
-  const commands = reviewCommands(host, store, {
-    docStories: async () => ["s1"],
-    now: () => "2026-10-29T12:00:00Z",
-  });
-  return { store, commands, mutations };
+  const model = {
+    run: async (command: string, args: object) => {
+      asked.push([command, args]);
+      return { applied: true };
+    },
+  } as unknown as WordModel;
+  const docStories = async () => ["s1"];
+  const commands = reviewCommands(host, store, { model, docStories });
+  return { store, commands, asked };
 }
 
 describe("the Review panel", () => {
   it("lists the changes and threads and runs the commands", async () => {
     covers("panel:media.paged.doc.panel.review");
-    const { store, commands, mutations } = setup({
+    const { store, commands, asked } = setup({
       documentTrackChanges: false,
       documentMarkupView: "all",
     });
@@ -151,21 +152,16 @@ describe("the Review panel", () => {
         view.container.querySelector('[data-review-resolve="0"]')!,
       );
     });
-    expect(mutations.map((m) => m.op)).toEqual([
-      "acceptChange",
-      "rejectChange",
-      "set",
-      "resolveComment",
+    expect(asked).toEqual([
+      ["review.acceptAll", {}],
+      ["review.rejectChange", { id: "7" }],
+      ["review.markupNone", {}],
+      ["review.resolveComment", { id: "0", resolved: true }],
     ]);
-    expect(mutations[2]!.args).toEqual({
-      address: "doc",
-      path: "documentMarkupView",
-      value: { type: "text", value: "none" },
-    });
   });
 
   it("the status item says whether changes are tracked and toggles", async () => {
-    const { store, commands, mutations } = setup({
+    const { store, commands, asked } = setup({
       documentTrackChanges: true,
     });
     const Status = makeTrackStatus(store, commands);
@@ -180,11 +176,11 @@ describe("the Review panel", () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(mutations[0]!.op).toBe("set");
+    expect(asked).toEqual([["review.toggleTrackChanges", {}]]);
   });
 
   it("a comment balloon replies on Enter", async () => {
-    const { store, commands, mutations } = setup({});
+    const { store, commands, asked } = setup({});
     await store.refresh();
     const Balloon = makeBalloon(store, commands);
     const view = render(
@@ -203,9 +199,8 @@ describe("the Review panel", () => {
     await act(async () => {
       fireEvent.keyDown(input, { key: "Enter" });
     });
-    expect(mutations[0]).toMatchObject({
-      op: "replyComment",
-      args: { parentId: "0", comment: { text: "Agreed", id: "1" } },
-    });
+    expect(asked).toEqual([
+      ["review.replyComment", { id: "0", text: "Agreed" }],
+    ]);
   });
 });

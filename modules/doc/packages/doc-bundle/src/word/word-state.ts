@@ -227,21 +227,6 @@ export function atParagraphStart(content: StoryText, offset: number): boolean {
   return false;
 }
 
-/** The index of the paragraph of `content` that content offset `offset`
- *  stands in (a paragraph's end counts to it), as the engine numbers the
- *  story's paragraphs. Empty paragraphs share a CHARACTER offset; each has
- *  its own content offset and index. */
-export function paragraphAt(content: StoryText, offset: number): number {
-  let at = 0;
-  const last = Math.max(0, content.paragraphs.length - 1);
-  for (const [i, p] of content.paragraphs.entries()) {
-    at += utf8.encode(p.runs.map((r) => r.text).join("")).length;
-    if (offset <= at) return i;
-    at += 1;
-  }
-  return last;
-}
-
 /** Whether the session shows hidden text (`hiddenTextShown` on the `doc`
  *  address: the session's view, else the document's preference); false
  *  when the object model cannot say. */

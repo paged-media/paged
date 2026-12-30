@@ -250,20 +250,25 @@ pub(crate) fn presentation(
     Ok(out)
 }
 
-/// The session's document as a Word file. What the file cannot carry is
-/// said as notices.
-pub(crate) fn word_bytes(
+/// The session's document, or the Word document on its frame `of`, as a Word
+/// file: of the `kind` it came from where none is given. What the file cannot
+/// carry is said as notices.
+pub(crate) fn word(
     session: &mut DocSession,
-    format: ExportFormat,
-    kind: doc_file::Format,
-) -> Result<Vec<u8>> {
+    kind: Option<doc_file::Format>,
+    of: Option<&str>,
+) -> Result<doc_file::Exported> {
     let paged = crate::export::export_paged(session)?;
     let shown = shown_colors(session.model()?);
-    let out = doc_file::export(&paged, Some(kind), None, &shown).map_err(Error::invalid)?;
-    for notice in lost(format, out.losses) {
+    let mut out = doc_file::export(&paged, kind, of, &shown).map_err(Error::invalid)?;
+    let format = match kind {
+        Some(doc_file::Format::Docm) => ExportFormat::Docm,
+        _ => ExportFormat::Docx,
+    };
+    for notice in lost(format, std::mem::take(&mut out.losses)) {
         session.notice(notice);
     }
-    Ok(out.bytes)
+    Ok(out)
 }
 
 /// The workbook the session's document keeps, as an Excel or a CSV file.

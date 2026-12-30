@@ -28,6 +28,7 @@ use data_session::labels::decode_aid;
 
 use data_session::core::keys::Placement;
 use data_session::core::overrides::OverrideState;
+use paged_fmt::json::ascii;
 
 use super::*;
 
@@ -540,7 +541,9 @@ fn write_placements(
             Mutation::SetPluginMetadata {
                 element_id,
                 key: DATA_LABEL_KEY.to_string(),
-                value: Some(ascii_json(&json!({ "v": 1, "data": Value::Object(data) }))),
+                value: Some(ascii(
+                    &json!({ "v": 1, "data": Value::Object(data) }).to_string(),
+                )),
                 caller: None,
             },
         )
@@ -564,7 +567,7 @@ fn write_placements(
                 session,
                 Mutation::SetDocumentMetadata {
                     key: DATA_LABEL_KEY.to_string(),
-                    value: Some(ascii_json(&envelope)),
+                    value: Some(ascii(&envelope.to_string())),
                     caller: None,
                 },
             )
@@ -732,7 +735,7 @@ pub(super) fn write_recipe(session: &mut Session, key: &str, value: Value) -> Re
         session,
         Mutation::SetDocumentMetadata {
             key: DATA_LABEL_KEY.to_string(),
-            value: Some(ascii_json(&envelope)),
+            value: Some(ascii(&envelope.to_string())),
             caller: None,
         },
     )

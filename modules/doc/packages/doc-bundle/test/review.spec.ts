@@ -30,18 +30,20 @@ import {
   buildReview,
   changeAt,
   createReviewStore,
-  initialsOf,
   stepTo,
   type CommentRead,
   type TrackedChangeRead,
 } from "../src/word/review-model";
 import {
   bandItems,
-  nextCommentId,
   REVIEW_COMMAND,
   REVIEW_KEYS,
   reviewCommands,
 } from "../src/word/review";
+import { WordModel } from "../src/model";
+import { docxPresent, requireDocx } from "./conformance/harness";
+
+requireDocx("doc review commands");
 
 // "Größe ändern" / "zweite Zeile": the first paragraph is 12 characters
 // and 15 bytes, so the second starts at char 12, content 16.
@@ -200,13 +202,12 @@ describe("the review model (review-model.ts)", () => {
     expect(stepTo([], order, null, 1)).toBeNull();
   });
 
-  it("finds the change at the caret, and initials", () => {
+  it("finds the change at the caret", () => {
     const r = buildReview(CHANGES, [], new Map());
     expect(changeAt(r.changes, { storyId: "s1", start: 8, end: 8 })?.key).toBe(
       "1",
     );
     expect(changeAt(r.changes, { storyId: "s2", start: 8, end: 8 })).toBeNull();
-    expect(initialsOf("Author A")).toBe("AA");
   });
 
   it("the store reads the document's review state", async () => {
@@ -224,7 +225,6 @@ describe("the review model (review-model.ts)", () => {
     expect(s.author).toBe("Author A");
     expect(s.view).toBe("simple");
     expect(s.changes).toHaveLength(3);
-    expect(nextCommentId(s.threads)).toBe("5");
   });
 });
 
@@ -246,7 +246,7 @@ describe("the margin band (bandItems)", () => {
   });
 });
 
-describe("the review commands (review.tsx)", () => {
+describe.skipIf(!docxPresent)("the review commands (review.tsx)", () => {
   const setup = (
     sel: { storyId: string; start: number; end: number } | null,
     props: Record<string, unknown> = {},
@@ -254,8 +254,8 @@ describe("the review commands (review.tsx)", () => {
     const f = fakeHost({ sel, props });
     const store = createReviewStore(f.host);
     const commands = reviewCommands(f.host, store, {
+      model: new WordModel(f.host),
       docStories: async () => ["s1"],
-      now: () => "2026-10-29T12:00:00Z",
     });
     return { ...f, store, commands };
   };
@@ -341,17 +341,26 @@ describe("the review commands (review.tsx)", () => {
 
   it("an InDesign deletion resolves by its place", async () => {
     const c = setup(null);
-    c.store.get(); // empty until read
-    await c.store.refresh();
-    // Re-point the first change to an id-less one through the store's
-    // lists, as the collection lists ADR 184 deletions.
-    const s = c.store.get();
-    (s.changes[0] as { id: string | null }).id = null;
-    await c.commands.run("acceptChange", { id: "1" });
+    // The collection lists such a deletion without an id.
+    const [first] = CHANGES;
+    const { id, ...placed } = first!;
+    CHANGES[0] = placed;
+    await c.commands.run("acceptChange", { id: "s1@6" });
+    CHANGES[0] = { ...placed, id };
     expect(c.mutations[0]).toEqual({
       op: "acceptTrackedChange",
       args: { storyId: "s1", offset: 6 },
     });
+  });
+
+  it("a change or a comment that is not there is refused, and nothing written", async () => {
+    const c = setup(null);
+    const change = await c.commands.run("acceptChange", { id: "77" });
+    expect(change).toEqual({ applied: false, error: "there is no change 77" });
+    await expect(c.commands.act("deleteComment", { id: "9" })).rejects.toThrow(
+      "unknownAddress: there is no comment 9",
+    );
+    expect(c.mutations).toEqual([]);
   });
 
   it("New Comment at a caret comments the word, with the next id", async () => {
@@ -374,7 +383,7 @@ describe("the review commands (review.tsx)", () => {
           id: "5",
           author: "Author A",
           initials: "AA",
-          date: "2026-10-29T12:00:00Z",
+          date: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
           text: "Why?",
         },
       },
@@ -409,7 +418,7 @@ describe("the review commands (review.tsx)", () => {
             id: "5",
             author: "Author",
             initials: "A",
-            date: "2026-10-29T12:00:00Z",
+            date: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
             text: "Agreed",
           },
         },

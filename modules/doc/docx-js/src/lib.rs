@@ -18,8 +18,8 @@
 
 //! # docx-js — the single wasm-bindgen surface for paged.doc
 //!
-//! A pure forwarding shim over `doc-file`, which holds the logic: nothing
-//! computes here. The bundle boots this module (`--target web`) and drives
+//! A pure forwarding shim over `doc-file` (the files) and `doc-model` (the
+//! objects and commands), which hold the logic: nothing computes here. The bundle boots this module (`--target web`) and drives
 //! it.
 
 #[cfg(target_arch = "wasm32")]
@@ -85,41 +85,6 @@ mod wasm {
         pub fn losses(&self) -> String {
             self.losses.clone()
         }
-    }
-
-    /// A Word file as page items for the engine's `pasteElements`
-    /// ([`doc_file::place`]).
-    #[wasm_bindgen]
-    pub struct PlacedDocument {
-        snippet: String,
-        report: String,
-    }
-
-    #[wasm_bindgen]
-    impl PlacedDocument {
-        #[wasm_bindgen(getter)]
-        pub fn snippet(&self) -> String {
-            self.snippet.clone()
-        }
-
-        /// [`doc_file::PlaceReport`] as JSON.
-        #[wasm_bindgen(getter)]
-        pub fn report(&self) -> String {
-            self.report.clone()
-        }
-    }
-
-    /// A file's text to paste at a caret ([`doc_file::text_copy`]): JSON
-    /// `{ text, formatting, styles, paragraphs }`.
-    #[wasm_bindgen(js_name = textCopy)]
-    pub fn text_copy(bytes: &[u8], name: &str) -> Result<String, JsValue> {
-        let copy = doc_file::text_copy(bytes, name).map_err(js)?;
-        json(&serde_json::json!({
-            "text": copy.text,
-            "formatting": copy.formatting,
-            "styles": copy.styles,
-            "paragraphs": copy.paragraphs,
-        }))
     }
 
     /// Write the Word document in the container `paged`: the one it was
@@ -189,18 +154,13 @@ mod wasm {
     #[wasm_bindgen]
     pub struct DocEngine {
         session: Option<DocSession>,
-        /// Refusal ledger of the last `save_edited*` (see `last_save_skips`).
-        last_skips: std::cell::RefCell<Vec<String>>,
     }
 
     #[wasm_bindgen]
     impl DocEngine {
         #[wasm_bindgen(constructor)]
         pub fn new() -> DocEngine {
-            DocEngine {
-                session: None,
-                last_skips: std::cell::RefCell::new(Vec::new()),
-            }
+            DocEngine { session: None }
         }
 
         /// Load a `.docx`; returns an error string on failure.
@@ -227,41 +187,6 @@ mod wasm {
             })
         }
 
-        /// Read a file of any format [`Self::open_document`] opens to place
-        /// it on a page, where its own first page has its text. The session
-        /// goes on holding it, as placed.
-        pub fn place_document(
-            &mut self,
-            bytes: &[u8],
-            name: &str,
-        ) -> Result<PlacedDocument, JsValue> {
-            let (mut session, file) = DocSession::open_file(bytes, name).map_err(js)?;
-            let placed = session.place(file, None).map_err(js)?;
-            self.session = Some(session);
-            Ok(PlacedDocument {
-                report: json(&placed.report)?,
-                snippet: placed.snippet,
-            })
-        }
-
-        /// The document is placed in another: its sections are one text, and
-        /// what its pages have beside it stays behind.
-        pub fn set_placed(&mut self, on: bool) -> Result<(), JsValue> {
-            self.session
-                .as_mut()
-                .map(|s| s.set_placed(on))
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
-        /// The `.docx` bytes the session works on: the file itself, or the
-        /// package written for a template, an RTF or an OpenDocument file.
-        pub fn source_docx(&self) -> Result<Vec<u8>, JsValue> {
-            self.session
-                .as_ref()
-                .map(|s| s.source().to_vec())
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
         /// The Tier-0 lowering as a JSON string (the host-model input).
         pub fn lowered_json(&self) -> Result<String, JsValue> {
             self.session
@@ -269,55 +194,46 @@ mod wasm {
                 .map(|s| s.lowered_json())
                 .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
-
-        /// Number of top-level body blocks in the loaded document.
-        pub fn block_count(&self) -> usize {
-            self.session.as_ref().map(|s| s.block_count()).unwrap_or(0)
-        }
-
-        /// ADR 029 — lower a mid-page column change to span/split columns
-        /// (`true`, the default, protocol 64) or to a page break (`false`,
-        /// for an engine that refused them). Later lowerings, skeletons and
-        /// save-backs follow it.
-        pub fn set_mid_page_columns(&mut self, on: bool) -> Result<(), JsValue> {
-            self.session
-                .as_mut()
-                .map(|s| s.set_mid_page_columns(on))
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
-        /// The object model's writes (`{ runs: [{block, run, text}],
-        /// mergeFields: [{block, occurrence, value}] }`, lowered story
-        /// coordinates), saved as a targeted patch: the edited `.docx` bytes.
-        /// The refusal ledger is `last_save_skips`.
-        pub fn save_object_edits(&self, edits_json: &str) -> Result<Vec<u8>, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let edits: doc_file::session::ObjectEdits =
-                serde_json::from_str(edits_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let (bytes, skips) = session
-                .save_object_edits(&edits)
-                .map_err(|e| JsValue::from_str(&e))?;
-            *self.last_skips.borrow_mut() = skips;
-            Ok(bytes)
-        }
-
-        /// The refusal ledger of the LAST `save_edited*` call, as a JSON string
-        /// array: every edit the patcher skipped rather than risk corrupting
-        /// the document (non-patchable runs, gridSpan column ops, …). Empty
-        /// before any save / when nothing was skipped. The bundle surfaces
-        /// these through the host diagnostics lane (ADR-007 posture: refusals
-        /// are told, never silent).
-        pub fn last_save_skips(&self) -> String {
-            serde_json::to_string(&*self.last_skips.borrow()).unwrap_or_else(|_| "[]".into())
-        }
     }
 
     impl Default for DocEngine {
         fn default() -> Self {
             DocEngine::new()
+        }
+    }
+
+    /// A question to the Word documents' objects and commands (`doc-model`):
+    /// each step takes `{ ask, around, reads }` and answers what to read,
+    /// write or say (`paged-module-model`).
+    #[wasm_bindgen]
+    #[derive(Default)]
+    pub struct ModelCall(paged_module_model::Call);
+
+    #[wasm_bindgen]
+    impl ModelCall {
+        #[wasm_bindgen(constructor)]
+        pub fn new() -> ModelCall {
+            ModelCall::default()
+        }
+
+        /// A file the model asked for.
+        pub fn file(&mut self, path: String, bytes: Vec<u8>) {
+            self.0.file(path, bytes);
+        }
+
+        /// The file the command brings.
+        pub fn data(&mut self, bytes: Vec<u8>) {
+            self.0.data(bytes);
+        }
+
+        pub fn step(&mut self, request: &str) -> Result<String, JsError> {
+            let step = self.0.step(doc_model::model, request);
+            step.map_err(|e| JsError::new(&e))
+        }
+
+        /// A file it writes.
+        pub fn part(&mut self, path: &str) -> Vec<u8> {
+            self.0.part(path)
         }
     }
 

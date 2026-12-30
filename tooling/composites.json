@@ -558,28 +558,6 @@
       "why": "the bindings' labels, one per element, as the session holds them"
     },
     {
-      "file": "modules/doc/packages/doc-bundle/src/files.ts",
-      "in": "pasteRtf",
-      "kind": "core",
-      "function": "paged.insertFormattedText",
-      "missing": true,
-      "why": "pastes the text the engine read from RTF at the caret: its styles, its text and its formats"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/files.ts",
-      "in": "placeFile",
-      "kind": "door",
-      "why": "hands the engine the page items it made of a Word file, one undo step with its name"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/object-model.ts",
-      "in": "typedCommands",
-      "kind": "core",
-      "function": "paged.fillMergeFields",
-      "missing": true,
-      "why": "one value per merge field name on each of its uses"
-    },
-    {
       "file": "modules/doc/packages/doc-bundle/src/story/story-model.ts",
       "in": "paragraphWrite",
       "kind": "ui",
@@ -588,48 +566,8 @@
     {
       "file": "modules/doc/packages/doc-bundle/src/template-fields.ts",
       "in": "docTemplateFields",
-      "kind": "core",
-      "function": "paged.fillMergeFields",
-      "missing": true,
-      "why": "one value per merge field name on each of its uses"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/references.ts",
-      "in": "referencesActions",
-      "kind": "core",
-      "function": "paged.setPageSetup",
-      "missing": true,
-      "why": "a section's page size, margins and columns, and its text frame with them"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/review.tsx",
-      "in": "reviewCommands",
       "kind": "ui",
-      "why": "Track Changes on, with the reviewer's name it needs"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "blankMasterLike",
-      "kind": "core",
-      "function": "paged.setSectionHeaders",
-      "missing": true,
-      "why": "a section's own first-page or even-page master, with empty header and footer frames"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "breakAtCaret",
-      "kind": "core",
-      "function": "paged.insertBreak",
-      "missing": true,
-      "why": "a new paragraph at the caret and its page, column or section break"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
-      "in": "toggleOddEven",
-      "kind": "core",
-      "function": "paged.setSectionHeaders",
-      "missing": true,
-      "why": "different odd and even pages: the masters and the grow rule of each section"
+      "why": "a form's value on each use of its merge field, through the form's own doors, which ask the template's policy"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",

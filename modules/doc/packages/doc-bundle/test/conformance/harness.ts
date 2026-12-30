@@ -39,7 +39,7 @@ import {
 
 import { docBundle } from "../../src";
 import { DocEngine, type OpenReport } from "../../src/engine";
-import { placeFile, type PlacedDoc } from "../../src/files";
+import { itemOf, WordModel } from "../../src/model";
 import { fileURLToPath } from "node:url";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.
@@ -108,15 +108,15 @@ export async function openDoc(name: string): Promise<OpenedDoc> {
 export async function placeDoc(
   host: BundleHost,
   name: string,
-): Promise<PlacedDoc> {
-  const engine = await DocEngine.boot();
-  try {
-    const placed = await placeFile(host, engine, fixture(name), name);
-    if (!placed) throw new Error(`${name} was not placed`);
-    return placed;
-  } finally {
-    engine.dispose();
-  }
+): Promise<{ frameId: ElementId; storyId: string; ir: LoweredDoc }> {
+  const model = new WordModel(host);
+  const placed = await model.place(name, fixture(name), undefined, host);
+  const frameId = itemOf(placed.frame);
+  return {
+    frameId,
+    storyId: placed.story.replace(/^story:/, ""),
+    ir: await model.lowered((frameId as { id: string }).id, host),
+  };
 }
 
 /** The text of every paragraph of a story, as the engine holds it. */

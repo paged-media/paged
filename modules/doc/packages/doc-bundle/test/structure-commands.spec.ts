@@ -19,82 +19,82 @@
 // Doc ADRs 611 / 612, editor ADR 301 — the structure commands' writes
 // (word/structure.ts) over a recording host: each is one engine mutation at
 // the caret; the header and footer band a double-click lands in resolves to
-// its master's story; the bar's toggles rewrite the section's grow rule.
+// its master's story; the bar's toggles are the engine's (ADR 1581).
 
 import { describe, expect, it } from "bun:test";
 
-import type { BundleHost, SubContextState } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  HeaderMaster,
+  LookupQuery,
+  SectionHeaders,
+  SubContextState,
+} from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { runWordCommand, WORD_COMMAND, WORD_KEYS } from "../src/word/commands";
+import {
+  HEADER_BAR,
+  runWordCommand,
+  WORD_COMMAND,
+  WORD_KEYS,
+  type WordCommandName,
+} from "../src/word/commands";
 import {
   bandLabel,
   DATE_FIELD,
-  HEADER_BAR_COMMANDS,
   insertBookmark,
   insertCrossReference,
   insertIndexEntry,
   resolveHeaderFooter,
   sectionOfPage,
-  type WordStructure,
 } from "../src/word/structure";
 
 type Op = { op: string; args: Record<string, unknown> };
 
-const STRUCTURE = (): WordStructure => ({
-  sections: [
-    {
-      storyId: "docx_s0",
-      pageId: "docx_p0",
-      master: "docx_m0",
-      firstMaster: "docx_m1",
-    },
-    { storyId: "docx_s1", pageId: "docx_p1", master: "docx_m2" },
-  ],
-  masters: [
-    {
-      id: "docx_m0",
-      name: "Section 1",
-      pageSizePt: [360, 288],
-      header: {
-        storyId: "docx_m0_h",
-        frameId: "docx_m0_hf",
-        bounds: [21.6, 36, 54, 324],
-      },
-      footer: {
-        storyId: "docx_m0_f",
-        frameId: "docx_m0_ff",
+const master = (
+  masterId: string,
+  name: string,
+  footer = true,
+): HeaderMaster => ({
+  masterId,
+  name,
+  header: {
+    storyId: `${masterId}_h`,
+    frameId: `${masterId}_hf`,
+    bounds: [21.6, 36, 54, 324],
+  },
+  footer: footer
+    ? {
+        storyId: `${masterId}_f`,
+        frameId: `${masterId}_ff`,
         bounds: [234, 36, 266.4, 324],
-      },
-    },
-    {
-      id: "docx_m1",
-      name: "Section 1 First Page",
-      pageSizePt: [360, 288],
-      header: {
-        storyId: "docx_m1_h",
-        frameId: "docx_m1_hf",
-        bounds: [21.6, 36, 54, 324],
-      },
-    },
-    {
-      id: "docx_m2",
-      name: "Section 2",
-      pageSizePt: [360, 288],
-      header: {
-        storyId: "docx_m2_h",
-        frameId: "docx_m2_hf",
-        bounds: [21.6, 36, 54, 324],
-      },
-      footer: {
-        storyId: "docx_m2_f",
-        frameId: "docx_m2_ff",
-        bounds: [234, 36, 266.4, 324],
-      },
-    },
-  ],
-  margins: { top: 54, bottom: 54 },
+      }
+    : null,
 });
+
+/** What the engine's lookup `sectionHeaders` answers. */
+const SECTIONS: readonly SectionHeaders[] = [
+  {
+    storyId: "docx_s0",
+    pageId: "docx_p0",
+    marginTop: 54,
+    marginBottom: 54,
+    pages: master("docx_m0", "Section 1"),
+    firstPage: master("docx_m1", "Section 1 First Page", false),
+    evenPages: null,
+    linkedToPrevious: false,
+  },
+  {
+    storyId: "docx_s1",
+    pageId: "docx_p1",
+    marginTop: 54,
+    marginBottom: 54,
+    pages: master("docx_m2", "Section 2"),
+    firstPage: null,
+    evenPages: null,
+    linkedToPrevious: false,
+  },
+];
 
 const PAGES = [
   { selfId: "docx_p0", sizePt: [360, 288], appliedMaster: "docx_m1" },
@@ -102,7 +102,10 @@ const PAGES = [
   { selfId: "docx_p1", sizePt: [360, 288], appliedMaster: "docx_m2" },
 ];
 
-function recordingHost(sub: SubContextState | null = null) {
+function recordingHost(
+  sub: SubContextState | null = null,
+  sections = SECTIONS,
+) {
   const mutations: Op[] = [];
   let fieldCodes = false;
   const host = {
@@ -139,13 +142,14 @@ function recordingHost(sub: SubContextState | null = null) {
       },
       async collection(name: string) {
         if (name === "pages") return PAGES;
-        if (name === "masterPages")
-          return [{ selfId: "mp9", masterId: "docx_m3" }];
         return [
           { selfId: "ParagraphStyle/docx-Heading1", name: "heading 1" },
           { selfId: "ParagraphStyle/docx-Heading2", name: "heading 2" },
           { selfId: "ParagraphStyle/docx-Normal", name: "Normal" },
         ];
+      },
+      async lookup({ kind }: LookupQuery) {
+        return { kind, answer: sections };
       },
       async mutate(m: Op) {
         mutations.push(m);
@@ -162,40 +166,23 @@ function recordingHost(sub: SubContextState | null = null) {
 }
 
 describe("the structure commands write one mutation at the caret", () => {
-  it("page and section breaks split the paragraph and start the new one over, named by its index", async () => {
+  it("page and section breaks are the engine's, at the caret", async () => {
     covers("command:media.paged.doc.command.word.pageBreak");
     covers("command:media.paged.doc.command.word.sectionNextPage");
     covers("command:media.paged.doc.command.word.sectionOddPage");
     covers("command:media.paged.doc.command.word.sectionEvenPage");
     covers("command:media.paged.doc.command.word.sectionContinuous");
-    for (const [name, rule] of [
-      ["pageBreak", "NextPage"],
-      ["sectionNextPage", "NextPage"],
-      ["sectionOddPage", "NextOddPage"],
-      ["sectionEvenPage", "NextEvenPage"],
-      ["sectionContinuous", ""],
+    for (const [name, kind] of [
+      ["pageBreak", "page"],
+      ["sectionNextPage", "page"],
+      ["sectionOddPage", "oddPage"],
+      ["sectionEvenPage", "evenPage"],
+      ["sectionContinuous", "continuous"],
     ] as const) {
       const { host, mutations } = recordingHost();
       await runWordCommand(host, name, { copied: null });
-      const ops = (mutations[0]!.args.ops as Op[]) ?? [];
-      expect(ops[0]).toEqual({
-        op: "insertText",
-        args: { storyId: "docx_s0", offset: 12, text: "\n", cell: null },
-      });
-      // The caret is at the start of paragraph 1: the break leaves it
-      // empty, and the text after the caret, paragraph 2, takes the rule.
-      expect(ops[1]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: {
-            kind: "storyRange",
-            id: { story_id: "docx_s0", start: 11, end: 11, paragraph: 2 },
-          },
-          path: "paragraphStartParagraph",
-          value: { type: "text", value: rule },
-        },
-      });
-      expect(ops).toHaveLength(2);
+      const args = { storyId: "docx_s0", offset: 12, kind };
+      expect(mutations).toEqual([{ op: "insertBreak", args }]);
     }
   });
 
@@ -333,15 +320,12 @@ describe("the structure commands write one mutation at the caret", () => {
 });
 
 describe("headers and footers are edited in place (editor ADR 301)", () => {
-  const bar = HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]);
-
   it("a double-click in a page's header band enters its master's header story", async () => {
     const { host } = recordingHost();
     const spec = await resolveHeaderFooter(
       host,
-      STRUCTURE(),
       { editContext: "wordDocument", pageId: "docx_p0", pagePoint: [100, 30] },
-      bar,
+      HEADER_BAR,
     );
     expect(spec).toEqual({
       kind: "header",
@@ -351,87 +335,53 @@ describe("headers and footers are edited in place (editor ADR 301)", () => {
       masterId: "docx_m1",
       bounds: [21.6, 36, 54, 324],
       label: "First Page Header -Section 1-",
-      commands: bar,
+      commands: HEADER_BAR,
     });
   });
 
   it("the footer band of a later page names its section; the body is not a band", async () => {
     const { host } = recordingHost();
-    const s = STRUCTURE();
     const footer = await resolveHeaderFooter(
       host,
-      s,
       { editContext: "wordDocument", pageId: "docx_p1", pagePoint: [100, 250] },
-      bar,
+      HEADER_BAR,
     );
     expect(footer?.storyId).toBe("docx_m2_f");
     expect(footer?.label).toBe("Footer -Section 2-");
     const body = await resolveHeaderFooter(
       host,
-      s,
       { editContext: "wordDocument", pageId: "g1", pagePoint: [100, 140] },
-      bar,
+      HEADER_BAR,
     );
     expect(body).toBeNull();
     // The first page's master has no footer: nothing to enter.
     const none = await resolveHeaderFooter(
       host,
-      s,
       { editContext: "wordDocument", pageId: "docx_p0", pagePoint: [100, 260] },
-      bar,
+      HEADER_BAR,
     );
     expect(none).toBeNull();
     expect(
       await resolveHeaderFooter(
-        host,
-        null,
+        recordingHost(null, []).host,
         { editContext: "wordDocument", pageId: "g1", pagePoint: [1, 1] },
-        bar,
+        HEADER_BAR,
       ),
     ).toBeNull();
   });
 
   it("pages belong to the section whose story opens at or before them", () => {
     const ids = PAGES.map((p) => p.selfId);
-    expect(ids.map((id) => sectionOfPage(STRUCTURE(), ids, id))).toEqual([
+    expect(ids.map((id) => sectionOfPage(SECTIONS, ids, id))).toEqual([
       0, 0, 1,
     ]);
     expect(bandLabel("footer", "even", 2)).toBe("Even Page Footer -Section 3-");
   });
 
-  it("Different first page off and on rewrites the section's grow rule", async () => {
+  it("Word's three options switch the open section's headers and footers", async () => {
     covers("command:media.paged.doc.command.word.differentFirstPage");
-    const s = STRUCTURE();
-    const sub = {
-      kind: "header",
-      pageId: "g1",
-      storyId: "docx_m0_h",
-      bounds: [0, 0, 1, 1],
-      pluginId: "media.paged.doc",
-    } as SubContextState;
-    const { host, mutations } = recordingHost(sub);
-    const state = { copied: null, structure: () => s };
-    await runWordCommand(host, "differentFirstPage", state);
-    expect(mutations.at(-1)!.args).toEqual({
-      storyId: "docx_s0",
-      grow: true,
-      maxPages: null,
-      copyFrameOptions: true,
-      master: "docx_m0",
-    });
-    // On again: a new blank first-page master with a header and a footer
-    // frame where the section's master has them.
-    await runWordCommand(host, "differentFirstPage", state);
-    const ops = mutations.map((m) => m.op);
-    expect(ops).toContain("onMaster");
-    expect(mutations.at(-1)!.args.firstMaster).toBe("docx_m3");
-    expect(s.masters.at(-1)!.header?.frameId).toBe("u77");
-  });
-
-  it("Link to previous gives the section the previous section's masters", async () => {
     covers("command:media.paged.doc.command.word.linkToPrevious");
     covers("command:media.paged.doc.command.word.differentOddEven");
-    const s = STRUCTURE();
     const sub = {
       kind: "header",
       pageId: "docx_p1",
@@ -439,27 +389,36 @@ describe("headers and footers are edited in place (editor ADR 301)", () => {
       bounds: [0, 0, 1, 1],
       pluginId: "media.paged.doc",
     } as SubContextState;
-    const { host, mutations } = recordingHost(sub);
-    const state = { copied: null, structure: () => s };
-    await runWordCommand(host, "linkToPrevious", state);
-    expect(mutations.at(-1)!.args).toMatchObject({
-      storyId: "docx_s1",
-      master: "docx_m0",
-    });
-    await runWordCommand(host, "differentOddEven", state);
-    const batch = mutations.at(-1)!.args.ops as Op[];
-    expect(batch.map((o) => o.args.storyId)).toEqual(["docx_s0", "docx_s1"]);
-    // Linked sections share one even master.
-    expect(batch[0]!.args.evenMaster).toBe(batch[1]!.args.evenMaster);
+    const on = async (page: string, name: WordCommandName) => {
+      const { host, mutations } = recordingHost({ ...sub, pageId: page });
+      await runWordCommand(host, name, { copied: null });
+      return mutations;
+    };
+    const set = (args: object) => [{ op: "setSectionHeaders", args }];
+    expect(await on("g1", "differentFirstPage")).toEqual(
+      set({ storyId: "docx_s0", differentFirstPage: false }),
+    );
+    expect(await on("docx_p1", "differentFirstPage")).toEqual(
+      set({ storyId: "docx_s1", differentFirstPage: true }),
+    );
+    expect(await on("docx_p1", "linkToPrevious")).toEqual(
+      set({ storyId: "docx_s1", linkToPrevious: true }),
+    );
+    expect(await on("docx_p1", "differentOddEven")).toEqual(
+      set({ storyId: "docx_s1", differentOddEven: true }),
+    );
+    const { host } = recordingHost(sub, []);
+    expect(
+      await runWordCommand(host, "linkToPrevious", { copied: null }),
+    ).toEqual({ applied: false, error: "not a Word document" });
   });
 
   it("the bar's commands edit, insert into and close the header", async () => {
     covers("command:media.paged.doc.command.word.editHeader");
     covers("command:media.paged.doc.command.word.editFooter");
     covers("command:media.paged.doc.command.word.closeHeaderFooter");
-    const s = STRUCTURE();
     const { host } = recordingHost();
-    const state = { copied: null, structure: () => s };
+    const state = { copied: null };
     expect(await runWordCommand(host, "editHeader", state)).toEqual({
       applied: true,
     });

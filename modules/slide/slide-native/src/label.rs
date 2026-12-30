@@ -21,7 +21,7 @@
 
 use slide_resolve::model::*;
 
-use crate::ascii;
+use paged_fmt::json::ascii;
 
 /// A placeholder item's metadata: its PowerPoint type and index.
 pub fn placeholder_label(it: &Item) -> Option<String> {

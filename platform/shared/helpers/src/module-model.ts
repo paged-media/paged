@@ -31,11 +31,18 @@ import type {
   MutationInput,
   MutationOutcome,
   ObjectErrorCode,
+  ObjectKindContribution,
+  ObjectOp,
   ObjectValue,
+  ObjectWrite,
 } from "@paged-media/plugin-sdk/api";
-import { fromElementId } from "@paged-media/plugin-sdk";
+import {
+  formatAddress,
+  fromElementId,
+  parseAddress,
+} from "@paged-media/plugin-sdk";
 
-import { hostHere } from "./open-document.ts";
+import { documentStays, hostHere } from "./open-document.ts";
 
 /** A question to the model: the module's wasm class `ModelCall`. */
 export interface ModelCall {
@@ -95,6 +102,8 @@ export interface ModuleModelOptions {
   around?(): object;
   /** What an engine refusal says to a person. */
   explain(error: unknown): string;
+  /** What Undo calls the step of a command whose operations do not say. */
+  stepName?(command: string): string | undefined;
 }
 
 /** Why the model does not do it, with the host's code for it. */
@@ -105,6 +114,15 @@ export class ModelRefusal extends Error {
   ) {
     super(`${code}: ${reason}`);
   }
+}
+
+/** An object kind the model answers for. */
+export interface ModelKind extends Pick<
+  ObjectKindContribution,
+  "title" | "schema" | "content"
+> {
+  /** The core object an object of this kind is hosted by, by its id. */
+  hostOf(id: string): Address | null;
 }
 
 export class ModuleModel {
@@ -132,6 +150,55 @@ export class ModuleModel {
       await store(call, here, step.write);
       return step.write.ops;
     });
+  }
+
+  /** The contribution of the kind `kind`. */
+  kind(kind: string, { hostOf, ...more }: ModelKind): ObjectKindContribution {
+    const { pluginId: plugin } = this.module;
+    const idOf = (address: Address) => {
+      const a = parseAddress(address);
+      const mine = a?.kind === "plugin" && a.plugin === plugin;
+      return mine && a.objectKind === kind ? a.id : null;
+    };
+    return {
+      kind,
+      ...more,
+      hostOf: (address) => {
+        const id = idOf(address);
+        return id === null ? null : hostOf(id);
+      },
+      list: async (query) => {
+        const ids = await this.list(kind, query.within ?? null);
+        const wanted = query.limit ? ids.slice(0, query.limit) : ids;
+        return wanted.map((id) =>
+          formatAddress({ kind: "plugin", plugin, objectKind: kind, id }),
+        );
+      },
+      get: async (address, path) => {
+        try {
+          return await this.get(kind, idOf(address) ?? "", path);
+        } catch (e) {
+          if (!(e instanceof ModelRefusal)) throw e;
+          return { kind: "refused", code: e.code, reason: e.reason };
+        }
+      },
+    };
+  }
+
+  /** What a batch on the module's objects writes to the document on screen,
+   *  which the host applies its answer to. */
+  async answerBatch(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
+    const stays = documentStays(this.host);
+    try {
+      const writes = ops.filter((op) => op.op !== "invoke");
+      const mutations = await this.plan(writes, hostHere(this.host));
+      if (stays()) return { kind: "mutations", mutations };
+      const reason = "another document is on screen now";
+      return { kind: "rejected", reason };
+    } catch (e) {
+      if (!(e instanceof ModelRefusal)) throw e;
+      return { kind: "rejected", reason: e.reason };
+    }
   }
 
   /**
@@ -191,10 +258,12 @@ export class ModuleModel {
       // Only a batch answers what it made.
       const makes =
         typeof then === "object" && ("item" in then || "run" in then);
+      const label =
+        "run" in ask ? this.module.stepName?.(ask.run.command) : undefined;
       const mutation =
-        ops.length === 1 && !makes && !wantsBytes
+        ops.length === 1 && !makes && !wantsBytes && !label
           ? ops[0]!
-          : ({ op: "batch", args: { ops } } as MutationInput);
+          : ({ op: "batch", args: { ops, label } } as MutationInput);
       const { document } = here;
       const out = await (wantsBytes && bytes
         ? document.mutateWithBytes(mutation, bytes)

@@ -28,7 +28,8 @@
 // boot says so.
 
 import type { LossEntry } from "@paged-media/plugin-api";
-import { bytesToBase64, type ModelCall } from "@paged-media/helpers";
+import { bytesToBase64 } from "@paged-media/helpers";
+import type { ModelCall } from "@paged-media/helpers/module-model";
 import {
   wasmBindgenModule,
   type WasmBindgenGlue,

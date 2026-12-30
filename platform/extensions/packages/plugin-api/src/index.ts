@@ -503,12 +503,15 @@ export type {
   CrossReferenceResult,
   DeclaredFont,
   GlyphCoverage,
+  HeaderFrame,
+  HeaderMaster,
   LookupAnswer,
   LookupQuery,
   PageDeleteConsequences,
   ParagraphNumbering,
   PictureOnPage,
   PrintedField,
+  SectionHeaders,
   StyleExportTag,
   SwatchUse,
   TableCellFacts,
@@ -517,6 +520,8 @@ export type {
   TextFieldOccurrence,
   WrapContour,
 } from "./wire.js";
+// Engine ADR 1581 — how the paragraph after an `insertBreak` starts.
+export type { StoryBreak } from "./wire.js";
 // `host.document.inkAt` and the plate view's settings (engine ADR 1391).
 export type { DocumentPlateReads } from "./plates.js";
 export type {

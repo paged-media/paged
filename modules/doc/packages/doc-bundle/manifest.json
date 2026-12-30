@@ -11,7 +11,9 @@
       "readNative": true,
       "openNative": true
     },
-    "documents": { "export": true },
+    "documents": {
+      "export": true
+    },
     "assets": ["fonts"],
     "rendering": ["hitTest"],
     "editContext": ["wordDocument"],
@@ -582,6 +584,11 @@
               },
               "fileName": {
                 "kind": "text"
+              },
+              "page": {
+                "kind": "ref",
+                "to": "page",
+                "optional": true
               }
             }
           },
@@ -654,6 +661,16 @@
             "fields": {
               "rtf": {
                 "kind": "text"
+              },
+              "story": {
+                "kind": "ref",
+                "to": "story",
+                "optional": true
+              },
+              "offset": {
+                "kind": "number",
+                "integer": true,
+                "optional": true
               }
             }
           },

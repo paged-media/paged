@@ -133,10 +133,11 @@ pub fn caret_geometry(built: &BuiltDocument, sel: &ContentSelection) -> Option<C
         let line_start = para_start + line.byte_range.start;
         let line_end = para_start + line.byte_range.end;
         if target_offset < line_start {
-            // Caret is before this line. If we had a prev line and
-            // the offset equals prev's end (line-break boundary),
-            // pick *this* line when affinity is downstream.
-            if let Some((p, _)) = prev {
+            // Caret is before this line. If we had a prev line of the
+            // same paragraph and the offset equals prev's end (line-break
+            // boundary), pick *this* line when affinity is downstream. The
+            // end of a paragraph is a place of its own, before the next.
+            if let Some((p, _)) = prev.filter(|(p, _)| p.paragraph_idx == line.paragraph_idx) {
                 let p_para_start =
                     stream_paragraph_byte_offset(built, &sel.story_id, &sel.cell, p.paragraph_idx);
                 let p_end = p_para_start + p.byte_range.end;
@@ -158,7 +159,7 @@ pub fn caret_geometry(built: &BuiltDocument, sel: &ContentSelection) -> Option<C
         prev = Some((line, line_start));
     }
     let (line, line_start) = chosen?;
-    let relative = target_offset - line_start;
+    let relative = target_offset.saturating_sub(line_start);
 
     // Bisect cluster x by the relative byte offset. The caret sits
     // at the leading edge of the cluster whose `byte` == relative;

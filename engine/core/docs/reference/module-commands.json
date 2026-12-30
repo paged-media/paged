@@ -1,4 +1,280 @@
 {
+  "media.paged.doc": {
+    "commands": {
+      "media.paged.doc.command.exportDocx": "everywhere",
+      "media.paged.doc.command.fillMergeFields": "everywhere",
+      "media.paged.doc.command.nextOverset": {
+        "editorOnly": "it opens or moves a view of the editor"
+      },
+      "media.paged.doc.command.pasteRtf": "everywhere",
+      "media.paged.doc.command.placeDoc": "everywhere",
+      "media.paged.doc.command.review.acceptAll": "everywhere",
+      "media.paged.doc.command.review.acceptChange": "everywhere",
+      "media.paged.doc.command.review.deleteComment": "everywhere",
+      "media.paged.doc.command.review.markupAll": "everywhere",
+      "media.paged.doc.command.review.markupNone": "everywhere",
+      "media.paged.doc.command.review.markupOriginal": "everywhere",
+      "media.paged.doc.command.review.markupSimple": "everywhere",
+      "media.paged.doc.command.review.newComment": {
+        "editorOnly": "it comments on the text selected in the editor; a program calls `paged.insertComment` with a story and a range"
+      },
+      "media.paged.doc.command.review.nextChange": {
+        "editorOnly": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+      },
+      "media.paged.doc.command.review.nextComment": {
+        "editorOnly": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+      },
+      "media.paged.doc.command.review.previousChange": {
+        "editorOnly": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+      },
+      "media.paged.doc.command.review.previousComment": {
+        "editorOnly": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+      },
+      "media.paged.doc.command.review.rejectAll": "everywhere",
+      "media.paged.doc.command.review.rejectChange": "everywhere",
+      "media.paged.doc.command.review.replyComment": "everywhere",
+      "media.paged.doc.command.review.resolveComment": "everywhere",
+      "media.paged.doc.command.review.showReview": {
+        "editorOnly": "it opens or moves a view of the editor"
+      },
+      "media.paged.doc.command.review.toggleTrackChanges": "everywhere",
+      "media.paged.doc.command.saveAsDocx": "everywhere",
+      "media.paged.doc.command.storyMap": {
+        "editorOnly": "it opens or moves a view of the editor"
+      },
+      "media.paged.doc.command.storyView": {
+        "editorOnly": "it opens or moves a view of the editor"
+      },
+      "media.paged.doc.command.word.alignCenter": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.alignLeft": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.alignRight": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.allCaps": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.applyStyles": {
+        "editorOnly": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+      },
+      "media.paged.doc.command.word.bold": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.bookmark": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.borderBottom": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.borderBox": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.borderNone": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.bullets": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.clearCharacter": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.clearParagraph": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.closeHeaderFooter": {
+        "editorOnly": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+      },
+      "media.paged.doc.command.word.continueNumbering": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.copyFormat": {
+        "editorOnly": "it keeps or pastes the look of the text selected in the editor"
+      },
+      "media.paged.doc.command.word.crossReference": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.decreaseIndent": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.differentFirstPage": {
+        "editorOnly": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+      },
+      "media.paged.doc.command.word.differentOddEven": {
+        "editorOnly": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+      },
+      "media.paged.doc.command.word.doubleUnderline": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.editFooter": {
+        "editorOnly": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+      },
+      "media.paged.doc.command.word.editHeader": {
+        "editorOnly": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+      },
+      "media.paged.doc.command.word.endnote": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.field": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.footnote": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.growFont": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.heading1": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.heading2": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.heading3": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.hidden": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.highlight": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.increaseIndent": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.indexEntry": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.insertDate": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.insertPageCount": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.insertPageNumber": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.insertToc": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.italic": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.justify": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.lineSpacing1": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.lineSpacing15": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.lineSpacing2": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.linkToPrevious": {
+        "editorOnly": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+      },
+      "media.paged.doc.command.word.listBullets": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.listLegal": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.listLevelDown": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.listLevelUp": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.listOutline": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.normal": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.numbering": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.pageBreak": {
+        "editorOnly": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+      },
+      "media.paged.doc.command.word.pageSetup": {
+        "editorOnly": "it opens a dialog for the page in view; a program calls `paged.setPageSetup`"
+      },
+      "media.paged.doc.command.word.pasteFormat": {
+        "editorOnly": "it keeps or pastes the look of the text selected in the editor"
+      },
+      "media.paged.doc.command.word.restartNumbering": {
+        "editorOnly": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+      },
+      "media.paged.doc.command.word.sectionContinuous": {
+        "editorOnly": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+      },
+      "media.paged.doc.command.word.sectionEvenPage": {
+        "editorOnly": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+      },
+      "media.paged.doc.command.word.sectionNextPage": {
+        "editorOnly": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+      },
+      "media.paged.doc.command.word.sectionOddPage": {
+        "editorOnly": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+      },
+      "media.paged.doc.command.word.shading": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.showHidden": {
+        "editorOnly": "it opens or moves a view of the editor"
+      },
+      "media.paged.doc.command.word.shrinkFont": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.smallCaps": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.spaceBefore": {
+        "editorOnly": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.strikethrough": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.styleModify": {
+        "editorOnly": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+      },
+      "media.paged.doc.command.word.styleNew": {
+        "editorOnly": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+      },
+      "media.paged.doc.command.word.styleUpdate": {
+        "editorOnly": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+      },
+      "media.paged.doc.command.word.subscript": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.superscript": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.toggleFieldCodes": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.underline": {
+        "editorOnly": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+      },
+      "media.paged.doc.command.word.updateFields": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      },
+      "media.paged.doc.command.word.updateToc": {
+        "editorOnly": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+      }
+    },
+    "kinds": {
+      "block": "everywhere",
+      "docxDocument": "everywhere",
+      "mergeField": "everywhere",
+      "run": "everywhere"
+    }
+  },
   "media.paged.publish": {
     "commands": {
       "media.paged.publish.exportIdml": "everywhere",

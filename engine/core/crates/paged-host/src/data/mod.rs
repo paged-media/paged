@@ -520,24 +520,6 @@ fn frame_address(session: &mut Session, raw: &str) -> Result<String> {
         .ok_or_else(|| anyhow!("no page item {raw} in the document"))
 }
 
-/// JSON with every non-ASCII character as a `\uXXXX` escape, as the module
-/// writes labels: an ASCII-only label comes back from InDesign byte-exact.
-fn ascii_json(value: &Value) -> String {
-    let text = value.to_string();
-    let mut out = String::with_capacity(text.len());
-    let mut units = [0u16; 2];
-    for c in text.chars() {
-        if c.is_ascii() {
-            out.push(c);
-        } else {
-            for u in c.encode_utf16(&mut units) {
-                out.push_str(&format!("\\u{u:04x}"));
-            }
-        }
-    }
-    out
-}
-
 /// A binding the user pinned or overrode keeps the document's content.
 fn kept_by_sync(data: &DataSession, id: &BindingId) -> Option<Applied> {
     data.sync_state(id)

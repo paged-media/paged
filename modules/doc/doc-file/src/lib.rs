@@ -37,7 +37,7 @@ pub mod parts;
 mod place;
 mod read;
 pub mod session;
-mod tables;
+pub mod tables;
 
 pub use export::{export, is_word, Exported, Format};
 pub use files::{FileFormat, OpenReport};
