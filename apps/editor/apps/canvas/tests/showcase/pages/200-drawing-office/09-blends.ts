@@ -47,7 +47,6 @@ import {
   polygons,
   propOf,
   readDrawPart,
-  reseat,
   spreadOffset,
 } from "./00-support";
 
@@ -163,7 +162,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     );
     expect(grew, `blendSelected minted ≥${expectAtLeast} steps`).toBe(true);
     const minted = await newRefs(ctx.page, "polygon", before);
-    await reseat(ctx, minted, offset);
     // Deliberately NOT layered: the intermediates ride the blend's own
     // group, and an IDML <Group> carries no ItemLayer of its own.
     for (const ref of minted) elements.push(ref.id);
@@ -222,7 +220,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     tap.stop();
     if (reverseWorked) {
       const minted = await newRefs(ctx.page, "polygon", before);
-      await reseat(ctx, minted, offset);
       for (const ref of minted) elements.push(ref.id);
     } else {
       notes.push(
@@ -422,7 +419,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await marginNote(
       ctx,
       page,
-      "A blend refuses keys whose subpath structure differs, and text frames outright; its intermediates minted one page width off on this verso and were re-homed by one transform batch → Appendix A",
+      "A blend refuses keys whose subpath structure differs, and text frames outright → Appendix A",
     ),
   );
 

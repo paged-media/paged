@@ -49,6 +49,9 @@ export function coversDoor(
         case "anchorFrame":
           covers("script:paged.anchorFrame");
           return;
+        case "applyBrush":
+          covers("script:paged.applyBrush");
+          return;
         case "applyFieldRemedy":
           covers("script:paged.applyFieldRemedy");
           return;
@@ -63,6 +66,9 @@ export function coversDoor(
           return;
         case "applyStyle":
           covers("script:paged.applyStyle");
+          return;
+        case "applyWidthProfile":
+          covers("script:paged.applyWidthProfile");
           return;
         case "arrangeArtboards":
           covers("script:paged.arrangeArtboards");
@@ -114,6 +120,9 @@ export function coversDoor(
           return;
         case "convertNoteToText":
           covers("script:paged.convertNoteToText");
+          return;
+        case "convertSymbols":
+          covers("script:paged.convertSymbols");
           return;
         case "convertToPath":
           covers("script:paged.convertToPath");
@@ -676,6 +685,9 @@ export function coversDoor(
         case "removeArticleMember":
           covers("script:paged.removeArticleMember");
           return;
+        case "removeBrush":
+          covers("script:paged.removeBrush");
+          return;
         case "removeFooterRow":
           covers("script:paged.removeFooterRow");
           return;
@@ -759,6 +771,9 @@ export function coversDoor(
           return;
         case "reversePath":
           covers("script:paged.reversePath");
+          return;
+        case "saveBrush":
+          covers("script:paged.saveBrush");
           return;
         case "saveGraphicStyle":
           covers("script:paged.saveGraphicStyle");
@@ -871,6 +886,9 @@ export function coversDoor(
         case "setThemeFonts":
           covers("script:paged.setThemeFonts");
           return;
+        case "setTraceLive":
+          covers("script:paged.setTraceLive");
+          return;
         case "setUseStandardLabForSpots":
           covers("script:paged.setUseStandardLabForSpots");
           return;
@@ -894,6 +912,9 @@ export function coversDoor(
           return;
         case "toggleContentControl":
           covers("script:paged.toggleContentControl");
+          return;
+        case "traceImage":
+          covers("script:paged.traceImage");
           return;
         case "transformItems":
           covers("script:paged.transformItems");

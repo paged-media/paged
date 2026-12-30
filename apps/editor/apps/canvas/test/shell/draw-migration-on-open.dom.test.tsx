@@ -51,12 +51,12 @@ test("a document Draw migrates on open reads as its file; redoing the migration 
   const steps = async () =>
     (await h.client.undoLog(20)).undo.map((s) => s.label);
   const deadline = Date.now() + 15_000;
-  while (!(await steps()).includes("Migrate appearances")) {
+  while (!(await steps()).includes("Convert older appearances")) {
     if (Date.now() > deadline) throw new Error("the migration never ran");
     await h.act(() => new Promise((r) => setTimeout(r, 20)));
   }
   await h.settle();
-  expect(await steps()).toContain("Migrate appearances");
+  expect(await steps()).toContain("Convert older appearances");
   expect((await h.client.documentMeta()).dirty).toBe(false);
 
   // Undo gives the file back as it was; Redo changes it again.

@@ -10,6 +10,180 @@ not invokable: [
   },
   {
     "invokable": false,
+    "op": "media.paged.draw.command.brushes",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.envelopeEditContents",
+    "owner": "media.paged.draw",
+    "reason": "it picks a tool of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.envelopeMeshTool",
+    "owner": "media.paged.draw",
+    "reason": "it picks a tool of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.generativeRecolor",
+    "owner": "media.paged.draw",
+    "reason": "it asks a model through the editor's connection to one"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.generativeRecolorOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.globalEdit",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.imageTraceOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.insertFlareOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.openRecipeOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.puppetWarpTool",
+    "owner": "media.paged.draw",
+    "reason": "it picks a tool of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.rasterizeOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.recolorArtworkOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectBlendObjects",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectLivePaintFaces",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectObjectsOnPath",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectPatternTiles",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectRepeatInstances",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameAppearance",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameBlendMode",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameFill",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameGraphicStyle",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameOpacity",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameShapeKind",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameStroke",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameStrokeWeight",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.selectSameSymbolInstance",
+    "owner": "media.paged.draw",
+    "reason": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.shaperStroke",
+    "owner": "media.paged.draw",
+    "reason": "it reads what somebody drew by hand; a script says which shape it wants"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.textToVector",
+    "owner": "media.paged.draw",
+    "reason": "it asks a model through the editor's connection to one"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.draw.command.textToVectorOptions",
+    "owner": "media.paged.draw",
+    "reason": "it opens a panel; a call gives the settings to the command the panel runs"
+  },
+  {
+    "invokable": false,
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"

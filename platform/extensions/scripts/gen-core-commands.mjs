@@ -286,6 +286,9 @@ function rowsOf(schemaText) {
     // it names.
     if (typeof argsNode?.$ref === "string")
       argsNode = defs[refName(argsNode, `${op}.args`)];
+    // A struct without fields has no `properties`.
+    if (argsNode?.type === "object" && !argsNode.additionalProperties)
+      argsNode = { properties: {}, ...argsNode };
     if (typeof op !== "string" || !argsNode || !isStruct(argsNode)) {
       throw new Error(`Mutation arm ${op}: no literal op / args`);
     }

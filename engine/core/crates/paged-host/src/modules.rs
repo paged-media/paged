@@ -26,6 +26,7 @@
 //! module offers is read from its manifest, the one declaration both have.
 
 mod core;
+mod draw;
 mod manifest;
 mod publish;
 mod registry;
@@ -74,12 +75,12 @@ pub(crate) struct Object {
 
 /// What reading a property found.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(dead_code, reason = "no module with objects answers here yet")]
 pub(crate) enum Read {
     Value(Value),
     /// The object has no value there.
     Absent,
     /// The objects the address covers have different values.
+    #[allow(dead_code, reason = "every value here is one object's")]
     Mixed,
 }
 
@@ -139,7 +140,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish]
+    &[&publish::Publish, &draw::Draw]
 }
 
 /// The module with the id `id`.

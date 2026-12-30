@@ -43,8 +43,6 @@ import {
   polygons,
   propOf,
   readDrawPart,
-  reseat,
-  spreadOffset,
 } from "./00-support";
 
 interface PatternLibrary {
@@ -58,7 +56,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const page = p(82);
   const [left, , right] = contentBox(page);
   const pageId = ctx.pageIds[0];
-  const offset = await spreadOffset(ctx, pageId);
 
   const ink = await doc.swatch(SWATCH.ink);
   const vermilion = await doc.swatch(SWATCH.vermilion);
@@ -166,9 +163,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
 
   const beforePattern = await polygons(ctx);
   await doc.select("polygon", motif);
-  // fitToArtboard OFF on this verso: the planner tests plan coordinates
-  // against the page rect, and on the offset page of a facing spread
-  // those disagree by one page width (the measured seam — margin note).
   await draw(ctx, "makePatternFromSelection", {
     name: "Annual weave",
     layout: "brick",
@@ -185,7 +179,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   );
   expect(patterned, "the pattern field minted tiles").toBe(true);
   const tiles = await newRefs(ctx.page, "polygon", beforePattern);
-  await reseat(ctx, tiles, offset);
   for (const ref of tiles) elements.push(ref.id);
   await doc.batch(
     tiles.map((ref) => ({
@@ -312,7 +305,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await marginNote(
       ctx,
       page,
-      "no pattern SWATCH exists to make (RFI C-31: no pattern paint type in IDML, the model or the wire) - the field above is the honest form; its tiles minted one page width off on this facing-spread verso (reads answer spread coordinates, inserts re-base page-local) and were re-homed by one transform batch → Appendix A" +
+      "no pattern SWATCH exists to make (RFI C-31: no pattern paint type in IDML, the model or the wire) - the field above is the honest form → Appendix A" +
         " Both dot-bearing dash presets (Dotted, Dash-dot) hang the next " +
         "composition of the page indefinitely — a zero-length dash " +
         "segment loop; the direct stroke-type lane works. Two presets " +

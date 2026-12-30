@@ -1,4 +1,210 @@
 {
+  "media.paged.draw": {
+    "commands": {
+      "media.paged.draw.command.applyBrush": "everywhere",
+      "media.paged.draw.command.applyGraphicStyle": "everywhere",
+      "media.paged.draw.command.applyWidthProfile": "everywhere",
+      "media.paged.draw.command.attachTextToPath": "everywhere",
+      "media.paged.draw.command.attachToPerspective": "everywhere",
+      "media.paged.draw.command.averageEndpoints": "everywhere",
+      "media.paged.draw.command.blendSelected": "everywhere",
+      "media.paged.draw.command.breakGraphicStyleLink": "everywhere",
+      "media.paged.draw.command.breakSymbolLink": "everywhere",
+      "media.paged.draw.command.brushOptions": "everywhere",
+      "media.paged.draw.command.brushes": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.closeLivePaintGap": "everywhere",
+      "media.paged.draw.command.closePath": "everywhere",
+      "media.paged.draw.command.createOutlines": "everywhere",
+      "media.paged.draw.command.defineSymbol": "everywhere",
+      "media.paged.draw.command.deleteGraphicStyle": "everywhere",
+      "media.paged.draw.command.deleteLivePaintFace": "everywhere",
+      "media.paged.draw.command.deletePatternTiles": "everywhere",
+      "media.paged.draw.command.deleteSymbol": "everywhere",
+      "media.paged.draw.command.detachTextFromPath": "everywhere",
+      "media.paged.draw.command.drawOnPerspective": "everywhere",
+      "media.paged.draw.command.editPatternField": "everywhere",
+      "media.paged.draw.command.envelopeEditContents": {
+        "editorOnly": "it picks a tool of the editor"
+      },
+      "media.paged.draw.command.envelopeExpand": "everywhere",
+      "media.paged.draw.command.envelopeMakeWithMesh": "everywhere",
+      "media.paged.draw.command.envelopeMakeWithTopObject": "everywhere",
+      "media.paged.draw.command.envelopeMakeWithWarp": "everywhere",
+      "media.paged.draw.command.envelopeMeshTool": {
+        "editorOnly": "it picks a tool of the editor"
+      },
+      "media.paged.draw.command.expandAppearance": "everywhere",
+      "media.paged.draw.command.expandBlend": "everywhere",
+      "media.paged.draw.command.expandObjectsOnPath": "everywhere",
+      "media.paged.draw.command.expandRepeat": "everywhere",
+      "media.paged.draw.command.exportGraphicStyles": "everywhere",
+      "media.paged.draw.command.fillGradientLinear": "everywhere",
+      "media.paged.draw.command.fillGradientRadial": "everywhere",
+      "media.paged.draw.command.fillLivePaintFace": "everywhere",
+      "media.paged.draw.command.generativeRecolor": {
+        "editorOnly": "it asks a model through the editor's connection to one"
+      },
+      "media.paged.draw.command.generativeRecolorOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.globalEdit": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.imageTrace": "everywhere",
+      "media.paged.draw.command.imageTraceOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.importGraphicStyles": "everywhere",
+      "media.paged.draw.command.insertArc": "everywhere",
+      "media.paged.draw.command.insertFlare": "everywhere",
+      "media.paged.draw.command.insertFlareOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.insertPolarGrid": "everywhere",
+      "media.paged.draw.command.insertRectGrid": "everywhere",
+      "media.paged.draw.command.insertSpiral": "everywhere",
+      "media.paged.draw.command.joinEndpoints": "everywhere",
+      "media.paged.draw.command.joinScrub": "everywhere",
+      "media.paged.draw.command.knife": "everywhere",
+      "media.paged.draw.command.liquifyStroke": "everywhere",
+      "media.paged.draw.command.makeCompoundPath": "everywhere",
+      "media.paged.draw.command.makeGridRepeat": "everywhere",
+      "media.paged.draw.command.makeLivePaintGroup": "everywhere",
+      "media.paged.draw.command.makeMirrorRepeat": "everywhere",
+      "media.paged.draw.command.makeObjectsOnPath": "everywhere",
+      "media.paged.draw.command.makePatternFromSelection": "everywhere",
+      "media.paged.draw.command.makeRadialRepeat": "everywhere",
+      "media.paged.draw.command.mergeGraphicStyles": "everywhere",
+      "media.paged.draw.command.moveOnPerspective": "everywhere",
+      "media.paged.draw.command.newBrush": "everywhere",
+      "media.paged.draw.command.offsetPath": "everywhere",
+      "media.paged.draw.command.openRecipeOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.outlineStroke": "everywhere",
+      "media.paged.draw.command.paintLivePaintEdge": "everywhere",
+      "media.paged.draw.command.pathErase": "everywhere",
+      "media.paged.draw.command.perspectiveHideGrid": "everywhere",
+      "media.paged.draw.command.perspectiveLockGrid": "everywhere",
+      "media.paged.draw.command.perspectiveOnePoint": "everywhere",
+      "media.paged.draw.command.perspectiveSetPlane": "everywhere",
+      "media.paged.draw.command.perspectiveShowGrid": "everywhere",
+      "media.paged.draw.command.perspectiveThreePoint": "everywhere",
+      "media.paged.draw.command.perspectiveTwoPoint": "everywhere",
+      "media.paged.draw.command.perspectiveUnlockGrid": "everywhere",
+      "media.paged.draw.command.placeSymbolInstance": "everywhere",
+      "media.paged.draw.command.puppetWarp": "everywhere",
+      "media.paged.draw.command.puppetWarpTool": {
+        "editorOnly": "it picks a tool of the editor"
+      },
+      "media.paged.draw.command.rasterize": "everywhere",
+      "media.paged.draw.command.rasterizeOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.recolorArtwork": "everywhere",
+      "media.paged.draw.command.recolorArtworkOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.redefineGraphicStyle": "everywhere",
+      "media.paged.draw.command.redefineSymbol": "everywhere",
+      "media.paged.draw.command.regenerateLivePaint": "everywhere",
+      "media.paged.draw.command.releaseBlend": "everywhere",
+      "media.paged.draw.command.releaseCompoundPath": "everywhere",
+      "media.paged.draw.command.releaseFromPerspective": "everywhere",
+      "media.paged.draw.command.releaseLivePaint": "everywhere",
+      "media.paged.draw.command.releaseObjectsOnPath": "everywhere",
+      "media.paged.draw.command.releasePatternField": "everywhere",
+      "media.paged.draw.command.releaseRepeat": "everywhere",
+      "media.paged.draw.command.removeBrush": "everywhere",
+      "media.paged.draw.command.renameGraphicStyle": "everywhere",
+      "media.paged.draw.command.renameSymbol": "everywhere",
+      "media.paged.draw.command.replaceBlendSpine": "everywhere",
+      "media.paged.draw.command.replaceSymbol": "everywhere",
+      "media.paged.draw.command.resetSymbolTransform": "everywhere",
+      "media.paged.draw.command.reshapeAt": "everywhere",
+      "media.paged.draw.command.retraceImage": "everywhere",
+      "media.paged.draw.command.reverseBlendFrontToBack": "everywhere",
+      "media.paged.draw.command.reverseBlendSpine": "everywhere",
+      "media.paged.draw.command.reversePathDirection": "everywhere",
+      "media.paged.draw.command.saveGraphicStyle": "everywhere",
+      "media.paged.draw.command.savePatternSwatch": "everywhere",
+      "media.paged.draw.command.scissorsAt": "everywhere",
+      "media.paged.draw.command.selectBlendObjects": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectLivePaintFaces": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectObjectsOnPath": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectPatternTiles": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectRepeatInstances": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameAppearance": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameBlendMode": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameFill": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameGraphicStyle": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameOpacity": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameShapeKind": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameStroke": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameStrokeWeight": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.selectSameSymbolInstance": {
+        "editorOnly": "it changes what is selected on screen; a script finds objects with `paged.query` and names them"
+      },
+      "media.paged.draw.command.setLivePaintGapSize": "everywhere",
+      "media.paged.draw.command.shapeBuild": "everywhere",
+      "media.paged.draw.command.shaperStroke": {
+        "editorOnly": "it reads what somebody drew by hand; a script says which shape it wants"
+      },
+      "media.paged.draw.command.simplifyPath": "everywhere",
+      "media.paged.draw.command.symbolOptions": "everywhere",
+      "media.paged.draw.command.textToVector": {
+        "editorOnly": "it asks a model through the editor's connection to one"
+      },
+      "media.paged.draw.command.textToVectorOptions": {
+        "editorOnly": "it opens a panel; a call gives the settings to the command the panel runs"
+      },
+      "media.paged.draw.command.updateBlend": "everywhere",
+      "media.paged.draw.command.updateLinkedRecipes": "everywhere",
+      "media.paged.draw.command.updateObjectsOnPath": "everywhere",
+      "media.paged.draw.command.updateRepeat": "everywhere",
+      "media.paged.draw.command.widthProfile": "everywhere"
+    },
+    "kinds": {
+      "appearance": "everywhere",
+      "blend": "everywhere",
+      "graphicStyle": "everywhere",
+      "livePaint": "everywhere",
+      "objectsOnPath": "everywhere",
+      "path": "everywhere",
+      "pattern": "everywhere",
+      "repeat": "everywhere",
+      "symbol": "everywhere",
+      "symbolInstance": "everywhere"
+    }
+  },
   "media.paged.publish": {
     "commands": {
       "media.paged.publish.exportIdml": "everywhere",

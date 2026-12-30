@@ -49,9 +49,7 @@ import {
   path,
   polygons,
   readDrawPart,
-  reseat,
   send,
-  spreadOffset,
 } from "./00-support";
 
 interface LivePaintLibrary {
@@ -83,7 +81,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const page = p(80);
   const [left, , right] = contentBox(page);
   const pageId = ctx.pageIds[0];
-  const offset = await spreadOffset(ctx, pageId);
 
   const ink = await doc.swatch(SWATCH.ink);
   const vermilion = await doc.swatch(SWATCH.vermilion);
@@ -299,12 +296,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     );
     if (grew) {
       painted += 1;
-      // The fill inserts onto the members' own page through the
-      // read-then-reinsert lane — on this verso that is displaced by
-      // the measured spread offset, and the batch below re-homes it
-      // (the margin note names the seam).
       const minted = await newRefs(ctx.page, "polygon", before);
-      await reseat(ctx, minted, offset);
       for (const ref of minted) elements.push(ref.id);
     } else {
       notes.push(
@@ -370,7 +362,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await marginNote(
       ctx,
       page,
-      "Live Paint here is regenerable, not live: no persistent faces, gap tolerance or edge strokes, and a painted face lands above the strokes that bound it. On this verso the fills landed a page width off and were re-homed → Appendix A",
+      "Live Paint here is regenerable, not live: no persistent faces, gap tolerance or edge strokes, and a painted face lands above the strokes that bound it. → Appendix A",
     ),
   );
   notes.push(

@@ -326,33 +326,72 @@ export function contributePerspectiveCommands(host: BundleHost): Disposable {
       category: "Perspective",
       handler: fromMenu(host, id, doing, run),
     });
-  /** A command that changes the grid and answers what it set. */
-  const grid = (
-    id: string,
-    title: string,
-    changeOf: (payload: unknown) => Omit<ArgsOf<"setPerspectiveGrid">, "page">,
-    answer: (payload: unknown) => object = changeOf,
-  ) =>
-    reg(id, title, DOING.grid, async (payload) => {
+  /** Change the grid, and answer what was set. */
+  const grid =
+    (
+      changeOf: (
+        payload: unknown,
+      ) => Omit<ArgsOf<"setPerspectiveGrid">, "page">,
+      answer?: (payload: unknown) => object,
+    ) =>
+    async (payload: unknown) => {
       const change = changeOf(payload);
       const page = await pageOfPayload(hostHere(host), payloadOf(payload));
       await setPerspectiveGrid(host, page, change);
-      return { page, ...answer(payload) };
-    });
+      return { page, ...(answer?.(payload) ?? change) };
+    };
   const planeIn = (payload: unknown) => asPlane(payloadOf(payload).plane);
   const subs = [
-    grid(P.show, M.show, () => ({ visible: true })),
-    grid(P.hide, M.hide, () => ({ visible: false })),
-    grid(P.lock, M.lock, () => ({ locked: true })),
-    grid(P.unlock, M.unlock, () => ({ locked: false })),
-    grid(P.onePoint, M.onePoint, () => ({ kind: 1 })),
-    grid(P.twoPoint, M.twoPoint, () => ({ kind: 2 })),
-    grid(P.threePoint, M.threePoint, () => ({ kind: 3 })),
-    grid(
+    reg(
+      P.show,
+      M.show,
+      DOING.grid,
+      grid(() => ({ visible: true })),
+    ),
+    reg(
+      P.hide,
+      M.hide,
+      DOING.grid,
+      grid(() => ({ visible: false })),
+    ),
+    reg(
+      P.lock,
+      M.lock,
+      DOING.grid,
+      grid(() => ({ locked: true })),
+    ),
+    reg(
+      P.unlock,
+      M.unlock,
+      DOING.grid,
+      grid(() => ({ locked: false })),
+    ),
+    reg(
+      P.onePoint,
+      M.onePoint,
+      DOING.grid,
+      grid(() => ({ kind: 1 })),
+    ),
+    reg(
+      P.twoPoint,
+      M.twoPoint,
+      DOING.grid,
+      grid(() => ({ kind: 2 })),
+    ),
+    reg(
+      P.threePoint,
+      M.threePoint,
+      DOING.grid,
+      grid(() => ({ kind: 3 })),
+    ),
+    reg(
       P.setPlane,
       M.setPlane,
-      (payload) => ({ activePlane: planeIn(payload) }),
-      (payload) => ({ plane: planeIn(payload) }),
+      DOING.grid,
+      grid(
+        (payload) => ({ activePlane: planeIn(payload) }),
+        (payload) => ({ plane: planeIn(payload) }),
+      ),
     ),
     reg(P.attach, M.attach, DOING.attach, () => attachToPerspective(host)),
     reg(P.release, M.release, DOING.release, () =>
