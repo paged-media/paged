@@ -42,7 +42,7 @@ import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
 import { startRecovery } from "./recovery-start";
 import { profileFromSearch } from "../profiles/from-url";
-import { refuseUnresolved } from "../profiles/refuse";
+import { hostProfile } from "../profiles/refuse";
 import { registeredSurfaces } from "./registered-surfaces";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
 import { setHostColorPicker } from "@paged-media/panel-kit";
@@ -155,18 +155,14 @@ export function createEditorInstance(
   const scope = createEditorScope();
   // PM-0013, amendment 2: old ids keep working (id-deprecations.ts).
   const idAliases = editorIdAliases(scope, options.menuDeprecations);
-  const resolved =
-    options.profile === undefined
-      ? profileFromSearch(options.search ?? "")
-      : resolveProfile(
-          typeof options.profile === "string"
-            ? { extends: options.profile }
-            : migrateProfileIds(options.profile, idAliases),
-          PRESETS,
-        );
   // A host's profile must resolve: an unknown preset would start the full
-  // editor. A development URL stays lenient and says so (ProfileNotice).
-  if (options.profile !== undefined) refuseUnresolved(resolved.problems);
+  // editor, and a role that is none the preset's (profiles/refuse.ts). A
+  // development URL stays lenient and says so (ProfileNotice).
+  const host =
+    options.profile === undefined ? null : hostProfile(options.profile);
+  const resolved = host
+    ? resolveProfile(migrateProfileIds(host.profile, idAliases), PRESETS)
+    : profileFromSearch(options.search ?? "");
   const profile = resolved.profile;
   // Namespace the chrome's localStorage before the first read. A solo
   // preset runs under the mode id "design", and `paged.layout.v2` is keyed
@@ -182,7 +178,11 @@ export function createEditorInstance(
   // development build's page entry (or with `?debug=panels`), and only
   // under a profile that permits them (the brief's §23).
   const surfaces = registeredSurfaces(profile, options.devTools === true);
-  const problems = [...resolved.problems, ...surfaces.problems];
+  const problems = [
+    ...(host?.problems ?? []),
+    ...resolved.problems,
+    ...surfaces.problems,
+  ];
   for (const problem of problems) {
     console.warn(`[editor profile] ${problem.path}: ${problem.message}`);
   }

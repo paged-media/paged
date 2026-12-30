@@ -53,7 +53,8 @@ import {
 } from "@paged-media/shell";
 import type { Strings } from "@paged-media/strings";
 
-import { editorError, notPermitted } from "./errors";
+import { bytesOf } from "./config";
+import { editorError, invalidConfig, notPermitted } from "./errors";
 
 /** One open document of an editor that holds several. */
 export interface OpenDocument {
@@ -93,8 +94,14 @@ const refuse = (what: string) =>
     `the editor's profile holds one document (its feature "${MULTIPLE_DOCUMENTS_FEATURE}" is off)`,
   );
 
+/** What a document's opening came to: it landed, or why it did not. */
+export interface Opened {
+  readonly landed: boolean;
+  readonly why?: string;
+}
+
 /** Where a load says what went wrong, kept for the refusal. */
-function listening() {
+export function listening() {
   const said: string[] = [];
   return {
     said,
@@ -135,8 +142,15 @@ export function createHostDocuments(
     several: () => sessions.multiple(),
     active: () => sessions.snapshot().active,
     list,
-    async open(file) {
+    async open(given) {
       if (!sessions.multiple()) throw refuse("Opening a document beside");
+      const bytes = bytesOf(given?.bytes);
+      if (!bytes)
+        throw invalidConfig(
+          "bytes",
+          "the file's bytes: a Uint8Array or an ArrayBuffer",
+        );
+      const file = { ...given, bytes };
       const { said, sinks } = listening();
       const { landed, scope } = await openDocumentFile(
         paged,
@@ -183,8 +197,9 @@ export interface JobDocument {
   is(id: string): boolean;
   pages(): readonly string[];
   /** Put a file in its place; a job whose document the customer closed
-   *  opens as a new one. Resolves to whether the file opened. */
-  open(file: { bytes: Uint8Array; name: string }): Promise<boolean>;
+   *  opens as a new one. Resolves to whether the file opened, and what
+   *  the load said when it did not. */
+  open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
   /** Hear the changes of the job's document, whichever that is. */
   watch(listener: (change: DocumentChange) => void): () => void;
   dispose(): void;
@@ -215,16 +230,20 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
       const mine = sessions.byKey(at.key) !== null;
       // Replacing the document on screen when the job's is behind it would
       // take the customer's other work: the job's comes forward first.
-      if (mine && !(await sessions.activate(at.key))) return false;
+      if (mine && !(await sessions.activate(at.key))) return { landed: false };
+      const { said, sinks } = listening();
       const { landed, scope } = await openDocumentFile(
         paged,
         fileOf(file),
-        listening().sinks,
+        sinks,
         { replace: mine },
       );
       const session = documentSessionOf(scope);
       if (landed && session) move(session);
-      return landed;
+      return {
+        landed,
+        ...(!landed && said.length > 0 ? { why: said.join("; ") } : {}),
+      };
     },
     watch(listener) {
       listeners.add(listener);

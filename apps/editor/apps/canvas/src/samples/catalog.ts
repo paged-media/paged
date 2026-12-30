@@ -117,7 +117,8 @@ export function resolve(rel: string, base = catalogUrl()): string {
 }
 
 /** Open `sample`: register its faces, then open its document through the
- *  one IDML / `.paged` load path. */
+ *  one IDML / `.paged` load path. Rejects when a file is missing or the
+ *  document does not open. */
 export async function openSample(
   editor: PagedEditor,
   sample: Sample,
@@ -150,5 +151,7 @@ export async function openSample(
   if (!doc.ok) throw new Error(`document (${doc.status})`);
   const bytes = await doc.arrayBuffer();
   const name = `${sample.title}.paged`;
-  await open(editor, new File([bytes], name), sinks);
+  const opened = await open(editor, new File([bytes], name), sinks);
+  if ((opened as { landed?: boolean } | undefined)?.landed === false)
+    throw new Error(`document (${name} did not open)`);
 }

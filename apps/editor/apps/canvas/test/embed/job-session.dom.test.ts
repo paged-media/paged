@@ -118,9 +118,9 @@ async function editor(
         // The editor's worker keeps the session's policy across loads
         // (session-role.tsx); the in-process engine is told again.
         await client.setSessionPolicy({ role: "filler", overrides: [] });
-        return true;
-      } catch {
-        return false;
+        return { landed: true };
+      } catch (error) {
+        return { landed: false, why: String(error) };
       }
     },
     ...(options.trial === false

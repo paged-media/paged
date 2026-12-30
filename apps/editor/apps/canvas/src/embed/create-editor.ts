@@ -48,6 +48,7 @@ import {
   type FeatureStore,
   type IdAliases,
   type IdDeprecation,
+  type ProfileProblem,
   type ShellObjectsSurface,
 } from "@paged-media/shell";
 import { loadLocale } from "@paged-media/strings";
@@ -55,6 +56,8 @@ import { loadLocale } from "@paged-media/strings";
 import type { HostActions, ShellAccess } from "../app/instance";
 import { openSideDocument } from "../compare/side-engine";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
+import { assertRole, bytesOf, checkConfig, localeOf } from "./config";
+import { unknownFeatures, unknownNames } from "./known-names";
 import {
   hostPolicyOf,
   settingsStorage,
@@ -68,6 +71,9 @@ import {
 } from "./permissions";
 import {
   assertEmbeddable,
+  documentRejected,
+  editorError,
+  invalidConfig,
   isEditorError,
   unknownSample,
   unknownSeed,
@@ -83,6 +89,7 @@ import type { JobTag, JobToken, JobVerification } from "./job";
 import {
   createHostDocuments,
   createJobDocument,
+  listening,
   type DocumentFile,
   type HostDocuments,
   type JobDocument,
@@ -108,7 +115,7 @@ import {
   type SubmitAck,
 } from "./submission";
 import { prepareDocument } from "../app/prepare-document";
-import { assertProfileResolves } from "../profiles/refuse";
+import { hostProfile } from "../profiles/refuse";
 import {
   catalogUrl,
   loadCatalog,
@@ -365,12 +372,17 @@ export interface EditorHandle {
 export function aliasedFeatures(
   store: FeatureStore,
   aliases: IdAliases,
+  /** Hears the patterns a host switches (the check for unknown names). */
+  switched?: (patterns: readonly FeatureId[]) => void,
 ): FeatureStore {
-  const map = (p: FeatureId | readonly FeatureId[]): FeatureId[] =>
-    (typeof p === "string" ? [p] : [...p]).flatMap((id) => {
-      const next = aliases.feature(id);
-      return next === null ? [] : [next];
+  const map = (p: FeatureId | readonly FeatureId[]): FeatureId[] => {
+    const next = (typeof p === "string" ? [p] : [...p]).flatMap((id) => {
+      const to = aliases.feature(id);
+      return to === null ? [] : [to];
     });
+    switched?.(next);
+    return next;
+  };
   return {
     ...store,
     enable: (p) => store.set(map(p), true),
@@ -391,6 +403,20 @@ export function aliasedFeatures(
   };
 }
 
+/** A problem of the host's profile, for the integrator. */
+function ofProfile(problem: ProfileProblem): Diagnostic {
+  const option = problem.path ? `profile.${problem.path}` : "profile";
+  const end = problem.message.endsWith("?") ? "" : ".";
+  return makeDiagnostic(
+    "unknownOption",
+    `${option}: ${problem.message}${end}`,
+    {
+      option,
+      ...(problem.suggestion ? { suggestion: problem.suggestion } : {}),
+    },
+  );
+}
+
 /** The profile a config asks for: its preset or profile, with the config's
  *  role over the profile's (a viewer's chrome with an editing role is the
  *  docs' scripting lab, editor ADR 212, amendment 1). */
@@ -409,21 +435,35 @@ export function profileOf(
  * is not cross-origin isolated it mounts nothing and rejects with an
  * `EditorError` of code `notCrossOriginIsolated` (decision 1 of 2026-10-24:
  * no degraded mode; the iframe is the path for such a host). A profile that
- * names no preset rejects with code `unknownProfile`, also before anything
- * mounts.
+ * names no preset rejects with code `unknownProfile`, a role that is none
+ * with `unknownRole`, and any other option it cannot use with
+ * `invalidConfig`, also before anything mounts. What it does not know, it
+ * ignores and reports as diagnostics (`unknownOption`).
  */
 export async function createEditor(
   element: HTMLElement,
-  config: EditorConfig = {},
+  input: EditorConfig = {},
 ): Promise<EditorHandle> {
   assertEmbeddable();
+  if (element?.nodeType !== 1)
+    throw invalidConfig("element", "the element the editor is mounted into");
+  const { config, diagnostics: setup } = checkConfig(input);
+  /** What the integrator must hear about the config: said once in the
+   *  console, then to every listener and in the report. */
+  const notes: Diagnostic[] = [];
+  const note = (found: readonly Diagnostic[]) => {
+    for (const d of found) console.warn(`[paged editor] ${d.message}`);
+    notes.push(...found);
+  };
+  note(setup);
   if (config.seed !== undefined && !isSeedId(config.seed))
     throw unknownSeed(config.seed, Object.keys(SEEDS));
   // An embed never starts as the base profile because its preset was
   // misspelt (editor ADR 274, amendment of 2026-12-17): refused before
   // anything loads or mounts.
-  const profile = profileOf(config);
-  assertProfileResolves(profile);
+  const { profile: known, problems } = hostProfile(config.profile ?? "full");
+  const profile = profileOf({ ...config, profile: known });
+  note(problems.map(ofProfile));
   const sample =
     config.sample !== undefined && !config.document
       ? await findSample(config.sample, config.samplesUrl)
@@ -431,19 +471,22 @@ export async function createEditor(
   // Loaded once the page is known to run it: a refused page loads nothing.
   // The deprecated menu ids come with it: a host's profile or feature set
   // may name one (PM-0013, amendment 2).
-  const [{ mountEditor }, menuDeprecations] = await Promise.all([
+  const [{ mountEditor }, menuDeprecations, unknown] = await Promise.all([
     import("../main"),
     import("../app/id-deprecations").then((m) => m.loadMenuDeprecations()),
+    unknownNames(known),
   ]);
+  note(unknown);
   // The locale's catalogue, once the editor's code is in: each package
   // registers its translation as it loads (`defineTranslationsLoader`), and
   // `loadLocale` loads all of them before the editor mounts, so a German
   // editor paints German first.
-  const { strings, problem } = await loadLocale(config.locale ?? "en", {
+  const { strings, problem } = await loadLocale(localeOf(config), {
     ...(config.messages ? { messages: config.messages } : {}),
     ...(config.assetBase ? { assetBase: config.assetBase } : {}),
   });
-  if (problem) console.warn(`createEditor: ${problem}`);
+  if (problem)
+    note([makeDiagnostic("unknownOption", problem, { option: "locale" })]);
   let resolveShell!: (shell: ShellAccess) => void;
   const shellReady = new Promise<ShellAccess>((r) => (resolveShell = r));
   const timeoutMs = config.hostTimeoutMs ?? HOST_TIMEOUT_MS;
@@ -488,6 +531,8 @@ export async function createEditor(
   await mounted.instance.services.boot.settled();
   const { client, paged, registries } = shell;
   const aliases = mounted.instance.idAliases;
+  // The instance has said its own in the console.
+  notes.push(...mounted.instance.problems.map(ofProfile));
 
   const listeners = new Set<(event: EditorEvent) => void>();
   const themed = new Set<string>();
@@ -498,10 +543,6 @@ export async function createEditor(
   const offAliases = aliases.subscribe((d) =>
     emit({ type: "idDeprecated", ...d, job: session?.tag() ?? null }),
   );
-  const sinks = {
-    setStatus: () => {},
-    pushWarning: (w: string) => console.warn(`[paged editor] ${w}`),
-  };
   const documents: HostDocuments = createHostDocuments(paged, strings);
   const jobDoc = (jobDocument = createJobDocument(paged));
   const jobs = createJobSession({
@@ -550,6 +591,7 @@ export async function createEditor(
     }
     const resolved = mounted.instance.profile;
     return integrationReport({
+      config: notes,
       framed,
       crossOriginIsolated:
         (globalThis as { crossOriginIsolated?: unknown })
@@ -600,14 +642,26 @@ export async function createEditor(
     emit({ type: "engineFailure", message: error.message, job: tag() }),
   );
 
+  /** A job as a host asks for it: bytes that are none are refused before
+   *  the open job is touched. */
+  const loadJob = async (request: JobRequest): Promise<JobToken> => {
+    const bytes = bytesOf(request?.bytes);
+    if (!bytes)
+      throw documentRejected(
+        request?.jobId ?? "",
+        "its bytes are no Uint8Array and no ArrayBuffer",
+      );
+    return jobs.load({ ...request, bytes });
+  };
+
   const handle: EditorHandle = {
     load: (request) =>
-      jobs.load(request).catch((error: unknown) => {
+      loadJob(request).catch((error: unknown) => {
         if (isEditorError(error))
           emit({
             type: "diagnostic",
             diagnostic: makeDiagnostic("jobRefused", error.message, {
-              jobId: request.jobId ?? "",
+              jobId: request?.jobId ?? "",
               code: error.code,
             }),
             job: tag(),
@@ -640,9 +694,19 @@ export async function createEditor(
     activate: (id) => documents.activate(id),
     close: (id, options) => documents.close(id, options),
     async newDocument(widthPt, heightPt) {
-      await mintBlankDocument(paged, [widthPt, heightPt], sinks, undefined, {
-        replace: true,
-      });
+      const { said, sinks: heard } = listening();
+      const made = await mintBlankDocument(
+        paged,
+        [widthPt, heightPt],
+        heard,
+        undefined,
+        { replace: true },
+      );
+      if (!made)
+        throw editorError(
+          "documentRejected",
+          `A document of ${widthPt} × ${heightPt} pt was not made${said.length > 0 ? ` (${said.join("; ")})` : ""}.`,
+        );
     },
     async save() {
       const { willSave } = mounted.instance.services;
@@ -677,13 +741,20 @@ export async function createEditor(
       return { ok: false, problems: problemsOf(result), job };
     },
     async setRole(role) {
+      assertRole(role);
       mounted.instance.role.set(role);
       await client.setSessionPolicy({
         role,
         overrides: [...mounted.instance.overrides],
       });
     },
-    features: aliasedFeatures(registries.features, aliases),
+    features: aliasedFeatures(registries.features, aliases, (patterns) =>
+      unknownFeatures(patterns).then((found) => {
+        note(found);
+        for (const d of found)
+          emit({ type: "diagnostic", diagnostic: d, job: tag() });
+      }),
+    ),
     on(listener) {
       listeners.add(listener);
       // Sticky: the old ids met before this listener (the config's
@@ -754,11 +825,17 @@ export async function createEditor(
         ...(config.product ? { product: config.product } : {}),
       });
     } else {
-      if (sample)
+      if (sample) {
+        const { said, sinks } = listening();
         await openSample(paged, sample, sinks, {
           base: config.samplesUrl ?? catalogUrl(),
+        }).catch((error: unknown) => {
+          throw editorError(
+            "documentRejected",
+            `The sample "${sample.id}" did not open: ${[error instanceof Error ? error.message : String(error), ...said].join("; ")}.`,
+          );
         });
-      else if (config.seed !== undefined && isSeedId(config.seed))
+      } else if (config.seed !== undefined && isSeedId(config.seed))
         await seedDocument(
           handle,
           client,

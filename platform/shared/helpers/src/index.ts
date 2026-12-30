@@ -32,6 +32,7 @@ export {
   type CompileResult,
   type RuleOp,
 } from "./bind-expr.ts";
+export { closestName } from "./closest.ts";
 export {
   crc32,
   fnv1a32,

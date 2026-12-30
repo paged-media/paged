@@ -55,6 +55,7 @@ import {
   type JobVerification,
   type SubmissionPause,
 } from "./job";
+import type { Opened } from "./open-documents";
 import { documentRevision } from "./revision";
 import {
   createSubmissions,
@@ -151,8 +152,8 @@ export interface JobSessionDoors {
   > &
     Pick<CanvasClient, "editMark"> &
     Partial<Pick<CanvasClient, "documentRevision">>;
-  /** Open bytes as the document; true once the document landed. */
-  open(file: { bytes: Uint8Array; name: string }): Promise<boolean>;
+  /** Open bytes as the document: whether it landed, else why not. */
+  open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
   /** A second engine with `bytes` open; null when the editor has none.
    *  Rejects when the bytes do not open. */
   trial?(bytes: Uint8Array): Promise<TrialEngine | null>;
@@ -390,10 +391,11 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       model.activate(previous.jobId, doors.client.openDocument);
     };
     superseded(jobId);
-    const landed = await doors.open({ bytes: request.bytes.slice(), name });
-    if (!landed) {
-      model.fail(jobId, "document", "the document did not open");
-      throw documentRejected(jobId, "the document did not open");
+    const opened = await doors.open({ bytes: request.bytes.slice(), name });
+    if (!opened.landed) {
+      const why = opened.why ?? "no document came of it";
+      model.fail(jobId, "document", why);
+      throw documentRejected(jobId, why);
     }
     model.pass(jobId, "document", doors.client.openDocument);
     if (values) {

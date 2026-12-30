@@ -613,13 +613,16 @@ export type DiagnosticCode =
   | "unknownMessage"
   | "missingHandler"
   | "unknownPermission"
+  | "unknownOption"
   | "ackMismatch"
   | "hostTimeout"
   | "jobRefused";
 
 /** Something for the integrator. `host`: the integration's (a refused
- *  message, a missing handler, an unknown permission); `document`: the
- *  job's document or values. */
+ *  message, a missing handler, an unknown permission, or `unknownOption`:
+ *  a name in the config the editor does not know, with the closest one it
+ *  does in `detail.suggestion`); `document`: the job's document or
+ *  values. */
 export interface Diagnostic {
   readonly code: DiagnosticCode;
   readonly scope: "host" | "document";
@@ -668,6 +671,13 @@ export type EditorErrorCode =
    *  editor never falls back to the full editor for a misspelt preset. The
    *  message names the closest preset and lists them all. */
   | "unknownProfile"
+  /** The role is none of `author`, `editor`, `filler` and `viewer`
+   *  (`"Filler"` is not `"filler"`): in the config, in a profile or in
+   *  `setRole`. The message names the closest one. */
+  | "unknownRole"
+  /** An option the editor knows has a value it cannot use; the message
+   *  names the option (`document.bytes`) and what it takes. */
+  | "invalidConfig"
   /** The initial values, or a job's, were refused by the template; the
    *  error's `problems` say which. No `ready` follows. */
   | "invalidValues"
@@ -862,14 +872,18 @@ export type RemoteEditorHandle = {
 /** The config of a framed editor: `EditorConfig` without its functions. */
 export interface ConnectConfig extends Omit<
   EditorConfig,
-  "actions" | "engineWasm"
+  "actions" | "engineWasm" | "storage"
 > {
   actions?: HostActions;
+  /** As `EditorConfig.storage`, without a store of the host's own: it has
+   *  functions, which a frame cannot be handed (`invalidConfig`). */
+  storage?: "local" | "memory" | "none";
   /** Hears what the bridge refused or the editor reported for the
    *  integrator from the start: the report's findings (a missing handler,
    *  an unknown permission) arrive before `connectEditor` resolves. */
   onDiagnostic?: (diagnostic: Diagnostic) => void;
-  /** The frame's origin; else the iframe's `src` origin. */
+  /** The frame's origin (an address will do); else the iframe's `src`
+   *  origin. */
   origin?: string;
   /** How long to wait for the frame, in ms (default 60 s). */
   timeout?: number;

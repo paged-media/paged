@@ -169,14 +169,14 @@ describe("the bridge's message shapes", () => {
       ok: false,
       diagnostic: { code: "unknownMessage", detail: { type: "paged:eval" } },
     });
-    // A config field the editor knows must have its shape; one it does
-    // not know is a newer host's and left alone.
+    // What a config holds is `createEditor`'s to refuse or report
+    // (wrong-options.dom.test.ts): a refused init is answered, not dropped.
     expect(
-      checkHostMessage({ type: "paged:init", config: { role: "admin" } }),
-    ).toMatchObject({ ok: false, diagnostic: { detail: { field: "config" } } });
-    expect(
-      checkHostMessage({ type: "paged:init", config: { later: 1 } }).ok,
+      checkHostMessage({ type: "paged:init", config: { role: "admin" } }).ok,
     ).toBe(true);
+    expect(
+      checkHostMessage({ type: "paged:init", config: null }),
+    ).toMatchObject({ ok: false, diagnostic: { detail: { field: "config" } } });
     expect(
       checkFrameMessage({
         type: "paged:action",
@@ -486,7 +486,9 @@ describe("testing a host integration", () => {
       return h;
     });
     expect(atReady).toBe(1);
-    expect(r.toHost.map((m) => m.type).slice(0, 3)).toEqual([
+    // Loaded: said as the frame loads, and to the host's hello.
+    expect(r.toHost.map((m) => m.type).slice(0, 4)).toEqual([
+      "paged:loaded",
       "paged:loaded",
       "paged:report",
       "paged:ready",

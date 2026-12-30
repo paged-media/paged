@@ -33,9 +33,15 @@ export type EditorErrorCode =
   /** `config.sample` names no sample in the catalog, or the catalog could
    *  not be read (editor ADR 212, amendment 2). */
   | "unknownSample"
-  /** `config.profile` extends no preset, or its chain returns to itself
-   *  (editor ADR 274, amendment of 2026-12-17). */
+  /** `config.profile` extends no preset, names none, or its chain returns
+   *  to itself (editor ADR 274, amendments of 2026-12-17 and 2026-12-30). */
   | "unknownProfile"
+  /** The role is none of author, editor, filler and viewer (editor ADR 274,
+   *  amendment of 2026-12-30): `"Filler"` is not `"filler"`. */
+  | "unknownRole"
+  /** An option the editor knows has a value it cannot use (editor ADR
+   *  1253, amendment of 2026-12-30); the message names the option. */
+  | "invalidConfig"
   /** A job's initial values were refused (editor ADR 1253): the editor
    *  does not signal ready for it. `problems` names each field. */
   | "invalidValues"
@@ -61,6 +67,8 @@ const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   "unknownSeed",
   "unknownSample",
   "unknownProfile",
+  "unknownRole",
+  "invalidConfig",
   "invalidValues",
   "documentRejected",
   "hostTimeout",
@@ -174,9 +182,12 @@ export function unknownSample(
  */
 export function unknownProfile(
   problem: {
-    code?: "unknownPreset" | "presetCycle";
+    /** `noPreset`: the profile does not say which preset it extends. */
+    code?: "unknownPreset" | "presetCycle" | "noPreset" | (string & {});
     preset?: string;
     suggestion?: string | null;
+    /** `noPreset`: the key that looks like a misspelt `extends`. */
+    misspelt?: string | null;
   },
   known: readonly string[],
 ): EditorError {
@@ -184,13 +195,52 @@ export function unknownProfile(
   const lead =
     problem.code === "presetCycle"
       ? `The profile's presets extend each other in a circle at "${name}".`
-      : `No preset is named "${name}".`;
+      : problem.code === "noPreset"
+        ? `The profile does not say which preset it starts from${
+            problem.misspelt
+              ? `: "${problem.misspelt}" is not a key of a profile, "extends" is`
+              : ' (extends: "full" starts from the whole editor)'
+          }.`
+        : `No preset is named "${name}".`;
   const hint = problem.suggestion
     ? ` Did you mean "${problem.suggestion}"?`
     : "";
   return editorError(
     "unknownProfile",
     `${lead}${hint} Nothing was mounted. The presets: ${known.join(", ")}.`,
+  );
+}
+
+/** The roles a session may run in (the engine's `Role`). */
+export const ROLES = ["author", "editor", "filler", "viewer"] as const;
+
+/**
+ * The refusal of a role that is none. The engine would refuse it too, and
+ * the session would then run on as an editor: a customer who may only fill
+ * could delete what the template locks. `role` is undefined for a
+ * profile's own, which the shape check has already dropped.
+ */
+export function unknownRole(
+  role: unknown,
+  suggestion: string | null,
+): EditorError {
+  const lead =
+    role === undefined
+      ? "The profile's role is none the editor knows."
+      : `No role is ${typeof role === "string" ? `named "${role}"` : `a ${typeof role}`}.`;
+  const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
+  return editorError(
+    "unknownRole",
+    `${lead}${hint} The roles: ${ROLES.join(", ")}.`,
+  );
+}
+
+/** The refusal of a value the editor cannot use: `option` is its path in
+ *  the config (`document.bytes`), `expected` what it takes. */
+export function invalidConfig(option: string, expected: string): EditorError {
+  return editorError(
+    "invalidConfig",
+    `The option "${option}" takes ${expected}.`,
   );
 }
 

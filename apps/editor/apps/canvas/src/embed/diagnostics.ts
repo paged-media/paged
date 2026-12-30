@@ -37,6 +37,9 @@ export type DiagnosticCode =
   /** A permission the editor does not know: ignored; it never enlarges
    *  what the editor offers. */
   | "unknownPermission"
+  /** An option, or a name in one (a region, a panel, a command, a theme
+   *  token, a language), that the editor does not know: ignored. */
+  | "unknownOption"
   /** An acknowledgement that names another request: ignored. */
   | "ackMismatch"
   /** A host action did not answer in time. */
@@ -175,6 +178,8 @@ export interface ReportInput {
   readonly storage: IntegrationReport["storage"];
   readonly regions: Parameters<typeof missingHandlers>[0];
   readonly actions: Readonly<Record<string, unknown>>;
+  /** What the config names that the editor does not know. */
+  readonly config?: readonly Diagnostic[];
   /** What the host's permissions report (an unknown permission). */
   readonly permissions: readonly Diagnostic[];
 }
@@ -200,6 +205,7 @@ export function integrationReport(input: ReportInput): IntegrationReport {
       restart: has("restart"),
     },
     diagnostics: [
+      ...(input.config ?? []),
       ...input.permissions,
       ...missingHandlers(input.regions, input.actions),
     ],

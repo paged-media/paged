@@ -91,7 +91,7 @@ async function customer(
   });
   const session = createJobSession({
     client: m.client,
-    open: async () => true,
+    open: async () => ({ landed: true }),
     pages: () => m.paged.document.handle?.pageIds ?? [],
     role: () => "filler",
     submit: (r) => host.submit(r),

@@ -212,11 +212,14 @@ export interface ProfileProblem {
    * The problems a host must not start an editor with (ADR 274, amendment
    * of 2026-12-17): `extends` names no preset, or a preset chain returns to
    * itself. The chain then ends there and the profile resolves to the base,
-   * the full editor; an embed refuses to mount instead.
+   * the full editor; an embed refuses to mount instead. So it does for a
+   * role that is none (`unknownRole`, amendment of 2026-12-30): ignored, the
+   * session would run in the preset's.
    */
-  readonly code?: "unknownPreset" | "presetCycle";
+  readonly code?: "unknownPreset" | "presetCycle" | "unknownRole";
   /** The preset named where the chain ended. */
   readonly preset?: string;
-  /** The closest preset by edit distance, for an unknown one. */
+  /** The closest known name by edit distance: a preset, a role, a key of
+   *  the profile, a region. */
   readonly suggestion?: string | null;
 }

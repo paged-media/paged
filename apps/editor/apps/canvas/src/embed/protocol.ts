@@ -32,6 +32,8 @@
 // action. A host that wants its own bytes moved instead says so
 // (`ConnectConfig.transferBuffers`).
 
+import type { TemplateFieldProblem } from "@paged-media/client";
+
 import type { EditorConfig, EditorEvent, EditorHandle } from "./create-editor";
 import {
   diagnostic,
@@ -96,11 +98,17 @@ export type HostActionName = (typeof HOST_ACTIONS)[number];
 
 /** What the frame's editor is made with: the config without functions, and
  *  the names of the host actions the host answers. */
-export type FrameConfig = Omit<EditorConfig, "actions"> & {
+export type FrameConfig = Omit<EditorConfig, "actions" | "storage"> & {
   actions?: readonly HostActionName[];
+  /** A store of the host's own has functions, which a frame cannot be
+   *  handed. */
+  storage?: "local" | "memory" | "none";
 };
 
 export type HostToFrame =
+  /** Is an editor listening? Answered with `paged:loaded`, so a host that
+   *  comes after the frame loaded is heard as well as one before. */
+  | { type: "paged:hello" }
   | { type: "paged:init"; config: FrameConfig }
   | {
       type: "paged:call";
@@ -117,19 +125,28 @@ export type HostToFrame =
       value?: unknown;
     };
 
+/** An error as it crosses the frame: an `EditorError` keeps its code and
+ *  the fields it names. */
+export interface SentError {
+  error: string;
+  code?: EditorErrorCode;
+  problems?: readonly TemplateFieldProblem[];
+}
+
 export type FrameToHost =
-  | { type: "paged:loaded" }
+  /** The frame listens: sent as it loads, and to every hello. `load` names
+   *  this load of it, so a host answers each once. */
+  | { type: "paged:loaded"; load?: string }
   | { type: "paged:ready" }
-  | { type: "paged:failed"; error: string; code?: EditorErrorCode }
-  | {
+  | ({ type: "paged:failed" } & SentError)
+  | ({
       type: "paged:reply";
       id: number;
       ok: boolean;
       value?: unknown;
-      error?: string;
       /** The job and revision the editor was at when it answered. */
       job?: JobTag | null;
-    }
+    } & Partial<SentError>)
   | { type: "paged:event"; event: EditorEvent }
   | { type: "paged:diagnostic"; diagnostic: Diagnostic }
   /** The editor's set-up, sent once as it becomes ready (the brief's
@@ -210,33 +227,11 @@ const oneOf =
   (values: readonly string[]) =>
   (v: unknown): boolean =>
     typeof v === "string" && values.includes(v);
-const ROLES = ["author", "editor", "filler", "viewer"];
-
-const CONFIG: Shape = {
-  profile: optional((v) => isString(v) || isObject(v)),
-  role: optional(oneOf(ROLES)),
-  document: optional((v) => isObject(v) && isBytes(v.bytes)),
-  seed: optional(isString),
-  sample: optional(isString),
-  samplesUrl: optional(isString),
-  values: optional(isObject),
-  jobId: optional(isString),
-  product: optional(isString),
-  hostTimeoutMs: optional((v) => typeof v === "number" && v > 0),
-  permissions: optional(isObject),
-  settings: optional(isObject),
-  locale: optional(isString),
-  messages: optional(isObject),
-  assetBase: optional(isString),
-  engineWasm: optional(isString),
-  storage: optional(oneOf(["local", "memory", "none"])),
-  actions: optional((v) => Array.isArray(v) && v.every(oneOf(HOST_ACTIONS))),
-};
-
 const HOST_TO_FRAME: Record<HostToFrame["type"], Shape> = {
-  // A config field the editor does not know is left alone (a newer host);
-  // one it knows must have its shape.
-  "paged:init": { config: (v) => isObject(v) && fits(v, CONFIG) },
+  "paged:hello": {},
+  // What the config holds is `createEditor`'s to check (config.ts), so a
+  // framed editor refuses and reports exactly what a direct one does.
+  "paged:init": { config: isObject },
   "paged:call": {
     id: isId,
     method: isString,
@@ -251,14 +246,20 @@ const HOST_TO_FRAME: Record<HostToFrame["type"], Shape> = {
 };
 
 const FRAME_TO_HOST: Record<FrameToHost["type"], Shape> = {
-  "paged:loaded": {},
+  "paged:loaded": { load: optional(isString) },
   "paged:ready": {},
-  "paged:failed": { error: isString, code: optional(isString) },
+  "paged:failed": {
+    error: isString,
+    code: optional(isString),
+    problems: optional(Array.isArray),
+  },
   "paged:reply": {
     id: isId,
     ok: isBoolean,
     value: () => true,
     error: optional(isString),
+    code: optional(isString),
+    problems: optional(Array.isArray),
     job: optional(isJobTag),
   },
   "paged:event": {
@@ -291,13 +292,6 @@ const FRAME_TO_HOST: Record<FrameToHost["type"], Shape> = {
     requestId: optional(isString),
   },
 };
-
-/** Whether every field `shape` names fits. */
-function fits(value: Record<string, unknown>, shape: Shape): boolean {
-  for (const [key, check] of Object.entries(shape))
-    if (!check(value[key])) return false;
-  return true;
-}
 
 function check<T extends { type: string }>(
   data: unknown,
