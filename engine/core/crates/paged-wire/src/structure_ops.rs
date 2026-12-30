@@ -31,6 +31,10 @@ use crate::{ByteBuf, ElementId, PageId};
 /// Where the text after a break goes on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(transform = paged_mutate::schema::declaration_order::<StoryBreak>)
+)]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[serde(rename_all = "camelCase")]
 pub enum StoryBreak {

@@ -18185,13 +18185,23 @@
       "oneOf": [
         {
           "type": "string",
-          "enum": [
-            "page",
-            "oddPage",
-            "evenPage",
-            "column",
-            "frame"
-          ]
+          "const": "page"
+        },
+        {
+          "type": "string",
+          "const": "oddPage"
+        },
+        {
+          "type": "string",
+          "const": "evenPage"
+        },
+        {
+          "type": "string",
+          "const": "column"
+        },
+        {
+          "type": "string",
+          "const": "frame"
         },
         {
           "description": "Right after the text before it, whatever rule its paragraph had.",
