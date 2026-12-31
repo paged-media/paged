@@ -125,17 +125,22 @@ their paths, while this job sees every workspace and runs daily.
 ## bun audit
 
 `bun audit` reads `/bun.lock` and needs no install. An advisory without a fix we can take
-goes on `tooling/supply-chain/bun-audit-allowlist.json` until a date. It reports one
+goes on `tooling/supply-chain/bun-audit-allowlist.json` until a date. It reports two
 (2026-12-31), build-time only:
 
 | Advisory            | Package                                                                        | Severity | Allowed until |
 | ------------------- | ------------------------------------------------------------------------------ | -------- | ------------- |
 | GHSA-ph72-6qx5-m2gq | glob 14 (@electron/packager > @electron/asar, which has no release on glob 15) | moderate | 2027-01-31    |
+| GHSA-w4g8-mp59-hhc3 | glob 14 (as above)                                                             | low      | 2027-01-31    |
 
 `tooling/supply-chain/bun-audit.mjs` fails on an advisory the list does not name, on a listed
 one past its expiry, and on a listed one bun no longer reports (delete the entry in the change
 that clears it). It exits 2, not 0, when bun audit could not answer, so a registry outage does
 not read as a clean audit.
+
+The wrangler the release deploys with is not a workspace package; its
+`tooling/release/wrangler/package-lock.json` is audited by `npm audit` in the same job. Its `ws` is held by
+an override: raise it, then `npm install --package-lock-only` there.
 
 ## Running it locally
 

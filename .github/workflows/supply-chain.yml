@@ -20,6 +20,8 @@ concurrency:
 #   js     bun audit over /bun.lock, failing on any advisory that
 #          tooling/supply-chain/bun-audit-allowlist.json does not name, or
 #          names past its expiry (tooling/supply-chain/bun-audit.mjs).
+#          npm audit over the release's own wrangler
+#          (tooling/release/wrangler/package-lock.json).
 #   renovate  the Renovate config validates (.github/renovate.json5).
 on:
   push:
@@ -32,6 +34,7 @@ on:
       - ".prototools"
       - "bun.lock"
       - "**/package.json"
+      - "tooling/release/wrangler/package-lock.json"
       - "tooling/supply-chain/**"
       - ".github/renovate.json5"
       - ".github/workflows/supply-chain.yml"
@@ -44,6 +47,7 @@ on:
       - ".prototools"
       - "bun.lock"
       - "**/package.json"
+      - "tooling/release/wrangler/package-lock.json"
       - "tooling/supply-chain/**"
       - ".github/renovate.json5"
       - ".github/workflows/supply-chain.yml"
@@ -103,6 +107,11 @@ jobs:
       # bun audit reads /bun.lock; no install needed.
       - name: bun audit
         run: bun tooling/supply-chain/bun-audit.mjs
+      # The wrangler the deploys run is not a workspace package: npm's lock
+      # file beside it is the one bun audit does not see.
+      - name: npm audit (the release's wrangler)
+        working-directory: tooling/release/wrangler
+        run: npm audit --package-lock-only
 
   renovate:
     name: renovate config validates
