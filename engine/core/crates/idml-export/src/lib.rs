@@ -91,6 +91,7 @@ mod emit;
 pub mod face;
 pub mod fonts;
 mod footnote_option;
+pub mod footnotes;
 mod frame_fitting;
 pub mod guides;
 pub mod images;

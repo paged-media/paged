@@ -24,6 +24,7 @@ mod endnote_story;
 mod escaped_references;
 mod explicit_face;
 mod fonts_roundtrip;
+mod footnotes_written_fresh;
 mod forced_line_break;
 mod format_f32_precision;
 mod frame_fitting_roundtrip;

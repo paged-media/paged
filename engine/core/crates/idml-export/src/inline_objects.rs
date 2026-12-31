@@ -47,9 +47,10 @@ use idml_import::{
 
 use crate::emit::{
     character_run_attrs, emit_applied_font, page_number_pieces, sanitize_id, write_run_body,
-    write_table, NO_CHARACTER_STYLE,
+    write_run_text, write_table, NO_CHARACTER_STYLE,
 };
-use crate::rewrite::{emit_empty_with_attrs, emit_start_with_attrs, format_f32, write_run_content};
+use crate::footnotes::{close_text_source, open_text_source};
+use crate::rewrite::{emit_empty_with_attrs, emit_start_with_attrs, format_f32, Before};
 
 type W = Writer<Cursor<Vec<u8>>>;
 
@@ -87,12 +88,8 @@ pub(crate) fn needs(p: &Paragraph) -> bool {
 ///   text does not hold, which the patch lane would take back out.
 ///
 /// A minted story's part is the engine's own earlier export, so writing
-/// it fresh loses nothing. A story with footnotes keeps the patch lane
-/// (the fresh writer does not serialise footnotes yet).
+/// it fresh loses nothing.
 pub(crate) fn source_cannot_hold(original: &[u8], story: &idml_import::Story) -> bool {
-    if story.paragraphs.iter().any(|p| !p.footnotes.is_empty()) {
-        return false;
-    }
     if story
         .paragraphs
         .iter()
@@ -221,10 +218,11 @@ pub(crate) fn write_body(
 
     let mut next = 0usize;
     let mut pos = 0usize;
-    let runs = flavour_pieces(p);
-    let last_run = runs.len().saturating_sub(1);
-    for (ri, (r, flavour)) in runs.iter().enumerate() {
-        let chars: Vec<char> = r.text.chars().collect();
+    let pieces = flavour_pieces(p);
+    let last_run = pieces.len().saturating_sub(1);
+    for (ri, piece) in pieces.iter().enumerate() {
+        let r = piece.run;
+        let chars: Vec<char> = piece.text.chars().collect();
         let end = pos + chars.len();
         let is_last = ri == last_run;
         // The inlines this run holds: those before its end, and on the
@@ -236,35 +234,45 @@ pub(crate) fn write_body(
             next += 1;
         }
         let mut attrs = character_run_attrs(r);
-        if let Some(flavour) = flavour {
+        if let Some(flavour) = piece.flavour {
             attrs.push(("PageNumberType", flavour.to_string()));
         }
         let range = Range {
             attrs,
             run: r,
-            source: r.hyperlink_source.as_deref(),
+            source: r.hyperlink_source.as_deref().filter(|_| piece.first),
         };
         range.open(writer)?;
         if here.is_empty() || r.text_variable.is_some() {
             // Nothing to cut, or a run that cannot be cut (a text
             // variable is one character): its own body, its inlines after.
-            write_run_body(writer, r, Some(p), true)?;
+            if r.text_variable.is_some() {
+                write_run_body(writer, r, Some(p), true)?;
+            } else {
+                write_run_text(writer, piece.text, r, Some(p), piece.before, piece.first)?;
+            }
             for (_, inline) in &here {
                 write_inline(writer, inline, &range, p, host_width, false)?;
             }
         } else {
             range.open_source(writer)?;
             let mut cut = 0usize;
-            for (local, inline) in &here {
-                if *local > cut {
-                    write_run_content(writer, &chars[cut..*local].iter().collect::<String>())?;
+            let mut before = piece.before;
+            let mut text = |writer: &mut W, from: usize, to: usize| {
+                if from >= to {
+                    return Ok(());
                 }
+                let text: String = chars[from..to].iter().collect();
+                write_run_text(writer, &text, r, Some(p), before, false)?;
+                before = before.after(&text);
+                Ok::<(), quick_xml::Error>(())
+            };
+            for (local, inline) in &here {
+                text(writer, cut, *local)?;
                 cut = *local;
                 write_inline(writer, inline, &range, p, host_width, true)?;
             }
-            if cut < chars.len() {
-                write_run_content(writer, &chars[cut..].iter().collect::<String>())?;
-            }
+            text(writer, cut, chars.len())?;
             range.close_source(writer)?;
         }
         if is_last && (table_after_mark || (mark && !table_at_end)) {
@@ -294,32 +302,43 @@ pub(crate) fn write_body(
     Ok(())
 }
 
+/// A stretch of a run, written in a range of its own.
+struct Piece<'a> {
+    run: &'a CharacterRun,
+    text: &'a str,
+    /// The run's markers in the stretches before it.
+    before: Before,
+    /// The run's hyperlink source stands on its first stretch.
+    first: bool,
+    flavour: Option<&'static str>,
+}
+
 /// `p`'s runs cut where InDesign cuts ranges at a next or previous page
 /// number (`emit::page_number_pieces`), each piece with the flavour its
 /// range names — the same cut the plain paragraph writer makes
 /// (`emit::write_run_ranges`), so a paragraph that also holds an object
-/// keeps its page numbers' flavours. A run's hyperlink source and
-/// placeholder stay on its first piece; a text variable is never cut.
-fn flavour_pieces(p: &Paragraph) -> Vec<(CharacterRun, Option<&'static str>)> {
+/// keeps its page numbers' flavours. A text variable is never cut.
+fn flavour_pieces(p: &Paragraph) -> Vec<Piece<'_>> {
     let mut out = Vec::with_capacity(p.runs.len());
-    for r in &p.runs {
-        let pieces = if r.text_variable.is_some() {
+    for run in &p.runs {
+        let mut pieces = if run.text_variable.is_some() {
             Vec::new()
         } else {
-            page_number_pieces(&r.text)
+            page_number_pieces(&run.text)
         };
         if pieces.iter().all(|(kind, _)| kind.is_none()) {
-            out.push((r.clone(), None));
-            continue;
+            pieces = vec![(None, run.text.as_str())];
         }
-        for (i, (kind, text)) in pieces.into_iter().enumerate() {
-            let mut piece = r.clone();
-            piece.text = text.to_string();
-            if i > 0 {
-                piece.hyperlink_source = None;
-                piece.placeholder = None;
-            }
-            out.push((piece, kind));
+        let mut before = Before::default();
+        for (i, (flavour, text)) in pieces.into_iter().enumerate() {
+            out.push(Piece {
+                run,
+                text,
+                before,
+                first: i == 0,
+                flavour,
+            });
+            before = before.after(text);
         }
     }
     out
@@ -342,28 +361,11 @@ impl Range<'_> {
     /// The run's hyperlink source, around its pieces and the objects
     /// among them (one source, one `Self`).
     fn open_source(&self, writer: &mut W) -> Result<(), quick_xml::Error> {
-        if let Some(source) = self.source {
-            emit_start_with_attrs(
-                writer,
-                "HyperlinkTextSource",
-                &[
-                    ("Self", source.to_string()),
-                    (
-                        "Name",
-                        source.rsplit('/').next().unwrap_or(source).to_string(),
-                    ),
-                    ("Hidden", "false".to_string()),
-                ],
-            )?;
-        }
-        Ok(())
+        open_text_source(writer, self.source)
     }
 
     fn close_source(&self, writer: &mut W) -> Result<(), quick_xml::Error> {
-        if self.source.is_some() {
-            writer.write_event(Event::End(BytesEnd::new("HyperlinkTextSource")))?;
-        }
-        Ok(())
+        close_text_source(writer, self.source)
     }
 }
 

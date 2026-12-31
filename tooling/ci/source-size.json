@@ -3,7 +3,7 @@
   "limit": 2000,
   "files": {
     "engine/core/crates/paged-model/src/lib.rs": 10912,
-    "engine/core/crates/idml-export/src/rewrite.rs": 10362,
+    "engine/core/crates/idml-export/src/rewrite.rs": 10305,
     "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10083,
     "modules/image/image-js/src/lib.rs": 8401,
     "modules/image/glue/src/session.ts": 8012,
@@ -61,8 +61,8 @@
     "modules/sheet/sheet-calc/src/lib.rs": 2087,
     "modules/image/image-engine/src/ingest.rs": 2085,
     "engine/core/crates/paged-canvas/src/snap.rs": 2080,
-    "engine/core/crates/idml-export/src/emit.rs": 2067,
     "engine/core/crates/paged-psd/src/layer_pixels.rs": 2055,
-    "engine/core/crates/paged-text/src/compose.rs": 2055
+    "engine/core/crates/paged-text/src/compose.rs": 2055,
+    "engine/core/crates/idml-export/src/emit.rs": 2034
   }
 }

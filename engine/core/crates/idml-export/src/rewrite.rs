@@ -250,6 +250,7 @@ use idml_import::{
     Bounds, CharacterRun, Paragraph, PathAnchor, Spread, Story, TableCell, TextFrame,
 };
 
+use crate::footnotes::{close_text_source, open_text_source, with_its_notes, write_footnote};
 use crate::variable_runs::{is_new_run, new_variable_runs, patch_instance, NewRuns};
 
 /// The writer's spelling of a model number: the SHORTEST decimal that
@@ -5486,7 +5487,8 @@ pub fn rewrite_story_in_frame(
     let out = if crate::inline_objects::source_cannot_hold(original, story) {
         fresh_story_part(original, story, host_width)?
     } else {
-        rewrite_story_part(original, story, host_width)?
+        let out = rewrite_story_part(original, story, host_width)?;
+        with_its_notes(out, original, story, host_width)?
     };
     Ok(match story_self_id(original) {
         Some(id) => crate::emit::assign_instance_ids(out, &id),
@@ -5550,22 +5552,14 @@ fn rewrite_story_part(
     // `read_tables[i]`: the `Self` of the table the parser attached to
     // its `i`-th story paragraph — the one table of the range the model
     // was read with (a range holding two keeps the last).
-    let has_footnotes = story.paragraphs.iter().any(|p| !p.footnotes.is_empty());
     let (provenance, provenance_ok, parsed) =
         match idml_import::parse_story_with_provenance(original) {
             Ok((parsed, p)) => (p, true, parsed),
             Err(_) => (Default::default(), false, Story::default()),
         };
     // `align[i]`: the model paragraph the source's `i`-th story paragraph
-    // is (see `align_paragraphs`). A story with footnotes keeps the
-    // positional pairing: it cannot take the whole-story fallback below.
-    let align: Vec<Option<usize>> = if has_footnotes {
-        (0..parsed.paragraphs.len())
-            .map(|i| (i < story.paragraphs.len()).then_some(i))
-            .collect()
-    } else {
-        align_paragraphs(&parsed.paragraphs, &story.paragraphs)
-    };
+    // is (see `align_paragraphs`).
+    let align: Vec<Option<usize>> = align_paragraphs(&parsed.paragraphs, &story.paragraphs);
     let model_index = |pos: u64| -> Option<usize> {
         provenance
             .paragraph_at(pos)
@@ -5594,6 +5588,7 @@ fn rewrite_story_part(
         let mut r = Reader::from_reader(original);
         r.config_mut().trim_text(false);
         let mut b = Vec::new();
+        let mut skipped = Vec::new();
         let mut depth_t = 0usize;
         let mut n = 0usize;
         let mut open_psr: Option<u64> = None;
@@ -5601,6 +5596,13 @@ fn rewrite_story_part(
             let pos = r.buffer_position();
             match r.read_event_into(&mut b)? {
                 Event::Eof => break,
+                // A footnote's paragraphs are its own, and text the story
+                // does not read has none (as the pass below goes past them).
+                Event::Start(ref e) if e.name().as_ref() == b"Footnote" || is_opaque_subtree(e) => {
+                    let end = e.to_end().into_owned();
+                    r.read_to_end_into(end.name(), &mut skipped)?;
+                    open_psr = None;
+                }
                 Event::Start(ref e) if e.name().as_ref() == b"Table" => {
                     depth_t += 1;
                     open_psr = None;
@@ -5648,15 +5650,10 @@ fn rewrite_story_part(
     // held (the annual's captioned tables sat a blank line lower in
     // InDesign than on the canvas). Positional patching cannot say which
     // range went; the model is the truth, so the part is written fresh.
-    // (A minted story does not serialise footnotes yet, so a story that
-    // carries some keeps the positional lane rather than lose them.)
     // A source paragraph no model paragraph is — one deleted, or two
     // joined — leaves nothing to patch it against; the model is written
     // whole.
-    if provenance_ok
-        && !has_footnotes
-        && (mapped_top > story.paragraphs.len() || align.iter().any(Option::is_none))
-    {
+    if provenance_ok && (mapped_top > story.paragraphs.len() || align.iter().any(Option::is_none)) {
         return fresh_story_part(original, story, host_width);
     }
 
@@ -7056,7 +7053,7 @@ pub(crate) struct Before {
 
 impl Before {
     /// The count after `piece` is written too.
-    fn after(self, piece: &str) -> Self {
+    pub(crate) fn after(self, piece: &str) -> Self {
         let n = |c: char| piece.matches(c).count();
         Before {
             footnotes: self.footnotes + n(paged_model::FOOTNOTE_REFERENCE_MARKER),
@@ -7651,64 +7648,10 @@ pub(crate) fn write_text_with_notes(
     before: Before,
     wrap_source: bool,
 ) -> Result<(), quick_xml::Error> {
-    match (&run.hyperlink_source, wrap_source) {
-        (Some(src), true) => {
-            emit_start_with_attrs(
-                writer,
-                "HyperlinkTextSource",
-                &[
-                    ("Self", src.clone()),
-                    ("Name", src.rsplit('/').next().unwrap_or(src).to_string()),
-                    ("Hidden", "false".to_string()),
-                ],
-            )?;
-            write_run_with_notes(writer, text, run, para, sources, before)?;
-            writer.write_event(Event::End(quick_xml::events::BytesEnd::new(
-                "HyperlinkTextSource",
-            )))?;
-            Ok(())
-        }
-        _ => write_run_with_notes(writer, text, run, para, sources, before),
-    }
-}
-
-/// A `<Footnote>` from the model, as InDesign writes one: its paragraphs as
-/// ranges, its number (the reference character opening its text) as
-/// `<?ACE 4?>`, a paragraph mark `<Br/>` closing every paragraph but the
-/// last.
-pub(crate) fn write_footnote(
-    writer: &mut Writer<Cursor<Vec<u8>>>,
-    note: &idml_import::story::Footnote,
-) -> Result<(), quick_xml::Error> {
-    let mut start = BytesStart::new("Footnote");
-    if let Some(id) = &note.self_id {
-        start.push_attribute(("Self", id.as_str()));
-    }
-    writer.write_event(Event::Start(start))?;
-    let last = note.paragraphs.len().saturating_sub(1);
-    for (pi, p) in note.paragraphs.iter().enumerate() {
-        emit_start_with_attrs(
-            writer,
-            "ParagraphStyleRange",
-            &crate::emit::paragraph_attrs(p),
-        )?;
-        let last_run = p.runs.len().saturating_sub(1);
-        for (ri, r) in p.runs.iter().enumerate() {
-            emit_start_with_attrs(
-                writer,
-                "CharacterStyleRange",
-                &crate::emit::character_run_attrs(r),
-            )?;
-            write_run_content_as(writer, &r.text, true)?;
-            if pi < last && ri == last_run {
-                writer.write_event(Event::Empty(BytesStart::new("Br")))?;
-            }
-            writer.write_event(Event::End(BytesEnd::new("CharacterStyleRange")))?;
-        }
-        writer.write_event(Event::End(BytesEnd::new("ParagraphStyleRange")))?;
-    }
-    writer.write_event(Event::End(BytesEnd::new("Footnote")))?;
-    Ok(())
+    let source = run.hyperlink_source.as_deref().filter(|_| wrap_source);
+    open_text_source(writer, source)?;
+    write_run_with_notes(writer, text, run, para, sources, before)?;
+    close_text_source(writer, source)
 }
 
 /// Serialise a run's text body back into IDML `<Content>` / `<Br/>`
@@ -7889,7 +7832,7 @@ fn patch_story_start(
 /// within `scope` (the story's paragraph list, or a cell's).
 /// The story part written from the model alone, keeping the source's
 /// `Self`, `DOMVersion` and inline text-destination markers.
-fn fresh_story_part(
+pub(crate) fn fresh_story_part(
     original: &[u8],
     story: &Story,
     host_width: Option<f32>,

@@ -76,3 +76,20 @@ prints and the page it is set on (from the last layout), and its text.
 - **Editing a note's own text.** A note's paragraphs are not addressable by the text ops yet.
 - **Endnotes** (L-02).
 - **Frame-level footnote options.** A frame's own footnote override has no property path (ADR 160).
+
+## Amendment (2026-12-31): a story with no source part writes its notes
+
+"A save writes what the model holds" was true of a story read from IDML only. The writer of a new story
+(text typed or placed in Paged, a Word file) knew no footnotes: it left an empty range where the reference
+was. The next save matched ranges to runs by their order, so the note took the place of the text after it.
+IDML exports had that text missing; a `.paged` file did not, since it opens from the native model.
+
+- One function writes a run's text with what stands at its markers (`emit::write_run_text`), for a whole
+  run and for a stretch of one cut at a page number or an object.
+- A note is written with its paragraphs' properties, its fonts, its links and its empty lines.
+- The three exceptions for stories with footnotes are gone: paragraphs are paired by what they say, a story
+  that lost one is written fresh, and an object anchored since is added. The count of a story's paragraph
+  ranges no longer takes in those of its notes.
+- A part saved with the note missing is repaired: when a story with footnotes would read as other text than
+  the model's, it is written fresh.
+- `idml-export` `footnotes_written_fresh` and `paged-host` `words` hold this.

@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use paged_host::{App, AppOptions, ConsoleSink, NoticeSink, OpenOptions};
+use paged_host_api::{ExportFormat, PdfExportOptions};
 use paged_script::ScriptBudget;
 use serde_json::{json, Value};
 
@@ -324,6 +325,59 @@ paged.deleteRange(story, from, from + bytes(line[at]) + 1);
     let before = doc_file::DocSession::load(&std::fs::read(fixture("structure.docx")).unwrap());
     let notes = |ir: &docx_lower::ir::LoweredDoc| ir.notes.len();
     assert!(notes(&ir) < notes(&before.unwrap().lowered()));
+}
+
+/// The text of a document's stories, and of their notes, in order.
+fn said(app: &mut App, doc: paged_host_api::DocHandle) -> Vec<(String, Vec<String>)> {
+    fn text(paragraphs: &[paged_model::Paragraph]) -> String {
+        let runs = |p: &paged_model::Paragraph| p.runs.iter().map(|r| r.text.as_str()).collect();
+        let lines: Vec<String> = paragraphs.iter().map(runs).collect();
+        lines.join("\n")
+    }
+    let model = app.session(doc).unwrap().model().unwrap();
+    let stories = model.scene().stories.iter().map(|s| &s.story.paragraphs);
+    let notes = |ps: &Vec<paged_model::Paragraph>| {
+        let notes = ps.iter().flat_map(|p| &p.footnotes);
+        notes.map(|n| text(&n.paragraphs)).collect()
+    };
+    let mut all: Vec<_> = stories.map(|ps| (text(ps), notes(ps))).collect();
+    all.retain(|(text, _)| !text.trim().is_empty());
+    all.sort();
+    all
+}
+
+#[test]
+fn a_word_file_s_footnotes_are_in_its_idml_also_after_a_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let report = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/doc/docx-conformance/fixtures/annual-report.docx");
+    let mut app = App::new(AppOptions {
+        notices: NoticeSink::Keep,
+        ..AppOptions::default()
+    });
+    let mut from = report;
+    let mut before = None;
+    // The Word file, the `.paged` file made of it, and that saved again.
+    for round in 0..3 {
+        let doc = app.open_file(&from, &OpenOptions::default()).unwrap();
+        let here = said(&mut app, doc);
+        let notes: usize = here.iter().map(|(_, notes)| notes.len()).sum();
+        assert_eq!(notes, 2, "{here:?}");
+        assert_eq!(*before.get_or_insert(here.clone()), here, "round {round}");
+        let out = paged_host::export::export_idml(app.session(doc).unwrap(), None).unwrap();
+        let lost: Vec<String> = out.lost.iter().map(|l| l.message.clone()).collect();
+        assert!(
+            !lost.iter().any(|l| l.contains("different text")),
+            "{lost:?}"
+        );
+        let idml = dir.path().join(format!("{round}.idml"));
+        std::fs::write(&idml, &out.bytes).unwrap();
+        let twin = app.open_file(&idml, &OpenOptions::default()).unwrap();
+        assert_eq!(said(&mut app, twin), here, "round {round}");
+        from = dir.path().join(format!("{round}.paged"));
+        let paged = app.export_bytes(doc, ExportFormat::Paged, &PdfExportOptions::default());
+        std::fs::write(&from, paged.unwrap()).unwrap();
+    }
 }
 
 #[test]

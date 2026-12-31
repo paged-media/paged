@@ -115,10 +115,9 @@ fn open_pkg_root(
 /// * a paragraph's `table` is written in full (`write_table`): rows,
 ///   columns, cells with their paragraphs, header / footer counts,
 ///   spans, applied styles, insets, edge strokes — the vocabulary
-///   `idml_import::parse_story` reads and `rewrite_story` patches.
-///
-/// Footnotes inside a minted story are still not serialised (no
-/// consumer mints them).
+///   `idml_import::parse_story` reads and `rewrite_story` patches;
+/// * footnotes, endnotes and editorial notes stand at their markers in the
+///   text ([`write_run_text`]).
 pub(crate) fn story_part(
     self_id: &str,
     story: &Story,
@@ -1528,6 +1527,7 @@ pub(crate) fn write_run_ranges(
         return Ok(());
     };
     let last = pieces.len() - 1;
+    let mut before = rewrite::Before::default();
     for (i, (kind, text)) in pieces.into_iter().enumerate() {
         let mut attrs = character_run_attrs(r);
         if let Some(kind) = kind {
@@ -1535,8 +1535,8 @@ pub(crate) fn write_run_ranges(
         }
         rewrite::emit_start_with_attrs(writer, "CharacterStyleRange", &attrs)?;
         emit_applied_font(writer, &r.font)?;
-        let source = r.hyperlink_source.as_deref().filter(|_| i == 0);
-        write_text_body(writer, source, text, wrap_source)?;
+        write_run_text(writer, text, r, para, before, wrap_source && i == 0)?;
+        before = before.after(text);
         if mark && i == last {
             writer.write_event(Event::Empty(BytesStart::new("Br")))?;
         }
@@ -1545,39 +1545,25 @@ pub(crate) fn write_run_ranges(
     Ok(())
 }
 
-/// `text` as a range's inline body, inside an inner
-/// `<HyperlinkTextSource>` when `source` names one and `wrap_source`.
-pub(crate) fn write_text_body(
+/// `text`, a stretch of run `r` of `para`, as a range's inline body: what
+/// stands at its markers (footnotes, endnotes, editorial notes, tracked
+/// deletions) written from the model, and an inner `<HyperlinkTextSource>`
+/// around it when the run is tagged with one and `wrap_source`. `before`:
+/// the run's markers already written.
+pub(crate) fn write_run_text(
     writer: &mut Writer<Cursor<Vec<u8>>>,
-    source: Option<&str>,
     text: &str,
+    r: &CharacterRun,
+    para: Option<&Paragraph>,
+    before: rewrite::Before,
     wrap_source: bool,
 ) -> Result<(), quick_xml::Error> {
-    match source {
-        Some(source) if wrap_source => {
-            rewrite::emit_start_with_attrs(
-                writer,
-                "HyperlinkTextSource",
-                &[
-                    ("Self", source.to_string()),
-                    (
-                        "Name",
-                        source.rsplit('/').next().unwrap_or(source).to_string(),
-                    ),
-                    ("Hidden", "false".to_string()),
-                ],
-            )?;
-            rewrite::write_run_content(writer, text)?;
-            writer.write_event(Event::End(BytesEnd::new("HyperlinkTextSource")))?;
-        }
-        _ => rewrite::write_run_content(writer, text)?,
-    }
-    Ok(())
+    let sources = rewrite::RunSources::default();
+    rewrite::write_text_with_notes(writer, text, r, para, &sources, before, wrap_source)
 }
 
 /// A run's inline body: a text variable instance (a run tagged
-/// `text_variable`), a hyperlink source around the text (a run tagged
-/// `hyperlink_source`, when `wrap_source`), or the plain text.
+/// `text_variable`) or its text ([`write_run_text`]).
 pub(crate) fn write_run_body(
     writer: &mut Writer<Cursor<Vec<u8>>>,
     r: &CharacterRun,
@@ -1602,27 +1588,8 @@ pub(crate) fn write_run_body(
             ],
         );
     }
-    // An editorial note, an endnote reference or an endnote's range in a
-    // story with no source part is written from the model (core ADRs 170,
-    // 172, 174).
-    if para.is_some()
-        && r.text.chars().any(|c| {
-            c == paged_model::NOTE_MARKER
-                || c == paged_model::ENDNOTE_REFERENCE_MARKER
-                || c == paged_model::ENDNOTE_NUMBER_MARKER
-        })
-    {
-        return rewrite::write_text_with_notes(
-            writer,
-            &r.text,
-            r,
-            para,
-            &rewrite::RunSources::default(),
-            rewrite::Before::default(),
-            wrap_source,
-        );
-    }
-    write_text_body(writer, r.hyperlink_source.as_deref(), &r.text, wrap_source)
+    let before = rewrite::Before::default();
+    write_run_text(writer, &r.text, r, para, before, wrap_source)
 }
 
 /// Give every `<TextVariableInstance>` this writer minted (see

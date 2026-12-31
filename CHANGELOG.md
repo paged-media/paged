@@ -252,6 +252,8 @@ render`, scripts, jobs, `/run`, MCP).
 - **Effects:** satin moves its copies by the full distance, as InDesign does.
 - **IDML export:** a document whose hidden conditional text, note or tracked deletion holds a
   footnote is exported; the export failed.
+- **IDML export:** a footnote added to text made in Paged is exported, with the text after it. The first save
+  left the note out, and the next one wrote it over the words that followed. Files saved so are repaired.
 - **PDF export:** text in any weight of a variable font is embedded, searchable text; every weight
   but the font's default was written as outlines. A font with CFF2 outlines no longer stops the
   export.

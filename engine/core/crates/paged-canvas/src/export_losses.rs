@@ -45,6 +45,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use idml_export::footnotes::paragraph_texts;
 use paged_model::report::{LossEntry, LossSeverity};
 use paged_model::{HyperlinkDestinationKind, Paragraph, Section, Spread, Story, Table};
 use paged_scene::{Document, ParsedStory};
@@ -509,35 +510,6 @@ fn tables_of(story: &Story) -> Vec<&Table> {
     let mut out = Vec::new();
     walk(&story.paragraphs, &mut out);
     out
-}
-
-/// Each paragraph's text, as [`diff_stories`] compares a story with its
-/// re-read export.
-///
-/// Empty paragraphs are left out: the parser drops a paragraph with
-/// neither text nor table on read, so one the model still holds (a
-/// frame's initial empty paragraph) is a read-side asymmetry, not lost
-/// text.
-///
-/// A paragraph holding a table compares without one trailing "\n". A
-/// table with no anchor after text means "the text is a paragraph of its
-/// own and the table follows it" (idml-export `inline_objects`), and the
-/// writer spells that `text<Br/><Table/>`; the reader keeps that mark as
-/// a "\n" in the host paragraph (idml-import, the `Table` arm). The same
-/// mark, implied on one side and spelled on the other: the showcase's
-/// DOCX manuscript story was reported as exporting different text for it.
-fn paragraph_texts(paras: &[Paragraph]) -> Vec<String> {
-    paras
-        .iter()
-        .map(|p| {
-            let mut text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
-            if p.table.is_some() && text.ends_with('\n') {
-                text.pop();
-            }
-            text
-        })
-        .filter(|t| !t.is_empty())
-        .collect()
 }
 
 fn table_shape(t: &Table) -> (usize, usize) {
