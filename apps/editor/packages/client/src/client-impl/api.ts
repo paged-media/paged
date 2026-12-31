@@ -254,8 +254,12 @@ export function changesTheDocument(msg: WorkerToMain): boolean {
     // v91 (engine ADR 1389) — a cancelled load closed the document.
     case "loadCancelled":
       return msg.payload.cancelled;
-    case "documentLoaded":
+    // An operation with nothing to do (what is aligned already, a conversion
+    // of older content where there is none) names no item: `changedIds` is
+    // there and empty (engine ADR 1528). One that cannot name them has none.
     case "mutationApplied":
+      return msg.payload?.changedIds?.length !== 0;
+    case "documentLoaded":
     case "undoApplied":
     case "redoApplied":
     case "gestureCommitted":

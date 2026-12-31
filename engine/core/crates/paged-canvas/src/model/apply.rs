@@ -1111,6 +1111,9 @@ impl CanvasModel {
         rebuilt.map_err(|e| crate::channel::WorkerError::NotImplemented {
             what: format!("rebuild after batch: {e}"),
         })?;
+        if changed_nothing(&outcome) {
+            return Ok(outcome);
+        }
         Ok(MutationOutcome {
             // Read from the FRESH build: the page ids the children saw
             // predate the batch's own structural changes.

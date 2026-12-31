@@ -403,7 +403,8 @@ export interface DocumentSurface
    * mutation, an undo or redo, a canvas gesture's commit, a script run
    * (see {@link DocumentChangeEvent} for the kinds). A gesture still in
    * flight, a cancelled one and a script suspended on the host's objects
-   * are not changes, nor (from engine 0.71.13) a script that only read.
+   * are not changes, nor (from engine 0.71.13) a script that only read,
+   * nor an operation that had nothing to do (what is aligned already).
    * Gated on `capabilities.document.read`. Probe
    * `supports("document.onDidChange@2")`: a host without it reports
    * mutations, undos and redos only. `document.onDidChange@3`: the host

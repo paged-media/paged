@@ -506,15 +506,16 @@ export class ClientCore {
           revision: msg.payload.revision ?? 0,
         };
         return;
-      case "mutationApplied":
       case "undoApplied":
       case "redoApplied":
       case "gestureCommitted":
         this.editCount += 1;
         this.noteRevision(msg.payload.docId, msg.payload.revision);
         return;
+      case "mutationApplied":
       case "scriptResult":
-        // A script that only read (a check) leaves a saved document saved.
+        // A script that only read (a check), or an operation with nothing to
+        // do, leaves a saved document saved.
         if (changesTheDocument(msg)) this.editCount += 1;
         this.noteRevision(msg.payload.docId, msg.payload.revision);
         return;

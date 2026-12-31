@@ -37,6 +37,8 @@ import type {
   PagedEditor,
 } from "@paged-media/plugin-api";
 
+import { hadNothingToDo } from "./document-change";
+
 type MutateReply = Awaited<ReturnType<PagedEditor["client"]["mutate"]>>;
 
 interface Ledger {
@@ -112,7 +114,8 @@ export function createDocumentOpening(
     landed,
     outcome(reply) {
       if (reply.kind === "mutationApplied") {
-        landed();
+        // The client counts no edit for one that changed nothing.
+        if (!hadNothingToDo(reply.payload)) landed();
         // `minted` is copied through when the engine sent it (additive on
         // the wire): a batch's `createdId` is only its LAST creation, so
         // without the list a bundle could not learn what its batch made.

@@ -85,6 +85,14 @@ every change; it hears a burst of keys as one. The caret the keys advance reache
 240 reads per key to the worker (each panel re-reading on every change), and the inserts waited
 behind them; see editor `docs/reference/performance.md`.
 
+## Amendment — 2026-12-31 (engine ADR 1528)
+
+An operation that had nothing to do (what is aligned already, a conversion of older content where there is
+none) answers `mutationApplied` with an empty `changedIds`, and leaves no undo step. It is no change: it
+reaches no listener, and the editor's client counts no edit for it, so it does not make a saved document read
+as edited. `whileOpening` counts its writes by the same rule. A reply without `changedIds` is a change on
+items it does not name, as before.
+
 ## Related
 
 - [ADR 310](310-one-write-door.md) — one write door, engine-owned history: these are the history's

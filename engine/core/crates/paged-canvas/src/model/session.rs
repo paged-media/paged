@@ -89,16 +89,17 @@ impl CanvasModel {
         Ok(MutationOutcome {
             // What is shown changed, whatever the items.
             changed_ids: None,
+            page_ids: self.built.pages.iter().map(|p| p.id.clone()).collect(),
             ..self.outcome_without_step()
         })
     }
 
     /// The answer of a mutation that changed nothing and left nothing to
-    /// undo: it names no item.
+    /// undo: it names no item, and no page to draw again.
     pub(super) fn outcome_without_step(&mut self) -> MutationOutcome {
         MutationOutcome {
             applied_seq: self.bump_applied_seq(),
-            page_ids: self.built.pages.iter().map(|p| p.id.clone()).collect(),
+            page_ids: Vec::new(),
             inverse: crate::mutate::TextOp::InsertText {
                 story_id: String::new(),
                 offset: 0,

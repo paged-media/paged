@@ -131,7 +131,9 @@ binding written through `host.objects` (create, set, delete) write their element
 batch with the document label that names the new session version, so one undo takes the labels
 and the session back together. Every save brings the labels in step with the recipe, which
 covers every other change; a session part written before labels existed gets them on its first
-save.
+save. The label of a variable names the frame it is shown in, so a save reads that frame's story
+to see that it still is, and the whole document only for a variable that is not there
+(amended 2026-12-31: a document of a thousand stories waited seconds for every save).
 
 **9. The file name.** The InDesign lane hands InDesign its fixtures named `.idml`. paged opens
 InDesign's `.idml` re-save and runs the rebuild of point 6.

@@ -60,6 +60,20 @@ describe("documentChangeOf", () => {
     expect(change.changedIds).toEqual([{ kind: "rectangle", id: "u1" }]);
   });
 
+  test("an operation with nothing to do is no change", () => {
+    const applied = (more: object) =>
+      msg("mutationApplied", {
+        clientSeq: 1,
+        appliedSeq: 1,
+        pageIds: [],
+        cacheStats: stats,
+        ...more,
+      });
+    expect(documentChangeOf(applied({ changedIds: [] }))).toBeNull();
+    // The engine does not name the items (a style, a label): a change.
+    expect(documentChangeOf(applied({}))).not.toBeNull();
+  });
+
   test("a script and a gesture are changes; their pages when named", () => {
     const script = documentChangeOf(
       msg("scriptResult", { output: [], error: null, pageIds: ["p2"] }),

@@ -98,6 +98,31 @@ describe("document.onDidChange reports every committed change", () => {
     ]);
   });
 
+  it("an operation with nothing to do is no change", () => {
+    const { fake, host } = fakeHost();
+    const seen: DocumentChangeEvent[] = [];
+    host.document.onDidChange((e) => seen.push(e));
+    const applied = (appliedSeq: number, changedIds?: ElementId[]) =>
+      fake.emit({
+        kind: "mutationApplied",
+        payload: {
+          clientSeq: appliedSeq,
+          appliedSeq,
+          pageIds: [],
+          cacheStats: {},
+          ...(changedIds ? { changedIds } : {}),
+        },
+      });
+    // The engine names the items it can: none is what it says when nothing
+    // changed (engine ADR 1528).
+    applied(1, []);
+    expect(seen).toEqual([]);
+    applied(2, [{ kind: "rectangle", id: "r1" }]);
+    // It does not say (a style, a label): any item may have changed.
+    applied(3);
+    expect(seen.map((e) => e.appliedSeq)).toEqual([2, 3]);
+  });
+
   it("an older engine's script reply (no writes, no pageIds) is a change on pages it does not name", () => {
     const { fake, host } = fakeHost();
     const seen: DocumentChangeEvent[] = [];

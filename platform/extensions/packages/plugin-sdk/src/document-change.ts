@@ -21,7 +21,8 @@
 // The engine answers a committed change to the document's content with one
 // of five replies, and each is one step in the document's history:
 //
-//   mutationApplied   a `mutate` (a bundle's write, a panel field, a command)
+//   mutationApplied   a `mutate` (a bundle's write, a panel field, a command);
+//                     one that had nothing to do is no change
 //   undoApplied       an undo
 //   redoApplied       a redo
 //   gestureCommitted  a canvas gesture (a frame dragged, resized, rotated by
@@ -64,6 +65,14 @@ export function selectionOf(msg: ClientMessage): ElementId[] | null {
   return (script && msg.payload.selection) || null;
 }
 
+/** Whether an applied operation had nothing to do: the engine names no item,
+ *  which it only says when nothing changed (engine ADR 1528). */
+export function hadNothingToDo(payload: {
+  changedIds?: readonly ElementId[];
+}): boolean {
+  return payload.changedIds?.length === 0;
+}
+
 /** The bundle-facing event for a reply that committed a change to the
  *  document, or `null` for every other message. */
 export function documentChangeOf(
@@ -72,6 +81,8 @@ export function documentChangeOf(
   switch (msg.kind) {
     case "mutationApplied":
     case "gestureCommitted":
+      if (msg.kind === "mutationApplied" && hadNothingToDo(msg.payload))
+        return null;
       // Reflow (v38, C-2): a `resizeFrame`, and since 0.71.13 a gesture that
       // resized ONE frame by its handles, carry it — a content-box change,
       // never a pure transform (§8.5) — so a pagination consumer re-splits

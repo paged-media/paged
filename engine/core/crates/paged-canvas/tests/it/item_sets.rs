@@ -146,6 +146,7 @@ pub(crate) fn unchanged(m: &mut CanvasModel, mutation: Mutation) {
     let outcome = m.apply_mutation(&mutation).expect("applies");
     assert_eq!((steps(m), m.current_state_hash()), (before, digest));
     assert_eq!(outcome.changed_ids, Some(Vec::new()), "it names no item");
+    assert!(outcome.page_ids.is_empty(), "nor a page to draw again");
 }
 
 pub(crate) fn refusal(m: &mut CanvasModel, mutation: Mutation) -> String {

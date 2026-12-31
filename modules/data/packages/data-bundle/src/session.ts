@@ -175,6 +175,7 @@ import {
   type CatalogueMethods,
 } from "./catalogue";
 import { readTextVariableFields, textVariablesOn } from "./text-variables";
+import { storiesOfVariables } from "./variable-stories";
 import type { PayloadJson } from "./labels";
 import {
   mergeRecords as writeMerge,
@@ -2559,7 +2560,10 @@ export function createSession(
     loweredInto,
     ruleTargets: ruleTargets as never,
     variableStories,
-    variableInstances: () => variableInstanceStories(),
+    variableInstances: async (wanted) =>
+      instanceStories?.at === docChanges
+        ? instanceStories.stories
+        : storiesOfVariables(host, wanted),
     hostOids,
     hostElements,
     relink: relinkSources,
@@ -2568,50 +2572,17 @@ export function createSession(
   });
 
   // ── data issues (data ADR 564) ──────────────────────────────────────────
-  /** The stories each data field's text variable has an instance in, read
-   *  from every story's runs (a run names the variable it is an instance
-   *  of): the copies a user pasted by hand as well as the session's own.
-   *  Read once per document state. */
+  /** `storiesOfVariables`, read once per document state. */
   let instanceStories: {
     at: number;
     stories: Map<string, Set<string>>;
   } | null = null;
   async function variableInstanceStories(): Promise<Map<string, Set<string>>> {
     if (instanceStories?.at === docChanges) return instanceStories.stories;
-    const out = new Map<string, Set<string>>();
-    const objects = host.objects;
-    try {
-      const bindingOf = new Map<string, string>();
-      for (const address of await objects.query(
-        'textVariable[name^="paged:"]',
-      )) {
-        const name = (await objects.get(address, "textVariableName")) as {
-          value?: unknown;
-        };
-        if (typeof name?.value !== "string") continue;
-        const id = address.slice("textVariable:".length);
-        bindingOf.set(bareVariableId(id), name.value.slice("paged:".length));
-      }
-      if (bindingOf.size > 0)
-        for (const address of await objects.query("story")) {
-          const storyId = address.slice("story:".length);
-          const content = await host.document.storyContent(storyId);
-          for (const para of content?.paragraphs ?? [])
-            for (const run of para.runs) {
-              const v = run.textVariable;
-              const binding = v ? bindingOf.get(bareVariableId(v)) : undefined;
-              if (!binding) continue;
-              let set = out.get(binding);
-              if (!set) out.set(binding, (set = new Set()));
-              set.add(storyId);
-            }
-        }
-    } catch {
-      // a host without the object model or story reads: the session's own
-      // placements are still checked
-    }
-    instanceStories = { at: docChanges, stories: out };
-    return out;
+    const at = docChanges;
+    const stories = await storiesOfVariables(host);
+    instanceStories = { at, stories };
+    return stories;
   }
 
   /** What may be wrong with the placed content, read now: the engine's own
@@ -5174,9 +5145,4 @@ export function createSession(
   self.mergeRecords = (o) =>
     o.destination === "newDocument" ? merge(o) : held.run(merge(o));
   return self;
-}
-
-/** A text variable's id without the `TextVariable/` a run may name it by. */
-function bareVariableId(id: string): string {
-  return id.startsWith("TextVariable/") ? id.slice("TextVariable/".length) : id;
 }

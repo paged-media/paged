@@ -120,6 +120,7 @@ render`, scripts, jobs, `/run`, MCP).
   extension that contradicts `--format` is refused.
 - **`POST /run`:** refuses an option it does not know.
 - **Extension SDK:** 1 px is 1 pt in lengths, as everywhere else. Data expressions keep 96 px per inch.
+- **Extension SDK:** `document.onDidChange` is silent about an operation that had nothing to do.
 - **Editor:** the Export dialog lists the engine's PDF profiles. "Press" is the engine's (PDF 1.4, converted to
   the output intent); the former preset is "Print with marks".
 - **Editor:** File ▸ Open of an Illustrator file opens it as a document. A PDF that cannot be read is refused

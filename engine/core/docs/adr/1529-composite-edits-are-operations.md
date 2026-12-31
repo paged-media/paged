@@ -25,7 +25,9 @@ existed only in TypeScript.
    `page`.
 2. **They lower to wire mutations, not to operations**, when they apply (as `findReplace` does,
    ADR 1021): text edits have no operation form, and each part keeps the checks it has on its own.
-   Several parts are one batch, so one undo step; none leave no step and an empty `changedIds`.
+   Several parts are one batch, so one undo step; none leave no step, an empty `changedIds` and,
+   since 2026-12-31, an empty `pageIds`: a conversion that finds nothing in the document it opens
+   (ADRs 1559 and 1560) must not have every page drawn again.
 3. **What the editor did stays what happens**, with three corrections: the item that clips is the
    top one by layer *and* stacking order, and is moved to the top of its stack when the two
    disagree, because a clip group clips by its last member; releasing a mask beside pasted-in
