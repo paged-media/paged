@@ -413,7 +413,7 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 14] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 16] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
@@ -428,6 +428,8 @@ pub(crate) fn install_jobs(
         ("placeSnippet", on_document(place_snippet), 2),
         ("inkAt", on_document(ink_at), 3),
         ("bakeWebFrame", on_document(bake_web_frame), 1),
+        ("writePart", on_document(crate::labels::write_part), 2),
+        ("deletePart", on_document(crate::labels::delete_part), 1),
     ];
     for (name, native, length) in functions {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)

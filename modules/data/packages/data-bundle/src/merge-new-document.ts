@@ -30,12 +30,10 @@ import { hasDocumentsDoors } from "./merge-command";
 import { probeTemplate, type MergeResult } from "./merge";
 import { BINDINGS, STATUS } from "./messages";
 import type { SessionMergeOptions } from "./session";
+import { errText } from "./err-text";
 
 /** How long the host may take to say that the copy is open. */
 const ANNOUNCE_MS = 5000;
-
-const errText = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
 
 /** What the merge needs of the session. */
 export interface NewDocumentMergeContext {

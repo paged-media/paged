@@ -68,7 +68,8 @@
 //! 110 with v93's `ExportText` (engine ADR 1517), the copy of what a caret
 //! selected, and the step withdrawn and the history started of engine ADR
 //! 1030; 52 of 110 with `ExportSvg` sent by a render to an `.svg` (engine
-//! ADR 1534); what remains is almost entirely the first kind.
+//! ADR 1534), 53 with `OpenAsTemplate`, `paged template ingest` (engine ADR
+//! 1548); what remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -364,8 +365,8 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_52_of_110() {
-    assert_eq!(kinds_the_cli_sends().len(), 52);
+fn the_cli_reaches_53_of_110() {
+    assert_eq!(kinds_the_cli_sends().len(), 53);
     assert_eq!(every_kind().len(), 110);
 }
 

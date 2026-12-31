@@ -46,11 +46,14 @@ pub mod ir;
 mod ir_objects;
 pub mod line_height;
 pub mod objects;
+mod runs;
 pub mod sections;
 pub mod shape_geom;
 pub mod structure;
 
 use ir::diag;
+use runs::textless;
+pub use runs::{kept_runs, kept_source_runs};
 pub use sections::LowerOptions;
 use sections::{SectionColumns, SectionPlacement};
 
@@ -196,37 +199,6 @@ fn lower_crop(c: docx_core::Crop, img: &docx_core::Image) -> Option<ir::LoweredC
             .and_then(|px| crop::placement(sides, frame, px))
             .map(|m| m.map(|v| v as f32)),
     })
-}
-
-/// Which of a paragraph's runs its lowering has: those with text, and of a
-/// merge field that was given an empty value its first run, so that it is
-/// still a field, to be filled again. `of`: the merge field a run shows (its
-/// occurrence) and the run's text.
-pub fn kept_runs<R>(runs: &[R], of: impl Fn(&R) -> (Option<u32>, &str)) -> Vec<bool> {
-    let shown: BTreeSet<u32> = runs
-        .iter()
-        .map(&of)
-        .filter_map(|(field, text)| field.filter(|_| !text.is_empty()))
-        .collect();
-    let mut held = BTreeSet::new();
-    let mut kept = |run: &R| match of(run) {
-        (_, text) if !text.is_empty() => true,
-        (Some(field), _) => !shown.contains(&field) && held.insert(field),
-        _ => false,
-    };
-    runs.iter().map(|r| kept(r)).collect()
-}
-
-/// [`kept_runs`] of a paragraph as it was read.
-pub fn kept_source_runs(runs: &[Run]) -> Vec<bool> {
-    kept_runs(runs, |r| {
-        (r.merge_field.as_ref().map(|f| f.occurrence), &r.text)
-    })
-}
-
-/// A paragraph that shows no text.
-fn textless(p: &LoweredParagraph) -> bool {
-    p.runs.iter().all(|r| r.text.is_empty())
 }
 
 /// Where a picture with `before` chars of its paragraph's `total` in front
@@ -2131,34 +2103,7 @@ impl Lowering {
             self.run_pitches(p)
         };
         let run_style = self.style_of(p).map(str::to_string);
-        let mut runs: Vec<LoweredRun> = Vec::new();
-        let mut leadings = run_leadings.into_iter();
-        let kept = p.runs.iter().zip(kept_source_runs(&p.runs));
-        for (r, _) in kept.filter(|(_, kept)| *kept) {
-            if r.text.is_empty() {
-                runs.push(LoweredRun {
-                    merge_field: r.merge_field.clone(),
-                    ..LoweredRun::default()
-                });
-                continue;
-            }
-            let mut run = self.lower_run(r, run_style.as_deref());
-            if let Some(pt) = leadings.next().flatten() {
-                run.char_style_id = Some(self.synthesize(
-                    StyleCollection::Character,
-                    run.char_style_id.take(),
-                    vec![len("characterLeading", pt)],
-                ));
-                if let Some(f) = run.format_change.as_mut() {
-                    f.before_char_style_id = Some(self.synthesize(
-                        StyleCollection::Character,
-                        f.before_char_style_id.take(),
-                        vec![len("characterLeading", pt)],
-                    ));
-                }
-            }
-            runs.push(run);
-        }
+        let mut runs = self.lower_runs(&p.runs, run_style.as_deref(), run_leadings);
 
         // Images ride on their own (empty-text) runs; collect them as
         // anchored-frame placements for this paragraph. A floating one is

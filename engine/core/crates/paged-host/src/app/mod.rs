@@ -95,8 +95,8 @@ struct AppDoc {
     file: Option<PathBuf>,
     /// What it opened with: a package collects its fonts from them.
     assets: OpenOptions,
-    /// `last_applied_seq` when it was opened or last saved.
-    saved_seq: u64,
+    /// `CanvasModel::saved_mark` when it was opened or last saved.
+    saved: (u64, u64),
 }
 
 /// See the module documentation.
@@ -309,17 +309,15 @@ impl App {
         session.title.clone_from(&name);
         let handle = DocHandle(self.next);
         self.next += 1;
-        let saved_seq = session
-            .model()
-            .map(CanvasModel::last_applied_seq)
-            .unwrap_or(0);
+        let saved = session.model().map(CanvasModel::saved_mark);
+        let saved = saved.unwrap_or_default();
         self.docs.push(AppDoc {
             handle,
             session,
             name,
             file,
             assets,
-            saved_seq,
+            saved,
         });
         Ok(handle)
     }
@@ -450,11 +448,8 @@ impl App {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             d.file = Some(target.clone());
-            d.saved_seq = d
-                .session
-                .model()
-                .map(CanvasModel::last_applied_seq)
-                .unwrap_or(0);
+            let saved = d.session.model().map(CanvasModel::saved_mark);
+            d.saved = saved.unwrap_or_default();
         }
         Ok(target)
     }
@@ -583,7 +578,7 @@ impl App {
     /// Whether a document changed since it was opened or last saved.
     pub fn modified(&self, doc: DocHandle) -> Result<bool> {
         let d = self.doc(doc)?;
-        Ok(d.session.model()?.last_applied_seq() != d.saved_seq)
+        Ok(d.session.model()?.saved_mark() != d.saved)
     }
 
     /// The console lines scripts printed through the host, taken.
@@ -771,7 +766,7 @@ impl DocumentHost for App {
             handle: d.handle,
             name: d.name.clone(),
             path: d.file.as_deref().and_then(|f| self.fs.virtual_path(f)),
-            modified: model.last_applied_seq() != d.saved_seq,
+            modified: model.saved_mark() != d.saved,
             pages: model.page_count() as u32,
         })
     }

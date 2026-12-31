@@ -139,6 +139,14 @@ fn module_label(key: &str) -> Requirement {
     }
 }
 
+/// A part of the `.paged` container: state its plugin keeps in the document,
+/// as its label is (`paged/<plugin>/…`).
+pub fn part_requirement(path: &str) -> Requirement {
+    let plugin = path.strip_prefix("paged/").and_then(|p| p.split_once('/'));
+    let plugin = plugin.map(|(plugin, _)| plugin).unwrap_or_default();
+    module_label(&format!("x-paged:{plugin}"))
+}
+
 /// The page item a story on a path is drawn along: a story with no text
 /// frame is decided by the item whose `<TextPath>` carries it.
 fn path_host_of(doc: &Document, story: &str) -> Option<String> {

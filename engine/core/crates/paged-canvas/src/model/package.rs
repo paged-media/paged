@@ -396,8 +396,7 @@ impl CanvasModel {
                 }
                 return Ok(());
             }
-            self.paged_part_tombstones.remove(&path);
-            self.paged_parts.insert(path, bytes);
+            self.put_part(path, bytes);
             return Ok(());
         }
         if let Some(caller) = caller {
@@ -408,9 +407,25 @@ impl CanvasModel {
                 ));
             }
         }
+        self.put_part(path, bytes);
+        Ok(())
+    }
+
+    fn put_part(&mut self, path: String, bytes: Vec<u8>) {
+        self.part_writes += 1;
         self.paged_part_tombstones.remove(&path);
         self.paged_parts.insert(path, bytes);
-        Ok(())
+    }
+
+    /// How often a part was written or deleted since the document was loaded.
+    pub fn part_writes(&self) -> u64 {
+        self.part_writes
+    }
+
+    /// Equal for as long as saving the document would write what it wrote
+    /// when the mark was taken: its last step, and its parts' last write.
+    pub fn saved_mark(&self) -> (u64, u64) {
+        (self.last_applied_seq, self.part_writes)
     }
 
     /// v66 — delete a `.paged` part ON BEHALF OF a named plugin: drop it
@@ -445,6 +460,7 @@ impl CanvasModel {
         if existed && self.item_names_part(path) {
             return Ok(false);
         }
+        self.part_writes += u64::from(existed);
         self.paged_parts.remove(path);
         let in_source = self
             .source_archive
@@ -454,6 +470,28 @@ impl CanvasModel {
             self.paged_part_tombstones.insert(path.to_string());
         }
         Ok(existed)
+    }
+
+    /// [`Self::set_paged_part_as`] for a script: the session's role decides
+    /// as for the plug-in's label, and a run that acts for a plug-in
+    /// (`paged.runAs`) writes that plug-in's parts only.
+    pub fn script_write_part(&mut self, path: String, bytes: Vec<u8>) -> Result<(), String> {
+        let caller = self.script_part_caller(&path)?;
+        self.set_paged_part_as(caller.as_deref(), path, bytes)
+    }
+
+    /// [`Self::delete_paged_part_as`] for a script, held as
+    /// [`Self::script_write_part`] is.
+    pub fn script_delete_part(&mut self, path: &str) -> Result<bool, String> {
+        let caller = self.script_part_caller(path)?;
+        self.delete_paged_part_as(caller.as_deref(), path)
+    }
+
+    fn script_part_caller(&self, path: &str) -> Result<Option<String>, String> {
+        use paged_mutate::apply::permit::{check_requirements, part_requirement};
+        check_requirements(&self.scene, &[part_requirement(path)], &self.session_policy)
+            .map_err(|e| e.to_string())?;
+        Ok(self.script_caller.as_ref().map(|c| c.plugin.clone()))
     }
 
     /// Read a `.paged` part — the live overlay first, else the loaded

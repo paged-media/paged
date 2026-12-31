@@ -34,6 +34,7 @@ import type { PlaceholderField } from "../../data-host-model/src";
 import { ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
 import { BINDINGS, STATUS } from "./messages";
 import type { DataMergeExport } from "./session";
+import { errText } from "./err-text";
 
 /** What the export needs of the session. */
 export interface DataMergeTemplateContext {
@@ -50,9 +51,6 @@ export interface DataMergeTemplateContext {
 }
 
 type ZipEntry = [name: string, bytes: Uint8Array];
-
-const errText = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
 
 const fail = (reason: string): DataMergeExport => ({
   ok: false,

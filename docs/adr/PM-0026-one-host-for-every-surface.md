@@ -41,3 +41,20 @@ JavaScript only. The same job came out differently from two doors, or was missin
 | Viewer | the engine session, held to `paged render` by page digest (engine ADR 1525) | none known |
 | Modules' files and operations | crates the host links and the bundles call, as wasm or through the engine | none known; a command that needs the open editor is named with its reason in `module-commands.json` |
 | `apps/server` | the engine lane of ADR 953; the store tools of `paged mcp` (engine ADR 1524) | none known |
+
+## Cost
+
+What the modules' files and operations add where they now are (release builds on CI: before
+the first phase, `1a8d36a2a`, and after the last):
+
+| Artifact | Before | After |
+|---|---|---|
+| native `paged`, macOS arm64: the file / packed | 129.5 / 52.6 MB | 184.2 / 75.9 MB |
+| the engine's wasm in the editor | 53.0 MB | 47.8 MB |
+| introspection wasm | 24.6 MB | 26.2 MB |
+| viewer wasm | 19.7 MB | 20.4 MB |
+
+The native program carries the readers and writers of every module and a layout engine for HTML.
+The engine's wasm is smaller although drawing's operations were added to it: the reader of an
+editing operation is compiled once instead of six times.
+The viewer's growth is its fallback face.

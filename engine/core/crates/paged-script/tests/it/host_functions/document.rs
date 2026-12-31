@@ -708,3 +708,46 @@ fn move_bookmark() {
     assert_eq!(bookmarks(&mut m)[0]["selfId"], b.as_str());
     writes(&mut m, &format!("paged.moveBookmark({a:?}, {b:?})"), "true");
 }
+
+/// A part of the container is its plug-in's state, as its label is: a run
+/// that acts for a plug-in writes that plug-in's parts only, a filler none.
+#[test]
+fn write_and_delete_part() {
+    covers!("script:paged.writePart");
+    covers!("script:paged.deletePart");
+    let mut m = blank();
+    let write = "paged.writePart('paged/brand/a.json', '{}')";
+    ok(&mut m, write);
+    assert_eq!(m.get_paged_part("paged/brand/a.json").unwrap(), b"{}");
+    ok(&mut m, &format!("paged.runAs('brand'); {write}"));
+    for foreign in [write, "paged.deletePart('paged/brand/a.json')"] {
+        throws(
+            &mut m,
+            &format!("paged.runAs('other'); {foreign}"),
+            "own subtree",
+        );
+    }
+    m.set_session_policy(paged_template::SessionPolicy {
+        role: paged_template::Role::Filler,
+        ..Default::default()
+    });
+    for refused in [write, "paged.deletePart('paged/brand/a.json')"] {
+        throws(&mut m, refused, "document.metadata");
+    }
+    m.set_session_policy(paged_template::SessionPolicy::default());
+    assert_eq!(
+        ok(
+            &mut m,
+            "console.log(paged.deletePart('paged/brand/a.json'))"
+        ),
+        "[log] true"
+    );
+    assert_eq!(
+        ok(
+            &mut m,
+            "console.log(paged.deletePart('paged/brand/a.json'))"
+        ),
+        "[log] false"
+    );
+    assert!(m.get_paged_part("paged/brand/a.json").is_none());
+}

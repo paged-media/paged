@@ -20,6 +20,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import type { RuleTarget } from "../../data-host-model/src";
 import type { DataEngineLike } from "./engine";
 import type { SessionDiagnostic } from "./session";
+import { errText } from "./err-text";
 
 /** The engine's sync statuses (ADR 553), as the wasm boundary spells them. */
 export type SyncStatus = "linked" | "pinned" | "overridden" | "stale" | "error";
@@ -200,9 +201,6 @@ export function isHeld(
   const status = e && syncStatus(e, id);
   return status === "pinned" || status === "overridden";
 }
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 /** The review methods, closed over the owning session's context. */
 export function reviewMethods(ctx: ReviewContext): ReviewSession {

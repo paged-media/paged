@@ -766,7 +766,7 @@ $ paged mcp --library lib
           "additionalProperties": false,
           "properties": {
             "values": {
-              "description": "The values by field name, as an object, or a list of { field, value }."
+              "description": "The values by field name, as an object, or a list of { name, value }. A picture is { name, bytes }, bytes base64."
             }
           },
           "required": [

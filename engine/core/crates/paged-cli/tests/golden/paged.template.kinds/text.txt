@@ -1,0 +1,28 @@
+$ paged template kinds
+--- exit: 0
+--- stdout
+media.paged.pdf.page	number	PDF page
+media.paged.sheet.cell	text	Sheet cell
+media.paged.sheet.range	table	Sheet range
+media.paged.sheet.chartSource	choice	Chart data
+media.paged.data.record	choice	Data record
+media.paged.data.bindingValue	text	Data binding value
+media.paged.data.dataSet	choice	Data set
+media.paged.data.variable	text	Data variable
+media.paged.image.picture	picture	Picture (keeps the adjustments)
+media.paged.image.adjustmentPreset	choice	Adjustment preset
+media.paged.image.layerVisibility	toggle	Layer visibility
+media.paged.web.value	text	Web value
+media.paged.web.source	text	Web source
+media.paged.web.cssVar	text	Web CSS variable
+media.paged.slide.placeholderText	text	Slide placeholder text
+media.paged.slide.visibility	toggle	Slide shown
+media.paged.doc.blockText	text	Word paragraph text
+media.paged.doc.mergeField	text	Word merge field
+media.paged.doc.listItems	table	Word list items
+media.paged.draw.paint	choice	Fill or stroke color
+media.paged.draw.graphicStyle	choice	Graphic style
+media.paged.draw.textOnPath	text	Text on a path
+media.paged.draw.symbolChoice	choice	Symbol
+--- stderr
+(empty)

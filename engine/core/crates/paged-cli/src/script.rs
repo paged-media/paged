@@ -187,8 +187,9 @@ pub fn run(
         bail!("--source reads DOC's bindings: name the document");
     }
 
+    let state = |m: &paged_canvas::CanvasModel| (m.current_state_hash(), m.part_writes());
     let before = match given {
-        Some(doc) => Some(app.session(doc)?.model()?.current_state_hash()),
+        Some(doc) => Some(state(app.session(doc)?.model()?)),
         None => None,
     };
     // PM-0015 — `paged.data.*`: the document's bindings and the given
@@ -248,7 +249,7 @@ pub fn run(
         // Without `-o` the authored document goes nowhere. That used to
         // pass in silence, so a script that "worked" left its file
         // untouched.
-        if opts.out.is_none() && Some(session.model()?.current_state_hash()) != before {
+        if opts.out.is_none() && Some(state(session.model()?)) != before {
             eprintln!(
                 "warning: the script changed the document, but its changes were not saved — \
                  pass -o <file> (.paged, .idml, .pdf, …) to write the result."

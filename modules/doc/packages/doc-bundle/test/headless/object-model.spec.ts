@@ -225,11 +225,12 @@ describe.skipIf(!docxPresent)(
       });
       expect(await storyTexts(host, story)).toEqual([FIRST, "Order closed"]);
       expect(await h.objects.get(b1, "text")).toEqual(value("Order closed"));
-      // The field's result run is emptied (its code stays in the .docx), so
-      // the block shows no merge field until one is merged into it again.
+      // The field's result is emptied; the field stays, to be filled again.
+      const field = docAddress("mergeField", "docx_f0/b1/f0");
       expect(
         await h.objects.query(`${b1} > plugin:media.paged.doc/mergeField`),
-      ).toEqual([]);
+      ).toEqual([field]);
+      expect(await h.objects.get(field, "value")).toEqual(value(""));
       await host.document.undo();
       expect(await storyTexts(host, story)).toEqual([FIRST, "Order «OrderNo»"]);
     });

@@ -1,0 +1,12 @@
+$ paged template kinds --help
+--- exit: 0
+--- stdout
+The kinds of field the modules offer a template (a sheet's cell, a Word paragraph, an image layer), one per line: the kind, what fills it and its title
+
+Usage: paged template kinds [OPTIONS]
+
+Options:
+      --json  Answer JSON, with the permissions a template gives with each
+  -h, --help  Print help
+--- stderr
+(empty)

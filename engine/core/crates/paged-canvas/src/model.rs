@@ -707,6 +707,9 @@ pub struct CanvasModel {
     /// tombstone hides it from read/list and `export_paged` drops it. A
     /// later write of the same path lifts the tombstone.
     paged_part_tombstones: std::collections::BTreeSet<String>,
+    /// Parts written and deleted since load: changes of the file outside the
+    /// undo history ([`Self::saved_mark`]).
+    part_writes: u64,
     /// v66 — tile patches that had to copy a shared scene image
     /// (`patch_scene_image_as`); a count for budgets and tests.
     scene_image_copies: u64,

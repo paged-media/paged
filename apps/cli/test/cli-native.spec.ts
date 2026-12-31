@@ -143,7 +143,7 @@ describe("which verbs are the native program's", () => {
     ]);
   });
 
-  it("mcp always; a subcommand only paged-node has, never", () => {
+  it("mcp always; every subcommand; a verb only paged-node has, never", () => {
     expect(nativeCommand(verb("mcp"), [], { PAGED_PLUGINS: "auto" })).toEqual({
       args: ["mcp"],
       note: expect.stringContaining("PAGED_PLUGINS is not used"),
@@ -152,7 +152,9 @@ describe("which verbs are the native program's", () => {
       args: ["mcp", "--plugins=x"],
     });
     for (const sub of ["kinds", "ingest"])
-      expect(nativeCommand(verb("template"), [sub, "a"], {})).toBeNull();
+      expect(nativeCommand(verb("template"), [sub, "a"], {})).toEqual({
+        args: ["template", sub, "a"],
+      });
     expect(nativeCommand(verb("run"), ["a", "b"], {})).toBeNull();
   });
 

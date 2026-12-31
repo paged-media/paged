@@ -278,6 +278,13 @@ fn a_script_without_out_says_its_changes_are_not_saved() {
         "an edit without -o must say it was not saved: {stderr}"
     );
 
+    // A part is of the file, though not of the page model or its history.
+    let part = d.join("part.js");
+    std::fs::write(&part, "paged.writePart('paged/tool/a.json', '{}');").unwrap();
+    let out = paged(&["script", blank.to_str().unwrap(), part.to_str().unwrap()]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("not saved"), "a part written: {stderr}");
+
     let out = paged(&["script", blank.to_str().unwrap(), read.to_str().unwrap()]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(

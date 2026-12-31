@@ -939,6 +939,48 @@ fn template_check() {
         .golden("paged template check", "changed-outside-the-fields");
 }
 
+#[test]
+fn template_kinds() {
+    covers!("cli:paged template kinds");
+    let fx = Fx::new("template-kinds");
+    fx.help("paged template kinds");
+    fx.run(&["template", "kinds", "extra"])
+        .code(2)
+        .golden("paged template kinds", "usage-extra-argument");
+    fx.run(&["template", "kinds"])
+        .code(0)
+        .golden("paged template kinds", "text");
+}
+
+#[test]
+fn template_ingest() {
+    covers!("cli:paged template ingest");
+    let fx = template_fixture("template-ingest");
+    fx.help("paged template ingest");
+    fx.run(&["template", "ingest", "t.paged"])
+        .code(2)
+        .golden("paged template ingest", "usage-no-out");
+    fx.run(&["template", "ingest", "missing.paged", "-o", "out.paged"])
+        .code(1)
+        .golden("paged template ingest", "input-missing-file");
+    fx.write(
+        "name.js",
+        r#"paged.set(JSON.parse(paged.query("rectangle"))[0], "itemName", "photo");"#,
+    );
+    fx.run(&["script", "t.paged", "name.js", "-o", "named.paged"])
+        .code(0);
+    fx.run(&[
+        "template",
+        "ingest",
+        "named.paged",
+        "--names",
+        "-o",
+        "out.paged",
+    ])
+    .code(0)
+    .golden("paged template ingest", "names");
+}
+
 /// A document whose rectangle carries paged.data's label (a property and a
 /// variable binding, a source and two queries, one the guard refuses), and
 /// the source's file.

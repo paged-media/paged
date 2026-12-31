@@ -8,6 +8,14 @@
       "owner": "@drietsch",
       "expires": "2027-01-31",
       "reason": "Build-time only: @electron/packager > @electron/asar 4.3.4, which packs Paged for macOS and takes glob 14; the fix is in 15.0.5. The fault is in glob's includeChildMatches option, which @electron/asar never sets, and the paths it packs are our own. Drop the entry when @electron/asar takes glob 15."
+    },
+    {
+      "id": "GHSA-w4g8-mp59-hhc3",
+      "package": "glob",
+      "severity": "low",
+      "owner": "@drietsch",
+      "expires": "2027-01-31",
+      "reason": "Build-time only, as GHSA-ph72-6qx5-m2gq: @electron/asar 4.3.4 takes glob 14; the fix is in 15.0.14. The fault is in glob's ignore option (a subtree it should leave out is read), which neither @electron/asar nor our packing sets. Drop the entry when @electron/asar takes glob 15."
     }
   ]
 }

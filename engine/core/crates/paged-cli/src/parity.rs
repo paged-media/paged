@@ -43,8 +43,6 @@ pub enum Counterpart {
     },
     /// A process mode or a tool, not a document operation.
     Process { reason: &'static str },
-    /// A gap with its reason and what closes it.
-    Pending { reason: &'static str },
 }
 
 const fn script(
@@ -364,16 +362,17 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ("parts read", script(READ, Some("parts"))),
     (
         "parts write",
-        Counterpart::Pending {
-            reason: "writing a .paged container's part is the modules' door (the plug-in host's \
-                     parts); paged.* has no part write yet",
-        },
+        script(
+            &["paged.writePart", "document.writePart"],
+            Some("parts_written"),
+        ),
     ),
     (
         "parts delete",
-        Counterpart::Pending {
-            reason: "deleting a container part is the modules' door, as writing one is",
-        },
+        script(
+            &["paged.deletePart", "document.deletePart"],
+            Some("parts_written"),
+        ),
     ),
     ("query", script(&["paged.query"], Some("reads"))),
     (
@@ -1246,7 +1245,6 @@ pub fn table() -> Value {
         .iter()
         .filter(|(_, c)| matches!(c, Counterpart::Process { .. }))
         .count();
-    let pending = COMMANDS.len() - pairs - process;
     json!({
         "about": "The command line and scripting are one surface (PM-0022 §2, engine ADR 1323): \
                   every command of paged-cli/cli.json with its scripting counterpart, every \
@@ -1261,7 +1259,6 @@ pub fn table() -> Value {
             "commands": COMMANDS.len(),
             "pairs": pairs,
             "process": process,
-            "pending": pending,
             "capabilities": CAPABILITIES.len(),
             "capabilitiesWithACommand": CAPABILITIES.iter().filter(|(_, c)| c.is_ok()).count(),
         },

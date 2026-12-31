@@ -727,6 +727,22 @@ pub const KINDS: &[Kind] = &[
                 "Ask one of the engine's diagnostic reads (`paged read`'s requests).",
             ),
             method(
+                "writePart",
+                "paged.writePart",
+                This::None,
+                &[Arg::Value, Arg::Value],
+                Returns::Value,
+                "Write a part of the .paged container (`paged/…`): its text or its bytes.",
+            ),
+            method(
+                "deletePart",
+                "paged.deletePart",
+                This::None,
+                &[Arg::Value],
+                Returns::Value,
+                "Delete a part of the .paged container; answers whether it is gone.",
+            ),
+            method(
                 "query",
                 "paged.query",
                 This::None,

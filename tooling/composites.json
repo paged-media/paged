@@ -564,6 +564,12 @@
       "why": "a paragraph field's value on each paragraph of the selection"
     },
     {
+      "file": "modules/data/packages/data-bundle/src/template-fields.ts",
+      "in": "writeBinding",
+      "kind": "ui",
+      "why": "a form's value on its binding's target and the binding's pin, one undo step"
+    },
+    {
       "file": "modules/doc/packages/doc-bundle/src/template-fields.ts",
       "in": "docTemplateFields",
       "kind": "ui",

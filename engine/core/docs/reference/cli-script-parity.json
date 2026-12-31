@@ -62,6 +62,14 @@
       "function": "paged.fillTemplate"
     },
     {
+      "command": "template kinds",
+      "function": "paged.templateFieldKinds"
+    },
+    {
+      "command": "template ingest",
+      "function": "paged.openAsTemplate"
+    },
+    {
       "command": "data merge",
       "function": "paged.dataMerge"
     },
@@ -806,15 +814,25 @@
     {
       "command": "parts write",
       "counterpart": {
-        "kind": "pending",
-        "reason": "writing a .paged container's part is the modules' door (the plug-in host's parts); paged.* has no part write yet"
+        "conformance": "parts_written",
+        "kind": "script",
+        "members": [
+          "paged.writePart",
+          "document.writePart"
+        ],
+        "note": ""
       }
     },
     {
       "command": "parts delete",
       "counterpart": {
-        "kind": "pending",
-        "reason": "deleting a container part is the modules' door, as writing one is"
+        "conformance": "parts_written",
+        "kind": "script",
+        "members": [
+          "paged.deletePart",
+          "document.deletePart"
+        ],
+        "note": ""
       }
     },
     {
@@ -1077,6 +1095,28 @@
           "paged.digest"
         ],
         "note": "a verdict the command composes: the template refilled with the submission's values, compared page by page; a script composes it from the same three"
+      }
+    },
+    {
+      "command": "template kinds",
+      "counterpart": {
+        "conformance": "template_kinds",
+        "kind": "script",
+        "members": [
+          "paged.templateFieldKinds"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "template ingest",
+      "counterpart": {
+        "conformance": "template_ingest",
+        "kind": "script",
+        "members": [
+          "paged.openAsTemplate"
+        ],
+        "note": ""
       }
     },
     {
@@ -2045,6 +2085,39 @@
       "fields": [
         {
           "fields": [
+            "names"
+          ],
+          "flag": "names"
+        },
+        {
+          "fields": [
+            "placeholders"
+          ],
+          "flag": "placeholders"
+        }
+      ],
+      "flags": "template ingest",
+      "hostType": "OpenAsTemplateOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "by"
           ],
           "flag": "by"
@@ -2607,11 +2680,10 @@
     }
   ],
   "summary": {
-    "capabilities": 36,
-    "capabilitiesWithACommand": 30,
-    "commands": 91,
-    "pairs": 65,
-    "pending": 2,
+    "capabilities": 38,
+    "capabilitiesWithACommand": 32,
+    "commands": 93,
+    "pairs": 69,
     "process": 24
   }
 }

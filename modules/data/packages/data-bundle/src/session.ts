@@ -127,7 +127,6 @@ import {
   storeData,
   storeFile,
   valuesPartOf,
-  type BinaryFormat,
   type PersistedData,
   type PersistedSession,
   type PersistedTargets,
@@ -158,6 +157,9 @@ import {
 } from "./refresh-review";
 import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
 import { dataRun, type DataRunMethods } from "./data-run";
+import { recordShown, type RecordShownMethods } from "./record-shown";
+import { loadRestored, type ImportedFile } from "./restored-data";
+import { measuredOverset } from "./measured-overset";
 import { repeat, type RepeatMethods } from "./repeat";
 import { outputChoice, type OutputMethods, type OutputState } from "./output";
 import type {
@@ -176,9 +178,6 @@ import { readTextVariableFields, textVariablesOn } from "./text-variables";
 import type { PayloadJson } from "./labels";
 import {
   mergeRecords as writeMerge,
-  measureWords,
-  storyFaces,
-  storyFont,
   type MergeResult,
   type RecordsPerPage,
 } from "./merge";
@@ -373,6 +372,7 @@ export type {
   BatchRun,
   FrameCapacity,
 } from "./batch-types";
+import { errText } from "./err-text";
 
 /** A governed dataset's column-metadata sidecar (§7): the JSON the bundle reads
  *  from a `GovernedExtract.metadata_sidecar` location and hands to the engine. */
@@ -526,6 +526,7 @@ export interface DataSourceSession
     CatalogueMethods,
     RecordTemplateMethods,
     DataRunMethods,
+    RecordShownMethods,
     OutputMethods,
     RecordsMethods {
   getState(): SessionState;
@@ -807,15 +808,6 @@ export interface DataSourceSession
    *  wasm predates the preview lane (honest, never faked). Answers whether
    *  the binding shows that record now. */
   previewRecord(bindingId: string, record: number): Promise<boolean>;
-  /** Show `record` of `query` through its bindings `ids`, and keep it as the
-   *  record the query's preview stands at: what a template's record field
-   *  does. Property and visibility bindings are one batch. Answers why the
-   *  document refused it, or null; the position is then as it was. */
-  showRecord(
-    query: string,
-    record: number,
-    ids: readonly string[],
-  ): Promise<string | null>;
   /** D-13: evaluate a rule binding and apply its document-style action to the
    *  fired content (per-cell on a lowered table, or over a story range).
    *  Returns the count of applied style writes. */
@@ -1208,14 +1200,6 @@ export function createSession(
   const hostElements = new Map<string, ElementId>();
 
   // ── wave 6: local files beyond CSV, refresh policies, the query guard ────
-  /** An imported JSON / Parquet / XLSX file: the bytes the session saves. */
-  interface ImportedFile {
-    format: BinaryFormat;
-    fileName: string;
-    bytes: Uint8Array;
-    sheet?: string;
-    sheets?: string[];
-  }
   const importedFiles = new Map<string, ImportedFile>();
   // Restored files not yet in the store (loaded when it is first used).
   const pendingFiles = new Map<string, ImportedFile>();
@@ -1583,40 +1567,7 @@ export function createSession(
     await restorePromise;
     const kept = store as QueryHandle | null;
     if (!kept || storeOf !== engine) return;
-    for (const [name, text] of [...pendingCsv]) {
-      pendingCsv.delete(name);
-      if (loaded.csv.get(name) === text) continue;
-      try {
-        await kept.importCsv(name, text);
-      } catch (err) {
-        report({
-          level: "error",
-          source: "restore",
-          message: `the source "${name}" could not be reloaded: ${errText(err)}`,
-        });
-      }
-    }
-    for (const [name, f] of [...pendingFiles]) {
-      pendingFiles.delete(name);
-      const was = loaded.files.get(name);
-      if (was && was.sheet === f.sheet && sameBytes(was.bytes, f.bytes))
-        continue;
-      try {
-        await loadIntoStore(kept, name, f.format, f.bytes, f.sheet);
-      } catch (err) {
-        report({
-          level: "error",
-          source: "restore",
-          message: `the file "${f.fileName}" could not be reloaded: ${errText(err)}`,
-        });
-      }
-    }
-  }
-
-  function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-    return true;
+    await loadRestored(kept, pendingCsv, pendingFiles, report, loaded);
   }
 
   const { barcodeAt, othersAt } = recordContents({
@@ -1699,9 +1650,6 @@ export function createSession(
     else host.log.warn(line);
     emit();
   }
-
-  const errText = (err: unknown) =>
-    err instanceof Error ? err.message : String(err);
 
   /** Our placeholder fields with key `key` (or all of ours), freshly read.
    *  `null` when the read failed — reported against `source`. */
@@ -1952,30 +1900,8 @@ export function createSession(
 
   /** Load the restored data the store does not have yet. */
   async function loadPending(d: QueryHandle): Promise<void> {
-    const failed = (what: string, err: unknown) => {
+    if (!(await loadRestored(d, pendingCsv, pendingFiles, report)))
       dataNotLoaded = true;
-      report({
-        level: "error",
-        source: "restore",
-        message: `${what} could not be loaded into the query engine: ${errText(err)}`,
-      });
-    };
-    for (const [name, text] of [...pendingCsv]) {
-      pendingCsv.delete(name);
-      try {
-        await d.importCsv(name, text);
-      } catch (err) {
-        failed(`the saved source "${name}"`, err);
-      }
-    }
-    for (const [name, f] of [...pendingFiles]) {
-      pendingFiles.delete(name);
-      try {
-        await loadIntoStore(d, name, f.format, f.bytes, f.sheet);
-      } catch (err) {
-        failed(`the saved file "${f.fileName}" (source "${name}")`, err);
-      }
-    }
   }
 
   function sync(): void {
@@ -2762,7 +2688,7 @@ export function createSession(
           if (story) storyOfFrame.set(frame, story);
           return story;
         },
-        measuredOverset,
+        (storyId, frames) => measuredOverset(host, engine, storyId, frames),
       )),
     );
 
@@ -2836,67 +2762,6 @@ export function createSession(
       });
     }
     return out;
-  }
-
-  /** Whether a story's text overflows its frames (`frameIds`, in chain order)
-   *  as the engine wraps it at the host's advances through each frame in turn
-   *  (the host's own layout reported none: a host without fonts never does).
-   *  Each run is measured in its own face (the font, style and size it sets,
-   *  the story's where it sets none); a wasm without the run rule measures the
-   *  story at one face. False where it cannot be measured. */
-  async function measuredOverset(
-    storyId: string,
-    frameIds: readonly string[],
-  ): Promise<boolean> {
-    const e = engine;
-    if (!e?.text_words || !e.text_overset) return false;
-    // A threaded story needs the chain rule; a wasm without it measures
-    // one-frame stories only.
-    if (frameIds.length > 1 && !e.text_overset_chain && !e.text_overset_runs)
-      return false;
-    const content = await host.document.storyContent(storyId);
-    if (!content) return false;
-    const text = content.paragraphs
-      .map((p) => p.runs.map((r) => r.text).join(""))
-      .join("\n")
-      .replace(/[\r\u2028\u2029]/g, "\n")
-      .replace(/\n+$/, "");
-    if (text === "") return false;
-    const geom = (await host.document.elementGeometry(
-      frameIds.map((id) => ({ kind: "textFrame", id }) as ElementId),
-    )) as {
-      id?: ElementId;
-      bounds?: [number, number, number, number];
-    }[];
-    const boxes: [number, number][] = [];
-    for (const [i, id] of frameIds.entries()) {
-      const g = geom.find((x) => String(x.id?.id) === id) ?? geom[i];
-      if (!g?.bounds) return false;
-      const [top, left, bottom, right] = g.bounds;
-      boxes.push([right - left, bottom - top]);
-    }
-    if (e.text_run_words && e.text_overset_runs) {
-      // Each run in its own face: a story of several sizes is judged at
-      // each (the run rule is the chain rule for one face).
-      const faces = await storyFaces(host, storyId, text, content);
-      const words = e.text_run_words(faces.runs) as string[][];
-      const metrics = await measureWords(
-        host,
-        { frames: faces.fonts.map((font) => ({ font })) } as never,
-        faces.fonts.map((_, i) => words[i] ?? []),
-      );
-      return e.text_overset_runs(faces.runs, boxes, metrics);
-    }
-    const font = await storyFont(host, storyId, text);
-    const words = e.text_words(text) as string[];
-    const [metrics] = await measureWords(
-      host,
-      { frames: [{ font }] } as never,
-      [words],
-    );
-    return boxes.length === 1
-      ? e.text_overset(text, boxes[0]![0], boxes[0]![1], metrics)
-      : e.text_overset_chain!(text, boxes, metrics);
   }
 
   /** Our fields (placeholders and text variables), or none when they do not
@@ -3286,6 +3151,17 @@ export function createSession(
           variable: placedVariables,
           table: loweredInto,
         }),
+    }),
+    ...recordShown({
+      session: () => self,
+      ensureEngine,
+      diagnostics,
+      kindOf: (id) => bindingKinds.get(id),
+      previewAt,
+      steppedTo,
+      applyProperties: (options) => props.applyProperties(options),
+      markDirty,
+      settleLabel,
     }),
     ...keptTexts({
       host,
@@ -4537,52 +4413,6 @@ export function createSession(
         generated.push(id);
       }
       return generated;
-    },
-
-    async showRecord(query, record, ids) {
-      const e = await ensureEngine();
-      const before = previewAt.get(query);
-      const known = new Set(diagnostics);
-      // First what the session says, as one version, so that the label the
-      // write carries names it.
-      this.setPreviewPosition(query, record);
-      markDirty();
-      const atRecord = typeof e.resolve_lowered_at === "function";
-      // A table shows every record, so none of its own.
-      const step = ids.filter((id) => bindingKinds.get(id) !== "table");
-      const undoStep = await steppedTo(step, record, atRecord);
-      await settleLabel();
-      const isLane = (id: string) =>
-        /^(property|visibility)$/.test(bindingKinds.get(id) ?? "");
-      const lane = ids.filter(isLane);
-      const unwritten: string[] = [];
-      const refusals: string[] = [];
-      if (lane.length > 0) {
-        const r = await props.applyProperties({
-          record,
-          ids: lane,
-          withVisibility: true,
-        });
-        unwritten.push(...lane.filter((id) => !r.written[id]));
-        refusals.push(...Object.values(r.skipped));
-      }
-      const isRefusal = (why: string) => /refused|not permitted: /.test(why);
-      let refused = refusals.find(isRefusal);
-      for (const id of ids.filter((id) => !isLane(id))) {
-        const shown = !refused && (await this.previewRecord(id, record));
-        if (shown) continue;
-        unwritten.push(id);
-        refused ??= diagnostics.find(
-          (d) => !known.has(d) && d.level === "error" && isRefusal(d.message),
-        )?.message;
-      }
-      undoStep(unwritten);
-      if (refused) {
-        if (before === undefined) previewAt.delete(query);
-        else previewAt.set(query, before);
-        markDirty();
-      }
-      return refused ?? null;
     },
 
     async previewRecord(bindingId, record) {

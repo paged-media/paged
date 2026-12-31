@@ -2560,7 +2560,7 @@
       "params": "(values)",
       "returns": "true",
       "kind": "document",
-      "summary": "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."
+      "summary": "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value; a module's field takes its module's value (a picture: {name, bytes}, bytes base64). All of them or none, one undo step. What `paged template fill` does."
     },
     {
       "name": "paged.dataMerge",
@@ -2661,6 +2661,20 @@
       "summary": "Ask one of the engine's diagnostic reads of the document the call acts on: a wire request that only answers ({ kind: \"requestFrameChain\", payload: { storyId } }, requestLayers, requestCollection, requestStoryContent, requestElementGeometry, requestSnapPoint, readPagedPart, …), answered with the reply's JSON — the text `paged read --compact` prints, byte for byte. Anything that is not a read throws invalid; a refusal throws refused. Needs a document host."
     },
     {
+      "name": "paged.writePart",
+      "params": "(path, content)",
+      "returns": "undefined",
+      "kind": "author",
+      "summary": "Write a part of the .paged container the document is saved in, under paged/ (paged/<plugin>/…; paged.read lists and reads them): content is its text, or its bytes (Uint8Array or number[]). A run that acts for a plug-in (paged.runAs) writes that plug-in's parts only. No undo step; a refusal throws."
+    },
+    {
+      "name": "paged.deletePart",
+      "params": "(path)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Delete a part of the .paged container: true when it was there and is gone; false when there is none, or an item of the document names it (then it stays). No undo step."
+    },
+    {
       "name": "paged.digest",
       "params": "()",
       "returns": "{pageDigests, combined, stateHash} JSON",
@@ -2714,7 +2728,21 @@
       "params": "()",
       "returns": "TemplateFieldSummary[] JSON",
       "kind": "read",
-      "summary": "The template's fields (engine ADR 1001): each field's name, kind, constraints and value — what `paged template fields --json` lists."
+      "summary": "The template's fields (engine ADR 1001): each field's name, kind, constraints and value — what `paged template fields --json` lists. A field of a module (a Word paragraph, a sheet's cell, a slide's title, ...) has the value its module reads, as {kind: \"module\", value}, where the document's host reads it, else null."
+    },
+    {
+      "name": "paged.templateFieldKinds",
+      "params": "()",
+      "returns": "[{kind, title, control, grants}] JSON",
+      "kind": "document",
+      "summary": "The kinds of field the host's modules offer a template beside the engine's own: a Word paragraph, a sheet's cell or range, a slide's placeholder, an image layer, a data record, ... control says what fills it (text, choice, table, picture, toggle), grants which permissions a template gives with it. What `paged template kinds` lists; empty without a document host."
+    },
+    {
+      "name": "paged.openAsTemplate",
+      "params": "({names?, placeholders?}?)",
+      "returns": "{fields, skipped} JSON",
+      "kind": "document",
+      "summary": "Make the document a template (engine ADR 1002): what its XML tags describe becomes the template's fields, one undo step. names also takes untagged page items by their name, placeholders a plug-in's placeholders (a data-merge field). fields are the template's fields as paged.templateFields() lists them; skipped the tags that name no field, and why. Refused where nothing in the document is a field. What `paged template ingest` does."
     },
     {
       "name": "paged.exportProfiles",

@@ -43,6 +43,7 @@ import {
   type PlacedRecord,
 } from "./record-status";
 import { textVariablesOn } from "./text-variables";
+import { errText } from "./err-text";
 
 type Diagnostic = {
   level: "error" | "warn" | "info";
@@ -152,9 +153,6 @@ export function elementOfAddress(address: string): ElementId | null {
 /** A selector that already names its target durably (name / label based). */
 const durable = (s: string) =>
   /\[(name|label)[.=*^!]/.test(s) || s.startsWith("plugin:");
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 /** The oid another surface (the editor) gave an element: `x-paged:oid`. */
 function sharedOid(

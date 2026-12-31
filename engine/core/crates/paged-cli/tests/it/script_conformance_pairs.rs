@@ -555,6 +555,62 @@ fn parts() {
     assert_eq!(part["payload"]["bytes"], json!(cli.stdout.as_bytes()));
 }
 
+/// A part written, and one deleted, by the command and by the script: the
+/// same `.paged`.
+#[test]
+fn parts_written() {
+    covers!(
+        "cli:paged parts write",
+        "cli:paged parts delete",
+        "script:paged.writePart",
+        "script:paged.deletePart"
+    );
+    let fx = Fx::new("conformance-parts-written");
+    fx.seeded("doc.paged");
+    fx.write("data.json", r#"{"a":"ä"}"#);
+    let (kept, gone) = ("paged/tool/data.json", "paged/tool/old.bin");
+    let write = |doc: &str, path: &str, out: &str| {
+        fx.run(&["parts", "write", doc, path, "data.json", "--save", out])
+            .code(0);
+    };
+    write("doc.paged", gone, "w0.paged");
+    write("w0.paged", kept, "w1.paged");
+    fx.run(&["parts", "delete", "w1.paged", gone, "--save", "cli.paged"])
+        .code(0);
+    let out = script(
+        &fx,
+        &format!(
+            r#"const doc = paged.open("w0.paged");
+               doc.writePart({kept:?}, '{{"a":"ä"}}');
+               const bytes = (path) => paged.read({{ kind: "readPagedPart", payload: {{ path }} }});
+               const text = bytes({kept:?});
+               paged.writePart({kept:?}, new Uint8Array([1, 2]));
+               console.log(JSON.stringify(JSON.parse(bytes({kept:?})).payload.bytes));
+               paged.writePart({kept:?}, JSON.parse(text).payload.bytes);
+               console.log(bytes({kept:?}) === text);
+               for (const bad of [
+                 () => paged.writePart("mimetype", "x"),
+                 () => paged.writePart({kept:?}, {{ a: 1 }}),
+                 () => paged.deletePart("designmap.xml"),
+               ])
+                 try {{ bad(); console.log("written"); }} catch (e) {{ console.log(e.message); }}
+               doc.save("js1.paged");
+               const next = paged.open("w1.paged");
+               console.log(next.deletePart({gone:?}), paged.deletePart({gone:?}));
+               next.save("js.paged");"#
+        ),
+    );
+    assert_eq!(&out[..2], ["[1,2]", "true"]);
+    assert!(out[2].contains("must start with `paged/`"), "{}", out[2]);
+    assert!(out[3].contains("its text or its bytes"), "{}", out[3]);
+    assert!(out[4].contains("must start with `paged/`"), "{}", out[4]);
+    assert_eq!(out[5], "true false");
+    // Step by step: a part written since a file was opened is saved after
+    // the parts it came with.
+    same_file(&fx, "w1.paged", "js1.paged");
+    same_file(&fx, "cli.paged", "js.paged");
+}
+
 /// A document bound to a CSV source by paged.data's labels, with the source
 /// beside it.
 fn bound(fx: &Fx) {

@@ -168,6 +168,10 @@ export interface ModelDocument extends ModelObjectBase<"document">, ModelDocumen
   insertPage(afterPageId?: ModelObjectArgument): Promise<ModelPage | null>;
   /** Ask one of the engine's diagnostic reads (`paged read`'s requests). (`paged.read`) */
   read(request: unknown): Promise<unknown>;
+  /** Write a part of the .paged container (`paged/…`): its text or its bytes. (`paged.writePart`) */
+  writePart(path: unknown, content: unknown): Promise<unknown>;
+  /** Delete a part of the .paged container; answers whether it is gone. (`paged.deletePart`) */
+  deletePart(path: unknown): Promise<unknown>;
   /** The objects a selector matches, in document order. (`paged.query`) */
   query(selector: unknown): Promise<Array<ModelObject>>;
   /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
@@ -2256,7 +2260,7 @@ export interface ModelKindMap {
     object: ModelDocument;
     properties: ModelDocumentProperties;
     writes: ModelDocumentWrites;
-    methods: "undo" | "redo" | "insertPage" | "read" | "query" | "find" | "change";
+    methods: "undo" | "redo" | "insertPage" | "read" | "writePart" | "deletePart" | "query" | "find" | "change";
   };
   page: {
     object: ModelPage;

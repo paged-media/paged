@@ -761,6 +761,10 @@ const NO_INPUT_ERROR: &[(&str, &str)] = &[
         "reads nothing but the engine's own catalog, so the only wrong input is a wrong flag, which is the usage error",
     ),
     (
+        "paged template kinds",
+        "reads nothing but the modules' own field kinds, so the only wrong input is a wrong flag, which is the usage error",
+    ),
+    (
         "paged session",
         "a bad request is answered on the protocol (`{\"ok\":false,…}`) and the session goes on; the exit code is not where a session reports it",
     ),

@@ -1,17 +1,15 @@
 $ paged-node template --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
-paged-node template fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>
+paged-node template fields <doc> | kinds | fill <template> | check <template> <filled>
 
-template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded module's fields included; ingest a document tagged for XML as a template
+template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded plug-in's fields included
 
-With --plugins. Without, this is `paged template` (kinds and ingest run here either way).
+With --plugins. Without, this is `paged template`, and so is ingest either way.
 
 options:
-  --values <json|file>               the field values, as `paged template fill` takes them; a module field's value is its module's (a picture: {"$file": path})
-  -o, --out <file>                   fill, ingest: write the result here (.paged, .idml or .pdf, with the options of `paged export`)
-  --names                            ingest: untagged items with a name become fields too
-  --placeholders                     ingest: plugin placeholders become fields too
+  --values <json|file>               the field values, as `paged template fill` takes them; a plug-in's field takes the plug-in's value (a picture: {"$file": path})
+  -o, --out <file>                   fill: write the result here (.paged, .idml or .pdf, with the options of `paged export`)
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
   --no-plugins                       load no plugin bundles (core objects only; the default, and it overrides PAGED_PLUGINS)
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)

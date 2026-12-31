@@ -35,6 +35,7 @@ import type { DataEngineLike } from "./engine";
 import { marginBox, paginateOverPages } from "./flow-writer";
 import { storyText } from "./merge";
 import type { SessionDiagnostic } from "./session";
+import { errText } from "./err-text";
 
 /** One template field: a static label, then the expression's value. */
 export interface TemplateFieldJson {
@@ -158,9 +159,6 @@ export interface RecordTemplateContext {
   emit(): void;
   report(d: SessionDiagnostic): void;
 }
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 export function recordTemplateMethods(
   ctx: RecordTemplateContext,

@@ -34,6 +34,7 @@ import type { DataEngineLike, ShownRecord } from "./engine";
 import { labelledElements, type LabelledElement } from "./labels";
 import { KEPT } from "./messages";
 import type { RepeatOptions, RepeatResult } from "./repeat";
+import { errText } from "./err-text";
 
 export type ShownKind = "repeat" | "catalogue" | "table" | "recordFlow";
 
@@ -86,9 +87,6 @@ interface Found {
   key?: Record<string, unknown>;
   record?: number;
 }
-
-const errText = (e: unknown): string =>
-  e instanceof Error ? e.message : String(e);
 
 const layoutsOf = (e: DataEngineLike): Layout[] =>
   ((e.layouts?.() ?? []) as Layout[]).filter((l) => l.group && l.query);

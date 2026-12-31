@@ -20,10 +20,12 @@
 //! `paged.setPageMetadata`, `paged.setDocumentMetadata` (engine ADR 1343)
 //! and `paged.runAs`, which makes a run act for a plug-in (its amendment 1).
 
+use boa_engine::object::builtins::JsUint8Array;
 use boa_engine::{js_string, Context, JsArgs, JsNativeError, JsResult, JsValue};
 use paged_canvas::channel::Mutation;
 use paged_canvas::{CanvasModel, PageId, ScriptCaller};
 
+use crate::documents::throw;
 use crate::segment;
 use crate::{apply_bool, opt_string, parse_element_id};
 
@@ -66,6 +68,45 @@ pub(super) fn acting<R>(m: &mut CanvasModel, f: impl FnOnce(&mut CanvasModel) ->
             out
         }
     }
+}
+
+/// `paged.writePart(path, content)` — write a part of the document's
+/// `.paged` container, under `paged/`: `content` is its text, or its bytes
+/// (a `Uint8Array`, or a `number[]` as `paged.read` answers them). No undo
+/// step: parts are not of the undo history.
+pub(super) fn write_part(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let path = args.get_or_undefined(0).to_string(ctx)?;
+    let bytes = part_bytes(args.get_or_undefined(1), ctx)?;
+    crate::with_model(|m| m.script_write_part(path.to_std_string_escaped(), bytes))
+        .map(|()| JsValue::undefined())
+        .map_err(|e| throw("refused", e, ctx))
+}
+
+/// `paged.deletePart(path)` — delete a part of the container: whether it was
+/// there and is gone (a part an item of the document names stays).
+pub(super) fn delete_part(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let path = args.get_or_undefined(0).to_string(ctx)?;
+    let path = path.to_std_string_escaped();
+    crate::with_model(|m| m.script_delete_part(&path))
+        .map(JsValue::from)
+        .map_err(|e| throw("refused", e, ctx))
+}
+
+fn part_bytes(content: &JsValue, ctx: &mut Context) -> JsResult<Vec<u8>> {
+    if let Some(text) = content.as_string() {
+        return Ok(text.to_std_string_escaped().into_bytes());
+    }
+    let object = content.as_object();
+    if let Some(array) = object.and_then(|o| JsUint8Array::from_object(o.clone()).ok()) {
+        return array.to_vec(ctx);
+    }
+    paged_action::js::value_to_json(content, ctx)?
+        .and_then(|v| serde_json::from_value(v).ok())
+        .ok_or_else(|| {
+            JsNativeError::typ()
+                .with_message("a part's content is its text or its bytes (Uint8Array, number[])")
+                .into()
+        })
 }
 
 /// `paged.setPageMetadata(pageId, key, value?)` — set (or, with

@@ -331,6 +331,7 @@ impl CanvasModel {
             source_id_floor: source_id_floor(bytes),
             paged_parts: std::collections::BTreeMap::new(),
             paged_part_tombstones: std::collections::BTreeSet::new(),
+            part_writes: 0,
             scene_image_copies: 0,
             built: std::rc::Rc::new(built),
             for_output,

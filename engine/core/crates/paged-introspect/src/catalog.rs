@@ -1014,6 +1014,10 @@ fn host_functions() -> Vec<HostFn> {
            "A story's paragraphs as storyRange addresses, in order: offsets count characters and not paragraph marks, as every story range does. null for a story the document does not have. The object model's story.paragraphs (engine ADR 1322)."),
         f!("paged.read", "(request)", "reply JSON", "read",
            "Ask one of the engine's diagnostic reads of the document the call acts on: a wire request that only answers ({ kind: \"requestFrameChain\", payload: { storyId } }, requestLayers, requestCollection, requestStoryContent, requestElementGeometry, requestSnapPoint, readPagedPart, …), answered with the reply's JSON — the text `paged read --compact` prints, byte for byte. Anything that is not a read throws invalid; a refusal throws refused. Needs a document host."),
+        f!("paged.writePart", "(path, content)", "undefined", "author",
+           "Write a part of the .paged container the document is saved in, under paged/ (paged/<plugin>/…; paged.read lists and reads them): content is its text, or its bytes (Uint8Array or number[]). A run that acts for a plug-in (paged.runAs) writes that plug-in's parts only. No undo step; a refusal throws."),
+        f!("paged.deletePart", "(path)", "bool", "author",
+           "Delete a part of the .paged container: true when it was there and is gone; false when there is none, or an item of the document names it (then it stays). No undo step."),
         f!("paged.digest", "()", "{pageDigests, combined, stateHash} JSON", "read",
            "The verification oracle: every page's display-list digest, their FNV-1a fold and the model's state hash — what `paged digest` prints."),
         // --- the direct editor's reads and writes (engine ADR 1389) ---

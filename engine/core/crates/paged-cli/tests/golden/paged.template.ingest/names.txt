@@ -1,0 +1,8 @@
+$ paged template ingest named.paged --names -o out.paged
+--- exit: 0
+--- stdout
+out.paged — paged, <N> bytes
+photo	image	null
+headline	text	{"kind":"text","text":"Old title"}
+--- stderr
+(empty)

@@ -30,6 +30,7 @@
 import type { BatchMode, BatchPlan } from "./batch-types";
 import type { DataEngineLike } from "./engine";
 import type { QueryHandle } from "./query/store";
+import { errText } from "./err-text";
 
 /** The suffix of the id a query's as-written result (its CSV fields as the
  *  file has them) is delivered under for a merge on an engine without
@@ -118,9 +119,6 @@ export interface RecordsDeps {
   /** Where the records in use are kept: with their document. */
   memory?(): RecordsInUse;
 }
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 /** What a merge labels its frames with (data ADR 572): the records' keys
  *  and the revision, where the query names its records by a key. A position

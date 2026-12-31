@@ -156,3 +156,16 @@ failure) is `package::into_folder`; `paged new` creates through `App`.
 
 A host session's data apply is one undo step, and an apply that stops on an error takes back what
 it wrote ([ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md)), as the XML import does.
+
+## Amendment (2026-12-31): scripts write a document's parts; the table has no pending pair
+
+`paged.writePart(path, content)` and `paged.deletePart(path)` (`document.writePart`,
+`document.deletePart`) are `paged parts write` and `paged parts delete`: they write and delete a
+part of the `.paged` container, under `paged/`. `content` is the part's text, or its bytes. As for
+the modules, a part is not of the undo history. A part is its plug-in's state in the document, as
+the plug-in's label is, and a script writes it under the label's rules: the session's role needs
+`document.metadata` (a filler has it only where a field of that plug-in gives it), and a run that
+acts for a plug-in (`paged.runAs`) writes that plug-in's parts only. A refusal throws.
+
+With them every command has its scripting counterpart or is a process mode, so `Counterpart::Pending`
+is gone from `parity.rs`: a new command is paired in the change that adds it.

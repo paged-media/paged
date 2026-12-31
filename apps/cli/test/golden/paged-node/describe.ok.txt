@@ -54,7 +54,7 @@ $ paged-node describe --plugins=<CLI>/test/fixtures/notes-plugin.ts
     "package <doc>",
     "plugins [doc]",
     "describe [doc]",
-    "template fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>",
+    "template fields <doc> | kinds | fill <template> | check <template> <filled>",
     "ml <health|generate|edit> [prompt]",
     "mcp "
   ]

@@ -31,6 +31,7 @@ import {
   type SqlDiagnostic,
 } from "./query/sql";
 import type { QueryHandle } from "./query/store";
+import { errText } from "./err-text";
 
 export type QueryShape = "recordStream" | "singleRecord" | "scalar";
 
@@ -70,9 +71,6 @@ export interface QueryDefMethods {
    *  they are named by its base's key. Returns why it was refused, else null. */
   saveView(id: string, view: QueryViewJson): Promise<string | null>;
 }
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 export function queryDefs(ctx: QueryDefContext) {
   const { queries } = ctx;

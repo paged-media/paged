@@ -31,6 +31,7 @@ import { ENGINE } from "./messages";
 import type { PlaceholderField } from "../../data-host-model/src";
 import type { DataEngineLike } from "./engine";
 import type { SessionDiagnostic } from "./session";
+import { errText } from "./err-text";
 
 /** One binding's decision from the engine's `refresh_field_values`. */
 type FieldRefreshOut =
@@ -105,9 +106,6 @@ export interface RefreshContext {
   done(written: number, kept: number): void;
   markDirty(): void;
 }
-
-const errText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
 
 /** The record a field shows: where the key its binding keeps is now, else the
  *  one it is placed at. `null`: its key is gone or held twice. */

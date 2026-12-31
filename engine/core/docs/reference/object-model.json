@@ -552,6 +552,27 @@
         },
         {
           "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.writePart",
+          "name": "writePart",
+          "returns": "value",
+          "summary": "Write a part of the .paged container (`paged/…`): its text or its bytes.",
+          "this": "none"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.deletePart",
+          "name": "deletePart",
+          "returns": "value",
+          "summary": "Delete a part of the .paged container; answers whether it is gone.",
+          "this": "none"
+        },
+        {
+          "args": [
             "value"
           ],
           "calls": "paged.query",

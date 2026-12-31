@@ -80,7 +80,7 @@ fn every_command_has_a_counterpart_or_a_reason() {
     );
     for (command, c) in COMMANDS {
         match c {
-            Counterpart::Process { reason } | Counterpart::Pending { reason } => {
+            Counterpart::Process { reason } => {
                 assert!(reason.len() > 30, "{command}: a reason says why")
             }
             Counterpart::Script { members, .. } => assert!(!members.is_empty(), "{command}"),
