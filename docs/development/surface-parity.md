@@ -232,7 +232,8 @@ built-in modules: `everywhere`, or that one stays with the open editor and why. 
 first kind to one behaviour: chains of calls (`module-chains.ts`) run as the same script in the editor's
 modules and in `paged script`, on the same document. Every answer, refusals and their codes included, and
 the document left behind are compared, part by part. A command that runs everywhere and that no chain gets an
-answer from fails the last test, unless its list names what holds it instead.
+answer from fails the last test, unless its list names what holds it instead. A chain may also be a script the
+native host's own test runs (`paged-host/tests/scripts/<module>`), as the drawing commands' are.
 
 Left out of the comparison: times of the moment and ids made from them, how a zip or a PDF is packed, and the
 earlier versions a workbook or a data session keeps beside the one the document names.

@@ -41,22 +41,15 @@ import {
   applyImageTrace,
   applyKeepEditedTrace,
   applyRetraceImage,
-  clipToOutline,
-  decodeSideFor,
   drawBundle,
-  imageTraceOf,
-  isUntouched,
+  imageTraces,
   liveRetraceOf,
-  traceEditsOf,
-  traceGenerationOf,
-  tracedRegionOf,
-  traceSwatchMutationFor,
-  withImageTrace,
 } from "../../src";
 import { linkIndex } from "../../src/link-index";
 import { imageItem, packageWithSpread, pngBytes } from "../fixtures/build-idml";
 import { oneDocument } from "../one-document";
 import { openHost } from "./host";
+import { standInWorkers } from "./stand-in-workers";
 
 const IMG = { kind: "rectangle", id: "upic" } as ElementId;
 type Rgba = [number, number, number, number];
@@ -96,6 +89,18 @@ const doc = () =>
     ),
   );
 
+/** The trace of the picture. */
+const traceOf = async (h: HeadlessHost) =>
+  (await imageTraces(h.host, [IMG]))[0]!;
+
+/** What the document keeps of the trace on each of its paths. */
+type Marker = { color?: string; shape?: string } & Record<string, unknown>;
+const markersOf = async (h: HeadlessHost) =>
+  (await linkIndex(h.host).snapshot()).linked.flatMap(({ id, envelope }) => {
+    const marker = envelope?.data?.tracedRegion as Marker | undefined;
+    return marker ? [{ id, marker }] : [];
+  });
+
 const set = (elementId: ElementId, path: string, value: unknown) =>
   ({
     op: "setElementProperty",
@@ -110,14 +115,7 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
 
   const names = (ids: readonly ElementId[]) =>
     ids.map((id) => String(id.id)).sort();
-  const current = async () =>
-    (
-      await traceGenerationOf(
-        h.host,
-        IMG,
-        imageTraceOf(await h.host.document.getMetadata(IMG)),
-      )
-    ).regions;
+  const current = async () => (await traceOf(h)).regions;
   const apply = async (m: Mutation) =>
     expect((await h.host.document.mutate(m)).applied).toBe(true);
   const relink = () =>
@@ -132,7 +130,10 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
       new Proxy(h.host, {
         get(target, prop, receiver) {
           if (prop === "supports")
-            return (f: string) => f === "notify@1" || target.supports(f);
+            return (f: string) =>
+              f === "notify@1" ||
+              (f === "workers@1" && "workers" in own) ||
+              target.supports(f);
           if (prop === "notify") return (n: Notification) => void told.push(n);
           return prop in own
             ? own[prop as keyof BundleHost]
@@ -157,24 +158,20 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
   });
 
   it("a fresh trace is untouched, and says how it was sampled", async () => {
-    const edits = (await traceEditsOf(h.host, IMG))!;
-    expect(edits).toMatchObject({
-      regions: 3,
-      edited: 0,
-      removed: 0,
-      unknown: 0,
-      group: false,
-    });
-    expect(edits.record.count).toBe(3);
-    expect(edits.record.traced).toEqual([48, 48]);
-    expect(isUntouched(edits)).toBe(true);
+    const made = await traceOf(h);
+    expect(made).toMatchObject({ made: 3, edited: 0, removed: 0, unknown: 0 });
+    expect(made.regions).toHaveLength(3);
+    expect(made.groupEdited).toBeFalsy();
+    expect(made.size).toEqual([48, 48]);
   });
 
   it("a fresh centreline trace is untouched", async () => {
     await applyRetraceImage(h.host, { sourceId: IMG, preset: "lineArt" });
-    const edits = (await traceEditsOf(h.host, IMG))!;
-    expect(edits.record.options.mode).toBe("centerline");
-    expect(isUntouched(edits)).toBe(true);
+    expect(await traceOf(h)).toMatchObject({
+      settings: { mode: "centerline" },
+      edited: 0,
+      unknown: 0,
+    });
   });
 
   const HAND: [string, (id: ElementId) => Promise<Mutation>][] = [
@@ -208,18 +205,17 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
     [
       "its swatch recoloured",
       async (id) => {
-        const { linked } = await linkIndex(h.host).snapshot();
-        const paint = linked
-          .filter((l) => l.id.id === id.id)
-          .map((l) => tracedRegionOf(l.envelope)?.paint)[0]!;
-        const { spec } = (
-          traceSwatchMutationFor(paint, [255, 0, 255]) as {
-            args: { spec: unknown };
-          }
-        ).args;
+        const read = await h.host.document.elementProperties(id);
+        const fill = read!.entries.find((e) => e.path === "frameFillColor");
+        const swatchId = fill!.value!.value as string;
+        const spec = {
+          selfId: swatchId,
+          space: "RGB",
+          value: [255, 0, 255],
+        };
         return {
           op: "editSwatch",
-          args: { swatchId: paint, spec },
+          args: { swatchId, spec },
         } as unknown as Mutation;
       },
     ],
@@ -248,7 +244,8 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
       await apply(await edit(regions[1]!));
       const before = names(await current());
       const steps = (await h.host.document.undoLog()).undo.length;
-      expect(isUntouched((await traceEditsOf(h.host, IMG))!)).toBe(false);
+      const { edited, removed } = await traceOf(h);
+      expect(edited + removed).toBe(1);
 
       expect(await applyRetraceImage(host, { sourceId: IMG })).toEqual([]);
       expect(names(await current())).toEqual(before);
@@ -270,13 +267,9 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
     });
 
   it("the group's own look counts", async () => {
-    const { group } = await traceGenerationOf(
-      h.host,
-      IMG,
-      imageTraceOf(await h.host.document.getMetadata(IMG)),
-    );
+    const { group } = await traceOf(h);
     await apply(set(group!, "frameOpacity", { type: "length", value: 50 }));
-    expect((await traceEditsOf(h.host, IMG))!.group).toBe(true);
+    expect((await traceOf(h)).groupEdited).toBe(true);
   });
 
   it("a new picture under a LIVE trace that was edited leaves it alone; Keep edited stops asking", async () => {
@@ -288,16 +281,12 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
     await live.idle();
     await live.idle();
     expect(names(await current())).toEqual(names(regions));
-    expect((await traceEditsOf(h.host, IMG))!.edited).toBe(1);
+    expect((await traceOf(h)).edited).toBe(1);
 
     expect(await applyKeepEditedTrace(h.host, IMG)).toBe(true);
-    const record = imageTraceOf(await h.host.document.getMetadata(IMG))!;
-    expect(record.live).toBe(false);
-    expect(record.count).toBe(3);
+    expect(await traceOf(h)).toMatchObject({ live: false, made: 3 });
     await h.host.document.undo();
-    expect(imageTraceOf(await h.host.document.getMetadata(IMG))!.live).toBe(
-      true,
-    );
+    expect((await traceOf(h)).live).toBe(true);
   });
 
   it("a new picture under an untouched LIVE trace is still traced again", async () => {
@@ -309,20 +298,23 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
   });
 
   it("a trace of an older version cannot be judged, so it is not replaced unasked", async () => {
-    const { linked } = await linkIndex(h.host).snapshot();
-    for (const { id, envelope } of linked) {
-      const marker = tracedRegionOf(envelope);
-      if (!marker) continue;
+    for (const { id, marker } of await markersOf(h)) {
       const { color: _color, ...older } = marker;
       await h.host.document.setMetadata(id, {
         v: 1,
         data: { tracedRegion: older },
       });
     }
-    const envelope = await h.host.document.getMetadata(IMG);
-    const { count: _count, ...record } = imageTraceOf(envelope)!;
-    await h.host.document.setMetadata(IMG, withImageTrace(envelope, record));
-    expect((await traceEditsOf(h.host, IMG))!.unknown).toBe(3);
+    const envelope = (await h.host.document.getMetadata(IMG))!;
+    const { count: _count, ...record } = envelope.data.imageTrace as Record<
+      string,
+      unknown
+    >;
+    await h.host.document.setMetadata(IMG, {
+      ...envelope,
+      data: { ...envelope.data, imageTrace: record },
+    });
+    expect((await traceOf(h)).unknown).toBe(3);
     expect(await applyRetraceImage(host, { sourceId: IMG })).toEqual([]);
     expect(names(await current())).toEqual(names(regions));
     expect(told).toHaveLength(1);
@@ -335,7 +327,8 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
       await meanwhile();
       return h.host.assets.decodeImage!(...args);
     };
-    return standIn({ assets });
+    const { workers } = standInWorkers();
+    return standIn({ assets, workers });
   };
 
   it("an edit made while the picture is traced again is kept", async () => {
@@ -349,7 +342,7 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
     expect(await applyKeepEditedTrace(h.host, IMG)).toBe(true);
     const replaced = during(relink);
     expect(await applyRetraceImage(replaced, { sourceId: IMG })).toEqual([]);
-    expect(told.map((n) => n.outcome)).toEqual(["conflict"]);
+    expect(told.map((n) => n.outcome)).toEqual(["blocked"]);
     const deleted = during(() =>
       apply({
         op: "deleteFrame",
@@ -357,7 +350,7 @@ describe("draw conformance — a trace edited by hand (ADR 377)", () => {
       } as unknown as Mutation),
     );
     expect(await applyRetraceImage(deleted, { sourceId: IMG })).toEqual([]);
-    expect(told.map((n) => n.outcome)).toEqual(["conflict", "conflict"]);
+    expect(told.map((n) => n.outcome)).toEqual(["blocked", "blocked"]);
   });
 });
 
@@ -398,17 +391,10 @@ describe("draw conformance — a cropped picture is traced at its own resolution
     );
     await h.host.selection.set([IMG]);
     await applyImageTrace(h.host, { pathMode: "polygon" });
-    const record = imageTraceOf(await h.host.document.getMetadata(IMG))!;
-    const { linked } = await linkIndex(h.host).snapshot();
-    return {
-      record,
-      shapes: linked
-        .flatMap((l) => {
-          const m = tracedRegionOf(l.envelope);
-          return m ? [`${m.color} ${m.shape}`] : [];
-        })
-        .sort(),
-    };
+    const shapes = (await markersOf(h)).map(
+      ({ marker }) => `${marker.color} ${marker.shape}`,
+    );
+    return { made: await traceOf(h), shapes: shapes.sort() };
   };
 
   it("a 512 px crop of a larger picture traces as the same crop decoded alone", async () => {
@@ -422,91 +408,9 @@ describe("draw conformance — a cropped picture is traced at its own resolution
       CROP,
       "0.5 0 0 0.5 100 100",
     );
-    expect(cropped.record.traced).toEqual([CROP, CROP]);
-    expect(cropped.record.scale).toBe(1);
+    expect(cropped.made.size).toEqual([CROP, CROP]);
+    expect(cropped.made.scale).toBe(1);
     expect(cropped.shapes.length).toBeGreaterThan(20);
     expect(cropped.shapes).toEqual(alone.shapes);
   }, 60_000);
-
-  it("the size asked for fills the budget with what the frame shows", () => {
-    const budget = { maxDimension: 4096, maxPixels: 1024 * 1024 };
-    const side = (scale: number) =>
-      decodeSideFor({
-        bounds: [0, 0, 512, 512],
-        links: [
-          { hostSelfId: "u", imageTransform: [scale, 0, 0, scale, 0, 0] },
-        ],
-        selfId: "u",
-        width: 6000,
-        height: 4000,
-        budget,
-      });
-    // The frame shows 512 of 6000 pixels: all of them are read.
-    expect(side(1)).toBe(6000);
-    // It shows 2048: half of them fit.
-    expect(side(0.25)).toBe(3000);
-    // It shows the whole picture: what the budget gives it.
-    expect(side(512 / 6000)).toBe(1254);
-  });
-
-  it("pixels outside the frame's outline are not traced", () => {
-    const n = 40;
-    const data = new Uint8ClampedArray(n * n * 4).fill(255);
-    const corner = (x: number, y: number) => ({
-      anchor: [x, y] as [number, number],
-      left: [x, y] as [number, number],
-      right: [x, y] as [number, number],
-    });
-    const outline = (points: [number, number][]) =>
-      ({
-        anchors: points.map(([x, y]) => corner(x, y)),
-        subpathStarts: [0],
-      }) as never;
-    const base = {
-      data,
-      width: n,
-      height: n,
-      bounds: [0, 0, 40, 40] as [number, number, number, number],
-    };
-    const diamond = clipToOutline({
-      ...base,
-      outline: outline([
-        [20, 0],
-        [40, 20],
-        [20, 40],
-        [0, 20],
-      ]),
-      pixelToFrame: [1, 0, 0, 1, 0, 0],
-    });
-    const alpha = (d: Uint8ClampedArray, x: number, y: number) =>
-      d[(y * n + x) * 4 + 3];
-    expect(alpha(diamond, 20, 20)).toBe(255);
-    expect(alpha(diamond, 1, 1)).toBe(0);
-    expect(alpha(diamond, 38, 38)).toBe(0);
-    const inside = diamond.filter((v, i) => i % 4 === 3 && v > 0).length;
-    expect(Math.abs(inside - 800)).toBeLessThan(45);
-    const box = outline([
-      [0, 0],
-      [40, 0],
-      [40, 40],
-      [0, 40],
-    ]);
-    // An upright picture in a plain frame is already cut to it.
-    expect(
-      clipToOutline({
-        ...base,
-        outline: box,
-        pixelToFrame: [1, 0, 0, 1, 0, 0],
-      }),
-    ).toBe(data);
-    // A picture turned by 45° shows its corners' pixels nowhere.
-    const c = Math.SQRT1_2;
-    const turned = clipToOutline({
-      ...base,
-      outline: box,
-      pixelToFrame: [c, c, -c, c, 20, -8.284],
-    });
-    expect(alpha(turned, 20, 20)).toBe(255);
-    expect(alpha(turned, 0, 0)).toBe(0);
-  });
 });

@@ -38,6 +38,7 @@ import type {
   BundleHost,
   ElementId,
   PanelProps,
+  RecipeInfo,
 } from "@paged-media/plugin-api";
 import * as React from "react";
 
@@ -47,14 +48,11 @@ import {
   applyReleaseObjectsOnPath,
   applySelectObjectsOnPath,
   applyUpdateObjectsOnPath,
-  objectsOnPathLinks,
-  readObjectsOnPathLibrary,
-  resolveObjectsOnPath,
+  onPathParams,
   OBJECTS_ON_PATH_DEFAULTS,
   ON_PATH_DISTRIBUTIONS,
   ON_PATH_PIVOTS,
   type ObjectsOnPathParams,
-  type ObjectsOnPathRecord,
   type OnPathDistribute,
   type OnPathPivot,
 } from "../commands/objects-on-path";
@@ -62,6 +60,7 @@ import {
   objectsOnPathPreview,
   type OnPathPreview,
 } from "../commands/objects-on-path-preview";
+import { recipeFor, recipesOfKind } from "../commands/recipes";
 import { linkIndex } from "../link-index";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
@@ -178,7 +177,7 @@ function previewShapes(
   layer.set([
     {
       pageId: preview.pageId,
-      points: preview.path,
+      anchors: preview.path,
       close: preview.closed,
     },
     ...preview.destinations.map((d) => ({
@@ -239,20 +238,17 @@ const mutedStyle: React.CSSProperties = {
 
 /** The one-line summary a row shows. Pure — exported so the conformance
  *  spec pins the wording without a DOM. */
-export function objectsOnPathRowLabel(
-  record: ObjectsOnPathRecord,
-  placed: number,
-): string {
-  const p = record.params;
+export function objectsOnPathRowLabel(record: RecipeInfo): string {
+  const p = onPathParams(record);
   const how =
     p.distribute === "count"
-      ? t(M.rowEven, { count: record.objects.length })
+      ? t(M.rowEven, { count: record.sources.length })
       : t(M.rowEvery, { distance: p.spacingPt });
   return (
     `${how}${p.alignToPath ? t(M.rowAligned) : ""}${t(M.rowPivot, { pivot: tokenLabel(p.pivot).toLowerCase() })}` +
     `${p.startOffsetPt !== 0 ? t(M.rowOffset, { offset: p.startOffsetPt }) : ""}` +
     `${p.reverseOrder ? t(M.rowReversed) : ""} ` +
-    t(M.rowOnPath, { count: placed })
+    t(M.rowOnPath, { count: record.sources.length })
   );
 }
 
@@ -263,9 +259,8 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [records, setRecords] = React.useState<ObjectsOnPathRecord[]>([]);
+    const [records, setRecords] = React.useState<RecipeInfo[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
-    const [placed, setPlaced] = React.useState<Record<string, number>>({});
     const [selection, setSelection] = React.useState<readonly ElementId[]>([]);
     const [labels, setLabels] = React.useState<Record<string, string>>({});
     // Change path: the selected object the user chose (null: the last one).
@@ -275,35 +270,22 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
     const [draft, setDraft, followDraft] =
       useFollowedDraft<ObjectsOnPathParams>(OBJECTS_ON_PATH_DEFAULTS);
 
-    // WHAT A RELOAD COSTS (`test/panels/objects-on-path-panel.dom.test.tsx`,
-    // and it may only go down): the recipe part once, and the document's
-    // links once per document REVISION — one unfiltered
-    // `objectsOnPathLinks`, tallied for every record at once. It used to
-    // walk the whole document once per RECORD, on every event.
+    // What a reload costs is held by
+    // `test/panels/objects-on-path-panel.dom.test.tsx`: the recipes, once.
     const reload = usePanelReload(
       host,
       "objects-on-path",
       async ({ live, selection }) => {
-        const library = await readObjectsOnPathLibrary(host);
-        if (!live()) return;
-        const id = await resolveObjectsOnPath(host, undefined, library);
-        if (!live()) return;
-        const links = await objectsOnPathLinks(host);
-        if (!live()) return;
-        const tally: Record<string, number> = {};
-        for (const object of links.objects) {
-          tally[object.ref.onPath] = (tally[object.ref.onPath] ?? 0) + 1;
-        }
+        const every = await recipesOfKind(host, "objectsOnPath");
+        const saved = await recipeFor(host, "objectsOnPath", undefined, every);
         const names =
           selection.length >= 2 ? await labelsOf(host, selection) : {};
         if (!live()) return;
-        setRecords(library.associations);
+        setRecords(every);
         setSelection(selection);
         setLabels(names);
-        setActive(id);
-        setPlaced(tally);
-        const saved = library.associations.find((r) => r.id === id);
-        if (saved) followDraft(saved.id, saved.params);
+        setActive(saved?.id ?? null);
+        if (saved) followDraft(saved.id, onPathParams(saved));
       },
     );
 
@@ -550,7 +532,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                   }}
-                  title={objectsOnPathRowLabel(record, placed[record.id] ?? 0)}
+                  title={objectsOnPathRowLabel(record)}
                 >
                   {record.name}
                 </span>
@@ -611,7 +593,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                 </button>
               </div>
               <div className="pg-panel-note">
-                {objectsOnPathRowLabel(record, placed[record.id] ?? 0)}
+                {objectsOnPathRowLabel(record)}
               </div>
             </div>
           ))

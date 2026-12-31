@@ -646,8 +646,8 @@ pub(super) fn apply_set_xml_attribute(
 }
 
 fn restore(doc: &mut Document, state: &str) -> Result<(), OperationError> {
-    let state: XmlState =
-        serde_json::from_str(state).map_err(|e| refuse(format!("bad captured state: {e}")))?;
+    let state: XmlState = paged_fmt::one_reader::from_text(state)
+        .map_err(|e| refuse(format!("bad captured state: {e}")))?;
     doc.designmap.xml_tags = state.tags;
     doc.designmap.xml_root = state.root;
     doc.designmap.xml_structure_edited = state.edited;
@@ -663,8 +663,8 @@ pub(super) fn apply_restore_xml_structure(
     doc: &mut Document,
     state: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let parsed: XmlState =
-        serde_json::from_str(state).map_err(|e| refuse(format!("bad captured state: {e}")))?;
+    let parsed: XmlState = paged_fmt::one_reader::from_text(state)
+        .map_err(|e| refuse(format!("bad captured state: {e}")))?;
     let stories: Vec<&str> = parsed.stories.iter().map(|(id, _)| id.as_str()).collect();
     let before = capture(doc, &stories);
     restore(doc, state)?;

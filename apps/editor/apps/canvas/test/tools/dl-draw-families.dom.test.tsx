@@ -41,7 +41,7 @@ import {
   BIND_LIVE_PAINT_FACE,
   MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
   drawBundle,
-  livePaintLinks,
+  livePaintGroups,
   textOnPathOf,
 } from "@paged-media/draw";
 
@@ -259,8 +259,9 @@ describe("DL-10.09 — Draw · Regions and cuts: a face is shown before it is pi
     // squares as they were, one undo step.
     await m.g.click(on([152, 150])).settle();
     await m.settle();
-    const links = await livePaintLinks(host);
-    expect(links.fills.map((f) => f.ref.face)).toEqual([face]);
+    const painted = async () =>
+      (await livePaintGroups(host)).flatMap((g) => g.livePaint.faces);
+    expect((await painted()).map((f) => f.face)).toEqual([face]);
     expect(await m.bounds(A)).toEqual(squareA);
     expect(await m.bounds(B)).toEqual(squareB);
     expect(await history(m)).toBe(steps + 1);
@@ -272,7 +273,7 @@ describe("DL-10.09 — Draw · Regions and cuts: a face is shown before it is pi
       await m.client.undo();
     });
     await m.settle();
-    expect((await livePaintLinks(host)).fills).toEqual([]);
+    expect(await painted()).toEqual([]);
     expect(dumpDiff(made, await m.dump())).toEqual([]);
     expect(await m.bounds(A)).toEqual(squareA);
     expect(await m.bounds(B)).toEqual(squareB);

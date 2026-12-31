@@ -44,13 +44,13 @@ import type {
   ObjectKindContribution,
   ObjectOp,
   ObjectValue,
-  ObjectWrite,
   PropertySchema,
 } from "@paged-media/plugin-api";
 
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
-import { framePathMutationFor } from "../commands/compound-path";
-import { fromWrite, kindBatch, type Planner } from "./plan";
+import { PATH_BEARING } from "../commands/path-kinds";
+import { framePathMutationFor } from "../commands/path-rewrite";
+import { kindBatch, plan, rejected, type Planned, type Planner } from "./plan";
 import {
   ANCHOR,
   BOOL,
@@ -60,8 +60,12 @@ import {
   coreAddressOf,
   derived,
   elementOfId,
+  itemOfObject,
   localIdOf,
+  madeWith,
+  nameIn,
   refuse,
+  removedWith,
   ro,
   row,
   treeItems,
@@ -121,7 +125,6 @@ export const PATH_SCHEMA: readonly PropertySchema[] = [
 ];
 
 /** The page-item kinds that carry an anchor table. */
-const PATH_BEARING = new Set(["polygon", "graphicLine", "rectangle", "oval"]);
 
 type Triple = {
   anchor: [number, number];
@@ -149,6 +152,10 @@ export function pointPathOf(
     ...(m[2] ? { field: m[2] as "anchor" | "left" | "right" } : {}),
   };
 }
+
+/** Why `path` names no point of `t`. */
+const noPoint = (address: string, t: Table, path: string): string =>
+  `${nameIn(address)} has ${t.anchors.length} points, no ${path}`;
 
 async function readTable(
   host: BundleHost,
@@ -185,10 +192,16 @@ export function validSubpathStarts(
 export function makePathKind(
   host: BundleHost,
 ): ObjectKindContribution & Planner {
-  const elementOf = (address: string): ElementId | null => {
-    const id = localIdOf(address, PATH_KIND);
-    const el = id ? elementOfId(id) : null;
-    return el && PATH_BEARING.has(el.kind) ? el : null;
+  /** The item and its points, or why there are none. */
+  const tableAt = async (
+    address: string,
+  ): Promise<{ el: ElementId; t: Table } | string> => {
+    const named = elementOfId(nameIn(address));
+    const t =
+      named && PATH_BEARING.has(named.kind) && (await readTable(host, named));
+    if (named && t) return { el: named, t };
+    const el = await itemOfObject(host, address, PATH_KIND, PATH_BEARING);
+    return typeof el === "string" ? el : `${nameIn(address)} has no points`;
   };
   return {
     kind: PATH_KIND,
@@ -211,26 +224,13 @@ export function makePathKind(
       return all;
     },
     async get(address, path): Promise<ObjectValue> {
-      const el = elementOf(address);
-      if (!el)
-        return refuse(
-          "unknownAddress",
-          `${address} is not a path-bearing page item`,
-        );
-      const t = await readTable(host, el);
-      if (!t)
-        return refuse(
-          "unknownAddress",
-          `${address}: the engine answered no anchor table`,
-        );
+      const at = await tableAt(address);
+      if (typeof at === "string") return refuse("unknownAddress", at);
+      const { t } = at;
       const one = pointPathOf(path);
       if (one) {
         const p = t.anchors[one.index];
-        if (!p)
-          return refuse(
-            "unknownPath",
-            `${address} has ${t.anchors.length} points, no ${path}`,
-          );
+        if (!p) return refuse("unknownPath", noPoint(address, t, path));
         return val(one.field ? p[one.field] : p);
       }
       switch (path) {
@@ -251,43 +251,27 @@ export function makePathKind(
           return refuse("unknownPath", `path has no "${path}"`);
       }
     },
-    plan: async (ops) => fromWrite(await planPath(ops)),
-    batch: kindBatch(host, async (ops) => fromWrite(await planPath(ops))),
+    plan: planPath,
+    batch: kindBatch(planPath),
   };
 
-  async function planPath(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
+  async function planPath(ops: readonly ObjectOp[]): Promise<Planned> {
     // Fold every op per element onto its table, then ONE framePath each.
     const tables = new Map<
       string,
       { el: ElementId; t: Table; starts: boolean }
     >();
     for (const op of ops) {
-      if (op.op !== "set") {
-        return {
-          kind: "rejected",
-          reason:
-            `path ${op.op}: a path is a core page item — create it with insertPath ` +
-            "(draw's tools / insert commands) and delete it as a core item",
-        };
-      }
-      const el = elementOf(op.address);
-      if (!el)
-        return {
-          kind: "rejected",
-          reason: `${op.address} is not a path-bearing page item`,
-        };
-      const key = `${el.kind}:${String(el.id)}`;
-      let entry = tables.get(key);
+      if (op.op === "create") return rejected(madeWith(PATH_KIND));
+      if (op.op === "invoke") return rejected("path cannot invoke");
+      let entry = tables.get(op.address);
       if (!entry) {
-        const t = await readTable(host, el);
-        if (!t)
-          return {
-            kind: "rejected",
-            reason: `${op.address}: no anchor table to edit`,
-          };
-        entry = { el, t, starts: false };
-        tables.set(key, entry);
+        const at = await tableAt(op.address);
+        if (typeof at === "string") return rejected(at, "unknownAddress");
+        entry = { ...at, starts: false };
+        tables.set(op.address, entry);
       }
+      if (op.op === "delete") return rejected(removedWith(PATH_KIND));
       if (op.path === "points" || op.path === "content") {
         entry.t.anchors = (op.value as Triple[]).map((p) => ({
           anchor: pair(p.anchor),
@@ -298,10 +282,7 @@ export function makePathKind(
         const one = pointPathOf(op.path)!;
         const p = entry.t.anchors[one.index];
         if (!p) {
-          return {
-            kind: "rejected",
-            reason: `${op.address} has ${entry.t.anchors.length} points, no ${op.path} (set points to add one)`,
-          };
+          return rejected(noPoint(op.address, entry.t, op.path), "unknownPath");
         }
         if (one.field) {
           p[one.field] = pair(op.value as number[]);
@@ -317,22 +298,18 @@ export function makePathKind(
         entry.t.subpathStarts = [...(op.value as number[])];
         entry.starts = true;
       } else {
-        return {
-          kind: "rejected",
-          reason: `path has no writable "${op.path}"`,
-        };
+        return rejected(`path has no writable "${op.path}"`);
       }
     }
     const mutations: MutationInput[] = [];
     for (const { el, t, starts } of tables.values()) {
       if (t.anchors.length === 0)
-        return { kind: "rejected", reason: "a path needs at least one point" };
+        return rejected("a path needs at least one point");
       if (!validSubpathStarts(t.subpathStarts, t.anchors.length)) {
         if (starts) {
-          return {
-            kind: "rejected",
-            reason: `subpathStarts ${JSON.stringify(t.subpathStarts)} is not ascending within 0..${t.anchors.length - 1}`,
-          };
+          return rejected(
+            `subpathStarts ${JSON.stringify(t.subpathStarts)} does not ascend within 0..${t.anchors.length - 1}`,
+          );
         }
         // A new point list the old contours no longer fit: one contour.
         t.subpathStarts = [];
@@ -344,6 +321,6 @@ export function makePathKind(
         }),
       );
     }
-    return { kind: "mutations", mutations };
+    return plan({ mutations });
   }
 }

@@ -37,8 +37,6 @@ import {
   setDefaultTimeout,
 } from "bun:test";
 
-import { metadataReadsPerLeaf } from "../engine-reads";
-
 import type { MutationInput, ToolPreviewShape } from "@paged-media/plugin-api";
 import {
   pointInAnchorPath,
@@ -50,7 +48,6 @@ import {
   applyMakeLivePaintGroup,
   createLivePaintBucketHandler,
   createShapeBuilderHandler,
-  frameTransformMutationFor,
 } from "../../src";
 import {
   BUDGET_TIMEOUT_MS,
@@ -78,17 +75,15 @@ import {
   undoStepsSince,
   type Workload,
 } from "./workload";
+import { frameTransformMutationFor } from "../frame-transform";
 
 setDefaultTimeout(BUDGET_TIMEOUT_MS);
 
 describe("perf budgets — the tools that read as they move", () => {
   let w: Workload;
-  /** Per-leaf `getMetadata` one link walk costs on this engine (C-65). */
-  let perLeaf: 0 | 1 = 1;
 
   beforeAll(async () => {
     w = await buildGestureWorkload();
-    perLeaf = await metadataReadsPerLeaf(w.h.host);
     // Nothing was refused, so every count below is over the document
     // the workload describes — not over a shorter one. Five batches.
     expect(w.refusals).toEqual([]);
@@ -269,15 +264,14 @@ describe("perf budgets — the tools that read as they move", () => {
 
   // COVERS: `handlers/live-paint.ts` over the largest arrangement the
   // engine enumerated before engine ADR 1019 — 12 inputs, 133 faces — and the bucket's
-  // click, which is `fillLivePaintFaces`: a link walk of the whole
-  // document, the arrangement derived again, a tree diff, two batches.
+  // click, which is one `paintLivePaint`.
   describe("Live Paint bucket — a 200-move hover across a 12-input arrangement, and a click", () => {
     const MOVES = 200;
 
     beforeAll(async () => {
       await w.h.host.selection.set(w.arrangement);
       const group = await applyMakeLivePaintGroup(w.h.host, { name: "Perf" });
-      expect(group?.inputs).toHaveLength(ARRANGEMENT_INPUTS);
+      expect(group?.sources).toHaveLength(ARRANGEMENT_INPUTS);
       await w.h.host.selection.set([]);
     });
 
@@ -373,7 +367,7 @@ describe("perf budgets — the tools that read as they move", () => {
       });
     }
 
-    it("a click paints one face — and walks the whole document to do it", async () => {
+    it("a click paints one face in one operation", async () => {
       const parts = await snapshotParts(w.h);
       const mark = await undoMark(w);
       const { handler, work } = await arm();
@@ -389,32 +383,12 @@ describe("perf budgets — the tools that read as they move", () => {
       await w.h.host.selection.set([]);
       report("live paint click", counted, { undoSteps });
 
-      // Insert, bind, fill, stroke, face link: ONE batch since the fill
-      // lane names what it inserts (`livePaintBatchFor`). As found: TWO
-      // batches (1, then 3) and 2 undo steps. The sixth puts the fill under
-      // the group's strokes (draw ADR 378).
-      expect(counted.mutations).toEqual([{ op: "batch", ops: 6 }]);
+      expect(counted.mutations).toEqual([{ op: "paintLivePaint", ops: 1 }]);
       expect(undoSteps).toBe(1);
-      // LINK DISCOVERY: one metadata read for every leaf of the document
-      // — 518 of them, 12 of which belong to this group — looking for a
-      // stale fill of this face. There is none. TARGET 0: the recipe can
-      // name its own fills.
-      //
-      // 517 since the walk moved to the shared link index
-      // (`src/link-index.ts`): the member the tool resolved its group
-      // from when it was ARMED is read once per document revision, and
-      // the click's walk does not read it again. As found: 518. (A
-      // second click on an unchanged document would read none — but a
-      // click changes it.)
-      // On a C-65 engine (protocol 66) the walk is its tree read: 0.
-      expect(counted.count("document.getMetadata")).toBe(517 * perLeaf);
-      // The link walk's tree. What the batch created comes off the
-      // engine's reply (`commands/minted.ts`). As found: 3 — one either
-      // side of the insert on top. TARGET 0.
-      expect(counted.count("document.tree")).toBe(1);
-      // The press asks twice (point query + enumeration); the commit
-      // then derives the same arrangement a third time. TARGET 2.
-      expect(counted.count("document.planarRegions")).toBe(3);
+      expect(counted.count("document.getMetadata")).toBe(0);
+      expect(counted.count("document.tree")).toBe(0);
+      // The press asks twice: the face under it, and all of them.
+      expect(counted.count("document.planarRegions")).toBe(2);
     });
   });
 

@@ -34,18 +34,16 @@
 import { t } from "@paged-media/strings";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
-import { metadataReadsPerLeaf } from "../engine-reads";
-
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   drawBundle,
+  appearancesOf,
   applyDeleteGraphicStyle,
   applyRenameGraphicStyle,
   applySaveGraphicStyle,
-  graphicStyleRefOf,
+  graphicStyles,
   makeGraphicStylesPanel,
-  readGraphicStyleLibrary,
   GRAPHIC_STYLES_NOTE,
   GRAPHIC_STYLES_PANEL_ID,
 } from "../../src";
@@ -64,7 +62,6 @@ import {
   propertyOf,
   seedRow,
   selectionBurst,
-  slowRecipeWrites,
   teardownPanels,
   unmountAll,
   PLAIN_LEAVES,
@@ -74,12 +71,6 @@ import { covers } from "@paged-media/test-kit";
 
 const PANEL = "[data-draw-graphic-styles-panel]";
 const ROW = '[data-draw-graphic-style-row="gs-1"]';
-
-/** Per-leaf `getMetadata` one link walk costs on this engine (RFI C-65:
- *  1 before tree rows carried metadata, 0 after), and what a walk over
- *  this file's 45 leaves therefore reads besides the tree. */
-let perLeaf: 0 | 1 = 1;
-const leafReads = (): number => 45 * perLeaf;
 
 describe("Graphic styles panel — rendered against the engine", () => {
   describe("an EMPTY document (no page item at all)", () => {
@@ -111,16 +102,13 @@ describe("Graphic styles panel — rendered against the engine", () => {
 
     it("THE FLOOR: what a reload costs before the document holds anything", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
-      // The mount's own reload: one tree read and the library once.
+      // The styles, in one lookup.
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
-        walks: 1,
-        // +1 since the object model (ADR 323/559): with NO library part the
-        // read asks the DOCUMENT LABEL, which carries the library after an
-        // InDesign save drops every part (src/recipe-store.ts).
-        reads: 2,
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
     });
   });
@@ -128,7 +116,7 @@ describe("Graphic styles panel — rendered against the engine", () => {
   describe("behaviour (3 objects + 40 plain leaves)", () => {
     let h: HeadlessHost;
     const refOf = async (id: Parameters<typeof propertyOf>[1]) =>
-      graphicStyleRefOf(await h.host.document.getMetadata(id))?.id ?? null;
+      (await appearancesOf(h.host, [id]))[0]!.style ?? null;
 
     beforeAll(async () => {
       h = await openHost();
@@ -146,12 +134,14 @@ describe("Graphic styles panel — rendered against the engine", () => {
       await panel.click("[data-draw-graphic-style-save]");
 
       // THE DOCUMENT: the library holds the style, the element its link.
-      const library = await readGraphicStyleLibrary(h.host);
-      expect(library.styles.map((s) => [s.id, s.name])).toEqual([
+      const library = await graphicStyles(h.host);
+      expect(library.map((s) => [s.id, s.name])).toEqual([
         ["gs-1", "Graphic style 1"],
       ]);
       expect(await refOf(poly("s0"))).toBe("gs-1");
-      expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      expect(panel.work.mutations.map((m) => m.op)).toEqual([
+        "saveGraphicStyle",
+      ]);
       expect(panel.work.count("log.warn")).toBe(0);
 
       // THE PANEL followed: the row, its blast radius, the link.
@@ -242,35 +232,22 @@ describe("Graphic styles panel — rendered against the engine", () => {
 
     it("Delete unlinks every follower, then drops the style", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
-      // Deleting a style cannot be undone, so the click asks first: a
-      // confirmation beside the button; its own Delete runs it.
+      // The click asks first; the confirmation's own Delete runs it.
       await panel.click(`${ROW} [data-draw-graphic-style-delete]`);
       expect(
         panel
           .get(`${ROW} [data-draw-graphic-style-delete]`)
           .getAttribute("data-armed"),
       ).toBe("true");
-      expect((await readGraphicStyleLibrary(h.host)).styles).toHaveLength(1);
+      expect(await graphicStyles(h.host)).toHaveLength(1);
       await panel.click(`${ROW} [data-confirm-dialog] [data-confirm-action]`);
 
-      expect((await readGraphicStyleLibrary(h.host)).styles).toEqual([]);
+      expect(await graphicStyles(h.host)).toEqual([]);
       expect(await refOf(poly("s0"))).toBeNull();
       expect(panel.count("[data-draw-graphic-style-row]")).toBe(0);
       expect(panel.attr(PANEL, "data-draw-graphic-styles-panel")).toBe("0");
     });
 
-    // WAS A BUG (measured, then fixed). The panel reloaded on document
-    // events, selection events and its own buttons (each ended in `void
-    // reload()`) — and a `.paged` container-part write is none of those.
-    // A SAVE happened to be followed (the library is written before the
-    // link batch), but `applyDeleteGraphicStyle` unlinks the followers
-    // first and drops the style LAST, so the reload the unlink triggered
-    // still read it. The panel's own Delete button hid this behind its
-    // trailing reload; the same command from the menu or Cmd+K left an
-    // open panel offering Apply / Redefine on a style that no longer
-    // existed (1 row). (Rename is library-only: no event at all.)
-    // `writeGraphicStyleLibrary` now announces the write, and the panel
-    // reloads on that.
     it("an OPEN panel drops a style deleted by the COMMAND, not only by its own button", async () => {
       await h.host.selection.set([poly("s1")]);
       const style = await applySaveGraphicStyle(h.host);
@@ -278,30 +255,11 @@ describe("Graphic styles panel — rendered against the engine", () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(panel.count("[data-draw-graphic-style-row]")).toBe(1);
 
-      await drive(() => applyDeleteGraphicStyle(h.host, style!.id), panel.work);
+      await drive(() => applyDeleteGraphicStyle(h.host, style!), panel.work);
 
       // The document has let go of it…
-      expect((await readGraphicStyleLibrary(h.host)).styles).toEqual([]);
+      expect(await graphicStyles(h.host)).toEqual([]);
       // …and so has the panel.
-      expect(panel.count("[data-draw-graphic-style-row]")).toBe(0);
-    });
-
-    // The same, in the order the EDITOR has (see blend-panel.dom.test.tsx):
-    // the library write lands a task after the reload the last unlink
-    // started. This is the case that fails without the announcement.
-    it("…and when the library write lands AFTER the reload its unlink started", async () => {
-      await h.host.selection.set([poly("s1")]);
-      const style = await applySaveGraphicStyle(h.host);
-      expect(style).not.toBeNull();
-      const panel = await mountPanel(h, makeGraphicStylesPanel);
-      expect(panel.count("[data-draw-graphic-style-row]")).toBe(1);
-
-      await drive(
-        () => applyDeleteGraphicStyle(slowRecipeWrites(h.host), style!.id),
-        panel.work,
-      );
-
-      expect((await readGraphicStyleLibrary(h.host)).styles).toEqual([]);
       expect(panel.count("[data-draw-graphic-style-row]")).toBe(0);
     });
 
@@ -310,19 +268,19 @@ describe("Graphic styles panel — rendered against the engine", () => {
       const style = await applySaveGraphicStyle(h.host, { name: "Before" });
       expect(style).not.toBeNull();
       const panel = await mountPanel(h, makeGraphicStylesPanel);
-      const row = `[data-draw-graphic-style-row="${style!.id}"]`;
+      const row = `[data-draw-graphic-style-row="${style!}"]`;
       expect(panel.get(row).textContent).toContain("Before");
 
       panel.reset();
       await drive(
-        () => applyRenameGraphicStyle(h.host, style!.id, "After"),
+        () => applyRenameGraphicStyle(h.host, style!, "After"),
         panel.work,
       );
 
       expect(panel.cost().events).toBe(1);
       expect(panel.cost().reloads).toBe(1);
       expect(panel.get(row).textContent).toContain("After");
-      await applyDeleteGraphicStyle(h.host, style!.id);
+      await applyDeleteGraphicStyle(h.host, style!);
     });
   });
 
@@ -339,7 +297,6 @@ describe("Graphic styles panel — rendered against the engine", () => {
       h = await openHost();
       await h.load(panelDocument(seedRow("s", RECORDS)));
       h.loadBundle(drawBundle);
-      perLeaf = await metadataReadsPerLeaf(h.host);
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       for (let k = 0; k <= RECORDS; k++) {
         if (k > 0) {
@@ -363,66 +320,56 @@ describe("Graphic styles panel — rendered against the engine", () => {
 
     it("the document is the one the budgets name", async () => {
       expect(await leafIds(h)).toHaveLength(PLAIN_LEAVES + RECORDS);
-      expect((await readGraphicStyleLibrary(h.host)).styles).toHaveLength(
-        RECORDS,
-      );
+      expect(await graphicStyles(h.host)).toHaveLength(RECORDS);
     });
 
     it("NO per-record walk here: a reload costs the same whatever the record count", () => {
-      // Index = styles in the library. One pass over the link index
-      // counts the followers of every style at once
-      // (`graphicStyleLinkCounts`). As found: 91 each — a metadata read
+      // Index = styles in the library. As found: 91 each — a metadata read
       // AND a property read for every leaf.
-      // The two beside the leaves are the tree and the document's label,
-      // which names the library's state (draw ADR 375).
-      expect(readsByRecords).toEqual(Array(6).fill(2 + leafReads()));
+      expect(readsByRecords).toEqual(Array(6).fill(1));
     });
 
-    it("ONE reload = 1 walk = 47 reads — one per leaf", async () => {
+    it("ONE reload = 1 lookup, whatever the document holds", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
-        walks: 1,
-        reads: 2 + leafReads(),
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
 
       const one = await panel.costOf(() => plainChange(h, 0));
       expect(one).toEqual({
         events: 1,
         reloads: 1,
-        // One walk per document REVISION, shared by every panel and
-        // every command on this host.
-        walks: 1,
-        // The label that names the library's state, 1 tree + 45 getMetadata, in parallel. As found: 91 — every
-        // leaf's properties were read as well, to answer "overridden"
-        // for elements the panel shows no such thing for. TARGET 2 — a
-        // tree and ONE bulk metadata read (RFI C-65).
-        reads: 2 + leafReads(),
-        partReads: 1,
+        walks: 0,
+        // The styles with who follows them. As found: 91 — every leaf's
+        // metadata and properties.
+        reads: 1,
+        partReads: 0,
       });
-      expect(panel.work.count("document.getMetadata")).toBe(leafReads());
+      expect(panel.work.count("document.getMetadata")).toBe(0);
       // As found: 45.
       expect(panel.work.count("document.elementProperties")).toBe(0);
     });
 
-    it("a burst of 20 document changes = ONE reload = 47 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 1 lookup", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
         // As found: 20 — no debounce, no cancellation.
         reloads: 1,
         // As found: 20.
-        walks: 1,
-        // One walk, of the revision the burst ends on. As found: 1 820.
-        reads: 2 + leafReads(),
+        walks: 0,
+        // As found: 1 820.
+        reads: 1,
         // As found: 20.
-        partReads: 1,
+        partReads: 0,
       });
     });
 
-    it("a burst of 20 selection changes = ONE reload = 1 read", async () => {
+    it("a burst of 20 selection changes = ONE reload = 2 lookups", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(await selectionBurst(h, panel)).toEqual({
         events: 20,
@@ -431,15 +378,13 @@ describe("Graphic styles panel — rendered against the engine", () => {
         // The DOCUMENT did not change once during this burst. As found:
         // 20.
         walks: 0,
-        // The properties of the element the burst ENDS on — its
-        // "overridden" line needs its paint. Its carrier and its
-        // metadata are in the walk the mount read. As found: 1 880 — 20 ×
-        // (91 + the selected leaf three times over).
-        reads: 1,
+        // The styles, and how the element the burst ENDS on is painted. As
+        // found: 1 880 — 20 × (91 + the selected leaf three times over).
+        reads: 2,
         // As found: 20.
-        partReads: 1,
+        partReads: 0,
       });
-      expect(panel.work.count("document.elementProperties")).toBe(1);
+      expect(panel.work.count("document.elementProperties")).toBe(0);
     });
   });
 });
@@ -455,7 +400,7 @@ describe("DL-24.02 — Graphic styles: review overrides, save as new without rel
   let h: HeadlessHost;
   const pages: string[] = [];
   const refOf = async (id: Parameters<typeof propertyOf>[1]) =>
-    graphicStyleRefOf(await h.host.document.getMetadata(id));
+    (await appearancesOf(h.host, [id]))[0]!.style ?? null;
 
   beforeAll(async () => {
     h = await openHost();
@@ -474,12 +419,17 @@ describe("DL-24.02 — Graphic styles: review overrides, save as new without rel
     await applySaveGraphicStyle(h.host, { name: "Paper edge" });
     // The page-9 object: edited directly, still linked.
     await h.host.selection.set([poly("s2")]);
-    await h.host.document.mutate({
+    const edit = (path: string, type: string, value: unknown) => ({
       op: "setElementProperty",
+      args: { elementId: poly("s2"), path, value: { type, value } },
+    });
+    await h.host.document.mutate({
+      op: "batch",
       args: {
-        elementId: poly("s2"),
-        path: "frameStrokeWeight",
-        value: { type: "length", value: 7 },
+        ops: [
+          edit("frameStrokeColor", "colorRef", "Color/Black"),
+          edit("frameStrokeWeight", "length", 7),
+        ],
       },
     } as never);
   });
@@ -488,13 +438,13 @@ describe("DL-24.02 — Graphic styles: review overrides, save as new without rel
 
   it("DL-24.02 — review the override from page 7, save its look as new: it keeps its local change and its original link", async () => {
     const before = await refOf(poly("s2"));
-    expect(before?.id).toBe("gs-1");
+    expect(before).toBe("gs-1");
     // From "page 7", with something else selected.
     await h.host.selection.set([plainId(3)]);
     const panel = await mountPanel(h, makeGraphicStylesPanel);
     expect(
       panel.get(`${ROW} [data-draw-graphic-style-usage="gs-1"]`).textContent,
-    ).toBe("3 links");
+    ).toBe("3 links · 1 local override");
 
     // Review: the one override, on its page, selected.
     await panel.click(`${ROW} [data-draw-graphic-style-review="gs-1"]`);
@@ -524,13 +474,13 @@ describe("DL-24.02 — Graphic styles: review overrides, save as new without rel
     panel.change("[data-draw-graphic-style-new-name]", "Paper edge heavy");
     panel.reset();
     await panel.click("[data-draw-graphic-style-save-new-confirm]");
-    const library = await readGraphicStyleLibrary(h.host);
-    expect(library.styles.map((st) => st.name)).toEqual([
+    const library = await graphicStyles(h.host);
+    expect(library.map((st) => st.name)).toEqual([
       "Paper edge",
       "Paper edge heavy",
     ]);
-    // No document write: the library is a part, the object is untouched.
-    expect(panel.work.mutations).toEqual([]);
+    // Only the library is written, the object is untouched.
+    expect(panel.work.mutations).toEqual([{ op: "saveGraphicStyle", ops: 1 }]);
     const after = await refOf(poly("s2"));
     expect(after).toEqual(before);
     expect(await propertyOf(h, poly("s2"), "frameStrokeWeight")).toEqual(
@@ -549,10 +499,10 @@ describe("DL-24.02 — Graphic styles: review overrides, save as new without rel
   });
 
   it("the new style holds the overridden look", async () => {
-    const library = await readGraphicStyleLibrary(h.host);
-    const heavy = library.styles.find((st) => st.name === "Paper edge heavy")!;
-    const paper = library.styles.find((st) => st.name === "Paper edge")!;
-    expect(heavy.appearance.base.strokeWeight).toBe(7);
-    expect(paper.appearance.base.strokeWeight).not.toBe(7);
+    const library = await graphicStyles(h.host);
+    const heavy = library.find((st) => st.name === "Paper edge heavy")!;
+    const paper = library.find((st) => st.name === "Paper edge")!;
+    expect(heavy.look.base?.strokeWeight).toBe(7);
+    expect(paper.look.base?.strokeWeight).not.toBe(7);
   });
 });

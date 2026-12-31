@@ -236,9 +236,7 @@ describe("DL-24.13 — Brushes: audition with the keyboard, Enter applies, one u
       fireEvent.keyDown(focused(), { key: "Enter" });
     });
     await settle(panel.work);
-    expect(panel.work.mutations.map((m) => m.op)).toEqual([
-      "setElementProperty",
-    ]);
+    expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
     const written = await stack(LINE);
     expect(written.map((e) => e.kind)).toEqual(["widthProfile", "brush"]);
     expect(written[1]!.brushType).toBe("pattern");

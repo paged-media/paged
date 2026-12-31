@@ -44,21 +44,42 @@ use crate::operation::{AppliedOperation, InvalidationHint, NodeId, Operation, Pr
 // applies: a copy would put that id in the document twice.
 
 /// The redo payload: the cloned spread plus the stories and hyperlinks
-/// the clone owns. `flatten` keeps a payload written before D-23 (a bare
-/// [`SpreadRestore`]) decodable.
-#[derive(serde::Serialize, serde::Deserialize)]
+/// the clone owns, in one object: a payload written before D-23 is a bare
+/// [`SpreadRestore`].
+#[derive(serde::Serialize)]
 struct PageClone {
     #[serde(flatten)]
     spread: SpreadRestore,
-    #[serde(default)]
+    #[serde(flatten)]
+    owned: Owned,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Owned {
     stories: Vec<ParsedStory>,
-    #[serde(default)]
     hyperlinks: Vec<paged_model::Hyperlink>,
     /// Engine ADR 1312 (amendment 2026-11-14) — the copy of a page of a
     /// facing document: once in place as its own spread, the pages re-pair
     /// with it right after its page.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pair: bool,
+}
+
+impl PageClone {
+    /// Both halves from the object: `flatten` would compile the readers of all
+    /// page items once more.
+    fn read(json: &str) -> Result<PageClone, serde_json::Error> {
+        let mut spread: serde_json::Value = serde_json::from_str(json)?;
+        let owned = ["stories", "hyperlinks", "pair"]
+            .into_iter()
+            .filter_map(|key| spread.as_object_mut()?.remove_entry(key));
+        let owned = serde_json::Value::Object(owned.collect());
+        Ok(PageClone {
+            owned: serde_json::from_value(owned)?,
+            spread: serde_json::from_value(spread)?,
+        })
+    }
 }
 
 fn invalid(page: &str, reason: impl Into<String>) -> OperationError {
@@ -83,10 +104,11 @@ fn restore_clone(
     page: &str,
     json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let clone: PageClone = serde_json::from_str(json)
+    let clone = PageClone::read(json)
         .map_err(|e| invalid(page, format!("malformed duplicate-page payload: {e}")))?;
     let cloned_page_id = first_page_id(&clone.spread.spread);
     if let Some(s) = clone
+        .owned
         .stories
         .iter()
         .find(|s| doc.stories.iter().any(|d| d.self_id == s.self_id))
@@ -95,12 +117,22 @@ fn restore_clone(
             id: s.self_id.clone(),
         });
     }
-    let story_ids: Vec<String> = clone.stories.iter().map(|s| s.self_id.clone()).collect();
-    let hyperlink_ids: Vec<String> = clone.hyperlinks.iter().map(|h| h.self_id.clone()).collect();
+    let story_ids: Vec<String> = clone
+        .owned
+        .stories
+        .iter()
+        .map(|s| s.self_id.clone())
+        .collect();
+    let hyperlink_ids: Vec<String> = clone
+        .owned
+        .hyperlinks
+        .iter()
+        .map(|h| h.self_id.clone())
+        .collect();
     let index = clone.spread.index.min(doc.spreads.len());
     // The re-pairing starts where the source page's spread does, as on the
     // first application.
-    let repair = clone.pair.then(|| {
+    let repair = clone.owned.pair.then(|| {
         let source = doc
             .spreads
             .iter()
@@ -120,8 +152,8 @@ fn restore_clone(
             spread: clone.spread.spread,
         },
     );
-    doc.stories.extend(clone.stories);
-    doc.designmap.hyperlinks.extend(clone.hyperlinks);
+    doc.stories.extend(clone.owned.stories);
+    doc.designmap.hyperlinks.extend(clone.owned.hyperlinks);
     let remove = Operation::RemovePageClone {
         page: page.to_string(),
         cloned_page: cloned_page_id.clone(),
@@ -278,9 +310,11 @@ pub(super) fn apply_duplicate_page(
             src: clone.src.clone(),
             spread: clone.spread.clone(),
         },
-        stories: stories.clone(),
-        hyperlinks: added_links,
-        pair: facing,
+        owned: Owned {
+            stories: stories.clone(),
+            hyperlinks: added_links,
+            pair: facing,
+        },
     };
     let json = serde_json::to_string(&capture)
         .map_err(|e| invalid(page, format!("duplicate-page capture failed: {e}")))?;
@@ -412,7 +446,7 @@ fn pasteboard_bottom(doc: &Document) -> f32 {
 /// the copied spread (engine ADR 1397: a whole spread's copy has several).
 /// Empty for a payload that does not read.
 pub fn clone_page_ids(json: &str) -> Vec<String> {
-    serde_json::from_str::<PageClone>(json)
+    PageClone::read(json)
         .map(|c| {
             let pages = c.spread.spread.pages.iter();
             pages.filter_map(|p| p.self_id.clone()).collect()
@@ -491,13 +525,15 @@ pub fn spread_copy(doc: &Document, spread: &str) -> Result<(String, String), Ope
             src,
             spread: clone,
         },
-        stories,
-        hyperlinks: designmap
-            .hyperlinks
-            .into_iter()
-            .filter(|h| hyperlinks.contains(&h.self_id))
-            .collect(),
-        pair: false,
+        owned: Owned {
+            stories,
+            hyperlinks: designmap
+                .hyperlinks
+                .into_iter()
+                .filter(|h| hyperlinks.contains(&h.self_id))
+                .collect(),
+            pair: false,
+        },
     };
     let json = serde_json::to_string(&capture)
         .map_err(|e| invalid(&page, format!("duplicate-spread capture failed: {e}")))?;
@@ -625,11 +661,13 @@ pub(super) fn apply_remove_page_clone(
             src: parsed.src,
             spread: parsed.spread,
         },
-        stories,
-        hyperlinks,
-        // Put back alone in its spread: in a facing document the spreads
-        // around it are restored by the `RestoreSpreads` beside it.
-        pair: false,
+        owned: Owned {
+            stories,
+            hyperlinks,
+            // Put back alone in its spread: in a facing document the spreads
+            // around it are restored by the `RestoreSpreads` beside it.
+            pair: false,
+        },
     };
     let json = serde_json::to_string(&capture)
         .map_err(|e| invalid(cloned_page, format!("page-clone capture failed: {e}")))?;

@@ -37,11 +37,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import {
-  drawBundle,
-  readGraphicStyleLibrary,
-  readRepeatLibrary,
-} from "../../src";
+import { drawBundle, graphicStyles, recipesOfKind } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { openHost } from "./host";
 
@@ -163,13 +159,14 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
 
   // ------------------------------------------------------ appearance
 
-  describe("appearance — fills / strokes stack (core-backed: stamp + bake)", () => {
+  describe("appearance — the fills and strokes of an item", () => {
     const fills = [
       { color: "Color/Black", tint: 100, opacity: 100, blendMode: "Normal" },
       { color: "Color/Paper", tint: 50, opacity: 80, blendMode: "Multiply" },
     ];
 
-    it("SET fills = ONE undo step: the stack lands AND the top layer bakes to the frame", async () => {
+    it("SET fills = ONE undo step: the last one is the item's own fill", async () => {
+      const before = value(await h.objects.get(A("appearance", RECT), "fills"));
       const out = await h.objects.set(A("appearance", RECT), "fills", fills);
       expect(out).toMatchObject({ applied: true, undoSteps: 1 });
       expect(
@@ -179,9 +176,10 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
         "Color/Paper",
       );
       await h.host.document.undo();
+      expect(before).toMatchObject([{ color: "Color/Black" }]);
       expect(
         value(await h.objects.get(A("appearance", RECT), "fills")),
-      ).toEqual([]);
+      ).toEqual(before);
       expect(value(await h.objects.get(RECT, "frameFillColor"))).toBe(
         "Color/Black",
       );
@@ -202,7 +200,7 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
 
   // -------------------------------------------- graphic styles (state)
 
-  describe("graphicStyle — a library entry, written with the label-hash pattern", () => {
+  describe("graphicStyle — a style of the document's library", () => {
     let style = "";
 
     it("CREATE through a batch = ONE undo step, and the name selects it", async () => {
@@ -256,37 +254,37 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
       expect(value(await h.objects.get(POLY, "frameStrokeWeight"))).toBe(9);
       expect(value(await h.objects.get(style, "linkedCount"))).toBe(1);
 
-      // ONE undo brings back BOTH the library entry and the follower.
+      // ONE undo brings back both the style and the follower.
       await h.host.document.undo();
       expect(value(await h.objects.get(POLY, "frameStrokeWeight"))).toBe(4);
       expect(value(await h.objects.get(style, "baseStrokeWeight"))).toBe(4);
     });
 
-    it("RENAME is undoable now (it was a container write nothing could undo)", async () => {
+    it("RENAME is one undo step", async () => {
       expect(await h.objects.set(style, "name", "Heavy outline")).toMatchObject(
         {
           applied: true,
           undoSteps: 1,
         },
       );
-      expect(
-        (await readGraphicStyleLibrary(h.host)).styles.map((s) => s.name),
-      ).toContain("Heavy outline");
+      expect((await graphicStyles(h.host)).map((s) => s.name)).toContain(
+        "Heavy outline",
+      );
       await h.host.document.undo();
-      expect(
-        (await readGraphicStyleLibrary(h.host)).styles.map((s) => s.name),
-      ).toContain("Bold outline");
+      expect((await graphicStyles(h.host)).map((s) => s.name)).toContain(
+        "Bold outline",
+      );
       // …and redo walks forward again.
       await h.host.document.redo();
       expect(value(await h.objects.get(style, "name"))).toBe("Heavy outline");
     });
 
-    it("undoing the FIRST labelled write falls back to the library before it", async () => {
+    it("undoing the first write leaves the library as it was before it", async () => {
       // Undo: redo'd rename, the propagate is already undone, the link, the create.
       await h.host.document.undo(); // rename
       await h.host.document.undo(); // link
       await h.host.document.undo(); // create
-      expect((await readGraphicStyleLibrary(h.host)).styles).toEqual([]);
+      expect(await graphicStyles(h.host)).toEqual([]);
       expect(await h.objects.query(`plugin:${D}/graphicStyle`)).toEqual([]);
     });
   });
@@ -308,11 +306,11 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
         applied: true,
         undoSteps: 1,
       });
-      expect((await readRepeatLibrary(h.host)).repeats[0]!.params.count).toBe(
+      expect((await recipesOfKind(h.host, "repeat"))[0]!.repeat!.count).toBe(
         count + 2,
       );
       await h.host.document.undo();
-      expect((await readRepeatLibrary(h.host)).repeats[0]!.params.count).toBe(
+      expect((await recipesOfKind(h.host, "repeat"))[0]!.repeat!.count).toBe(
         count,
       );
       expect(value(await h.objects.get(ring, "instances"))).not.toEqual([]);
@@ -366,13 +364,13 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
 
   // ------------------------------------------- labels (one per host)
 
-  describe("labels — appearance is a SUB-KEY of the element's one draw label", () => {
+  describe("appearance — beside what else an item's draw label holds", () => {
     const LINE_ID = { kind: "graphicLine", id: "uline" } as ElementId;
     const strokes = [
       { color: "Color/Black", weight: 2, opacity: 100, blendMode: "Normal" },
     ];
 
-    it("a one-element stack write merges data.appearance and keeps the envelope's other keys", async () => {
+    it("a write leaves the label alone", async () => {
       await h.host.document.setMetadata(LINE_ID, { v: 1, data: { keep: 7 } });
       const out = await h.objects.set(
         A("appearance", LINE),
@@ -381,22 +379,16 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
       );
       expect(out, out.reason).toMatchObject({ applied: true, undoSteps: 1 });
       const env = await h.host.document.getMetadata(LINE_ID);
-      // Stored in the stack's own shape (defaults the commands never store stay absent).
-      expect(env?.data).toEqual({
-        keep: 7,
-        appearance: {
-          fills: [],
-          strokes: [{ color: "Color/Black", weight: 2 }],
-        },
-      });
+      expect(env?.data).toEqual({ keep: 7 });
+      expect(
+        value(await h.objects.get(A("appearance", LINE), "strokes")),
+      ).toEqual(strokes);
       await h.host.document.undo();
-      expect((await h.host.document.getMetadata(LINE_ID))?.data).toEqual({
-        keep: 7,
-      });
       await h.host.document.undo(); // the setMetadata
     });
 
-    it("stacks on TWO elements next to a library write still commit as ONE step", async () => {
+    it("two items next to a library write commit as ONE step", async () => {
+      const own = value(await h.objects.get(A("appearance", RECT), "strokes"));
       const [ring] = await h.objects.query(`plugin:${D}/repeat`);
       const name = value(await h.objects.get(ring!, "name"));
       const out = await h.objects.batch([
@@ -424,7 +416,7 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
       await h.host.document.undo();
       expect(
         value(await h.objects.get(A("appearance", RECT), "strokes")),
-      ).toEqual([]);
+      ).toEqual(own);
       expect(value(await h.objects.get(ring!, "name"))).toBe(name);
     });
   });
@@ -512,6 +504,7 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
 
   it("a mixed batch — core paths, path points, appearance — is ONE undo step", async () => {
     const before = value(await h.objects.get(A("path", POLY), "points"));
+    const own = value(await h.objects.get(A("appearance", LINE), "strokes"));
     const out = await h.objects.batch([
       { op: "set", address: RECT, path: "frameStrokeWeight", value: 3 },
       {
@@ -534,7 +527,7 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
     await h.host.document.undo();
     expect(
       value(await h.objects.get(A("appearance", LINE), "strokes")),
-    ).toEqual([]);
+    ).toEqual(own);
     expect(value(await h.objects.get(A("path", POLY), "points"))).toEqual(
       before,
     );
@@ -571,6 +564,37 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
         targets: [RECT],
       })) as string[];
       expect(got).toContain(RECT);
+    });
+
+    it("a command the engine refuses throws its sentence, and answers no null", async () => {
+      const refusals = [
+        ["applyBrush", { targets: [POLY], brush: "nope" }],
+        ["updateBlend", { blend: "" }],
+      ] as const;
+      const said: string[] = [];
+      for (const [id, args] of refusals)
+        await h.objects
+          .invoke(`${D}.command.${id}`, args)
+          .catch((e: Error) => said.push(e.message));
+      expect(said).toEqual([
+        "failed: there is no brush nope",
+        "failed: the document has no blend",
+      ]);
+    });
+
+    it("savePatternSwatch answers the swatch", async () => {
+      await h.objects.invoke(`${D}.command.makePatternFromSelection`, {
+        targets: [RECT],
+        name: "Dots",
+      });
+      const swatch = await h.objects.invoke(`${D}.command.savePatternSwatch`, {
+        pattern: "",
+        name: "Dots",
+        exit: true,
+      });
+      expect(swatch).toMatch(/^Pattern\//);
+      await h.host.document.undo();
+      await h.host.document.undo();
     });
 
     it("bad args are refused before the handler runs", async () => {

@@ -29,19 +29,21 @@
 //            does
 //   drag   → a step per sample; the DENSE result is previewed as dashed
 //            cubics with the brush
-//   release→ the re-fitted paths are written in ONE batch
-//            (`commands/distort-shared.ts`): one drag, one undo step
+//   release→ the engine bends the paths with the same strokes and fits
+//            them again (`liquifyPaths`): one drag, one undo step
 //   Escape → nothing is written
 //
 // Page space throughout (`readDistortTargets` maps each path through its
-// transform; the write maps back).
+// transform).
 
 import type {
   BundleHost,
   CanvasPointerEvent,
+  ElementId,
   GestureHandler,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
+import { defineMessages, t } from "@paged-media/strings";
 import {
   LiquifyMachine,
   type LiquifyKind,
@@ -51,11 +53,9 @@ import {
 
 import { bootWarpKernel } from "../warp-kernel";
 
-import {
-  distortTargetsOn,
-  writeDistorted,
-  type DistortTarget,
-} from "../commands/distort-shared";
+import { distortTargetsOn, selectedPaths } from "../commands/distort-shared";
+import { applyLiquifyStroke, liquifySettings } from "../commands/liquify";
+import { sayRefused } from "../commands/drawing";
 import {
   createToolOptionsReader,
   LIQUIFY_OPTIONS,
@@ -64,6 +64,8 @@ import {
 import { ellipseShape, tableShapes } from "./preview-shapes";
 import { serial } from "./serial";
 import { hostHere } from "../open-document";
+
+const M = defineMessages("draw.liquifyTool", { bend: "bend the artwork" });
 
 /** The dwell step interval (ms). */
 export const LIQUIFY_DWELL_MS = 60;
@@ -105,7 +107,8 @@ export function createLiquifyHandler(
   const reader = createToolOptionsReader(LIQUIFY_OPTIONS[kind]);
   const queue = serial(host, kind);
   let machine: LiquifyMachine | null = null;
-  let targets: DistortTarget[] = [];
+  let options: LiquifyToolOptions | null = null;
+  let items: ElementId[] = [];
   let pageId: string | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   /** The document of the last press, and whether the tool was put away
@@ -122,7 +125,7 @@ export function createLiquifyHandler(
   const reset = () => {
     stopTimer();
     machine = null;
-    targets = [];
+    items = [];
     host.overlay.setToolPreviews(null);
   };
 
@@ -130,7 +133,7 @@ export function createLiquifyHandler(
     if (away) return;
     const shapes: ToolPreviewShape[] = [];
     if (snap.tables)
-      for (const t of snap.tables) shapes.push(...tableShapes(page, t));
+      for (const bent of snap.tables) shapes.push(...tableShapes(page, bent));
     if (snap.brush)
       shapes.push(
         ellipseShape(
@@ -145,16 +148,14 @@ export function createLiquifyHandler(
   };
 
   const sync = async (snap: LiquifySnapshot) => {
-    if (snap.commit && pageId) {
-      const commit = snap.commit;
-      const owned = targets;
+    if (snap.commit && options && pageId) {
+      const settings = liquifySettings(options);
+      const stroke = { page: pageId, kind, ...snap.commit, settings };
+      const on = items;
       reset();
-      const applied = await writeDistorted(
-        here,
-        kind,
-        commit.map((c) => ({ target: owned[c.index]!, page: c.table })),
-      );
-      hooks.onCommit?.(commit.length, applied);
+      const done = await applyLiquifyStroke(here, stroke, on);
+      if (!done.done) sayRefused(here, kind, t(M.bend), done.why);
+      hooks.onCommit?.(done.done ? done.changed.length : 0, done.done);
       return;
     }
     if (!snap.active) {
@@ -190,14 +191,13 @@ export function createLiquifyHandler(
       const page = e.pageId;
       const s = sample(e);
       queue.run(async () => {
-        targets = await distortTargetsOn(here, page, {
-          allWhenNoneSelected: true,
-        });
+        const under = await distortTargetsOn(here, page);
+        items = selectedPaths(here).length > 0 ? under.map((u) => u.id) : [];
         pageId = page;
-        const options = liquifyOptionsOf(kind, reader);
+        options = liquifyOptionsOf(kind, reader);
         machine = new LiquifyMachine({
           options,
-          targets: targets.map((t) => t.page),
+          targets: under.map((u) => u.page),
           kernel: await bootWarpKernel(),
         });
         await sync(machine.handle({ type: "down", ...s }));

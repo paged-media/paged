@@ -16,48 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// ENVELOPE DISTORT and EXPAND APPEARANCE (draw ADR 367, plan WP6.3).
-//
-// An envelope is an entry of the item's object effect stack (engine ADR
-// 1042), so it is LIVE: the engine draws the item bent, on both
-// rasterizers and in PDF; the anchor tools keep editing the source; the
-// host's Effects and Appearance panels list it; IDML bakes it and keeps
-// the source in a label. Two kinds serve as envelopes:
-//
-//   · `warp` — Make with Warp: one of the fifteen styles (Arc 50 %, as
-//     Illustrator's dialog opens), its options edited where every effect's
-//     are (the host Appearance panel raised by the command);
-//   · `envelope` — Make with Mesh and Make with Top Object: a mesh of
-//     Bézier patches over the item's box (a new engine kind, this ADR),
-//     edited on canvas with the Envelope Mesh tool.
-//
-// The verbs:
-//
-//   Make with Warp / Make with Mesh — append the entry to every selected
-//     item that takes an object stack (rectangles, ovals, polygons, text
-//     frames); one batch, one undo step.
-//   Make with Top Object — the frontmost selected item's outline becomes
-//     the envelope of the others: its outline is cut at its box corners
-//     into four cubics and blended into one patch (`outlinePatch`); each
-//     content item gets the part of that patch over its own box
-//     (`restrictPatch`), so items made together map as ONE union box onto
-//     the shape, as Illustrator's do. The top object is deleted, in the
-//     same batch.
-//   Edit Contents — switches to Direct Selection with the items
-//     selected: their SOURCE paths are what that tool edits, while the
-//     canvas keeps drawing the envelope (Illustrator's Edit Contents).
-//   Expand — makes the envelope permanent: the envelope and every vector
-//     entry before it (what draws INTO it) are expanded by the engine's
-//     `expandAppearance`; vector entries after it stay live. One batch.
-//   Object ▸ Expand Appearance — `expandAppearance` on every selected
-//     item (or group with a Pathfinder entry) that has a vector effect.
-//
-// DIFFERENCES FROM ILLUSTRATOR, named: an envelope is per item (Make with
-// Warp / Mesh on several items gives each its own; Illustrator wraps them
-// in one envelope object); a group cannot take one (a group's stack holds
-// only a Pathfinder-led compound shape, engine ADR 1042); and Expand
-// Appearance expands live effects only — an item's several fills and
-// strokes stay native (IDML export bakes them, engine ADR 1043).
+// Envelope distort and Expand appearance (draw ADR 367). An envelope is an
+// entry of the item's object effect stack, so it stays live: the engine draws
+// the item bent and the anchor tools keep editing the source. The engine makes
+// and expands them (engine ADR 1553); Edit contents switches to Direct
+// selection with the items selected. An envelope is per item, and a group
+// takes none.
 
 import type {
   BundleHost,
@@ -66,26 +30,15 @@ import type {
   Mutation,
 } from "@paged-media/plugin-api";
 import {
-  applyAffine,
-  ellipseToPath,
-  ENVELOPE_MAX_CELLS,
-  flatNet,
-  mapTable,
-  outlinePatch,
-  restrictPatch,
   runBox,
   type Affine,
-  type AnchorTable,
   type EnvelopeBox,
-  type EnvelopeNet,
-  type Vec2,
 } from "@paged-media/vector-geometry";
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
 import { batchMutationFor } from "./batch-handles";
-import { paintOrderLeaves, orderTopToBottom } from "./pathfinder-region";
-import { readDistortTargets } from "./distort-shared";
+import { chosen, draw, failed, fromMenu, type ArgsOf } from "./drawing";
 import { readEditablePath, tableOfRead } from "./path-rewrite";
 import { hostHere } from "../open-document";
 
@@ -97,6 +50,14 @@ const M = defineMessages("draw.envelope", {
   expand: "Envelope distort: Expand",
   expandAppearance: "Expand appearance",
   meshTool: "Envelope mesh",
+});
+
+/** What a notice says could not be done. */
+const DOING = defineMessages("draw.envelopeDoing", {
+  make: "bend the artwork",
+  edit: "edit the contents",
+  expand: "expand the envelope",
+  expandAppearance: "expand the appearance",
 });
 
 const C = "media.paged.draw.command";
@@ -182,29 +143,6 @@ export const WARP_STYLES = [
   "twist",
 ] as const;
 
-/** Illustrator's Make with Warp dialog opens on Arc, 50 %, horizontal. */
-export const DEFAULT_WARP: StackEntry = {
-  kind: "warp",
-  enabled: true,
-  style: "arc",
-  horizontal: true,
-  bendPct: 50,
-  distortHPct: 0,
-  distortVPct: 0,
-};
-
-/** Illustrator's Make with Mesh dialog opens on 4 × 4. */
-export const DEFAULT_MESH = { rows: 4, columns: 4 } as const;
-
-/** A mesh envelope entry. */
-export function meshEntry(
-  rows: number,
-  columns: number,
-  mesh: EnvelopeNet = flatNet(rows, columns),
-): StackEntry {
-  return { kind: "envelope", enabled: true, rows, columns, mesh };
-}
-
 const stackPath = (id: ElementId) =>
   id.kind === "group" ? "groupEffectStack" : "frameEffectStack";
 
@@ -251,35 +189,6 @@ export function envelopeIndexOf(entries: readonly StackEntry[]): number {
   for (let i = entries.length - 1; i >= 0; i--)
     if (ENVELOPE_ENTRY_KINDS.has(entries[i]!.kind)) return i;
   return -1;
-}
-
-const isVector = (e: StackEntry) => VECTOR_KINDS.has(e.kind);
-
-/** The ops that expand `id`'s envelope (at `index`) and the vector
- *  entries before it, keeping the ones after it live. */
-export function expandEnvelopeOps(
-  id: ElementId,
-  entries: readonly StackEntry[],
-  index: number,
-): Mutation[] {
-  const after = entries.filter((e, i) => i > index && isVector(e));
-  const expand: Mutation = {
-    op: "expandAppearance",
-    args: { elementId: id },
-  } as Mutation;
-  if (after.length === 0) return [expand];
-  const upTo = entries.filter((e, i) => i <= index || !isVector(e));
-  // An oval comes back as a polygon of its id (engine ADR 1042).
-  const expanded: ElementId =
-    id.kind === "oval" ? ({ kind: "polygon", id: id.id } as ElementId) : id;
-  // Keep the stack's order among what stays: the paint entries, then the
-  // later vector entries in their places.
-  const rest = entries.filter((e, i) => !isVector(e) || i > index);
-  return [
-    objectStackMutation(id, upTo),
-    expand,
-    objectStackMutation(expanded, rest),
-  ];
 }
 
 /** What an envelope command acts on: an item, its box in its own space
@@ -350,26 +259,6 @@ export async function readEnvelopeTargets(
   return out;
 }
 
-/** A user-facing refusal: logged, and thrown so a typed caller sees it. */
-function refuse(host: BundleHost, label: string, why: string): never {
-  host.log.warn(`${label}: ${why}`);
-  throw new Error(`${label}: ${why}`);
-}
-
-async function send(
-  host: BundleHost,
-  label: string,
-  ops: readonly Mutation[],
-): Promise<boolean> {
-  if (ops.length === 0) return false;
-  const out = await host.document.mutate(batchMutationFor(ops), { label });
-  if (!out.applied)
-    host.log.warn(
-      `${label}: refused by the engine: ${JSON.stringify(out.error)}`,
-    );
-  return out.applied;
-}
-
 /** The editor's command registry, read structurally (puppet-warp.ts). */
 function invokeDoorOf(
   paged: unknown,
@@ -400,315 +289,145 @@ async function runDoor(
   }
 }
 
-const selectedTargets = async (host: BundleHost, label: string) => {
-  const targets = await readEnvelopeTargets(host, host.selection.get());
-  if (targets.length === 0)
-    refuse(
-      host,
-      label,
-      "select a rectangle, oval, polygon or text frame (a group takes no envelope)",
-    );
-  return targets;
-};
-
-/** Make with Warp: a `warp` entry on every selected item. */
-export async function makeWithWarp(
+/** Those of `ids` that have an envelope. */
+async function enveloped(
   host: BundleHost,
-  warp: Partial<StackEntry> = {},
+  ids: readonly ElementId[],
+): Promise<ElementId[]> {
+  const out: ElementId[] = [];
+  for (const id of ids)
+    if (envelopeIndexOf((await readObjectStack(host, id)) ?? []) >= 0)
+      out.push(id);
+  return out;
+}
+
+/** Bend the selection; answers the items that are bent. */
+export async function makeEnvelope(
+  host: BundleHost,
+  how: Omit<ArgsOf<"makeEnvelope">, "items"> = {},
 ): Promise<ElementId[]> {
   host = hostHere(host);
-  const label = "Make envelope with warp";
-  const targets = await selectedTargets(host, label);
-  const entry = { ...DEFAULT_WARP, ...warp, kind: "warp", enabled: true };
-  const ok = await send(
-    host,
-    label,
-    targets.map((t) => objectStackMutation(t.id, [...t.entries, entry])),
-  );
-  return ok ? targets.map((t) => t.id) : [];
-}
-
-const cells = (n: unknown, fallback: number) =>
-  typeof n === "number" && Number.isFinite(n)
-    ? Math.min(ENVELOPE_MAX_CELLS, Math.max(1, Math.round(n)))
-    : fallback;
-
-/** Make with Mesh: a flat `rows` × `columns` mesh on every selected item. */
-export async function makeWithMesh(
-  host: BundleHost,
-  rows: number = DEFAULT_MESH.rows,
-  columns: number = DEFAULT_MESH.columns,
-): Promise<ElementId[]> {
-  host = hostHere(host);
-  const label = "Make envelope with mesh";
-  const targets = await selectedTargets(host, label);
-  const r = cells(rows, DEFAULT_MESH.rows);
-  const c = cells(columns, DEFAULT_MESH.columns);
-  const ok = await send(
-    host,
-    label,
-    targets.map((t) =>
-      objectStackMutation(t.id, [...t.entries, meshEntry(r, c)]),
-    ),
-  );
-  return ok ? targets.map((t) => t.id) : [];
-}
-
-const mapAffine = (m: Affine | null, p: Vec2): [number, number] =>
-  applyAffine(m, p[0], p[1]);
-
-/** The page-space box of a target (its own box through its transform). */
-function pageBox(t: EnvelopeTarget): EnvelopeBox {
-  const { x, y, w, h } = t.box;
-  const corners: Vec2[] = [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
-  const pts = corners.map((p) => mapAffine(t.matrix, p));
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs);
-  const y0 = Math.min(...ys);
-  return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
-}
-
-/** The page-space outline of the item Make with Top Object bends into:
- *  its path, a box rectangle's frame box (distort-shared's reading), or
- *  an oval's ellipse in its frame box. */
-async function topOutline(
-  host: BundleHost,
-  id: ElementId,
-): Promise<AnchorTable | null> {
-  const [t] = await readDistortTargets(host, [id]);
-  if (t && t.page.anchors.length >= 3) return t.page;
-  if (id.kind !== "oval") return null;
-  const [g] = await host.document.elementGeometry([id]).catch(() => []);
-  if (!g?.bounds) return null;
-  const [top, left, bottom, right] = g.bounds;
-  const table = ellipseToPath(
-    (left + right) / 2,
-    (top + bottom) / 2,
-    (right - left) / 2,
-    (bottom - top) / 2,
-  );
-  return mapTable(table, (g.itemTransform ?? [1, 0, 0, 1, 0, 0]) as Affine);
-}
-
-/** Make with Top Object: the frontmost selected item's outline becomes
- *  the envelope of the others, and goes. */
-export async function makeWithTopObject(
-  host: BundleHost,
-): Promise<ElementId[]> {
-  host = hostHere(host);
-  const label = "Make envelope with top object";
-  const selection = host.selection.get();
-  if (selection.length < 2)
-    refuse(
-      host,
-      label,
-      "select the contents and, in front of them, the envelope shape",
-    );
-  const roots = await host.document.tree().catch(() => []);
-  const ordered = orderTopToBottom(selection, paintOrderLeaves(roots));
-  const top = ordered[0]!;
-  const outline = await topOutline(host, top);
-  if (!outline)
-    refuse(
-      host,
-      label,
-      "the frontmost item has no closed outline to bend into",
-    );
-  if (outline.subpathStarts.length > 1 || outline.subpathOpen?.[0])
-    refuse(host, label, "the frontmost item must be one closed path");
-  const shape = outlinePatch(outline.anchors);
-  if (!shape) refuse(host, label, "the frontmost item has no area");
-  const contents = await readEnvelopeTargets(host, ordered.slice(1));
-  if (contents.length === 0)
-    refuse(host, label, "nothing behind the frontmost item takes an envelope");
-  if (
-    contents.some((t) => t.matrix && (t.matrix[1] !== 0 || t.matrix[2] !== 0))
-  )
-    host.log.info(
-      `${label}: a rotated or sheared item is mapped by its own box, so the shape follows its turn`,
-    );
-  // The union box of the contents, on the page.
-  const boxes = contents.map(pageBox);
-  const x0 = Math.min(...boxes.map((b) => b.x));
-  const y0 = Math.min(...boxes.map((b) => b.y));
-  const x1 = Math.max(...boxes.map((b) => b.x + b.w));
-  const y1 = Math.max(...boxes.map((b) => b.y + b.h));
-  const ops: Mutation[] = [];
-  contents.forEach((t, k) => {
-    const b = boxes[k]!;
-    // The part of the patch over this item's box…
-    const part = restrictPatch(
-      shape!,
-      (b.x - x0) / (x1 - x0),
-      (b.x + b.w - x0) / (x1 - x0),
-      (b.y - y0) / (y1 - y0),
-      (b.y + b.h - y0) / (y1 - y0),
-    );
-    // …in the item's box's unit square (page space → its own box).
-    const net = part.map((p): [number, number] => [
-      (p[0] - b.x) / b.w,
-      (p[1] - b.y) / b.h,
-    ]);
-    ops.push(objectStackMutation(t.id, [...t.entries, meshEntry(1, 1, net)]));
-  });
-  ops.push({
-    op: "deleteFrame",
-    args: { frameId: String((top as { id: unknown }).id) },
-  } as Mutation);
-  const ok = await send(host, label, ops);
-  return ok ? contents.map((t) => t.id) : [];
+  const items = chosen(host);
+  const args = { items, ...how };
+  const r = await draw(host, { op: "makeEnvelope", args });
+  if (!r.done) return failed(r.why);
+  return enveloped(host, items);
 }
 
 /** Expand the envelope of every selected item that has one. */
 export async function expandEnvelope(host: BundleHost): Promise<ElementId[]> {
   host = hostHere(host);
-  const label = "Expand envelope";
-  const targets = (
-    await readEnvelopeTargets(host, host.selection.get())
-  ).filter((t) => envelopeIndexOf(t.entries) >= 0);
-  if (targets.length === 0)
-    refuse(host, label, "the selection has no envelope to expand");
-  const ok = await send(
-    host,
-    label,
-    targets.flatMap((t) =>
-      expandEnvelopeOps(t.id, t.entries, envelopeIndexOf(t.entries)),
-    ),
-  );
-  return ok ? targets.map((t) => t.id) : [];
+  const items = chosen(host);
+  const had = await enveloped(host, items);
+  const r = await draw(host, { op: "expandEnvelope", args: { items } });
+  return r.done ? had : failed(r.why);
 }
 
 /** Expand Appearance: every selected item (or group) with a vector
  *  effect keeps its effected outline for good. */
 export async function expandAppearance(host: BundleHost): Promise<ElementId[]> {
   host = hostHere(host);
-  const label = "Expand appearance";
   const ids: ElementId[] = [];
-  for (const id of host.selection.get()) {
+  const items = chosen(host);
+  for (const id of items) {
     const entries = await readObjectStack(host, id);
-    if (entries?.some((e) => e.enabled !== false && isVector(e))) ids.push(id);
+    if (entries?.some((e) => e.enabled !== false && VECTOR_KINDS.has(e.kind)))
+      ids.push(id);
   }
-  if (ids.length === 0)
-    refuse(host, label, "the selection has no live effect to expand");
-  const ok = await send(
+  // With none, the engine says why of the first.
+  if (ids.length === 0) ids.push(items[0]!);
+  const each = ids.map((elementId): Mutation => ({
+    op: "expandAppearance",
+    args: { elementId },
+  }));
+  const r = await draw(
     host,
-    label,
-    ids.map(
-      (id) => ({ op: "expandAppearance", args: { elementId: id } }) as Mutation,
-    ),
+    each.length === 1 ? each[0]! : batchMutationFor(each),
   );
-  return ok ? ids : [];
+  return r.done ? ids : failed(r.why);
 }
 
-/** A menu click (no payload) that is refused has been logged and settles
- *  quietly, as every menu row here does; a typed caller (a payload) gets
- *  the refusal thrown. */
-async function quietFromMenu<T>(
-  payload: unknown,
-  run: () => Promise<T>,
-): Promise<T | null> {
-  if (payload !== undefined) return run();
-  try {
-    return await run();
-  } catch {
-    return null;
-  }
-}
+/** Those of `keys` that `from` has. */
+const given = (from: unknown, ...keys: string[]): Record<string, unknown> => {
+  const all = (from && typeof from === "object" ? from : {}) as Record<
+    string,
+    unknown
+  >;
+  return Object.fromEntries(
+    keys.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]),
+  );
+};
 
 export function contributeEnvelopeCommands(host: BundleHost): Disposable {
-  const payloadOf = (p: unknown) =>
-    (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+  const reg = (
+    id: string,
+    title: string,
+    doing: string,
+    run: (payload: unknown, paged: unknown) => Promise<unknown>,
+  ) =>
+    registerCommand(host, {
+      id,
+      title,
+      category: "Object",
+      handler: fromMenu(host, id, doing, run),
+    });
   const subs = [
-    registerCommand(host, {
-      id: ENVELOPE_WARP_COMMAND_ID,
-      title: M.makeWithWarp,
-      category: "Object",
-      handler: (_paged, payload) =>
-        quietFromMenu(payload, async () => {
-          const p = payloadOf(payload);
-          const warp: Partial<StackEntry> = {};
-          for (const k of [
-            "style",
-            "horizontal",
-            "bendPct",
-            "distortHPct",
-            "distortVPct",
-          ])
-            if (p[k] !== undefined) warp[k] = p[k];
-          const ids = await makeWithWarp(host, warp);
-          // The warp's options are edited where every effect's are.
-          if (ids.length > 0 && payload === undefined)
-            host.shell.openPanel(HOST_APPEARANCE_PANEL_ID);
-          return ids;
-        }),
-    }),
-    registerCommand(host, {
-      id: ENVELOPE_MESH_COMMAND_ID,
-      title: M.makeWithMesh,
-      category: "Object",
-      handler: (_paged, payload) =>
-        quietFromMenu(payload, () => {
-          const p = payloadOf(payload);
-          return makeWithMesh(
-            host,
-            cells(p.rows, DEFAULT_MESH.rows),
-            cells(p.columns, DEFAULT_MESH.columns),
+    reg(
+      ENVELOPE_WARP_COMMAND_ID,
+      M.makeWithWarp,
+      DOING.make,
+      async (payload) => {
+        const warp = given(
+          payload,
+          "style",
+          "horizontal",
+          "bendPct",
+          "distortHPct",
+          "distortVPct",
+        );
+        const ids = await makeEnvelope(host, { warp });
+        // The warp's options are edited where every effect's are.
+        if (ids.length > 0 && payload === undefined)
+          host.shell.openPanel(HOST_APPEARANCE_PANEL_ID);
+        return ids;
+      },
+    ),
+    reg(ENVELOPE_MESH_COMMAND_ID, M.makeWithMesh, DOING.make, (payload) =>
+      makeEnvelope(host, { mesh: given(payload, "rows", "columns") }),
+    ),
+    reg(ENVELOPE_TOP_OBJECT_COMMAND_ID, M.makeWithTopObject, DOING.make, () =>
+      makeEnvelope(host, { topObject: true }),
+    ),
+    reg(
+      ENVELOPE_EDIT_CONTENTS_COMMAND_ID,
+      M.editContents,
+      DOING.edit,
+      async (_payload, paged) => {
+        const here = hostHere(host);
+        const bent = await enveloped(here, here.selection.get());
+        if (bent.length === 0) failed("the selection has no envelope");
+        await here.selection.set(bent);
+        const switched = await runDoor(
+          host,
+          paged,
+          `paged.tool.activate.${DIRECT_SELECT_TOOL_ID}`,
+        );
+        if (!switched)
+          host.log.info(
+            "pick Direct selection: it edits the contents while the envelope keeps drawing",
           );
-        }),
-    }),
-    registerCommand(host, {
-      id: ENVELOPE_TOP_OBJECT_COMMAND_ID,
-      title: M.makeWithTopObject,
-      category: "Object",
-      handler: (_paged, payload) =>
-        quietFromMenu(payload, () => makeWithTopObject(host)),
-    }),
-    registerCommand(host, {
-      id: ENVELOPE_EDIT_CONTENTS_COMMAND_ID,
-      title: M.editContents,
-      category: "Object",
-      handler: (paged, payload) =>
-        quietFromMenu(payload, async () => {
-          const label = "Edit envelope contents";
-          const here = hostHere(host);
-          const targets = (
-            await readEnvelopeTargets(here, here.selection.get())
-          ).filter((t) => envelopeIndexOf(t.entries) >= 0);
-          if (targets.length === 0)
-            refuse(host, label, "the selection has no envelope");
-          await here.selection.set(targets.map((t) => t.id));
-          const switched = await runDoor(
-            host,
-            paged,
-            `paged.tool.activate.${DIRECT_SELECT_TOOL_ID}`,
-          );
-          if (!switched)
-            host.log.info(
-              `${label}: pick Direct Selection — it edits the contents while the envelope keeps drawing`,
-            );
-          return { activated: switched };
-        }),
-    }),
-    registerCommand(host, {
-      id: ENVELOPE_EXPAND_COMMAND_ID,
-      title: M.expand,
-      category: "Object",
-      handler: (_paged, payload) =>
-        quietFromMenu(payload, () => expandEnvelope(host)),
-    }),
-    registerCommand(host, {
-      id: EXPAND_APPEARANCE_COMMAND_ID,
-      title: M.expandAppearance,
-      category: "Object",
-      handler: (_paged, payload) =>
-        quietFromMenu(payload, () => expandAppearance(host)),
-    }),
+        return { activated: switched };
+      },
+    ),
+    reg(ENVELOPE_EXPAND_COMMAND_ID, M.expand, DOING.expand, () =>
+      expandEnvelope(host),
+    ),
+    reg(
+      EXPAND_APPEARANCE_COMMAND_ID,
+      M.expandAppearance,
+      DOING.expandAppearance,
+      () => expandAppearance(host),
+    ),
     registerCommand(host, {
       id: ENVELOPE_MESH_TOOL_COMMAND_ID,
       title: M.meshTool,

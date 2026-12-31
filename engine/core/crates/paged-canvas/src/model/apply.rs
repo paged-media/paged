@@ -157,6 +157,34 @@ fn created_page_ids(
     }
 }
 
+/// Each piece `op` made of a divided path, with the item it was cut off.
+fn pieces_made(
+    op: &paged_mutate::Operation,
+) -> Vec<(
+    crate::element_selection::ElementId,
+    crate::element_selection::ElementId,
+)> {
+    match op {
+        paged_mutate::Operation::Batch { ops } => ops.iter().flat_map(pieces_made).collect(),
+        paged_mutate::Operation::SplitPath { node, .. } => {
+            let whole = match page_item_element_id(node) {
+                // An ellipse that was cut is a polygon now.
+                Some(crate::element_selection::ElementId::Oval(id)) => {
+                    crate::element_selection::ElementId::Polygon(id)
+                }
+                Some(id) => id,
+                None => return Vec::new(),
+            };
+            paged_mutate::split_roots(op)
+                .iter()
+                .filter_map(page_item_element_id)
+                .map(|piece| (piece, whole.clone()))
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The page items whose own properties `op` wrote, when they can all be
 /// named: a property write on a leaf page item or its placed image, and a
 /// batch of those. `None` for everything else — an op that creates,
@@ -475,7 +503,14 @@ impl CanvasModel {
         // any numeric field is refused here, whole, whether the mutation
         // lowers to an `Operation` or is applied by the canvas itself.
         paged_mutate::finite::check(mutation).map_err(frame_mutation_error)?;
-        let mut outcome = self.apply_mutation_unlabeled(mutation)?;
+        // Engine ADR 1551 — the outermost call writes the parts its composites
+        // leave behind, once the step has landed.
+        let outer = self.pending_parts.get_mut().is_none();
+        self.pending_parts.get_mut().get_or_insert_default();
+        let applied = self.apply_mutation_unlabeled(mutation);
+        let parts = self.pending_parts.get_mut().take_if(|_| outer);
+        let mut outcome = applied?;
+        self.write_pending_parts(parts.unwrap_or_default());
         // Engine ADR 1502 — a paste that landed brings the container parts
         // its copy carries. Parts are outside the undo history, as every
         // part write is.
@@ -742,6 +777,7 @@ impl CanvasModel {
                     | Mutation::PasteElements { .. }
                     | Mutation::OverrideMasterItems { .. }
             ) {
+                let pieces = pieces_made(&outcome.applied.op);
                 created_element_ids(&self.scene, &outcome.applied.op)
                     .into_iter()
                     .map(|element| {
@@ -753,10 +789,15 @@ impl CanvasModel {
                             .rev()
                             .find(|(id, _)| *id == element)
                             .map(|(_, h)| h.clone());
+                        let piece_of = pieces
+                            .iter()
+                            .find(|(piece, _)| *piece == element)
+                            .map(|(_, whole)| whole.clone());
                         crate::channel::MintedElement {
                             handle,
                             element,
                             story_id,
+                            piece_of,
                         }
                     })
                     .collect()
@@ -1192,6 +1233,7 @@ impl CanvasModel {
                                 handle: None,
                                 element: element.clone(),
                                 story_id: story_id.clone(),
+                                piece_of: None,
                             });
                         }
                         if uses_handles {

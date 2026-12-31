@@ -46,51 +46,15 @@ import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import {
   drawBundle,
   applyCreateOutlines,
-  createOutlinesBatchFor,
-  outlineSwatchFor,
   rawTextOutlines,
-  type TextOutlinesWire,
 } from "../../src/index";
+import { orRefused } from "../../src/commands/drawing";
+import { hostHere } from "../../src/open-document";
 import { transformBounds, type Affine } from "@paged-media/vector-geometry";
 
 import { buildIdml } from "../fixtures/build-idml";
 import { countingHost } from "../perf/counting-host";
 import { openHost } from "./host";
-
-const square = (x: number, y: number, s: number) =>
-  [
-    [x, y],
-    [x + s, y],
-    [x + s, y + s],
-    [x, y + s],
-  ].map(([px, py]) => ({
-    anchor: [px, py] as [number, number],
-    left: [px, py] as [number, number],
-    right: [px, py] as [number, number],
-  }));
-
-/** Two runs: black "o" (outer + inner contour) and a red bar. */
-const RESULT: TextOutlinesWire = {
-  id: { kind: "textFrame", id: "tf1" } as ElementId,
-  pageId: "p1",
-  skippedGlyphs: 0,
-  runs: [
-    {
-      rgb: [0, 0, 0],
-      cmyk: [0, 0, 0, 1],
-      anchors: [...square(0, 0, 10), ...square(3, 3, 4)],
-      subpathStarts: [0, 4],
-      glyphs: 1,
-    },
-    {
-      rgb: [1, 0, 0],
-      cmyk: null,
-      anchors: square(20, 0, 5),
-      subpathStarts: [0],
-      glyphs: 1,
-    },
-  ],
-};
 
 /** Lora (OFL, `engine/core/corpus/fonts/OFL-lora.txt`). The headless host
  *  loads with no fallback font, so text composes glyphs only in a family
@@ -150,84 +114,7 @@ const TEXT_DOC = buildIdml([
   },
 ]);
 
-type Op = { op: string; args: Record<string, unknown> };
-const opsOf = (m: unknown): Op[] => (m as { args: { ops: Op[] } }).args.ops;
-
 describe("draw conformance — create outlines (C-69, protocol 66)", () => {
-  describe("the pure batch", () => {
-    it("one path per colour, first contour inserted then re-merged, grouped, the frame deleted LAST", () => {
-      const existing = new Map([["Color/Black", "Color/Black"]]);
-      const ops = opsOf(
-        createOutlinesBatchFor({ frame: RESULT.id, result: RESULT, existing }),
-      );
-      expect(ops.map((o) => o.op)).toEqual([
-        // black: no swatch (process black → Color/Black)
-        "insertPath",
-        "bindCreated",
-        "setElementProperty", // framePath — the hole
-        "setElementProperty", // fill
-        "setElementProperty", // stroke off
-        // red: a new swatch named by its hex, one contour → no framePath
-        "createSwatch",
-        "insertPath",
-        "bindCreated",
-        "setElementProperty",
-        "setElementProperty",
-        "createGroup",
-        "deleteFrame",
-      ]);
-      const firstInsert = ops[0].args as { anchors: unknown[]; open: boolean };
-      expect(firstInsert.anchors).toHaveLength(4);
-      expect(firstInsert.open).toBe(false);
-      const merge = ops[2].args as {
-        path: string;
-        value: { value: { subpathStarts: number[]; anchors: unknown[] } };
-      };
-      expect(merge.path).toBe("framePath");
-      expect(merge.value.value.subpathStarts).toEqual([0, 4]);
-      expect(merge.value.value.anchors).toHaveLength(8);
-      expect((ops[3].args as { value: { value: string } }).value.value).toBe(
-        "Color/Black",
-      );
-      const swatch = (ops[5].args as { spec: { name: string; selfId: string } })
-        .spec;
-      expect(swatch.name.toLowerCase()).toBe("#ff0000");
-      expect((ops[8].args as { value: { value: string } }).value.value).toBe(
-        swatch.selfId,
-      );
-      expect(
-        (ops[9].args as { value: { value: string | null } }).value.value,
-      ).toBeNull();
-      expect(ops[11].args).toEqual({ frameId: "tf1" });
-    });
-
-    it("an existing swatch named with the hex is reused; a single colour is not grouped", () => {
-      const one: TextOutlinesWire = { ...RESULT, runs: [RESULT.runs[1]] };
-      const ops = opsOf(
-        createOutlinesBatchFor({
-          frame: RESULT.id,
-          result: one,
-          existing: new Map([["#FF0000", "Color/u9"]]),
-        }),
-      );
-      expect(ops.some((o) => o.op === "createSwatch")).toBe(false);
-      expect(ops.some((o) => o.op === "createGroup")).toBe(false);
-      expect(ops.at(-1)!.op).toBe("deleteFrame");
-    });
-
-    it("process black without a Color/Black swatch mints a hex swatch; nothing to outline → no batch", () => {
-      const plan = outlineSwatchFor(RESULT.runs[0], new Map());
-      expect(plan.create?.name.toLowerCase()).toBe("#000000");
-      expect(
-        createOutlinesBatchFor({
-          frame: RESULT.id,
-          result: { ...RESULT, runs: [] },
-          existing: new Map(),
-        }),
-      ).toBeNull();
-    });
-  });
-
   describe("through the real engine", () => {
     let h: HeadlessHost;
     let frame: ElementId;
@@ -379,11 +266,10 @@ describe("draw conformance — create outlines (C-69, protocol 66)", () => {
       expect((await rawTextOutlines(h.host, frame))!.overset).toBe(true);
       const before = await leafKinds();
       await h.host.selection.set([frame]);
-      const counted = countingHost(h.host);
-      await expect(applyCreateOutlines(counted.host)).rejects.toThrow(
-        /does not fit its frame/,
-      );
-      expect(counted.work.mutations).toHaveLength(0);
+      const here = hostHere(h.host);
+      await expect(
+        orRefused(here, () => applyCreateOutlines(here)),
+      ).rejects.toThrow(/does not fit its frame/);
       expect(await leafKinds()).toEqual(before);
     });
   });

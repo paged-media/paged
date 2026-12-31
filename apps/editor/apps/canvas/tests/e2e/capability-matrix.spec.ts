@@ -557,6 +557,85 @@ async function newPath(
   );
 }
 
+/** A line across the square `newPath` draws. */
+const ACROSS = [
+  [10, 70],
+  [130, 70],
+];
+
+/** A picture of one pixel. */
+const PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/** A black square of 8 pixels on 16 × 16 white ones. */
+const INK_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAFklEQVR42mP4jwYYyBRggIKBFqDQLwCg+79B5+o5zAAAAABJRU5ErkJggg==";
+/** A library of symbols as an older version kept it: one, drawn nowhere. */
+const OLDER_SYMBOLS = {
+  op: "setDocumentMetadata",
+  args: {
+    key: "x-paged:media.paged.draw",
+    value: JSON.stringify({
+      v: 1,
+      data: {
+        recipes: {
+          symbols: {
+            h: "0",
+            inline: JSON.stringify({
+              v: 1,
+              symbols: [
+                {
+                  id: "sym-1",
+                  name: "Tile",
+                  origin: [9, 9],
+                  pieces: [
+                    {
+                      table: {
+                        anchors: [
+                          [0, 0],
+                          [9, 0],
+                          [9, 9],
+                        ].map((anchor) => ({ anchor })),
+                      },
+                      paint: { fill: "Color/Black" },
+                    },
+                  ],
+                },
+              ],
+            }),
+          },
+        },
+      },
+    }),
+    caller: "media.paged.draw",
+  },
+};
+const STYLE_FILE = JSON.stringify({
+  paged: "graphicStyles",
+  v: 2,
+  styles: [
+    { id: "a", name: "Bold", appearance: { base: { fill: "Color/Black" } } },
+  ],
+});
+
+/** Two squares, the second 40 pt right and down of the first. */
+async function twoPaths(page: Page, pageId: string) {
+  const [one, two] = [
+    await newPath(page, pageId),
+    await newPath(page, pageId, 40, 40),
+  ];
+  return one && two ? [one, two] : null;
+}
+
+/** A square repeated beside itself: the recipe's id. */
+async function newRepeat(page: Page, pageId: string): Promise<string | null> {
+  const item = await newPath(page, pageId);
+  if (!item) return null;
+  const args = { items: [item], settings: { kind: "mirror", offsetPt: 80 } };
+  const made = await tryMutate(page, { op: "makeRepeat", args });
+  return made.ok ? "rep-1" : null;
+}
+
 /** Insert one scratch frame per bounds; return the created ElementIds
  *  (null if any insert failed). ONE setup undo per frame. */
 async function newFrames(
@@ -3548,6 +3627,764 @@ const COMPOSITE_PROBES: Probe[] = [
             args: { item, point: [70, 21], page: pageId, tolerance: 2 },
           }
         : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "reversePath",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item ? { op: "reversePath", args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "averageEndpoints",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId, 0, 0, true);
+      return item ? { op: "averageEndpoints", args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "makeCompoundPath",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items ? { op: "makeCompoundPath", args: { items } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "releaseCompoundPath",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      const made = await tryMutate(page, {
+        op: "makeCompoundPath",
+        args: { items },
+      });
+      return made.ok
+        ? { op: "releaseCompoundPath", args: { items: items.slice(0, 1) } }
+        : null;
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "convertToPath",
+    build: async ({ page, fx }) => {
+      const items = await threeFrames(page, fx.pages[0].pageId);
+      return items
+        ? { op: "convertToPath", args: { items: items.slice(0, 1) } }
+        : null;
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "createOutlines",
+    build: async ({ fx }) => {
+      const frame = fx.frames.find((f) => f.ref.kind === "textFrame");
+      return frame
+        ? { op: "createOutlines", args: { items: [frame.ref] } }
+        : null;
+    },
+  },
+  {
+    op: "cutPathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId);
+      return item
+        ? {
+            op: "cutPathsAlong",
+            args: { page: pageId, line: ACROSS, items: [item] },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "erasePathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId);
+      return item
+        ? {
+            op: "erasePathsAlong",
+            args: { page: pageId, line: ACROSS, width: 6, items: [item] },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    // The open square's two ends are 100 pt apart.
+    op: "joinPathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId, 0, 0, true);
+      return item
+        ? {
+            op: "joinPathsAlong",
+            args: {
+              page: pageId,
+              line: [
+                [20, 20],
+                [20, 120],
+              ],
+              tolerance: 4,
+              items: [item],
+            },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "buildShapes",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items
+        ? {
+            op: "buildShapes",
+            args: { items, line: ACROSS, regions: [], remove: false },
+          }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "reshapePath",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item
+        ? { op: "reshapePath", args: { item, point: [20, 20], to: [30, 30] } }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  ...(["makeRepeat", "makePattern"] as const).map((op) => ({
+    op,
+    build: async ({ page, fx }: Ctx) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item ? { op, args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  })),
+  {
+    op: "savePatternSwatch",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { items: [item] };
+      const made = await tryMutate(page, { op: "makePattern", args });
+      return made.ok
+        ? { op: "savePatternSwatch", args: { recipe: "pat-1" } }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "makeBlend",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items ? { op: "makeBlend", args: { items } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "putObjectsOnPath",
+    build: async ({ page, fx }) => {
+      const pair = await twoPaths(page, fx.pages[0].pageId);
+      if (!pair) return null;
+      const [item, path] = pair;
+      return {
+        op: "putObjectsOnPath",
+        args: { items: [item], path, settings: { fitToArtboard: false } },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "updateRecipe",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      const repeat = { kind: "grid", columns: 2, rows: 1 };
+      return recipe ? { op: "updateRecipe", args: { recipe, repeat } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "updateRecipes",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      return recipe
+        ? { op: "updateRecipes", args: { recipes: [recipe] } }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "releaseRecipe",
+    build: async ({ page, fx }) => {
+      const recipe = await newRepeat(page, fx.pages[0].pageId);
+      return recipe ? { op: "releaseRecipe", args: { recipe } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "makeLivePaint",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      return { op: "makeLivePaint", args: { items } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "paintLivePaint",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      const args = { items };
+      const made = await tryMutate(page, { op: "makeLivePaint", args });
+      if (!made.ok) return null;
+      return {
+        op: "paintLivePaint",
+        args: { recipe: "lp-1", faces: ["0#0", "0-1#0"] },
+      };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "closeLivePaintGap",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId, 0, 0, true);
+      const other = item && (await newPath(page, pageId, 200, 0));
+      if (!item || !other) return null;
+      const settings = { gapSize: 100 };
+      const args = { items: [item, other], settings };
+      const made = await tryMutate(page, { op: "makeLivePaint", args });
+      if (!made.ok) return null;
+      return { op: "closeLivePaintGap", args: { recipe: "lp-1" } };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "makeEnvelope",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return { op: "makeEnvelope", args: { items: [item] } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "expandEnvelope",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { items: [item] };
+      const made = await tryMutate(page, { op: "makeEnvelope", args });
+      if (!made.ok) return null;
+      return { op: "expandEnvelope", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "setPerspectiveGrid",
+    build: async ({ fx }) => {
+      return {
+        op: "setPerspectiveGrid",
+        args: { page: fx.pages[0].pageId, kind: 3 },
+      };
+    },
+    undo: 0,
+  },
+  {
+    op: "putOnPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      return { op: "putOnPerspective", args: { items: [item] } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "moveOnPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      const put = { op: "putOnPerspective", args: { items: [item] } };
+      if (!(await tryMutate(page, put)).ok) return null;
+      return {
+        op: "moveOnPerspective",
+        args: { items: [item], from: [200, 200], to: [220, 230] },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "drawOnPerspective",
+    build: async ({ page, fx }) => {
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      return {
+        op: "drawOnPerspective",
+        args: {
+          page: fx.pages[0].pageId,
+          shape: "ellipse",
+          from: [100, 300],
+          to: [180, 380],
+        },
+      };
+    },
+  },
+  {
+    op: "releaseFromPerspective",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const args = { page: fx.pages[0].pageId, visible: true };
+      const shown = await tryMutate(page, { op: "setPerspectiveGrid", args });
+      if (!shown.ok) return null;
+      const put = { op: "putOnPerspective", args: { items: [item] } };
+      if (!(await tryMutate(page, put)).ok) return null;
+      return { op: "releaseFromPerspective", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "insertArc",
+    build: async ({ fx }) => {
+      return {
+        op: "insertArc",
+        args: { page: fx.pages[0].pageId, center: [150, 300], radii: [40, 30] },
+      };
+    },
+  },
+  {
+    op: "insertSpiral",
+    build: async ({ fx }) => {
+      return {
+        op: "insertSpiral",
+        args: { page: fx.pages[0].pageId, center: [150, 300], radius: 40 },
+      };
+    },
+  },
+  {
+    op: "insertRectGrid",
+    build: async ({ fx }) => {
+      return {
+        op: "insertRectGrid",
+        args: { page: fx.pages[0].pageId, bounds: [300, 100, 360, 180] },
+      };
+    },
+  },
+  {
+    op: "insertPolarGrid",
+    build: async ({ fx }) => {
+      return {
+        op: "insertPolarGrid",
+        args: { page: fx.pages[0].pageId, center: [150, 300], radius: 40 },
+      };
+    },
+  },
+  {
+    op: "insertFlare",
+    build: async ({ fx }) => {
+      return {
+        op: "insertFlare",
+        args: { page: fx.pages[0].pageId, center: [150, 300], end: [250, 350] },
+      };
+    },
+  },
+  {
+    op: "paintStroke",
+    build: async ({ fx }) => {
+      return {
+        op: "paintStroke",
+        args: {
+          page: fx.pages[0].pageId,
+          anchors: [
+            { anchor: [100, 300], left: [100, 300], right: [100, 300] },
+            { anchor: [200, 330], left: [200, 330], right: [200, 330] },
+          ],
+        },
+      };
+    },
+  },
+  {
+    op: "eraseStroke",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "eraseStroke",
+        args: {
+          page: fx.pages[0].pageId,
+          anchors: [
+            { anchor: [10, 70], left: [10, 70], right: [10, 70] },
+            { anchor: [130, 70], left: [130, 70], right: [130, 70] },
+          ],
+          items: [item],
+        },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "liquifyPaths",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "liquifyPaths",
+        args: {
+          page: fx.pages[0].pageId,
+          kind: "warp",
+          line: [
+            [30, 30],
+            [45, 40],
+            [60, 50],
+          ],
+          items: [item],
+        },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "puppetWarp",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "puppetWarp",
+        args: {
+          items: [item],
+          pins: [{ at: [100, 200] }, { at: [180, 260], to: [200, 280] }],
+        },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "replaceSymbol",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      if (!(await scratchSymbol(page, pageId))) return null;
+      const placed = await scratchInstance(page, pageId);
+      const value = { type: "transform", value: [2, 0, 0, 2, 300, 300] };
+      const args = { elementId: placed, path: "frameTransform", value };
+      const turned = await tryMutate(page, { op: "setElementProperty", args });
+      if (!turned.ok) return null;
+      return {
+        op: "replaceSymbol",
+        args: { items: [placed], resetTransform: true },
+      };
+    },
+    setupUndo: 4,
+  },
+  {
+    op: "spraySymbol",
+    build: async ({ page, fx }) => {
+      if (!(await scratchSymbol(page, fx.pages[0].pageId))) return null;
+      return {
+        op: "spraySymbol",
+        args: {
+          page: fx.pages[0].pageId,
+          symbol: "Symbol/probe",
+          line: [[200, 200]],
+        },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "brushSymbols",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      if (!(await scratchSymbol(page, pageId))) return null;
+      if (!(await scratchInstance(page, pageId))) return null;
+      return {
+        op: "brushSymbols",
+        args: {
+          page: pageId,
+          brush: "size",
+          line: [[200, 200]],
+          diameter: 2000,
+        },
+      };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "recolorArtwork",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "recolorArtwork",
+        args: { items: [item], settings: { base: "#00a040", neutrals: true } },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "replaceWithPicture",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "replaceWithPicture",
+        args: {
+          page: fx.pages[0].pageId,
+          items: [item],
+          bounds: [100, 100, 200, 200],
+          uri: PIXEL,
+        },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "saveGraphicStyle",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "saveGraphicStyle",
+        args: { from: item, name: "Look", items: [item] },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "applyGraphicStyle",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = { op: "saveGraphicStyle", args: { from: item } };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return {
+        op: "applyGraphicStyle",
+        args: { style: "gs-1", items: [item] },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "redefineGraphicStyle",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = { op: "saveGraphicStyle", args: { from: item } };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return {
+        op: "redefineGraphicStyle",
+        args: { style: "gs-1", from: item },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "breakGraphicStyleLink",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = {
+        op: "saveGraphicStyle",
+        args: { from: item, items: [item] },
+      };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return { op: "breakGraphicStyleLink", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "renameGraphicStyle",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = { op: "saveGraphicStyle", args: { from: item } };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return {
+        op: "renameGraphicStyle",
+        args: { style: "gs-1", name: "Other" },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "deleteGraphicStyle",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = { op: "saveGraphicStyle", args: { from: item } };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return { op: "deleteGraphicStyle", args: { style: "gs-1" } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "mergeGraphicStyles",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const save = { op: "saveGraphicStyle", args: { from: item } };
+      if (!(await tryMutate(page, save)).ok) return null;
+      return { op: "mergeGraphicStyles", args: { styles: ["gs-1", "gs-1"] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "importGraphicStyles",
+    build: async () => {
+      return { op: "importGraphicStyles", args: { json: STYLE_FILE } };
+    },
+  },
+  {
+    op: "setAppearance",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "setAppearance",
+        args: {
+          items: [item],
+          fills: [
+            { color: "Color/Black" },
+            { color: "Color/Paper", opacity: 50 },
+          ],
+        },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "convertAppearances",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      const older = {
+        op: "setPluginMetadata",
+        args: {
+          elementId: item,
+          key: "x-paged:media.paged.draw",
+          value:
+            '{"v":1,"data":{"appearance":{"fills":[{"color":"Color/Black"},{"color":"Color/Paper"}],"strokes":[]}}}',
+          caller: "media.paged.draw",
+        },
+      };
+      if (!(await tryMutate(page, older)).ok) return null;
+      return { op: "convertAppearances", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "traceImage",
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      if (!ids) return null;
+      const [item] = ids;
+      const place = {
+        op: "placeImage",
+        args: { elementId: item!.id, uri: INK_PNG },
+      };
+      if (!(await tryMutate(page, place)).ok) return null;
+      return {
+        op: "traceImage",
+        args: { item, settings: { preset: "blackAndWhiteLogo" } },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "setTraceLive",
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      if (!ids) return null;
+      const [item] = ids;
+      const place = {
+        op: "placeImage",
+        args: { elementId: item!.id, uri: INK_PNG },
+      };
+      if (!(await tryMutate(page, place)).ok) return null;
+      const trace = {
+        op: "traceImage",
+        args: { item, settings: { preset: "blackAndWhiteLogo" } },
+      };
+      if (!(await tryMutate(page, trace)).ok) return null;
+      return { op: "setTraceLive", args: { item, live: true } };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "convertSymbols",
+    build: async ({ page }) => {
+      const older = OLDER_SYMBOLS;
+      if (!(await tryMutate(page, older)).ok) return null;
+      return { op: "convertSymbols", args: {} };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "applyBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return { op: "applyBrush", args: { items: [item], brush: "confetti" } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "removeBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+
+      const brush = {
+        op: "applyBrush",
+        args: { items: [item], brush: "dots" },
+      };
+      if (!(await tryMutate(page, brush)).ok) return null;
+      return { op: "removeBrush", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "applyWidthProfile",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "applyWidthProfile",
+        args: { items: [item], profile: "lens" },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "saveBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "saveBrush",
+        args: { from: item, type: "scatter", name: "Leaf" },
+      };
     },
     setupUndo: 1,
   },

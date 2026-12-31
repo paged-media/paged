@@ -33,19 +33,14 @@
 //   break     → breakSymbolLink, one batch for the selection
 //   delete    → deleteSymbol (the engine breaks every instance first)
 //
-// The re-emitted artwork of draw ADR 356 (`commands/symbols.ts`) survives
-// only as the v0 library a document made before engine ADR 1039 carries;
-// `symbols-migrate.ts` moves it onto the engine on open.
+// The re-emitted artwork of draw ADR 356 survives only as the
+// library a document made before engine ADR 1039 carries, which the engine
+// converts when it opens.
 
-import type {
-  BundleHost,
-  ElementId,
-  Mutation,
-  MutationInput,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId, Mutation } from "@paged-media/plugin-api";
 
+import { drawOrLog, idle, noneIsA, refused } from "./drawing";
 import { resolveTargetPage } from "../target-page";
-import { pageOriginOf } from "../page-origin";
 import { hostHere } from "../open-document";
 
 /** One symbol as the engine's `symbols` collection lists it. */
@@ -78,6 +73,9 @@ export function instancesIn(ids: readonly ElementId[]): ElementId[] {
   return ids.filter((e) => (e as { kind: string }).kind === "instance");
 }
 
+const NO_ARTWORK =
+  "invalidValue: targets: a symbol is made of artwork, not of instances";
+
 /** The selection's page items that can go into a symbol (no instances:
  *  the engine does not nest symbols yet). */
 function capturable(host: BundleHost): ElementId[] {
@@ -85,21 +83,6 @@ function capturable(host: BundleHost): ElementId[] {
     const kind = (e as { kind: string }).kind;
     return kind !== "instance" && kind !== "storyRange";
   });
-}
-
-async function run(
-  host: BundleHost,
-  label: string,
-  mutation: MutationInput,
-): Promise<{ createdId: ElementId | null } | null> {
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${label}: refused by the engine: ${JSON.stringify(outcome.error)}`,
-    );
-    return null;
-  }
-  return { createdId: outcome.createdId ?? null };
 }
 
 /** DEFINE — a new engine symbol from the selection. Answers its id. */
@@ -111,11 +94,11 @@ export async function engineDefineSymbol(
   host = hostHere(host);
   const elementIds = capturable(host);
   if (elementIds.length === 0) {
-    host.log.warn(`${label}: nothing capturable in the selection — no-op`);
+    refused(host, label, NO_ARTWORK);
     return null;
   }
   const before = new Set((await readEngineSymbols(host)).map((s) => s.id));
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "createSymbol",
     args: {
       name: name ?? `Symbol ${before.size + 1}`,
@@ -123,7 +106,7 @@ export async function engineDefineSymbol(
       replace: false,
     },
   } as Mutation);
-  if (!done) return null;
+  if (!done.done) return null;
   return (
     (await readEngineSymbols(host)).find((s) => !before.has(s.id))?.id ?? null
   );
@@ -143,7 +126,7 @@ export async function enginePlaceSymbol(
       ? payload.pageId
       : await resolveTargetPage(host);
   if (!pageId) {
-    host.log.warn(`${label}: no target page — nothing placed`);
+    refused(host, label, "the document has no page");
     return [];
   }
   const x = payload.x;
@@ -155,13 +138,13 @@ export async function enginePlaceSymbol(
     Number.isFinite(y)
       ? ([x, y] as [number, number])
       : null;
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "placeSymbolInstance",
     args: { symbolId, pageId, at },
   } as Mutation);
-  if (!done?.createdId) return [];
-  await host.selection.set([done.createdId]);
-  return [done.createdId];
+  if (!done.done || done.made.length === 0) return [];
+  await host.selection.set(done.made);
+  return done.made;
 }
 
 /** REDEFINE — the selection becomes `symbolId`'s artwork; every instance
@@ -173,15 +156,15 @@ export async function engineRedefineSymbol(
 ): Promise<boolean> {
   const elementIds = capturable(host);
   if (elementIds.length === 0) {
-    host.log.warn(`${label}: nothing capturable in the selection — no-op`);
+    refused(host, label, NO_ARTWORK);
     return false;
   }
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args: { symbolId, elementIds, replace: false },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** RENAME — one undo step. */
@@ -192,11 +175,11 @@ export async function engineRenameSymbol(
   name: string,
 ): Promise<boolean> {
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args: { symbolId, name },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** DELETE — the engine breaks every instance first, so the artwork stays. */
@@ -206,11 +189,11 @@ export async function engineDeleteSymbol(
   symbolId: string,
 ): Promise<boolean> {
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "deleteSymbol",
       args: { symbolId },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** BREAK LINK — every selected instance, one batch. Answers how many. */
@@ -220,10 +203,10 @@ export async function engineBreakSymbolLinks(
 ): Promise<number> {
   const instances = instancesIn(host.selection.get());
   if (instances.length === 0) {
-    host.log.debug(`${label}: no symbol instance in the selection — no-op`);
+    idle(host, label, noneIsA("an instance of a symbol"));
     return 0;
   }
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "batch",
     args: {
       ops: instances.map((elementId) => ({
@@ -232,56 +215,32 @@ export async function engineBreakSymbolLinks(
       })),
     },
   } as Mutation);
-  return done ? instances.length : 0;
-}
-
-/** The write that returns one instance to the symbol's own size and
- *  angle at its current position (null when its transform is unread). */
-async function resetTransformOp(
-  host: BundleHost,
-  elementId: ElementId,
-): Promise<Mutation | null> {
-  const props = (await host.document.elementProperties(elementId)) as {
-    entries?: { path: string; value: unknown }[];
-  } | null;
-  const entry = props?.entries?.find((e) => e.path === "frameTransform");
-  const t = (entry?.value as { value?: unknown } | null | undefined)?.value;
-  const tx = Array.isArray(t) && typeof t[4] === "number" ? t[4] : null;
-  const ty = Array.isArray(t) && typeof t[5] === "number" ? t[5] : null;
-  if (tx === null || ty === null) return null;
-  return {
-    op: "setElementProperty",
-    args: {
-      elementId,
-      path: "frameTransform",
-      value: { type: "transform", value: [1, 0, 0, 1, tx, ty] },
-    },
-  } as Mutation;
+  return done.done ? instances.length : 0;
 }
 
 /** RESET TRANSFORM — every selected instance back to its definition's own
- *  size and angle, where it is (its translation kept), one batch. */
-export async function engineResetSymbolTransforms(
+ *  size and angle, where it is. Answers how many. */
+export const engineResetSymbolTransforms = (
   host: BundleHost,
   label: string,
+): Promise<number> => replaced(host, label, { resetTransform: true });
+
+/** Change what the selected instances draw, or how (`replaceSymbol`, engine
+ *  ADR 1557), one undo step. */
+async function replaced(
+  host: BundleHost,
+  label: string,
+  change: { symbol?: string; resetTransform?: boolean },
 ): Promise<number> {
   host = hostHere(host);
-  const instances = instancesIn(host.selection.get());
-  if (instances.length === 0) {
-    host.log.debug(`${label}: no symbol instance in the selection — no-op`);
+  const items = instancesIn(host.selection.get());
+  if (items.length === 0) {
+    idle(host, label, noneIsA("an instance of a symbol"));
     return 0;
   }
-  const ops: Mutation[] = [];
-  for (const elementId of instances) {
-    const reset = await resetTransformOp(host, elementId);
-    if (reset) ops.push(reset);
-  }
-  if (ops.length === 0) return 0;
-  const done = await run(host, label, {
-    op: "batch",
-    args: { ops },
-  } as Mutation);
-  return done ? ops.length : 0;
+  const args = { items, ...change };
+  const done = await drawOrLog(host, label, { op: "replaceSymbol", args });
+  return done.done ? items.length : 0;
 }
 
 // ------------------------------------------------------------- WP6.8
@@ -337,8 +296,6 @@ export async function engineInstanceIds(
 export interface InstanceState {
   id: ElementId;
   pageId: string;
-  /** The page's origin in its spread (`../page-origin.ts`). */
-  pageOrigin: readonly [number, number];
   /** Definition space → page pt. */
   matrix: [number, number, number, number, number, number];
   /** The definition's box `[x0, y0, x1, y1]` in definition space. */
@@ -388,7 +345,6 @@ export async function readInstanceStates(
     out.push({
       id,
       pageId: g.pageId,
-      pageOrigin: pageOriginOf(g),
       matrix: [t[0]!, t[1]!, t[2]!, t[3]!, t[4]!, t[5]!],
       box: [left, top, right, bottom],
       tint:
@@ -405,61 +361,19 @@ export async function readInstanceStates(
   return out;
 }
 
-/** The stored (spread-space) transform of a page-space instance matrix. */
-export function storedInstanceTransform(
-  m: readonly number[],
-  pageOrigin: readonly [number, number],
-): [number, number, number, number, number, number] {
-  return [
-    m[0]!,
-    m[1]!,
-    m[2]!,
-    m[3]!,
-    m[4]! + pageOrigin[0],
-    m[5]! + pageOrigin[1],
-  ];
-}
-
-/** REPLACE SYMBOL — every selected instance draws `symbolId` from now on
- *  (its id, transform and overrides kept), one batch. Answers how many. */
-export async function engineReplaceSymbol(
+/** REPLACE SYMBOL — every selected instance draws `symbolId` from now on (its
+ *  id and overrides kept, and its transform unless `keepTransforms` is
+ *  false). Answers how many. */
+export const engineReplaceSymbol = (
   host: BundleHost,
   label: string,
   symbolId: string,
   options: { keepTransforms?: boolean } = {},
-): Promise<number> {
-  host = hostHere(host);
-  const instances = instancesIn(host.selection.get());
-  if (instances.length === 0) {
-    host.log.debug(`${label}: no symbol instance in the selection — no-op`);
-    return 0;
-  }
-  const ops: Mutation[] = instances.map(
-    (elementId) =>
-      ({
-        op: "setElementProperty",
-        args: {
-          elementId,
-          path: "symbolInstanceSymbol",
-          value: { type: "text", value: symbolId },
-        },
-      }) as Mutation,
-  );
-  // Direct Layout 24.03 — "Keep instance transforms" off: each instance
-  // also returns to the symbol's own size and angle where it stands, in
-  // the same batch (one undo step), as Reset transform does.
-  if (options.keepTransforms === false) {
-    for (const elementId of instances) {
-      const reset = await resetTransformOp(host, elementId);
-      if (reset) ops.push(reset);
-    }
-  }
-  const done = await run(host, label, {
-    op: "batch",
-    args: { ops },
-  } as Mutation);
-  return done ? instances.length : 0;
-}
+): Promise<number> =>
+  replaced(host, label, {
+    symbol: symbolId,
+    resetTransform: options.keepTransforms === false,
+  });
 
 /** SYMBOL OPTIONS — a symbol's name and its 9-slice guides (`null`
  *  removes them; absent keeps them), one undo step. */
@@ -480,9 +394,9 @@ export async function engineSymbolOptions(
       options.nineSlice === null ? [] : [...options.nineSlice];
   if (Object.keys(args).length === 1) return false;
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args,
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }

@@ -289,11 +289,8 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       cursor: CROSS,
       gesture: () => createShapeBuilderHandler(host),
     },
-    // Brush tools v0 — sweep authoring composed over the engine's
-    // outline ops (handlers/brush.ts): BrushMachine centerline +
-    // per-anchor calligraphic widths → insertPath →
-    // outlineStrokeVariable = a filled swept shape. They AUTHOR new
-    // paths: Vector brushes, apart from the anchor tools (10.08).
+    // The brushes (handlers/brush.ts) make new filled shapes: Vector
+    // brushes, apart from the anchor tools (10.08).
     // The nib is a TOOL OPTION (./tool-options.ts — double-click the
     // slot): size / angle / roundness / fidelity, defaulting to what
     // these tools shipped with (6pt, 45°, roundness 30%, 2px); the

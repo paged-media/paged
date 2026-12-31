@@ -55,10 +55,13 @@ export type ClientMessage = Parameters<
 >[0];
 
 /** The items a message says are selected now: a selection's own reply, or a
- *  script that moved it (engine ADR 1538). Null for every other message. */
+ *  script that moved it, at its end or before a call to the host (engine ADR
+ *  1538). Null for every other message. */
 export function selectionOf(msg: ClientMessage): ElementId[] | null {
   if (msg.kind === "elementSelectionApplied") return msg.payload.ids;
-  return (msg.kind === "scriptResult" && msg.payload.selection) || null;
+  const script =
+    msg.kind === "scriptResult" || msg.kind === "requestHostObjects";
+  return (script && msg.payload.selection) || null;
 }
 
 /** The bundle-facing event for a reply that committed a change to the

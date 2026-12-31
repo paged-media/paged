@@ -16,32 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// LIVE PAINT v0 conformance — the last unbuilt Illustrator Phase-2 row,
-// through the REAL engine wasm the harness boots. What this pins is, in
-// order of how much it would hurt to get wrong:
-//
-//   (1) REGENERABLE ≠ LIVE. Editing a member does NOT move the paint —
-//       asserted directly, twice: the fill's geometry is unchanged after
-//       a member edit, and only Regenerate moves it. And when an edit
-//       retires a face id, the recorded paint is DROPPED with a report
-//       rather than quietly repainted somewhere else.
-//   (2) THE CAPS. 13 members ⇒ the engine's own refusal reaches the
-//       status binding and NO recipe is written; 12 ⇒ accepted.
-//   (3) GAPS. Two open paths that ALMOST enclose a square do not produce
-//       a face for that square: the kernel closes every open subpath on
-//       itself. Asserted against the real arrangement.
-//   (4) EDGES are named by the arrangement. Painting them, the gap size and
-//       the questions an update asks are `live-paint-edges.spec.ts`.
-//   (5) THE REAL UNDO COUNTS (RFI C-15 — measure them, never claim
-//       "one"): make = 1, fill = 1, regenerate = 1, delete face = 1,
-//       release = 1. Fill and regenerate were 2 until the inserted face
-//       contours could be named inside the batch; that lane is the
-//       fallback now, and both run through it and through hosts that
-//       cannot say what a batch created — the same document must come
-//       out of each.
-//   (6) The persistence shape (a THIRD container part), the exact wire
-//       shapes, the bucket/selection GESTURES driven with synthetic
-//       pointer events, and the z-order fact a fill inherits.
+// Live paint against the engine: what each command and tool does to the
+// document and in how many undo steps. What a region or an edge becomes after
+// an edit is `paged_vector_ops::live_paint`'s to test; painting edges, the gap
+// size and the questions of an update are `live-paint-edges.spec.ts`.
 
 import { t } from "@paged-media/strings";
 import {
@@ -51,15 +29,13 @@ import {
   beforeAll,
   afterAll,
   beforeEach,
+  spyOn,
 } from "bun:test";
 
 import type {
-  BundleHost,
   CanvasPointerEvent,
   CommandContribution,
   ElementId,
-  Mutation,
-  PluginMetadataEnvelope,
 } from "@paged-media/plugin-api";
 import type { AnchorTable } from "@paged-media/vector-geometry";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
@@ -72,40 +48,18 @@ import {
   applyRegenerateLivePaint,
   applyReleaseLivePaint,
   applySelectLivePaintFaces,
-  bindLivePaintFaces,
   createLivePaintBucketHandler,
   createLivePaintSelectHandler,
-  faceTableOf,
   fillLivePaintFaces,
-  findLivePaintGroup,
   framePathMutationFor,
   getLivePaintFill,
   insertPathMutationFor,
-  livePaintArrangement,
-  livePaintContourCounts,
-  livePaintDeleteBatchFor,
-  livePaintFaceAt,
-  livePaintFillOf,
-  livePaintFinishBatchFor,
-  livePaintInsertBatchFor,
-  livePaintInputs,
-  livePaintLinks,
-  livePaintMemberBatchFor,
-  livePaintMemberOf,
-  livePaintReleaseBatchFor,
+  livePaintFacts,
+  livePaintGroup,
+  livePaintGroups,
   livePaintRowLabel,
-  mintLivePaintId,
-  parseLivePaintLibrary,
   readPlanarRegions,
-  removeLivePaintGroupFrom,
-  selectedLivePaintGroup,
-  serializeLivePaintLibrary,
   setLivePaintFill,
-  stampDrawMetadata,
-  upsertLivePaintGroup,
-  withLivePaintFace,
-  withLivePaintKey,
-  withoutLivePaintFace,
   BIND_LIVE_PAINT_FACE,
   CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
   PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
@@ -116,29 +70,19 @@ import {
   LIVE_PAINT_DEFAULT_FILL,
   LIVE_PAINT_NOTE,
   LIVE_PAINT_PANEL_ID,
-  LIVE_PAINT_PART,
   LIVE_PAINT_TOOL_IDS,
   MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
-  MAX_PLANAR_FACES,
-  MAX_PLANAR_INPUTS,
   REGENERATE_LIVE_PAINT_COMMAND_ID,
   RELEASE_LIVE_PAINT_COMMAND_ID,
   SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-  type LivePaintFillPlan,
-  type LivePaintRecipe,
-  type PlanarRegionsWire,
 } from "../../src";
 import { F4_OVERLAP, F5_OVER_CAP, F6_RING_PAIR } from "../fixtures/corpus";
 import { openHost } from "./host";
-import { runThrough, type LaneName } from "./one-batch";
 
-/** `ua` — the BACK square (100…300)². */
+/** The back square (100…300)². */
 const A = { kind: "polygon", id: F4_OVERLAP.ids.polygon! } as ElementId;
-/** `ub` — the FRONT square (200…400)². */
+/** The front square (200…400)²: the topmost path is number 0. */
 const B = { kind: "polygon", id: F4_OVERLAP.secondId } as ElementId;
-
-/** F4's arrangement, with the members ordered TOP-TO-BOTTOM ([ub, ua]):
- *  index 0 is `ub`, index 1 is `ua`, so the overlap is `0-1#0`. */
 const OVERLAP = "0-1#0";
 
 const anchorAt = (p: [number, number]) => ({
@@ -228,404 +172,45 @@ async function until(
   throw new Error(`timed out waiting for ${what}`);
 }
 
-// =====================================================================
-// PURE — the recipe, the links, the plan, the wire shapes, the wording.
+/** The painted regions of the first group, with the shape of each. */
+async function fills(h: HeadlessHost) {
+  const [group] = await livePaintGroups(h.host);
+  return (group?.livePaint.faces ?? []).flatMap(({ face, fill, item }) =>
+    item ? [{ face, fill, id: item }] : [],
+  );
+}
 
-describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
-  const GROUP: LivePaintRecipe = {
-    id: "lp-1",
-    name: "Live Paint 1",
-    inputs: [
-      { kind: "polygon", id: "ub" },
-      { kind: "polygon", id: "ua" },
-    ],
-    faces: [{ face: OVERLAP, fill: "Color/Black" }],
-  };
-
-  it("round-trips through the part bytes", () => {
-    const bytes = serializeLivePaintLibrary({ v: 1, groups: [GROUP] });
-    // Indented JSON — the `spec` role exists to stay small and diffable.
-    expect(new TextDecoder().decode(bytes)).toContain('\n  "groups": [');
-    // A group with no painted edge and no gap size stays version 1, which
-    // an older reader understands (draw ADR 378).
-    expect(new TextDecoder().decode(bytes)).toContain('"v": 1');
-    expect(parseLivePaintLibrary(bytes)).toEqual({ v: 2, groups: [GROUP] });
-  });
-
-  it("degrades to an EMPTY library rather than throwing", () => {
-    const empty = { v: 2, groups: [] };
-    expect(parseLivePaintLibrary(null)).toEqual(empty);
-    expect(parseLivePaintLibrary(new Uint8Array())).toEqual(empty);
-    expect(
-      parseLivePaintLibrary(new TextEncoder().encode("not json{")),
-    ).toEqual(empty);
-    // A FUTURE recipe version is not guessed at.
-    expect(
-      parseLivePaintLibrary(
-        new TextEncoder().encode('{"v":99,"groups":[{"id":"lp-1"}]}'),
-      ),
-    ).toEqual(empty);
-    // An id-less group is dropped; a name-less one falls back to its id;
-    // a half-written input or face row is dropped rather than restored
-    // as a reference to nothing.
-    expect(
-      parseLivePaintLibrary(
-        new TextEncoder().encode(
-          '{"v":1,"groups":[{},{"id":"lp-4","inputs":[{"kind":"polygon"},' +
-            '{"kind":"polygon","id":"ua"}],"faces":[{"fill":"x"},{"face":"0#0"}]}]}',
-        ),
-      ),
-    ).toEqual({
-      v: 2,
-      groups: [
-        {
-          id: "lp-4",
-          name: "lp-4",
-          inputs: [{ kind: "polygon", id: "ua" }],
-          faces: [{ face: "0#0", fill: null }],
-        },
-      ],
-    });
-  });
-
-  it("mints deterministic ids and upserts/removes by id", () => {
-    expect(mintLivePaintId({ v: 1, groups: [] })).toBe("lp-1");
-    expect(mintLivePaintId({ v: 1, groups: [GROUP] })).toBe("lp-2");
-    const two = upsertLivePaintGroup(
-      { v: 1, groups: [GROUP] },
-      {
-        ...GROUP,
-        id: "lp-2",
-      },
+describe("draw: what live paint says", () => {
+  it("the panel note states regenerable-not-live, gaps, edges, questions, the caps and the z-order", () => {
+    const note = t(LIVE_PAINT_NOTE);
+    expect(note).toContain("nothing is repainted until you choose Update this");
+    expect(note).toContain("treats small gaps as closed");
+    expect(note).toContain("Show edge marks where a path stops short");
+    expect(note).toContain("Hold Shift with the Bucket to paint an edge");
+    expect(note).toContain("that paint stays as it is until you answer");
+    expect(note).toContain("at most 1000 paths and 100 000 areas");
+    expect(note).toContain("under the paths that bound it");
+    expect(note).toContain(
+      "Undo takes the group's record back with the artwork",
     );
-    expect(two.groups.map((g) => g.id)).toEqual(["lp-1", "lp-2"]);
-    // An upsert of an existing id REPLACES in place (order preserved).
-    const renamed = upsertLivePaintGroup(two, { ...GROUP, name: "Renamed" });
-    expect(renamed.groups.map((g) => g.name)).toEqual([
-      "Renamed",
-      "Live Paint 1",
-    ]);
-    expect(
-      removeLivePaintGroupFrom(two, "lp-1").groups.map((g) => g.id),
-    ).toEqual(["lp-2"]);
-    expect(findLivePaintGroup(two, "nope")).toBeNull();
   });
 
-  it("records a face's paint by upsert, order-stable, and forgets one", () => {
-    const one = withLivePaintFace(GROUP, "0#0", "Color/Cyan");
-    expect(one.faces).toEqual([
-      { face: OVERLAP, fill: "Color/Black" },
-      { face: "0#0", fill: "Color/Cyan" },
+  it("the command titles carry the honest verbs", () => {
+    expect(LIVE_PAINT_COMMAND_IDS).toEqual([
+      MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
+      FILL_LIVE_PAINT_FACE_COMMAND_ID,
+      REGENERATE_LIVE_PAINT_COMMAND_ID,
+      SELECT_LIVE_PAINT_FACES_COMMAND_ID,
+      DELETE_LIVE_PAINT_FACE_COMMAND_ID,
+      RELEASE_LIVE_PAINT_COMMAND_ID,
+      PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+      SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+      CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
     ]);
-    // Repainting an already-recorded face replaces IN PLACE — a face is
-    // one entry, never two rows racing for the same id.
-    const repainted = withLivePaintFace(one, OVERLAP, null);
-    expect(repainted.faces).toEqual([
-      { face: OVERLAP, fill: null },
-      { face: "0#0", fill: "Color/Cyan" },
-    ]);
-    expect(withoutLivePaintFace(one, OVERLAP).faces).toEqual([
-      { face: "0#0", fill: "Color/Cyan" },
-    ]);
-    expect(withoutLivePaintFace(one, "unknown").faces).toHaveLength(2);
-  });
-
-  it("the element links read tolerantly and PRESERVE every other draw key", () => {
-    expect(livePaintMemberOf(null)).toBeNull();
-    expect(livePaintMemberOf({ v: 1, data: {} })).toBeNull();
-    expect(
-      livePaintMemberOf({ v: 1, data: { livePaintMember: { group: "" } } }),
-    ).toBeNull();
-    expect(
-      livePaintMemberOf({ v: 1, data: { livePaintMember: { group: "lp-1" } } }),
-    ).toEqual({ group: "lp-1", index: 0 });
-    // A fill link needs BOTH halves — a group with no face names nothing.
-    expect(
-      livePaintFillOf({ v: 1, data: { livePaintFill: { group: "lp-1" } } }),
-    ).toBeNull();
-    expect(
-      livePaintFillOf({
-        v: 1,
-        data: { livePaintFill: { group: "lp-1", face: OVERLAP } },
-      }),
-    ).toEqual({ group: "lp-1", face: OVERLAP });
-
-    const prev: PluginMetadataEnvelope = {
-      v: 1,
-      data: { appearance: { fills: [], strokes: [] } },
-      engine: { blitz: "x" },
-    };
-    const linked = withLivePaintKey(prev, "livePaintMember", {
-      group: "lp-1",
-      index: 2,
-    })!;
-    expect(linked.data.appearance).toEqual({ fills: [], strokes: [] });
-    expect(linked.engine).toEqual({ blitz: "x" });
-    // Dropping it leaves the appearance exactly where it was…
-    expect(withLivePaintKey(linked, "livePaintMember", null)!.data).toEqual({
-      appearance: { fills: [], strokes: [] },
-    });
-    // …and an envelope that carried NOTHING else clears to null rather
-    // than persisting an empty husk.
-    expect(
-      withLivePaintKey(
-        { v: 1, data: { livePaintFill: { group: "lp-1", face: OVERLAP } } },
-        "livePaintFill",
-        null,
-      ),
-    ).toBeNull();
-  });
-
-  it("a face outline becomes a CLOSED anchor table (faces are never open)", () => {
-    const table = faceTableOf({
-      id: OVERLAP,
-      anchors: [
-        { anchor: [0, 0], left: [0, 0], right: [0, 0] },
-        { anchor: [10, 0], left: [10, 0], right: [10, 0] },
-        { anchor: [10, 10], left: [10, 10], right: [10, 10] },
-      ],
-      subpathStarts: [0],
-    });
-    expect(table.anchors.map((a) => a.anchor)).toEqual([
-      [0, 0],
-      [10, 0],
-      [10, 10],
-    ]);
-    expect(table.subpathStarts).toEqual([0]);
-    expect(table.subpathOpen).toEqual([false]);
-    // A HOLED face carries its hole as a second subpath, and both
-    // contours are closed.
-    const holed = faceTableOf({
-      id: "0#0",
-      anchors: [...rect(0, 0, 10, 10).anchors, ...rect(3, 3, 7, 7).anchors],
-      subpathStarts: [0, 4],
-    });
-    expect(holed.subpathStarts).toEqual([0, 4]);
-    expect(holed.subpathOpen).toEqual([false, false]);
-  });
-
-  describe("the plan + the exact wire shapes", () => {
-    const PLAN: LivePaintFillPlan = {
-      pageId: "usp",
-      groupId: "lp-1",
-      faces: [
-        { face: OVERLAP, fill: "Color/Black", table: rect(200, 200, 300, 300) },
-      ],
-      stale: [],
-    };
-
-    it("BATCH 1 inserts one closed path per contour, and NOTHING else", () => {
-      expect(livePaintContourCounts(PLAN)).toEqual([1]);
-      expect(livePaintInsertBatchFor(PLAN)).toEqual({
-        op: "batch",
-        args: {
-          ops: [
-            insertPathMutationFor(
-              "usp",
-              rect(200, 200, 300, 300).anchors,
-              false,
-            ),
-          ],
-        },
-      });
-      // A HOLED face inserts one path per contour and is re-merged in
-      // batch 2 — the same `framePath` door Make Compound Path uses.
-      const holed: LivePaintFillPlan = {
-        ...PLAN,
-        faces: [
-          {
-            face: "0#0",
-            fill: null,
-            table: {
-              anchors: [
-                ...rect(0, 0, 10, 10).anchors,
-                ...rect(3, 3, 7, 7).anchors,
-              ],
-              subpathStarts: [0, 4],
-              subpathOpen: [false, false],
-            },
-          },
-        ],
-      };
-      expect(livePaintContourCounts(holed)).toEqual([2]);
-      expect(
-        (livePaintInsertBatchFor(holed) as { args: { ops: unknown[] } }).args
-          .ops,
-      ).toHaveLength(2);
-    });
-
-    it("bindLivePaintFaces chunks the minted ids back onto their faces", () => {
-      const k = { kind: "polygon", id: "n1" } as ElementId;
-      const j = { kind: "polygon", id: "n2" } as ElementId;
-      expect(bindLivePaintFaces(PLAN, [k])).toEqual([
-        { faceIndex: 0, keep: k, absorb: [] },
-      ]);
-      // A COUNT MISMATCH refuses rather than mis-binding.
-      expect(bindLivePaintFaces(PLAN, [k, j])).toBeNull();
-      expect(bindLivePaintFaces(PLAN, [])).toBeNull();
-    });
-
-    it("BATCH 2 deletes the replaced fills FIRST, then paints + stamps", () => {
-      const keep = { kind: "polygon", id: "n1" } as ElementId;
-      const old = { kind: "polygon", id: "old" } as ElementId;
-      const batch = livePaintFinishBatchFor({
-        plan: { ...PLAN, stale: [old] },
-        bindings: [{ faceIndex: 0, keep, absorb: [] }],
-      }) as { op: string; args: { ops: Mutation[] } };
-      expect(batch.op).toBe("batch");
-      expect(batch.args.ops).toEqual([
-        { op: "deleteFrame", args: { frameId: "old" } },
-        {
-          op: "setElementProperty",
-          args: {
-            elementId: keep,
-            path: "frameFillColor",
-            value: { type: "colorRef", value: "Color/Black" },
-          },
-        },
-        // A face fill carries NO stroke: an edge belongs to the member
-        // path that bounds it, and v0 cannot stroke edges at all.
-        {
-          op: "setElementProperty",
-          args: {
-            elementId: keep,
-            path: "frameStrokeColor",
-            value: { type: "colorRef", value: null },
-          },
-        },
-        // The metadata rides INSIDE the batch through the raw stamp
-        // builder (its own `setMetadata` would be a second mutation and
-        // a second undo step) — asserted through that very builder, so
-        // there is no second copy of the envelope encoding to drift.
-        stampDrawMetadata(keep, {
-          v: 1,
-          data: { livePaintFill: { group: "lp-1", face: OVERLAP } },
-        }),
-      ]);
-    });
-
-    it("a HOLED face re-merges through framePath and drops the extra contours", () => {
-      const keep = { kind: "polygon", id: "n1" } as ElementId;
-      const absorb = { kind: "polygon", id: "n2" } as ElementId;
-      const table: AnchorTable = {
-        anchors: [...rect(0, 0, 10, 10).anchors, ...rect(3, 3, 7, 7).anchors],
-        subpathStarts: [0, 4],
-        subpathOpen: [false, false],
-      };
-      const ops = (
-        livePaintFinishBatchFor({
-          plan: { ...PLAN, faces: [{ face: "0#0", fill: null, table }] },
-          bindings: [{ faceIndex: 0, keep, absorb: [absorb] }],
-        }) as { args: { ops: Mutation[] } }
-      ).args.ops;
-      expect(ops[0]).toEqual(framePathMutationFor(keep, table));
-      expect(ops[1]).toEqual({
-        op: "deleteFrame",
-        args: { frameId: "n2" },
-      });
-    });
-
-    it("the member / release / delete batches are each ONE batch", () => {
-      const a = { kind: "polygon", id: "ua" } as ElementId;
-      const b = { kind: "polygon", id: "ub" } as ElementId;
-      expect(
-        livePaintMemberBatchFor("lp-1", [
-          { id: b, envelope: null },
-          { id: a, envelope: null },
-        ]),
-      ).toEqual({
-        op: "batch",
-        args: {
-          ops: [
-            stampDrawMetadata(b, {
-              v: 1,
-              data: { livePaintMember: { group: "lp-1", index: 0 } },
-            }),
-            stampDrawMetadata(a, {
-              v: 1,
-              data: { livePaintMember: { group: "lp-1", index: 1 } },
-            }),
-          ],
-        },
-      });
-      expect(
-        livePaintReleaseBatchFor([
-          { id: a, envelope: null, key: "livePaintMember" },
-        ]),
-      ).toEqual({
-        op: "batch",
-        args: { ops: [stampDrawMetadata(a, null)] },
-      });
-      expect(livePaintDeleteBatchFor([a, b])).toEqual({
-        op: "batch",
-        args: {
-          ops: [
-            { op: "deleteFrame", args: { frameId: "ua" } },
-            { op: "deleteFrame", args: { frameId: "ub" } },
-          ],
-        },
-      });
-    });
-  });
-
-  describe("the honest wording is pinned (it cannot be edited away silently)", () => {
-    it("the panel note states regenerable-not-live, gaps, edges, questions, the caps and the z-order", () => {
-      // Plain words for each fact (the panel's About text).
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "nothing is repainted until you choose Update this",
-      );
-      expect(t(LIVE_PAINT_NOTE)).toContain("treats small gaps as closed");
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "Show edge marks where a path stops short",
-      );
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "Hold Shift with the Bucket to paint an edge",
-      );
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "that paint stays as it is until you answer",
-      );
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "at most 1000 paths and 100 000 areas",
-      );
-      expect(t(LIVE_PAINT_NOTE)).toContain("under the paths that bound it");
-      expect(t(LIVE_PAINT_NOTE)).toContain(
-        "Undo takes the group's record back with the artwork",
-      );
-    });
-
-    it("the command titles carry the honest verbs", () => {
-      expect(LIVE_PAINT_COMMAND_IDS).toEqual([
-        MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
-        FILL_LIVE_PAINT_FACE_COMMAND_ID,
-        REGENERATE_LIVE_PAINT_COMMAND_ID,
-        SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-        DELETE_LIVE_PAINT_FACE_COMMAND_ID,
-        RELEASE_LIVE_PAINT_COMMAND_ID,
-        PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
-        SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
-        CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
-      ]);
-    });
-
-    it("the row label counts members and PAINTED faces (the Regenerate blast radius)", () => {
-      expect(livePaintRowLabel(GROUP)).toBe("2 members · 1 painted face");
-      expect(livePaintRowLabel({ ...GROUP, faces: [] })).toBe(
-        "2 members · 0 painted faces",
-      );
-    });
-
-    it("the caps mirrored for callers match the engine's own constants", () => {
-      // engine ADR 1019 (`paged_mutate::planar`).
-      expect(MAX_PLANAR_INPUTS).toBe(1000);
-      expect(MAX_PLANAR_FACES).toBe(100_000);
-    });
   });
 });
 
-// =====================================================================
-// AGAINST THE REAL ENGINE.
-
-describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () => {
+describe("draw: live paint on two overlapping squares", () => {
   let h: HeadlessHost;
 
   beforeAll(async () => {
@@ -634,36 +219,25 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
   });
   afterAll(() => h?.dispose());
 
-  // A pristine document + an empty recipe part per test: filling INSERTS
-  // and regenerating DELETES page items, so chaining state across tests
-  // would make the undo arithmetic unreadable.
   beforeEach(async () => {
     await h.load(F4_OVERLAP.bytes());
-    await h.host.parts.write(
-      LIVE_PAINT_PART,
-      serializeLivePaintLibrary({ v: 1, groups: [] }),
-    );
     await h.host.selection.set([]);
     setLivePaintFill(LIVE_PAINT_DEFAULT_FILL);
   });
 
-  it("registers the six commands, the two tools and the right-docked panel", () => {
-    for (const id of LIVE_PAINT_COMMAND_IDS) {
+  const made = async () => {
+    await h.host.selection.set([A, B]);
+    return (await applyMakeLivePaintGroup(h.host))!;
+  };
+
+  it("has nine commands, two tools and a panel on the right", () => {
+    for (const id of LIVE_PAINT_COMMAND_IDS)
       expect(commandFor(h, id).category).toBe("Live Paint");
-    }
-    expect(commandFor(h, MAKE_LIVE_PAINT_GROUP_COMMAND_ID).title).toContain(
-      "REGENERABLE recipe — not a live object",
-    );
-    expect(commandFor(h, REGENERATE_LIVE_PAINT_COMMAND_ID).title).toContain(
-      "ids may not survive",
-    );
     const panel = h
       .panelsContributed()
       .find((p) => p.id === LIVE_PAINT_PANEL_ID);
-    expect(panel).toBeDefined();
     expect(panel!.title).toBe("Live paint");
     expect(panel!.defaultDock).toBe("right");
-    expect(typeof panel!.component).toBe("function");
   });
 
   it("INV-REG-1: the bucket is on its catalog key `k`; the selection avoids `shift+l`, which is taken", () => {
@@ -688,376 +262,132 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
     expect(all).not.toContain("shift+l");
   });
 
-  // ------------------------------------------------------- make a group
-
-  it("MAKE GROUP records the ORDERED members and stamps them — ONE undo step", async () => {
+  it("makes a group of the paths, topmost first, in one undo step", async () => {
     await h.host.selection.set([A, B]);
     const group = await applyMakeLivePaintGroup(h.host, { name: "Shield" });
-    expect(group).not.toBeNull();
-
-    // (1) the persistence shape — a THIRD part under this plugin's
-    // namespace, beside the graphic-style and symbol libraries.
-    expect(await h.host.parts.list("")).toContain(LIVE_PAINT_PART);
-    const library = parseLivePaintLibrary(
-      await h.host.parts.read(LIVE_PAINT_PART),
-    );
-    expect(library.v).toBe(2);
-    expect(library.groups).toHaveLength(1);
-    expect(library.groups[0]!.id).toBe("lp-1");
-    expect(library.groups[0]!.name).toBe("Shield");
-    expect(library.groups[0]!.faces).toEqual([]);
-    // (2) TOP-TO-BOTTOM, read from the scene tree's paint order — NOT
-    // the click order above (which was bottom-up on purpose). The order
-    // IS the signature basis, so getting it from the selection would
-    // make every recorded face id mean something else.
-    expect(library.groups[0]!.inputs).toEqual([
-      { kind: "polygon", id: "ub" },
-      { kind: "polygon", id: "ua" },
-    ]);
-
-    // (3) the members carry their index, in ONE batch.
-    expect(livePaintMemberOf(await h.host.document.getMetadata(B))).toEqual({
-      group: "lp-1",
-      index: 0,
-    });
-    expect(livePaintMemberOf(await h.host.document.getMetadata(A))).toEqual({
-      group: "lp-1",
-      index: 1,
-    });
+    expect(group).toMatchObject({ id: "lp-1", name: "Shield" });
+    expect(group!.sources).toEqual([B, A]);
+    expect(group!.livePaint).toEqual({ gapSize: 0, faces: [], edges: [] });
+    expect(livePaintRowLabel(group!)).toBe("2 members · 0 painted faces");
     await h.host.document.undo();
-    expect(await h.host.document.getMetadata(B)).toBeNull();
+    expect(await livePaintGroups(h.host)).toEqual([]);
     expect(await h.host.document.getMetadata(A)).toBeNull();
   });
 
-  it("MAKE GROUP refuses fewer than two path-bearing elements", async () => {
+  it("makes none of a single path", async () => {
     await h.host.selection.set([A]);
     expect(await applyMakeLivePaintGroup(h.host)).toBeNull();
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups,
-    ).toEqual([]);
+    expect(await livePaintGroups(h.host)).toEqual([]);
   });
 
-  // ------------------------------------------------------------- fill
-
-  it("FILL a face by POINT inserts the region's artwork — exactly ONE batch", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("fills the region at a point, in one undo step", async () => {
+    await made();
     const before = await leaves(h);
-
-    const painted = await applyFillLivePaintFace(h.host, {
-      x: 250,
-      y: 250,
-      fill: "Color/Black",
-    });
-    expect(painted).toEqual([OVERLAP]);
-
-    // A new leaf, carrying the OVERLAP square — the region, not either
-    // whole member. Both members survive untouched (this is paint, not
-    // a pathfinder).
-    const after = await leaves(h);
-    expect(after).toHaveLength(before.length + 1);
-    expect(idsOf(after)).toEqual(expect.arrayContaining(["ua", "ub"]));
-    const fill = after.find((e) => !idsOf(before).includes(String(e.id)))!;
-    expect(await bboxOf(h, fill)).toEqual([200, 200, 300, 300]);
+    const at = { x: 250, y: 250, fill: "Color/Black" };
+    expect(await applyFillLivePaintFace(h.host, at)).toEqual([OVERLAP]);
+    expect(await leaves(h)).toHaveLength(before.length + 1);
+    const [fill] = await fills(h);
+    expect(fill).toMatchObject({ face: OVERLAP, fill: "Color/Black" });
+    expect(await bboxOf(h, fill!.id)).toEqual([200, 200, 300, 300]);
+    // The paths stay as they are.
     expect(await bboxOf(h, A)).toEqual([100, 100, 300, 300]);
     expect(await bboxOf(h, B)).toEqual([200, 200, 400, 400]);
-    expect(livePaintFillOf(await h.host.document.getMetadata(fill))).toEqual({
-      group: "lp-1",
-      face: OVERLAP,
-    });
-    // The recipe remembers the paint (that is what makes it regenerable).
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups[0]!
-        .faces,
-    ).toEqual([{ face: OVERLAP, fill: "Color/Black" }]);
-
-    // ONE undo step — measured, not claimed. (Two as found, and the
-    // first left the face's path standing, unpainted and unlinked.)
+    // Both squares are filled, which would hide a fill under them.
+    expect(idsOf(await leaves(h))).toEqual(["ua", "ub", String(fill!.id.id)]);
     await h.host.document.undo();
     expect(idsOf(await leaves(h))).toEqual(idsOf(before));
+    expect(await fills(h)).toEqual([]);
   });
 
-  it("Z-ORDER, named rather than hidden: the fill lands at the TOP of the page", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("fills a region again in place of its fill", async () => {
+    await made();
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    // The scene tree reports PAINT order (back to front), so the fill
-    // being LAST means it paints over the members that bound it. There
-    // is no insert-at-z argument on `insertPath` and no reorder op on
-    // the wire — folded into RFI C-30.
-    const order = idsOf(await leaves(h));
-    expect(order.slice(0, 2)).toEqual(["ua", "ub"]);
-    expect(order).toHaveLength(3);
-  });
-
-  it("repainting the SAME face replaces its artwork instead of stacking a second copy", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
-    await applyFillLivePaintFace(h.host, {
-      face: OVERLAP,
-      fill: "Color/Black",
-    });
     const once = await leaves(h);
-
     await applyFillLivePaintFace(h.host, { face: OVERLAP, fill: "Color/Cyan" });
-    const twice = await leaves(h);
-    expect(twice).toHaveLength(once.length);
-    const library = parseLivePaintLibrary(
-      await h.host.parts.read(LIVE_PAINT_PART),
-    );
-    expect(library.groups[0]!.faces).toEqual([
-      { face: OVERLAP, fill: "Color/Cyan" },
-    ]);
-    const links = await livePaintLinks(h.host, "lp-1");
-    expect(links.fills).toHaveLength(1);
+    expect(await leaves(h)).toHaveLength(once.length);
+    expect(await fills(h)).toMatchObject([{ fill: "Color/Cyan" }]);
   });
 
-  it("a face id the arrangement does not carry is REPORTED, never painted somewhere else", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("paints nothing for a region there is not, or a point outside", async () => {
+    await made();
     const before = await leaves(h);
     expect(await applyFillLivePaintFace(h.host, { face: "9-9#9" })).toEqual([]);
+    expect(await applyFillLivePaintFace(h.host, { x: 20, y: 20 })).toEqual([]);
     expect(await leaves(h)).toHaveLength(before.length);
   });
 
-  // --------------------------------------------- REGENERABLE ≠ LIVE
-
-  it("REGENERABLE ≠ LIVE: editing a member does NOT move the paint; Regenerate does", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
-    await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    const fillId = (await livePaintLinks(h.host, "lp-1")).fills[0]!.id;
-    expect(await bboxOf(h, fillId)).toEqual([200, 200, 300, 300]);
-
-    // Move `ub` down-right by 50 pt: the overlap becomes (250…300)².
+  it("follows an edit of a path only with an update, in one undo step", async () => {
+    await made();
+    await applyFillLivePaintFace(h.host, { faces: [OVERLAP, "0#0"] });
+    const [fill] = await fills(h);
     await h.host.document.mutate(
       framePathMutationFor(B, rect(250, 250, 450, 450)),
     );
-    // THE PIN: the paint has NOT followed. This is the whole reason the
-    // feature is called regenerable and not live.
-    expect(await bboxOf(h, fillId)).toEqual([200, 200, 300, 300]);
-
-    const result = await applyRegenerateLivePaint(h.host, { groupId: "lp-1" });
-    expect(result).toEqual({ rebuilt: 1, dropped: [], asked: [] });
-    const rebuilt = (await livePaintLinks(h.host, "lp-1")).fills[0]!;
-    expect(rebuilt.ref.face).toBe(OVERLAP);
-    expect(await bboxOf(h, rebuilt.id)).toEqual([250, 250, 300, 300]);
-    // A rebuild MINTS A NEW ELEMENT ID (named in the module header).
-    expect(String(rebuilt.id.id)).not.toBe(String(fillId.id));
-  });
-
-  it("REGENERATE is exactly ONE batch for the whole group", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
-    await applyFillLivePaintFace(h.host, { faces: [OVERLAP, "0#0"] });
-    expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(2);
+    expect(await bboxOf(h, fill!.id)).toEqual([200, 200, 300, 300]);
     const before = idsOf(await leaves(h));
 
-    await applyRegenerateLivePaint(h.host, { groupId: "lp-1" });
-    // Two faces rebuilt: two old fills gone, two new ones in.
+    const result = await applyRegenerateLivePaint(h.host, { groupId: "lp-1" });
+    expect(result).toEqual({ rebuilt: 2, dropped: [], asked: [] });
+    const after = (await fills(h)).find((f) => f.face === OVERLAP)!;
+    expect(await bboxOf(h, after.id)).toEqual([250, 250, 300, 300]);
     expect(await leaves(h)).toHaveLength(before.length);
-    expect(idsOf(await leaves(h))).not.toEqual(before);
     await h.host.document.undo();
     expect(idsOf(await leaves(h))).toEqual(before);
   });
 
-  // A batch can apply and still be the wrong edit. So fill and regenerate
-  // run through every lane (`./one-batch.ts`) and each must leave the
-  // SAME document — every fill's outline, paint and face link, the
-  // members, the selection, the recipe — in its own measured number of
-  // undo steps, which restore it exactly.
-  describe("one batch — and the same document every other lane leaves", () => {
-    const scenarios: {
-      name: string;
-      setup: () => Promise<void>;
-      run: (host: BundleHost) => Promise<unknown>;
-      result: unknown;
-    }[] = [
-      {
-        name: "fill two faces at once",
-        setup: async () => {
-          await h.host.selection.set([A, B]);
-          await applyMakeLivePaintGroup(h.host);
-        },
-        run: (host) =>
-          applyFillLivePaintFace(host, {
-            faces: [OVERLAP, "0#0"],
-            fill: "Color/Black",
-          }),
-        result: [OVERLAP, "0#0"],
-      },
-      {
-        name: "regenerate two painted faces after a member moved",
-        setup: async () => {
-          await h.host.selection.set([A, B]);
-          await applyMakeLivePaintGroup(h.host);
-          await applyFillLivePaintFace(h.host, { faces: [OVERLAP, "0#0"] });
-          await h.host.document.mutate(
-            framePathMutationFor(B, rect(250, 250, 450, 450)),
-          );
-          await h.host.selection.set([]);
-        },
-        run: (host) => applyRegenerateLivePaint(host, { groupId: "lp-1" }),
-        result: { rebuilt: 2, dropped: [], asked: [] },
-      },
-    ];
-
-    for (const scenario of scenarios) {
-      it(scenario.name, async () => {
-        const through = (lane: LaneName) =>
-          runThrough(h, lane, {
-            carrier: A,
-            parts: [LIVE_PAINT_PART],
-            setup: scenario.setup,
-            command: scenario.run,
-          });
-        const shipped = await through("oneBatch");
-        expect(shipped.result).toEqual(scenario.result);
-        expect(shipped.work.mutations.map((m) => m.op)).toEqual(["batch"]);
-        expect(shipped.undoSteps).toBe(1);
-        expect(shipped.restored).toBe(true);
-        // The link walk's one read. As found: 3 — that, and the
-        // before/after diff around the insert batch.
-        expect(shipped.work.count("document.tree")).toBe(1);
-
-        const stepwise = await through("stepwise");
-        expect(stepwise.picture).toBe(shipped.picture);
-        expect(stepwise.work.mutations.map((m) => m.op)).toEqual([
-          "batch", // the one batch, refused
-          "batch", // insert
-          "batch", // finish
-        ]);
-        // The command's step is one, however many batches it took.
-        expect(stepwise.undoSteps).toBe(1);
-        expect(stepwise.restored).toBe(true);
-      });
-    }
-  });
-
-  it("a face id an edit RETIRES loses its paint, is reported, and its stale artwork is removed", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("an update removes the fill of a region that is gone, and says which", async () => {
+    await made();
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
-
-    // Move `ub` clear of `ua`: the two squares no longer overlap, so the
-    // signature {0,1} has no region at all and `0-1#0` is gone.
     await h.host.document.mutate(
       framePathMutationFor(B, rect(600, 600, 700, 700)),
     );
     const result = await applyRegenerateLivePaint(h.host, { groupId: "lp-1" });
-    expect(result.rebuilt).toBe(0);
-    expect(result.dropped).toEqual([OVERLAP]);
-    // The artwork bounded by geometry that is gone is REMOVED, not left.
-    expect((await livePaintLinks(h.host, "lp-1")).fills).toEqual([]);
-    // …and the recipe forgot the paint, so a later Regenerate is a no-op
-    // rather than a repeat of the same warning.
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups[0]!
-        .faces,
-    ).toEqual([]);
+    expect(result).toEqual({ rebuilt: 0, dropped: [OVERLAP], asked: [] });
+    expect((await livePaintGroup(h.host))!.livePaint.faces).toEqual([]);
   });
 
-  // ------------------------------------------------------ select faces
-
-  it("SELECT FACES puts the materialised fills on the selection", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("selects the shapes that fill the regions", async () => {
+    await made();
     await applyFillLivePaintFace(h.host, { faces: [OVERLAP, "0#0"] });
-
-    const all = await applySelectLivePaintFaces(h.host, { groupId: "lp-1" });
-    expect(all).toHaveLength(2);
+    const group = { groupId: "lp-1" };
+    expect(await applySelectLivePaintFaces(h.host, group)).toHaveLength(2);
     expect(h.host.selection.get()).toHaveLength(2);
-
     const one = await applySelectLivePaintFaces(h.host, {
-      groupId: "lp-1",
+      ...group,
       face: OVERLAP,
     });
-    expect(one).toHaveLength(1);
     expect(await bboxOf(h, one[0]!)).toEqual([200, 200, 300, 300]);
+    // A region without paint has no shape.
+    const facts = (await livePaintFacts(h.host, "lp-1"))!;
+    expect(facts.faces.map((f) => f.id)).toContain("1#0");
+    const bare = { ...group, face: "1#0" };
+    expect(await applySelectLivePaintFaces(h.host, bare)).toEqual([]);
   });
 
-  it("an UNPAINTED face has nothing to select — the persistent-object gap, stated", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
-    // `1#0` is a real face of the arrangement — it just carries no paint,
-    // and v0 has no face OBJECT to select in its place (RFI C-30).
-    const arrangement = await livePaintArrangement(
-      h.host,
-      (await selectedLivePaintGroup(h.host))!,
-      "spec",
-    );
-    expect(arrangement!.faces.map((f) => f.id)).toEqual(
-      expect.arrayContaining([OVERLAP, "0#0", "1#0"]),
-    );
-    expect(
-      await applySelectLivePaintFaces(h.host, {
-        groupId: "lp-1",
-        face: "1#0",
-      }),
-    ).toEqual([]);
-  });
-
-  // ------------------------------------------------- delete + release
-
-  it("DELETE FACE removes its artwork and forgets its paint — ONE undo step", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("removes the fill of a region, in one undo step", async () => {
+    await made();
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    const withFill = await leaves(h);
-
-    expect(
-      await applyDeleteLivePaintFace(h.host, {
-        groupId: "lp-1",
-        face: OVERLAP,
-      }),
-    ).toEqual([OVERLAP]);
-    expect(await leaves(h)).toHaveLength(withFill.length - 1);
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups[0]!
-        .faces,
-    ).toEqual([]);
+    const filled = await leaves(h);
+    expect(await applyDeleteLivePaintFace(h.host, { face: OVERLAP })).toEqual([
+      OVERLAP,
+    ]);
+    expect(await leaves(h)).toHaveLength(filled.length - 1);
+    expect((await livePaintGroup(h.host))!.livePaint.faces).toEqual([]);
     await h.host.document.undo();
-    expect(idsOf(await leaves(h))).toEqual(idsOf(withFill));
+    expect(idsOf(await leaves(h))).toEqual(idsOf(filled));
   });
 
-  it("RELEASE drops every link and the recipe, and KEEPS all the artwork — ONE undo step", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
+  it("a released group leaves its paths and fills, in one undo step", async () => {
+    await made();
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
     const before = idsOf(await leaves(h));
-
     expect(await applyReleaseLivePaint(h.host, { groupId: "lp-1" })).toBe(true);
-    // Nothing was destroyed: the members are still members and the
-    // painted face is still a filled path.
     expect(idsOf(await leaves(h))).toEqual(before);
+    expect(await livePaintGroups(h.host)).toEqual([]);
     expect(await h.host.document.getMetadata(A)).toBeNull();
-    expect(await h.host.document.getMetadata(B)).toBeNull();
-    const links = await livePaintLinks(h.host);
-    expect(links.members).toEqual([]);
-    expect(links.fills).toEqual([]);
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups,
-    ).toEqual([]);
-
-    // ONE undo restores every link together — one batch, one step. (The
-    // RECIPE does not come back: a container write is not a mutation.)
     await h.host.document.undo();
-    expect(
-      livePaintMemberOf(await h.host.document.getMetadata(A)),
-    ).not.toBeNull();
+    expect(await fills(h)).toHaveLength(1);
   });
-
-  it("the recipe part is NOT on the undo stack (a container write is no mutation)", async () => {
-    await h.host.selection.set([A, B]);
-    await applyMakeLivePaintGroup(h.host);
-    await h.host.document.undo(); // unwinds the member stamps
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups,
-    ).toHaveLength(1);
-  });
-
-  // ------------------------------------------------------ the gestures
 
   describe("the live gesture tools (synthetic pointer events, real engine)", () => {
     /** Arm a handler over a document that already carries a group. */
@@ -1117,10 +447,10 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
         async () => (await leaves(h)).length === before.length + 1,
         "the bucket fill",
       );
-      const links = await livePaintLinks(h.host, "lp-1");
-      expect(links.fills).toHaveLength(1);
-      expect(links.fills[0]!.ref.face).toBe(OVERLAP);
-      expect(await bboxOf(h, links.fills[0]!.id)).toEqual([200, 200, 300, 300]);
+      const now = await fills(h);
+      expect(now).toHaveLength(1);
+      expect(now[0]!.face).toBe(OVERLAP);
+      expect(await bboxOf(h, now[0]!.id)).toEqual([200, 200, 300, 300]);
       handler.onDeactivate("switch");
     });
 
@@ -1140,8 +470,8 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
         async () => (await leaves(h)).length === before.length + 3,
         "the three-face drag",
       );
-      const links = await livePaintLinks(h.host, "lp-1");
-      expect(new Set(links.fills.map((f) => f.ref.face))).toEqual(
+      const now = await fills(h);
+      expect(new Set(now.map((f) => f.face))).toEqual(
         new Set([OVERLAP, "0#0", "1#0"]),
       );
       handler.onDeactivate("switch");
@@ -1151,12 +481,11 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
       const handler = await armed(createLivePaintSelectHandler);
       await fillLivePaintFaces(
         h.host,
-        (await selectedLivePaintGroup(h.host))!,
+        (await livePaintGroup(h.host))!,
         [OVERLAP],
         "Color/Black",
-        "spec",
       );
-      const fillId = (await livePaintLinks(h.host, "lp-1")).fills[0]!.id;
+      const fillId = (await fills(h))[0]!.id;
 
       handler.onPointerDown(pointer(F4_OVERLAP.pageId, [250, 250]));
       await new Promise((r) => setTimeout(r, 40));
@@ -1182,10 +511,7 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
   });
 });
 
-// =====================================================================
-// THE CAPS — the engine refuses, it never truncates.
-
-describe("draw conformance — LIVE PAINT v0 (the 1000-input cap, F5)", () => {
+describe("draw: how many paths live paint takes", () => {
   let h: HeadlessHost;
   let ids: ElementId[];
 
@@ -1200,58 +526,26 @@ describe("draw conformance — LIVE PAINT v0 (the 1000-input cap, F5)", () => {
   });
   afterAll(() => h?.dispose());
 
-  beforeEach(async () => {
-    await h.host.parts.write(
-      LIVE_PAINT_PART,
-      serializeLivePaintLibrary({ v: 1, groups: [] }),
-    );
-  });
-
-  it("MAKE GROUP over 1001 members is REFUSED with the engine's own sentence, and writes NOTHING", async () => {
+  it("refuses 1001 with the engine's sentence, and changes nothing", async () => {
     await h.host.selection.set(ids);
+    const warn = spyOn(h.host.log, "warn");
     expect(await applyMakeLivePaintGroup(h.host)).toBeNull();
-    // The user sees the engine's words, not "no regions".
-    const status = String(
-      h.host.bindings.get("media.paged.draw.pathfinderStatus"),
+    expect(String(warn.mock.calls[0])).toContain(
+      "planar arrangement takes at most 1000",
     );
-    expect(status).toContain("planar arrangement takes at most 1000");
-    expect(status).toContain("1001");
-    // And no half-made group is left behind to paint with.
-    expect(
-      parseLivePaintLibrary(await h.host.parts.read(LIVE_PAINT_PART)).groups,
-    ).toEqual([]);
-    // Nothing in the document was touched either.
+    warn.mockRestore();
+    expect(await livePaintGroups(h.host)).toEqual([]);
     expect(await h.host.document.getMetadata(ids[0]!)).toBeNull();
   });
 
-  it("FORTY members — past the old cap of 12 — are accepted", async () => {
+  it("takes forty", async () => {
     await h.host.selection.set(ids.slice(0, 40));
     const group = await applyMakeLivePaintGroup(h.host);
-    expect(group).not.toBeNull();
-    expect(group!.inputs).toHaveLength(40);
-    await h.host.document.undo();
-  });
-
-  it("the FACE cap is a refusal too, and the read door reports it the same way", async () => {
-    // 100 000 faces is out of reach for a fixture, so the shape of the
-    // refusal is what is pinned: a `found:false` with a reason, which is
-    // exactly what the 1001-input case above proves the pipeline surfaces.
-    const refused: PlanarRegionsWire | null = await readPlanarRegions(
-      h.host,
-      ids,
-    );
-    expect(refused).not.toBeNull();
-    expect(refused!.found).toBe(false);
-    expect(refused!.faces).toEqual([]);
-    expect(refused!.reason).toContain("at most 1000");
+    expect(group!.sources).toHaveLength(40);
   });
 });
 
-// =====================================================================
-// GAPS + EDGES — the engine reports both (engine ADR 1395, draw ADR 371);
-// a gap TOLERANCE and STROKING an edge are still not built.
-
-describe("draw conformance — LIVE PAINT (gaps and edge ids are reported; tolerance and edge strokes are not built)", () => {
+describe("draw: the regions the engine reads", () => {
   let h: HeadlessHost;
 
   beforeAll(async () => {
@@ -1355,25 +649,5 @@ describe("draw conformance — LIVE PAINT (gaps and edge ids are reported; toler
     for (const id of edges) expect(id).toMatch(/^\d+(-\d+)*~\d+$/);
     const inputs = new Set(edges.map((id) => id.split("~")[0]));
     expect([...inputs].sort()).toEqual(["0", "1"]);
-  });
-
-  it("the point query answers the same face id the enumeration does", async () => {
-    await h.load(F4_OVERLAP.bytes());
-    const group: LivePaintRecipe = {
-      id: "lp-x",
-      name: "probe",
-      inputs: [
-        { kind: "polygon", id: "ub" },
-        { kind: "polygon", id: "ua" },
-      ],
-      faces: [],
-    };
-    expect(livePaintInputs(group)).toEqual([B, A]);
-    expect(await livePaintFaceAt(h.host, group, [250, 250], "spec")).toBe(
-      OVERLAP,
-    );
-    // Outside the union there is no face — the arrangement covers
-    // exactly the union of its inputs.
-    expect(await livePaintFaceAt(h.host, group, [20, 20], "spec")).toBeNull();
   });
 });

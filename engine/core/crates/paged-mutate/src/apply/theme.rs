@@ -360,19 +360,19 @@ pub(super) fn apply_restore(
     styles_json: Option<&str>,
 ) -> Result<AppliedOperation, OperationError> {
     let theme: Option<Theme> = theme_json
-        .map(serde_json::from_str)
+        .map(paged_fmt::one_reader::from_text)
         .transpose()
         .map_err(|e| refuse(format!("theme: {e}")))?;
     let swatches: Option<Vec<(String, Vec<f32>)>> = swatches_json
-        .map(serde_json::from_str)
+        .map(paged_fmt::one_reader::from_text)
         .transpose()
         .map_err(|e| refuse(format!("theme swatches: {e}")))?;
     let refs: Option<Vec<SwatchRef>> = refs_json
-        .map(serde_json::from_str)
+        .map(paged_fmt::one_reader::from_text)
         .transpose()
         .map_err(|e| refuse(format!("theme swatch references: {e}")))?;
     let styles: Option<Vec<StyleFont>> = styles_json
-        .map(serde_json::from_str)
+        .map(paged_fmt::one_reader::from_text)
         .transpose()
         .map_err(|e| refuse(format!("theme styles: {e}")))?;
     // The styles this restore names, so its own inverse puts them back.

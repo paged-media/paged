@@ -181,6 +181,12 @@ test.describe("journey · a baked web face comes back when the document reopens"
       })
       .toBe(false);
     expect((await monoRow(page))?.family).toBe(baked!.family);
-    expect(await mutationsSince(page, mark), "no bake ran on open").toEqual([]);
+    // Every opening has the engine move what an older Draw kept; there is none.
+    const older = ["convertSymbols", "convertAppearances"];
+    const ran = await mutationsSince(page, mark);
+    expect(
+      ran.filter((op) => !older.includes(op)),
+      "no bake ran on open",
+    ).toEqual([]);
   });
 });

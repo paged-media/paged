@@ -41,8 +41,8 @@
 //     by hand — a rebuild is never attached to an unrelated step.
 //
 // WHICH RECIPES. The event names pages, not elements, so the update keeps
-// a fingerprint of every recipe's sources (their path anchors and property
-// tables) and rebuilds the recipes whose fingerprint moved. A recipe seen
+// a fingerprint of every recipe's sources (the `state` the engine names for
+// them) and rebuilds the recipes whose fingerprint moved. A recipe seen
 // for the first time is only fingerprinted. After every rebuild, undo and
 // redo the fingerprints are taken again.
 //
@@ -75,16 +75,10 @@ import type {
   BundleHost,
   DocumentChangeEvent,
   Disposable,
-  ElementId,
 } from "@paged-media/plugin-api";
 
-import {
-  RECIPE_KINDS,
-  allRecipes,
-  recipesSourcedBy,
-  updateRecipe,
-  type RecipeRef,
-} from "./recipe-update";
+import { RECIPE_KINDS, updateRecipe, type RecipeRef } from "./recipe-update";
+import { recipes } from "./recipes";
 import { takeRecipesRebuiltIn } from "./recipe-steps";
 import { linkIndex } from "../link-index";
 import { addressOf } from "../object-model/shared";
@@ -175,38 +169,16 @@ type Pending = DocumentChangeEvent | "baseline" | "open" | "setting";
 
 const keyOf = (r: RecipeRef): string => `${r.kind}/${r.id}`;
 
-/** Every recipe's source ids, read off the links (one walk per revision). */
-async function sourcesByRecipe(
+/** Every recipe with the fingerprint of its sources. */
+async function printsOf(
   host: BundleHost,
-): Promise<Map<string, { recipe: RecipeRef; sources: ElementId[] }>> {
-  const out = new Map<string, { recipe: RecipeRef; sources: ElementId[] }>();
-  const { linked } = await linkIndex(host).snapshot();
-  for (const { id, envelope } of linked) {
-    for (const recipe of recipesSourcedBy(envelope)) {
-      const key = keyOf(recipe);
-      let entry = out.get(key);
-      if (!entry) out.set(key, (entry = { recipe, sources: [] }));
-      entry.sources.push(id);
-    }
+): Promise<Map<string, { recipe: RecipeRef; print: string }>> {
+  const out = new Map<string, { recipe: RecipeRef; print: string }>();
+  for (const { kind, id, state } of await recipes(host)) {
+    const recipe = { kind, id };
+    if (id !== "") out.set(keyOf(recipe), { recipe, print: state });
   }
   return out;
-}
-
-/** A recipe's sources as they are now: geometry and properties. */
-async function fingerprintOf(
-  host: BundleHost,
-  sources: readonly ElementId[],
-): Promise<string> {
-  const parts = await Promise.all(
-    sources.map(async (id) => {
-      const [anchors, props] = await Promise.all([
-        host.document.pathAnchors(id).catch(() => null),
-        host.document.elementProperties(id).catch(() => null),
-      ]);
-      return JSON.stringify([id.kind, String(id.id), anchors, props]);
-    }),
-  );
-  return parts.sort().join("\n");
 }
 
 /** What {@link rebuildInStep} did. */
@@ -247,7 +219,7 @@ export async function rebuildInStep(
     }
   }
   return {
-    appliedSeq: view.seq() ?? appliedSeq,
+    appliedSeq: view.seq(),
     rebuilt,
     refused: view.refused(),
   };
@@ -272,7 +244,7 @@ export async function runInStep<T>(
   const result = await work(view.host);
   return {
     result,
-    appliedSeq: view.seq() ?? appliedSeq,
+    appliedSeq: view.seq(),
     refused: view.refused(),
   };
 }
@@ -356,15 +328,13 @@ function documentUpdate(host: BundleHost): DocumentUpdate {
   let stopped = false;
   let rebuilt: readonly string[] = [];
 
-  const refingerprint = async (
-    recipes: Map<string, { recipe: RecipeRef; sources: ElementId[] }>,
+  const refingerprint = (
+    prints: Awaited<ReturnType<typeof printsOf>>,
     only?: (key: string) => boolean,
-  ): Promise<void> => {
+  ): void => {
     if (!only) seen.clear();
-    for (const [key, { sources }] of recipes) {
-      if (only && !only(key)) continue;
-      seen.set(key, await fingerprintOf(host, sources));
-    }
+    for (const [key, { print }] of prints)
+      if (!only || only(key)) seen.set(key, print);
   };
 
   const handleChange = async (
@@ -387,25 +357,20 @@ function documentUpdate(host: BundleHost): DocumentUpdate {
       if (change === "open") seen.clear();
       return;
     }
-    // Nothing to do without a recipe: five part reads, no walk.
-    if ((await allRecipes(host)).length === 0) {
-      seen.clear();
-      return;
-    }
-    const recipes = await sourcesByRecipe(host);
+    const prints = await printsOf(host);
     if (change === "open") {
       owed.clear();
-      await refingerprint(recipes);
+      refingerprint(prints);
       return;
     }
     if (change === "setting") {
-      await refingerprint(recipes, (key) => !seen.has(key));
+      refingerprint(prints, (key) => !seen.has(key));
       return;
     }
     if (change === "baseline") {
       // A recipe was written (a make writes its record after its artwork
       // committed): take the fingerprints of the recipes not seen yet.
-      await refingerprint(recipes, (key) => !seen.has(key));
+      refingerprint(prints, (key) => !seen.has(key));
       return;
     }
     const seq =
@@ -422,22 +387,18 @@ function documentUpdate(host: BundleHost): DocumentUpdate {
       // An undo or redo restored the sources and their instances
       // together; a script run that names no step (it moved the history,
       // or an edit split it) has nothing to amend. Look again.
-      await refingerprint(recipes);
+      refingerprint(prints);
       return;
     }
     const changed: RecipeRef[] = [];
-    const now = new Map<string, string>();
     const previous = new Map(seen);
     if (retry) for (const [key, was] of owedNow) previous.set(key, was);
-    for (const [key, { recipe, sources }] of recipes) {
-      const print = await fingerprintOf(host, sources);
-      now.set(key, print);
+    for (const [key, { recipe, print }] of prints) {
       const was = previous.get(key);
       if (was !== undefined && was !== print && !rebuiltByCommand.has(key))
         changed.push(recipe);
     }
-    seen.clear();
-    for (const [key, print] of now) seen.set(key, print);
+    refingerprint(prints);
     if (changed.length === 0) return;
     changed.sort(
       (a, b) => RECIPE_KINDS.indexOf(a.kind) - RECIPE_KINDS.indexOf(b.kind),
@@ -464,9 +425,7 @@ function documentUpdate(host: BundleHost): DocumentUpdate {
     // The rebuild may have rewritten the sources' links: look again, so
     // the next edit compares against what is there now.
     const rebuiltKeys = new Set(changed.map(keyOf));
-    await refingerprint(await sourcesByRecipe(host), (key) =>
-      rebuiltKeys.has(key),
-    );
+    refingerprint(await printsOf(host), (key) => rebuiltKeys.has(key));
   };
 
   const isOwn = (change: Pending): boolean =>

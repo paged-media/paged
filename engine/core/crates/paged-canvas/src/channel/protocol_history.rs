@@ -1075,6 +1075,51 @@
 //     `createParagraphStyleFrom`, and `moveGuide.page`. Each reads the document when it applies
 //     and is one undo step, or none when it changes nothing. Additive.
 //   - `NewBlankDocument.setup`: margins, columns, bleed and slug, with no edit. Additive.
+// v93 — drawing operations (engine ADR 1550), riding the v93 bump:
+//   - Mutations `reversePath`, `averageEndpoints`, `makeCompoundPath`, `releaseCompoundPath`,
+//     `convertToPath`, `createOutlines`, `cutPathsAlong`, `erasePathsAlong`,
+//     `joinPathsAlong`, `buildShapes` and `reshapePath`. Each reads the document when it
+//     applies and is one undo step. Additive.
+//   - Lookup `outlines`: what such an operation would draw, or why it would be refused.
+//   - `minted[].pieceOf`: the item a cut took a new one from. Additive.
+//   - A `framePath` write with an empty `subpathOpen` leaves the path without flags: every
+//     contour is closed.
+// v93 — recipes (engine ADR 1551), riding the v93 bump:
+//   - Mutations `makeRepeat`, `makePattern`, `makeBlend`, `putObjectsOnPath`, `updateRecipe`,
+//     `updateRecipes`, `releaseRecipe` and `savePatternSwatch`. Additive.
+//   - Lookup `recipes`: every recipe with its sources, its settings and what it made.
+//
+// v93 — live paint (engine ADR 1552), envelopes (engine ADR 1553) and perspective (engine ADR
+// 1554), riding the v93 bump:
+//   - Mutations `makeLivePaint`, `paintLivePaint`, `closeLivePaintGap`, `makeEnvelope`,
+//     `expandEnvelope`, `setPerspectiveGrid`, `putOnPerspective`, `moveOnPerspective`,
+//     `drawOnPerspective` and `releaseFromPerspective`; `updateRecipe` takes `livePaint` and
+//     `answers`. Additive.
+//   - Lookups `livePaint` (the regions, edges and gaps of a group, and what an update would ask)
+//     and `perspectiveGrids`.
+//
+// v93 — drawing from numbers and brushes (engine ADR 1555), distorting paths (engine ADR 1556),
+// symbols (engine ADR 1557), colours (engine ADR 1558) and graphic styles (engine ADR 1559),
+// riding the v93 bump:
+//   - Mutations `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare`,
+//     `paintStroke`, `eraseStroke`; `liquifyPaths`, `puppetWarp`; `replaceSymbol`, `spraySymbol`,
+//     `brushSymbols`; `recolorArtwork`, `replaceWithPicture`; `saveGraphicStyle`,
+//     `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`,
+//     `deleteGraphicStyle`, `mergeGraphicStyles`, `importGraphicStyles`. Additive.
+//   - Lookups `artworkColors` (the colours of items and what they would become) and
+//     `graphicStyles` (each with its look and what follows it, and a file of them).
+//   - Mutations `setAppearance` and `convertAppearances`, and the lookup `appearances` (the fills
+//     and strokes of items, each list the lowest first). Additive.
+//
+// v93 — pictures traced to paths, and the symbols of older versions (engine ADR 1560), riding the
+// v93 bump:
+//   - Mutations `traceImage`, `setTraceLive` and `convertSymbols`. Additive.
+//   - Lookups `imageTraces` (what was traced, and what was edited since) and `tracePlan` (what
+//     `traceImage` would read, for a surface that traces off the document).
+//
+// v93 — brushes and width profiles of strokes (engine ADR 1561), riding the v93 bump:
+//   - Mutations `applyBrush`, `removeBrush`, `applyWidthProfile` and `saveBrush`. Additive.
+//   - Lookup `brushes` (the brushes and width profiles of the program and of the document).
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

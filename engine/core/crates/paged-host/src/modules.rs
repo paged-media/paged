@@ -28,6 +28,7 @@
 mod core;
 mod data;
 mod doc;
+mod draw;
 mod image;
 mod manifest;
 mod model;
@@ -160,6 +161,7 @@ pub(crate) fn modules() -> &'static [&'static dyn Module] {
         &web::Web,
         &slide::Slide,
         &doc::Doc,
+        &draw::Draw,
     ]
 }
 

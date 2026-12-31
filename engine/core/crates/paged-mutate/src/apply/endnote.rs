@@ -277,11 +277,12 @@ pub(super) fn apply_insert_endnote(
     let mut note_runs = None;
     let (reference, range, body) = match restore {
         Some(json) => {
-            let c: Captured =
-                serde_json::from_str(json).map_err(|e| OperationError::InvalidParent {
+            let c: Captured = paged_fmt::one_reader::from_text(json).map_err(|e| {
+                OperationError::InvalidParent {
                     parent: NodeId::Story(story_id.to_string()),
                     child_kind: format!("endnote whose saved state does not read ({e})"),
-                })?;
+                }
+            })?;
             host_runs = c.host_runs;
             note_runs = c.note_runs;
             (c.reference, c.range, c.text)

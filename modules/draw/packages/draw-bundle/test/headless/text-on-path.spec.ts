@@ -60,7 +60,6 @@ import {
   createTypeOnPathHandler,
   detachTextFromPathMutationFor,
   documentStories,
-  engineOpVocabulary,
   flipPathEffectOf,
   freeStories,
   getTextOnPathStory,
@@ -377,13 +376,6 @@ describe("draw conformance — type on a path (C-29, engine protocol v58)", () =
       await h.host.selection.set([]);
       setTextOnPathStory(null);
       h.host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, null);
-    });
-
-    it("THE GATE: this engine's op vocabulary carries both C-29 ops", async () => {
-      const vocab = await engineOpVocabulary(h.host);
-      expect(vocab).not.toBeNull();
-      expect(vocab!.has("attachTextToPath")).toBe(true);
-      expect(vocab!.has("detachTextFromPath")).toBe(true);
     });
 
     it("registers the two commands with titles that name the honest scope", () => {

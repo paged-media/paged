@@ -474,7 +474,7 @@ pub fn restore_spread(spread: &mut Spread) -> usize {
         else {
             return;
         };
-        if let Ok(rec) = serde_json::from_str::<Record>(&v.1) {
+        if let Ok(rec) = paged_fmt::one_reader::from_text::<Record>(&v.1) {
             carriers.push((r, id.clone(), rec));
         }
     };

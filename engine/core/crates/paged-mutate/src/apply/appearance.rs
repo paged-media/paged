@@ -81,7 +81,7 @@ pub(super) fn apply_appearance(
             Value::Appearance {
                 prev: Some(json), ..
             },
-        ) => serde_json::from_str(json)
+        ) => paged_fmt::one_reader::from_text(json)
             .map_err(|e| refuse(format!("not an appearance snapshot: {e}")))?,
         (PropertyPath::FrameAppearance, Value::Appearance { layers, prev: None }) => {
             let layers = layers

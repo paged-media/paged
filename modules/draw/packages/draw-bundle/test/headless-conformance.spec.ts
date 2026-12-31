@@ -517,6 +517,7 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       // A draw write (the metadata stamp + the bake) and a core write in
       // ONE batch: one engine mutation, one undo step.
       const before = await objects.get("rectangle:urect", "frameFillColor");
+      const fillsBefore = await objects.get(appearance, "fills");
       const out = await objects.batch([
         {
           op: "set",
@@ -561,10 +562,7 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       expect(selected).toEqual(["rectangle:urect"]);
       // ONE undo takes both writes back.
       await harness.host.document.undo();
-      expect(await objects.get(appearance, "fills")).toEqual({
-        kind: "value",
-        value: [],
-      });
+      expect(await objects.get(appearance, "fills")).toEqual(fillsBefore);
       expect(await objects.get("rectangle:urect", "frameFillColor")).toEqual(
         before,
       );
@@ -636,7 +634,8 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         kind: "value",
         value: pts.value[1],
       });
-      // An appearance stack: add (the item type's default), then a field edit, then remove.
+      // An appearance: add (the item type's default) over its own fill, then a field edit, then remove.
+      const own = await objects.get(appearance, "fills");
       expect(
         await editValue(objects, [appearance], "fills", {
           edit: "add",
@@ -651,7 +650,7 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       expect(
         await editValue(objects, [appearance], "fills", {
           edit: "itemSet",
-          index: 0,
+          index: 1,
           field: "opacity",
           value: 40,
         }),
@@ -659,19 +658,22 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       expect(await objects.get(appearance, "fills")).toEqual({
         kind: "value",
         value: [
+          {
+            color: "Color/Black",
+            tint: 100,
+            opacity: 100,
+            blendMode: "Normal",
+          },
           { color: "Color/Paper", tint: 100, opacity: 40, blendMode: "Normal" },
         ],
       });
       expect(
         await editValue(objects, [appearance], "fills", {
           edit: "remove",
-          index: 0,
+          index: 1,
         }),
       ).toMatchObject({ applied: true });
-      expect(await objects.get(appearance, "fills")).toEqual({
-        kind: "value",
-        value: [],
-      });
+      expect(await objects.get(appearance, "fills")).toEqual(own);
       // Undo walks the edits back one step at a time: the point is restored last.
       for (let i = 0; i < 4; i++) await harness.host.document.undo();
       expect(await objects.get(path, "points[0].anchor")).toEqual({

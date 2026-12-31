@@ -245,7 +245,7 @@ pub(super) fn apply_restore(
     state: &str,
 ) -> Result<AppliedOperation, OperationError> {
     let articles: Vec<Article> =
-        serde_json::from_str(state).map_err(|e| OperationError::InvalidParent {
+        paged_fmt::one_reader::from_text(state).map_err(|e| OperationError::InvalidParent {
             parent: NodeId::Document(String::new()),
             child_kind: format!("articles that do not read ({e})"),
         })?;

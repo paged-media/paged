@@ -18,7 +18,8 @@
 
 //! Formatting facts the built-in modules share (docs/adr/PM-0002): the
 //! calendar, the length units, the locale table, digit grouping, XML escaping
-//! and JavaScript's spelling of a number. Standard library only.
+//! and JavaScript's spelling of a number. Standard library only, but for the two
+//! modules behind the `serde` feature.
 //!
 //! What it is not: a number-format or date-format grammar. Each formatter
 //! keeps its own (Excel's in sheet-format, which slide's charts use too;
@@ -34,5 +35,7 @@ pub mod digits;
 pub mod js_json;
 pub mod json;
 pub mod locale;
+#[cfg(feature = "serde")]
+pub mod one_reader;
 pub mod units;
 pub mod xml;

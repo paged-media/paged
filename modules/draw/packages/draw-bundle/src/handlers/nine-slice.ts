@@ -35,11 +35,11 @@ import type {
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
 import {
+  applyAffine,
   defaultNineSlice,
   nineSliceDrag,
   nineSliceGuideAt,
   nineSliceGuides,
-  symbolismQuad,
   type NineSliceGuide,
 } from "@paged-media/vector-geometry";
 
@@ -66,6 +66,14 @@ const pickTolerance = (host: BundleHost): number => {
     return NINE_SLICE_PICK_PX;
   }
 };
+
+const corners = ([x0, y0, x1, y1]: InstanceState["box"]) =>
+  [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ] as const;
 
 interface Session {
   state: InstanceState;
@@ -115,12 +123,7 @@ export function createNineSliceHandler(
     const shapes: ToolPreviewShape[] = [
       polyShape(
         page,
-        symbolismQuad({
-          matrix: state.matrix,
-          box: state.box,
-          tint: null,
-          opacity: 100,
-        }),
+        corners(state.box).map(([x, y]) => applyAffine(state.matrix, x, y)),
         { close: true, dashed: true },
       ),
       ...nineSliceGuides(state.box, insets, state.matrix).map(([a, b]) =>

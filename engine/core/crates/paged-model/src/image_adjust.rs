@@ -781,7 +781,7 @@ pub fn adjustments_to_json(ops: &[RasterOp]) -> String {
 /// Reads a stack from its JSON form; `None` for text that is not one or
 /// carries an op out of range.
 pub fn adjustments_from_json(text: &str) -> Option<Vec<RasterOp>> {
-    let ops: Vec<RasterOp> = serde_json::from_str(text).ok()?;
+    let ops: Vec<RasterOp> = paged_fmt::one_reader::from_text(text).ok()?;
     ops.iter().all(RasterOp::is_valid).then_some(ops)
 }
 

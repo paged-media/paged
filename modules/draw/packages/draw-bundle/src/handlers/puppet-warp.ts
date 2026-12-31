@@ -27,7 +27,8 @@
 //
 //   click on the mesh     → a new pin (nothing moves)
 //   drag a pin            → the artwork follows, live (ARAP); release
-//                           writes every selected path in ONE batch
+//                           the engine bends every selected path with
+//                           the same pins (`puppetWarp`)
 //   Alt+click a pin       → the pin goes and the artwork settles (a write)
 //   drag the selected pin's RING (just outside it) → turn about it
 //   Delete / Backspace    → remove the selected pin (a write)
@@ -40,8 +41,10 @@ import type {
   BundleHost,
   ElementId,
   GestureHandler,
+  PathAnchorTriple,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
+import { defineMessages, t } from "@paged-media/strings";
 import {
   PuppetWarpMachine,
   type PuppetWarpSnapshot,
@@ -49,10 +52,11 @@ import {
 
 import {
   readDistortTargets,
-  writeDistorted,
+  selectedPaths,
   type DistortTarget,
 } from "../commands/distort-shared";
-import { EDITABLE_PATH_KINDS } from "../commands/path-rewrite";
+import { sayRefused, type ArgsOf } from "../commands/drawing";
+import { applyPuppetWarp } from "../commands/puppet-warp";
 import { createToolOptionsReader, PUPPET_WARP_OPTIONS } from "../tool-options";
 import {
   ellipseShape,
@@ -64,6 +68,8 @@ import { serial } from "./serial";
 import { bootWarpKernel } from "../warp-kernel";
 import { hostHere, isOnScreen } from "../open-document";
 
+const M = defineMessages("draw.puppetWarpTool", { bend: "bend the artwork" });
+
 const PICK_PX = 7;
 const PIN_PX = 4;
 
@@ -73,7 +79,10 @@ const keyOf = (ids: readonly ElementId[]) =>
     .sort()
     .join("|");
 
-const DENSITY: Record<string, { divisions: number; maxVertices: number }> = {
+type Density = NonNullable<ArgsOf<"puppetWarp">["density"]>;
+
+/** The meshes the engine makes of each: the preview's is the same. */
+const DENSITY: Record<Density, { divisions: number; maxVertices: number }> = {
   normal: { divisions: 24, maxVertices: 320 },
   more: { divisions: 36, maxVertices: 450 },
   fewer: { divisions: 16, maxVertices: 200 },
@@ -86,7 +95,9 @@ export function createPuppetWarpHandler(
   const reader = createToolOptionsReader(PUPPET_WARP_OPTIONS);
   const queue = serial(host, "puppet warp");
   let machine: PuppetWarpMachine | null = null;
+  /** The paths as they were when the session began, and its mesh. */
   let targets: DistortTarget[] = [];
+  let density: Density = "normal";
   let sessionKey = "";
   /** What the session last wrote (or read), to notice outside edits. */
   let expected = "";
@@ -96,7 +107,7 @@ export function createPuppetWarpHandler(
   let here = host;
 
   const snapshotOfTargets = (ts: readonly DistortTarget[]) =>
-    JSON.stringify(ts.map((t) => t.table.anchors));
+    JSON.stringify(ts.map((t) => t.page.anchors));
 
   const draw = (snap: PuppetWarpSnapshot) => {
     if (!pageId || !isOnScreen(here)) return;
@@ -105,7 +116,8 @@ export function createPuppetWarpHandler(
     if (reader.select("showMesh") === "on")
       for (const [a, b] of snap.meshEdges)
         shapes.push(polyShape(page, [a, b], { dashed: true }));
-    for (const t of snap.tables) shapes.push(...tableShapes(page, t, false));
+    for (const bent of snap.tables)
+      shapes.push(...tableShapes(page, bent, false));
     const r = host.viewport.pxToPt(PIN_PX);
     for (const pin of snap.pins) {
       shapes.push(squareShape(page, pin.point, pin.selected ? r * 1.5 : r));
@@ -130,39 +142,39 @@ export function createPuppetWarpHandler(
 
   /** Make sure the session matches the selection and the artwork. */
   const ensureSession = async (): Promise<boolean> => {
-    const ids = here.selection
-      .get()
-      .filter((i) => EDITABLE_PATH_KINDS.has(i.kind));
+    const ids = selectedPaths(here);
     if (ids.length === 0) {
       clear();
       return false;
     }
     const read = await readDistortTargets(here, ids);
     const onPage = read.filter((t) => t.pageId === read[0]?.pageId);
-    const key = keyOf(onPage.map((t) => t.id));
+    const key = keyOf(onPage.map((target) => target.id));
     if (machine && key === sessionKey && snapshotOfTargets(onPage) === expected)
       return true;
     if (onPage.length === 0) {
       clear();
       return false;
     }
-    const density = DENSITY[reader.select("density")] ?? DENSITY.normal!;
+    const chosen = reader.select("density");
+    density = chosen in DENSITY ? (chosen as Density) : "normal";
+    const { divisions, maxVertices } = DENSITY[density];
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
-    for (const t of onPage)
-      for (const a of t.page.anchors) {
+    for (const target of onPage)
+      for (const a of target.page.anchors) {
         x0 = Math.min(x0, a.anchor[0]);
         y0 = Math.min(y0, a.anchor[1]);
         x1 = Math.max(x1, a.anchor[0]);
         y1 = Math.max(y1, a.anchor[1]);
       }
     machine = new PuppetWarpMachine({
-      targets: onPage.map((t) => t.page),
+      targets: onPage.map((target) => target.page),
       tolerance: host.viewport.pxToPt(PICK_PX),
-      spacing: Math.max(1, Math.hypot(x1 - x0, y1 - y0) / density.divisions),
-      maxVertices: density.maxVertices,
+      spacing: Math.max(1, Math.hypot(x1 - x0, y1 - y0) / divisions),
+      maxVertices,
       kernel: await bootWarpKernel(),
     });
     if (!machine.usable) {
@@ -180,25 +192,20 @@ export function createPuppetWarpHandler(
   const sync = async (snap: PuppetWarpSnapshot) => {
     draw(snap);
     if (!snap.commit) return;
-    const owned = targets;
-    const applied = await writeDistorted(
-      here,
-      "puppet warp",
-      snap.commit.map((page, i) => ({ target: owned[i]!, page })),
-    );
-    if (applied) {
-      // The session's own write is not an outside edit.
-      const after = await readDistortTargets(
-        here,
-        owned.map((t) => t.id),
-      );
-      expected = snapshotOfTargets(after);
-      targets = owned.map((t, i) => ({
-        ...t,
-        table: after[i]?.table ?? t.table,
-      }));
-    }
-    hooks.onCommit?.(applied);
+    const items = targets.map((target) => target.id);
+    const rest = targets.map(({ id, page }) => ({
+      item: id,
+      anchors: page.anchors as PathAnchorTriple[],
+      subpathStarts: [...page.subpathStarts],
+      subpathOpen: [...(page.subpathOpen ?? [])],
+    }));
+    const warp = { items, pins: snap.commit, density, rest };
+    const done = await applyPuppetWarp(here, warp);
+    // The session's own write is not an outside edit.
+    if (done.done)
+      expected = snapshotOfTargets(await readDistortTargets(here, items));
+    else sayRefused(here, "puppet warp", t(M.bend), done.why);
+    hooks.onCommit?.(done.done);
   };
 
   return {

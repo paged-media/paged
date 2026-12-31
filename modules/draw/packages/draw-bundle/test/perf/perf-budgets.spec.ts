@@ -175,7 +175,7 @@ describe("perf budgets — work counted at the host doors", () => {
       const work = await drag([A, B], "paced");
       await h.host.document.undo();
 
-      expect(work.mutations).toEqual([{ op: "pathfinderFaces", ops: 1 }]);
+      expect(work.mutations).toEqual([{ op: "buildShapes", ops: 1 }]);
       // The element lane stays armed until the drag has collected its
       // first face — the press and the first move — and not after.
       // As found: 201, one per sample for the whole drag.

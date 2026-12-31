@@ -16,62 +16,45 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The LIVE PAINT panel — the view over the document-resident RECIPES
-// that `commands/live-paint.ts` models, plus the face list that makes
-// "select individual faces for styling or deletion" reachable without a
-// pointer.
+// The LIVE PAINT panel: the groups of the document, each with its regions,
+// painted edges and gaps, and the actions on them without a pointer. It
+// reads what the engine answers about a group and writes through the same
+// appliers as the commands.
 //
-// An expert-leaf REACT panel for the Layers / Appearance / Graphic
-// Styles / Symbols reason (B-01): a LIST of records with per-row actions
-// is above the v1 schema panel's scalar binding ceiling. It reloads on
-// BOTH `selection.onDidChange` and `document.onDidChange` and writes
-// through the EXACT appliers the commands use — no second write path to
-// drift from.
+// A group the selection names, or one with something painted, lists its
+// regions (draw ADR 371), numbered in the engine's order and filtered All /
+// Filled / Empty. A region a gap opens says so above the list, and its row
+// offers Show edge, which marks the gap on the canvas and changes neither
+// the selection nor the document. Its fill stays until the group is updated.
 //
-// WHAT THE ROWS SAY, and why each word is load-bearing:
-//   · the FACE COUNT per row is how many faces carry paint — the blast
-//     radius of a Regenerate, which replaces every one of them.
-//   · each FACE row shows the engine's own face id, because that id is
-//     the thing that may not survive a member edit. Showing it is how a
-//     user can tell "the same face" from "the same colour".
-//   · the SWATCH select drives the bucket's fill (module state in
-//     `handlers/live-paint.ts`) — the tool has nothing else to read.
-//
-// THE REGION LIST (draw ADR 371): a group the selection names, or one
-// with painted regions, lists the regions of its members' arrangement
-// (`commands/live-paint-regions.ts`), numbered in the engine's order and
-// filtered All / Filled / Empty. A region a gap opens (engine ADR 1395)
-// says so above the list, and its row offers Show edge, which marks the
-// gap on the canvas and changes neither the selection nor the document.
-// Its fill stays until the group is updated (Update this).
+// The swatch chosen here is what the Bucket paints with.
 
 import type {
   BundleHost,
   ElementId,
+  LivePaintQuestion,
   PanelProps,
   SwatchSummary,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
 import * as React from "react";
 
+import { outlineShapes } from "../commands/drawing";
 import {
   applyDeleteLivePaintFace,
+  applyMakeLivePaintGroup,
+  applyRegenerateLivePaint,
   applyReleaseLivePaint,
   applySelectLivePaintFaces,
-  applyMakeLivePaintGroup,
-  livePaintLinks,
-  readLivePaintLibrary,
-  selectedLivePaintGroup,
-  type LivePaintRecipe,
+  livePaintGroup,
+  livePaintGroups,
+  type LivePaintGroup,
 } from "../commands/live-paint";
 import {
-  livePaintFaceOutline,
   livePaintFillOutline,
   livePaintGapMarks,
-  livePaintRegenerateLoss,
-} from "../commands/live-paint-preview";
-import {
   livePaintOpenedFills,
+  livePaintRegenerateLoss,
   livePaintRegionShown,
   readLivePaintRegions,
   LIVE_PAINT_REGION_FILTERS,
@@ -79,8 +62,6 @@ import {
   type LivePaintRegionFilter,
   type LivePaintRegionList,
 } from "../commands/live-paint-regions";
-import type { LivePaintQuestion } from "../commands/live-paint-succession";
-import { applyRegenerateLivePaint } from "../commands/live-paint-update";
 import { getLivePaintFill, setLivePaintFill } from "../handlers/live-paint";
 import { linkIndex } from "../link-index";
 import { usePanelReload } from "./use-panel-reload";
@@ -193,12 +174,10 @@ const warnStyle: React.CSSProperties = {
   font: `var(--dock-text, 14px) ${font.sans}`,
 };
 
-/** The one-line summary a group row shows: how many members form the
- *  arrangement basis and how many of its faces carry paint. Pure —
- *  exported so the conformance spec pins the wording without a DOM. */
-export function livePaintRowLabel(group: LivePaintRecipe): string {
-  const members = group.inputs.length;
-  const faces = group.faces.length;
+/** How many paths a group has, and how many painted regions. */
+export function livePaintRowLabel(group: LivePaintGroup): string {
+  const members = group.sources.length;
+  const faces = group.livePaint.faces.length;
   return t(M.rowLabel, { members, faces });
 }
 
@@ -209,15 +188,11 @@ export function makeLivePaintPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [groups, setGroups] = React.useState<LivePaintRecipe[]>([]);
+    const [groups, setGroups] = React.useState<LivePaintGroup[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
     const [swatches, setSwatches] = React.useState<SwatchSummary[]>([]);
     const [fill, setFill] = React.useState<string | null>(getLivePaintFill());
     const [hasSelection, setHasSelection] = React.useState(false);
-    const [painted, setPainted] = React.useState<Record<string, string[]>>({});
-    const [fillIds, setFillIds] = React.useState<
-      Record<string, Record<string, ElementId>>
-    >({});
     // The region row with focus (or under the pointer): its fill is
     // outlined on the canvas, the selection untouched.
     const [focused, setFocused] = React.useState<{
@@ -244,18 +219,16 @@ export function makeLivePaintPanel(host: BundleHost): {
       questions: LivePaintQuestion[];
     } | null>(null);
 
-    // WHAT A RELOAD COSTS (`test/panels/live-paint-panel.dom.test.tsx`, and
-    // it may only go down): the recipe part once, and — once per document
-    // REVISION, not per reload — the links (out of the walk every panel
-    // shares) and the swatch collection. A selection change cannot have
-    // changed either, and reads neither.
+    // What a reload costs is pinned in `test/panels/live-paint-panel.dom.test.tsx`:
+    // the groups, and once per document revision the swatches and the regions
+    // of each group listed.
     const reload = usePanelReload(
       host,
       "live-paint",
       async ({ live, selection }) => {
-        const library = await readLivePaintLibrary(host);
+        const groups = await livePaintGroups(host);
         if (!live()) return;
-        const group = await selectedLivePaintGroup(host, library);
+        const group = await livePaintGroup(host, undefined, groups);
         if (!live()) return;
         const swatches = await linkIndex(host)
           .cached("collection:swatches", async () =>
@@ -263,51 +236,42 @@ export function makeLivePaintPanel(host: BundleHost): {
           )
           .catch(() => [] as SwatchSummary[]);
         if (!live()) return;
-        const links = await livePaintLinks(host);
-        if (!live()) return;
-        const tally: Record<string, string[]> = {};
-        const elements: Record<string, Record<string, ElementId>> = {};
-        for (const f of links.fills) {
-          // Not `??=`: the React Compiler does not lower it (ADR 229).
-          const faces = tally[f.ref.group] ?? [];
-          tally[f.ref.group] = faces;
-          faces.push(f.ref.face);
-          const byFace = elements[f.ref.group] ?? {};
-          elements[f.ref.group] = byFace;
-          byFace[f.ref.face] = f.id;
-        }
         // The arrangement once per document revision per group, and only
         // for a group that has something to list: one the selection names
         // or one with something painted or bridged.
         const lists: Record<string, LivePaintRegionList> = {};
-        for (const g of library.groups) {
-          const listed = g.faces.length || g.edges?.length || g.gapSize;
+        for (const g of groups) {
+          const { faces, edges, gapSize } = g.livePaint;
+          const listed = faces.length > 0 || edges.length > 0 || gapSize > 0;
           if (g.id !== group?.id && !listed) continue;
           const list = await readLivePaintRegions(host, g);
           if (!live()) return;
           if (list) lists[g.id] = list;
         }
-        setGroups(library.groups);
+        setGroups(groups);
         setRegions(lists);
         setHasSelection(selection.length > 0);
         setActive(group?.id ?? null);
         setSwatches(swatches);
-        setPainted(tally);
-        setFillIds(elements);
       },
     );
 
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
     const confirm = useConfirm();
 
-    const focusedFill = focused
-      ? (fillIds[focused.group]?.[focused.face] ?? null)
+    const focusedItem = focused
+      ? groups
+          .find((g) => g.id === focused.group)
+          ?.livePaint.faces.find((f) => f.face === focused.face)?.item
       : null;
+    // As JSON, so the effect runs when it is another shape, not on every read.
+    const focusedFill = focusedItem ? JSON.stringify(focusedItem) : null;
     React.useEffect(() => {
       if (!focusedFill) return;
       const layer = host.overlay.layer();
       let live = true;
-      void livePaintFillOutline(host, focusedFill).then((shapes) => {
+      const fill = JSON.parse(focusedFill) as ElementId;
+      void livePaintFillOutline(host, fill).then((shapes) => {
         if (live) layer.set(shapes);
       });
       return () => {
@@ -331,9 +295,7 @@ export function makeLivePaintPanel(host: BundleHost): {
     const focusedPage = pageOf(focused);
     const faceOutline =
       !focusedFill && focusedRegion?.outline && focusedPage
-        ? JSON.stringify(
-            livePaintFaceOutline(focusedRegion.outline, focusedPage),
-          )
+        ? JSON.stringify(outlineShapes(focusedPage, focusedRegion.outline))
         : null;
     React.useEffect(() => {
       if (!faceOutline) return;
@@ -365,23 +327,23 @@ export function makeLivePaintPanel(host: BundleHost): {
         : (swatches.find((sw) => sw.selfId === fill)?.name ?? fill);
     // "Region n": the region list's number when the group has one, else
     // the painted face's place in the record.
-    const regionNumber = (group: LivePaintRecipe, face: string): number =>
+    const regionNumber = (group: LivePaintGroup, face: string): number =>
       regions[group.id]?.regions.find((r) => r.face === face)?.n ??
-      group.faces.findIndex((f) => f.face === face) + 1;
-    const regionName = (group: LivePaintRecipe, face: string): string =>
+      group.livePaint.faces.findIndex((f) => f.face === face) + 1;
+    const regionName = (group: LivePaintGroup, face: string): string =>
       s.t(M.area, { n: regionNumber(group, face) });
     // The rows a group shows: its regions under its filter (painted ones
     // by default), or, without a region list, its painted faces.
-    const filterOf = (group: LivePaintRecipe): LivePaintRegionFilter =>
+    const filterOf = (group: LivePaintGroup): LivePaintRegionFilter =>
       filters[group.id] ?? "filled";
-    const rowsOf = (group: LivePaintRecipe): LivePaintRegion[] => {
+    const rowsOf = (group: LivePaintGroup): LivePaintRegion[] => {
       const list = regions[group.id];
       if (list) {
         return list.regions.filter((r) =>
           livePaintRegionShown(r, filterOf(group)),
         );
       }
-      return group.faces.map((record, i) => ({
+      return group.livePaint.faces.map((record, i) => ({
         face: record.face,
         n: i + 1,
         record,
@@ -394,7 +356,7 @@ export function makeLivePaintPanel(host: BundleHost): {
     // Update this, after saying what it costs: the regions an edit closed,
     // merged or opened lose their fills, and the count is read before
     // anything is written.
-    const askRegenerate = async (group: LivePaintRecipe, from: HTMLElement) => {
+    const askRegenerate = async (group: LivePaintGroup, from: HTMLElement) => {
       const loss = await livePaintRegenerateLoss(host, group);
       const regenerate = () =>
         void run(() => applyRegenerateLivePaint(host, { groupId: group.id }));
@@ -412,7 +374,7 @@ export function makeLivePaintPanel(host: BundleHost): {
       const details = loss.opened.map((f) =>
         s.t(M.openedWarn, {
           n: regionNumber(group, f.face),
-          fill: fillName(f.fill),
+          fill: fillName(f.fill ?? null),
         }),
       );
       if (loss.edges.length > 0 && loss.lost.length > 0)
@@ -424,7 +386,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 .map((f) =>
                   s.t(M.regionFill, {
                     region: regionName(group, f.face),
-                    fill: fillName(f.fill),
+                    fill: fillName(f.fill ?? null),
                   }),
                 )
                 .join(", "),
@@ -643,12 +605,9 @@ export function makeLivePaintPanel(host: BundleHost): {
               ) : null}
               {rowsOf(group).map((region) => {
                 const record = region.record;
-                const materialised = (painted[group.id] ?? []).includes(
-                  region.face,
-                );
                 const label = s.t(M.area, { n: region.n });
                 const fillText = record
-                  ? fillName(record.fill)
+                  ? fillName(record.fill ?? null)
                   : s.t(M.emptyFill);
                 const open = region.gaps.length > 0;
                 const showing =
@@ -664,7 +623,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                     })}
                     data-draw-live-paint-face={region.face}
                     data-draw-live-paint-face-materialised={
-                      materialised ? "true" : "false"
+                      record?.item ? "true" : "false"
                     }
                     data-draw-live-paint-face-filled={record ? "true" : "false"}
                     data-draw-live-paint-face-open={open ? "true" : undefined}

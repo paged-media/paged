@@ -298,9 +298,11 @@ pub(super) fn apply(
             *starts = new_subpath_starts;
             // Engine ADR 1372 — the contours' openness, when the write
             // carries it; the inverse then restores the prior table.
+            // An empty table stays one: every contour is closed.
             let prev_open = new_open.map(|mut o| {
-                let contours = starts.len().max(1);
-                o.resize(contours, false);
+                if !o.is_empty() {
+                    o.resize(starts.len().max(1), false);
+                }
                 std::mem::replace(open, o)
             });
             (

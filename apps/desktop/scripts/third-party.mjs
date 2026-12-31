@@ -102,26 +102,25 @@ const modules = readdirSync(join(REPO, "modules"))
       .join("\n");
     const arg = (name) =>
       script.match(new RegExp(`--${name}\\s+([^\\s\\\\]+)`))?.[1];
-    const crateDir = arg("crate-dir");
-    const crate =
-      arg("package") ??
-      readFileSync(
-        join(REPO, "modules", m, crateDir, "Cargo.toml"),
-        "utf8",
-      ).match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+    const crate = arg("package");
     if (!crate) fail(`modules/${m}/scripts/build-wasm.sh names no crate`);
     // Every feature any of its modes builds with: the list may name more
     // than one mode links, never fewer.
     const features = [...script.matchAll(/--features\s+([\w,+-]+)/g)].flatMap(
       (f) => f[1].split(/[,+]/),
     );
+    // Every wasm the module's manifest declares: one crate may be built into
+    // more than one (web: the reader and the engine).
+    const manifest = arg("manifest");
+    const declared = manifest
+      ? JSON.parse(readFileSync(join(REPO, "modules", m, manifest), "utf8"))
+          .capabilities.wasm
+      : [{ path: `${arg("artifact")}_bg.wasm` }];
     return {
       module: m,
       crate,
       features,
-      stem: `${arg("out-name") ?? arg("artifact")}_bg`,
-      // A module outside engine/core's workspace (web) is its own.
-      workspace: crateDir ? `modules/${m}/${crateDir}` : undefined,
+      stems: declared.map((w) => basename(w.path, ".wasm")),
     };
   });
 
@@ -166,7 +165,7 @@ const mainPackages = npmPackages(
   (await buildMain()).map(real).filter((p) => p.includes("/node_modules/")),
 );
 
-const STEMS = [...ENGINE_STEMS, ...modules.map((m) => m.stem)];
+const STEMS = [...ENGINE_STEMS, ...modules.flatMap((m) => m.stems)];
 const unnamed = built
   .filter((f) => f.endsWith(".wasm"))
   .map((f) => basename(f, ".wasm"))
@@ -186,7 +185,7 @@ if (unnamed.length)
 
 // 3. The Rust crates.
 const scratch = mkdtempSync(join(tmpdir(), "paged-notices-"));
-const crates = (name, { crate = [], target, workspace, title, intro }) => {
+const crates = (name, { crate = [], target, title, intro }) => {
   const file = join(scratch, `${name}.md`);
   const argv = [
     CRATE_NOTICES,
@@ -196,7 +195,6 @@ const crates = (name, { crate = [], target, workspace, title, intro }) => {
     `--intro=${intro}`,
   ];
   if (target) argv.push(`--target=${target}`);
-  if (workspace) argv.push(`--workspace=${workspace}`);
   const r = spawnSync("bun", argv, { stdio: ["ignore", "inherit", "inherit"] });
   if (r.status !== 0) fail(`the crate walk for ${name} failed`);
   return readFileSync(file, "utf8");
@@ -220,28 +218,15 @@ rust.push(
     intro: `The engine's three WebAssembly modules (\`paged_canvas_wasm\`, \`paged_introspect_wasm\`, \`paged_repo_wasm\`) are built from these crates.\n\n${GENERATED}`,
   }),
 );
-const joined = modules.filter((m) => !m.workspace);
 rust.push(
   crates("modules", {
-    crate: joined.map((m) =>
+    crate: modules.map((m) =>
       m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate,
     ),
     title: "Rust crates: the modules (WebAssembly)",
-    intro: `The WebAssembly of the built-in modules ${joined.map((m) => `${m.module} (\`${m.crate}\`)`).join(", ")} is built from these crates.\n\n${GENERATED}`,
+    intro: `The WebAssembly of the built-in modules ${modules.map((m) => `${m.module} (\`${m.crate}\`)`).join(", ")} is built from these crates.\n\n${GENERATED}`,
   }),
 );
-for (const m of modules.filter((x) => x.workspace)) {
-  rust.push(
-    crates(`module-${m.module}`, {
-      crate: [
-        m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate,
-      ],
-      workspace: m.workspace,
-      title: `Rust crates: the ${m.module} module (WebAssembly)`,
-      intro: `The ${m.module} module's WebAssembly (\`${m.crate}\`) is built from these crates.\n\n${GENERATED}`,
-    }),
-  );
-}
 const sameCli =
   listFor("aarch64-apple-darwin") === listFor("x86_64-apple-darwin");
 for (const [target, arch] of sameCli

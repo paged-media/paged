@@ -40,8 +40,7 @@ import { act } from "@testing-library/react";
 
 import {
   drawBundle,
-  imageTraceOf,
-  traceGenerationOf,
+  imageTraces,
   IMAGE_TRACE_PANEL_ID,
   IMAGE_TRACE_PANEL_NOTE,
   RECOLOR_PANEL_ID,
@@ -140,6 +139,7 @@ describe("the colour and trace panels", () => {
     // Complementary of red: two handles on the wheel.
     expect(ready.count("[data-draw-recolor-handle]")).toBe(2);
     ready.change("[data-draw-recolor-rule]", "triadic");
+    await settle();
     expect(ready.count("[data-draw-recolor-handle]")).toBe(3);
     // The preview names the new colour of the blue row.
     expect(
@@ -156,12 +156,13 @@ describe("the colour and trace panels", () => {
     // REDUCE to one colour: the blue row becomes red; Apply mints nothing.
     await ready.click('[data-draw-recolor-mode-tab="reduce"]');
     ready.change("[data-draw-recolor-reduce]", "1");
+    await settle();
     expect(
       ready.attr(
         '[data-draw-recolor-row="Color/ublue"]',
         "data-draw-recolor-to",
       ),
-    ).toBe("#ff0000");
+    ).toBe("#FF0000");
     expect(ready.get("[data-draw-recolor-note]").textContent).toBe(
       t(RECOLOR_PANEL_NOTE),
     );
@@ -181,6 +182,7 @@ describe("the colour and trace panels", () => {
     expect(panel.count("[data-draw-image-trace-retrace]")).toBe(0);
     expect(panel.count("[data-draw-image-trace-copy]")).toBe(0);
     panel.change("[data-draw-image-trace-preset-select]", "blackAndWhiteLogo");
+    await settle();
     expect(
       panel.attr(
         "[data-draw-image-trace-panel]",
@@ -192,6 +194,7 @@ describe("the colour and trace panels", () => {
     ).toBe("bw");
     // Changing one option makes it Custom.
     panel.change("[data-draw-image-trace-threshold]", "100");
+    await settle();
     expect(
       panel.attr(
         "[data-draw-image-trace-panel]",
@@ -199,9 +202,10 @@ describe("the colour and trace panels", () => {
       ),
     ).toBe("custom");
     panel.change("[data-draw-image-trace-preset-select]", "lineArt");
+    await settle();
     await panel.click("[data-draw-image-trace-run]");
     const presetNow = async () =>
-      imageTraceOf(await h.host.document.getMetadata(IMG))?.preset ?? null;
+      (await imageTraces(h.host, [IMG]))[0]?.preset ?? null;
     await waitFor(async () => expect(await presetNow()).toBe("lineArt"));
     await h.host.selection.set([IMG]);
     await waitFor(() =>
@@ -209,6 +213,7 @@ describe("the colour and trace panels", () => {
     );
     expect(panel.text()).toContain("Selected trace: Line art");
     panel.change("[data-draw-image-trace-preset-select]", "silhouettes");
+    await settle();
     // Replace… asks first.
     await panel.click("[data-draw-image-trace-retrace]");
     await waitFor(() => expect(panel.count("[data-confirm-dialog]")).toBe(1));
@@ -431,10 +436,8 @@ describe("DL-24.10 — Image trace: Replace… counts the hand edits; Trace as c
       }
     return out;
   };
-  const regionsOf = async () => {
-    const record = imageTraceOf(await h.host.document.getMetadata(QUAD));
-    return (await traceGenerationOf(h.host, QUAD, record)).regions;
-  };
+  const regionsOf = async () =>
+    (await imageTraces(h.host, [QUAD]))[0]?.regions ?? [];
   const leaves = async () => leafIdsOf(await h.host.document.tree()).length;
 
   beforeAll(async () => {

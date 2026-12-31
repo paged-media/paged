@@ -32,10 +32,10 @@ canary added is under [Releases](#releases).
   Artistic and Decorative libraries and the document's own brushes; a click applies an Art,
   Scatter, Pattern or Bristle brush to the selection's stroke as a live stroke style, its
   Brush Options section edits the selection's brush, Remove takes it off, New makes a brush of
-  the selected artwork (kept in the `brushes/library.json` part), and the width profile
+  the selected artwork, and the width profile
   library gives the stroke a live profile. Commands: `applyBrush`, `removeBrush`,
-  `brushOptions`, `applyWidthProfile`, `newBrush`, `brushes`, each one batch for the
-  selection. The artwork is painted with the stroke's colour.
+  `brushOptions`, `applyWidthProfile`, `newBrush`, `brushes`, each one operation of the
+  engine ([ADR 383](adr/383-image-trace-and-brushes-over-the-engine.md)). The artwork is painted with the stroke's colour.
 - **The graphic default.** A path drawn with Curvature wears the document's
   `[Normal Graphics Frame]` object style (fill, stroke colour and stroke weight), or
   InDesign's own values for it (no fill, a 1 pt `Color/Black` stroke) when the document has
@@ -59,8 +59,7 @@ canary added is under [Releases](#releases).
   between two open ends joins them with a straight segment, over one path's two ends closes
   it, over the overhangs of two crossing paths trims both at the crossing and joins them
   there). In the Shape flyout: **Flare** (two drags: size, then the rings' end; centre, halo, rays and rings
-  as one group). Each is one undo step. The pure halves are vector-geometry (`simplify-fit`,
-  `path-locate`, `path-erase`, `reshape`, `shaper`) and vector-tools (`ScrubMachine`,
+  as one group). Each is one undo step. The pure halves are vector-geometry (`shaper`) and vector-tools (`ScrubMachine`,
   `ReshapeMachine`, `FlareMachine`).
 - **Tool options.** Paintbrush, Blob Brush, Eraser, Width, Lasso Select, Reshape (falloff
   radius) publish their settings to the host's
@@ -122,19 +121,19 @@ canary added is under [Releases](#releases).
   attach an existing story to a path and detach it.
 - **Create outlines.** Type ▸ Create outlines turns a text frame's glyphs into compound
   paths, one per fill colour, grouped when there are several, in one undo step.
-- **Image trace.** One command turns a placed raster image into grouped paths. It
-  runs in a host worker where the host offers one, and on the calling thread otherwise.
+- **Image trace.** One command turns a placed raster image into paths, grouped when there
+  are several. It runs in a host worker where the host offers one, and in the engine otherwise.
   The paths land where the image is displayed: the trace follows the image's own placement
   in its frame, and only the part the frame shows is traced. Since WP6.6: Illustrator's
   twelve **presets** (Default, High and Low Fidelity Photo, 3 / 6 / 16 Colors, Shades of
   Gray, Black and White Logo, Sketched Art, Silhouettes, Line Art, Technical Drawing) map onto
   the kernel's options, and the colour counts snap the raster to that many colours first (a
-  deterministic k-means in `crates/draw-trace`); **centreline** tracing (Line Art, Technical
+  deterministic k-means in `paged-trace`); **centreline** tracing (Line Art, Technical
   Drawing) thins the ink to its skeleton (Zhang–Suen) and lowers it to OPEN stroked paths at
   the ink's mean width; **Re-trace** traces again with new options and replaces the previous
   result in one undo step (the record keeps the options, every region names its image);
-  a trace made **live** is traced again inside the edit that changes its image's link or
-  bytes, over the recipe auto-update's step amend. An Image Trace panel holds the preset, the
+  a trace made **live** is traced again inside the edit that changes its image or the image's
+  place in the frame. An Image Trace panel holds the preset, the
   options, Live, Trace and Re-trace; Draw ▸ Trace image… raises it.
 - **Recolor Artwork and the Color Guide (WP6.5).** Edit ▸ Edit colors ▸ Recolor artwork…
   raises a panel that reads the selection's colours (fills, strokes, gradient stops and
@@ -142,13 +141,14 @@ canary added is under [Releases](#releases).
   harmony rule (complementary, analogous, triad, split complementary, tetrad,
   monochromatic, shades, tints) on an HSB wheel whose handles turn the whole harmony, by
   reduction to N colours (Lab k-means, deterministic, onto existing colours), or onto the
-  nearest swatches of a colour group. Apply is one batch: new swatches (a spot colour's
+  nearest swatches of a colour group. Apply is the engine's `recolorArtwork` ([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)):
+  new swatches (a spot colour's
   replacement is a spot), new gradients where stops change, the selection's refs
   re-pointed; an object's tint is kept, so a tint of a spot stays a tint. The Color Guide
   is the host's since 2026-11-02 (a section of its Color Wheel panel: the fill's harmony and
   its shades / tints, warm / cool and vivid / muted variations; a click fills the selection,
-  Alt-click strokes). The colour math stays vector-geometry's `color-harmony.ts`, shared with
-  Recolor Artwork.
+  Alt-click strokes). Its harmonies are vector-geometry's `color-harmony.ts`; the engine
+  chooses the colours of Recolor Artwork (`paged-color`).
 - **Interchange** ([ADR 364](adr/364-interchange-rides-the-engines-doors.md)). SVG in
   (`.svg`) and out (the selection) through the engine's `paged-svg`; DXF in (`.dxf`) and
   out (the selection, else the page) through the same doors and the draw wasm's
@@ -177,10 +177,9 @@ canary added is under [Releases](#releases).
   engine's dry run, engine ADR 1310; ADR 370 amendment 1), the consumed operands dashed, and the
   click applies it as one undo step; where the engine refuses, it outlines what the button takes
   and says the button applies on click.
-- **The link index.** The ten features that tag elements with this bundle's metadata
-  (graphic styles, symbols, live paint, pattern, repeat, blend, objects on a path, opacity
-  masks, type on a path, the appearance bake) find them through one shared index per
-  document revision (`src/link-index.ts`). A new revision starts with every committed change
+- **The link index.** The features that tag elements with this bundle's metadata (graphic
+  styles, symbols, live paint, opacity masks, type on a path, the appearance bake) find them
+  through one shared index per document revision (`src/link-index.ts`). A new revision starts with every committed change
   the host reports through `document.onDidChange`, a canvas gesture's commit and a script run
   included, and with every document opened (`document.onDidOpen`). Nothing is read off the
   raw engine client.
@@ -249,8 +248,7 @@ first consumers' fix-ups, §12.7 the panel property row). It is on `main` and pu
   and so are the WP6.1 tools: `joinScrub { page, path, tolerance }`,
   `pathErase { page, path, width }`, `reshapeAt { point, to, radius, tolerance }`,
   `shaperStroke { page, path }`, `insertFlare` (every parameter);
-  `simplifyPath` takes `cornerAngle`, and a cut that does nothing fails with its reason (`commands/cut-commands.ts`). A
-  scripted Shape Builder refuses ovals (the tool reads them through stand-ins).
+  `simplifyPath` takes `cornerAngle`, and a cut that does nothing fails with its reason (`commands/cut-commands.ts`).
 - **Width profile.** `widthProfile { targets, widths }` is the Width tool's bake with the
   profile as data: `widths` are full stroke widths at evenly spaced stops along the path by
   arc length (one width is uniform, `[0, 8, 0]` swells in the middle and tapers to points).
@@ -261,8 +259,7 @@ first consumers' fix-ups, §12.7 the panel property row). It is on `main` and pu
   profile… row) raises that section.
 - **Updating the recipes a source feeds.** `updateLinkedRecipes { targets, all }` runs, for
   every recipe whose sources are among the targets (or, with `all`, every recipe in the
-  document), the update its own panel runs (`updateRepeat`, `updateBlend`,
-  `editPatternField`, `updateObjectsOnPath`, `regenerateLivePaint`), and answers the
+  document), the engine's `updateRecipes`, in one undo step, and answers the
   addresses of the recipes it rebuilt. A source is what the make linked as one: a repeat's or
   a pattern's source items, a blend's keys and spine, the objects and the path of an
   objects-on-path, a live-paint group's inputs. A script or `paged-node invoke` that edits a
@@ -418,12 +415,11 @@ Recolouring a raster is pixel work and is not registered.
   a script run that called `paged.undo()` / `paged.redo()` or that an edit split carries no
   step (engine ADR 1004 amendment), so it is only fingerprinted and `updateLinkedRecipes`
   rebuilds it; and recipe and library writes made by a COMMAND are container parts, which
-  are outside every undo step (extensions ADR 337, consequences) — a make or update records
-  the ids its own batch minted, so the record can only be written after the batch. Writes
-  through the object model are undoable (below). Both need a host with `storage.parts@1`.
+  are outside every undo step (extensions ADR 337, consequences), except the recipes', which
+  the engine writes with the artwork. Writes through the object model are undoable (below). Both need a host with `storage.parts@1`.
 - **Undo steps.** Almost every command is one batch and one undo step, however many items
   it creates or rebuilds (pattern, symbols, live paint, blend, repeat, compound path, brush
-  strokes, SVG import, image trace and re-trace, recolour). A clipped repeat takes two.
+  strokes, SVG import, image trace and re-trace, recolour).
 - **Appearance.** An unbaked stack shows only its front fill and front stroke. Bake refuses
   a source with more than one contour.
 - **Pattern** produces copies of the artwork, not a fill: at most 400, and no text frames.

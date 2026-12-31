@@ -45,6 +45,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
+import { drawOrLog, idle, NOTHING_NAMED } from "./drawing";
 import { batchMutationFor } from "./batch-handles";
 import { defineMessages } from "@paged-media/strings";
 
@@ -84,28 +85,22 @@ export const FILL_GRADIENT_PRESETS: readonly FillGradientPreset[] = [
 /** The contributed command ids, in registration order. */
 export const FILL_GRADIENT_COMMAND_IDS = FILL_GRADIENT_PRESETS.map((p) => p.id);
 
-/** Monotonic per-session counter folded into each invocation's selfId
- *  nonce, so two invocations in the same millisecond still mint
- *  distinct ids. */
-let invocation = 0;
-
-/** Mint the self-ids one invocation uses (`u<hex>` page-item-style
- *  ids in the Color/ and Gradient/ namespaces). */
-export function mintFillGradientIds(nonce?: string): {
+/** The ids of a new ramp: the first of the document's own numbering that
+ *  `taken` leaves, as `paged` gives them. */
+export function freeFillGradientIds(taken: Iterable<string> = []): {
   stopA: string;
   stopB: string;
   gradient: string;
 } {
-  const n =
-    nonce ??
-    `${Date.now().toString(16)}${(invocation++).toString(16)}${Math.floor(
-      Math.random() * 0xffff,
-    ).toString(16)}`;
-  return {
-    stopA: `Color/udrawga${n}`,
-    stopB: `Color/udrawgb${n}`,
-    gradient: `Gradient/udrawg${n}`,
-  };
+  const used = new Set(taken);
+  for (let n = 1; ; n++) {
+    const ids = {
+      stopA: `Color/udrawga${n}`,
+      stopB: `Color/udrawgb${n}`,
+      gradient: `Gradient/udrawg${n}`,
+    };
+    if (!Object.values(ids).some((id) => used.has(id))) return ids;
+  }
 }
 
 /** The mutation SEQUENCE one preset commits: two stop swatches (black,
@@ -176,23 +171,21 @@ export async function applyFillGradientPreset(
 ): Promise<void> {
   const selection = host.selection.get();
   if (selection.length === 0) {
-    host.log.debug(`${preset.id}: no selection — no-op`);
+    idle(host, preset.id, NOTHING_NAMED);
     return;
   }
+  const swatches = await host.document.collection<{ selfId: string }>(
+    "swatches",
+  );
   const mutations = fillGradientMutationsFor(
     selection,
     preset,
-    mintFillGradientIds(),
+    freeFillGradientIds(swatches.map((s) => s.selfId)),
   );
   // ONE batch: one undo step for the swatches, the gradient and every
   // fill (DRW-1); a refused child rolls the whole batch back, so no fill
   // points at a gradient that failed to exist.
-  const outcome = await host.document.mutate(batchMutationFor(mutations));
-  if (!outcome.applied) {
-    host.log.warn(
-      `${preset.id} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, preset.id, batchMutationFor(mutations));
 }
 
 /** Register both gradient-fill commands (the dash-command pattern).

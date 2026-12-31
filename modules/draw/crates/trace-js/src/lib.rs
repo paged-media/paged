@@ -17,7 +17,7 @@
  */
 
 //! The wasm-bindgen surface of paged.draw — JSON in and JSON out: the
-//! image trace over [`draw_trace`], and since draw ADR 364 the DXF
+//! image trace over [`paged_trace`], and since draw ADR 364 the DXF
 //! interchange over [`draw_dxf`] and the SVG paint reader of the engine's
 //! `paged-svg` (a recolour that rewrites colours in place). The vector
 //! Puppet Warp and Liquify run `paged-warp` here too ([`warp`], flat
@@ -41,7 +41,9 @@
 
 #![allow(clippy::unused_unit)] // wasm-bindgen's generated shims
 
-use draw_trace::{trace_rgba, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
+use paged_color::harmony::{self, Rgb, Rule, Used};
+use paged_trace::{trace_shown, Shown, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
+use serde_json::Value;
 
 /// Puppet Warp and Liquify for the vector tools (`paged-warp`).
 pub mod warp;
@@ -65,30 +67,27 @@ pub fn trace_limits() -> String {
     format!("{{\"maxDimension\":{MAX_DIMENSION},\"maxPixels\":{MAX_PIXELS}}}")
 }
 
-/// Trace an RGBA8 raster. `options_json` is a camelCase
-/// [`TraceOptions`] object (`"{}"` = every documented default).
+/// Traces what a frame shows of an RGBA8 raster: `shown_json` is a
+/// [`paged_trace::Shown`], `options_json` a [`TraceOptions`] (`{}` for every
+/// default). Answers a [`paged_trace::Traced`], as the engine's `traceImage`
+/// takes it (engine ADR 1560), or a sentence that is safe to show.
 ///
-/// Returns the [`draw_trace::TraceResult`] as JSON, or an error string
-/// that is safe to show a user (it names the size that was refused).
-///
-/// **Synchronous and CPU-bound.** The bundle calls this on the thread it
-/// runs on — in the editor, the MAIN thread — so a trace at the cap
-/// stalls the UI for its duration. See `draw_trace`'s module docs.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = traceRgba))]
-pub fn trace_rgba_json(
+/// **Synchronous and CPU-bound**: up to most of a minute at the cap. The
+/// bundle calls it in a worker when it can.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = traceShown))]
+pub fn trace_shown_json(
     pixels: &[u8],
     width: u32,
     height: u32,
+    shown_json: &str,
     options_json: &str,
 ) -> Result<String, String> {
-    let options: TraceOptions = if options_json.trim().is_empty() {
-        TraceOptions::default()
-    } else {
-        serde_json::from_str(options_json)
-            .map_err(|e| format!("image trace: unreadable options ({e})"))?
-    };
-    let result = trace_rgba(pixels, width, height, options).map_err(|e| e.to_string())?;
-    serde_json::to_string(&result).map_err(|e| format!("image trace: unserialisable result ({e})"))
+    let shown: Shown =
+        serde_json::from_str(shown_json).map_err(|e| format!("image trace: unreadable ({e})"))?;
+    let options: TraceOptions = serde_json::from_str(options_json)
+        .map_err(|e| format!("image trace: unreadable options ({e})"))?;
+    let traced = trace_shown(pixels, [width, height], &shown, options)?;
+    serde_json::to_string(&traced).map_err(|e| format!("image trace: unserialisable result ({e})"))
 }
 
 /// A DXF file read into an SVG document (draw ADR 364): the
@@ -107,27 +106,49 @@ pub fn svg_to_dxf_json(svg: &str) -> Result<String, String> {
     serde_json::to_string(&out).map_err(|e| format!("dxf: unserialisable result ({e})"))
 }
 
-/// The distinct colours an SVG declares, each with how many places
-/// declare it: `[[r, g, b, count], …]` in order of first appearance.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgColors))]
-pub fn svg_colors_json(svg: &str) -> Result<String, String> {
+/// `svg` in other colours, every byte that is no colour kept. `how` is one of
+/// `{"count": 3}`, `{"rule": "triadic", "base": [r, g, b], "rotate": 0,
+/// "neutrals": false}` (without `base` the colour declared most) and
+/// `{"map": [[[r, g, b], [r, g, b]], …]}`.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgRecolor))]
+pub fn svg_recolor(svg: &str, how: &str) -> Result<String, String> {
+    let how: Value =
+        serde_json::from_str(how).map_err(|e| format!("svg: unreadable recolour ({e})"))?;
     let counts = paged_svg::paint::color_counts(svg)?;
-    let rows: Vec<[u32; 4]> = counts
-        .iter()
-        .map(|([r, g, b], n)| [u32::from(*r), u32::from(*g), u32::from(*b), *n])
-        .collect();
-    serde_json::to_string(&rows).map_err(|e| format!("svg: unserialisable result ({e})"))
+    let to = recolored(&counts, &how)?;
+    paged_svg::paint::recolor(svg, &|c| {
+        let at = counts.iter().position(|(from, _)| *from == c)?;
+        Some(to[at]).filter(|to| *to != c)
+    })
 }
 
-/// `svg` with its declared colours replaced by `map_json`
-/// (`[[[r, g, b], [r, g, b]], …]`, from → to), every other byte kept.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgRecolor))]
-pub fn svg_recolor(svg: &str, map_json: &str) -> Result<String, String> {
-    let pairs: Vec<([u8; 3], [u8; 3])> =
-        serde_json::from_str(map_json).map_err(|e| format!("svg: unreadable colour map ({e})"))?;
-    paged_svg::paint::recolor(svg, &|c| {
-        pairs.iter().find(|(from, _)| *from == c).map(|(_, to)| *to)
-    })
+fn recolored(counts: &[(Rgb, u32)], how: &Value) -> Result<Vec<Rgb>, String> {
+    let rgb = |v: &Value| serde_json::from_value::<Rgb>(v.clone()).ok();
+    let used = |(rgb, n): &(Rgb, u32)| Used {
+        rgb: *rgb,
+        weight: f64::from(*n),
+    };
+    let used: Vec<Used> = counts.iter().map(used).collect();
+    if let Some(map) = how.get("map") {
+        let pairs: Vec<(Rgb, Rgb)> =
+            serde_json::from_value(map.clone()).map_err(|e| format!("svg: map ({e})"))?;
+        let to = |c: Rgb| pairs.iter().find(|(from, _)| *from == c).map(|(_, to)| *to);
+        return Ok(counts.iter().map(|(c, _)| to(*c).unwrap_or(*c)).collect());
+    }
+    if let Some(count) = how.get("count").and_then(Value::as_u64) {
+        let kept = harmony::reduced(&used, count.max(1) as usize);
+        return Ok(kept.into_iter().map(|i| counts[i].0).collect());
+    }
+    let rule = how.get("rule").and_then(Value::as_str).unwrap_or_default();
+    let rule = Rule::named(rule).ok_or_else(|| format!("svg: there is no rule {rule:?}"))?;
+    let own = how.get("base").and_then(rgb);
+    let Some(base) = own.or_else(|| harmony::base_of(&used)) else {
+        return Ok(Vec::new());
+    };
+    let rotate = how.get("rotate").and_then(Value::as_f64).unwrap_or(0.0);
+    let wheel = harmony::turned(&harmony::harmony(base, rule), rotate);
+    let neutrals = how.get("neutrals").and_then(Value::as_bool) == Some(true);
+    Ok(harmony::harmonized(&used, &wheel, neutrals))
 }
 
 #[cfg(test)]
@@ -135,13 +156,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_recolour_crosses_as_a_map_and_the_colours_as_rows() {
+    fn an_svg_takes_mapped_fewer_or_harmonious_colours() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#ff0000"/><rect fill="red" stroke="#00f"/></svg>"##;
-        assert_eq!(svg_colors_json(svg).unwrap(), "[[255,0,0,2],[0,0,255,1]]");
-        let out = svg_recolor(svg, "[[[255,0,0],[0,128,0]]]").unwrap();
+        let out = svg_recolor(svg, r#"{"map":[[[255,0,0],[0,128,0]]]}"#).unwrap();
         assert_eq!(out.matches("#008000").count(), 2, "{out}");
+        assert!(out.contains("#00f"), "{out}");
+        let one = svg_recolor(svg, r#"{"count":1}"#).unwrap();
+        assert!(!one.contains("#00f"), "{one}");
+        let turned = svg_recolor(svg, r#"{"rule":"triadic","rotate":120}"#).unwrap();
+        assert!(turned.contains("#00ff00"), "{turned}");
+        assert!(svg_recolor(svg, r#"{"rule":"clash"}"#).is_err());
+        assert!(svg_recolor("<html/>", r#"{"count":1}"#).is_err());
         assert!(svg_recolor(svg, "nope").is_err());
-        assert!(svg_colors_json("<html/>").is_err());
     }
 
     #[test]
@@ -164,51 +190,41 @@ mod tests {
         assert_eq!(json["maxPixels"], MAX_PIXELS);
     }
 
-    #[test]
-    fn an_empty_options_string_means_the_documented_defaults() {
-        let pixels = vec![255u8; 16 * 16 * 4];
-        let out = trace_rgba_json(&pixels, 16, 16, "").unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["width"], 16);
-        // Defaults are colour mode + ignore_white, so an all-white raster
-        // traces to NOTHING rather than a page-sized white rectangle.
-        assert_eq!(json["regions"].as_array().unwrap().len(), 0);
+    /// A frame of the picture's own size.
+    const WHOLE: &str = r#"{"size":[32,12],"frame":[0,0,12,32]}"#;
+
+    fn bar() -> Vec<u8> {
+        let ink = |i: usize| {
+            let (x, y) = (i % 32, i / 32);
+            (2..30).contains(&x) && (5..8).contains(&y)
+        };
+        let one = |i| if ink(i) { [0, 0, 0, 255] } else { [255; 4] };
+        (0..32 * 12).flat_map(one).collect()
     }
 
     #[test]
     fn a_refusal_crosses_the_boundary_as_an_error_string_never_a_panic() {
-        let err = trace_rgba_json(&[], 9000, 9000, "{}").unwrap_err();
-        assert!(err.contains("9000×9000"), "{err}");
-        let bad = trace_rgba_json(&[], 16, 16, "{ not json }").unwrap_err();
+        let short = trace_shown_json(&[], 32, 12, WHOLE, "{}");
+        assert!(short.is_err());
+        let bad = trace_shown_json(&bar(), 32, 12, WHOLE, "{ not json }").unwrap_err();
         assert!(bad.contains("unreadable options"), "{bad}");
+        assert!(trace_shown_json(&bar(), 32, 12, "{}", "{}").is_err());
     }
 
     #[test]
-    fn options_json_reaches_the_kernel() {
-        // 8×8 black square: bw + ignore_white keeps it, and turning
-        // ignore_white off adds nothing (there is no white).
-        let pixels = [0u8, 0, 0, 255].repeat(8 * 8);
-        let out = trace_rgba_json(&pixels, 8, 8, r#"{"mode":"bw","pathMode":"polygon"}"#).unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["regions"].as_array().unwrap().len(), 1);
-        assert_eq!(json["regions"][0]["color"][0], 0);
-    }
-
-    #[test]
-    fn a_centreline_trace_crosses_as_strokes() {
-        // A 3 px horizontal bar: one open stroke, no fills.
-        let (w, h) = (32u32, 12u32);
-        let mut pixels = vec![255u8; (w * h * 4) as usize];
-        for y in 5..8 {
-            for x in 2..30 {
-                let i = ((y * w + x) * 4) as usize;
-                pixels[i..i + 3].copy_from_slice(&[0, 0, 0]);
-            }
-        }
-        let out = trace_rgba_json(&pixels, w, h, r#"{"mode":"centerline"}"#).unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["regions"].as_array().unwrap().len(), 0);
-        assert_eq!(json["strokes"].as_array().unwrap().len(), 1);
-        assert_eq!(json["strokes"][0]["closed"], false);
+    fn options_reach_the_kernel_and_paths_cross_as_json() {
+        let shapes = |options: &str| -> Vec<Value> {
+            let out = trace_shown_json(&bar(), 32, 12, WHOLE, options).unwrap();
+            let json: Value = serde_json::from_str(&out).unwrap();
+            assert_eq!(json["size"], serde_json::json!([32, 12]));
+            json["shapes"].as_array().unwrap().clone()
+        };
+        let filled = shapes(r#"{"mode":"bw","pathMode":"polygon"}"#);
+        assert_eq!(filled.len(), 1);
+        assert_eq!(filled[0]["color"], serde_json::json!([0, 0, 0]));
+        assert!(filled[0].get("width").is_none());
+        let line = shapes(r#"{"mode":"centerline"}"#);
+        assert_eq!((line.len(), &line[0]["open"]), (1, &Value::Bool(true)));
+        assert!(line[0]["width"].as_f64().unwrap() > 1.0);
     }
 }

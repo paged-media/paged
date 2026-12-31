@@ -398,11 +398,12 @@ pub(super) fn apply_restore_hyperlink(
     doc: &mut Document,
     state_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let state: HyperlinkState =
-        serde_json::from_str(state_json).map_err(|e| OperationError::CollectionEntryNotFound {
+    let state: HyperlinkState = paged_fmt::one_reader::from_text(state_json).map_err(|e| {
+        OperationError::CollectionEntryNotFound {
             collection: "hyperlinks (captured link does not decode)".to_string(),
             id: e.to_string(),
-        })?;
+        }
+    })?;
     let dest_ids: Vec<String> = state.destinations.iter().map(|(d, _)| d.clone()).collect();
     // The source the current link carries, so undoing a restore untags it.
     let source_now = doc

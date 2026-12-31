@@ -50,22 +50,22 @@ fileGroups:
 # with -p.
 tasks:
   rust-fmt:
-    script: "cd ../../engine/core && cargo fmt -p draw-trace -p draw-dxf -p trace-js --check"
+    script: "cd ../../engine/core && cargo fmt -p paged-trace -p draw-dxf -p trace-js --check"
   rust-check:
-    script: "cd ../../engine/core && cargo check -p draw-trace -p draw-dxf -p trace-js --all-targets"
+    script: "cd ../../engine/core && cargo check -p paged-trace -p draw-dxf -p trace-js --all-targets"
   rust-lint:
     description: "clippy as draw-rust runs it: native, then wasm32."
     script: >-
       cd ../../engine/core
-      && cargo clippy -p draw-trace -p draw-dxf -p trace-js --all-targets -- -D warnings
-      && cargo clippy -p draw-trace -p draw-dxf -p trace-js --all-targets --target wasm32-unknown-unknown -- -D warnings
+      && cargo clippy -p paged-trace -p draw-dxf -p trace-js --all-targets -- -D warnings
+      && cargo clippy -p paged-trace -p draw-dxf -p trace-js --all-targets --target wasm32-unknown-unknown -- -D warnings
   rust-test:
     script: >-
       cd ../../engine/core
-      && cargo nextest run -p draw-trace -p draw-dxf -p trace-js
-      && cargo test --doc -p draw-trace -p draw-dxf -p trace-js
+      && cargo nextest run -p paged-trace -p draw-dxf -p trace-js
+      && cargo test --doc -p paged-trace -p draw-dxf -p trace-js
   rust-build:
-    script: "cd ../../engine/core && cargo build -p draw-trace -p draw-dxf -p trace-js"
+    script: "cd ../../engine/core && cargo build -p paged-trace -p draw-dxf -p trace-js"
 
   js-test:
     # The image-trace specs boot the wasm; draw-vitest.yml builds it first.

@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { policyRefusal } from "../src/index.ts";
+import { isNoDocument, policyRefusal, refusalWords } from "../src/index.ts";
 
 /** The contract's typed refusal (plugin-api wire.d.ts `WorkerError`). */
 const error = {
@@ -108,6 +108,31 @@ describe("policyRefusal", () => {
         'batch child 0 failed: NotPermitted { permission: "text.edit", target: "story u12" }',
       ),
     ).toBeNull();
+  });
+
+  it("reads the engine's sentence, without the operation's name", () => {
+    const error = {
+      kind: "notImplemented",
+      details: { what: "makeBlend: a and b: an open path does not blend" },
+    };
+    for (const value of [
+      error,
+      { error },
+      { applied: false, error: { error } },
+    ])
+      expect(refusalWords(value)).toBe("a and b: an open path does not blend");
+    expect(
+      refusalWords({ kind: "locked", details: { node: "u3" } }),
+    ).toBeNull();
+    expect(refusalWords(null)).toBeNull();
+  });
+
+  it("tells that no document is open, however it is wrapped", () => {
+    const error = { kind: "noDocument" };
+    expect(isNoDocument(new Error("no", { cause: { error } }))).toBe(true);
+    expect(isNoDocument(JSON.stringify({ error }))).toBe(true);
+    expect(isNoDocument({ error: { kind: "locked" } })).toBe(false);
+    expect(isNoDocument(null)).toBe(false);
   });
 
   it("stops at a cycle", () => {

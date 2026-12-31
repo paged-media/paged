@@ -225,8 +225,14 @@ version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09ec2f926cc3060f09db9ebc5b52823d85268d24bb917e472c0c4bea35780a7d"
 dependencies = [
- "bit-vec",
+ "bit-vec 0.9.1",
 ]
+
+[[package]]
+name = "bit-vec"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "349f9b6a179ed607305526ca489b34ad0a41aed5f7980fa90eb03160b69598fb"
 
 [[package]]
 name = "bit-vec"
@@ -1091,11 +1097,22 @@ dependencies = [
 
 [[package]]
 name = "flo_curves"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c227ffb4f98baa9073c033e23243089d0ed3dd1f5cd620894452074db48a29b"
+dependencies = [
+ "itertools 0.8.2",
+ "roots 0.0.6",
+ "smallvec",
+]
+
+[[package]]
+name = "flo_curves"
 version = "0.8.1"
 dependencies = [
  "itertools 0.14.0",
  "ouroboros",
- "roots",
+ "roots 0.0.8",
  "smallvec",
 ]
 
@@ -1709,6 +1726,15 @@ name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
+
+[[package]]
+name = "itertools"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f56a2d0bc861f9165be4eb3442afd3c236d8a98afd426f65d92324ae1091a484"
+dependencies = [
+ "either",
+]
 
 [[package]]
 name = "itertools"
@@ -2472,7 +2498,9 @@ dependencies = [
  "paged-svg",
  "paged-template",
  "paged-text",
+ "paged-trace",
  "paged-vector-fx",
+ "paged-vector-ops",
  "paged-wire",
  "regress",
  "serde",
@@ -2665,7 +2693,7 @@ dependencies = [
 name = "paged-geom"
 version = "0.0.0"
 dependencies = [
- "flo_curves",
+ "flo_curves 0.8.1",
  "kurbo 0.11.3",
  "libm",
  "paged-model",
@@ -2811,9 +2839,10 @@ name = "paged-mutate"
 version = "0.0.0"
 dependencies = [
  "bytes",
- "flo_curves",
+ "flo_curves 0.8.1",
  "kurbo 0.11.3",
  "paged-color",
+ "paged-fmt",
  "paged-geom",
  "paged-model",
  "paged-preset-geom",
@@ -3157,6 +3186,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-trace"
+version = "0.0.0"
+dependencies = [
+ "paged-geom",
+ "serde",
+ "serde_json",
+ "visioncortex",
+]
+
+[[package]]
 name = "paged-vector-fx"
 version = "0.0.0"
 dependencies = [
@@ -3167,6 +3206,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-vector-ops"
+version = "0.0.0"
+dependencies = [
+ "paged-geom",
+ "paged-model",
+ "paged-warp",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "paged-warp"
 version = "0.0.0"
 
@@ -3174,6 +3224,7 @@ version = "0.0.0"
 name = "paged-wire"
 version = "0.0.0"
 dependencies = [
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-scene",
@@ -3673,6 +3724,12 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
+
+[[package]]
+name = "roots"
+version = "0.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84348444bd7ad45729d0c49a4240d7cdc11c9d512c06c5ad1835c1ad4acda6db"
 
 [[package]]
 name = "roots"
@@ -4508,6 +4565,17 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "visioncortex"
+version = "0.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84af9c2ece99261bf0a14cff5162221350b7288e33a78534017ebf07c9389bff"
+dependencies = [
+ "bit-vec 0.6.3",
+ "flo_curves 0.3.1",
+ "num-traits 0.2.19",
+]
 
 [[package]]
 name = "wasi"

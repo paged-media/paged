@@ -1,4 +1,4 @@
-# The IMAGE TRACE wasm lane (crates/draw-trace + crates/trace-js over
+# The IMAGE TRACE wasm lane (paged-trace + crates/trace-js over
 # visioncortex). Everything else in this repo is TS; this job is what
 # keeps the one Rust corner honest.
 #
@@ -34,6 +34,7 @@ on:
       - "engine/core/Cargo.lock"
       - "engine/core/rust-toolchain.toml"
       - "engine/core/crates/paged-svg/**"
+      - "engine/core/crates/paged-trace/**"
       - "platform/extensions/packages/plugin-sdk/bin/**"
       - "platform/extensions/packages/plugin-sdk/untyped-commands.baseline.json"
       - ".github/workflows/draw-rust.yml"
@@ -50,6 +51,7 @@ on:
       # The engine crate the Cargo workspace path-depends on (draw ADR 364).
       - "engine/core/Cargo.toml"
       - "engine/core/crates/paged-svg/**"
+      - "engine/core/crates/paged-trace/**"
       - "platform/extensions/packages/plugin-sdk/bin/**"
       - "platform/extensions/packages/plugin-sdk/untyped-commands.baseline.json"
       - ".github/workflows/draw-rust.yml"
@@ -97,16 +99,16 @@ jobs:
       # selects them with -p, so engine crates are neither linted nor tested here.
       - name: fmt
         working-directory: engine/core
-        run: cargo fmt -p draw-trace -p draw-dxf -p trace-js --check
+        run: cargo fmt -p paged-trace -p draw-dxf -p trace-js --check
       - name: clippy (native + wasm32)
         working-directory: engine/core
         run: |
-          cargo clippy -p draw-trace -p draw-dxf -p trace-js --all-targets -- -D warnings
-          cargo clippy -p draw-trace -p draw-dxf -p trace-js --all-targets \
+          cargo clippy -p paged-trace -p draw-dxf -p trace-js --all-targets -- -D warnings
+          cargo clippy -p paged-trace -p draw-dxf -p trace-js --all-targets \
             --target wasm32-unknown-unknown -- -D warnings
       - name: test
         working-directory: engine/core
-        run: cargo test -p draw-trace -p draw-dxf -p trace-js
+        run: cargo test -p paged-trace -p draw-dxf -p trace-js
       # binaryen is PINNED: an old apt binaryen breaks wasm-bindgen
       # externref table grow (the "Table.grow failed" gotcha), and it also
       # validates bulk-memory off by default, which rustc emits.

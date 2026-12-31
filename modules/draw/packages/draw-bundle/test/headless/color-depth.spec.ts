@@ -16,12 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// RECOLOR ARTWORK and the COLOR GUIDE (WP6.5) through the REAL engine:
-// the colour group read off the selection, each recolour way applied as
-// ONE batch that ONE undo takes back, a spot colour's tint kept as a tint,
-// a gradient's stops recoloured into a new gradient (the original is left
-// for the artwork outside the selection), appearance layers re-pointed,
-// and the Color Guide's click painting the fill.
+// RECOLOR ARTWORK (WP6.5) through the REAL engine: the colours of the
+// selection, each recolour way as ONE undo step, a spot colour's tint kept as
+// a tint, a gradient's stops recoloured into a new gradient (the original is
+// left for the artwork outside the selection), extra fills re-pointed.
 
 import {
   afterAll,
@@ -38,23 +36,19 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
-import {
-  appearanceMutation,
-  readNativeAppearance,
-} from "../../src/commands/appearance-native";
 import { covers } from "@paged-media/test-kit";
 
 import {
-  appearanceOf,
   applyRecolorArtwork,
+  artworkColors,
   drawBundle,
   rawGradientDetail,
-  readArtworkColors,
   RECOLOR_ARTWORK_OPTIONS_COMMAND_ID,
 } from "../../src";
 import { packageWithSpread } from "../fixtures/build-idml";
 import { squareItem } from "../panels/panel-document";
 import { openHost } from "./host";
+import { layersMutation, layersOf } from "./layers";
 
 const P = (id: string) => ({ kind: "polygon", id }) as ElementId;
 const A = P("ca");
@@ -164,20 +158,14 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
   });
 
   it("reads the colour group: fills, strokes and gradient stops, heaviest first, at their display colours", async () => {
-    const read = await readArtworkColors(h.host);
-    const refs = read.colors.map((c) => c.ref);
-    expect(new Set(refs)).toEqual(
+    const { colors } = await artworkColors(h.host);
+    const of = (swatch: string) => colors.find((c) => c.swatch === swatch);
+    expect(new Set(colors.map((c) => c.swatch))).toEqual(
       new Set(["Color/ured", "Color/ublue", "Color/uspot"]),
     );
     // Red: A's fill + a stop; blue: A's stroke + a stop; the spot: B.
-    expect(read.colors.find((c) => c.ref === "Color/ured")?.weight).toBe(2);
-    expect(read.colors.find((c) => c.ref === "Color/uspot")?.model).toBe(
-      "spot",
-    );
-    expect(read.colors.find((c) => c.ref === "Color/ured")?.rgb).toEqual([
-      255, 0, 0,
-    ]);
-    expect(read.gradients.has("Gradient/ugrad")).toBe(true);
+    expect(of("Color/ured")).toMatchObject({ uses: 2, rgb: "#FF0000" });
+    expect(of("Color/uspot")?.model.toLowerCase()).toBe("spot");
   });
 
   it("HARMONY: one batch re-points the selection; the artwork OUTSIDE it keeps its colour; ONE undo takes it back", async () => {
@@ -280,7 +268,7 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
       { kind: "frameFill" },
       { kind: "frameStroke" },
     ] as const;
-    const set = await h.host.document.mutate(appearanceMutation(A, layers));
+    const set = await h.host.document.mutate(layersMutation(A, layers));
     expect(set.applied).toBe(true);
     await h.host.selection.set([A]);
     const out = await applyRecolorArtwork(h.host, {
@@ -288,7 +276,7 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
       map: { "Color/ured": "Color/ublue" },
     });
     expect(out.applied).toBe(true);
-    const now = (await readNativeAppearance(h.host, A))!;
+    const now = await layersOf(h.host, A);
     expect(now[0]).toMatchObject({
       kind: "fill",
       color: "Color/ublue",
@@ -301,9 +289,7 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
       "frameStroke",
     ]);
     await h.host.document.undo();
-    expect((await readNativeAppearance(h.host, A))![0]!.color).toBe(
-      "Color/ured",
-    );
+    expect((await layersOf(h.host, A))[0]!.color).toBe("Color/ured");
   });
 
   it("REDUCE: colours merge onto the heaviest existing colour of their cluster — no swatch minted", async () => {
@@ -314,7 +300,6 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
       .length;
     const out = await applyRecolorArtwork(h.host, { mode: "reduce", count: 2 });
     expect(out.applied).toBe(true);
-    expect(out.created).toBe(0);
     expect(await refOf(h, B, "frameFillColor")).toBe("Color/ured");
     expect((await h.host.document.collection("swatches")).length).toBe(
       swatchesBefore,
@@ -350,34 +335,6 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
     expect(out.applied).toBe(true);
     expect(await refOf(h, A, "frameFillColor")).toBe("Color/uorange");
     expect(await refOf(h, A, "frameStrokeColor")).toBe("Color/unavy");
-  });
-
-  it("APPEARANCE layers are colours of the group and are re-pointed in their stack", async () => {
-    covers("command:media.paged.draw.command.recolorArtwork");
-    await h.host.selection.set([OUTSIDE]);
-    await h.host.document.mutate({
-      op: "setPluginMetadata",
-      args: {
-        elementId: OUTSIDE,
-        key: "x-paged:media.paged.draw",
-        value: JSON.stringify({
-          v: 1,
-          data: {
-            appearance: { fills: [{ color: "Color/ublue" }], strokes: [] },
-          },
-        }),
-        caller: "media.paged.draw",
-      },
-    } as never);
-    const read = await readArtworkColors(h.host);
-    expect(read.colors.map((c) => c.ref)).toContain("Color/ublue");
-    const out = await applyRecolorArtwork(h.host, {
-      mode: "map",
-      map: { "Color/ublue": "#123456" },
-    });
-    expect(out.applied).toBe(true);
-    const stack = appearanceOf(await h.host.document.getMetadata(OUTSIDE));
-    expect(stack.fills[0]?.color).not.toBe("Color/ublue");
   });
 
   it("nothing recolourable selected is a refusal that writes nothing", async () => {

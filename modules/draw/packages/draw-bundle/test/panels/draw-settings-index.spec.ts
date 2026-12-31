@@ -31,18 +31,14 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { BundleHost, PanelSchemaWidgetRow } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { drawBundle } from "../../src";
+import { drawBundle, recipeFor, recipesOfKind } from "../../src";
 import { setRecipeAutoUpdate } from "../../src/commands/recipe-auto-update";
 import {
   OPEN_RECIPE_OPTIONS_COMMAND_ID,
   RECIPE_OPTIONS_PANELS,
   applyOpenRecipeOptions,
 } from "../../src/commands/recipe-update";
-import {
-  applyMakeRepeat,
-  readRepeatLibrary,
-  resolveRepeat,
-} from "../../src/commands/repeat";
+import { applyMakeRepeat } from "../../src/commands/repeat";
 import {
   DEFINITIONS,
   drawPropertiesPanel,
@@ -201,9 +197,7 @@ describe("DL-24.01 — Draw settings: one index of saved definitions", () => {
 
       // The row gap through the panel's row (its door: host.objects).
       const copies = async () =>
-        (await readRepeatLibrary(host)).repeats
-          .find((r) => r.id === id)!
-          .instances.map((i) => i.id);
+        (await recipesOfKind(host, "repeat")).find((r) => r.id === id)!.made;
       const before = await copies();
       const spacing = (await host.objects.get(repeat.selfId, "spacing")) as {
         value: [number, number];
@@ -226,12 +220,12 @@ describe("DL-24.01 — Draw settings: one index of saved definitions", () => {
       expect(host.selection.get().map((e) => e.id)).toEqual(
         sources.map((e) => e.id),
       );
-      expect(await resolveRepeat(host, undefined)).toBe(id);
-      const saved = (await readRepeatLibrary(host)).repeats.find(
+      expect((await recipeFor(host, "repeat"))?.id).toBe(id);
+      const saved = (await recipesOfKind(host, "repeat")).find(
         (r) => r.id === id,
       )!;
       expect(saved.name).toBe("Fold grid");
-      expect((saved.params as { spacing?: number[] }).spacing?.[1]).toBe(4);
+      expect((saved.repeat! as { spacing?: number[] }).spacing?.[1]).toBe(4);
       expect(await copies()).toEqual(before);
 
       // Update this: the command the row runs, with the row's payload.

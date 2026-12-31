@@ -151,6 +151,7 @@ export function createPathEraserHandler(
       points,
       host.viewport.pxToPt(PATH_ERASER_WIDTH_PX),
     );
+    if (r.reason !== null) host.log.info(`path eraser: ${r.reason}`);
     options.onErase?.(r);
   });
 }

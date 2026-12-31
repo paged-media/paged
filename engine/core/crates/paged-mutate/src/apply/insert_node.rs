@@ -641,7 +641,7 @@ fn apply_insert_captured(
             .map_err(|e| e.unwrap_or_else(|| malformed("no paragraph".to_string())));
     }
     let mut envelope: serde_json::Value =
-        serde_json::from_str(json).map_err(|e| malformed(e.to_string()))?;
+        paged_fmt::one_reader::from_text(json).map_err(|e| malformed(e.to_string()))?;
     // C-84 — the groups the removal emptied ride in the capture,
     // outermost first; they are re-created before the item goes back
     // into the innermost one.

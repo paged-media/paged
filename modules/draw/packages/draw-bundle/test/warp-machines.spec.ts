@@ -19,24 +19,17 @@
 // THE DISTORTION MACHINES ON THE ENGINE'S KERNEL — vector-tools' Liquify
 // and Puppet Warp machines driven by paged-warp through this bundle's
 // wasm (`src/warp-kernel.ts`): press / move / dwell / refit / Escape,
-// pins added, dragged, turned and removed, the end-of-drag refit, and
+// pins added, dragged, turned and removed, and
 // what one drag sample costs. The kernels' own maths is tested in Rust
 // (engine/core/crates/paged-warp). [plugin-draw.distortion-tools]
 
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { KAPPA } from "@paged-media/helpers";
 import type { AnchorTable, AnchorTriple } from "@paged-media/vector-geometry";
 import {
   LIQUIFY_DEFAULTS,
   LiquifyMachine,
   PuppetWarpMachine,
-  liquifyRefit,
-  liquifyStart,
-  simplifyTolerance,
-  type LiquifyBrush,
-  type LiquifyParams,
-  type LiquifyState,
   type WarpKernel,
 } from "@paged-media/vector-tools";
 
@@ -86,15 +79,17 @@ const liquify = (
   });
 
 describe("LiquifyMachine [plugin-draw.distortion-tools]", () => {
-  it("Warp: a drag carries the line with it and commits ONE refitted table", () => {
+  it("Warp: a drag carries the line with it and commits where the brush was", () => {
     const m = liquify("warp", [LINE]);
     m.handle({ type: "down", point: [200, 200] });
     for (let i = 1; i <= 5; i++)
       m.handle({ type: "move", point: [200, 200 - i * 6] });
     const s = m.handle({ type: "up", point: [200, 170] });
-    expect(s.commit).toHaveLength(1);
-    expect(s.commit![0]!.index).toBe(0);
-    const ys = s.commit![0]!.table.anchors.map((a) => a.anchor[1]);
+    expect(s.commit!.line).toEqual(
+      [200, 194, 188, 182, 176, 170].map((y) => [200, y]),
+    );
+    expect(s.commit!.strengths).toHaveLength(6);
+    const ys = s.tables![0]!.anchors.map((a) => a.anchor[1]);
     expect(Math.min(...ys)).toBeLessThan(185);
     expect(s.active).toBe(false);
   });
@@ -120,7 +115,9 @@ describe("LiquifyMachine [plugin-draw.distortion-tools]", () => {
       return Math.abs(d);
     };
     expect(turn(many)).toBeGreaterThan(turn(one) * 3);
-    expect(t.handle({ type: "up", point: [200, 200] }).commit).not.toBeNull();
+    // Every rest of the brush is its point again.
+    const { commit } = t.handle({ type: "up", point: [200, 200] });
+    expect(commit!.line).toEqual(Array(8).fill([200, 200]));
   });
 
   it("Pucker and Bloat step on the press; a brush away from every target commits nothing", () => {
@@ -133,15 +130,6 @@ describe("LiquifyMachine [plugin-draw.distortion-tools]", () => {
     const miss = liquify("bloat", [sq]);
     miss.handle({ type: "down", point: [900, 900] });
     expect(miss.handle({ type: "up", point: [900, 900] }).commit).toBeNull();
-  });
-
-  it("only the targets the brush touched are committed", () => {
-    const a = square(0, 0, 50, 50);
-    const b = square(300, 300, 350, 350);
-    const m = liquify("crystallize", [a, b], { complexity: 5 });
-    m.handle({ type: "down", point: [325, 300] });
-    const s = m.handle({ type: "up", point: [325, 300] });
-    expect(s.commit!.map((c) => c.index)).toEqual([1]);
   });
 
   it("use pressure: a pen's pressure replaces the intensity, a mouse keeps it", () => {
@@ -227,14 +215,16 @@ describe("PuppetWarpMachine [plugin-draw.distortion-tools]", () => {
     expect(mid.commit).toBeNull();
     expect(mid.dragging).toBe(true);
     const s = m.handle({ type: "up", point: [tip[0], tip[1] + 60] });
-    expect(s.commit).toHaveLength(1);
-    const right = s.commit![0]!.anchors[1]!.anchor; // (200, 0)
+    expect(s.commit).toHaveLength(3);
+    const moved = s.commit!.filter((p) => p.to[1] !== p.at[1]);
+    expect(moved).toEqual([{ at: tip, to: [tip[0], tip[1] + 60] }]);
+    const right = s.tables[0]!.anchors[1]!.anchor; // (200, 0)
     expect(right[1]).toBeGreaterThan(30);
     // The other pins held; the far end barely moved.
     const others = (pts: [number, number][]) =>
       pts.filter((p) => p !== tip && p[0] < 150);
     expect(others(s.pins.map((p) => p.point))).toEqual(others(m.pinPoints()));
-    expect(Math.abs(s.commit![0]!.anchors[0]!.anchor[0])).toBeLessThan(6);
+    expect(Math.abs(s.tables[0]!.anchors[0]!.anchor[0])).toBeLessThan(6);
   });
 
   it("a click on the mesh adds a pin without moving anything; Alt+click removes one and re-solves", () => {
@@ -271,8 +261,8 @@ describe("PuppetWarpMachine [plugin-draw.distortion-tools]", () => {
     // Press on the ring (2 pick radii out), turn a quarter.
     m.handle({ type: "down", point: [centre[0] + 8, centre[1]] });
     const s = m.handle({ type: "up", point: [centre[0], centre[1] + 8] });
-    expect(s.commit).not.toBeNull();
-    const a = s.commit![0]!.anchors[1]!.anchor; // (200, 0) turned 90° about ~(100, 20)
+    expect(s.commit![0]!.angle).toBeCloseTo(90, 6);
+    const a = s.tables[0]!.anchors[1]!.anchor; // (200, 0) turned 90° about ~(100, 20)
     // Near-rigid: two constraints a mesh edge apart steer a 100 pt lever.
     expect(
       Math.hypot(a[0] - (centre[0] + 20), a[1] - (centre[1] + 100)),
@@ -298,95 +288,6 @@ describe("PuppetWarpMachine [plugin-draw.distortion-tools]", () => {
     const m = new PuppetWarpMachine({ targets: [LINE], tolerance: 4, kernel });
     expect(m.usable).toBe(false);
     expect(m.handle({ type: "down", point: [100, 200] }).commit).toBeNull();
-  });
-});
-
-const K = KAPPA * 100;
-const CIRCLE: AnchorTable = {
-  anchors: [
-    { anchor: [200, 100], left: [200 - K, 100], right: [200 + K, 100] },
-    { anchor: [300, 200], left: [300, 200 - K], right: [300, 200 + K] },
-    { anchor: [200, 300], left: [200 + K, 300], right: [200 - K, 300] },
-    { anchor: [100, 200], left: [100, 200 + K], right: [100, 200 - K] },
-  ],
-  subpathStarts: [0],
-};
-
-const brush = (c: P, extra: Partial<LiquifyBrush> = {}): LiquifyBrush => ({
-  center: c,
-  width: 100,
-  height: 100,
-  angleDeg: 0,
-  strength: 1,
-  ...extra,
-});
-
-const run = (
-  t: AnchorTable,
-  b: LiquifyBrush,
-  params: LiquifyParams,
-  steps = 1,
-  detail = 2,
-): LiquifyState => {
-  let s = liquifyStart(t);
-  for (let i = 0; i < steps; i++) s = kernel.liquifyStep(s, b, params, detail);
-  return s;
-};
-
-describe("liquify — the refit [plugin-draw.distortion-tools]", () => {
-  it("re-fits the touched run and keeps every untouched anchor byte-identical", () => {
-    const s = run(
-      CIRCLE,
-      brush([300, 200], { width: 120, height: 120 }),
-      { kind: "bloat" },
-      4,
-      6,
-    );
-    const fit = liquifyRefit(s, 0.5);
-    expect(fit.anchors.length).toBeLessThan(s.table.anchors.length);
-    expect(fit.anchors.length).toBeGreaterThanOrEqual(4);
-    expect(fit.anchors).toContainEqual(CIRCLE.anchors[3]!);
-  });
-
-  it("an open path keeps its ends and its open flag", () => {
-    const s = run(
-      LINE,
-      brush([200, 200], { width: 200, height: 200 }),
-      { kind: "warp", delta: [0, -40] },
-      1,
-      4,
-    );
-    expect(s.table.subpathOpen).toEqual([true]);
-    const fit = liquifyRefit(s, 0.2);
-    expect(fit.subpathOpen).toEqual([true]);
-    expect(fit.anchors[0]!.anchor).toEqual([0, 200]);
-    expect(fit.anchors[fit.anchors.length - 1]!.anchor).toEqual([400, 200]);
-    expect(fit.anchors.length).toBeLessThan(s.table.anchors.length);
-  });
-
-  it("an untouched state refits to the original; a table without open flags stays without", () => {
-    const sq = square(100, 100, 300, 300);
-    expect(liquifyRefit(liquifyStart(sq), 1)).toEqual(sq);
-    expect(run(sq, brush([900, 900]), { kind: "pucker" }).table).toEqual(sq);
-    expect(simplifyTolerance(50)).toBeCloseTo(1, 9);
-  });
-
-  it("several contours: only the touched one changes", () => {
-    const two: AnchorTable = {
-      anchors: [
-        ...square(100, 100, 300, 300).anchors,
-        ...CIRCLE.anchors.map((a) => ({
-          anchor: [a.anchor[0] + 500, a.anchor[1]] as P,
-          left: [a.left[0] + 500, a.left[1]] as P,
-          right: [a.right[0] + 500, a.right[1]] as P,
-        })),
-      ],
-      subpathStarts: [0, 4],
-    };
-    const s = run(two, brush([800, 200]), { kind: "pucker" }, 2);
-    const fit = liquifyRefit(s, 0.3);
-    expect(fit.subpathStarts[0]).toBe(0);
-    expect(fit.anchors.slice(0, 4)).toEqual(square(100, 100, 300, 300).anchors);
   });
 });
 

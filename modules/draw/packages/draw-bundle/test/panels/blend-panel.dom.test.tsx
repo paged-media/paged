@@ -29,19 +29,13 @@
 //     COUNT, written down as MEASURED with its target beside it, and only
 //     ever lowered.
 //
-// WHAT WAS MEASURED, in one line: this panel walked the whole document
-// ONCE PER RECORD, on every reload, and it reloaded on every selection
-// change and every document change with no debounce and no cancellation.
-//
-// WHAT IT IS NOW (the history is beside each budget): one reload per
-// burst, one walk per document REVISION out of the shared link index
-// (`src/link-index.ts`), and the newest reload wins.
+// A reload is one lookup of the document's recipes (engine ADR 1551),
+// whatever the document holds; as found it was a walk of the whole document
+// per record. One reload per burst, and the newest reload wins.
 
 import { t } from "@paged-media/strings";
 import { act, fireEvent } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
-
-import { metadataReadsPerLeaf } from "../engine-reads";
 
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
@@ -49,17 +43,14 @@ import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import {
   drawBundle,
   applyMakeBlend,
-  applyReleaseBlend,
   applyReplaceBlendSpine,
   applyUpdateBlend,
-  blendLinks,
-  blendKeyOf,
-  blendStepOf,
   makeBlendPanel,
-  readBlendLibrary,
   BLEND_DEFAULTS,
   BLEND_PANEL_ID,
   BLEND_PANEL_NOTE,
+  recipeFor,
+  recipesOfKind,
 } from "../../src";
 import { openHost } from "../headless/host";
 import {
@@ -73,9 +64,8 @@ import {
   plainChange,
   poly,
   seedRow,
-  selectDuringWalk,
+  selectDuringReload,
   selectionBurst,
-  slowRecipeWrites,
   teardownPanels,
   unmountAll,
   PLAIN_LEAVES,
@@ -83,18 +73,13 @@ import {
 } from "./harness";
 import { covers } from "@paged-media/test-kit";
 import { pathItem } from "../fixtures/build-idml";
+import { recipeIdOf } from "../recipe-records";
 
 /** `count` key pairs: `a<i>` and, 60 pt to its right, `b<i>`. */
 const keyPairs = (count: number): string =>
   seedRow("a", count) + seedRow("b", count, { x: 100 });
 
 const PANEL = "[data-draw-blend-panel]";
-
-/** Per-leaf `getMetadata` one link walk costs on this engine (RFI C-65:
- *  1 before tree rows carried metadata, 0 after), and what a walk over
- *  this file's 55 leaves therefore reads besides the tree. */
-let perLeaf: 0 | 1 = 1;
-const leafReads = (): number => 55 * perLeaf;
 
 describe("Blend options panel — rendered against the engine", () => {
   describe("an EMPTY document (no page item at all)", () => {
@@ -131,18 +116,14 @@ describe("Blend options panel — rendered against the engine", () => {
 
     it("THE FLOOR: what a reload costs before the document holds anything", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
-      // The mount's own reload: one tree read (the link index, with no
-      // leaf under it) and the library once. As found: the library twice
-      // (the panel, then `resolveBlend`).
+      // The mount's own reload: one lookup, which the engine answers from the
+      // recipes alone.
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
-        walks: 1,
-        // +1 since the object model (ADR 323/559): with NO library part the
-        // read asks the DOCUMENT LABEL, which carries the library after an
-        // InDesign save drops every part (src/recipe-store.ts).
-        reads: 2,
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
     });
   });
@@ -197,20 +178,16 @@ describe("Blend options panel — rendered against the engine", () => {
 
       // THE DOCUMENT: two intermediates, the keys linked, the recipe saved.
       expect(await leafIds(h)).toHaveLength(PRISTINE + 2);
-      const library = await readBlendLibrary(h.host);
-      expect(
-        library.blends.map((b) => [b.id, b.params.steps, b.steps.length]),
-      ).toEqual([["bl-1", 2, 2]]);
-      expect(
-        blendKeyOf(await h.host.document.getMetadata(poly("a0")))?.blend,
-      ).toBe("bl-1");
-      for (const step of library.blends[0]!.steps) {
-        expect(
-          blendStepOf(await h.host.document.getMetadata(poly(step.id)))?.blend,
-        ).toBe("bl-1");
+      const library = await recipesOfKind(h.host, "blend");
+      expect(library.map((b) => [b.id, b.blend!.steps, b.made.length])).toEqual(
+        [["bl-1", 2, 2]],
+      );
+      expect(await recipeIdOf(h.host, "blend", poly("a0"))).toBe("bl-1");
+      for (const step of library[0]!.made) {
+        expect(await recipeIdOf(h.host, "blend", step)).toBe("bl-1");
       }
-      // ONE batch (the panel note's "ONE undo step"), and no refusal.
-      expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      // ONE operation (the panel note's "ONE undo step"), and no refusal.
+      expect(panel.work.mutations.map((m) => m.op)).toEqual(["makeBlend"]);
       expect(panel.work.count("log.warn")).toBe(0);
 
       // THE PANEL followed.
@@ -219,12 +196,9 @@ describe("Blend options panel — rendered against the engine", () => {
       expect(panel.text()).toContain("Blend 1");
       expect(panel.text()).toContain("2 steps (2 intermediates placed)");
 
-      // ONE reload for the click. As found it was three: the batch's
-      // document event, the selection the command sets, and the button's
-      // own trailing reload each started one. They are still three
-      // requests (four with the recipe write's, an event of its own since
-      // it is part of the step) — and one reload.
-      expect(panel.cost().events).toBe(3);
+      // ONE reload for the click: the operation's document event and the
+      // selection the command sets are two requests for it.
+      expect(panel.cost().events).toBe(2);
       expect(panel.cost().reloads).toBe(1);
     });
 
@@ -234,16 +208,16 @@ describe("Blend options panel — rendered against the engine", () => {
       panel.change('[data-draw-blend-field="steps"]', "4");
       await panel.click("[data-draw-blend-update]");
 
-      const library = await readBlendLibrary(h.host);
-      expect(library.blends[0]!.params.steps).toBe(4);
-      expect(library.blends[0]!.steps).toHaveLength(4);
+      const library = await recipesOfKind(h.host, "blend");
+      expect(library[0]!.blend!.steps).toBe(4);
+      expect(library[0]!.made).toHaveLength(4);
       expect(await leafIds(h)).toHaveLength(PRISTINE + 4);
       expect(panel.text()).toContain("4 steps (4 intermediates placed)");
     });
 
     // WAS A BUG (measured, then fixed). With EXACTLY ONE record in the
     // library `resolveBlend` answers that record whatever is selected, and
-    // every reload ended in `if (saved) setDraft(saved.params)` — so every
+    // every reload ended in `if (saved) setDraft(saved.blend!)` — so every
     // selection change and every document change threw away what was
     // typed into the form. The selection change here is the one "+ Blend"
     // REQUIRES (it needs two selected objects), so a second blend could
@@ -253,7 +227,7 @@ describe("Blend options panel — rendered against the engine", () => {
     // when the record it follows, or what is saved for it, changes — not
     // on every reload.
     it("typed options survive the selection change that + Blend needs (one record in the library)", async () => {
-      expect((await readBlendLibrary(h.host)).blends).toHaveLength(1);
+      expect(await recipesOfKind(h.host, "blend")).toHaveLength(1);
       const panel = await mountPanel(h, makeBlendPanel);
       const steps = () =>
         panel.get<HTMLInputElement>('[data-draw-blend-field="steps"] input')
@@ -283,7 +257,7 @@ describe("Blend options panel — rendered against the engine", () => {
         () => applyUpdateBlend(h.host, { blendId: "bl-1", steps: 3 }),
         panel.work,
       );
-      expect((await readBlendLibrary(h.host)).blends[0]!.params.steps).toBe(3);
+      expect((await recipesOfKind(h.host, "blend"))[0]!.blend!.steps).toBe(3);
       expect(steps()).toBe("3");
       await drive(
         () => applyUpdateBlend(h.host, { blendId: "bl-1", steps: 4 }),
@@ -297,27 +271,15 @@ describe("Blend options panel — rendered against the engine", () => {
       const panel = await mountPanel(h, makeBlendPanel);
       await panel.click("[data-draw-blend-release]");
 
-      expect((await readBlendLibrary(h.host)).blends).toEqual([]);
+      expect(await recipesOfKind(h.host, "blend")).toEqual([]);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
-      expect(
-        blendKeyOf(await h.host.document.getMetadata(poly("a0"))),
-      ).toBeNull();
+      expect(await recipeIdOf(h.host, "blend", poly("a0"))).toBeNull();
       expect(panel.count("[data-draw-blend-row]")).toBe(0);
       expect(panel.attr(PANEL, "data-draw-blend-panel")).toBe("0");
     });
 
-    // WAS A BUG (measured, then fixed). The panel reloaded on document
-    // events, selection events and its own buttons (each ended in `void
-    // reload()`) — and a `.paged` container-part write is none of those.
-    // `applyMakeBlend` builds the artwork first and saves the recipe LAST,
-    // so the reload the batch triggered read the library BEFORE the
-    // record was in it, and nothing reloaded afterwards. The "+ Blend"
-    // button hid this behind its trailing reload; the SAME command run
-    // from the menu or Cmd+K left an open panel showing no blend (0
-    // rows), until some unrelated selection or document change came
-    // along. A recipe write now ANNOUNCES itself (`announceRecipeChange`,
-    // called by `writeBlendLibrary`), and the panel reloads on that as it
-    // does on a document event.
+    // The panel reloads on document and selection events, so what a command
+    // of the menu or Cmd+K does shows as well.
     it("an OPEN panel shows a blend built by the COMMAND, not only by its own button", async () => {
       await h.host.selection.set([poly("a2"), poly("b2")]);
       const panel = await mountPanel(h, makeBlendPanel);
@@ -329,39 +291,8 @@ describe("Blend options panel — rendered against the engine", () => {
         if (made.length !== 1) throw new Error("the blend was not built");
       }, panel.work);
       // The document has it…
-      expect((await readBlendLibrary(h.host)).blends).toHaveLength(1);
+      expect(await recipesOfKind(h.host, "blend")).toHaveLength(1);
       // …and so does the panel.
-      expect(panel.count("[data-draw-blend-row]")).toBe(1);
-    });
-
-    // The case above cannot tell the announcement from luck: the headless
-    // engine answers synchronously, so the whole command — recipe write
-    // included — finishes before the reload its batch requested starts.
-    // In the editor every door is a worker round trip, and that reload
-    // starts (and reads the library) while the write is still out. This
-    // is that ordering, made on purpose: the recipe write is held for a
-    // task. Without the announcement the panel ends on the row count it
-    // read too early.
-    it("…and when the recipe write lands AFTER the reload its batch started", async () => {
-      await drive(() => applyReleaseBlend(h.host, { blendId: "bl-1" }));
-      expect((await readBlendLibrary(h.host)).blends).toEqual([]);
-      await h.host.selection.set([poly("a2"), poly("b2")]);
-      const panel = await mountPanel(h, makeBlendPanel);
-      expect(panel.count("[data-draw-blend-row]")).toBe(0);
-
-      panel.reset();
-      await drive(async () => {
-        const made = await applyMakeBlend(slowRecipeWrites(h.host), {
-          spacing: "steps",
-          steps: 1,
-        });
-        if (made.length !== 1) throw new Error("the blend was not built");
-      }, panel.work);
-
-      // TWO reloads, and that is the point: the one the batch started
-      // read an empty library, the one the write announced read the
-      // record.
-      expect(panel.cost().reloads).toBe(2);
       expect(panel.count("[data-draw-blend-row]")).toBe(1);
     });
   });
@@ -390,18 +321,21 @@ describe("Blend options panel — rendered against the engine", () => {
     /** Every intermediate of the blend: its step index and its centre,
      *  in paint order. */
     const intermediates = async () => {
-      const { steps } = await blendLinks(h.host);
+      const steps = (await recipeFor(h.host, "blend"))!.made;
       const order = await leafIds(h);
       const at = (id: ElementId) =>
         order.findIndex((leaf) => JSON.stringify(leaf) === JSON.stringify(id));
       const out: { index: number; centre: string }[] = [];
-      for (const step of [...steps].sort((a, b) => at(a.id) - at(b.id))) {
-        const table = await h.host.document.pathAnchors(step.id);
+      for (const step of [...steps].sort((a, b) => at(a) - at(b))) {
+        const table = await h.host.document.pathAnchors(step);
         const xs = table!.anchors.map((a) => a.anchor[0]);
         const ys = table!.anchors.map((a) => a.anchor[1]);
         const mid = (v: number[]) =>
           ((Math.min(...v) + Math.max(...v)) / 2).toFixed(2);
-        out.push({ index: step.ref.index, centre: `${mid(xs)},${mid(ys)}` });
+        out.push({
+          index: steps.indexOf(step),
+          centre: `${mid(xs)},${mid(ys)}`,
+        });
       }
       return out;
     };
@@ -413,7 +347,7 @@ describe("Blend options panel — rendered against the engine", () => {
         spacing: "distance",
         distancePt: 10,
       });
-      const blendId = (await readBlendLibrary(h.host)).blends[0].id;
+      const blendId = (await recipesOfKind(h.host, "blend"))[0].id;
       const panel = await mountPanel(h, makeBlendPanel);
       await drive(() => undefined, panel.work);
       expect(panel.value("[data-draw-blend-spacing]")).toBe("distance");
@@ -444,7 +378,9 @@ describe("Blend options panel — rendered against the engine", () => {
       );
       expect(curved).toBeGreaterThan(straight);
       // …and it is what the build made.
-      expect((await blendLinks(h.host, blendId)).steps).toHaveLength(curved);
+      expect((await recipeFor(h.host, "blend", blendId))!.made).toHaveLength(
+        curved,
+      );
 
       // Reverse paint order: the picture and the note say nothing moves.
       const before = await intermediates();
@@ -483,14 +419,13 @@ describe("Blend options panel — rendered against the engine", () => {
 
   describe("reload budgets (R = 5 blends, L = 40 plain leaves, 55 leaves in all)", () => {
     let h: HeadlessHost;
-    /** Walks one reload costs with 0, 1, … RECORDS blends in the document. */
-    const walksByRecords: number[] = [];
+    /** Reads one reload costs with 0, 1, … RECORDS blends. */
+    const readsByRecords: number[] = [];
 
     beforeAll(async () => {
       h = await openHost();
       await h.load(panelDocument(keyPairs(RECORDS)));
       h.loadBundle(drawBundle);
-      perLeaf = await metadataReadsPerLeaf(h.host);
       const panel = await mountPanel(h, makeBlendPanel);
       for (let k = 0; k <= RECORDS; k++) {
         if (k > 0) {
@@ -504,9 +439,8 @@ describe("Blend options panel — rendered against the engine", () => {
             await h.host.selection.set([]);
           }, panel.work);
         }
-        walksByRecords.push(
-          (await panel.costOf(() => plainChange(h, k))).walks,
-        );
+        const { reads } = await panel.costOf(() => plainChange(h, k));
+        readsByRecords.push(reads);
       }
       unmountAll();
     });
@@ -515,78 +449,45 @@ describe("Blend options panel — rendered against the engine", () => {
 
     it("the document is the one the budgets name", async () => {
       expect(await leafIds(h)).toHaveLength(PLAIN_LEAVES + RECORDS * 3);
-      expect((await readBlendLibrary(h.host)).blends).toHaveLength(RECORDS);
+      expect(await recipesOfKind(h.host, "blend")).toHaveLength(RECORDS);
     });
 
-    it("ONE WALK PER RELOAD, whatever the record count", () => {
-      // Index = records in the document. One unfiltered `blendLinks`,
-      // out of the link index, is tallied for every record at once.
-      // As found: [1, 1, 3, 4, 5, 6] — `resolveBlend` walked once to find
-      // "the only blend the document carries" (skipped when the library
-      // holds exactly one), then `blendLinks(host, record.id)` walked the
-      // WHOLE document again for each record, to count three links.
-      expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
+    it("ONE LOOKUP PER RELOAD, whatever the record count", () => {
+      // Index = records in the document. As found: 1 to 6 walks of the
+      // whole document, one metadata read per leaf each.
+      expect(readsByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 57 reads", async () => {
+    it("ONE reload = 1 lookup", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
-      // The mount reload and an event-driven one cost the same.
-      expect(panel.cost()).toEqual({
-        events: 0,
-        reloads: 1,
-        walks: 1,
-        reads: 2 + leafReads(),
-        partReads: 1,
-      });
-
+      const once = { reloads: 1, walks: 0, reads: 1, partReads: 0 };
+      expect(panel.cost()).toEqual({ events: 0, ...once });
       const one = await panel.costOf(() => plainChange(h, 0));
-      expect(one).toEqual({
-        events: 1,
-        reloads: 1,
-        // One walk per document REVISION, shared by every panel and every
-        // command on this host. As found: 6 — (R + 1) per reload.
-        walks: 1,
-        // The label that names the library's state, 1 tree + 55 getMetadata: one read per leaf, in parallel. As
-        // found: 336. TARGET 2 — a tree and ONE bulk metadata read; the
-        // 55 are the engine gap (RFI C-65), not the panel's.
-        reads: 2 + leafReads(),
-        // As found: 2 (the panel, then `resolveBlend`).
-        partReads: 1,
-      });
-      expect(panel.work.count("document.getMetadata")).toBe(leafReads());
+      expect(one).toEqual({ events: 1, ...once });
     });
 
-    it("a burst of 20 document changes = ONE reload = 57 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 1 lookup", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
-        // Twenty requests, one reload: they all arrive before the task
-        // the first one armed. As found: 20 reloads, every one run to
-        // the end.
+        // As found: 20 — no debounce, no cancellation.
         reloads: 1,
-        // As found: 120.
-        walks: 1,
-        // One walk, of the revision the burst ends on. As found: 6 720.
-        reads: 2 + leafReads(),
-        // As found: 40.
-        partReads: 1,
+        walks: 0,
+        reads: 1,
+        partReads: 0,
       });
     });
 
-    it("a burst of 20 selection changes = ONE reload = 0 reads", async () => {
+    it("a burst of 20 selection changes = ONE reload = 2 lookups", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
       expect(await selectionBurst(h, panel)).toEqual({
         events: 20,
         // As found: 20.
         reloads: 1,
-        // The DOCUMENT did not change once during this burst, so the
-        // links the mount read are still the links. As found: 120.
         walks: 0,
-        // Not even the selected leaf's own link — it is in that walk.
-        // As found: 6 740.
-        reads: 0,
-        // As found: 40.
-        partReads: 1,
+        // The recipes, and the one the selection belongs to.
+        reads: 2,
+        partReads: 0,
       });
     });
 
@@ -606,11 +507,11 @@ describe("Blend options panel — rendered against the engine", () => {
       expect(panel.attr(PANEL, "data-draw-blend-active")).toBe("");
       // Reload A (nothing selected) is walking when a key of bl-1 is
       // selected and reload B starts.
-      await selectDuringWalk(h, panel, [poly("a0")]);
+      await selectDuringReload(h, panel, [poly("a0")]);
       expect(panel.attr(PANEL, "data-draw-blend-active")).toBe("bl-1");
       // Both reloads started, and they shared ONE walk: B asked for the
       // links while A's walk was out, and got the same one.
-      expect(panel.cost()).toMatchObject({ reloads: 2, walks: 1 });
+      expect(panel.cost()).toMatchObject({ reloads: 2, walks: 0 });
     });
   });
 });

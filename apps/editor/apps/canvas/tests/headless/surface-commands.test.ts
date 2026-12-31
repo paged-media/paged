@@ -39,11 +39,12 @@ import { pdfBundle } from "@paged-media/pdf";
 import { publishBundle } from "@paged-media/publish";
 import { sheetBundle } from "@paged-media/sheet";
 import { slideBundle } from "@paged-media/slide";
+import { drawBundle } from "@paged-media/draw";
 import { storedZip } from "@paged-media/test-kit";
 import { webBundle } from "@paged-media/web";
 
 import { contents, differing, pdfObjects } from "./file-parts";
-import { type Chain, CHAINS } from "./module-chains";
+import { type Calls, type Chain, CHAINS } from "./module-chains";
 import { pagedBinary, unavailable } from "./parity/doors";
 
 const REPO = resolve(import.meta.dir, "../../../../../..");
@@ -51,6 +52,7 @@ const FALLBACK = join(REPO, "engine/core/corpus/fonts/Inter.ttf");
 
 /** The host the last one gets reads the document's container. */
 const BUNDLES = [
+  drawBundle,
   webBundle,
   dataBundle,
   imageBundle,
@@ -73,17 +75,29 @@ function command(...args: string[]): string {
   });
 }
 
+/** The commands `module-commands.json` says run everywhere. */
+const EVERYWHERE = new Set(
+  Object.values(
+    JSON.parse(
+      readFileSync(
+        join(REPO, "engine/core/docs/reference/module-commands.json"),
+        "utf8",
+      ),
+    ) as Record<string, { commands: Record<string, unknown> }>,
+  ).flatMap(({ commands }) =>
+    Object.keys(commands).filter((id) => commands[id] === "everywhere"),
+  ),
+);
+
 /** The document a chain starts from, under its file's name: a module names
  *  what it writes after that, the editor's host without a window `document`. */
 function start(chain: Chain): string {
-  const doc = join(
-    work,
-    `${chain.as ?? basename(chain.on ?? "document", extname(chain.on ?? ""))}.paged`,
-  );
-  if (chain.on)
-    command("export", join(REPO, chain.on), "-o", doc, "--no-system-fonts");
+  const { on, as, parts }: Partial<Calls> = "script" in chain ? {} : chain;
+  const name = as ?? basename(on ?? "document", extname(on ?? ""));
+  const doc = join(work, `${name}.paged`);
+  if (on) command("export", join(REPO, on), "-o", doc, "--no-system-fonts");
   else command("new", "-o", doc);
-  for (const [path, value] of Object.entries(chain.parts ?? {})) {
+  for (const [path, value] of Object.entries(parts ?? {})) {
     const part = join(work, "part.json");
     writeFileSync(part, JSON.stringify(value));
     command("parts", "write", doc, path, part, "--save");
@@ -91,30 +105,61 @@ function start(chain: Chain): string {
   return doc;
 }
 
+/** A script the native host's own test runs (`paged-host/tests/scripts`), each
+ *  command's answer said beside what the script says. */
+function scripted(name: string): string {
+  const at = join(REPO, "engine/core/crates/paged-host/tests/scripts");
+  const [module] = name.split("/");
+  const commands = JSON.stringify([...EVERYWHERE]);
+  const text = [`${module}/prelude.js`, `${name}.js`].map((file) =>
+    readFileSync(join(at, file), "utf8"),
+  );
+  return `
+const EVERYWHERE = new Set(${commands});
+const said = new Proxy(paged, {
+  get(host, door) {
+    const own = host[door];
+    if (typeof own !== "function") return own;
+    if (door === "commands") return async (module) => {
+      const known = JSON.parse(await own.call(host, module));
+      return JSON.stringify(known.filter(({ id }) => EVERYWHERE.has(id)));
+    };
+    if (door !== "invoke") return own.bind(host);
+    return async (id, args) => {
+      host.clearSelection(); // the command line has none
+      const answer = await own.call(host, id, args);
+      console.log(JSON.stringify([id.replace("media.paged.", ""), JSON.parse(answer ?? "null")]));
+      return answer;
+    };
+  },
+});
+(async (paged) => {
+${text.join("\n")}
+})(said).then(() => console.log("done"), (e) => console.log("threw " + e.message));
+`;
+}
+
 /** The chain as a script: the doors of {@link Modules}, each answer said. */
 function script(chain: Chain): string {
-  const files = Object.entries(chain.files ?? {}).map(([name, file]) => [
-    name,
-    Buffer.from(
+  if ("script" in chain) return scripted(chain.script);
+  const files = Object.entries(chain.files ?? {}).map(([name, file]) => {
+    const bytes =
       typeof file === "string"
         ? readFileSync(join(REPO, file))
-        : storedZip(file),
-    ).toString("base64"),
-  ]);
+        : storedZip(file);
+    return [name, Buffer.from(bytes)] as const;
+  });
+  const as = (encoding: BufferEncoding) =>
+    JSON.stringify(
+      Object.fromEntries(
+        files.map(([n, file]) => [n, file.toString(encoding)]),
+      ),
+    );
   return `
-const FILES = ${JSON.stringify(Object.fromEntries(files))};
+const FILES = ${as("base64")};
+const HEX = ${as("hex")};
 const A = "plugin:media.paged.";
-const bytes = (base64) => {
-  const digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const out = [];
-  let held = 0, bits = 0;
-  for (const c of base64.replace(/=+$/, "")) {
-    held = (held << 6) | digits.indexOf(c);
-    bits += 6;
-    if (bits >= 8) out.push((held >> (bits -= 8)) & 255);
-  }
-  return out;
-};
+const bytes = (name) => HEX[name].match(/../g).map((byte) => parseInt(byte, 16));
 const tried = async (call, ask) => {
   let answer;
   try { answer = JSON.parse((await ask()) ?? "null"); }
@@ -129,7 +174,7 @@ const m = {
   get: async (at, path) => (await tried(at + " " + path, () => paged.get(at.replace(/^(?=\\w+\\/)/, A), path)))?.value,
   list: (kind) => tried("list " + kind, () => paged.query(A + kind)),
   rows: (name) => tried("rows " + name, () => paged.collection(name)),
-  fill: (frame, file) => tried("fill " + file, () => paged.replaceImageBytes(frame.split(":").pop(), bytes(FILES[file]))),
+  fill: (frame, file) => tried("fill " + file, () => paged.replaceImageBytes(frame.split(":").pop(), bytes(file))),
   query: (selector) => tried("query " + selector, () => paged.query(selector)),
   write: (...ops) => tried("write", () => paged.batch(ops.map((op) => {
     if (!Array.isArray(op)) return op;
@@ -228,8 +273,7 @@ function native(doc: string, source: string): Ran {
   );
 }
 
-/** The commands `module-commands.json` says run everywhere that no chain
- *  gets an answer from, and what holds them instead. */
+/** Those no chain gets an answer from, and what holds them instead. */
 const ELSEWHERE: Record<string, string> = Object.fromEntries(
   ["bakeWebFrame", "renderWebFlow", "renderWebFrame"].map((command) => [
     `media.paged.web.command.${command}`,
@@ -274,6 +318,7 @@ describe.skipIf(!paged)("a module's calls are one implementation", () => {
         const here = await editor(doc, source);
         const there = native(doc, source);
         for (const line of here.said) {
+          if (!/^\["\w+\./.test(line)) continue; // what a script says itself
           const [call, answer] = JSON.parse(line) as [string, unknown];
           if (!(answer as { refused?: string } | null)?.refused)
             answered.add(`media.paged.${call}`);
@@ -292,16 +337,7 @@ describe.skipIf(!paged)("a module's calls are one implementation", () => {
 });
 
 test.skipIf(!paged)("every command that runs everywhere answered", () => {
-  const modules = JSON.parse(
-    readFileSync(
-      join(REPO, "engine/core/docs/reference/module-commands.json"),
-      "utf8",
-    ),
-  ) as Record<string, { commands: Record<string, unknown> }>;
-  const everywhere = Object.values(modules).flatMap(({ commands }) =>
-    Object.keys(commands).filter((id) => commands[id] === "everywhere"),
-  );
-  const left = everywhere.filter((id) => !answered.has(id));
+  const left = [...EVERYWHERE].filter((id) => !answered.has(id));
   expect(left.sort()).toEqual(Object.keys(ELSEWHERE).sort());
 });
 

@@ -22,6 +22,10 @@
 #[cfg(feature = "mutations")]
 use crate::Mutation;
 
+// Its reader is compiled once (engine ADR 1547).
+#[cfg(feature = "mutations")]
+paged_fmt::one_reader!(Mutation);
+
 /// The wire op vocabulary, written once.
 ///
 /// `discriminant` and [`MUTATION_NAMES`] come from this one list, so the
@@ -316,6 +320,66 @@ mutation_vocabulary! {
     SetSectionHeaders,
     InsertMedia,
     ReplaceItem,
+    ReversePath,
+    AverageEndpoints,
+    MakeCompoundPath,
+    ReleaseCompoundPath,
+    ConvertToPath,
+    CreateOutlines,
+    CutPathsAlong,
+    ErasePathsAlong,
+    JoinPathsAlong,
+    BuildShapes,
+    ReshapePath,
+    MakeRepeat,
+    MakePattern,
+    MakeBlend,
+    PutObjectsOnPath,
+    UpdateRecipe,
+    UpdateRecipes,
+    ReleaseRecipe,
+    SavePatternSwatch,
+    MakeLivePaint,
+    PaintLivePaint,
+    CloseLivePaintGap,
+    MakeEnvelope,
+    ExpandEnvelope,
+    SetPerspectiveGrid,
+    PutOnPerspective,
+    MoveOnPerspective,
+    DrawOnPerspective,
+    ReleaseFromPerspective,
+    InsertArc,
+    InsertSpiral,
+    InsertRectGrid,
+    InsertPolarGrid,
+    InsertFlare,
+    PaintStroke,
+    EraseStroke,
+    LiquifyPaths,
+    PuppetWarp,
+    ReplaceSymbol,
+    SpraySymbol,
+    BrushSymbols,
+    RecolorArtwork,
+    ReplaceWithPicture,
+    SaveGraphicStyle,
+    ApplyGraphicStyle,
+    RedefineGraphicStyle,
+    BreakGraphicStyleLink,
+    RenameGraphicStyle,
+    DeleteGraphicStyle,
+    MergeGraphicStyles,
+    ImportGraphicStyles,
+    SetAppearance,
+    ConvertAppearances,
+    TraceImage,
+    SetTraceLive,
+    ConvertSymbols,
+    ApplyBrush,
+    RemoveBrush,
+    ApplyWidthProfile,
+    SaveBrush,
 }
 
 #[cfg(feature = "mutations")]

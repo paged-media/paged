@@ -63,16 +63,13 @@ import {
   applyAttachTextToPath,
   cornerStyleMutationFor,
   drawBundle,
-  groupMutationFor,
   importSvg,
-  resetBlendSwatchSeq,
   setTextOnPathStory,
-  writeGraphicStyleLibrary,
 } from "../../src";
 import { dashArrayOp } from "@paged-media/helpers";
 import { stampDrawMetadata } from "../../src/commands/draw-metadata";
 import { packageWithSpread } from "../fixtures/build-idml";
-import { openHost } from "../headless/host";
+import { openHost, resetLibrary } from "../headless/host";
 import { exportIdml } from "./package";
 
 export const PAGE = "usp";
@@ -300,9 +297,6 @@ export async function authorCase(c: RoundtripCase): Promise<AuthoredCase> {
   const h = await openHost();
   await h.load(packageWithSpread(c.base ?? ""));
   h.loadBundle(drawBundle);
-  // Module-level id counters (the blend swatch nonce) start from zero per
-  // case, so a case authors the same document alone or in a run.
-  resetBlendSwatchSeq();
   setTextOnPathStory(null);
   const ctx = context(h);
   await c.author(ctx);
@@ -787,33 +781,27 @@ export const ROUNDTRIP_CASES: readonly RoundtripCase[] = [
       await ctx.fill(back, red);
       const front = await ctx.pen(circle(300, 300, 100), true);
       await ctx.fill(front, blue);
-      // A Graphic Style carrying opacity 50 + Multiply, applied with the
-      // draw command (the library is seeded as the Save command would
-      // leave it; no draw surface sets an item's own opacity directly).
-      const saved = await writeGraphicStyleLibrary(ctx.h.host, {
+      // A graphic style carrying opacity 50 + Multiply, applied with the
+      // draw command (no draw surface sets an item's own opacity directly).
+      // The library is set as a file has it: the recording names its style.
+      const base = {
+        fill: blue,
+        fillTint: null,
+        stroke: "Color/Black",
+        strokeWeight: 1,
+        opacity: 50,
+        blendMode: "Multiply",
+      };
+      await resetLibrary(ctx.h.host, "graphic-styles.json", {
         v: 1,
         styles: [
           {
             id: "gs-roundtrip",
             name: "Half Multiply",
-            appearance: {
-              stack: { fills: [], strokes: [] },
-              base: {
-                fill: blue,
-                fillTint: null,
-                stroke: "Color/Black",
-                strokeWeight: 1,
-                opacity: 50,
-                blendMode: "Multiply",
-              },
-            },
+            appearance: { stack: { fills: [], strokes: [] }, base },
           },
         ],
       });
-      if (!saved)
-        throw new Error(
-          "the graphic style library was not written (no parts writer)",
-        );
       await ctx.select([front]);
       await ctx.command(D + "applyGraphicStyle", { styleId: "gs-roundtrip" });
     },
@@ -827,7 +815,10 @@ export const ROUNDTRIP_CASES: readonly RoundtripCase[] = [
       const c = await ctx.pen([{ at: [380, 100] }, { at: [480, 220] }], false);
       await ctx.fill(a, "Color/Black");
       ctx.surfaces.add("builder");
-      await ctx.mutate(groupMutationFor([a, b, c]) as MutationInput, "group");
+      await ctx.mutate(
+        { op: "createGroup", args: { memberIds: [a, b, c] } },
+        "group",
+      );
     },
   },
   {

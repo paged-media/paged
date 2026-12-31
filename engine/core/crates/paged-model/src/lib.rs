@@ -5401,8 +5401,8 @@ impl Serialize for Justification {
 }
 impl<'de> Deserialize<'de> for Justification {
     fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
-        let s = <&str>::deserialize(de)?;
-        Self::from_idml(s)
+        let s = std::borrow::Cow::<str>::deserialize(de)?;
+        Self::from_idml(&s)
             .ok_or_else(|| serde::de::Error::custom(format!("unknown Justification value: {s:?}")))
     }
 }

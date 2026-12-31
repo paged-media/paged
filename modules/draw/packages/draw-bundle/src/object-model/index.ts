@@ -59,7 +59,13 @@ import {
   makeGraphicStyleKind,
 } from "./graphic-style-kind";
 import { PATH_KIND, PATH_SCHEMA, makePathKind } from "./path-kind";
-import { finishPlans, isRejected, type DrawPlan, type Planner } from "./plan";
+import {
+  finishPlans,
+  isRejected,
+  refusedWrite,
+  type DrawPlan,
+  type Planner,
+} from "./plan";
 import { RECIPE_KINDS, makeRecipeKinds } from "./recipe-kinds";
 import {
   SYMBOL_INSTANCE_KIND,
@@ -153,13 +159,10 @@ function kindOfOp(op: ObjectOp): string | null {
  * The PLUGIN-level planner (plugin-sdk DESIGN.md §21.8): every op of a
  * batch that targets ANY draw kind, in ONE call. Ops are grouped per kind
  * (batch order kept within a kind), each kind plans from the pre-batch
- * state, and `finishPlans` folds the plans into ONE write — so two
- * libraries in one batch become ONE document-label write (they share the
- * label; per kind, the second plan would drop the first's entry).
+ * state, and `finishPlans` joins the plans into ONE write.
  */
 export async function planDrawBatch(
   planners: ReadonlyMap<string, Planner>,
-  host: BundleHost,
   ops: readonly ObjectOp[],
 ): Promise<ObjectWrite> {
   const groups = new Map<Planner, ObjectOp[]>();
@@ -178,10 +181,10 @@ export async function planDrawBatch(
   const plans: DrawPlan[] = [];
   for (const [planner, kindOps] of groups) {
     const p = await planner.plan(kindOps);
-    if (isRejected(p)) return { kind: "rejected", reason: p.rejected };
+    if (isRejected(p)) return refusedWrite(p);
     plans.push(p);
   }
-  return finishPlans(host, plans);
+  return finishPlans(plans);
 }
 
 /** The live contribution, bound to `host`. */
@@ -199,7 +202,7 @@ export function drawObjectModel(host: BundleHost): ObjectModelContribution {
     kinds,
     commands: typedCommands(host),
     templateFields: drawTemplateFields(host),
-    batch: (ops) => planDrawBatch(planners, host, ops),
+    batch: (ops) => planDrawBatch(planners, ops),
   };
 }
 

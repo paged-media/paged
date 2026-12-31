@@ -18,6 +18,7 @@
 
 use super::metadata_gate::label_gate;
 use super::*;
+use paged_fmt::one_reader::from_text;
 use paged_scene::Document;
 
 use crate::error::OperationError;
@@ -2034,12 +2035,11 @@ macro_rules! style_crud {
             // Lossless-restore path (the delete inverse): the def is
             // carried whole as JSON and inserted verbatim.
             if let Some(json) = restore_json {
-                let def: $def =
-                    serde_json::from_str(json).map_err(|e| OperationError::InvalidValue {
-                        node: NodeId::Layer(String::new()),
-                        path: PropertyPath::LayerName,
-                        reason: format!("malformed {} restore payload: {e}", $label),
-                    })?;
+                let def: $def = from_text(json).map_err(|e| OperationError::InvalidValue {
+                    node: NodeId::Layer(String::new()),
+                    path: PropertyPath::LayerName,
+                    reason: format!("malformed {} restore payload: {e}", $label),
+                })?;
                 let id = def.self_id.clone();
                 if map.contains_key(&id) {
                     return Err(OperationError::DuplicateNodeId { id });

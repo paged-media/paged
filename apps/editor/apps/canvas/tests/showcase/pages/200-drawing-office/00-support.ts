@@ -40,11 +40,9 @@
 // THE SPREAD SEAM, measured here first (see `spreadOffset`): the annual
 // is FACING spreads (paged-gen annual_base), so a RECTO page's items
 // are STORED at spread coordinates offset by one page width, while the
-// wire's insert ops take page-LOCAL coordinates and re-base them. Any
-// flow that READS geometry and RE-INSERTS it (a bundle planner) is
-// exact on a verso and displaced by the offset on a recto. The chapter
-// measures the offset per page and says on the page what it did about
-// it, rather than letting artwork fall off the fold silently.
+// wire's insert ops take page-LOCAL coordinates and re-base them. A page
+// of this chapter that reads geometry and inserts from it takes the
+// measured offset off itself; the engine's drawing operations need none.
 
 import type { Page } from "@playwright/test";
 
@@ -421,63 +419,6 @@ export async function dragPage(
   await ctx.page.waitForTimeout(200);
   await ctx.page.mouse.up();
   await ctx.page.waitForTimeout(120);
-}
-
-// ── the verso re-seat ────────────────────────────────────────────────
-
-/**
- * Re-home artwork a bundle planner minted on an offset page. THE SEAM:
- * the wire's insert ops re-base page-local anchors by the page's
- * spread origin, while the geometry reads answer STORED (spread)
- * coordinates — so any read-then-reinsert flow lands exact on the
- * spread-origin page and displaced by exactly the offset on its
- * neighbour. One batch translates the minted items back; a no-op when
- * the measured offset is zero. The pages that need it say so in a
- * margin note — the annual records the seam, it does not hide it.
- */
-export async function reseat(
-  ctx: PageContext,
-  refs: Ref[],
-  offset: [number, number],
-): Promise<void> {
-  if (refs.length === 0) return;
-  if (offset[0] === 0 && offset[1] === 0) return;
-  // An engine `instance` (document.symbols@1) carries its placement in its
-  // frameTransform, so it is translated ON TOP of what it has; the plain
-  // artwork a planner minted carries none and is replaced.
-  const matrices = await Promise.all(
-    refs.map(async (ref) => {
-      if (ref.kind !== "instance") return [1, 0, 0, 1, 0, 0];
-      const t = await propOf(ctx, ref, "frameTransform");
-      const v = t?.value;
-      return Array.isArray(v) && v.length === 6
-        ? (v as number[])
-        : [1, 0, 0, 1, 0, 0];
-    }),
-  );
-  await ctx.doc.batch(
-    refs.map((ref, i) => {
-      const m = matrices[i]!;
-      return {
-        op: "setElementProperty",
-        args: {
-          elementId: ref,
-          path: "frameTransform",
-          value: {
-            type: "transform",
-            value: [
-              m[0],
-              m[1],
-              m[2],
-              m[3],
-              m[4]! - offset[0],
-              m[5]! - offset[1],
-            ],
-          },
-        },
-      };
-    }),
-  );
 }
 
 /** The engine's anchor table for one element — STORED (spread-inner)

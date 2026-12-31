@@ -49,8 +49,14 @@ export function coversDoor(
         case "anchorFrame":
           covers("script:paged.anchorFrame");
           return;
+        case "applyBrush":
+          covers("script:paged.applyBrush");
+          return;
         case "applyFieldRemedy":
           covers("script:paged.applyFieldRemedy");
+          return;
+        case "applyGraphicStyle":
+          covers("script:paged.applyGraphicStyle");
           return;
         case "applyMasterToPage":
           covers("script:paged.applyMasterToPage");
@@ -64,6 +70,9 @@ export function coversDoor(
         case "applyStyle":
           covers("script:paged.applyStyle");
           return;
+        case "applyWidthProfile":
+          covers("script:paged.applyWidthProfile");
+          return;
         case "arrangeArtboards":
           covers("script:paged.arrangeArtboards");
           return;
@@ -73,11 +82,23 @@ export function coversDoor(
         case "attachTextToPath":
           covers("script:paged.attachTextToPath");
           return;
+        case "averageEndpoints":
+          covers("script:paged.averageEndpoints");
+          return;
         case "batch":
           covers("script:paged.batch");
           return;
+        case "breakGraphicStyleLink":
+          covers("script:paged.breakGraphicStyleLink");
+          return;
         case "breakSymbolLink":
           covers("script:paged.breakSymbolLink");
+          return;
+        case "brushSymbols":
+          covers("script:paged.brushSymbols");
+          return;
+        case "buildShapes":
+          covers("script:paged.buildShapes");
           return;
         case "chooseContentControlItem":
           covers("script:paged.chooseContentControlItem");
@@ -88,14 +109,26 @@ export function coversDoor(
         case "clearProperty":
           covers("script:paged.clearProperty");
           return;
+        case "closeLivePaintGap":
+          covers("script:paged.closeLivePaintGap");
+          return;
         case "closePath":
           covers("script:paged.closePath");
+          return;
+        case "convertAppearances":
+          covers("script:paged.convertAppearances");
           return;
         case "convertFootnoteToEndnote":
           covers("script:paged.convertFootnoteToEndnote");
           return;
         case "convertNoteToText":
           covers("script:paged.convertNoteToText");
+          return;
+        case "convertSymbols":
+          covers("script:paged.convertSymbols");
+          return;
+        case "convertToPath":
+          covers("script:paged.convertToPath");
           return;
         case "createArticle":
           covers("script:paged.createArticle");
@@ -133,6 +166,9 @@ export function coversDoor(
         case "createObjectStyle":
           covers("script:paged.createObjectStyle");
           return;
+        case "createOutlines":
+          covers("script:paged.createOutlines");
+          return;
         case "createParagraphStyle":
           covers("script:paged.createParagraphStyle");
           return;
@@ -159,6 +195,9 @@ export function coversDoor(
           return;
         case "cutPathAt":
           covers("script:paged.cutPathAt");
+          return;
+        case "cutPathsAlong":
+          covers("script:paged.cutPathsAlong");
           return;
         case "deleteArticle":
           covers("script:paged.deleteArticle");
@@ -189,6 +228,9 @@ export function coversDoor(
           return;
         case "deleteGradient":
           covers("script:paged.deleteGradient");
+          return;
+        case "deleteGraphicStyle":
+          covers("script:paged.deleteGraphicStyle");
           return;
         case "deleteGuide":
           covers("script:paged.deleteGuide");
@@ -265,6 +307,9 @@ export function coversDoor(
         case "distributeColumns":
           covers("script:paged.distributeColumns");
           return;
+        case "drawOnPerspective":
+          covers("script:paged.drawOnPerspective");
+          return;
         case "duplicateElements":
           covers("script:paged.duplicateElements");
           return;
@@ -301,8 +346,17 @@ export function coversDoor(
         case "editSwatch":
           covers("script:paged.editSwatch");
           return;
+        case "erasePathsAlong":
+          covers("script:paged.erasePathsAlong");
+          return;
+        case "eraseStroke":
+          covers("script:paged.eraseStroke");
+          return;
         case "expandAppearance":
           covers("script:paged.expandAppearance");
+          return;
+        case "expandEnvelope":
+          covers("script:paged.expandEnvelope");
           return;
         case "findReplace":
           covers("script:paged.findReplace");
@@ -316,11 +370,17 @@ export function coversDoor(
         case "generateIndex":
           covers("script:paged.generateIndex");
           return;
+        case "importGraphicStyles":
+          covers("script:paged.importGraphicStyles");
+          return;
         case "importSwatchLibrary":
           covers("script:paged.importSwatchLibrary");
           return;
         case "insertAnchoredFrame":
           covers("script:paged.insertAnchoredFrame");
+          return;
+        case "insertArc":
+          covers("script:paged.insertArc");
           return;
         case "insertBarcode":
           covers("script:paged.insertBarcode");
@@ -342,6 +402,9 @@ export function coversDoor(
           return;
         case "insertField":
           covers("script:paged.insertField");
+          return;
+        case "insertFlare":
+          covers("script:paged.insertFlare");
           return;
         case "insertFooterRow":
           covers("script:paged.insertFooterRow");
@@ -388,14 +451,23 @@ export function coversDoor(
         case "insertPlaceholder":
           covers("script:paged.insertPlaceholder");
           return;
+        case "insertPolarGrid":
+          covers("script:paged.insertPolarGrid");
+          return;
         case "insertPolygon":
           covers("script:paged.insertPolygon");
+          return;
+        case "insertRectGrid":
+          covers("script:paged.insertRectGrid");
           return;
         case "insertSection":
           covers("script:paged.insertSection");
           return;
         case "insertSlide":
           covers("script:paged.insertSlide");
+          return;
+        case "insertSpiral":
+          covers("script:paged.insertSpiral");
           return;
         case "insertTable":
           covers("script:paged.insertTable");
@@ -421,6 +493,9 @@ export function coversDoor(
         case "joinPaths":
           covers("script:paged.joinPaths");
           return;
+        case "joinPathsAlong":
+          covers("script:paged.joinPathsAlong");
+          return;
         case "layerInsert":
           covers("script:paged.layerInsert");
           return;
@@ -445,14 +520,38 @@ export function coversDoor(
         case "linkFrames":
           covers("script:paged.linkFrames");
           return;
+        case "liquifyPaths":
+          covers("script:paged.liquifyPaths");
+          return;
         case "makeAlternates":
           covers("script:paged.makeAlternates");
+          return;
+        case "makeBlend":
+          covers("script:paged.makeBlend");
           return;
         case "makeClippingMask":
           covers("script:paged.makeClippingMask");
           return;
+        case "makeCompoundPath":
+          covers("script:paged.makeCompoundPath");
+          return;
+        case "makeEnvelope":
+          covers("script:paged.makeEnvelope");
+          return;
+        case "makeLivePaint":
+          covers("script:paged.makeLivePaint");
+          return;
+        case "makePattern":
+          covers("script:paged.makePattern");
+          return;
+        case "makeRepeat":
+          covers("script:paged.makeRepeat");
+          return;
         case "mergeCells":
           covers("script:paged.mergeCells");
+          return;
+        case "mergeGraphicStyles":
+          covers("script:paged.mergeGraphicStyles");
           return;
         case "moveArticleMember":
           covers("script:paged.moveArticleMember");
@@ -468,6 +567,9 @@ export function coversDoor(
           return;
         case "moveGuide":
           covers("script:paged.moveGuide");
+          return;
+        case "moveOnPerspective":
+          covers("script:paged.moveOnPerspective");
           return;
         case "movePage":
           covers("script:paged.movePage");
@@ -486,6 +588,12 @@ export function coversDoor(
           return;
         case "overrideMasterItems":
           covers("script:paged.overrideMasterItems");
+          return;
+        case "paintLivePaint":
+          covers("script:paged.paintLivePaint");
+          return;
+        case "paintStroke":
+          covers("script:paged.paintStroke");
           return;
         case "pasteElements":
           covers("script:paged.pasteElements");
@@ -541,8 +649,23 @@ export function coversDoor(
         case "placeSymbolInstance":
           covers("script:paged.placeSymbolInstance");
           return;
+        case "puppetWarp":
+          covers("script:paged.puppetWarp");
+          return;
+        case "putObjectsOnPath":
+          covers("script:paged.putObjectsOnPath");
+          return;
+        case "putOnPerspective":
+          covers("script:paged.putOnPerspective");
+          return;
+        case "recolorArtwork":
+          covers("script:paged.recolorArtwork");
+          return;
         case "recordChange":
           covers("script:paged.recordChange");
+          return;
+        case "redefineGraphicStyle":
+          covers("script:paged.redefineGraphicStyle");
           return;
         case "redefineStyle":
           covers("script:paged.redefineStyle");
@@ -562,17 +685,29 @@ export function coversDoor(
         case "releaseClippingMask":
           covers("script:paged.releaseClippingMask");
           return;
+        case "releaseCompoundPath":
+          covers("script:paged.releaseCompoundPath");
+          return;
         case "releaseFrom":
           covers("script:paged.releaseFrom");
           return;
+        case "releaseFromPerspective":
+          covers("script:paged.releaseFromPerspective");
+          return;
         case "releaseOpacityMask":
           covers("script:paged.releaseOpacityMask");
+          return;
+        case "releaseRecipe":
+          covers("script:paged.releaseRecipe");
           return;
         case "relinkImage":
           covers("script:paged.relinkImage");
           return;
         case "removeArticleMember":
           covers("script:paged.removeArticleMember");
+          return;
+        case "removeBrush":
+          covers("script:paged.removeBrush");
           return;
         case "removeFooterRow":
           covers("script:paged.removeFooterRow");
@@ -594,6 +729,9 @@ export function coversDoor(
           return;
         case "renameCharacterStyle":
           covers("script:paged.renameCharacterStyle");
+          return;
+        case "renameGraphicStyle":
+          covers("script:paged.renameGraphicStyle");
           return;
         case "renameMaster":
           covers("script:paged.renameMaster");
@@ -625,11 +763,20 @@ export function coversDoor(
         case "replaceMaster":
           covers("script:paged.replaceMaster");
           return;
+        case "replaceSymbol":
+          covers("script:paged.replaceSymbol");
+          return;
+        case "replaceWithPicture":
+          covers("script:paged.replaceWithPicture");
+          return;
         case "replyComment":
           covers("script:paged.replyComment");
           return;
         case "resetSlides":
           covers("script:paged.resetSlides");
+          return;
+        case "reshapePath":
+          covers("script:paged.reshapePath");
           return;
         case "resizeArtboard":
           covers("script:paged.resizeArtboard");
@@ -649,8 +796,23 @@ export function coversDoor(
         case "restartNumbering":
           covers("script:paged.restartNumbering");
           return;
+        case "reversePath":
+          covers("script:paged.reversePath");
+          return;
+        case "saveBrush":
+          covers("script:paged.saveBrush");
+          return;
+        case "saveGraphicStyle":
+          covers("script:paged.saveGraphicStyle");
+          return;
+        case "savePatternSwatch":
+          covers("script:paged.savePatternSwatch");
+          return;
         case "set":
           covers("script:paged.set");
+          return;
+        case "setAppearance":
+          covers("script:paged.setAppearance");
           return;
         case "setBookmarkDestination":
           covers("script:paged.setBookmarkDestination");
@@ -712,6 +874,9 @@ export function coversDoor(
         case "setPerson":
           covers("script:paged.setPerson");
           return;
+        case "setPerspectiveGrid":
+          covers("script:paged.setPerspectiveGrid");
+          return;
         case "setPlaceholderStyle":
           covers("script:paged.setPlaceholderStyle");
           return;
@@ -766,6 +931,9 @@ export function coversDoor(
         case "setThemeFonts":
           covers("script:paged.setThemeFonts");
           return;
+        case "setTraceLive":
+          covers("script:paged.setTraceLive");
+          return;
         case "setUseStandardLabForSpots":
           covers("script:paged.setUseStandardLabForSpots");
           return;
@@ -778,6 +946,9 @@ export function coversDoor(
         case "splitPath":
           covers("script:paged.splitPath");
           return;
+        case "spraySymbol":
+          covers("script:paged.spraySymbol");
+          return;
         case "tagItem":
           covers("script:paged.tagItem");
           return;
@@ -786,6 +957,9 @@ export function coversDoor(
           return;
         case "toggleContentControl":
           covers("script:paged.toggleContentControl");
+          return;
+        case "traceImage":
+          covers("script:paged.traceImage");
           return;
         case "transformItems":
           covers("script:paged.transformItems");
@@ -804,6 +978,12 @@ export function coversDoor(
           return;
         case "updateFields":
           covers("script:paged.updateFields");
+          return;
+        case "updateRecipe":
+          covers("script:paged.updateRecipe");
+          return;
+        case "updateRecipes":
+          covers("script:paged.updateRecipes");
           return;
         case "updateTableOfContents":
           covers("script:paged.updateTableOfContents");

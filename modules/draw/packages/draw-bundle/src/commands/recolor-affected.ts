@@ -28,25 +28,6 @@ import type {
 } from "@paged-media/plugin-api";
 import { transformBounds } from "@paged-media/vector-geometry";
 
-import type { PaintSlot } from "./recolor";
-
-/** The elements whose slots use `ref`, each once. */
-export function elementsUsing(
-  slots: readonly PaintSlot[],
-  ref: string,
-): ElementId[] {
-  const seen = new Set<string>();
-  const out: ElementId[] = [];
-  for (const slot of slots) {
-    if (slot.ref !== ref) continue;
-    const key = `${slot.element.kind}:${String(slot.element.id)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(slot.element);
-  }
-  return out;
-}
-
 /** Outlines of `ids` on their pages, as overlay shapes. */
 export async function affectedOutlines(
   host: BundleHost,

@@ -24,10 +24,12 @@
 // `scriptResult` reply, whoever started it (Script panel, console,
 // playground, the assistant, a plugin's script bridge), and the reply names
 // the items selected when the run left another selection than it found
-// (engine ADR 1538). It is followed the way a click is: the selection, then
-// its geometry. A run that left the selection alone (every check, every
-// read behind a panel) names none, so nothing moves: neither the shell's
-// selection nor what a plug-in was told is selected.
+// (engine ADR 1538); so does the `requestHostObjects` with which it asks for
+// a module's command, which may act on the selection. It is followed the way
+// a click is: the selection, then its geometry. A run that left the
+// selection alone (every check, every read behind a panel) names none, so
+// nothing moves: neither the shell's selection nor what a plug-in was told
+// is selected.
 
 import type {
   CanvasClient,
@@ -53,7 +55,9 @@ export function followScriptSelection(
   const off = client.subscribe((msg) => {
     if (msg.kind === "elementSelectionApplied" || msg.kind === "documentLoaded")
       latest = null;
-    const ids = msg.kind === "scriptResult" ? msg.payload.selection : null;
+    const script =
+      msg.kind === "scriptResult" || msg.kind === "requestHostObjects";
+    const ids = script ? msg.payload.selection : null;
     if (!ids) return;
     latest = ids;
     sink.setElementSelection(ids);

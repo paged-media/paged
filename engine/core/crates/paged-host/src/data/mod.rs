@@ -531,6 +531,7 @@ fn mutate(session: &mut Session, mutation: Mutation) -> Result<Vec<MintedElement
                     handle: None,
                     element,
                     story_id: None,
+                    piece_of: None,
                 })
                 .into_iter()
                 .collect()

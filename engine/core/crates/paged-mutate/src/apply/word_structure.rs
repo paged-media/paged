@@ -154,8 +154,9 @@ pub(super) fn apply_set_story_destinations(
     story_id: &str,
     destinations_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let next: Vec<paged_model::StoryDestination> = serde_json::from_str(destinations_json)
-        .map_err(|e| invalid(story_id, format!("destinations that do not read ({e})")))?;
+    let next: Vec<paged_model::StoryDestination> =
+        paged_fmt::one_reader::from_text(destinations_json)
+            .map_err(|e| invalid(story_id, format!("destinations that do not read ({e})")))?;
     let parsed = doc
         .stories
         .iter_mut()
@@ -283,10 +284,11 @@ pub(super) fn apply_restore_index_markers(
     let read =
         |e: serde_json::Error| invalid(story_id, format!("index state that does not read ({e})"));
     let markers: Vec<paged_model::IndexMarker> =
-        serde_json::from_str(markers_json).map_err(read)?;
-    let topics: Vec<paged_model::IndexTopic> = serde_json::from_str(topics_json).map_err(read)?;
+        paged_fmt::one_reader::from_text(markers_json).map_err(read)?;
+    let topics: Vec<paged_model::IndexTopic> =
+        paged_fmt::one_reader::from_text(topics_json).map_err(read)?;
     let parents: std::collections::BTreeMap<String, String> =
-        serde_json::from_str(parents_json).map_err(read)?;
+        paged_fmt::one_reader::from_text(parents_json).map_err(read)?;
     let si = doc
         .stories
         .iter()
@@ -325,8 +327,8 @@ pub(super) fn apply_set_toc_style(
 ) -> Result<AppliedOperation, OperationError> {
     let next: Option<paged_model::TOCStyleDef> = match def_json {
         Some(json) => {
-            let mut def: paged_model::TOCStyleDef =
-                serde_json::from_str(json).map_err(|e| OperationError::InvalidValue {
+            let mut def: paged_model::TOCStyleDef = paged_fmt::one_reader::from_text(json)
+                .map_err(|e| OperationError::InvalidValue {
                     node: NodeId::Document(String::new()),
                     path: crate::operation::PropertyPath::AppliedParagraphStyle,
                     reason: format!("a TOC style that does not read ({e})"),

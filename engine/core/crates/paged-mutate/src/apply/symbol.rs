@@ -139,7 +139,7 @@ pub(super) fn apply_restore_symbol_state(
     doc: &mut Document,
     state_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let state: SymbolState = serde_json::from_str(state_json).map_err(|e| {
+    let state: SymbolState = paged_fmt::one_reader::from_text(state_json).map_err(|e| {
         refused(
             NodeId::Document(String::new()),
             format!("the symbol state could not be read ({e})"),
@@ -1099,7 +1099,7 @@ pub fn restore_symbols_from_labels(doc: &mut Document) -> usize {
     {
         let (_, json) = doc.designmap.labels.remove(pos);
         if doc.symbols.is_empty() {
-            if let Ok(defs) = serde_json::from_str::<Vec<SymbolDefinition>>(&json) {
+            if let Ok(defs) = paged_fmt::one_reader::from_text::<Vec<SymbolDefinition>>(&json) {
                 doc.symbols = defs;
             }
         }
@@ -1120,7 +1120,7 @@ pub fn restore_symbols_from_labels(doc: &mut Document) -> usize {
                     else {
                         continue;
                     };
-                    let Ok(inst) = serde_json::from_str::<SymbolInstance>(v) else {
+                    let Ok(inst) = paged_fmt::one_reader::from_text::<SymbolInstance>(v) else {
                         continue;
                     };
                     match &mut found {
@@ -1142,7 +1142,7 @@ pub fn restore_symbols_from_labels(doc: &mut Document) -> usize {
                         own = entries
                             .iter()
                             .find(|(k, _)| k == SYMBOL_INSTANCE_LABELS_LABEL)
-                            .and_then(|(_, v)| serde_json::from_str(v).ok());
+                            .and_then(|(_, v)| paged_fmt::one_reader::from_text(v).ok());
                     }
                     entries.retain(|(k, _)| {
                         k != SYMBOL_INSTANCE_LABEL && k != SYMBOL_INSTANCE_LABELS_LABEL

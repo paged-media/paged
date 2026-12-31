@@ -472,7 +472,7 @@ fn clock() -> f64 {
 /// which the host answers with `value`. Returns the call and the output.
 fn through_host(m: &mut CanvasModel, src: &str, value: Value) -> (HostObjectCall, Vec<String>) {
     let (step, session) = start_script(m, src, ScriptBudget::default(), &clock, true, 1);
-    let ScriptStep::Suspended { calls } = step else {
+    let ScriptStep::Suspended { calls, .. } = step else {
         panic!("{src}: expected the script to wait on the host, got {step:?}");
     };
     assert_eq!(calls.len(), 1, "{calls:?}");

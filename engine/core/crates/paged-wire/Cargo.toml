@@ -12,7 +12,7 @@ description = "The wire vocabulary: the identities and the mutation ops every su
 # read-only viewer SDK does not link the mutation engine to get a
 # `PageId`. See the crate docs.
 default = ["mutations", "query", "content"]
-mutations = ["dep:paged-mutate"]
+mutations = ["dep:paged-mutate", "dep:paged-fmt"]
 # Selector evaluation (`query::query`) needs the scene model.
 query = ["dep:paged-scene", "dep:paged-model"]
 # The content reads (`content`): a story's text, notes and comments off the
@@ -27,6 +27,7 @@ content = ["dep:paged-scene", "dep:paged-model"]
 schema = ["dep:schemars", "dep:serde_json", "paged-mutate?/schema"]
 
 [dependencies]
+paged-fmt = { path = "../paged-fmt", features = ["serde"], optional = true }
 paged-mutate = { path = "../paged-mutate", optional = true }
 paged-scene = { path = "../paged-scene", optional = true }
 paged-model = { path = "../paged-model", optional = true }

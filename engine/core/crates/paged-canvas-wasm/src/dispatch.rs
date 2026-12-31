@@ -2263,17 +2263,10 @@ impl WorkerCore {
     /// showed the frame's image before or show it now. Nothing when neither
     /// set has a page (the frame draws nowhere).
     fn scene_image_effect(before: Vec<usize>, after: Vec<usize>) -> CacheEffect {
-        let mut pages = before;
-        for p in after {
-            if !pages.contains(&p) {
-                pages.push(p);
-            }
-        }
-        if pages.is_empty() {
-            CacheEffect::None
-        } else {
-            pages.sort_unstable();
-            CacheEffect::InvalidatePages(pages)
+        let pages: std::collections::BTreeSet<usize> = before.into_iter().chain(after).collect();
+        match pages.is_empty() {
+            true => CacheEffect::None,
+            false => CacheEffect::InvalidatePages(pages.into_iter().collect()),
         }
     }
 
@@ -2316,13 +2309,17 @@ impl WorkerCore {
                 doc_id: None,
                 revision: None,
             },
-            (paged_script::ScriptStep::Suspended { calls }, Some(session)) => {
+            (paged_script::ScriptStep::Suspended { calls, selection }, Some(session)) => {
                 let id = session.id();
                 self.script_sessions.insert(id, session);
                 while self.script_sessions.len() > MAX_SCRIPT_SESSIONS {
                     self.script_sessions.pop_first();
                 }
-                WorkerToMainKind::RequestHostObjects { session: id, calls }
+                WorkerToMainKind::RequestHostObjects {
+                    session: id,
+                    calls,
+                    selection,
+                }
             }
             (paged_script::ScriptStep::Suspended { .. }, None) => {
                 script_refused("script suspended without a session".into())

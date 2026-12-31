@@ -88,7 +88,9 @@ export function documentReads(
         payload: query,
       });
       if (reply.kind === "lookup") return reply.payload;
-      throw new Error(`document.lookup: the engine answered ${reply.kind}`);
+      throw new Error(`document.lookup: the engine answered ${reply.kind}`, {
+        cause: "payload" in reply ? reply.payload : undefined,
+      });
     },
     async pageDeleteConsequences(
       pageIds: string[],

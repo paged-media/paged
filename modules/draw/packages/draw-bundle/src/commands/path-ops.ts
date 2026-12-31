@@ -63,6 +63,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
+import { drawOrLog, idle, noneIsA, NOTHING_NAMED } from "./drawing";
 import { oneBatchFor } from "./batch-handles";
 import { supportsPathOps } from "./path-kinds";
 import { defineMessages } from "@paged-media/strings";
@@ -131,6 +132,30 @@ export { supportsPathOps };
 // ---------------------------------------------------------- builders
 // Exported so the conformance specs assert the EXACT wire shape each
 // command emits (no second copy to drift from).
+
+/** Outline a stroke with a width at every one of `widths`, spread evenly along
+ *  the path. */
+export function outlineStrokeVariableMutationFor(
+  elementId: ElementId,
+  widths: number[],
+): Mutation {
+  return {
+    op: "setElementProperty",
+    args: {
+      elementId,
+      path: "outlineStrokeVariable",
+      value: {
+        type: "outlineStrokeVariable",
+        value: {
+          widths,
+          cap: "round",
+          join: "round",
+          miterLimit: DEFAULT_MITER_LIMIT,
+        },
+      },
+    },
+  };
+}
 
 export function outlineStrokeMutationFor(
   elementId: ElementId,
@@ -271,13 +296,22 @@ export async function outlineParamsOf(
 
 export type PathOpPayload = Record<string, unknown> | undefined;
 
-function pathTargets(host: BundleHost, commandId: string): ElementId[] {
-  const targets = host.selection.get().filter(supportsPathOps);
-  if (targets.length === 0) {
-    host.log.debug(`${commandId}: no path-bearing selection — no-op`);
-  }
-  return targets;
+/** The paths among `items` that the command `label` `takes`; it is refused
+ *  when there are none. */
+export function pathsAmong(
+  host: BundleHost,
+  label: string,
+  items: readonly ElementId[],
+  takes: (id: ElementId) => boolean = supportsPathOps,
+): ElementId[] {
+  const paths = items.filter(takes);
+  if (paths.length === 0)
+    idle(host, label, items.length > 0 ? noneIsA("a path") : NOTHING_NAMED);
+  return paths;
 }
+
+const pathTargets = (host: BundleHost, label: string): ElementId[] =>
+  pathsAmong(host, label, host.selection.get());
 
 /** The ONE mutation a command commits for its per-element mutations:
  *  the one itself, or one flat batch — one undo step for the whole
@@ -297,12 +331,7 @@ async function commitEach(
 ): Promise<void> {
   const mutation = oneMutationFor(mutations);
   if (!mutation) return;
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${commandId} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, commandId, mutation);
 }
 
 /** Outline Stroke: per element, the element's own stroke attributes
@@ -389,12 +418,7 @@ export async function applySimplifyPath(
     clampCornerAngle(num(payload?.cornerAngle)),
   );
   if (!mutation) return;
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${SIMPLIFY_PATH_COMMAND_ID} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, SIMPLIFY_PATH_COMMAND_ID, mutation);
 }
 
 /** The corner angle a payload asks for, clamped to 0–180 (0 = none). */

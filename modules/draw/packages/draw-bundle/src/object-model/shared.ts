@@ -31,6 +31,7 @@
 // selector over `name`, never an element id.
 
 import type {
+  BundleHost,
   ElementId,
   ObjectValue,
   PropertySchema,
@@ -105,6 +106,80 @@ export const refuse = (
   code: "unknownAddress" | "unknownPath" | "failed" | "unmapped",
   reason: string,
 ): ObjectValue => ({ kind: "refused", code, reason });
+
+/** A kind in a sentence, and what makes and removes its objects where
+ *  `create` and `delete` cannot: on the command line in the same words. */
+const KINDS: Record<string, { a: string; made: string; removed: string }> = {
+  path: {
+    a: "a path",
+    made: "paged.insertPath",
+    removed: "paged.delete of the item",
+  },
+  appearance: {
+    a: "an appearance",
+    made: "the item itself",
+    removed: "paged.delete of the item",
+  },
+  symbol: {
+    a: "a symbol",
+    made: "the command defineSymbol",
+    removed: "paged.delete",
+  },
+  symbolInstance: {
+    a: "a symbol instance",
+    made: "the command placeSymbolInstance",
+    removed: "paged.delete of the item",
+  },
+  pattern: {
+    a: "a pattern",
+    made: "the command makePatternFromSelection",
+    removed: "the command releasePatternField",
+  },
+  repeat: {
+    a: "a repeat",
+    made: "the command makeRadialRepeat, makeGridRepeat or makeMirrorRepeat",
+    removed: "the command releaseRepeat",
+  },
+  blend: {
+    a: "a blend",
+    made: "the command blendSelected",
+    removed: "the command releaseBlend",
+  },
+  objectsOnPath: {
+    a: "a row of objects on a path",
+    made: "the command makeObjectsOnPath",
+    removed: "the command releaseObjectsOnPath",
+  },
+  livePaint: {
+    a: "a live paint group",
+    made: "the command makeLivePaintGroup",
+    removed: "the command releaseLivePaint",
+  },
+};
+
+/** Why `create` and `delete` do not do it for this kind. */
+export const madeWith = (kind: string): string =>
+  `${KINDS[kind]!.a} is made with ${KINDS[kind]!.made}`;
+export const removedWith = (kind: string): string =>
+  `${KINDS[kind]!.a} is removed with ${KINDS[kind]!.removed}`;
+
+/** The id an address names, or the address when it is none of draw's. */
+export const nameIn = (address: string): string =>
+  localIdOf(address) ?? address;
+
+/** The page item an object that lives on one is on, or why there is none. */
+export async function itemOfObject(
+  host: BundleHost,
+  address: string,
+  kind: string,
+  takes: ReadonlySet<string>,
+): Promise<ElementId | string> {
+  const id = nameIn(address);
+  const el = elementOfId(id);
+  if (!el || !(await host.document.elementProperties(el)))
+    return `${id} names no page item`;
+  return takes.has(el.kind) ? el : `${id} has no ${kind}`;
+}
 
 // ---------------------------------------------------------- value types
 

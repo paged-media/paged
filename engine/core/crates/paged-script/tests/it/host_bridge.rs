@@ -43,7 +43,7 @@ fn start(model: &mut CanvasModel, src: &str) -> (ScriptStep, Option<ScriptSessio
 
 fn suspended(step: (ScriptStep, Option<ScriptSession>)) -> (Vec<HostObjectCall>, ScriptSession) {
     match step {
-        (ScriptStep::Suspended { calls }, Some(s)) => (calls, s),
+        (ScriptStep::Suspended { calls, .. }, Some(s)) => (calls, s),
         (other, _) => panic!("expected the script to suspend, got {other:?}"),
     }
 }
@@ -410,6 +410,7 @@ fn the_bridge_messages_have_their_wire_shape() {
         doc: None,
         kind: WorkerToMainKind::RequestHostObjects {
             session: 3,
+            selection: None,
             calls: vec![
                 HostObjectCall::Get {
                     address: "plugin:a/b/c".into(),
@@ -792,4 +793,32 @@ paged.set('plugin:paged.test/thing/1', 'name', 'A');
     assert_eq!(r.applied_seq, Some(amended));
     assert!(model.undo().is_some());
     assert_eq!(bleeds(&mut model), pristine);
+}
+
+/// A command the script asks its host for may act on the selection, so the
+/// host hears of the one the script has just made (engine ADR 1538).
+#[test]
+fn a_waiting_script_says_what_it_selected() {
+    let mut model = blank();
+    let source = r#"
+        (async () => {
+          const page = JSON.parse(paged.pages())[0].selfId;
+          const frame = paged.insertFrame(page, [10, 10, 50, 50]);
+          paged.setElementSelection([frame]);
+          await paged.get("plugin:a/b/c");
+          await paged.get("plugin:a/b/c");
+          paged.clearSelection();
+          await paged.get("plugin:a/b/c");
+        })()"#;
+    let mut step = start(&mut model, source);
+    let mut said = Vec::new();
+    for _ in 0..3 {
+        let (ScriptStep::Suspended { selection, .. }, Some(session)) = step else {
+            panic!("expected the script to wait");
+        };
+        said.push(selection.map(|ids| ids.len()));
+        step = session.resume(&mut model, &[ok(json!(1))], &[], &clock);
+    }
+    assert_eq!(said, [Some(1), None, Some(0)]);
+    assert_eq!(done(step).selection, None);
 }

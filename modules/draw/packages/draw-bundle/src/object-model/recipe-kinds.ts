@@ -25,70 +25,49 @@
 // `X_DEFAULTS`. A recipe's artwork lists (sources, instances, steps, …)
 // are read-only rows: they are what the last Make / Update BUILT.
 //
-// WRITES are plugin state — the label-hash pattern (src/recipe-store.ts):
-// a content-addressed part + the document label in the registry's ONE
-// commit, so a parameter edit is ONE undo step and undo brings the old
-// parameters back. The ARTWORK follows in the same step: an update mints
-// new element ids the recipe records, so it can only run once the label
-// write has answered — it is the write's `followUp` (extensions ADR 337
-// amendment), which the registry runs after the commit and which amends
-// that commit's step (`rebuildInStep`, engine ADR 1004). One undo restores
-// the old parameters and the old artwork. Where the host cannot amend, or
-// the automatic recipe update is off, the write changes the recipe only
-// and the artwork follows on the typed `update*` / `edit*` /
-// `regenerate*` command, as before. A name write rebuilds nothing.
-// `create` and `delete` are the typed make / release commands, which
-// build and remove artwork.
+// READS AND WRITES are the engine's (engine ADR 1551): the lookup `recipes`
+// answers a recipe, and all writes to one become a single `updateRecipe`,
+// which makes the artwork again in the same undo step. With the automatic
+// update off, or when only the name changes, it writes the settings alone and
+// the artwork follows on the recipe's own update command. `create` and
+// `delete` are the typed make / release commands, which build and remove
+// artwork.
 
 import type {
   BundleHost,
+  ElementId,
   ObjectKindContribution,
   ObjectOp,
   ObjectValue,
   PropertySchema,
+  RecipeInfo,
   ValueType,
 } from "@paged-media/plugin-api";
 
-import { EASE_KINDS } from "@paged-media/vector-geometry";
-
-import {
-  rebuildInStep,
-  recipeAutoUpdateEnabled,
-} from "../commands/recipe-auto-update";
-import type { RecipeKind } from "../commands/recipe-update";
+import { recipeAutoUpdateEnabled } from "../commands/recipe-auto-update";
+import { noteRecipeRebuilt } from "../commands/recipe-steps";
+import { recipesOfKind, updateOf, type Payload } from "../commands/recipes";
 
 import {
   BLEND_DEFAULTS,
   BLEND_MAX_STEPS,
-  BLEND_PART,
-  readBlendLibrary,
-  serializeBlendLibrary,
+  EASE_KINDS,
+  blendParams,
   type BlendParams,
 } from "../commands/blend";
 import {
-  LIVE_PAINT_PART,
-  readLivePaintLibrary,
-  serializeLivePaintLibrary,
-} from "../commands/live-paint";
-import {
   OBJECTS_ON_PATH_DEFAULTS,
-  OBJECTS_ON_PATH_PART,
-  readObjectsOnPathLibrary,
-  serializeObjectsOnPathLibrary,
+  onPathParams,
   type ObjectsOnPathParams,
 } from "../commands/objects-on-path";
 import {
   PATTERN_DEFAULTS,
-  PATTERN_PART,
-  readPatternLibrary,
-  serializePatternLibrary,
+  patternParams,
   type PatternParams,
 } from "../commands/pattern";
 import {
   REPEAT_DEFAULTS,
-  REPEAT_PART,
-  readRepeatLibrary,
-  serializeRepeatLibrary,
+  repeatParams,
   type RepeatParams,
 } from "../commands/repeat";
 import { SYMBOL_REGISTRATIONS } from "../commands/symbols";
@@ -113,6 +92,9 @@ import {
   ro,
   row,
   val,
+  nameIn,
+  madeWith,
+  removedWith,
 } from "./shared";
 
 /** One parameter's schema (the row minus its path). */
@@ -124,7 +106,8 @@ interface ParamRow {
 }
 
 type ElementRef = { kind: string; id: string };
-const refs = (list: readonly ElementRef[]) => list.map(coreAddressOf);
+const refs = (list: readonly (ElementRef | ElementId)[]) =>
+  list.map((e) => coreAddressOf(e as ElementRef));
 
 // ------------------------------------------------- params, per recipe
 
@@ -311,136 +294,88 @@ const NAME = row("name", TEXT, {
 
 // ----------------------------------------------------- the factory
 
-interface RecipeRecord {
-  id: string;
-  name: string;
-  params?: object;
-}
-
-interface RecipeSpec<L> {
-  kind: string;
+/** A recipe of the engine's as an object kind. */
+interface EngineSpec {
+  kind: RecipeInfo["kind"];
   title: string;
-  part: string;
   schema: readonly PropertySchema[];
-  read(host: BundleHost): Promise<L>;
-  records(lib: L): RecipeRecord[];
-  withRecords(lib: L, records: RecipeRecord[]): L;
-  serialize(lib: L): Uint8Array;
-  /** Read-only rows computed from a record. */
-  extra(record: RecipeRecord): Record<string, unknown>;
-  /** The typed verbs that build / remove the artwork (for refusals). */
-  verbs: { make: string; release: string };
+  /** Its settings, all of them, and what each is without a value. */
+  params(r: RecipeInfo): object;
+  defaults: object;
+  /** Read-only rows computed from a recipe. */
+  extra(r: RecipeInfo): Record<string, unknown>;
 }
 
-function makeRecipeKind<L>(
+function makeEngineKind(
   host: BundleHost,
-  spec: RecipeSpec<L>,
+  spec: EngineSpec,
 ): ObjectKindContribution & Planner {
-  const writable = new Set(
-    spec.schema
-      .filter((r) => (r.access ?? "readWrite") === "readWrite")
-      .map((r) => r.path),
-  );
-  const find = async (address: string) => {
-    const id = localIdOf(address, spec.kind);
-    if (!id) return null;
-    return spec.records(await spec.read(host)).find((r) => r.id === id) ?? null;
-  };
+  const { kind, title, schema } = spec;
+  const none = (address: string) => `no ${kind} ${nameIn(address)}`;
+  const writable = new Set(["name", ...Object.keys(spec.defaults)]);
+  const kept = async () =>
+    (await recipesOfKind(host, kind)).filter((r) => r.id !== "");
   return {
-    kind: spec.kind,
-    title: spec.title,
-    schema: spec.schema,
+    kind,
+    title,
+    schema,
     hostOf: () => "doc",
-    async list() {
-      return spec
-        .records(await spec.read(host))
-        .map((r) => addressOf(spec.kind, r.id));
-    },
+    list: async () => (await kept()).map((r) => addressOf(kind, r.id)),
     async get(address, path): Promise<ObjectValue> {
-      const rec = await find(address);
-      if (!rec) return refuse("unknownAddress", `no ${spec.kind} ${address}`);
-      if (path === "name") return val(rec.name);
-      const params = rec.params as Record<string, unknown> | undefined;
-      if (params && path in params) return val(params[path]);
-      const extra = spec.extra(rec);
-      if (path in extra) return val(extra[path]);
-      return refuse("unknownPath", `${spec.kind} has no "${path}"`);
+      const id = localIdOf(address, kind);
+      const found = (await kept()).find((r) => r.id === id);
+      if (!found) return refuse("unknownAddress", none(address));
+      const all: Payload = {
+        ...spec.params(found),
+        ...spec.extra(found),
+        name: found.name,
+      };
+      if (path in all) return val(all[path]);
+      return refuse("unknownPath", `${kind} has no "${path}"`);
     },
-    batch: (ops: readonly ObjectOp[]) => kindBatch(host, planOps)(ops),
+    batch: (ops: readonly ObjectOp[]) => kindBatch(planOps)(ops),
     plan: (ops: readonly ObjectOp[]) => planOps(ops),
   };
 
   async function planOps(ops: readonly ObjectOp[]): Promise<Planned> {
-    const lib = await spec.read(host);
-    const records = spec.records(lib).map((r) => ({
-      ...r,
-      ...(r.params
-        ? { params: { ...(r.params as Record<string, unknown>) } }
-        : {}),
-    }));
-    /** The recipes whose parameters this batch writes. */
-    const rebuild = new Set<string>();
+    const here = new Set((await kept()).map((r) => r.id));
+    /** What this batch writes, by recipe. */
+    const writes = new Map<string, Payload>();
     for (const op of ops) {
-      if (op.op === "create") {
-        return rejected(
-          `a ${spec.kind} is built from artwork — invoke ${spec.verbs.make}`,
-        );
-      }
-      if (op.op === "delete") {
-        return rejected(
-          `removing a ${spec.kind} removes artwork — invoke ${spec.verbs.release}`,
-        );
-      }
-      if (op.op !== "set") return rejected(`${spec.kind} cannot ${op.op}`);
-      const id = localIdOf(op.address, spec.kind);
-      const rec = records.find((r) => r.id === id);
-      if (!rec) return rejected(`no ${spec.kind} ${op.address}`);
+      if (op.op === "create") return rejected(madeWith(kind));
+      if (op.op === "invoke") return rejected(`${kind} cannot invoke`);
+      const id = localIdOf(op.address, kind);
+      if (id === null || !here.has(id))
+        return rejected(none(op.address), "unknownAddress");
+      if (op.op === "delete") return rejected(removedWith(kind));
       if (!writable.has(op.path))
-        return rejected(`${spec.kind} has no writable "${op.path}"`);
-      if (op.path === "name") rec.name = String(op.value);
-      else {
-        (rec.params as Record<string, unknown>)[op.path] = op.value;
-        rebuild.add(rec.id);
-      }
+        return rejected(`${kind} has no writable "${op.path}"`);
+      writes.set(id, { ...writes.get(id), [op.path]: op.value });
     }
-    // A parameter changes the artwork: rebuild it inside the write's undo
-    // step (extensions ADR 337 amendment), where the host can amend and
-    // the automatic update is on. A name changes nothing drawn.
-    const followUps =
-      rebuild.size > 0 && recipeAutoUpdateEnabled(host)
-        ? [
-            async ({ appliedSeq }: { appliedSeq: number }) => {
-              const r = await rebuildInStep(
-                host,
-                [...rebuild].map((id) => ({
-                  kind: spec.kind as RecipeKind,
-                  id,
-                })),
-                appliedSeq,
-              );
-              if (r.refused !== null)
-                host.log.info(
-                  `${spec.kind}: the parameters were written, but the artwork could not join their step — run the update`,
-                );
-              return r.appliedSeq;
-            },
-          ]
-        : [];
+    const auto = recipeAutoUpdateEnabled(host);
+    const again = [...writes].filter(
+      ([, w]) => auto && Object.keys(w).some((k) => k !== "name"),
+    );
+    const rebuilt = new Set(again.map(([id]) => id));
     return plan({
-      libraries: [
-        {
-          legacyPart: spec.part,
-          bytes: spec.serialize(spec.withRecords(lib, records)),
+      mutations: [...writes].map(([id, w]) =>
+        updateOf(id, kind, w, spec.defaults, {
+          settingsOnly: !rebuilt.has(id),
+        }),
+      ),
+      // The step is known only once it is committed.
+      followUps: [
+        async ({ appliedSeq }) => {
+          for (const id of rebuilt)
+            noteRecipeRebuilt(host, kind, id, appliedSeq);
+          return appliedSeq;
         },
       ],
-      followUps,
     });
   }
 }
 
 // ------------------------------------------------------ the five kinds
-
-const C = "media.paged.draw.command";
 
 export const REPEAT_SCHEMA: readonly PropertySchema[] = [
   NAME,
@@ -535,131 +470,69 @@ export function makeRecipeKinds(
   host: BundleHost,
 ): (ObjectKindContribution & Planner)[] {
   return [
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "pattern",
       title: "Pattern field",
-      part: PATTERN_PART,
       schema: PATTERN_SCHEMA,
-      read: readPatternLibrary,
-      records: (l) => l.fields,
-      withRecords: (l, r) => ({ ...l, fields: r as typeof l.fields }),
-      serialize: serializePatternLibrary,
-      extra: (r) => ({
-        sources: refs((r as unknown as { sources: ElementRef[] }).sources),
-      }),
-      verbs: {
-        make: `${C}.makePatternFromSelection`,
-        release: `${C}.releasePatternField`,
-      },
+      params: patternParams,
+      defaults: PATTERN_DEFAULTS,
+      extra: (r) => ({ sources: refs(r.sources) }),
     }),
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "repeat",
       title: "Repeat",
-      part: REPEAT_PART,
       schema: REPEAT_SCHEMA,
-      read: readRepeatLibrary,
-      records: (l) => l.repeats,
-      withRecords: (l, r) => ({ ...l, repeats: r as typeof l.repeats }),
-      serialize: serializeRepeatLibrary,
-      extra: (r) => {
-        const x = r as unknown as {
-          sources: ElementRef[];
-          instances: ElementRef[];
-          clipFrame: ElementRef | null;
-        };
-        return {
-          sources: refs(x.sources),
-          instances: refs(x.instances),
-          clipFrame: x.clipFrame ? coreAddressOf(x.clipFrame) : null,
-        };
-      },
-      verbs: {
-        make: `${C}.makeRadialRepeat / makeGridRepeat / makeMirrorRepeat`,
-        release: `${C}.releaseRepeat`,
-      },
+      params: repeatParams,
+      defaults: REPEAT_DEFAULTS,
+      extra: (r) => ({
+        sources: refs(r.sources),
+        instances: refs(r.made),
+        clipFrame: r.aside ? coreAddressOf(r.aside) : null,
+      }),
     }),
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "blend",
       title: "Blend",
-      part: BLEND_PART,
       schema: BLEND_SCHEMA,
-      read: readBlendLibrary,
-      records: (l) => l.blends,
-      withRecords: (l, r) => ({ ...l, blends: r as typeof l.blends }),
-      serialize: serializeBlendLibrary,
-      extra: (r) => {
-        const x = r as unknown as {
-          keys: ElementRef[];
-          spine: ElementRef | null;
-          steps: ElementRef[];
-        };
-        return {
-          keys: refs(x.keys),
-          spine: x.spine ? coreAddressOf(x.spine) : null,
-          stepObjects: refs(x.steps),
-        };
-      },
-      verbs: { make: `${C}.blendSelected`, release: `${C}.releaseBlend` },
+      params: blendParams,
+      defaults: BLEND_DEFAULTS,
+      extra: (r) => ({
+        keys: refs(r.sources),
+        spine: r.aside ? coreAddressOf(r.aside) : null,
+        stepObjects: refs(r.made),
+      }),
     }),
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "livePaint",
       title: "Live paint group",
-      part: LIVE_PAINT_PART,
       schema: LIVE_PAINT_SCHEMA,
-      read: readLivePaintLibrary,
-      records: (l) => l.groups,
-      withRecords: (l, r) => ({ ...l, groups: r as typeof l.groups }),
-      serialize: serializeLivePaintLibrary,
+      params: () => ({}),
+      defaults: {},
       extra: (r) => {
-        const x = r as unknown as {
-          inputs: ElementRef[];
-          faces: { face: string; fill: string | null }[];
-          edges?: { edge: string; stroke: string; weight: number }[];
-          gapSize?: number;
-        };
+        const { faces = [], edges = [], gapSize = 0 } = r.livePaint ?? {};
         return {
-          inputs: refs(x.inputs),
-          faces: x.faces.map((f) => ({ face: f.face, fill: f.fill ?? "" })),
-          faceCount: x.faces.filter((f) => f.fill !== null).length,
-          edges: (x.edges ?? []).map(({ edge, stroke, weight }) => ({
+          inputs: refs(r.sources),
+          faces: faces.map((f) => ({ face: f.face, fill: f.fill ?? "" })),
+          faceCount: faces.filter((f) => f.fill !== null).length,
+          edges: edges.map(({ edge, stroke, weight }) => ({
             edge,
             stroke,
             weight,
           })),
-          gapSize: x.gapSize ?? 0,
+          gapSize,
         };
-      },
-      verbs: {
-        make: `${C}.makeLivePaintGroup`,
-        release: `${C}.releaseLivePaint`,
       },
     }),
-    makeRecipeKind(host, {
+    makeEngineKind(host, {
       kind: "objectsOnPath",
       title: "Objects on a path",
-      part: OBJECTS_ON_PATH_PART,
       schema: OBJECTS_ON_PATH_SCHEMA,
-      read: readObjectsOnPathLibrary,
-      records: (l) => l.associations,
-      withRecords: (l, r) => ({
-        ...l,
-        associations: r as typeof l.associations,
+      params: onPathParams,
+      defaults: OBJECTS_ON_PATH_DEFAULTS,
+      extra: (r) => ({
+        path: r.aside ? coreAddressOf(r.aside) : null,
+        objects: refs(r.sources),
       }),
-      serialize: serializeObjectsOnPathLibrary,
-      extra: (r) => {
-        const x = r as unknown as {
-          path: ElementRef | null;
-          objects: ElementRef[];
-        };
-        return {
-          path: x.path ? coreAddressOf(x.path) : null,
-          objects: refs(x.objects),
-        };
-      },
-      verbs: {
-        make: `${C}.makeObjectsOnPath`,
-        release: `${C}.releaseObjectsOnPath`,
-      },
     }),
   ];
 }

@@ -35,26 +35,18 @@ import type {
   ObjectKindContribution,
   ObjectOp,
   ObjectValue,
-  ObjectWrite,
   PropertySchema,
 } from "@paged-media/plugin-api";
 
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
-import { SYMBOL_REGISTRATIONS, type SymbolInstance } from "../commands/symbols";
+import { SYMBOL_REGISTRATIONS } from "../commands/symbols";
 import {
   engineInstanceIds,
   readEngineSymbols,
   readInstanceStates,
   type EngineSymbol,
 } from "../commands/symbols-engine";
-import {
-  fromWrite,
-  kindBatch,
-  plan,
-  rejected,
-  type Planned,
-  type Planner,
-} from "./plan";
+import { kindBatch, plan, rejected, type Planned, type Planner } from "./plan";
 import {
   BOOL,
   INT,
@@ -70,6 +62,9 @@ import {
   ro,
   row,
   val,
+  nameIn,
+  madeWith,
+  removedWith,
 } from "./shared";
 
 export const SYMBOL_KIND = "symbol";
@@ -142,11 +137,11 @@ export function makeSymbolKind(
       const row = id
         ? (await readEngineSymbols(host)).find((s) => s.id === id)
         : undefined;
-      if (!row) return refuse("unknownAddress", `no symbol ${address}`);
+      if (!row) return refuse("unknownAddress", `no symbol ${nameIn(address)}`);
       return engineSymbolValue(row, path);
     },
     batch: (ops: readonly ObjectOp[]) =>
-      kindBatch(host, (o) => symbolKind.plan(o))(ops),
+      kindBatch((o) => symbolKind.plan(o))(ops),
     async plan(ops: readonly ObjectOp[]): Promise<Planned> {
       return planEngineSymbols(host, ops, idOf);
     },
@@ -158,7 +153,7 @@ export function makeSymbolInstanceKind(
   host: BundleHost,
 ): ObjectKindContribution & Planner {
   const idOf = (address: string) => localIdOf(address, SYMBOL_INSTANCE_KIND);
-  const find = async (address: string): Promise<SymbolInstance | null> => {
+  const find = async (address: string) => {
     const id = idOf(address);
     if (!id) return null;
     const [state] = await readInstanceStates(host, [
@@ -169,8 +164,7 @@ export function makeSymbolInstanceKind(
     // origin is where its registration point lands.
     return {
       symbol: state.symbol ?? "",
-      instance: id,
-      origin: [state.matrix[4], state.matrix[5]],
+      origin: [state.matrix[4], state.matrix[5]] as [number, number],
       leaves: [state.id],
     };
   };
@@ -198,7 +192,10 @@ export function makeSymbolInstanceKind(
     async get(address, path): Promise<ObjectValue> {
       const inst = await find(address);
       if (!inst)
-        return refuse("unknownAddress", `no symbol instance ${address}`);
+        return refuse(
+          "unknownAddress",
+          `no symbol instance ${nameIn(address)}`,
+        );
       switch (path) {
         case "symbol":
           return val(addressOf(SYMBOL_KIND, inst.symbol));
@@ -212,30 +209,32 @@ export function makeSymbolInstanceKind(
           return refuse("unknownPath", `symbolInstance has no "${path}"`);
       }
     },
-    plan: async (ops) => fromWrite(await planInstances(ops)),
-    batch: kindBatch(host, async (ops) => fromWrite(await planInstances(ops))),
+    plan: planInstances,
+    batch: kindBatch(planInstances),
   };
 
-  async function planInstances(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
+  async function planInstances(ops: readonly ObjectOp[]): Promise<Planned> {
     const mutations: MutationInput[] = [];
     for (const op of ops) {
-      if (op.op !== "set" || op.path !== "linked") {
-        return {
-          kind: "rejected",
-          reason:
-            "a symbol instance is placed by placeSymbolInstance; only `linked` is writable here",
-        };
-      }
+      if (op.op === "create") return rejected(madeWith(SYMBOL_INSTANCE_KIND));
+      if (op.op === "invoke") return rejected("symbolInstance cannot invoke");
       const inst = await find(op.address);
       if (!inst)
-        return { kind: "rejected", reason: `no symbol instance ${op.address}` };
+        return rejected(
+          `no symbol instance ${nameIn(op.address)}`,
+          "unknownAddress",
+        );
+      if (op.op === "delete")
+        return rejected(removedWith(SYMBOL_INSTANCE_KIND));
+      if (op.path !== "linked")
+        return rejected(`symbolInstance has no writable "${op.path}"`);
       if (op.value === true) continue; // already linked (it is listed)
       mutations.push({
         op: "breakSymbolLink",
         args: { elementId: inst.leaves[0]! },
       } as MutationInput);
     }
-    return { kind: "mutations", mutations };
+    return plan({ mutations });
   }
 }
 
@@ -273,14 +272,11 @@ async function planEngineSymbols(
   const rows = await readEngineSymbols(host);
   const mutations: MutationInput[] = [];
   for (const op of ops) {
-    if (op.op === "create")
-      return rejected(
-        `a symbol is captured from artwork — invoke ${"media.paged.draw.command.defineSymbol"} with its targets`,
-      );
+    if (op.op === "create") return rejected(madeWith(SYMBOL_KIND));
     if (op.op === "invoke") return rejected("symbol cannot invoke");
     const id = idOf(op.address);
     if (!id || !rows.some((r) => r.id === id))
-      return rejected(`no symbol ${op.address}`);
+      return rejected(`no symbol ${nameIn(op.address)}`, "unknownAddress");
     if (op.op === "delete") {
       mutations.push({
         op: "deleteSymbol",

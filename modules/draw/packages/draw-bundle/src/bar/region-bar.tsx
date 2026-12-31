@@ -29,18 +29,18 @@ import type {
   BundleHost,
   ControlContribution,
   ControlProps,
+  LivePaintFace,
 } from "@paged-media/plugin-api";
 import { BarButton, BarReadout, BarStepper } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 import { useEffect } from "react";
-import type { RegionFace } from "@paged-media/vector-tools";
 
+import { outlineShapes } from "../commands/drawing";
 import {
   fillLivePaintFaces,
-  livePaintArrangement,
-  livePaintLinks,
-  selectedLivePaintGroup,
-  type LivePaintRecipe,
+  livePaintFacts,
+  livePaintGroup,
+  type LivePaintGroup,
 } from "../commands/live-paint";
 import { getLivePaintFill, setLivePaintFill } from "../handlers/live-paint";
 import { hostHere } from "../open-document";
@@ -61,9 +61,9 @@ export const SHAPE_BUILDER_TOOL = `${T}.shapeBuilder`;
 const ctx = (id: string) => `paged.layout.tool:${id}`;
 
 export interface RegionReading {
-  group: LivePaintRecipe;
+  group: LivePaintGroup;
   pageId: string;
-  faces: readonly RegionFace[];
+  faces: readonly LivePaintFace[];
   /** The fill each painted face carries. */
   painted: Readonly<Record<string, string | null>>;
 }
@@ -81,18 +81,12 @@ export function createRegionBar(host: BundleHost): RegionBar {
   const target = createLiveRead<RegionReading | null>(
     null,
     async () => {
-      const group = await selectedLivePaintGroup(host);
-      if (!group) return null;
-      const arrangement = await livePaintArrangement(host, group, "draw bar");
-      if (!arrangement) return null;
+      const group = await livePaintGroup(host);
+      const facts = group && (await livePaintFacts(host, group.id));
+      if (!group || !facts?.page) return null;
       const painted: Record<string, string | null> = {};
-      for (const f of group.faces) painted[f.face] = f.fill;
-      return {
-        group,
-        pageId: arrangement.pageId,
-        faces: arrangement.faces,
-        painted,
-      };
+      for (const f of group.livePaint.faces) painted[f.face] = f.fill ?? null;
+      return { group, pageId: facts.page, faces: facts.faces, painted };
     },
     (changed) =>
       watchSelectionAndDocument(host, changed, () => focus.set(null)),
@@ -101,7 +95,7 @@ export function createRegionBar(host: BundleHost): RegionBar {
 }
 
 /** The face the bar points at. */
-export function focusedRegion(bar: RegionBar): RegionFace | null {
+export function focusedRegion(bar: RegionBar): LivePaintFace | null {
   const read = bar.target.get();
   const at = bar.focus.get();
   return read && at !== null ? (read.faces[at] ?? null) : null;
@@ -120,7 +114,6 @@ export async function fillFocusedRegion(
     read.group,
     [face.id],
     bar.paint.get(),
-    "draw bar",
   );
   bar.target.refresh();
   return out;
@@ -135,10 +128,10 @@ export async function selectFocusedRegion(
   const face = focusedRegion(bar);
   if (!read || !face) return false;
   host = hostHere(host);
-  const links = await livePaintLinks(host, read.group.id);
-  const fill = links.fills.find((f) => f.ref.face === face.id);
+  const now = await livePaintGroup(host, read.group.id);
+  const fill = now?.livePaint.faces.find((f) => f.face === face.id)?.item;
   if (!fill) return false;
-  await host.selection.set([fill.id]);
+  await host.selection.set([fill]);
   return true;
 }
 
@@ -163,19 +156,9 @@ function RegionStepper({ host, bar }: { host: BundleHost; bar: RegionBar }) {
   // The region the bar points at is outlined on the page before anything
   // is filled.
   useEffect(() => {
-    if (!read || !face || face.anchors.length < 2) return;
+    if (!read || !face || face.outline.anchors.length < 2) return;
     const layer = host.overlay.layer();
-    layer.set([
-      {
-        pageId: read.pageId,
-        anchors: face.anchors.map((a) => ({
-          anchor: [a.anchor[0], a.anchor[1]] as [number, number],
-          left: [a.left[0], a.left[1]] as [number, number],
-          right: [a.right[0], a.right[1]] as [number, number],
-        })),
-        close: true,
-      },
-    ]);
+    layer.set(outlineShapes(read.pageId, face.outline, false));
     return () => layer.dispose();
   }, [host, read, face]);
   const count = read?.faces.length ?? 0;

@@ -33,23 +33,21 @@ import {
 } from "bun:test";
 
 import {
-  appearanceMutation,
   applyKnife,
   applyMakePattern,
   applyMakeRepeat,
   applySavePatternSwatch,
   drawBundle,
-  readNativeAppearance,
-  type NativePaintLayer,
 } from "../../src";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { oneDocument } from "../one-document";
 import { openHost } from "./host";
+import { layersMutation, layersOf, type PaintLayer } from "./layers";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 const INNER = poly(F6_RING_PAIR.innerId);
 
-const LAYERS: NativePaintLayer[] = [
+const LAYERS: PaintLayer[] = [
   { kind: "fill", color: "Color/Red", opacityPct: 90 },
   { kind: "stroke", color: "Color/Black", weight: 3 },
   { kind: "fill", color: "Color/Black", opacityPct: 40 },
@@ -72,7 +70,7 @@ describe("a copy or a piece keeps the whole look", () => {
       op: "batch",
       args: {
         ops: [
-          appearanceMutation(INNER, LAYERS),
+          layersMutation(INNER, LAYERS),
           {
             op: "setElementProperty",
             args: {
@@ -95,7 +93,7 @@ describe("a copy or a piece keeps the whole look", () => {
     const of = (path: string) =>
       props?.entries.find((e) => e.path === path)?.value ?? null;
     return {
-      layers: await readNativeAppearance(h.host, id),
+      layers: await layersOf(h.host, id),
       fill: of("frameFillColor"),
       stroke: of("frameStrokeColor"),
       weight: of("frameStrokeWeight"),
@@ -105,7 +103,7 @@ describe("a copy or a piece keeps the whole look", () => {
 
   it("grid and mirrored repeats", async () => {
     const want = await lookOf(INNER);
-    expect((want.layers ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(want.layers.length).toBeGreaterThanOrEqual(3);
     for (const kind of ["grid", "mirror"] as const) {
       await h.host.selection.set([INNER]);
       const made = await applyMakeRepeat(h.host, kind, {
@@ -177,7 +175,7 @@ describe("a copy or a piece keeps the whole look", () => {
     expect(await applyMakeRepeat(mixed, "grid", {})).toEqual([]);
     expect(await applyMakePattern(mixed, {})).toEqual([]);
     expect(said).toHaveLength(2);
-    for (const s of said) expect(s).toContain("utext (text;");
+    for (const s of said) expect(s).toContain("utext");
     // Several fills are no tile of a pattern swatch.
     await applyMakePattern(host, { columns: 2, rows: 1 });
     said.length = 0;

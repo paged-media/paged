@@ -240,7 +240,7 @@ describe("polygon — pointInAnchorPath (properties)", () => {
   // VERTICES" guard carried over to ANCHORS. A polygon with two vertices
   // has no area; a CUBIC contour with two anchors is a lens, and with one
   // anchor a teardrop — both ordinary closed shapes. `contourSignedArea`
-  // in compound.ts knows this (it measures from 2 anchors up).
+  // knows this (it measures from 2 anchors up).
   //
   // Minimal counterexample: the lens
   //   a0 = (0,0)  left (3,−5)  right (3,5)
@@ -254,10 +254,6 @@ describe("polygon — pointInAnchorPath (properties)", () => {
   // cursor with this function, and the lens between two overlapping
   // circles is the first face anyone tries — when the planar arrangement
   // returns it with just its two crossing anchors it could not be hit.
-  // `contourDepths` (compound.ts) carries a guard of its OWN
-  // (`if (jt - jf < 3) continue`) which this fix does not touch, so a
-  // contour nested inside a lens-shaped outer is still reported at depth
-  // 0 there until that one goes too.
   // ------------------------------------------------------------------
   const LENS: AnchorTriple[] = [
     { anchor: [0, 0], left: [3, -5], right: [3, 5] },

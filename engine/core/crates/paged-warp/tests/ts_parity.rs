@@ -17,10 +17,9 @@
  */
 
 //! The four-point homography is solved once in Rust (`from_quads`) and once
-//! in TypeScript (the extension SDK's `transform-box`, which the editor's
-//! `@paged-media/vector-geometry` delegates to). Both are held to the same
-//! numbers: here and in
-//! `platform/shared/vector-geometry/test/warp/homography-parity.spec.ts`.
+//! in TypeScript (the extension SDK's `transform-box`). Both are held to the
+//! same numbers: here and in
+//! `platform/extensions/packages/plugin-sdk/test/transform-box.spec.ts`.
 
 const RECT: [(f64, f64); 4] = [(0.0, 0.0), (64.0, 0.0), (64.0, 48.0), (0.0, 48.0)];
 

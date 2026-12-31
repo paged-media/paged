@@ -94,7 +94,7 @@ pub(super) fn apply_insert_page(
     // original index.
     if let Some(json) = restore_spread_json {
         let restore: SpreadRestore =
-            serde_json::from_str(json).map_err(|e| OperationError::InvalidValue {
+            paged_fmt::one_reader::from_text(json).map_err(|e| OperationError::InvalidValue {
                 node: NodeId::Spread(String::new()),
                 path: PropertyPath::PageBounds,
                 reason: format!("malformed spread restore payload: {e}"),

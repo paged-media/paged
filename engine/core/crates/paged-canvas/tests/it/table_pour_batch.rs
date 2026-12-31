@@ -380,6 +380,27 @@ fn delete_table_removes_it_and_undo_restores_every_cell_in_place() {
     assert_eq!(model.current_state_hash(), hash_after);
 }
 
+/// Until 2026-12-31 the alignment of a cell's text could not be read back,
+/// and the undo was refused.
+#[test]
+fn a_deleted_table_comes_back_with_its_aligned_cells() {
+    let mut model = load();
+    let table = insert_table(&mut model);
+    model.apply_mutation(&content_batch(&table)).expect("pour");
+    let align = mutation(serde_json::json!({ "op": "setElementProperty", "args": {
+        "elementId": { "kind": "storyRange", "id": { "story_id": "story1", "start": 0, "end": 2,
+            "cell": { "tableId": table, "col": 1, "row": 1 } } },
+        "path": "paragraphJustification",
+        "value": { "type": "text", "value": "RightAlign" } } }));
+    model.apply_mutation(&align).expect("align");
+    let before = model.current_state_hash();
+    let delete = serde_json::json!({ "op": "deleteTable",
+        "args": { "storyId": "story1", "tableId": table } });
+    model.apply_mutation(&mutation(delete)).expect("delete");
+    model.undo().expect("undo");
+    assert_eq!(model.current_state_hash(), before);
+}
+
 #[test]
 fn delete_table_of_an_unknown_table_fails_cleanly() {
     let mut model = load();

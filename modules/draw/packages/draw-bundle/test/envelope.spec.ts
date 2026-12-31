@@ -60,64 +60,36 @@ const entriesWritten = (r: UnitRig) =>
   ).args.value.value.entries;
 
 describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelope-distort]", () => {
-  it("Make with warp appends a warp entry in one batch", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithWarp");
-    const r = unitRig(
-      [rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([]))],
-      {
-        selection: [A],
-      },
+  it("the Make commands ask the engine to bend the selection; with nothing selected they send nothing", async () => {
+    const warp = { style: "flag", bendPct: 30 };
+    const mesh = { rows: 3, columns: 2 };
+    covers(
+      "command:media.paged.draw.command.envelopeMakeWithWarp",
+      "command:media.paged.draw.command.envelopeMakeWithMesh",
+      "command:media.paged.draw.command.envelopeMakeWithTopObject",
     );
-    await r.run(`${C}.envelopeMakeWithWarp`, { style: "flag", bendPct: 30 });
-    expect(r.sent()).toHaveLength(1);
-    expect(paths(r.leaves())).toEqual(["frameEffectStack"]);
-    expect(entriesWritten(r)).toMatchObject([
-      { kind: "warp", style: "flag", bendPct: 30 },
-    ]);
+    const rows = [
+      ["envelopeMakeWithWarp", warp, { warp }],
+      ["envelopeMakeWithMesh", mesh, { mesh }],
+      ["envelopeMakeWithTopObject", {}, { topObject: true }],
+    ] as const;
+    for (const [id, payload, how] of rows) {
+      const square = rectEl("polygon", "ua", [100, 100, 300, 300]);
+      const r = unitRig([square], { selection: [A, B] });
+      await r.run(`${C}.${id}`, payload);
+      const args = { items: [A, B], ...how };
+      expect(r.sent()).toEqual([{ op: "makeEnvelope", args }]);
+      const none = unitRig([square], { selection: [] });
+      await expect(none.run(`${C}.${id}`, payload)).rejects.toThrow(
+        /nothing is selected/,
+      );
+      // From the menu (no payload) the refusal is told, the click settles.
+      await none.run(`${C}.${id}`);
+      expect(none.sent()).toEqual([]);
+    }
   });
 
-  it("Make with mesh appends a flat mesh; a group or nothing takes none", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithMesh");
-    const r = unitRig(
-      [rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([]))],
-      {
-        selection: [A],
-      },
-    );
-    await r.run(`${C}.envelopeMakeWithMesh`, { rows: 3, columns: 2 });
-    const [e] = entriesWritten(r) as unknown as {
-      rows: number;
-      columns: number;
-      mesh: unknown[];
-    }[];
-    expect([e!.rows, e!.columns, e!.mesh.length]).toEqual([3, 2, 10 * 7]);
-    const none = unitRig([rectEl("polygon", "ua", [100, 100, 300, 300])], {
-      selection: [],
-    });
-    await expect(
-      none.run(`${C}.envelopeMakeWithMesh`, { rows: 2, columns: 2 }),
-    ).rejects.toThrow(/select a rectangle/);
-    expect(none.sent()).toEqual([]);
-  });
-
-  it("Make with top object bends the back item into the front one and deletes it, in one batch", async () => {
-    covers("command:media.paged.draw.command.envelopeMakeWithTopObject");
-    const r = unitRig(
-      [
-        rectEl("polygon", "ua", [100, 100, 300, 300], stackOf([])),
-        rectEl("polygon", "ub", [120, 80, 280, 320], stackOf([])),
-      ],
-      { selection: [A, B] },
-    );
-    await r.run(`${C}.envelopeMakeWithTopObject`, {});
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "deleteFrame"]);
-    expect(entriesWritten(r)).toMatchObject([
-      { kind: "envelope", rows: 1, columns: 1 },
-    ]);
-  });
-
-  it("Expand and Expand appearance send expandAppearance; with nothing live they send nothing", async () => {
+  it("Expand asks the engine; Expand appearance goes item by item, and with nothing live asks about the first", async () => {
     covers("command:media.paged.draw.command.envelopeExpand");
     covers("command:media.paged.draw.command.expandAppearance");
     const r = unitRig(
@@ -127,7 +99,8 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
       },
     );
     await r.run(`${C}.envelopeExpand`, {});
-    expect(ops(r)).toEqual(["expandAppearance"]);
+    const args = { items: [A] };
+    expect(r.sent()).toEqual([{ op: "expandEnvelope", args }]);
     r.reset();
     await r.run(`${C}.expandAppearance`, {});
     expect(ops(r)).toEqual(["expandAppearance"]);
@@ -137,12 +110,9 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
         selection: [A],
       },
     );
-    await expect(flat.run(`${C}.envelopeExpand`, {})).rejects.toThrow(
-      /no envelope/,
-    );
-    // From the menu (no payload) the refusal is logged, the click settles.
+    // The engine says why it cannot; from the menu that is logged.
     await flat.run(`${C}.expandAppearance`);
-    expect(flat.sent()).toEqual([]);
+    expect(ops(flat)).toEqual(["expandAppearance"]);
   });
 
   it("Edit contents and the tool row switch tools through the editor's door, writing nothing", async () => {
@@ -171,31 +141,24 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
 });
 
 describe("the graphic-style library as a file, no engine [plugin-draw.graphic-styles]", () => {
-  it("export answers the library file; import adds its styles under new ids; merge makes a new one", async () => {
+  it("export answers the library file; import and merge are one operation each", async () => {
     covers("command:media.paged.draw.command.exportGraphicStyles");
     covers("command:media.paged.draw.command.importGraphicStyles");
     covers("command:media.paged.draw.command.mergeGraphicStyles");
+    const FILE = '{"paged":"graphicStyles","v":2,"styles":[]}';
     const r = unitRig([rectEl("polygon", "ua", [100, 100, 300, 300])], {
       selection: [A],
+      lookups: { graphicStyles: { styles: [], file: FILE } },
     });
-    await r.run(`${C}.saveGraphicStyle`, { name: "One" });
-    await r.run(`${C}.saveGraphicStyle`, { name: "Two" });
     const text = await exportGraphicStyles(r.host, [], false);
-    expect(JSON.parse(text)).toMatchObject({ paged: "graphicStyles" });
-    await r.run(`${C}.exportGraphicStyles`, { save: false });
+    expect(text).toBe(FILE);
+    expect(await r.run(`${C}.exportGraphicStyles`, { save: false })).toBe(FILE);
     await r.run(`${C}.importGraphicStyles`, { json: text });
     await r.run(`${C}.mergeGraphicStyles`, { styles: ["gs-1", "gs-2"] });
-    const lib = Object.entries(r.parts()).find(([k]) =>
-      k.endsWith("graphic-styles.json"),
-    )![1] as { styles: { id: string; name: string }[] };
-    expect(lib.styles.map((s) => s.name)).toEqual([
-      "One",
-      "Two",
-      "One 2",
-      "Two 2",
-      "One + Two",
-    ]);
-    expect(lib.styles.at(-1)!.id).toBe("gs-5");
+    expect(r.sent()).toEqual([
+      { op: "importGraphicStyles", args: { json: FILE } },
+      { op: "mergeGraphicStyles", args: { styles: ["gs-1", "gs-2"] } },
+    ] as Mutation[]);
   });
 });
 

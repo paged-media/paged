@@ -41,7 +41,7 @@ pub(super) fn apply_insert_layer(
     // Read before anything changes, so a payload that does not parse
     // inserts nothing.
     let restore: Option<LayerRestore> = match restore {
-        Some(json) => Some(serde_json::from_str(json).map_err(|e| {
+        Some(json) => Some(paged_fmt::one_reader::from_text(json).map_err(|e| {
             OperationError::InvalidDocumentMetadata {
                 reason: format!("insertLayer: not a layer restore: {e}"),
             }

@@ -7,13 +7,13 @@
     "script": "tooling/oracle/indesign/roundtrip/lib/read-document.jsx",
     "script_sha256": "4486a78fdd3b45a88c6ef6b18911bc34b94f6cf7ddc3c4d433d3d5e256f4dc08",
     "runner": "tooling/oracle/indesign/roundtrip/run-roundtrip.sh",
-    "recorded_at": "2026-12-23T15:47:58.410Z",
+    "recorded_at": "2026-12-30T13:44:32.963Z",
     "host_os": "macOS 26.4",
     "pdf_preset": "[Qualitativ hochwertiger Druck]"
   },
   "idml": {
     "path": "modules/draw/packages/draw-bundle/test/fixtures/roundtrip/opacity-blend.idml",
-    "sha256": "430c41aabe0202e61a1a455ccf93d81009a9d4e4584600a267a25726c3cf9b35"
+    "sha256": "c4715eaa0866088754bc5fad75237399ada0a0d42b7f19d4f9f5b1d5bb64fcde"
   },
   "units": "pt",
   "coordinates": "page-local, origin top-left of the page, Y down (ruler origin PAGE, zero point 0,0, script measurement unit POINTS); bounds as [minX, minY, maxX, maxY]",
@@ -47,7 +47,7 @@
       "index": 0,
       "name": "",
       "label": "",
-      "labels": {"x-paged:media.paged.draw":"{\"v\":1,\"data\":{\"graphicStyle\":{\"id\":\"gs-roundtrip\",\"rev\":\"3c1a8c78af4f2d71\"}}}"},
+      "labels": {"x-paged:media.paged.draw":"{\"data\":{\"graphicStyle\":{\"id\":\"gs-roundtrip\",\"rev\":\"3c1a8c78af4f2d71\"}},\"v\":1}"},
       "layer": "Layer 1",
       "visible": true,
       "locked": false,

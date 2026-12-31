@@ -36,10 +36,10 @@
 //                  as-rigid-as-possible solve (`puppetSolve`: paged-warp's
 //                  one solve, which bends paged.image's layers too, from
 //                  the pins' best similarity) → the mapped tables
-//   up           → COMMIT the mapped tables when the drag moved something
-//                  — the host writes every target in ONE batch, one undo
-//                  step per pin drag; removing a pin re-solves and commits
-//                  too (the artwork settles without that pin's hold)
+//   up           → COMMIT the pins when the drag moved something: what
+//                  the engine's `puppetWarp` takes, one undo step per pin
+//                  drag; removing a pin re-solves and commits too (the
+//                  artwork settles without that pin's hold)
 //   Delete       → remove the selected pin (re-solve, commit)
 //   Escape       → cancel the drag in progress (the pin goes back)
 //
@@ -90,6 +90,14 @@ export interface PuppetPinView {
   selected: boolean;
 }
 
+/** A pin as the engine takes it: where it was put, where it is, and how
+ *  far the artwork is turned about it, in degrees. */
+export interface PuppetPinPlace {
+  at: [number, number];
+  to: [number, number];
+  angle?: number;
+}
+
 export interface PuppetWarpSnapshot {
   /** The mapped targets (page space). */
   tables: AnchorTable[];
@@ -97,7 +105,7 @@ export interface PuppetWarpSnapshot {
   meshEdges: [Vec2Mut, Vec2Mut][];
   pins: PuppetPinView[];
   /** Non-null once, on the event that ends a changing edit. */
-  commit: AnchorTable[] | null;
+  commit: PuppetPinPlace[] | null;
   /** Mid-drag. */
   dragging: boolean;
 }
@@ -246,6 +254,17 @@ export class PuppetWarpMachine {
     }));
   }
 
+  private places(): PuppetPinPlace[] {
+    return this.pins.map(({ vertex, target, angle }) => {
+      const [x, y] = this.mesh.vertices[vertex]!;
+      return {
+        at: [x, y],
+        to: [target[0], target[1]],
+        ...(angle === null ? {} : { angle: (angle * 180) / Math.PI }),
+      };
+    });
+  }
+
   private pinAt(p: Vec2): number {
     let best = -1;
     let bestD = this.opts.tolerance;
@@ -277,7 +296,7 @@ export class PuppetWarpMachine {
     this.pins.splice(i, 1);
     this.selected = -1;
     this.solve();
-    return this.snapshot(this.mapped());
+    return this.snapshot(this.places());
   }
 
   handle(event: PuppetWarpEvent): PuppetWarpSnapshot {
@@ -369,7 +388,7 @@ export class PuppetWarpMachine {
         if (!d) return this.snapshot(null);
         this.handle({ type: "move", point: event.point });
         this.drag = null;
-        return this.snapshot(d.moved ? this.mapped() : null);
+        return this.snapshot(d.moved ? this.places() : null);
       }
       case "key": {
         if (event.key === "Escape") {
@@ -399,7 +418,7 @@ export class PuppetWarpMachine {
     return this.snapshot(null);
   }
 
-  private snapshot(commit: AnchorTable[] | null): PuppetWarpSnapshot {
+  private snapshot(commit: PuppetPinPlace[] | null): PuppetWarpSnapshot {
     const edges: [Vec2Mut, Vec2Mut][] = [];
     const seen = new Set<string>();
     for (const t of this.mesh.triangles)

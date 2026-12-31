@@ -242,7 +242,7 @@ pub(super) fn apply(
                 reason,
             };
             let stack: Vec<paged_model::effect_stack::EffectEntry> = match prev {
-                Some(json) => serde_json::from_str(json)
+                Some(json) => paged_fmt::one_reader::from_text(json)
                     .map_err(|e| refuse(format!("not a group effect stack: {e}")))?,
                 None => {
                     let stack = entries

@@ -229,7 +229,7 @@ pub(super) fn apply_insert_anchored_frame(
 
     let frame = match restore {
         Some(json) => {
-            let mut frame: paged_model::AnchoredFrame = serde_json::from_str(json)
+            let mut frame: paged_model::AnchoredFrame = paged_fmt::one_reader::from_text(json)
                 .map_err(|e| invalid(format!("the frame to restore does not decode: {e}")))?;
             frame.self_id = Some(self_id.to_string());
             frame

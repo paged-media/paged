@@ -16,56 +16,22 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// FLARE — Illustrator's Flare shape tool's insert, as a command
-// (`insertFlare`) with its full parameters as the payload, the Path Options
-// panel's section, and what the tool's drags and clicks commit. Geometry:
-// vector-geometry `flareParts`. (Star is the host's: `paged.insert.star`.)
-//
-// A FLARE is Illustrator's four parts as separate paths, GROUPED, in one
-// batch (each insert named by `bindCreated`, the group made of the
-// handles): halo at the back, then the rays, the rings, and the centre in
-// front. What the paint model gives it, and where it stops:
-//   · every part is filled / stroked `Color/Paper` (white) — a flare
-//     lightens what is under it;
-//   · the HALO fades out with a RADIAL GRADIENT FEATHER (InDesign's
-//     transparency effect: 100 % opaque at the centre, 0 % at the rim) —
-//     a gradient's own stops carry no opacity in this model, so the
-//     feather is how a fade-to-transparent is expressed;
-//   · the rays and rings are partly transparent through `frameOpacity`;
-//   · Illustrator's flare also BLENDS (its halo and rings use Screen-like
-//     modes with colour tints); this one uses Normal blending and no
-//     tints, because a flare made of white parts reads correctly without
-//     them and no blend mode is assumed to be supported by every engine.
-// It is ARTWORK, not a live flare object: there is no flare node to edit
-// again (the same honesty as Repeats v0's "a recipe, not a live object").
+// A lens flare from numbers: the engine draws it (engine ADR 1555) as a group
+// of ordinary paths in the paper colour, one undo step. It is artwork, not a
+// flare that can be edited as one.
 
-import type {
-  BundleHost,
-  Disposable,
-  ElementId,
-  Mutation,
-} from "@paged-media/plugin-api";
-import {
-  flareParts,
-  FLARE_MAX_RAYS,
-  FLARE_MAX_RINGS,
-  type AnchorTable,
-} from "@paged-media/vector-geometry";
+import type { BundleHost, Disposable, Mutation } from "@paged-media/plugin-api";
+import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  batchMutationFor,
-  bindCreatedMutationFor,
-  handleElementId,
-} from "./batch-handles";
-import { groupMutationFor } from "./group";
-import { resolveTargetPage } from "../target-page";
-import { insertPathMutationFor } from "../handlers/insert-path";
 import { registerCommand } from "../command-registry";
-import { defineMessages } from "@paged-media/strings";
 import { hostHere } from "../open-document";
+import { resolveTargetPage } from "../target-page";
+import { draw, sayRefused } from "./drawing";
+import { paramsFrom } from "./insert-shapes";
 
 const M = defineMessages("draw.starFlare", {
   flare: "Insert: Flare (last used values)",
+  action: "draw the flare",
 });
 
 const C = "media.paged.draw.command";
@@ -106,113 +72,42 @@ export const FLARE_PARAM_DEFAULTS: FlareParams = {
 
 type Payload = Record<string, unknown> | undefined;
 
-const num = (v: unknown, fallback: number): number =>
-  typeof v === "number" && Number.isFinite(v) ? v : fallback;
-const count = (v: unknown, fallback: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, Math.round(num(v, fallback))));
+/** The most the engine draws of either. */
+export const FLARE_LIMITS = { rays: 200, rings: 50 } as const;
+
+const count = (v: number, most: number): number =>
+  Math.min(most, Math.max(0, Math.round(v)));
 
 export function flareParamsFrom(payload?: Payload): FlareParams {
-  const d = FLARE_PARAM_DEFAULTS;
+  const p = paramsFrom(FLARE_PARAM_DEFAULTS, payload);
   return {
-    cx: num(payload?.cx, d.cx),
-    cy: num(payload?.cy, d.cy),
-    centreRadius: Math.max(
-      0.5,
-      Math.abs(num(payload?.centreRadius, d.centreRadius)),
-    ),
-    haloScale: Math.max(1, num(payload?.haloScale, d.haloScale)),
-    rays: count(payload?.rays, d.rays, 0, FLARE_MAX_RAYS),
-    rayLength: Math.abs(num(payload?.rayLength, d.rayLength)),
-    rings: count(payload?.rings, d.rings, 0, FLARE_MAX_RINGS),
-    endX: num(payload?.endX, d.endX),
-    endY: num(payload?.endY, d.endY),
-    ringRadius: Math.abs(num(payload?.ringRadius, d.ringRadius)),
+    ...p,
+    centreRadius: Math.max(0.5, Math.abs(p.centreRadius)),
+    haloScale: Math.max(1, p.haloScale),
+    rays: count(p.rays, FLARE_LIMITS.rays),
+    rayLength: Math.abs(p.rayLength),
+    rings: count(p.rings, FLARE_LIMITS.rings),
+    ringRadius: Math.abs(p.ringRadius),
   };
 }
 
-// ---------------------------------------------------------------- flare
-
-export const FLARE_PAPER = "Color/Paper";
-/** Opacity (%) of the rays and the rings. */
-export const FLARE_RAY_OPACITY = 60;
-export const FLARE_RING_OPACITY = 25;
-/** The handles the parts are named by. */
-export const flareHandle = (part: string, i = 0): string =>
-  `flare-${part}-${i}`;
-
-const prop = (elementId: ElementId, path: string, value: unknown): Mutation =>
-  ({
-    op: "setElementProperty",
-    args: { elementId, path, value },
-  }) as Mutation;
-
-/** The ONE batch a flare is: every part inserted, named, painted, then
- *  grouped. Pure; exported so the spec asserts the wire. */
-export function flareBatchFor(pageId: string, p: FlareParams): Mutation {
-  const parts = flareParts({
-    cx: p.cx,
-    cy: p.cy,
-    centreRadius: p.centreRadius,
-    haloScale: p.haloScale,
+export const flareMutation = (page: string, p: FlareParams): Mutation => ({
+  op: "insertFlare",
+  args: {
+    page,
+    center: [p.cx, p.cy],
+    end: [p.endX, p.endY],
+    radius: p.centreRadius,
+    halo: p.haloScale,
     rays: p.rays,
     rayLength: p.rayLength,
     rings: p.rings,
-    end: [p.endX, p.endY],
     ringRadius: p.ringRadius,
-  });
-  const ops: Mutation[] = [];
-  const members: ElementId[] = [];
-  const add = (
-    table: AnchorTable,
-    open: boolean,
-    handle: string,
-    paint: Mutation[] | ((id: ElementId) => Mutation[]),
-  ) => {
-    ops.push(
-      insertPathMutationFor(pageId, table.anchors, open),
-      bindCreatedMutationFor(handle),
-    );
-    const id = handleElementId(handle);
-    ops.push(...(typeof paint === "function" ? paint(id) : paint));
-    members.push(id);
-  };
-  const filled = (id: ElementId): Mutation[] => [
-    prop(id, "frameFillColor", { type: "colorRef", value: FLARE_PAPER }),
-    prop(id, "frameStrokeColor", { type: "colorRef", value: null }),
-  ];
-  add(parts.halo, false, flareHandle("halo"), (id) => [
-    ...filled(id),
-    prop(id, "frameGradientFeather", {
-      type: "gradientFeather",
-      value: {
-        gradientType: "Radial",
-        stops: [
-          { locationPct: 0, alphaPct: 100 },
-          { locationPct: 100, alphaPct: 0 },
-        ],
-      },
-    }),
-  ]);
-  parts.rays.forEach((ray, i) =>
-    add(ray, true, flareHandle("ray", i), (id) => [
-      prop(id, "frameStrokeColor", { type: "colorRef", value: FLARE_PAPER }),
-      prop(id, "frameStrokeWeight", { type: "length", value: 0.5 }),
-      prop(id, "frameOpacity", { type: "length", value: FLARE_RAY_OPACITY }),
-    ]),
-  );
-  parts.rings.forEach((ring, i) =>
-    add(ring, false, flareHandle("ring", i), (id) => [
-      ...filled(id),
-      prop(id, "frameOpacity", { type: "length", value: FLARE_RING_OPACITY }),
-    ]),
-  );
-  add(parts.centre, false, flareHandle("centre"), filled);
-  ops.push(groupMutationFor(members));
-  return batchMutationFor(ops);
-}
+  },
+});
 
-/** Insert a flare on `pageId` (default: the active page). Answers how
- *  many parts it inserted (0 = nothing). */
+/** Draw a flare on `pageId` (the page in view); how many paths it has, 0 when
+ *  nothing was drawn. */
 export async function applyInsertFlare(
   host: BundleHost,
   payload?: Payload,
@@ -221,15 +116,10 @@ export async function applyInsertFlare(
   host = hostHere(host);
   const page = pageId ?? (await resolveTargetPage(host));
   if (!page) return 0;
-  const p = flareParamsFrom(payload);
-  const outcome = await host.document.mutate(flareBatchFor(page, p));
-  if (!outcome.applied) {
-    host.log.warn(
-      `insertFlare rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-    return 0;
-  }
-  return 2 + p.rays + p.rings;
+  const done = await draw(host, flareMutation(page, flareParamsFrom(payload)));
+  if (done.done) return done.made.filter((id) => id.kind !== "group").length;
+  sayRefused(host, "insertFlare", t(M.action), done.why);
+  return 0;
 }
 
 export interface StarFlareLastUsed {

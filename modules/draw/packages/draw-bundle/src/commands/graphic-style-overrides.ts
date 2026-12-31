@@ -16,41 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Which objects linked to a graphic style carry LOCAL CHANGES (Direct
-// Layout 24.02): the objects a Redefine would overwrite, and the ones
-// "Review overrides" takes the user to. Detected, not stored (see the
-// graphic-styles module header): one property read per linked object, so
-// it is asked for when the user asks, never in a panel's reload.
+// Review overrides (Direct Layout 24.02): the user goes through the objects of
+// a graphic style that have been changed directly, and back.
 
 import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 
-import { linkIndex } from "../link-index";
-import {
-  graphicAppearanceOf,
-  graphicStyleOverridden,
-  graphicStyleRefOf,
-} from "./graphic-styles";
 import { hostHere, isOnScreen } from "../open-document";
-
-/** The objects linked to `styleId`, and those of them with local changes,
- *  in paint order. */
-export async function graphicStyleOverrides(
-  host: BundleHost,
-  styleId: string,
-): Promise<{ linked: ElementId[]; overridden: ElementId[] }> {
-  const { linked } = await linkIndex(host).snapshot();
-  const mine: ElementId[] = [];
-  const overridden: ElementId[] = [];
-  for (const entry of linked) {
-    const ref = graphicStyleRefOf(entry.envelope);
-    if (ref?.id !== styleId) continue;
-    mine.push(entry.id);
-    const read = await graphicAppearanceOf(host, entry.id).catch(() => null);
-    if (read && graphicStyleOverridden(ref, read.appearance))
-      overridden.push(entry.id);
-  }
-  return { linked: mine, overridden };
-}
 
 /** Where a review starts from, so it can take the user back. */
 export interface ReviewOrigin {

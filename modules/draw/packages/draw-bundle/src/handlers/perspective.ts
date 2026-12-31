@@ -16,132 +16,72 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE PERSPECTIVE GRID TOOL and THE PERSPECTIVE SELECTION TOOL — shims
-// over vector-tools' `PerspectiveGridMachine` / `PerspectiveSelectMachine`.
+// THE PERSPECTIVE GRID TOOL and THE PERSPECTIVE SELECTION TOOL.
 //
-// Both show the page's grid (activating either SHOWS it, creating a
-// default two-point grid on a page that has none — Illustrator's
-// Perspective Grid tool does the same), and both draw the PLANE WIDGET:
-// four cells at the page's top-left corner, screen-constant in size —
-// left plane, right plane, floor, no plane — and accept Illustrator's
-// keys 1 (left), 2 (floor), 3 (right), 4 (none).
+// Both show the page's grid (activating either SHOWS it, and gives a page
+// that has none a two-point grid — Illustrator's Perspective Grid tool does
+// the same), and both draw the plane widget and take its keys
+// (`plane-widget.ts`).
 //
-// The GRID tool drags the grid's own handles (origin = the whole grid,
-// horizon, vanishing points, extents, cell size); a release saves the
-// grid (`commands/perspective.ts`: the container part, off the undo
-// stack, as a view setting). A LOCKED grid only switches planes.
-//
-// The SELECTION tool works on artwork: drag artwork already on a plane
-// to move it ALONG that plane; drag other artwork to put it on the
-// ACTIVE plane where you drop it; with its "a drag on nothing draws"
-// option, drag on empty canvas to draw a rectangle or an ellipse on the
-// active plane. Each release is one batch — geometry and the link — one
-// undo step.
+// The GRID tool drags the points of the grid; a LOCKED grid only switches
+// planes. The SELECTION tool works on artwork: artwork that is on a plane
+// moves ALONG that plane; other artwork goes on the ACTIVE plane where it is
+// dropped; with its "a drag on nothing draws" option, a drag on empty canvas
+// draws a rectangle or an ellipse on the active plane. What a drag would do is
+// read from the engine as it goes (engine ADR 1554); letting go does it, and
+// what changes artwork is one undo step.
 
 import type {
   BundleHost,
   ElementId,
   GestureHandler,
+  Mutation,
+  PerspectiveFacts,
+  PerspectivePlane,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
-import {
-  gridHandles,
-  type PerspectiveGrid,
-} from "@paged-media/vector-geometry";
-import {
-  PerspectiveGridMachine,
-  PerspectiveSelectMachine,
-  planeForKey,
-  planeWidgetLayout,
-  type PerspectiveHit,
-  type PlaneWidgetCell,
-} from "@paged-media/vector-tools";
+import type { Vec2 } from "@paged-media/vector-geometry";
 
-import {
-  readDistortTargets,
-  type DistortTarget,
-} from "../commands/distort-shared";
+import { draw as apply, drawingPreview } from "../commands/drawing";
 import { EDITABLE_PATH_KINDS } from "../commands/path-rewrite";
 import {
-  gridFor,
-  insertOnPlane,
-  readPerspectiveLink,
+  perspectiveGrid,
+  perspectiveOf,
   renderPerspectiveLayer,
-  saveGrid,
-  writeOnPlane,
+  setPerspectiveGrid,
+  type GridDrag,
 } from "../commands/perspective";
 import {
   createToolOptionsReader,
   PERSPECTIVE_SELECT_OPTIONS,
 } from "../tool-options";
-import { polyShape, squareShape, tableShapes } from "./preview-shapes";
+import {
+  planeForKey,
+  widgetCells,
+  widgetHit,
+  widgetShapes,
+} from "./plane-widget";
+import { squareShape } from "./preview-shapes";
 import { serial } from "./serial";
 import { resolveTargetPage } from "../target-page";
 import { hostHere, isOnScreen } from "../open-document";
 
 const PICK_PX = 7;
 const HANDLE_PX = 4;
-const WIDGET_PX = 18;
-const WIDGET_MARGIN_PX = 10;
-
-/** The widget's cells on a page at the current zoom. */
-export function widgetCells(host: BundleHost): PlaneWidgetCell[] {
-  const m = host.viewport.pxToPt(WIDGET_MARGIN_PX);
-  return planeWidgetLayout([m, m], host.viewport.pxToPt(WIDGET_PX));
-}
-
-/** The widget's shapes: every cell outlined, the active one doubled. */
-export function widgetShapes(
-  pageId: string,
-  cells: readonly PlaneWidgetCell[],
-  grid: PerspectiveGrid,
-): ToolPreviewShape[] {
-  const out: ToolPreviewShape[] = [];
-  for (const c of cells) {
-    const [x0, y0, x1, y1] = c.box;
-    const box: [number, number][] = [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ];
-    const active = grid.activePlane === c.plane;
-    out.push(polyShape(pageId, box, { close: true, dashed: !active }));
-    if (active) {
-      const k = (x1 - x0) * 0.2;
-      out.push(
-        polyShape(
-          pageId,
-          [
-            [x0 + k, y0 + k],
-            [x1 - k, y0 + k],
-            [x1 - k, y1 - k],
-            [x0 + k, y1 - k],
-          ],
-          { close: true },
-        ),
-      );
-    }
-  }
-  return out;
-}
 
 /** Shared by both tools: the page's grid, created and shown on demand. A
  *  tool that was in hand when another document came on screen (`asked`
  *  false) writes nothing there: a grid that is shown is drawn. */
 async function shownGrid(
   host: BundleHost,
-  pageId: string,
+  page: string,
   asked = true,
-): Promise<PerspectiveGrid | null> {
-  const g = await gridFor(host, pageId, asked);
-  if (!asked) return g?.visible ? g : null;
-  if (g && !g.visible) {
-    const shown = { ...g, visible: true };
-    await saveGrid(host, pageId, shown);
-    return shown;
-  }
-  return g;
+): Promise<PerspectiveFacts | null> {
+  const grid = await perspectiveGrid(host, page);
+  if (grid?.visible) return grid;
+  if (!asked) return null;
+  await setPerspectiveGrid(host, page, { visible: true });
+  return perspectiveGrid(host, page);
 }
 
 /** The page the user is on (for activation, before any pointer): the
@@ -161,39 +101,54 @@ async function activePage(host: BundleHost): Promise<string | null> {
 
 export function createPerspectiveGridHandler(
   host: BundleHost,
-  hooks: { onCommit?: (grid: PerspectiveGrid) => void } = {},
+  hooks: { onCommit?: () => void } = {},
 ): GestureHandler {
   const queue = serial(host, "perspective grid");
-  let machine: PerspectiveGridMachine | null = null;
   let pageId: string | null = null;
+  let drag: GridDrag | null = null;
+  /** The point drawn last; only the newest is drawn. */
+  let drawn: GridDrag["to"] | null = null;
   /** The document of the last event, and whether the tool was put away
    *  since: what the queue is still at work on goes to its own document
    *  and draws no more. */
   let here = host;
   let away = false;
 
-  const draw = (page: string, grid: PerspectiveGrid) => {
+  const draw = (grid: PerspectiveFacts) => {
+    if (away) return;
+    const { page, activePlane } = grid;
     const r = host.viewport.pxToPt(HANDLE_PX);
-    const shapes: ToolPreviewShape[] = widgetShapes(
-      page,
-      widgetCells(host),
-      grid,
-    );
-    if (!grid.locked)
-      for (const h of gridHandles(grid))
-        shapes.push(squareShape(page, h.point, r));
-    if (!away) host.overlay.setToolPreviews(shapes);
+    const points = grid.locked ? [] : grid.handles;
+    host.overlay.setToolPreviews([
+      ...widgetShapes(page, widgetCells(host), activePlane),
+      ...points.map((h) => squareShape(page, h.point, r)),
+    ]);
   };
 
   const show = async (page: string, asked = true) => {
-    const g = await shownGrid(here, page, asked);
-    if (g) draw(page, g);
+    const grid = await shownGrid(here, page, asked);
+    if (grid) draw(grid);
   };
 
-  const commit = async (page: string, grid: PerspectiveGrid) => {
-    await saveGrid(here, page, grid);
-    draw(page, grid);
-    hooks.onCommit?.(grid);
+  const change = async (
+    page: string,
+    to: Parameters<typeof setPerspectiveGrid>[2],
+  ) => {
+    await setPerspectiveGrid(here, page, to);
+    await show(page);
+    hooks.onCommit?.();
+  };
+
+  const nearest = (grid: PerspectiveFacts, [x, y]: Vec2) => {
+    const tolerance = host.viewport.pxToPt(PICK_PX);
+    const near = grid.handles
+      .map((h) => ({
+        handle: h.handle,
+        d: Math.hypot(h.point[0] - x, h.point[1] - y),
+      }))
+      .filter((h) => h.d <= tolerance)
+      .sort((a, b) => a.d - b.d);
+    return near[0]?.handle ?? null;
   };
 
   return {
@@ -208,7 +163,7 @@ export function createPerspectiveGridHandler(
     onDeactivate(reason) {
       if (reason === "suspend") return;
       away = true;
-      machine = null;
+      drag = null;
       host.overlay.setToolPreviews(null);
     },
     onPointerDown(e) {
@@ -220,47 +175,44 @@ export function createPerspectiveGridHandler(
         const grid = await shownGrid(here, page);
         if (!grid) return;
         pageId = page;
-        machine = new PerspectiveGridMachine({
-          grid,
-          tolerance: host.viewport.pxToPt(PICK_PX),
-          widget: widgetCells(host),
-        });
-        const snap = machine.handle({ type: "down", point });
-        if (snap.commit) await commit(page, snap.commit);
-        else draw(page, snap.grid);
-        if (!snap.active) machine = null;
+        const plane = widgetHit(widgetCells(host), point);
+        if (plane) {
+          if (plane !== grid.activePlane)
+            await change(page, { activePlane: plane });
+          return;
+        }
+        const handle = grid.locked ? null : nearest(grid, point);
+        drag = handle && { handle, to: point };
+        drawn = point;
+        draw(grid);
       });
     },
     onPointerMove(e) {
       const point = e.pagePoint;
       const page = e.pageId;
+      queue.run(() => {
+        if (drag && point && page === pageId) drag.to = point;
+      });
       queue.run(async () => {
-        if (!machine || !point || page !== pageId) return;
-        const snap = machine.handle({ type: "move", point });
-        draw(page!, snap.grid);
+        if (!drag || !page || page !== pageId || drag.to === drawn) return;
+        drawn = drag.to;
+        const grid = await perspectiveGrid(here, page, drag);
+        if (!grid || !drag) return;
+        draw(grid);
         // The grid lines follow the drag live through the layer too.
-        await renderPerspectiveLayer(here, {
-          v: 1,
-          grids: { [page!]: snap.grid },
-        });
+        await renderPerspectiveLayer(here, [grid]);
       });
     },
     onPointerUp(e) {
       const point = e.pagePoint;
       const page = e.pageId;
       queue.run(async () => {
-        if (!machine) return;
-        const m = machine;
-        machine = null;
-        const snap =
-          point && page === pageId
-            ? m.handle({ type: "up", point })
-            : m.handle({ type: "key", key: "Escape" });
-        if (snap.commit && pageId) await commit(pageId, snap.commit);
-        else if (pageId) {
-          await renderPerspectiveLayer(here);
-          draw(pageId, snap.grid);
-        }
+        const done = drag;
+        drag = null;
+        if (!done || !pageId) return;
+        if (point && page === pageId)
+          await change(pageId, { ...done, to: point });
+        else await cancel(pageId);
       });
     },
     onKey(e) {
@@ -269,26 +221,35 @@ export function createPerspectiveGridHandler(
       queue.run(async () => {
         const page = pageId ?? (await activePage(here));
         if (!page) return;
-        if (key === "Escape" && machine) {
-          machine.handle({ type: "key", key });
-          machine = null;
-          await show(page);
+        if (key === "Escape") {
+          if (drag) await cancel(page);
           return;
         }
-        if (!planeForKey(key)) return;
+        const plane = drag ? null : planeForKey(key);
+        if (!plane) return;
         const grid = await shownGrid(here, page);
-        if (!grid) return;
-        const snap = new PerspectiveGridMachine({ grid, tolerance: 0 }).handle({
-          type: "key",
-          key,
-        });
-        if (snap.commit) await commit(page, snap.commit);
+        if (grid && grid.activePlane !== plane)
+          await change(page, { activePlane: plane });
       });
     },
   };
+
+  /** The grid as it is stored: a drag that was not finished moved nothing. */
+  async function cancel(page: string): Promise<void> {
+    drag = null;
+    await renderPerspectiveLayer(here);
+    await show(page);
+  }
 }
 
 // ------------------------------------------------------- the selection
+
+type Shape = "none" | "rectangle" | "ellipse";
+
+/** What a press is the start of. */
+type Press =
+  | { kind: "attach" | "move"; items: ElementId[] }
+  | { kind: "draw"; shape: Exclude<Shape, "none"> };
 
 export function createPerspectiveSelectHandler(
   host: BundleHost,
@@ -296,29 +257,74 @@ export function createPerspectiveSelectHandler(
 ): GestureHandler {
   const reader = createToolOptionsReader(PERSPECTIVE_SELECT_OPTIONS);
   const queue = serial(host, "perspective selection");
-  let machine: PerspectiveSelectMachine | null = null;
+  let drag: {
+    press: Press;
+    page: string;
+    from: [number, number];
+    to: [number, number];
+  } | null = null;
+  /** The point drawn last; only the newest is drawn. */
+  let drawn: [number, number] | null = null;
   let pageId: string | null = null;
+  let active: PerspectivePlane = "none";
   /** The document of the last event, and whether the tool was put away
    *  since: what the queue is still at work on goes to its own document
    *  and draws no more. */
   let here = host;
   let away = false;
-  let grid: PerspectiveGrid | null = null;
-  let target: DistortTarget | null = null;
-  let envelope: Awaited<ReturnType<typeof readPerspectiveLink>>["envelope"] =
-    null;
 
-  const chrome = (page: string, g: PerspectiveGrid): ToolPreviewShape[] =>
-    widgetShapes(page, widgetCells(host), g);
-
-  const draw = (shapes: ToolPreviewShape[]): void => {
-    if (!away) host.overlay.setToolPreviews(shapes);
+  const draw = (page: string, more: ToolPreviewShape[] = []): void => {
+    if (away) return;
+    const widget = widgetShapes(page, widgetCells(host), active);
+    host.overlay.setToolPreviews([...widget, ...more]);
   };
 
-  const show = async (page: string, asked = true) => {
-    const g = await shownGrid(here, page, asked);
-    if (g) draw(chrome(page, g));
-    return g;
+  const show = async (page: string, asked = true): Promise<boolean> => {
+    const grid = await shownGrid(here, page, asked);
+    if (!grid) return false;
+    active = grid.activePlane;
+    draw(page);
+    return true;
+  };
+
+  const activate = async (page: string, plane: PerspectivePlane) => {
+    if (plane === active) return;
+    await setPerspectiveGrid(here, page, { activePlane: plane });
+    active = plane;
+    draw(page);
+  };
+
+  /** What a press at `point` starts; null for nothing. */
+  const pressAt = async (
+    page: string,
+    point: [number, number],
+  ): Promise<Press | null> => {
+    const hit = await here.document
+      .hitTest(page, point, "any")
+      .catch(() => null);
+    const id = hit?.element;
+    if (id && EDITABLE_PATH_KINDS.has(id.kind)) {
+      await here.selection.set([id]);
+      if ((await perspectiveOf(here, id))?.page === page)
+        return { kind: "move", items: [id] };
+      return active === "none" ? null : { kind: "attach", items: [id] };
+    }
+    const shape = reader.select("shape") as Shape;
+    if (shape === "none" || active === "none") return null;
+    return { kind: "draw", shape };
+  };
+
+  const mutationOf = (d: NonNullable<typeof drag>): Mutation => {
+    const { press, page, from, to } = d;
+    if (press.kind === "draw")
+      return {
+        op: "drawOnPerspective",
+        args: { page, shape: press.shape, from, to },
+      };
+    const args = { items: press.items, from, to };
+    return press.kind === "move"
+      ? { op: "moveOnPerspective", args }
+      : { op: "putOnPerspective", args };
   };
 
   return {
@@ -334,7 +340,7 @@ export function createPerspectiveSelectHandler(
     onDeactivate(reason) {
       if (reason === "suspend") return;
       away = true;
-      machine = null;
+      drag = null;
       host.overlay.setToolPreviews(null);
     },
     onPointerDown(e) {
@@ -343,115 +349,60 @@ export function createPerspectiveSelectHandler(
       const page = e.pageId;
       const point = e.pagePoint;
       queue.run(async () => {
-        const g = await show(page);
-        if (!g) return;
-        // The widget first.
-        const cell = widgetCells(host).find(
-          (c) =>
-            point[0] >= c.box[0] &&
-            point[0] <= c.box[2] &&
-            point[1] >= c.box[1] &&
-            point[1] <= c.box[3],
-        );
-        if (cell) {
-          if (cell.plane !== g.activePlane) {
-            const next = { ...g, activePlane: cell.plane };
-            await saveGrid(here, page, next);
-            draw(chrome(page, next));
-          }
-          return;
-        }
-        let id: ElementId | null = null;
-        try {
-          id =
-            (await here.document.hitTest(page, point, "any"))?.element ?? null;
-        } catch {
-          id = null;
-        }
-        let hit: PerspectiveHit = { kind: "none" };
-        target = null;
-        envelope = null;
-        if (id && EDITABLE_PATH_KINDS.has(id.kind)) {
-          const [t] = await readDistortTargets(here, [id]);
-          if (t) {
-            target = t;
-            const read = await readPerspectiveLink(here, id);
-            envelope = read.envelope;
-            hit =
-              read.link && read.link.page === page
-                ? {
-                    kind: "attached",
-                    plane: read.link.plane,
-                    flat: read.link.flat,
-                  }
-                : { kind: "free", table: t.page };
-            await here.selection.set([id]);
-          }
-        }
+        if (!(await show(page))) return;
         pageId = page;
-        grid = g;
-        const shape = reader.select("shape") as
-          "none" | "rectangle" | "ellipse";
-        machine = new PerspectiveSelectMachine({ grid: g, shape });
-        const snap = machine.handle({ type: "down", point, hit });
-        if (!snap.active) machine = null;
+        const plane = widgetHit(widgetCells(host), point);
+        if (plane) return activate(page, plane);
+        const press = await pressAt(page, point);
+        drag = press && { press, page, from: point, to: point };
+        drawn = point;
       });
     },
     onPointerMove(e) {
       const point = e.pagePoint;
       const page = e.pageId;
+      queue.run(() => {
+        if (drag && point && page === drag.page) drag.to = point;
+      });
       queue.run(async () => {
-        if (!machine || !point || page !== pageId || !grid) return;
-        const snap = machine.handle({ type: "move", point });
-        const shapes = chrome(page!, grid);
-        if (snap.preview) shapes.push(...tableShapes(page!, snap.preview));
-        draw(shapes);
+        if (!drag || drag.to === drawn) return;
+        drawn = drag.to;
+        const { page: on } = drag;
+        const shapes = await drawingPreview(here, mutationOf(drag), on);
+        if (drag) draw(on, shapes);
       });
     },
     onPointerUp(e) {
       const point = e.pagePoint;
       const page = e.pageId;
       queue.run(async () => {
-        if (!machine || !pageId || !grid) return;
-        const m = machine;
-        machine = null;
-        const snap =
-          point && page === pageId
-            ? m.handle({ type: "up", point })
-            : m.handle({ type: "key", key: "Escape" });
-        draw(chrome(pageId, grid));
-        const c = snap.commit;
-        if (!c) return;
-        const link = { plane: c.plane, page: pageId, flat: c.flat };
-        let applied = false;
-        if (c.kind === "draw")
-          applied = (await insertOnPlane(here, pageId, c.page, link)) !== null;
-        else if (target)
-          applied = await writeOnPlane(here, `perspective ${c.kind}`, [
-            { target, page: c.page, link, envelope },
-          ]);
-        hooks.onCommit?.(c.kind, applied);
+        const done = drag;
+        drag = null;
+        if (!done) return;
+        draw(done.page);
+        if (!point || page !== done.page) return;
+        const [x, y] = done.from;
+        if (point[0] === x && point[1] === y) return;
+        const r = await apply(here, mutationOf({ ...done, to: point }));
+        const { kind } = done.press;
+        if (!r.done) host.log.warn(`perspective ${kind}: ${r.why}`);
+        else if (kind === "draw") await here.selection.set(r.made);
+        hooks.onCommit?.(kind, r.done);
       });
     },
     onKey(e) {
       here = hostHere(host);
       const key = e.key;
       queue.run(async () => {
+        const page = pageId ?? (await activePage(here));
+        if (!page) return;
         if (key === "Escape") {
-          if (machine) machine.handle({ type: "key", key: "Escape" });
-          machine = null;
-          if (pageId && grid) draw(chrome(pageId, grid));
+          if (drag) draw(page);
+          drag = null;
           return;
         }
         const plane = planeForKey(key);
-        const page = pageId ?? (await activePage(here));
-        if (!plane || !page) return;
-        const g = await gridFor(here, page, true);
-        if (!g || g.activePlane === plane) return;
-        const next = { ...g, activePlane: plane };
-        await saveGrid(here, page, next);
-        grid = next;
-        draw(chrome(page, next));
+        if (plane && (await show(page))) await activate(page, plane);
       });
     },
   };

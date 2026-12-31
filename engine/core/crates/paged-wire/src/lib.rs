@@ -16,67 +16,35 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The wire vocabulary — the identities and the operations every
-//! surface addresses the engine by.
+//! The wire vocabulary: the identities and the operations every surface (the
+//! command line, wasm, scripts, the plug-in host, the editor) addresses the
+//! engine by, in a leaf crate over the model and the mutation vocabulary.
 //!
-//! These types were spread across the two heaviest crates: `PageId` in
-//! `paged-renderer`, `ElementId` and the 117 `Mutation` ops in
-//! `paged-canvas`. Nothing about them needs either. What they ARE is
-//! the contract the CLI, the wasm wire, the Boa bridge, the plugin host
-//! and the editor all speak, and the capability catalog could not carry
-//! the op vocabulary at all because `paged-introspect` — light and
-//! published — must not drag in the canvas model to read a list of
-//! names.
-//!
-//! So they live here, in a leaf crate that depends on the model and the
-//! mutation vocabulary and nothing else. `paged-renderer` and
-//! `paged-canvas` re-export what they always exported, so no call site
-//! moves.
-//!
-//! ## Why `mutations` is a feature
-//!
-//! The crate has two halves. The IDENTITIES — `PageId`, `ElementId`,
-//! `SelectionMode`, `TextCellAddr`, `ByteBuf` — are plain newtypes over
-//! strings and bytes, and every surface names things with them. The
-//! OPERATIONS — `Mutation` and its roster — carry payload types from
-//! `paged-mutate`, so anything that wants them links the mutation
-//! engine.
-//!
-//! `paged-renderer` wants exactly one thing here: `PageId`. It is also
-//! the crate the READ-ONLY viewer SDK is built on, and `paged-sdk` is
-//! "sibling, not a shrunk app" by ratified design — no `paged-mutate`,
-//! no `paged-canvas`, no `paged-script` in its tree, enforced by a
-//! subset audit in the publish workflow. Merging `PageId` into this
-//! crate without a feature therefore put the whole mutation engine into
-//! the viewer's wasm, and the audit caught it while publishing v0.63.0.
-//!
-//! With `mutations` (default) the crate is what it was. Without it —
-//! `default-features = false`, which is how `paged-renderer` takes it —
-//! `paged-mutate` is not a dependency at all, and the viewer gets the
-//! identities and nothing else.
+//! The operations need `paged-mutate` and sit behind the feature `mutations`
+//! (default). `paged-renderer`, and with it the read-only viewer SDK, takes the
+//! crate without it, for the identities alone; the publish workflow's subset
+//! audit holds the SDK to that.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 mod address;
 mod byte_buf;
-#[cfg(feature = "mutations")]
-pub mod composite_ops;
 #[cfg(feature = "content")]
 pub mod content;
 mod element_id;
+pub use element_id::{ElementId, PageId, TextCellAddr};
 mod find;
 pub mod item_ops;
+#[cfg(feature = "mutations")]
+mod operations;
+#[cfg(feature = "mutations")]
+pub use operations::*;
 mod references;
 mod selection;
-#[cfg(feature = "mutations")]
-pub mod slide_ops;
-#[cfg(feature = "mutations")]
-pub mod structure_ops;
 mod virtual_target;
 mod vocabulary;
 pub use byte_buf::ByteBuf;
-pub use element_id::{ElementId, TextCellAddr};
 pub use find::{FindHit, FindMode, FindReplace, FindSkip, FindSpec, FoundAt};
 pub use references::{CrossReferenceKind, CrossReferenceTarget, SectionStartSpec, TocLevelSpec};
 pub use selection::{ElementSelection, SelectionMode};
@@ -89,59 +57,20 @@ pub mod schema;
 pub use address::{address_forms, Address, AddressForm, AddressKind, GrammarError, StyleFamily};
 pub mod selector;
 pub use selector::Selector;
-/// Selector evaluation against a document — the `query` feature, so the
-/// read-only viewer (which takes this crate with no default features)
-/// does not pick up a scene dependency it never asked for.
+/// Selector evaluation against a document, which needs a scene.
 #[cfg(feature = "query")]
 pub mod query;
-
-#[derive(
-    Debug,
-    Default,
-    Clone,
-    Hash,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize,
-    tsify_next::Tsify,
-)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-pub struct PageId(pub String);
-
-impl PageId {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    pub fn synthetic(spread_idx: usize, local_idx: usize) -> Self {
-        Self(format!("page-{spread_idx}-{local_idx}"))
-    }
-}
-
-impl std::fmt::Display for PageId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
 #[cfg(test)]
 mod tests;
 
-/// The `Set` target on the wire (ADR 131/132): the canonical address
-/// STRING (`"swatch:Color/Red"`, `"style:object/ObjectStyle/x"`, `"doc"`).
-/// Deserialisation also takes the protocol-70 `VirtualTarget` object
-/// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
+/// The `Set` target on the wire (ADR 131/132): the canonical address string;
+/// reading also takes the protocol-70 `VirtualTarget` object.
 pub mod address_wire;
 
 /// A content-space mutation.
 ///
 /// Behind the default `mutations` feature: its payload types come from
-/// `paged-mutate`, and the read-only viewer SDK must not link that.
-/// See the crate docs.
+/// `paged-mutate`, which the read-only viewer must not link (the crate docs).
 #[cfg(feature = "mutations")]
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -150,17 +79,16 @@ pub mod address_wire;
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     tag = "op",
-    content = "args"
+    content = "args",
+    remote = "Self"
 )]
 pub enum Mutation {
     InsertText {
         story_id: String,
         offset: u32,
         text: String,
-        /// W1.13 — cell qualifier (rides v35, additive). `None` /
-        /// absent ⇒ `offset` is a story-local body offset; `Some` ⇒
-        /// cell-local offset into the named table cell. Mirrors
-        /// `ContentSelection.cell` / `TextOp::cell`.
+        /// The table cell `offset` counts in; absent, it counts in the
+        /// story's body.
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
@@ -168,16 +96,15 @@ pub enum Mutation {
         story_id: String,
         start: u32,
         end: u32,
-        /// W1.13 — cell qualifier (see `InsertText::cell`).
+        /// See `InsertText::cell`.
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
     /// Engine ADR 1517 (rides v93) — put a text copy's formatting
     /// (`TextExported.formatting`) on the same text, just inserted at
-    /// `offset`. A paste is one batch: `insertText`, then this. Letters take
-    /// the copied runs' formatting; a paragraph whose end the copy holds
-    /// takes its attributes too. Styles the document does not have are left
-    /// out. Refused when the text at `offset` is not the copied one.
+    /// `offset`: a paste is one batch of both. A paragraph whose end the copy
+    /// holds takes its attributes too. Styles the document does not have are
+    /// left out. Refused when the text at `offset` is not the copied one.
     FormatInsertedText {
         story_id: String,
         offset: u32,
@@ -195,49 +122,34 @@ pub enum Mutation {
         end: u32,
         style: String,
         scope: paged_mutate::operation::StyleScope,
-        /// v55 — cell qualifier (additive). `None` / absent ⇒ `[start, end)` is a
-        /// story-local BODY range; `Some` ⇒ a cell-local range into the named
-        /// table cell's own paragraphs. Mirrors `InsertText.cell`, and closes the
-        /// gap where cell text could only carry default formatting.
+        /// See `InsertText::cell`.
         #[serde(default)]
         cell: Option<TextCellAddr>,
-        /// v65 — paragraph address (additive). `Some(i)` with paragraph scope
-        /// styles exactly paragraph `i` (0-based, in the body or in `cell`)
-        /// and ignores `start`/`end`: the only way to name one EMPTY
-        /// paragraph among several in a row.
+        /// With paragraph scope, exactly this paragraph (v65, from 0, in the
+        /// body or in `cell`), whatever `start` and `end` say: the way to
+        /// name one empty paragraph among several.
         #[serde(default)]
         paragraph: Option<u32>,
     },
-    /// W0.5 — insert a field marker (page-number etc.) at a story
-    /// offset. Routes to `Operation::InsertField`. v43 (D-01): `field`
-    /// additionally accepts the plugin `placeholder` kind
-    /// (`{ placeholder: { plugin, key, value? } }`) — a tagged,
-    /// edit-surviving anchor run displaying its cached value (or the
-    /// `<key>` token while unresolved).
+    /// A field at a story offset: a page number, or a plug-in's
+    /// `{ placeholder: { plugin, key, value? } }` (v43), which survives edits
+    /// and shows its value, or `<key>` while it has none.
     InsertField {
         story_id: String,
         offset: u32,
         field: paged_mutate::operation::FieldKind,
-        /// v69 — the insertion point in the CARET unit instead: UTF-8 bytes
-        /// of the runs plus one synthetic `\n` per paragraph boundary (the
-        /// `ContentSelection` / `insertText` / `host.text.caret()` unit).
-        /// `offset` and every other field operation count characters with no
-        /// paragraph separator; the two agree only inside the first
-        /// paragraph of ASCII text. When present the engine converts this
-        /// against the story at apply time and ignores `offset` (send 0).
-        /// An older engine ignores the field, so gate it on `protocol >= 68`.
+        /// The insertion point in the caret's unit instead (v69): UTF-8
+        /// bytes with one `\n` for each paragraph boundary, as `insertText`
+        /// counts. `offset`, in characters without them, is then ignored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         // schemars drops a default that `skip_serializing_if` skips; say it,
         // so the schema reads this as optional, not as required-or-null.
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         content_offset: Option<u32>,
     },
-    /// v52 — insert an image-bearing anchored Rectangle into a story, anchored
-    /// at the paragraph containing character `offset`, sized `width`×`height`
-    /// pt, with `image_uri` as its image link. The model mints the frame's
-    /// self id and surfaces it as the outcome's `createdId`. Backs an inline
-    /// image placed in the text flow (paged.doc); the existing anchored-frame
-    /// render path (`paged-renderer` `anchored.rs`) draws it inline.
+    /// v52 — an anchored rectangle of `width` × `height` pt in the paragraph
+    /// that holds character `offset`, with `image_uri` as its picture: an
+    /// image in the text. The reply's `createdId` names it.
     InsertAnchoredFrame {
         story_id: String,
         offset: u32,
@@ -245,40 +157,26 @@ pub enum Mutation {
         height: f32,
         #[serde(default)]
         image_uri: Option<String>,
-        /// v65 — paragraph address (additive). `Some(i)` anchors the frame
-        /// in paragraph `i` (0-based) of the story; `offset` stays the story
-        /// offset (so an engine without this field reads the same message)
-        /// and is clamped into that paragraph. Names an empty paragraph.
+        /// The paragraph to anchor it in (v65, from 0), an empty one too;
+        /// `offset` stays the story's and is clamped into it.
         #[serde(default)]
         paragraph: Option<u32>,
-        /// Engine ADR 1050 (additive) — `text` makes an anchored TEXT frame
-        /// with a story of its own, minted with the frame (a batch handle
-        /// bound to the frame names that story in a `storyId` position);
-        /// absent or `graphic`: the v52 graphic frame.
+        /// `text` (engine ADR 1050) makes a text frame with a story of its
+        /// own, which a batch handle of the frame names where a story is
+        /// asked for; absent or `graphic`, the v52 frame.
         #[serde(default)]
         kind: Option<paged_mutate::operation::AnchoredFrameInsertKind>,
-        /// Engine ADR 1050 (additive) — the object's text wrap (a
-        /// custom-positioned object wraps the lines of its story set after
-        /// it), behind-text z-order, overlap and a text frame's insets.
+        /// Its text wrap, whether it is behind the text, overlap and a text
+        /// frame's insets (engine ADR 1050).
         #[serde(default)]
         layout: Option<paged_mutate::operation::AnchoredLayoutSpec>,
-        /// Engine ADR 1050 (additive) — anchor the frame in this table
-        /// cell's paragraphs (a picture in a cell): `paragraph` and `offset`
-        /// then count the cell's paragraphs and characters. The cell's
-        /// `tableId` may name a nested table.
+        /// Anchor it in this table cell (engine ADR 1050; its `tableId` may
+        /// name a nested table): `paragraph` and `offset` then count there.
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
-    /// v53 — the hyperlink CREATE door: make the story range `[start, end)`
-    /// (contiguous char offsets, the `ApplyStyle` address space) a native
-    /// clickable link to `url`. The model mints the three cross-referencing
-    /// ids a link needs (a `HyperlinkTextSource` tag, a `Hyperlink`, and a
-    /// `HyperlinkURLDestination`) and registers them, so the renderer's
-    /// existing link resolution makes the span clickable. Undoable in one
-    /// step (inverse drops the tag + the two designmap resources). Backs
-    /// paged.doc's `w:hyperlink` runs. v70: with `page`, the link goes to
-    /// that page instead (`url` is then ignored and may be empty): a
-    /// slide's jump to another slide.
+    /// v53 — make the characters `[start, end)` of a story a link to `url`,
+    /// or with `page` (v70) to that page, whatever `url` says.
     InsertHyperlink {
         story_id: String,
         start: u32,
@@ -544,14 +442,10 @@ pub enum Mutation {
     },
     /// v81 (engine ADR 1308) — relink a placed picture: the graphic frame
     /// `element_id` (a Rectangle / Oval / Polygon) takes `uri` as its link
-    /// source (IDML `LinkResourceURI`; for a picked file, `file:///<name>`),
-    /// and `bytes`, when given, as the new source's contents (embedded,
-    /// for a source the engine cannot read itself). The frame, its
-    /// fitting and the picture's place in it stay; the picture keeps the
-    /// size it had on the page when both sources' pixel sizes are known
-    /// (InDesign's "Preserve image dimensions when relinking"). The old
-    /// source's recorded colour space and ppi are dropped. One undo step.
-    /// Routes to `Operation::RelinkImage`.
+    /// source (for a picked file, `file:///<name>`), and `bytes`, when
+    /// given, as the contents of a source the engine cannot read itself.
+    /// The frame and its fitting stay, and the picture keeps its size on
+    /// the page when both pixel sizes are known.
     RelinkImage {
         element_id: String,
         uri: String,
@@ -693,28 +587,16 @@ pub enum Mutation {
         #[serde(default)]
         text_column_count: Option<u32>,
     },
-    /// Concept 2 — replace the document's colour-management
-    /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
-    /// (the editor reads `DocumentMeta`, modifies, writes back the
-    /// full set). One undo step (engine ADR 1520), and unlike the
-    /// defaults it FORCES a full rebuild —
-    /// switching the CMYK working space must visibly change the
-    /// canvas (AC-3).
+    /// Replace the document's colour settings, all of them: read
+    /// `DocumentMeta`, change, write back. One undo step (engine ADR 1520)
+    /// and a full rebuild.
     ///
-    /// `cmyk_profile_name` resolves against the
-    /// `RegisterColorProfile` registry; `None` restores the
-    /// load-time profile (the `LoadDocument` `cmykIccProfile` bytes
-    /// or a registry hit on the designmap's profile name). An
-    /// unknown name fails the mutation. `intent` is one of the four
-    /// ICC rendering-intent names; `None` ⇒ Relative Colorimetric.
-    /// `rgb_policy` is carried for Concept 3 ("preserve" |
-    /// "convertToWorkingSpace" | "off"); display ignores it today.
-    ///
-    /// `output_intent_profile_name` (v93, engine ADR 1398): the document's
-    /// output intent, a registered profile by name, which an export takes
-    /// when it names none itself. Absent keeps the one the document has;
-    /// an empty name clears it, and the output intent is the working space
-    /// again.
+    /// `cmyk_profile_name` names a registered profile, `None` the one the
+    /// document was loaded with; an unknown name is refused. `intent` is
+    /// an ICC intent's name, `None` relative colorimetric. `rgb_policy` is
+    /// kept and not displayed. `output_intent_profile_name` (v93, engine
+    /// ADR 1398) is what an export takes when it names none itself: absent
+    /// keeps it, an empty name clears it.
     SetColorSettings {
         cmyk_profile_name: Option<String>,
         rgb_policy: Option<String>,
@@ -724,21 +606,11 @@ pub enum Mutation {
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         output_intent_profile_name: Option<String>,
     },
-    /// Concept 2 — soft-proofing (InDesign "Proof Colors" / "Proof
-    /// Setup"). `profile_name: Some` simulates the named output
-    /// condition on the canvas: CMYK content renders through the
-    /// PROOF profile instead of the working space (the numbers go
-    /// to the device unconverted — printing's native semantics);
-    /// `simulate_paper_white` switches the proof transform to
-    /// absolute-colorimetric so CMYK 0/0/0/0 lands on the
-    /// condition's media white instead of display white.
-    /// `profile_name: None` turns proofing off and keeps the setup (the
-    /// condition, its intent and paper white) for the next time it is on;
-    /// the other two fields say nothing then. One undo step (engine
-    /// ADR 1520); forces a full rebuild. v1 scope: CMYK content proofs on both
-    /// targets; RGB/Lab content stays display-resolved (the full
-    /// cross-space proofing transform is native-lcms2 territory and
-    /// lands with Concept 3's export work).
+    /// Soft-proofing (InDesign's Proof Setup): CMYK content as the output
+    /// condition `profile_name` prints it, `simulate_paper_white` with its
+    /// paper; RGB and Lab content is displayed as before. `None` turns
+    /// proofing off and keeps the setup for the next time. One undo step
+    /// (engine ADR 1520) and a full rebuild.
     SetProofSetup {
         profile_name: Option<String>,
         #[serde(default)]
@@ -777,22 +649,11 @@ pub enum Mutation {
     SetUseStandardLabForSpots {
         enabled: bool,
     },
-    /// Track J — insert a new anchor into a path-bearing element's
-    /// PathPointArray at flat `index`. UI dispatches from a segment
-    /// click in path-edit mode; `anchor` is the de Casteljau split
-    /// result so the curve's visible shape is preserved.
-    ///
-    /// `element_id` accepts any of the four path-bearing kinds —
-    /// Polygon (the original v1 target), TextFrame, Rectangle, and
-    /// GraphicLine. The apply layer routes via the kind discriminant.
-    ///
-    /// `prev_subpath_starts` is the closing-edge override path: when
-    /// inserting at a subpath boundary (the wraparound segment from
-    /// the last anchor of a closed subpath back to its first), the
-    /// apply layer's default "strictly-greater" increment rule would
-    /// make the new anchor join the NEXT subpath. Passing the
-    /// desired post-Insert starts here overrides that rule. Omit
-    /// (`None`) for the common internal-segment insert.
+    /// A new anchor at flat `index` of a polygon, text frame, rectangle or
+    /// line; `anchor` is the split curve, so the shape stays as it is. An
+    /// anchor in the closing segment of a closed contour would join the
+    /// next contour: `prev_subpath_starts` then says where the contours
+    /// start after the insert.
     PathPointInsert {
         element_id: ElementId,
         index: u32,
@@ -879,15 +740,11 @@ pub enum Mutation {
         element_id: ElementId,
         other_id: ElementId,
     },
-    /// v56 (B-18) — InDesign paste-into: nest an existing TOP-LEVEL
-    /// page item inside a container Rectangle / Oval / Polygon. The
-    /// child keeps its document-space geometry (nothing moves on
-    /// canvas) and renders clipped by the container's outline. Rides
-    /// `Operation::PasteInto`; one undo pops the child back to its
-    /// exact stacking slot. Already-nested children and non-container
-    /// hosts are rejected with an honest error. Engine ADR 1010: the
-    /// child may be a group, and a grouped item pastes its outermost
-    /// group in (the reply's op names that group).
+    /// v56 (B-18) — InDesign's paste-into: an item of the page goes into a
+    /// Rectangle, Oval or Polygon. It stays where it is and is clipped by
+    /// the container's outline. An item that is in one already is refused.
+    /// Engine ADR 1010: it may be a group, and a grouped item takes its
+    /// outermost group along (the reply's op names that group).
     PasteInto {
         container_id: ElementId,
         child_id: ElementId,
@@ -899,79 +756,30 @@ pub enum Mutation {
     ReleaseFrom {
         child_id: ElementId,
     },
-    /// v59 — **Arrange**: restack an element within the sibling list
-    /// it already belongs to. The z-order door; nothing on the wire
-    /// could change stacking before this.
+    /// v59 — **Arrange**: restack an element within the sibling list it
+    /// belongs to: the spread's items, a group's members, or what a container
+    /// has pasted into it. `pasteInto`, `releaseFrom`, `createGroup` and
+    /// `dissolveGroup` move an item between those lists.
     ///
-    /// `to` is `"front" | "back" | "forward" | "backward" |
-    /// { index: n }`. Prefer the relative verbs: they are evaluated
-    /// against the order the engine holds at apply time, so a
-    /// concurrent insert/delete cannot make them restack the wrong
-    /// slot. `{ index }` is absolute (0 = backmost, painted first) —
-    /// exactly what the inverse carries, so one undo restores the
-    /// previous order bytewise; an out-of-range index is rejected with
-    /// an honest error rather than clamped.
+    /// `to` is `"front" | "back" | "forward" | "backward" | { index: n }`.
+    /// The relative ones read the order there is when the operation applies;
+    /// `{ index }` is absolute (0 = backmost), and one out of range is
+    /// refused.
     ///
-    /// The sibling list is DERIVED from where the element is: a
-    /// top-level item reorders in the spread's z table, a group member
-    /// inside its group, a B-18 pasted-in child inside its container.
-    /// There is no parent argument, so a reorder cannot move anything
-    /// between those scopes — use `pasteInto` / `releaseFrom` /
-    /// `createGroup` / `dissolveGroup` for that. A C-28 opacity-mask
-    /// artwork is painted from no list and is rejected.
-    ///
-    /// **Create-then-arrange in ONE undo step** (the paged.draw Live
-    /// Paint shape — fill a face, then put the fill UNDER the strokes
-    /// bounding it): batch `[insert…, bindCreated { handle },
-    /// reorderElement { elementId: "$h:<handle>", to: "back" }]`. Note
-    /// the `bindCreated`: the bare v34 `$created` sentinel is understood
-    /// by `setPluginMetadata` / `setElementProperty` only, while the
-    /// C-15 handle resolver rewrites any id position of any mutation
-    /// kind — and it is armed by a `bindCreated` child being present.
-    ///
-    /// **Honest limit 1 — Arrange is WITHIN a layer.** The renderer
-    /// sorts the z table by `ItemLayer` first (Q-10), so bring-to-front
-    /// cannot lift an item above one on a higher layer — same as
-    /// InDesign, where crossing layers is a different gesture, not an
-    /// Arrange.
-    ///
-    /// **THAT GESTURE IS NOT IMPLEMENTED (C-35).** This used to say
-    /// `setElementProperty` on the layer, which does not work: there is
-    /// no layer `PropertyPath` and no `ElementId` that addresses a
-    /// layer. Moving an item across layers is inexpressible today.
-    ///
-    /// **Both save paths carry it.** `.paged` rides the native model
-    /// part; `.idml` gained a z-reorder save-back lane in the writer
-    /// (`idml-export`'s `reorder.rs`), which SPLICES each page item's
-    /// serialised bytes into its new slot rather than re-minting the
-    /// element — a re-mint would rebuild only what the model tracks and
-    /// would silently drop `<Image>`, `<TextWrapPreference>` and every
-    /// unparsed attribute. It moves only ids the model's sibling list
-    /// names, and returns the input buffer untouched when nothing
-    /// moved, so unmutated documents keep their verbatim ZIP copy.
-    /// Pinned by `a_reorder_survives_both_paged_and_idml_export`.
-    ///
-    /// Note this covers ALL THREE sibling lists a node can live in —
-    /// top level, `Group::members`, and a container's nested children —
-    /// not just the spread's z table.
-    ///
-    /// Rides `Operation::ReorderNode`.
+    /// Layers are painted one after the other, so an item stays below those
+    /// on a higher layer. An item the same batch creates is named by its
+    /// handle (`$h:<handle>`, `bindCreated`), not by `$created`.
     ReorderElement {
         element_id: ElementId,
         to: paged_mutate::ZOrderTarget,
     },
     /// v58 (C-28) — Illustrator's **Make Opacity Mask**: the item at
-    /// `mask_id` stops painting on its own and becomes the alpha mask
-    /// of the item at `target_id`. Unlike `PasteInto`'s hard clip the
-    /// coverage is CONTINUOUS, so a black→white gradient fades the
-    /// target out. Both must be Rectangle / Oval / GraphicLine /
-    /// Polygon on the SAME spread; a TextFrame on either side is
-    /// rejected with an honest error (its glyphs are emitted outside
-    /// the mask bracket). `mask_type` defaults to `"luminosity"`
-    /// (Illustrator's default — the artwork's colour drives coverage);
-    /// `"alpha"` reads its opacity instead. `invert` is Illustrator's
-    /// Invert Mask. Rides `Operation::ApplyOpacityMask`; one undo pops
-    /// the artwork back to its exact stacking slot.
+    /// `mask_id` stops painting on its own and becomes the mask of the item
+    /// at `target_id`, so a black to white gradient fades the target out.
+    /// Both are a Rectangle, Oval, GraphicLine or Polygon of one spread; a
+    /// text frame is refused. `mask_type` is `"luminosity"` (the default:
+    /// the artwork's colour drives the coverage) or `"alpha"` (its
+    /// opacity); `invert` is Illustrator's Invert Mask.
     ApplyOpacityMask {
         target_id: ElementId,
         mask_id: ElementId,
@@ -991,22 +799,16 @@ pub enum Mutation {
     ReleaseOpacityMask {
         target_id: ElementId,
     },
-    /// v58 (C-29) — InDesign's **Type on a Path**: flow an existing
-    /// story along an existing path element. `element_id` must be a
-    /// Rectangle / GraphicLine / Polygon (the kinds the renderer's
-    /// text-path pass walks); the story must exist and must not already
-    /// flow onto another path. A story in text frames moves onto the path
-    /// (v93, engine ADR 1398) with its id and comments; its frames take a
-    /// new, empty story; one undo step. The
-    /// optional knobs are the ones the renderer HONOURS:
-    /// `path_type_alignment` (`BaselinePathType` default /
-    /// `CenterPathType` / `AscenderPathType` / `DescenderPathType`),
-    /// `flip_path_effect` (`Flipped` / `NotFlipped`), and the
-    /// `start_bracket` / `end_bracket` arc-length window (text is
-    /// centred in the window when it fits; glyphs past the end are
-    /// dropped and reported as overset). `PathEffect` is deliberately
-    /// absent — only `RainbowPathEffect` renders, so there is no knob
-    /// to set. Rides `Operation::AttachTextToPath`.
+    /// v58 (C-29) — type on a path: a story flows along a rectangle, line
+    /// or polygon. A story of text frames moves onto it (v93, engine ADR
+    /// 1398) with its id and comments, and its frames take a new, empty
+    /// one. One on a path already is refused.
+    ///
+    /// `path_type_alignment` is `BaselinePathType` (default),
+    /// `CenterPathType`, `AscenderPathType` or `DescenderPathType`,
+    /// `flip_path_effect` `Flipped` or `NotFlipped`; the brackets are the
+    /// window along the path the text is centred in, and what does not fit
+    /// is overset.
     AttachTextToPath {
         element_id: ElementId,
         story_id: String,
@@ -1028,20 +830,14 @@ pub enum Mutation {
     DetachTextFromPath {
         element_id: ElementId,
     },
-    /// B-04 (protocol v32) — group page items on one spread.
-    /// Reference-based and z-order-neutral (the group takes the
-    /// earliest member's paint slot). Reply carries the minted group
-    /// id as `createdId` so the editor can select it. W1.20 (groups
-    /// v2): `member_ids` may include existing `Group`s, producing a
-    /// nested group-of-groups.
+    /// B-04 (v32) — group page items, groups among them, of one spread.
+    /// The group takes the place of its lowest member; the reply's
+    /// `createdId` is the group.
     ///
-    /// Engine ADR 1010 (additive, rides v76): `clip: true` makes a CLIP
-    /// GROUP — Illustrator's Make Clipping Mask: the top-most member is
-    /// the clipping path, the rest paint inside its outline, and the
-    /// path itself paints nothing. Refused unless the top-most member is
-    /// a Rectangle, Oval or Polygon hosting no pasted-in content.
-    /// Release is `dissolveGroup` (or `groupClip` false to keep the
-    /// group).
+    /// `clip: true` (engine ADR 1010) makes a clipping mask: the top-most
+    /// member, a rectangle, oval or polygon without content, is the
+    /// outline the rest shows in and paints nothing itself.
+    /// `dissolveGroup` releases it.
     CreateGroup {
         member_ids: Vec<ElementId>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1056,69 +852,37 @@ pub enum Mutation {
     DissolveGroup {
         group_id: String,
     },
-    /// C-64 (rides v65) — duplicate page items. Each of `elementIds`
-    /// gets a clone translated by `offset` (`[dx, dy]`, points, spread
-    /// space), inserted DIRECTLY ABOVE its source — in the spread's
-    /// z-order, or inside the group / container that holds the source —
-    /// all in one undo step. A clone is the whole item: every property,
-    /// its plugin metadata, a container's pasted-in children, a group's
-    /// members (nested groups too), and a text frame's story, copied
-    /// under a fresh id.
+    /// C-64 (v65) — a copy of each item, moved by `offset` on the spread,
+    /// directly above its source: whole, with its metadata, what is pasted
+    /// into it, a group's members, and a frame's story under a new id, its
+    /// hyperlinks copied too (v69). The reply's `minted` lists the copies
+    /// in the order of `elementIds`.
     ///
-    /// The reply's `minted` lists the clones in `elementIds` order (one
-    /// per source — a group's clone is its group id; its members are
-    /// reached through it), and `createdId` is the last of them.
-    ///
-    /// Refused as a whole, by name, when any source cannot be cloned
-    /// completely: not a page item on a body spread; anchored in a
-    /// story; serving as or carrying an opacity mask; a threaded text
-    /// frame; a text frame whose story holds a table, an anchored
-    /// object or a footnote; an element named together with a group or
-    /// container that holds it. Rides `Operation::DuplicateNodes`.
-    ///
-    /// v69 (D-24) — a story holding hyperlink SOURCES (every Data Merge
-    /// placeholder is one) is copied: the copy's sources get fresh ids
-    /// and each owning hyperlink is copied onto them, same destination.
+    /// All of them are refused when one cannot be copied whole: an item
+    /// anchored in a story or in an opacity mask, a threaded frame, a
+    /// story with a table, an anchored object or a footnote, an item named
+    /// with a group that holds it.
     DuplicateElements {
         element_ids: Vec<ElementId>,
         offset: (f32, f32),
     },
-    /// ADR 193 (rides v74, added before first consumer sync) — paste
-    /// page items copied with `exportElements`: `snippet` is the JSON that
-    /// request answered. The copies land on `page_id`'s spread, on top of
-    /// its z-order, as one undo step: centred on `center` (a point in
-    /// `page_id`'s page space; InDesign's Paste, at the centre of the
-    /// view), or with no `center` in place — at the position they had on
-    /// their own page, carried to this one (Paste in Place). A copy is
-    /// whole, as a duplicate is (every property, metadata, pasted-in
-    /// children, group members, a copy of each story), and works across
-    /// documents: the swatches, styles and conditions the items name are
-    /// added where this document lacks them; an item whose layer it lacks
-    /// goes to the default layer.
-    ///
-    /// The reply's `minted` lists the copies' roots, back to front;
-    /// `createdId` is the last. Refused, by name, for a snippet this
-    /// engine cannot read. Rides `Operation::InsertSnippet`.
+    /// Editor ADR 193 (v74) — paste what `exportElements` answered onto
+    /// the spread of `page_id`, on top: centred on `center`, a point of
+    /// the page, or without one at the place it had on its own page. The
+    /// copies are whole, and the swatches, styles and conditions they name
+    /// are added where the document has none; an item of an unknown layer
+    /// goes to the default one. The reply's `minted` lists the copies,
+    /// back to front.
     PasteElements {
         snippet: String,
         page_id: PageId,
         #[serde(default)]
         center: Option<(f32, f32)>,
     },
-    /// W1.20 (groups v2, rides v35) — move/scale/rotate a group as a
-    /// unit. The engine sets the group's own `ItemTransform` and
-    /// rebases every descendant member's effective transform by the
-    /// delta so the members follow rigidly; the hit-tester sees them at
-    /// their transformed positions automatically. `transform: None` ⇒
-    /// identity.
-    ///
-    /// `transform` is the group's STORED transform, the one the group's
-    /// `frameTransform` / `groupTransform` reads answer: relative to the
-    /// group that holds it, as IDML stores it (spread space for a
-    /// top-level group). Nested groups keep theirs and move with it. To
-    /// move a group by `(dx, dy)` on the spread, add `(dx, dy)` seen from
-    /// its parent's frame: for a top-level group, or one whose ancestors
-    /// only translate, that is `(dx, dy)` itself.
+    /// W1.20 (v35) — move, scale or turn a group with all its members;
+    /// `None` is the identity. `transform` is the stored one, which
+    /// `frameTransform` answers: relative to the group that holds this
+    /// one, or to the spread. Groups in it keep theirs and go along.
     SetGroupTransform {
         group_id: String,
         #[serde(default)]
@@ -1192,32 +956,16 @@ pub enum Mutation {
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         label: Option<String>,
     },
-    /// C-15 (v57) — name the element the most recent CREATING child of
-    /// this batch minted, so LATER children can address it as
-    /// `$h:<handle>` (anywhere an id is expected: an `elementId` /
-    /// `frameId` / `memberIds` entry, or a `storyId` when the handle
-    /// names a text frame — the frame's minted `ParentStory`). Any
-    /// number of handles may be live at once; the v34 `$created`
-    /// sentinel names only the LAST creation, for two mutation kinds.
+    /// C-15 (v57) — name what the last creating child of this batch made.
+    /// Later children address it as `$h:<handle>` wherever an id is
+    /// expected, or as a story where the handle names a text frame; any
+    /// number of handles may be there at once. After `insertPage` or
+    /// `duplicatePage` it names the page (v69), for the places that take a
+    /// page.
     ///
-    /// Legal ONLY as a direct child of a `Batch` — standalone it
-    /// addresses nothing and is rejected. It contributes no operation
-    /// and no undo entry of its own; a batch that uses handles is still
-    /// exactly ONE undo step. Binding before any creating child fails
-    /// the batch (nothing to name). Scope is the batch that declares it:
-    /// visible to its own later children INCLUDING nested batches,
-    /// never outward.
-    ///
-    /// See `batch_handles` for the resolution rules — notably that a
-    /// `$h:` in a text payload is content and is never rewritten.
-    ///
-    /// v69 (paged.data D-22) — a PAGE is named too: after an
-    /// `insertPage` / `duplicatePage` child, `bindCreated` binds the page
-    /// it minted, and `$h:<handle>` resolves in a page position
-    /// (`pageId`, `afterPageId`, `page`, `atPage`) — and only there; an
-    /// element handle in a page position, or a page handle anywhere
-    /// else, fails the batch. Pages and their content are then ONE undo
-    /// step. A page is not an element, so it is not listed in `minted`.
+    /// Only in a batch: seen by the children after it and the batches in
+    /// them, and no undo step of its own. A `$h:` in text is text. See
+    /// `batch_handles`.
     BindCreated {
         handle: String,
     },
@@ -1270,24 +1018,16 @@ pub enum Mutation {
         path: paged_mutate::PropertyPath,
         value: paged_mutate::Value,
     },
-    /// ADR 132 — set one property on any object, named by `(address,
-    /// path)`. `path` is a `PropertyPath` name or a virtual path from the
-    /// catalog's `propertySchemas` (`name`, `tint`, `labels[x-paged:k]`,
-    /// `rows[2].height`, …). The engine resolves it to the ONE existing
-    /// operation that already writes that property (`SetProperty`,
-    /// `EditSwatch` with the spec read and merged, `LayerSetName`, …), so
-    /// there is no second apply path: one undo step, legal in a batch,
-    /// `$h:` handles resolve inside `address`. The value is checked
-    /// against the path's schema first (enum members, ranges; `Number`,
-    /// `Enum`, `Ref` normalise).
+    /// Engine ADR 132 — set one property of any object. `path` is a
+    /// `PropertyPath` or a virtual path of the catalog's `propertySchemas`
+    /// (`name`, `tint`, `labels[x-paged:k]`, `rows[2].height`, …); the
+    /// value is checked against its schema, and the operation that writes
+    /// that property is applied. Legal in a batch, `$h:` handles included.
     ///
-    /// `address` is ONE address string (ADR 131) — `"doc"`,
-    /// `"swatch:Color/Red"`, `"cell:u2f/0,1"`, `"frame:u12"`,
-    /// `"page:#3"`. A SELECTOR is not a target: resolve it with
-    /// `RequestQuery` first and send one `Set` per address (in one
-    /// `Batch` for one undo step). The protocol-70 target object
-    /// (`{ "kind": "layer", "layerId": "ua" }`) still parses here as a
-    /// deprecated alias; replies and re-encodings use the string.
+    /// `address` is one address (engine ADR 131): `"doc"`, `"swatch:Color/Red"`,
+    /// `"cell:u2f/0,1"`, `"frame:u12"`, `"page:#3"`. A selector is none:
+    /// resolve it with `RequestQuery`, and send one `Set` for each. The
+    /// target object of protocol 70 is still read.
     Set {
         #[serde(with = "address_wire")]
         #[tsify(type = "string")]
@@ -1321,14 +1061,7 @@ pub enum Mutation {
         kind: paged_mutate::PathfinderKind,
     },
 
-    // ── B-22 (protocol v57) — the REGION Pathfinder row. Where the
-    //    Shape Modes above combine paths into one, these six resolve the
-    //    planar ARRANGEMENT of the inputs (the faces overlapping paths
-    //    divide the plane into) and operate per face. `element_ids` is
-    //    TOP-TO-BOTTOM stacking order — index 0 is the frontmost object,
-    //    the convention `PathfinderBoolean`'s `kept`-is-top already
-    //    sets. Each rides `Operation::PathfinderRegion`; one undo
-    //    restores every input.
+    // The region Pathfinder: `element_ids` is top to bottom, the frontmost first.
     /// Every face of the arrangement becomes its own object, keeping
     /// the attributes of the topmost input covering it.
     PathfinderDivide {
@@ -1362,16 +1095,13 @@ pub enum Mutation {
     PathfinderMinusBack {
         element_ids: Vec<ElementId>,
     },
-    /// B-22 (protocol v57) — Shape Builder's click/drag output: ONE
-    /// element built from the selected faces of the arrangement, united.
-    /// `faces` carries the stable ids `RequestPlanarRegions` reported;
-    /// `mode` selects them (`keep`) or every other face (`remove`; with
-    /// no id named, every face — the op then unites its inputs). The
-    /// result is written onto the topmost input covering a selected face
-    /// and every other input is removed: a face outside the selection is
-    /// NOT kept. A Shape Builder that leaves the faces a gesture did not
-    /// cross builds those pieces itself (paged.draw does) and unites only
-    /// the crossed ones here. An unknown id is refused, not ignored.
+    /// B-22 (v57) — one element of the selected faces of the arrangement.
+    /// `faces` has the ids `RequestPlanarRegions` reported; `mode` selects
+    /// them (`keep`) or every other face (`remove`; with no id, every
+    /// face). The result is written onto the topmost input that covers a
+    /// selected face, and every other input goes: a face that is not
+    /// selected is not kept (`buildShapes` keeps it). An unknown id is
+    /// refused.
     PathfinderFaces {
         element_ids: Vec<ElementId>,
         faces: Vec<String>,
@@ -1386,11 +1116,6 @@ pub enum Mutation {
         pieces: Vec<paged_mutate::operation::PathPieceSpec>,
     },
 
-    // ── Collection mutations (swatches / gradients / colour groups /
-    //    styles) — route 1:1 to the matching `paged_mutate::Operation`.
-    //    The Swatches / Styles / Gradients panels emit these on their
-    //    new / edit / delete affordances. `restore_json` (style delete
-    //    undo) is engine-internal and never travels from the editor.
     CreateSwatch {
         spec: paged_mutate::SwatchSpec,
     },
@@ -1421,10 +1146,6 @@ pub enum Mutation {
     DeleteColorGroup {
         group_id: String,
     },
-    // W1.22 (engine gap 22) — numbering-list CRUD. New Mutation
-    // variants → new Operation variants. // rides v35 (added before
-    // first consumer sync; v35 bumped in W1.23 is not yet tagged /
-    // published — highest tag is v0.34.0).
     CreateNumberingList {
         spec: paged_mutate::NumberingListSpec,
     },
@@ -1517,7 +1238,6 @@ pub enum Mutation {
         path: paged_mutate::PropertyPath,
         value: paged_mutate::Value,
     },
-    // rides v76 (added before first consumer sync) — engine ADR 1018 / 1021.
     /// Engine ADR 1018 — re-parent style `style_id` of `collection` onto
     /// `based_on` (`None`: no parent). Refused when that would make the
     /// style inherit from itself. Undoable in one step.
@@ -1556,7 +1276,6 @@ pub enum Mutation {
     /// `$1`… in regex mode, `\1`… with wildcards), styled when asked. One
     /// undo step. Refused when nothing matches.
     FindReplace(FindReplace),
-    // rides v77 — engine ADR 1022.
     /// Engine ADR 1022 — Word's F9: recompute the Word fields' results
     /// (every story's, or story `storyId`'s, or only the field starting at
     /// story char `offset` of that story) over the current layout. `DATE`
@@ -1715,7 +1434,6 @@ pub enum Mutation {
         #[serde(default)]
         date: Option<String>,
     },
-    // rides v78 (added before first consumer sync): the ADR 1055 comment threads.
     /// Engine ADR 1055 — a comment thread on a page item, a page point, a
     /// region of an item or a module address (not on text: that is
     /// `InsertComment`). `threadKind` is `"comment"` (default) or `"note"`. The
@@ -1737,7 +1455,6 @@ pub enum Mutation {
     SetPerson {
         person: paged_mutate::operation::PersonSpec,
     },
-    // rides v78 (added before first consumer sync): the ADR 1056 theme.
     /// Engine ADR 1056 — replace the document's theme (twelve colour slots
     /// and a font scheme); the theme's source part is kept, marked edited.
     /// Undoable.
@@ -1756,7 +1473,6 @@ pub enum Mutation {
         which: String,
         fonts: paged_mutate::operation::ThemeFontsSpec,
     },
-    // rides v78 (added before first consumer sync): engine ADR 1057.
     /// Engine ADR 1057 — make a theme from swatches: each of `slots` takes
     /// its (plain RGB) swatch's colour and the swatch follows it; with
     /// `relink`, every other plain RGB swatch that is an exact Office tint
@@ -1776,7 +1492,6 @@ pub enum Mutation {
         #[serde(default)]
         which: Option<String>,
     },
-    // ── W0.5 wire-expansion ─────────────────────────────────────────
     /// W0.5 — insert an Oval (Ellipse tool). `page_id` + page-local
     /// `bounds` `(top, left, bottom, right)`; the model resolves the
     /// host spread and mints the self id (mirrors `InsertFrame`).
@@ -2120,7 +1835,6 @@ pub enum Mutation {
     DeleteSection {
         section_id: String,
     },
-    // ── W3.A1 table structure ───────────────────────────────────────
     /// W3.A1 — set a table row's height in pt (`None` clears the
     /// per-row override). Routes to `Operation::SetRowHeight`.
     SetRowHeight {
@@ -2170,10 +1884,6 @@ pub enum Mutation {
         table_id: String,
         at: u32,
     },
-    // ── W1.12a — header / footer row inserts ────────────────────────
-    // New Mutation variants → matching `paged_mutate::Operation`
-    // variants. // rides v35 (additive; v35 is unpublished — highest
-    // tag is v0.34.0, same posture as the W1.22 list-definition CRUD).
     /// W1.12a — insert an empty row at the top of the header band.
     /// Routes to `Operation::InsertHeaderRow`.
     InsertHeaderRow {
@@ -2198,7 +1908,6 @@ pub enum Mutation {
         story_id: String,
         table_id: String,
     },
-    // ── W1.12b — merge / split spans ────────────────────────────────
     /// W1.12b — set a cell's `RowSpan` / `ColumnSpan`. Routes to
     /// `Operation::SetCellSpan`. // rides v35.
     SetCellSpan {
@@ -2209,7 +1918,6 @@ pub enum Mutation {
         row_span: u32,
         column_span: u32,
     },
-    // ── S-03 — table CREATE (v37) ───────────────────────────────────
     /// S-03 — create a `<Table>` inside a story (the missing table-CREATE
     /// op; the row/column/band/span ops above all edit an EXISTING
     /// table). Routes to `Operation::InsertNode { parent:
@@ -2504,10 +2212,10 @@ pub enum Mutation {
     DeleteItems {
         items: Vec<ElementId>,
     },
-    /// v93 (engine ADR 1529) — merge table cells, with what the covered ones
-    /// say or without it.
+    // v93 (engine ADR 1529): what the editor put together of several.
+    /// Merge table cells, with what the covered ones say or without it.
     MergeCells(composite_ops::MergeCells),
-    /// v93 (engine ADR 1529) — every column of a table at their mean width.
+    /// Every column of a table at their mean width.
     DistributeColumns {
         table_id: String,
     },
@@ -2517,95 +2225,255 @@ pub enum Mutation {
     RepairConstraint {
         constraint_id: String,
     },
-    /// v93 (engine ADR 1529) — a cell style from a cell's own formatting.
+    /// A cell style from a cell's own formatting.
     CreateCellStyleFrom(composite_ops::CreateCellStyleFrom),
-    /// v93 (engine ADR 1529) — a grid of ruler guides on a page.
+    /// A grid of ruler guides on a page.
     CreateGuides(composite_ops::CreateGuides),
-    /// v93 (engine ADR 1529) — swatches into one colour group, or out of all.
+    /// Swatches into one colour group, or out of all.
     MoveSwatchesToGroup(composite_ops::MoveSwatchesToGroup),
-    /// v93 (engine ADR 1529) — another master wherever one is used.
+    /// Another master wherever one is used.
     ReplaceMaster(composite_ops::ReplaceMaster),
-    /// v93 (engine ADR 1529) — a clip group of the items, whose top-most one
-    /// (layer first, then stacking order) is the clipping path.
+    /// A clip group of the items, whose top-most one (layer first, then stacking
+    /// order) is the clipping path.
     MakeClippingMask {
         items: Vec<ElementId>,
     },
-    /// v93 (engine ADR 1529) — dissolve the clip group each item is or is
-    /// in, and take out what is pasted into it, right behind it.
+    /// Dissolve the clip group each item is or is in, and take out what is pasted
+    /// into it, right behind it.
     ReleaseClippingMask {
         items: Vec<ElementId>,
     },
-    /// v93 (engine ADR 1529) — remove what is set on a text range or an item
-    /// itself, so its styles show.
+    /// Remove what is set on a text range or an item itself, so its styles show.
     ClearOverrides {
         address: String,
     },
-    /// v93 (engine ADR 1529) — a live polygon or star.
+    /// A live polygon or star.
     InsertPolygon(composite_ops::InsertPolygon),
-    /// v93 (engine ADR 1529) — move, line up, convert or remove anchors.
+    /// Move, line up, convert or remove anchors.
     EditAnchors(composite_ops::EditAnchors),
-    /// v93 (engine ADR 1529) — every artboard in a grid.
+    /// Every artboard in a grid.
     ArrangeArtboards(composite_ops::ArrangeArtboards),
-    /// v93 (engine ADR 1529) — an artboard at a place and size on the canvas.
+    /// An artboard at a place and size on the canvas.
     ResizeArtboard(composite_ops::ResizeArtboard),
-    /// v93 (engine ADR 1529) — an item's template policy, its name and tag.
+    /// An item's template policy, its name and tag.
     SetTemplateField(composite_ops::SetTemplateField),
-    /// v93 (engine ADR 1529) — the items as one field's alternates.
+    /// The items as one field's alternates.
     MakeAlternates(composite_ops::MakeAlternates),
-    /// v93 (engine ADR 1529) — a path cut at a point: a closed one opens
-    /// there, an open one becomes two.
+    /// A path cut at a point: a closed one opens there, an open one becomes two.
     CutPathAt(composite_ops::CutPathAt),
-    /// v93 (engine ADR 1529) — a barcode as vector shapes.
+    /// A barcode as vector shapes.
     InsertBarcode(composite_ops::InsertBarcode),
-    /// v93 (engine ADR 1529) — a paragraph style takes a text's formatting.
+    /// A paragraph style takes a text's formatting.
     RedefineStyle(composite_ops::RedefineStyle),
-    /// v93 (engine ADR 1529) — a paragraph style from a text's formatting.
+    /// A paragraph style from a text's formatting.
     CreateParagraphStyleFrom(composite_ops::CreateParagraphStyleFrom),
     /// v93 (engine ADR 1530) — properties of the text a selection covers.
     FormatText(composite_ops::FormatText),
-    /// v93 (engine ADR 1580) — a slide on a layout, its placeholders ready to
-    /// fill.
+    // v93 (engine ADR 1580): a slide deck.
+    /// A slide on a layout, its placeholders ready to fill.
     InsertSlide(slide_ops::InsertSlide),
-    /// v93 (engine ADR 1580) — remove slides. A section that starts at one
-    /// starts at the slide that stays after it.
+    /// Remove slides. A section that starts at one starts at the next that stays.
     DeleteSlides {
         slides: Vec<PageId>,
     },
-    /// v93 (engine ADR 1580) — slides take another layout.
+    /// Slides take another layout.
     SetSlideLayout(slide_ops::SetSlideLayout),
-    /// v93 (engine ADR 1580) — the slides' placeholders go back where their
-    /// layout has them.
+    /// The slides' placeholders go back where their layout has them.
     ResetSlides {
         slides: Vec<PageId>,
     },
-    /// v93 (engine ADR 1580) — start a section of the deck, name or end it.
+    /// Start a section of the deck, name or end it.
     SetSlideSection(slide_ops::SetSlideSection),
-    /// v93 (engine ADR 1580) — a placeholder on a layout.
+    /// A placeholder on a layout.
     InsertPlaceholder(slide_ops::InsertPlaceholder),
-    /// v93 (engine ADR 1580) — remove the placeholder a page item belongs to,
-    /// everything it is drawn as.
+    /// Remove the placeholder a page item belongs to, everything it is drawn as.
     DeletePlaceholder {
         item: ElementId,
     },
-    /// v93 (engine ADR 1580) — a layout placeholder's text format, on its
-    /// slides too.
+    /// A layout placeholder's text format, on its slides too.
     SetPlaceholderStyle(slide_ops::SetPlaceholderStyle),
-    /// v93 (engine ADR 1580) — a theme on the whole deck: its colours, its
-    /// faces and the theme the deck keeps.
+    /// A theme on the whole deck: its colours, its faces and the theme the deck
+    /// keeps.
     ApplySlideTheme {
         theme: slide_ops::SlideTheme,
     },
-    /// v93 (engine ADR 1580) — the text of a SmartArt point.
+    /// The text of a SmartArt point.
     SetSmartArtText(slide_ops::SetSmartArtText),
-    /// v93 (engine ADR 1581) — a page, column or section break in a text.
+    // v93 (engine ADR 1581): a text's structure, media, replacement.
+    /// A page, column or section break in a text.
     InsertBreak(structure_ops::InsertBreak),
-    /// v93 (engine ADR 1581) — a page's size, margins and columns, its text
-    /// frame with them.
+    /// A page's size, margins and columns, its text frame with them.
     SetPageSetup(structure_ops::SetPageSetup),
-    /// v93 (engine ADR 1581) — which headers and footers a section shows.
+    /// Which headers and footers a section shows.
     SetSectionHeaders(structure_ops::SetSectionHeaders),
-    /// v93 (engine ADR 1581) — a movie or a sound on a page.
+    /// A movie or a sound on a page.
     InsertMedia(structure_ops::InsertMedia),
-    /// v93 (engine ADR 1581) — an item of a snippet in the place of another.
+    /// An item of a snippet in the place of another.
     ReplaceItem(structure_ops::ReplaceItem),
+    // v93 (engine ADR 1550): paths.
+    /// Each item's contours walked the other way.
+    ReversePath {
+        items: Vec<ElementId>,
+    },
+    /// The two ends of one open path, or the nearest ends of two, on the point
+    /// between them.
+    AverageEndpoints {
+        items: Vec<ElementId>,
+    },
+    /// Two or more paths as one: the first keeps its look and takes the others in.
+    MakeCompoundPath {
+        items: Vec<ElementId>,
+    },
+    /// Every contour of a compound path an item of its own, each with the whole
+    /// look.
+    ReleaseCompoundPath {
+        items: Vec<ElementId>,
+    },
+    /// Ellipses and frames without anchors as paths that can be edited.
+    ConvertToPath {
+        items: Vec<ElementId>,
+    },
+    /// Text frames as the outlines of their letters, a shape per colour.
+    CreateOutlines {
+        items: Vec<ElementId>,
+    },
+    /// Closed paths cut in two or more along a line.
+    CutPathsAlong(vector_ops::CutPathsAlong),
+    /// The stretches of paths a round brush passes over, erased.
+    ErasePathsAlong(vector_ops::ErasePathsAlong),
+    /// What a scrub over open paths joins.
+    JoinPathsAlong(vector_ops::JoinPathsAlong),
+    /// The regions of overlapping shapes united, or taken away.
+    BuildShapes(vector_ops::BuildShapes),
+    /// A path pulled at a point.
+    ReshapePath(vector_ops::ReshapePath),
+    // v93 (engine ADR 1551): recipes.
+    /// Copies of artwork round a circle, in columns and rows, or as a mirror
+    /// image, kept as a recipe.
+    MakeRepeat(recipe_ops::MakeRepeat),
+    /// Tiles of artwork over a field, kept as a recipe.
+    MakePattern(recipe_ops::MakePattern),
+    /// The steps between two shapes, or between the shapes of two groups, kept as
+    /// a recipe.
+    MakeBlend(recipe_ops::MakeBlend),
+    /// Items moved onto a path, which know the way back.
+    PutObjectsOnPath(recipe_ops::PutObjectsOnPath),
+    /// A recipe made again from what it was made from, with other settings if any
+    /// are given.
+    UpdateRecipe(Box<recipe_ops::UpdateRecipe>),
+    /// Every recipe named, or made from the items named, made again in the order
+    /// in which one feeds the next.
+    UpdateRecipes(recipe_ops::UpdateRecipes),
+    /// A recipe taken away: what it made goes, or stays as items of their own.
+    ReleaseRecipe(recipe_ops::ReleaseRecipe),
+    /// A pattern saved as a swatch, which any fill or stroke can take.
+    SavePatternSwatch(recipe_ops::SavePatternSwatch),
+    // v93 (engine ADR 1552): live paint.
+    /// Make a live paint group of paths: their overlaps become regions to paint.
+    /// The paths stay as they are.
+    MakeLivePaint(live_paint_ops::MakeLivePaint),
+    /// Paint regions and edges of a live paint group, or take their paint off.
+    PaintLivePaint(live_paint_ops::PaintLivePaint),
+    /// Close gaps of a live paint group for good: the open path is joined, or its
+    /// loose ends move onto the path they stop short of.
+    CloseLivePaintGap(live_paint_ops::CloseLivePaintGap),
+    // v93 (engine ADR 1553): envelopes.
+    /// Bend items live: by a warp, by a mesh, or into the outline of the
+    /// frontmost.
+    MakeEnvelope(artwork_ops::MakeEnvelope),
+    /// Make the bent outline of items with an envelope their path; the effects
+    /// over the envelope stay live.
+    ExpandEnvelope {
+        items: Vec<ElementId>,
+    },
+    // v93 (engine ADR 1554): the perspective grid.
+    /// Show, hide, lock or change the perspective grid of a page. It is saved with
+    /// the document and no step of the history.
+    SetPerspectiveGrid(artwork_ops::SetPerspectiveGrid),
+    /// Put paths on a plane of the perspective grid, foreshortened as the plane
+    /// is.
+    PutOnPerspective(artwork_ops::PutOnPerspective),
+    /// Move artwork along the perspective plane it is on.
+    MoveOnPerspective(artwork_ops::MoveOnPerspective),
+    /// Draw a rectangle or an ellipse on a plane of the perspective grid.
+    DrawOnPerspective(artwork_ops::DrawOnPerspective),
+    /// Keep artwork as it is seen and let it forget its perspective plane.
+    ReleaseFromPerspective {
+        items: Vec<ElementId>,
+    },
+    // v93 (engine ADR 1555): shapes and brushes.
+    /// A part of an ellipse as a path.
+    InsertArc(paint_ops::InsertArc),
+    /// A spiral as a path.
+    InsertSpiral(paint_ops::InsertSpiral),
+    /// A grid of lines, every one a path of its own.
+    InsertRectGrid(paint_ops::InsertRectGrid),
+    /// Rings and spokes, every one a path of its own.
+    InsertPolarGrid(paint_ops::InsertPolarGrid),
+    /// A lens flare: a group of a halo, rays, rings and a bright centre.
+    InsertFlare(paint_ops::InsertFlare),
+    /// What a brush paints along a line: a filled shape, or the line with a width
+    /// profile.
+    PaintStroke(paint_ops::PaintStroke),
+    /// A round eraser drawn over filled shapes.
+    EraseStroke(paint_ops::EraseStroke),
+    // v93 (engine ADR 1556): distortion.
+    /// One drag of the Liquify brush over paths.
+    LiquifyPaths(paint_ops::LiquifyPaths),
+    /// Paths bent as one piece of rubber by pins.
+    PuppetWarp(paint_ops::PuppetWarp),
+    // v93 (engine ADR 1557): instances of symbols.
+    /// Another symbol for instances, or their own size and angle again.
+    ReplaceSymbol(style_ops::ReplaceSymbol),
+    /// Instances of a symbol scattered along a line.
+    SpraySymbol(style_ops::SpraySymbol),
+    /// One drag of a symbolism tool over instances.
+    BrushSymbols(style_ops::BrushSymbols),
+    // v93 (engine ADR 1558): colours and pictures.
+    /// Other colours for artwork; what else uses its swatches keeps them.
+    RecolorArtwork(style_ops::RecolorArtwork),
+    /// A picture in place of artwork.
+    ReplaceWithPicture(style_ops::ReplaceWithPicture),
+    // v93 (engine ADR 1559): graphic styles and appearance.
+    /// A new graphic style with the look of an item.
+    SaveGraphicStyle(style_ops::SaveGraphicStyle),
+    /// Items take the look of a graphic style and follow it.
+    ApplyGraphicStyle(style_ops::ApplyGraphicStyle),
+    /// A graphic style, and what follows it, takes the look of an item.
+    RedefineGraphicStyle(style_ops::RedefineGraphicStyle),
+    /// Items keep their look and follow no graphic style.
+    BreakGraphicStyleLink {
+        items: Vec<ElementId>,
+    },
+    /// Another name for a graphic style.
+    RenameGraphicStyle(style_ops::RenameGraphicStyle),
+    /// A graphic style goes; what follows it keeps its look.
+    DeleteGraphicStyle(style_ops::DeleteGraphicStyle),
+    /// A new graphic style with the looks of others over each other.
+    MergeGraphicStyles(style_ops::MergeGraphicStyles),
+    /// The graphic styles of a file.
+    ImportGraphicStyles(style_ops::ImportGraphicStyles),
+    /// Items take these fills and strokes, the lowest first.
+    SetAppearance(style_ops::SetAppearance),
+    /// The fills and strokes an older version kept beside items become theirs.
+    ConvertAppearances(style_ops::ConvertAppearances),
+    /// v93 (engine ADR 1560) — A placed picture becomes paths on top of it; one
+    /// traced before is traced again.
+    TraceImage(trace_ops::TraceImage),
+    /// v93 (engine ADR 1560) — Whether a traced picture is traced again when it
+    /// changes.
+    SetTraceLive(trace_ops::SetTraceLive),
+    /// v93 (engine ADR 1560) — The symbols an older version drew as items
+    /// become symbols of the document.
+    ConvertSymbols(style_ops::ConvertSymbols),
+    /// v93 (engine ADR 1561) — Strokes are drawn with a brush.
+    ApplyBrush(brush_ops::ApplyBrush),
+    /// v93 (engine ADR 1561) — Strokes are drawn without their brush.
+    RemoveBrush {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1561) — Strokes swell and thin along their path.
+    ApplyWidthProfile(brush_ops::ApplyWidthProfile),
+    /// v93 (engine ADR 1561) — Artwork becomes a brush of the document.
+    SaveBrush(brush_ops::SaveBrush),
 }

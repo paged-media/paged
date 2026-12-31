@@ -17,17 +17,12 @@
  */
 
 // The WP6.1 part-2 gesture machines: the shared scrub (Join, Path
-// Eraser, Shaper), Reshape and Flare. Pure — points in,
+// Eraser, Shaper) and Flare. Pure — points in,
 // snapshots out.
 
 import { describe, expect, it } from "bun:test";
 
-import type { AnchorTable, AnchorTriple } from "@paged-media/vector-geometry";
-
-import { FlareMachine, ReshapeMachine, ScrubMachine } from "../src";
-
-type P = [number, number];
-const corner = (p: P): AnchorTriple => ({ anchor: p, left: p, right: p });
+import { FlareMachine, ScrubMachine } from "../src";
 
 describe("ScrubMachine [plugin-draw.tool-wave-3]", () => {
   it("records decimated samples and commits them with the release point", () => {
@@ -54,49 +49,6 @@ describe("ScrubMachine [plugin-draw.tool-wave-3]", () => {
     const s = esc.handle({ type: "key", key: "Escape" });
     expect(s.commit).toBeNull();
     expect(s.points).toEqual([]);
-  });
-});
-
-describe("ReshapeMachine [plugin-draw.tool-wave-3]", () => {
-  const line: AnchorTable = {
-    anchors: [
-      corner([0, 0]),
-      corner([50, 0]),
-      corner([100, 0]),
-      corner([150, 0]),
-    ],
-    subpathStarts: [0],
-    subpathOpen: [true],
-  };
-
-  it("dragging an anchor moves it fully and its neighbours by the falloff", () => {
-    const m = new ReshapeMachine({ table: line, tolerance: 3, radius: 80 });
-    m.handle({ type: "down", point: [50, 1] });
-    m.handle({ type: "move", point: [50, 20] });
-    const s = m.handle({ type: "up", point: [50, 31] });
-    const ys = s.commit!.anchors.map((a) => a.anchor[1]);
-    expect(ys[1]).toBe(30);
-    expect(ys[0]).toBeGreaterThan(0);
-    expect(ys[2]).toBeGreaterThan(0);
-    expect(ys[0]).toBeLessThan(30);
-    expect(ys[3]).toBeLessThan(ys[2]!);
-  });
-
-  it("a press on a segment adds an anchor there first; a plain click on one commits the insert", () => {
-    const m = new ReshapeMachine({ table: line, tolerance: 3, radius: 40 });
-    const down = m.handle({ type: "down", point: [75, 0.5] });
-    expect(down.index).toBe(2);
-    expect(down.table!.anchors).toHaveLength(5);
-    const s = m.handle({ type: "up", point: [75, 0.5] });
-    expect(s.commit!.anchors).toHaveLength(5);
-  });
-
-  it("a click on an anchor without a drag is no edit; a miss is nothing", () => {
-    const click = new ReshapeMachine({ table: line, tolerance: 3, radius: 40 });
-    click.handle({ type: "down", point: [100, 0] });
-    expect(click.handle({ type: "up", point: [100, 0] }).commit).toBeNull();
-    const miss = new ReshapeMachine({ table: line, tolerance: 3, radius: 40 });
-    expect(miss.handle({ type: "down", point: [75, 40] }).active).toBe(false);
   });
 });
 

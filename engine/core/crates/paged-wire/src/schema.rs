@@ -165,10 +165,10 @@ mod tests {
                     .as_array()
                     .map(|r| r.iter().filter_map(Value::as_str).collect())
                     .unwrap_or_default();
-                let fields = args["properties"]
-                    .as_object()
-                    .expect("args has properties")
-                    .iter()
+                let fields = args["properties"].as_object();
+                let fields = fields
+                    .into_iter()
+                    .flatten()
                     .map(|(name, prop)| {
                         let presence = match (required.contains(&name.as_str()), nullable(prop)) {
                             (true, false) => Presence::Required,
@@ -333,6 +333,56 @@ mod tests {
             structure_ops::SetSectionHeaders,
             structure_ops::InsertMedia,
             structure_ops::ReplaceItem,
+            vector_ops::CutPathsAlong,
+            vector_ops::ErasePathsAlong,
+            vector_ops::JoinPathsAlong,
+            vector_ops::BuildShapes,
+            vector_ops::ReshapePath,
+            recipe_ops::MakeRepeat,
+            recipe_ops::MakePattern,
+            recipe_ops::MakeBlend,
+            recipe_ops::PutObjectsOnPath,
+            recipe_ops::UpdateRecipe,
+            recipe_ops::UpdateRecipes,
+            recipe_ops::ReleaseRecipe,
+            recipe_ops::SavePatternSwatch,
+            live_paint_ops::MakeLivePaint,
+            live_paint_ops::PaintLivePaint,
+            live_paint_ops::CloseLivePaintGap,
+            artwork_ops::MakeEnvelope,
+            artwork_ops::SetPerspectiveGrid,
+            artwork_ops::PutOnPerspective,
+            artwork_ops::MoveOnPerspective,
+            artwork_ops::DrawOnPerspective,
+            paint_ops::InsertArc,
+            paint_ops::InsertSpiral,
+            paint_ops::InsertRectGrid,
+            paint_ops::InsertPolarGrid,
+            paint_ops::InsertFlare,
+            paint_ops::PaintStroke,
+            paint_ops::EraseStroke,
+            paint_ops::LiquifyPaths,
+            paint_ops::PuppetWarp,
+            style_ops::ReplaceSymbol,
+            style_ops::SpraySymbol,
+            style_ops::BrushSymbols,
+            style_ops::RecolorArtwork,
+            style_ops::ReplaceWithPicture,
+            style_ops::SaveGraphicStyle,
+            style_ops::ApplyGraphicStyle,
+            style_ops::RedefineGraphicStyle,
+            style_ops::RenameGraphicStyle,
+            style_ops::DeleteGraphicStyle,
+            style_ops::MergeGraphicStyles,
+            style_ops::ImportGraphicStyles,
+            style_ops::SetAppearance,
+            style_ops::ConvertAppearances,
+            trace_ops::TraceImage,
+            trace_ops::SetTraceLive,
+            style_ops::ConvertSymbols,
+            brush_ops::ApplyBrush,
+            brush_ops::ApplyWidthProfile,
+            brush_ops::SaveBrush,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

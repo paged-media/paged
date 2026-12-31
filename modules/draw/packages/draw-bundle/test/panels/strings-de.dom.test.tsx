@@ -40,6 +40,7 @@ import {
 import { drawPropertiesPanel } from "../../src/panels/properties-panel";
 import { openHost } from "../headless/host";
 import { emptyDocument, mountContributed, teardownPanels } from "./harness";
+import { recipeInfo, someItems } from "../recipe-records";
 
 const german = () => setActiveStrings(createStrings("de", BUILT_IN_LOCALES.de));
 const english = () => setActiveStrings(createStrings());
@@ -74,17 +75,14 @@ describe("the draw bundle in German", () => {
   it("the schema panel and a row label follow the locale", () => {
     german();
     expect(drawPropertiesPanel().title).toBe("Zeichnen-Einstellungen");
-    const record = {
-      id: "b1",
-      name: "Blend 1",
-      params: { ...BLEND_DEFAULTS, spacing: "steps" as const, steps: 3 },
-      spine: null,
-    } as unknown as Parameters<typeof blendRowLabel>[0];
-    expect(blendRowLabel(record, 1)).toBe(
-      "3 Stufen (1 Zwischenstufe platziert)",
-    );
+    const record = recipeInfo({
+      kind: "blend",
+      blend: { ...BLEND_DEFAULTS, spacing: "steps", steps: 3 },
+      made: someItems(1),
+    });
+    expect(blendRowLabel(record)).toBe("3 Stufen (1 Zwischenstufe platziert)");
     english();
     expect(drawPropertiesPanel().title).toBe("Draw settings");
-    expect(blendRowLabel(record, 1)).toBe("3 steps (1 intermediate placed)");
+    expect(blendRowLabel(record)).toBe("3 steps (1 intermediate placed)");
   });
 });

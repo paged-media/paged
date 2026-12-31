@@ -41,6 +41,8 @@ import {
 } from "@paged-media/test-kit";
 
 import { drawBundle } from "../src";
+import { isOlderDrawConversion } from "./older-conversion";
+import { recipesReply } from "./recipe-records";
 
 const PATH = { kind: "polygon", id: "p1" } as ElementId;
 const SQUARE = {
@@ -71,6 +73,7 @@ function drawHarness(options: FakeEditorOptions = {}) {
             itemTransform: null,
           }
         : null,
+    reply: recipesReply(),
     ...options,
   });
   loadBundle(() => fake.editor, drawBundle, {
@@ -80,14 +83,17 @@ function drawHarness(options: FakeEditorOptions = {}) {
   return { fake, g: gestures(fake) };
 }
 
+/** What was sent, without the conversion of older documents on open. */
+const sentBy = (fake: ReturnType<typeof createFakeEditor>) => () =>
+  fake.mutations().filter((m) => !isOlderDrawConversion(m));
+
 describe("paged.draw tools through the gesture DSL", () => {
   it("Add Anchor: a click on a segment of the path inserts ONE anchor there (one batch) @level:gesture", async () => {
     const { fake, g } = drawHarness();
-    const mark = fake.mark();
+    const sent = sentBy(fake);
     await g.tool("addAnchor").click([200, 100]).settle();
-    const s = commitsSince(fake, mark);
-    expect(s.applied).toHaveLength(1);
-    const leaf = flattenMutation(s.applied[0].mutation).find(
+    expect(sent()).toHaveLength(1);
+    const leaf = flattenMutation(sent()[0]!).find(
       (m) => m.op === "pathPointInsert",
     );
     expect(leaf).toMatchObject({
@@ -98,16 +104,18 @@ describe("paged.draw tools through the gesture DSL", () => {
 
   it("Delete Anchor: a click on an anchor removes it; a click far from every anchor sends nothing @level:gesture", async () => {
     const { fake, g } = drawHarness();
+    const sent = sentBy(fake);
     await g.tool("deleteAnchor").click([500, 500]).settle();
-    expect(fake.mutations()).toEqual([]);
+    expect(sent()).toEqual([]);
     await g.click([300, 301]).settle();
-    expect(fake.mutations()).toEqual([
+    expect(sent()).toEqual([
       { op: "pathPointRemove", args: { elementId: PATH, index: 2 } },
     ]);
   });
 
   it("DL-10.07 — before the click Add shows the point it would make, hollow; Delete the one it would take, filled and named; away from the path neither shows one @level:gesture", async () => {
     const { fake, g } = drawHarness();
+    const sent = sentBy(fake);
     const shown = () => {
       const p = fake.currentPreview();
       return p === null ? [] : [p].flat();
@@ -132,7 +140,7 @@ describe("paged.draw tools through the gesture DSL", () => {
     ]);
     await g.tool("convertAnchor").settle();
     expect(shown()).toEqual([]);
-    expect(fake.mutations()).toEqual([]);
+    expect(sent()).toEqual([]);
   });
 
   it("the pick radius is screen-constant: 10 pt off an anchor removes it at 25% zoom, not at 100% @level:gesture", async () => {
@@ -141,8 +149,9 @@ describe("paged.draw tools through the gesture DSL", () => {
       [1, 0],
     ] as const) {
       const { fake, g } = drawHarness({ zoom });
+      const sent = sentBy(fake);
       await g.tool("deleteAnchor").click([310, 310]).settle();
-      expect(fake.mutations()).toHaveLength(n);
+      expect(sent()).toHaveLength(n);
     }
   });
 

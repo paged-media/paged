@@ -47,30 +47,24 @@ import type {
   Disposable,
 } from "@paged-media/plugin-api";
 import {
-  harmonyOf,
-  isNeutral,
   parseCssColor,
-  recolorToHarmony,
-  reduceColors,
   rgbToHex,
-  rotateHues,
   serializePathData,
   HARMONY_RULES,
   type AnchorTable,
   type HarmonyRule,
-  type Rgb,
-  type WeightedColor,
 } from "@paged-media/vector-geometry";
 
-import { bootInterchange } from "./interchange-wasm";
+import { bootInterchange, type SvgRecolor } from "./interchange-wasm";
 import { decodeRasterBytes } from "./io/raster-decode";
 import { SVG_MIME } from "./io/svg";
 import {
   openTraceSession,
   traceBudget,
   DEFAULT_TRACE_PIXELS,
+  TRACE_KEYS,
+  type Traced,
   type TraceOptions,
-  type TraceResult,
 } from "./trace-engine";
 
 const PREFIX = "media.paged.draw/";
@@ -80,37 +74,12 @@ export const DRAW_ACTION_IDS = {
   recolor: `${PREFIX}recolor`,
 } as const;
 
-/** The trace parameters an action takes (the kernel's own, by name). */
-const TRACE_KEYS = [
-  "mode",
-  "pathMode",
-  "colorPrecision",
-  "filterSpeckle",
-  "layerDifference",
-  "bwThreshold",
-  "ignoreWhite",
-  "cornerThresholdDeg",
-  "segmentLength",
-  "spliceThresholdDeg",
-  "maxIterations",
-  "maxRegions",
-  "stacked",
-  "maxColors",
-  "grayscale",
-  "maxTracePixels",
-] as const satisfies readonly (keyof TraceOptions)[];
-
 function assetOf(input: unknown, id: string): ActionAsset {
   const a = input as Partial<ActionAsset> | null;
   if (!a || !(a.bytes instanceof Uint8Array))
     throw new Error(`${id}: the input is not an asset ({ bytes, mediaType })`);
   return { bytes: a.bytes, mediaType: a.mediaType ?? "" };
 }
-
-const scaled = (p: readonly [number, number], k: number): [number, number] => [
-  p[0] * k,
-  p[1] * k,
-];
 
 /** One traced path: its contours and its one paint. */
 export interface TracedPath {
@@ -122,47 +91,35 @@ export interface TracedPath {
   strokeWidth?: number;
 }
 
-/** A trace result as paths, in the SOURCE picture's pixels (`k` undoes
- *  the decoder's downsample). Each region is one even-odd path — its outer
- *  boundary and its holes; each centreline one stroked open path. */
-export function traceShapes(result: TraceResult, k = 1): TracedPath[] {
-  const shapes: TracedPath[] = [];
-  for (const region of result.regions) {
+/** What was traced as paths: a region is one even-odd path, its outer
+ *  boundary and its holes; a centreline one stroked path. */
+export function traceShapes(traced: Traced): TracedPath[] {
+  return traced.shapes.map(({ color, contours, width, open }) => {
     const anchors: AnchorTable["anchors"][number][] = [];
     const subpathStarts: number[] = [];
-    for (const contour of region.contours) {
-      if (contour.anchors.length === 0) continue;
+    for (const contour of contours) {
       subpathStarts.push(anchors.length);
-      for (const a of contour.anchors)
-        anchors.push({
-          anchor: scaled(a.anchor, k),
-          left: scaled(a.left, k),
-          right: scaled(a.right, k),
-        });
+      for (let i = 0; i < contour.length; i += 6) {
+        const [ax, ay, lx, ly, rx, ry] = contour.slice(i, i + 6) as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+        anchors.push({ anchor: [ax, ay], left: [lx, ly], right: [rx, ry] });
+      }
     }
-    if (anchors.length === 0) continue;
-    shapes.push({
-      anchors: { anchors, subpathStarts },
-      fill: rgbToHex(region.color),
-    });
-  }
-  for (const stroke of result.strokes ?? []) {
-    if (stroke.anchors.length === 0) continue;
-    shapes.push({
-      anchors: {
-        anchors: stroke.anchors.map((a) => ({
-          anchor: scaled(a.anchor, k),
-          left: scaled(a.left, k),
-          right: scaled(a.right, k),
-        })),
-        subpathStarts: [0],
-        subpathOpen: [!stroke.closed],
-      },
-      stroke: rgbToHex(stroke.color),
-      strokeWidth: stroke.width * k,
-    });
-  }
-  return shapes;
+    const table = { anchors, subpathStarts };
+    const paint = rgbToHex(color);
+    if (width === undefined) return { anchors: table, fill: paint };
+    return {
+      anchors: { ...table, subpathOpen: [open ?? false] },
+      stroke: paint,
+      strokeWidth: width,
+    };
+  });
 }
 
 /** A trace's SVG document, `width` × `height` pixels. The trace's own
@@ -198,54 +155,40 @@ const svgAsset = (svg: string): ActionAsset => ({
   mediaType: SVG_MIME,
 });
 
-/** The new colour of each of `colors` under the recolour parameters. */
-export function recolorPalette(
-  colors: readonly WeightedColor[],
+/** The recolour parameters of the action as the engine takes them. */
+function svgRecolorOf(
   params: Readonly<Record<string, unknown>>,
-  id: string = DRAW_ACTION_IDS.recolor,
-): Rgb[] {
+  id: string,
+): SvgRecolor {
   const mode = params.mode ?? "reduce";
-  if (colors.length === 0) return [];
   if (mode === "reduce") {
-    const n = Number(params.count ?? 3);
-    if (!Number.isInteger(n) || n < 1)
+    const count = Number(params.count ?? 3);
+    if (!Number.isInteger(count) || count < 1)
       throw new Error(`${id}: count is a whole number, 1 or more`);
-    return reduceColors(colors, n);
+    return { count };
   }
   if (mode === "harmony") {
     const rule = (params.rule ?? "complementary") as HarmonyRule;
     if (!HARMONY_RULES.includes(rule))
       throw new Error(`${id}: rule is one of ${HARMONY_RULES.join(", ")}`);
-    let base: Rgb | null = null;
-    if (typeof params.base === "string" && params.base !== "") {
-      base = parseCssColor(params.base);
-      if (!base) throw new Error(`${id}: base ${params.base} is not a color`);
-    } else {
-      // The heaviest chromatic colour, as the Recolor Artwork command picks.
-      const chromatic = colors.filter((c) => !isNeutral(c.rgb));
-      const heaviest = [...(chromatic.length ? chromatic : colors)].sort(
-        (a, b) => b.weight - a.weight,
-      )[0]!;
-      base = heaviest.rgb;
-    }
     const rotate = Number(params.rotate ?? 0);
     if (!Number.isFinite(rotate)) throw new Error(`${id}: rotate is degrees`);
-    return recolorToHarmony(colors, rotateHues(harmonyOf(base, rule), rotate), {
-      recolorNeutrals: params.recolorNeutrals === true,
-    });
+    const how = { rule, rotate, neutrals: params.recolorNeutrals === true };
+    if (typeof params.base !== "string" || params.base === "") return how;
+    const base = parseCssColor(params.base);
+    if (!base) throw new Error(`${id}: base ${params.base} is not a color`);
+    return { ...how, base };
   }
   if (mode === "map") {
-    const table = new Map<string, Rgb>();
-    for (const [from, to] of Object.entries(
-      (params.map ?? {}) as Record<string, unknown>,
-    )) {
+    const rows = Object.entries((params.map ?? {}) as Record<string, unknown>);
+    const map = rows.map(([from, to]) => {
       const f = parseCssColor(from);
       const t = typeof to === "string" ? parseCssColor(to) : null;
       if (!f || !t)
         throw new Error(`${id}: map takes color → color (${from} → ${to})`);
-      table.set(rgbToHex(f), t);
-    }
-    return colors.map((c) => table.get(rgbToHex(c.rgb)) ?? c.rgb);
+      return [f, t] as const;
+    });
+    return { map };
   }
   throw new Error(`${id}: mode is "reduce", "harmony" or "map"`);
 }
@@ -257,23 +200,14 @@ export async function recolorSvg(
   params: Readonly<Record<string, unknown>>,
   id: string = DRAW_ACTION_IDS.recolor,
 ): Promise<string> {
+  const how = svgRecolorOf(params, id);
   const engine = await bootInterchange();
-  let declared;
   try {
-    declared = engine.svgColors(svg);
-  } catch {
-    throw new Error(`${id}: the asset is not an SVG document`);
+    return engine.svgRecolor(svg, how);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(`${id}: the asset is not an SVG document (${why})`);
   }
-  // One entry per distinct colour, weighted by how many places declare it.
-  const colors: WeightedColor[] = declared.map((c) => ({
-    rgb: c.rgb,
-    weight: c.count,
-  }));
-  const next = recolorPalette(colors, params, id);
-  const map = colors
-    .map((c, i) => [c.rgb, next[i]!] as const)
-    .filter(([from, to]) => rgbToHex(from) !== rgbToHex(to));
-  return map.length === 0 ? svg : engine.svgRecolor(svg, map);
 }
 
 /** The action definitions for one host (the trace runs through its
@@ -314,18 +248,20 @@ export function drawActions(host: BundleHost): ActionDefinition[] {
               );
             },
           );
-          const result = await session.trace(
-            raster.data,
-            raster.width,
-            raster.height,
+          // Traced across the file's own size, however small it was read.
+          const { sourceWidth, sourceHeight, data, width, height } = raster;
+          const traced = await session.trace(
+            data,
+            width,
+            height,
+            {
+              size: [sourceWidth, sourceHeight],
+              frame: [0, 0, sourceHeight, sourceWidth],
+            },
             options,
           );
           return svgAsset(
-            traceSvg(
-              traceShapes(result, 1 / raster.scale),
-              raster.sourceWidth,
-              raster.sourceHeight,
-            ),
+            traceSvg(traceShapes(traced), sourceWidth, sourceHeight),
           );
         } finally {
           session.close();

@@ -479,7 +479,7 @@
                 }
               },
               "title": "Fills",
-              "summary": "Extra fill layers, bottom → top; the LAST one bakes to the frame's fill. Order is list order.",
+              "summary": "Every fill, bottom → top; the last one is the element's own.",
               "default": []
             },
             {
@@ -535,7 +535,7 @@
                 }
               },
               "title": "Strokes",
-              "summary": "Extra stroke layers, bottom → top; the LAST one bakes to the frame's stroke. Order is list order.",
+              "summary": "Every stroke, bottom → top; the last one is the element's own.",
               "default": []
             },
             {
@@ -555,14 +555,6 @@
               },
               "access": "derived",
               "summary": "True when the element was edited directly since its style was applied."
-            },
-            {
-              "path": "baked",
-              "type": {
-                "kind": "bool"
-              },
-              "access": "readOnly",
-              "summary": "True when the stack is baked into a group of real page items (release it to edit here)."
             }
           ]
         },
@@ -632,7 +624,7 @@
                 }
               },
               "title": "Fills",
-              "summary": "Fill layers, bottom → top.",
+              "summary": "The fills, bottom → top.",
               "default": []
             },
             {
@@ -688,7 +680,7 @@
                 }
               },
               "title": "Strokes",
-              "summary": "Stroke layers, bottom → top.",
+              "summary": "The strokes, bottom → top.",
               "default": []
             },
             {
@@ -697,7 +689,7 @@
                 "kind": "color"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseFillTint",
@@ -706,7 +698,7 @@
                 "unit": "percent"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseStroke",
@@ -714,7 +706,7 @@
                 "kind": "color"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseStrokeWeight",
@@ -722,7 +714,7 @@
                 "kind": "length"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseOpacity",
@@ -731,7 +723,7 @@
                 "unit": "percent"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseBlendMode",
@@ -768,7 +760,7 @@
                 ]
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "linkedCount",
@@ -1597,7 +1589,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1613,7 +1606,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1629,21 +1623,25 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "width": {
                 "kind": "length"
               },
               "cap": {
                 "kind": "enum",
-                "members": ["butt", "round", "square"]
+                "members": ["butt", "round", "square"],
+                "default": "butt"
               },
               "join": {
                 "kind": "enum",
-                "members": ["miter", "round", "bevel"]
+                "members": ["miter", "round", "bevel"],
+                "default": "miter"
               },
               "miterLimit": {
-                "kind": "number"
+                "kind": "number",
+                "default": 4
               }
             }
           }
@@ -1659,17 +1657,20 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "delta": {
                 "kind": "length"
               },
               "join": {
                 "kind": "enum",
-                "members": ["miter", "round", "bevel"]
+                "members": ["miter", "round", "bevel"],
+                "default": "miter"
               },
               "miterLimit": {
-                "kind": "number"
+                "kind": "number",
+                "default": 4
               }
             }
           }
@@ -1685,7 +1686,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "tolerance": {
                 "kind": "length"
@@ -1708,7 +1710,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1724,7 +1727,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1740,7 +1744,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1756,7 +1761,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1772,7 +1778,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1788,7 +1795,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1804,7 +1812,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1820,10 +1829,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -1835,14 +1846,16 @@
             "kind": "struct",
             "fields": {
               "style": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "targets": {
                 "kind": "list",
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1854,14 +1867,16 @@
             "kind": "struct",
             "fields": {
               "style": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "targets": {
                 "kind": "list",
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1877,7 +1892,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -1889,7 +1905,8 @@
             "kind": "struct",
             "fields": {
               "style": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "name": {
                 "kind": "text"
@@ -1904,7 +1921,8 @@
             "kind": "struct",
             "fields": {
               "style": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -1931,10 +1949,12 @@
                 "kind": "list",
                 "of": {
                   "kind": "text"
-                }
+                },
+                "default": []
               },
               "save": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           }
@@ -1952,7 +1972,8 @@
                 }
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -1968,10 +1989,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "registration": {
                 "kind": "enum",
@@ -1985,7 +2008,8 @@
                   "bottomLeft",
                   "bottom",
                   "bottomRight"
-                ]
+                ],
+                "default": "center"
               }
             }
           }
@@ -1997,7 +2021,8 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "x": {
                 "kind": "length"
@@ -2015,14 +2040,16 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "targets": {
                 "kind": "list",
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2038,7 +2065,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2054,7 +2082,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2066,14 +2095,16 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "targets": {
                 "kind": "list",
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2085,7 +2116,8 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "name": {
                 "kind": "text"
@@ -2106,7 +2138,8 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "name": {
                 "kind": "text"
@@ -2121,7 +2154,8 @@
             "kind": "struct",
             "fields": {
               "symbol": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2137,10 +2171,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2152,7 +2188,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "faces": {
                 "kind": "list",
@@ -2173,7 +2210,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2185,7 +2223,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "faces": {
                 "kind": "list",
@@ -2216,7 +2255,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "faces": {
                 "kind": "list",
@@ -2234,7 +2274,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2246,7 +2287,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "edges": {
                 "kind": "list",
@@ -2270,7 +2312,8 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "size": {
                 "kind": "length"
@@ -2285,10 +2328,12 @@
             "kind": "struct",
             "fields": {
               "group": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "gap": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2304,7 +2349,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "story": {
                 "kind": "text"
@@ -2316,11 +2362,13 @@
                   "CenterPathType",
                   "AscenderPathType",
                   "DescenderPathType"
-                ]
+                ],
+                "default": "BaselinePathType"
               },
               "flipPathEffect": {
                 "kind": "enum",
-                "members": ["NotFlipped", "Flipped"]
+                "members": ["NotFlipped", "Flipped"],
+                "default": "NotFlipped"
               }
             }
           }
@@ -2336,7 +2384,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2352,7 +2401,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2375,7 +2425,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2398,7 +2449,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "tolerance": {
                 "kind": "length"
@@ -2424,7 +2476,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2447,7 +2500,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2470,7 +2524,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2493,7 +2548,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2516,7 +2572,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2539,7 +2596,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           },
@@ -2562,13 +2620,15 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "tolerance": {
                 "kind": "length"
               },
               "anySize": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           },
@@ -2607,7 +2667,8 @@
                 "unit": "deg"
               },
               "closed": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           }
@@ -2706,10 +2767,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2721,7 +2784,8 @@
             "kind": "struct",
             "fields": {
               "pattern": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2733,10 +2797,12 @@
             "kind": "struct",
             "fields": {
               "pattern": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "includeSources": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           },
@@ -2755,7 +2821,8 @@
             "kind": "struct",
             "fields": {
               "pattern": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2767,7 +2834,8 @@
             "kind": "struct",
             "fields": {
               "pattern": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2779,13 +2847,16 @@
             "kind": "struct",
             "fields": {
               "pattern": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "exit": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           },
@@ -2804,10 +2875,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2823,10 +2896,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2842,10 +2917,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2857,7 +2934,8 @@
             "kind": "struct",
             "fields": {
               "repeat": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2869,10 +2947,12 @@
             "kind": "struct",
             "fields": {
               "repeat": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "includeSources": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           },
@@ -2891,7 +2971,8 @@
             "kind": "struct",
             "fields": {
               "repeat": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2903,7 +2984,8 @@
             "kind": "struct",
             "fields": {
               "repeat": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2919,10 +3001,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2934,7 +3018,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2946,14 +3031,16 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "targets": {
                 "kind": "list",
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -2965,7 +3052,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2977,7 +3065,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -2989,7 +3078,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "which": {
                 "kind": "enum",
@@ -3012,7 +3102,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3024,7 +3115,8 @@
             "kind": "struct",
             "fields": {
               "blend": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3040,10 +3132,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3055,7 +3149,8 @@
             "kind": "struct",
             "fields": {
               "onPath": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3067,7 +3162,8 @@
             "kind": "struct",
             "fields": {
               "onPath": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "which": {
                 "kind": "enum",
@@ -3090,7 +3186,8 @@
             "kind": "struct",
             "fields": {
               "onPath": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3102,7 +3199,8 @@
             "kind": "struct",
             "fields": {
               "onPath": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3118,10 +3216,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "cut": {
                 "kind": "list",
@@ -3143,7 +3243,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "point": {
                 "kind": "point"
@@ -3165,7 +3266,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "path": {
                 "kind": "list",
@@ -3175,7 +3277,8 @@
               },
               "mode": {
                 "kind": "enum",
-                "members": ["keep", "remove"]
+                "members": ["keep", "remove"],
+                "default": "keep"
               }
             }
           }
@@ -3191,10 +3294,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "path": {
                 "kind": "list",
@@ -3219,10 +3324,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "path": {
                 "kind": "list",
@@ -3247,7 +3354,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "point": {
                 "kind": "point"
@@ -3275,10 +3383,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "path": {
                 "kind": "list",
@@ -3328,7 +3438,8 @@
                 "kind": "length"
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3352,14 +3463,16 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "ppi": {
                 "kind": "number"
               },
               "background": {
                 "kind": "enum",
-                "members": ["transparent", "paper"]
+                "members": ["transparent", "paper"],
+                "default": "transparent"
               }
             }
           }
@@ -3383,7 +3496,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "widths": {
                 "kind": "list",
@@ -3405,10 +3519,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "all": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               }
             }
           },
@@ -3449,67 +3565,84 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "mode": {
                 "kind": "enum",
-                "members": ["color", "bw", "centerline"]
+                "members": ["color", "bw", "centerline"],
+                "optional": true
               },
               "pathMode": {
                 "kind": "enum",
-                "members": ["spline", "polygon"]
+                "members": ["spline", "polygon"],
+                "optional": true
               },
               "colorPrecision": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "filterSpeckle": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "layerDifference": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "bwThreshold": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "ignoreWhite": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "cornerThresholdDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "segmentLength": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "spliceThresholdDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "maxIterations": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "maxRegions": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "maxTracePixels": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "stacked": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "maxColors": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "grayscale": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "preset": {
                 "kind": "enum",
@@ -3526,10 +3659,12 @@
                   "silhouettes",
                   "lineArt",
                   "technicalDrawing"
-                ]
+                ],
+                "optional": true
               },
               "live": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               }
             }
           }
@@ -3545,67 +3680,84 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "mode": {
                 "kind": "enum",
-                "members": ["color", "bw", "centerline"]
+                "members": ["color", "bw", "centerline"],
+                "optional": true
               },
               "pathMode": {
                 "kind": "enum",
-                "members": ["spline", "polygon"]
+                "members": ["spline", "polygon"],
+                "optional": true
               },
               "colorPrecision": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "filterSpeckle": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "layerDifference": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "bwThreshold": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "ignoreWhite": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "cornerThresholdDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "segmentLength": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "spliceThresholdDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "maxIterations": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "maxRegions": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "maxTracePixels": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "stacked": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "maxColors": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "grayscale": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "preset": {
                 "kind": "enum",
@@ -3622,10 +3774,12 @@
                   "silhouettes",
                   "lineArt",
                   "technicalDrawing"
-                ]
+                ],
+                "optional": true
               },
               "live": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               }
             }
           }
@@ -3649,7 +3803,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "mode": {
                 "kind": "enum",
@@ -3666,27 +3821,34 @@
                   "monochromatic",
                   "shades",
                   "tints"
-                ]
+                ],
+                "default": "complementary"
               },
               "base": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "rotate": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "default": 0
               },
               "recolorNeutrals": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               },
               "convertSpots": {
-                "kind": "bool"
+                "kind": "bool",
+                "default": false
               },
               "count": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "default": 0
               },
               "colorGroup": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "map": {
                 "kind": "list",
@@ -3700,7 +3862,8 @@
                       "kind": "text"
                     }
                   }
-                }
+                },
+                "default": []
               }
             }
           }
@@ -3740,7 +3903,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "prompt": {
                 "kind": "text"
@@ -3775,7 +3939,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "brush": {
                 "kind": "text"
@@ -3802,7 +3967,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -3818,47 +3984,60 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "scalePct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "spacingPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "scatterPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "rotateDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "rotateVariationDeg": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "sizeMinPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "flipAlong": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "flipAcross": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "tileAspect": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "bristles": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "bristleThicknessPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "seed": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               }
             }
           }
@@ -3874,16 +4053,19 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "profile": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "points": {
                 "kind": "list",
                 "of": {
                   "kind": "point"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -3899,14 +4081,16 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "type": {
                 "kind": "enum",
                 "members": ["art", "scatter", "pattern"]
               },
               "name": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -3922,10 +4106,12 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "kind": {
                 "kind": "enum",
@@ -3946,51 +4132,65 @@
                 }
               },
               "width": {
-                "kind": "length"
+                "kind": "length",
+                "optional": true
               },
               "height": {
-                "kind": "length"
+                "kind": "length",
+                "optional": true
               },
               "angle": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "intensity": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "detail": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "simplify": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "twirlRate": {
                 "kind": "number",
-                "unit": "deg"
+                "unit": "deg",
+                "optional": true
               },
               "complexity": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "horizontal": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "vertical": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "affectAnchors": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "affectIn": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "affectOut": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "seed": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               }
             }
           }
@@ -4006,13 +4206,15 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "holds": {
                 "kind": "list",
                 "of": {
                   "kind": "point"
-                }
+                },
+                "default": []
               },
               "from": {
                 "kind": "point"
@@ -4022,7 +4224,8 @@
               },
               "autoPins": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "default": 0
               }
             }
           }
@@ -4046,7 +4249,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "style": {
                 "kind": "enum",
@@ -4069,16 +4273,20 @@
                 ]
               },
               "horizontal": {
-                "kind": "bool"
+                "kind": "bool",
+                "optional": true
               },
               "bendPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "distortHPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               },
               "distortVPct": {
-                "kind": "number"
+                "kind": "number",
+                "optional": true
               }
             }
           }
@@ -4094,15 +4302,18 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "rows": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               },
               "columns": {
                 "kind": "number",
-                "integer": true
+                "integer": true,
+                "optional": true
               }
             }
           }
@@ -4118,7 +4329,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4134,7 +4346,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4150,7 +4363,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4166,7 +4380,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4186,7 +4401,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4198,7 +4414,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4210,7 +4427,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4222,7 +4440,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4234,7 +4453,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4246,7 +4466,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4258,7 +4479,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               }
             }
           }
@@ -4270,7 +4492,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "plane": {
                 "kind": "enum",
@@ -4290,7 +4513,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4306,7 +4530,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               }
             }
           }
@@ -4322,7 +4547,8 @@
                 "of": {
                   "kind": "ref",
                   "to": "frame"
-                }
+                },
+                "default": []
               },
               "from": {
                 "kind": "point"
@@ -4340,7 +4566,8 @@
             "kind": "struct",
             "fields": {
               "page": {
-                "kind": "text"
+                "kind": "text",
+                "default": ""
               },
               "shape": {
                 "kind": "enum",

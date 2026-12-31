@@ -30,9 +30,8 @@ import { covers } from "@paged-media/test-kit";
 import {
   applyMakeRepeat,
   drawBundle,
-  readRepeatLibrary,
-  recipesSourcedBy,
   widthProfileOf,
+  recipesOfKind,
 } from "../../src";
 import {
   applyPathOptions,
@@ -72,27 +71,6 @@ describe("the width profile, pure", () => {
       widths: [0, 9, 1],
     });
   });
-
-  it("a recipe's sources are read off the links its make wrote", () => {
-    expect(
-      recipesSourcedBy({
-        data: {
-          repeatSource: { repeat: "rep-1", index: 0 },
-          blendKey: { blend: "bl-2", index: 1 },
-        },
-      } as never),
-    ).toEqual([
-      { kind: "repeat", id: "rep-1" },
-      { kind: "blend", id: "bl-2" },
-    ]);
-    // A generated instance is not a source.
-    expect(
-      recipesSourcedBy({
-        data: { repeatInstance: { repeat: "rep-1", index: 0 } },
-      } as never),
-    ).toEqual([]);
-    expect(recipesSourcedBy(null)).toEqual([]);
-  });
 });
 
 describe("paged.draw — widthProfile as a typed command", () => {
@@ -128,7 +106,7 @@ describe("paged.draw — widthProfile as a typed command", () => {
         targets: ["rectangle:urect"],
         widths: [2, 6],
       }),
-    ).rejects.toThrow(/single-contour open path/);
+    ).rejects.toThrow(/an open path of one contour/);
     await expect(
       h.objects.invoke(`${C}.widthProfile`, {
         targets: ["polygon:upoly"],
@@ -213,8 +191,8 @@ describe("paged.draw — updateLinkedRecipes", () => {
       all: false,
     });
     expect(r).toEqual(["plugin:media.paged.draw/repeat/rep-1"]);
-    const [record] = (await readRepeatLibrary(h.host)).repeats;
-    const now = record!.instances.map(
+    const [record] = await recipesOfKind(h.host, "repeat");
+    const now = record!.made.map(
       (i) => ({ kind: i.kind, id: i.id }) as ElementId,
     );
     expect(now.map((i) => i.id)).not.toContain(first[0]!.id);
@@ -232,7 +210,7 @@ describe("paged.draw — updateLinkedRecipes", () => {
         targets: ["polygon:uouter"],
         all: false,
       }),
-    ).rejects.toThrow(/nothing selected is the source of a recipe/);
+    ).rejects.toThrow(/none of the items is the source of a recipe/);
     // Run bare (the menu row), it changes nothing and does not throw.
     expect(
       await commandHandler(h.host, `${C}.updateLinkedRecipes`)!(

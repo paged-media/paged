@@ -18,23 +18,22 @@
 
 // Draw ADR 367 — Envelope Distort ▸ Make with Top Object against
 // Illustrator 30.1 (`tooling/oracle/illustrator/probes/envelope.jsx`): the front
-// shape's patch (`outlinePatch`), each content's part of it over the union
-// box (`restrictPatch`), and the engine's map (`envelopePoint`), against
-// what Illustrator's Make Envelope + Expand Envelope left. Compared: every
-// content corner lands on Illustrator's anchor (Illustrator keeps the
-// content's four anchors and bends the edges between them), the bounds and
-// the area of the bent outline. [plugin-draw.envelope-distort]
+// shape's patch and each content's part of it over the union box, as the
+// engine makes them (`makeEnvelope`), and the engine's map
+// (`envelopePoint`), against what Illustrator's Make Envelope + Expand
+// Envelope left. Compared: every content corner lands on Illustrator's
+// anchor (Illustrator keeps the content's four anchors and bends the edges
+// between them), the bounds and the area of the bent outline.
+// [plugin-draw.envelope-distort]
 
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-import {
-  envelopePoint,
-  outlinePatch,
-  restrictPatch,
-  type AnchorTriple,
-  type Vec2 as GVec2,
-} from "@paged-media/vector-geometry";
+import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
+import { envelopePoint, type EnvelopeNet } from "@paged-media/vector-geometry";
+
+import { envelopeIndexOf, readObjectStack } from "../../src";
+import { onEngine, openOracleHost } from "./engine";
 import {
   loadOracle,
   signedArea,
@@ -45,28 +44,18 @@ import {
 
 const FIXTURE = loadOracle<{ contents: number }>("envelope");
 
-/** The content `path` bent by the envelope of `top` over `union`, as a
+/** The content `path` bent by the one-cell mesh `net` over its box, as a
  *  densely sampled closed outline. */
 function bent(
   path: OraclePath,
-  top: OraclePath,
-  union: [number, number, number, number],
+  net: EnvelopeNet,
 ): { corners: Vec2[]; outline: OraclePath } {
-  const patch = outlinePatch(top.anchors as unknown as AnchorTriple[])!;
-  const [x0, y0, x1, y1] = union;
   const b = pathBounds(path);
-  const part = restrictPatch(
-    patch,
-    (b[0] - x0) / (x1 - x0),
-    (b[2] - x0) / (x1 - x0),
-    (b[1] - y0) / (y1 - y0),
-    (b[3] - y0) / (y1 - y0),
-  );
-  const map = (p: GVec2): Vec2 => {
+  const map = (p: Vec2): Vec2 => {
     const u = (p[0] - b[0]) / (b[2] - b[0]);
     const v = (p[1] - b[1]) / (b[3] - b[1]);
-    const q = envelopePoint(part, 1, 1, u, v);
-    return [q[0], q[1]];
+    const q = envelopePoint(net, 1, 1, u, v);
+    return [b[0] + q[0] * (b[2] - b[0]), b[1] + q[1] * (b[3] - b[1])];
   };
   const pts: Vec2[] = [];
   const n = path.anchors.length;
@@ -79,7 +68,7 @@ function bent(
     }
   }
   return {
-    corners: path.anchors.map((a) => map(a.anchor as GVec2)),
+    corners: path.anchors.map((a) => map([a.anchor[0], a.anchor[1]])),
     outline: {
       closed: true,
       anchors: pts.map((p) => ({ anchor: p, left: p, right: p })),
@@ -87,23 +76,38 @@ function bent(
   };
 }
 
+/** The meshes the engine bends the contents with, in their order; the last
+ *  of `inputs` is the shape. */
+const netsOf = (
+  h: HeadlessHost,
+  inputs: readonly OraclePath[],
+): Promise<EnvelopeNet[]> =>
+  onEngine(h, inputs, async ({ ids, apply }) => {
+    await apply({ op: "makeEnvelope", args: { items: ids, topObject: true } });
+    const nets: EnvelopeNet[] = [];
+    for (const id of ids.slice(0, -1)) {
+      const stack = (await readObjectStack(h.host, id))!;
+      nets.push(stack[envelopeIndexOf(stack)]!.mesh as EnvelopeNet);
+    }
+    return nets;
+  });
+
 describe("Envelope distort ▸ Make with top object vs Illustrator 30.1 [plugin-draw.envelope-distort]", () => {
+  let h: HeadlessHost;
+  beforeAll(async () => {
+    h = await openOracleHost();
+  });
+  afterAll(() => h?.dispose());
+
   for (const c of FIXTURE.cases) {
-    it(c.id, () => {
+    it(c.id, async () => {
       const inputs = c.input.paths;
-      const top = inputs[inputs.length - 1]!;
       const contents = inputs.slice(0, -1);
-      const boxes = contents.map(pathBounds);
-      const union: [number, number, number, number] = [
-        Math.min(...boxes.map((b) => b[0])),
-        Math.min(...boxes.map((b) => b[1])),
-        Math.max(...boxes.map((b) => b[2])),
-        Math.max(...boxes.map((b) => b[3])),
-      ];
+      const nets = await netsOf(h, inputs);
       const measured = c.measured!.paths;
       expect(measured).toHaveLength(contents.length);
-      for (const content of contents) {
-        const ours = bent(content, top, union);
+      for (const [k, content] of contents.entries()) {
+        const ours = bent(content, nets[k]!);
         // Illustrator's path for this content: the one whose anchors are
         // nearest our corners.
         const theirs = measured

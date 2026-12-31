@@ -23,7 +23,7 @@
 //   · dxfToSvg / svgToDxf — DXF in and out THROUGH SVG: the engine's
 //     `document.importSvg` / `document.exportSvg` doors do the lowering
 //     and the reading (`io/dxf.ts`), so there is one of each.
-//   · svgColors / svgRecolor — the engine's SVG paint reader
+//   · svgRecolor — the engine's SVG paint reader
 //     (`paged-svg::paint`): the colours an SVG declares, and the same
 //     file with them replaced, every other byte kept (the `recolor`
 //     action, `actions.ts`).
@@ -57,11 +57,12 @@ export interface DxfExport {
 
 export type Rgb = readonly [number, number, number];
 
-/** A colour an SVG declares, and how many places declare it. */
-export interface DeclaredColor {
-  rgb: Rgb;
-  count: number;
-}
+/** How an SVG takes other colours: fewer of its own, a harmony (from the one
+ *  declared most when `base` is absent), or a map. */
+export type SvgRecolor =
+  | { count: number }
+  | { rule: string; base?: Rgb; rotate?: number; neutrals?: boolean }
+  | { map: ReadonlyArray<readonly [Rgb, Rgb]> };
 
 export interface InterchangeEngine {
   /** Throws the reader's sentence when the bytes are not a DXF. */
@@ -69,9 +70,7 @@ export interface InterchangeEngine {
   /** Throws when the text is not an SVG or draws no path. */
   svgToDxf(svg: string): DxfExport;
   /** Throws when the text is not an SVG. */
-  svgColors(svg: string): DeclaredColor[];
-  /** `svg` with each `from` colour replaced by its `to`. */
-  svgRecolor(svg: string, map: ReadonlyArray<readonly [Rgb, Rgb]>): string;
+  svgRecolor(svg: string, how: SvgRecolor): string;
 }
 
 /** The wasm-bindgen glue throws a `Result`'s error as a string. */
@@ -90,16 +89,7 @@ export async function bootInterchange(): Promise<InterchangeEngine> {
     dxfToSvg: (bytes) =>
       JSON.parse(call(() => mod.dxfToSvg(bytes))) as DxfImport,
     svgToDxf: (svg) => JSON.parse(call(() => mod.svgToDxf(svg))) as DxfExport,
-    svgColors: (svg) =>
-      (
-        JSON.parse(call(() => mod.svgColors(svg))) as [
-          number,
-          number,
-          number,
-          number,
-        ][]
-      ).map(([r, g, b, count]) => ({ rgb: [r, g, b] as const, count })),
-    svgRecolor: (svg, map) =>
-      call(() => mod.svgRecolor(svg, JSON.stringify(map))),
+    svgRecolor: (svg, how) =>
+      call(() => mod.svgRecolor(svg, JSON.stringify(how))),
   };
 }

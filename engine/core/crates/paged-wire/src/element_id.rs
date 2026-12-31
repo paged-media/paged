@@ -16,14 +16,47 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! An element's id: the type on the wire, and as the rest of the engine reads
-//! it, the bare `Self` id, the address it parses from and prints as, and its
-//! kind's label.
+//! What a page item, a page and a table's cell are named by, and an element's
+//! id as the rest of the engine reads it: the bare `Self` id, the address it
+//! parses from and prints as, and its kind's label.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 use crate::Address;
+
+#[derive(
+    Debug,
+    Default,
+    Clone,
+    Hash,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    tsify_next::Tsify,
+)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+pub struct PageId(pub String);
+
+impl PageId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn synthetic(spread_idx: usize, local_idx: usize) -> Self {
+        Self(format!("page-{spread_idx}-{local_idx}"))
+    }
+}
+
+impl std::fmt::Display for PageId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 /// Element address the user can select OR a `SetElementProperty`
 /// mutation can target. The first six variants are page items

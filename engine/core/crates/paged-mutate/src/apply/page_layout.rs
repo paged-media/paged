@@ -136,7 +136,7 @@ pub(super) fn apply_restore_spreads(
     first: usize,
     capture_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let restore: SpreadsCapture = serde_json::from_str(capture_json)
+    let restore: SpreadsCapture = paged_fmt::one_reader::from_text(capture_json)
         .map_err(|e| invalid(format!("malformed spread capture: {e}")))?;
     if first > doc.spreads.len() {
         return Err(invalid("RestoreSpreads starts past the last spread"));

@@ -24,20 +24,23 @@
 // with these options, which replaces the previous result in one undo
 // step. A selected traced image shows the options its record keeps.
 //
-// It writes through the exact appliers the commands use.
+// It writes through the exact appliers the commands use, and reads what the
+// engine says of a trace and of a set of options (`imageTraces`,
+// `tracePlan`, engine ADR 1560).
 //
 // Direct Layout 24.10: the panel names the traced image's file and its
 // current trace, and offers two ways on a traced image. Replace… asks
-// first, saying how many regions were edited by hand since the trace
-// (`trace-edits.ts`) and so would be lost; Trace as copy traces again as
-// new artwork in a new generation, so the trace and its edits stay. A
-// Compare view shows the placed image beside the trace at the same scale,
-// and the live option says what a changed link does.
+// first, saying how many regions were edited by hand since the trace and
+// so would be lost; Trace as copy traces again as new artwork, so the
+// trace and its edits stay. A Compare view shows the placed image beside
+// the trace at the same scale, and the live option says what a changed
+// link does.
 
 import type {
   BundleHost,
-  ElementId,
+  ImageTrace,
   PanelProps,
+  TraceSettings,
 } from "@paged-media/plugin-api";
 import {
   About,
@@ -58,25 +61,15 @@ import {
   applyImageTrace,
   applyKeepEditedTrace,
   applyRetraceImage,
-  imageTraceOf,
-  retraceSourceOf,
-  type ImageTraceRecord,
+  imageTraces,
+  traceMeant,
+  tracePlan,
 } from "../commands/image-trace";
 import {
-  presetMatching,
-  tracePresetOptions,
   TRACE_PRESET_IDS,
   TRACE_PRESET_NAMES,
   type TracePresetId,
 } from "../commands/trace-presets";
-import { linkIndex } from "../link-index";
-import {
-  bytesPrint,
-  sourceNameOf,
-  traceEditsOf,
-  type TraceEdits,
-} from "../commands/trace-edits";
-import { TRACE_DEFAULTS, type TraceOptions } from "../trace-engine";
 import { ElementThumb } from "./element-thumb";
 import { NumberRow, PanelIntro } from "./panel-parts";
 import { usePanelReload } from "./use-panel-reload";
@@ -143,6 +136,25 @@ const M = defineMessages("draw.imageTracePanel", {
 
 export const IMAGE_TRACE_PANEL_NOTE = M.note;
 
+/** A picture's file name, for "Source · castle.png". */
+export function sourceNameOf({ uri }: Pick<ImageTrace, "uri">): string {
+  if (uri.startsWith("data:")) return uri.slice(0, 24);
+  // The last path segment, without a scheme ("file:blocks.png").
+  const last = uri.split(/[\\/]/).pop() ?? uri;
+  const name = last.replace(/^[a-z][a-z0-9+.-]*:/i, "");
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/** The options shown, in full, and the preset they are. */
+interface Draft {
+  settings: TraceSettings;
+  preset: TracePresetId | null;
+}
+
 const rowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -158,111 +170,82 @@ export function makeImageTracePanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [options, setOptions] = React.useState<Required<TraceOptions>>({
-      ...TRACE_DEFAULTS,
+    const [{ settings, preset }, setDraft] = React.useState<Draft>({
+      settings: {},
+      preset: null,
     });
     const [live, setLive] = React.useState(false);
-    const [traced, setTraced] = React.useState<string | null>(null);
     const [followed, setFollowed] = React.useState<string | null>(null);
-    /** The traced image the panel speaks of, and its file's name. */
-    const [source, setSource] = React.useState<ElementId | null>(null);
-    const [sourceName, setSourceName] = React.useState<string | null>(null);
+    /** The trace the panel speaks of. */
+    const [traced, setTraced] = React.useState<ImageTrace | null>(null);
     const [view, setView] = React.useState<"trace" | "compare">("trace");
-    /** The last check of the trace's hand edits (on request). */
-    const [edits, setEdits] = React.useState<TraceEdits | null>(null);
     const [reloads, setReloads] = React.useState(0);
-    /** What the current trace was made from. */
-    const [made, setMade] = React.useState<{
-      record: ImageTraceRecord | null;
-      outdated: boolean;
-    }>({ record: null, outdated: false });
 
+    const showOptions = async (next: TraceSettings) => {
+      const plan = await tracePlan(host, null, next);
+      if (plan)
+        setDraft({ settings: plan.settings, preset: plan.preset ?? null });
+    };
     const reload = usePanelReload(
       host,
       "image-trace",
       async ({ live: alive }) => {
-        const found = await retraceSourceOf(host);
+        const found = await traceMeant(host);
         if (!alive()) return;
         setReloads((n) => n + 1);
-        if (!found) {
-          setTraced(null);
-          setSource(null);
-          setSourceName(null);
-          setMade({ record: null, outdated: false });
-          return;
-        }
-        const record = imageTraceOf(
-          await linkIndex(host)
-            .envelopeOf(found)
-            .catch(() => null),
-        );
-        if (!alive()) return;
-        const key = record
-          ? `${String(found.id)}|${JSON.stringify(record.options)}`
-          : null;
-        const asset = record?.print
-          ? await host.assets.getPlacedImage(String(found.id)).catch(() => null)
-          : null;
-        if (!alive()) return;
-        setMade({
-          record,
-          outdated: asset !== null && bytesPrint(asset.bytes) !== record?.print,
-        });
-        setTraced(record ? (record.preset ?? "") : null);
-        setSource(record ? found : null);
-        setSourceName(record ? sourceNameOf(record) : null);
+        setTraced(found);
         // Follow a newly selected trace's own options once, not on every
         // reload (a typed change must survive a selection reload).
-        if (record && key !== followed) {
-          setFollowed(key);
-          setOptions({ ...record.options });
-          setLive(record.live === true);
-          setEdits(null);
-        }
+        const key = found
+          ? `${String(found.item.id)}|${JSON.stringify(found.settings)}`
+          : (followed ?? "");
+        if (key === followed) return;
+        setFollowed(key);
+        if (found) setLive(found.live);
+        await showOptions(found?.settings ?? {});
       },
     );
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
     const confirm = useConfirm({
-      target: source ? String(source.id) : undefined,
+      target: traced ? String(traced.item.id) : undefined,
     });
 
-    const preset: TracePresetId | null = presetMatching(options);
-    const set = <K extends keyof TraceOptions>(
-      k: K,
-      v: Required<TraceOptions>[K],
-    ) => setOptions({ ...options, [k]: v });
-    const payload = () => ({ ...options, live, ...(preset ? { preset } : {}) });
-    const presetName = (id: TracePresetId | null): string =>
+    const set = (given: TraceSettings) => {
+      const next = { ...settings, ...given };
+      setDraft({ settings: next, preset });
+      void showOptions(next);
+    };
+    const payload = () => ({ ...settings, live });
+    const presetName = (id: TracePresetId | undefined): string =>
       id ? s.t(TRACE_PRESET_NAMES[id]) : s.t(M.custom);
 
-    const check = async (): Promise<TraceEdits | null> => {
-      const found = source ? await traceEditsOf(host, source) : null;
-      setEdits(found);
-      return found;
-    };
-    const editsLine = (e: TraceEdits): string =>
+    const editsLine = (e: ImageTrace): string =>
       [
         e.edited > 0
           ? s.t(M.editsFound, { n: e.edited })
-          : s.t(M.editsNone, { n: e.regions - e.unknown }),
+          : s.t(M.editsNone, { n: e.regions.length - e.unknown }),
         e.removed > 0 ? s.t(M.editsRemoved, { n: e.removed }) : null,
-        e.group ? s.t(M.editsGroup) : null,
+        e.groupEdited ? s.t(M.editsGroup) : null,
         e.unknown > 0 ? s.t(M.editsUnknown, { n: e.unknown }) : null,
       ]
         .filter((x): x is string => x !== null)
         .join(" ");
     const askReplace = async (from: HTMLElement) => {
-      const found = await check();
-      if (!found) return;
+      const [now] = traced ? await imageTraces(host, [traced.item]) : [];
+      if (!now) return;
       confirm.confirm(
         "replace",
         () =>
           void run(() =>
-            applyRetraceImage(host, { ...payload(), replaceEdited: true }),
+            applyRetraceImage(host, {
+              ...payload(),
+              sourceId: now.item,
+              replaceEdited: true,
+            }),
           ),
         {
-          question: s.t(M.replaceQuestion, { name: sourceName ?? "" }),
-          details: editsLine(found),
+          question: s.t(M.replaceQuestion, { name: sourceNameOf(now) }),
+          details: editsLine(now),
           action: s.t(M.replaceAction),
         },
         from,
@@ -271,13 +254,9 @@ export function makeImageTracePanel(host: BundleHost): {
     const traceAsCopy = () =>
       void run(async () => {
         const here = hostHere(host);
-        if (source) await here.selection.set([source]);
+        if (traced) await here.selection.set([traced.item]);
         return applyImageTrace(here, payload());
       });
-    const openCompare = () => {
-      setView("compare");
-      void check();
-    };
 
     const optionsView = (
       <>
@@ -289,8 +268,9 @@ export function makeImageTracePanel(host: BundleHost): {
             value={preset ?? ""}
             onChange={(e) => {
               const id = e.target.value as TracePresetId;
-              if (TRACE_PRESET_IDS.includes(id))
-                setOptions(tracePresetOptions(id));
+              if (!TRACE_PRESET_IDS.includes(id)) return;
+              setDraft({ settings, preset: id });
+              void showOptions({ preset: id });
             }}
           >
             {preset === null && <option value="">{s.t(M.custom)}</option>}
@@ -306,9 +286,9 @@ export function makeImageTracePanel(host: BundleHost): {
           <FieldSelect
             aria-label={s.t(M.mode)}
             data-draw-image-trace-mode
-            value={options.mode}
+            value={settings.mode ?? "color"}
             onChange={(e) =>
-              set("mode", e.target.value as Required<TraceOptions>["mode"])
+              set({ mode: e.target.value as TraceSettings["mode"] })
             }
           >
             <option value="color">{s.t(M.modeColor)}</option>
@@ -321,33 +301,30 @@ export function makeImageTracePanel(host: BundleHost): {
           <FieldSelect
             aria-label={s.t(M.paths)}
             data-draw-image-trace-paths
-            value={options.pathMode}
+            value={settings.pathMode ?? "spline"}
             onChange={(e) =>
-              set(
-                "pathMode",
-                e.target.value as Required<TraceOptions>["pathMode"],
-              )
+              set({ pathMode: e.target.value as TraceSettings["pathMode"] })
             }
           >
             <option value="spline">{s.t(M.pathsSpline)}</option>
             <option value="polygon">{s.t(M.pathsPolygon)}</option>
           </FieldSelect>
         </label>
-        {options.mode === "color" ? (
+        {(settings.mode ?? "color") === "color" ? (
           <>
             <NumberRow
               host={host}
               label={s.t(M.maxColors)}
-              value={options.maxColors}
+              value={settings.maxColors ?? 0}
               min={0}
               max={256}
               attr={["data-draw-image-trace-colors", ""]}
-              onCommit={(v) => set("maxColors", Math.max(0, Math.round(v)))}
+              onCommit={(v) => set({ maxColors: Math.max(0, Math.round(v)) })}
             />
             <Checkbox
               label={s.t(M.grayscale)}
-              checked={options.grayscale}
-              onChange={(on) => set("grayscale", on)}
+              checked={settings.grayscale ?? false}
+              onChange={(on) => set({ grayscale: on })}
               inputProps={{ "data-draw-image-trace-grayscale": "" } as object}
             />
           </>
@@ -355,25 +332,25 @@ export function makeImageTracePanel(host: BundleHost): {
           <NumberRow
             host={host}
             label={s.t(M.threshold)}
-            value={options.bwThreshold}
+            value={settings.bwThreshold ?? 0}
             min={0}
             max={255}
             attr={["data-draw-image-trace-threshold", ""]}
-            onCommit={(v) => set("bwThreshold", Math.round(v))}
+            onCommit={(v) => set({ bwThreshold: Math.round(v) })}
           />
         )}
         <NumberRow
           host={host}
           label={s.t(M.speckle)}
-          value={options.filterSpeckle}
+          value={settings.filterSpeckle ?? 0}
           min={0}
           attr={["data-draw-image-trace-speckle", ""]}
-          onCommit={(v) => set("filterSpeckle", Math.max(0, Math.round(v)))}
+          onCommit={(v) => set({ filterSpeckle: Math.max(0, Math.round(v)) })}
         />
         <Checkbox
           label={s.t(M.ignoreWhite)}
-          checked={options.ignoreWhite}
-          onChange={(on) => set("ignoreWhite", on)}
+          checked={settings.ignoreWhite ?? false}
+          onChange={(on) => set({ ignoreWhite: on })}
           inputProps={{ "data-draw-image-trace-ignore-white": "" } as object}
         />
       </>
@@ -383,8 +360,8 @@ export function makeImageTracePanel(host: BundleHost): {
       <div style={{ ...rowStyle, alignItems: "flex-start" }}>
         {(
           [
-            [M.comparePlaced, source, "source"],
-            [M.compareTrace, edits?.artwork ?? null, "trace"],
+            [M.comparePlaced, traced?.item, "source"],
+            [M.compareTrace, traced?.group ?? traced?.regions[0], "trace"],
           ] as const
         ).map(([label, id, which]) => (
           <div key={which} style={{ flex: 1, textAlign: "center" }}>
@@ -415,31 +392,27 @@ export function makeImageTracePanel(host: BundleHost): {
           summary={s.t(M.summary)}
           attr="data-draw-image-trace-intro"
         />
-        {sourceName !== null && (
+        {traced && (
           <div className="pg-row" data-draw-image-trace-source>
-            {s.t(M.source, { name: sourceName })}
+            {s.t(M.source, { name: sourceNameOf(traced) })}
           </div>
         )}
         <div className="pg-row pg-panel-note" data-draw-image-trace-status>
           {traced === null
             ? s.t(M.notTraced)
-            : s.t(M.traced, {
-                preset: presetName(
-                  traced === "" ? null : (traced as TracePresetId),
-                ),
-              })}
+            : s.t(M.traced, { preset: presetName(traced.preset) })}
         </div>
-        {made.record?.count !== undefined && (
+        {traced?.made !== undefined && (
           <div className="pg-row pg-panel-note" data-draw-image-trace-sampled>
             {s.t(M.sampled, {
-              width: made.record.traced[0],
-              height: made.record.traced[1],
-              percent: Math.round(made.record.scale * 100),
-              n: made.record.count,
+              width: traced.size[0],
+              height: traced.size[1],
+              percent: Math.round(traced.scale * 100),
+              n: traced.made,
             })}
           </div>
         )}
-        {made.outdated && (
+        {traced?.changed && (
           <div className="pg-row" data-draw-image-trace-outdated>
             {s.t(M.outdated)}
           </div>
@@ -457,8 +430,8 @@ export function makeImageTracePanel(host: BundleHost): {
             selected={view === "compare"}
 
             data-draw-image-trace-tab="compare"
-            disabled={source === null}
-            onClick={openCompare}
+            disabled={traced === null}
+            onClick={() => setView("compare")}
           >
             {s.t(M.compareTab)}
           </Tab>
@@ -475,9 +448,9 @@ export function makeImageTracePanel(host: BundleHost): {
         <div className="pg-panel-note" data-draw-image-trace-live-effect>
           {s.t(live ? M.liveOn : M.liveOff)}
         </div>
-        {edits && (
+        {traced && (
           <div className="pg-row pg-panel-note" data-draw-image-trace-edits>
-            {editsLine(edits)}
+            {editsLine(traced)}
           </div>
         )}
         <div className="pg-row">
@@ -511,7 +484,7 @@ export function makeImageTracePanel(host: BundleHost): {
               >
                 {s.t(M.copy)}
               </button>
-              {made.outdated && live && source !== null && (
+              {traced.changed && live && (
                 <button
                   type="button"
 
@@ -519,7 +492,7 @@ export function makeImageTracePanel(host: BundleHost): {
                   data-draw-image-trace-keep
                   onClick={() =>
                     void run(async () => {
-                      if (await applyKeepEditedTrace(host, source))
+                      if (await applyKeepEditedTrace(host, traced.item))
                         setLive(false);
                     })
                   }

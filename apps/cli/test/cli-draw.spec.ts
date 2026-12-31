@@ -106,7 +106,7 @@ describe("paged-node invoke — paged.draw", () => {
       DRAW,
     ]);
     expect(r.code).toBe(1);
-    expect(JSON.stringify(r.json)).toMatch(/single-contour open path/);
+    expect(JSON.stringify(r.json)).toMatch(/open path of one contour/);
   });
 
   it("updateLinkedRecipes says when the document holds no recipe", async () => {

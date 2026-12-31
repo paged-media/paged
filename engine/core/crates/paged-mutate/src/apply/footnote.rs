@@ -162,10 +162,12 @@ pub(super) fn apply_insert_footnote(
         });
     }
     let paragraphs = match restore {
-        Some(json) => serde_json::from_str(json).map_err(|e| OperationError::InvalidParent {
-            parent: NodeId::Story(story_id.to_string()),
-            child_kind: format!("footnote whose saved text does not read ({e})"),
-        })?,
+        Some(json) => {
+            paged_fmt::one_reader::from_text(json).map_err(|e| OperationError::InvalidParent {
+                parent: NodeId::Story(story_id.to_string()),
+                child_kind: format!("footnote whose saved text does not read ({e})"),
+            })?
+        }
         None => note_paragraphs(doc, text),
     };
     let si = story_index(doc, story_id)?;

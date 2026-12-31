@@ -51,8 +51,9 @@ import type {
   PathAnchorsResult,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
-import { BrushMachine, WidthMachine } from "@paged-media/vector-tools";
+import { WidthMachine } from "@paged-media/vector-tools";
 
+import { outlineStrokeVariableMutationFor } from "../../src/commands/path-ops";
 import { drawTools } from "../../src/tools";
 import {
   drawBundle,
@@ -60,10 +61,7 @@ import {
   createBlobBrushHandler,
   createEraserBrushHandler,
   createWidthHandler,
-  insertPathMutationFor,
-  outlineStrokeVariableMutationFor,
   nibFromOptions,
-  eraserNibFromOptions,
   createToolOptionsReader,
   defineToolOptions,
   toolOptionsSpecOf,
@@ -74,8 +72,6 @@ import {
   ERASER_OPTIONS,
   WIDTH_OPTIONS,
   LASSO_OPTIONS,
-  PAINTBRUSH_NIB,
-  ERASER_NIB,
   WIDTH_FALLOFF_ANCHORS,
   WIDTH_GAIN,
   WIDTH_MAX_PT,
@@ -278,20 +274,11 @@ describe("tool options — the declarations", () => {
     const eraser = createToolOptionsReader(ERASER_OPTIONS);
     const width = createToolOptionsReader(WIDTH_OPTIONS);
 
-    // The literal pre-options nib, and the exported constant it became.
-    expect(nibFromOptions(brush)).toEqual({
-      angle: Math.PI / 4,
-      roundness: 0.3,
-      size: 6,
-    });
-    expect(nibFromOptions(brush)).toEqual(PAINTBRUSH_NIB);
-    expect(nibFromOptions(blob)).toEqual(PAINTBRUSH_NIB);
-    expect(eraserNibFromOptions(eraser)).toEqual({
-      angle: 0,
-      roundness: 1,
-      size: 6,
-    });
-    expect(eraserNibFromOptions(eraser)).toEqual(ERASER_NIB);
+    // The nib the brushes had before they had options.
+    const nib = { size: 6, angle: 45, roundness: 30 };
+    expect(nibFromOptions(brush)).toEqual(nib);
+    expect(nibFromOptions(blob)).toEqual(nib);
+    expect(eraser.number("size")).toBe(6);
 
     expect(brush.number("fidelity")).toBe(2);
     expect(blob.number("fidelity")).toBe(2);
@@ -430,40 +417,12 @@ describe("tool options — paintbrush + blob brush (real engine, F1)", () => {
     );
   };
 
-  it("with no host store the stroke is the one the tool always made (the literal pre-options commit)", async () => {
+  it("with no host store the stroke is the one the tool always made", async () => {
     const handler = createPaintbrushHandler(h.host);
     handler.onActivate(undefined as never);
-    const { table } = await sweepAndRead(h, handler, LINE);
-
-    // The pre-options commit, by hand: the machine with the old
-    // constants as LITERALS, through the same two wire builders.
-    const machine = new BrushMachine({
-      tolerance: h.host.viewport.pxToPt(2),
-      nib: { angle: Math.PI / 4, roundness: 0.3, size: 6 },
-    });
-    machine.handle({ type: "down", point: LINE[0], pressure: 0.5 });
-    for (const p of LINE.slice(1)) {
-      machine.handle({ type: "move", point: p, pressure: 0.5 });
-    }
-    const commit = machine.handle({
-      type: "up",
-      point: LINE[LINE.length - 1],
-      pressure: 0.5,
-    }).commit!;
-    const inserted = await h.host.document.mutate(
-      insertPathMutationFor(PAGE, commit.anchors, commit.open),
+    const [, minY, , maxY] = boxOf(
+      (await sweepAndRead(h, handler, LINE)).table,
     );
-    if (!inserted.applied || !inserted.createdId) {
-      throw new Error("the reference insert failed");
-    }
-    const outlined = await h.host.document.mutate(
-      outlineStrokeVariableMutationFor(inserted.createdId, commit.widths),
-    );
-    expect(outlined.applied).toBe(true);
-    const reference = await h.host.document.pathAnchors(inserted.createdId);
-
-    expect(shapeOf(table)).toEqual(shapeOf(reference!));
-    const [, minY, , maxY] = boxOf(table);
     expect(maxY - minY).toBeCloseTo(deposited(6, 45, 30), 1);
     handler.onDeactivate("switch");
   });

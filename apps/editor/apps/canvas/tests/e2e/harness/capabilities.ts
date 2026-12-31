@@ -1030,6 +1030,306 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1529; {item, point, page, tolerance}",
   },
   {
+    op: "reversePath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "averageEndpoints",
+    status: "supported",
+    note: "ADR 1550; {items}; one open path, or two",
+  },
+  {
+    op: "makeCompoundPath",
+    status: "supported",
+    note: "ADR 1550; {items}; the first keeps its look",
+  },
+  {
+    op: "releaseCompoundPath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "convertToPath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "createOutlines",
+    status: "supported",
+    note: "ADR 1550; {items}; text frames",
+  },
+  {
+    op: "cutPathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, items}",
+  },
+  {
+    op: "erasePathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, width, items}",
+  },
+  {
+    op: "joinPathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, tolerance, items}",
+  },
+  {
+    op: "buildShapes",
+    status: "supported",
+    note: "ADR 1550; {items, line, regions, remove}",
+  },
+  {
+    op: "reshapePath",
+    status: "supported",
+    note: "ADR 1550; {item, point, to, radius, tolerance}",
+  },
+  {
+    op: "makeRepeat",
+    status: "supported",
+    note: "ADR 1551; {items, settings, name}",
+  },
+  {
+    op: "makePattern",
+    status: "supported",
+    note: "ADR 1551; {items, settings, name}",
+  },
+  {
+    op: "makeBlend",
+    status: "supported",
+    note: "ADR 1551; {items, spine, settings, name}",
+  },
+  {
+    op: "putObjectsOnPath",
+    status: "supported",
+    note: "ADR 1551; {items, path, settings, name}",
+  },
+  {
+    op: "updateRecipe",
+    status: "supported",
+    note: "ADR 1551; {recipe, repeat | pattern | blend | onPath, path, unset, name, settingsOnly}",
+  },
+  {
+    op: "updateRecipes",
+    status: "supported",
+    note: "ADR 1551; {recipes, of}",
+  },
+  {
+    op: "releaseRecipe",
+    status: "supported",
+    note: "ADR 1551; {recipe, keepArtwork}",
+  },
+  {
+    op: "savePatternSwatch",
+    status: "supported",
+    note: "ADR 1551; {recipe, settings, name, release}",
+  },
+  {
+    op: "makeLivePaint",
+    status: "supported",
+    note: "ADR 1552; {items, settings, name}",
+  },
+  {
+    op: "paintLivePaint",
+    status: "supported",
+    note: "ADR 1552; {recipe, faces, edges, page, point, part, fill, stroke, weight, clear}",
+  },
+  {
+    op: "closeLivePaintGap",
+    status: "supported",
+    note: "ADR 1552; {recipe, gaps}",
+  },
+  {
+    op: "makeEnvelope",
+    status: "supported",
+    note: "ADR 1553; {items, warp | mesh | topObject}",
+  },
+  {
+    op: "expandEnvelope",
+    status: "supported",
+    note: "ADR 1553; {items}",
+  },
+  {
+    op: "setPerspectiveGrid",
+    status: "supported",
+    note: "ADR 1554; {page, kind, visible, locked, activePlane, handle, to}; no undo step",
+  },
+  {
+    op: "putOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {items, plane, from, to}",
+  },
+  {
+    op: "moveOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {items, from, to}",
+  },
+  {
+    op: "drawOnPerspective",
+    status: "supported",
+    note: "ADR 1554; {page, shape, from, to, plane}",
+  },
+  {
+    op: "releaseFromPerspective",
+    status: "supported",
+    note: "ADR 1554; {items}",
+  },
+  {
+    op: "insertArc",
+    status: "supported",
+    note: "ADR 1555; {page, center, radii, start, sweep, closed}",
+  },
+  {
+    op: "insertSpiral",
+    status: "supported",
+    note: "ADR 1555; {page, center, radius, decay, turns, segments}",
+  },
+  {
+    op: "insertRectGrid",
+    status: "supported",
+    note: "ADR 1555; {page, bounds, rows, columns}",
+  },
+  {
+    op: "insertPolarGrid",
+    status: "supported",
+    note: "ADR 1555; {page, center, radius, rings, spokes}",
+  },
+  {
+    op: "insertFlare",
+    status: "supported",
+    note: "ADR 1555; {page, center, end, radius, halo, rays, rayLength, rings, ringRadius}",
+  },
+  {
+    op: "paintStroke",
+    status: "supported",
+    note: "ADR 1555; {page, anchors, pressures, nib, live, fill, uniteWith}",
+  },
+  {
+    op: "eraseStroke",
+    status: "supported",
+    note: "ADR 1555; {page, anchors, size, items}",
+  },
+  {
+    op: "liquifyPaths",
+    status: "supported",
+    note: "ADR 1556; {page, kind, line, strengths, items, settings}",
+  },
+  {
+    op: "puppetWarp",
+    status: "supported",
+    note: "ADR 1556; {items, pins, autoPins, mode, rest}",
+  },
+  {
+    op: "replaceSymbol",
+    status: "supported",
+    note: "ADR 1557; {items, symbol, resetTransform}",
+  },
+  {
+    op: "spraySymbol",
+    status: "supported",
+    note: "ADR 1557; {page, symbol, line, settings}",
+  },
+  {
+    op: "brushSymbols",
+    status: "supported",
+    note: "ADR 1557; {page, brush, line, items, diameter, intensity, reverse, color}",
+  },
+  {
+    op: "recolorArtwork",
+    status: "supported",
+    note: "ADR 1558; {items, settings}",
+  },
+  {
+    op: "replaceWithPicture",
+    status: "supported",
+    note: "ADR 1558; {page, items, bounds, uri, keep}",
+  },
+  {
+    op: "saveGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {from, look, name, items}",
+  },
+  {
+    op: "applyGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, items}",
+  },
+  {
+    op: "redefineGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, from, look}",
+  },
+  {
+    op: "breakGraphicStyleLink",
+    status: "supported",
+    note: "ADR 1559; {items}",
+  },
+  {
+    op: "renameGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, name}",
+  },
+  {
+    op: "deleteGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style}",
+  },
+  {
+    op: "mergeGraphicStyles",
+    status: "supported",
+    note: "ADR 1559; {styles, name}",
+  },
+  {
+    op: "importGraphicStyles",
+    status: "supported",
+    note: "ADR 1559; {json}",
+  },
+  {
+    op: "setAppearance",
+    status: "supported",
+    note: "ADR 1559; {items, fills, strokes}",
+  },
+  {
+    op: "convertAppearances",
+    status: "supported",
+    note: "ADR 1559; {items}",
+  },
+  {
+    op: "traceImage",
+    status: "supported",
+    note: "ADR 1560; {item, settings, live, copy, replaceEdited, traced}",
+  },
+  {
+    op: "setTraceLive",
+    status: "supported",
+    note: "ADR 1560; {item, live}",
+  },
+  {
+    op: "convertSymbols",
+    status: "supported",
+    note: "ADR 1560; {}",
+  },
+  {
+    op: "applyBrush",
+    status: "supported",
+    note: "ADR 1561; {items, brush, settings}",
+  },
+  {
+    op: "removeBrush",
+    status: "supported",
+    note: "ADR 1561; {items}",
+  },
+  {
+    op: "applyWidthProfile",
+    status: "supported",
+    note: "ADR 1561; {items, profile, points}",
+  },
+  {
+    op: "saveBrush",
+    status: "supported",
+    note: "ADR 1561; {from, type, name}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

@@ -15,6 +15,9 @@ members = [
     "crates/paged-geom",
     "crates/paged-preset-geom",
     "crates/paged-vector-fx",
+    "crates/paged-vector-ops",
+    # Image Trace: pixels in, outlines out.
+    "crates/paged-trace",
     "crates/paged-kernels",
     "crates/paged-image-adjust",
     "crates/paged-psd",
@@ -115,7 +118,6 @@ members = [
     # A member outside this directory names this root in its [package]
     # (`workspace = "…/engine/core"`).
     "../../modules/publish/crates/pdf-import",
-    "../../modules/draw/crates/draw-trace",
     "../../modules/draw/crates/draw-dxf",
     "../../modules/draw/crates/trace-js",
     "../../modules/data/data-js",
@@ -270,7 +272,7 @@ png = "0.18"
 # outlines and metrics (skrifa) of paged-text, image-js and pptx-fonts.
 harfrust = "0.16"
 skrifa = "0.50"
-# paged.draw's image-trace kernel, the colour clustering, path walking and spline
+# paged-trace, the image-trace kernel: the colour clustering, path walking and spline
 # fitting under vtracer (MIT/Apache-2.0). It pulls bit-vec, num-traits and
 # flo_curves 0.3. READ THIS BEFORE BUMPING: the engine's [patch] below replaces
 # flo_curves 0.8 for a real abort (the point sort in `GraphPath::exterior_paths`
@@ -304,6 +306,7 @@ paged-layer-fx = { path = "crates/paged-layer-fx" }
 paged-raster = { path = "crates/paged-raster" }
 paged-color = { path = "crates/paged-color" }
 paged-warp = { path = "crates/paged-warp" }
+paged-trace = { path = "crates/paged-trace" }
 paged-math = { path = "crates/paged-math" }
 paged-blend = { path = "crates/paged-blend" }
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }

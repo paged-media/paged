@@ -124,7 +124,7 @@ pub(super) fn apply_restore(
     control_id: &str,
     runs_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let runs: Vec<paged_model::CharacterRun> = serde_json::from_str(runs_json)
+    let runs: Vec<paged_model::CharacterRun> = paged_fmt::one_reader::from_text(runs_json)
         .map_err(|e| invalid(control_id, format!("runs_json: {e}")))?;
     if runs.is_empty()
         || runs
@@ -165,7 +165,7 @@ pub(crate) fn parse_control(value: &Value) -> Result<Option<paged_model::Content
     if s.is_empty() {
         return Ok(None);
     }
-    serde_json::from_str(s)
+    paged_fmt::one_reader::from_text(s)
         .map(Some)
         .map_err(|e| format!("not a content control: {e}"))
 }

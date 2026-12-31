@@ -21,10 +21,13 @@ import { describe, expect, it } from "bun:test";
 import {
   IDENTITY_AFFINE,
   affineScale,
+  affineTranslate,
   applyAffine,
   composeAffine,
   invertAffine,
   inverseApplyAffine,
+  transformAnchorTable,
+  transformBounds,
   type Affine,
 } from "../src";
 
@@ -168,5 +171,41 @@ describe("affineScale", () => {
 
   it("falls back to 1 when the linear part is zero (a pick tolerance must not collapse)", () => {
     expect(affineScale([0, 0, 0, 0, 12, 34])).toBe(1);
+  });
+});
+
+describe("a table and a box through a transform", () => {
+  it("moves every anchor with its handles and keeps the contours", () => {
+    const table = {
+      anchors: [
+        {
+          anchor: [10, 0] as [number, number],
+          left: [8, 0] as [number, number],
+          right: [12, 1] as [number, number],
+        },
+      ],
+      subpathStarts: [0],
+      subpathOpen: [true],
+    };
+    const [moved] = transformAnchorTable(table, affineTranslate(5, -5)).anchors;
+    expect(moved).toEqual({
+      anchor: [15, -5],
+      left: [13, -5],
+      right: [17, -4],
+    });
+    const turned = transformAnchorTable(table, QUARTER);
+    expect(turned.subpathOpen).toEqual([true]);
+    expect(turned.anchors[0]!.right).toEqual([-1, 12]);
+  });
+
+  it("answers the box around a turned box", () => {
+    expect(transformBounds([0, 0, 10, 40], QUARTER)).toEqual([0, -10, 40, 0]);
+    const half = Math.SQRT1_2;
+    const [top, left, bottom, right] = transformBounds(
+      [0, 0, 10, 10],
+      [half, half, -half, half, 0, 0],
+    );
+    expect(bottom - top).toBeCloseTo(10 * Math.SQRT2);
+    expect(right - left).toBeCloseTo(10 * Math.SQRT2);
   });
 });

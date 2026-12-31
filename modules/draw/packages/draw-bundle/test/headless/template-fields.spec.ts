@@ -312,8 +312,8 @@ describe("paged.draw — template field kinds, filled as a filler", () => {
     });
   });
 
-  it("paint on an appearance stack recolours the stack's top layer", async () => {
-    // A stroke field on the same item, whose stack an author built.
+  it("paint on an item with several strokes recolours its own, the last", async () => {
+    // A stroke field on an item an author gave two strokes.
     await send(h, "setSessionPolicy", { policy: { role: "author" } });
     const set = await h.objects.set(
       `plugin:${D}/appearance/rectangle:urect`,

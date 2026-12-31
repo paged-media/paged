@@ -273,10 +273,10 @@ fn write(
             if text.is_empty() {
                 // Expand Shape: the path stays.
                 item.set_preset(None);
-            } else if let Ok(env) = serde_json::from_str::<RestoreEnvelope>(text) {
+            } else if let Ok(env) = paged_fmt::one_reader::from_text::<RestoreEnvelope>(text) {
                 item.put(env.restore);
             } else {
-                let p: PresetShape = serde_json::from_str(text)
+                let p: PresetShape = paged_fmt::one_reader::from_text(text)
                     .map_err(|e| invalid(format!("not a preset shape: {e}")))?;
                 if paged_preset_geom::preset_geometry(&p.name).is_none() {
                     return Err(invalid(format!("no preset named {:?}", p.name)));
@@ -302,7 +302,7 @@ fn write(
                     "the path is not a live preset; set its preset (frameShapePreset) first".into(),
                 ));
             };
-            let adj: Vec<(String, String)> = serde_json::from_str(text)
+            let adj: Vec<(String, String)> = paged_fmt::one_reader::from_text(text)
                 .map_err(|e| invalid(format!("adjust values are [[name, formula], …]: {e}")))?;
             for (n, f) in adj {
                 match p.adjusts.iter_mut().find(|(m, _)| *m == n) {
@@ -744,7 +744,7 @@ pub(super) fn apply_side_field(
         if t.is_empty() {
             return Ok(None);
         }
-        serde_json::from_str(t)
+        paged_fmt::one_reader::from_text(t)
             .map(Some)
             .map_err(|e| invalid(format!("not an Office line end: {e}")))
     };

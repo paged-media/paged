@@ -42,11 +42,11 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { oneBatchFor } from "./batch-handles";
-import { supportsPathOps } from "./path-ops";
-import { outlineStrokeVariableMutationFor } from "../handlers/brush";
+import { outlineStrokeVariableMutationFor, supportsPathOps } from "./path-ops";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
 import { hostHere } from "../open-document";
+import { chosen, draw, failed, noneIsA } from "./drawing";
 
 /** The command title, a message key `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.widthProfile", {
@@ -60,10 +60,6 @@ export const WIDTH_PROFILE_COMMAND_IDS = [WIDTH_PROFILE_COMMAND_ID] as const;
 /** The most stops a profile may carry (a pressure stroke is bounded far
  *  below this; the cap keeps a scripted list from flooding the wire). */
 export const WIDTH_PROFILE_MAX_STOPS = 256;
-
-const failed = (why: string): never => {
-  throw new Error(`failed: ${why}`);
-};
 
 /** The profile a payload names, validated: a non-empty list of finite
  *  widths ≥ 0, at most {@link WIDTH_PROFILE_MAX_STOPS}, not all zero.
@@ -104,23 +100,20 @@ export async function applyWidthProfile(
 ): Promise<{ outlined: number }> {
   host = hostHere(host);
   const widths = widthProfileOf(payload);
-  const paths = host.selection.get().filter(supportsPathOps);
-  if (paths.length === 0) failed("select an open path");
+  const paths = chosen(host).filter(supportsPathOps);
+  if (paths.length === 0) failed(noneIsA("a path"));
   const targets: ElementId[] = [];
   for (const id of paths) if (await profilable(host, id)) targets.push(id);
   if (targets.length === 0)
-    failed(
-      "a width profile needs a single-contour open path; the selection has " +
-        "only closed or compound ones",
-    );
+    failed("a width profile needs an open path of one contour");
   const mutations: Mutation[] = targets.map((id) =>
     outlineStrokeVariableMutationFor(id, widths),
   );
-  const outcome = await host.document.mutate(
+  const drawing = await draw(
+    host,
     mutations.length === 1 ? mutations[0]! : oneBatchFor(mutations),
   );
-  if (!outcome.applied)
-    failed(`the engine refused the profile: ${JSON.stringify(outcome.error)}`);
+  if (!drawing.done) failed(drawing.why);
   return { outlined: targets.length };
 }
 

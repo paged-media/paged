@@ -16,59 +16,50 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// PATH REWRITES — the ops the WP6.1 path tools (Simplify's corner lane,
-// Reshape, the Path Eraser, the Join tool) write with. One place, so
-// each tool's batch is the same shape:
-//
-//   · REWRITE an existing path: `framePath` (its anchors and contour
-//     starts, INNER space — the open flags are not on that door and are
-//     kept) and `frameBounds` following it, the two writes core's own
-//     Divide gives a carrier (`commands/knife.ts`). The bounds matter:
-//     the engine does not recompute them from a `framePath` write.
-//   · CUT a path into pieces: `splitPath`, which carries the open flags.
+// A path as the previews and the object model read it, and the one write that
+// replaces it whole.
 
 import type {
   BundleHost,
   ElementId,
-  MutationInput,
+  Mutation,
   PathAnchorsResult,
+  PathAnchorSpec,
 } from "@paged-media/plugin-api";
 import {
   applyAffine,
-  tableBounds,
   type Affine,
   type AnchorTable,
   type AnchorTriple,
 } from "@paged-media/vector-geometry";
 
-import { framePathMutationFor } from "./compound-path";
-
-/** `framePath` + `frameBounds` for `table` (inner space). */
-export function rewritePathOps(
-  id: ElementId,
-  table: AnchorTable,
-): MutationInput[] {
-  const ops: MutationInput[] = [framePathMutationFor(id, table)];
-  const box = tableBounds(table);
-  if (box) {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameBounds",
-        value: { type: "bounds", value: box },
-      },
-    });
-  }
-  return ops;
-}
-
-/** One open contour as a table. */
-export const openTable = (anchors: readonly AnchorTriple[]): AnchorTable => ({
-  anchors,
-  subpathStarts: [0],
-  subpathOpen: [true],
+const specOf = (a: AnchorTriple): PathAnchorSpec => ({
+  anchor: [a.anchor[0], a.anchor[1]],
+  left: [a.left[0], a.left[1]],
+  right: [a.right[0], a.right[1]],
 });
+
+/** The whole path `elementId` as `table` (inner space), its contours
+ *  included. */
+export function framePathMutationFor(
+  elementId: ElementId,
+  table: AnchorTable,
+): Mutation {
+  return {
+    op: "setElementProperty",
+    args: {
+      elementId,
+      path: "framePath",
+      value: {
+        type: "framePath",
+        value: {
+          anchors: table.anchors.map(specOf),
+          subpathStarts: [...table.subpathStarts],
+        },
+      },
+    },
+  };
+}
 
 /** `anchors` (inner space of a path with transform `m`) in page space. */
 export function anchorsToPage(
@@ -84,31 +75,6 @@ export function anchorsToPage(
     left: map(a.left),
     right: map(a.right),
   }));
-}
-
-/** CUT `id` into `pieces` (tables in its own inner space): it keeps the
- *  first, and the engine makes every further one a complete copy of it, with
- *  its paint where the whole showed it (engine ADR 1506, draw ADR 376). */
-export function splitPathMutationFor(
-  id: ElementId,
-  pieces: readonly AnchorTable[],
-): MutationInput {
-  const pair = (p: readonly [number, number]): [number, number] => [p[0], p[1]];
-  return {
-    op: "splitPath",
-    args: {
-      elementId: id,
-      pieces: pieces.map((t) => ({
-        anchors: t.anchors.map((a) => ({
-          anchor: pair(a.anchor),
-          left: pair(a.left),
-          right: pair(a.right),
-        })),
-        subpathStarts: [...t.subpathStarts],
-        subpathOpen: t.subpathOpen ? [...t.subpathOpen] : [],
-      })),
-    },
-  };
 }
 
 /** A `pathAnchors` read as a table, and its transform. */

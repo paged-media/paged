@@ -282,3 +282,35 @@ fn text_that_no_frame_shows_is_reported() {
     );
     assert!(outlines(&m, &f).overset);
 }
+
+#[test]
+fn text_becomes_a_shape_per_colour() {
+    use crate::item_sets::{once, refusal};
+    use paged_canvas::channel::Mutation;
+    let mut m = model();
+    let convert = |id: &str| Mutation::CreateOutlines {
+        items: vec![ElementId::TextFrame(id.into())],
+    };
+    let read = m
+        .text_outlines(&ElementId::TextFrame("frameA".into()))
+        .expect("a text frame answers");
+    once(&mut m, convert("frameA"));
+    let spread = &m.scene().spreads[0].spread;
+    assert_eq!(spread.text_frames.len(), 1);
+    assert_eq!(spread.groups.len(), 1);
+    let fills: Vec<_> = spread
+        .polygons
+        .iter()
+        .map(|p| p.fill_color.clone().unwrap_or_default())
+        .collect();
+    assert_eq!(fills, ["Color/FF0000", "Color/Black"]);
+    let mut anchors: Vec<_> = spread.polygons.iter().map(|p| p.anchors.len()).collect();
+    let mut runs: Vec<_> = read.runs.iter().map(|r| r.anchors.len()).collect();
+    anchors.sort_unstable();
+    runs.sort_unstable();
+    assert_eq!(anchors, runs, "every letter is there");
+    let rect = Mutation::CreateOutlines {
+        items: vec![ElementId::Rectangle("rect".into())],
+    };
+    assert!(refusal(&mut m, rect).contains("takes text frames"));
+}

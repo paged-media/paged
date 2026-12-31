@@ -1636,7 +1636,7 @@ pub mod label {
     /// removed meanwhile leaves the stack and one it added joins it.
     /// Returns `false` for a value that does not parse.
     pub fn decode_into(item: &mut impl EffectBearing, value: &str) -> bool {
-        let Ok(s) = serde_json::from_str::<Stacks>(value) else {
+        let Ok(s) = paged_fmt::one_reader::from_text::<Stacks>(value) else {
             return false;
         };
         for (t, stack) in [

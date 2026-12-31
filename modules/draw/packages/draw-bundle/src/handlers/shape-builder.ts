@@ -25,25 +25,16 @@
 //            outline, closed and filled with the region tint);
 //   collect  a drag appends every distinct face it crosses, in
 //            first-cross order (the pure machine owns that set);
-//   commit   pointer-up builds the result from the arrangement —
-//            `planShapeBuild` (vector-tools): a plain drag MERGES the
-//            faces it crossed into one path, an Alt-drag deletes them,
-//            and every other face of a shape the gesture touched STAYS,
-//            in the paint of the shape on top of it there — and sends it
-//            as ONE batch (`commands/shape-build.ts`). One undo step.
-//            The engine's `pathfinderFaces { keep | remove }` alone
-//            drops every face it was not given (keep) or unites all the
-//            rest into one shape (remove): on a cross-shaped overlap a
-//            drag over two arms left only those two arms. It is still
-//            what is sent when it IS the result — a gesture that crossed
-//            every face of every shape it touched.
+//   commit   pointer-up sends the engine's `buildShapes` (engine ADR 1550)
+//            with the faces the drag collected: a plain drag MERGES them
+//            into one path, an Alt-drag deletes them, and every other face
+//            of a shape the gesture touched STAYS, in the paint of the shape
+//            on top of it there. One undo step.
 //
-// OVALS: the engine reads an oval as its bounding box (no path geometry
-// for one at `pathAnchors`, the box in the arrangement), so a set with an
-// oval in it is never asked while the pointer hovers; at release its
-// faces are read through stand-ins of the real curve and the gesture is
-// replayed over them (`handlers/oval-stand-ins.ts`). No face highlight
-// over such a set until the engine answers for the curve.
+// OVALS: the arrangement an outline asks for reads an oval as its bounding
+// box, so a set with an oval in it is not asked while the pointer hovers and
+// shows no face highlight; at release the engine is given the drag itself and
+// builds from the real curve.
 //
 // CACHING, THE DOOR AND THE COORDINATE SPACE all live in
 // `handlers/planar-regions.ts` now — the shared arrangement seam, which
@@ -88,43 +79,26 @@ import type {
   ElementId,
   GestureHandler,
   Mutation,
-  MutationInput,
   PathfinderKind,
   ToolPreviewFill,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
-import type { Affine } from "@paged-media/vector-geometry";
 
 import {
   ShapeBuilderMachine,
-  planShapeBuild,
-  type FaceMode,
-  type RegionFace,
   type ShapeBuilderMode,
   type ShapeBuilderSnapshot,
 } from "@paged-media/vector-tools";
 
-import { engineOpVocabulary } from "../commands/join-average";
 import {
   BIND_PATHFINDER_STATUS,
-  pathfinderFacesMutationFor,
-  regionRefusalReason,
   selectionTopToBottom,
 } from "../commands/pathfinder-region";
-import {
-  planIsEngineKeep,
-  shapeBuildBatchFor,
-  shapeBuildTransforms,
-} from "../commands/shape-build";
-import { hasOval, ovalStandIns } from "./oval-stand-ins";
+import { applyShapeBuild } from "../commands/shape-build";
 import { faceShape } from "./preview-shapes";
 import {
   createRegionCache,
-  faceToPageSpace,
   planarInputKey,
-  readPlanarRegions,
-  reportPlanarRefusal,
-  type PlanarFaceWire,
   type RegionCache,
 } from "./planar-regions";
 
@@ -143,6 +117,9 @@ import { hostHere, publishOnScreen } from "../open-document";
  *  pathfinder operands — the same closed-path family the Pathfinder
  *  commands accept). */
 const BOOLEAN_KINDS = new Set(["polygon", "rectangle", "oval"]);
+
+const hasOval = (ids: readonly ElementId[]): boolean =>
+  ids.some((id) => id.kind === "oval");
 
 /** Map the gesture mode to the wire `PathfinderKind` (element lane).
  *  Unite = union; subtract = the engine's `subtract` (kept minus rest). */
@@ -166,42 +143,6 @@ export function shapeBuilderMutationFor(
   };
 }
 
-/** The ONE `pathfinderFaces` a finished REGION-lane gesture commits.
- *  Null when the gesture crossed no face, or fewer than two inputs were
- *  selected (the honest no-ops). Exported for the conformance spec — no
- *  second copy to drift from. */
-export function shapeBuilderFacesMutationFor(
-  inputs: ElementId[],
-  faces: readonly string[],
-  mode: FaceMode,
-): Mutation | null {
-  if (inputs.length < 2 || faces.length === 0) return null;
-  return pathfinderFacesMutationFor(inputs, [...faces], mode);
-}
-
-/** The faces a recorded gesture crosses over an arrangement (page space):
- *  the gesture REPLAYED through the same pure machine that collected it live
- *  — for the case where the faces were not known while it ran (an oval in
- *  the set, resolved at release). Same rule, same order. */
-export function facesCrossedBy(
-  faces: readonly RegionFace[],
-  path: readonly (readonly [number, number])[],
-  alt: boolean,
-): string[] {
-  if (path.length === 0) return [];
-  const m = new ShapeBuilderMachine();
-  m.setRegions(faces);
-  m.handle({
-    type: "down",
-    point: [path[0][0], path[0][1]],
-    modifiers: { alt },
-  });
-  for (const p of path.slice(1, -1))
-    m.handle({ type: "move", point: [p[0], p[1]] });
-  const last = path[path.length - 1];
-  return [...m.handle({ type: "up", point: [last[0], last[1]] }).collected];
-}
-
 /** Build the Shape Builder gesture handler bound to `host` (the B-17
  *  factory shape — every engine touch is a `host.*` facade). */
 export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
@@ -213,12 +154,6 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
 
   /** The ordered input set this gesture operates on (top-to-bottom). */
   let inputs: ElementId[] = [];
-  /** Resolved once per handler: does this engine carry the region ops? */
-  let regionLane: boolean | null = null;
-  /** The engine's vocabulary was READ and it lists `pathfinderFaces` —
-   *  as opposed to `regionLane` being true only because the vocabulary
-   *  was unreadable and the probe answered optimistically. */
-  let regionLaneProven = false;
   /** Live subscriptions — allocated on activate, released on the
    *  non-suspend deactivate (GestureHandler has no dispose hook). */
   let subs: Disposable[] = [];
@@ -234,8 +169,8 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
     onPointFace: (id) => {
       if (machine) render(machine.handle({ type: "region", id }));
     },
-    // The engine reads an oval as its bounding box: such a set is resolved
-    // at release, through stand-ins of the real curve (oval-stand-ins.ts).
+    // The arrangement reads an oval as its bounding box: such a set is
+    // built from the drag itself, which reads the real curve.
     unanswerable: hasOval,
   });
 
@@ -289,32 +224,15 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
     cache.sample(inputs, point, snapshot.building ? "every" : "latest");
   };
 
-  /** Can the ELEMENT lane still be the one that commits this gesture?
-   *  It is the fallback `onPointerUp` reaches when the region lane has
-   *  nothing to send, and its operands are the elements `sweep` crossed.
-   *
-   *  It cannot be reached once ALL of these hold, and then a hit-test is
-   *  a round trip whose answer nothing reads: the engine PROVABLY has
-   *  the region op (so the commit cannot bounce as an unknown variant),
-   *  two or more inputs are selected, and the drag has already collected
-   *  a face (so `pathfinderFaces` has something to send). */
-  const elementLaneReachable = (snapshot: ShapeBuilderSnapshot): boolean =>
-    !(regionLaneProven && inputs.length >= 2 && snapshot.collected.length > 0);
+  /** Whole shapes are the fallback for a drag that crosses no region of the
+   *  selection, so one that has collected a region needs no hit test. */
+  const wholeShapes = (snapshot: ShapeBuilderSnapshot): boolean =>
+    !(inputs.length >= 2 && snapshot.collected.length > 0);
 
-  /** Hit-test the engine at `point` and, when it resolves a boolean-
-   *  capable element, feed the machine a `cross` event (de-duped there).
-   *  Arms the ELEMENT-lane fallback; best-effort + async, a miss is
-   *  silent. Runs in both lanes: the region probe is optimistic when the
-   *  vocabulary is unreadable, and this is what makes the fall-through
-   *  in `onPointerUp` real rather than theoretical.
-   *
-   *  Only DURING A DRAG, and only while the element lane can still
-   *  commit (`elementLaneReachable`). The machine drops a `cross` that
-   *  arrives outside a drag, so a hover used to pay one engine round
-   *  trip per pointer move for an answer that was thrown away. */
+  /** Name the shape under the pointer to the machine, during a drag. */
   const sweep = (point: [number, number], snapshot: ShapeBuilderSnapshot) => {
     if (!machine || !pageId) return;
-    if (!snapshot.building || !elementLaneReachable(snapshot)) return;
+    if (!snapshot.building || !wholeShapes(snapshot)) return;
     void (async () => {
       try {
         const hit = await host.document.hitTest(pageId!, point, "frame");
@@ -326,152 +244,6 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
         /* hit-test is best-effort — a miss just adds no operand */
       }
     })();
-  };
-
-  /** Does this engine carry `pathfinderFaces`? The op-vocabulary probe,
-   *  not a version guess. An unreadable vocabulary answers TRUE — the
-   *  commit below detects an unknown op honestly and falls back then. */
-  const supportsRegions = async (here = host): Promise<boolean> => {
-    if (regionLane !== null) return regionLane;
-    const vocab = await engineOpVocabulary(here);
-    regionLane = vocab ? vocab.has("pathfinderFaces") : true;
-    regionLaneProven = vocab !== null && regionLane;
-    if (!regionLane) {
-      host.log.debug(
-        "shapeBuilder: this engine predates pathfinderFaces — running the " +
-          "documented ELEMENT-level fallback (whole shapes unite/subtract)",
-      );
-    }
-    return regionLane;
-  };
-
-  /** The arrangement a release builds from, and the faces the gesture
-   *  crossed in it: the cache's when it is warm for `operands`; read now
-   *  when it is not (the crossed ids came from point queries, which name
-   *  the same faces); and — for a set holding an OVAL — read through
-   *  stand-ins of the real curve, the crossed faces resolved by replaying
-   *  the gesture over them. Null after a refusal (reported). */
-  const releaseArrangement = async (
-    here: BundleHost,
-    operands: ElementId[],
-    snap: ShapeBuilderSnapshot,
-    alt: boolean,
-  ): Promise<{
-    faces: PlanarFaceWire[];
-    matrix: Affine | null;
-    crossed: string[];
-  } | null> => {
-    // The frontmost input's PAGE-space transform (raw → page, what the
-    // gesture was drawn in).
-    const transformOf = (id: ElementId) =>
-      here.document.pathAnchors(id).then(
-        (t) => ({ matrix: (t?.itemTransform ?? null) as Affine | null }),
-        () => ({ matrix: null }),
-      );
-    if (hasOval(operands)) {
-      const probe = await ovalStandIns(here, operands, "shapeBuilder");
-      if (!probe) return null;
-      let front: Awaited<ReturnType<typeof transformOf>> = {
-        matrix: null,
-      };
-      let regions: Awaited<ReturnType<typeof readPlanarRegions>> = null;
-      try {
-        front = await transformOf(probe.ids[0]!);
-        regions = await readPlanarRegions(here, probe.ids);
-      } finally {
-        await probe.release();
-      }
-      if (!regions || !regions.found) {
-        reportPlanarRefusal(here, "shapeBuilder", regions);
-        return null;
-      }
-      const page = regions.faces.map((f) => faceToPageSpace(f, front.matrix));
-      return {
-        faces: [...regions.faces],
-        ...front,
-        crossed: facesCrossedBy(page, snap.path ?? [], alt),
-      };
-    }
-    if (cache.warm(operands)) {
-      return {
-        faces: [...cache.rawFaces()],
-        matrix: cache.matrix(),
-        crossed: [...snap.collected],
-      };
-    }
-    const front = await transformOf(operands[0]!);
-    const regions = await readPlanarRegions(here, operands);
-    if (!regions || !regions.found) {
-      reportPlanarRefusal(here, "shapeBuilder", regions);
-      return null;
-    }
-    return {
-      faces: [...regions.faces],
-      ...front,
-      crossed: [...snap.collected],
-    };
-  };
-
-  /** The REGION-lane release: plan the result from the arrangement
-   *  (`planShapeBuild` — the crossed faces merged or deleted, every other
-   *  face of a touched shape kept) and send it as ONE batch
-   *  (`commands/shape-build.ts`). A gesture that crossed everything of what
-   *  it touched is the engine's own `pathfinderFaces { keep }`, sent as it
-   *  always was. */
-  const commitRegions = async (
-    here: BundleHost,
-    operands: ElementId[],
-    snap: ShapeBuilderSnapshot,
-    page: string,
-  ): Promise<"done" | "nothing" | "refused" | "unknownOp"> => {
-    const alt = snap.faceMode === "remove";
-    const arrangement = await releaseArrangement(here, operands, snap, alt);
-    if (!arrangement) return "refused";
-    const plan = planShapeBuild(
-      operands.length,
-      arrangement.faces,
-      arrangement.crossed,
-      snap.faceMode,
-      (i) => operands[i]?.kind !== "oval",
-    );
-    if (!plan) return "nothing";
-    let mutation: MutationInput | null;
-    if (planIsEngineKeep(plan) && !hasOval(operands)) {
-      mutation = shapeBuilderFacesMutationFor(
-        operands,
-        arrangement.crossed,
-        "keep",
-      );
-    } else {
-      mutation = shapeBuildBatchFor(plan, {
-        inputs: operands,
-        faces: new Map(arrangement.faces.map((f) => [f.id, f])),
-        transforms: await shapeBuildTransforms(here, operands),
-        pageId: page,
-      });
-    }
-    if (!mutation) {
-      host.log.warn(
-        "shapeBuilder: the arrangement no longer holds a face the gesture crossed",
-      );
-      return "refused";
-    }
-    const outcome = await here.document.mutate(mutation);
-    if (outcome.applied) return "done";
-    const text = (() => {
-      try {
-        return JSON.stringify(outcome.error) ?? "";
-      } catch {
-        return "";
-      }
-    })();
-    if (text.includes("unknown variant")) return "unknownOp";
-    const reason =
-      regionRefusalReason(outcome.error) ??
-      "the engine refused the shape-builder commit";
-    host.log.warn(`shapeBuilder refused: ${reason}`);
-    publishOnScreen(here, BIND_PATHFINDER_STATUS, reason);
-    return "refused";
   };
 
   /** Refresh the ordered input set from the live selection. Costs one
@@ -495,7 +267,6 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
         host.selection.onDidChange(() => void refreshInputs()),
         host.document.onDidChange(() => dropCache()),
       ];
-      void supportsRegions();
       void refreshInputs();
     },
     onDeactivate(reason) {
@@ -537,42 +308,28 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       const snap = machine.handle({ type: "up", point: e.pagePoint });
       host.overlay.setToolPreview(null);
       const operands = [...inputs];
-      const page = pageId;
       const here = hostHere(host);
       void (async () => {
-        // REGION lane first — the real interaction.
-        if (await supportsRegions(here)) {
-          // An oval set collected nothing live (its faces are resolved at
-          // release), so it goes to the region commit on its gesture alone.
-          if (
-            operands.length >= 2 &&
-            page &&
-            (snap.collected.length > 0 || hasOval(operands))
-          ) {
-            const result = await commitRegions(here, operands, snap, page);
-            if (result === "done") {
-              publishOnScreen(here, BIND_PATHFINDER_STATUS, null);
-              dropCache();
-              await here.selection.set([]);
-              return;
-            }
-            if (result === "refused") return;
-            if (result === "unknownOp") {
-              // An unknown op means the probe was optimistic — fall
-              // through to the element lane, once and for this handler.
-              regionLane = false;
-            } else {
-              host.log.debug(
-                "shapeBuilder: the gesture crossed no face — trying the element lane",
-              );
-            }
-          } else if (operands.length >= 2 && snap.collected.length === 0) {
-            host.log.debug(
-              "shapeBuilder: the gesture crossed no face — trying the element lane",
-            );
+        const collected = snap.collected.length > 0;
+        const line = snap.path ?? [];
+        if (operands.length >= 2 && (collected || line.length > 0)) {
+          const built = await applyShapeBuild(here, operands, {
+            ...(collected ? { regions: snap.collected } : { line }),
+            remove: snap.faceMode === "remove",
+          });
+          if (built.applied) {
+            publishOnScreen(here, BIND_PATHFINDER_STATUS, null);
+            dropCache();
+            await here.selection.set([]);
+            return;
+          }
+          if (collected || !built.reason.includes("crosses no region")) {
+            host.log.warn(`shapeBuilder refused: ${built.reason}`);
+            publishOnScreen(here, BIND_PATHFINDER_STATUS, built.reason);
+            return;
           }
         }
-        // ELEMENT lane (the documented fallback).
+        // Whole shapes: the drag crossed no region of the selection.
         const swept = snap.crossed
           .map((key) => byKey.get(key))
           .filter((el): el is ElementId => el != null);
@@ -599,67 +356,4 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       }
     },
   };
-}
-
-/** What a scripted Shape Builder gesture came to. */
-export type ShapeBuildOutcome =
-  { applied: true } | { applied: false; reason: string };
-
-/**
- * The Shape Builder without a pointer (the typed `shapeBuild` command):
- * `operands` ordered top to bottom, `path` the gesture in page space on
- * `pageId`, `mode` keep (merge what it crosses) or remove (delete it).
- * The same arrangement, the same face rule (the gesture replayed through
- * the tool's machine) and the same ONE batch as a drag. Ovals are refused
- * here: the tool reads them through temporary stand-ins, which a script
- * does not need — convert them to paths first.
- */
-export async function applyShapeBuild(
-  host: BundleHost,
-  operands: readonly ElementId[],
-  path: readonly (readonly [number, number])[],
-  mode: FaceMode,
-  pageId: string,
-): Promise<ShapeBuildOutcome> {
-  host = hostHere(host);
-  const no = (reason: string): ShapeBuildOutcome => ({
-    applied: false,
-    reason,
-  });
-  if (operands.length === 0) return no("select the shapes to build from");
-  const bad = operands.find((id) => !BOOLEAN_KINDS.has(id.kind));
-  if (bad) return no(`${bad.kind} ${String(bad.id)} is not a closed shape`);
-  if (hasOval(operands))
-    return no(
-      "an oval takes part through the tool; convert it to a path first",
-    );
-  if (path.length < 2) return no("a gesture is at least two points");
-  const read = await host.document.pathAnchors(operands[0]!).catch(() => null);
-  const matrix = (read?.itemTransform ?? null) as Affine | null;
-  const regions = await readPlanarRegions(host, operands);
-  if (!regions || !regions.found)
-    return no(reportPlanarRefusal(host, "shapeBuild", regions));
-  const crossed = facesCrossedBy(
-    regions.faces.map((f) => faceToPageSpace(f, matrix)),
-    path,
-    mode === "remove",
-  );
-  const plan = planShapeBuild(operands.length, regions.faces, crossed, mode);
-  if (!plan) return no("the gesture crosses no region of the shapes");
-  const mutation = planIsEngineKeep(plan)
-    ? shapeBuilderFacesMutationFor([...operands], crossed, "keep")
-    : shapeBuildBatchFor(plan, {
-        inputs: [...operands],
-        faces: new Map(regions.faces.map((f) => [f.id, f])),
-        transforms: await shapeBuildTransforms(host, operands),
-        pageId,
-      });
-  if (!mutation) return no("the arrangement no longer holds a crossed face");
-  const outcome = await host.document.mutate(mutation);
-  return outcome.applied
-    ? { applied: true }
-    : no(
-        regionRefusalReason(outcome.error) ??
-          "the engine refused the shape-builder commit",
-      );
 }

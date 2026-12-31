@@ -31,9 +31,9 @@ import type { ElementId, Mutation } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
 import { openEl, rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
+import { recipeInfo, recipesReply, someItems } from "./recipe-records";
 
 const T = "media.paged.draw.tool";
-const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 const B = { kind: "polygon", id: "ub" } as ElementId;
 const POLY = { kind: "polygon", id: "upoly" } as ElementId;
@@ -110,12 +110,23 @@ const PAIR_FACES = regionsOf([
   { id: "0-1#0", signature: [0, 1], box: [200, 200, 300, 300] },
 ]);
 
-/** A horizontal cut at y = 200 across A: two pieces and the strip. */
-const CUT_FACES = regionsOf([
-  { id: "0#0", signature: [0], box: [100, 100, 300, 199.97] },
-  { id: "0#1", signature: [0], box: [100, 200.03, 300, 300] },
-  { id: "0-1#0", signature: [0, 1], box: [100, 199.97, 300, 200.03] },
-]);
+const [FILL] = someItems(1) as [ElementId];
+/** A live paint group of the pair, the overlap painted. */
+const LIVE_PAIR = recipesReply(
+  recipeInfo({
+    kind: "livePaint",
+    id: "lp-1",
+    sources: [A, B],
+    made: [FILL],
+    livePaint: {
+      gapSize: 0,
+      faces: [{ face: "0-1#0", fill: "Color/Black", item: FILL }],
+      edges: [],
+    },
+  }),
+);
+const PAINTED_PAIR = (message: { kind: string; payload?: unknown }) =>
+  LIVE_PAIR(message) ?? PAIR_FACES(message);
 
 function rig(
   selection: ElementId[],
@@ -261,8 +272,7 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.paintbrush`);
     const before = r.picture();
     await g.drag({ from: [100, 700], to: [300, 700], steps: 6 }).settle();
-    expect(leafOps(r.leaves())).toContain("insertPath");
-    expect(paths(r.leaves())).toContain("outlineStrokeVariable");
+    expect(leafOps(r.leaves())).toEqual(["paintStroke"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.paintbrush`, [], [100, 700], [300, 700]);
   });
@@ -270,23 +280,15 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
   // Editor ADR "An accessible object tree" (UXI-A11Y-010): pressure is
   // the pen's. A mouse reports 0 on its release; the brush reads it as
   // the neutral 0.5, so a mouse stroke keeps one width to its end.
-  it("Paintbrush: a mouse stroke keeps its width to the end; a pen's pressure shapes it", async () => {
+  it("Paintbrush: a mouse stroke has one pressure to the end; a pen has its own", async () => {
     covers("tool:media.paged.draw.tool.paintbrush");
-    const widthsOf = (r: UnitRig): number[] => {
-      const op = r
-        .leaves()
-        .find(
-          (m) =>
-            m.op === "setElementProperty" &&
-            (m as { args: { path: string } }).args.path ===
-              "outlineStrokeVariable",
-        ) as { args: { value: { value: { widths: number[] } } } } | undefined;
-      return op?.args.value.value.widths ?? [];
-    };
+    const pressures = (r: UnitRig): number[] =>
+      (r.sent()[0] as Extract<Mutation, { op: "paintStroke" }>).args
+        .pressures ?? [];
     const mouse = rig([]);
     await arm(mouse.r, mouse.g, `${T}.paintbrush`);
     await mouse.g.drag({ from: [100, 700], to: [300, 700], steps: 6 }).settle();
-    const flat = widthsOf(mouse.r);
+    const flat = pressures(mouse.r);
     expect(flat.length).toBeGreaterThan(1);
     expect(Math.min(...flat)).toBeCloseTo(Math.max(...flat), 6);
     const pen = rig([]);
@@ -301,7 +303,7 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
         pressureAt: (i, n) => 0.3 + (0.6 * i) / n,
       })
       .settle();
-    const shaped = widthsOf(pen.r);
+    const shaped = pressures(pen.r);
     expect(shaped.length).toBeGreaterThan(2);
     expect(Math.max(...shaped)).toBeGreaterThan(Math.min(...shaped) * 1.5);
   });
@@ -312,12 +314,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.blobBrush`);
     const before = r.picture();
     await g.drag({ from: [150, 150], to: [250, 150], steps: 6 }).settle();
-    const union = r
-      .leaves()
-      .find((m) => m.op === "pathfinderBoolean") as Mutation & {
-      args: { kind: string };
-    };
-    expect(union.args.kind).toBe("union");
+    expect(r.sent()).toMatchObject([
+      { op: "paintStroke", args: { uniteWith: [A] } },
+    ]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.blobBrush`, [A], [150, 150], [250, 150]);
   });
@@ -328,15 +327,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.eraserBrush`);
     const before = r.picture();
     await g.drag({ from: [50, 200], to: [350, 200], steps: 6 }).settle();
-    expect(leafOps(r.leaves())).toEqual([
-      "insertPath",
-      "bindCreated",
-      "outlineStroke",
-      "pathfinderBoolean",
+    expect(r.sent()).toMatchObject([
+      { op: "eraseStroke", args: { items: [A] } },
     ]);
-    expect(
-      (r.leaves()[3] as Mutation & { args: { kind: string } }).args.kind,
-    ).toBe("subtract");
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.eraserBrush`, [A], [50, 200], [350, 200]);
   });
@@ -347,7 +340,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.width`);
     const before = r.picture();
     await g.drag({ from: [250, 650], to: [250, 690], steps: 4 }).settle();
-    expect(paths(r.leaves())).toEqual(["frameEffectStack"]);
+    expect(r.sent()).toMatchObject([
+      { op: "applyWidthProfile", args: { items: [POLY] } },
+    ]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.width`, [POLY], [250, 650], [250, 690]);
   });
@@ -361,7 +356,7 @@ describe("paged.draw tools through the gesture DSL — paint and shape", () => {
     const before = r.picture();
     await g.drag({ from: [150, 150], to: [350, 350], steps: 6 }).settle();
     const applied = r.leaves().filter((m) => !m.op.startsWith("mediaPaged"));
-    expect(leafOps(applied)).toEqual(["pathfinderBoolean"]);
+    expect(leafOps(applied)).toEqual(["buildShapes"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(
       `${T}.shapeBuilder`,
@@ -371,19 +366,15 @@ describe("paged.draw tools through the gesture DSL — paint and shape", () => {
     );
   });
 
-  it("Knife: a cut across the selected quad splits it in two — the probe strip withdrawn, ONE undo step; Escape commits nothing", async () => {
+  it("Knife: a drag across the selected quad cuts it along the line, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.knife");
-    const { r, g } = rig([A], { reply: CUT_FACES });
+    const { r, g } = rig([A]);
     await arm(r, g, `${T}.knife`);
     const before = r.picture();
     await slowDrag(g, [50, 200], [350, 200]);
-    // The target is rewritten to the first piece, the second is inserted.
-    expect(paths(r.leaves())).toContain("framePath");
-    expect(r.elements()).toHaveLength(doc().length + 1);
+    expect(leafOps(r.leaves())).toEqual(["cutPathsAlong"]);
     await oneUndoStep(r, before);
-    await cancelCommitsNothing(`${T}.knife`, [A], [50, 200], [350, 200], {
-      reply: CUT_FACES,
-    });
+    await cancelCommitsNothing(`${T}.knife`, [A], [50, 200], [350, 200]);
   });
 });
 
@@ -432,53 +423,64 @@ describe("paged.draw tools through the gesture DSL — reading and selecting", (
 describe("paged.draw tools through the gesture DSL — live constructs", () => {
   it("Live Paint Bucket: a click in the overlap paints that face, as one undo step", async () => {
     covers("tool:media.paged.draw.tool.livePaintBucket");
-    const { r, g } = rig([A, B], { reply: PAIR_FACES });
-    await r.run(`${C}.makeLivePaintGroup`);
+    const { r, g } = rig([A, B], { reply: PAINTED_PAIR });
     await arm(r, g, `${T}.livePaintBucket`);
     const before = r.picture();
     await slowDrag(g, [250, 250], [251, 251]);
-    expect(leafOps(r.leaves()).filter((o) => o === "insertPath")).toHaveLength(
-      1,
-    );
+    const args = { recipe: "lp-1", faces: ["0-1#0"], fill: "Color/Black" };
+    expect(r.sent()).toEqual([{ op: "paintLivePaint", args }]);
     await oneUndoStep(r, before);
   });
 
   it("Live Paint Selection: a click on a painted face selects its fill and commits nothing", async () => {
     covers("tool:media.paged.draw.tool.livePaintSelect");
-    const { r, g } = rig([A, B], { reply: PAIR_FACES });
-    await r.run(`${C}.makeLivePaintGroup`);
-    await r.run(`${C}.fillLivePaintFace`, { face: "0-1#0" });
-    const fill = r.elements().at(-1)!;
-    r.fake.setSelection([A, B]);
+    const { r, g } = rig([A, B], { reply: PAINTED_PAIR });
     await arm(r, g, `${T}.livePaintSelect`);
     await slowDrag(g, [250, 250], [251, 251]);
-    expect(r.fake.selection()).toEqual([fill]);
+    expect(r.fake.selection()).toEqual([FILL]);
     expect(r.sent()).toEqual([]);
   });
 
   it("Repeat: dragging with the repeat's source selected re-places the ring, as one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.repeat");
-    const { r, g } = rig([A]);
-    await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    r.fake.setSelection([A]);
+    const ring = recipeInfo({
+      kind: "repeat",
+      id: "rep-1",
+      sources: [A],
+      made: someItems(3),
+      repeat: { kind: "radial", count: 4 },
+    });
+    const extra = { reply: recipesReply(ring) };
+    const { r, g } = rig([A], extra);
     await arm(r, g, `${T}.repeat`);
     const before = r.picture();
     await slowDrag(g, [200, 200], [400, 450]);
-    expect(leafOps(r.leaves())).toContain("duplicateElements");
-    expect(leafOps(r.leaves())).toContain("createGroup");
+    expect(r.sent()).toMatchObject([
+      {
+        op: "updateRecipe",
+        args: { recipe: "rep-1", repeat: { radiusPt: expect.any(Number) } },
+      },
+    ]);
     await oneUndoStep(r, before);
+    await cancelCommitsNothing(
+      `${T}.repeat`,
+      [A],
+      [200, 200],
+      [400, 450],
+      extra,
+    );
   });
 });
 
 describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw.tool-wave-3]", () => {
-  it("Reshape: dragging an anchor writes the reshaped table in one framePath batch, one undo step; Escape commits nothing", async () => {
+  it("Reshape: dragging an anchor pulls the path, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.reshape");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.reshape`);
     const before = r.picture();
     await slowDrag(g, [250, 650], [250, 600]);
     await g.settle(); // the commit waits on the path read the press made
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
+    expect(leafOps(r.leaves())).toEqual(["reshapePath"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.reshape`, [], [250, 650], [250, 600]);
   });
@@ -509,31 +511,31 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await cancelCommitsNothing(`${T}.shaper`, [], [600, 100], [680, 230]);
   });
 
-  it("Path Eraser: a drag across the line cuts it in two, one undo step; Escape commits nothing", async () => {
+  it("Path Eraser: a drag across the line erases along it, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.pathEraser");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.pathEraser`);
     const before = r.picture();
     await g.drag({ from: [490, 250], to: [510, 250], steps: 4 }).settle();
-    expect(leafOps(r.leaves())).toEqual(["splitPath"]);
+    expect(leafOps(r.leaves())).toEqual(["erasePathsAlong"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.pathEraser`, [], [490, 250], [510, 250]);
   });
 
-  it("Join: a scrub over an open path's two ends closes it, one undo step; Escape commits nothing", async () => {
+  it("Join: a scrub over an open path's two ends joins along it, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.join");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.join`);
     const before = r.picture();
     await g.drag({ from: [95, 498], to: [405, 498], steps: 8 }).settle();
-    expect(leafOps(r.leaves())).toEqual(["closePath"]);
+    expect(leafOps(r.leaves())).toEqual(["joinPathsAlong"]);
     expect(r.steps()).toBe(1);
     await r.undo();
     expect(r.picture()).toBe(before);
     await cancelCommitsNothing(`${T}.join`, [], [95, 498], [405, 498]);
   });
 
-  it("Flare: two drags insert the flare's parts grouped in one batch, one undo step; Escape in the first drag commits nothing", async () => {
+  it("Flare: two drags are one operation; Escape in the first drag commits nothing", async () => {
     covers("tool:media.paged.draw.tool.flare");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.flare`);
@@ -541,8 +543,7 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await g.drag({ from: [450, 600], to: [480, 600], steps: 4 }).settle();
     expect(r.sent()).toEqual([]);
     await g.drag({ from: [500, 700], to: [520, 720], steps: 4 }).settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(leafOps(r.leaves()).at(-1)).toBe("createGroup");
+    expect(leafOps(r.sent())).toEqual(["insertFlare"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.flare`, [], [450, 600], [480, 600]);
   });

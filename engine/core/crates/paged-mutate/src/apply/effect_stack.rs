@@ -125,7 +125,7 @@ pub(super) fn apply_effect_stack(
     let inverse = snapshot_value(item, target);
     match prev {
         Some(json) => {
-            let state: TargetEffectState = serde_json::from_str(json)
+            let state: TargetEffectState = paged_fmt::one_reader::from_text(json)
                 .map_err(|e| refuse(format!("not an effect-state snapshot: {e}")))?;
             item.restore_effect_state(target, state);
         }

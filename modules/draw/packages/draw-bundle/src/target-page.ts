@@ -28,6 +28,9 @@ import type {
 } from "@paged-media/plugin-api";
 import type { AnchorTable } from "@paged-media/vector-geometry";
 
+import { failed, pageOf } from "./commands/drawing";
+import { isOnScreen } from "./open-document";
+
 /** One `insertPath` per contour of `table` (the EXACT shape the
  *  pen/pencil commit emits): the engine's `insertPath` takes a single
  *  contour and a single open/closed flag. */
@@ -73,6 +76,29 @@ export async function resolveTargetPage(
     /* fall through */
   }
   return null;
+}
+
+/** The page a command draws on: the one `p.page` names, else the one the first
+ *  selected object is on, else the page in view. */
+export async function pageMeant(
+  host: BundleHost,
+  p: Record<string, unknown>,
+): Promise<string> {
+  if (typeof p.page === "string" && p.page !== "") return p.page;
+  const of = await pageOf(host, host.selection.get()).catch(() => null);
+  if (of) return of;
+  let active: string | null = null;
+  try {
+    // The viewport is the editor's: it shows the document on screen.
+    if (isOnScreen(host)) active = host.viewport.activePage();
+  } catch {
+    active = null;
+  }
+  return (
+    active ??
+    (await resolveTargetPage(host)) ??
+    failed("the document has no page")
+  );
 }
 
 /** Whether an importer returns without a word because nothing is open: the

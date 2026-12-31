@@ -221,13 +221,14 @@ const LAYER_SETUP: Mut = {
 const layerId = (pre: ModelDump) => itemId(pre, "layers");
 const PICTURE_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAABgAAAAkCAIAAAAcrW15AAAAJklEQVR42mM4oaFBFcQwatCoQaMGjRo0atCoQaMGjRo0atBIMQgAxJ+xLn2WyvAAAAAASUVORK5CYII=";
+const PIXEL = `data:image/png;base64,${PICTURE_BASE64}`;
 /** A 24 × 36 px picture placed in the apart frame (a data URI, so its
  *  size is known on every surface). */
 const PICTURE_SETUP: Mut = {
   op: "placeImage",
   args: {
     elementId: P.apart,
-    uri: `data:image/png;base64,${PICTURE_BASE64}`,
+    uri: PIXEL,
   },
 };
 const PICTURE_BYTES = [...Buffer.from(PICTURE_BASE64, "base64")];
@@ -314,6 +315,49 @@ const SYMBOL_SETUP: Mut = {
     elementIds: [E("rectangle", P.frame)],
     symbolId: "Symbol/parity",
     replace: false,
+  },
+};
+/** An instance of it, twice as large. */
+const SYMBOL_PLACED: Mut = {
+  op: "placeSymbolInstance",
+  args: {
+    symbolId: "Symbol/parity",
+    pageId: P.page,
+    at: [300, 300],
+    linear: [2, 0, 0, 2],
+  },
+};
+function instanceOf(pre: ModelDump) {
+  const [symbol] = pre.collections["symbols"] as Array<{ instances: string[] }>;
+  const [kind, id] = symbol!.instances[0]!.split(":");
+  return E(kind!, id!);
+}
+/** A line across the frame, as a brush draws it. */
+const ACROSS_FRAME = [60, 230].map((x) => {
+  const at = [x, 108];
+  return { anchor: at, left: at, right: at };
+});
+/** A file of one graphic style. */
+const STYLE_FILE = JSON.stringify({
+  paged: "graphicStyles",
+  v: 2,
+  styles: [
+    { id: "a", name: "Bold", appearance: { base: { fill: "Color/Black" } } },
+  ],
+});
+const LIVE_PAINT: Mut = {
+  op: "makeLivePaint",
+  args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+};
+const PERSPECTIVE: Mut = {
+  op: "setPerspectiveGrid",
+  args: { page: P.page, visible: true },
+};
+const MIRRORED: Mut = {
+  op: "makeRepeat",
+  args: {
+    items: [E("rectangle", P.frame)],
+    settings: { kind: "mirror", offsetPt: 60 },
   },
 };
 const TAGGED_ITEM: Mut = {
@@ -1079,6 +1123,655 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.cutPathAt(${q(A("polygon", P.quad))}, [350, 301], { page: ${q(a.page)}, tolerance: 2 })`,
+  },
+  {
+    op: "reversePath",
+    args: { items: [E("polygon", P.open)] },
+    boa: () => `paged.reversePath([${q(A("polygon", P.open))}])`,
+  },
+  {
+    op: "averageEndpoints",
+    args: { items: [E("polygon", P.open)] },
+    boa: () => `paged.averageEndpoints([${q(A("polygon", P.open))}])`,
+  },
+  {
+    op: "makeCompoundPath",
+    args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+    boa: () =>
+      `paged.makeCompoundPath([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}])`,
+  },
+  {
+    op: "releaseCompoundPath",
+    setup: [
+      {
+        op: "makeCompoundPath",
+        args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseCompoundPath([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "convertToPath",
+    args: { items: [E("oval", P.groupB)] },
+    boa: () => `paged.convertToPath([${q(A("oval", P.groupB))}])`,
+  },
+  {
+    op: "createOutlines",
+    fonts: true,
+    args: { items: [E("textFrame", P.textFrame2)] },
+    boa: () => `paged.createOutlines([${q(A("textFrame", P.textFrame2))}])`,
+  },
+  {
+    op: "cutPathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [290, 350],
+        [410, 350],
+      ],
+      items: [E("polygon", P.quad)],
+    },
+    boa: (a) =>
+      `paged.cutPathsAlong(${q(a.page)}, ${q(a.line)}, { items: [${q(A("polygon", P.quad))}] })`,
+  },
+  {
+    op: "erasePathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [290, 350],
+        [410, 350],
+      ],
+      width: 6,
+      items: [E("polygon", P.quad)],
+    },
+    boa: (a) =>
+      `paged.erasePathsAlong(${q(a.page)}, ${q(a.line)}, { width: 6, items: [${q(A("polygon", P.quad))}] })`,
+  },
+  {
+    op: "joinPathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [72, 620],
+        [216, 620],
+      ],
+      tolerance: 4,
+      items: [E("polygon", P.open)],
+    },
+    boa: (a) =>
+      `paged.joinPathsAlong(${q(a.page)}, ${q(a.line)}, { tolerance: 4, items: [${q(A("polygon", P.open))}] })`,
+  },
+  {
+    op: "buildShapes",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      line: [
+        [100, 90],
+        [200, 130],
+      ],
+      regions: [],
+      remove: false,
+    },
+    boa: (a) =>
+      `paged.buildShapes([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { line: ${q(a.line)}, remove: false })`,
+  },
+  {
+    op: "reshapePath",
+    args: {
+      item: E("polygon", P.open),
+      point: [144, 680],
+      to: [150, 660],
+      radius: 40,
+      tolerance: 2,
+    },
+    boa: (a) =>
+      `paged.reshapePath(${q(A("polygon", P.open))}, ${q(a.point)}, ${q(a.to)}, { radius: 40, tolerance: 2 })`,
+  },
+  {
+    op: "makeRepeat",
+    args: {
+      items: [E("rectangle", P.frame)],
+      settings: { kind: "grid", columns: 2, rows: 2 },
+      name: "Grid",
+    },
+    boa: (a) =>
+      `paged.makeRepeat([${q(A("rectangle", P.frame))}], { settings: ${q(a.settings)}, name: "Grid" })`,
+  },
+  {
+    op: "makePattern",
+    args: {
+      items: [E("rectangle", P.frame)],
+      settings: { layout: "brick", columns: 2, rows: 2 },
+      name: "Bricks",
+    },
+    boa: (a) =>
+      `paged.makePattern([${q(A("rectangle", P.frame))}], { settings: ${q(a.settings)}, name: "Bricks" })`,
+  },
+  {
+    op: "savePatternSwatch",
+    setup: [
+      {
+        op: "makePattern",
+        args: { items: [E("rectangle", P.frame)] },
+      },
+    ],
+    args: {
+      recipe: "pat-1",
+      settings: { layout: "hex" },
+      name: "Tiles",
+      release: true,
+    },
+    boa: (a) =>
+      `paged.savePatternSwatch("pat-1", { settings: ${q(a.settings)}, name: "Tiles", release: true })`,
+  },
+  {
+    op: "makeBlend",
+    args: {
+      items: [E("rectangle", P.frame), E("polygon", P.quad)],
+      settings: { steps: 2 },
+      name: "Steps",
+    },
+    boa: (a) =>
+      `paged.makeBlend([${q(A("rectangle", P.frame))}, ${q(A("polygon", P.quad))}], { settings: ${q(a.settings)}, name: "Steps" })`,
+  },
+  {
+    op: "putObjectsOnPath",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      path: E("polygon", P.open),
+      settings: { fitToArtboard: false },
+      name: "Along",
+    },
+    boa: (a) =>
+      `paged.putObjectsOnPath([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(A("polygon", P.open))}, { settings: ${q(a.settings)}, name: "Along" })`,
+  },
+  {
+    op: "updateRecipe",
+    setup: [MIRRORED],
+    args: {
+      recipe: "rep-1",
+      repeat: { kind: "grid", columns: 2 },
+      unset: ["offsetPt"],
+      name: "Grid",
+      settingsOnly: false,
+    },
+    boa: (a) =>
+      `paged.updateRecipe("rep-1", { repeat: ${q(a.repeat)}, unset: ["offsetPt"], name: "Grid", settingsOnly: false })`,
+  },
+  {
+    op: "updateRecipes",
+    setup: [MIRRORED],
+    args: { recipes: ["rep-1"], of: [E("rectangle", P.frame)] },
+    boa: () =>
+      `paged.updateRecipes({ recipes: ["rep-1"], of: [${q(A("rectangle", P.frame))}] })`,
+  },
+  {
+    op: "releaseRecipe",
+    setup: [MIRRORED],
+    args: { recipe: "rep-1", keepArtwork: true },
+    boa: () => `paged.releaseRecipe("rep-1", { keepArtwork: true })`,
+  },
+  {
+    op: "makeLivePaint",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      settings: { gapSize: 2 },
+      name: "Paint",
+    },
+    boa: () =>
+      `paged.makeLivePaint([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { settings: { gapSize: 2 }, name: "Paint" })`,
+  },
+  {
+    op: "paintLivePaint",
+    setup: [LIVE_PAINT],
+    args: { recipe: "lp-1", faces: ["0-1#0"], edges: [], fill: "Color/Black" },
+    boa: () =>
+      `paged.paintLivePaint("lp-1", { faces: ["0-1#0"], edges: [], fill: "Color/Black" })`,
+  },
+  {
+    op: "closeLivePaintGap",
+    setup: [
+      {
+        op: "makeLivePaint",
+        args: {
+          items: [E("polygon", P.open), E("rectangle", P.frame)],
+          settings: { gapSize: 1000 },
+        },
+      },
+    ],
+    args: { recipe: "lp-1", gaps: [] },
+    boa: () => `paged.closeLivePaintGap("lp-1", { gaps: [] })`,
+  },
+  {
+    op: "makeEnvelope",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      topObject: true,
+    },
+    boa: () =>
+      `paged.makeEnvelope([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { topObject: true })`,
+  },
+  {
+    op: "makeEnvelope",
+    variant: "warp",
+    args: {
+      items: [E("rectangle", P.frame)],
+      warp: { style: "flag", bendPct: 30 },
+    },
+    boa: (a) =>
+      `paged.makeEnvelope([${q(A("rectangle", P.frame))}], { warp: ${q(a.warp)} })`,
+  },
+  {
+    op: "expandEnvelope",
+    setup: [
+      {
+        op: "makeEnvelope",
+        args: { items: [E("rectangle", P.frame)], warp: { style: "arch" } },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.expandEnvelope([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "setPerspectiveGrid",
+    args: { page: P.page, kind: 1, activePlane: "floor" },
+    boa: () =>
+      `paged.setPerspectiveGrid(${q(P.page)}, { kind: 1, activePlane: "floor" })`,
+  },
+  {
+    op: "putOnPerspective",
+    setup: [PERSPECTIVE],
+    args: { items: [E("rectangle", P.frame)], plane: "right" },
+    boa: () =>
+      `paged.putOnPerspective([${q(A("rectangle", P.frame))}], { plane: "right" })`,
+  },
+  {
+    op: "moveOnPerspective",
+    setup: [
+      PERSPECTIVE,
+      { op: "putOnPerspective", args: { items: [E("rectangle", P.frame)] } },
+    ],
+    args: {
+      items: [E("rectangle", P.frame)],
+      from: [200, 200],
+      to: [220, 230],
+    },
+    boa: () =>
+      `paged.moveOnPerspective([${q(A("rectangle", P.frame))}], [200, 200], [220, 230])`,
+  },
+  {
+    op: "drawOnPerspective",
+    setup: [PERSPECTIVE],
+    args: {
+      page: P.page,
+      shape: "rectangle",
+      from: [100, 300],
+      to: [180, 380],
+      plane: "left",
+    },
+    boa: () =>
+      `paged.drawOnPerspective(${q(P.page)}, "rectangle", [100, 300], [180, 380], { plane: "left" })`,
+  },
+  {
+    op: "releaseFromPerspective",
+    setup: [
+      PERSPECTIVE,
+      { op: "putOnPerspective", args: { items: [E("rectangle", P.frame)] } },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseFromPerspective([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "insertArc",
+    args: {
+      page: P.page,
+      center: [150, 300],
+      radii: [40, 30],
+      sweep: 90,
+      closed: true,
+    },
+    boa: () =>
+      `paged.insertArc(${q(P.page)}, [150, 300], [40, 30], { sweep: 90, closed: true })`,
+  },
+  {
+    op: "insertSpiral",
+    args: { page: P.page, center: [150, 300], radius: 40, turns: 2 },
+    boa: () => `paged.insertSpiral(${q(P.page)}, [150, 300], 40, { turns: 2 })`,
+  },
+  {
+    op: "insertRectGrid",
+    args: { page: P.page, bounds: [300, 100, 360, 180], rows: 2, columns: 3 },
+    boa: () =>
+      `paged.insertRectGrid(${q(P.page)}, [300, 100, 360, 180], { rows: 2, columns: 3 })`,
+  },
+  {
+    op: "insertPolarGrid",
+    args: { page: P.page, center: [150, 300], radius: 40, rings: 2, spokes: 5 },
+    boa: () =>
+      `paged.insertPolarGrid(${q(P.page)}, [150, 300], 40, { rings: 2, spokes: 5 })`,
+  },
+  {
+    op: "insertFlare",
+    args: {
+      page: P.page,
+      center: [150, 300],
+      end: [250, 350],
+      rays: 4,
+      rings: 2,
+    },
+    boa: () =>
+      `paged.insertFlare(${q(P.page)}, [150, 300], [250, 350], { rays: 4, rings: 2 })`,
+  },
+  {
+    op: "paintStroke",
+    args: {
+      page: P.page,
+      anchors: [
+        { anchor: [100, 300], left: [100, 300], right: [100, 300] },
+        { anchor: [200, 330], left: [200, 330], right: [200, 330] },
+      ],
+      nib: { size: 9 },
+    },
+    boa: () =>
+      `paged.paintStroke(${q(P.page)}, ${q([
+        { anchor: [100, 300], left: [100, 300], right: [100, 300] },
+        { anchor: [200, 330], left: [200, 330], right: [200, 330] },
+      ])}, { nib: { size: 9 } })`,
+  },
+  {
+    op: "eraseStroke",
+    args: {
+      page: P.page,
+      anchors: ACROSS_FRAME,
+      items: [E("rectangle", P.frame)],
+      size: 8,
+    },
+    boa: () =>
+      `paged.eraseStroke(${q(P.page)}, ${q(ACROSS_FRAME)}, [${q(A("rectangle", P.frame))}], { size: 8 })`,
+  },
+  {
+    op: "liquifyPaths",
+    args: {
+      page: P.page,
+      kind: "bloat",
+      line: [
+        [200, 200],
+        [210, 210],
+      ],
+      items: [E("rectangle", P.frame)],
+      settings: { width: 300, height: 300 },
+    },
+    boa: () =>
+      `paged.liquifyPaths(${q(P.page)}, "bloat", [[200, 200], [210, 210]], { items: [${q(A("rectangle", P.frame))}], settings: { width: 300, height: 300 } })`,
+  },
+  {
+    op: "puppetWarp",
+    args: {
+      items: [E("rectangle", P.frame)],
+      pins: [{ at: [80, 80] }, { at: [200, 140], to: [220, 170] }],
+    },
+    boa: () =>
+      `paged.puppetWarp([${q(A("rectangle", P.frame))}], [{ at: [80, 80] }, { at: [200, 140], to: [220, 170] }])`,
+  },
+  {
+    op: "replaceSymbol",
+    setup: [SYMBOL_SETUP, SYMBOL_PLACED],
+    args: (pre) => ({ items: [instanceOf(pre)], resetTransform: true }),
+    boa: ({ items }) => {
+      const [at] = items as Array<ReturnType<typeof instanceOf>>;
+      return `paged.replaceSymbol([${q(A(at!.kind, at!.id))}], { resetTransform: true })`;
+    },
+  },
+  {
+    op: "spraySymbol",
+    setup: [SYMBOL_SETUP],
+    args: {
+      page: P.page,
+      symbol: "Symbol/parity",
+      line: [[200, 200]],
+      settings: { seed: 3 },
+    },
+    boa: () =>
+      `paged.spraySymbol(${q(P.page)}, "Symbol/parity", [[200, 200]], { settings: { seed: 3 } })`,
+  },
+  {
+    op: "brushSymbols",
+    setup: [SYMBOL_SETUP, SYMBOL_PLACED],
+    args: {
+      page: P.page,
+      brush: "stain",
+      line: [[200, 200]],
+      diameter: 2000,
+      color: [0, 0, 1],
+    },
+    boa: () =>
+      `paged.brushSymbols(${q(P.page)}, "stain", [[200, 200]], { diameter: 2000, color: [0, 0, 1] })`,
+  },
+  {
+    op: "recolorArtwork",
+    args: {
+      items: [E("polygon", P.quad)],
+      settings: { neutrals: true, base: "#3060C0" },
+    },
+    boa: () =>
+      `paged.recolorArtwork([${q(A("polygon", P.quad))}], { settings: { neutrals: true, base: "#3060C0" } })`,
+  },
+  {
+    op: "replaceWithPicture",
+    args: {
+      page: P.page,
+      items: [E("rectangle", P.frame)],
+      bounds: [80, 80, 180, 180],
+      uri: PIXEL,
+    },
+    boa: () =>
+      `paged.replaceWithPicture(${q(P.page)}, [${q(A("rectangle", P.frame))}], [80, 80, 180, 180], ${q(PIXEL)})`,
+  },
+  {
+    op: "saveGraphicStyle",
+    args: {
+      from: E("rectangle", P.frame),
+      name: "Look",
+      items: [E("rectangle", P.overlap)],
+    },
+    boa: () =>
+      `paged.saveGraphicStyle({ from: ${q(A("rectangle", P.frame))}, name: "Look", items: [${q(A("rectangle", P.overlap))}] })`,
+  },
+  {
+    op: "applyGraphicStyle",
+    setup: [
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.frame) } },
+    ],
+    args: { style: "gs-1", items: [E("rectangle", P.overlap)] },
+    boa: () =>
+      `paged.applyGraphicStyle("gs-1", [${q(A("rectangle", P.overlap))}])`,
+  },
+  {
+    op: "redefineGraphicStyle",
+    setup: [
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.frame) } },
+    ],
+    args: { style: "gs-1", from: E("rectangle", P.overlap) },
+    boa: () =>
+      `paged.redefineGraphicStyle("gs-1", { from: ${q(A("rectangle", P.overlap))} })`,
+  },
+  {
+    op: "breakGraphicStyleLink",
+    setup: [
+      {
+        op: "saveGraphicStyle",
+        args: {
+          from: E("rectangle", P.frame),
+          items: [E("rectangle", P.frame)],
+        },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.breakGraphicStyleLink([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "renameGraphicStyle",
+    setup: [
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.frame) } },
+    ],
+    args: { style: "gs-1", name: "Other" },
+    boa: () => `paged.renameGraphicStyle("gs-1", "Other")`,
+  },
+  {
+    op: "deleteGraphicStyle",
+    setup: [
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.frame) } },
+    ],
+    args: { style: "gs-1" },
+    boa: () => `paged.deleteGraphicStyle("gs-1")`,
+  },
+  {
+    op: "mergeGraphicStyles",
+    setup: [
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.frame) } },
+      { op: "saveGraphicStyle", args: { from: E("rectangle", P.overlap) } },
+    ],
+    args: { styles: ["gs-1", "gs-2"], name: "Both" },
+    boa: () => `paged.mergeGraphicStyles(["gs-1", "gs-2"], { name: "Both" })`,
+  },
+  {
+    op: "importGraphicStyles",
+    args: { json: STYLE_FILE },
+    boa: () => `paged.importGraphicStyles(${q(STYLE_FILE)})`,
+  },
+  {
+    op: "setAppearance",
+    args: {
+      items: [E("rectangle", P.frame)],
+      fills: [{ color: "Color/Black" }, { color: "Color/Paper", opacity: 50 }],
+      strokes: [{ color: "Color/Black", weight: 2 }],
+    },
+    boa: () =>
+      `paged.setAppearance([${q(A("rectangle", P.frame))}], { fills: [{ color: "Color/Black" }, { color: "Color/Paper", opacity: 50 }], strokes: [{ color: "Color/Black", weight: 2 }] })`,
+  },
+  {
+    op: "convertAppearances",
+    setup: [
+      {
+        op: "setPluginMetadata",
+        args: {
+          elementId: E("rectangle", P.frame),
+          key: "x-paged:media.paged.draw",
+          value:
+            '{"v":1,"data":{"appearance":{"fills":[{"color":"Color/Black"},{"color":"Color/Paper"}],"strokes":[]}}}',
+          caller: "media.paged.draw",
+        },
+      },
+    ],
+    args: {},
+    boa: () => `paged.convertAppearances()`,
+  },
+  {
+    op: "traceImage",
+    setup: [PICTURE_SETUP],
+    args: {
+      item: E("rectangle", P.apart),
+      settings: { mode: "color", ignoreWhite: false },
+    },
+    boa: () =>
+      `paged.traceImage(${q(A("rectangle", P.apart))}, { settings: { mode: "color", ignoreWhite: false } })`,
+  },
+  {
+    op: "setTraceLive",
+    setup: [
+      PICTURE_SETUP,
+      { op: "traceImage", args: { item: E("rectangle", P.apart) } },
+    ],
+    args: { item: E("rectangle", P.apart), live: true },
+    boa: () => `paged.setTraceLive(${q(A("rectangle", P.apart))}, true)`,
+  },
+  {
+    op: "convertSymbols",
+    setup: [
+      {
+        op: "setDocumentMetadata",
+        args: {
+          key: "x-paged:media.paged.draw",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              recipes: {
+                symbols: {
+                  h: "0",
+                  inline: JSON.stringify({
+                    v: 1,
+                    symbols: [
+                      {
+                        id: "sym-1",
+                        name: "Tile",
+                        origin: [150, 300],
+                        pieces: [
+                          {
+                            table: {
+                              anchors: [
+                                { anchor: [-10, -10] },
+                                { anchor: [10, -10] },
+                                { anchor: [10, 10] },
+                                { anchor: [-10, 10] },
+                              ],
+                            },
+                            paint: { fill: "Color/Black" },
+                          },
+                        ],
+                      },
+                    ],
+                  }),
+                },
+              },
+            },
+          }),
+          caller: "media.paged.draw",
+        },
+      },
+    ],
+    args: {},
+    boa: () => `paged.convertSymbols()`,
+  },
+  {
+    op: "applyBrush",
+    args: {
+      items: [E("rectangle", P.frame)],
+      brush: "dashes",
+      settings: { scalePct: 200 },
+    },
+    boa: () =>
+      `paged.applyBrush([${q(A("rectangle", P.frame))}], { brush: "dashes", settings: { scalePct: 200 } })`,
+  },
+  {
+    op: "removeBrush",
+    setup: [
+      {
+        op: "applyBrush",
+        args: { items: [E("rectangle", P.frame)], brush: "dots" },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.removeBrush([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "applyWidthProfile",
+    args: {
+      items: [E("rectangle", P.frame)],
+      points: [
+        [0, 0.2],
+        [1, 2],
+      ],
+    },
+    boa: () =>
+      `paged.applyWidthProfile([${q(A("rectangle", P.frame))}], { points: [[0, 0.2], [1, 2]] })`,
+  },
+  {
+    op: "saveBrush",
+    args: { from: E("rectangle", P.frame), type: "pattern", name: "Tile" },
+    boa: () =>
+      `paged.saveBrush(${q(A("rectangle", P.frame))}, { type: "pattern", name: "Tile" })`,
   },
   {
     op: "insertBarcode",

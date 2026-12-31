@@ -32,8 +32,11 @@
 // a wholly hidden one included; and the two exits say what they keep —
 // Expand into separate objects, Remove copies (keep the original).
 
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
-import type { RepeatKind } from "@paged-media/vector-geometry";
+import type {
+  BundleHost,
+  PanelProps,
+  RecipeInfo,
+} from "@paged-media/plugin-api";
 import * as React from "react";
 
 import {
@@ -42,14 +45,13 @@ import {
   applyReleaseRepeat,
   applySelectRepeatInstances,
   applyUpdateRepeat,
-  readRepeatLibrary,
-  repeatInstanceCounts,
-  resolveRepeat,
+  repeatParams,
   REPEAT_DEFAULTS,
   REPEAT_KINDS,
+  type RepeatKind,
   type RepeatParams,
-  type RepeatRecord,
 } from "../commands/repeat";
+import { recipeFor, recipesOfKind } from "../commands/recipes";
 import {
   repeatClipReport,
   type RepeatClipReport,
@@ -135,8 +137,8 @@ export const REPEAT_PANEL_NOTE = M.note;
 /** The one-line summary a repeat row shows: its kind, what it asked for
  *  and how many instances are actually on the page. Pure — exported so
  *  the conformance spec pins the wording without a DOM. */
-export function repeatRowLabel(record: RepeatRecord, placed: number): string {
-  const p = record.params;
+export function repeatRowLabel(record: RecipeInfo): string {
+  const p = repeatParams(record);
   const asked =
     p.kind === "radial"
       ? t(M.rowAround, { count: p.count, radius: Math.round(p.radiusPt) })
@@ -145,7 +147,7 @@ export function repeatRowLabel(record: RepeatRecord, placed: number): string {
         : t(M.rowAxis, { angle: Math.round(p.angleDeg) });
   return (
     `${tokenLabel(p.kind)} · ${asked}${p.clip ? t(M.rowClipped) : ""} ` +
-    t(M.rowPlaced, { count: placed })
+    t(M.rowPlaced, { count: record.made.length })
   );
 }
 
@@ -153,12 +155,14 @@ export function repeatRowLabel(record: RepeatRecord, placed: number): string {
  *  in the total, and a clipped record says what its frame cuts. Pure —
  *  exported so a spec pins the wording. */
 export function repeatCountLabel(
-  record: RepeatRecord,
-  placed: number,
+  record: RecipeInfo,
   clip: RepeatClipReport | null,
 ): string {
   const parts = [
-    t(M.counted, { originals: record.sources.length, copies: placed }),
+    t(M.counted, {
+      originals: record.sources.length,
+      copies: record.made.length,
+    }),
   ];
   const partly = clip?.clipped.filter((c) => c.cut === "partly").length ?? 0;
   const hidden = clip?.clipped.filter((c) => c.cut === "hidden").length ?? 0;
@@ -206,40 +210,30 @@ export function makeRepeatPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [records, setRecords] = React.useState<RepeatRecord[]>([]);
+    const [records, setRecords] = React.useState<RecipeInfo[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
-    const [placed, setPlaced] = React.useState<Record<string, number>>({});
     const [clip, setClip] = React.useState<RepeatClipReport | null>(null);
     const [showClipped, setShowClipped] = React.useState(true);
     const [hasSelection, setHasSelection] = React.useState(false);
     const [draft, setDraft, followDraft] =
       useFollowedDraft<RepeatParams>(REPEAT_DEFAULTS);
 
-    // WHAT A RELOAD COSTS (`test/panels/repeat-panel.dom.test.tsx`, and it
-    // may only go down): the recipe part once, and the document's links
-    // once per document REVISION, tallied for every record in one pass.
-    // It used to walk the whole document — and re-read the recipe — once
-    // per RECORD, on every event. A CLIPPED active record adds what its
-    // clip report reads (the sources' geometry and the page size).
+    // What a reload costs is held by `test/panels/repeat-panel.dom.test.tsx`:
+    // the recipes, once. A clipped one that is active adds the geometry of
+    // its copies and of its frame.
     const reload = usePanelReload(
       host,
       "repeat",
       async ({ live, selection }) => {
-        const library = await readRepeatLibrary(host);
-        if (!live()) return;
-        const id = await resolveRepeat(host, undefined, library);
-        if (!live()) return;
-        const tally = await repeatInstanceCounts(host, library);
-        if (!live()) return;
-        const saved = library.repeats.find((r) => r.id === id);
+        const every = await recipesOfKind(host, "repeat");
+        const saved = await recipeFor(host, "repeat", undefined, every);
         const report = saved ? await repeatClipReport(host, saved) : null;
         if (!live()) return;
-        setRecords(library.repeats);
+        setRecords(every);
         setHasSelection(selection.length > 0);
-        setActive(id);
-        setPlaced(tally);
+        setActive(saved?.id ?? null);
         setClip(report);
-        if (saved) followDraft(saved.id, saved.params);
+        if (saved) followDraft(saved.id, repeatParams(saved));
       },
     );
 
@@ -480,7 +474,6 @@ export function makeRepeatPanel(host: BundleHost): {
           <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           records.map((record) => {
-            const count = placed[record.id] ?? 0;
             const report = record.id === active ? clip : null;
             return (
               <div key={record.id} data-draw-repeat-row={record.id}>
@@ -493,7 +486,7 @@ export function makeRepeatPanel(host: BundleHost): {
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
                     }}
-                    title={repeatRowLabel(record, count)}
+                    title={repeatRowLabel(record)}
                   >
                     {record.name}
                   </span>
@@ -529,14 +522,12 @@ export function makeRepeatPanel(host: BundleHost): {
                     {s.t(M.select)}
                   </button>
                 </div>
-                <div className="pg-panel-note">
-                  {repeatRowLabel(record, count)}
-                </div>
+                <div className="pg-panel-note">{repeatRowLabel(record)}</div>
                 <div
                   className="pg-panel-note"
                   data-draw-repeat-count={record.id}
                 >
-                  {repeatCountLabel(record, count, report)}
+                  {repeatCountLabel(record, report)}
                 </div>
                 <div className="pg-row">
                   <button

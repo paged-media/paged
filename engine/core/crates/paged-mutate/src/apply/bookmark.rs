@@ -434,7 +434,7 @@ pub(super) fn apply_restore_bookmarks(
     state: &str,
 ) -> Result<AppliedOperation, OperationError> {
     let captured: Captured =
-        serde_json::from_str(state).map_err(|e| OperationError::InvalidParent {
+        paged_fmt::one_reader::from_text(state).map_err(|e| OperationError::InvalidParent {
             parent: NodeId::Document(String::new()),
             child_kind: format!("bookmarks whose saved state does not read ({e})"),
         })?;

@@ -22,7 +22,6 @@ import {
   measureAnchorRun,
   nearestOnRun,
   normalizeWidthPoints,
-  WIDTH_PROFILE_PRESETS,
   widthFactorAt,
   widthOutlinePolyline,
   withWidthPoint,
@@ -125,15 +124,5 @@ describe("width points [plugin-draw.brushes-width]", () => {
     expect(line[0]).toEqual(line[line.length - 1]!);
     const ys = line.map((p) => Math.abs(p[1]));
     expect(Math.max(...ys)).toBeCloseTo(4, 1);
-  });
-
-  it("the library starts with the uniform stroke and names every profile once", () => {
-    expect(WIDTH_PROFILE_PRESETS[0]!.id).toBe("uniform");
-    const ids = WIDTH_PROFILE_PRESETS.map((p) => p.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const p of WIDTH_PROFILE_PRESETS)
-      expect(normalizeWidthPoints(p.points)).toEqual(
-        p.points.map(([t, w]) => [t, w]),
-      );
   });
 });

@@ -133,11 +133,12 @@ pub(super) fn apply_restore(
     remove: u32,
     change: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let entry: TrackedChange =
-        serde_json::from_str(change).map_err(|e| OperationError::CollectionEntryNotFound {
+    let entry: TrackedChange = paged_fmt::one_reader::from_text(change).map_err(|e| {
+        OperationError::CollectionEntryNotFound {
             collection: "trackedChanges".to_string(),
             id: format!("{story_id}@{offset}: malformed restore payload: {e}"),
-        })?;
+        }
+    })?;
     let si = story_index(doc, story_id)?;
     let (pi, at) = locate(&doc.stories[si].story, offset).ok_or_else(|| {
         OperationError::CollectionEntryNotFound {

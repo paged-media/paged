@@ -55,8 +55,6 @@ import {
   listParts,
   path,
   polygons,
-  reseat,
-  spreadOffset,
   DRAW_PARTS_PREFIX,
 } from "./00-support";
 
@@ -75,7 +73,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const notes: string[] = [];
   const page = p(86);
   const pageId = ctx.pageIds[0];
-  const offset = await spreadOffset(ctx, pageId);
 
   const ink = await doc.swatch(SWATCH.ink);
   const vermilion = await doc.swatch(SWATCH.vermilion);
@@ -148,7 +145,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   );
   expect(traced, "the tracer minted vector regions").toBe(true);
   const regions = await newRefs(ctx.page, "polygon", before);
-  await reseat(ctx, regions, offset);
   await doc.batch(
     regions.map((ref: Ref) => ({
       op: "setElementProperty",
@@ -271,7 +267,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await marginNote(
       ctx,
       page,
-      "The trace is one-shot and fills-only (demonstrated, not claimed); its regions minted one page width off on this verso and were re-homed in one batch. Releasing an opacity mask restacks it on top → Appendix A",
+      "The trace is one-shot and fills-only (demonstrated, not claimed). Releasing an opacity mask restacks it on top → Appendix A",
     ),
   );
   if (!maskWorked) {

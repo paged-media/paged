@@ -148,7 +148,8 @@ fn one_word_paragraph_is_one_native_paragraph_and_blank_lines_are_styled() {
 /// `line-breaks.word.json` records for Word. Every visible line is Inter
 /// 10 pt, so baselines step as the line tops Word's PDF gives.
 fn engine_layout() -> Vec<Vec<(String, u32)>> {
-    let opened = doc_file::open(&line_breaks_docx(), "line-breaks.docx").expect("open");
+    let opened =
+        doc_file::open(&line_breaks_docx(), "line-breaks.docx", "line-breaks").expect("open");
     let stories = opened.report.stories;
     let inter = std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

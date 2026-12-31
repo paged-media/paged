@@ -34,8 +34,8 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { forgetAllLinks } from "../../src/link-index";
+import { isOlderDrawConversion } from "../older-conversion";
 import { hostHere } from "../../src/open-document";
-import { writeRecipeInPlace } from "../../src/recipe-store";
 
 export { mapBacking, silent };
 
@@ -121,16 +121,16 @@ export const openHost = async (): Promise<HeadlessHost> => {
   return h;
 };
 
-/** Hold off the appearance migration on open (draw ADR 367) for a host
+/** Hold off the conversion of older artwork on open (draw ADRs 365, 367) for a host
  *  that only LOOKS at what a file holds: its batch is refused, so a
  *  document's metadata stacks and baked groups stay as the file wrote
  *  them. Call it right AFTER `loadBundle`, before anything is awaited. */
-export function withoutAppearanceMigration(h: HeadlessHost): HeadlessHost {
-  // The migration writes through the host kept on the document on screen.
+export function withoutOlderDrawConversion(h: HeadlessHost): HeadlessHost {
+  // The conversion writes through the host kept on the document on screen.
   const doc = hostHere(h.host).document;
   const mutate = doc.mutate.bind(doc);
   (doc as { mutate: typeof doc.mutate }).mutate = (mutation, options) =>
-    options?.label === "Migrate appearances"
+    isOlderDrawConversion(mutation as { op?: string })
       ? Promise.resolve({
           applied: false,
           error: { kind: "refused", message: "held off by the spec" },
@@ -141,13 +141,17 @@ export function withoutAppearanceMigration(h: HeadlessHost): HeadlessHost {
 
 /** Set a recipe library between two tests, as a part and not as an undo step
  *  of the document under test. */
-export const resetLibrary = (
+export async function resetLibrary(
   host: BundleHost,
   part: string,
   library: object,
-): Promise<void> =>
-  writeRecipeInPlace(
-    host,
-    part,
-    new TextEncoder().encode(JSON.stringify(library)),
-  );
+): Promise<void> {
+  const label = await host.document.getDocumentMetadata();
+  const { recipes } = (label?.data ?? {}) as {
+    recipes?: Record<string, { h: string }>;
+  };
+  // A part the label has an entry for is current when it names that entry.
+  const h = recipes?.[part.replace(/\.json$/, "")]?.h;
+  const text = JSON.stringify(h ? { _base: h, ...library } : library);
+  await host.parts.write(part, new TextEncoder().encode(text));
+}

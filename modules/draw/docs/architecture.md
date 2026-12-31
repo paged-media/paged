@@ -8,16 +8,15 @@ applies. A bare file name is in `packages/draw-bundle/src/` unless another packa
 ## Packages and crates
 
 The repo is two workspaces at one root: a pnpm workspace (`packages/*`, TypeScript) and a
-Cargo workspace (`crates/draw-trace`, `crates/trace-js`, Rust pinned to 1.99.1 with the
+Cargo workspace (`crates/draw-dxf`, `crates/trace-js`, Rust pinned to 1.99.1 with the
 `wasm32-unknown-unknown` target in `rust-toolchain.toml`).
 
 **`packages/vector-geometry`** — private, no dependencies, no import other than relative
 ones. Pure path math over one vocabulary, `AnchorTriple` (anchor plus two handles) and
 `AnchorTable` (anchors plus contour boundaries): polyline simplification, Bézier split and
 closest-point, handle derivation, a smooth fit through points, affine helpers, arc-length
-placement (`along-path.ts`), repeat placement (`repeat.ts`), blend interpolation, brush and
-width profiles, parametric shapes, contour re-winding for compound paths (`compound.ts`),
-and an SVG reader and writer with its own XML scanner (`svg-doc.ts`, `svg-path.ts`,
+placement (`along-path.ts`), brush and
+width profiles, parametric shapes, and an SVG reader and writer with its own XML scanner (`svg-doc.ts`, `svg-path.ts`,
 `svg-arc.ts`, `svg-shapes.ts`, `svg-color.ts`).
 
 **`packages/vector-tools`** — private. Eleven tool modules that take page-local points and
@@ -34,11 +33,12 @@ and exporter (`io/svg.ts`), the menu entries (`menu.ts`), the edit context
 (`edit-context.ts`), a binding provider for the host's Layers panel (`binding-provider/`)
 and the loader for the trace wasm (`trace-engine.ts`).
 
-**`crates/draw-trace`** — the image-trace kernel: RGBA pixels in, regions of cubic contours
+**`paged-trace`** (an engine crate, engine ADR 1560) — the image-trace kernel: RGBA pixels in, regions of cubic contours
 out, over the `visioncortex` crate. No wasm-bindgen dependency.
 
-**`crates/trace-js`** — the wasm-bindgen surface over `draw-trace`: three exported functions,
-`traceInit`, `traceLimits` and `traceRgba`, with options and results as JSON strings.
+**`crates/trace-js`** — the module's wasm: `paged-trace` for the trace worker (`traceShown`, `traceLimits`),
+`paged-warp` for the previews of Liquify and Puppet Warp, `draw-dxf`, and the colours of an SVG file. Options
+and results are JSON strings.
 
 ```
  vector-geometry     imports nothing
@@ -48,7 +48,7 @@ out, over the `visioncortex` crate. No wasm-bindgen dependency.
  draw-bundle       + vector-geometry, @paged-media/plugin-api, @paged-media/plugin-sdk, react
       | imports at run time
       v
- packages/draw-bundle/wasm/  <== scripts/build-wasm.sh ==  crates/trace-js --> crates/draw-trace
+ packages/draw-bundle/wasm/  <== scripts/build-wasm.sh ==  crates/trace-js --> paged-trace
 ```
 
 - `draw-bundle` reaches the two internal packages through the workspace and has two
@@ -117,65 +117,47 @@ only. See [ADR 351](adr/351-shapes-are-native-page-items.md).
 
 **Path operations.** Outline stroke, offset, simplify, join, close, the four boolean and
 the six region pathfinder commands each send an engine operation; the bundle builds it and
-reports a refusal. The brushes compose the same operations: insert a centreline, outline
-it, and for Blob Brush and Eraser unite it with or subtract it from the selection. The
-Width tool applies a variable-width outline to an existing open path. The Shape Builder and
-Live Paint tools read the planar arrangement of the inputs through
+reports a refusal. The brushes send the pen's line as one operation, `paintStroke` or
+`eraseStroke`, and so do the Liquify and Symbolism tools
+([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)). The
+Width tool sends `applyWidthProfile`, or outlines an open path at the widths drawn. The Shape Builder and the
+Live Paint bucket read the regions of the paths through
 `host.document.planarRegions`; `handlers/planar-regions.ts` is the one place that calls it,
 caches the answer per gesture, and maps between page space and the raw path space the
-engine works in. The Shape Builder builds its result from those faces, the way the Knife builds
-its pieces: `planShapeBuild` (vector-tools) decides which faces merge, which an input keeps in
-place and which become new pieces, and `commands/shape-build.ts` sends it as one batch, with
-the merged faces united by the engine's `pathfinderFaces`. An oval has no path in the engine
-(the arrangement reads its bounding box), so at release an oval set is read through stand-in
-paths of its curve (`handlers/oval-stand-ins.ts`, the Knife's probe-and-undo). TypeScript
-geometry is used for what a gesture needs synchronously, for an oval's κ ellipse, and for
-re-winding nested contours so that the engine's non-zero fill cuts holes. See
+engine works in. At the release each sends one operation (`buildShapes`, `paintLivePaint`),
+and so do the Knife (`cutPath`), the erasers and the joining tools
+(engine ADR 1550, [ADR 379](adr/379-a-command-is-an-engine-operation.md)). TypeScript
+geometry is used for what a gesture needs synchronously. See
 [ADR 353](adr/353-path-algebra-runs-in-the-engine.md).
 
-**Page space and the stored transform.** The geometry reads answer an item's transform in
-the space of the page it sits on, with the page's origin in its spread beside it
-(`pageOrigin`, from core's page-space geometry; an older engine answers in spread space and
-reports none). The document stores the transform in spread space, and two writes speak it:
-the `frameTransform` property, and `framePath` on a path `insertPath` has just made
-(`insertPath` adds the page's origin, `framePath` stores its table as given).
-`src/page-origin.ts` holds the one conversion, stored = translate(`pageOrigin`) ∘
-`itemTransform`, with an absent origin read as `[0, 0]` — exact on both engines. Objects on a Path
-plans in spread space (Reflect and Transform Again, now the host's, do the same) and write the stored matrix (an
-object's remembered home is that matrix too); a new path that `framePath` re-tables gets the
-origin added; the Shape Builder's pieces and oval stand-ins store their raw table and the
-stored transform of the input they came from. The two spaces differ only on a page that does
-not start at its spread's origin: a verso, and every page of an InDesign document. A GROUP's
-stored transform is relative to the group holding it (spread space only at the top level), so
-the host's Reflect writes a nested group's in its parent's frame (`G ∘ E⁻¹ ∘ R ∘ E`, which is
-`F⁻¹ ∘ R ∘ F ∘ G` with `F = E ∘ G⁻¹`).
+**Page space and the stored transform.** The geometry reads answer an item's transform in the space of
+the page it sits on, with the page's origin in its spread beside it (`pageOrigin`). The document stores
+the transform in spread space. The engine's operations take points on the page and convert them
+themselves, so nothing here writes a transform it read.
 
-**Appearance.** Extra fills and strokes are a stack in the element's metadata; the front
-fill and stroke are written to the frame's own paint. "Bake" lowers the stack to a group:
-the source frame stays as the carrier of the metadata, with its own paint cleared, and one
-path per paint is inserted (fills, then strokes) and grouped with it. "Release" is the
-inverse. See [ADR 354](adr/354-multi-paint-bakes-to-a-group.md).
+**Appearance.** Fills, strokes and effects of an object are the engine's (engine ADR 1043). The kinds
+`appearance` and `graphicStyle` read the lookups `appearances` and `graphicStyles` and write with one
+operation ([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)). What an older Draw
+kept beside an object is converted by the engine as part of opening (`commands/older-documents.ts`).
 
-**Recipes.** Graphic styles, symbols, live paint, pattern fields, repeats, blends and
-objects on a path have no object in the engine. Each is a recipe stored with the document
-plus ordinary page items stamped with a link to it. The result changes when a command
-(Update, Regenerate, Redefine) rebuilds it, and, for pattern, repeat, blend, objects on a
-path and live paint, when a source is edited: on a host that can amend an undo step the
-automatic update (`commands/recipe-auto-update.ts`, engine ADR 1004) rebuilds the recipes an
-edit changed the sources of inside that edit's step. A command that moves its own recipe's
-sources while rebuilding it (Objects on a Path's Update) notes the step
-(`commands/recipe-steps.ts`), so the automatic update does not place them a second time.
-Objects on a Path is the exception in kind: it inserts nothing and writes one
-`frameTransform` per selected object. See [ADR 356](adr/356-live-constructs-are-recipes.md).
+**Recipes.** Live paint, pattern fields, repeats, blends and objects on a path have no
+object in the document model. Each is a recipe stored with the document plus ordinary page
+items stamped with a link to it. The engine makes, updates and releases them (engine ADRs
+1551 and 1552); a command of this module sends one operation. The result changes when a
+command asks for it and when a source is edited: on a host that can amend an undo step the
+automatic update (`commands/recipe-auto-update.ts`, engine ADR 1004) runs the engine's
+`updateRecipes` inside that edit's step. A command that moves its own recipe's sources notes
+the step (`commands/recipe-steps.ts`), so the automatic update does not place them a second
+time. See ADRs [380](adr/380-recipes-are-made-and-updated-by-the-engine.md) and [ADR 356](adr/356-live-constructs-are-recipes.md).
 
-**Image trace.** `commands/image-trace.ts` fetches the placed image's original bytes with
-`host.assets.getPlacedImage`, has the engine decode them through `host.assets.decodeImage`
-(`io/raster-decode.ts`, extensions ADR 1105) at no more than 1,048,576 pixels by
-default, and calls `traceRgba` synchronously on the calling thread. The kernel refuses
-rasters above 4096 px on a side or 4,194,304 pixels. Each region's contours are merged and
-re-wound by `makeCompoundTable` in `vector-geometry`. Two mutations follow: one creates the
-colour swatches and inserts every contour, the second merges contours, deletes the
-surplus, sets fills, stamps a record on the image frame and groups the result.
+**Image trace.** `commands/image-trace.ts` asks the lookup `tracePlan` which part of the picture is read and
+how finely, traces it in a host worker with the kernel of `crates/trace-js`, and sends the paths with the
+operation `traceImage`. Where the host has no worker or no picture decoder the operation traces by itself.
+See [ADR 383](adr/383-image-trace-and-brushes-over-the-engine.md).
+
+**Without the editor.** The engine's native host answers the typed commands and object kinds of the
+manifest with the same operations (`paged-host` `modules/draw.rs`,
+[ADR 384](adr/384-drawing-without-the-editor.md)).
 
 **SVG.** The importer parses the file with the reader in `vector-geometry` and inserts one
 path per contour into the open document. Solid colours become swatches and reach each new
@@ -188,16 +170,16 @@ colours.
 - **Page items.** Paths, groups and swatches the plugin creates are native document content.
 - **Element metadata.** Plugin state on an element is one envelope, `{ v, data, engine? }`,
   under the key `x-paged:media.paged.draw`. Features share it by key inside `data`
-  (`appearance`, `appearanceBake`, `graphicStyle`, `symbolInstance`, `livePaintMember`, `livePaintEdge`,
+  (`graphicStyle`, `symbolInstance`, `livePaintMember`, `livePaintEdge`,
   `patternTile`, `repeatInstance`, `opacityMask`, `textOnPath`, `imageTrace` and others),
   and every writer merges into the existing envelope. When the envelope must change in the
   same undo step as the paint it describes, the bundle puts a raw `setPluginMetadata`
   operation into its own batch (`stampDrawMetadata` in `commands/draw-metadata.ts`)
   instead of calling `host.document.setMetadata`.
 - **Container parts.** Seven JSON files in the plugin's part namespace of the `.paged`
-  container, read and written through `host.parts`: `graphic-styles.json`, `symbols.json`,
-  `live-paint.json`, `pattern.json`, `repeat.json`, `blend.json` and
-  `objects-on-path.json`. Part writes are not on the engine's undo stack. See
+  container: `graphic-styles.json`, `live-paint.json`, `pattern.json`, `repeat.json`,
+  `blend.json` and `objects-on-path.json`, which the engine writes with the artwork in one
+  undo step, and `symbols.json` of an older Draw, which this module reads. See
   [ADR 355](adr/355-libraries-in-container-parts.md).
 
 The bundle uses neither `host.storage` nor browser storage, and the manifest declares

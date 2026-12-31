@@ -123,16 +123,6 @@ export {
   type KnifeSnapshot,
 } from "./knife-machine";
 
-// Brush tools v0 — the pencil sampling pipeline with a calligraphic
-// per-anchor width lane on the commit (centerline + widths →
-// outlineStrokeVariable in the bundle).
-export {
-  BrushMachine,
-  type BrushEvent,
-  type BrushOptions,
-  type BrushCommit,
-  type BrushSnapshot,
-} from "./brush-machine";
 // Wave 2 — the Width tool's drag machine (nearest-anchor peak +
 // falloff profile → outlineStrokeVariable widths in the bundle).
 export {
@@ -190,17 +180,6 @@ export {
   type RegionFace,
 } from "./shape-builder-machine";
 
-// What a finished Shape Builder gesture does to the document — the merge
-// of the crossed faces, and every other face of a touched shape kept as a
-// piece (the engine's `pathfinderFaces` alone drops them).
-export {
-  faceOwner,
-  planShapeBuild,
-  type PlanarFaceRef,
-  type ShapeBuildFaceMode,
-  type ShapeBuildPlan,
-} from "./shape-builder-plan";
-
 // LIVE PAINT v0 — the Shape Builder machine's sibling over the SAME
 // `RegionFace` arrangement: hover resolves a face, a click paints it, a
 // drag paints every face it crosses. Drives both the bucket and the
@@ -225,21 +204,15 @@ export {
   type SegmentPair,
 } from "./anchor-machine";
 
-// Illustrator Phase 3 (§12.4) — the on-canvas REPEAT widget's math: a
-// drag steers ONE parameter per kind and the overlay draws ONE guide
-// polyline (the door's ceiling — see the module header for what "live"
-// does and does not mean here).
+// The repeat tool's math: a drag steers one or two settings per kind.
 export {
   repeatSteer,
-  repeatGuide,
   snapAngleDeg,
   CONSTRAIN_STEP_DEG,
   MIN_RADIUS_PT,
-  RING_SEGMENTS,
   type RepeatSteerKind,
   type RepeatSteer,
   type RepeatSteerModifiers,
-  type RepeatGuideSpec,
 } from "./repeat-machine";
 
 // SNAPPING (RFI C-68, engine ADR 125) — the one client of the engine's
@@ -263,12 +236,6 @@ export {
   type ScrubSnapshot,
 } from "./scrub-machine";
 export {
-  ReshapeMachine,
-  type ReshapeEvent,
-  type ReshapeOptions,
-  type ReshapeSnapshot,
-} from "./reshape-machine";
-export {
   FlareMachine,
   type FlareEvent,
   type FlareGesture,
@@ -276,32 +243,30 @@ export {
 } from "./star-machine";
 
 // WP6.7 — the distortion tools' machines: the Liquify family (one machine,
-// the kernel an option), the Puppet Warp session (mesh, pins, ARAP), and
-// the Perspective Grid / Perspective Selection gestures with the plane
-// widget's layout.
+// the kernel an option) and the Puppet Warp session (mesh, pins, ARAP).
 export {
   LiquifyMachine,
   LIQUIFY_DEFAULTS,
   type LiquifyEvent,
   type LiquifyOptions,
   type LiquifySnapshot,
+  type LiquifyStroke,
   type LiquifyToolOptions,
 } from "./liquify-machine";
 export {
   PuppetWarpMachine,
+  type PuppetPinPlace,
   type PuppetPinView,
   type PuppetWarpEvent,
   type PuppetWarpOptions,
   type PuppetWarpSnapshot,
 } from "./puppet-warp-machine";
 // The kernel those two run on: paged-warp, injected (the host passes its
-// wasm), with the Liquify vocabulary and the end-of-drag refit.
+// wasm), with the Liquify vocabulary.
 export {
   LIQUIFY_KINDS,
   liquifyChanged,
-  liquifyRefit,
   liquifyStart,
-  simplifyTolerance,
   type LiquifyBrush,
   type LiquifyKind,
   type LiquifyParams,
@@ -312,38 +277,6 @@ export {
   type PuppetPin,
   type WarpKernel,
 } from "./warp-kernel";
-export {
-  PerspectiveGridMachine,
-  PerspectiveSelectMachine,
-  planeForKey,
-  planeWidgetHit,
-  planeWidgetLayout,
-  type GridEvent,
-  type GridMachineOptions,
-  type GridSnapshot,
-  type PerspectiveCommit,
-  type PerspectiveHit,
-  type PerspectiveSelectEvent,
-  type PerspectiveSelectOptions,
-  type PerspectiveSelectSnapshot,
-  type PlaneChoice,
-  type PlaneWidgetCell,
-} from "./perspective-machine";
-
-// WP6.8 — the Symbolism tools' machine (draw ADR 365): the Symbol Sprayer
-// and the six modifiers, one gesture one batch.
-export {
-  SymbolismMachine,
-  SYMBOLISM_DEFAULTS,
-  type SymbolismCommit,
-  type SymbolismEvent,
-  type SymbolismOptions,
-  type SymbolismSnapshot,
-  type SymbolismTarget,
-  type SymbolismToolKind,
-  type SymbolismToolOptions,
-  type SymbolismUpdate,
-} from "./symbolism-machine";
 export {
   prepareRegions,
   regionAt,

@@ -153,34 +153,26 @@ describe("perf budget — a 10-op object-model batch", () => {
 
     // ONE mutation reaches the engine — the whole batch.
     expect(counts.mutate).toBe(1);
-    // READS, pinned per door (measured 2026-10-06, engine 0.70.0,
-    // plugin-sdk 0.2.43-canary.0, plugin-level batch). Whose they are:
+    // READS, pinned per door (measured 2026-12-30, plugin-level batch). Whose they are:
     //   · the SDK's core seam — NOTHING: the six core paths validate and
     //     plan off its cached containment snapshot (warm here: the read
     //     above built it; cold, it is 11 `collection` + 1 scene tree, once
     //     per document revision, not per op);
     //   · the planning mark is gone (the plugin-level batch plans every
     //     library of a batch at once), and with it the `subscribe`;
-    //   · draw `appearance` — 2 `requestElementProperties` (the envelope
-    //     and the element's vocabulary, which filters the bake);
     //   · draw `path` — 1 `pathAnchors`: both path writes fold onto ONE
     //     table and ONE framePath;
-    //   · draw `graphicStyle` (the label-hash lane) — no `documentMeta`
-    //     (the label was read at this revision already), 2 `readPagedPart`
-    //     (the fixed-name part, twice), 3 `writePagedPart` (origin, the
-    //     content-addressed state, the stamped fixed-name part — written
-    //     by the REGISTRY from the `state` write's parts);
-    //   · the registry — 1 `documentMeta`: it reads the document label to
-    //     merge the `x-paged:media.paged.draw.recipes` sub-key into it.
-    //     The appearance stack shares the write with a library, so it is
-    //     a full-envelope stamp (no second label read).
+    //   · draw `appearance` and `graphicStyle` — NOTHING: a write of either is
+    //     an engine operation (engine ADR 1559), which reads the document as
+    //     it stands when it applies;
+    //   · the appearance kind: 1 lookup of the items it writes, however many
+    //     (one that is not there is refused by name);
+    //   · the perspective layer: 1 lookup of the document's grids, after
+    //     the step (draw ADR 381).
     // None of it grows with the op count except per touched element.
     expect(counts).toEqual({
-      "send:requestElementProperties": 2,
       pathAnchors: 1,
-      "send:readPagedPart": 2,
-      documentMeta: 1,
-      "send:writePagedPart": 3,
+      "send:requestLookup": 2,
       mutate: 1,
     });
 

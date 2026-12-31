@@ -788,6 +788,7 @@ dependencies = [
  "flo_curves",
  "kurbo",
  "paged-color",
+ "paged-fmt",
  "paged-geom",
  "paged-model",
  "paged-preset-geom",
@@ -878,6 +879,7 @@ version = "0.0.0"
 name = "paged-wire"
 version = "0.0.0"
 dependencies = [
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-scene",

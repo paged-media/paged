@@ -64,15 +64,13 @@ pub(super) fn apply_relink_image(
         }
     };
     let metadata: Option<paged_model::ImageMetadata> = match metadata_json {
-        Some(json) => {
-            Some(
-                serde_json::from_str(json).map_err(|e| OperationError::InvalidValue {
-                    node: frame.clone(),
-                    path: PropertyPath::FrameFittingType,
-                    reason: format!("malformed image metadata: {e}"),
-                })?,
-            )
-        }
+        Some(json) => Some(paged_fmt::one_reader::from_text(json).map_err(|e| {
+            OperationError::InvalidValue {
+                node: frame.clone(),
+                path: PropertyPath::FrameFittingType,
+                reason: format!("malformed image metadata: {e}"),
+            }
+        })?),
         None => None,
     };
     // A picture anchored in the text (ADR 208) keeps its link, its bytes

@@ -26,17 +26,16 @@
 //   tick   → one DWELL step while the button is held and the pointer
 //            rests (the host's timer): Twirl keeps turning, Pucker keeps
 //            pulling. Warp has no motion to apply and ignores it
-//   up     → COMMIT: every target the drag changed, re-fitted
-//            (`liquifyRefit` at the Simplify tolerance) —
-//            the host writes them as ONE batch, so one drag is one undo
-//            step. A drag that changed nothing commits nothing
+//   up     → COMMIT: the points the brush was at and how strong it was at
+//            each, a rest of the brush as its point again: what the
+//            engine's `liquifyPaths` takes. A drag that changed nothing
+//            commits nothing
 //   Escape → cancel; nothing is written
 //
 // Page space throughout: the host maps each target's anchors to the page
 // before handing them in and back through the inverse transform after
-// (an affine map is exact on Béziers). The snapshot carries the DENSE
-// preview (no refit per sample — the fit runs once, on release) and the
-// brush, so the overlay can draw both.
+// (an affine map is exact on Béziers). The snapshot carries the dense
+// preview and the brush, so the overlay can draw both.
 //
 // Each step is the engine's `paged-warp` Liquify, through the injected
 // `WarpKernel` (`warp-kernel.ts`; paged.draw passes its wasm).
@@ -45,9 +44,7 @@ import type { AnchorTable, Vec2 } from "@paged-media/vector-geometry";
 
 import {
   liquifyChanged,
-  liquifyRefit,
   liquifyStart,
-  simplifyTolerance,
   type LiquifyBrush,
   type LiquifyKind,
   type LiquifyParams,
@@ -123,15 +120,20 @@ export interface LiquifyOptions {
   kernel: WarpKernel;
 }
 
+/** A finished drag: where the brush was, and how strong (0 to 1). */
+export interface LiquifyStroke {
+  line: [number, number][];
+  strengths: number[];
+}
+
 export interface LiquifySnapshot {
   /** The dense preview of every target (page space), or null before the
    *  press / after the end. */
   tables: AnchorTable[] | null;
   /** The brush where it is now (for the overlay ellipse). */
   brush: LiquifyBrush | null;
-  /** Non-null once, on the release that ends a changing drag: the
-   *  re-fitted tables, by target index (only the changed ones). */
-  commit: { index: number; table: AnchorTable }[] | null;
+  /** Non-null once, on the release that ends a changing drag. */
+  commit: LiquifyStroke | null;
   active: boolean;
 }
 
@@ -139,6 +141,7 @@ export class LiquifyMachine {
   private states: LiquifyState[] | null = null;
   private last: Vec2 | null = null;
   private brush: LiquifyBrush | null = null;
+  private readonly stroke: LiquifyStroke = { line: [], strengths: [] };
   private done = false;
 
   constructor(private readonly opts: LiquifyOptions) {}
@@ -174,6 +177,14 @@ export class LiquifyMachine {
     };
   }
 
+  /** The brush is here, or rests here for another step. */
+  private record(): void {
+    if (!this.brush) return;
+    const [x, y] = this.brush.center;
+    this.stroke.line.push([x, y]);
+    this.stroke.strengths.push(this.brush.strength);
+  }
+
   private step(delta: Vec2 | null): void {
     if (!this.states || !this.brush) return;
     const kind = this.opts.options.kind;
@@ -192,6 +203,7 @@ export class LiquifyMachine {
         this.states = this.opts.targets.map(liquifyStart);
         this.brush = this.brushAt(event.point, event.pressure, event.pen);
         this.last = [event.point[0], event.point[1]];
+        this.record();
         this.step(null);
         return this.snapshot(null);
       case "move": {
@@ -214,23 +226,23 @@ export class LiquifyMachine {
           this.step(null);
         }
         this.last = [event.point[0], event.point[1]];
+        this.record();
         return this.snapshot(null);
       }
       case "tick":
-        if (this.states && this.opts.options.kind !== "warp") this.step(null);
+        if (this.states && this.opts.options.kind !== "warp") {
+          this.record();
+          this.step(null);
+        }
         return this.snapshot(null);
       case "up": {
         if (!this.states) {
           this.done = true;
           return this.snapshot(null);
         }
-        const tol = simplifyTolerance(this.opts.options.simplify);
-        const commit = this.states
-          .map((s, index) => ({ s, index }))
-          .filter(({ s }) => liquifyChanged(s))
-          .map(({ s, index }) => ({ index, table: liquifyRefit(s, tol) }));
         this.done = true;
-        return this.snapshot(commit.length > 0 ? commit : null);
+        const changed = this.states.some(liquifyChanged);
+        return this.snapshot(changed ? this.stroke : null);
       }
       case "key":
         this.done = true;
@@ -239,9 +251,7 @@ export class LiquifyMachine {
     }
   }
 
-  private snapshot(
-    commit: { index: number; table: AnchorTable }[] | null,
-  ): LiquifySnapshot {
+  private snapshot(commit: LiquifyStroke | null): LiquifySnapshot {
     return {
       tables: this.states ? this.states.map((s) => s.table) : null,
       brush: this.brush,

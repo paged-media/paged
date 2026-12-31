@@ -297,8 +297,8 @@ export interface RegionCacheHooks {
   /** An input set the engine cannot answer TRUTHFULLY — an OVAL, which
    *  the arrangement reads as its bounding box. Such a set is never asked
    *  here (no enumeration, no point query: either would answer for the box);
-   *  its owner resolves it at commit through stand-ins of the real curve
-   *  (`oval-stand-ins.ts`). Absent: every set is asked (Live Paint). */
+   *  its owner builds from the drag at commit, which reads the real curve.
+   *  Absent: every set is asked (Live Paint). */
   unanswerable?(ids: readonly ElementId[]): boolean;
   /** Ask for the arrangement's edges too ({@link RegionCache.edges}). */
   edges?: boolean;

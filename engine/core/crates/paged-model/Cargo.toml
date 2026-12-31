@@ -18,7 +18,7 @@ schema = ["dep:schemars"]
 
 [dependencies]
 paged-pixel = { path = "../paged-pixel" }
-paged-fmt = { path = "../paged-fmt" }
+paged-fmt = { path = "../paged-fmt", features = ["serde"] }
 # The loss report (capability register C18), re-exported as `report`.
 paged-loss = { path = "../paged-loss" }
 serde = { workspace = true }

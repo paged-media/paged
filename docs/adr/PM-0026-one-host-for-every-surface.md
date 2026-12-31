@@ -37,7 +37,7 @@ JavaScript only. The same job came out differently from two doors, or was missin
 |---|---|---|
 | `paged` commands, `paged script`, `serve`, `jobs`, `mcp`, `session`, SOAP, cloud routes | `paged-host` | none known |
 | `paged-node` | the native `paged` for what both do and for every file; a JavaScript host for plug-ins (extensions ADR 1119) | the plug-in host finds no font for a family set after the document was opened |
-| Editor | the engine in a worker | composites, find and replace, presets and checks from the engine |
+| Editor | the engine in a worker, which also has the composites, find and replace, the presets and the checks | none known; what a tool shows while it is dragged is drawn beside the engine |
 | Viewer | the engine session, held to `paged render` by page digest (engine ADR 1525) | none known |
-| Modules' files and operations | JavaScript bundles | readers, writers and actions in crates the host links |
+| Modules' files and operations | crates the host links and the bundles call, as wasm or through the engine | none known; a command that needs the open editor is named with its reason in `module-commands.json` |
 | `apps/server` | the engine lane of ADR 953; the store tools of `paged mcp` (engine ADR 1524) | none known |

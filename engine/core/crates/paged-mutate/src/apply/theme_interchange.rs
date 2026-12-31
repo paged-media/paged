@@ -236,7 +236,7 @@ pub fn restore_theme_from_labels(doc: &mut Document) -> Vec<String> {
     if doc.theme.is_some() {
         return Vec::new();
     }
-    let payload: Payload = match serde_json::from_str(&json) {
+    let payload: Payload = match paged_fmt::one_reader::from_text(&json) {
         Ok(p) => p,
         Err(e) => return vec![format!("the theme label could not be read ({e}); ignored")],
     };

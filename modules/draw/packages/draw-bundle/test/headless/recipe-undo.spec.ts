@@ -35,15 +35,8 @@ import {
   applyMakeRepeat,
   applyUpdateRepeat,
   drawBundle,
-  readRepeatLibrary,
+  recipesOfKind,
 } from "../../src";
-import * as blend from "../../src/commands/blend";
-import * as graphicStyles from "../../src/commands/graphic-styles";
-import * as livePaint from "../../src/commands/live-paint";
-import * as onPath from "../../src/commands/objects-on-path";
-import * as pattern from "../../src/commands/pattern";
-import * as repeat from "../../src/commands/repeat";
-import * as symbols from "../../src/commands/symbols";
 import { checkRecipes } from "../../src/recipe-health";
 import { RECIPE_VERSIONS } from "../../src/recipe-store";
 import { F6_RING_PAIR } from "../fixtures/corpus";
@@ -65,7 +58,7 @@ describe("the settings go with the artwork", () => {
   afterAll(() => h?.dispose());
 
   const columns = async () =>
-    (await readRepeatLibrary(h.host)).repeats[0]?.params.columns;
+    (await recipesOfKind(h.host, "repeat"))[0]?.repeat?.columns;
 
   it("undo to two columns has two-column settings, also after save and reopen", async () => {
     await applyMakeRepeat(h.host, "grid", { columns: 2, rows: 1 });
@@ -123,20 +116,19 @@ describe("the settings go with the artwork", () => {
     const { undo } = await h.host.document.undoLog();
     expect(undo).toHaveLength(1);
     // Named after the artwork, not after the library.
-    expect(undo[0]!.key).toBe("batch");
+    expect(undo[0]!.key).toBe("makeRepeat");
   });
 });
 
 it("the store knows every library's version", () => {
   expect(RECIPE_VERSIONS).toEqual({
-    [graphicStyles.GRAPHIC_STYLES_PART]:
-      graphicStyles.GRAPHIC_STYLES_LIBRARY_VERSION_NATIVE,
-    [symbols.SYMBOLS_PART]: symbols.SYMBOLS_LIBRARY_VERSION,
-    [livePaint.LIVE_PAINT_PART]: livePaint.LIVE_PAINT_LIBRARY_VERSION,
-    [pattern.PATTERN_PART]: pattern.PATTERN_LIBRARY_VERSION,
-    [repeat.REPEAT_PART]: repeat.REPEAT_LIBRARY_VERSION,
-    [blend.BLEND_PART]: blend.BLEND_LIBRARY_VERSION,
-    [onPath.OBJECTS_ON_PATH_PART]: onPath.OBJECTS_ON_PATH_LIBRARY_VERSION,
+    "graphic-styles.json": 2,
+    "symbols.json": 1,
+    "live-paint.json": 2,
+    "pattern.json": 1,
+    "repeat.json": 1,
+    "blend.json": 1,
+    "objects-on-path.json": 1,
     "perspective-grid.json": 1,
   });
 });

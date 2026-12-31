@@ -1069,7 +1069,7 @@ pub mod label {
         let entries = spread.labels.get_mut(id.as_deref()?)?;
         let at = entries.iter().position(|(k, _)| k == SOURCE_KEY)?;
         let v = entries.remove(at).1;
-        serde_json::from_str(&v).ok()
+        paged_fmt::one_reader::from_text(&v).ok()
     }
 
     fn strip_vector(stack: &mut Vec<EffectEntry>) {

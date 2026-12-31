@@ -25,11 +25,10 @@
 // the selection, each with its swatch id, name, value and use count.
 
 import type { BundleHost, ElementId, Mutation } from "@paged-media/plugin-api";
-import { rgbToHex } from "@paged-media/vector-geometry";
 
 import type { GenerativeOutcome } from "./generative";
 import { applyImageTrace } from "./image-trace";
-import { readArtworkColors } from "./recolor";
+import { artworkColors } from "./recolor";
 import { hostHere } from "../open-document";
 
 /** Trace the placed picture again, with the route's own preset. */
@@ -107,11 +106,11 @@ export interface RecolorDisclosureRow {
 export async function recolorDisclosure(
   host: BundleHost,
 ): Promise<RecolorDisclosureRow[]> {
-  const read = await readArtworkColors(host);
-  return read.colors.map((c) => ({
-    ref: c.ref,
+  const { colors } = await artworkColors(host);
+  return colors.map((c) => ({
+    ref: c.swatch,
     name: c.name,
-    hex: rgbToHex(c.rgb),
-    uses: c.weight,
+    hex: c.rgb,
+    uses: c.uses,
   }));
 }

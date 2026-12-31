@@ -16,27 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The on-canvas REPEAT widget's math (§12.4 "live on-canvas controls").
-// Host-free pure geometry, the `polygon-corners.ts` shape: a drag
-// from the source's centre in, the steered parameter and the guide
-// polyline out. The gesture handler in draw-bundle owns the host wiring
-// and the commit.
-//
-// WHAT "LIVE" MEANS HERE, EXACTLY — and this is the ceiling, not a
-// to-do:
-//   · The overlay door is `setToolPreview({ pageId, points })`, ONE
-//     polyline. It cannot draw N instance outlines, so the drag
-//     previews a GUIDE — the ring and its spoke, the lattice extent,
-//     the mirror axis — and not the instances themselves.
-//   · The instances are rebuilt ONCE, on pointer-UP. Re-planning per
-//     pointer-move would be one document mutation (and one undo step)
-//     per sample, which is worse than not being live.
-// The bundle's command titles and the Repeat Options panel repeat both
-// sentences; `repeat-machine` is where they are true.
+// The repeat tool's math: a drag from the source's centre in, the steered
+// settings out. What the copies then look like is the engine's to say.
 
 import type { Vec2 } from "@paged-media/vector-geometry";
-
-import type { Bounds } from "./polygon-corners";
 
 /** Which repeat the drag is steering. */
 export type RepeatSteerKind = "radial" | "grid" | "mirror";
@@ -125,84 +108,4 @@ export function repeatSteer(
   }
   const axis = snap(angleOf(origin, point) + 90, mods.constrain);
   return { angleDeg: axis, offsetPt: len };
-}
-
-// ------------------------------------------------------------- guides
-
-/** What {@link repeatGuide} draws, per kind. Pure data, so the spec
- *  builds one by hand without a host. */
-export type RepeatGuideSpec =
-  | { kind: "radial"; center: Vec2; source: Vec2 }
-  | {
-      kind: "grid";
-      bounds: Bounds;
-      stepX: number;
-      stepY: number;
-      columns: number;
-      rows: number;
-    }
-  | { kind: "mirror"; origin: Vec2; angleDeg: number; span: number };
-
-/** How many segments the ring is drawn with. */
-export const RING_SEGMENTS = 48;
-
-/**
- * The ONE polyline the overlay draws while the drag is live.
- *
- *   · radial — the spoke from the ring centre out to the source, then
- *     the ring itself (one connected run, because the door takes one
- *     polyline and two would need two calls).
- *   · grid — the rectangle the whole lattice will occupy.
- *   · mirror — the axis segment, `span` long, centred on its origin.
- *
- * Returns `[]` when there is nothing meaningful to draw — the handler
- * then clears the preview rather than drawing a dot.
- */
-export function repeatGuide(spec: RepeatGuideSpec): Vec2[] {
-  if (spec.kind === "radial") {
-    const r = Math.hypot(
-      spec.source[0] - spec.center[0],
-      spec.source[1] - spec.center[1],
-    );
-    if (r < MIN_RADIUS_PT) return [];
-    const start = Math.atan2(
-      spec.source[1] - spec.center[1],
-      spec.source[0] - spec.center[0],
-    );
-    const points: Vec2[] = [[spec.center[0], spec.center[1]]];
-    for (let i = 0; i <= RING_SEGMENTS; i++) {
-      const t = start + (i / RING_SEGMENTS) * Math.PI * 2;
-      points.push([
-        spec.center[0] + r * Math.cos(t),
-        spec.center[1] + r * Math.sin(t),
-      ]);
-    }
-    return points;
-  }
-  if (spec.kind === "grid") {
-    const [top, left, bottom, right] = spec.bounds;
-    const cols = Math.max(1, Math.round(spec.columns));
-    const rows = Math.max(1, Math.round(spec.rows));
-    const xs = [left, left + (cols - 1) * spec.stepX];
-    const ys = [top, top + (rows - 1) * spec.stepY];
-    const l = Math.min(xs[0], xs[1]);
-    const r = Math.max(xs[0], xs[1]) + (right - left);
-    const t = Math.min(ys[0], ys[1]);
-    const b = Math.max(ys[0], ys[1]) + (bottom - top);
-    return [
-      [l, t],
-      [r, t],
-      [r, b],
-      [l, b],
-      [l, t],
-    ];
-  }
-  const rad = (spec.angleDeg * Math.PI) / 180;
-  const half = Math.max(1, spec.span) / 2;
-  const dx = Math.cos(rad) * half;
-  const dy = Math.sin(rad) * half;
-  return [
-    [spec.origin[0] - dx, spec.origin[1] - dy],
-    [spec.origin[0] + dx, spec.origin[1] + dy],
-  ];
 }

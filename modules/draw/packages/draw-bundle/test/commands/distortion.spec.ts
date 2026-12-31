@@ -29,24 +29,17 @@ import { describe, expect, it } from "bun:test";
 import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { PERSPECTIVE_PART } from "../../src";
+import { gridReply } from "../recipe-records";
 import { rectEl, unitRig, type UnitRig } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 const doc = () => [rectEl("polygon", "ua", [100, 100, 300, 300])];
 
-const gridOf = (r: UnitRig) =>
-  (
-    Object.entries(r.parts()).find(([k]) =>
-      k.endsWith(PERSPECTIVE_PART),
-    )?.[1] as { grids: Record<string, Record<string, unknown>> } | undefined
-  )?.grids["page-1"];
-
 const ops = (r: UnitRig) => r.leaves().map((m) => m.op);
 
 describe("paged.draw commands, no engine — the distortion tools [plugin-draw.distortion-tools]", () => {
-  it("liquifyStroke: a pucker stroke over the square is one framePath batch", async () => {
+  it("liquifyStroke: a pucker stroke over the square is one operation", async () => {
     covers("command:media.paged.draw.command.liquifyStroke");
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.liquifyStroke`, {
@@ -58,27 +51,23 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
       ],
       intensity: 100,
     });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "setElementProperty"]);
-    expect(r.steps()).toBe(1);
+    expect(r.sent()).toMatchObject([
+      {
+        op: "liquifyPaths",
+        args: { items: [A], kind: "pucker", settings: { intensity: 100 } },
+      },
+    ]);
   });
 
-  it("liquifyStroke refuses an unknown kind and a stroke that touches nothing", async () => {
+  it("liquifyStroke refuses an unknown kind", async () => {
     const r = unitRig(doc(), { selection: [A] });
     await expect(
       r.run(`${C}.liquifyStroke`, { kind: "melt", path: [[0, 0]] }),
     ).rejects.toThrow(/kind is one of/);
-    await expect(
-      r.run(`${C}.liquifyStroke`, {
-        kind: "bloat",
-        page: "page-1",
-        path: [[900, 900]],
-      }),
-    ).rejects.toThrow(/touches no path/);
     expect(r.sent()).toEqual([]);
   });
 
-  it("puppetWarp: two holding pins and a dragged one bend the square in one batch", async () => {
+  it("puppetWarp: two holding pins and a dragged one are one operation", async () => {
     covers("command:media.paged.draw.command.puppetWarp");
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.puppetWarp`, {
@@ -90,15 +79,14 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
       to: [330, 150],
       autoPins: 0,
     });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "setElementProperty"]);
+    expect(ops(r)).toEqual(["puppetWarp"]);
   });
 
   it("puppetWarp refuses an empty selection", async () => {
     const r = unitRig(doc(), { selection: [] });
     await expect(
       r.run(`${C}.puppetWarp`, { from: [1, 1], to: [2, 2] }),
-    ).rejects.toThrow(/select the paths/);
+    ).rejects.toThrow(/name the objects/);
   });
 
   it("puppetWarpTool: with no tool door on the host it says how to reach the tool, and changes nothing", async () => {
@@ -123,114 +111,84 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
     ]);
   });
 
-  it("perspectiveShowGrid / HideGrid: the page's grid becomes visible / hidden — no mutation", async () => {
-    covers("command:media.paged.draw.command.perspectiveShowGrid");
-    covers("command:media.paged.draw.command.perspectiveHideGrid");
-    const r = unitRig(doc(), {});
-    await r.run(`${C}.perspectiveShowGrid`, { page: "page-1" });
-    expect(gridOf(r)!.visible).toBe(true);
-    await r.run(`${C}.perspectiveHideGrid`, { page: "page-1" });
-    expect(gridOf(r)!.visible).toBe(false);
-    expect(r.sent()).toEqual([]);
-  });
-
-  it("perspectiveLockGrid / UnlockGrid", async () => {
-    covers("command:media.paged.draw.command.perspectiveLockGrid");
-    covers("command:media.paged.draw.command.perspectiveUnlockGrid");
-    const r = unitRig(doc(), {});
-    await r.run(`${C}.perspectiveLockGrid`, { page: "page-1" });
-    expect(gridOf(r)!.locked).toBe(true);
-    await r.run(`${C}.perspectiveUnlockGrid`, { page: "page-1" });
-    expect(gridOf(r)!.locked).toBe(false);
-  });
-
-  it("the three presets set the grid's kind", async () => {
-    covers("command:media.paged.draw.command.perspectiveOnePoint");
-    covers("command:media.paged.draw.command.perspectiveTwoPoint");
-    covers("command:media.paged.draw.command.perspectiveThreePoint");
-    const r = unitRig(doc(), {});
-    await r.run(`${C}.perspectiveOnePoint`, { page: "page-1" });
-    expect(gridOf(r)!.kind).toBe(1);
-    await r.run(`${C}.perspectiveThreePoint`, { page: "page-1" });
-    expect(gridOf(r)!.kind).toBe(3);
-    await r.run(`${C}.perspectiveTwoPoint`, { page: "page-1" });
-    expect(gridOf(r)!.kind).toBe(2);
-    expect(r.sent()).toEqual([]);
+  it("the grid commands change the grid of the page named, and answer what they set", async () => {
+    const page = "page-1";
+    covers(
+      "command:media.paged.draw.command.perspectiveShowGrid",
+      "command:media.paged.draw.command.perspectiveHideGrid",
+      "command:media.paged.draw.command.perspectiveLockGrid",
+      "command:media.paged.draw.command.perspectiveUnlockGrid",
+      "command:media.paged.draw.command.perspectiveOnePoint",
+      "command:media.paged.draw.command.perspectiveTwoPoint",
+      "command:media.paged.draw.command.perspectiveThreePoint",
+    );
+    const rows = [
+      ["perspectiveShowGrid", { visible: true }],
+      ["perspectiveHideGrid", { visible: false }],
+      ["perspectiveLockGrid", { locked: true }],
+      ["perspectiveUnlockGrid", { locked: false }],
+      ["perspectiveOnePoint", { kind: 1 }],
+      ["perspectiveTwoPoint", { kind: 2 }],
+      ["perspectiveThreePoint", { kind: 3 }],
+    ] as const;
+    for (const [id, change] of rows) {
+      const r = unitRig(doc(), { reply: gridReply() });
+      expect(await r.run(`${C}.${id}`, { page })).toEqual({ page, ...change });
+      const args = { page, ...change };
+      expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
+    }
   });
 
   it("perspectiveSetPlane picks the active plane and refuses a non-plane", async () => {
     covers("command:media.paged.draw.command.perspectiveSetPlane");
-    const r = unitRig(doc(), {});
-    await r.run(`${C}.perspectiveSetPlane`, { page: "page-1", plane: "floor" });
-    expect(gridOf(r)!.activePlane).toBe("floor");
+    const r = unitRig(doc(), { reply: gridReply() });
+    const page = "page-1";
+    await r.run(`${C}.perspectiveSetPlane`, { page, plane: "floor" });
+    const args = { page, activePlane: "floor" };
+    expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
     await expect(
-      r.run(`${C}.perspectiveSetPlane`, { page: "page-1", plane: "ceiling" }),
+      r.run(`${C}.perspectiveSetPlane`, { page, plane: "ceiling" }),
     ).rejects.toThrow(/plane is/);
   });
 
-  it("attachToPerspective: the selection is projected in place and linked — ONE batch; releaseFromPerspective drops the link in one more", async () => {
-    covers("command:media.paged.draw.command.attachToPerspective");
-    covers("command:media.paged.draw.command.releaseFromPerspective");
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.perspectiveShowGrid`, { page: "page-1" });
-    r.reset();
-    await r.run(`${C}.attachToPerspective`, {});
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual([
-      "setElementProperty",
-      "setElementProperty",
-      "setPluginMetadata",
-    ]);
-    expect(
-      (r.metaOf(A) as unknown as { data: { perspective: { plane: string } } })
-        .data.perspective.plane,
-    ).toBe("left");
-    r.reset();
-    await r.run(`${C}.releaseFromPerspective`, {});
-    expect(ops(r)).toEqual(["setPluginMetadata"]);
-    expect(r.metaOf(A)).toBeNull();
-  });
-
-  it("attachToPerspective refuses when the page has no grid", async () => {
-    const r = unitRig(doc(), { selection: [A] });
-    await expect(r.run(`${C}.attachToPerspective`, {})).rejects.toThrow(
-      /no perspective grid/,
+  it("attach, move and release are about the selection; without one they send nothing", async () => {
+    const along = { from: [200, 200], to: [190, 210] };
+    covers(
+      "command:media.paged.draw.command.attachToPerspective",
+      "command:media.paged.draw.command.moveOnPerspective",
+      "command:media.paged.draw.command.releaseFromPerspective",
     );
+    const rows = [
+      ["attachToPerspective", {}, "putOnPerspective", {}],
+      ["moveOnPerspective", along, "moveOnPerspective", along],
+      ["releaseFromPerspective", {}, "releaseFromPerspective", {}],
+    ] as const;
+    for (const [id, payload, op, more] of rows) {
+      const on = { perspective: { plane: "left", page: "page-1" } };
+      const r = unitRig(doc(), { selection: [A] });
+      await r.host.document.setMetadata(A, { v: 1, data: on });
+      r.reset();
+      await r.run(`${C}.${id}`, payload);
+      expect(r.sent()).toEqual([{ op, args: { items: [A], ...more } }]);
+      const none = unitRig(doc(), { selection: [] });
+      await none.run(`${C}.${id}`);
+      expect(none.sent()).toEqual([]);
+    }
   });
 
-  it("moveOnPerspective re-projects the linked flat geometry, one batch; it refuses unattached artwork", async () => {
-    covers("command:media.paged.draw.command.moveOnPerspective");
-    const r = unitRig(doc(), { selection: [A] });
-    await expect(
-      r.run(`${C}.moveOnPerspective`, { from: [200, 200], to: [210, 200] }),
-    ).rejects.toThrow(/nothing attached/);
-    await r.run(`${C}.perspectiveShowGrid`, { page: "page-1" });
-    await r.run(`${C}.attachToPerspective`, {});
-    r.reset();
-    await r.run(`${C}.moveOnPerspective`, { from: [200, 200], to: [190, 210] });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual([
-      "setElementProperty",
-      "setElementProperty",
-      "setPluginMetadata",
-    ]);
-  });
-
-  it("drawOnPerspective inserts a painted, linked shape on the active plane — one batch", async () => {
+  it("drawOnPerspective draws the shape named between two points", async () => {
     covers("command:media.paged.draw.command.drawOnPerspective");
-    const r = unitRig(doc(), {});
-    await r.run(`${C}.perspectiveShowGrid`, { page: "page-1" });
-    r.reset();
-    await r.run(`${C}.drawOnPerspective`, {
+    const r = unitRig(doc(), { reply: gridReply() });
+    const args = {
       page: "page-1",
       shape: "rectangle",
       from: [280, 540],
       to: [200, 480],
-    });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)[0]).toBe("insertPath");
-    expect(ops(r)).toContain("bindCreated");
-    expect(ops(r).at(-1)).toBe("setPluginMetadata");
-    expect(r.elements()).toHaveLength(2);
+    };
+    await r.run(`${C}.drawOnPerspective`, args);
+    expect(r.sent()).toEqual([{ op: "drawOnPerspective", args }]);
+    await expect(
+      r.run(`${C}.drawOnPerspective`, { ...args, shape: "star" }),
+    ).rejects.toThrow(/rectangle or ellipse/);
   });
 });

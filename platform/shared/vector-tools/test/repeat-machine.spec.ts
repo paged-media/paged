@@ -18,15 +18,11 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { radialCenterFor, radialPointAt } from "@paged-media/vector-geometry";
-
 import {
-  repeatGuide,
   repeatSteer,
   snapAngleDeg,
   CONSTRAIN_STEP_DEG,
   MIN_RADIUS_PT,
-  RING_SEGMENTS,
 } from "../src/index";
 
 const near = (a: number, b: number, tol = 1e-9) => Math.abs(a - b) <= tol;
@@ -44,16 +40,6 @@ describe("vector-tools — the on-canvas REPEAT widget (§12.4)", () => {
       // The source sits on the ring at the angle from the CENTRE back to
       // the source: straight down in a y-down frame, i.e. +90°.
       expect(near(steer.startDeg!, 90)).toBe(true);
-      // …and the derivation round-trips: rebuilding the centre from the
-      // steered pair lands on the pointer.
-      const center = radialCenterFor(CENTER, steer.radiusPt!, steer.startDeg!);
-      expect(near(center[0], 50, 1e-9)).toBe(true);
-      expect(near(center[1], -150, 1e-9)).toBe(true);
-      // The SOURCE is still on the ring — it never moves.
-      const back = radialPointAt(center, steer.radiusPt!, steer.startDeg!);
-      expect(
-        near(back[0], CENTER[0], 1e-9) && near(back[1], CENTER[1], 1e-9),
-      ).toBe(true);
     });
 
     it("RADIAL — a sub-pixel drag reads as NO radius rather than a degenerate ring", () => {
@@ -112,74 +98,6 @@ describe("vector-tools — the on-canvas REPEAT widget (§12.4)", () => {
       expect(snapAngleDeg(37, undefined)).toBe(37);
       expect(snapAngleDeg(37, true)).toBe(45);
       expect(snapAngleDeg(-100, true)).toBe(-90);
-    });
-  });
-
-  describe("the guide — ONE polyline, because that is what the overlay door takes", () => {
-    it("RADIAL draws the spoke then the ring, as one connected run", () => {
-      const center = radialCenterFor(CENTER, 120, -90);
-      const points = repeatGuide({ kind: "radial", center, source: CENTER });
-      // 1 centre + RING_SEGMENTS + 1 closing sample.
-      expect(points).toHaveLength(RING_SEGMENTS + 2);
-      expect(points[0][0]).toBe(center[0]);
-      expect(points[0][1]).toBe(center[1]);
-      // The ring starts AT the source, so the spoke ends where the
-      // artwork is.
-      expect(near(points[1][0], CENTER[0], 1e-9)).toBe(true);
-      expect(near(points[1][1], CENTER[1], 1e-9)).toBe(true);
-      // Every ring sample is one radius from the centre.
-      for (const p of points.slice(1)) {
-        expect(
-          near(Math.hypot(p[0] - center[0], p[1] - center[1]), 120, 1e-9),
-        ).toBe(true);
-      }
-    });
-
-    it("RADIAL draws NOTHING below the minimum radius (the handler then clears the preview)", () => {
-      expect(
-        repeatGuide({ kind: "radial", center: [50, 50], source: [50, 50] }),
-      ).toEqual([]);
-    });
-
-    it("GRID draws the closed rectangle the whole lattice will occupy", () => {
-      const points = repeatGuide({
-        kind: "grid",
-        bounds: [0, 0, 100, 100],
-        stepX: 120,
-        stepY: 130,
-        columns: 3,
-        rows: 2,
-      });
-      expect(points).toHaveLength(5);
-      expect(points[0]).toEqual(points[4]);
-      // 2 steps right + one source width; 1 step down + one source height.
-      expect(points[2]).toEqual([340, 230]);
-    });
-
-    it("GRID handles a NEGATIVE step without inverting the rectangle", () => {
-      const points = repeatGuide({
-        kind: "grid",
-        bounds: [0, 0, 100, 100],
-        stepX: -60,
-        stepY: 100,
-        columns: 3,
-        rows: 1,
-      });
-      const xs = points.map((p) => p[0]);
-      expect(Math.min(...xs)).toBe(-120);
-      expect(Math.max(...xs)).toBe(100);
-    });
-
-    it("MIRROR draws the axis segment, centred on its origin", () => {
-      const points = repeatGuide({
-        kind: "mirror",
-        origin: [100, 50],
-        angleDeg: 90,
-        span: 300,
-      });
-      expect(points).toHaveLength(2);
-      expect(near(points[0][0], 100) && near(points[1][0], 100)).toBe(true);
-      expect(near(points[1][1] - points[0][1], 300)).toBe(true);
     });
   });
 });

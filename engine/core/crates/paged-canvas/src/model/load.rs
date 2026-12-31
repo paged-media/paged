@@ -354,6 +354,7 @@ impl CanvasModel {
             ink_settings: Default::default(),
             use_standard_lab_for_spots: false,
             cmm_cache: std::cell::RefCell::new(None),
+            pending_parts: std::cell::RefCell::new(None),
             ink_coverage_cache: std::cell::RefCell::new(None),
             export_build_cache: std::cell::RefCell::new(None),
             initial_state_hash,

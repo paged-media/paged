@@ -34,7 +34,7 @@
 // mitata (not a test runner): `bun <this file>` runs the benches.
 import { bench, group as describe, run } from "mitata";
 
-import { blendLinks, leafIdsOf, selectSameMatches } from "../../src";
+import { leafIdsOf, selectSameMatches, recipeFor } from "../../src";
 import { buildLinkedWorkload } from "./workload";
 
 // Built once, at module load. With the build in a `beforeAll`, every
@@ -47,8 +47,8 @@ describe("the document walks, over the 1 403-leaf linked workload", () => {
     leafIdsOf(await w.h.host.document.tree());
   });
 
-  bench("link discovery — blendLinks: 1 tree + 1 403 getMetadata", async () => {
-    await blendLinks(w.h.host, w.linked.blend!.records[24]);
+  bench("a blend by its name — 1 recipes lookup", async () => {
+    (await recipeFor(w.h.host, "blend", w.linked.blend!.records[24]))!;
   });
 
   bench("select same fill — 1 tree + 1 404 elementProperties", async () => {

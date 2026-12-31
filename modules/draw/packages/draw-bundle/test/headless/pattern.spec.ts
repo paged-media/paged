@@ -16,32 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// PATTERN EDITING v1 — the re-editable tile FIELD, through the REAL
-// engine wasm the harness boots (protocol 58). Pins, in order:
-//   (1) WHAT IS WHAT: a field is pattern artwork, the swatch it saves is
-//       the engine's pattern paint (engine ADR 1041, which closed RFI
-//       C-31), in words the test owns (`PATTERN_SWATCH_NOTE`); the save
-//       itself is pinned in pattern-swatch.spec.ts;
-//   (2) the PARAMETERS v0 did not have — grid / brick / hex lattices,
-//       tile size, spacing incl. NEGATIVE (overlap), copy counts,
-//       dimming, and the overlap ORDER (which copy paints in front);
-//   (3) the ARTBOARD-AWARE tile count that closes v0's residual — every
-//       placed tile is READABLE, where v0's fixed grid left five of
-//       eight unreadable (RFI C-23, still pinned via
-//       `fitToArtboard: false`);
-//   (4) RE-EDITABILITY: re-plan (new parameters + fresh source
-//       geometry), release (keep the artwork), delete tiles (un-bake),
-//       select tiles — none of which v0 had;
-//   (5) the MEASURED undo counts (RFI C-15): make = 1, re-plan = 1,
-//       release = 1, delete tiles = 1 — plus the batch-ORDERING rules
-//       the engine enforces. Make and re-plan were 2 each until
-//       `bindCreated` reached the contract; that two-batch lane is still
-//       the FALLBACK, and every bake is run through both and through a
-//       host that cannot say what a batch created — the same document
-//       must come out of each;
-//   (6) the honest refusals kept from v0: a text frame is skipped, a
-//       source with no readable geometry is skipped, nothing selected
-//       is a no-op.
+// PATTERN FIELDS through the engine wasm the harness boots: a bake, a re-plan
+// and an un-bake are one undo step each, the layouts, spacing, overlap order
+// and dimming reach the page, a field that is another group's neighbour
+// re-plans, and what cannot be tiled is refused. The lattice and the page fit
+// are the engine's (`paged-vector-ops`, `paged-canvas/tests/it/recipes.rs`).
 
 import { t } from "@paged-media/strings";
 import {
@@ -57,7 +36,6 @@ import type {
   BundleHost,
   CommandContribution,
   ElementId,
-  Mutation,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
@@ -69,63 +47,25 @@ import {
   applyMakePattern,
   applyReleasePattern,
   applySelectPatternTiles,
-  compoundSourceOf,
-  contourCountOf,
-  fitTilesToPage,
-  findPatternField,
-  mintPatternId,
-  offsetTable,
-  orderPatternTiles,
-  parsePatternLibrary,
-  patternCopiesFor,
-  patternDeleteBatchFor,
-  patternLinks,
-  patternPageRect,
-  patternParamsFrom,
-  patternPlanFor,
-  patternReleaseBatchFor,
   patternRowLabel,
-  patternSourceOf,
-  patternStepFor,
-  patternTileOf,
-  patternTilesFor,
-  readPatternLibrary,
-  removePatternFieldFrom,
-  selectionBoundsOf,
-  selectionTileSize,
-  serializePatternLibrary,
-  upsertPatternField,
-  withPatternKey,
   EDIT_PATTERN_COMMAND_ID,
   DELETE_PATTERN_TILES_COMMAND_ID,
-  HEX_ROW_FACTOR,
   MAKE_PATTERN_COMMAND_ID,
-  PATTERN_COLUMNS,
   PATTERN_COMMAND_IDS,
   PATTERN_DEFAULTS,
   PATTERN_LEGACY_FIELD,
-  PATTERN_LIBRARY_VERSION,
-  PATTERN_MAX_TILES,
   PATTERN_PANEL_NOTE,
-  PATTERN_PART,
-  PATTERN_ROWS,
-  PATTERN_SPACING_PT,
-  PATTERN_SWATCH_NOTE,
   RELEASE_PATTERN_COMMAND_ID,
   SELECT_PATTERN_TILES_COMMAND_ID,
-  type PatternPlan,
+  recipeFor,
+  recipesOfKind,
+  type PatternParams,
 } from "../../src";
-import { patternBatchFor, patternHandle } from "../../src/commands/pattern";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { countingHost } from "../perf/counting-host";
 import { openHost, resetLibrary } from "./host";
-import {
-  NO_BIND_CREATED,
-  refusingBindCreated,
-  runThrough,
-  type LaneName,
-} from "./one-batch";
-import { oneDocument } from "../one-document";
+import { recipeIdOf, recipeInfo, someItems } from "../recipe-records";
+import { pageTableOf } from "./page-table";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 
@@ -209,71 +149,9 @@ const anchorAt = (p: [number, number]) => ({
   right: [p[0], p[1]] as [number, number],
 });
 
-const SQUARE_TABLE = {
-  anchors: [
-    anchorAt([0, 0]),
-    anchorAt([100, 0]),
-    anchorAt([100, 100]),
-    anchorAt([0, 100]),
-  ],
-  subpathStarts: [0],
-  subpathOpen: [false],
-};
-
-/** A hand-built plan (one square source, one tile) — the pure builders
- *  are asserted against this, not against the engine. */
-const SQUARE: PatternPlan = {
-  pageId: "usp",
-  field: "pat-1",
-  params: PATTERN_DEFAULTS,
-  step: [110, 110],
-  bounds: { top: 0, left: 0, bottom: 100, right: 100 },
-  sources: [
-    {
-      id: poly("us"),
-      table: SQUARE_TABLE,
-      transform: null,
-      paint: { fill: "Color/Black", stroke: null, weight: null },
-      opacity: 80,
-      beyondSwatch: null,
-    },
-  ],
-  tiles: [{ col: 1, row: 0, offset: [110, 0] }],
-  dropped: [],
-};
-
-const RING: PatternPlan = {
-  ...SQUARE,
-  sources: [
-    {
-      ...SQUARE.sources[0],
-      table: {
-        anchors: [
-          ...SQUARE_TABLE.anchors,
-          anchorAt([20, 20]),
-          anchorAt([80, 20]),
-          anchorAt([80, 80]),
-          anchorAt([20, 80]),
-        ],
-        subpathStarts: [0, 4],
-        subpathOpen: [false, false],
-      },
-    },
-  ],
-};
-
 describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the swatch it saves)", () => {
-  describe("artwork and swatch (RFI C-31, closed by engine ADR 1041)", () => {
-    it("the module says, in words this test owns, what a field is and what the swatch is", () => {
-      expect(PATTERN_SWATCH_NOTE).toContain(
-        "A FIELD IS PATTERN ARTWORK, NOT A PATTERN SWATCH",
-      );
-      expect(PATTERN_SWATCH_NOTE).toContain("the engine's pattern paint");
-      expect(PATTERN_SWATCH_NOTE).toContain(
-        "applies as a fill or a stroke to any object",
-      );
-      expect(PATTERN_SWATCH_NOTE).toContain("IDML has no pattern swatch");
-      expect(PATTERN_SWATCH_NOTE).not.toMatch(/RFI|\b[A-Z]-\d+\b/);
+  describe("the panel and the commands", () => {
+    it("the panel says what a field is and what the swatch is", () => {
       // The panel says it in plain words AND adds the limits its own
       // form cannot hide.
       expect(t(PATTERN_PANEL_NOTE)).toContain(
@@ -308,412 +186,6 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
     });
   });
 
-  describe("the parameters (v0 had none)", () => {
-    it("patternParamsFrom merges a loose payload over a base and clamps it", () => {
-      expect(patternParamsFrom(undefined)).toEqual(PATTERN_DEFAULTS);
-      // v0's fixed constants ARE v1's defaults.
-      expect([
-        PATTERN_DEFAULTS.columns,
-        PATTERN_DEFAULTS.rows,
-        PATTERN_DEFAULTS.spacing,
-      ]).toEqual([
-        PATTERN_COLUMNS,
-        PATTERN_ROWS,
-        [PATTERN_SPACING_PT, PATTERN_SPACING_PT],
-      ]);
-      const p = patternParamsFrom({
-        layout: "hex",
-        spacing: -4,
-        columns: 2.4,
-        rows: "nope",
-        dim: 250,
-        offset: -3,
-        overlap: { horizontal: "leftInFront" },
-        fitToArtboard: false,
-      });
-      expect(p.layout).toBe("hex");
-      // A scalar spacing means both axes; a NEGATIVE one is kept — that
-      // is the geometric overlap.
-      expect(p.spacing).toEqual([-4, -4]);
-      expect(p.columns).toBe(2); // rounded
-      expect(p.rows).toBe(PATTERN_DEFAULTS.rows); // junk falls back
-      expect(p.dim).toBe(100); // clamped to 0..100
-      expect(p.offset).toBe(0); // clamped to 0..1
-      expect(p.overlap).toEqual({
-        horizontal: "leftInFront",
-        vertical: "bottomInFront", // the half not named keeps the base
-      });
-      expect(p.fitToArtboard).toBe(false);
-      // An unknown layout is refused into the base rather than accepted.
-      expect(patternParamsFrom({ layout: "spiral" }).layout).toBe("grid");
-      // A zero/negative tile size means "use the selection bounds".
-      expect(patternParamsFrom({ tile: [0, 10] }).tile).toBeNull();
-      expect(patternParamsFrom({ tile: [40, 20] }).tile).toEqual([40, 20]);
-    });
-
-    it("the step is tile + spacing, and hex compresses the VERTICAL step", () => {
-      const grid = patternParamsFrom({ spacing: [6, 6] });
-      expect(patternStepFor(grid, [100, 50])).toEqual([106, 56]);
-      // An explicit tile size overrides the selection bounds.
-      expect(
-        patternStepFor(patternParamsFrom({ tile: [40, 40] }), [100, 50]),
-      ).toEqual([46, 46]);
-      // Negative spacing is a real overlap: the step is SHORTER than
-      // the tile.
-      expect(
-        patternStepFor(patternParamsFrom({ spacing: -20 }), [100, 100]),
-      ).toEqual([80, 80]);
-      const hex = patternParamsFrom({ layout: "hex", spacing: [0, 0] });
-      expect(patternStepFor(hex, [100, 100])).toEqual([
-        100,
-        100 * HEX_ROW_FACTOR,
-      ]);
-      expect(HEX_ROW_FACTOR).toBeCloseTo(0.8660254, 6);
-    });
-
-    it("grid / brick / hex are three different lattices", () => {
-      const of = (raw: unknown) => {
-        const params = patternParamsFrom(raw);
-        return patternTilesFor(params, patternStepFor(params, [100, 100]));
-      };
-      // GRID — a plain step-and-repeat, cell (0,0) omitted.
-      const grid = of({ columns: 2, rows: 2, spacing: 0 });
-      expect(grid.map((t) => t.offset)).toEqual([
-        [100, 0],
-        [0, 100],
-        [100, 100],
-      ]);
-      // BRICK — odd ROWS shift by offset × stepX; the row step is
-      // unchanged.
-      const brick = of({ layout: "brick", columns: 2, rows: 2, spacing: 0 });
-      expect(brick.map((t) => t.offset)).toEqual([
-        [100, 0],
-        [50, 100],
-        [150, 100],
-      ]);
-      // HEX — the same shift AND a √3/2 vertical step.
-      const hex = of({ layout: "hex", columns: 2, rows: 2, spacing: 0 });
-      expect(hex[0].offset).toEqual([100, 0]);
-      expect(hex[1].offset[0]).toBe(50);
-      expect(hex[1].offset[1]).toBeCloseTo(100 * HEX_ROW_FACTOR, 9);
-      // A 3 × 3 grid with the defaults is still v0's eight copies.
-      expect(of({}).length).toBe(8);
-    });
-
-    it("overlap is the EMISSION order, and the vertical choice wins", () => {
-      const tiles = [
-        { col: 1, row: 0, offset: [1, 0] as [number, number] },
-        { col: 2, row: 0, offset: [2, 0] as [number, number] },
-        { col: 1, row: 1, offset: [1, 1] as [number, number] },
-      ];
-      // Default: bottom + right in front ⇒ ascending row, ascending col
-      // (the last emitted paints on top).
-      expect(
-        orderPatternTiles(tiles, {
-          horizontal: "rightInFront",
-          vertical: "bottomInFront",
-        }).map((t) => [t.row, t.col]),
-      ).toEqual([
-        [0, 1],
-        [0, 2],
-        [1, 1],
-      ]);
-      // Left in front ⇒ the leftmost column is emitted LAST within a row.
-      expect(
-        orderPatternTiles(tiles, {
-          horizontal: "leftInFront",
-          vertical: "bottomInFront",
-        }).map((t) => [t.row, t.col]),
-      ).toEqual([
-        [0, 2],
-        [0, 1],
-        [1, 1],
-      ]);
-      // Top in front ⇒ rows descend. This is the OUTER key, so it wins:
-      // row 1 is emitted before row 0 no matter the horizontal choice.
-      expect(
-        orderPatternTiles(tiles, {
-          horizontal: "rightInFront",
-          vertical: "topInFront",
-        }).map((t) => [t.row, t.col]),
-      ).toEqual([
-        [1, 1],
-        [0, 1],
-        [0, 2],
-      ]);
-    });
-
-    it("offsetTable translates every control point, boundaries preserved", () => {
-      const moved = offsetTable(SQUARE.sources[0].table, 5, -5);
-      expect(moved.anchors[0]).toEqual(anchorAt([5, -5]));
-      expect(moved.anchors[2]).toEqual(anchorAt([105, 95]));
-      expect(moved.subpathStarts).toEqual([0]);
-    });
-
-    it("patternCopiesFor is one copy per tile and source", () => {
-      expect(patternCopiesFor(RING)).toEqual([
-        { tile: RING.tiles[0], sourceIndex: 0 },
-      ]);
-    });
-  });
-
-  describe("the artboard fit (v0's named residual)", () => {
-    it("keeps only the tiles that land FULLY inside the page rect", () => {
-      const bounds = { top: 100, left: 100, bottom: 400, right: 400 };
-      const page = { pageId: "usp", width: 612, height: 792 };
-      const params = patternParamsFrom({});
-      const tiles = patternTilesFor(params, [306, 306]);
-      expect(tiles).toHaveLength(8);
-      const fit = fitTilesToPage(tiles, bounds, page);
-      // Only (0,1) survives: everything else runs past 612 pt across or
-      // 792 pt down.
-      expect(fit.placed.map((t) => [t.col, t.row])).toEqual([[0, 1]]);
-      expect(fit.dropped).toHaveLength(7);
-      // An UNREADABLE page rect keeps every tile — the honest degrade,
-      // never a silent drop.
-      expect(fitTilesToPage(tiles, bounds, null).placed).toHaveLength(8);
-      expect(fitTilesToPage(tiles, bounds, null).dropped).toHaveLength(0);
-    });
-  });
-
-  describe("the container part", () => {
-    it("parse / serialize round-trip, and junk reads as an EMPTY library", () => {
-      const field = {
-        id: "pat-1",
-        name: "Ring field",
-        params: patternParamsFrom({ layout: "brick", dim: 40 }),
-        sources: [{ kind: "polygon", id: "uinner" }],
-      };
-      const bytes = serializePatternLibrary({
-        v: PATTERN_LIBRARY_VERSION,
-        fields: [field],
-      });
-      expect(parsePatternLibrary(bytes)).toEqual({
-        v: PATTERN_LIBRARY_VERSION,
-        fields: [field],
-      });
-      // Diffable: indented, newline-terminated.
-      expect(new TextDecoder().decode(bytes)).toContain('\n  "fields": [');
-      expect(parsePatternLibrary(null).fields).toEqual([]);
-      expect(parsePatternLibrary(new Uint8Array())).toEqual({
-        v: PATTERN_LIBRARY_VERSION,
-        fields: [],
-      });
-      expect(
-        parsePatternLibrary(new TextEncoder().encode("{ not json")).fields,
-      ).toEqual([]);
-      // A FUTURE version reads as empty rather than half-understood.
-      expect(
-        parsePatternLibrary(
-          new TextEncoder().encode('{"v":99,"fields":[{"id":"x"}]}'),
-        ).fields,
-      ).toEqual([]);
-      // A field with no id is dropped; a field with junk params falls
-      // back to the defaults rather than poisoning a later plan.
-      const loose = parsePatternLibrary(
-        new TextEncoder().encode(
-          '{"v":1,"fields":[{"name":"no id"},{"id":"pat-9","params":{"layout":"nope"}}]}',
-        ),
-      );
-      expect(loose.fields.map((f) => f.id)).toEqual(["pat-9"]);
-      expect(loose.fields[0].params).toEqual(PATTERN_DEFAULTS);
-      expect(loose.fields[0].name).toBe("pat-9");
-    });
-
-    it("mint / upsert / find / remove are pure and order-stable", () => {
-      const empty = { v: PATTERN_LIBRARY_VERSION, fields: [] };
-      expect(mintPatternId(empty)).toBe("pat-1");
-      const one = upsertPatternField(empty, {
-        id: "pat-1",
-        name: "A",
-        params: PATTERN_DEFAULTS,
-        sources: [],
-      });
-      expect(mintPatternId(one)).toBe("pat-2");
-      const renamed = upsertPatternField(one, {
-        id: "pat-1",
-        name: "B",
-        params: PATTERN_DEFAULTS,
-        sources: [],
-      });
-      expect(renamed.fields).toHaveLength(1);
-      expect(findPatternField(renamed, "pat-1")!.name).toBe("B");
-      expect(findPatternField(renamed, "pat-7")).toBeNull();
-      expect(removePatternFieldFrom(renamed, "pat-1").fields).toEqual([]);
-      // Removing an unknown id is a no-op, and the input is untouched.
-      expect(removePatternFieldFrom(renamed, "pat-7").fields).toHaveLength(1);
-      expect(one.fields).toHaveLength(1);
-    });
-
-    it("the element links round-trip and never clobber a sibling key", () => {
-      const env = withPatternKey(
-        { v: 1, data: { keepMe: 1 } },
-        "patternSource",
-        {
-          pattern: "pat-1",
-          index: 2,
-        },
-      );
-      expect(env!.data.keepMe).toBe(1);
-      expect(patternSourceOf(env)).toEqual({ pattern: "pat-1", index: 2 });
-      expect(withPatternKey(env, "patternSource", null)!.data).toEqual({
-        keepMe: 1,
-      });
-      expect(
-        withPatternKey({ v: 1, data: {} }, "patternSource", null),
-      ).toBeNull();
-      expect(patternSourceOf(null)).toBeNull();
-      expect(patternSourceOf({ v: 1, data: { patternSource: 7 } })).toBeNull();
-
-      const tile = withPatternKey(null, "patternTile", {
-        pattern: "pat-1",
-        of: poly("us"),
-        col: 1,
-        row: 2,
-      });
-      expect(patternTileOf(tile)).toEqual({
-        pattern: "pat-1",
-        of: poly("us"),
-        col: 1,
-        row: 2,
-      });
-      // A v0 stamp carried NO `pattern` field — it reads as the legacy
-      // field id so an already-baked document stays releasable.
-      expect(
-        patternTileOf({
-          v: 1,
-          data: { patternTile: { of: poly("us"), col: 1, row: 0 } },
-        }),
-      ).toEqual({
-        pattern: PATTERN_LEGACY_FIELD,
-        of: poly("us"),
-        col: 1,
-        row: 0,
-      });
-      expect(PATTERN_LEGACY_FIELD).toBe("");
-    });
-  });
-
-  describe("the wire shapes", () => {
-    const opsOf = (args: Parameters<typeof patternBatchFor>[0]) =>
-      (patternBatchFor(args) as Extract<Mutation, { op: "batch" }>).args
-        .ops as { op: string; args: Record<string, unknown> }[];
-
-    it("THE ONE BATCH: a complete copy per tile, named, placed and linked; the group last", () => {
-      const copy = { kind: "polygon", id: `$h:${patternHandle(0)}` };
-      // A ring is one copy like any other: its hole comes with it.
-      for (const plan of [SQUARE, RING]) {
-        const ops = opsOf({ plan, sourceEnvelopes: [null] });
-        expect(ops.map((o) => o.op)).toEqual([
-          "duplicateElements",
-          "bindCreated",
-          "setElementProperty", // the place
-          "setPluginMetadata", // tile link
-          "setPluginMetadata", // source link
-          "createGroup",
-        ]);
-        expect(ops[0]!.args).toEqual({
-          elementIds: [poly("us")],
-          offset: [0, 0],
-        });
-        expect(ops[1]!.args).toEqual({ handle: patternHandle(0) });
-        expect(ops[2]!.args).toEqual({
-          elementId: copy,
-          path: "frameTransform",
-          value: { type: "transform", value: [1, 0, 0, 1, 110, 0] },
-        });
-        expect(ops[5]!.args).toEqual({ memberIds: [poly("us"), copy] });
-      }
-    });
-
-    it("a copy keeps the style its source follows, and none of the source's part in a recipe", () => {
-      const ops = opsOf({
-        plan: SQUARE,
-        sourceEnvelopes: [
-          { v: 1, data: { graphicStyle: { id: "gs-1" }, symbol: "sym-1" } },
-        ],
-      });
-      const { data } = JSON.parse(
-        (ops[3]!.args as { value: string }).value,
-      ) as { data: Record<string, unknown> };
-      expect(Object.keys(data).sort()).toEqual(["graphicStyle", "patternTile"]);
-      expect(data.graphicStyle).toEqual({ id: "gs-1" });
-    });
-
-    it("a re-plan dissolves the old group FIRST and deletes the old tiles after the copies", () => {
-      expect(
-        opsOf({
-          plan: SQUARE,
-          sourceEnvelopes: [null],
-          dissolve: { kind: "group", id: "ug" } as ElementId,
-          stale: [poly("uold1"), poly("uold2")],
-        }).map((o) => o.op),
-      ).toEqual([
-        "dissolveGroup",
-        "duplicateElements",
-        "bindCreated",
-        "setElementProperty",
-        "setPluginMetadata",
-        "deleteFrame",
-        "deleteFrame",
-        "setPluginMetadata",
-        "createGroup",
-      ]);
-    });
-
-    it("DIMMING multiplies the source's own opacity, on every COPY only", () => {
-      const ops = opsOf({
-        plan: { ...SQUARE, params: patternParamsFrom({ dim: 35 }) },
-        sourceEnvelopes: [null],
-      });
-      const dims = ops.filter((o) => o.args.path === "frameOpacity");
-      expect(dims.map((o) => o.args)).toEqual([
-        {
-          elementId: { kind: "polygon", id: `$h:${patternHandle(0)}` },
-          path: "frameOpacity",
-          value: { type: "length", value: 28 },
-        },
-      ]);
-    });
-
-    it("release unlinks only; delete-tiles dissolves, deletes, then unlinks", () => {
-      const release = patternReleaseBatchFor([
-        {
-          id: poly("us"),
-          envelope: { v: 1, data: { keepMe: 1 } },
-          key: "patternSource",
-        },
-        { id: poly("u1"), envelope: null, key: "patternTile" },
-      ]) as Extract<Mutation, { op: "batch" }>;
-      expect(release.args.ops.map((o) => (o as { op: string }).op)).toEqual([
-        "setPluginMetadata",
-        "setPluginMetadata",
-      ]);
-      // A sibling key survives the release …
-      expect(
-        JSON.parse(
-          (release.args.ops[0] as { args: { value: string } }).args.value,
-        ),
-      ).toEqual({ v: 1, data: { keepMe: 1 } });
-      // … and an envelope with nothing left is cleared to null.
-      expect(
-        (release.args.ops[1] as { args: { value: unknown } }).args.value,
-      ).toBeNull();
-
-      const del = patternDeleteBatchFor({
-        group: { kind: "group", id: "ug" } as ElementId,
-        tiles: [poly("u1"), poly("u2")],
-        sources: [{ id: poly("us"), envelope: null }],
-      }) as Extract<Mutation, { op: "batch" }>;
-      expect(del.args.ops.map((o) => (o as { op: string }).op)).toEqual([
-        "dissolveGroup",
-        "deleteFrame",
-        "deleteFrame",
-        "setPluginMetadata",
-      ]);
-    });
-  });
-
   describe("against the real engine (F6)", () => {
     let h: HeadlessHost;
 
@@ -727,40 +199,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
     beforeEach(async () => {
       await h.host.selection.set([]);
       await resetLibrary(h.host, "pattern.json", {
-        v: PATTERN_LIBRARY_VERSION,
+        v: 1,
         fields: [],
       });
-    });
-
-    it("the page RECT is readable, which is what makes the fit possible", async () => {
-      expect(await patternPageRect(h.host, F6_RING_PAIR.pageId)).toEqual({
-        pageId: F6_RING_PAIR.pageId,
-        width: 612,
-        height: 792,
-      });
-      // An unknown page answers null rather than a guessed rect.
-      expect(await patternPageRect(h.host, "nope")).toBeNull();
-    });
-
-    it("the tile step is the SELECTION BOUNDS plus the spacing", async () => {
-      expect(await selectionBoundsOf(h.host, [INNER])).toEqual({
-        top: 200,
-        left: 200,
-        bottom: 300,
-        right: 300,
-      });
-      expect(await selectionTileSize(h.host, [INNER])).toEqual([100, 100]);
-      const plan = await patternPlanFor(h.host, {
-        field: "pat-1",
-        params: PATTERN_DEFAULTS,
-        ids: [INNER],
-        label: "test",
-      });
-      expect(plan!.step).toEqual([106, 106]);
-      expect(plan!.tiles).toHaveLength(8);
-      expect(plan!.dropped).toHaveLength(0);
-      expect(plan!.sources).toHaveLength(1);
-      expect(plan!.pageId).toBe(F6_RING_PAIR.pageId);
     });
 
     it("BAKE places 8 copies, paints, links, groups and saves the recipe", async () => {
@@ -780,47 +221,37 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         value: "Color/Black",
       });
       // … and its tile link, naming the field it belongs to.
-      expect(
-        patternTileOf(await h.host.document.getMetadata(created[0])),
-      ).toEqual({
-        pattern: "pat-1",
-        of: INNER,
-        col: 1,
-        row: 0,
+      const tileOf = async (id: ElementId) =>
+        (await h.host.document.getMetadata(id))!.data;
+      expect(await tileOf(created[0]!)).toMatchObject({
+        patternTile: { pattern: "pat-1", of: INNER, col: 1, row: 0 },
       });
-      expect(
-        patternTileOf(await h.host.document.getMetadata(created[7])),
-      ).toEqual({
-        pattern: "pat-1",
-        of: INNER,
-        col: 2,
-        row: 2,
+      expect(await tileOf(created[7]!)).toMatchObject({
+        patternTile: { pattern: "pat-1", of: INNER, col: 2, row: 2 },
       });
       // The SOURCE carries the back-link.
-      expect(patternSourceOf(await h.host.document.getMetadata(INNER))).toEqual(
-        {
-          pattern: "pat-1",
-          index: 0,
-        },
-      );
+      expect(await tileOf(INNER)).toMatchObject({
+        patternSource: { pattern: "pat-1", index: 0 },
+      });
 
       // The recipe is a REAL container part, at the declared path.
-      const bytes = await h.host.parts.read(PATTERN_PART);
-      const library = parsePatternLibrary(bytes);
+      const bytes = await h.host.parts.read("pattern.json");
+      const library = JSON.parse(new TextDecoder().decode(bytes!));
       expect(library.fields).toHaveLength(1);
       expect(library.fields[0].id).toBe("pat-1");
       expect(library.fields[0].name).toBe("Ring field");
-      expect(library.fields[0].params).toEqual(PATTERN_DEFAULTS);
+      const { tile: _, ...kept } = PATTERN_DEFAULTS;
+      expect(library.fields[0].params).toEqual(kept);
       expect(library.fields[0].sources).toEqual([
         { kind: "polygon", id: F6_RING_PAIR.innerId },
       ]);
 
       // Tile (1,0) really is the source, moved one step right.
-      const src = await compoundSourceOf(h.host, INNER);
-      const tile = await compoundSourceOf(h.host, created[0]);
-      expect(tile!.table.anchors[0].anchor).toEqual([
-        src!.table.anchors[0].anchor[0] + 106,
-        src!.table.anchors[0].anchor[1],
+      const src = await pageTableOf(h.host, INNER);
+      const tile = await pageTableOf(h.host, created[0]);
+      expect(tile!.anchors[0].anchor).toEqual([
+        src!.anchors[0].anchor[0] + 106,
+        src!.anchors[0].anchor[1],
       ]);
     });
 
@@ -831,114 +262,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(await leafIds(h)).toHaveLength(3 + 8);
       await h.host.document.undo();
       expect(await groupShape(h)).toBeNull();
-      expect(
-        patternSourceOf(await h.host.document.getMetadata(INNER)),
-      ).toBeNull();
-      expect(await sortedLeafIds(h)).toEqual(PRISTINE);
-    });
-
-    it("what the one batch stands on — the ENGINE speaks C-15", async () => {
-      // Re-verified rather than assumed. `bindCreated` IS in the booted
-      // engine's op vocabulary and resolves end-to-end when it follows
-      // the creating child …
-      const ok = await h.host.document.mutate({
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "insertPath",
-              args: {
-                pageId: F6_RING_PAIR.pageId,
-                anchors: [
-                  anchorAt([10, 10]),
-                  anchorAt([20, 10]),
-                  anchorAt([20, 20]),
-                ],
-                open: false,
-              },
-            },
-            { op: "bindCreated", args: { handle: "h1" } },
-            {
-              op: "setElementProperty",
-              args: {
-                elementId: { kind: "polygon", id: "$h:h1" },
-                path: "frameFillColor",
-                value: { type: "colorRef", value: "Color/Black" },
-              },
-            },
-          ],
-        },
-        // This cast used to be the point — the contract had no
-        // `bindCreated` arm, so the bundle stayed at two batches by
-        // contract discipline and this test was the receipt that the
-        // collapse was one merge away. The arm landed; the collapse is
-        // `patternBatchFor`, and this is still what it stands on.
-      } as never);
-      expect(ok.applied).toBe(true);
-      await h.host.document.undo();
-
-      // … and refuses when it comes FIRST, with its own sentence.
-      const early = await h.host.document.mutate({
-        op: "batch",
-        args: {
-          ops: [
-            { op: "bindCreated", args: { handle: "h1" } },
-            {
-              op: "insertPath",
-              args: {
-                pageId: F6_RING_PAIR.pageId,
-                anchors: [
-                  anchorAt([10, 10]),
-                  anchorAt([20, 10]),
-                  anchorAt([20, 20]),
-                ],
-                open: false,
-              },
-            },
-          ],
-        },
-      } as never);
-      expect(early.applied).toBe(false);
-      expect(JSON.stringify(early)).toContain("has nothing to name");
-      expect(await sortedLeafIds(h)).toEqual(PRISTINE);
-    });
-
-    // FIXED in 0.71.8 (core d98e439). Up to 0.71.7 this batch was REFUSED
-    // ("… out of range for parent Spread"): the insert's z-position
-    // resolved against the spread length the batch STARTED with. It
-    // applies now, and one undo restores the source. The pattern batches
-    // still put the inserts FIRST — right on every engine, and this
-    // bundle runs against whatever wasm the host booted.
-    it("a batch that DELETES then INSERTS applies (0.71.8; it was refused) — one undo restores it", async () => {
-      const out = await h.host.document.mutate({
-        op: "batch",
-        args: {
-          ops: [
-            { op: "deleteFrame", args: { frameId: F6_RING_PAIR.innerId } },
-            {
-              op: "insertPath",
-              args: {
-                pageId: F6_RING_PAIR.pageId,
-                anchors: [
-                  anchorAt([10, 10]),
-                  anchorAt([20, 10]),
-                  anchorAt([20, 20]),
-                ],
-                open: false,
-              },
-            },
-          ],
-        },
-      });
-      expect(out.applied).toBe(true);
-      expect(JSON.stringify(out)).not.toContain("out of range for parent");
-      // The source is gone and the insert landed in its place.
-      const inserted = out.applied ? String(out.createdId?.id) : "";
-      expect(inserted).not.toBe(String(F6_RING_PAIR.innerId));
-      expect(await sortedLeafIds(h)).toEqual(
-        [inserted, "uopen", "uouter"].sort(),
-      );
-      await undoTo(h, 1);
+      expect(await recipeIdOf(h.host, "pattern", INNER)).toBeNull();
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
 
@@ -950,7 +274,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(fitted).toHaveLength(1);
       for (const id of fitted) {
         // The whole point of the fit: a placed tile ANSWERS.
-        expect(await compoundSourceOf(h.host, id)).not.toBeNull();
+        expect(await pageTableOf(h.host, id)).not.toBeNull();
       }
       await undoTo(h, 1);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
@@ -965,7 +289,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(loose).toHaveLength(8);
       const readable: string[] = [];
       for (const id of loose) {
-        if (await compoundSourceOf(h.host, id)) readable.push(String(id.id));
+        if (await pageTableOf(h.host, id)) readable.push(String(id.id));
       }
       expect(readable).toHaveLength(3);
       expect(await leafIds(h)).toHaveLength(3 + 8);
@@ -984,11 +308,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       });
       expect(tiles).toHaveLength(3);
       // Row 1 is shifted by half a step (offset defaults to 0.5).
-      const src = await compoundSourceOf(h.host, INNER);
-      const shifted = await compoundSourceOf(h.host, tiles[1]);
-      expect(shifted!.table.anchors[0].anchor).toEqual([
-        src!.table.anchors[0].anchor[0] + 50,
-        src!.table.anchors[0].anchor[1] + 100,
+      const src = await pageTableOf(h.host, INNER);
+      const shifted = await pageTableOf(h.host, tiles[1]);
+      expect(shifted!.anchors[0].anchor).toEqual([
+        src!.anchors[0].anchor[0] + 50,
+        src!.anchors[0].anchor[1] + 100,
       ]);
       // Every copy is dimmed; the SOURCE is not.
       for (const id of tiles) {
@@ -1015,19 +339,19 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         overlap: { horizontal: "leftInFront", vertical: "bottomInFront" },
       });
       expect(tiles).toHaveLength(2);
-      const first = await compoundSourceOf(h.host, tiles[0]);
-      const src = await compoundSourceOf(h.host, INNER);
+      const first = await pageTableOf(h.host, tiles[0]);
+      const src = await pageTableOf(h.host, INNER);
       // "left in front" emits the RIGHTMOST column first, so tiles[0] is
       // column 2 (two steps out) and tiles[1] is column 1 …
-      expect(first!.table.anchors[0].anchor[0]).toBe(
-        src!.table.anchors[0].anchor[0] + 80,
-      );
-      expect(
-        patternTileOf(await h.host.document.getMetadata(tiles[0]))!.col,
-      ).toBe(2);
-      expect(
-        patternTileOf(await h.host.document.getMetadata(tiles[1]))!.col,
-      ).toBe(1);
+      expect(first!.anchors[0].anchor[0]).toBe(src!.anchors[0].anchor[0] + 80);
+      const column = async (id: ElementId) =>
+        (
+          (await h.host.document.getMetadata(id))!.data as {
+            patternTile: { col: number };
+          }
+        ).patternTile.col;
+      expect(await column(tiles[0]!)).toBe(2);
+      expect(await column(tiles[1]!)).toBe(1);
       // … and insertion order IS tree order, so column 1 really does
       // paint above column 2 (the only z-control the wire offers).
       const order = await leafIds(h);
@@ -1055,9 +379,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       });
       expect(moved.applied).toBe(true);
       // Still nothing, by itself: the tiles are copies.
-      expect(
-        (await compoundSourceOf(h.host, first[0]))!.table.anchors[0].anchor,
-      ).toEqual([306, 200]);
+      expect((await pageTableOf(h.host, first[0]))!.anchors[0].anchor).toEqual([
+        306, 200,
+      ]);
 
       // A re-plan picks the edit up AND applies the new parameters.
       const replanned = await applyEditPattern(h.host, {
@@ -1068,7 +392,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(replanned).toHaveLength(2);
       // Fresh geometry: the moved anchor rode along.
       expect(
-        (await compoundSourceOf(h.host, replanned[0]))!.table.anchors[0].anchor,
+        (await pageTableOf(h.host, replanned[0]))!.anchors[0].anchor,
       ).toEqual([316, 210]);
       // New parameters: dimmed now, where the first bake was not.
       expect(await readProp(h, replanned[0], "frameOpacity")).toEqual({
@@ -1080,10 +404,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       const group = await groupShape(h);
       expect(group!.members).toHaveLength(3);
       // The recipe kept the field id and took the new parameters.
-      const library = await readPatternLibrary(h.host);
-      expect(library.fields.map((f) => f.id)).toEqual(["pat-1"]);
-      expect(library.fields[0].params.columns).toBe(3);
-      expect(library.fields[0].params.dim).toBe(50);
+      const fields = await recipesOfKind(h.host, "pattern");
+      expect(fields.map((f) => f.id)).toEqual(["pat-1"]);
+      expect(fields[0]!.pattern).toMatchObject({ columns: 3, dim: 50 });
 
       // UNDO — a re-plan is exactly ONE batch, like a bake: one step and
       // the old field is back whole — its tile, its group, no leftovers.
@@ -1118,26 +441,26 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       await h.host.selection.set([INNER]);
       const tiles = await applyMakePattern(h.host, { columns: 2, rows: 2 });
       expect(tiles).toHaveLength(3);
-      const sourceBefore = await compoundSourceOf(h.host, INNER);
+      const sourceBefore = await pageTableOf(h.host, INNER);
 
       const removed = await applyDeletePatternTiles(h.host, {});
       expect(removed).toBe(3);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       expect(await groupShape(h)).toBeNull();
       // The source kept its geometry AND lost only the pattern link.
-      expect((await compoundSourceOf(h.host, INNER))!.table.anchors).toEqual(
-        sourceBefore!.table.anchors,
+      expect((await pageTableOf(h.host, INNER))!.anchors).toEqual(
+        sourceBefore!.anchors,
       );
-      expect(
-        patternSourceOf(await h.host.document.getMetadata(INNER)),
-      ).toBeNull();
+      expect(await recipeIdOf(h.host, "pattern", INNER)).toBeNull();
       // The recipe is gone from the container part.
-      expect((await readPatternLibrary(h.host)).fields).toEqual([]);
+      expect(await recipesOfKind(h.host, "pattern")).toEqual([]);
 
       // ONE batch ⇒ one undo step brings the whole field back.
       await h.host.document.undo();
       expect(await leafIds(h)).toHaveLength(3 + 3);
-      expect((await patternLinks(h.host, "pat-1")).tiles).toHaveLength(3);
+      expect((await recipeFor(h.host, "pattern", "pat-1"))!.made).toHaveLength(
+        3,
+      );
       await undoTo(h, 1);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
@@ -1152,16 +475,16 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(await leafIds(h)).toHaveLength(3 + 3);
       expect(await groupShape(h)).not.toBeNull();
       // … every link is gone …
-      const links = await patternLinks(h.host);
-      expect(links.tiles).toEqual([]);
-      expect(links.sources).toEqual([]);
+      expect(await h.host.document.getMetadata(INNER)).toBeNull();
       // … and so is the recipe.
-      expect((await readPatternLibrary(h.host)).fields).toEqual([]);
+      expect(await recipesOfKind(h.host, "pattern")).toEqual([]);
 
       // ONE batch ⇒ one undo step restores the links (not the recipe —
       // a container write is not on the undo stack).
       await h.host.document.undo();
-      expect((await patternLinks(h.host, "pat-1")).tiles).toHaveLength(3);
+      expect((await recipeFor(h.host, "pattern", "pat-1"))!.made).toHaveLength(
+        3,
+      );
       await undoTo(h, 1);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
@@ -1214,8 +537,8 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(created).toHaveLength(3);
       for (const id of created) {
         expect(
-          contourCountOf((await compoundSourceOf(h.host, id))!.table),
-        ).toBe(2);
+          (await h.host.document.pathAnchors(id))!.subpathStarts,
+        ).toHaveLength(2);
       }
 
       // Unwind: pattern (1) + make compound (1) + the setup insert (1).
@@ -1231,13 +554,10 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
 
       // A TEXT FRAME stops the command: a field without its text is not
       // the field that was asked for.
-      const plan = await patternPlanFor(h.host, {
-        field: "pat-1",
-        params: PATTERN_DEFAULTS,
-        ids: [{ kind: "textFrame", id: "utext" } as ElementId],
-        label: "test",
-      });
-      expect(plan).toBeNull();
+      await h.host.selection.set([
+        { kind: "textFrame", id: "utext" } as ElementId,
+      ]);
+      expect(await applyMakePattern(h.host)).toEqual([]);
 
       // The copy ceiling REFUSES rather than truncating.
       await h.host.selection.set([INNER]);
@@ -1249,7 +569,6 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         }),
       ).toEqual([]);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
-      expect(PATTERN_MAX_TILES).toBe(400);
 
       // Nothing to release / un-bake / re-plan is a no-op, never a throw.
       expect(await applyReleasePattern(h.host, { patternId: "pat-9" })).toBe(
@@ -1271,8 +590,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         data: { patternTile: { of: INNER, col: 1, row: 0 } },
       });
       expect(stamped.applied).toBe(true);
-      const links = await patternLinks(h.host, PATTERN_LEGACY_FIELD);
-      expect(links.tiles).toHaveLength(1);
+      expect(
+        await recipeFor(h.host, "pattern", PATTERN_LEGACY_FIELD),
+      ).toMatchObject({ made: [poly("uopen")] });
       // Re-plan refuses with the reason, because v0 stored no parameters.
       expect(
         await applyEditPattern(h.host, { patternId: PATTERN_LEGACY_FIELD }),
@@ -1287,21 +607,18 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
     });
 
     it("the panel's row label reports requested AND placed", () => {
-      const field = {
-        id: "pat-1",
-        name: "A",
-        params: patternParamsFrom({ layout: "hex", columns: 3, rows: 3 }),
-        sources: [],
-      };
-      expect(patternRowLabel(field, 1)).toBe(
-        "Hex · 3 × 3 (8 copies requested, 1 placed)",
-      );
+      const field = (pattern: Partial<PatternParams>) =>
+        recipeInfo({
+          kind: "pattern",
+          pattern: { ...PATTERN_DEFAULTS, ...pattern },
+          made: someItems(1),
+        });
       expect(
-        patternRowLabel(
-          { ...field, params: patternParamsFrom({ columns: 2, rows: 1 }) },
-          1,
-        ),
-      ).toBe("Grid · 2 × 1 (1 copy requested, 1 placed)");
+        patternRowLabel(field({ layout: "hex", columns: 3, rows: 3 })),
+      ).toBe("Hex · 3 × 3 (8 copies requested, 1 placed)");
+      expect(patternRowLabel(field({ columns: 2, rows: 1 }))).toBe(
+        "Grid · 2 × 1 (1 copy requested, 1 placed)",
+      );
     });
 
     it("the RECORDED commands drive the same lane and the selection", async () => {
@@ -1331,171 +648,24 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         {} as never,
         undefined as never,
       );
-      expect((await patternLinks(h.host)).tiles).toEqual([]);
+      expect(await recipesOfKind(h.host, "pattern")).toEqual([]);
       await undoTo(h, 2);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
 
     // Every bake is ONE batch and ONE undo step, and that step takes the
     // document back to where it was.
-    describe("one batch, one undo step", () => {
-      const RECIPE = [PATTERN_PART];
-      /** A ring: a 100 pt square with a 40 pt hole, as ONE compound
-       *  source. */
-      const ringSource = async (): Promise<ElementId> => {
-        const before = new Set(await leafIds(h));
-        const at = (x: number, y: number, s: number) => ({
-          op: "insertPath" as const,
-          args: {
-            pageId: F6_RING_PAIR.pageId,
-            anchors: [
-              anchorAt([x, y]),
-              anchorAt([x + s, y]),
-              anchorAt([x + s, y + s]),
-              anchorAt([x, y + s]),
-            ],
-            open: false,
-          },
+    describe("a neighbour's group", () => {
+      /** A view of `host` that keeps what is logged. */
+      const recording = (host: BundleHost, logged: string[]): BundleHost =>
+        new Proxy(host, {
+          get: (target, key, receiver) =>
+            key === "log"
+              ? { ...target.log, warn: (m: unknown) => logged.push(String(m)) }
+              : (Reflect.get(target, key, receiver) as unknown),
         });
-        const ins = await h.host.document.mutate({
-          op: "batch",
-          args: { ops: [at(100, 500, 100), at(130, 530, 40)] },
-        });
-        expect(ins.applied).toBe(true);
-        const [small, hole] = (await leafIds(h))
-          .filter((id) => !before.has(id))
-          .map(poly);
-        await h.host.selection.set([small!, hole!]);
-        expect(await applyMakeCompoundPath(h.host)).toBe(2);
-        return small!;
-      };
 
-      /** The bakes. Each names what it is run on and what it expects of
-       *  the shipped lane. */
-      const scenarios: {
-        name: string;
-        setup?: () => Promise<ElementId[]>;
-        run: (host: BundleHost) => Promise<ElementId[]>;
-        tiles: number;
-        /** Children of the one batch. */
-        ops: number;
-        /** `document.tree()` reads as shipped. */
-        trees: number;
-      }[] = [
-        {
-          name: "make, 3 × 3 of a square",
-          setup: async () => [INNER],
-          run: (host) => applyMakePattern(host, { name: "Field" }),
-          tiles: 8,
-          // 8 × (copy, bind, place, link, order) + source link + group
-          ops: 8 * 5 + 2,
-          trees: 1,
-        },
-        {
-          name: "make, brick + dim of a COMPOUND source (a hole per copy)",
-          setup: async () => [await ringSource()],
-          run: (host) =>
-            applyMakePattern(host, {
-              layout: "brick",
-              columns: 2,
-              rows: 2,
-              spacing: 4,
-              dim: 40,
-            }),
-          tiles: 3,
-          // 3 × (copy, bind, place, link, dim, order) + source link + group
-          ops: 3 * 6 + 2,
-          trees: 1,
-        },
-        {
-          name: "re-plan, 2 × 1 → 3 × 1 with fresh geometry",
-          setup: async () => {
-            await h.host.selection.set([INNER]);
-            expect(
-              await applyMakePattern(h.host, { columns: 2, rows: 1 }),
-            ).toHaveLength(1);
-            const moved = await h.host.document.mutate({
-              op: "pathPointSet",
-              args: {
-                elementId: INNER,
-                index: 0,
-                role: "anchor",
-                position: [210, 210],
-              },
-            });
-            expect(moved.applied).toBe(true);
-            return [];
-          },
-          run: (host) =>
-            applyEditPattern(host, { columns: 3, rows: 1, dim: 50 }),
-          tiles: 2,
-          // dissolve + 1 delete + 2 × (copy, bind, place, link, dim,
-          // order) + source link + group
-          ops: 2 + 2 * 6 + 2,
-          // The link walk's one tree, which also finds the old group.
-          trees: 1,
-        },
-      ];
-
-      for (const scenario of scenarios) {
-        it(`${scenario.name}`, async () => {
-          const through = (lane: LaneName) =>
-            runThrough(h, lane, {
-              carrier: OUTER,
-              parts: RECIPE,
-              setup: async () => {
-                const select = (await scenario.setup?.()) ?? [];
-                await h.host.selection.set(select);
-              },
-              command: scenario.run,
-            });
-
-          const shipped = await through("oneBatch");
-          expect(shipped.result).toHaveLength(scenario.tiles);
-          // ONE batch, ONE undo step, and that step restores the document.
-          expect(shipped.work.mutations).toEqual([
-            { op: "batch", ops: scenario.ops },
-          ]);
-          expect(shipped.undoSteps).toBe(1);
-          expect(shipped.restored).toBe(true);
-          expect(shipped.work.count("document.tree")).toBe(scenario.trees);
-
-          expect(await sortedLeafIds(h)).toEqual(PRISTINE);
-        });
-      }
-
-      /** `host`, with everything it logs kept. */
-      const recording = (host: BundleHost, sink: string[]): BundleHost =>
-        oneDocument(
-          new Proxy(host, {
-            get(target, prop, receiver) {
-              const keep = (m: string) => void sink.push(m);
-              return prop === "log"
-                ? { ...target.log, debug: keep, info: keep, warn: keep }
-                : (Reflect.get(target, prop, receiver) as unknown);
-            },
-          }),
-        );
-
-      it("a refused build says so, in the engine's sentence, and leaves the document alone", async () => {
-        const logged: string[] = [];
-        await h.host.selection.set([INNER]);
-        const tiles = await applyMakePattern(
-          recording(refusingBindCreated(h.host), logged),
-          { columns: 2, rows: 1 },
-        );
-        expect(tiles).toEqual([]);
-        expect(logged.join("\n")).toContain(NO_BIND_CREATED);
-        expect(await sortedLeafIds(h)).toEqual(PRISTINE);
-      });
-
-      // FIXED in 0.65.0 (`minted.spec.ts` pins the engine half). On 0.64.0
-      // a field that was not the TOPMOST group on its page could not be
-      // re-planned: deleting its old tiles left the group above with stale
-      // member references, the one batch was refused ("a member already
-      // belongs to another group"), and the stepwise fallback left the new
-      // tiles loose on the page. Now the one batch applies.
-      it("FIXED in 0.65.0 — a re-plan under another group is ONE batch, and one undo restores the old field", async () => {
+      it("a re-plan under another group is ONE step, and one undo restores the old field", async () => {
         await h.host.selection.set([INNER]);
         const first = await applyMakePattern(h.host, { columns: 2, rows: 1 });
         expect(first).toHaveLength(1);
@@ -1507,9 +677,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         });
         expect(above).toHaveLength(1);
         const before = await leafIds(h);
-        const oldTiles = (await patternLinks(h.host, "pat-1")).tiles.map((t) =>
-          String(t.id.id),
-        );
+        const oldTiles = (await recipeFor(
+          h.host,
+          "pattern",
+          "pat-1",
+        ))!.made.map((t) => String(t.id));
         expect(oldTiles.length).toBeGreaterThan(0);
 
         const logged: string[] = [];
@@ -1519,15 +691,15 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
           columns: 3,
           rows: 1,
         });
-        expect(work.mutations.map((m) => m.op)).toEqual(["batch"]);
+        expect(work.mutations.map((m) => m.op)).toEqual(["updateRecipe"]);
         expect(logged.join("\n")).not.toContain(
           "a member already belongs to another group",
         );
         // The field now has the new tiles, linked; the old ones are gone.
         expect(replanned).toHaveLength(2);
         expect(
-          (await patternLinks(h.host, "pat-1")).tiles
-            .map((t) => String(t.id.id))
+          (await recipeFor(h.host, "pattern", "pat-1"))!.made
+            .map((t) => String(t.id))
             .sort(),
         ).toEqual(replanned.map((t) => String(t.id)).sort());
         const now = await leafIds(h);

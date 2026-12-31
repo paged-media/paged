@@ -32,7 +32,7 @@ import {
   applyMakeRepeat,
   createRepeatHandler,
   drawBundle,
-  repeatLinks,
+  recipeFor,
 } from "../../src";
 import { packageWithSpread } from "../fixtures/build-idml";
 import { openHost } from "../headless/host";
@@ -124,10 +124,7 @@ describe("DL-10.11 — Draw · Repeat and space: the target before the tool, one
     await drag([200, 630], [320, 700]);
     log.stop();
     expect(log.seen).toEqual([]);
-    expect(await repeatLinks(h.host, "rep-1")).toMatchObject({
-      sources: [],
-      instances: [],
-    });
+    expect(await recipeFor(h.host, "repeat", "rep-1")).toBeNull();
   });
 
   it("DL-10.11 — on an existing grid repeat a handle drag that pushes a column off the page is one undo step: one undo brings back the eight copies and the 12 pt spacing", async () => {
@@ -140,7 +137,7 @@ describe("DL-10.11 — Draw · Repeat and space: the target before the tool, one
     });
     expect(made).toHaveLength(8);
     const count = async () =>
-      (await repeatLinks(h.host, "rep-1")).instances.length;
+      (await recipeFor(h.host, "repeat", "rep-1"))!.made.length;
     const spacing = async () =>
       ((await h.objects.get(ADDRESS, "spacing")) as { value: unknown }).value;
     expect(await spacing()).toEqual([12, 12]);

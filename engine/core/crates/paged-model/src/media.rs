@@ -227,7 +227,7 @@ impl MediaItem {
     /// Reads a medium from its JSON form; `None` for text that is not one
     /// or is out of range.
     pub fn from_json(text: &str) -> Option<Self> {
-        let m: MediaItem = serde_json::from_str(text).ok()?;
+        let m: MediaItem = paged_fmt::one_reader::from_text(text).ok()?;
         m.is_valid().then_some(m)
     }
 

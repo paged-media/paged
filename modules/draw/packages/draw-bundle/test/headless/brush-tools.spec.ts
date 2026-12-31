@@ -16,30 +16,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Brush tools v0 conformance — the sweep composition proven through the
-// REAL engine wasm: (1) the exact outlineStrokeVariable wire shape the
-// commit emits, (2) the LIVE paintbrush handler authoring a FILLED
-// CLOSED swept shape end-to-end (fill from the creation defaults,
-// defaults restored after), (3) the blob brush UNITING with a same-fill
-// selected element (and standing alone when nothing matches), (4) the
-// eraser SUBTRACTING a uniform band from each selected path element
-// with no transient sweep left behind, and a no-op without a selection.
-//
-// The commits are multi-OP flows (defaults → insert → outline →
-// restore [→ boolean]). They used to be multi-MUTATION flows, several
-// undo steps a stroke, which is why these specs assert forward outcomes
-// rather than undo round-trips. Each lift is ONE batch and one undo step
-// now (handlers/brush.ts, "commit flows"); the undo round-trip, and the
-// batch leaving the same document the stepwise chain leaves, are
-// asserted where the counts are — test/perf/perf-budgets-freehand.spec.ts.
+// The brush tools through the REAL engine: the live paintbrush leaves a FILLED
+// CLOSED shape in the document's default fill; the blob brush unites with a
+// selected path of the same fill (and stands alone when nothing matches); the
+// eraser takes a band out of each selected path and does nothing without one.
+// What a stroke becomes is the engine's own test (`paged-canvas`,
+// `tests/it/shapes.rs`); the undo counts are in
+// test/perf/perf-budgets-freehand.spec.ts.
 
 import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 
-import type {
-  CanvasPointerEvent,
-  ElementId,
-  Mutation,
-} from "@paged-media/plugin-api";
+import type { CanvasPointerEvent, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
@@ -47,8 +34,6 @@ import {
   createPaintbrushHandler,
   createBlobBrushHandler,
   createEraserBrushHandler,
-  outlineStrokeVariableMutationFor,
-  FALLBACK_FILL_REF,
 } from "../../src";
 import { F1_MULTI_SHAPE, F4_OVERLAP } from "../fixtures/corpus";
 import { openHost } from "./host";
@@ -123,30 +108,6 @@ function sweep(
 }
 
 describe("draw conformance — brush tools v0", () => {
-  it("outlineStrokeVariableMutationFor emits the exact setElementProperty wire shape", () => {
-    const id = { kind: "polygon", id: "u1" } as ElementId;
-    const m = outlineStrokeVariableMutationFor(id, [2, 4, 6]) as Extract<
-      Mutation,
-      { op: "setElementProperty" }
-    >;
-    expect(m).toEqual({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "outlineStrokeVariable",
-        value: {
-          type: "outlineStrokeVariable",
-          value: {
-            widths: [2, 4, 6],
-            cap: "round",
-            join: "round",
-            miterLimit: 4,
-          },
-        },
-      },
-    });
-  });
-
   describe("paintbrush (live handler, F1)", () => {
     let h: HeadlessHost;
 
@@ -187,7 +148,7 @@ describe("draw conformance — brush tools v0", () => {
       // Fill flowed through the creation defaults (with the Black
       // fallback when the document declares none — F1's case).
       expect(await fillRefOf(h, created)).toBe(
-        meta0.defaultFillColor ?? FALLBACK_FILL_REF,
+        meta0.defaultFillColor ?? "Color/Black",
       );
 
       // The document's creation defaults are RESTORED after the sweep.

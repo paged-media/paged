@@ -51,9 +51,6 @@ import {
   drawBundle,
   applyMakeCompoundPath,
   applyReversePath,
-  reversePathBatchFor,
-  reversePathTableOf,
-  reverseTable,
   REVERSE_PATH_COMMAND_ID,
 } from "../../src";
 import {
@@ -96,115 +93,7 @@ function areasOf(t: PathAnchorsResult): number[] {
   );
 }
 
-const A = (
-  x: number,
-  y: number,
-  l?: [number, number],
-  r?: [number, number],
-) => ({
-  anchor: [x, y] as [number, number],
-  left: l ?? ([x, y] as [number, number]),
-  right: r ?? ([x, y] as [number, number]),
-});
-
 describe("draw conformance — reverse path direction", () => {
-  describe("the pure reversal", () => {
-    it("an OPEN contour reverses outright and every handle swaps sides", () => {
-      const out = reverseTable({
-        anchors: [
-          A(0, 0, [-1, 0], [1, 0]),
-          A(10, 0, [9, 1], [11, 1]),
-          A(20, 5),
-        ],
-        subpathStarts: [0],
-        subpathOpen: [true],
-      });
-      expect(out.anchors).toEqual([
-        A(20, 5),
-        A(10, 0, [11, 1], [9, 1]),
-        A(0, 0, [1, 0], [-1, 0]),
-      ]);
-      expect(out.subpathOpen).toEqual([true]);
-    });
-
-    it("a CLOSED contour keeps its first anchor first (the start point does not move)", () => {
-      const out = reverseTable({
-        anchors: [A(0, 0), A(10, 0), A(10, 10), A(0, 10)],
-        subpathStarts: [0],
-        subpathOpen: [false],
-      });
-      expect(out.anchors.map((a) => a.anchor)).toEqual([
-        [0, 0],
-        [0, 10],
-        [10, 10],
-        [10, 0],
-      ]);
-    });
-
-    it("an ABSENT flag is closed (the renderer's default), and each contour of a compound uses its OWN flag", () => {
-      const bare = reverseTable({
-        anchors: [A(0, 0), A(1, 0), A(1, 1)],
-        subpathStarts: [0],
-      });
-      expect(bare.anchors.map((a) => a.anchor)).toEqual([
-        [0, 0],
-        [1, 1],
-        [1, 0],
-      ]);
-      expect(bare).not.toHaveProperty("subpathOpen");
-
-      const mixed = reverseTable({
-        anchors: [A(0, 0), A(1, 0), A(1, 1), A(5, 5), A(6, 5), A(7, 5)],
-        subpathStarts: [0, 3],
-        subpathOpen: [false, true],
-      });
-      expect(mixed.anchors.map((a) => a.anchor)).toEqual([
-        [0, 0],
-        [1, 1],
-        [1, 0],
-        [7, 5],
-        [6, 5],
-        [5, 5],
-      ]);
-      expect(mixed.subpathStarts).toEqual([0, 3]);
-      expect(mixed.subpathOpen).toEqual([false, true]);
-    });
-
-    it("reversing twice is the identity", () => {
-      const t = {
-        anchors: [
-          A(0, 0, [-1, 2], [1, -2]),
-          A(10, 0, [9, 3], [11, -3]),
-          A(5, 8, [3, 8], [7, 8]),
-        ],
-        subpathStarts: [0],
-        subpathOpen: [false],
-      };
-      expect(reverseTable(reverseTable(t))).toEqual(t);
-    });
-
-    it("the batch is one framePath write per target, and nothing for nothing", () => {
-      expect(reversePathBatchFor([])).toBeNull();
-      const t = {
-        anchors: [A(0, 0), A(1, 0)],
-        subpathStarts: [0],
-        subpathOpen: [true],
-      };
-      const b = reversePathBatchFor([
-        [CURVE, t],
-        [OUTER, t],
-      ]) as {
-        op: string;
-        args: { ops: { op: string; args: { path: string } }[] };
-      };
-      expect(b.op).toBe("batch");
-      expect(b.args.ops.map((o) => [o.op, o.args.path])).toEqual([
-        ["setElementProperty", "framePath"],
-        ["setElementProperty", "framePath"],
-      ]);
-    });
-  });
-
   describe("an OPEN curved path (F3)", () => {
     let h: HeadlessHost;
 
@@ -223,14 +112,13 @@ describe("draw conformance — reverse path direction", () => {
       await h.host.selection.set([CURVE]);
       const counted = countingHost(h.host);
       expect(await applyReversePath(counted.host)).toEqual([CURVE]);
-      expect(counted.work.mutations).toEqual([{ op: "batch", ops: 1 }]);
+      expect(counted.work.mutations.map((m) => m.op)).toEqual(["reversePath"]);
 
       const after = (await h.host.document.pathAnchors(CURVE))!;
-      expect(shapeOf(after)).toEqual(
-        shapeOf({
-          ...before,
-          ...reverseTable(reversePathTableOf(before)),
-        } as PathAnchorsResult),
+      expect(shapeOf(after)!.anchors).toEqual(
+        shapeOf(before)!
+          .anchors.reverse()
+          .map((a) => ({ anchor: a.anchor, left: a.right, right: a.left })),
       );
       // The endpoints swapped, and the curve's handles went with them.
       expect(after.anchors[0].anchor).toEqual(before.anchors[1].anchor);
@@ -331,7 +219,7 @@ describe("draw conformance — reverse path direction", () => {
       await h.host.selection.set(ids);
       const counted = countingHost(h.host);
       expect(await applyReversePath(counted.host)).toEqual(ids);
-      expect(counted.work.mutations).toEqual([{ op: "batch", ops: 3 }]);
+      expect(counted.work.mutations.map((m) => m.op)).toEqual(["reversePath"]);
       const after = await Promise.all(
         ids.map((id) => h.host.document.pathAnchors(id)),
       );

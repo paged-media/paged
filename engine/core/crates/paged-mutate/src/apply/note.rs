@@ -99,7 +99,7 @@ pub(super) fn apply_insert_note(
         });
     }
     let note = match restore {
-        Some(json) => serde_json::from_str::<paged_model::Note>(json).map_err(|e| {
+        Some(json) => paged_fmt::one_reader::from_text::<paged_model::Note>(json).map_err(|e| {
             OperationError::InvalidParent {
                 parent: NodeId::Story(story_id.to_string()),
                 child_kind: format!("note whose saved state does not read ({e})"),

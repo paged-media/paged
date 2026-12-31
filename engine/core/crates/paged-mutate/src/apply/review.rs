@@ -653,9 +653,9 @@ pub(super) fn apply_restore_story_review(
         parent: NodeId::Story(story_id.to_string()),
         child_kind: format!("review state that does not read ({e})"),
     };
-    let comments: Vec<Comment> = serde_json::from_str(comments_json).map_err(bad)?;
+    let comments: Vec<Comment> = paged_fmt::one_reader::from_text(comments_json).map_err(bad)?;
     let paragraphs: Option<Vec<Paragraph>> = paragraphs_json
-        .map(serde_json::from_str)
+        .map(paged_fmt::one_reader::from_text)
         .transpose()
         .map_err(bad)?;
     let story = &mut doc.stories[si].story;

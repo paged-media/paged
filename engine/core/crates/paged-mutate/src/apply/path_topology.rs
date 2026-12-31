@@ -3182,7 +3182,7 @@ pub(super) fn parse_restore_blob(
     story_id: &str,
     table_id: &str,
 ) -> Result<RemovedTableLine, OperationError> {
-    serde_json::from_str(blob).map_err(|e| OperationError::InvalidValue {
+    paged_fmt::one_reader::from_text(blob).map_err(|e| OperationError::InvalidValue {
         node: NodeId::Table {
             story_id: story_id.to_string(),
             table_id: table_id.to_string(),

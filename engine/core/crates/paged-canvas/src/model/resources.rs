@@ -449,31 +449,49 @@ impl CanvasModel {
         })
     }
 
+    /// The picture of the frame `raw` as its file holds it, whether it has
+    /// been drawn yet or not, and its link.
+    pub(super) fn picture_file(&self, raw: &str) -> Option<(String, Vec<u8>)> {
+        if let Some((uri, _, _, bytes)) = self.placed_asset_bytes(raw) {
+            return Some((uri, bytes));
+        }
+        let (link, inline) = self.picture_source(raw)?;
+        if let Some(bytes) = inline {
+            let named = link.map(str::to_string);
+            let key = || paged_renderer::pipeline::inline_image_cache_key(Some(raw), bytes);
+            return Some((named.unwrap_or_else(key), bytes.to_vec()));
+        }
+        let link = link?;
+        let bytes = match link.starts_with("data:") {
+            true => super::virtual_set::decode_asset(link).ok()?.to_vec(),
+            false => self.asset_source.as_ref()?.link(link)?.to_vec(),
+        };
+        Some((link.to_string(), bytes))
+    }
+
+    /// The transform of the picture in the frame `id`: none when there is no
+    /// such frame, `Some(None)` when its picture fills it.
+    pub(super) fn image_transform_of(&self, id: &str) -> Option<Option<[f32; 6]>> {
+        self.scene.spreads.iter().find_map(|parsed| {
+            let s = &parsed.spread;
+            let is = |sid: &Option<String>| sid.as_deref() == Some(id);
+            let mut rectangles = s.rectangles.iter();
+            let mut ovals = s.ovals.iter();
+            let mut polygons = s.polygons.iter();
+            rectangles
+                .find(|f| is(&f.self_id))
+                .map(|f| f.image_item_transform)
+                .or_else(|| Some(ovals.find(|f| is(&f.self_id))?.image_item_transform))
+                .or_else(|| Some(polygons.find(|f| is(&f.self_id))?.image_item_transform))
+        })
+    }
+
     pub(super) fn relinked_image_transform(
         &self,
         id: &str,
         new_size: Option<(u32, u32)>,
     ) -> Option<[f32; 6]> {
-        let current = self.scene.spreads.iter().find_map(|parsed| {
-            let s = &parsed.spread;
-            let is = |sid: &Option<String>| sid.as_deref() == Some(id);
-            s.rectangles
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| f.image_item_transform)
-                .or_else(|| {
-                    s.ovals
-                        .iter()
-                        .find(|f| is(&f.self_id))
-                        .map(|f| f.image_item_transform)
-                })
-                .or_else(|| {
-                    s.polygons
-                        .iter()
-                        .find(|f| is(&f.self_id))
-                        .map(|f| f.image_item_transform)
-                })
-        });
+        let current = self.image_transform_of(id);
         // A picture anchored in the text keeps its transform on the story.
         let current = current.or_else(|| {
             self.scene.stories.iter().find_map(|s| {

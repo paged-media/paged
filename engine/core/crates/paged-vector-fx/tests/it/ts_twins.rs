@@ -57,7 +57,7 @@ fn profile(points: &[(f32, f32)]) -> WidthProfileParams {
     }
 }
 
-/// The profile library (`WIDTH_PROFILE_PRESETS`) and two hand-made ones.
+/// Profiles of the library and two hand-made ones.
 fn profiles() -> Vec<(&'static str, Vec<(f32, f32)>)> {
     vec![
         ("uniform", vec![]),

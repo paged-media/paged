@@ -46,78 +46,46 @@ const doc = () => [
 ];
 
 describe("paged.draw commands, no engine — WP6.1 part 2 [plugin-draw.tool-wave-3]", () => {
-  it("joinScrub: a scrub over the gap extends the first path and welds the second, one batch", async () => {
+  it("joinScrub: asks for the join along the scrub", async () => {
     covers("command:media.paged.draw.command.joinScrub");
     const r = unitRig(doc(), { selection: [] });
-    await r.run(`${C}.joinScrub`, {
-      page: "page-1",
-      path: [
-        [395, 245],
-        [425, 255],
-      ],
-      tolerance: 8,
-    });
-    expect(r.sent()).toHaveLength(1);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops[0]).toBe("setElementProperty");
-    expect(ops).toContain("joinPaths");
-    await expect(
-      r.run(`${C}.joinScrub`, {
-        page: "page-1",
-        path: [
-          [900, 900],
-          [901, 900],
-        ],
-      }),
-    ).rejects.toThrow(/^failed:/);
+    const path = [
+      [395, 245],
+      [425, 255],
+    ];
+    await r.run(`${C}.joinScrub`, { page: "page-1", path, tolerance: 8 });
+    expect(r.sent()).toMatchObject([
+      {
+        op: "joinPathsAlong",
+        args: { page: "page-1", line: path, tolerance: 8 },
+      },
+    ]);
   });
 
-  it("pathErase: a drag across the open path cuts it in two, one batch", async () => {
+  it("pathErase: asks for the selected paths without what the drag covers", async () => {
     covers("command:media.paged.draw.command.pathErase");
     const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.pathErase`, {
-      page: "page-1",
-      path: [
-        [350, 240],
-        [350, 260],
-      ],
-      width: 10,
-    });
-    expect(r.sent()).toHaveLength(1);
-    expect(r.steps()).toBe(1);
-    const [cut, ...rest] = r.leaves() as {
-      op: string;
-      args: { pieces: unknown[] };
-    }[];
-    expect(cut!.op).toBe("splitPath");
-    expect(cut!.args.pieces).toHaveLength(2);
-    expect(rest).toEqual([]);
-    expect(r.elements()).toHaveLength(4);
-    await r.undo();
-    expect(r.elements()).toHaveLength(3);
-    await expect(
-      r.run(`${C}.pathErase`, { page: "page-1", path: [[900, 900]] }),
-    ).rejects.toThrow("failed: the drag passes over no path");
+    const path = [
+      [350, 240],
+      [350, 260],
+    ];
+    await r.run(`${C}.pathErase`, { page: "page-1", path, width: 10 });
+    expect(r.sent()).toEqual([
+      {
+        op: "erasePathsAlong",
+        args: { page: "page-1", line: path, width: 10, items: [A] },
+      },
+    ] as never);
   });
 
-  it("reshapeAt: the selected path's anchor moves, as one framePath batch", async () => {
+  it("reshapeAt: asks for the selected path, pulled at the point", async () => {
     covers("command:media.paged.draw.command.reshapeAt");
     const r = unitRig(doc(), { selection: [SQ] });
-    await r.run(`${C}.reshapeAt`, {
-      point: [200, 100],
-      to: [220, 80],
-      radius: 40,
-    });
-    expect(r.sent()).toHaveLength(1);
-    const ops = r.leaves();
-    expect(ops[0]).toMatchObject({
-      op: "setElementProperty",
-      args: { path: "framePath" },
-    });
-    await expect(
-      r.run(`${C}.reshapeAt`, { point: [600, 600], to: [610, 600] }),
-    ).rejects.toThrow(/^failed: the point is on no anchor/);
+    const at = { point: [200, 100], to: [220, 80], radius: 40 };
+    await r.run(`${C}.reshapeAt`, at);
+    expect(r.sent()).toMatchObject([
+      { op: "reshapePath", args: { item: SQ, ...at } },
+    ]);
   });
 
   it("shaperStroke: a drawn triangle becomes one closed three-corner path", async () => {
@@ -157,14 +125,12 @@ describe("paged.draw commands, no engine — WP6.1 part 2 [plugin-draw.tool-wave
     ).rejects.toThrow(/^failed:/);
   });
 
-  it("insertFlare: every part inserted, named and grouped in ONE batch", async () => {
+  it("insertFlare is one operation with its numbers", async () => {
     covers("command:media.paged.draw.command.insertFlare");
     const r = unitRig([], { selection: [] });
     await r.run(`${C}.insertFlare`, { page: "page-1", rays: 4, rings: 2 });
-    expect(r.sent()).toHaveLength(1);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops.filter((o) => o === "insertPath")).toHaveLength(8);
-    expect(ops.at(-1)).toBe("createGroup");
+    expect(r.sent()).toMatchObject([
+      { op: "insertFlare", args: { page: "page-1", rays: 4, rings: 2 } },
+    ]);
   });
 });

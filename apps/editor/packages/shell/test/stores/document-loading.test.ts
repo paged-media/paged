@@ -552,6 +552,15 @@ describe("script selection follows into the mirror", () => {
     expect(s.pushed).toEqual([[A, B], []]);
   });
 
+  test("a script that waits for a command has its selection pushed before the command runs", () => {
+    const s = scriptClient();
+    const waits = (selection?: ElementId[]) =>
+      s.emit({ kind: "requestHostObjects", payload: { calls: [], selection } });
+    waits([A]);
+    waits();
+    expect(s.pushed).toEqual([[A]]);
+  });
+
   test("a script that left the selection alone moves nothing and asks nothing", () => {
     // The live check runs one after every edit: a selection only the shell
     // holds (a row of a panel) stayed, and the plug-ins were told it was gone.

@@ -17,23 +17,16 @@
  */
 
 // What is wrong with a document's recipe libraries, said to the person (draw
-// ADR 375): in Problems from the moment the document opens, and when a
-// command stops because of it. The file is never changed for it.
+// ADR 375): in Problems from the moment the document opens. A command that
+// stops because of it says so itself, and the file is never changed for it.
 
 import type { BundleHost, Diagnostic } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { hostHere } from "./open-document";
-import {
-  readRecipe,
-  RECIPE_VERSIONS,
-  type RecipeDamage,
-  type RecipeHost,
-} from "./recipe-store";
+import { readRecipe, RECIPE_VERSIONS, type RecipeDamage } from "./recipe-store";
 
 const M = defineMessages("draw.recipeHealth", {
-  action: "change {library}",
-  step: "Change {library}",
   newer:
     "A newer version of Paged saved this document's {library}. They are kept as they are and cannot be changed here.",
   damaged:
@@ -62,28 +55,6 @@ const LIBRARY: Record<string, string> = {
 
 const wordsFor = (legacyPart: string, damage: RecipeDamage): string =>
   t(M[damage], { library: t(LIBRARY[legacyPart] ?? legacyPart) });
-
-/** The undo step of a command that changes only `legacyPart`. */
-export const recipeStepName = (legacyPart: string): string =>
-  t(M.step, { library: t(LIBRARY[legacyPart] ?? legacyPart) });
-
-/** A command stopped because of `damage`. */
-export function reportRecipeDamage(
-  host: RecipeHost,
-  legacyPart: string,
-  damage: RecipeDamage,
-): void {
-  const reason = wordsFor(legacyPart, damage);
-  host.log.warn(reason);
-  const { notify } = host as Partial<BundleHost>;
-  if (!host.supports("notify@1") || !notify) return;
-  notify({
-    action: t(M.action, { library: t(LIBRARY[legacyPart] ?? legacyPart) }),
-    outcome: "blocked",
-    reason,
-    documentChanged: false,
-  });
-}
 
 const KEY = "recipes";
 

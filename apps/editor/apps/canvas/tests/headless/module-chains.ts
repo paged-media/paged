@@ -49,7 +49,7 @@ export interface Modules {
   file(name: string): string;
 }
 
-export interface Chain {
+export interface Calls {
   /** The file it starts from; a blank page without one. */
   on?: string;
   /** What that file is called here, where a call answers with the name. */
@@ -61,6 +61,10 @@ export interface Chain {
   files?: Record<string, string | { name: string; data: string }[]>;
   run(m: Modules): Promise<void>;
 }
+
+/** Calls, or a script the native host's own test runs, by its name under
+ *  `paged-host/tests/scripts`. */
+export type Chain = Calls | { script: string };
 
 const ns = (name: string) =>
   `xmlns:${name}="urn:oasis:names:tc:opendocument:xmlns:${name}:1.0"`;
@@ -721,4 +725,22 @@ export const CHAINS: Record<string, Chain> = {
       await m.run("publish.exportPaged");
     },
   },
+  ...Object.fromEntries(
+    [
+      "paths",
+      "gestures",
+      "shapes",
+      "graphic-styles",
+      "symbols",
+      "live-paint",
+      "repeats",
+      "blends",
+      "text",
+      "envelopes",
+      "brushes",
+      "objects",
+      "object-refusals",
+      "refusals",
+    ].map((name) => [`draw: ${name}`, { script: `draw/${name}` }]),
+  ),
 };

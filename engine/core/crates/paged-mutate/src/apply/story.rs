@@ -67,11 +67,12 @@ pub(super) fn apply_restore_story(
     position: usize,
     story_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let story: ParsedStory =
-        serde_json::from_str(story_json).map_err(|e| OperationError::CollectionEntryNotFound {
+    let story: ParsedStory = paged_fmt::one_reader::from_text(story_json).map_err(|e| {
+        OperationError::CollectionEntryNotFound {
             collection: "stories (captured story does not decode)".to_string(),
             id: e.to_string(),
-        })?;
+        }
+    })?;
     if doc.stories.iter().any(|s| s.self_id == story.self_id) {
         return Err(OperationError::DuplicateNodeId { id: story.self_id });
     }
@@ -96,8 +97,8 @@ pub(super) fn apply_replace_story_paragraphs(
     story_id: &str,
     paragraphs_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let paragraphs: Vec<paged_model::Paragraph> =
-        serde_json::from_str(paragraphs_json).map_err(|e| OperationError::InvalidParent {
+    let paragraphs: Vec<paged_model::Paragraph> = paged_fmt::one_reader::from_text(paragraphs_json)
+        .map_err(|e| OperationError::InvalidParent {
             parent: crate::operation::NodeId::Story(story_id.to_string()),
             child_kind: format!("paragraphs that do not read ({e})"),
         })?;
@@ -186,11 +187,11 @@ pub(super) fn apply_restore_paragraphs(
     paragraphs_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
     let node = crate::operation::NodeId::Story(story_id.to_string());
-    let restored: Vec<paged_model::Paragraph> =
-        serde_json::from_str(paragraphs_json).map_err(|e| OperationError::InvalidParent {
-            parent: node.clone(),
-            child_kind: format!("paragraphs that do not read ({e})"),
-        })?;
+    let restored: Vec<paged_model::Paragraph> = paged_fmt::one_reader::from_text(paragraphs_json)
+        .map_err(|e| OperationError::InvalidParent {
+        parent: node.clone(),
+        child_kind: format!("paragraphs that do not read ({e})"),
+    })?;
     let parsed = doc
         .stories
         .iter_mut()

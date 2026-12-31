@@ -18,39 +18,24 @@
 
 // The LIVE PAINT panel, RENDERED (happy-dom) against the real engine:
 // behaviour first (empty state, records, buttons asserted on the
-// DOCUMENT), then its reload budgets as counts at the host doors — the
-// perf-budgets.spec.ts rules: MEASURED, target beside it, only lowered.
-//
-// WHAT WAS MEASURED, in one line: ONE walk per reload, whatever the
-// record count, plus the swatch collection — re-read on every selection
-// change, which cannot have changed it.
-//
-// WHAT IT IS NOW (the history is beside each budget): one reload per
-// burst; the links (out of the shared link index, `src/link-index.ts`)
-// and the swatch collection once per document REVISION, so a selection
-// change reads neither; one part read per reload.
+// DOCUMENT), then its reload budgets as counts at the host doors, which are
+// only lowered.
 
 import { t } from "@paged-media/strings";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
-
-import { metadataReadsPerLeaf } from "../engine-reads";
 
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   drawBundle,
-  applyDeleteLivePaintFace,
   framePathMutationFor,
-  livePaintLinks,
+  livePaintGroups,
   livePaintRegenerateLoss,
   applyFillLivePaintFace,
   applyMakeLivePaintGroup,
   getLivePaintFill,
-  livePaintFillOf,
-  livePaintMemberOf,
   makeLivePaintPanel,
-  readLivePaintLibrary,
   setLivePaintFill,
   LIVE_PAINT_DEFAULT_FILL,
   LIVE_PAINT_NOTE,
@@ -69,9 +54,7 @@ import {
   poly,
   seedRow,
   selectionBurst,
-  slowRecipeWrites,
   teardownPanels,
-  unmountAll,
   PLAIN_LEAVES,
   RECORDS,
 } from "./harness";
@@ -90,11 +73,17 @@ const pair = (i: number): ElementId[] => [poly(`a${i}`), poly(`b${i}`)];
 const PANEL = "[data-draw-live-paint-panel]";
 const ROW = '[data-draw-live-paint-row="lp-1"]';
 
-/** Per-leaf `getMetadata` one link walk costs on this engine (RFI C-65:
- *  1 before tree rows carried metadata, 0 after), and what a walk over
- *  this file's 50 leaves therefore reads besides the tree. */
-let perLeaf: 0 | 1 = 1;
-const leafReads = (): number => 50 * perLeaf;
+/** The painted regions with a shape on the page. */
+async function fillsOn(
+  h: HeadlessHost,
+): Promise<{ id: ElementId; face: string }[]> {
+  const groups = await livePaintGroups(h.host);
+  return groups.flatMap((g) =>
+    g.livePaint.faces.flatMap(({ face, item }) =>
+      item ? [{ id: item, face }] : [],
+    ),
+  );
+}
 
 describe("Live paint panel — rendered against the engine", () => {
   describe("an EMPTY document (no page item at all)", () => {
@@ -124,19 +113,13 @@ describe("Live paint panel — rendered against the engine", () => {
 
     it("THE FLOOR: what a reload costs before the document holds anything", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
-      // The mount's own reload: one tree read (the link index, with no
-      // leaf under it), the swatch collection, and the recipe once. As
-      // found: the recipe twice (the panel, then
-      // `selectedLivePaintGroup`).
+      // The groups and the swatches.
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
-        walks: 1,
-        // +1 since the object model (ADR 323/559): with NO library part the
-        // read asks the DOCUMENT LABEL, which carries the library after an
-        // InDesign save drops every part (src/recipe-store.ts).
-        reads: 3,
-        partReads: 1,
+        walks: 0,
+        reads: 2,
+        partReads: 0,
       });
     });
   });
@@ -144,15 +127,8 @@ describe("Live paint panel — rendered against the engine", () => {
   describe("behaviour (3 overlapping pairs + 40 plain leaves)", () => {
     let h: HeadlessHost;
     const PRISTINE = 6 + PLAIN_LEAVES;
-    /** Every leaf carrying a painted-face link, with the face it paints. */
-    const fills = async (): Promise<{ id: ElementId; face: string }[]> => {
-      const out: { id: ElementId; face: string }[] = [];
-      for (const id of await leafIds(h)) {
-        const fill = livePaintFillOf(await h.host.document.getMetadata(id));
-        if (fill) out.push({ id, face: fill.face });
-      }
-      return out;
-    };
+    const fills = () => fillsOn(h);
+    const group = async () => (await livePaintGroups(h.host))[0]!;
     /** Paint lp-1's overlap face through the bundle's own command — the
      *  lane the bucket tool rides. */
     const paintOverlap = (): Promise<string[]> =>
@@ -196,24 +172,12 @@ describe("Live paint panel — rendered against the engine", () => {
       panel.reset();
       await panel.click("[data-draw-live-paint-make]");
 
-      // THE DOCUMENT: nothing is created — the members are stamped and
-      // the recipe is saved.
+      // Nothing is created: the paths are linked and the recipe is saved.
       expect(await leafIds(h)).toHaveLength(PRISTINE);
-      const library = await readLivePaintLibrary(h.host);
-      expect(
-        library.groups.map((g) => [
-          g.id,
-          g.name,
-          g.inputs.length,
-          g.faces.length,
-        ]),
-      ).toEqual([["lp-1", "Live Paint 1", 2, 0]]);
-      for (const member of pair(0)) {
-        expect(
-          livePaintMemberOf(await h.host.document.getMetadata(member))?.group,
-        ).toBe("lp-1");
-      }
-      expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      expect(await livePaintGroups(h.host)).toMatchObject([
+        { id: "lp-1", name: "Live Paint 1", sources: pair(0).reverse() },
+      ]);
+      expect(panel.work.mutations.map((m) => m.op)).toEqual(["makeLivePaint"]);
       expect(panel.work.count("log.warn")).toBe(0);
 
       // THE PANEL followed.
@@ -233,9 +197,9 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(await paintOverlap()).toHaveLength(1);
       const panel = await mountPanel(h, makeLivePaintPanel);
 
-      const recipe = (await readLivePaintLibrary(h.host)).groups[0]!;
-      expect(recipe.faces).toHaveLength(1);
-      const face = recipe.faces[0]!.face;
+      const { faces } = (await group()).livePaint;
+      expect(faces).toHaveLength(1);
+      const face = faces[0]!.face;
       expect(await fills()).toEqual([{ id: expect.anything(), face }]);
       expect(await leafIds(h)).toHaveLength(PRISTINE + 1);
 
@@ -312,10 +276,7 @@ describe("Live paint panel — rendered against the engine", () => {
 
       // Nothing an edit retired: Regenerate runs at once.
       expect(
-        await livePaintRegenerateLoss(
-          h.host,
-          (await readLivePaintLibrary(h.host)).groups[0]!,
-        ),
+        await livePaintRegenerateLoss(h.host, await group()),
       ).toMatchObject({ lost: [] });
     });
 
@@ -337,24 +298,13 @@ describe("Live paint panel — rendered against the engine", () => {
 
       expect(await fills()).toEqual([]);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
-      expect((await readLivePaintLibrary(h.host)).groups[0]!.faces).toEqual([]);
+      expect((await group()).livePaint.faces).toEqual([]);
       expect(panel.count("[data-draw-live-paint-face]")).toBe(0);
       expect(panel.get(ROW).textContent).toContain(
         "2 members · 0 painted faces",
       );
     });
 
-    // WAS A BUG (measured, then fixed). The panel reloaded on document
-    // events, selection events and its own buttons — and a `.paged`
-    // container-part write is none of those. `fillLivePaintFaces` (the
-    // command AND the bucket tool) inserts the artwork first and writes
-    // the recipe LAST, so the reload the insert triggered read the recipe
-    // BEFORE the face was in it, and nothing reloaded afterwards. An open
-    // panel therefore showed no face row (0) for a face the bucket had
-    // just painted, until some unrelated selection or document change
-    // came along. (Release through the command left the released group's
-    // row up the same way.) `writeLivePaintLibrary` now announces the
-    // write, and the panel reloads on that.
     it("an OPEN panel shows the face the bucket's command just painted", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(panel.count("[data-draw-live-paint-face]")).toBe(0);
@@ -367,43 +317,6 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(panel.count("[data-draw-live-paint-face]")).toBe(1);
     });
 
-    // The same, in the order the EDITOR has (see blend-panel.dom.test.tsx):
-    // the recipe write lands a task after the reload the insert started.
-    // This is the case that fails without the announcement.
-    it("…and when the recipe write lands AFTER the reload its insert started", async () => {
-      const panel = await mountPanel(h, makeLivePaintPanel);
-      expect(panel.count("[data-draw-live-paint-face]")).toBe(1);
-      const facesOf = async () =>
-        (await readLivePaintLibrary(h.host)).groups[0]!.faces.map(
-          (f) => f.face,
-        );
-      const before = await facesOf();
-
-      // A SECOND face: a0 alone, at (45, 45).
-      await drive(async () => {
-        const painted = await applyFillLivePaintFace(slowRecipeWrites(h.host), {
-          groupId: "lp-1",
-          x: 45,
-          y: 45,
-        });
-        if (painted.length !== 1) throw new Error("not painted");
-      }, panel.work);
-      const added = (await facesOf()).filter((face) => !before.includes(face));
-      expect(added).toHaveLength(1);
-      expect(await fills()).toHaveLength(2);
-      expect(panel.count("[data-draw-live-paint-face]")).toBe(2);
-
-      // Taken off again, so the cases below see the document they expect
-      // — and the panel follows that too.
-      await drive(
-        () =>
-          applyDeleteLivePaintFace(h.host, { groupId: "lp-1", face: added[0] }),
-        panel.work,
-      );
-      expect(await fills()).toHaveLength(1);
-      expect(panel.count("[data-draw-live-paint-face]")).toBe(1);
-    });
-
     it("Release drops the recipe and every link, and keeps the artwork", async () => {
       covers("panel:media.paged.draw.panel.livePaint");
       const panel = await mountPanel(h, makeLivePaintPanel);
@@ -411,15 +324,12 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(panel.get("[data-confirm-dialog]").textContent).toContain(
         "Undo brings the group back.",
       );
-      expect((await readLivePaintLibrary(h.host)).groups).toHaveLength(1);
+      expect(await livePaintGroups(h.host)).toHaveLength(1);
       await panel.click("[data-confirm-action]");
 
-      expect((await readLivePaintLibrary(h.host)).groups).toEqual([]);
-      for (const member of pair(0)) {
-        expect(
-          livePaintMemberOf(await h.host.document.getMetadata(member)),
-        ).toBeNull();
-      }
+      expect(await livePaintGroups(h.host)).toEqual([]);
+      for (const member of pair(0))
+        expect(await h.host.document.getMetadata(member)).toBeNull();
       // The face painted just above is ordinary artwork now: still on the
       // page, no longer linked.
       expect(await leafIds(h)).toHaveLength(PRISTINE + 1);
@@ -472,7 +382,7 @@ describe("Live paint panel — rendered against the engine", () => {
           ),
         panel.work,
       );
-      expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
+      expect(await fillsOn(h)).toHaveLength(1);
 
       await panel.click(`${ROW} [data-draw-live-paint-regenerate]`);
       await drive(() => undefined, panel.work);
@@ -481,118 +391,55 @@ describe("Live paint panel — rendered against the engine", () => {
       // The retired overlap is listed after the two faces that are left.
       expect(dialog).toContain("Region 3 · Black");
       // Nothing is written before the answer: the fill survives.
-      expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
+      expect(await fillsOn(h)).toHaveLength(1);
       await panel.click("[data-confirm-action]");
-      expect((await livePaintLinks(h.host, "lp-1")).fills).toEqual([]);
+      expect(await fillsOn(h)).toEqual([]);
       setRecipeAutoUpdate(h.host, true);
     });
   });
 
-  // COVERS: `reload()` on a document with R = 5 groups among L = 40 plain
-  // leaves. Each group is two member paths and no painted face, so the
-  // document is 40 + 5 × 2 = 50 leaves. Nothing is selected unless a line
-  // says so.
-  describe("reload budgets (R = 5 groups, L = 40 plain leaves, 50 leaves in all)", () => {
+  // 5 groups of two paths and nothing painted, among 40 plain leaves.
+  describe("reload budgets", () => {
     let h: HeadlessHost;
-    /** Walks one reload costs with 0, 1, … RECORDS groups in the library. */
-    const walksByRecords: number[] = [];
 
     beforeAll(async () => {
       h = await openHost();
       await h.load(panelDocument(overlapPairs(RECORDS)));
       h.loadBundle(drawBundle);
-      perLeaf = await metadataReadsPerLeaf(h.host);
-      const panel = await mountPanel(h, makeLivePaintPanel);
-      for (let k = 0; k <= RECORDS; k++) {
-        if (k > 0) {
-          await drive(async () => {
-            await h.host.selection.set(pair(k - 1));
-            const made = await applyMakeLivePaintGroup(h.host, {
-              name: `Group ${k}`,
-            });
-            if (!made) throw new Error(`group ${k} was not recorded`);
-            await h.host.selection.set([]);
-          }, panel.work);
-        }
-        walksByRecords.push(
-          (await panel.costOf(() => plainChange(h, k))).walks,
-        );
+      for (let k = 0; k < RECORDS; k++) {
+        await h.host.selection.set(pair(k));
+        const name = `Group ${k + 1}`;
+        expect(await applyMakeLivePaintGroup(h.host, { name })).not.toBeNull();
       }
-      unmountAll();
+      await h.host.selection.set([]);
+      expect(await leafIds(h)).toHaveLength(PLAIN_LEAVES + RECORDS * 2);
+      expect(await livePaintGroups(h.host)).toHaveLength(RECORDS);
     });
     afterAll(() => h?.dispose());
     afterEach(() => teardownPanels(h));
 
-    it("the document is the one the budgets name", async () => {
-      expect(await leafIds(h)).toHaveLength(PLAIN_LEAVES + RECORDS * 2);
-      expect((await readLivePaintLibrary(h.host)).groups).toHaveLength(RECORDS);
-    });
+    // The groups and the swatches, however many groups there are.
+    const once = { reloads: 1, walks: 0, reads: 2, partReads: 0 };
 
-    it("NO per-record walk here: one walk per reload, whatever the record count", () => {
-      // Index = groups in the library. One unfiltered `livePaintLinks`
-      // walk is tallied for every group at once.
-      expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
-    });
-
-    it("ONE reload = 1 walk = 53 reads", async () => {
+    it("one reload = 2 reads", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
-      expect(panel.cost()).toEqual({
-        events: 0,
-        reloads: 1,
-        walks: 1,
-        reads: 3 + leafReads(),
-        partReads: 1,
-      });
-
-      const one = await panel.costOf(() => plainChange(h, 0));
-      expect(one).toEqual({
+      expect(panel.cost()).toEqual({ events: 0, ...once });
+      expect(await panel.costOf(() => plainChange(h, 0))).toEqual({
         events: 1,
-        reloads: 1,
-        // One walk per document REVISION, shared by every panel and
-        // every command on this host.
-        walks: 1,
-        // The label that names the library's state, 1 tree + 50 getMetadata (in parallel) + the swatch collection.
-        // TARGET 3 — a tree, ONE bulk metadata read (RFI C-65) and the
-        // collection.
-        reads: 3 + leafReads(),
-        // As found: 2 (the panel, then `selectedLivePaintGroup`).
-        partReads: 1,
+        ...once,
       });
       expect(panel.work.count("document.collection")).toBe(1);
     });
 
-    it("a burst of 20 document changes = ONE reload = 53 reads", async () => {
+    it("a burst of 20 document changes = one reload", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
-      expect(await documentBurst(h, panel)).toEqual({
-        events: 20,
-        // As found: 20 — no debounce, no cancellation.
-        reloads: 1,
-        // As found: 20.
-        walks: 1,
-        // One walk, of the revision the burst ends on. As found: 1 040.
-        reads: 3 + leafReads(),
-        // As found: 40.
-        partReads: 1,
-      });
+      expect(await documentBurst(h, panel)).toEqual({ events: 20, ...once });
     });
 
-    it("a burst of 20 selection changes = ONE reload = 0 reads", async () => {
+    it("a burst of 20 selection changes = one reload, without the swatches", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
-      expect(await selectionBurst(h, panel)).toEqual({
-        events: 20,
-        // As found: 20.
-        reloads: 1,
-        // The DOCUMENT did not change once during this burst. As found:
-        // 20.
-        walks: 0,
-        // Neither the links nor the swatches are read again: both are
-        // kept per document revision. As found: 1 060.
-        reads: 0,
-        // As found: 40.
-        partReads: 1,
-      });
-      // As found: 20 — once per selection change, which cannot have
-      // changed it.
+      // The groups, and the one the selection belongs to.
+      expect(await selectionBurst(h, panel)).toEqual({ events: 20, ...once });
       expect(panel.work.count("document.collection")).toBe(0);
     });
   });

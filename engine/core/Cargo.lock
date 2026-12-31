@@ -1915,15 +1915,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "draw-trace"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "visioncortex",
-]
-
-[[package]]
 name = "dtoa"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4761,7 +4752,9 @@ dependencies = [
  "paged-template",
  "paged-test-resources",
  "paged-text",
+ "paged-trace",
  "paged-vector-fx",
+ "paged-vector-ops",
  "paged-wire",
  "proptest",
  "regress",
@@ -5513,6 +5506,7 @@ dependencies = [
  "kurbo 0.11.3",
  "paged-color",
  "paged-compose",
+ "paged-fmt",
  "paged-gen",
  "paged-geom",
  "paged-model",
@@ -6001,6 +5995,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-trace"
+version = "0.0.0"
+dependencies = [
+ "paged-geom",
+ "serde",
+ "serde_json",
+ "visioncortex",
+]
+
+[[package]]
 name = "paged-vector-fx"
 version = "0.0.0"
 dependencies = [
@@ -6009,6 +6013,17 @@ dependencies = [
  "paged-model",
  "paged-warp",
  "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "paged-vector-ops"
+version = "0.0.0"
+dependencies = [
+ "paged-geom",
+ "paged-model",
+ "paged-warp",
  "serde",
  "serde_json",
 ]
@@ -6024,6 +6039,7 @@ dependencies = [
 name = "paged-wire"
 version = "0.0.0"
 dependencies = [
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-scene",
@@ -8659,8 +8675,9 @@ version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
  "draw-dxf",
- "draw-trace",
+ "paged-color",
  "paged-svg",
+ "paged-trace",
  "paged-warp",
  "serde_json",
  "uuid",

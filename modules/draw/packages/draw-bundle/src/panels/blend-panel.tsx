@@ -22,13 +22,8 @@
 // field the recipe persists, and the buttons drive the SAME appliers the
 // commands do.
 //
-// THE "LIVE PREVIEW" the catalog row asks for, exactly as far as it
-// goes: the panel previews the PLAN — the resolved intermediate count,
-// where that count came from, and the spine's length — recomputed as you
-// change the options. It does not re-render the artwork per keystroke,
-// because that would be one document mutation, and one undo step, per
-// keystroke. `BLEND_LIVE_NOTE` says so and its wording is pinned by a
-// conformance test.
+// The panel previews the number of steps and the length of the line they
+// follow as the options change; the artwork changes when it is built.
 //
 // An expert-leaf REACT panel for the B-01 reason: a list of records with
 // per-row actions, plus enums and numerics, is above the v1 schema
@@ -36,11 +31,9 @@
 
 import type {
   BundleHost,
-  ElementId,
   PanelProps,
+  RecipeInfo,
 } from "@paged-media/plugin-api";
-import type { EaseKind } from "@paged-media/vector-geometry";
-import { EASE_KINDS } from "@paged-media/vector-geometry";
 import * as React from "react";
 
 import {
@@ -52,20 +45,19 @@ import {
   applyReverseBlendSpine,
   applySelectBlendObjects,
   applyUpdateBlend,
-  blendLinks,
-  blendPlanFor,
-  blendStepCountFor,
-  readBlendLibrary,
-  resolveBlend,
+  blendParams,
   BLEND_DEFAULTS,
   BLEND_MAX_STEPS,
   BLEND_ORIENTATIONS,
   BLEND_SPACINGS,
-  type BlendOrientation,
+  EASE_KINDS,
+  type StepOrientation,
   type BlendParams,
-  type BlendRecord,
-  type BlendSpacing,
+  type StepSpacing,
+  type EaseKind,
 } from "../commands/blend";
+import { pageOf, plannedOutlines } from "../commands/drawing";
+import { recipeFor, recipesOfKind, updateOf } from "../commands/recipes";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
   About,
@@ -174,7 +166,7 @@ export function blendMakeBlocker(selected: number): string | null {
 }
 
 /** Human labels for the spacing modes. */
-const SPACING_LABELS: Readonly<Record<BlendSpacing, string>> = {
+const SPACING_LABELS: Readonly<Record<StepSpacing, string>> = {
   smoothColor: M.smoothColor,
   steps: M.specifiedSteps,
   distance: M.specifiedDistance,
@@ -191,8 +183,8 @@ const iconBtn: React.CSSProperties = {
 
 /** The one-line summary a blend row shows. Pure — exported so the
  *  conformance spec pins the wording without a DOM. */
-export function blendRowLabel(record: BlendRecord, placed: number): string {
-  const p = record.params;
+export function blendRowLabel(record: RecipeInfo): string {
+  const p = blendParams(record);
   const asked =
     p.spacing === "steps"
       ? t(M.rowSteps, { count: p.steps })
@@ -200,12 +192,25 @@ export function blendRowLabel(record: BlendRecord, placed: number): string {
         ? t(M.rowEvery, { distance: p.distancePt })
         : t(M.rowSmooth);
   return (
-    `${asked}${record.spine ? t(M.rowReplacedSpine) : ""}` +
+    `${asked}${record.aside ? t(M.rowReplacedSpine) : ""}` +
     `${p.orientation === "path" ? t(M.rowAligned) : ""}` +
     `${p.reverseSpine ? t(M.rowReversedSpine) : ""}` +
     `${p.reverseFrontToBack ? t(M.rowReversedOrder) : ""} ` +
-    t(M.rowPlaced, { count: placed })
+    t(M.rowPlaced, { count: record.made.length })
   );
+}
+
+/** How many steps `blend` would have with `draft`, for each pair of shapes. */
+async function stepsOf(
+  host: BundleHost,
+  blend: RecipeInfo,
+  draft: BlendParams,
+): Promise<number> {
+  const page = await pageOf(host, blend.sources);
+  if (!page) return 0;
+  const again = updateOf(blend.id, "blend", { ...draft }, BLEND_DEFAULTS);
+  const steps = await plannedOutlines(host, again, page);
+  return steps.length / (blend.sources.length / 2);
 }
 
 export function makeBlendPanel(host: BundleHost): {
@@ -215,88 +220,43 @@ export function makeBlendPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [records, setRecords] = React.useState<BlendRecord[]>([]);
+    const [records, setRecords] = React.useState<RecipeInfo[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
-    const [placed, setPlaced] = React.useState<Record<string, number>>({});
     const [selected, setSelected] = React.useState(0);
     const [draft, setDraft, followDraft] =
       useFollowedDraft<BlendParams>(BLEND_DEFAULTS);
 
-    // WHAT A RELOAD COSTS (`test/panels/blend-panel.dom.test.tsx`, and it may
-    // only go down): the recipe part once, and the document's links once
-    // per document REVISION — one unfiltered `blendLinks`, tallied for
-    // every record at once, out of the walk every panel shares. It used
-    // to walk the whole document once per RECORD, on every event.
+    // What a reload costs is held by `test/panels/blend-panel.dom.test.tsx`:
+    // the recipes, once.
     const reload = usePanelReload(
       host,
       "blend",
       async ({ live, selection }) => {
-        const library = await readBlendLibrary(host);
+        const every = await recipesOfKind(host, "blend");
+        const saved = await recipeFor(host, "blend", undefined, every);
         if (!live()) return;
-        const id = await resolveBlend(host, undefined, library);
-        if (!live()) return;
-        const links = await blendLinks(host);
-        if (!live()) return;
-        const tally: Record<string, number> = {};
-        for (const step of links.steps) {
-          tally[step.ref.blend] = (tally[step.ref.blend] ?? 0) + 1;
-        }
-        // Everything is known; show it in one go, so the panel never
-        // renders half of one reload and half of another.
-        setRecords(library.blends);
+        setRecords(every);
         setSelected(selection.length);
-        setActive(id);
-        setPlaced(tally);
-        const saved = library.blends.find((r) => r.id === id);
-        if (saved) followDraft(saved.id, saved.params);
+        setActive(saved?.id ?? null);
+        if (saved) followDraft(saved.id, blendParams(saved));
       },
     );
 
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
 
-    // The PLAN preview: the resolved count, its derivation, and the
-    // spine length — the same pure function the commit uses, so what is
-    // shown is what would be built. `null` colours are the honest input
-    // here: the panel has no swatch resolution of its own, so a smooth
-    // blend previews its FALLBACK and says so, which is exactly what
-    // would happen if the fills turn out not to be readable.
-    const preview = blendStepCountFor({
-      params: draft,
-      spineLength: 0,
-      fromRgb: null,
-      toRgb: null,
-    });
-
-    // THE MEASURED PLAN of the blend this form follows: Distance and
-    // Smooth color need the spine's length and the keys' paints, which
-    // only the document has. The same planning the commit uses, read
-    // only; Specified steps needs none of it, so it reads nothing.
+    // Distance and Smooth color need the line's length and the two paints, so
+    // their count is the number of steps the engine would draw.
     const record = records.find((r) => r.id === active) ?? null;
     const [measured, setMeasured] = React.useState<{
-      of: BlendRecord;
+      of: RecipeInfo;
       params: BlendParams;
       steps: number;
-      spineLength: number;
-      us: number[];
     } | null>(null);
     React.useEffect(() => {
       if (!record || draft.spacing === "steps") return;
       let live = true;
-      void blendPlanFor(host, {
-        blend: record.id,
-        params: draft,
-        keyIds: record.keys as ElementId[],
-        spineId: record.spine as ElementId | null,
-        label: "Blend options preview",
-      }).then((plan) => {
-        if (!live || !plan) return;
-        setMeasured({
-          of: record,
-          params: draft,
-          steps: plan.count.steps,
-          spineLength: plan.spineLength,
-          us: plan.steps.filter((st) => (st.pair ?? 0) === 0).map((st) => st.u),
-        });
+      void stepsOf(host, record, draft).then((steps) => {
+        if (live) setMeasured({ of: record, params: draft, steps });
       });
       return () => {
         live = false;
@@ -306,16 +266,15 @@ export function makeBlendPanel(host: BundleHost): {
       measured && measured.of === record && measured.params === draft
         ? measured
         : null;
-    const ends = record?.keys.length ?? 2;
-    const stepCount = draft.spacing === "steps" ? preview.steps : plan?.steps;
-    const stripUs =
-      plan?.us ??
-      (draft.spacing === "steps" && preview.steps > 0
-        ? Array.from(
-            { length: preview.steps },
-            (_, i) => (i + 1) / (preview.steps + 1),
-          )
-        : []);
+    const ends = record?.sources.length ?? 2;
+    const asked = Math.max(0, Math.round(draft.steps));
+    const fixed = draft.spacing === "steps";
+    const tooMany = fixed && asked > BLEND_MAX_STEPS;
+    const stepCount = fixed ? (tooMany ? 0 : asked) : plan?.steps;
+    const stripUs = Array.from(
+      { length: stepCount ?? 0 },
+      (_, i) => (i + 1) / ((stepCount ?? 0) + 1),
+    );
 
     const numberRow = (
       label: string,
@@ -388,7 +347,7 @@ export function makeBlendPanel(host: BundleHost): {
             data-draw-blend-spacing
             value={draft.spacing}
             onChange={(e) =>
-              setDraft({ ...draft, spacing: e.target.value as BlendSpacing })
+              setDraft({ ...draft, spacing: e.target.value as StepSpacing })
             }
           >
             {BLEND_SPACINGS.map((s) => (
@@ -412,15 +371,15 @@ export function makeBlendPanel(host: BundleHost): {
             (n) => setDraft({ ...draft, distancePt: n }),
             "distancePt",
           )}
-        <div className="pg-panel-note" data-draw-blend-preview={preview.steps}>
-          {draft.spacing === "steps"
-            ? preview.steps > 0
-              ? s.t(M.previewSteps, { count: preview.steps })
-              : s.t(M.tooMany, { max: BLEND_MAX_STEPS })
+        <div className="pg-panel-note" data-draw-blend-preview={stepCount ?? 0}>
+          {fixed
+            ? tooMany
+              ? s.t(M.tooMany, { max: BLEND_MAX_STEPS })
+              : s.t(M.previewSteps, { count: asked })
             : plan && record
               ? s.t(M.measured, {
                   steps: plan.steps,
-                  length: Math.round(plan.spineLength * 10) / 10,
+                  length: Math.round((record.length ?? 0) * 10) / 10,
                   name: record.name,
                 })
               : record
@@ -453,7 +412,7 @@ export function makeBlendPanel(host: BundleHost): {
             onChange={(e) =>
               setDraft({
                 ...draft,
-                orientation: e.target.value as BlendOrientation,
+                orientation: e.target.value as StepOrientation,
               })
             }
           >
@@ -581,7 +540,7 @@ export function makeBlendPanel(host: BundleHost): {
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                   }}
-                  title={blendRowLabel(record, placed[record.id] ?? 0)}
+                  title={blendRowLabel(record)}
                 >
                   {record.name}
                 </span>
@@ -677,9 +636,7 @@ export function makeBlendPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div className="pg-panel-note">
-                {blendRowLabel(record, placed[record.id] ?? 0)}
-              </div>
+              <div className="pg-panel-note">{blendRowLabel(record)}</div>
             </div>
           ))
         )}

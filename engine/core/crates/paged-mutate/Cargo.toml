@@ -29,6 +29,7 @@ paged-preset-geom = { path = "../paged-preset-geom" }
 paged-color = { path = "../paged-color" }
 # Expand Appearance bakes an item through its live vector effects (ADR 1042).
 paged-vector-fx = { path = "../paged-vector-fx" }
+paged-fmt = { path = "../paged-fmt", features = ["serde"] }
 serde = { workspace = true }
 # Lossless style-delete undo serialises the captured StyleDef to JSON
 # (the def is Serialize+Deserialize) and restores it verbatim.

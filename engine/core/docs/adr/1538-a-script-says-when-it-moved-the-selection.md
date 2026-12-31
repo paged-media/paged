@@ -23,7 +23,10 @@ plug-in panel went empty about a second after the first change made in it.
    than it found. It is absent when the selection is what it was, so a run that only reads says nothing.
    An undo a script makes counts when it takes a selected item away.
 2. The shell follows it and asks nothing. `host.selection.onDidChange` hears it as it hears a click.
-3. A run on a host's documents (`run_on_host`) reports none: no window shows a selection there.
+3. A script that waits for a module's command says it too, in `RequestHostObjects.selection`: the command
+   may act on the selection the script has just made. After the wait the comparison starts anew from what
+   is selected then (amended 2026-12-30; until then such a command found the selection of before the run).
+4. A run on a host's documents (`run_on_host`) reports none: no window shows a selection there.
 
 ## Consequences
 

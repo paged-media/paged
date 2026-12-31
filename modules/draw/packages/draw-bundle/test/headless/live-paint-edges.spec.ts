@@ -16,8 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Live Paint's EDGES, GAPS and QUESTIONS against the real engine (draw ADR
-// 378, engine ADR 1508).
+// Live paint's edges, gaps and questions against the engine (draw ADR 378,
+// engine ADRs 1508 and 1552).
 
 import type {
   CanvasPointerEvent,
@@ -45,12 +45,8 @@ import {
   createLivePaintBucketHandler,
   drawBundle,
   framePathMutationFor,
-  LIVE_PAINT_PART,
-  livePaintArrangement,
-  livePaintLinks,
-  readLivePaintLibrary,
-  serializeLivePaintLibrary,
-  type LivePaintRecipe,
+  livePaintFacts,
+  livePaintGroups,
 } from "../../src";
 import { setLivePaintStroke } from "../../src/handlers/live-paint";
 import { F4_OVERLAP } from "../fixtures/corpus";
@@ -68,18 +64,21 @@ beforeAll(async () => {
   h.loadBundle(drawBundle);
 });
 afterAll(() => h?.dispose());
-beforeEach(async () => {
-  await h.load(F4_OVERLAP.bytes());
-  await h.host.parts.write(
-    LIVE_PAINT_PART,
-    serializeLivePaintLibrary({ v: 1, groups: [] }),
-  );
-});
+beforeEach(() => h.load(F4_OVERLAP.bytes()));
 
-const only = async (): Promise<LivePaintRecipe> =>
-  (await readLivePaintLibrary(h.host)).groups[0]!;
-const look = async () =>
-  (await livePaintArrangement(h.host, await only(), "spec"))!;
+/** The paint of the one group. */
+const only = async () => (await livePaintGroups(h.host))[0]!.livePaint;
+/** What its paths divide the page into: its gaps, by whether they count as
+ *  closed, and the regions they open. */
+async function look() {
+  const facts = (await livePaintFacts(h.host, "lp-1"))!;
+  return {
+    gaps: facts.gaps.filter((g) => !g.bridged),
+    bridged: facts.gaps.filter((g) => g.bridged),
+    opened: facts.faces.filter((f) => f.gaps.length > 0).map((f) => f.id),
+  };
+}
+const fills = async () => (await only()).faces.flatMap((f) => f.item ?? []);
 
 async function order(): Promise<string[]> {
   const out: string[] = [];
@@ -153,7 +152,7 @@ describe("where the paint goes", () => {
     await outlined();
     await group(A, B);
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    const fill = (await livePaintLinks(h.host)).fills[0]!.id;
+    const fill = (await fills())[0]!;
     expect(await order()).toEqual([String(fill.id), "ua", "ub"]);
     // Painted again, and updated: still there, and one of it.
     await applyFillLivePaintFace(h.host, { face: "0#0" });
@@ -167,7 +166,7 @@ describe("where the paint goes", () => {
     await h.host.document.mutate(paint(A, "Color/Black"));
     await group(A, B);
     await applyFillLivePaintFace(h.host, { face: OVERLAP });
-    const fill = (await livePaintLinks(h.host)).fills[0]!.id;
+    const fill = (await fills())[0]!;
     expect(await order()).toEqual(["ua", String(fill.id), "ub"]);
   });
 });
@@ -176,30 +175,24 @@ describe("painted edges", () => {
   it("one is a stroked open path over the members, in one step", async () => {
     await outlined();
     await group(A, B);
-    const at = (await look()).edges.find((e) => e.faceIds.length === 2)!;
+    const facts = (await livePaintFacts(h.host, "lp-1"))!;
+    const at = facts.edges.find((e) => e.drawn)!;
+    const stroke = { stroke: "Color/Black", weight: 3 };
     expect(
-      await applyPaintLivePaintEdge(h.host, {
-        edge: at.id,
-        stroke: "Color/Black",
-        weight: 3,
-      }),
+      await applyPaintLivePaintEdge(h.host, { edge: at.id, ...stroke }),
     ).toEqual([at.id]);
-    const { edges } = await livePaintLinks(h.host);
-    expect(edges.map((e) => e.ref.edge)).toEqual([at.id]);
-    const id = edges[0]!.id;
+    const { edges } = await only();
+    expect(edges).toMatchObject([{ edge: at.id, ...stroke }]);
+    const id = edges[0]!.item!;
     expect((await order()).at(-1)).toBe(String(id.id));
     const table = (await h.host.document.pathAnchors(id))!;
-    expect(table.anchors).toHaveLength(at.anchors.length);
+    expect(table.anchors).toHaveLength(at.outline.anchors.length);
     expect(table.subpathOpen).toEqual([true]);
     expect(await valueOf(id, "frameStrokeColor")).toBe("Color/Black");
     expect(await valueOf(id, "frameStrokeWeight")).toBe(3);
-    expect((await only()).edges).toMatchObject([
-      { edge: at.id, stroke: "Color/Black", weight: 3 },
-    ]);
 
     await h.host.document.undo();
-    expect((await livePaintLinks(h.host)).edges).toEqual([]);
-    expect((await only()).edges).toBeUndefined();
+    expect((await only()).edges).toEqual([]);
   });
 
   it("is named by a point, repainted in place, and taken off", async () => {
@@ -209,19 +202,18 @@ describe("painted edges", () => {
     const [id] = await applyPaintLivePaintEdge(h.host, { ...near, weight: 1 });
     expect(id).toBeDefined();
     await applyPaintLivePaintEdge(h.host, { ...near, weight: 4 });
-    const { edges } = await livePaintLinks(h.host);
+    const { edges } = await only();
     expect(edges).toHaveLength(1);
-    expect(await valueOf(edges[0]!.id, "frameStrokeWeight")).toBe(4);
+    expect(await valueOf(edges[0]!.item!, "frameStrokeWeight")).toBe(4);
     await applyPaintLivePaintEdge(h.host, { ...near, stroke: null });
     expect(await order()).toEqual(["ua", "ub"]);
-    expect((await only()).edges).toBeUndefined();
+    expect((await only()).edges).toEqual([]);
   });
 
   it("survives an update of a moved member, and Release keeps it", async () => {
     await outlined();
     await group(A, B);
-    const at = (await look()).edges.find((e) => e.faceIds.length === 2)!;
-    await applyPaintLivePaintEdge(h.host, { edge: at.id });
+    await applyPaintLivePaintEdge(h.host, { x: 202, y: 250 });
     await h.host.document.mutate(
       framePathMutationFor(
         B,
@@ -230,11 +222,11 @@ describe("painted edges", () => {
     );
     const out = await applyRegenerateLivePaint(h.host);
     expect(out).toMatchObject({ dropped: [], asked: [] });
-    const { edges } = await livePaintLinks(h.host);
+    const { edges } = await only();
     expect(edges).toHaveLength(1);
     await applyReleaseLivePaint(h.host);
-    expect(await order()).toContain(String(edges[0]!.id.id));
-    expect((await livePaintLinks(h.host)).edges).toEqual([]);
+    expect(await order()).toContain(String(edges[0]!.item!.id));
+    expect(await livePaintGroups(h.host)).toEqual([]);
   });
 
   it("Shift with the Bucket paints the edges it crosses", async () => {
@@ -263,7 +255,7 @@ describe("painted edges", () => {
     await wait();
     tool.onPointerDown?.(event([201, 250]));
     tool.onPointerUp?.(event([201, 250]));
-    for (let i = 0; i < 50 && !(await only()).edges; i++) await wait();
+    for (let i = 0; i < 50 && !(await only()).edges.length; i++) await wait();
     expect((await only()).edges).toHaveLength(1);
     tool.onDeactivate?.("switch" as never);
   });
@@ -290,7 +282,7 @@ describe("gaps", () => {
     await group(member, await put(far, false));
     const open = await look();
     expect(open.gaps).toHaveLength(1);
-    const face = open.gaps[0]!.faceIds[0]!;
+    const face = open.opened[0]!;
     expect(await applyFillLivePaintFace(h.host, { face })).toEqual([]);
 
     expect(await applySetLivePaintGapSize(h.host, { size: 3 })).toBe(true);
@@ -311,7 +303,7 @@ describe("gaps", () => {
       false,
     ]);
     await applySetLivePaintGapSize(h.host, { size: 0 });
-    expect((await look()).opened.size).toBe(0);
+    expect((await look()).opened).toEqual([]);
     expect(await applyRegenerateLivePaint(h.host)).toMatchObject({
       rebuilt: 1,
     });
@@ -372,9 +364,10 @@ describe("an update asks before it guesses", () => {
       false,
     );
     await group(wide, bar);
-    const face = (await only()).inputs.findIndex((i) => i.id === wide.id);
+    const [paint] = await livePaintGroups(h.host);
+    const face = paint!.sources.findIndex((i) => i.id === wide.id);
     await applyFillLivePaintFace(h.host, { face: `${face}#0` });
-    const fill = (await livePaintLinks(h.host)).fills[0]!.id;
+    const fill = (await fills())[0]!;
     // The bar now crosses the band.
     const stored = (await h.host.document.pathAnchors(bar))!;
     await h.host.document.mutate(
@@ -398,7 +391,7 @@ describe("an update asks before it guesses", () => {
       answers: { [asked.asked[0]!.id]: "all" },
     });
     expect(done).toMatchObject({ rebuilt: 2, asked: [] });
-    expect((await livePaintLinks(h.host)).fills).toHaveLength(2);
+    expect(await fills()).toHaveLength(2);
     expect((await only()).faces).toHaveLength(2);
   });
 });

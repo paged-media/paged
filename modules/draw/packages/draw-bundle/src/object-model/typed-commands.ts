@@ -25,16 +25,18 @@
 // the untyped payload and calls the untyped handler itself (looked up in
 // src/command-registry.ts) — one implementation, no second copy to drift.
 //
-// CONVENTIONS, because ValueType structs have no optional fields (every
-// field is required and non-null — contract issue, reported):
+// CONVENTIONS:
 //   · `targets: [frame refs]` — the objects to act on. Most draw commands
 //     act on the SELECTION, so a non-empty list SELECTS those objects
-//     first (the Illustrator scripting model: select, then run); `[]` =
-//     act on the current selection.
+//     first (the Illustrator scripting model: select, then run); `[]`, the
+//     default, = act on the current selection.
 //   · a recipe / library id (`style`, `symbol`, `repeat`, …) takes the
-//     bare id or the object address; `""` = resolve from the selection.
-//   · parameter commands (insert shapes, path ops, image trace) take the
-//     FULL parameter set — there is no "omit to default".
+//     bare id or the object address; `""`, the default, = resolve from the
+//     selection.
+//   · what a command cannot do without is required (the sizes of a shape, a
+//     cut, a colour); a name, a page and a switch have the default a menu
+//     would use; the settings of a trace and a brush may be left out, and
+//     mean what the engine says then (`maybe`).
 //   · `select*` commands answer the selection they made, as addresses.
 //   · library-only verbs (rename / delete a graphic style or symbol) run
 //     through `host.objects` instead, so they are ONE undo step — the
@@ -46,7 +48,7 @@
 import type {
   BundleHost,
   ElementId,
-  ObjectsSurface,
+  StructField,
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
@@ -56,6 +58,7 @@ import {
   toElementId,
 } from "@paged-media/plugin-sdk";
 
+import { NOTHING_NAMED, orRefused } from "../commands/drawing";
 import { commandHandler } from "../command-registry";
 import type {
   ArcParams,
@@ -71,7 +74,7 @@ import {
 } from "../commands/text-on-path";
 import type { TraceOptions } from "../trace-engine";
 import { TRACE_PRESET_IDS } from "../commands/trace-presets";
-import { RECOLOR_MODES } from "../commands/recolor";
+import { RECOLOR_WAYS } from "../commands/recolor";
 import { GENERATIVE_ROUTES } from "../commands/generative";
 import { WARP_STYLES } from "../commands/envelope";
 import { HARMONY_RULES } from "@paged-media/vector-geometry";
@@ -86,7 +89,6 @@ import {
   POINT,
   REFS,
   TEXT,
-  addressOf,
   bareIdOf,
   enumOf,
 } from "./shared";
@@ -94,7 +96,21 @@ import { hostHere, isOnScreen } from "../open-document";
 
 const C = "media.paged.draw.command";
 
-type Fields = Record<string, ValueType>;
+type Fields = Record<string, StructField>;
+
+/** A field that may be left out, and what it is then. */
+const or = (type: ValueType, value: unknown): StructField => ({
+  ...type,
+  default: value,
+});
+/** Fields that may be left out: nothing is filled in. */
+const maybe = (fields: Record<string, ValueType>): Fields =>
+  Object.fromEntries(
+    Object.entries(fields).map(([k, v]) => [k, { ...v, optional: true }]),
+  );
+/** A name the command thinks of itself, a page it takes from its targets. */
+const ANY = or(TEXT, "");
+const OFF = or(BOOL, false);
 
 /** One twin, as data (the manifest view) plus how it lowers. */
 export interface TwinSpec {
@@ -108,14 +124,13 @@ export interface TwinSpec {
   /** The id-valued fields and the object kind each names. */
   ids?: Record<string, string>;
   result?: ValueType;
-  /** Run through `host.objects` instead of the untyped handler. */
-  via?: (
-    objects: ObjectsSurface,
-    args: Record<string, unknown>,
-  ) => Promise<unknown>;
+  /** It has something to do without targets. */
+  alone?: true;
+  /** What a call must name: an editor's menu means the chosen one. */
+  needs?: string;
 }
 
-const T: Fields = { targets: REFS };
+const T: Fields = { targets: or(REFS, []) };
 const SELECTION_RESULT: ValueType = REFS;
 
 const titleOf = (id: string): string => {
@@ -125,7 +140,7 @@ const titleOf = (id: string): string => {
 };
 
 /** Every field of a params interface, typed (exhaustive by construction). */
-const FLARE: Record<keyof FlareParams, ValueType> = {
+const FLARE: Record<keyof FlareParams, StructField> = {
   cx: LEN,
   cy: LEN,
   centreRadius: LEN,
@@ -137,16 +152,16 @@ const FLARE: Record<keyof FlareParams, ValueType> = {
   endY: LEN,
   ringRadius: LEN,
 };
-const ARC: Record<keyof ArcParams, ValueType> = {
+const ARC: Record<keyof ArcParams, StructField> = {
   cx: LEN,
   cy: LEN,
   rx: LEN,
   ry: LEN,
   startAngleDeg: DEG,
   sweepDeg: DEG,
-  closed: BOOL,
+  closed: OFF,
 };
-const SPIRAL: Record<keyof SpiralParams, ValueType> = {
+const SPIRAL: Record<keyof SpiralParams, StructField> = {
   cx: LEN,
   cy: LEN,
   r0: LEN,
@@ -154,7 +169,7 @@ const SPIRAL: Record<keyof SpiralParams, ValueType> = {
   turns: NUM,
   segmentsPerTurn: INT,
 };
-const RECT_GRID: Record<keyof RectGridParams, ValueType> = {
+const RECT_GRID: Record<keyof RectGridParams, StructField> = {
   x: LEN,
   y: LEN,
   width: LEN,
@@ -162,7 +177,7 @@ const RECT_GRID: Record<keyof RectGridParams, ValueType> = {
   rows: INT,
   cols: INT,
 };
-const POLAR_GRID: Record<keyof PolarGridParams, ValueType> = {
+const POLAR_GRID: Record<keyof PolarGridParams, StructField> = {
   cx: LEN,
   cy: LEN,
   r: LEN,
@@ -188,12 +203,13 @@ const TRACE: Record<keyof TraceOptions, ValueType> = {
   grayscale: BOOL,
 };
 /** The trace's preset and live flag (WP6.6) beside its options. */
-const TRACE_EXTRA: Fields = {
+const TRACE_EXTRA: Record<string, ValueType> = {
   preset: enumOf(TRACE_PRESET_IDS),
   live: BOOL,
 };
-const CAP = enumOf(["butt", "round", "square"]);
-const JOIN = enumOf(["miter", "round", "bevel"]);
+const CAP = or(enumOf(["butt", "round", "square"]), "butt");
+const JOIN = or(enumOf(["miter", "round", "bevel"]), "miter");
+const MITER = or(NUM, 4);
 
 /** A selection-driven twin with no parameters. */
 const sel = (name: string): TwinSpec => ({
@@ -213,6 +229,12 @@ const twin = (
 });
 
 /** Recipe verbs: `{ <field>: id }` → `{ <payloadKey>: id }`. */
+const STYLES: ValueType = { kind: "list", of: TEXT };
+/** A payload whose styles are bare ids, named as an address or as one. */
+const ofStyles = (args: Record<string, unknown>) => ({
+  ...args,
+  styles: (args.styles as string[]).map((s) => bareIdOf(s, "graphicStyle")),
+});
 const recipeVerb = (
   name: string,
   field: string,
@@ -223,8 +245,13 @@ const recipeVerb = (
 ) =>
   twin(
     name,
-    { [field]: TEXT, ...more },
-    { ids: { [field]: kind }, rename: { [field]: key }, ...extra },
+    { [field]: ANY, ...more },
+    {
+      ids: { [field]: kind },
+      rename: { [field]: key },
+      ...(kind === "symbol" ? { needs: field } : {}),
+      ...extra,
+    },
   );
 
 export const TWINS: readonly TwinSpec[] = [
@@ -237,9 +264,9 @@ export const TWINS: readonly TwinSpec[] = [
     width: LEN,
     cap: CAP,
     join: JOIN,
-    miterLimit: NUM,
+    miterLimit: MITER,
   }),
-  twin("offsetPath", { ...T, delta: LEN, join: JOIN, miterLimit: NUM }),
+  twin("offsetPath", { ...T, delta: LEN, join: JOIN, miterLimit: MITER }),
   twin("simplifyPath", { ...T, tolerance: LEN, cornerAngle: DEG }),
   // Endpoints / direction / outlines / transform.
   ...[
@@ -252,53 +279,31 @@ export const TWINS: readonly TwinSpec[] = [
   // Compound paths (Pathfinder is the host's).
   ...["makeCompoundPath", "releaseCompoundPath"].map(sel),
   // Graphic styles.
-  twin("saveGraphicStyle", { ...T, name: TEXT }),
+  twin("saveGraphicStyle", { ...T, name: ANY }),
   recipeVerb("applyGraphicStyle", "style", "graphicStyle", "styleId", T),
   recipeVerb("redefineGraphicStyle", "style", "graphicStyle", "styleId", T),
   sel("breakGraphicStyleLink"),
-  twin(
-    "renameGraphicStyle",
-    { style: TEXT, name: TEXT },
-    {
-      via: (o, a) =>
-        o.set(
-          addressOf("graphicStyle", bareIdOf(String(a.style), "graphicStyle")),
-          "name",
-          a.name,
-        ),
-    },
-  ),
-  twin(
-    "deleteGraphicStyle",
-    { style: TEXT },
-    {
-      via: (o, a) =>
-        o.batch([
-          {
-            op: "delete",
-            address: addressOf(
-              "graphicStyle",
-              bareIdOf(String(a.style), "graphicStyle"),
-            ),
-          },
-        ]),
-    },
-  ),
-  // Draw ADR 367 — the library's import / export / merge.
-  twin("importGraphicStyles", { json: TEXT }),
-  twin("exportGraphicStyles", {
-    styles: { kind: "list", of: TEXT },
-    save: BOOL,
-  }),
-  twin("mergeGraphicStyles", {
-    styles: { kind: "list", of: TEXT },
+  recipeVerb("renameGraphicStyle", "style", "graphicStyle", "styleId", {
     name: TEXT,
   }),
+  recipeVerb("deleteGraphicStyle", "style", "graphicStyle", "styleId"),
+  // Draw ADR 367 — the library's import / export / merge.
+  twin("importGraphicStyles", { json: TEXT }),
+  twin(
+    "exportGraphicStyles",
+    { styles: or(STYLES, []), save: OFF },
+    { payload: ofStyles },
+  ),
+  twin(
+    "mergeGraphicStyles",
+    { styles: STYLES, name: ANY },
+    { payload: ofStyles },
+  ),
   // Symbols.
   twin("defineSymbol", {
     ...T,
-    name: TEXT,
-    registration: enumOf(SYMBOL_REGISTRATIONS),
+    name: ANY,
+    registration: or(enumOf(SYMBOL_REGISTRATIONS), "center"),
   }),
   recipeVerb("placeSymbolInstance", "symbol", "symbol", "symbolId", {
     x: LEN,
@@ -314,33 +319,10 @@ export const TWINS: readonly TwinSpec[] = [
     name: TEXT,
     nineSlice: { kind: "list", of: LEN },
   }),
-  twin(
-    "renameSymbol",
-    { symbol: TEXT, name: TEXT },
-    {
-      via: (o, a) =>
-        o.set(
-          addressOf("symbol", bareIdOf(String(a.symbol), "symbol")),
-          "name",
-          a.name,
-        ),
-    },
-  ),
-  twin(
-    "deleteSymbol",
-    { symbol: TEXT },
-    {
-      via: (o, a) =>
-        o.batch([
-          {
-            op: "delete",
-            address: addressOf("symbol", bareIdOf(String(a.symbol), "symbol")),
-          },
-        ]),
-    },
-  ),
+  recipeVerb("renameSymbol", "symbol", "symbol", "symbolId", { name: TEXT }),
+  recipeVerb("deleteSymbol", "symbol", "symbol", "symbolId"),
   // Live paint.
-  twin("makeLivePaintGroup", { ...T, name: TEXT }),
+  twin("makeLivePaintGroup", { ...T, name: ANY }),
   recipeVerb("fillLivePaintFace", "group", "livePaint", "groupId", {
     faces: { kind: "list", of: TEXT },
     fill: COLOR,
@@ -370,7 +352,7 @@ export const TWINS: readonly TwinSpec[] = [
     size: LEN,
   }),
   recipeVerb("closeLivePaintGap", "group", "livePaint", "groupId", {
-    gap: TEXT,
+    gap: ANY,
   }),
   // Type on a path (protocol 58).
   twin(
@@ -378,8 +360,11 @@ export const TWINS: readonly TwinSpec[] = [
     {
       ...T,
       story: TEXT,
-      pathTypeAlignment: enumOf(PATH_TYPE_ALIGNMENTS),
-      flipPathEffect: enumOf(FLIP_PATH_EFFECTS),
+      pathTypeAlignment: or(
+        enumOf(PATH_TYPE_ALIGNMENTS),
+        PATH_TYPE_ALIGNMENTS[0],
+      ),
+      flipPathEffect: or(enumOf(FLIP_PATH_EFFECTS), FLIP_PATH_EFFECTS[0]),
     },
     { rename: { story: "storyId" }, ids: { story: "" } },
   ),
@@ -400,7 +385,7 @@ export const TWINS: readonly TwinSpec[] = [
   { ...sel("selectSameShapeKind"), result: SELECTION_RESULT },
   twin(
     "globalEdit",
-    { ...T, tolerance: LEN, anySize: BOOL },
+    { ...T, tolerance: LEN, anySize: OFF },
     { result: SELECTION_RESULT },
   ),
   // Insert shapes — the generators' full parameters.
@@ -409,14 +394,14 @@ export const TWINS: readonly TwinSpec[] = [
   twin("insertRectGrid", RECT_GRID),
   twin("insertPolarGrid", POLAR_GRID),
   // Pattern fields.
-  twin("makePatternFromSelection", { ...T, name: TEXT }),
+  twin("makePatternFromSelection", { ...T, name: ANY }),
   recipeVerb("editPatternField", "pattern", "pattern", "patternId"),
   recipeVerb(
     "selectPatternTiles",
     "pattern",
     "pattern",
     "patternId",
-    { includeSources: BOOL },
+    { includeSources: OFF },
     { result: SELECTION_RESULT },
   ),
   recipeVerb("deletePatternTiles", "pattern", "pattern", "patternId"),
@@ -428,26 +413,26 @@ export const TWINS: readonly TwinSpec[] = [
     "pattern",
     "pattern",
     "patternId",
-    { name: TEXT, exit: BOOL },
+    { name: ANY, exit: OFF },
     { result: TEXT },
   ),
   // Repeats.
-  twin("makeRadialRepeat", { ...T, name: TEXT }),
-  twin("makeGridRepeat", { ...T, name: TEXT }),
-  twin("makeMirrorRepeat", { ...T, name: TEXT }),
+  twin("makeRadialRepeat", { ...T, name: ANY }),
+  twin("makeGridRepeat", { ...T, name: ANY }),
+  twin("makeMirrorRepeat", { ...T, name: ANY }),
   recipeVerb("updateRepeat", "repeat", "repeat", "repeatId"),
   recipeVerb(
     "selectRepeatInstances",
     "repeat",
     "repeat",
     "repeatId",
-    { includeSources: BOOL },
+    { includeSources: OFF },
     { result: SELECTION_RESULT },
   ),
   recipeVerb("expandRepeat", "repeat", "repeat", "repeatId"),
   recipeVerb("releaseRepeat", "repeat", "repeat", "repeatId"),
   // Blends.
-  twin("blendSelected", { ...T, name: TEXT }),
+  twin("blendSelected", { ...T, name: ANY }),
   recipeVerb("updateBlend", "blend", "blend", "blendId"),
   recipeVerb("replaceBlendSpine", "blend", "blend", "blendId", T),
   recipeVerb("reverseBlendSpine", "blend", "blend", "blendId"),
@@ -463,7 +448,7 @@ export const TWINS: readonly TwinSpec[] = [
   recipeVerb("expandBlend", "blend", "blend", "blendId"),
   recipeVerb("releaseBlend", "blend", "blend", "blendId"),
   // Objects on a path.
-  twin("makeObjectsOnPath", { ...T, name: TEXT }),
+  twin("makeObjectsOnPath", { ...T, name: ANY }),
   recipeVerb("updateObjectsOnPath", "onPath", "objectsOnPath", "onPathId"),
   recipeVerb(
     "selectObjectsOnPath",
@@ -476,24 +461,28 @@ export const TWINS: readonly TwinSpec[] = [
   recipeVerb("expandObjectsOnPath", "onPath", "objectsOnPath", "onPathId"),
   recipeVerb("releaseObjectsOnPath", "onPath", "objectsOnPath", "onPathId"),
   // The tool-only cuts, their gesture as data (page pt).
-  twin("knife", { ...T, page: TEXT, cut: { kind: "list", of: POINT } }),
+  twin(
+    "knife",
+    { ...T, page: ANY, cut: { kind: "list", of: POINT } },
+    { alone: true },
+  ),
   twin("scissorsAt", { ...T, point: POINT, tolerance: LEN }),
   twin("shapeBuild", {
     ...T,
     path: { kind: "list", of: POINT },
-    mode: enumOf(["keep", "remove"]),
+    mode: or(enumOf(["keep", "remove"]), "keep"),
   }),
   // WP6.1 part 2 — the Join / Path Eraser / Reshape / Shaper gestures as
   // data (page pt), and the Star / Flare inserts with every parameter.
   twin("joinScrub", {
     ...T,
-    page: TEXT,
+    page: ANY,
     path: { kind: "list", of: POINT },
     tolerance: LEN,
   }),
   twin("pathErase", {
     ...T,
-    page: TEXT,
+    page: ANY,
     path: { kind: "list", of: POINT },
     width: LEN,
   }),
@@ -504,8 +493,12 @@ export const TWINS: readonly TwinSpec[] = [
     radius: LEN,
     tolerance: LEN,
   }),
-  twin("shaperStroke", { ...T, page: TEXT, path: { kind: "list", of: POINT } }),
-  twin("insertFlare", { ...FLARE, page: TEXT }),
+  twin(
+    "shaperStroke",
+    { ...T, page: ANY, path: { kind: "list", of: POINT } },
+    { alone: true },
+  ),
+  twin("insertFlare", { ...FLARE, page: ANY }),
   // Their "…" raisers are typed too (no arguments: they raise the Path
   // Options section, or insert the last-used one where no panel can be
   // raised) — the untyped baseline is a ratchet that does not grow.
@@ -515,7 +508,7 @@ export const TWINS: readonly TwinSpec[] = [
   twin("rasterize", {
     ...T,
     ppi: NUM,
-    background: enumOf(["transparent", "paper"]),
+    background: or(enumOf(["transparent", "paper"]), "transparent"),
   }),
   twin("rasterizeOptions", {}),
   // The width profile (the Width tool's bake, its profile as data) and the
@@ -523,8 +516,8 @@ export const TWINS: readonly TwinSpec[] = [
   twin("widthProfile", { ...T, widths: { kind: "list", of: LEN } }),
   twin(
     "updateLinkedRecipes",
-    { ...T, all: BOOL },
-    { result: { kind: "list", of: TEXT } },
+    { ...T, all: OFF },
+    { result: { kind: "list", of: TEXT }, alone: true },
   ),
   // Draw settings' "Open in …" (Direct Layout 24.01): select a recipe's
   // sources and raise its options panel; the recipe is its address. Typed
@@ -533,25 +526,28 @@ export const TWINS: readonly TwinSpec[] = [
   // Image trace — the full option set, a preset and the live flag; the
   // re-trace takes the same (options it does not name keep the record's),
   // and the "…" raiser none.
-  twin("imageTrace", { ...T, ...TRACE, ...TRACE_EXTRA }),
-  twin("retraceImage", { ...T, ...TRACE, ...TRACE_EXTRA }),
+  twin("imageTrace", { ...T, ...maybe({ ...TRACE, ...TRACE_EXTRA }) }),
+  twin("retraceImage", { ...T, ...maybe({ ...TRACE, ...TRACE_EXTRA }) }),
   twin("imageTraceOptions", {}),
   // Recolor Artwork (WP6.5) — the request as data; the colour map as a
   // list of { from: swatch id, to: hex or swatch id }.
   twin("recolorArtwork", {
     ...T,
-    mode: enumOf(RECOLOR_MODES),
-    rule: enumOf(HARMONY_RULES),
-    base: TEXT,
-    rotate: DEG,
-    recolorNeutrals: BOOL,
-    convertSpots: BOOL,
-    count: INT,
-    colorGroup: TEXT,
-    map: {
-      kind: "list",
-      of: { kind: "struct", fields: { from: TEXT, to: TEXT } },
-    },
+    mode: enumOf(RECOLOR_WAYS),
+    rule: or(enumOf(HARMONY_RULES), HARMONY_RULES[0]),
+    base: ANY,
+    rotate: or(DEG, 0),
+    recolorNeutrals: OFF,
+    convertSpots: OFF,
+    count: or(INT, 0),
+    colorGroup: ANY,
+    map: or(
+      {
+        kind: "list",
+        of: { kind: "struct", fields: { from: TEXT, to: TEXT } },
+      },
+      [],
+    ),
   }),
   twin("recolorArtworkOptions", {}),
   // WP8.3 — Text to vector (the agent's SVG, or a generated picture traced)
@@ -570,59 +566,67 @@ export const TWINS: readonly TwinSpec[] = [
   twin("removeBrush", { ...T }),
   twin("brushOptions", {
     ...T,
-    scalePct: NUM,
-    spacingPct: NUM,
-    scatterPct: NUM,
-    rotateDeg: DEG,
-    rotateVariationDeg: DEG,
-    sizeMinPct: NUM,
-    flipAlong: BOOL,
-    flipAcross: BOOL,
-    tileAspect: NUM,
-    bristles: INT,
-    bristleThicknessPct: NUM,
-    seed: INT,
+    ...maybe({
+      scalePct: NUM,
+      spacingPct: NUM,
+      scatterPct: NUM,
+      rotateDeg: DEG,
+      rotateVariationDeg: DEG,
+      sizeMinPct: NUM,
+      flipAlong: BOOL,
+      flipAcross: BOOL,
+      tileAspect: NUM,
+      bristles: INT,
+      bristleThicknessPct: NUM,
+      seed: INT,
+    }),
   }),
   twin("applyWidthProfile", {
     ...T,
-    profile: TEXT,
-    points: { kind: "list", of: POINT },
+    profile: ANY,
+    points: or({ kind: "list", of: POINT }, []),
   }),
   twin("newBrush", {
     ...T,
     type: enumOf(["art", "scatter", "pattern"]),
-    name: TEXT,
+    name: ANY,
   }),
   // WP6.7 — the distortion tools' gestures as data (page pt). A liquify
   // stroke names its kernel and EVERY option of Illustrator's dialog; a
   // puppet warp names the pins that hold, the pin dragged and where to,
   // and how many automatic pins come first.
-  twin("liquifyStroke", {
-    ...T,
-    page: TEXT,
-    kind: enumOf(LIQUIFY_KINDS),
-    path: { kind: "list", of: POINT },
-    width: LEN,
-    height: LEN,
-    angle: DEG,
-    intensity: NUM,
-    detail: INT,
-    simplify: NUM,
-    twirlRate: DEG,
-    complexity: INT,
-    horizontal: NUM,
-    vertical: NUM,
-    affectAnchors: BOOL,
-    affectIn: BOOL,
-    affectOut: BOOL,
-    seed: INT,
-  }),
+  twin(
+    "liquifyStroke",
+    {
+      ...T,
+      page: ANY,
+      kind: enumOf(LIQUIFY_KINDS),
+      path: { kind: "list", of: POINT },
+      ...maybe({
+        width: LEN,
+        height: LEN,
+        angle: DEG,
+        intensity: NUM,
+        detail: INT,
+        simplify: NUM,
+        twirlRate: DEG,
+        complexity: INT,
+        horizontal: NUM,
+        vertical: NUM,
+        affectAnchors: BOOL,
+        affectIn: BOOL,
+        affectOut: BOOL,
+        seed: INT,
+      }),
+    },
+    { alone: true },
+  ),
   twin("puppetWarp", {
     ...T,
-    holds: { kind: "list", of: POINT },
+    holds: or({ kind: "list", of: POINT }, []),
     from: POINT,
     to: POINT,
-    autoPins: INT,
+    autoPins: or(INT, 0),
   }),
   twin("puppetWarpTool", {}),
   // WP6.3 (draw ADR 367) — Envelope Distort and Expand Appearance on the
@@ -630,12 +634,14 @@ export const TWINS: readonly TwinSpec[] = [
   twin("envelopeMakeWithWarp", {
     ...T,
     style: enumOf(WARP_STYLES),
-    horizontal: BOOL,
-    bendPct: NUM,
-    distortHPct: NUM,
-    distortVPct: NUM,
+    ...maybe({
+      horizontal: BOOL,
+      bendPct: NUM,
+      distortHPct: NUM,
+      distortVPct: NUM,
+    }),
   }),
-  twin("envelopeMakeWithMesh", { ...T, rows: INT, columns: INT }),
+  twin("envelopeMakeWithMesh", { ...T, ...maybe({ rows: INT, columns: INT }) }),
   twin("envelopeMakeWithTopObject", { ...T }),
   twin("envelopeEditContents", { ...T }),
   twin("envelopeExpand", { ...T }),
@@ -643,22 +649,22 @@ export const TWINS: readonly TwinSpec[] = [
   twin("envelopeMeshTool", {}),
   // The perspective grid (per page; "" = the selection's page, else the
   // page in view) and artwork on its planes.
-  twin("perspectiveShowGrid", { page: TEXT }),
-  twin("perspectiveHideGrid", { page: TEXT }),
-  twin("perspectiveLockGrid", { page: TEXT }),
-  twin("perspectiveUnlockGrid", { page: TEXT }),
-  twin("perspectiveOnePoint", { page: TEXT }),
-  twin("perspectiveTwoPoint", { page: TEXT }),
-  twin("perspectiveThreePoint", { page: TEXT }),
+  twin("perspectiveShowGrid", { page: ANY }),
+  twin("perspectiveHideGrid", { page: ANY }),
+  twin("perspectiveLockGrid", { page: ANY }),
+  twin("perspectiveUnlockGrid", { page: ANY }),
+  twin("perspectiveOnePoint", { page: ANY }),
+  twin("perspectiveTwoPoint", { page: ANY }),
+  twin("perspectiveThreePoint", { page: ANY }),
   twin("perspectiveSetPlane", {
-    page: TEXT,
+    page: ANY,
     plane: enumOf(["left", "right", "floor", "none"]),
   }),
   twin("attachToPerspective", { ...T }),
   twin("releaseFromPerspective", { ...T }),
   twin("moveOnPerspective", { ...T, from: POINT, to: POINT }),
   twin("drawOnPerspective", {
-    page: TEXT,
+    page: ANY,
     shape: enumOf(["rectangle", "ellipse"]),
     from: POINT,
     to: POINT,
@@ -680,6 +686,10 @@ export function payloadFor(
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     if (k === "targets") continue;
+    if (k === "page") {
+      out.page = String(v).replace(/^page:/, "");
+      continue;
+    }
     const kind = t.ids?.[k];
     let value = v;
     if (kind !== undefined) {
@@ -688,18 +698,28 @@ export function payloadFor(
     }
     out[t.rename?.[k] ?? k] = value;
   }
-  return Object.keys(out).length > 0 ? out : undefined;
+  // A call without arguments is the menu's; one that left its settings out is
+  // still a program's.
+  const settings = Object.values(t.fields).some((f) => f.optional);
+  return settings || Object.keys(out).length > 0 ? out : undefined;
 }
 
-function elementIdsOf(targets: readonly string[]): ElementId[] {
-  return targets.map((a) => {
-    const p = parseAddress(a);
-    const id = p ? toElementId(p) : null;
-    if (!id || id.kind === "storyRange")
-      throw new Error(`invalidValue: ${a} is not a page item`);
-    return id;
-  });
-}
+/** The items the addresses name, each of them in the document. */
+const itemsAt = (
+  host: BundleHost,
+  targets: readonly string[],
+): Promise<ElementId[]> =>
+  Promise.all(
+    targets.map(async (a) => {
+      const p = parseAddress(a);
+      const id = p ? toElementId(p) : null;
+      if (!id || id.kind === "storyRange")
+        throw new Error(`invalidValue: ${a} is not a page item`);
+      if (!(await host.document.elementProperties(id)))
+        throw new Error(`unknownAddress: ${a} names no page item`);
+      return id;
+    }),
+  );
 
 /** The typed command contributions, bound to `host`. */
 export function typedCommands(host: BundleHost): TypedCommandContribution[] {
@@ -708,15 +728,8 @@ export function typedCommands(host: BundleHost): TypedCommandContribution[] {
     title: t.title,
     args: argsOf(t),
     ...(t.result ? { result: t.result } : {}),
-    async handler(ctx, raw) {
+    async handler(_ctx, raw) {
       const args = raw as Record<string, unknown>;
-      if (t.via) {
-        const out = (await t.via(ctx.objects, args)) as
-          { applied?: boolean; reason?: string } | undefined;
-        if (out && out.applied === false)
-          throw new Error(`failed: ${out.reason ?? t.id}`);
-        return null;
-      }
       const handler = commandHandler(host, t.id);
       if (!handler)
         throw new Error(
@@ -727,12 +740,18 @@ export function typedCommands(host: BundleHost): TypedCommandContribution[] {
         : [];
       const here = hostHere(host);
       if (targets.length > 0) {
-        await here.selection.set(elementIdsOf(targets));
+        await here.selection.set(await itemsAt(here, targets));
         // The command runs on the document on screen when it starts.
         if (!isOnScreen(here))
           throw new Error(`failed: ${t.id}: another document came on screen`);
       }
-      const result = await handler(undefined, payloadFor(t, args));
+      if (t.fields.targets && !t.alone && here.selection.get().length === 0)
+        throw new Error(NOTHING_NAMED);
+      if (t.needs && !args[t.needs])
+        throw new Error(`invalidValue: ${t.needs}: name one`);
+      const result = await orRefused(here, async () =>
+        handler(undefined, payloadFor(t, args)),
+      );
       if (t.result === SELECTION_RESULT)
         return here.selection.get().map(fromElementId);
       return result ?? null;

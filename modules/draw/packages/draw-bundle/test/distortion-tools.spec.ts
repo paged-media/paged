@@ -17,33 +17,32 @@
  */
 
 // THE DISTORTION TOOLS through the gesture DSL, over the fake document
-// of `commands/unit-kit.ts` (no engine): what each tool's gesture SENDS —
-// ONE batch, ONE undo step that one undo takes back — and that Escape
-// mid-gesture sends nothing. The engine-backed versions are
+// of `commands/unit-kit.ts` (no engine): the one operation each tool's gesture
+// asks the engine for, and that Escape mid-gesture asks for none. The
+// engine-backed versions are
 // `test/headless/distortion-tools.spec.ts`.
 // [plugin-draw.distortion-tools]
 
-import { beforeAll, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
-import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
+import type { ElementId } from "@paged-media/plugin-api";
+import {
+  covers,
+  gestures,
+  type GestureDsl,
+  waitFor,
+} from "@paged-media/test-kit";
 
-import { PERSPECTIVE_PART } from "../src";
-import { bootWarpKernel } from "../src/warp-kernel";
 import { rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
+import { gridReply } from "./recipe-records";
 
 const T = "media.paged.draw.tool";
 const A = { kind: "polygon", id: "ua" } as ElementId;
 
 const doc = () => [rectEl("polygon", "ua", [100, 100, 300, 300])];
 
-/** The perspective-grid part as the fake holds it (the parts door
- *  prefixes the bundle's namespace). */
-const gridPart = (r: UnitRig) =>
-  Object.entries(r.parts()).find(([k]) => k.endsWith(PERSPECTIVE_PART))?.[1];
-
 function rig(selection: ElementId[]): { r: UnitRig; g: GestureDsl } {
-  const r = unitRig(doc(), { selection });
+  const r = unitRig(doc(), { selection, reply: gridReply() });
   return { r, g: gestures(r.fake) };
 }
 
@@ -51,11 +50,6 @@ async function arm(r: UnitRig, g: GestureDsl, tool: string): Promise<void> {
   await g.tool(tool).settle();
   r.reset();
 }
-
-const paths = (ms: Mutation[]) =>
-  ms
-    .filter((m) => m.op === "setElementProperty")
-    .map((m) => (m as { args: { path: string } }).args.path);
 
 /** A drag sampled slowly so every queued sample resolves. */
 function slowDrag(
@@ -73,12 +67,6 @@ function slowDrag(
       ])
       .settle();
   return q.up(to).settle();
-}
-
-async function oneUndoStep(r: UnitRig, before: string): Promise<void> {
-  expect(r.steps(), "one gesture, one undo step").toBe(1);
-  await r.undo();
-  expect(r.picture(), "one undo restores the document").toBe(before);
 }
 
 async function escapeSendsNothing(
@@ -101,12 +89,6 @@ async function escapeSendsNothing(
   expect(r.sent(), `${tool}: Escape mid-gesture committed`).toEqual([]);
 }
 
-// Liquify and Puppet Warp run on paged-warp in the draw wasm: boot it
-// once before the gestures, so a drag does not race the first compile.
-beforeAll(async () => {
-  await bootWarpKernel();
-}, 60_000);
-
 describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tools]", () => {
   const liquify = async (
     tool: string,
@@ -115,41 +97,40 @@ describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tool
   ) => {
     const { r, g } = rig([A]);
     await arm(r, g, `${T}.${tool}`);
-    const before = r.picture();
     await slowDrag(g, from, to);
-    await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(r.sent()[0]!.op).toBe("batch");
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
-    await oneUndoStep(r, before);
+    await waitFor(() =>
+      expect(r.sent()).toMatchObject([
+        { op: "liquifyPaths", args: { items: [A], kind: tool } },
+      ]),
+    );
     await escapeSendsNothing(`${T}.${tool}`, [A], from, to);
   };
 
-  it("Warp: a drag over the square's edge bends it in ONE framePath batch, one undo step", async () => {
+  it("Warp: one operation", async () => {
     covers("tool:media.paged.draw.tool.warp");
     await liquify("warp", [200, 100], [200, 140]);
   });
-  it("Twirl: a press on the square twirls it, one undo step", async () => {
+  it("Twirl: one operation", async () => {
     covers("tool:media.paged.draw.tool.twirl");
     await liquify("twirl", [300, 200], [300, 210]);
   });
-  it("Pucker: one batch, one undo step", async () => {
+  it("Pucker: one operation", async () => {
     covers("tool:media.paged.draw.tool.pucker");
     await liquify("pucker", [300, 200], [300, 205]);
   });
-  it("Bloat: one batch, one undo step", async () => {
+  it("Bloat: one operation", async () => {
     covers("tool:media.paged.draw.tool.bloat");
     await liquify("bloat", [300, 200], [300, 205]);
   });
-  it("Scallop: one batch, one undo step", async () => {
+  it("Scallop: one operation", async () => {
     covers("tool:media.paged.draw.tool.scallop");
     await liquify("scallop", [300, 200], [300, 205]);
   });
-  it("Crystallize: one batch, one undo step", async () => {
+  it("Crystallize: one operation", async () => {
     covers("tool:media.paged.draw.tool.crystallize");
     await liquify("crystallize", [300, 200], [300, 205]);
   });
-  it("Wrinkle: one batch, one undo step", async () => {
+  it("Wrinkle: one operation", async () => {
     covers("tool:media.paged.draw.tool.wrinkle");
     await liquify("wrinkle", [200, 100], [210, 100]);
   });
@@ -163,16 +144,15 @@ describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tool
 });
 
 describe("Puppet Warp through the gesture DSL [plugin-draw.distortion-tools]", () => {
-  it("dragging on the selection's mesh pins and bends it: ONE batch, one undo step; Escape sends nothing", async () => {
+  it("dragging on the selection's mesh pins and bends it: one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.puppetWarp");
     const { r, g } = rig([A]);
     await arm(r, g, `${T}.puppetWarp`);
-    const before = r.picture();
     await slowDrag(g, [290, 110], [330, 60]);
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
-    await oneUndoStep(r, before);
+    expect(r.sent()).toMatchObject([
+      { op: "puppetWarp", args: { items: [A] } },
+    ]);
     await escapeSendsNothing(`${T}.puppetWarp`, [A], [290, 110], [330, 60]);
   });
 
@@ -185,52 +165,33 @@ describe("Puppet Warp through the gesture DSL [plugin-draw.distortion-tools]", (
 });
 
 describe("the Perspective tools through the gesture DSL [plugin-draw.distortion-tools]", () => {
-  it("Perspective Grid: dragging the origin moves the grid — a view setting, saved in its part, no undo step", async () => {
+  it("Perspective Grid: a drag asks for the grid with its point moved; one write", async () => {
     covers("tool:media.paged.draw.tool.perspectiveGrid");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveGrid`);
-    // Activation showed the page's default grid (origin at 50 % / 72 %
-    // of a Letter page).
-    await slowDrag(g, [306, 570.24], [326, 560]);
+    await slowDrag(g, [306, 570], [326, 560]);
     await g.settle();
-    expect(r.sent()).toEqual([]);
-    expect(r.steps()).toBe(0);
-    const lib = gridPart(r) as {
-      grids: Record<string, { origin: [number, number] }>;
-    };
-    const grid = Object.values(lib.grids)[0]!;
-    expect(grid.origin[0]).toBeCloseTo(326, 6);
-    expect(grid.origin[1]).toBeCloseTo(560, 6);
+    const args = { page: "page-1", handle: "origin", to: [326, 560] };
+    expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
   });
 
   it("Perspective Grid: keys 1–4 switch the active plane", async () => {
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveGrid`);
     await g.key("3").settle();
-    const lib = gridPart(r) as {
-      grids: Record<string, { activePlane: string }>;
-    };
-    expect(Object.values(lib.grids)[0]!.activePlane).toBe("right");
+    await g.key("1").settle();
+    const args = { page: "page-1", activePlane: "right" };
+    expect(r.sent()).toEqual([{ op: "setPerspectiveGrid", args }]);
   });
 
-  it("Perspective Selection: dragging free artwork onto the active plane attaches it — geometry and link in ONE batch, one undo step", async () => {
+  it("Perspective Selection: dragging free artwork onto the active plane puts it there in one write", async () => {
     covers("tool:media.paged.draw.tool.perspectiveSelect");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.perspectiveSelect`);
-    const before = r.picture();
     await slowDrag(g, [150, 150], [240, 520]);
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(r.leaves().map((m) => m.op)).toEqual([
-      "setElementProperty",
-      "setElementProperty",
-      "setPluginMetadata",
-    ]);
-    const env = r.metaOf(A) as unknown as {
-      data: { perspective: { plane: string } };
-    };
-    expect(env.data.perspective.plane).toBe("left");
-    await oneUndoStep(r, before);
+    const args = { items: [A], from: [150, 150], to: [240, 520] };
+    expect(r.sent()).toEqual([{ op: "putOnPerspective", args }]);
     await escapeSendsNothing(
       `${T}.perspectiveSelect`,
       [],

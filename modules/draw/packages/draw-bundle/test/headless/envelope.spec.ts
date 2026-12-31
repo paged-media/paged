@@ -45,7 +45,7 @@ import {
   createEnvelopeMeshHandler,
   drawBundle,
   expandAppearance,
-  makeWithTopObject,
+  makeEnvelope,
   envelopeIndexOf,
   meshWrite,
   readMeshSessions,
@@ -172,9 +172,12 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
 
   it("Make with top object refuses a single item and says why", async () => {
     await h.host.selection.set([SQ]);
-    await expect(makeWithTopObject(h.host)).rejects.toThrow(/envelope shape/);
-    // From the menu the refusal is logged and the click settles.
-    await h.objects.invoke(`${C}.envelopeMakeWithTopObject`, { targets: [] });
+    await expect(makeEnvelope(h.host, { topObject: true })).rejects.toThrow(
+      /outline to bend it into/,
+    );
+    await expect(
+      h.objects.invoke(`${C}.envelopeMakeWithTopObject`, { targets: [] }),
+    ).rejects.toThrow(/^failed: .*outline to bend it into/);
     expect(await stack(h, SQ)).toEqual([]);
   });
 
@@ -242,9 +245,11 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
     expect((await anchorsOf(h, SQ)).length).toBeGreaterThan(4);
     await h.host.document.undo();
     expect((await stack(h, SQ)).map((e) => e.kind)).toEqual(["warp"]);
-    // Nothing live: refused, nothing sent.
+    // Nothing live: refused, in the engine's words.
     await h.host.selection.set([poly("small")]);
-    await expect(expandAppearance(h.host)).rejects.toThrow(/no live effect/);
+    await expect(expandAppearance(h.host)).rejects.toThrow(
+      /no vector effects to expand/,
+    );
   });
 
   it("Edit contents: selects the envelope's item and switches to Direct Selection", async () => {
@@ -262,9 +267,9 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
     expect(out.activated).toBe(false);
     expect(h.host.selection.get()).toEqual([SQ]);
     await h.host.selection.set([poly("small")]);
-    expect(
-      await h.objects.invoke(`${C}.envelopeEditContents`, { targets: [] }),
-    ).toBeNull();
+    await expect(
+      h.objects.invoke(`${C}.envelopeEditContents`, { targets: [] }),
+    ).rejects.toThrow("failed: the selection has no envelope");
   });
 
   it("envelopeMeshTool: with no tool door it says where the tool is", async () => {

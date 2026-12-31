@@ -22,7 +22,19 @@
 
 import type { ElementId } from "@paged-media/plugin-api";
 
-/** Whether `id`'s kind carries a path the engine's path ops act on. */
+/** The page items that are paths: what a compound path is made of, and what
+ *  the object model edits point by point. */
+export const PATH_BEARING: ReadonlySet<string> = new Set([
+  "polygon",
+  "graphicLine",
+  "rectangle",
+  "oval",
+]);
+
+export const isPath = (id: ElementId): boolean => PATH_BEARING.has(id.kind);
+
+/** Whether `id`'s kind carries an outline the engine's path ops (offset,
+ *  outline stroke, simplify) act on: a text frame's too, not an oval's. */
 export function supportsPathOps(id: ElementId): boolean {
   return (
     id.kind === "polygon" ||

@@ -412,47 +412,44 @@ export function selectionBurst(
 }
 
 /**
- * The out-of-order pair: start a reload with NOTHING selected, let it
- * get as far as its first document walk (it has read the selection by
- * then), and only then select `ids` — which starts a second reload while
- * the first is still walking.
+ * The out-of-order pair: start a reload with NOTHING selected, let it ask
+ * for the document's recipes (it has read the selection by then), and only
+ * then select `ids`, which starts a second reload while the first is still
+ * out.
  *
- * HOW THE WINDOW IS MADE. The engine answers synchronously, so a reload
- * is one unbroken chain of microtasks and nothing a spec does from
- * outside can land "inside the walk". The walk's own `document.tree()`
- * read is therefore held open: the FIRST one after the change selects
- * `ids` and then yields a macrotask before it answers — long enough for
- * a reload the selection requested to start (a panel on the shared
- * scheduler starts one a task later; an unscheduled one starts it inside
- * the event). In the editor the same window is the walk's wall-clock
- * duration. The read is put back whatever happens.
+ * HOW THE WINDOW IS MADE. The engine answers synchronously, so a reload is
+ * one unbroken chain of microtasks and nothing a spec does from outside can
+ * land inside it. The reload's first lookup is therefore held open: it
+ * selects `ids` and then yields a macrotask before it answers, long enough
+ * for the reload the selection requested to start. In the editor the same
+ * window is a worker round trip. The door is put back whatever happens.
  */
-export async function selectDuringWalk(
+export async function selectDuringReload(
   h: HeadlessHost,
   panel: MountedPanel,
   ids: ElementId[],
 ): Promise<void> {
   panel.reset();
   const document = h.host.document as {
-    tree: HeadlessHost["host"]["document"]["tree"];
+    lookup: HeadlessHost["host"]["document"]["lookup"];
   };
-  const tree = document.tree;
-  let walked = false;
-  document.tree = async function heldOpen(this: unknown) {
-    const roots = await tree.call(this);
-    // The panel's own walk: the automatic update walks this document, too,
-    // and on a busy machine it can come first.
-    if (!walked && panel.work.count("document.tree") > 0) {
-      walked = true;
+  const lookup = document.lookup;
+  let held = false;
+  document.lookup = async function heldOpen(this: unknown, query) {
+    const answer = await lookup.call(this, query);
+    // The panel's own: the automatic update asks, too, and on a busy machine
+    // it can come first.
+    if (!held && panel.work.count("document.lookup") > 0) {
+      held = true;
       await h.host.selection.set(ids);
       await new Promise((r) => setTimeout(r, 0));
     }
-    return roots;
+    return answer;
   };
   try {
     await drive(() => plainChange(h, 1), panel.work);
   } finally {
-    document.tree = tree;
+    document.lookup = lookup;
   }
-  if (!walked) throw new Error("the first reload never reached its walk");
+  if (!held) throw new Error("the first reload never asked");
 }

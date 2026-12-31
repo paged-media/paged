@@ -54,38 +54,63 @@ describe("paged.draw commands, no engine — the cuts", () => {
     const none = unitRig(doc(), { selection: [] });
     await expect(
       none.run(`${C}.scissorsAt`, { point: [175, 500] }),
-    ).rejects.toThrow("failed: select the one path to cut");
+    ).rejects.toThrow("invalidValue: targets: name one object");
   });
 
-  it("knife: refuses a cut of fewer than two points, and one with no page", async () => {
+  it("knife: refuses a cut of fewer than two points; with no page named and nothing selected it is on the page in view", async () => {
     covers("command:media.paged.draw.command.knife");
     const r = unitRig(doc(), { selection: [RECT] });
     await expect(r.run(`${C}.knife`, { cut: [[1, 1]] })).rejects.toThrow(
-      "failed: a cut is at least two points",
+      "invalidValue: cut: at least 2 points",
     );
-    const none = unitRig(doc(), { selection: [] });
-    await expect(
-      none.run(`${C}.knife`, {
-        page: "",
-        cut: [
-          [0, 0],
-          [9, 9],
-        ],
-      }),
-    ).rejects.toThrow("failed: name the page, or select what to cut");
     expect(r.sent()).toEqual([]);
+    const none = unitRig(doc(), { selection: [] });
+    const cut = [
+      [0, 0],
+      [9, 9],
+    ];
+    await none.run(`${C}.knife`, { page: "", cut });
+    expect(none.sent()).toEqual([
+      { op: "cutPathsAlong", args: { page: "page-1", line: cut, items: [] } },
+    ] as never);
   });
 
-  it("shapeBuild: refuses with nothing selected, or a one-point gesture", async () => {
+  it("knife: asks for the cut along the line, on the page named", async () => {
+    const r = unitRig(doc(), { selection: [RECT] });
+    const cut = [
+      [50, 200],
+      [350, 200],
+    ];
+    await r.run(`${C}.knife`, { page: "page-1", cut });
+    expect(r.sent()).toEqual([
+      {
+        op: "cutPathsAlong",
+        args: { page: "page-1", line: cut, items: [RECT] },
+      },
+    ] as never);
+  });
+
+  it("shapeBuild: asks for the regions along the gesture; refuses with nothing selected, or a one-point gesture", async () => {
     covers("command:media.paged.draw.command.shapeBuild");
     const empty = unitRig(doc(), { selection: [] });
     await expect(
       empty.run(`${C}.shapeBuild`, { path: [], mode: "keep" }),
-    ).rejects.toThrow("failed: select the shapes to build from");
+    ).rejects.toThrow("invalidValue: targets: name the objects");
     const r = unitRig(doc(), { selection: [RECT] });
     await expect(
       r.run(`${C}.shapeBuild`, { path: [[150, 150]], mode: "keep" }),
-    ).rejects.toThrow("failed: a gesture is at least two points");
+    ).rejects.toThrow("invalidValue: path: at least 2 points");
     expect(r.sent()).toEqual([]);
+    const path = [
+      [150, 150],
+      [350, 150],
+    ];
+    await r.run(`${C}.shapeBuild`, { path, mode: "remove" });
+    expect(r.sent()).toEqual([
+      {
+        op: "buildShapes",
+        args: { items: [RECT], line: path, regions: [], remove: true },
+      },
+    ] as never);
   });
 });

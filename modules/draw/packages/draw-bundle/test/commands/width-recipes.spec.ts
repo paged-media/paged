@@ -26,6 +26,7 @@ import { describe, expect, it } from "bun:test";
 import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
+import { recipeInfo, recipesReply, someItems } from "../recipe-records";
 import { openEl, rectEl, unitRig } from "./unit-kit";
 
 const C = "media.paged.draw.command";
@@ -40,6 +41,16 @@ const doc = () => [
     [400, 400],
   ]),
 ];
+
+const REPEAT = recipesReply(
+  recipeInfo({
+    kind: "repeat",
+    id: "rep-9",
+    sources: [RECT],
+    made: someItems(1),
+    repeat: {},
+  }),
+);
 
 describe("paged.draw commands, no engine — the width profile", () => {
   it("widthProfile: one outlineStrokeVariable per open path, the profile as given, one batch; a closed path is skipped", async () => {
@@ -64,7 +75,9 @@ describe("paged.draw commands, no engine — the width profile", () => {
     const closed = unitRig(doc(), { selection: [RECT] });
     await expect(
       closed.run(`${C}.widthProfile`, { widths: [4] }),
-    ).rejects.toThrow(/^failed: a width profile needs a single-contour open/);
+    ).rejects.toThrow(
+      /^failed: a width profile needs an open path of one contour/,
+    );
     const r = unitRig(doc(), { selection: [POLY] });
     await expect(r.run(`${C}.widthProfile`, { widths: [0] })).rejects.toThrow(
       /^failed: /,
@@ -95,45 +108,37 @@ describe("paged.draw commands, no engine — updateLinkedRecipes", () => {
     const r = unitRig(doc(), { selection: [RECT] });
     await expect(
       r.run(`${C}.updateLinkedRecipes`, { all: false }),
-    ).rejects.toThrow("failed: nothing selected is the source of a recipe");
+    ).rejects.toThrow("failed: none of the items is the source of a recipe");
     await expect(
       r.run(`${C}.updateLinkedRecipes`, { all: true }),
     ).rejects.toThrow(/^failed: the document has no pattern/);
     expect(r.sent()).toEqual([]);
   });
 
-  it("a selected source runs its recipe's own update, from the links the make wrote", async () => {
-    const elements = doc();
-    elements[0]!.meta = {
-      v: 1,
-      data: { repeatSource: { repeat: "rep-9", index: 0 } },
-    } as never;
-    const r = unitRig(elements, { selection: [RECT] });
+  it("a selected source asks the engine to make its recipe again", async () => {
+    const r = unitRig(doc(), { selection: [RECT], reply: REPEAT });
     await r.run(`${C}.updateLinkedRecipes`, { all: false });
-    // The repeat's update rebuilt its instances in one batch, and said so.
-    expect(r.steps()).toBe(1);
-    expect(
-      r.logs.some((l) => l.includes("media.paged.draw.command.updateRepeat")),
-    ).toBe(true);
+    expect(r.sent()).toMatchObject([
+      { op: "updateRecipe", args: { recipe: "rep-9" } },
+    ]);
   });
 
   it("run bare (the menu row) it changes nothing and does not throw", async () => {
     const r = unitRig(doc(), { selection: [RECT] });
     await r.run(`${C}.updateLinkedRecipes`);
     expect(r.sent()).toEqual([]);
-    expect(r.logs.some((l) => l.includes("nothing selected"))).toBe(true);
+    expect(r.logs.some((l) => l.includes("none of the items"))).toBe(true);
   });
 });
 
 describe("paged.draw commands, no engine — openRecipeOptions", () => {
   it("selects the recipe's source and raises its options panel; a payload naming no recipe changes nothing", async () => {
     covers("command:media.paged.draw.command.openRecipeOptions");
-    const elements = doc();
-    elements[0]!.meta = {
-      v: 1,
-      data: { repeatSource: { repeat: "rep-9", index: 0 } },
-    } as never;
-    const r = unitRig(elements, { selection: [POLY], shell: true });
+    const r = unitRig(doc(), {
+      selection: [POLY],
+      shell: true,
+      reply: REPEAT,
+    });
     await r.run(`${C}.openRecipeOptions`, {
       recipe: "plugin:media.paged.draw/repeat/rep-9",
     });

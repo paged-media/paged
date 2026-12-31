@@ -52,7 +52,6 @@ import type {
   Disposable,
   ElementId,
 } from "@paged-media/plugin-api";
-import { parseCssColor, rgbToHex } from "@paged-media/vector-geometry";
 import { bytesToBase64, encodePng } from "@paged-media/helpers";
 import { defineMessages } from "@paged-media/strings";
 
@@ -65,10 +64,11 @@ import {
   HANDLE_PREFIX,
 } from "./batch-handles";
 import { applyImageTrace } from "./image-trace";
-import { mutateMinting } from "./minted";
+import { draw } from "./drawing";
 import {
-  applyRecolorArtwork,
-  readArtworkColors,
+  artworkColors,
+  hexOf,
+  recolorSelection,
   type ArtworkColor,
 } from "./recolor";
 import { hostHere } from "../open-document";
@@ -309,7 +309,7 @@ export async function textToVectorByImage(
   const { side, page } = await frameSideFor(host, pageId);
   const left = (page[0] - side) / 2;
   const top = (page[1] - side) / 2;
-  const placed = await mutateMinting(
+  const placed = await draw(
     host,
     batchMutationFor([
       {
@@ -327,13 +327,9 @@ export async function textToVectorByImage(
       },
     ]),
   );
-  if (!placed.outcome.applied) {
-    return refused(
-      host,
-      `the picture could not be placed: ${JSON.stringify(placed.outcome.error)}`,
-    );
-  }
-  const created = placed.minted[0]?.element;
+  if (!placed.done)
+    return refused(host, `the picture could not be placed: ${placed.why}`);
+  const created = placed.made[0];
   if (!created) return refused(host, "the placed picture was not reported");
   await host.selection.set([created]);
   const traced = await applyImageTrace(host, tracePayload);
@@ -381,8 +377,7 @@ export function recolorPromptFor(
   wish: string,
 ): string {
   const rows = colors.map(
-    (c) =>
-      `${JSON.stringify(c.ref)}: ${rgbToHex(c.rgb)} (${c.name}, used ${c.weight}×)`,
+    (c) => `${JSON.stringify(c.swatch)}: ${c.rgb} (${c.name}, used ${c.uses}×)`,
   );
   return [
     'Recolour vector artwork. Reply with ONE JSON object and nothing else: keys are the swatch ids below, values are the new colours as "#rrggbb". Include only the colours that should change. Keep the artwork readable (keep contrast between neighbouring colours).',
@@ -408,12 +403,12 @@ export function parseColorMap(
     return {};
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-  const known = new Set(colors.map((c) => c.ref));
+  const known = new Set(colors.map((c) => c.swatch));
   const out: Record<string, string> = {};
   for (const [ref, to] of Object.entries(parsed as Record<string, unknown>)) {
     if (!known.has(ref) || typeof to !== "string") continue;
-    const rgb = parseCssColor(to.trim());
-    if (rgb) out[ref] = rgbToHex(rgb);
+    const hex = hexOf(to.trim());
+    if (hex) out[ref] = hex;
   }
   return out;
 }
@@ -441,19 +436,21 @@ export async function applyGenerativeRecolor(
     return { applied: false, changed: 0, reason };
   };
   if (wish === "") return none("say how to recolor: the prompt is empty");
-  const read = await readArtworkColors(host);
-  if (read.colors.length === 0)
+  const { colors } = await artworkColors(host);
+  if (colors.length === 0)
     return none("the selection carries no color to recolor");
   let reply: string;
   try {
-    reply = await askAgent(host, recolorPromptFor(read.colors, wish));
+    reply = await askAgent(host, recolorPromptFor(colors, wish));
   } catch (e) {
     return none(e instanceof Error ? e.message : String(e));
   }
-  const map = parseColorMap(reply, read.colors);
+  const map = parseColorMap(reply, colors);
   if (Object.keys(map).length === 0)
     return none("the agent's answer holds no usable color map");
-  const outcome = await applyRecolorArtwork(host, { mode: "map", map });
+  const rows = Object.entries(map).map(([from, to]) => ({ from, to }));
+  const settings = { way: "map" as const, map: rows };
+  const outcome = await recolorSelection(host, settings);
   return outcome.applied
     ? { applied: true, changed: outcome.changed }
     : { applied: false, changed: 0, reason: "the recolor changed nothing" };

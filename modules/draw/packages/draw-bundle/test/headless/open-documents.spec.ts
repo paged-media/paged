@@ -30,7 +30,6 @@ import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
-  appearanceBakeOf,
   applyKnife,
   applyMakeRepeat,
   BIND_PATHFINDER_STATUS,
@@ -40,11 +39,11 @@ import {
   getLivePaintFill,
   getTextOnPathStory,
   LIVE_PAINT_DEFAULT_FILL,
-  readPerspectiveLibrary,
-  readRepeatLibrary,
+  perspectiveGrids,
   recipeAutoUpdateOf,
   setLivePaintFill,
   setTextOnPathStory,
+  recipesOfKind,
 } from "../../src";
 import { brushInk } from "../../src/bar/brush-state";
 import { packageWithSpread } from "../fixtures/build-idml";
@@ -66,7 +65,7 @@ const task = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 async function picture(host: BundleHost): Promise<string> {
   return JSON.stringify([
     await host.document.tree(),
-    await readRepeatLibrary(host),
+    await recipesOfKind(host, "repeat"),
     (await host.document.undoLog()).undo.length,
   ]);
 }
@@ -111,7 +110,7 @@ describe("draw conformance — several open documents", () => {
     await idle();
   };
   const copies = async (host: BundleHost) =>
-    (await readRepeatLibrary(host)).repeats[0]?.instances.map((i) => i.id);
+    (await recipesOfKind(host, "repeat"))[0]?.made.map((i) => i.id);
 
   describe("the automatic recipe update", () => {
     it("finishes an edit in the document it was made in", async () => {
@@ -174,7 +173,8 @@ describe("draw conformance — several open documents", () => {
   describe("the appearance migration", () => {
     const legacy = () => new Uint8Array(LEGACY_BAKE);
     const baked = async (host: BundleHost) =>
-      appearanceBakeOf(await host.document.getMetadata(CARRIER)) !== null;
+      "appearanceBake" in
+      ((await host.document.getMetadata(CARRIER))?.data ?? {});
     /** The migration runs on its own when a document opens. */
     const moved = async (host: BundleHost) => {
       const deadline = Date.now() + 10_000;
@@ -209,7 +209,7 @@ describe("draw conformance — several open documents", () => {
       const sub = h.host.document.onDidOpen(() => {
         sub.dispose();
         second = keptHost(h);
-        showDuring(h, "tree", first.id);
+        showDuring(h, "mutate", first.id);
       });
       await h.documents.openBeside(legacy());
       await task(100);
@@ -224,7 +224,7 @@ describe("draw conformance — several open documents", () => {
       const { b, A, B } = await two(F6_RING_PAIR.bytes);
       await h.host.selection.set([INNER]);
       const other = await picture(B);
-      showDuring(h, "pathAnchors", b);
+      showDuring(h, "mutate", b);
       const made = await applyMakeRepeat(h.host, "radial", { count: 3 });
       expect(h.host.document.activeId()).toBe(b);
       expect(made).toHaveLength(2);
@@ -232,19 +232,18 @@ describe("draw conformance — several open documents", () => {
       expect(await picture(B)).toBe(other);
     });
 
-    it("Knife: the probe is taken back where it was made", async () => {
+    it("Knife: the cut lands where it was asked for", async () => {
       const square = () => packageWithSpread(squareItem("sq", 100, 100, 100));
       const { b, A, B } = await two(square);
       await h.host.selection.set([poly("sq")]);
       const other = await picture(B);
-      showDuring(h, "planarRegions", b);
+      showDuring(h, "mutate", b);
       const cut = await applyKnife(h.host, PAGE_ID, [
         [60, 150],
         [260, 150],
       ]);
       expect(h.host.document.activeId()).toBe(b);
       expect(cut.pieces).toHaveLength(2);
-      expect(cut.undoSteps).toBe(1);
       expect(await picture(B)).toBe(other);
       // One step, and it is the whole cut.
       await A.document.undo();
@@ -283,7 +282,7 @@ describe("draw conformance — several open documents", () => {
   it("a perspective tool in hand makes no grid in a document that only came on screen", async () => {
     const { b, A, B } = await two(F6_RING_PAIR.bytes);
     const grids = async (host: BundleHost) =>
-      Object.keys((await readPerspectiveLibrary(host)).grids).length;
+      (await perspectiveGrids(host)).length;
     const tool = createPerspectiveGridHandler(h.host);
     tool.onActivate(undefined as never, "pick");
     const deadline = Date.now() + 5_000;

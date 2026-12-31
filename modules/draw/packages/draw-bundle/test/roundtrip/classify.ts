@@ -136,10 +136,9 @@ const short = (v: unknown): string => {
 export const sha256 = (bytes: Uint8Array | string): string =>
   createHash("sha256").update(bytes).digest("hex");
 
-/** The parts of an IDML package with every draw-minted NONCE id
- *  (`Color/udrawsvg<time><seq>`, `Gradient/udrawg<…>`, …) replaced by its
- *  order of first appearance — the only part of an export that depends on
- *  the clock. Everything else must be byte-identical. */
+/** The parts of an IDML package with every draw-minted id
+ *  (`Color/udrawsvg<time><seq>`, `Gradient/udrawg<n>`, …) replaced by its
+ *  order of first appearance: which id it is says nothing of the drawing. Everything else must be byte-identical. */
 export function normalizedParts(idml: Uint8Array): Map<string, string> {
   const parts = unzip(idml);
   const names = [...parts.keys()].sort();
@@ -149,7 +148,7 @@ export function normalizedParts(idml: Uint8Array): Map<string, string> {
     const text = new TextDecoder().decode(parts.get(name)!);
     out.set(
       name,
-      text.replace(/udraw[a-z]*[0-9a-f]{6,}/g, (t) => {
+      text.replace(/udraw[a-z]*\d[0-9a-f]*/g, (t) => {
         if (!tokens.has(t)) tokens.set(t, `udraw<nonce ${tokens.size + 1}>`);
         return tokens.get(t)!;
       }),

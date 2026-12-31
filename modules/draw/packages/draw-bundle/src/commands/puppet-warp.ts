@@ -18,13 +18,10 @@
 
 // PUPPET WARP as commands.
 //
-// `puppetWarp { holds, from, to, autoPins }` is the tool's session as
-// data: the selection's paths are meshed (vector-tools
-// `PuppetWarpMachine`), `autoPins` automatic pins are placed, a pin is
-// added at every `holds` point (they stay where they are), and the pin at
-// `from` (added there when there is none) is dragged to `to`. The ARAP
-// result is written in ONE batch — one undo step, as one pin drag of the
-// tool is.
+// `puppetWarp { holds, from, to, autoPins }` is one drag of the tool as data:
+// the selected paths are pinned at every `holds` point and at `autoPins` more,
+// and the pin at `from` is dragged to `to`. The engine bends them, one undo
+// step (`puppetWarp`, engine ADR 1556).
 //
 // `puppetWarpTool` is Draw ▸ Distort and warp ▸ Puppet warp: it switches to the Puppet
 // Warp tool. The contract has no "activate a tool" door; the editor's
@@ -35,23 +32,24 @@
 // how to reach the tool instead of pretending it switched.
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
-import { PuppetWarpMachine } from "@paged-media/vector-tools";
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
 import {
-  failed,
   numberOr,
   payloadOf,
   pointOf,
   pointsOf,
-  readDistortTargets,
-  writeDistorted,
-  type DistortTarget,
-  type Pt,
+  selectedPaths,
 } from "./distort-shared";
-import { EDITABLE_PATH_KINDS } from "./path-rewrite";
-import { bootWarpKernel } from "../warp-kernel";
+import {
+  chosen,
+  draw,
+  failed,
+  noneIsA,
+  type ArgsOf,
+  type Drawing,
+} from "./drawing";
 import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.puppetWarp", {
@@ -68,37 +66,12 @@ export const PUPPET_COMMAND_IDS = [
   PUPPET_WARP_TOOL_COMMAND_ID,
 ] as const;
 
-/** The pick radius the command uses for `from` / `holds` (pt). */
-const PICK_PT = 4;
+type Warp = ArgsOf<"puppetWarp">;
 
-/** Mesh `targets`, pin, drag; write. False when nothing moved. */
-export async function applyPuppetWarp(
+export const applyPuppetWarp = (
   host: BundleHost,
-  targets: readonly DistortTarget[],
-  args: { holds: readonly Pt[]; from: Pt; to: Pt; autoPins: number },
-): Promise<boolean> {
-  host = hostHere(host);
-  if (targets.length === 0) return false;
-  const machine = new PuppetWarpMachine({
-    targets: targets.map((t) => t.page),
-    tolerance: PICK_PT,
-    autoPinCount: Math.max(0, Math.round(args.autoPins)),
-    kernel: await bootWarpKernel(),
-  });
-  if (!machine.usable) return false;
-  for (const h of args.holds) {
-    machine.handle({ type: "down", point: h });
-    machine.handle({ type: "up", point: h });
-  }
-  machine.handle({ type: "down", point: args.from });
-  const snap = machine.handle({ type: "up", point: args.to });
-  if (!snap.commit) return false;
-  return writeDistorted(
-    host,
-    "puppet warp",
-    snap.commit.map((page, i) => ({ target: targets[i]!, page })),
-  );
-}
+  warp: Warp,
+): Promise<Drawing> => draw(host, { op: "puppetWarp", args: warp });
 
 export async function runPuppetWarp(host: BundleHost, payload: unknown) {
   host = hostHere(host);
@@ -106,20 +79,17 @@ export async function runPuppetWarp(host: BundleHost, payload: unknown) {
   const from = pointOf(p.from);
   const to = pointOf(p.to);
   if (!from || !to)
-    failed("a puppet warp needs the pin to drag (from) and where it goes (to)");
-  const ids = host.selection
-    .get()
-    .filter((i) => EDITABLE_PATH_KINDS.has(i.kind));
-  if (ids.length === 0) failed("select the paths to warp");
-  const targets = await readDistortTargets(host, ids);
-  const ok = await applyPuppetWarp(host, targets, {
-    holds: pointsOf(p.holds),
-    from: from!,
-    to: to!,
-    autoPins: numberOr(p.autoPins, 0),
-  });
-  if (!ok)
-    failed("the selection has no outline to warp, or the pin did not move");
+    return failed(
+      "a puppet warp needs the pin to drag (from) and where it goes (to)",
+    );
+  chosen(host);
+  const items = selectedPaths(host);
+  if (items.length === 0) failed(noneIsA("a path"));
+  const holds = pointsOf(p.holds).map((at) => ({ at }));
+  const autoPins = Math.max(0, Math.round(numberOr(p.autoPins, 0)));
+  const pins = [...holds, { at: from, to }];
+  const done = await applyPuppetWarp(host, { items, pins, autoPins });
+  if (!done.done) failed(done.why);
   return null;
 }
 

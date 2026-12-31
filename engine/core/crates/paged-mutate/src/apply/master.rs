@@ -181,7 +181,7 @@ pub(super) fn apply_create_master(
         return Err(OperationError::DuplicateNodeId { id });
     }
     let master = match restore_json {
-        Some(json) => serde_json::from_str::<paged_scene::ParsedMasterSpread>(json)
+        Some(json) => paged_fmt::one_reader::from_text::<paged_scene::ParsedMasterSpread>(json)
             .map_err(|e| master_error(&id, format!("master restore failed: {e}")))?,
         None => {
             let mut next = crate::ids::highest_u_hex_id(doc) + 1;
@@ -299,7 +299,7 @@ pub(super) fn apply_restore_master(
     doc: &mut Document,
     master_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let master: paged_scene::ParsedMasterSpread = serde_json::from_str(master_json)
+    let master: paged_scene::ParsedMasterSpread = paged_fmt::one_reader::from_text(master_json)
         .map_err(|e| master_error("", format!("master restore failed: {e}")))?;
     let id = master.self_id.clone();
     if doc.master_spreads.contains_key(&id) {

@@ -700,7 +700,7 @@ pub mod label {
             let entries = spread.labels.get_mut(id.as_deref()?)?;
             let at = entries.iter().position(|(k, _)| k == KEY)?;
             let (_, v) = entries.remove(at);
-            serde_json::from_str(&v).ok()
+            paged_fmt::one_reader::from_text(&v).ok()
         };
         for o in spread.ovals.iter_mut() {
             let Some(env) = take(&o.self_id) else {

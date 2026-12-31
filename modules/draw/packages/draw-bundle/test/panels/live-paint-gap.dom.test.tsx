@@ -26,39 +26,20 @@
 // and two others empty. With automatic updates off, the ninth square is
 // redrawn from its bottom-right corner and flagged open, so its right
 // side is drawn by nobody: region 17 is open.
-//
-// HOW THE TEST GETS THE ENGINE'S ANSWER. The gap is engine work (engine
-// ADR 1395: `gaps` and `gapIds` on the planar-regions answer). This test
-// runs on the engine wasm the workspace has, which may predate it, so the
-// host's `planarRegions` door is wrapped (`withEngineGaps`): when the
-// engine already answers gaps (its faces carry `edgeIds`), the answer
-// passes through untouched; otherwise, once the ninth square is open, the
-// wrapper adds exactly the gap the engine computes for this geometry.
-// That the engine computes it is proved in Rust on the same squares:
-// `an_opened_side_is_a_gap_that_opens_its_face` (planar_gaps.rs) asserts
-// one gap `8/0` from (320, 40) to (320, 80), both ends dangling, opening
-// `8#0`, the 17th of 18 faces; `GAP` below is that answer. Everything
-// else (the faces, their order, the fills, the update) is the real engine.
 
 import { act } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
-import type {
-  BundleHost,
-  ElementId,
-  PlanarGap,
-  PlanarRegionsResult,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   drawBundle,
   applyFillLivePaintFace,
   applyMakeLivePaintGroup,
-  livePaintArrangement,
-  livePaintLinks,
+  livePaintFacts,
+  livePaintGroups,
   makeLivePaintPanel,
-  readLivePaintLibrary,
   setLivePaintFill,
   LIVE_PAINT_DEFAULT_FILL,
 } from "../../src";
@@ -72,7 +53,6 @@ import {
   squareItem,
   teardownPanels,
 } from "./harness";
-import { oneDocument } from "../one-document";
 
 /** The squares, as `chain` in planar_gaps.rs draws them: square k is
  *  input k. A group records its members topmost first, so the document
@@ -83,56 +63,6 @@ const SQUARES: [number, number][] = [
 ];
 const MEMBERS: ElementId[] = SQUARES.map((_, k) => poly(`s${k}`));
 const NINTH = MEMBERS[8]!;
-
-/** The engine's gap for the open ninth square (ADR 1395), as the Rust
- *  test `an_opened_side_is_a_gap_that_opens_its_face` asserts it. */
-const GAP: PlanarGap = {
-  id: "8/0",
-  input: 8,
-  subpath: 0,
-  from: [320, 40],
-  to: [320, 80],
-  dangling: [true, true],
-  edgeIds: ["8~1", "8~2"],
-  chordEdgeIds: ["8~3"],
-  faceIds: ["8#0"],
-};
-
-/** `host` with a `planarRegions` door that carries the engine's gap for
- *  this document when the engine wasm in use does not compute gaps yet
- *  (see the header). */
-function withEngineGaps(host: BundleHost): BundleHost {
-  const planarRegions = async (
-    ids: ElementId[],
-    point?: [number, number],
-  ): Promise<PlanarRegionsResult> => {
-    const answer = await host.document.planarRegions(ids, point);
-    if (!answer.found || answer.faces.some((f) => f.edgeIds !== undefined))
-      return answer;
-    const ninth = await host.document.pathAnchors(NINTH);
-    if (ids.length !== MEMBERS.length || ninth?.subpathOpen?.[0] !== true)
-      return answer;
-    const faces = answer.faces.map((f) =>
-      GAP.faceIds.includes(f.id) ? { ...f, gapIds: [GAP.id] } : f,
-    );
-    const gaps = faces.some((f) => f.gapIds) ? [GAP] : [];
-    return { ...answer, faces, gaps };
-  };
-  const document = new Proxy(host.document, {
-    get: (obj, prop, receiver) =>
-      prop === "planarRegions"
-        ? planarRegions
-        : (Reflect.get(obj, prop, receiver) as unknown),
-  });
-  return oneDocument(
-    new Proxy(host, {
-      get: (obj, prop, receiver) =>
-        prop === "document"
-          ? document
-          : (Reflect.get(obj, prop, receiver) as unknown),
-    }),
-  );
-}
 
 const corner = (x: number, y: number) => ({
   anchor: [x, y] as [number, number],
@@ -172,10 +102,9 @@ describe("DL-24.04 — Live paint: Show edge marks the gap before an update", ()
     setRecipeAutoUpdate(h.host, false);
     await h.host.selection.set(MEMBERS);
     await applyMakeLivePaintGroup(h.host);
-    const group = (await readLivePaintLibrary(h.host)).groups[0]!;
-    expect(group.inputs.map((e) => e.id)).toEqual(MEMBERS.map((e) => e.id));
-    const arrangement = await livePaintArrangement(h.host, group, "fixture");
-    faces = arrangement!.faces.map((f) => f.id);
+    const group = (await livePaintGroups(h.host))[0]!;
+    expect(group.sources).toEqual(MEMBERS);
+    faces = (await livePaintFacts(h.host, group.id))!.faces.map((f) => f.id);
     // Regions 1, 2 and 18 stay empty; 16 is Coral, 17 Vermilion.
     const black = faces.slice(2, 15);
     for (const [ids, fill] of [
@@ -202,9 +131,7 @@ describe("DL-24.04 — Live paint: Show edge marks the gap before an update", ()
   it("DL-24.04 — region 17's row is focused, Show edge marks its gap without touching the selection, and its fill survives until Update this", async () => {
     expect(faces).toHaveLength(18);
     expect([faces[15], faces[16], faces[17]]).toEqual(["7-8#0", "8#0", "9#0"]);
-    const panel = await mountPanel(h, (host) =>
-      makeLivePaintPanel(withEngineGaps(host)),
-    );
+    const panel = await mountPanel(h, makeLivePaintPanel);
     const row = (n: number) =>
       panel.get(`[data-draw-live-paint-face="${faces[n - 1]}"]`);
 
@@ -310,23 +237,22 @@ describe("DL-24.04 — Live paint: Show edge marks the gap before an update", ()
 
     // The fill survives until Update this; painting the open region is
     // refused and leaves it too.
+    const paint = async () => (await livePaintGroups(h.host))[0]!.livePaint;
     const fillsOf = async () =>
-      (await livePaintLinks(h.host, "lp-1")).fills.map((f) => f.ref.face);
+      (await paint()).faces.filter((f) => f.item).map((f) => f.face);
     expect(await fillsOf()).toContain("8#0");
     expect(await fillsOf()).toHaveLength(15);
     expect(
-      await applyFillLivePaintFace(withEngineGaps(h.host), {
+      await applyFillLivePaintFace(h.host, {
         groupId: "lp-1",
         faces: ["8#0"],
         fill: "Color/Black",
       }),
     ).toEqual([]);
     expect(await fillsOf()).toContain("8#0");
-    expect(
-      (await readLivePaintLibrary(h.host)).groups[0]!.faces.find(
-        (f) => f.face === "8#0",
-      )?.fill,
-    ).toBe("Color/Vermilion");
+    expect((await paint()).faces.find((f) => f.face === "8#0")?.fill).toBe(
+      "Color/Vermilion",
+    );
 
     await panel.click("[data-draw-live-paint-regenerate]");
     await drive(() => undefined, panel.work);
@@ -348,8 +274,6 @@ describe("DL-24.04 — Live paint: Show edge marks the gap before an update", ()
     expect(after).not.toContain("8#0");
     expect(after).toContain("7-8#0");
     expect(after).toHaveLength(14);
-    const group = (await readLivePaintLibrary(h.host)).groups[0]!;
-    expect(group.faces.map((f) => f.face)).not.toContain("8#0");
     expect(panel.count("[data-draw-live-paint-opened]")).toBe(0);
     expect(row(17).getAttribute("aria-label")).toBe("Region 17 · Empty");
   });

@@ -40,15 +40,6 @@ export {
   vectorGraphicEditContext,
   VECTOR_GRAPHIC_CONTEXT,
 } from "./edit-context";
-// The B-04 GROUP wire shapes, composed by Pattern / Symbols / Image
-// Trace and exported for the conformance spec. The user-facing Group /
-// Ungroup COMMANDS are the host's now (`paged.object.*`) — see
-// commands/group.ts.
-export {
-  clipGroupMutationFor,
-  groupMutationFor,
-  ungroupMutationFor,
-} from "./commands/group";
 // Phase 2d — the gradient-fill preset commands + their mutation
 // builder, exported for the conformance spec (so it asserts the EXACT
 // mutations a command emits — no second copy to drift from).
@@ -56,7 +47,7 @@ export {
   FILL_GRADIENT_PRESETS,
   FILL_GRADIENT_COMMAND_IDS,
   FILL_COMMAND_CATEGORY,
-  mintFillGradientIds,
+  freeFillGradientIds,
   fillGradientMutationsFor,
   applyFillGradientPreset,
   contributeFillGradientCommands,
@@ -75,19 +66,11 @@ export {
   CUT_TOOL_IDS,
 } from "./tools";
 export { insertPathMutationFor } from "./handlers/insert-path";
-// Brush tools v0 — the sweep handler factories, the exact
-// outlineStrokeVariable wire builder and the fixed nib profiles,
-// exported for the conformance specs (the no-second-copy rule).
 export {
   createPaintbrushHandler,
   createBlobBrushHandler,
   createEraserBrushHandler,
-  outlineStrokeVariableMutationFor,
-  PAINTBRUSH_NIB,
-  ERASER_NIB,
-  FALLBACK_FILL_REF,
   nibFromOptions,
-  eraserNibFromOptions,
 } from "./handlers/brush";
 // TOOL OPTIONS — the per-tool definitions (the contract's spec plus the
 // defaults it has no room for), the one structural probe for the host's
@@ -124,23 +107,7 @@ export {
 // THE KNIFE — the freehand cut over the engine's planar arrangement: the
 // probe/withdraw/cut flow, its pure halves (the pieces read off the
 // faces, the one cut batch) and the gesture handler.
-export {
-  applyKnife,
-  faceTable,
-  knifeBatchFor,
-  knifeCandidates,
-  knifePiecesFrom,
-  knifeStripBatchFor,
-  knifeStripHandle,
-  knifeTargetOf,
-  KNIFE_MIN_PIECE_AREA_PT2,
-  KNIFE_SNAP_TOLERANCE_PT,
-  KNIFE_STRIP_WIDTH_PT,
-  type KnifePlan,
-  type KnifeResult,
-  type KnifeSkip,
-  type KnifeTarget,
-} from "./commands/knife";
+export { applyKnife, type KnifeResult } from "./commands/knife";
 export { createKnifeHandler, type KnifeHandlerOptions } from "./handlers/knife";
 export {
   PATH_OPS_COMMAND_IDS,
@@ -177,42 +144,24 @@ export {
   JOIN_COMMAND_ID,
   CLOSE_PATH_COMMAND_ID,
   AVERAGE_COMMAND_ID,
-  planJoinEndpoints,
-  planAverageEndpoints,
   pathPointSetMutationFor,
-  endpointMovesMutationFor,
   closePathMutationFor,
   joinPathsMutationFor,
-  parseOpVocabulary,
-  engineOpVocabulary,
-  supportsPathWeld,
   applyJoin,
   applyClosePath,
   contributeJoinAverageCommands,
-  type EndpointMove,
 } from "./commands/join-average";
-// Reverse path direction — the per-contour reversal over vector-geometry's
-// `reverseContour` and its one-batch framePath write, exported for the
-// conformance spec (the no-second-copy rule).
 export {
   REVERSE_PATH_COMMAND_ID,
   REVERSE_PATH_COMMAND_IDS,
   REVERSE_PATH_COMMAND_CATEGORY,
-  reverseTable,
-  tableOf as reversePathTableOf,
-  reversePathBatchFor,
   applyReversePath,
   contributeReversePathCommands,
 } from "./commands/reverse-path";
-// Create outlines (protocol 66, RFI C-69) — the batch builder and its
-// swatch rule, exported for the conformance spec.
 export {
   CREATE_OUTLINES_COMMAND_ID,
   CREATE_OUTLINES_COMMAND_IDS,
   applyCreateOutlines,
-  createOutlinesBatchFor,
-  outlineSwatchFor,
-  outlineTableOf,
   contributeCreateOutlinesCommands,
 } from "./commands/create-outlines";
 // Object ▸ Rasterize (extensions ADR 338) — the batch, the parameters and
@@ -223,9 +172,7 @@ export {
   applyRasterize,
   contributeRasterizeCommand,
   pngDataUri,
-  rasterizeBatchFor,
   rasterizeParamsFrom,
-  removalOf,
   type RasterizeParams,
 } from "./commands/rasterize";
 export { rawTextOutlines, type TextOutlinesWire } from "./raw-wire";
@@ -245,39 +192,24 @@ export {
   regionRefusalReason,
   type PathfinderRegionVerb,
 } from "./commands/pathfinder-region";
-// Illustrator Phase 2 — COMPOUND PATHS (Make / Release). The wire
-// builders, the page-space contour reader and the appliers, exported
-// for the conformance spec (the no-second-copy rule).
+// Compound paths (Make / Release).
 export {
   COMPOUND_PATH_COMMAND_IDS,
   COMPOUND_PATH_COMMAND_CATEGORY,
   MAKE_COMPOUND_PATH_COMMAND_ID,
   RELEASE_COMPOUND_PATH_COMMAND_ID,
-  framePathMutationFor,
-  makeCompoundBatchFor,
-  releaseInsertBatchFor,
-  releasePaintBatchFor,
-  compoundSourceOf,
-  compoundPaintOf,
-  contourCountOf,
-  backmostContourOf,
-  makeCompoundTableByPaintOrder,
-  tableInInnerSpace,
   applyMakeCompoundPath,
   applyReleaseCompoundPath,
   contributeCompoundPathCommands,
-  type CompoundSource,
-  type CompoundPaint,
 } from "./commands/compound-path";
-// Illustrator Phase 2 — PATTERN EDITING v1: a RE-EDITABLE tile FIELD,
-// and deliberately NOT a pattern swatch (there is no pattern paint type
-// in IDML, in the engine's Graphic model or on the wire — RFI C-31; see
-// commands/pattern.ts). Real parameters (grid / brick / hex, size,
-// spacing incl. negative overlap, overlap ORDER, copies, dimming), an
-// artboard-aware tile count that closes v0's off-page residual, and a
-// recipe in a `.paged` container part so a field can be re-planned,
-// released or un-baked. Pure model + the exact wire builders exported
-// for the conformance spec (the no-second-copy rule).
+// The recipes the engine makes and updates (engine ADR 1551).
+export {
+  groupAround,
+  recipeFor,
+  recipes,
+  recipesOfKind,
+} from "./commands/recipes";
+// PATTERNS: the selection laid out as tiles, and the tile as a swatch.
 export {
   PATTERN_COMMAND_IDS,
   PATTERN_COMMAND_CATEGORY,
@@ -287,84 +219,27 @@ export {
   DELETE_PATTERN_TILES_COMMAND_ID,
   RELEASE_PATTERN_COMMAND_ID,
   SAVE_PATTERN_SWATCH_COMMAND_ID,
-  PATTERN_PART,
-  PATTERN_LIBRARY_VERSION,
   PATTERN_LEGACY_FIELD,
-  PATTERN_MAX_TILES,
   PATTERN_DEFAULTS,
-  PATTERN_COLUMNS,
-  PATTERN_ROWS,
-  PATTERN_SPACING_PT,
-  HEX_ROW_FACTOR,
-  PATTERN_SWATCH_NOTE,
-  patternParamsFrom,
-  patternStepFor,
-  orderPatternTiles,
-  patternTilesFor,
-  fitTilesToPage,
-  patternCopiesFor,
-  offsetTable,
-  parsePatternLibrary,
-  serializePatternLibrary,
-  mintPatternId,
-  findPatternField,
-  upsertPatternField,
-  removePatternFieldFrom,
-  patternSourceOf,
-  patternTileOf,
-  withPatternKey,
-  patternReleaseBatchFor,
-  patternDeleteBatchFor,
-  readPatternLibrary,
-  writePatternLibrary,
-  patternPageRect,
-  selectionBoundsOf,
-  selectionTileSize,
-  patternLinks,
-  patternGroupOf,
-  resolvePatternField,
-  patternPlanFor,
+  patternParams,
   applyMakePattern,
   applyEditPattern,
   applySelectPatternTiles,
   applyDeletePatternTiles,
   applyReleasePattern,
   applySavePatternSwatch,
-  patternSwatchSpecFor,
-  patternSwatchIdFor,
   contributePatternCommands,
-  type PatternSwatchSpec,
   type PatternLayout,
   type PatternOverlapOrder,
   type PatternParams,
-  type PatternField,
-  type PatternLibrary,
-  type PatternSourceRef,
-  type PatternTileRef,
-  type PatternBounds,
-  type PatternPageRect,
-  type PatternTile,
-  type PatternSource,
-  type PatternPlan,
-  type PatternCopy,
 } from "./commands/pattern";
-// …and its PANEL — pattern editing mode: the copies preview the tile,
-// Save swatch / Done write the engine pattern swatch (WP6.9, engine ADR
-// 1041). The note it renders is pinned by conformance.
 export {
   makePatternPanel,
   patternRowLabel,
   PATTERN_PANEL_ID,
   PATTERN_PANEL_NOTE,
 } from "./panels/pattern-panel";
-// Illustrator Phase 3 (§12.4) — REPEATS: radial / grid / mirror repeat
-// objects with instance counts, spacing, clipping and EXPAND/RELEASE.
-// The catalog's sibling of pattern, not the same thing: a pattern is a
-// swatch-shaped FILL, a repeat is an object TRANSFORM. The first feature
-// in this repo that builds in ONE undo step (C-15 `bindCreated` is in
-// the contract as of plugin-sdk `bc52766`), clipped or not (a clip group,
-// engine ADR 1010). Pure model + the exact wire builders
-// exported for the conformance spec (the no-second-copy rule).
+// REPEATS: copies round a circle, in a grid or as a mirror image.
 export {
   REPEAT_COMMAND_IDS,
   REPEAT_COMMAND_CATEGORY,
@@ -375,66 +250,18 @@ export {
   SELECT_REPEAT_INSTANCES_COMMAND_ID,
   EXPAND_REPEAT_COMMAND_ID,
   RELEASE_REPEAT_COMMAND_ID,
-  REPEAT_PART,
-  REPEAT_LIBRARY_VERSION,
-  REPEAT_MAX_INSTANCES,
   REPEAT_DEFAULTS,
+  repeatParams,
   REPEAT_KINDS,
-  REPEAT_CLIP_HANDLE,
-  REPEAT_LIVE_NOTE,
-  REPEAT_CLIP_NOTE,
-  repeatParamsFrom,
-  repeatPlacementsFor,
-  radialCenterOfDraft,
-  mirrorDefaultOffset,
-  repeatCopiesFor,
-  repeatHandle,
-  handleRef,
-  parseRepeatLibrary,
-  serializeRepeatLibrary,
-  mintRepeatId,
-  findRepeatRecord,
-  upsertRepeatRecord,
-  removeRepeatRecordFrom,
-  repeatSourceOf,
-  repeatInstanceOf,
-  repeatClipOf,
-  withRepeatKey,
-  repeatBatchFor,
-  repeatExpandBatchFor,
-  repeatReleaseBatchFor,
-  readRepeatLibrary,
-  writeRepeatLibrary,
-  repeatPageRect,
-  repeatBoundsOf,
-  repeatLinks,
-  repeatGroupOf,
-  resolveRepeat,
-  repeatGenerationOf,
-  repeatPlanFor,
   applyMakeRepeat,
   applyUpdateRepeat,
   applySelectRepeatInstances,
   applyExpandRepeat,
   applyReleaseRepeat,
   contributeRepeatCommands,
+  type RepeatKind,
   type RepeatParams,
-  type RepeatRecord,
-  type RepeatLibrary,
-  type RepeatSourceRef,
-  type RepeatInstanceRef,
-  type RepeatClipRef,
-  type RepeatKey,
-  type RepeatPageRect,
-  type RepeatSource,
-  type RepeatPlan,
-  type RepeatCopy,
-  type RepeatGeneration,
-  type RepeatBuild,
 } from "./commands/repeat";
-// …and its PANEL + its on-canvas widget. The panel's note is where the
-// two honesty facts reach the user (what "live" means; what clipping
-// costs); the handler is where they hold.
 export {
   makeRepeatPanel,
   repeatCountLabel,
@@ -450,14 +277,10 @@ export {
 } from "./commands/repeat-clip";
 export { createRepeatHandler } from "./handlers/repeat";
 // C-15 batch handles — `bindCreated` (what collapses a two-batch flow
-// into one undo step) — and the B-18 `pasteInto` / `releaseFrom` nesting
-// pair addressed through them.
+// into one undo step).
 export {
   batchMutationFor,
   bindCreatedMutationFor,
-  handleElementId,
-  pasteIntoMutationFor,
-  releaseFromMutationFor,
   HANDLE_PREFIX,
 } from "./commands/batch-handles";
 // Phase 9 (Tier B) → B-22 — Shape Builder gesture tool, now REGION
@@ -467,7 +290,6 @@ export {
 export {
   createShapeBuilderHandler,
   shapeBuilderMutationFor,
-  shapeBuilderFacesMutationFor,
   faceToPageSpace,
   pathfinderKindFor,
   type PlanarFaceWire,
@@ -487,18 +309,10 @@ export {
   type RegionCache,
   type RegionCacheHooks,
 } from "./handlers/planar-regions";
-// Illustrator Phase 2 (the last unbuilt row) — LIVE PAINT v0:
-// REGENERABLE, NOT LIVE. The engine has no LivePaintGroup node and no
-// persistent face/edge ids — only a per-call planar query whose ids
-// index into the ORDERED member list — so a group here is a recipe in a
-// document container part and a painted face is real inserted artwork.
-// Pure model + the exact wire builders exported for the conformance spec
-// (the no-second-copy rule).
+// Live paint (engine ADR 1552): the commands over the engine's operations,
+// and a group's regions as its panel lists them (draw ADR 371).
 export {
   LIVE_PAINT_COMMAND_CATEGORY,
-  LIVE_PAINT_PART,
-  LIVE_PAINT_LIBRARY_VERSION,
-  LIVE_PAINT_KINDS,
   LIVE_PAINT_DEFAULT_FILL,
   BIND_LIVE_PAINT_FACE,
   MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
@@ -507,77 +321,34 @@ export {
   SELECT_LIVE_PAINT_FACES_COMMAND_ID,
   DELETE_LIVE_PAINT_FACE_COMMAND_ID,
   RELEASE_LIVE_PAINT_COMMAND_ID,
-  parseLivePaintLibrary,
-  serializeLivePaintLibrary,
-  mintLivePaintId,
-  findLivePaintGroup,
-  upsertLivePaintGroup,
-  removeLivePaintGroupFrom,
-  withLivePaintFace,
-  withoutLivePaintFace,
-  livePaintMemberOf,
-  livePaintFillOf,
-  withLivePaintKey,
-  faceTableOf,
-  livePaintContourCounts,
-  bindLivePaintFaces,
-  livePaintInsertBatchFor,
-  livePaintFinishBatchFor,
-  livePaintMemberBatchFor,
-  livePaintReleaseBatchFor,
-  livePaintDeleteBatchFor,
-  readLivePaintLibrary,
-  writeLivePaintLibrary,
-  livePaintInputs,
-  livePaintLinks,
-  selectedLivePaintGroup,
-  resolveLivePaintGroup,
-  livePaintArrangement,
-  livePaintFaceAt,
-  emitLivePaint,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+  livePaintGroup,
+  livePaintGroups,
+  livePaintFacts,
   fillLivePaintFaces,
+  paintLivePaintEdges,
   applyMakeLivePaintGroup,
   applyFillLivePaintFace,
+  applyRegenerateLivePaint,
   applySelectLivePaintFaces,
   applyDeleteLivePaintFace,
   applyReleaseLivePaint,
-  type LivePaintFaceRecord,
-  type LivePaintRecipe,
-  type LivePaintLibrary,
-  type LivePaintMemberRef,
-  type LivePaintFillRef,
-  type LivePaintFacePlan,
-  type LivePaintFillPlan,
-  type LivePaintFaceBinding,
+  applyPaintLivePaintEdge,
+  applySetLivePaintGapSize,
+  applyCloseLivePaintGap,
+  type LivePaintGroup,
 } from "./commands/live-paint";
 export {
   LIVE_PAINT_COMMAND_IDS,
   contributeLivePaintCommands,
 } from "./commands/live-paint-commands";
 export {
-  applyRegenerateLivePaint,
-  planLivePaintUpdate,
-} from "./commands/live-paint-update";
-export {
-  applyPaintLivePaintEdge,
-  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
-} from "./commands/live-paint-edges";
-export {
-  applyCloseLivePaintGap,
-  applySetLivePaintGapSize,
-  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
-  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
-} from "./commands/live-paint-gaps";
-export {
-  livePaintFaceOutline,
   livePaintFillOutline,
   livePaintGapMarks,
-  livePaintRegenerateLoss,
-} from "./commands/live-paint-preview";
-// Draw ADR 371 — a group's regions as its panel lists them, and the gaps
-// that open them (engine ADR 1395).
-export {
   livePaintOpenedFills,
+  livePaintRegenerateLoss,
   livePaintRegionShown,
   livePaintRegionsOf,
   readLivePaintRegions,
@@ -586,8 +357,7 @@ export {
   type LivePaintRegionFilter,
   type LivePaintRegionList,
 } from "./commands/live-paint-regions";
-// LIVE PAINT v0 — the two gesture tools (one handler factory, two
-// commits) and the module-level bucket swatch the panel drives.
+// The two live paint tools, and what the Bucket paints with.
 export {
   createLivePaintHandler,
   createLivePaintBucketHandler,
@@ -596,10 +366,6 @@ export {
   setLivePaintFill,
   type LivePaintToolMode,
 } from "./handlers/live-paint";
-// The LIVE PAINT panel (React, the Layers / Appearance / Graphic Styles
-// / Symbols idiom) — the recipe list, the per-face rows that make
-// "select individual faces" reachable without a pointer, and the honest
-// note stating regenerable-not-live, no gaps, no edges, the caps.
 export {
   makeLivePaintPanel,
   livePaintRowLabel,
@@ -664,140 +430,51 @@ export {
   cornerStyleMutationFor,
   type CornerStyleToken,
 } from "./commands/live-corners";
-// Phase 9 (Tier B) — Appearance model: the stack model + bake builders +
-// envelope round-trip helpers, exported for the conformance spec.
-export {
-  appearanceOf,
-  withAppearance,
-  bakeAppearanceMutations,
-  commitAppearance,
-  type AppearanceStack,
-  type AppearanceLayerKind,
-  type FillLayer,
-  type StrokeLayer,
-} from "./commands/appearance";
-// paged.draw's in-batch metadata stamp, and the READ side of draw ADR
-// 354's legacy group bakes (the bake itself is gone: native appearance).
+// paged.draw's in-batch metadata stamp.
 export { DRAW_METADATA_KEY, stampDrawMetadata } from "./commands/draw-metadata";
-export {
-  appearanceBakeOf,
-  appearanceLayerOf,
-  withAppearanceBake,
-  bakedLayersOf,
-  releaseBatchFor,
-  releaseBakedWithStack,
-  groupChildren,
-  resolveAppearanceCarrier,
-  type AppearanceBakeRecord,
-  type AppearanceLayerMarker,
-} from "./commands/appearance-legacy";
-// Engine ADR 1043 — the metadata stack's migration to the engine's native
-// appearance (the switch of the commands and panel is plan WP6.3).
-export {
-  nativeAppearanceOf,
-  migrateAppearanceMutations,
-  type NativePaintLayer,
-  APPEARANCE_KINDS,
-  layersOfValue,
-  readNativeAppearance,
-  explicitLayers,
-  appearanceMutation,
-} from "./commands/appearance-native";
-export {
-  graphicStyleFileOf,
-  parseGraphicStyleFile,
-  importStylesInto,
-  mergeGraphicStyles,
-  importGraphicStyles,
-  exportGraphicStyles,
-  mergeGraphicStylesIn,
-  IMPORT_GRAPHIC_STYLES_COMMAND_ID,
-  EXPORT_GRAPHIC_STYLES_COMMAND_ID,
-  MERGE_GRAPHIC_STYLES_COMMAND_ID,
-  GRAPHIC_STYLE_LIBRARY_COMMAND_IDS,
-} from "./commands/graphic-styles-native";
-export {
-  migrateAppearanceStacks,
-  installAppearanceMigration,
-  type AppearanceMigration,
-} from "./commands/appearance-migrate";
-// Illustrator Phase 2 — GRAPHIC STYLES: a named, LINKED complete
-// appearance. The library is a `.paged` CONTAINER part (document-
-// resident, so it travels with the file); the link is a reference on the
-// element's own metadata envelope, and a direct appearance edit marks
-// the element OVERRIDDEN without breaking it. Pure model + the exact
-// wire builder exported for the conformance spec (the no-second-copy
-// rule).
+export { installOlderDrawConversion } from "./commands/older-documents";
+// GRAPHIC STYLES: a named look that objects follow, kept by the engine
+// (engine ADR 1559).
 export {
   GRAPHIC_STYLES_COMMAND_IDS,
   GRAPHIC_STYLES_COMMAND_CATEGORY,
-  GRAPHIC_STYLES_PART,
-  GRAPHIC_STYLES_LIBRARY_VERSION,
-  GRAPHIC_STYLE_BASE_PATHS,
-  EMPTY_GRAPHIC_STYLE_BASE,
   SAVE_GRAPHIC_STYLE_COMMAND_ID,
   APPLY_GRAPHIC_STYLE_COMMAND_ID,
   REDEFINE_GRAPHIC_STYLE_COMMAND_ID,
   BREAK_GRAPHIC_STYLE_LINK_COMMAND_ID,
   RENAME_GRAPHIC_STYLE_COMMAND_ID,
   DELETE_GRAPHIC_STYLE_COMMAND_ID,
-  graphicStyleBaseOf,
-  graphicStyleAppearanceOf,
-  parseGraphicStyleLibrary,
-  serializeGraphicStyleLibrary,
-  mintGraphicStyleId,
-  findGraphicStyle,
-  upsertGraphicStyle,
-  renameGraphicStyleIn,
-  removeGraphicStyleFrom,
-  projectGraphicAppearance,
-  canonicalGraphicAppearance,
-  graphicAppearanceDigest,
-  graphicStyleRefOf,
-  withGraphicStyleRef,
-  graphicStyleOverridden,
-  graphicStyleRefusalOf,
-  graphicStyleBaseMutations,
-  applyGraphicStyleBatchFor,
-  readGraphicStyleLibrary,
-  writeGraphicStyleLibrary,
-  readGraphicAppearance,
-  graphicStyleLinks,
-  linkGraphicStyle,
+  IMPORT_GRAPHIC_STYLES_COMMAND_ID,
+  EXPORT_GRAPHIC_STYLES_COMMAND_ID,
+  MERGE_GRAPHIC_STYLES_COMMAND_ID,
+  graphicStyles,
+  appearancesOf,
   applySaveGraphicStyle,
   applyGraphicStyleToSelection,
   applyRedefineGraphicStyle,
   applyBreakGraphicStyleLink,
   applyRenameGraphicStyle,
   applyDeleteGraphicStyle,
+  importGraphicStyles,
+  exportGraphicStyles,
+  mergeGraphicStyles,
   contributeGraphicStyleCommands,
-  type GraphicStyle,
-  type GraphicStyleAppearance,
-  type GraphicStyleBase,
-  type GraphicStyleLibrary,
-  type GraphicStyleRef,
-  type GraphicStyleRefusal,
-  type GraphicAppearanceRead,
+  type GraphicStyleInfo,
+  type ItemAppearance,
 } from "./commands/graphic-styles";
 // The GRAPHIC STYLES panel (React, the Layers/Appearance idiom) — the
-// view over the library + the selection's link, with the not-undoable
-// library and the unbuilt catalog verbs stated inline.
+// view over the library + the selection's link.
 export {
   makeGraphicStylesPanel,
   graphicStyleRowLabel,
   GRAPHIC_STYLES_PANEL_ID,
   GRAPHIC_STYLES_NOTE,
 } from "./panels/graphic-styles-panel";
-// SYMBOLS — the commands (on the engine's symbols, engine ADR 1039) and
-// the v0 library model a document made before them carries, with the
-// wire builders its migration emits (commands/symbols.ts).
+// SYMBOLS — the commands (on the engine's symbols, engine ADR 1039).
 export {
   SYMBOLS_COMMAND_IDS,
   SYMBOLS_COMMAND_CATEGORY,
-  SYMBOLS_PART,
-  SYMBOLS_LIBRARY_VERSION,
   SYMBOL_REGISTRATIONS,
-  DEFAULT_SYMBOL_REGISTRATION,
   DEFINE_SYMBOL_COMMAND_ID,
   PLACE_SYMBOL_COMMAND_ID,
   REDEFINE_SYMBOL_COMMAND_ID,
@@ -805,18 +482,6 @@ export {
   RESET_SYMBOL_TRANSFORM_COMMAND_ID,
   RENAME_SYMBOL_COMMAND_ID,
   DELETE_SYMBOL_COMMAND_ID,
-  parseAnchorTable,
-  parseSymbolPaint,
-  parseSymbolLibrary,
-  serializeSymbolLibrary,
-  registrationPointOf,
-  symbolInstanceOf,
-  symbolPlacePlanFor,
-  symbolContourCounts,
-  symbolFinishBatchFor,
-  readSymbolLibrary,
-  writeSymbolLibrary,
-  symbolInstances,
   applyDefineSymbol,
   applyPlaceSymbolInstance,
   applyRedefineSymbol,
@@ -831,14 +496,7 @@ export {
   BIND_SYMBOL_OPTIONS_FOCUS,
   contributeSymbolCommands,
   type SymbolRegistration,
-  type SymbolPiece,
   type SymbolDefinition,
-  type SymbolLibrary,
-  type SymbolInstanceRef,
-  type SymbolInstance,
-  type SymbolPlacePlan,
-  type SymbolPieceBinding,
-  type SymbolReplacement,
 } from "./commands/symbols";
 // The SYMBOLS panel (React, the Layers / Appearance / Graphic Styles
 // idiom) — the view over the document's symbols + the instances the
@@ -854,11 +512,10 @@ export {
 // tools' document lane, the instance reads, Replace Symbol, Symbol
 // Options, and the migration of a v0 library onto engine symbols.
 export {
-  symbolismScope,
-  symbolismBatchFor,
-  writeSymbolism,
-  symbolBox,
-  type SymbolismScope,
+  symbolismMutation,
+  symbolismOptionsOf,
+  type SymbolismStroke,
+  type SymbolismToolKind,
 } from "./commands/symbolism";
 export {
   readEngineSymbols,
@@ -974,29 +631,19 @@ export {
   INSERT_SPIRAL_COMMAND_ID,
   INSERT_RECT_GRID_COMMAND_ID,
   INSERT_POLAR_GRID_COMMAND_ID,
-  INSERT_SHAPE_DEFAULTS,
   INSERT_SHAPE_LIMITS,
   ARC_PARAM_DEFAULTS,
   SPIRAL_PARAM_DEFAULTS,
   RECT_GRID_PARAM_DEFAULTS,
   POLAR_GRID_PARAM_DEFAULTS,
-  arcDefaultTable,
-  spiralDefaultTable,
-  rectGridDefaultTables,
-  polarGridDefaultTables,
   arcParamsFrom,
   spiralParamsFrom,
   rectGridParamsFrom,
   polarGridParamsFrom,
-  arcTablesFor,
-  spiralTablesFor,
-  rectGridTablesFor,
-  polarGridTablesFor,
   applyInsertArc,
   applyInsertSpiral,
   applyInsertRectGrid,
   applyInsertPolarGrid,
-  insertTablesMutationFor,
   contributeInsertShapeCommands,
   type ArcParams,
   type SpiralParams,
@@ -1021,7 +668,6 @@ export {
   BIND_PATH_OPTIONS_FOCUS,
   OPEN_PANEL_FEATURE,
   FROM_ELEMENT,
-  OFFSET_JOIN_NOTE,
   SELECTION_SECTIONS,
   sanitizePathOptions,
   lastUsedPathOptions,
@@ -1053,15 +699,7 @@ export {
   WIDTH_PROFILE_SECTION_NOTE,
   RASTERIZE_SECTION_NOTE,
 } from "./panels/path-options-panel";
-// Illustrator Phase 3 (§16.2) — BLENDS v1: the three SPACING MODES
-// (Smooth Color derives its count from the colour distance, Specified
-// Steps is a count, Specified Distance divides the SPINE's arc length),
-// the spine and its two reverses, easing with independent colour
-// acceleration, and expand/release. The SECOND consumer of C-15's
-// `bindCreated`, so every verb is ONE undo step. Pure model + the exact
-// wire builders exported for the conformance spec (the no-second-copy
-// rule). `blendSourceFrom` / `blendStructureMatches` are v0's and are
-// unchanged.
+// BLENDS: the steps between two shapes, or two groups of shapes.
 export {
   BLEND_COMMAND_IDS,
   BLEND_COMMAND_ID,
@@ -1073,48 +711,11 @@ export {
   EXPAND_BLEND_COMMAND_ID,
   RELEASE_BLEND_COMMAND_ID,
   BLEND_COMMAND_CATEGORY,
-  BLEND_STEPS,
   BLEND_MAX_STEPS,
-  BLEND_PART,
-  BLEND_LIBRARY_VERSION,
   BLEND_DEFAULTS,
+  blendParams,
   BLEND_SPACINGS,
   BLEND_ORIENTATIONS,
-  BLEND_LIVE_NOTE,
-  BLEND_SPINE_NOTE,
-  blendSourceFrom,
-  blendStructureMatches,
-  blendSourceBounds,
-  blendSourceCenter,
-  blendParamsFrom,
-  smoothColorSteps,
-  blendStepCountFor,
-  defaultSpineFor,
-  blendStepsFor,
-  blendStepBounds,
-  blendHandle,
-  resetBlendSwatchSeq,
-  parseBlendLibrary,
-  serializeBlendLibrary,
-  mintBlendId,
-  findBlendRecord,
-  upsertBlendRecord,
-  removeBlendRecordFrom,
-  blendKeyOf,
-  blendStepOf,
-  blendSpineOf,
-  withBlendKey,
-  blendBatchFor,
-  blendExpandBatchFor,
-  blendReleaseBatchFor,
-  readBlendLibrary,
-  writeBlendLibrary,
-  blendKeyOfElement,
-  blendLinks,
-  blendGroupOf,
-  resolveBlend,
-  blendGenerationOf,
-  blendPlanFor,
   applyMakeBlend,
   applyUpdateBlend,
   applyReplaceBlendSpine,
@@ -1124,42 +725,17 @@ export {
   applyExpandBlend,
   applyReleaseBlend,
   contributeBlendCommands,
-  blendKeysOfSelection,
-  blendGroupLeaves,
-  blendRampsOf,
-  flatKeysOf,
-  type BlendGradient,
-  type BlendSource,
-  type BlendSpacing,
-  type BlendOrientation,
+  type StepSpacing,
+  type StepOrientation,
   type BlendParams,
-  type BlendRecord,
-  type BlendLibrary,
-  type BlendKeyRef,
-  type BlendStepRef,
-  type BlendSpineRef,
-  type BlendKeyName,
-  type BlendStepCount,
-  type BlendKey,
-  type BlendStep,
-  type BlendPlan,
-  type BlendGeneration,
-  type BlendBuild,
 } from "./commands/blend";
-// …and its PANEL. The panel is where the catalog's "live preview" is put
-// in front of the user as exactly what it is — a preview of the PLAN.
 export {
   makeBlendPanel,
   blendRowLabel,
   BLEND_PANEL_ID,
   BLEND_PANEL_NOTE,
 } from "./panels/blend-panel";
-// Illustrator Phase 3 (§16.3) — OBJECTS ON A PATH: the one arranging row
-// in this bundle that CREATES NOTHING. It writes one `frameTransform`
-// per object, so the objects on the path ARE the ones you selected —
-// their ids survive, text is not refused, and Release restores each
-// object's remembered home transform exactly. Shares §16.2's arc-length
-// placement kernel and nothing above it.
+// OBJECTS ON A PATH: the selected objects moved along a path, and back.
 export {
   OBJECTS_ON_PATH_COMMAND_IDS,
   OBJECTS_ON_PATH_COMMAND_CATEGORY,
@@ -1168,38 +744,10 @@ export {
   SELECT_OBJECTS_ON_PATH_COMMAND_ID,
   EXPAND_OBJECTS_ON_PATH_COMMAND_ID,
   RELEASE_OBJECTS_ON_PATH_COMMAND_ID,
-  OBJECTS_ON_PATH_PART,
-  OBJECTS_ON_PATH_LIBRARY_VERSION,
-  OBJECTS_ON_PATH_MAX,
   OBJECTS_ON_PATH_DEFAULTS,
-  OBJECTS_ON_PATH_NOTE,
+  onPathParams,
   ON_PATH_DISTRIBUTIONS,
   ON_PATH_PIVOTS,
-  affineFrom,
-  objectsOnPathParamsFrom,
-  orderedIndices,
-  onPathHullOf,
-  placeObjectsOnPath,
-  parseObjectsOnPathLibrary,
-  serializeObjectsOnPathLibrary,
-  mintObjectsOnPathId,
-  findObjectsOnPathRecord,
-  upsertObjectsOnPathRecord,
-  removeObjectsOnPathRecordFrom,
-  onPathObjectOf,
-  onPathSpineOf,
-  withOnPathKey,
-  frameTransformMutationFor,
-  objectsOnPathBatchFor,
-  objectsOnPathReleaseBatchFor,
-  objectsOnPathExpandBatchFor,
-  readObjectsOnPathLibrary,
-  writeObjectsOnPathLibrary,
-  readOnPathObject,
-  readOnPathSpine,
-  objectsOnPathLinks,
-  resolveObjectsOnPath,
-  objectsOnPathPlanFor,
   applyMakeObjectsOnPath,
   applyUpdateObjectsOnPath,
   applySelectObjectsOnPath,
@@ -1209,15 +757,6 @@ export {
   type OnPathDistribute,
   type OnPathPivot,
   type ObjectsOnPathParams,
-  type OnPathObjectRecord,
-  type ObjectsOnPathRecord,
-  type ObjectsOnPathLibrary,
-  type OnPathObjectRef,
-  type OnPathSpineRef,
-  type OnPathKey,
-  type OnPathObject,
-  type OnPathPlacement,
-  type ObjectsOnPathPlan,
 } from "./commands/objects-on-path";
 export {
   makeObjectsOnPathPanel,
@@ -1225,25 +764,18 @@ export {
   OBJECTS_ON_PATH_PANEL_ID,
   OBJECTS_ON_PATH_PANEL_NOTE,
 } from "./panels/objects-on-path-panel";
-// Illustrator Phase 2 (last row) — IMAGE TRACE v0: the wasm engine
-// facade, the platform decoder, the pure plan + the exact wire builders.
-// Exported for the conformance spec (the no-second-copy rule) — which
-// boots the REAL artifact in Node and drives the REAL engine with a plan
-// built from a REAL trace.
+// IMAGE TRACE — the kernel's facade, the decoder of the `trace` action and
+// the commands over the engine's `traceImage` (engine ADR 1560).
 export {
   bootTraceEngine,
   wrapTraceEngine,
   traceBudget,
   DEFAULT_TRACE_PIXELS,
-  TRACE_DEFAULTS,
   TRACE_ENGINE_NOT_BUILT,
   type TraceEngine,
   type TraceLimits,
   type TraceOptions,
-  type TraceAnchor,
-  type TraceContour,
-  type TraceRegion,
-  type TraceResult,
+  type Traced,
 } from "./trace-engine";
 export {
   decodeRasterBytes,
@@ -1257,70 +789,31 @@ export {
   IMAGE_TRACE_COMMAND_ID,
   IMAGE_TRACE_COMMAND_IDS,
   IMAGE_TRACE_COMMAND_CATEGORY,
-  IMAGE_TRACE_COMMAND_TITLE,
-  TRACE_SLOW_PIXELS,
-  imageTraceOf,
-  tracedRegionOf,
-  withImageTrace,
-  pixelToPageAffine,
-  imagePlacementOf,
-  visibleRasterRect,
-  cropRaster,
-  regionTableFor,
-  tracePlanFor,
-  traceOptionsFrom,
-  traceSwatchMutationFor,
-  traceInsertBatchFor,
-  traceContourHandle,
-  traceHandleBindings,
-  bindTraceRegions,
-  traceFinishBatchFor,
-  traceBatchFor,
   applyImageTrace,
-  applyImageTracePlan,
   applyRetraceImage,
   applyKeepEditedTrace,
-  retraceSourceOf,
-  traceGenerationOf,
-  strokeTableFor,
-  tracePresetFrom,
+  editsOf,
+  imageTraces,
+  traceMeant,
+  tracePlan,
+  traceSettingsFrom,
   contributeImageTraceCommand,
   RETRACE_IMAGE_COMMAND_ID,
   IMAGE_TRACE_OPTIONS_COMMAND_ID,
   IMAGE_TRACE_PANEL_ID,
-  type TraceGeneration,
-  type ImageTraceRecord,
-  type ImagePlacement,
-  type LinkRow,
-  type TracedRegionMarker,
-  type TracePlan,
-  type TracePlanRegion,
-  type TraceRegionBinding,
 } from "./commands/image-trace";
 // WP6.6 — Image Trace PRESETS (Illustrator's names → the kernel's
 // options) and the LIVE re-trace on a link change.
 export {
   TRACE_PRESET_IDS,
   TRACE_PRESET_NAMES,
-  isTracePreset,
-  tracePresetOptions,
-  presetMatching,
   type TracePresetId,
 } from "./commands/trace-presets";
 export {
   contributeLiveRetrace,
   liveRetraceOf,
-  linkPrintsOf,
-  changedLinks,
   type LiveRetrace,
 } from "./commands/image-trace-live";
-export { decodeSideFor, clipToOutline } from "./commands/trace-crop";
-export {
-  bytesPrint,
-  isUntouched,
-  traceEditsOf,
-  type TraceEdits,
-} from "./commands/trace-edits";
 export {
   makeImageTracePanel,
   IMAGE_TRACE_PANEL_NOTE,
@@ -1354,26 +847,14 @@ export {
   RECOLOR_ARTWORK_OPTIONS_COMMAND_ID,
   RECOLOR_COMMAND_IDS,
   RECOLOR_PANEL_ID,
-  RECOLOR_DEFAULTS,
-  RECOLOR_MODES,
-  readArtworkColors,
-  selectionLeaves,
-  recolorRequestFrom,
-  recolorTargetsFor,
-  recolorBatchFor,
-  recolorLibraryOf,
-  requestHarmony,
-  harmonyBaseOf,
+  RECOLOR_WAYS,
+  artworkColors,
+  recolorSettingsFrom,
+  recolorSelection,
   applyRecolorArtwork,
   contributeRecolorCommands,
   type ArtworkColor,
-  type ArtworkRead,
-  type PaintSlot,
-  type RecolorTarget,
-  type RecolorMode,
-  type RecolorRequest,
-  type RecolorMint,
-  type RecolorPlan,
+  type RecolorWay,
   type RecolorOutcome,
 } from "./commands/recolor";
 export { makeRecolorPanel, RECOLOR_PANEL_NOTE } from "./panels/recolor-panel";
@@ -1384,32 +865,19 @@ export {
   APPLY_WIDTH_PROFILE_COMMAND_ID,
   BRUSH_COMMAND_IDS,
   BRUSH_LIBRARIES,
-  BRUSH_LIBRARY_PART,
   BRUSH_OPTIONS_COMMAND_ID,
-  BRUSH_TYPES,
   BRUSHES_COMMAND_ID,
   BRUSHES_PANEL_ID,
-  BUILTIN_BRUSHES,
-  DEFAULT_BRUSH_OPTIONS,
   NEW_BRUSH_COMMAND_ID,
   REMOVE_BRUSH_COMMAND_ID,
   applyBrush,
   applyWidthProfileStyle,
-  brushArtOf,
-  brushEntryFor,
   newBrushFromSelection,
   removeBrush,
   setBrushOptions,
-  stackMutationFor,
-  widthProfileEntryFor,
-  withStrokeStyle,
-  type BrushArt,
-  type BrushDef,
   type BrushOptions,
-  type BrushType,
 } from "./commands/brushes";
 export { makeBrushesPanel, BRUSHES_PANEL_NOTE } from "./panels/brushes-panel";
-export { liveStrokeOpsFor } from "./handlers/brush";
 // The pure tree-parentage resolver Appearance bake + Symbols read,
 // exported for the conformance spec. "Select: Parent group" itself is
 // the host's now (`paged.object.selectParentGroup`) — see
@@ -1425,10 +893,7 @@ export {
   runScissorsAt,
   runShapeBuild,
 } from "./commands/cut-commands";
-export {
-  applyShapeBuild,
-  type ShapeBuildOutcome,
-} from "./handlers/shape-builder";
+
 export {
   WIDTH_PROFILE_COMMAND_ID,
   WIDTH_PROFILE_COMMAND_IDS,
@@ -1445,7 +910,6 @@ export {
   applyUpdateLinkedRecipes,
   contributeRecipeUpdateCommands,
   recipesOfSources,
-  recipesSourcedBy,
   updateRecipe,
   type RecipeKind,
   type RecipeRef,
@@ -1484,15 +948,12 @@ export {
   DEFAULT_SIMPLIFY_CORNER_ANGLE_DEG,
 } from "./commands/path-ops";
 export {
-  rewritePathOps,
-  splitPathMutationFor,
+  framePathMutationFor,
   readEditablePath,
 } from "./commands/path-rewrite";
 export {
   applyJoinScrub,
   applyPathErase,
-  applyReshapeAt,
-  applyReshapeTable,
   runJoinScrub,
   runPathErase,
   runReshapeAt,
@@ -1505,14 +966,21 @@ export {
   type EraseResult,
 } from "./commands/path-tools";
 export {
+  applyShapeBuild,
+  type ShapeBuildGesture,
+  type ShapeBuildOutcome,
+} from "./commands/shape-build";
+export {
+  draw,
+  drawingPreview,
+  whyRefused,
+  type Drawing,
+} from "./commands/drawing";
+export {
   applyInsertFlare,
-  flareBatchFor,
-  flareHandle,
+  flareMutation,
   flareParamsFrom,
   FLARE_PARAM_DEFAULTS,
-  FLARE_PAPER,
-  FLARE_RAY_OPACITY,
-  FLARE_RING_OPACITY,
   INSERT_FLARE_COMMAND_ID,
   STAR_FLARE_COMMAND_IDS,
   type FlareParams,
@@ -1523,7 +991,7 @@ export {
   SHAPER_STROKE_COMMAND_ID,
   type ShaperResult,
 } from "./commands/shaper";
-export { createReshapeHandler, tablePreview } from "./handlers/reshape";
+export { createReshapeHandler } from "./handlers/reshape";
 export {
   createJoinHandler,
   createPathEraserHandler,
@@ -1549,18 +1017,13 @@ export {
 export {
   distortTargetsOn,
   readDistortTargets,
-  writeDistorted,
-  rewriteFromPage,
-  tableThrough,
   type DistortTarget,
 } from "./commands/distort-shared";
 export {
   applyLiquifyStroke,
-  liquifyOptionsFrom,
   runLiquifyStroke,
   LIQUIFY_STROKE_COMMAND_ID,
   LIQUIFY_COMMAND_IDS,
-  type LiquifyResult,
 } from "./commands/liquify";
 export {
   applyPuppetWarp,
@@ -1571,19 +1034,13 @@ export {
   PUPPET_COMMAND_IDS,
 } from "./commands/puppet-warp";
 export {
-  makeWithWarp,
-  makeWithMesh,
-  makeWithTopObject,
+  makeEnvelope,
   expandEnvelope,
   expandAppearance,
-  expandEnvelopeOps,
   envelopeIndexOf,
-  meshEntry,
   objectStackMutation,
   readObjectStack,
   readEnvelopeTargets,
-  DEFAULT_WARP,
-  DEFAULT_MESH,
   ENVELOPE_COMMAND_IDS,
   ENVELOPE_WARP_COMMAND_ID,
   ENVELOPE_MESH_COMMAND_ID,
@@ -1597,30 +1054,21 @@ export {
   type StackEntry,
 } from "./commands/envelope";
 export {
-  gridFor,
-  saveGrid,
-  readPerspectiveLibrary,
-  writePerspectiveLibrary,
-  parsePerspectiveLibrary,
-  serializePerspectiveLibrary,
-  perspectiveGridShapes,
-  renderPerspectiveLayer,
+  attachToPerspective,
+  drawOnPerspective,
   installPerspectiveLayer,
-  perspectiveLinkOf,
-  withPerspectiveLink,
-  readPerspectiveLink,
-  writeOnPlane,
-  insertOnPlane,
-  runAttachToPerspective,
-  runReleaseFromPerspective,
-  runMoveOnPerspective,
-  runDrawOnPerspective,
+  moveOnPerspective,
+  perspectiveGrid,
+  perspectiveGrids,
+  perspectiveGridShapes,
+  perspectiveOf,
+  releaseFromPerspective,
+  renderPerspectiveLayer,
+  setPerspectiveGrid,
   PERSPECTIVE_COMMAND,
   PERSPECTIVE_COMMAND_IDS,
-  PERSPECTIVE_PART,
   PERSPECTIVE_LAYER_ID,
-  type PerspectiveLibrary,
-  type PerspectiveLink,
+  type GridDrag,
 } from "./commands/perspective";
 export {
   createLiquifyHandler,
@@ -1641,9 +1089,8 @@ export {
 export {
   createPerspectiveGridHandler,
   createPerspectiveSelectHandler,
-  widgetCells,
-  widgetShapes,
 } from "./handlers/perspective";
+export { widgetCells, widgetShapes } from "./handlers/plane-widget";
 export {
   polyShape,
   ellipseShape,
@@ -1665,9 +1112,3 @@ export {
   PUPPET_WARP_OPTIONS,
   PERSPECTIVE_SELECT_OPTIONS,
 } from "./tool-options";
-export {
-  migrateSymbolLibrary,
-  installSymbolMigration,
-  fitInstanceTransform,
-  type SymbolMigration,
-} from "./commands/symbols-migrate";

@@ -77,6 +77,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/item_ops.rs"),
         include_str!("../../src/composite_ops.rs"),
         include_str!("../../src/composite_ops/structure.rs"),
+        include_str!("../../src/vector_ops.rs"),
         include_str!("../../src/text_ops.rs"),
         include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
@@ -217,10 +218,11 @@ fn the_script_surface_reaches_all_operations_but_two() {
     // the five operations on a set of items (engine ADR 1528) and the twenty
     // composites (engine ADR 1529); repairConstraint (engine ADR 1533); the
     // ten of a slide deck (engine ADR 1580) and the five of a document's
-    // structure (engine ADR 1581);
+    // structure (engine ADR 1581); the sixty drawing operations (engine
+    // ADRs 1550 to 1561);
     // formatInsertedText (engine ADR 1517) has no fn.
-    assert_eq!(ops_the_bridge_names().len(), 261);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 263);
+    assert_eq!(ops_the_bridge_names().len(), 321);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 323);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -277,6 +279,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let items = include_str!("../../src/item_ops.rs");
     let composites = include_str!("../../src/composite_ops.rs");
     let structure = include_str!("../../src/composite_ops/structure.rs");
+    let drawing = include_str!("../../src/vector_ops.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -289,6 +292,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (items, "pub(crate) fn functions("),
         (composites, "pub(crate) fn functions("),
         (structure, "pub(crate) fn functions("),
+        (drawing, "pub(crate) fn functions("),
     ] {
         let at = docs
             .find(anchor)

@@ -161,7 +161,7 @@ pub fn extract_snippet(doc: &Document, sources: &[NodeId]) -> Result<ItemSnippet
 
 /// Parse a snippet's JSON, refusing what this engine did not write.
 pub fn parse_snippet(json: &str) -> Result<ItemSnippet, OperationError> {
-    let snippet: ItemSnippet = serde_json::from_str(json).map_err(|e| {
+    let snippet: ItemSnippet = paged_fmt::one_reader::from_text(json).map_err(|e| {
         refused(
             NodeId::Spread(String::new()),
             format!("the clipboard holds no page items this editor can read ({e})"),

@@ -2131,9 +2131,645 @@
           "summary": null
         },
         {
+          "name": "BuildShapes",
+          "kind": "type",
+          "signature": "BuildShapes",
+          "summary": null
+        },
+        {
           "name": "CutPathAt",
           "kind": "type",
           "signature": "CutPathAt",
+          "summary": null
+        },
+        {
+          "name": "CutPathsAlong",
+          "kind": "type",
+          "signature": "CutPathsAlong",
+          "summary": null
+        },
+        {
+          "name": "ErasePathsAlong",
+          "kind": "type",
+          "signature": "ErasePathsAlong",
+          "summary": null
+        },
+        {
+          "name": "JoinPathsAlong",
+          "kind": "type",
+          "signature": "JoinPathsAlong",
+          "summary": null
+        },
+        {
+          "name": "PlannedOutline",
+          "kind": "type",
+          "signature": "PlannedOutline",
+          "summary": null
+        },
+        {
+          "name": "PlannedOutlines",
+          "kind": "type",
+          "signature": "PlannedOutlines",
+          "summary": null
+        },
+        {
+          "name": "ReshapePath",
+          "kind": "type",
+          "signature": "ReshapePath",
+          "summary": null
+        },
+        {
+          "name": "RecipeInfo",
+          "kind": "type",
+          "signature": "RecipeInfo",
+          "summary": null
+        },
+        {
+          "name": "RecipeKind",
+          "kind": "type",
+          "signature": "RecipeKind",
+          "summary": null
+        },
+        {
+          "name": "BlendSettings",
+          "kind": "type",
+          "signature": "BlendSettings",
+          "summary": null
+        },
+        {
+          "name": "OnPathSettings",
+          "kind": "type",
+          "signature": "OnPathSettings",
+          "summary": null
+        },
+        {
+          "name": "PatternSettings",
+          "kind": "type",
+          "signature": "PatternSettings",
+          "summary": null
+        },
+        {
+          "name": "RepeatSettings",
+          "kind": "type",
+          "signature": "RepeatSettings",
+          "summary": null
+        },
+        {
+          "name": "MakeBlend",
+          "kind": "type",
+          "signature": "MakeBlend",
+          "summary": null
+        },
+        {
+          "name": "MakePattern",
+          "kind": "type",
+          "signature": "MakePattern",
+          "summary": null
+        },
+        {
+          "name": "MakeRepeat",
+          "kind": "type",
+          "signature": "MakeRepeat",
+          "summary": null
+        },
+        {
+          "name": "PutObjectsOnPath",
+          "kind": "type",
+          "signature": "PutObjectsOnPath",
+          "summary": null
+        },
+        {
+          "name": "ReleaseRecipe",
+          "kind": "type",
+          "signature": "ReleaseRecipe",
+          "summary": null
+        },
+        {
+          "name": "SavePatternSwatch",
+          "kind": "type",
+          "signature": "SavePatternSwatch",
+          "summary": null
+        },
+        {
+          "name": "UpdateRecipe",
+          "kind": "type",
+          "signature": "UpdateRecipe",
+          "summary": null
+        },
+        {
+          "name": "UpdateRecipes",
+          "kind": "type",
+          "signature": "UpdateRecipes",
+          "summary": null
+        },
+        {
+          "name": "CloseLivePaintGap",
+          "kind": "type",
+          "signature": "CloseLivePaintGap",
+          "summary": null
+        },
+        {
+          "name": "LivePaintFacts",
+          "kind": "type",
+          "signature": "LivePaintFacts",
+          "summary": null
+        },
+        {
+          "name": "LivePaintInfo",
+          "kind": "type",
+          "signature": "LivePaintInfo",
+          "summary": null
+        },
+        {
+          "name": "LivePaintSettings",
+          "kind": "type",
+          "signature": "LivePaintSettings",
+          "summary": null
+        },
+        {
+          "name": "MakeLivePaint",
+          "kind": "type",
+          "signature": "MakeLivePaint",
+          "summary": null
+        },
+        {
+          "name": "PaintLivePaint",
+          "kind": "type",
+          "signature": "PaintLivePaint",
+          "summary": null
+        },
+        {
+          "name": "RecipeAnswer",
+          "kind": "type",
+          "signature": "RecipeAnswer",
+          "summary": null
+        },
+        {
+          "name": "DrawOnPerspective",
+          "kind": "type",
+          "signature": "DrawOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "EnvelopeMesh",
+          "kind": "type",
+          "signature": "EnvelopeMesh",
+          "summary": null
+        },
+        {
+          "name": "MakeEnvelope",
+          "kind": "type",
+          "signature": "MakeEnvelope",
+          "summary": null
+        },
+        {
+          "name": "MoveOnPerspective",
+          "kind": "type",
+          "signature": "MoveOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveFacts",
+          "kind": "type",
+          "signature": "PerspectiveFacts",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveHandle",
+          "kind": "type",
+          "signature": "PerspectiveHandle",
+          "summary": null
+        },
+        {
+          "name": "PerspectivePlane",
+          "kind": "type",
+          "signature": "PerspectivePlane",
+          "summary": null
+        },
+        {
+          "name": "PerspectiveShape",
+          "kind": "type",
+          "signature": "PerspectiveShape",
+          "summary": null
+        },
+        {
+          "name": "PutOnPerspective",
+          "kind": "type",
+          "signature": "PutOnPerspective",
+          "summary": null
+        },
+        {
+          "name": "SetPerspectiveGrid",
+          "kind": "type",
+          "signature": "SetPerspectiveGrid",
+          "summary": null
+        },
+        {
+          "name": "ApplyGraphicStyle",
+          "kind": "type",
+          "signature": "ApplyGraphicStyle",
+          "summary": null
+        },
+        {
+          "name": "ArtworkColor",
+          "kind": "type",
+          "signature": "ArtworkColor",
+          "summary": null
+        },
+        {
+          "name": "ArtworkColors",
+          "kind": "type",
+          "signature": "ArtworkColors",
+          "summary": null
+        },
+        {
+          "name": "ConvertAppearances",
+          "kind": "type",
+          "signature": "ConvertAppearances",
+          "summary": null
+        },
+        {
+          "name": "FillPaint",
+          "kind": "type",
+          "signature": "FillPaint",
+          "summary": null
+        },
+        {
+          "name": "ItemAppearance",
+          "kind": "type",
+          "signature": "ItemAppearance",
+          "summary": null
+        },
+        {
+          "name": "SetAppearance",
+          "kind": "type",
+          "signature": "SetAppearance",
+          "summary": null
+        },
+        {
+          "name": "StrokePaint",
+          "kind": "type",
+          "signature": "StrokePaint",
+          "summary": null
+        },
+        {
+          "name": "ConvertSymbols",
+          "kind": "type",
+          "signature": "ConvertSymbols",
+          "summary": null
+        },
+        {
+          "name": "ImageTrace",
+          "kind": "type",
+          "signature": "ImageTrace",
+          "summary": null
+        },
+        {
+          "name": "SetTraceLive",
+          "kind": "type",
+          "signature": "SetTraceLive",
+          "summary": null
+        },
+        {
+          "name": "ShownPicture",
+          "kind": "type",
+          "signature": "ShownPicture",
+          "summary": null
+        },
+        {
+          "name": "TraceImage",
+          "kind": "type",
+          "signature": "TraceImage",
+          "summary": null
+        },
+        {
+          "name": "TraceMode",
+          "kind": "type",
+          "signature": "TraceMode",
+          "summary": null
+        },
+        {
+          "name": "TracePaths",
+          "kind": "type",
+          "signature": "TracePaths",
+          "summary": null
+        },
+        {
+          "name": "TracePlan",
+          "kind": "type",
+          "signature": "TracePlan",
+          "summary": null
+        },
+        {
+          "name": "TracePreset",
+          "kind": "type",
+          "signature": "TracePreset",
+          "summary": null
+        },
+        {
+          "name": "TraceSettings",
+          "kind": "type",
+          "signature": "TraceSettings",
+          "summary": null
+        },
+        {
+          "name": "TracedPicture",
+          "kind": "type",
+          "signature": "TracedPicture",
+          "summary": null
+        },
+        {
+          "name": "TracedShape",
+          "kind": "type",
+          "signature": "TracedShape",
+          "summary": null
+        },
+        {
+          "name": "ApplyBrush",
+          "kind": "type",
+          "signature": "ApplyBrush",
+          "summary": null
+        },
+        {
+          "name": "ApplyWidthProfile",
+          "kind": "type",
+          "signature": "ApplyWidthProfile",
+          "summary": null
+        },
+        {
+          "name": "BrushInfo",
+          "kind": "type",
+          "signature": "BrushInfo",
+          "summary": null
+        },
+        {
+          "name": "BrushLibrary",
+          "kind": "type",
+          "signature": "BrushLibrary",
+          "summary": null
+        },
+        {
+          "name": "BrushOutline",
+          "kind": "type",
+          "signature": "BrushOutline",
+          "summary": null
+        },
+        {
+          "name": "BrushSettings",
+          "kind": "type",
+          "signature": "BrushSettings",
+          "summary": null
+        },
+        {
+          "name": "BrushType",
+          "kind": "type",
+          "signature": "BrushType",
+          "summary": null
+        },
+        {
+          "name": "SaveBrush",
+          "kind": "type",
+          "signature": "SaveBrush",
+          "summary": null
+        },
+        {
+          "name": "WidthProfileInfo",
+          "kind": "type",
+          "signature": "WidthProfileInfo",
+          "summary": null
+        },
+        {
+          "name": "BrushSymbols",
+          "kind": "type",
+          "signature": "BrushSymbols",
+          "summary": null
+        },
+        {
+          "name": "DeleteGraphicStyle",
+          "kind": "type",
+          "signature": "DeleteGraphicStyle",
+          "summary": null
+        },
+        {
+          "name": "EraseStroke",
+          "kind": "type",
+          "signature": "EraseStroke",
+          "summary": null
+        },
+        {
+          "name": "GraphicLook",
+          "kind": "type",
+          "signature": "GraphicLook",
+          "summary": null
+        },
+        {
+          "name": "GraphicStyleInfo",
+          "kind": "type",
+          "signature": "GraphicStyleInfo",
+          "summary": null
+        },
+        {
+          "name": "GraphicStyleUse",
+          "kind": "type",
+          "signature": "GraphicStyleUse",
+          "summary": null
+        },
+        {
+          "name": "GraphicStyles",
+          "kind": "type",
+          "signature": "GraphicStyles",
+          "summary": null
+        },
+        {
+          "name": "HarmonyRule",
+          "kind": "type",
+          "signature": "HarmonyRule",
+          "summary": null
+        },
+        {
+          "name": "ImportGraphicStyles",
+          "kind": "type",
+          "signature": "ImportGraphicStyles",
+          "summary": null
+        },
+        {
+          "name": "InsertArc",
+          "kind": "type",
+          "signature": "InsertArc",
+          "summary": null
+        },
+        {
+          "name": "InsertFlare",
+          "kind": "type",
+          "signature": "InsertFlare",
+          "summary": null
+        },
+        {
+          "name": "InsertPolarGrid",
+          "kind": "type",
+          "signature": "InsertPolarGrid",
+          "summary": null
+        },
+        {
+          "name": "InsertRectGrid",
+          "kind": "type",
+          "signature": "InsertRectGrid",
+          "summary": null
+        },
+        {
+          "name": "InsertSpiral",
+          "kind": "type",
+          "signature": "InsertSpiral",
+          "summary": null
+        },
+        {
+          "name": "LiquifyKind",
+          "kind": "type",
+          "signature": "LiquifyKind",
+          "summary": null
+        },
+        {
+          "name": "LiquifyPaths",
+          "kind": "type",
+          "signature": "LiquifyPaths",
+          "summary": null
+        },
+        {
+          "name": "LiquifySettings",
+          "kind": "type",
+          "signature": "LiquifySettings",
+          "summary": null
+        },
+        {
+          "name": "LookPaint",
+          "kind": "type",
+          "signature": "LookPaint",
+          "summary": null
+        },
+        {
+          "name": "LookTargets",
+          "kind": "type",
+          "signature": "LookTargets",
+          "summary": null
+        },
+        {
+          "name": "MergeGraphicStyles",
+          "kind": "type",
+          "signature": "MergeGraphicStyles",
+          "summary": null
+        },
+        {
+          "name": "PaintStroke",
+          "kind": "type",
+          "signature": "PaintStroke",
+          "summary": null
+        },
+        {
+          "name": "PuppetMode",
+          "kind": "type",
+          "signature": "PuppetMode",
+          "summary": null
+        },
+        {
+          "name": "PuppetOutline",
+          "kind": "type",
+          "signature": "PuppetOutline",
+          "summary": null
+        },
+        {
+          "name": "PuppetPin",
+          "kind": "type",
+          "signature": "PuppetPin",
+          "summary": null
+        },
+        {
+          "name": "PuppetWarp",
+          "kind": "type",
+          "signature": "PuppetWarp",
+          "summary": null
+        },
+        {
+          "name": "RecolorArtwork",
+          "kind": "type",
+          "signature": "RecolorArtwork",
+          "summary": null
+        },
+        {
+          "name": "RecolorRow",
+          "kind": "type",
+          "signature": "RecolorRow",
+          "summary": null
+        },
+        {
+          "name": "RecolorSettings",
+          "kind": "type",
+          "signature": "RecolorSettings",
+          "summary": null
+        },
+        {
+          "name": "RecolorWay",
+          "kind": "type",
+          "signature": "RecolorWay",
+          "summary": null
+        },
+        {
+          "name": "RedefineGraphicStyle",
+          "kind": "type",
+          "signature": "RedefineGraphicStyle",
+          "summary": null
+        },
+        {
+          "name": "RenameGraphicStyle",
+          "kind": "type",
+          "signature": "RenameGraphicStyle",
+          "summary": null
+        },
+        {
+          "name": "ReplaceSymbol",
+          "kind": "type",
+          "signature": "ReplaceSymbol",
+          "summary": null
+        },
+        {
+          "name": "ReplaceWithPicture",
+          "kind": "type",
+          "signature": "ReplaceWithPicture",
+          "summary": null
+        },
+        {
+          "name": "SaveGraphicStyle",
+          "kind": "type",
+          "signature": "SaveGraphicStyle",
+          "summary": null
+        },
+        {
+          "name": "SpraySettings",
+          "kind": "type",
+          "signature": "SpraySettings",
+          "summary": null
+        },
+        {
+          "name": "SpraySymbol",
+          "kind": "type",
+          "signature": "SpraySymbol",
+          "summary": null
+        },
+        {
+          "name": "StrokeNib",
+          "kind": "type",
+          "signature": "StrokeNib",
+          "summary": null
+        },
+        {
+          "name": "SymbolBrush",
+          "kind": "type",
+          "signature": "SymbolBrush",
+          "summary": null
+        },
+        {
+          "name": "WarpSettings",
+          "kind": "type",
+          "signature": "WarpSettings",
           "summary": null
         },
         {

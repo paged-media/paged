@@ -47,17 +47,10 @@ import {
   applyMakeObjectsOnPath,
   applyReleaseObjectsOnPath,
 } from "../../src/commands/objects-on-path";
-import {
-  REPEAT_DEFAULTS,
-  repeatBatchFor,
-  repeatHandle,
-  repeatPlanFor,
-} from "../../src/commands/repeat";
-import { bindMinted, mutateMinting } from "../../src/commands/minted";
-import { ovalStandIns } from "../../src/handlers/oval-stand-ins";
+import { applyMakeRepeat } from "../../src/commands/repeat";
 import { applyCreateOutlines } from "../../src/commands/create-outlines";
 import { importSvg } from "../../src/io/svg";
-import { pageOriginOf, storedTransformOf } from "../../src/page-origin";
+import { pageOriginOf } from "../../src/page-origin";
 import { buildIdml, packageWithSpread } from "../fixtures/build-idml";
 import { openHost } from "./host";
 
@@ -65,6 +58,15 @@ type Vec = [number, number];
 
 /** Where InDesign puts a single 612 × 792 page in its spread. */
 const ORIGIN: Vec = [-612, -396];
+/** The transform the document stores of an item that is read on its page. */
+function storedTransformOf(
+  m: Affine | null,
+  [x, y]: readonly [number, number],
+): Affine | null {
+  if (x === 0 && y === 0) return m;
+  const [a, b, c, d, tx, ty] = m ?? [1, 0, 0, 1, 0, 0];
+  return [a, b, c, d, tx + x, ty + y];
+}
 const PAGE_TRANSFORM = `1 0 0 1 ${ORIGIN[0]} ${ORIGIN[1]}`;
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
@@ -277,52 +279,39 @@ describe("draw conformance — page space on a page that does not start at its s
     );
   });
 
-  it("Shape Builder: an oval's stand-in lies exactly on the oval's curve", async () => {
-    const probe = await ovalStandIns(h.host, [oval("ov"), oval("ov2")], "spec");
-    expect(probe).not.toBeNull();
-    try {
-      for (const [k, id] of [oval("ov"), oval("ov2")].entries()) {
-        // The frame box is the oval's own (inner) space either way.
-        const [g] = await h.host.document.elementGeometry([id]);
-        const m = await frameTransform(id);
-        const curve = [
-          ovalToPath(g!.bounds).anchors.map((a) => apply(m, a.anchor)),
-        ];
-        near(await spreadOutline(probe!.ids[k]!), curve);
-      }
-    } finally {
-      await probe!.release();
+  it("Convert to path: an oval's path lies exactly on the oval's curve", async () => {
+    for (const id of [oval("ov"), oval("ov2")]) {
+      const [g] = await h.host.document.elementGeometry([id]);
+      const m = await frameTransform(id);
+      const curve = [
+        ovalToPath(g!.bounds).anchors.map((a) => apply(m, a.anchor)),
+      ];
+      const out = await h.host.document.mutate({
+        op: "convertToPath",
+        args: { items: [id] },
+      });
+      expect(out.applied).toBe(true);
+      // The engine starts the curve at another of its four points, and
+      // goes the other way round.
+      const inOrder = (c: readonly Vec[]) =>
+        [...c].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const made = await spreadOutline(poly(String(id.id)));
+      near(made.map(inOrder), curve.map(inOrder));
+      await h.host.document.undo();
     }
-    // Withdrawn: the stand-ins are gone, the ovals untouched.
-    expect(
-      await h.host.document.pathAnchors(probe!.ids[0]!).catch(() => null),
-    ).toBeNull();
   });
 
-  it("Repeat: a compound source's copy keeps its hole and lands where its plan puts it", async () => {
-    const plan = await repeatPlanFor(h.host, {
-      repeat: "rep-ps",
-      params: {
-        ...REPEAT_DEFAULTS,
-        kind: "grid",
-        columns: 2,
-        rows: 1,
-        spacing: [10, 10],
-        fitToArtboard: false,
-      },
-      ids: [poly("ring")],
-      label: "spec",
+  it("Repeat: a compound source's copy keeps its hole and lands one step beside it", async () => {
+    await h.host.selection.set([poly("ring")]);
+    const [copy] = await applyMakeRepeat(h.host, "grid", {
+      columns: 2,
+      rows: 1,
+      spacing: [10, 10],
     });
-    expect(plan!.placements).toHaveLength(1);
-    const [, , , , dx, dy] = plan!.placements[0]!.matrix;
-    const batch = repeatBatchFor({ plan: plan!, sourceEnvelopes: [null] });
-    const made = await mutateMinting(h.host, batch);
-    expect(made.outcome.applied).toBe(true);
-    const copy = bindMinted(made, batch)!.byHandle.get(repeatHandle(0))!;
     const source = await spreadOutline(poly("ring"));
     near(
-      await spreadOutline(copy),
-      source.map((c) => c.map(([x, y]) => [x + dx, y + dy] as Vec)),
+      await spreadOutline(copy!),
+      source.map((c) => c.map(([x, y]) => [x + 50, y] as Vec)),
     );
   });
 

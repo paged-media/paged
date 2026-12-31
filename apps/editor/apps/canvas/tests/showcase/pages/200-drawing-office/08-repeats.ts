@@ -40,7 +40,6 @@ import { marginNote, proseFrame, specLabel } from "../../annual-support";
 import { LAYER, STYLE, SWATCH, contentBox, p } from "../../names-annual";
 import {
   ConsoleTap,
-  geometryOf,
   newRefs,
   sceneRefs,
   settle,
@@ -53,7 +52,6 @@ import {
   path,
   polygons,
   readDrawPart,
-  reseat,
   spreadOffset,
 } from "./00-support";
 
@@ -135,7 +133,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     );
     expect(grew, `${suffix} minted instances`).toBe(true);
     const minted = await newRefs(ctx.page, "polygon", before);
-    await reseat(ctx, minted, offset);
     // Deliberately NOT layered: the instances ride the plugin's own
     // group, the spread's top-level item there — and an IDML <Group>
     // carries no ItemLayer of its own.
@@ -221,7 +218,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     tap.stop();
     if (updateWorked) {
       const minted = await newRefs(ctx.page, "polygon", before);
-      await reseat(ctx, minted, offset);
       for (const ref of minted) elements.push(ref.id);
     } else {
       notes.push(
@@ -309,17 +305,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     );
     expect(placed, `instance at x=${x} placed`).toBe(true);
     const minted = await newRefs(ctx.page, instanceKind, before);
-    // The place command takes the page origin into account itself; an
-    // instance is re-seated only when its MEASURED centre says the
-    // stored/page-local seam displaced it (reseat composes onto the
-    // instance's own transform, it does not replace it).
-    const [g] = await geometryOf(ctx.page, minted.slice(0, 1));
-    if (g?.bounds && !onOrigin) {
-      const cx = (g.bounds[1] + g.bounds[3]) / 2;
-      if (Math.abs(cx - offset[0] - x) < Math.abs(cx - x)) {
-        await reseat(ctx, minted, offset);
-      }
-    }
     placedRefs.push(minted);
     for (const ref of minted) elements.push(ref.id);
   }

@@ -121,7 +121,7 @@ pub(super) fn apply_expand_appearance(
             let item = find_rectangle_mut(doc, id)
                 .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
             let next: Rectangle = match restore {
-                Some(json) => serde_json::from_str(json)
+                Some(json) => paged_fmt::one_reader::from_text(json)
                     .map_err(|e| refuse(node, format!("not a rectangle snapshot: {e}")))?,
                 None => paged_vector_fx::bake::bake_rectangle(item)
                     .ok_or_else(|| refuse(node, "the item has no vector effects to expand"))?,
@@ -133,7 +133,7 @@ pub(super) fn apply_expand_appearance(
             let item = find_polygon_mut(doc, id)
                 .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
             let next: Polygon = match restore {
-                Some(json) => serde_json::from_str(json)
+                Some(json) => paged_fmt::one_reader::from_text(json)
                     .map_err(|e| refuse(node, format!("not a polygon snapshot: {e}")))?,
                 None => paged_vector_fx::bake::bake_polygon(item)
                     .ok_or_else(|| refuse(node, "the item has no vector effects to expand"))?,
@@ -145,7 +145,7 @@ pub(super) fn apply_expand_appearance(
             let item = find_text_frame_mut(doc, id)
                 .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
             let next: TextFrame = match restore {
-                Some(json) => serde_json::from_str(json)
+                Some(json) => paged_fmt::one_reader::from_text(json)
                     .map_err(|e| refuse(node, format!("not a text frame snapshot: {e}")))?,
                 None => paged_vector_fx::bake::bake_text_frame(item)
                     .ok_or_else(|| refuse(node, "the item has no vector effects to expand"))?,
@@ -158,8 +158,9 @@ pub(super) fn apply_expand_appearance(
         NodeId::GraphicLine(id) if restore.is_some() => {
             let item = find_graphic_line_mut(doc, id)
                 .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
-            let next: paged_model::GraphicLine = serde_json::from_str(restore.unwrap_or_default())
-                .map_err(|e| refuse(node, format!("not a line snapshot: {e}")))?;
+            let next: paged_model::GraphicLine =
+                paged_fmt::one_reader::from_text(restore.unwrap_or_default())
+                    .map_err(|e| refuse(node, format!("not a line snapshot: {e}")))?;
             let prev = std::mem::replace(item, next);
             Ok(applied(snapshot(&prev)?))
         }

@@ -348,10 +348,10 @@ pub(super) fn apply_restore(
     threads_json: &str,
     people_json: &str,
 ) -> Result<AppliedOperation, OperationError> {
-    let threads: Vec<CommentThread> =
-        serde_json::from_str(threads_json).map_err(|e| refuse(format!("comment threads: {e}")))?;
-    let people: Vec<Person> =
-        serde_json::from_str(people_json).map_err(|e| refuse(format!("people list: {e}")))?;
+    let threads: Vec<CommentThread> = paged_fmt::one_reader::from_text(threads_json)
+        .map_err(|e| refuse(format!("comment threads: {e}")))?;
+    let people: Vec<Person> = paged_fmt::one_reader::from_text(people_json)
+        .map_err(|e| refuse(format!("people list: {e}")))?;
     let inverse = capture(doc);
     doc.comment_threads = threads;
     doc.people = people;

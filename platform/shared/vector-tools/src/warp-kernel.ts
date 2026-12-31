@@ -23,13 +23,11 @@
 // drive its Liquify); paged.draw hands its wasm-backed kernel in
 // (`draw-bundle/src/warp-kernel.ts`). This package loads no wasm itself.
 //
-// What stays here is what is not warp maths: the vocabulary, a fresh
-// Liquify state, and the end-of-drag REFIT, which is curve fitting
-// (vector-geometry's Simplify) over the runs a drag touched.
+// What stays here is what is not warp maths: the vocabulary and a fresh
+// Liquify state. Fitting a brushed path again is the engine's, when it
+// writes one.
 
 import {
-  contourRanges,
-  simplifyContour,
   type AnchorTable,
   type AnchorTriple,
   type Vec2,
@@ -115,93 +113,6 @@ export function liquifyStart(table: AnchorTable): LiquifyState {
 /** Did any step change the table? */
 export const liquifyChanged = (state: LiquifyState): boolean =>
   state.touched.some(Boolean);
-
-/** Illustrator's Simplify (0.2..100) as a fit tolerance in pt. */
-export const simplifyTolerance = (simplify: number): number =>
-  0.02 * Math.max(0.2, Math.min(100, simplify));
-
-/**
- * Re-fit each run of touched anchors at `tolerance` (pt), keeping every
- * untouched anchor — and the outer handles of the anchors bounding a run
- * — exactly as they were. Sharp corners (interior angle ≤
- * `cornerAngleDeg`) stay corners. Pure.
- */
-export function liquifyRefit(
-  state: LiquifyState,
-  tolerance: number,
-  cornerAngleDeg = 120,
-): AnchorTable {
-  const anchors: AnchorTriple[] = [];
-  const starts: number[] = [];
-  const open: boolean[] = [];
-  const ranges = contourRanges(
-    state.table.anchors.length,
-    state.table.subpathStarts,
-  );
-  ranges.forEach(([from, to], ci) => {
-    const closed = !(state.table.subpathOpen?.[ci] ?? false);
-    starts.push(anchors.length);
-    open.push(!closed);
-    const src = state.table.anchors.slice(from, to);
-    const flags = state.touched.slice(from, to);
-    const m = src.length;
-    if (!flags.some(Boolean) || m < 3) {
-      anchors.push(...src.map(copyTriple));
-      return;
-    }
-    // Rotate a closed contour so it starts at an untouched anchor (when
-    // there is one); a fully touched closed contour is re-fitted whole.
-    let rot = 0;
-    if (closed) {
-      const u = flags.findIndex((f) => !f);
-      if (u < 0) {
-        anchors.push(
-          ...simplifyContour(src, true, { tolerance, cornerAngleDeg }),
-        );
-        return;
-      }
-      rot = u;
-    }
-    const ring = [...src.slice(rot), ...src.slice(0, rot)];
-    const rflags = [...flags.slice(rot), ...flags.slice(0, rot)];
-    const out: AnchorTriple[] = [];
-    let i = 0;
-    while (i < m) {
-      if (!rflags[i] || (!closed && (i === 0 || i === m - 1))) {
-        out.push(copyTriple(ring[i]!));
-        i++;
-        continue;
-      }
-      // A run of touched anchors [i, j), bounded by i − 1 and j (or the
-      // contour's wrap to 0 when closed).
-      let j = i;
-      while (j < m && rflags[j] && !(!closed && j === m - 1)) j++;
-      const before = out[out.length - 1]!;
-      const after = ring[j < m ? j : 0]!;
-      const run = [before, ...ring.slice(i, j), after].map(copyTriple);
-      const fitted = simplifyContour(run, false, { tolerance, cornerAngleDeg });
-      // The fit's ends ARE `before` and `after`: keep their OUTER handles.
-      before.right = fitted[0]!.right;
-      for (let k = 1; k < fitted.length - 1; k++) out.push(fitted[k]!);
-      const lastLeft = fitted[fitted.length - 1]!.left;
-      if (j < m) {
-        const e = copyTriple(ring[j]!);
-        e.left = lastLeft;
-        out.push(e);
-        i = j + 1;
-      } else {
-        out[0]!.left = lastLeft;
-        i = j;
-      }
-    }
-    anchors.push(...out);
-  });
-  return {
-    anchors,
-    subpathStarts: starts,
-    ...(state.table.subpathOpen ? { subpathOpen: open } : {}),
-  };
-}
 
 // --------------------------------------------------------- Puppet Warp
 

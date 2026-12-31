@@ -31,7 +31,7 @@
 // panel's scalar binding ceiling.
 //
 // The panel also says what is artwork and what is a swatch:
-// `PATTERN_PANEL_NOTE` and `PATTERN_SWATCH_NOTE` are pinned by tests.
+// `PATTERN_PANEL_NOTE` is pinned by a test.
 //
 // ONE SAVE (Direct Layout 24.05). Save swatch, Done, Release and Delete
 // copies made four combinations of swatch, artwork and editability. Now
@@ -44,7 +44,12 @@
 // tile bounds can be shown on the page, and the IDML fallback is said
 // beside the Save.
 
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  PanelProps,
+  RecipeInfo,
+  ToolPreviewShape,
+} from "@paged-media/plugin-api";
 import * as React from "react";
 
 import {
@@ -54,16 +59,14 @@ import {
   applyReleasePattern,
   applySavePatternSwatch,
   applySelectPatternTiles,
-  patternLinks,
-  readPatternLibrary,
-  resolvePatternField,
+  patternParams,
   PATTERN_DEFAULTS,
   PATTERN_LEGACY_FIELD,
-  type PatternField,
   type PatternLayout,
   type PatternParams,
 } from "../commands/pattern";
-import { patternTileBounds } from "../commands/pattern-tile-preview";
+import { drawingPreview, pageOf } from "../commands/drawing";
+import { asked, recipeFor, recipesOfKind } from "../commands/recipes";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
   About,
@@ -173,14 +176,14 @@ const mutedStyle: React.CSSProperties = {
 /** The one-line summary a field row shows: its layout, its requested
  *  copy count and how many tiles are actually on the page. Pure —
  *  exported so the conformance spec pins the wording without a DOM. */
-export function patternRowLabel(field: PatternField, placed: number): string {
-  const requested = field.params.columns * field.params.rows - 1;
+export function patternRowLabel(field: RecipeInfo): string {
+  const { layout, columns, rows } = patternParams(field);
   return t(M.rowLabel, {
-    layout: tokenLabel(field.params.layout),
-    columns: field.params.columns,
-    rows: field.params.rows,
-    requested,
-    placed,
+    layout: tokenLabel(layout),
+    columns,
+    rows,
+    requested: columns * rows - 1,
+    placed: field.made.length,
   });
 }
 
@@ -192,6 +195,20 @@ const LAYOUT_LABELS: Record<PatternLayout, string> = {
 };
 
 type AfterSaving = "remove" | "keep";
+
+/** The tile a swatch of `pattern` would have with `draft`, on its artwork. */
+async function tileOutline(
+  host: BundleHost,
+  pattern: string,
+  draft: PatternParams,
+): Promise<ToolPreviewShape[]> {
+  const recipe = await recipeFor(host, "pattern", pattern);
+  const page = recipe && (await pageOf(host, recipe.sources));
+  if (!page) return [];
+  const settings = asked({ ...draft }, PATTERN_DEFAULTS).set;
+  const args = { recipe: pattern, settings };
+  return drawingPreview(host, { op: "savePatternSwatch", args }, page);
+}
 
 /** The one Save (Direct Layout 24.05): the swatch, then what happens to
  *  the copies. With `dimPreviewOnly` the dimming is a preview: the swatch
@@ -225,9 +242,10 @@ export function makePatternPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [fields, setFields] = React.useState<PatternField[]>([]);
+    const [fields, setFields] = React.useState<RecipeInfo[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
-    const [placed, setPlaced] = React.useState<Record<string, number>>({});
+    /** Copies of the first pattern format, which kept no settings. */
+    const [legacy, setLegacy] = React.useState(0);
     const [hasSelection, setHasSelection] = React.useState(false);
     const [draft, setDraft, followDraft] =
       useFollowedDraft<PatternParams>(PATTERN_DEFAULTS);
@@ -237,31 +255,22 @@ export function makePatternPanel(host: BundleHost): {
     const [dimPreviewOnly, setDimPreviewOnly] = React.useState(true);
     const [showTile, setShowTile] = React.useState(false);
 
-    // WHAT A RELOAD COSTS (`test/panels/pattern-panel.dom.test.tsx`, and it
-    // may only go down): the recipe part once, and the document's links
-    // once per document REVISION, out of the walk every panel shares. It
-    // used to walk the document twice per reload (the resolve, then the
-    // tally) and read the recipe twice, on every event.
+    // What a reload costs is held by `test/panels/pattern-panel.dom.test.tsx`:
+    // the recipes, once.
     const reload = usePanelReload(
       host,
       "pattern",
       async ({ live, selection }) => {
-        const library = await readPatternLibrary(host);
+        const every = await recipesOfKind(host, "pattern");
+        const kept = every.filter((r) => r.id !== PATTERN_LEGACY_FIELD);
+        const saved = await recipeFor(host, "pattern", undefined, kept);
         if (!live()) return;
-        const field = await resolvePatternField(host, undefined, library);
-        if (!live()) return;
-        const links = await patternLinks(host);
-        if (!live()) return;
-        const tally: Record<string, number> = {};
-        for (const tile of links.tiles) {
-          tally[tile.ref.pattern] = (tally[tile.ref.pattern] ?? 0) + 1;
-        }
-        setFields(library.fields);
+        const old = every.find((r) => r.id === PATTERN_LEGACY_FIELD);
+        setFields(kept);
+        setLegacy(old?.made.length ?? 0);
         setHasSelection(selection.length > 0);
-        setActive(field);
-        setPlaced(tally);
-        const saved = library.fields.find((f) => f.id === field);
-        if (saved) followDraft(saved.id, saved.params);
+        setActive(saved?.id ?? null);
+        if (saved) followDraft(saved.id, patternParams(saved));
       },
     );
 
@@ -295,7 +304,7 @@ export function makePatternPanel(host: BundleHost): {
     );
 
     const activeField = fields.find((f) => f.id === active) ?? null;
-    const copiesOfActive = active ? (placed[active] ?? 0) : 0;
+    const copiesOfActive = activeField?.made.length ?? 0;
     const resultOf = (choice: AfterSaving) =>
       choice === "remove"
         ? s.t(M.removeResult, { count: copiesOfActive })
@@ -303,15 +312,13 @@ export function makePatternPanel(host: BundleHost): {
             count: copiesOfActive,
           });
 
-    // The tile bounds, on request: the plan reads the sources, so it is
-    // never part of a reload.
+    // The tile a swatch would have, on request.
     React.useEffect(() => {
       if (!showTile || !active) return;
       const layer = host.overlay.layer();
       let live = true;
-      void patternTileBounds(host, active, draft).then((tile) => {
-        if (!live || !tile) return;
-        layer.set([{ pageId: tile.pageId, rect: tile.rect }]);
+      void tileOutline(host, active, draft).then((tile) => {
+        if (live) layer.set(tile);
       });
       return () => {
         live = false;
@@ -508,7 +515,7 @@ export function makePatternPanel(host: BundleHost): {
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                   }}
-                  title={patternRowLabel(field, placed[field.id] ?? 0)}
+                  title={patternRowLabel(field)}
                 >
                   {field.name}
                 </span>
@@ -565,9 +572,7 @@ export function makePatternPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div className="pg-panel-note">
-                {patternRowLabel(field, placed[field.id] ?? 0)}
-              </div>
+              <div className="pg-panel-note">{patternRowLabel(field)}</div>
               {field.swatch && (
                 <div
                   className="pg-panel-note"
@@ -639,7 +644,7 @@ export function makePatternPanel(host: BundleHost): {
                 className="pg-text-button"
                 title={s.t(M.cancelHint)}
                 data-draw-pattern-cancel
-                onClick={() => setDraft(activeField.params)}
+                onClick={() => setDraft(patternParams(activeField))}
               >
                 {s.t(M.cancel)}
               </button>
@@ -666,9 +671,9 @@ export function makePatternPanel(host: BundleHost): {
           </div>
         )}
 
-        {(placed[PATTERN_LEGACY_FIELD] ?? 0) > 0 && (
+        {legacy > 0 && (
           <div className="pg-panel-note" data-draw-pattern-legacy>
-            {s.t(M.legacy, { count: placed[PATTERN_LEGACY_FIELD] ?? 0 })}
+            {s.t(M.legacy, { count: legacy })}
           </div>
         )}
 

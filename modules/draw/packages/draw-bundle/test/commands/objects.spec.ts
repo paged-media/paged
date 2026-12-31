@@ -25,10 +25,10 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { openEl, rectEl, unitRig, type FakeElement } from "./unit-kit";
+import { openEl, PAGE, rectEl, unitRig, type FakeElement } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
@@ -62,83 +62,61 @@ const rig = (
   extra: Parameters<typeof unitRig>[1] = {},
 ) => unitRig(doc(), { selection, ...extra });
 
-const args = (m: Mutation) => (m as { args: Record<string, unknown> }).args;
 const ids = (s: readonly ElementId[]) => s.map((e) => String(e.id)).sort();
 
 describe("paged.draw commands, no engine — compound paths", () => {
-  it("Make compound path merges the second contour into the first and deletes the second, in one batch", async () => {
+  it("Make compound path asks for one of the selected paths; one path alone is the engine's to refuse", async () => {
     covers("command:media.paged.draw.command.makeCompoundPath");
     const r = rig([A, B]);
     await r.run(`${C}.makeCompoundPath`);
-    expect(r.steps()).toBe(1);
-    const [merge, del] = r.leaves();
-    expect(merge!.op).toBe("setElementProperty");
-    expect(args(merge!).path).toBe("framePath");
-    const path = (args(merge!).value as { value: { subpathStarts: number[] } })
-      .value;
-    expect(path.subpathStarts).toEqual([0, 4]);
-    expect(del).toEqual({ op: "deleteFrame", args: { frameId: "ub" } });
+    expect(r.sent()).toEqual([
+      { op: "makeCompoundPath", args: { items: [A, B] } },
+    ]);
     const one = rig([A]);
     await one.run(`${C}.makeCompoundPath`);
-    expect(one.sent()).toEqual([]);
+    expect(one.sent()).toEqual([
+      { op: "makeCompoundPath", args: { items: [A] } },
+    ]);
   });
 
-  it("Release compound path splits a two-contour path back into two elements; a plain path sends nothing", async () => {
+  it("Release compound path asks for the selected ones apart; nothing selected sends nothing", async () => {
     covers("command:media.paged.draw.command.releaseCompoundPath");
-    const ring: FakeElement = {
-      ...rectEl("polygon", "uring", [100, 100, 400, 400]),
-      anchors: [
-        [100, 100],
-        [400, 100],
-        [400, 400],
-        [100, 400],
-        [200, 200],
-        [300, 200],
-        [300, 300],
-        [200, 300],
-      ],
-      starts: [0, 4],
-    };
-    const RING = ring.id;
-    const r = unitRig([ring], { selection: [RING] });
+    const r = rig([A]);
     await r.run(`${C}.releaseCompoundPath`);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    // The survivor keeps contour 0; the hole is inserted as its own path.
-    expect(ops).toContain("insertPath");
-    expect(ops).toContain("setElementProperty");
-    const plain = rig([A]);
-    await plain.run(`${C}.releaseCompoundPath`);
-    expect(plain.sent()).toEqual([]);
+    expect(r.sent()).toEqual([
+      { op: "releaseCompoundPath", args: { items: [A] } },
+    ]);
+    const none = rig([]);
+    await none.run(`${C}.releaseCompoundPath`);
+    expect(none.sent()).toEqual([]);
   });
 });
 
 describe("paged.draw commands, no engine — inserted shapes", () => {
-  const inserts = async (id: string, paths: number) => {
+  const inserts = async (op: string) => {
     const r = rig([]);
-    await r.run(id);
-    expect(r.steps()).toBe(1);
-    expect(r.leaves().filter((m) => m.op === "insertPath")).toHaveLength(paths);
+    await r.run(`${C}.${op}`);
+    expect(r.sent()).toMatchObject([{ op, args: { page: PAGE } }]);
   };
 
-  it("Insert arc inserts one open path in one write", async () => {
+  it("Insert arc is one operation", async () => {
     covers("command:media.paged.draw.command.insertArc");
-    await inserts(`${C}.insertArc`, 1);
+    await inserts("insertArc");
   });
 
-  it("Insert spiral inserts one open path in one write", async () => {
+  it("Insert spiral is one operation", async () => {
     covers("command:media.paged.draw.command.insertSpiral");
-    await inserts(`${C}.insertSpiral`, 1);
+    await inserts("insertSpiral");
   });
 
-  it("Insert rectangular grid inserts its frame and dividers in ONE batch", async () => {
+  it("Insert rectangular grid is one operation", async () => {
     covers("command:media.paged.draw.command.insertRectGrid");
-    await inserts(`${C}.insertRectGrid`, 10);
+    await inserts("insertRectGrid");
   });
 
-  it("Insert polar grid inserts its rings and dividers in ONE batch", async () => {
+  it("Insert polar grid is one operation", async () => {
     covers("command:media.paged.draw.command.insertPolarGrid");
-    await inserts(`${C}.insertPolarGrid`, 9);
+    await inserts("insertPolarGrid");
   });
 });
 
@@ -180,11 +158,22 @@ describe("paged.draw commands, no engine — Select Same", () => {
 describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin-draw.select-same]", () => {
   const S = (id: string) => ({ kind: "polygon", id }) as ElementId;
   const R = (id: string) => ({ kind: "rectangle", id }) as ElementId;
-  const env = (data: Record<string, unknown>) => ({ v: 1, data });
-  const stack = {
-    fills: [{ color: "Color/Red", tint: 100 }],
+  /** How the items are painted, as the engine answers it. */
+  const painted = (item: ElementId, look: string, style?: string) => ({
+    item,
+    fills: [],
     strokes: [],
-  };
+    look,
+    ...(style ? { style } : {}),
+  });
+  const appearances = [
+    painted(S("p1"), "half"),
+    painted(S("p2"), "half"),
+    painted(S("p3"), "plain"),
+    painted(S("p4"), "plain"),
+    painted(R("r1"), "red", "gs-1"),
+    painted(R("r2"), "red", "gs-1"),
+  ];
   /** Six squares and an oval-ish rectangle, varied one property at a time. */
   const many = (): FakeElement[] => [
     rectEl("polygon", "p1", [0, 0, 10, 10], {
@@ -205,33 +194,33 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     }),
     {
       ...rectEl("rectangle", "r1", [0, 40, 10, 50]),
-      meta: env({ graphicStyle: { id: "gs-1", rev: "x" }, appearance: stack }),
     },
     {
       ...rectEl("rectangle", "r2", [20, 40, 30, 50]),
-      meta: env({ graphicStyle: { id: "gs-1", rev: "y" }, appearance: stack }),
     },
     {
       ...rectEl("polygon", "s1", [0, 80, 10, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-1", instance: "si-1", piece: 0 },
-      }),
     },
     {
       ...rectEl("polygon", "s2", [20, 80, 30, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-1", instance: "si-2", piece: 0 },
-      }),
     },
     {
       ...rectEl("polygon", "s3", [40, 80, 50, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-2", instance: "si-3", piece: 0 },
-      }),
     },
   ];
   const run = async (id: string, selection: ElementId[]) => {
-    const r = unitRig(many(), { selection });
+    const r = unitRig(many(), {
+      selection,
+      reply: (m) => {
+        const q = m.payload as { kind: string; items?: ElementId[] };
+        if (m.kind !== "requestLookup" || q.kind !== "appearances") return;
+        const asked = new Set((q.items ?? []).map((i) => String(i.id)));
+        const answer = appearances.filter(
+          (row) => asked.size === 0 || asked.has(String(row.item.id)),
+        );
+        return { kind: "lookup", payload: { kind: q.kind, answer } } as never;
+      },
+    });
     await r.run(`${C}.${id}`);
     expect(r.sent()).toEqual([]);
     expect(r.steps()).toBe(0);
@@ -250,13 +239,10 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     expect(await run("selectSameBlendMode", [S("p3")])).toEqual(["p3", "p4"]);
   });
 
-  it("Select same appearance: the stack AND the base paint must agree", async () => {
+  it("Select same appearance follows the look the engine names", async () => {
     covers("command:media.paged.draw.command.selectSameAppearance");
-    // r1 and r2 carry the same stack over the same base paint.
     expect(await run("selectSameAppearance", [R("r1")])).toEqual(["r1", "r2"]);
-    // p3 and p4 differ only in how Normal is spelled: one appearance.
     expect(await run("selectSameAppearance", [S("p3")])).toEqual(["p3", "p4"]);
-    // p1 and p2 agree on paint, opacity and (case-blind) mode, no stack.
     expect(await run("selectSameAppearance", [S("p1")])).toEqual(["p1", "p2"]);
   });
 
@@ -270,13 +256,9 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     expect(await run("selectSameGraphicStyle", [S("p1")])).toEqual(["p1"]);
   });
 
-  it("Select same symbol instance selects every instance of that symbol", async () => {
+  it("Select same symbol instance keeps the selection of an item that is no instance", async () => {
     covers("command:media.paged.draw.command.selectSameSymbolInstance");
-    expect(await run("selectSameSymbolInstance", [S("s1")])).toEqual([
-      "s1",
-      "s2",
-    ]);
-    expect(await run("selectSameSymbolInstance", [S("p1")])).toEqual(["p1"]);
+    expect(await run("selectSameSymbolInstance", [S("s1")])).toEqual(["s1"]);
   });
 
   it("Select same shape kind matches the element's own kind", async () => {
@@ -384,59 +366,19 @@ describe("paged.draw commands, no engine — type on a path", () => {
 });
 
 describe("paged.draw commands, no engine — Create Outlines", () => {
-  const FRAME = { kind: "textFrame", id: "tf" } as ElementId;
-  const square = (x: number, y: number, s: number) =>
-    [
-      [x, y],
-      [x + s, y],
-      [x + s, y + s],
-      [x, y + s],
-    ].map((p) => ({ anchor: p, left: p, right: p }));
-
-  it("replaces the selected text frame with one path per colour, grouped, the frame deleted last — in ONE batch; a path sends nothing", async () => {
+  it("asks for the outlines of the selected text frames; a path sends nothing", async () => {
     covers("command:media.paged.draw.command.createOutlines");
-    const frame = rectEl("textFrame", "tf", [40, 300, 400, 380]);
-    const r = unitRig([frame], {
+    const FRAME = { kind: "textFrame", id: "tf" } as ElementId;
+    const r = unitRig([rectEl("textFrame", "tf", [40, 300, 400, 380])], {
       selection: [FRAME],
-      reply: (m) =>
-        m.kind === "requestTextOutlines"
-          ? {
-              kind: "textOutlines",
-              payload: {
-                result: {
-                  id: FRAME,
-                  pageId: "page-1",
-                  skippedGlyphs: 0,
-                  runs: [
-                    {
-                      rgb: [0, 0, 0],
-                      cmyk: [0, 0, 0, 1],
-                      anchors: [...square(40, 300, 20), ...square(45, 305, 5)],
-                      subpathStarts: [0, 4],
-                      glyphs: 1,
-                    },
-                    {
-                      rgb: [1, 0, 0],
-                      cmyk: null,
-                      anchors: square(80, 300, 20),
-                      subpathStarts: [0],
-                      glyphs: 1,
-                    },
-                  ],
-                },
-              },
-            }
-          : undefined,
     });
     await r.run(`${C}.createOutlines`);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops.filter((o) => o === "insertPath")).toHaveLength(2);
-    expect(ops).toContain("createGroup");
-    expect(ops.at(-1)).toBe("deleteFrame");
-    const path = unitRig(doc(), { selection: [POLY] });
-    await path.run(`${C}.createOutlines`);
-    expect(path.sent()).toEqual([]);
+    expect(r.sent()).toEqual([
+      { op: "createOutlines", args: { items: [FRAME] } },
+    ]);
+    const none = rig([A]);
+    await none.run(`${C}.createOutlines`);
+    expect(none.sent()).toEqual([]);
   });
 });
 
@@ -491,6 +433,14 @@ describe("paged.draw commands, no engine — the Path Options “…” commands
   it("Flare… raises Path Options at Flare [plugin-draw.tool-wave-3]", async () => {
     covers("command:media.paged.draw.command.insertFlareOptions");
     await raises(`${C}.insertFlareOptions`, "flare");
+  });
+
+  it("rasterize: with nothing selected it says so and sends nothing", async () => {
+    covers("command:media.paged.draw.command.rasterize");
+    const r = unitRig([], { selection: [] });
+    expect(await r.run(`${C}.rasterize`, { ppi: 72 })).toBeNull();
+    expect(r.sent()).toEqual([]);
+    expect(r.logs.join("\n")).toContain("select the objects to rasterize");
   });
 
   it("Rasterize… raises Path Options at Rasterize [plugin-platform.render-snapshot-v2]", async () => {
