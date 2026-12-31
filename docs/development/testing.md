@@ -248,6 +248,10 @@ workspace so the ordinary build and nextest never compile them:
 - `modules/sheet/fuzz` (`sheet / fuzz`): the formula parser and the XLSX
   reader.
 
+Each has its own `Cargo.lock`. After adding a dependency to an engine or module
+crate, run `cargo metadata --offline > /dev/null` in both and commit what it
+changes; `core / ci` refuses a lock file that is out of date.
+
 A `*_parts` target rebuilds a sound package with one part replaced by the
 input (its first byte picks the part), so a mutation reaches the part readers;
 a mutated zip mostly fails its checksums first.

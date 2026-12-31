@@ -338,6 +338,14 @@ jobs:
       - name: fetch the dependency graph
         run: cargo fetch --locked
 
+      # The fuzz workspaces have lock files of their own, which a new
+      # dependency of an engine crate puts out of date. Their nightly runs
+      # would fail before the first reproducer; this fails the push instead.
+      - name: the fuzz workspaces' lock files are current
+        run: |
+          cargo fetch --locked --manifest-path fuzz/Cargo.toml
+          cargo fetch --locked --manifest-path ../../modules/sheet/fuzz/Cargo.toml
+
       # --no-fail-fast: a fail-fast abort silently SKIPS every binary after
       # the first failure and reads as "the rest were green" in a truncated
       # log — that combination hid a second, unrelated failure twice on
