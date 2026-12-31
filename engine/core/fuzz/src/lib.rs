@@ -350,10 +350,17 @@ pub fn raster(data: &[u8]) {
 // ---------------------------------------------------------------- PDF
 
 pub fn pdf_import(data: &[u8]) {
+    use pdf_import::{As, OpenAs};
     let _ = pdf_import::pdf_inspect(data);
-    let _ = pdf_import::pdf_comments(data);
     let _ = pdf_import::pdf_place(data, r#"{"page":0,"placement":[1,0,0,1,0,0]}"#);
-    let _ = pdf_import::pdf_reconstruct(data, "{}", Vec::new());
+    // As every surface opens a PDF (publish ADR 661), its comments with it.
+    for pages in [As::Editable, As::Pictures] {
+        let how = OpenAs {
+            pages,
+            ..OpenAs::default()
+        };
+        let _ = pdf_import::open(data, "fuzz.pdf", how);
+    }
 }
 
 // ------------------------------------------------- InDesign Server SOAP

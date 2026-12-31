@@ -171,6 +171,17 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The fuzz targets are workspaces of their own, with their own lock
+      # files, and run at night only: a function they call that moved, or a
+      # new dependency their lock file lacks, fails here, not the next night.
+      - name: the fuzz targets compile
+        if: runner.os == 'Linux'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/engine/core/target
+        run: |
+          cargo check --locked --all-targets --manifest-path fuzz/Cargo.toml
+          cargo check --locked --all-targets --manifest-path ../../modules/sheet/fuzz/Cargo.toml
+
       # paged.data's binding language stays below the sync, query and
       # lowering crates (its spec §4 rules; moved here with the crates,
       # PM-0015). The guard fails explicitly: errexit ignores a `!`.
@@ -337,14 +348,6 @@ jobs:
       # also fails the job here if Cargo.lock is out of date.
       - name: fetch the dependency graph
         run: cargo fetch --locked
-
-      # The fuzz workspaces have lock files of their own, which a new
-      # dependency of an engine crate puts out of date. Their nightly runs
-      # would fail before the first reproducer; this fails the push instead.
-      - name: the fuzz workspaces' lock files are current
-        run: |
-          cargo fetch --locked --manifest-path fuzz/Cargo.toml
-          cargo fetch --locked --manifest-path ../../modules/sheet/fuzz/Cargo.toml
 
       # --no-fail-fast: a fail-fast abort silently SKIPS every binary after
       # the first failure and reads as "the rest were green" in a truncated

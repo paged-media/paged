@@ -250,7 +250,8 @@ workspace so the ordinary build and nextest never compile them:
 
 Each has its own `Cargo.lock`. After adding a dependency to an engine or module
 crate, run `cargo metadata --offline > /dev/null` in both and commit what it
-changes; `core / ci` refuses a lock file that is out of date.
+changes. `core / ci` compiles the targets with `--locked`, so a lock file out of
+date or a function that moved fails there, not at night.
 
 A `*_parts` target rebuilds a sound package with one part replaced by the
 input (its first byte picks the part), so a mutation reaches the part readers;
