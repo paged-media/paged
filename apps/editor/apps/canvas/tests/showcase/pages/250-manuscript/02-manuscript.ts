@@ -64,7 +64,7 @@ import {
 
 /** The exhibit slots, page-space (x0, y0, x1, y1). */
 const F1_SLOT: [number, number, number, number] = [60, 176, 492, 560];
-const F2_SLOT: [number, number, number, number] = [48, 54, 480, 600];
+const F2_SLOT: [number, number, number, number] = [48, 54, 480, 624];
 
 export async function build(ctx: PageContext): Promise<PageReport> {
   const { doc, page } = ctx;
@@ -364,19 +364,17 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const capRecto = await proseFrame(
     ctx,
     pg117,
-    // Inside the content box: at 666 it ran into the folio and the
-    // apparatus band.
-    [48, 588, 480, 638],
+    // Two lines under the report's last footnote, beside the folio.
+    [48, 630, 440, 660],
     [
       {
         text:
-          "Tiers continuing: the table keeps its gridSpan title row and " +
-          "vMerge'd cell; the plate mark is an anchored picture whose link " +
-          "is a data URI carrying its own bytes; both Word hyperlink " +
-          "encodings lower to native links. " +
+          "The table keeps its gridSpan title row and vMerge'd cell; the " +
+          "plate mark carries its own bytes; both hyperlink encodings are " +
+          "native links. " +
           (chapterDoc.partPath
-            ? `Source part, from the container's own listing: ${chapterDoc.partPath}`
-            : "The container listing carried no source part on this lane."),
+            ? `Source part: ${chapterDoc.partPath}`
+            : "The container lists no source part."),
         style: STYLE.caption,
       },
     ],

@@ -100,7 +100,7 @@ export interface RefreshSteps {
 
 /** A view of `host` whose `document.mutate` is `mutate`; every other door
  *  is the host's own. */
-function withMutate(
+export function withMutate(
   host: BundleHost,
   mutate: BundleHost["document"]["mutate"],
 ): BundleHost {

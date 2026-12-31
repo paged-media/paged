@@ -47,6 +47,9 @@ bundle, in TypeScript, over about sixty engine calls. A host without JavaScript 
 - `lowerToFrame` takes a range without its sheet and means the first one.
 - When another workbook takes the place of the document's in the editor, what the tables of the former one show stays
   recorded: they are still on the page, and an undo or a later session finds them by it.
+- Known difference: a table of the former workbook whose sheet name the new one has too is bound to the new one. The
+  editor leaves it as it is until the document is opened again; `paged` brings it up to date with the next change to
+  the workbook. A binding does not say which workbook it was placed from.
 
 ## Evidence
 

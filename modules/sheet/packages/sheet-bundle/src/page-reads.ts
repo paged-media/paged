@@ -243,38 +243,24 @@ export async function resolveChain(
   });
 }
 
-/** How many points down a frame {@link tableUnderFrame} tries, 4 pt apart. */
-const TABLE_PROBES = 24;
-
-/** The story and table a frame shows, read off the page: a hit test down its
- *  first column until it lands in a cell of a table. For a table whose
- *  binding carries no ids, as one just placed has none. */
-export async function tableUnderFrame(
+/** The story a frame shows and the first table in it, where the document has
+ *  one: for a table whose binding carries no ids, as one just placed has
+ *  none. */
+export async function tableOfFrame(
   host: BundleHost,
   frameId: string,
-  widths: readonly number[],
 ): Promise<{ storyId: string; tableId: string } | null> {
-  const g = await frameAt(host, frameId);
-  if (!g) return null;
-  const [top, left, bottom] = g.bounds;
-  const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const x = left + Math.min(3, (widths[0] ?? 6) / 2);
-  for (let y = top + 2, n = 0; y < bottom && n < TABLE_PROBES; y += 4, n += 1) {
-    let hit: Awaited<ReturnType<BundleHost["document"]["hitTest"]>>;
-    try {
-      hit = await host.document.hitTest(
-        g.pageId,
-        [a * x + c * y + tx, b * x + d * y + ty],
-        "text",
-      );
-    } catch {
-      return null;
-    }
-    if (hit && hit.frameId === frameId && hit.storyId && hit.tableContext) {
-      return { storyId: hit.storyId, tableId: hit.tableContext.tableId };
-    }
+  const storyId = await storyOfFrame(host, frameId);
+  if (!storyId) return null;
+  try {
+    const [table] = await host.objects.query(`story:${storyId} > table`, {
+      limit: 1,
+    });
+    return table ? { storyId, tableId: table.slice("table:".length) } : null;
+  } catch (err) {
+    host.log.debug("the frame's table could not be read", err);
+    return null;
   }
-  return null;
 }
 
 /** A table as the document has it; undefined when it cannot be read. */

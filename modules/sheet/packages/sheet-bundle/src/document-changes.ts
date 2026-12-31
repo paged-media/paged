@@ -26,7 +26,11 @@
 // never ran before the undo is not written after the redo either; the next
 // edit's refresh brings the window up to its box.
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  DocumentChangeEvent,
+  ElementId,
+} from "@paged-media/plugin-api";
 
 import {
   contentHash,
@@ -35,7 +39,13 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { SheetEngine } from "./engine";
-import { placementWindow, type LoweredTableInfo } from "./lower";
+import {
+  placementWindow,
+  type LoweredTableInfo,
+  type TableOnPage,
+} from "./lower";
+import type { OwnWrites } from "./own-writes";
+import { tableNow } from "./page-reads";
 import type { NamedStep, RefreshSteps } from "./refresh-step";
 
 type Box = { widthPt: number; heightPt: number };
@@ -83,6 +93,8 @@ export interface DocumentChangesDeps {
   /** A workbook that is not the document's: nothing is followed. */
   detached: boolean;
   steps: RefreshSteps;
+  /** The changes this session makes, which are not followed. */
+  own: OwnWrites;
   tables: Placements;
   /** Frames refreshed even when no cell changed (their view moved). */
   viewMoved: Set<string>;
@@ -112,9 +124,14 @@ export interface DocumentChangesDeps {
 }
 
 export interface DocumentChanges {
-  /** Run `write` as this session's own: its change events are no foreign
-   *  change (they carry the step it wrote into). */
-  ownWrite<T>(write: () => Promise<T>): Promise<T>;
+  /** The table of `placed` in frame `frameId`, for a refresh of it. */
+  page(
+    frameId: string,
+    placed: LoweredTableInfo,
+  ): TableOnPage & {
+    /** The session wrote it as it was read. */
+    written(): void;
+  };
   /** P6 — continuation frame → the chain's head (a window frame). */
   readonly chainHeadOf: ReadonlyMap<string, string>;
   /** Run the pending checks now (the document is about to be left). */
@@ -142,9 +159,6 @@ export function followDocumentChanges(
   deps: DocumentChangesDeps,
 ): DocumentChanges {
   const { host, steps, tables, viewMoved, unverified } = deps;
-  // A change event arrives with the write's reply, before the awaiting code
-  // resumes, so `ownWrites` attributes a session write's own events to it.
-  let ownWrites = 0;
   /** The step a provoked refresh joins: the last change seen, named (null
    *  where the host names none), or HISTORY after an undo or a redo. */
   let latest: NamedStep | null | typeof HISTORY = null;
@@ -162,7 +176,9 @@ export function followDocumentChanges(
     if (join !== HISTORY) deps.refresh(join ?? undefined);
   }
 
+  let foreignChanges = 0;
   function foreignChange(): void {
+    foreignChanges += 1;
     deps.foreign();
     for (const frameId of tables.keys()) unverified.add(frameId);
   }
@@ -189,17 +205,22 @@ export function followDocumentChanges(
           steps.joins && typeof e.appliedSeq === "number"
             ? steps.name(e.appliedSeq)
             : null;
-        if (e.kind === "mutationApplied" && ownWrites > 0) return;
-        foreignChange();
-        // ADR 510 (P6) — a window frame's box is its window: a resize shows
-        // what fits now. The engine names the resized frame's content box; a
-        // gesture that resized without saying which (several frames, an
-        // older engine) re-reads the window frames' geometry.
-        if (e.reflow) rewindow(e.reflow.frameId, boxOf(e.reflow.contentBox));
-        else if (e.kind === "gestureCommitted")
-          void deps.run(rereadWindowBoxes(latest));
-        scheduleChecks();
+        if (e.kind === "mutationApplied") deps.own.tell(e, changed);
+        else changed(e);
       });
+
+  /** Someone else changed the document. */
+  function changed(e: DocumentChangeEvent): void {
+    foreignChange();
+    // ADR 510 (P6) — a window frame's box is its window: a resize shows
+    // what fits now. The engine names the resized frame's content box; a
+    // gesture that resized without saying which (several frames, an
+    // older engine) re-reads the window frames' geometry.
+    if (e.reflow) rewindow(e.reflow.frameId, boxOf(e.reflow.contentBox));
+    else if (e.kind === "gestureCommitted")
+      void deps.run(rereadWindowBoxes(latest));
+    scheduleChecks();
+  }
 
   /** After the document settles: the document styles, the window frames'
    *  chains (a link, an unlink or a resize of a chain frame changes the
@@ -439,13 +460,19 @@ export function followDocumentChanges(
   }
 
   return {
-    async ownWrite<T>(write: () => Promise<T>): Promise<T> {
-      ownWrites += 1;
-      try {
-        return await write();
-      } finally {
-        ownWrites -= 1;
-      }
+    page(frameId, { storyId, tableId }) {
+      let read = foreignChanges;
+      return {
+        changes: () => foreignChanges,
+        changed: () => unverified.has(frameId),
+        read() {
+          read = foreignChanges;
+          return tableNow(host, storyId, tableId);
+        },
+        written() {
+          if (read === foreignChanges) unverified.delete(frameId);
+        },
+      };
     },
     chainHeadOf,
     async settle() {

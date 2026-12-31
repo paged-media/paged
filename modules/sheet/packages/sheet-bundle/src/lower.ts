@@ -341,17 +341,22 @@ type Applied = Extract<MutationOutcome, { applied: true }>;
 
 /** Apply a batch of the page modules, as one undo step. One refused with the
  *  cells' text formatting is tried without it: that can name a style the
- *  document has lost. Null when it is refused all the same. */
+ *  document has lost. Null when it is refused all the same, or no longer
+ *  `holds`: the page it was made for has changed. */
 export async function applyBatch(
   host: BundleHost,
   { ops, styles }: PageBatch,
   what: string,
+  holds: () => boolean = () => true,
 ): Promise<Applied | null> {
   const lists = [[...ops, ...styles], ...(styles.length > 0 ? [ops] : [])];
   for (const list of lists) {
     const r = await host.document.mutate({ op: "batch", args: { ops: list } });
     if (r.applied) return r;
-    host.log.warn(`${what}: the engine refused ${list.length} operations`, r);
+    host.log.warn(
+      `${what}: the engine refused ${list.length} operations: ${JSON.stringify(r.error)}`,
+    );
+    if (!holds()) break;
   }
   return null;
 }
@@ -544,16 +549,25 @@ export function tableOfBinding(
 const hasShapes = (content: LoweredContent | undefined) =>
   (content?.shapes?.length ?? 0) > 0;
 
+/** A placed table as the document has it, for a refresh of it. */
+export interface TableOnPage {
+  /** How often someone else changed the document. */
+  changes(): number;
+  /** Whether that may have changed this table since it was written. */
+  changed(): boolean;
+  read(): Promise<TableNow | undefined>;
+}
+
 /** Show `next` in a placed table's frame, as one undo step. A table whose
  *  content is known is changed cell by cell, below any header band of the
  *  document's, and keeps its id and what the document gave it; else a new
  *  one takes its place in the frame. What was drawn with it is drawn again
  *  where the frame stands now, and its shapes stay as they are (sheet ADR
- *  530). `now`: the table read off the page, where the document may have
- *  changed it; what someone typed into it stays until the workbook's own
- *  value there changes (sheet ADR 542). A refused change is made with a new
- *  table, and a refused table with a new frame where the old one stood. The
- *  table as it is now; null when nothing could be placed. */
+ *  530). `page`: the table as the document has it; what someone typed into
+ *  it stays until the workbook's own value there changes (sheet ADR 542). A
+ *  refused change is made anew when the document changed meanwhile, else with
+ *  a new table, and a refused table with a new frame where the old one stood.
+ *  The table as it is now; null when nothing could be placed. */
 export async function refreshLoweredTable(
   host: BundleHost,
   engine: SheetEngine,
@@ -561,8 +575,18 @@ export async function refreshLoweredTable(
   next: LoweredContent,
   contentVersion: number,
   sheetName: string,
-  now?: TableNow,
+  page?: TableOnPage,
 ): Promise<LoweredTableInfo | null> {
+  const refresh = (from: LoweredTableInfo, table?: TableOnPage) =>
+    refreshLoweredTable(
+      host,
+      engine,
+      from,
+      next,
+      contentVersion,
+      sheetName,
+      table,
+    );
   const { needs, known, metrics } = await readFor(host, engine, [next]);
   const read = needs[0]!;
   const shapes = hasShapes(next) || hasShapes(info.content) || !info.content;
@@ -570,13 +594,20 @@ export async function refreshLoweredTable(
     read.place || shapes ? await frameAt(host, info.frameId) : undefined;
   const pageOrigin =
     at && read.origin ? originOf(await pagesOf(host), at.pageId) : undefined;
+  const stamped =
+    shapes || (info.drawn && !info.art) ? await stampedItems(host) : [];
+  // Read last: the document may change the table while the texts are
+  // measured. One that cannot be read is replaced.
+  const seen = page?.changes();
+  const now = info.content && page?.changed() ? await page.read() : null;
+  if (now === undefined) return refresh({ ...info, content: undefined });
   const placed: PlacedArg = {
     frameId: info.frameId,
     storyId: info.storyId,
     tableId: info.tableId,
     sheet: info.sheet,
     headerRows: info.headerRows,
-    now,
+    now: now ?? undefined,
     at: at && { ...at, pageOrigin },
     shown: info.content && {
       content: info.content,
@@ -584,13 +615,7 @@ export async function refreshLoweredTable(
     },
     art: info.art,
     drawn: info.drawn,
-    stamped:
-      shapes || (info.drawn && !info.art)
-        ? (await stampedItems(host)).map(({ element, value }) => ({
-            element,
-            value,
-          }))
-        : [],
+    stamped: stamped.map(({ element, value }) => ({ element, value })),
   };
   const answer = engine.page("refresh", {
     placed,
@@ -600,7 +625,8 @@ export async function refreshLoweredTable(
     known,
   });
   const { ops, styles, anew, outcome } = answer;
-  const done = await applyBatch(host, { ops, styles }, "refresh");
+  const holds = () => page?.changes() === seen;
+  const done = await applyBatch(host, { ops, styles }, "refresh", holds);
   if (done) {
     const table = done.minted?.find((m) => m.element.kind === "table")?.element;
     tellOutcome(host, outcome);
@@ -618,15 +644,9 @@ export async function refreshLoweredTable(
       drawn: answer.drawn ?? undefined,
     };
   }
+  if (!holds()) return refresh(info, page);
   if (info.content) {
-    const placedAnew = await refreshLoweredTable(
-      host,
-      engine,
-      { ...info, content: undefined },
-      next,
-      contentVersion,
-      sheetName,
-    );
+    const placedAnew = await refresh({ ...info, content: undefined });
     if (placedAnew) {
       const replaced = [...outcome.replaced, ...outcome.kept];
       tellOutcome(host, { ...outcome, kept: [], replaced });

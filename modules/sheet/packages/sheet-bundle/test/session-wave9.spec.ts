@@ -28,7 +28,7 @@ import {
   storyOfFrame,
   type WorkbookSession,
 } from "../src";
-import { tableUnderFrame } from "../src/page-reads";
+import { tableOfFrame } from "../src/page-reads";
 import { countingHost, Tally } from "./perf/counting-host";
 
 import {
@@ -284,8 +284,8 @@ describe.skipIf(!ENGINE_BUILT)(
       h?.dispose();
     });
 
-    async function firstSession(): Promise<WorkbookSession> {
-      const a = createWorkbookSession(host);
+    async function firstSession(app = host): Promise<WorkbookSession> {
+      const a = createWorkbookSession(app);
       sessions.push(a);
       await a.import(
         await authorWorkbook(3, 2, (r, c) => `${r}${c}`),
@@ -337,7 +337,7 @@ describe.skipIf(!ENGINE_BUILT)(
     });
 
     /** The placed table's story and table ids: its frame's binding names
-     *  them, or (a one-batch placement) the table under the frame does. */
+     *  them, or (a one-batch placement) the frame's story does. */
     async function placedTableIds(): Promise<{
       storyId: string;
       tableId: string;
@@ -354,7 +354,7 @@ describe.skipIf(!ENGINE_BUILT)(
         if (!rec) continue;
         if (rec.storyId && rec.tableId)
           return { storyId: rec.storyId, tableId: rec.tableId };
-        const found = await tableUnderFrame(host, frameId, rec.widths);
+        const found = await tableOfFrame(host, frameId);
         if (found) return found;
       }
       throw new Error("no placed table");
@@ -420,6 +420,46 @@ describe.skipIf(!ENGINE_BUILT)(
       } as never);
       expect(band.applied).toBe(true);
     }
+
+    it("a header band added while a refresh is under way is counted: the body stays below it [sheet.plugin.persistence]", async () => {
+      let meanwhile: (() => Promise<void>) | null = null;
+      const measureStrings: typeof host.text.measureStrings = async (...of) => {
+        const change = meanwhile;
+        meanwhile = null;
+        await change?.();
+        return host.text.measureStrings(...of);
+      };
+      const own = (target: object, key: string | symbol) => {
+        const value = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      };
+      const text = new Proxy(host.text, {
+        get: (t, key) =>
+          key === "measureStrings" ? measureStrings : own(t, key),
+      });
+      const a = await firstSession(
+        new Proxy(host, {
+          get: (t, key) => (key === "text" ? text : own(t, key)),
+        }),
+      );
+      const { storyId, tableId } = await placedTableIds();
+      const was = (await exportedTableCells(h))[0];
+      a.editCell(0, 1, 0, "one");
+      meanwhile = () => addHeaderBand(storyId, tableId);
+      await a.refreshPlacements();
+      expect(meanwhile, "the refresh measured its texts").toBeNull();
+      a.editCell(0, 2, 1, "two");
+      await a.refreshPlacements();
+      await settle();
+      expect((await exportedTableRows(h)).map(({ rows }) => rows)).toEqual([4]);
+      expect((await placedTableIds()).tableId).toBe(tableId);
+      const cells = (await exportedTableCells(h))[0];
+      expect(cells.get("0:0")).toBe("HEAD");
+      expect(cells.get("1:0")).toBe(was.get("0:0"));
+      expect(cells.get("2:0")).toBe("one");
+      expect(cells.get("3:0")).toBe(was.get("2:0"));
+      expect(cells.get("3:1")).toBe("two");
+    });
 
     it("a header band the host added survives a reopen: the body refreshes below it, same table [sheet.plugin.persistence]", async () => {
       // Core v0.71.13 reports a table's header and footer bands, so the

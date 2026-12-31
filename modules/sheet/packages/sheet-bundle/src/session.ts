@@ -106,8 +106,7 @@ import {
   knownIds,
   outlineOf,
   storyOfFrame,
-  tableNow,
-  tableUnderFrame,
+  tableOfFrame,
 } from "./page-reads";
 import { keepShownContents, recallShownContent } from "./shown-content";
 import type { PaletteEntry } from "./page-doors";
@@ -187,6 +186,7 @@ import {
   type StepWrites,
 } from "./refresh-step";
 import { followDocumentChanges, Placements } from "./document-changes";
+import { ownWrites } from "./own-writes";
 import {
   anchorGeometry,
   createSheetComments,
@@ -1137,7 +1137,8 @@ export function createWorkbookSession(
   // The document doors stay on the document whose workbook the session
   // holds, until the work begun there has ended.
   const held = holdDocument(app, !detached);
-  const host = held.host;
+  const own = ownWrites(held.host);
+  const host = own.host;
   const memory = held.own(documentMemory, (m) => m.workbook?.engine.dispose());
   /** The object model's part of what is kept with the document. */
   let model: ModelKeeper | null = null;
@@ -3395,13 +3396,8 @@ export function createWorkbookSession(
   // A placed table can be refreshed in place only while it still has the
   // body rows and columns this session last wrote, and the refresh writes
   // them below any header band the host added, around the texts someone
-  // typed into it (sheet ADR 542). That takes a read (`tableNow`), so it is
-  // done only for a table the document may have changed
-  // since: one found again in a reopened document, or any table after a
-  // document change this session did not make (the host applies
-  // `insertHeaderRow`, an undo). A change event arrives with the write's
-  // reply, before the awaiting code resumes, so `ownWrites` attributes a
-  // session write's own events to it.
+  // typed into it (sheet ADR 542). That takes a read, done for a table found
+  // again in a reopened document and after a change someone else made.
   const unverified = new Set<string>();
   /** Frames whose view moved (ADR 510 render on leave): refreshed even when
    *  no cell changed since they were written. */
@@ -3413,6 +3409,7 @@ export function createWorkbookSession(
     host,
     detached,
     steps: refreshSteps,
+    own,
     tables: loweredTables,
     viewMoved,
     unverified,
@@ -3447,7 +3444,7 @@ export function createWorkbookSession(
     debounceMs: REFRESH_DEBOUNCE_MS,
   });
   function ownWrite<T>(write: () => Promise<T>): Promise<T> {
-    return changes.ownWrite(write);
+    return own.during(write);
   }
   const chainHeadOf = changes.chainHeadOf;
 
@@ -3671,22 +3668,26 @@ export function createWorkbookSession(
               continue;
             }
           }
-          // A table the document may have changed since this session last
-          // wrote it is read first: its bands and what was typed into it.
-          const { storyId, tableId } = info;
-          const read = info.content !== undefined && unverified.has(frameId);
-          const now = read ? await tableNow(host, storyId, tableId) : undefined;
           // In place, in one batch: only what changed is written, and the
           // table (its id, its column widths, anything the document gave it,
           // a header or footer band) stays. One whose content is not known
-          // is replaced, and so is one that cannot be read.
-          const from = read && !now ? { ...info, content: undefined } : info;
+          // is replaced. One the document may have changed since this session
+          // last wrote it is read: its bands and what was typed into it.
+          const page = changes.page(frameId, info);
           const updated = await ownWrite(() =>
-            refreshLoweredTable(writer, engine, from, next, version, name, now),
+            refreshLoweredTable(
+              writer,
+              engine,
+              info,
+              next,
+              version,
+              name,
+              page,
+            ),
           );
           if (updated?.frameId !== frameId) loweredTables.delete(frameId);
           if (updated) loweredTables.set(updated.frameId, updated);
-          if (!updated?.typedOver) unverified.delete(frameId);
+          if (!updated?.typedOver) page.written();
           if (lastLoweredTable?.frameId === frameId) lastLoweredTable = updated;
           if (lastFrameId === frameId) lastFrameId = updated?.frameId ?? null;
         }
@@ -3797,10 +3798,9 @@ export function createWorkbookSession(
         const story = await storyOfFrame(host, frameId);
         if (story !== null && story !== ids.storyId) continue;
       } else {
-        // Placed in one batch (66): the binding could not name the ids —
-        // read them off the page (the frame's own table, so a duplicated
-        // frame finds its copy).
-        ids = await tableUnderFrame(host, frameId, rec.widths);
+        // Placed in one batch (66): the binding could not name the ids.
+        // The frame's own table, so a duplicated frame finds its copy.
+        ids = await tableOfFrame(host, frameId);
         if (!ids) continue;
       }
       const d = binding.data;

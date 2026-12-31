@@ -57,3 +57,20 @@ restored binding names.
   chain.
 - `paged-host/tests/it/sheet.rs`: typed through a script, kept through an insertion of rows, replaced with its own value,
   undone; and every workbook of the test set, whose untouched tables are not said to be changed.
+
+## Amendment 2026-12-31 — a change made while a refresh is under way
+
+A refresh of the editor measures texts and reads pages before it writes. The session took every change it saw in that
+time for its own, so a header row added then was not counted, and the texts of this refresh and of all later ones went
+one row too high.
+
+1. **A change is the session's when its reply says so.** An event arrives before the reply of the write that made it:
+   events seen while a write is on its way are kept until the reply names its step. All others are the document's, at
+   once (`own-writes.ts`).
+2. **The table is read last**, right before the change is worked out, and a refused change is worked out again when the
+   document changed meanwhile. Before, it was repeated for the old table, without its text formatting.
+3. **The table of a binding without ids is asked of the document** (`story > table`), as the native host does. A hit
+   test down the frame's first column found it only on a page that had been laid out where the test looked.
+
+Tests: `sheet-bundle/test/own-writes.spec.ts`, `session-wave9.spec.ts` (a header band added while a refresh is under
+way).
