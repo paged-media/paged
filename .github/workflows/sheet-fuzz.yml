@@ -51,11 +51,17 @@ jobs:
             cp corpus/xlsx-corpus/*.xlsx corpus/xlsx-recalc/*.xlsx fuzz/corpus/${{ matrix.target }}/
             cp fuzz/regressions/xlsx_* fuzz/corpus/${{ matrix.target }}/
           fi
-      - name: fuzz ${{ matrix.target }} (20 min)
+      # Two processes of ten minutes over the same corpus: the sanitizer's
+      # allocator fragments with every input tried, so one process of twenty
+      # reached the memory limit on a fast runner (2 GB after 15.6 million
+      # formulas, 35 MB of them in use) with nothing wrong in the parser.
+      - name: fuzz ${{ matrix.target }} (2 x 10 min)
         working-directory: modules/sheet/fuzz
-        run: >
-          cargo +nightly fuzz run --fuzz-dir . ${{ matrix.target }} --
-          -max_total_time=1200 -rss_limit_mb=2048 -max_len=1048576
+        run: |
+          for half in 1 2; do
+            cargo +nightly fuzz run --fuzz-dir . ${{ matrix.target }} -- \
+              -max_total_time=600 -rss_limit_mb=2048 -max_len=1048576
+          done
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
