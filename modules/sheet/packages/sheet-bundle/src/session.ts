@@ -88,7 +88,7 @@ import {
   lowerAreasToFrames,
   lowerSelectionToFrame,
   pageBodyTracks,
-  placementContent,
+  contentAsRecorded,
   placementForContent,
   placementWindow,
   refreshLoweredTable,
@@ -101,13 +101,7 @@ import {
   type LoweredTableInfo,
 } from "./lower";
 import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
-import {
-  frameAt,
-  knownIds,
-  outlineOf,
-  storyOfFrame,
-  tableOfFrame,
-} from "./page-reads";
+import { knownIds, outlineOf, storyOfFrame, tableOfFrame } from "./page-reads";
 import { keepShownContents, recallShownContent } from "./shown-content";
 import type { PaletteEntry } from "./page-doors";
 import { maxOf, minOf } from "./lists";
@@ -3629,6 +3623,8 @@ export function createWorkbookSession(
           if (was === undefined) boundSheetNames.set(info.sheet, name);
           else if (was !== name) renamed.add(info.sheet);
         }
+        // Windows that show other rows now, or whose rows run on in a chain.
+        const reshaped: string[] = [];
         for (let [frameId, info] of [...loweredTables]) {
           const name = nameOf(info.sheet);
           if (name === null) continue;
@@ -3687,6 +3683,8 @@ export function createWorkbookSession(
           );
           if (updated?.frameId !== frameId) loweredTables.delete(frameId);
           if (updated) loweredTables.set(updated.frameId, updated);
+          if (info.chain || next.rows.length !== info.content?.rows.length)
+            reshaped.push(updated?.frameId ?? frameId);
           if (!updated?.typedOver) page.written();
           if (lastLoweredTable?.frameId === frameId) lastLoweredTable = updated;
           if (lastFrameId === frameId) lastFrameId = updated?.frameId ?? null;
@@ -3741,6 +3739,7 @@ export function createWorkbookSession(
           // record with it.
           await chain.sub.refresh(nameOf(chain.sheet) ?? undefined, writer);
         }
+        await changes.fit(reshaped);
       })
       .catch((err) => {
         host.log.warn("refresh of placed content failed", err);
@@ -3805,24 +3804,23 @@ export function createWorkbookSession(
       }
       const d = binding.data;
       boundSheetNames.set(sheet.id, d.sheet);
-      // A window frame lowers the window that fits its box: read the box.
-      let boxPt: { widthPt: number; heightPt: number } | undefined;
-      if (d.sizing === "window") {
-        // Without a box the frame shows its recorded range until entered.
-        const b = (await frameAt(host, frameId))?.bounds;
-        if (b) boxPt = { widthPt: b[3] - b[1], heightPt: b[2] - b[0] };
-      }
-      const placed = {
+      let placed = {
         sheet: sheet.id,
         range: d.range,
         view: d.view,
         print: d.print,
         sizing: d.sizing,
-        ...(boxPt ? { boxPt } : {}),
+        // A window without a box shows its recorded range until entered.
+        ...(d.sizing === "window" &&
+          (await changes.boxesOf(frameId, ids.storyId))),
       };
       let now: LoweredContent;
       try {
-        now = placementContent(engine, placed);
+        ({ info: placed, content: now } = contentAsRecorded(
+          engine,
+          placed,
+          rec.hash,
+        ));
       } catch {
         continue;
       }

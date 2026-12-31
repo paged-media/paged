@@ -35,6 +35,7 @@ import { t } from "@paged-media/strings";
 import {
   HEADING_INDEX,
   cellOfA1,
+  contentHash,
   rangeTopLeft,
   type FramePrint,
   type BindingData,
@@ -218,6 +219,31 @@ export function placementWindow(
     range,
     ...(starts.length > 0 ? { chainStarts: starts } : {}),
   };
+}
+
+/** What the table of an earlier session shows now, `hash` being the content
+ *  it was written with. A window that shows as many rows as were recorded, and
+ *  not all that its frames would hold, had given some up (`windowTrimPt`):
+ *  the binding says which rows it has, not that. */
+export function contentAsRecorded<T extends ShownInfo>(
+  engine: SheetEngine,
+  info: T,
+  hash: string,
+): { info: T; content: LoweredContent } {
+  const content = placementContent(engine, info);
+  const last = cellOfA1(info.range.split(":").pop()!)?.row;
+  if (info.sizing !== "window" || !info.boxPt || last === undefined)
+    return { info, content };
+  let at = { info, content };
+  while (contentHash(at.content) !== hash) {
+    const row = at.content.rows[at.content.rows.length - 1];
+    if (!row || row.index <= last || row.heightPt <= 0)
+      return { info, content };
+    const windowTrimPt = (at.info.windowTrimPt ?? 0) + row.heightPt;
+    const less = { ...info, windowTrimPt };
+    at = { info: less, content: placementContent(engine, less) };
+  }
+  return at;
 }
 
 /** The view a window frame keeps when the user leaves its grid (sheet ADR

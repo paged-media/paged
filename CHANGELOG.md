@@ -331,6 +331,9 @@ render`, scripts, jobs, `/run`, MCP).
 - **`@paged-media/paged`:** the README's code fences and its description of plugin loading.
 - **Sheet:** what someone changes in a placed table while its refresh is under way counts: a header row added in that
   moment stays above the cells. A placed table on a page not yet drawn is found again after reopening.
+- **Sheet:** a table that runs through linked frames keeps the rows of all of them when the document is opened
+  again; it lost those after the first frame. One that does not fit its frames leaves rows out until it does,
+  not one row per change.
 - **Embedded editor:** Submit pressed right after the last value was typed submits; it asked for a second press.
 
 ### Security

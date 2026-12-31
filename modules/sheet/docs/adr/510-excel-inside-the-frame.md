@@ -155,3 +155,16 @@ that looks as the grid did.
 - `packages/sheet-bundle/test/grid-paper.dom.test.tsx` checks every cell's text against the
   ground it is drawn on, with the colours resolved from the editor's `theme.css`, in the light
   and dark themes and their high-contrast variants.
+
+## Amendment (2026-12-31): a window of an earlier session is found as it was left
+
+- A reopened window fills its own frame and the frames its story runs on in, as `paged` has it. The
+  session used to take the first frame's box alone: the next refresh, often the one of the opening
+  itself, took the rows of the other frames off the page.
+- A window that had given up rows (the document's own header band takes room, or the engine lays rows
+  out taller than the workbook has them) is recognised by the content recorded with it, so opening the
+  document writes nothing.
+- A refresh that changes how many rows a window shows, or writes one over linked frames, looks at once
+  whether it fits, and leaves rows out in the same undo step until it does. It used to leave out one row
+  for each change made to the document.
+- `packages/sheet-bundle/test/window-reopen.spec.ts` holds the four cases.

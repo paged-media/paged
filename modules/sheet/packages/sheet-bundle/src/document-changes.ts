@@ -123,7 +123,15 @@ export interface DocumentChangesDeps {
   debounceMs: number;
 }
 
+/** The box of a window frame, and the frames its story goes on in. */
+export type WindowBoxes = Pick<LoweredTableInfo, "boxPt" | "chain">;
+
 export interface DocumentChanges {
+  /** What window frame `frameId` of `storyId` fills on the page. */
+  boxesOf(frameId: string, storyId: string): Promise<WindowBoxes>;
+  /** The refresh changed the rows of `frameIds`: a window that does not fit its
+   *  frames gives up a row and is refreshed again, in the same step. */
+  fit(frameIds: Iterable<string>): Promise<void>;
   /** The table of `placed` in frame `frameId`, for a refresh of it. */
   page(
     frameId: string,
@@ -263,6 +271,8 @@ export function followDocumentChanges(
     join: typeof latest,
   ): Promise<void> {
     if (info.sizing !== "window" || !info.boxPt) return;
+    // A refresh is owed: it is looked at when that has written (`fit`).
+    if (viewMoved.has(frameId)) return;
     let overset = false;
     try {
       overset = (await host.document.frameChain(info.storyId)).some(
@@ -277,8 +287,10 @@ export function followDocumentChanges(
     const step = rows[rows.length - 1]!.heightPt;
     const trim = (info.windowTrimPt ?? 0) + step;
     const capacity =
-      (info.chain?.boxes ?? [info.boxPt]).reduce((a, b) => a + b.heightPt, 0) -
-      rows[0]!.heightPt;
+      [info.boxPt, ...(info.chain?.boxes ?? [])].reduce(
+        (a, b) => a + b.heightPt,
+        0,
+      ) - rows[0]!.heightPt;
     if (step <= 0 || trim >= capacity) return;
     tables.set(frameId, { ...info, windowTrimPt: trim });
     viewMoved.add(frameId);
@@ -331,20 +343,51 @@ export function followDocumentChanges(
     });
   }
 
+  /** The frames `storyId` goes on in after window frame `frameId`; null when
+   *  that cannot be read, or the story starts in another: only its first
+   *  frame owns the window. */
+  async function framesAfter(
+    frameId: string,
+    storyId: string,
+  ): Promise<string[] | null> {
+    try {
+      const links = await host.document.frameChain(storyId);
+      const [head = frameId, ...rest] = links.map((l) => l.frameId);
+      return head === frameId ? rest : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The boxes of `frameId` and of the frames `rest` after it; null when they
+   *  cannot be read. */
+  async function boxes(
+    frameId: string,
+    rest: string[],
+  ): Promise<(WindowBoxes & { boxPt: Box }) | null> {
+    try {
+      const geom = await host.document.elementGeometry(
+        [frameId, ...rest].map(textFrame),
+      );
+      const [boxPt, ...more] = geom.map((g) =>
+        g ? boxOf(g.bounds) : { widthPt: 0, heightPt: 0 },
+      );
+      if (!boxPt) return null;
+      for (const f of rest) chainHeadOf.set(f, frameId);
+      return rest.length > 0
+        ? { boxPt, chain: { frames: rest, boxes: more } }
+        : { boxPt };
+    } catch {
+      return null;
+    }
+  }
+
   /** Re-read the thread of every window frame: a frame linked to more
    *  frames becomes a chain window, one unlinked goes back. */
   async function rereadChains(join: typeof latest): Promise<void> {
     for (const [frameId, info] of windows()) {
-      let links: Awaited<ReturnType<typeof host.document.frameChain>>;
-      try {
-        links = await host.document.frameChain(info.storyId);
-      } catch {
-        continue;
-      }
-      const order = links.map((l) => l.frameId);
-      // Only the head frame owns the window.
-      if (order.length > 0 && order[0] !== frameId) continue;
-      const rest = order.slice(1);
+      const rest = await framesAfter(frameId, info.storyId);
+      if (!rest) continue;
       const before = info.chain?.frames ?? [];
       for (const f of before) if (!rest.includes(f)) chainHeadOf.delete(f);
       if (rest.length === 0) {
@@ -356,28 +399,13 @@ export function followDocumentChanges(
         }
         continue;
       }
-      let geom: Awaited<ReturnType<typeof host.document.elementGeometry>>;
-      try {
-        geom = await host.document.elementGeometry(order.map(textFrame));
-      } catch {
-        continue;
-      }
-      const boxes = geom.map((g) =>
-        g ? boxOf(g.bounds) : { widthPt: 0, heightPt: 0 },
-      );
-      const [headBox, ...moreBoxes] = boxes;
-      if (!headBox) continue;
-      for (const f of rest) chainHeadOf.set(f, frameId);
+      const now = await boxes(frameId, rest);
+      if (!now) continue;
       const same =
-        JSON.stringify(info.chain ?? null) ===
-          JSON.stringify({ frames: rest, boxes: moreBoxes }) &&
-        JSON.stringify(info.boxPt ?? null) === JSON.stringify(headBox);
+        JSON.stringify(info.chain ?? null) === JSON.stringify(now.chain) &&
+        JSON.stringify(info.boxPt ?? null) === JSON.stringify(now.boxPt);
       if (same) continue;
-      tables.set(frameId, {
-        ...info,
-        boxPt: headBox,
-        chain: { frames: rest, boxes: moreBoxes },
-      });
+      tables.set(frameId, { ...info, ...now });
       viewMoved.add(frameId);
       provoked(join);
     }
@@ -475,6 +503,18 @@ export function followDocumentChanges(
       };
     },
     chainHeadOf,
+    async boxesOf(frameId, storyId) {
+      const rest = await framesAfter(frameId, storyId);
+      const now = await boxes(frameId, rest ?? []);
+      return now && now.boxPt.widthPt > 0 && now.boxPt.heightPt > 0 ? now : {};
+    },
+    async fit(frameIds) {
+      for (const frameId of frameIds) {
+        const info = tables.get(frameId);
+        if (info?.content && latest !== HISTORY)
+          await fitWindow(frameId, info, info.content, latest);
+      }
+    },
     async settle() {
       if (checkTimer === null) return;
       clearTimeout(checkTimer);
