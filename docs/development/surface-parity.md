@@ -108,11 +108,13 @@ precondition, and asserts identical model dumps.
   engine through plugin-sdk's headless host, the Plugin API's doors
   ([extensions ADR 1119](../../platform/extensions/docs/adr/1119-the-native-paged-does-paged-nodes-work.md)).
 - **Findings.** A door that disagrees with the reference is a finding,
-  recorded in `findings.ts` (`<case> <door>` → id, what happens, what should)
-  and run as `test.failing`: it fails for the finding's reason today, and
-  when the product is fixed the test passes, `test.failing` fails, and the
-  entry is deleted with the fix. A disagreement not on record fails the
-  suite. The findings so far:
+  recorded in `findings.ts` (`<case> <door>` → id, what happens, what should).
+  A defect runs as `test.failing`: it fails for the finding's reason today,
+  and when the product is fixed the test passes, `test.failing` fails, and the
+  entry is deleted with the fix. None is left. A difference an ADR decided
+  (`decided`) is held as decided: its test passes on exactly the differences
+  the entry lists. A disagreement not on record fails the suite. The findings
+  so far:
 
   | Id    | What happens                                                                                                                                                      | Test                                   |
   | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

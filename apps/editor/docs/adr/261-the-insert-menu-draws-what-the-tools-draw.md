@@ -60,3 +60,9 @@ Tests: `platform/shared/helpers/test/graphic-default.test.ts`,
 `packages/tools/test/shared-and-snapper.test.ts`,
 `packages/shell/test/commands/fill-stroke-commands.dom.test.tsx`,
 `apps/canvas/test/control-bar/object-contexts.dom.test.tsx`.
+
+## Amendment 2026-12-31: the difference is held exactly
+
+The four doors ran as expected failures, which any other difference would have satisfied too. They now
+pass on exactly this one: the stroke's colour (`Color/Black`) and its weight (1 pt), nothing else
+(`parity/findings.ts`, `decided`).

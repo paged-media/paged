@@ -57,7 +57,7 @@ import {
   readValue,
   type ReadCase,
 } from "./reads";
-import { KNOWN_FINDINGS } from "./findings";
+import { KNOWN_FINDINGS, differences, type Finding } from "./findings";
 import {
   caseDump,
   compare,
@@ -172,6 +172,19 @@ async function runCliDoor(c: ParityCase, door: CliDoor) {
   return diff;
 }
 
+/** How a door's test is named and run: a defect on record is an expected
+ *  failure, a decided difference is expected as it was decided. */
+function held(name: string, finding: Finding | undefined) {
+  const run = finding && !finding.decided ? test.failing : test;
+  const label = !finding
+    ? name
+    : finding.decided
+      ? `${name} (${finding.id}, decided by ${finding.decided.adr}: ${finding.actual})`
+      : `${name} (finding ${finding.id}: ${finding.actual})`;
+  const expected = finding?.decided?.differs ?? [];
+  return { run, label, expected };
+}
+
 for (const c of PARITY_CASES) {
   const name = caseName(c);
   describe(name, () => {
@@ -191,25 +204,25 @@ for (const c of PARITY_CASES) {
     });
     for (const door of IN_PROCESS_DOORS) {
       if (!door.reaches(s.ctx, c)) continue;
-      const finding = KNOWN_FINDINGS[`${name} ${door.id}`];
-      const label = finding
-        ? `${door.id} (finding ${finding.id}: ${finding.actual})`
-        : door.id;
-      (finding ? test.failing : test)(label, async () => {
+      const { run, label, expected } = held(
+        door.id,
+        KNOWN_FINDINGS[`${name} ${door.id}`],
+      );
+      run(label, async () => {
         coversDoor(door.id, c.op, c.command?.id);
-        expect(await runDoor(c, door)).toEqual([]);
+        expect(differences(await runDoor(c, door))).toEqual([...expected]);
       });
     }
     for (const door of CLI_DOORS) {
       if (!s.bin) continue;
       if (!door.reaches(s.ctx, c)) continue;
-      const finding = KNOWN_FINDINGS[`${name} ${door.id}`];
-      const label = finding
-        ? `${door.id} (finding ${finding.id}: ${finding.actual})`
-        : door.id;
-      (finding ? test.failing : test)(label, async () => {
+      const { run, label, expected } = held(
+        door.id,
+        KNOWN_FINDINGS[`${name} ${door.id}`],
+      );
+      run(label, async () => {
         coversDoor(door.id, c.op, undefined);
-        expect(await runCliDoor(c, door)).toEqual([]);
+        expect(differences(await runCliDoor(c, door))).toEqual([...expected]);
       });
     }
   });
@@ -351,11 +364,11 @@ describe("reads", () => {
               ? !!r.automation
               : !!r.cli && !!s.bin;
       if (!has) continue;
-      const finding = KNOWN_FINDINGS[`read:${name} ${door.id}`];
-      const label = finding
-        ? `${name} ${door.id} (finding ${finding.id}: ${finding.actual})`
-        : `${name} ${door.id}`;
-      (finding ? test.failing : test)(label, async () => {
+      const { run, label, expected } = held(
+        `${name} ${door.id}`,
+        KNOWN_FINDINGS[`read:${name} ${door.id}`],
+      );
+      run(label, async () => {
         coversRead(door.id, r.fn);
         const ref = await readReference(r);
         let got: unknown;
@@ -377,7 +390,7 @@ describe("reads", () => {
             ? { status: "parity", door: door.id }
             : { status: "differs", door: door.id, detail: diff },
         );
-        expect(diff).toEqual([]);
+        expect(differences(diff)).toEqual([...expected]);
       });
     }
   }

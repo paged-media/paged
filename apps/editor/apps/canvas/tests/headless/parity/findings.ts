@@ -16,13 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The parity FINDINGS: a door that disagrees with the reference, on record
-// as an expected failure (`test.failing`) of `parity.test.ts`, keyed
-// `<case> <door>`. Each says what happens and what should. When the
-// product is fixed the test starts passing, `test.failing` fails, and the
-// entry is deleted in the same commit as the fix. An entry whose
-// `expected` names an ADR is a difference decided there, kept marked so a
-// change that removed it comes back to the decision.
+// The parity FINDINGS: a door that disagrees with the reference, on record,
+// keyed `<case> <door>`. Each says what happens and what should.
+//
+// A defect runs as an expected failure (`test.failing`) of `parity.test.ts`:
+// when the product is fixed the test starts passing, `test.failing` fails,
+// and the entry is deleted in the same commit as the fix. There is none.
+//
+// A difference an ADR decided names it (`decided`) and is held as it was
+// decided: the test passes on exactly these differences and fails on one
+// more, one less or another, which brings the change back to the decision.
 
 export interface Finding {
   id: string;
@@ -30,24 +33,34 @@ export interface Finding {
   actual: string;
   /** What it should do. */
   expected: string;
+  /** The decision, and what differs under it (`differences`). */
+  decided?: { adr: string; differs: readonly string[] };
 }
 
+/** A comparison's lines without the places in a property list, which move
+ *  when an object gains a property. */
+export function differences(diff: readonly string[]): string[] {
+  return diff.map((line) => line.replace(/\.entries\[\d+\]\.value/g, ""));
+}
+
+const drawnShape = (kind: "rectangle" | "oval"): Finding => ({
+  id: "PAR-6",
+  actual:
+    "Insert ▸ Rectangle / Ellipse make the frame with a 1 pt Color/Black stroke (the drawing tools' graphic default); insertFrame / insertOval on every other surface make it unstroked",
+  expected:
+    "a documented difference, not a defect: the Insert menu draws what the drawing tools draw, as InDesign paints a tool-drawn shape in [Normal Graphics Frame], and the primitive Place, plugins and scripts mint through stays unpainted",
+  decided: {
+    adr: "editor ADR 261",
+    differs: [
+      `elements.${kind}:u1.value: null → "Color/Black"`,
+      `elements.${kind}:u1.value: null → 1`,
+    ],
+  },
+});
+
 export const KNOWN_FINDINGS: Readonly<Record<string, Finding>> = {
-  ...Object.fromEntries(
-    [
-      "insertFrame/command ui.command",
-      "insertFrame/command automation.command",
-      "insertOval/command ui.command",
-      "insertOval/command automation.command",
-    ].map((key) => [
-      key,
-      {
-        id: "PAR-6",
-        actual:
-          "Insert ▸ Rectangle / Ellipse make the frame with a 1 pt Color/Black stroke (the drawing tools' graphic default); insertFrame / insertOval on every other surface make it unstroked",
-        expected:
-          "a documented difference, not a defect (editor ADR 261): the Insert menu draws what the drawing tools draw, as InDesign paints a tool-drawn shape in [Normal Graphics Frame], and the primitive Place, plugins and scripts mint through stays unpainted",
-      },
-    ]),
-  ),
+  "insertFrame/command ui.command": drawnShape("rectangle"),
+  "insertFrame/command automation.command": drawnShape("rectangle"),
+  "insertOval/command ui.command": drawnShape("oval"),
+  "insertOval/command automation.command": drawnShape("oval"),
 };
