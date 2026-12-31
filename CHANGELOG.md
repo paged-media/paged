@@ -330,6 +330,7 @@ render`, scripts, jobs, `/run`, MCP).
 - **`@paged-media/paged`:** the README's code fences and its description of plugin loading.
 - **Sheet:** what someone changes in a placed table while its refresh is under way counts: a header row added in that
   moment stays above the cells. A placed table on a page not yet drawn is found again after reopening.
+- **Embedded editor:** Submit pressed right after the last value was typed submits; it asked for a second press.
 
 ### Security
 

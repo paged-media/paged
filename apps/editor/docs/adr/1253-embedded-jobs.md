@@ -216,3 +216,11 @@ Evidence: `apps/canvas/test/embed/checkout.dom.test.tsx`,
 `apps/canvas/test/embed/job-session.dom.test.ts`,
 `apps/canvas/test/panels/template-submit-gate.dom.test.tsx`, and the whole order against the built
 package in `packages/editor/e2e/host-page.spec.mjs`.
+
+## Amendment — 2026-12-31: one press submits
+
+A customer who typed a value and pressed Submit at once could get the review and had to press again: the value
+reached the document while the proof was taken, so that proof was of the version before. The press now takes the proof
+again, for the same job, until it is of the version on screen (three times at most, then the review asks).
+
+Evidence: `apps/canvas/test/embed/job-session.dom.test.ts`.

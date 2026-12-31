@@ -82,7 +82,18 @@ export async function completeJob(
     requestReview(scope);
     return;
   }
-  const proof = await session.checkProof();
+  // A value entered just before the press may land while its proof is taken,
+  // which is then of the version before: the proof is taken again.
+  const job = session.tag()?.jobId;
+  let proof = await session.checkProof();
+  for (
+    let more = 3;
+    more > 0 && !proof.ok && proof.reason === "stale";
+    more--
+  ) {
+    if (session.tag()?.jobId !== job) break;
+    proof = await session.checkProof();
+  }
   if (!proof.ok) {
     requestReview(scope);
     return;

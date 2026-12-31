@@ -26,7 +26,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import type { CanvasClient } from "@paged-media/client";
+import { createEditorScope } from "@paged-media/shell";
 
+import { completeJob } from "../../src/embed/job-scope";
 import {
   createJobSession,
   type JobEvent,
@@ -539,5 +541,25 @@ describe("embedded jobs over the engine", () => {
     expect(session.review().changed).toBe("proof");
     session.approve();
     expect(session.submit().ok).toBe(true);
+  });
+
+  test("one press submits, also when the last value lands while its proof is taken", async () => {
+    const card = await templateBytes(CARD);
+    const { client, session, host } = await editor();
+    await session.load({ bytes: card, jobId: "A", values: { name: "Ada" } });
+    // Typed, and Submit pressed before the document has it.
+    const typed = client.setTemplateFields([
+      { name: "name", value: { kind: "text", text: "Grace" } },
+    ]);
+    const before = session.tag()!.revision;
+    await completeJob(createEditorScope(), session);
+    expect((await typed).ok).toBe(true);
+    const { revision } = session.tag()!;
+    expect(revision, "it landed during the press").toBeGreaterThan(before);
+    expect(host.requests.map((r) => r.revision)).toEqual([revision]);
+    expect(await valueOf(client, "name")).toEqual({
+      kind: "text",
+      text: "Grace",
+    });
   });
 });
