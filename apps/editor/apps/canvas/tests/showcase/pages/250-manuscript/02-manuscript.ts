@@ -25,9 +25,7 @@
 // synthesized from the document's own word/styles.xml, both list
 // families (2-level bullets AND decimals), the gridSpan+vMerge
 // circulation table, the embedded plate-mark image, hyperlinks in BOTH
-// Word encodings, tab-stop ledger lines — and two footnotes, which are
-// parsed, diagnosed, and honestly NOT inlined (the save-back page
-// carries that note).
+// Word encodings, tab-stop ledger lines and two footnotes.
 //
 // The pour arrives in ONE frame sized to the .docx's own section
 // margins (this report was authored at the annual's page size, so they
@@ -58,9 +56,9 @@ import type { PageContext, PageReport } from "../../types";
 import {
   DOCX_FIXTURE,
   PLACE_CMD,
+  boundsOnPage,
   chapterDoc,
   listParts,
-  spreadOffset,
   storyOverset,
 } from "./00-support";
 
@@ -200,17 +198,10 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         );
       }
 
-      // Re-frame into the exhibit slot. The resize lane speaks STORED
-      // coordinates, so the verso's measured spread offset folds in.
-      const off = await spreadOffset(ctx, versoId);
+      // Re-frame into the exhibit slot, in the frame's own coordinates.
       await doc.mutate("resizeFrame", {
         frameId: pouredFrame.id,
-        bounds: [
-          F1_SLOT[1] + off[1],
-          F1_SLOT[0] + off[0],
-          F1_SLOT[3] + off[1],
-          F1_SLOT[2] + off[0],
-        ],
+        bounds: await boundsOnPage(page, pouredFrame, F1_SLOT),
       });
       await doc
         .setProperty("textFrame", pouredFrame.id, "itemLayer", {
@@ -223,10 +214,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       const storyId = await doc.storyOf(versoId, F1_SLOT);
       chapterDoc.storyId = storyId;
 
-      // WAIT OUT THE POUR. The frame appears on the FIRST mutation of a
-      // long chain — on an engine that rejects one batch the bundle
-      // replays op by op, and the story keeps growing for minutes.
-      // Threading or measuring against a half-poured story would record
+      // Threading or measuring against a half-placed story would record
       // nonsense, so poll the story's length until it holds still.
       let lastChars = -1;
       let stableRuns = 0;
@@ -252,27 +240,6 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         await page.waitForTimeout(4_000);
       }
       lap(`pour settled (${lastChars} chars)`);
-      if (tap.saw(/rejected a pour op/i)) {
-        notes.push(
-          "the engine rejected at least one pour op — an applyStyle over an " +
-            "EMPTY range (start == end), which the host-model emitted for a " +
-            "zero-length style span; the pour continued and the refusal was " +
-            "logged, never swallowed (ADR-007).",
-        );
-      }
-      notes.push(
-        "FINDING — the poured story renders visually UNSTYLED on this lane: " +
-          "the synthesized heading/caption styles and both list families " +
-          "are applied over the story (the outline panel counts them) but " +
-          "the paint shows one face and size, no bold, no bullet or number " +
-          "glyphs, and the docx docDefaults face does not reach the render.",
-        "FINDING — the embedded plate-mark PNG lowers to an anchored image " +
-          "frame that paints the missing-image placeholder (its bytes have " +
-          "no URI-addressable home through insertAnchoredFrame) and the " +
-          "anchored frame overlaps the table rows beneath it; the ledger " +
-          "lines' dot-leader tabs paint as substitute glyphs.",
-      );
-
       // The recto continuation — a real frame chain, then the ASK.
       const f2 = await doc.textFrame(rectoId, F2_SLOT);
       await doc.linkFrames(pouredFrame.id, f2);
@@ -376,7 +343,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         text:
           "Tiers: the report's heading and caption styles were synthesized " +
           "into this catalog and applied, its two list families carried " +
-          "over. Measured: they do not yet change the paint here.",
+          "over, and its footnotes set at the foot of the frame.",
         style: STYLE.caption,
       },
     ],

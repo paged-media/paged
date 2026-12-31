@@ -19,7 +19,7 @@
 // `paged template` (plan task F6): fill and check templates on a server with
 // the same engine messages the browser's form sends.
 
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "bun:test";
@@ -27,6 +27,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
+import { captureNative } from "../src/native";
 import {
   cli,
   describeNative,
@@ -236,6 +237,97 @@ describeNative("paged template", () => {
   });
 });
 
+describeNative("paged-node template with a plug-in's field", () => {
+  const INK = `--plugins=${join(import.meta.dirname, "fixtures", "ink-plugin.ts")}`;
+  let card = "";
+
+  /** The card with one more frame, its fill the plug-in's field `ink`. */
+  beforeAll(async () => {
+    card = join(tmp.dir, "ink.paged");
+    const field = {
+      name: "ink",
+      kind: "module",
+      module: {
+        kind: "acme.ink.fill",
+        grants: ["appearance.fill"],
+        def: { swatches: ["Color/Black", "Color/Paper"] },
+      },
+    };
+    const label = JSON.stringify({ v: 1, data: { field } });
+    const script = join(tmp.dir, "ink.js");
+    writeFileSync(
+      script,
+      `const [page] = JSON.parse(paged.pages());
+       const box = String(paged.insertFrame(page.selfId, [120, 10, 150, 60]));
+       paged.set(box, "frameFillColor", "Color/Paper");
+       paged.setPluginMetadata(box, "x-paged:template", ${JSON.stringify(label)});`,
+    );
+    const said = await captureNative(
+      ["script", templatePath, script, "--role=author", "-o", card],
+      tmp.dir,
+    );
+    expect(said.code, said.stderr).toBe(0);
+  });
+
+  const values = (rows: { field: { name: string }; value: unknown }[]) =>
+    Object.fromEntries(rows.map((r) => [r.field.name, r.value]));
+  const fill = (given: unknown, out: string, ...more: string[]) =>
+    cli([
+      "template",
+      "fill",
+      card,
+      `--values=${JSON.stringify(given)}`,
+      "-o",
+      out,
+      ...more,
+    ]);
+
+  it("lists its kind and its value beside the program's own", async () => {
+    const kinds = await cli(["template", "kinds", INK]);
+    const ids = (kinds.json.kinds as { kind: string }[]).map((k) => k.kind);
+    expect(ids).toContain("acme.ink.fill");
+    expect(ids).toContain("media.paged.sheet.cell");
+    const loaded = await cli(["template", "fields", card, INK]);
+    expect(values(loaded.json.fields)).toMatchObject({
+      headline: { kind: "text", text: "Old title" },
+      ink: { kind: "module", value: "Color/Paper" },
+    });
+    const alone = await cli(["template", "fields", card, "--json"]);
+    expect(values(alone.json.fields)["ink"]).toBeNull();
+  });
+
+  it("fills it with the program's own, and checks both", async () => {
+    const out = join(tmp.dir, "inked.paged");
+    const given = { ink: "Color/Black", headline: "Ada", badge: false };
+    const r = await fill(given, out, INK);
+    expect(r.code, r.err).toBe(0);
+    const expected = {
+      headline: { kind: "text", text: "Ada" },
+      badge: { kind: "visible", visible: false },
+      ink: { kind: "module", value: "Color/Black" },
+    };
+    expect(values(r.json.fields)).toEqual(expected);
+    const got = await cli(["template", "fields", out, INK]);
+    expect(values(got.json.fields)).toEqual(expected);
+    const ok = await cli(["template", "check", card, out, INK]);
+    expect(ok.code, ok.out).toBe(0);
+    // Without the plug-in the fill is a change nobody can explain.
+    const unknown = await cli(["template", "check", card, out, "--json"]);
+    expect(unknown.code).toBe(1);
+  });
+
+  it("refuses what the plug-in refuses, and writes nothing", async () => {
+    const out = join(tmp.dir, "never-inked.paged");
+    const r = await fill({ ink: "Color/Red", headline: "Ada" }, out, INK);
+    expect(r.code).toBe(1);
+    expect(r.out + r.err).toContain("Color/Red is not allowed");
+    expect(existsSync(out)).toBe(false);
+    const alone = await fill({ ink: "Color/Black" }, out);
+    expect(alone.code).toBe(1);
+    expect(existsSync(out)).toBe(false);
+  });
+});
+
 /** A document tagged the way an InDesign template is (engine ADR 1002): a
  *  text frame's story tagged `Letter`, "Ada" in it tagged `Name` (labelled),
  *  and a graphic frame tagged `Photo`, saved as IDML. */
@@ -298,8 +390,16 @@ describeNative("paged template ingest", () => {
   it("opens a tagged document as a template and writes it", async () => {
     const tagged = await writeTagged(tmp.dir);
     const out = join(tmp.dir, "ingested.paged");
-    const r = await cli(["template", "ingest", tagged, "-o", out, NOTES]);
-    expect(r.code).toBe(0);
+    const r = await cli([
+      "template",
+      "ingest",
+      tagged,
+      "-o",
+      out,
+      "--json",
+      NOTES,
+    ]);
+    expect(r.code, r.err).toBe(0);
     const rows = r.json.fields as {
       field: { name: string; kind: string; label?: string };
       value: unknown;

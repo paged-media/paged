@@ -23,22 +23,21 @@
 
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, itNative, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  silent,
+  tempDir,
+  refusedFields,
+} from "./helpers";
 
-const DRAW_ENTRY = fileURLToPath(
-  new URL(
-    "../../../modules/draw/packages/draw-bundle/src/index.ts",
-    import.meta.url,
-  ),
-);
-const DRAW = `--plugins=${DRAW_ENTRY}`;
 const PAINT = "media.paged.draw.paint";
 
 let tmp: ReturnType<typeof tempDir>;
@@ -113,8 +112,8 @@ beforeAll(async () => {
 afterAll(() => tmp.done());
 
 describe("paged template — a paged.draw paint field", () => {
-  it("lists the draw kinds when the bundle is loaded", async () => {
-    const r = await cli(["template", "kinds", DRAW]);
+  itNative("lists the draw kinds when the bundle is loaded", async () => {
+    const r = await cli(["template", "kinds", "--json"]);
     expect(r.code).toBe(0);
     expect((r.json.kinds as { kind: string }[]).map((k) => k.kind)).toEqual(
       expect.arrayContaining([
@@ -126,8 +125,8 @@ describe("paged template — a paged.draw paint field", () => {
     );
   });
 
-  it("reads the field's value through the module", async () => {
-    const r = await cli(["template", "fields", templatePath, DRAW]);
+  itNative("reads the field's value through the module", async () => {
+    const r = await cli(["template", "fields", templatePath, "--json"]);
     expect(r.code).toBe(0);
     expect(valueOf(r.json)).toEqual({ kind: "module", value: "Color/Black" });
   });
@@ -142,12 +141,11 @@ describe("paged template — a paged.draw paint field", () => {
       JSON.stringify([{ name: "colour", value: "Blue" }]),
       "-o",
       out,
-      DRAW,
     ]);
     expect(r.code, r.err).toBe(0);
-    const got = await cli(["template", "fields", out, DRAW]);
+    const got = await cli(["template", "fields", out, "--json"]);
     expect(valueOf(got.json)).toEqual({ kind: "module", value: "Color/Blue" });
-    const check = await cli(["template", "check", templatePath, out, DRAW]);
+    const check = await cli(["template", "check", templatePath, out, "--json"]);
     expect(check.json.ok).toBe(true);
   });
 
@@ -162,13 +160,10 @@ describe("paged template — a paged.draw paint field", () => {
         JSON.stringify([{ name: "colour", value: "Green" }]),
         "-o",
         join(tmp.dir, "never.paged"),
-        DRAW,
       ]);
       expect(r.code).toBe(1);
-      const err = JSON.parse(r.out || r.err) as {
-        error: { problems: { name: string; problem: string }[] };
-      };
-      expect(err.error.problems).toEqual([
+      const problems = refusedFields(r);
+      expect(problems).toEqual([
         {
           name: "colour",
           problem: `"Green" is not one of this field's colors`,

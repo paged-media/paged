@@ -66,11 +66,10 @@ pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
     DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, DesignSpec,
-    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions,
-    PrintSpec, RenderOptions, SignOffOptions,
+    FieldFill, FontBinding, OpenAsTemplateOptions, OpenOptions, PackageOptions, PdfExportOptions,
+    PlaceOptions, PreflightOptions, PrintSpec, RenderOptions, SignOffOptions,
 };
 pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
-pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
 pub use path::VPath;
 pub use state::HostState;
@@ -251,13 +250,23 @@ pub trait DocumentHost {
     /// Fill a template's fields as a filler (engine ADR 1001): the
     /// session takes the filler role, so a value the template does not
     /// permit is refused.
-    fn fill_template(
-        &mut self,
-        doc: DocHandle,
-        values: &[TemplateFieldValue],
-    ) -> Result<(), HostError> {
+    fn fill_template(&mut self, doc: DocHandle, values: &[FieldFill]) -> Result<(), HostError> {
         let _ = (doc, values);
         Err(unsupported("fill a template"))
+    }
+
+    /// The template's fields as rows of the `templateFields` collection, a
+    /// module's field with the value its module reads (engine ADR 1548).
+    /// `None` from a host that reads no more than the engine does.
+    fn template_fields(&mut self, doc: DocHandle) -> Result<Option<serde_json::Value>, HostError> {
+        let _ = doc;
+        Ok(None)
+    }
+
+    /// The kinds of field its modules offer a template: `[{ kind, title,
+    /// control, grants }]` (engine ADR 1548).
+    fn template_field_kinds(&self) -> Vec<serde_json::Value> {
+        Vec::new()
     }
 
     /// Merge the records of the data source `source` (a CSV or tab-delimited

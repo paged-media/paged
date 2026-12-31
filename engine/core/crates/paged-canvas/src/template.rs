@@ -43,6 +43,7 @@ use crate::element_selection::ElementId;
 use crate::model::CanvasModel;
 
 mod targets;
+pub use paged_template::DeriveOptions;
 pub use targets::FieldTargetSummary;
 
 /// A value for one field.

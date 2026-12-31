@@ -35,6 +35,7 @@ import { covers } from "@paged-media/test-kit";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import type { TemplateFieldRef } from "@paged-media/plugin-api";
 
+import { labelledVersion, sessionVersionPath } from "../../src/doc-label";
 import { headlessEnv, readiness, type DataEnv } from "../conformance/env";
 import { D, seed } from "../conformance/scenarios";
 
@@ -109,6 +110,17 @@ async function bind(env: Env): Promise<void> {
   await role(env, "author");
 }
 
+/** The records the document says its bindings were stepped to. */
+async function stepped(env: Env): Promise<unknown> {
+  const { document, parts } = env.h.host;
+  const version = labelledVersion(await document.getDocumentMetadata());
+  const bytes = await parts.read(sessionVersionPath(version!));
+  const saved = JSON.parse(new TextDecoder().decode(bytes!)) as {
+    targets: { stepped?: Record<string, number> };
+  };
+  return saved.targets.stepped;
+}
+
 const K = "media.paged.data";
 
 describe.skipIf(!gate.ready && !gate.required)(
@@ -163,6 +175,8 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(await prop(env, "elementVisible")).toBe(false);
       expect((await env.objects.readTemplateField(f)).value).toBe("2");
       expect(env.session.getState().preview).toEqual({ q: 1 });
+      // Both bindings show record 2 from now on (editor ADR 291).
+      expect(await stepped(env)).toEqual({ weight: 1, badge: 1 });
       expect(await env.objects.writeTemplateField(f, "7")).toEqual({
         ok: false,
         problem: '"7" is not a record of "q" (1 to 3).',
@@ -219,6 +233,61 @@ describe.skipIf(!gate.ready && !gate.required)(
       });
       await env.objects.invoke(`${D}.refresh` as never, {});
       expect(await prop(env, "frameStrokeWeight")).toBe(3);
+    });
+
+    it("bindingValue — undo takes back the value and the pin", async () => {
+      await bind(env);
+      const f = await field(
+        env,
+        { kind: "rectangle", id: "urect" },
+        "weight",
+        `${K}.bindingValue`,
+        { binding: "weight" },
+      );
+      expect(await env.objects.writeTemplateField(f, 3)).toEqual({ ok: true });
+      await env.undo();
+      await env.settle();
+      expect(await prop(env, "frameStrokeWeight")).toBeCloseTo(2 * MM, 5);
+      expect(env.session.syncStatusOf("weight")).not.toBe("pinned");
+    });
+
+    it("bindingValue — after a refused value the document keeps what is defined next", async () => {
+      await bind(env);
+      const f = await field(
+        env,
+        { kind: "rectangle", id: "urect" },
+        "weight",
+        `${K}.bindingValue`,
+        { binding: "weight" },
+        ["text.edit"],
+      );
+      await role(env, "filler");
+      expect((await env.objects.writeTemplateField(f, 3)).ok).toBe(false);
+      expect(env.session.syncStatusOf("weight")).not.toBe("pinned");
+      env.session.addQuery("later", "SELECT 1 AS one", "recordStream");
+      await env.session.flushPersist();
+      await env.h.load(await env.h.host.documents.exportPaged());
+      await env.session.whenRestored();
+      expect(env.session.listQueries().map((q) => q.id)).toContain("later");
+    });
+
+    it("the data of a document can be asked for while it is read back", async () => {
+      await bind(env);
+      await env.session.flushPersist();
+      const asked: Promise<unknown>[] = [];
+      const ask = () => {
+        asked.push(env.session.previewQuery("SELECT 1 AS one"));
+      };
+      const listening = env.session.onDidChange(ask);
+      await env.h.load(await env.h.host.documents.exportPaged());
+      await env.session.whenRestored();
+      await Promise.all(asked);
+      listening.dispose();
+      const { diagnostic, rows } = await env.session.previewQuery(
+        "SELECT name FROM products",
+      );
+      expect(diagnostic).toBeNull();
+      expect(rows).toHaveLength(3);
     });
 
     it("variable — a visibility variable by its name; a toggle", async () => {

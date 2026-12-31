@@ -22,6 +22,22 @@
 use super::*;
 use paged_model::FrameRef;
 
+/// The source a placed picture is listed under, and whether the document
+/// holds its bytes. A picture without a file of its own (engine ADR 1313, UX
+/// audit F-43), given as bytes or as a `data:` address (a picture in a placed
+/// Word document), is embedded and listed as `inline:<host id>`.
+fn placed_source(
+    host: &str,
+    link: &Option<String>,
+    bytes: &Option<bytes::Bytes>,
+) -> Option<(String, bool)> {
+    match link {
+        Some(uri) if !uri.starts_with("data:") => Some((uri.clone(), bytes.is_some())),
+        None if bytes.is_none() => None,
+        _ => Some((format!("inline:{host}"), true)),
+    }
+}
+
 impl CanvasModel {
     /// SDK Phase 5 (v1 sweep) — list every placed-image link in the
     /// document. Walks every page-item kind that can host an image
@@ -75,14 +91,6 @@ impl CanvasModel {
                 alt_text,
             }
         };
-        // Engine ADR 1313 (UX audit F-43) — a picture whose bytes live in
-        // the document is a placed link too, "Embedded": its link source
-        // when it keeps one, else `inline:<host id>`.
-        let source = |self_id: &str, link: &Option<String>, bytes: &Option<bytes::Bytes>| match link
-        {
-            Some(uri) => Some((uri.clone(), bytes.is_some())),
-            None => bytes.as_ref().map(|_| (format!("inline:{self_id}"), true)),
-        };
         // The document's spreads, then (engine ADR 1397) the masters', in
         // the order of their ids: a master's picture is a placed link too.
         let mut masters: Vec<_> = self.scene.master_spreads.iter().collect();
@@ -130,7 +138,7 @@ impl CanvasModel {
                 let Some(self_id) = self_id.clone() else {
                     continue;
                 };
-                if let Some((uri, embedded)) = source(&self_id, link, bytes) {
+                if let Some((uri, embedded)) = placed_source(&self_id, link, bytes) {
                     let meta = meta_map.get(&self_id);
                     let ppi = meta
                         .and_then(|m| m.effective_ppi)
@@ -164,11 +172,7 @@ impl CanvasModel {
             for af in frames {
                 let alt = af.alt_text.as_deref().or(around);
                 if let Some(id) = af.self_id.clone() {
-                    let found = match (&af.image_link, &af.image_bytes) {
-                        (Some(uri), bytes) => Some((uri.clone(), bytes.is_some())),
-                        (None, Some(_)) => Some((format!("inline:{id}"), true)),
-                        (None, None) => None,
-                    };
+                    let found = placed_source(&id, &af.image_link, &af.image_bytes);
                     if let Some((uri, embedded)) = found {
                         let alt = alt.map(str::to_string);
                         out.push((id, uri, embedded, af.image_item_transform, alt));

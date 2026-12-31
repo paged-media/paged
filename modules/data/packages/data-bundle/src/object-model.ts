@@ -486,6 +486,7 @@ function kinds(
   const restored =
     <A extends unknown[], R>(f: (...args: A) => R) =>
     async (...args: A): Promise<Awaited<R>> => {
+      await session.whenRestored();
       return await f(...args);
     };
   return [source, query, binding, dataSet, variable].map((k) => ({

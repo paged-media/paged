@@ -85,6 +85,8 @@ pub(crate) struct Manifest {
     pub id: String,
     pub commands: Vec<Command>,
     pub kinds: Vec<Kind>,
+    /// The kinds of template field, each by its id with its title.
+    pub fields: Vec<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -101,11 +103,20 @@ struct Contributes {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ObjectModel {
     #[serde(default)]
     kinds: Vec<KindJson>,
     #[serde(default)]
     commands: Vec<Value>,
+    #[serde(default)]
+    template_fields: Vec<FieldJson>,
+}
+
+#[derive(Deserialize)]
+struct FieldJson {
+    kind: String,
+    title: String,
 }
 
 #[derive(Deserialize)]
@@ -184,10 +195,13 @@ impl Manifest {
             }
         });
         let commands = commands.collect();
+        let fields = model.template_fields.into_iter();
+        let fields = fields.map(|f| (f.kind, f.title)).collect();
         Manifest {
             id,
             commands,
             kinds,
+            fields,
         }
     }
 

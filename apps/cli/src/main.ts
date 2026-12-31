@@ -116,7 +116,7 @@ export function verbHelp(v: Verb): string {
     "",
     ...(v.native
       ? [
-          `With --plugins. Without, this is \`paged ${v.native.join(" ")}\`${v.nodeOnly ? ` (${v.nodeOnly.join(" and ")} run here either way)` : ""}.`,
+          `With --plugins. Without, this is \`paged ${v.native.join(" ")}\`${v.alwaysNative ? `, and so is ${v.alwaysNative.join(" and ")} either way` : ""}.`,
           "",
         ]
       : []),

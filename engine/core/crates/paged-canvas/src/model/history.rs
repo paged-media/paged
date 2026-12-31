@@ -352,6 +352,17 @@ impl CanvasModel {
         })
     }
 
+    /// Take back what was written since `mark` (a [`Self::last_applied_seq`]):
+    /// a write of several steps that stopped on an error leaves nothing, not
+    /// even something to redo. The steps made before `mark` stay.
+    pub fn take_back_since(&mut self, mark: u64) {
+        self.group_undo_runs_since(mark, |_| true);
+        let wrote = self.applied_log.last();
+        if wrote.is_some_and(|r| r.applied_seq > mark) && self.undo().is_some() {
+            self.redo_log.pop();
+        }
+    }
+
     /// Undo the most recent applied mutation. Phase 3 Item 7 —
     /// applies the cached inverse + rebuilds + pushes onto the redo
     /// stack. Phase B — handles both text and frame variants of the

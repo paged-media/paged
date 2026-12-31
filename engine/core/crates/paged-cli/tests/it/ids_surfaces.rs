@@ -44,9 +44,8 @@ use paged_fmt::xml::escape_text;
 use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
 use paged_host_api::{
     CanvasModel, ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
-    ExportReport, ExportRequest, FontInfo, HostError, HostInfo, HostState, NewDocument,
-    PackageOptions, PlaceOptions, ProfileKind, RenderOptions, SandboxFs, SaveChoice,
-    TemplateFieldValue, VPath,
+    ExportReport, ExportRequest, FieldFill, FontInfo, HostError, HostInfo, HostState, NewDocument,
+    PackageOptions, PlaceOptions, ProfileKind, RenderOptions, SandboxFs, SaveChoice, VPath,
 };
 use paged_serve::{InstanceInfo, Isolation};
 use serde_json::{json, Value};
@@ -186,11 +185,7 @@ impl DocumentHost for Console {
     fn read(&mut self, doc: DocHandle, request: &Value) -> Result<String, HostError> {
         self.app.read(doc, request)
     }
-    fn fill_template(
-        &mut self,
-        doc: DocHandle,
-        values: &[TemplateFieldValue],
-    ) -> Result<(), HostError> {
+    fn fill_template(&mut self, doc: DocHandle, values: &[FieldFill]) -> Result<(), HostError> {
         self.app.fill_template(doc, values)
     }
     fn links(&mut self, doc: DocHandle) -> Result<Vec<paged_host_api::LinkInfo>, HostError> {

@@ -112,7 +112,6 @@ use paged_serve::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use paged_canvas::template::TemplateFieldValue;
 use paged_host::profiles::NamedProfile;
 use paged_host::template::Filled;
 use paged_host::{
@@ -316,7 +315,8 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
                 .get("values")
                 .cloned()
                 .ok_or_else(|| BadCall("`template` needs `values`".into()))?;
-            let values: Vec<TemplateFieldValue> = serde_json::from_value(values).map_err(bad)?;
+            let values = paged_host_api::options::template_values(values)
+                .map_err(|e| BadCall(format!("`template`: {e}")))?;
             let role = match template.get("role").filter(|r| !r.is_null()) {
                 Some(role) => serde_json::from_value(role.clone()).map_err(bad)?,
                 None => paged_template::Role::Filler,

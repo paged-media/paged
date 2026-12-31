@@ -20,6 +20,8 @@
 //! is `web-render`'s, one answer for the editor and here; what a step of
 //! theirs does to the document is `web-file`'s and `crate::web`'s.
 
+mod fields;
+
 use std::sync::LazyLock;
 
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
@@ -32,6 +34,7 @@ use web_render::objects::{self, command, plan, Item, Made, Refusal, Step};
 use web_render::source::Source;
 use web_render::words::say;
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, refused, Answer, Module, Object, Op, Read};
 use crate::DocSession;
@@ -253,6 +256,10 @@ impl Module for Web {
             mutate(doc, rest)?;
         }
         Ok(created)
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

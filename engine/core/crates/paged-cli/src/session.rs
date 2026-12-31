@@ -142,7 +142,7 @@ enum Request {
     /// template's policy. A value that does not fit its field answers
     /// `problems`; the engine's refusal answers `error`.
     Template {
-        values: Vec<paged_canvas::template::TemplateFieldValue>,
+        values: Value,
         #[serde(default)]
         role: Option<paged_template::Role>,
     },
@@ -439,6 +439,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             }))
         }
         Request::Template { values, role } => {
+            let values = paged_host::template::values_from_json(values)?;
             let doc = live.current()?;
             let start = live.app.role();
             let role = match role {

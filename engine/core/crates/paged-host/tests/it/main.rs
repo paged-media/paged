@@ -36,6 +36,7 @@ mod pictures;
 mod render_all;
 mod sheet;
 mod sheet_comments;
+mod template;
 mod viewer;
 mod words;
 mod workbooks;

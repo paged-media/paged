@@ -334,12 +334,62 @@ ${lines(Object.entries(TABLE.creates))}
 `;
 }
 
+/** The rows' argument types as source text, and the constants they name: the
+ *  fields of a named struct that is used more than once are written once
+ *  (every page load reads this table). */
+function sharedSource(rows) {
+  const uses = new Map();
+  const walk = (node, visit) => {
+    if (node === null || typeof node !== "object") return;
+    for (const v of Object.values(node)) walk(v, visit);
+    if (node.kind === "struct" && node.shape && Object.keys(node.fields).length)
+      visit(node);
+  };
+  for (const r of rows)
+    walk(r.args, (s) => {
+      const text = JSON.stringify(s.fields);
+      const seen = uses.get(text) ?? { shape: s.shape, fields: s.fields, n: 0 };
+      uses.set(text, { ...seen, n: seen.n + 1 });
+    });
+  const taken = new Set();
+  const names = new Map();
+  for (const [text, { shape, n }] of uses) {
+    if (n < 2) continue;
+    // One struct cut at different depths has different fields.
+    let name = shape;
+    for (let i = 2; taken.has(name); i++) name = `${shape}${i}`;
+    taken.add(name);
+    names.set(text, name);
+  }
+  const source = (node) => {
+    if (Array.isArray(node)) return `[${node.map(source).join(",")}]`;
+    if (node === null || typeof node !== "object") return JSON.stringify(node);
+    const entries = Object.entries(node).map(([k, v]) => {
+      const name =
+        k === "fields" && node.kind === "struct"
+          ? names.get(JSON.stringify(v))
+          : undefined;
+      return `${JSON.stringify(k)}:${name ?? source(v)}`;
+    });
+    return `{${entries.join(",")}}`;
+  };
+  // Insertion order is inner structs first, so a constant follows those it
+  // names.
+  const constants = [...names].map(
+    ([text, name]) =>
+      `const ${name}: Fields = ${source(uses.get(text).fields)};`,
+  );
+  return { source, constants };
+}
+
 /** The plugin SDK's table. */
 export function generate(schemaText) {
-  const body = rowsOf(schemaText)
+  const rows = rowsOf(schemaText);
+  const { source, constants } = sharedSource(rows);
+  const body = rows
     .map(
       (r) =>
-        `  ${JSON.stringify(r.op)}: { args: ${JSON.stringify(r.args)}, nullFill: ${JSON.stringify(r.nullFill)} },`,
+        `  ${JSON.stringify(r.op)}: { args: ${source(r.args)}, nullFill: ${JSON.stringify(r.nullFill)} },`,
     )
     .join("\n");
   // The header still names wire.d.ts: the output is plugin-contract source
@@ -356,6 +406,11 @@ export interface CoreWireOpRow {
   args: Extract<ValueType, { kind: "struct" }>;
   nullFill: readonly string[];
 }
+
+type Fields = CoreWireOpRow["args"]["fields"];
+
+// The fields of each struct more than one operation takes.
+${constants.join("\n")}
 
 export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
 ${body}

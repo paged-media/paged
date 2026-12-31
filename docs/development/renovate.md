@@ -124,10 +124,13 @@ their paths, while this job sees every workspace and runs daily.
 
 ## bun audit
 
-`bun audit` reads `/bun.lock` and needs no install. It reports none (2026-12-25): the
-postcss-selector-parser advisories under Tailwind 3 are fixed in 6.1.6, and picomatch's is no
-longer reported. An advisory without a fix goes on
-`tooling/supply-chain/bun-audit-allowlist.json` until a date.
+`bun audit` reads `/bun.lock` and needs no install. An advisory without a fix we can take
+goes on `tooling/supply-chain/bun-audit-allowlist.json` until a date. It reports one
+(2026-12-31), build-time only:
+
+| Advisory            | Package                                                                        | Severity | Allowed until |
+| ------------------- | ------------------------------------------------------------------------------ | -------- | ------------- |
+| GHSA-ph72-6qx5-m2gq | glob 14 (@electron/packager > @electron/asar, which has no release on glob 15) | moderate | 2027-01-31    |
 
 `tooling/supply-chain/bun-audit.mjs` fails on an advisory the list does not name, on a listed
 one past its expiry, and on a listed one bun no longer reports (delete the entry in the change

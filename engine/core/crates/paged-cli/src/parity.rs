@@ -558,6 +558,14 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "template kinds",
+        script(&["paged.templateFieldKinds"], Some("template_kinds")),
+    ),
+    (
+        "template ingest",
+        script(&["paged.openAsTemplate"], Some("template_ingest")),
+    ),
+    (
         "library import",
         Counterpart::Process {
             reason: "the local library `paged mcp` serves: a process's store, not a document \
@@ -623,6 +631,8 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.placeFile", Ok("place")),
     ("paged.bakeWebFrame", Ok("bake")),
     ("paged.fillTemplate", Ok("template fill")),
+    ("paged.templateFieldKinds", Ok("template kinds")),
+    ("paged.openAsTemplate", Ok("template ingest")),
     ("paged.dataMerge", Ok("data merge")),
     ("paged.preflight", Ok("preflight")),
     ("paged.signOff", Ok("sign-off")),
@@ -976,6 +986,20 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "png",
                 "images of the candidate's pages: a script renders a document it holds (doc.render)",
             ),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "template ingest",
+        host_type: "OpenAsTemplateOptions",
+        fields: &[("names", &["names"]), ("placeholders", &["placeholders"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
             (
                 "json",
                 "how the command prints its report; a script receives it as a value",

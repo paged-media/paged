@@ -224,7 +224,7 @@ export interface NativeCall {
 
 /** The native command `argv` runs instead of `verb`, or null when the verb
  *  runs in the JavaScript host: a plug-in is asked for, or only this program
- *  has the verb or its subcommand. */
+ *  has the verb. */
 export function nativeCommand(
   verb: Verb,
   argv: readonly string[],
@@ -246,9 +246,8 @@ export function nativeCommand(
     };
   }
   const { args, plugins } = pluginChoice(argv, env);
-  if (plugins) return null;
   const first = args.find((a) => !a.startsWith("-"));
-  if (first !== undefined && verb.nodeOnly?.includes(first)) return null;
+  if (plugins && !verb.alwaysNative?.includes(first ?? "")) return null;
   return { args: [...verb.native, ...args] };
 }
 

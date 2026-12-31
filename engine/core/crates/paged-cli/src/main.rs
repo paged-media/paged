@@ -750,6 +750,22 @@ fn run() -> Result<()> {
                 }
                 Ok(())
             }
+            paged_cli::cli::TemplateCommand::Kinds { json } => paged_cli::template::kinds(json),
+            paged_cli::cli::TemplateCommand::Ingest {
+                doc,
+                out,
+                names,
+                placeholders,
+                json,
+                pdf,
+                assets,
+            } => {
+                let options = paged_host_api::OpenAsTemplateOptions {
+                    names,
+                    placeholders,
+                };
+                paged_cli::template::ingest(&doc, &assets, options, &out, &pdf, json)
+            }
         },
         Command::Library { what, library } => {
             let root = library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root);

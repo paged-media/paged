@@ -158,12 +158,50 @@ fn read(doc: &mut DocSession, address: &str, path: &str) -> Answer<Read> {
     module.get(doc, &object, path)
 }
 
-fn get(doc: &mut DocSession, address: &str, path: &str) -> Answer<Value> {
+pub(super) fn get(doc: &mut DocSession, address: &str, path: &str) -> Answer<Value> {
     Ok(match read(doc, address, path)? {
         Read::Value(value) => json!({ "kind": "value", "value": value }),
         Read::Absent => json!({ "kind": "absent" }),
         Read::Mixed => json!({ "kind": "mixed" }),
     })
+}
+
+/// Every object of the modules with the properties its document stores,
+/// under its address: what two documents are compared by. A derived row says
+/// what the session knows and is left out, and so is what counts the writes.
+pub(crate) fn everything(doc: &mut DocSession) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    for m in modules() {
+        let manifest = m.manifest();
+        for kind in &manifest.kinds {
+            let stored = kind.schema.iter().filter(|row| row["access"] != "derived");
+            let stored = stored.filter_map(|row| row["path"].as_str());
+            let stored: Vec<&str> = stored.filter(|path| !m.counts().contains(path)).collect();
+            for id in m.list(doc, &kind.kind, None).unwrap_or_default() {
+                let kind = kind.kind.clone();
+                let object = Object { kind, id };
+                let mut held = Map::new();
+                for path in &stored {
+                    if let Ok(Read::Value(value)) = m.get(doc, &object, path) {
+                        held.insert(path.to_string(), value);
+                    }
+                }
+                let Object { kind, id } = object;
+                out.insert(format!("plugin:{}/{kind}/{id}", manifest.id), json!(held));
+            }
+        }
+    }
+    out
+}
+
+/// A module's label on a page item without what counts the writes.
+pub(crate) fn uncounted(key: &str, label: &str) -> Option<String> {
+    let owner = key.strip_prefix("x-paged:")?;
+    let owner = modules().iter().find(|m| m.manifest().id == owner)?;
+    let mut label: Value = serde_json::from_str(label).ok()?;
+    let held = label.get_mut("data")?.as_object_mut()?;
+    held.retain(|name, _| !owner.counts().contains(&name.as_str()));
+    Some(label.to_string())
 }
 
 pub(super) fn schema(target: &str) -> Answer<Value> {
@@ -201,7 +239,7 @@ fn commands(owner: Option<&str>) -> Value {
     Value::from(rows)
 }
 
-fn invoke(doc: &mut DocSession, id: &str, args: &Value) -> Answer<Value> {
+pub(super) fn invoke(doc: &mut DocSession, id: &str, args: &Value) -> Answer<Value> {
     if id.is_empty() {
         return Err(invalid("invoke: the command id must be a non-empty string"));
     }

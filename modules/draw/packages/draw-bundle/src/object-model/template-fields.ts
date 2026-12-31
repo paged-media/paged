@@ -144,6 +144,13 @@ export function refusalSentence(reason: string | undefined, code?: string) {
   return reason;
 }
 
+/** What a refused operation says, as {@link refusalSentence} reads it. */
+const reasonOf = (error: unknown): string => {
+  if (typeof error === "string") return error;
+  const typed = typeof error === "object" && error && "error" in error;
+  return JSON.stringify(typed ? error : { error });
+};
+
 const refused = (problem: string): TemplateFieldWrite => ({
   ok: false,
   problem,
@@ -158,11 +165,14 @@ const strings = (v: unknown): string[] | null =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
 
 /** The page item a Self id names, with its kind (the tree knows it). */
+/** The definition names an item the document does not have. */
+class NoItem extends Error {}
+
 async function itemOf(host: BundleHost, selfId: string): Promise<ElementId> {
   const found = treeItems(await host.document.tree()).find(
     (id) => String(id.id) === selfId,
   );
-  if (!found) throw new Error(`no page item ${selfId}`);
+  if (!found) throw new NoItem(`no page item ${selfId}`);
   return found;
 }
 
@@ -411,13 +421,7 @@ const symbolChoiceKind = (host: BundleHost): TemplateFieldKindContribution => ({
         .then((o) =>
           o.applied
             ? { applied: true }
-            : {
-                applied: false,
-                reason:
-                  typeof o.error === "string"
-                    ? o.error
-                    : JSON.stringify({ error: o.error }),
-              },
+            : { applied: false, reason: reasonOf(o.error) },
         ),
     );
   },
@@ -427,10 +431,22 @@ const symbolChoiceKind = (host: BundleHost): TemplateFieldKindContribution => ({
 export function drawTemplateFields(
   host: BundleHost,
 ): TemplateFieldKindContribution[] {
-  return [
+  const kinds = [
     paintKind(host),
     graphicStyleKind(host),
     textOnPathKind(host),
     symbolChoiceKind(host),
   ];
+  // A write that names no item is refused, not failed.
+  return kinds.map((kind) => ({
+    ...kind,
+    async write(ctx, field, value) {
+      try {
+        return await kind.write(ctx, field, value);
+      } catch (e) {
+        if (e instanceof NoItem) return refused(e.message);
+        throw e;
+      }
+    },
+  }));
 }

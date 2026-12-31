@@ -16,29 +16,27 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// `template` with plug-ins (editor plan F6, G2). A template's own fields are
-// the native `paged template`'s: it lists, fills and checks them, with the
-// messages the browser's template form sends (engine ADR 1001). What is here is
-// the part only a module can do: a module field (a sheet's cell, a doc's block)
-// is read and written by the module that owns its kind, through `host.objects`.
+// `template` with plug-ins (editor plan F6, G2). The native `paged template`
+// lists, fills and checks a template's fields, those of the built-in modules
+// included (engine ADR 1548). What is here is the part only a plug-in can do:
+// a field of a kind the native program does not have is read and written by
+// the plug-in that owns it, through `host.objects`.
 //
-//   fields <doc>                       the fields, a module field with its module's value
-//   kinds                              the module field kinds the loaded modules offer
-//   fill <template> --values … -o …    the native program fills the engine's fields, then the
-//                                      modules theirs, in a filler session, so the engine
-//                                      checks their writes as it checks its own
-//   check <template> <filled>          both again: the template refilled with the submission's
-//                                      values, the document compared by the native program and
-//                                      the modules' objects here
-//   ingest <doc> -o …                  a document tagged for XML opened as a template
-//                                      (engine ADR 1002); the native program has no such command
+//   fields <doc>                       the native program's list, such a field with its value
+//   kinds                              the native program's kinds and the plug-ins'
+//   fill <template> --values … -o …    the native program fills its fields, then the plug-ins
+//                                      theirs, in a filler session, so the engine checks
+//                                      their writes as it checks its own
+//   check <template> <filled>          the template with the submission's plug-in fields, which
+//                                      the native program fills and compares, and the
+//                                      plug-ins' objects compared here
 //
-// A module value is plain JSON; a picture is `{ "$file": "<path>" }`.
+// A plug-in's value is plain JSON; a picture is `{ "$file": "<path>" }`.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 
-import { flagBool, flagStr, type OptionSpec } from "./args";
+import { flagStr, type OptionSpec } from "./args";
 import { CliError, EXIT } from "./errors";
 import { pendingContent, pendingLine } from "./module-content";
 import {
@@ -51,13 +49,6 @@ import {
 } from "./native";
 import { baseName, type CliSession } from "./session";
 import type { Verb, VerbContext } from "./verbs";
-
-interface Reply {
-  kind: string;
-  payload: Record<string, unknown> & {
-    problems?: { name: string; problem: string }[];
-  };
-}
 
 interface FieldRow {
   field: {
@@ -84,41 +75,49 @@ const moduleRef = (r: FieldRow) =>
       }
     : null;
 
-const send = (s: CliSession, kind: string, payload?: unknown): Promise<Reply> =>
-  s.driver.editor.client.send(
-    (payload === undefined ? { kind } : { kind, payload }) as never,
-  ) as unknown as Promise<Reply>;
+/** What the native program answers to `paged template …` as JSON. */
+async function native<T>(ctx: VerbContext, ...args: string[]): Promise<T> {
+  const said = await captureNative(["template", ...args, "--json"], ctx.cwd);
+  return JSON.parse(must(said, `template ${args[0]}`, () => {})) as T;
+}
 
-async function takeRole(s: CliSession, role: "filler" | "author") {
-  const reply = await send(s, "setSessionPolicy", { policy: { role } });
-  if (reply.kind !== "sessionPolicyApplied")
-    throw new CliError(
-      EXIT.failed,
-      `the engine did not take the session role (${reply.kind})`,
+interface FieldKind {
+  kind: string;
+  title: string;
+  control: { kind: string };
+}
+
+/** The kinds of field the native program has. */
+const nativeKinds = async (ctx: VerbContext): Promise<FieldKind[]> =>
+  (await native<{ kinds: FieldKind[] }>(ctx, "kinds")).kinds;
+
+/** Whether a field is a plug-in's, which the native program does not read. */
+async function ofPlugin(ctx: VerbContext): Promise<(r: FieldRow) => boolean> {
+  const own = new Set((await nativeKinds(ctx)).map((k) => k.kind));
+  return (r) => Boolean(r.field.module && !own.has(r.field.module.kind));
+}
+
+/** The fields of the document at `path`; a plug-in's with the value it reads
+ *  in the session `s` of that document, or null when it is not loaded. */
+async function fields(
+  ctx: VerbContext,
+  s: CliSession,
+  path: string,
+): Promise<FieldRow[]> {
+  const { fields } = await native<{ fields: FieldRow[] }>(ctx, "fields", path);
+  const theirs = await ofPlugin(ctx);
+  for (const row of fields.filter(theirs)) {
+    const read = s.h.objects.readTemplateField(moduleRef(row)!);
+    const value = await read.then(
+      (r) => r.value,
+      () => null,
     );
-}
-
-/** The template's fields; a module field's value comes from its module
- *  (`{ kind: "module", value }`), or is null when the module is not
- *  loaded. */
-async function fields(s: CliSession): Promise<FieldRow[]> {
-  const rows = (await s.driver.editor.client.collection(
-    "templateFields" as never,
-  )) as FieldRow[];
-  for (const row of rows) {
-    const ref = moduleRef(row);
-    if (!ref) continue;
-    try {
-      const { value } = await s.h.objects.readTemplateField(ref);
-      row.value = value === null ? null : { kind: "module", value };
-    } catch {
-      row.value = null;
-    }
+    row.value = value === null ? null : { kind: "module", value };
   }
-  return rows;
+  return fields;
 }
 
-/** A module value as its module takes it: the wire's wrapped text or
+/** A value as the plug-in takes it: the wire's wrapped text or
  *  visibility unwrapped, a `{ "$file" }` picture read from disk. */
 function moduleValue(cwd: string, v: unknown): unknown {
   if (v && typeof v === "object" && !Array.isArray(v)) {
@@ -138,27 +137,35 @@ function moduleValue(cwd: string, v: unknown): unknown {
   return v;
 }
 
-/** Write the modules' fields in a filler session; throws what a module, or
+/** Write the plug-ins' fields in a filler session; throws what a plug-in, or
  *  the engine for it, refused. */
-async function fillModules(
+async function fillPlugins(
+  ctx: VerbContext,
   s: CliSession,
+  rows: readonly FieldRow[],
   values: readonly FieldValue[],
-  cwd: string,
 ): Promise<void> {
   if (values.length === 0) return;
-  await takeRole(s, "filler");
-  // In the template's field order, whatever order the values came in: a
-  // module's writes may depend on the order (a sheet counts its writes), and
-  // `check` refills in this order too.
+  const role = {
+    kind: "setSessionPolicy",
+    payload: { policy: { role: "filler" } },
+  };
+  const reply = await s.driver.editor.client.send(role as never);
+  if (reply.kind !== "sessionPolicyApplied")
+    throw new CliError(
+      EXIT.failed,
+      `the engine did not take the filler role (${reply.kind})`,
+    );
+  // In the template's field order, whatever order the values came in: what
+  // one write leaves may be what the next reads.
   const given = new Map(values.map((v) => [v.name, v.value]));
   const problems: { name: string; problem: string }[] = [];
-  for (const row of await fields(s)) {
-    const ref = moduleRef(row);
-    if (!ref || !given.has(ref.name)) continue;
+  for (const row of rows.filter((r) => given.has(r.field.name))) {
+    const ref = moduleRef(row)!;
     try {
       const r = await s.h.objects.writeTemplateField(
         ref,
-        moduleValue(cwd, given.get(ref.name)),
+        moduleValue(ctx.cwd, given.get(ref.name)),
       );
       if (!r.ok) problems.push({ name: ref.name, problem: r.problem });
     } catch (err) {
@@ -176,17 +183,26 @@ async function fillModules(
     });
 }
 
-/** The template filled, open in a session: the engine's fields by the native
- *  program, then the modules' by their modules. */
+/** `template` with `values`, open in a session: the native program's fields
+ *  by it, then the plug-ins' by them. */
 async function filled(
   ctx: VerbContext,
   template: string,
-  values: { engine: unknown; modules: readonly FieldValue[] },
+  values: unknown,
   temp: string,
 ): Promise<CliSession> {
+  const { fields } = await native<{ fields: FieldRow[] }>(
+    ctx,
+    "fields",
+    template,
+  );
+  const theirs = fields.filter(await ofPlugin(ctx));
+  const { own, plugins } = splitValues(values, (name) =>
+    theirs.some((r) => r.field.name === name),
+  );
   const json = join(temp, "values.json");
   const from = join(temp, `${baseName(template)}.paged`);
-  writeFileSync(json, JSON.stringify(values.engine));
+  writeFileSync(json, JSON.stringify(own));
   must(
     await captureNative(
       ["template", "fill", template, `--values=${json}`, "-o", from],
@@ -196,63 +212,51 @@ async function filled(
     () => {},
   );
   const s = await ctx.session(template, from);
-  await fillModules(s, values.modules, ctx.cwd);
+  await fillPlugins(ctx, s, theirs, plugins);
   return s;
 }
 
-/** `--values`, a list of {name, value} or an object of name → value: the
- *  modules' apart, the rest as it was given. */
-function splitValues(
-  cwd: string,
-  arg: string,
-  isModule: (name: string) => boolean,
-): { engine: unknown; modules: FieldValue[] } {
+/** `--values`: JSON, or a file that holds it. */
+function readValues(cwd: string, arg: string): unknown {
   const text = /^\s*[[{]/.test(arg)
     ? arg
     : readFileSync(resolve(cwd, arg), "utf8");
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    return JSON.parse(text);
   } catch (err) {
     throw new CliError(
       EXIT.usage,
       `--values is not JSON: ${(err as Error).message}`,
     );
   }
-  if (Array.isArray(parsed)) {
-    const list = parsed as FieldValue[];
+}
+
+/** Values, a list of {name, value} or an object of name → value: the
+ *  plug-ins' apart, the rest as it was given. */
+function splitValues(
+  values: unknown,
+  isPlugins: (name: string) => boolean,
+): { own: unknown; plugins: FieldValue[] } {
+  if (Array.isArray(values)) {
+    const list = values as FieldValue[];
     return {
-      engine: list.filter((v) => !isModule(v?.name)),
-      modules: list.filter((v) => isModule(v?.name)),
+      own: list.filter((v) => !isPlugins(v?.name)),
+      plugins: list.filter((v) => isPlugins(v?.name)),
     };
   }
-  const entries = Object.entries((parsed ?? {}) as Record<string, unknown>);
+  const entries = Object.entries((values ?? {}) as Record<string, unknown>);
   return {
-    engine: Object.fromEntries(entries.filter(([name]) => !isModule(name))),
-    modules: entries
-      .filter(([name]) => isModule(name))
+    own: Object.fromEntries(entries.filter(([name]) => !isPlugins(name))),
+    plugins: entries
+      .filter(([name]) => isPlugins(name))
       .map(([name, value]) => ({ name, value })),
   };
 }
 
-/** The names of the module fields of `doc`, as the native program lists
- *  them. */
-async function moduleFields(cwd: string, doc: string): Promise<Set<string>> {
-  const listed = JSON.parse(
-    must(
-      await captureNative(["template", "fields", doc, "--json"], cwd),
-      "template fields",
-      () => {},
-    ),
-  ) as { fields: FieldRow[] };
-  return new Set(
-    listed.fields.filter((r) => r.field.module).map((r) => r.field.name),
-  );
-}
-
-/** Every module object's readable properties, content included, keyed by
- *  address: what two documents' module content is compared by. */
-async function moduleObjects(s: CliSession): Promise<Map<string, string>> {
+/** The readable properties of every object of a plug-in, content included,
+ *  keyed by address: what two documents' plug-in content is compared by. The
+ *  native program compares the built-in modules' own. */
+async function pluginObjects(s: CliSession): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const k of await s.h.objects.kinds()) {
     if (k.owner === "core") continue;
@@ -283,40 +287,24 @@ async function moduleObjects(s: CliSession): Promise<Map<string, string>> {
 
 interface NativeCheck {
   ok: boolean;
+  values: FieldValue[];
   pagesThatDiffer: string[];
   documentDiffers: boolean;
+  differences: string[];
 }
 
 /** Is `submission` the template with only its fields changed? */
 async function check(ctx: VerbContext, template: string, submission: string) {
   const { cwd } = ctx;
   const submitted = await ctx.session(submission);
-  const values = (await fields(submitted)).flatMap((r) =>
-    r.value ? [{ name: r.field.name, value: r.value, of: r.field.module }] : [],
-  );
-  const plain = ({ name, value }: FieldValue): FieldValue => ({ name, value });
+  const theirs = (await fields(ctx, submitted, submission))
+    .filter(await ofPlugin(ctx))
+    .flatMap((r) => (r.value ? [{ name: r.field.name, value: r.value }] : []));
   return withTempFolder(async (temp) => {
-    const expected = await filled(
-      ctx,
-      template,
-      {
-        engine: values.filter((v) => !v.of).map(plain),
-        modules: values.filter((v) => v.of).map(plain),
-      },
-      temp,
-    );
-    // Both as they are when just opened: a session also knows what was read
-    // from its sources since.
+    // The plug-ins' fields as submitted; the native program fills its own.
+    const expected = await filled(ctx, template, theirs, temp);
     const refilled = join(temp, "refilled.paged");
     writeFileSync(refilled, await expected.paged());
-    const [wanted, actual] = [
-      await moduleObjects(await ctx.session(refilled)),
-      await moduleObjects(await ctx.session(submission)),
-    ];
-    const differences = [
-      ...new Set([...wanted.keys(), ...actual.keys()]),
-    ].filter((address) => wanted.get(address) !== actual.get(address));
-
     const said = await captureNative(
       [
         "template",
@@ -333,14 +321,21 @@ async function check(ctx: VerbContext, template: string, submission: string) {
         EXIT.failed,
         `paged template check: ${said.stderr.trim()}`,
       );
-    const document = JSON.parse(said.stdout) as NativeCheck;
+    const found = JSON.parse(said.stdout) as NativeCheck;
+    // Both as they are when just opened: a session also knows what was read
+    // from its sources since.
+    const [wanted, actual] = [
+      await pluginObjects(await ctx.session(refilled)),
+      await pluginObjects(await ctx.session(submission)),
+    ];
+    const differences = [
+      ...new Set([...wanted.keys(), ...actual.keys()]),
+    ].filter((address) => wanted.get(address) !== actual.get(address));
     return {
-      ok: document.ok && differences.length === 0,
-      values: values.map(plain),
-      pagesThatDiffer: document.pagesThatDiffer,
-      documentDiffers: document.documentDiffers,
-      // The modules' objects that differ outside their fields.
-      differences,
+      ...found,
+      ok: found.ok && differences.length === 0,
+      values: [...found.values, ...theirs],
+      differences: [...new Set([...found.differences, ...differences])],
       // Content a headless session draws as an older picture: not a change
       // outside the fields, but what a PDF written here would get wrong.
       pending: await pendingContent(submitted),
@@ -348,51 +343,19 @@ async function check(ctx: VerbContext, template: string, submission: string) {
   });
 }
 
-interface Derivation {
-  skipped: { elementId: string; tag: string; reason: string }[];
-}
-
-/** `ingest`: the fields the document's XML tags describe, written as the
- *  template's policy in an author's session, tagged ranges made placeholder
- *  runs (engine ADR 1002), the same message the editor's File ▸ Open as
- *  template sends. */
-async function ingest(
-  s: CliSession,
-  options: { includeNames: boolean; includePlaceholders: boolean },
-): Promise<Derivation> {
-  await takeRole(s, "author");
-  const derived = await send(s, "requestDerivedTemplateFields", { options });
-  if (derived.kind !== "derivedTemplateFields")
-    throw new CliError(EXIT.failed, `the engine answered ${derived.kind}`);
-  const derivation = derived.payload["derivation"] as Derivation;
-  const reply = await send(s, "openAsTemplate", { options, only: null });
-  if (reply.kind === "templateFieldsRefused")
-    throw new CliError(EXIT.failed, "nothing in the document is a field", {
-      problems: reply.payload.problems ?? [],
-      skipped: derivation.skipped,
-    });
-  if (reply.kind !== "mutationApplied")
-    throw new CliError(
-      EXIT.failed,
-      `ingest refused: ${JSON.stringify(reply.payload)}`,
-    );
-  return derivation;
-}
-
 const VALUES: OptionSpec = {
   name: "values",
   value: "json|file",
-  help: "the field values, as `paged template fill` takes them; a module field's value is its module's (a picture: {\"$file\": path})",
+  help: "the field values, as `paged template fill` takes them; a plug-in's field takes the plug-in's value (a picture: {\"$file\": path})",
 };
 
 export const template: Verb = {
   name: "template",
   native: ["template"],
-  nodeOnly: ["kinds", "ingest"],
-  usage:
-    "fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>",
+  alwaysNative: ["ingest"],
+  usage: "fields <doc> | kinds | fill <template> | check <template> <filled>",
   summary:
-    "template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded module's fields included; ingest a document tagged for XML as a template",
+    "template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded plug-in's fields included",
   min: 1,
   max: 3,
   options: [
@@ -401,17 +364,9 @@ export const template: Verb = {
       name: "out",
       short: "o",
       value: "file",
-      help: "fill, ingest: write the result here (.paged, .idml or .pdf, with the options of `paged export`)",
+      help: "fill: write the result here (.paged, .idml or .pdf, with the options of `paged export`)",
     },
     ...WRITE_OPTIONS,
-    {
-      name: "names",
-      help: "ingest: untagged items with a name become fields too",
-    },
-    {
-      name: "placeholders",
-      help: "ingest: plugin placeholders become fields too",
-    },
   ],
   reaches: ["templateFieldKinds", "readTemplateField", "writeTemplateField"],
   async run(ctx) {
@@ -422,18 +377,18 @@ export const template: Verb = {
       string | undefined,
     ];
     if (sub === "kinds") {
-      const s = await session(null);
-      const kinds = await s.h.objects.templateFieldKinds();
+      const own = await nativeKinds(ctx);
+      const known = new Set(own.map((k) => k.kind));
+      const loaded = await (await session(null)).h.objects.templateFieldKinds();
+      const kinds = [...own, ...loaded.filter((k) => !known.has(k.kind))];
       return {
         json: { kinds },
-        text: kinds.length
-          ? kinds
-              .map((k) => `${k.kind}\t${k.control.kind}\t${k.title}`)
-              .join("\n")
-          : "no module field kinds",
+        text: kinds
+          .map((k) => `${k.kind}\t${k.control.kind}\t${k.title}`)
+          .join("\n"),
       };
     }
-    if (!["fields", "fill", "check", "ingest"].includes(sub))
+    if (!["fields", "fill", "check"].includes(sub))
       throw new CliError(
         EXIT.usage,
         `template: unknown subcommand "${sub}" (fields, kinds, fill, check, ingest)`,
@@ -449,7 +404,7 @@ export const template: Verb = {
         );
     }
     if (sub === "fields") {
-      const rows = await fields(await session(doc));
+      const rows = await fields(ctx, await session(doc), doc);
       return {
         json: { fields: rows },
         text: rows.length
@@ -488,29 +443,10 @@ export const template: Verb = {
 
     const out = flagStr(args, "out");
     if (!out) throw new CliError(EXIT.usage, `template ${sub} needs -o <file>`);
-    if (sub === "ingest") {
-      const s = await session(doc);
-      const { skipped } = await ingest(s, {
-        includeNames: flagBool(args, "names"),
-        includePlaceholders: flagBool(args, "placeholders"),
-      });
-      const saved = await s.write(out);
-      const rows = await fields(s);
-      return {
-        json: { ...saved, fields: rows, skipped },
-        text: [
-          `wrote ${saved.path}`,
-          ...rows.map((r) => `${r.field.name}\t${r.field.kind}`),
-          ...skipped.map((t) => `skipped ${t.tag}: ${t.reason}`),
-        ].join("\n"),
-      };
-    }
     const given = flagStr(args, "values");
     if (!given) throw new CliError(EXIT.usage, "template fill needs --values");
     return withTempFolder(async (temp) => {
-      const modules = await moduleFields(cwd, doc);
-      const values = splitValues(cwd, given, (name) => modules.has(name));
-      const s = await filled(ctx, doc, values, temp);
+      const s = await filled(ctx, doc, readValues(cwd, given), temp);
       // A PDF of content this session cannot draw (an edited picture whose
       // composite needs a GPU) would show the old picture: refused, loudly.
       if (extname(out).toLowerCase() === ".pdf") {
@@ -523,8 +459,10 @@ export const template: Verb = {
           );
       }
       const saved = await s.write(out);
+      const kept = join(temp, "filled.paged");
+      writeFileSync(kept, await s.paged());
       return {
-        json: { ...saved, fields: await fields(s) },
+        json: { ...saved, fields: await fields(ctx, s, kept) },
         text: `wrote ${saved.path}`,
       };
     });

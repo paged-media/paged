@@ -369,7 +369,15 @@ pub fn paragraph_ops(
 ) -> Vec<Mutation> {
     let lane = Lane::paragraph();
     let mut ops = Vec::new();
-    for (at, t, format) in paragraph_texts(content) {
+    let texts = paragraph_texts(content);
+    // A cell that lost its text takes the next one with no format of its own.
+    let mut emptied: Vec<_> = cells.into_iter().flatten().copied().collect();
+    emptied.retain(|at| !texts.iter().any(|(held, ..)| held == at));
+    emptied.sort_unstable();
+    for at in emptied {
+        lane.write(&mut ops, table, at, (0, 0), &TextFormat::default(), true);
+    }
+    for (at, t, format) in texts {
         let write = match cells {
             Some(c) => c.contains(&at),
             None => !format.is_plain(),
@@ -387,12 +395,23 @@ pub fn cells_to_realign(prev: &PageContent, next: &PageContent) -> Cells {
         .into_iter()
         .map(|(at, t, f)| (at, (t, f)))
         .collect();
-    paragraph_texts(next)
-        .into_iter()
+    let now = paragraph_texts(next);
+    let has_cell = |(r, c): (usize, usize)| {
+        let row = next.cells.rows.get(r);
+        row.is_some_and(|row| c < row.cells.len())
+    };
+    let emptied: Vec<_> = before
+        .iter()
+        .filter(|(at, (_, old))| !old.is_plain() && has_cell(**at))
+        .filter(|(at, _)| !now.iter().any(|(held, ..)| held == *at))
+        .map(|(at, _)| *at)
+        .collect();
+    now.into_iter()
         .filter(|(at, t, f)| match before.get(at) {
             None => !f.is_plain(),
             Some((was, old)) => old != f || (was != t && !f.is_plain()),
         })
         .map(|(at, _, _)| at)
+        .chain(emptied)
         .collect()
 }

@@ -102,8 +102,9 @@ export interface Verb {
   /** The native command this verb is when no plug-in is asked for
    *  (src/native.ts); absent, only this program has the verb. */
   native?: readonly string[];
-  /** The subcommands of such a verb that only this program has. */
-  nodeOnly?: readonly string[];
+  /** The subcommands of such a verb that a plug-in changes nothing in: the
+   *  native program's either way. */
+  alwaysNative?: readonly string[];
   /** The verb in the JavaScript host. Absent, it is the native program's
    *  with plug-ins too. */
   run?(ctx: VerbContext): Promise<VerbResult>;

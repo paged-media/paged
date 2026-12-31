@@ -263,7 +263,7 @@ pub(super) fn make(doc: &mut DocSession, args: &Map<String, Value>) -> Answer<Va
         by: asked.by,
         preview: false,
     };
-    let made = match run(doc, 0, |doc, run| data::compose(doc, run, &what)) {
+    let made = match run(doc, None, |doc, run| data::compose(doc, run, &what)) {
         Ok(made) => made,
         Err(e) => return Ok(failure(not_made(&format!("{e:#}")), Vec::new())),
     };

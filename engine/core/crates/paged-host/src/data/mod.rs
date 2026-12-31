@@ -163,6 +163,8 @@ pub fn run_with<T>(
             locale: options.locale.clone(),
             sources,
             look: false,
+            stands_at: None,
+            only: None,
             read_image: &mut read_image,
             fetch,
             container,

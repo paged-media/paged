@@ -901,3 +901,65 @@ fn template_check() {
         same_json(cli["values"].clone(), &out[1]);
     }
 }
+
+#[test]
+fn template_kinds() {
+    covers!(
+        "cli:paged template kinds",
+        "script:paged.templateFieldKinds"
+    );
+    let fx = Fx::new("conformance-template-kinds");
+    let cli = fx.run(&["template", "kinds", "--json"]).code(0).json();
+    assert!(cli["kinds"].as_array().is_some_and(|k| !k.is_empty()));
+    let out = script(
+        &fx,
+        "console.log(JSON.stringify(paged.templateFieldKinds()));",
+    );
+    same_json(cli["kinds"].clone(), &out[0]);
+}
+
+/// A document whose items have names, made a template by both.
+#[test]
+fn template_ingest() {
+    covers!("cli:paged template ingest", "script:paged.openAsTemplate");
+    let fx = Fx::new("conformance-template-ingest");
+    fx.run(&["new", "--size", "a5", "-o", "blank.paged"])
+        .code(0);
+    fx.write(
+        "name.js",
+        r#"const [page] = JSON.parse(paged.pages());
+           const box = paged.insertFrame(page.selfId, [40, 40, 120, 200]);
+           if (!paged.set(String(box), "itemName", "Cover")) throw new Error("not named");"#,
+    );
+    fx.run(&["script", "blank.paged", "name.js", "-o", "named.paged"])
+        .code(0);
+    let ingest = ["template", "ingest", "named.paged", "-o"];
+    fx.run(&[&ingest[..], &["none.paged"]].concat()).code(1);
+    let mut cli = fx
+        .run(&[&ingest[..], &["cli.paged", "--names", "--json"]].concat())
+        .code(0)
+        .json();
+    assert_eq!(cli["fields"][0]["field"]["name"], "Cover");
+    fx.write(
+        "conformance.js",
+        r#"try { paged.openAsTemplate(); console.log("made") } catch (e) { console.log(e.code) }
+           console.log(JSON.stringify(paged.openAsTemplate({ names: true })));"#,
+    );
+    let args = [
+        "script",
+        "named.paged",
+        "conformance.js",
+        "--role",
+        "author",
+        "-o",
+        "script.paged",
+    ];
+    let said = fx.run(&args).code(0).stdout;
+    let said: Vec<&str> = said.lines().collect();
+    assert_eq!(said[0], "[log] noFields");
+    // The command also says what file it wrote.
+    let row = cli.as_object_mut().unwrap();
+    assert!(row.remove("path").is_some() && row.remove("bytes").is_some());
+    same_json(cli, said[1].trim_start_matches("[log] "));
+    same_file(&fx, "cli.paged", "script.paged");
+}

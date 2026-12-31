@@ -21,6 +21,7 @@
 //! them by. An editor's command acts on what is selected; here a call names
 //! its objects in `targets`.
 
+mod fields;
 mod objects;
 
 use std::sync::LazyLock;
@@ -33,6 +34,7 @@ use paged_canvas::WorkerError;
 use paged_wire::{Address, ElementId};
 use serde_json::{json, Map, Value};
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, invalid, refused, unknown, Answer, Module, Object, Op, Read};
 use crate::DocSession;
@@ -1185,6 +1187,10 @@ impl Module for Draw {
 
     fn write(&self, doc: &mut DocSession, ops: &[Op]) -> Answer<Vec<String>> {
         objects::write(doc, ops)
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

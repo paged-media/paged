@@ -39,9 +39,9 @@ use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, MainToWorkerKind, 
 use paged_canvas::CanvasModel;
 use paged_host_api::{
     ConsoleChannel, DataApplyOptions, DataComposeOptions, DataOverrideOptions, DocHandle,
-    DocumentFont, DocumentHost, DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo,
-    FontSource, HostError, HostErrorKind, HostInfo, HostState, LinkInfo, NewDocument, PageRange,
-    ProfileKind, SandboxFs, SaveChoice, TemplateFieldValue, VPath,
+    DocumentFont, DocumentHost, DocumentInfo, ExportProfile, ExportReport, ExportRequest,
+    FieldFill, FontInfo, FontSource, HostError, HostErrorKind, HostInfo, HostState, LinkInfo,
+    NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice, VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
@@ -542,7 +542,7 @@ impl App {
     ///
     /// The document's session keeps the role it had: a script that fills a
     /// template can go on editing it.
-    pub fn fill(&mut self, doc: DocHandle, values: Vec<TemplateFieldValue>) -> Result<()> {
+    pub fn fill(&mut self, doc: DocHandle, values: Vec<FieldFill>) -> Result<()> {
         let session = self.session(doc)?;
         let policy = session.model()?.session_policy().clone();
         let filled = crate::template::fill(session, values);
@@ -960,9 +960,21 @@ impl DocumentHost for App {
     fn fill_template(
         &mut self,
         doc: DocHandle,
-        values: &[TemplateFieldValue],
+        values: &[FieldFill],
     ) -> std::result::Result<(), HostError> {
         Ok(self.fill(doc, values.to_vec())?)
+    }
+
+    fn template_fields(
+        &mut self,
+        doc: DocHandle,
+    ) -> std::result::Result<Option<serde_json::Value>, HostError> {
+        let rows = crate::template::fields(self.session(doc)?)?;
+        Ok(Some(serde_json::Value::Array(rows)))
+    }
+
+    fn template_field_kinds(&self) -> Vec<serde_json::Value> {
+        crate::modules::fields::kinds()
     }
 
     fn data_bindings(

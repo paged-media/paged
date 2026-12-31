@@ -280,32 +280,12 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   elements.push(provenance.frameId);
 
   lap("verdict + provenance frames done");
-  // ── the footnote diagnostic, quoted from the panel ────────────────
-  // Re-raise the OUTLINE panel first — the export-center click swapped
-  // it out of its dock — and BOUND the read: an unbounded innerText()
-  // on a hidden node waited out this chapter's entire test budget once
-  // (measured: 37 minutes of nothing).
-  let footnoteQuote =
-    "footnotes are parsed and diagnosed, never silently inlined";
-  await openPanel(page, OUTLINE_PANEL).catch(() => undefined);
-  const diagText = await page
-    .locator("[data-doc-diagnostics]")
-    .innerText({ timeout: 120_000 })
-    .catch(() => "");
-  const footLine = diagText.split("\n").find((line) => /footnote/i.test(line));
-  if (footLine) {
-    footnoteQuote = footLine.trim().slice(0, 160);
-  }
-
-  lap("diagnostics read");
   elements.push(
     await marginNote(
       ctx,
       pg,
-      "The report's two footnotes are not on these pages: the lowering " +
-        `reports them (“${footnoteQuote.length > 48 ? `${footnoteQuote.slice(0, 47)}…` : footnoteQuote}”) ` +
-        "rather than fake a placement; they survive in every save-back. " +
-        "→ Appendix A",
+      "The report's footnotes stand at the foot of the frame that calls " +
+        "them, and both survive in every save-back. → Appendix A",
     ),
   );
 

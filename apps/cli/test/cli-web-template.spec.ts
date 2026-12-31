@@ -23,7 +23,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
@@ -39,7 +39,6 @@ import {
 } from "./helpers";
 
 const WEB = join(REPO_ROOT, "modules/web/packages/web-bundle/src/index.ts");
-const PLUGINS = `--plugins=${WEB}`;
 
 let tmp: ReturnType<typeof tempDir>;
 let templatePath = "";
@@ -129,11 +128,11 @@ const valuesOf = (json: {
 }) => Object.fromEntries(json.fields.map((f) => [f.field.name, f.value]));
 
 describe("paged template with paged.web fields", () => {
-  it("lists the module kinds and the fields' values", async () => {
-    const kinds = await cli(["template", "kinds", PLUGINS]);
+  itNative("lists the module kinds and the fields' values", async () => {
+    const kinds = await cli(["template", "kinds", "--json"]);
     expect(kinds.code).toBe(0);
     expect(JSON.stringify(kinds.json)).toContain("media.paged.web.cssVar");
-    const r = await cli(["template", "fields", templatePath, PLUGINS]);
+    const r = await cli(["template", "fields", templatePath, "--json"]);
     expect(r.code).toBe(0);
     expect(valuesOf(r.json)).toEqual({
       company: null,
@@ -151,10 +150,9 @@ describe("paged template with paged.web fields", () => {
       JSON.stringify({ company: "Example Ltd", accent: "navy" }),
       "-o",
       out,
-      PLUGINS,
     ]);
     expect(r.code, r.out + r.err).toBe(0);
-    const got = await cli(["template", "fields", out, PLUGINS]);
+    const got = await cli(["template", "fields", out, "--json"]);
     expect(valuesOf(got.json)).toEqual({
       company: { kind: "module", value: "Example Ltd" },
       accent: { kind: "module", value: "navy" },
@@ -172,7 +170,6 @@ describe("paged template with paged.web fields", () => {
         JSON.stringify({ accent: "lime" }),
         "-o",
         join(tmp.dir, "never.paged"),
-        PLUGINS,
       ]);
       expect(r.code).toBe(1);
       expect(r.out + r.err).toContain(

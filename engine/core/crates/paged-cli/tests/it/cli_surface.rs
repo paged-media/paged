@@ -174,9 +174,7 @@ const UNREACHED: &[(&str, &str)] = &[
     ("HostObjectsResult",
      "the answer half of the ADR 323 script host bridge: a page answers a worker's script with it; here the registry is in the same program and `App::run_script` answers the script's calls itself (engine ADR 1539)"),
     ("RequestDerivedTemplateFields",
-     "the Node CLI's `paged-node template ingest` sends these through the same worker core; the Rust CLI's `paged template` has no ingest yet"),
-    ("OpenAsTemplate",
-     "the Node CLI's `paged-node template ingest` sends these through the same worker core; the Rust CLI's `paged template` has no ingest yet"),
+     "the editor's Open as template dialog lists the fields before it makes them; `paged template ingest` makes them and prints what it made, read from the model itself"),
     ("AmendMutation",
      "a follow-up write joins the undo step of the edit that provoked it (engine ADR 1004): a module's reaction inside a live session; a subcommand is one write and exits, so no later write has an edit to join"),
     ("RequestFindText",
@@ -228,7 +226,7 @@ const UNREACHED: &[(&str, &str)] = &[
 ];
 
 /// Pinned so the list cannot grow quietly.
-const UNREACHED_COUNT: usize = 58;
+const UNREACHED_COUNT: usize = 57;
 
 /// Every `kind` the wire accepts, read out of serde's own error rather
 /// than kept as a list here — the same trick `wire_vocabulary.rs` uses

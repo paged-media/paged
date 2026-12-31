@@ -1464,7 +1464,8 @@ pub enum TemplateCommand {
         template: PathBuf,
         /// A JSON list of {name, value}, an object of name → text, styled runs
         /// ([{text, style?} | {break}]), an alternate's name or a value, or a
-        /// file holding either.
+        /// file holding either. A module's field takes its module's value: a
+        /// table's rows ([[…], …]), a picture ({"$file": path}).
         #[arg(long)]
         values: String,
         /// Where to write; the extension names the format.
@@ -1484,6 +1485,35 @@ pub enum TemplateCommand {
         /// Answer JSON.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// The kinds of field the modules offer a template (a sheet's cell, a
+    /// Word paragraph, an image layer), one per line: the kind, what fills it
+    /// and its title.
+    Kinds {
+        /// Answer JSON, with the permissions a template gives with each.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Make a document tagged for XML a template: each tag becomes a field.
+    Ingest {
+        /// The document: any file Paged opens (`paged --help` lists them).
+        doc: PathBuf,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        /// Untagged page items with a name become fields of that name too.
+        #[arg(long)]
+        names: bool,
+        /// Placeholders (a data-merge field) become fields too.
+        #[arg(long)]
+        placeholders: bool,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
         #[command(flatten)]
         assets: DocumentOptions,
     },

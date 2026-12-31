@@ -241,6 +241,11 @@ earlier versions a workbook or a data session keeps beside the one the document 
 A new command of a module joins a chain. One that writes to the document and stays with the editor needs its
 reason in `paged-host`.
 
+The template fields of the modules are held the same way: `surface-fields.test.ts` fills every kind of field
+(`module-fields.ts`) with fitting and unfitting values in the editor and with `paged`, and compares what the field
+then says, the problem of a refused value and the saved document. A new field kind joins that list, or its last test
+fails.
+
 ## The command line and scripting
 
 The matrix above measures the catalog's operations through every surface. The

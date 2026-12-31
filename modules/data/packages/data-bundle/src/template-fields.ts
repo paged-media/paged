@@ -42,6 +42,7 @@
 
 import type {
   Address,
+  ObjectOp,
   ObjectsSurface,
   TemplateFieldControl,
   TemplateFieldKindContribution,
@@ -55,6 +56,7 @@ import { policyRefusal } from "@paged-media/helpers";
 import { t as tr } from "@paged-media/strings";
 
 import { TEMPLATE as M } from "./messages";
+import { addressOf } from "./object-model";
 import type { DataSourceSession } from "./session";
 
 export const RECORD_FIELD = "media.paged.data.record";
@@ -209,11 +211,18 @@ async function writeBinding(
 ): Promise<TemplateFieldWrite> {
   const t = await targetOf(objects, session, binding);
   const v = checked(t.control, value);
+  const ops: ObjectOp[] = [
+    { op: "set", address: t.address as Address, path: t.path, value: v },
+  ];
   const wasPinned = session.syncStatusOf(binding) === "pinned";
-  if (!wasPinned) session.setPinned(binding, true);
-  const out = await objects.set(t.address as Address, t.path, v, {
-    label: tr(M.fillUndo),
-  });
+  if (!wasPinned)
+    ops.push({
+      op: "set",
+      address: addressOf("binding", binding),
+      path: "status",
+      value: "pinned",
+    });
+  const out = await objects.batch(ops, { label: tr(M.fillUndo) });
   if (!out.applied) {
     if (!wasPinned) session.setPinned(binding, false);
     return {
@@ -310,36 +319,22 @@ export function dataTemplateFields(
         if ((await session.recordCount(d.query)) === 0)
           await session.refreshData();
         const ids: string[] = [];
-        const others: string[] = [];
         for (const b of session.listBindings()) {
+          if (b.kind === "rule" || b.kind === "recordFlow") continue;
           const def = (await session.bindingDefinition(b.id)) as {
             query?: string;
           } | null;
-          if (def?.query !== d.query) continue;
-          if (b.kind === "property" || b.kind === "visibility") ids.push(b.id);
-          else if (b.kind !== "rule" && b.kind !== "recordFlow")
-            others.push(b.id);
+          if (def?.query === d.query) ids.push(b.id);
         }
-        if (ids.length > 0) {
-          const r = await session.applyProperties({
-            record: at,
-            ids,
-            withVisibility: true,
-          });
-          const refused = Object.entries(r.skipped).filter(([, why]) =>
-            /refused/.test(why),
-          );
-          if (refused.length > 0)
-            return {
-              ok: false,
-              problem: tr(M.recordRefused, {
-                record: at + 1,
-                reason: why(refused[0]![1]),
-              }),
-            };
-        }
-        for (const id of others) await session.previewRecord(id, at);
-        session.setPreviewPosition(d.query, at);
+        const refused = await session.showRecord(d.query, at, ids);
+        if (refused !== null)
+          return {
+            ok: false,
+            problem: tr(M.recordRefused, {
+              record: at + 1,
+              reason: why(refused),
+            }),
+          };
         await session.flushPersist();
         return { ok: true };
       }),

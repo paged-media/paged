@@ -787,8 +787,13 @@ test.describe("plugin surface · paged.draw", () => {
     const refused: string[] = [];
     for (const id of TOOLS) {
       await activateToolCommand(page, id);
-      const got = await effectiveTool(page);
-      if (got !== id) refused.push(`${id} → ${got}`);
+      // The command answers before the rail has drawn the change.
+      const shown = expect.poll(() => effectiveTool(page), { timeout: 3_000 });
+      await shown
+        .toBe(id)
+        .catch(async () =>
+          refused.push(`${id} → ${await effectiveTool(page)}`),
+        );
     }
     expect(refused, "every declared tool becomes the effective tool").toEqual(
       [],

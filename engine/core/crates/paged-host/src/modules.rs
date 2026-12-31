@@ -29,12 +29,13 @@ mod core;
 mod data;
 mod doc;
 mod draw;
+pub mod fields;
 mod image;
 mod manifest;
 mod model;
 mod pdf;
 mod publish;
-mod registry;
+pub(crate) mod registry;
 mod sheet;
 mod slide;
 mod values;
@@ -148,6 +149,17 @@ pub(crate) trait Module: Sync {
 
     /// Run the command `name` (its id without the module's prefix).
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value>;
+
+    /// What the module counts its writes with, in its labels and its objects'
+    /// rows: the same content has another count after more of them.
+    fn counts(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// The parts of its content a template opens to a filler.
+    fn fields(&self) -> &'static [fields::FieldKind] {
+        &[]
+    }
 }
 
 /// The modules that answer here.

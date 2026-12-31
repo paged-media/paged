@@ -24,21 +24,23 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, itNative, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  silent,
+  tempDir,
+  refusedFields,
+} from "./helpers";
 import { crc32 } from "@paged-media/helpers";
 
-const IMAGE_ENTRY = fileURLToPath(
-  new URL("../../../modules/image/glue/src/index.ts", import.meta.url),
-);
-const IMAGE = `--plugins=${IMAGE_ENTRY}`;
 const PICTURE = "media.paged.image.picture";
 
 /** A w×h PNG of one RGBA colour. */
@@ -148,14 +150,17 @@ beforeAll(async () => {
 afterAll(() => tmp.done());
 
 describe("paged template — a paged.image picture field", () => {
-  it("reads the picture's layer and whether its composite is pending", async () => {
-    const r = await cli(["template", "fields", templatePath, IMAGE]);
-    expect(r.code, r.err).toBe(0);
-    expect(photoOf(r.json)).toEqual({
-      kind: "module",
-      value: { name: "Background", pending: false },
-    });
-  });
+  itNative(
+    "reads the picture's layer and whether its composite is pending",
+    async () => {
+      const r = await cli(["template", "fields", templatePath, "--json"]);
+      expect(r.code, r.err).toBe(0);
+      expect(photoOf(r.json)).toEqual({
+        kind: "module",
+        value: { name: "Background", pending: false },
+      });
+    },
+  );
 
   itNative(
     "fills it from a file as a filler: the frame shows the new picture",
@@ -169,11 +174,10 @@ describe("paged template — a paged.image picture field", () => {
         JSON.stringify([{ name: "photo", value: { $file: redPath } }]),
         "-o",
         out,
-        IMAGE,
       ]);
       expect(r.code, r.err).toBe(0);
       expect(await placedSha(out)).not.toBe(await placedSha(templatePath));
-      const got = await cli(["template", "fields", out, IMAGE]);
+      const got = await cli(["template", "fields", out, "--json"]);
       expect(photoOf(got.json)).toEqual({
         kind: "module",
         value: { name: "Background", pending: false },
@@ -195,14 +199,11 @@ describe("paged template — a paged.image picture field", () => {
         JSON.stringify([{ name: "photo", value: { $file: bad } }]),
         "-o",
         out,
-        IMAGE,
       ]);
       expect(r.code).toBe(1);
-      const err = JSON.parse(r.out || r.err) as {
-        error: { problems: { name: string; problem: string }[] };
-      };
-      expect(err.error.problems[0]!.name).toBe("photo");
-      expect(err.error.problems[0]!.problem).toContain("does not decode");
+      const problems = refusedFields(r);
+      expect(problems[0]!.name).toBe("photo");
+      expect(problems[0]!.problem).toContain("does not decode");
       expect(existsSync(out)).toBe(false);
     },
   );

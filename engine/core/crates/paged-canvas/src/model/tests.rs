@@ -661,6 +661,20 @@ fn anchored_pictures_are_listed_and_a_data_uri_resolves() {
     };
     assert_eq!(status("inlineData").as_deref(), Some("ok"));
     assert_eq!(status("inlineLost").as_deref(), Some("missing"));
+    // A picture given as data is the document's own: it has no file to miss.
+    let held: Vec<_> = model
+        .links()
+        .into_iter()
+        .map(|l| (l.uri, l.embedded))
+        .collect();
+    assert!(
+        held.contains(&("inline:inlineData".to_string(), true)),
+        "{held:?}"
+    );
+    assert!(
+        held.contains(&("file:///nowhere/plate.png".to_string(), false)),
+        "{held:?}"
+    );
 }
 
 /// Engine ADR 207 — a placed image whose bytes are present but that no
@@ -1409,6 +1423,43 @@ fn c79_frame(model: &CanvasModel, x: f32) -> Mutation {
 
 fn c79_rectangles(model: &CanvasModel) -> usize {
     model.scene.spreads[0].spread.rectangles.len()
+}
+
+/// A batch refused at its second child took the first one back and kept its
+/// step count, so a writer that asks "was anything written?" heard yes, and
+/// undid the step made before it.
+#[test]
+fn a_refused_batch_leaves_the_step_count_and_the_steps_before_it() {
+    let bytes = minimal_idml_bytes();
+    let mut model = CanvasModel::load("doc-refused", &bytes, CanvasOptions::default()).unwrap();
+    let before = c79_rectangles(&model);
+    let own = c79_frame(&model, 10.0);
+    model.apply_mutation(&own).expect("the user's own step");
+    let mark = model.last_applied_seq();
+    let refused = Mutation::Batch {
+        ops: vec![
+            c79_frame(&model, 50.0),
+            Mutation::BindCreated { handle: "a".into() },
+            Mutation::DeleteFrame {
+                frame_id: "nowhere".into(),
+                with_story: false,
+            },
+        ],
+        label: None,
+    };
+    model.apply_mutation(&refused).expect_err("no such item");
+    assert_eq!(model.last_applied_seq(), mark);
+    model.take_back_since(mark);
+    assert_eq!(c79_rectangles(&model), before + 1, "the user's step stays");
+
+    // Two steps written, then an error: both go, and cannot be redone.
+    for x in [50.0, 90.0] {
+        let one = c79_frame(&model, x);
+        model.apply_mutation(&one).expect("a step");
+    }
+    model.take_back_since(mark);
+    assert_eq!(c79_rectangles(&model), before + 1);
+    assert_eq!(model.redo_log_len(), 0);
 }
 
 /// Against a FULL log, a five-child batch was five undo steps: each

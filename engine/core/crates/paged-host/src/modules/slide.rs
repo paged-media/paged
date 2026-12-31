@@ -19,6 +19,8 @@
 //! The slide module without an editor (slide ADR 729): the deck's objects and
 //! commands of `slide-model`, answered from the document, and its exports.
 
+mod fields;
+
 use std::sync::LazyLock;
 
 use base64::engine::general_purpose::STANDARD;
@@ -26,6 +28,7 @@ use base64::Engine as _;
 use paged_canvas::PageId;
 use serde_json::{json, Map, Value};
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::model::{file, Held, Modeled};
 use super::{failed, invalid, Answer, Module, Object, Op, Read};
@@ -191,6 +194,10 @@ impl Module for Slide {
 
     fn write(&self, doc: &mut DocSession, ops: &[Op]) -> Answer<Vec<String>> {
         DECK.write(doc, ops)
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

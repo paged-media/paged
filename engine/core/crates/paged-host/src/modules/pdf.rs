@@ -20,6 +20,8 @@
 //! them (publish ADR 662). What goes where is `pdf_import::command`'s, one
 //! answer for the editor and here.
 
+mod fields;
+
 use std::sync::LazyLock;
 
 use paged_canvas::channel::HostObjectError;
@@ -29,6 +31,7 @@ use pdf_import::command::{self, PlacedFrame, Planned, Refused};
 use pdf_import::vectors;
 use serde_json::{json, Map, Value};
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, invalid, refused, unknown, values, Answer, Module, Object, Op, Read};
 use crate::link::{paste_pdf, PastedPdf};
@@ -195,6 +198,10 @@ impl Module for Pdf {
 
     fn write(&self, _: &mut DocSession, _: &[Op]) -> Answer<Vec<String>> {
         Err(unknown("this module has no objects"))
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(

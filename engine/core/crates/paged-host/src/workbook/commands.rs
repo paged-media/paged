@@ -211,6 +211,30 @@ fn in_chain(
     Ok(vec![head.to_string()])
 }
 
+/// Something of the workbook on a page.
+pub(crate) struct Shown {
+    pub item: ElementId,
+    pub sheet: String,
+    /// The range, or `chart:<number>`.
+    pub what: String,
+}
+
+/// What the pages show of the workbook, frames before shapes.
+pub(crate) fn shown(doc: &DocSession) -> Answer<Vec<Shown>> {
+    let items = place::stamped(doc.model().map_err(failed)?).into_iter();
+    let shown = items.filter_map(|i| {
+        let Binding { sheet, range, .. } = Binding::parse(&i.value)?;
+        Some(Shown {
+            item: i.element,
+            sheet,
+            what: range,
+        })
+    });
+    let mut shown: Vec<Shown> = shown.collect();
+    shown.sort_by_key(|s| !matches!(s.item, ElementId::TextFrame(_)));
+    Ok(shown)
+}
+
 /// The first frame that shows cells of the workbook.
 pub(crate) fn table_frame(doc: &DocSession) -> Option<String> {
     let model = doc.model().ok()?;

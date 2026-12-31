@@ -22,15 +22,19 @@
 //! the fields of the plug-ins it loads.
 //!
 //! `fill` takes the filler role, so a value the template does not permit is
-//! refused here as in the browser. `check` refills the template with the
-//! submission's own values and compares the two documents page by page (the
-//! display lists) and as a whole (the model's state hash): any other
-//! difference is a change the template did not allow.
+//! refused here as in the browser. A field of a module (a sheet's cell, a
+//! Word paragraph) is read and written by the module's own code in the host
+//! (engine ADR 1548). `check` refills the template with the submission's own
+//! values and compares the two documents page by page (the display lists), as
+//! a whole (the model's state hash) and by the modules' objects: any other
+//! difference is a change the template did not allow. `ingest` makes a
+//! document tagged for XML a template (engine ADR 1002).
 
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
-use paged_canvas::template::{TemplateFieldSummary, TemplateFieldValue};
+use paged_host::template as host;
+use paged_host_api::{FieldFill, OpenAsTemplateOptions};
 use serde_json::{json, Value};
 
 use crate::engine::Session;
@@ -43,38 +47,57 @@ fn open(doc: &Path, opts: &DocumentOptions) -> Result<Session> {
     Ok(session)
 }
 
-fn fields_of(session: &Session) -> Result<Vec<TemplateFieldSummary>> {
-    Ok(session.model()?.template_fields())
+fn print(json: &Value) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(json)?);
+    Ok(())
 }
 
 /// `paged template fields <doc>`.
 pub fn fields(doc: &Path, opts: &DocumentOptions, json_out: bool) -> Result<()> {
-    let session = open(doc, opts)?;
-    let rows = fields_of(&session)?;
+    let mut session = open(doc, opts)?;
+    let rows = host::fields(&mut session)?;
     if json_out {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&json!({ "fields": rows }))?
-        );
-    } else if rows.is_empty() {
+        return print(&json!({ "fields": rows }));
+    }
+    if rows.is_empty() {
         println!("no fields");
+    }
+    for row in &rows {
+        println!("{}", line(row)?);
+    }
+    Ok(())
+}
+
+/// A field on one line: its name, its kind (a module's own for a module's
+/// field), its value and what it takes beyond its kind.
+fn line(row: &Value) -> Result<String> {
+    let field: paged_template::FieldDef = serde_json::from_value(row["field"].clone())?;
+    let (kind, value) = match &field.module {
+        Some(module) => (module.kind.clone(), &row["value"]["value"]),
+        None => (
+            row["field"]["kind"].as_str().unwrap_or_default().into(),
+            &row["value"],
+        ),
+    };
+    let detail = describe(&field);
+    let detail = if detail.is_empty() {
+        detail
     } else {
-        for r in &rows {
-            let detail = describe(&r.field);
-            println!(
-                "{}\t{}\t{}{}",
-                r.field.name,
-                serde_json::to_value(r.field.kind)?
-                    .as_str()
-                    .unwrap_or_default(),
-                serde_json::to_string(&r.value)?,
-                if detail.is_empty() {
-                    String::new()
-                } else {
-                    format!("\t{detail}")
-                }
-            );
-        }
+        format!("\t{detail}")
+    };
+    Ok(format!("{}\t{kind}\t{value}{detail}", field.name))
+}
+
+/// `paged template kinds`.
+pub fn kinds(json_out: bool) -> Result<()> {
+    let kinds = paged_host::modules::fields::kinds();
+    if json_out {
+        return print(&json!({ "kinds": kinds }));
+    }
+    for kind in &kinds {
+        let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+        let (id, title) = (text(&kind["kind"]), text(&kind["title"]));
+        println!("{id}\t{}\t{title}", text(&kind["control"]["kind"]));
     }
     Ok(())
 }
@@ -99,21 +122,30 @@ fn describe(field: &paged_template::FieldDef) -> String {
 
 /// The values a `--values` argument names, inline or in a file: the JSON a
 /// script's `doc.fillTemplate(values)` takes too
-/// ([`paged_host::template::values_from_json`]).
-pub fn read_values(arg: &str) -> Result<Vec<TemplateFieldValue>> {
+/// ([`host::values_from_json`]). A picture may be named by its file,
+/// `{"$file": path}`.
+pub fn read_values(arg: &str) -> Result<Vec<FieldFill>> {
     let text = if arg.trim_start().starts_with(['[', '{']) {
         arg.to_string()
     } else {
         std::fs::read_to_string(arg).with_context(|| format!("read {arg}"))?
     };
     let parsed: Value = serde_json::from_str(&text).context("--values is not JSON")?;
-    Ok(paged_host::template::values_from_json(parsed)?)
+    let mut values = host::values_from_json(parsed)?;
+    for value in &mut values {
+        if let Some(path) = value.value.get("$file").and_then(Value::as_str) {
+            value.value = picture(Path::new(path))?;
+        }
+    }
+    Ok(values)
 }
 
-/// Fills `values` in a filler session: the host's fill, which `paged.*`
-/// scripts reach as `doc.fillTemplate(values)` (engine ADR 1323).
-fn fill_session(session: &mut Session, values: Vec<TemplateFieldValue>) -> Result<()> {
-    Ok(paged_host::template::fill(session, values)?)
+/// A picture file as a field takes it.
+fn picture(path: &Path) -> Result<Value> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let bytes = base64::Engine::encode(&base64::prelude::BASE64_STANDARD, bytes);
+    Ok(json!({ "name": name, "bytes": bytes }))
 }
 
 /// `paged template fill <template> --values … -o <out>`.
@@ -126,23 +158,44 @@ pub fn fill(
 ) -> Result<()> {
     let format = format_for(out)?;
     let mut session = open(template, opts)?;
-    fill_session(&mut session, read_values(values)?)?;
+    host::fill(&mut session, read_values(values)?)?;
     let bytes = export_bytes(&mut session, format, pdf)?;
     paged_host::write_whole(out, &bytes)?;
     println!("{} — {format}, {} bytes", out.display(), bytes.len());
     Ok(())
 }
 
-/// The values a filled document holds, as `fill` takes them.
-fn values_of(rows: &[TemplateFieldSummary]) -> Vec<TemplateFieldValue> {
-    rows.iter()
-        .filter_map(|r| {
-            r.value.clone().map(|value| TemplateFieldValue {
-                name: r.field.name.clone(),
-                value,
-            })
-        })
-        .collect()
+/// `paged template ingest <doc> -o <out>`.
+pub fn ingest(
+    doc: &Path,
+    opts: &DocumentOptions,
+    options: OpenAsTemplateOptions,
+    out: &Path,
+    pdf: &PdfOptions,
+    json_out: bool,
+) -> Result<()> {
+    let format = format_for(out)?;
+    let mut session = open(doc, opts)?;
+    let skipped = host::ingest(&mut session, options.into())?;
+    let fields = host::fields(&mut session)?;
+    let bytes = export_bytes(&mut session, format, pdf)?;
+    paged_host::write_whole(out, &bytes)?;
+    if json_out {
+        return print(&json!({
+            "path": out,
+            "bytes": bytes.len(),
+            "fields": fields,
+            "skipped": skipped,
+        }));
+    }
+    println!("{} — {format}, {} bytes", out.display(), bytes.len());
+    for row in &fields {
+        println!("{}", line(row)?);
+    }
+    for tag in &skipped {
+        println!("skipped {}: {}", tag.tag, tag.reason);
+    }
+    Ok(())
 }
 
 /// `paged template check <template> <filled>`: true when only the fields
@@ -153,43 +206,35 @@ pub fn check(
     opts: &DocumentOptions,
     json_out: bool,
 ) -> Result<bool> {
-    let submitted = open(filled, opts)?;
-    let values = values_of(&fields_of(&submitted)?);
-    let mut expected = open(template, opts)?;
-    fill_session(&mut expected, values.clone())?;
-    let (want, got) = (expected.model()?, submitted.model()?);
-    let mut pages = Vec::new();
-    let ids: Vec<paged_canvas::PageId> = want.page_ids().chain(got.page_ids()).cloned().collect();
-    for page in &ids {
-        let a = want.display_list_for_page(page).map(|d| d.digest());
-        let b = got.display_list_for_page(page).map(|d| d.digest());
-        if a != b && !pages.contains(&page.0) {
-            pages.push(page.0.clone());
-        }
-    }
-    let state = want.current_state_hash() != got.current_state_hash();
-    let ok = pages.is_empty() && !state;
+    let mut submitted = open(filled, opts)?;
+    let mut template = open(template, opts)?;
+    let host::Checked { values, found } = host::check(&mut template, &mut submitted)?;
+    let ok = found.is_none();
     if json_out {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&json!({
-                "ok": ok,
-                "values": values,
-                "pagesThatDiffer": pages,
-                "documentDiffers": state,
-            }))?
-        );
-    } else if ok {
-        println!("ok: only the template's fields differ");
-    } else if pages.is_empty() {
-        println!(
-            "changed outside the template's fields, in nothing a page draws (an empty frame, a style, a label or a setting)"
-        );
-    } else {
-        println!(
+        print(&json!({
+            "ok": ok,
+            "values": values,
+            "pagesThatDiffer": found.pages,
+            "documentDiffers": found.document,
+            "differences": found.objects,
+        }))?;
+        return Ok(ok);
+    }
+    let mut lines = Vec::new();
+    match found.pages.as_slice() {
+        [] if ok => lines.push("ok: only the template's fields differ".to_string()),
+        [] if found.objects.is_empty() => lines.push(
+            "changed outside the template's fields, in nothing a page draws (an empty frame, a \
+             style, a label or a setting)"
+                .to_string(),
+        ),
+        [] => lines.push("changed outside the template's fields".to_string()),
+        pages => lines.push(format!(
             "changed outside the template's fields on page(s): {}",
             pages.join(", ")
-        );
+        )),
     }
+    lines.extend(found.objects);
+    println!("{}", lines.join("\n"));
     Ok(ok)
 }

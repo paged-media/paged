@@ -21,6 +21,8 @@
 //! are and do is `sheet-file`'s; the host stores the workbook they change as
 //! a version of the document's, and refreshes what the pages show of it.
 
+mod fields;
+
 use std::sync::LazyLock;
 
 use paged_sniff::office::DocumentFile;
@@ -28,6 +30,7 @@ use serde_json::{json, Map, Value};
 use sheet_file::objects::{self, Held};
 use sheet_file::session::SheetSession;
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, invalid, values, Answer, Module, Object, Op, Read};
 use crate::workbook::{self, refusal, Source, NO_WORKBOOK_OPEN};
@@ -189,6 +192,14 @@ impl Module for Sheet {
         });
         let created = kinds.zip(&done.written.created);
         Ok(created.map(|(kind, id)| address(kind, id)).collect())
+    }
+
+    fn counts(&self) -> &'static [&'static str] {
+        &["contentVersion"]
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

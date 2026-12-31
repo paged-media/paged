@@ -22,6 +22,8 @@
 //! layers, and writes what a change leaves: new parts, the frame's picture
 //! and its label, one undo step. All of it on the CPU.
 
+mod fields;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::pin::pin;
@@ -36,6 +38,7 @@ use paged_canvas::channel::{Mutation, SceneTreeNode};
 use paged_wire::{Address, ElementId};
 use serde_json::{json, Map, Value};
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, invalid, refused, registry, unknown, Answer, Module, Object, Op, Read};
 use crate::link::percent_decode;
@@ -519,6 +522,14 @@ impl Module for Image {
         let created = created.collect();
         store(doc, planned)?;
         Ok(created)
+    }
+
+    fn counts(&self) -> &'static [&'static str] {
+        &["rev", "record", "revision"]
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

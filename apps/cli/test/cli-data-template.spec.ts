@@ -25,15 +25,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import { openSession } from "../src/session";
-import { cli as runCli, itNative, tempDir, writeFixture } from "./helpers";
+import { cli, itNative, tempDir, writeFixture, refusedFields } from "./helpers";
 
 const D = "media.paged.data";
-/** Every verb here needs the data module, and a bundle loads only on request. */
-const DATA = "--plugins=@paged-media/data";
-const cli = (argv: string[]) => runCli([...argv, DATA]);
 const MM = 72 / 25.4;
 const CSV = "sku,weight_mm,name\nA-1,2,Alpha\nB-2,4,Beta\nC-3,6,Gamma\n";
 
@@ -121,8 +118,8 @@ describe("paged template — data fields", () => {
   });
   afterAll(() => tmp?.done());
 
-  it("lists the data module's field kinds", async () => {
-    const r = await cli(["template", "kinds"]);
+  itNative("lists the data module's field kinds", async () => {
+    const r = await cli(["template", "kinds", "--json"]);
     expect(r.code).toBe(0);
     expect(
       (r.json.kinds as { kind: string }[])
@@ -139,7 +136,7 @@ describe("paged template — data fields", () => {
   itNative(
     "fills the record field as a filler; the saved file shows and names the record",
     async () => {
-      const before = await cli(["template", "fields", templatePath]);
+      const before = await cli(["template", "fields", templatePath, "--json"]);
       expect(byName(before.json)).toEqual({ product: null });
       const out = join(tmp.dir, "filled.paged");
       const r = await cli([
@@ -155,7 +152,7 @@ describe("paged template — data fields", () => {
       ]);
       expect(r.code, r.out + r.err).toBe(0);
       expect(await strokeOf(out)).toBeCloseTo(6 * MM, 5);
-      const got = await cli(["template", "fields", out]);
+      const got = await cli(["template", "fields", out, "--json"]);
       expect(byName(got.json)).toEqual({
         product: { kind: "module", value: "3" },
       });
@@ -178,7 +175,7 @@ describe("paged template — data fields", () => {
       "-o",
       out,
     ]);
-    const check = await cli(["template", "check", templatePath, out]);
+    const check = await cli(["template", "check", templatePath, out, "--json"]);
     expect(check.json.differences).toEqual([]);
   });
 
@@ -198,7 +195,7 @@ describe("paged template — data fields", () => {
         out,
       ]);
       expect(r.code).toBe(1);
-      expect(r.json.error.problems).toEqual([
+      expect(refusedFields(r)).toEqual([
         { name: "product", problem: '"9" is not a record of "q" (1 to 3).' },
       ]);
       expect(existsSync(out)).toBe(false);

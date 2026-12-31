@@ -91,3 +91,26 @@ fn apply_field_remedy() {
         "true",
     );
 }
+
+#[test]
+fn open_as_template() {
+    covers!("script:paged.openAsTemplate");
+    let (mut m, _, tf, _) = with_story("Alexandra Montgomery");
+    session(&mut m, paged_template::Role::Author);
+    throws(&mut m, "paged.openAsTemplate({ all: true })", "all");
+    throws(&mut m, "paged.openAsTemplate()", "");
+    ok(&mut m, &format!("paged.set({tf:?}, 'itemName', 'Name')"));
+    let call =
+        "JSON.stringify(paged.openAsTemplate({ names: true }).fields.map(f => f.field.name))";
+    writes(&mut m, call, r#"["Name"]"#);
+    session(&mut m, paged_template::Role::Filler);
+    throws(&mut m, "paged.openAsTemplate({ names: true })", "");
+}
+
+/// The kinds are the host's: a document without one has none.
+#[test]
+fn template_field_kinds() {
+    covers!("script:paged.templateFieldKinds");
+    let (mut m, ..) = with_story("Alexandra Montgomery");
+    assert_eq!(ok(&mut m, "paged.templateFieldKinds().length"), "0");
+}

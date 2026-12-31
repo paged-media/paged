@@ -23,7 +23,7 @@
 //! Indexing mirrors the Lowered story exactly: `blocks[i]` corresponds to lowered
 //! story block `i` (== `doc.body[i]`, since both `lower()` and `build_bindings`
 //! walk `doc.body` in order). Within a paragraph, run indices replay lowering's
-//! filter (`!text.is_empty()`) so they line up 1:1 with `LoweredRun`s.
+//! filter (`kept_runs`) so they line up 1:1 with `LoweredRun`s.
 
 use std::collections::HashMap;
 
@@ -357,10 +357,9 @@ fn held_refusal(held: &ParagraphHeld, op: ParaUse) -> Option<&'static str> {
 fn run_bindings(p: &docx_core::Paragraph) -> Vec<RunBinding> {
     p.runs
         .iter()
-        // Lowering drops empty-text runs (docx-lower `lower_paragraph`), so
-        // replay that filter to keep run indices aligned.
-        .filter(|r| !r.text.is_empty())
-        .map(|r| match r.source {
+        .zip(docx_lower::kept_source_runs(&p.runs))
+        .filter(|(_, kept)| *kept)
+        .map(|(r, _)| match r.source {
             // A paragraph inside a content control: no run of it is on the
             // patcher's path.
             _ if p.held.in_content_control => RunBinding::Locked(RunLock::ContentControl),

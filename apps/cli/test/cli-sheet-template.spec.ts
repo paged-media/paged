@@ -25,7 +25,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 import type { PagedBundle } from "@paged-media/plugin-api";
@@ -42,7 +42,6 @@ import {
 const SHEET = join(REPO_ROOT, "modules/sheet/packages/sheet-bundle");
 const SHEET_ENTRY = join(SHEET, "src/index.ts");
 const BUILT = existsSync(join(SHEET, "bin/sheet_js_bg.wasm"));
-const PLUGINS = `--plugins=${SHEET_ENTRY}`;
 const K = "media.paged.sheet";
 
 /** One empty page: the sheet tests' own fixture. */
@@ -154,18 +153,19 @@ describe.skipIf(!BUILT)(
     });
     afterAll(() => tmp?.done());
 
-    it("lists the sheet's field kinds", async () => {
-      const r = await cli(["template", "kinds", PLUGINS]);
+    itNative("lists the sheet's field kinds", async () => {
+      const r = await cli(["template", "kinds", "--json"]);
       expect(r.code).toBe(0);
-      expect((r.json.kinds as { kind: string }[]).map((k) => k.kind)).toEqual([
+      const kinds = (r.json.kinds as { kind: string }[]).map((k) => k.kind);
+      expect(kinds.filter((k) => k.startsWith("media.paged.sheet."))).toEqual([
         `${K}.cell`,
         `${K}.range`,
         `${K}.chartSource`,
       ]);
     });
 
-    it("reads the module fields' values from the template", async () => {
-      const r = await cli(["template", "fields", templatePath, PLUGINS]);
+    itNative("reads the module fields' values from the template", async () => {
+      const r = await cli(["template", "fields", templatePath, "--json"]);
       expect(r.code).toBe(0);
       expect(byName(r.json)).toEqual({
         pears: { kind: "module", value: 3 },
@@ -206,10 +206,9 @@ describe.skipIf(!BUILT)(
           ]),
           "-o",
           out,
-          PLUGINS,
         ]);
         expect(r.code, r.out + r.err).toBe(0);
-        const got = await cli(["template", "fields", out, PLUGINS]);
+        const got = await cli(["template", "fields", out, "--json"]);
         expect(byName(got.json)).toEqual({
           pears: { kind: "module", value: 9 },
           list: {
@@ -225,7 +224,7 @@ describe.skipIf(!BUILT)(
           "check",
           templatePath,
           out,
-          PLUGINS,
+          "--json",
         ]);
         expect(check.json?.differences ?? check.out + check.err).toEqual([]);
         expect(check.code).toBe(0);
@@ -240,7 +239,6 @@ describe.skipIf(!BUILT)(
           "Kiwis",
           "-o",
           tampered,
-          PLUGINS,
         ]);
         expect(set.code, set.out + set.err).toBe(0);
         const bad = await cli([
@@ -248,7 +246,7 @@ describe.skipIf(!BUILT)(
           "check",
           templatePath,
           tampered,
-          PLUGINS,
+          "--json",
         ]);
         expect(bad.code).toBe(1);
         expect(bad.json.differences).toContain(`plugin:${K}/cell/book!A1`);
@@ -269,7 +267,6 @@ describe.skipIf(!BUILT)(
           ]),
           "-o",
           out,
-          PLUGINS,
         ]);
         expect(r.code).toBe(1);
         expect(r.out + r.err).toContain("-2 is less than 0.");

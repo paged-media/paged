@@ -120,6 +120,12 @@ export async function cli(
   return { code, json, out: text, err: err.join("\n") };
 }
 
+/** The fields a refused `template fill` names, with what is wrong. */
+export const refusedFields = (r: {
+  err: string;
+}): { name: string; problem: string }[] =>
+  JSON.parse(/values do not fit their fields: (\[.*\])/.exec(r.err)![1]!);
+
 /** Harness options that boot the INSTALLED engine, the way the CLI's
  *  session does. */
 export async function engineOptions(): Promise<{

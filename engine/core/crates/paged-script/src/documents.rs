@@ -850,10 +850,44 @@ pub(crate) fn ink_at(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
 
 /// `paged.templateFields()` → the template's fields, their kinds and values
 /// (`TemplateFieldSummary[]` JSON): what `paged template fields --json`
-/// lists.
-pub(crate) fn template_fields(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let rows = crate::with_model(|m| m.template_fields());
-    Ok(js_string!(serde_json::to_string(&rows).unwrap_or_default()).into())
+/// lists. A module's field has its module's value where the host reads it
+/// (engine ADR 1548), else none.
+pub(crate) fn template_fields(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let read = host::current().and_then(|doc| with_host(|h| h.template_fields(doc)));
+    let rows = read.transpose().map_err(|e| host_error(e, ctx))?.flatten();
+    let rows = rows.map_or_else(
+        || serde_json::to_string(&crate::with_model(|m| m.template_fields())),
+        |rows| serde_json::to_string(&rows),
+    );
+    Ok(js_string!(rows.unwrap_or_default()).into())
+}
+
+/// `paged.templateFieldKinds()` → the kinds of field the host's modules
+/// offer a template: what `paged template kinds --json` lists.
+fn template_field_kinds(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let kinds = with_host(|h| h.template_field_kinds()).unwrap_or_default();
+    json_value(&Value::Array(kinds), ctx)
+}
+
+/// `paged.openAsTemplate(options?)` → `{ fields, skipped }`: what the
+/// document's XML tags describe written as a template's fields, one undo
+/// step (engine ADR 1002). What `paged template ingest` does.
+fn open_as_template(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let options: paged_host_api::OpenAsTemplateOptions =
+        options(args.get_or_undefined(0), "openAsTemplate", ctx)?;
+    let done = crate::with_model(|m| {
+        let derived = m.derived_template_fields(options.into());
+        let lowered = m.lower_open_as_template(options.into(), None);
+        let lowered = lowered.map_err(|problems| {
+            let said = problems.into_iter().map(|p| p.problem);
+            ("noFields", said.collect::<Vec<_>>().join("; "))
+        })?;
+        m.apply_mutation(&lowered)
+            .map_err(|e| ("refused", e.to_string()))?;
+        Ok(serde_json::json!({ "fields": m.template_fields(), "skipped": derived.skipped }))
+    });
+    let done = done.map_err(|(code, reason)| throw(code, reason, ctx))?;
+    json_value(&done, ctx)
 }
 
 // ------------------------------------ links and fonts (engine ADRs 1330, 1331)
@@ -861,7 +895,9 @@ pub(crate) fn template_fields(_: &JsValue, _: &[JsValue], _: &mut Context) -> Js
 /// The functions below, installed on `paged` beside the lifecycle.
 pub(crate) fn install(paged: &boa_engine::JsObject, ctx: &mut Context) -> JsResult<()> {
     type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
-    let functions: [(&str, Native, usize); 5] = [
+    let functions: [(&str, Native, usize); 7] = [
+        ("templateFieldKinds", template_field_kinds, 0),
+        ("openAsTemplate", open_as_template, 1),
         ("documentLinks", links, 1),
         ("relinkLink", relink, 3),
         ("updateLink", update_link, 2),

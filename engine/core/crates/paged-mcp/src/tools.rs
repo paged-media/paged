@@ -391,7 +391,7 @@ pub fn catalog() -> Vec<Tool> {
             title: "Fill a template",
             description: "Sets the open template's fields in one step, as someone who fills it in: a value its field does not take is refused, and nothing is set.",
             input_schema: schema(
-                json!({ "values": { "description": "The values by field name, as an object, or a list of { field, value }." } }),
+                json!({ "values": { "description": "The values by field name, as an object, or a list of { name, value }. A picture is { name, bytes }, bytes base64." } }),
                 &["values"],
             ),
             read_only: false,

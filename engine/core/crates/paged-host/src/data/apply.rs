@@ -61,6 +61,11 @@ pub struct ApplyRun<'a> {
     /// and the next apply shows that again. What shows every record (a
     /// table, a record flow, a repeat) stays as it is.
     pub look: bool,
+    /// With `look`: the query the document then says it stands at `record`
+    /// of.
+    pub stands_at: Option<&'a str>,
+    /// The bindings to apply; every one without it.
+    pub only: Option<&'a [String]>,
     /// The day `TODAY()` evaluates to (days since 1970-01-01): the caller's
     /// date, or the one its surface read from the clock ([`evaluation_day`]).
     pub today: i32,
@@ -213,6 +218,10 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         .payload()
         .bindings
         .into_iter()
+        .filter(|d| {
+            let named = |only: &[String]| only.iter().any(|id| id == d.id.as_str());
+            run.only.is_none_or(named)
+        })
         .map(|d| (d.id, d.binding))
         .collect();
     let places = placements(data, &saved.targets.record, &defs, run)?;
@@ -356,7 +365,12 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         }
         let targets = &mut saved.targets;
         if run.look {
-            targets.stepped.insert(row.binding.clone(), *record);
+            // Its own record is where it is without having been stepped.
+            let own = targets.record.get(&row.binding).copied();
+            match *record == own.unwrap_or(0) {
+                true => targets.stepped.remove(&row.binding),
+                false => targets.stepped.insert(row.binding.clone(), *record),
+            };
             continue;
         }
         let id = BindingId::from(row.binding.as_str());
@@ -390,6 +404,8 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     }
     if !run.look {
         data.mark_rows_applied();
+    } else if let (Some(query), Some(record)) = (run.stands_at, run.record) {
+        saved.preview.insert(query.to_string(), record);
     }
     // A text kept in one record of what shows many stands until it is
     // reviewed (engine ADR 1387).

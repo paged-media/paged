@@ -804,8 +804,18 @@ export interface DataSourceSession
    *  renders in full) and commits it through the SAME lower lanes a normal lower
    *  uses, so stepping the preview shows exactly what a per-record batch run will
    *  generate for that record. Falls back to the record-0 resolve when the engine
-   *  wasm predates the preview lane (honest, never faked). */
-  previewRecord(bindingId: string, record: number): Promise<void>;
+   *  wasm predates the preview lane (honest, never faked). Answers whether
+   *  the binding shows that record now. */
+  previewRecord(bindingId: string, record: number): Promise<boolean>;
+  /** Show `record` of `query` through its bindings `ids`, and keep it as the
+   *  record the query's preview stands at: what a template's record field
+   *  does. Property and visibility bindings are one batch. Answers why the
+   *  document refused it, or null; the position is then as it was. */
+  showRecord(
+    query: string,
+    record: number,
+    ids: readonly string[],
+  ): Promise<string | null>;
   /** D-13: evaluate a rule binding and apply its document-style action to the
    *  fired content (per-cell on a lowered table, or over a story range).
    *  Returns the count of applied style writes. */
@@ -960,6 +970,9 @@ export function createSession(
   let labelActive = true;
   let labelHash: string | null = null;
   let pendingLabel: string | null = null;
+  // `host.objects` writes the label of an object write and does not say here
+  // whether the engine took it: the version before, until that is known.
+  let labelBefore: { version: string | null } | null = null;
   const knownVersions = new Set<string>();
   // Every document write goes through the rider, which carries a pending
   // label in the write's own batch (one undo step for both).
@@ -1206,6 +1219,9 @@ export function createSession(
   const importedFiles = new Map<string, ImportedFile>();
   // Restored files not yet in the store (loaded when it is first used).
   const pendingFiles = new Map<string, ImportedFile>();
+  let pendingLoad: Promise<void> = Promise.resolve();
+  /** Some of it could not be loaded. */
+  let dataNotLoaded = false;
   // The file a CSV / TSV source came from (display only).
   const csvFileNames = new Map<
     string,
@@ -1404,6 +1420,7 @@ export function createSession(
     const epoch = docEpoch;
     persistChain = persistChain.then(async () => {
       if (epoch !== docEpoch) return;
+      await confirmLabel();
       try {
         const built = await buildPersisted();
         if (!built || epoch !== docEpoch) return;
@@ -1443,6 +1460,18 @@ export function createSession(
       emit();
     });
     return held.run(persistChain);
+  }
+
+  /** Where the engine refused the last object write, the document still names
+   *  the version before it. */
+  async function confirmLabel(): Promise<void> {
+    if (!labelBefore) return;
+    const before = labelBefore.version;
+    labelBefore = null;
+    const read = rawHost.document.getDocumentMetadata();
+    const label = await read.catch(() => undefined);
+    if (label !== undefined && labelledVersion(label) === before)
+      labelHash = before;
   }
 
   /** What waits to be saved, before another document is on screen: null when
@@ -1524,6 +1553,7 @@ export function createSession(
     } catch {
       return;
     }
+    labelBefore = null;
     if (named === labelHash) return;
     labelHash = named;
     pendingLabel = null;
@@ -1902,41 +1932,49 @@ export function createSession(
    *  it takes the sources a restore left pending. */
   async function ensureStore(): Promise<QueryHandle> {
     const e = await ensureEngine();
-    if (store && storeOf === e) return store;
-    const d = storeHandle(e);
-    if (!d) {
-      state.status = "engine-missing";
-      state.message = storeMissing();
-      throw new Error(storeMissing());
+    if (!store || storeOf !== e) {
+      const d = storeHandle(e);
+      if (!d) {
+        state.status = "engine-missing";
+        state.message = storeMissing();
+        throw new Error(storeMissing());
+      }
+      store = d;
+      storeOf = e;
     }
-    store = d;
-    storeOf = e;
-    {
-      for (const [name, text] of [...pendingCsv]) {
-        try {
-          await d.importCsv(name, text);
-          pendingCsv.delete(name);
-        } catch (err) {
-          report({
-            level: "error",
-            source: "restore",
-            message: `the saved source "${name}" could not be loaded into the query engine: ${errText(err)}`,
-          });
-        }
+    const d = store;
+    // Not only when the store is opened: whoever asks for data while a
+    // document is read back opens it before the document's data is known.
+    pendingLoad = pendingLoad.then(() => loadPending(d));
+    await pendingLoad;
+    return d;
+  }
+
+  /** Load the restored data the store does not have yet. */
+  async function loadPending(d: QueryHandle): Promise<void> {
+    const failed = (what: string, err: unknown) => {
+      dataNotLoaded = true;
+      report({
+        level: "error",
+        source: "restore",
+        message: `${what} could not be loaded into the query engine: ${errText(err)}`,
+      });
+    };
+    for (const [name, text] of [...pendingCsv]) {
+      pendingCsv.delete(name);
+      try {
+        await d.importCsv(name, text);
+      } catch (err) {
+        failed(`the saved source "${name}"`, err);
       }
-      for (const [name, f] of [...pendingFiles]) {
-        try {
-          await loadIntoStore(d, name, f.format, f.bytes, f.sheet);
-          pendingFiles.delete(name);
-        } catch (err) {
-          report({
-            level: "error",
-            source: "restore",
-            message: `the saved file "${f.fileName}" (source "${name}") could not be loaded into the query engine: ${errText(err)}`,
-          });
-        }
+    }
+    for (const [name, f] of [...pendingFiles]) {
+      pendingFiles.delete(name);
+      try {
+        await loadIntoStore(d, name, f.format, f.bytes, f.sheet);
+      } catch (err) {
+        failed(`the saved file "${f.fileName}" (source "${name}")`, err);
       }
-      return d;
     }
   }
 
@@ -2135,6 +2173,7 @@ export function createSession(
     pendingCsv.clear();
     importedFiles.clear();
     pendingFiles.clear();
+    dataNotLoaded = false;
     csvFileNames.clear();
     refreshPolicies.clear();
     poller.stopAll();
@@ -2188,6 +2227,7 @@ export function createSession(
   function setAside(of: DocumentMemory): void {
     const version = persistence.hash;
     if (!engine || !version || persistence.status !== "saved") return;
+    if (dataNotLoaded) return;
     if (store && pendingCsv.size + pendingFiles.size > 0) return;
     of.engine = {
       version,
@@ -2593,6 +2633,7 @@ export function createSession(
     loweredInto,
     ruleTargets: ruleTargets as never,
     variableStories,
+    variableInstances: () => variableInstanceStories(),
     hostOids,
     hostElements,
     relink: relinkSources,
@@ -3412,8 +3453,9 @@ export function createSession(
     async labelOpsForObjects() {
       const base = preObjectWrite;
       preObjectWrite = null;
+      // Without an element's label too: a binding pinned or linked again is
+      // only in the session, and an undo takes that back by its version.
       const ops = await props.planLabelOps();
-      if (ops.length === 0) return [];
       if (!labelActive) return ops;
       await flushPersistInternal();
       const hash = pendingLabel;
@@ -3421,8 +3463,10 @@ export function createSession(
       if (labelHash === null && base && base !== hash)
         memory.current.unlabelledBase = base;
       // The ObjectWrite is committed by host.objects, not through the rider:
-      // the label is taken as written (the batch is the binding's own label
-      // ops plus this one; an engine refusing it refuses the labels too).
+      // the label is taken as written until the next save asks (the batch is
+      // the binding's own label ops plus this one; an engine refusing it
+      // refuses the labels too).
+      labelBefore = { version: labelHash };
       labelHash = hash;
       pendingLabel = null;
       return [
@@ -4030,10 +4074,18 @@ export function createSession(
           if (oid && a.property?.target === "host")
             hosts[a.variable] = oidSelector(oid);
         }
+        // Said before the write, whose label then names the version that has
+        // it (as `markAppliedBeforeWrite`).
+        const before = appliedSet;
+        appliedSet = name;
+        markDirty();
+        await settleLabel();
         const result = await commitDataSet(host, applies, targets, hosts);
         state.status = "ready";
-        if (result.applied > 0) {
-          appliedSet = name;
+        if (result.applied === 0) {
+          appliedSet = before;
+          markDirty();
+        } else {
           const set = applies.map((a) => a.variable);
           const written = set.filter((id) => !(id in result.skipped));
           dropReplacedKept(e, written, shownRecord);
@@ -4487,6 +4539,52 @@ export function createSession(
       return generated;
     },
 
+    async showRecord(query, record, ids) {
+      const e = await ensureEngine();
+      const before = previewAt.get(query);
+      const known = new Set(diagnostics);
+      // First what the session says, as one version, so that the label the
+      // write carries names it.
+      this.setPreviewPosition(query, record);
+      markDirty();
+      const atRecord = typeof e.resolve_lowered_at === "function";
+      // A table shows every record, so none of its own.
+      const step = ids.filter((id) => bindingKinds.get(id) !== "table");
+      const undoStep = await steppedTo(step, record, atRecord);
+      await settleLabel();
+      const isLane = (id: string) =>
+        /^(property|visibility)$/.test(bindingKinds.get(id) ?? "");
+      const lane = ids.filter(isLane);
+      const unwritten: string[] = [];
+      const refusals: string[] = [];
+      if (lane.length > 0) {
+        const r = await props.applyProperties({
+          record,
+          ids: lane,
+          withVisibility: true,
+        });
+        unwritten.push(...lane.filter((id) => !r.written[id]));
+        refusals.push(...Object.values(r.skipped));
+      }
+      const isRefusal = (why: string) => /refused|not permitted: /.test(why);
+      let refused = refusals.find(isRefusal);
+      for (const id of ids.filter((id) => !isLane(id))) {
+        const shown = !refused && (await this.previewRecord(id, record));
+        if (shown) continue;
+        unwritten.push(id);
+        refused ??= diagnostics.find(
+          (d) => !known.has(d) && d.level === "error" && isRefusal(d.message),
+        )?.message;
+      }
+      undoStep(unwritten);
+      if (refused) {
+        if (before === undefined) previewAt.delete(query);
+        else previewAt.set(query, before);
+        markDirty();
+      }
+      return refused ?? null;
+    },
+
     async previewRecord(bindingId, record) {
       // §9 record-preview stepper: resolve the binding against the chosen record
       // index and commit it through the normal lower lanes. A barcode needs the
@@ -4497,18 +4595,18 @@ export function createSession(
         const e = await ensureEngine();
         const kind = bindingKinds.get(bindingId);
         // Rules and record flows have no per-record value to step through.
-        if (kind === "rule" || kind === "recordFlow") return;
+        if (kind === "rule" || kind === "recordFlow") return false;
         // ADR 558: a property binding steps through host.objects.
         if (kind === "property" || kind === "visibility") {
           // It shows `record` from now on (editor ADR 291), as a field does.
-          const undoStep = await steppedTo(bindingId, record, true);
+          const undoStep = await steppedTo([bindingId], record, true);
           const r = await props.applyProperties({
             record,
             ids: [bindingId],
             withVisibility: true,
           });
           if (r.applied === 0) undoStep();
-          return;
+          return r.applied > 0;
         }
 
         // Barcode: re-encode for the previewed record, scaled to its frame box.
@@ -4519,7 +4617,7 @@ export function createSession(
             atRecord,
           } = await barcodeAt(bindingId, record);
           if (bc) {
-            await steppedTo(bindingId, record, atRecord);
+            await steppedTo([bindingId], record, atRecord);
             // Update in place: the previous step's symbol goes in the same batch.
             await commitLoweredBarcode(
               host,
@@ -4530,7 +4628,7 @@ export function createSession(
           }
           state.status = "ready";
           state.message = tr(STATUS.previewBarcode, { id: bindingId, record });
-          return;
+          return bc !== null && bc !== undefined;
         }
 
         // Variable / image / table: resolve at the chosen record (falls back to
@@ -4545,8 +4643,9 @@ export function createSession(
         if (kind === "table") {
           state.status = "ready";
           state.message = tr(STATUS.previewTable, { id: bindingId });
-          return;
+          return false;
         }
+        let shown = false;
         const lowered = resolveAt(bindingId) as { kind?: string } | null;
         if (lowered?.kind === "variable") {
           const v = lowered as { hidden?: boolean; text?: string };
@@ -4566,11 +4665,11 @@ export function createSession(
             ? previewFields!.fields
             : await readOwnFields("preview", bindingId);
           previewFields = null;
-          if (fields === null) return;
+          if (fields === null) return false;
           const atRecord = typeof e.resolve_lowered_at === "function";
           if (fields.length > 0) {
             const stale = fields.filter((f) => f.value !== value);
-            const undoStep = await steppedTo(bindingId, record, atRecord);
+            const undoStep = await steppedTo([bindingId], record, atRecord);
             const before = docChanges;
             const written = await writeFields(
               "preview",
@@ -4595,15 +4694,17 @@ export function createSession(
                 fields: fields.map((f) => ({ ...f, value })),
               };
             }
-            if (written === 0 && stale.length > 0) undoStep();
+            shown = written > 0 || stale.length === 0;
+            if (!shown) undoStep();
           } else if (!placedVariables.has(bindingId)) {
             // Not in the document yet: place it once (the normal lower lane).
-            const undoStep = await steppedTo(bindingId, record, atRecord);
+            const undoStep = await steppedTo([bindingId], record, atRecord);
             const placed = await commitLoweredVariable(
               host,
               lowered as never,
               bindingId,
             );
+            shown = placed !== null && placed !== undefined;
             if (placed) variablePlaced(bindingId, placed.storyId);
             else undoStep();
           } else {
@@ -4621,7 +4722,7 @@ export function createSession(
           const tgt = imageTargets.get(bindingId);
           if (tgt) {
             await steppedTo(
-              bindingId,
+              [bindingId],
               record,
               typeof e.resolve_lowered_at === "function",
             );
@@ -4634,16 +4735,19 @@ export function createSession(
               assetIdResolverOf(bindingId),
               bindingId,
             );
+            shown = true;
           }
         }
         state.status = "ready";
         state.message = tr(STATUS.preview, { id: bindingId, record });
+        return shown;
       } catch (err) {
         state.status = "error";
         state.message = err instanceof Error ? err.message : String(err);
         host.log.warn(
           `previewRecord(${bindingId}, ${record}): ${state.message}`,
         );
+        return false;
       }
     },
 
@@ -5193,7 +5297,7 @@ export function createSession(
         if (behind) setAside(last);
         await resetState();
         labelActive = true;
-        labelHash = pendingLabel = preObjectWrite = null;
+        labelHash = pendingLabel = preObjectWrite = labelBefore = null;
         knownVersions.clear();
         restorePromise = held.run(restoreInternal());
         await restorePromise;

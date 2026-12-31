@@ -1,4 +1,13 @@
 {
   "$comment": "Advisories bun audit may report without failing CI, each until its expiry (tooling/supply-chain/bun-audit.mjs, docs/development/renovate.md). An entry past `expires` fails; an entry bun no longer reports fails too, so delete it in the change that clears it.",
-  "advisories": []
+  "advisories": [
+    {
+      "id": "GHSA-ph72-6qx5-m2gq",
+      "package": "glob",
+      "severity": "moderate",
+      "owner": "@drietsch",
+      "expires": "2027-01-31",
+      "reason": "Build-time only: @electron/packager > @electron/asar 4.3.4, which packs Paged for macOS and takes glob 14; the fix is in 15.0.5. The fault is in glob's includeChildMatches option, which @electron/asar never sets, and the paths it packs are our own. Drop the entry when @electron/asar takes glob 15."
+    }
+  ]
 }

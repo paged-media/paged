@@ -47,7 +47,9 @@ use crate::export::ExportFormat;
 use parts::More;
 use place::{Cells, Spot, What};
 
-pub(crate) use commands::{adopt, place_ask, place_chart, style_refs, table_frame, Source};
+pub(crate) use commands::{
+    adopt, place_ask, place_chart, shown, style_refs, table_frame, Shown, Source,
+};
 pub(crate) use live::{mutate, read as read_live, refusal, write as write_live, NO_WORKBOOK_OPEN};
 pub(crate) use place::Placed;
 pub(crate) use threads::{opened, settle as settle_threads};

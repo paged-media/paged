@@ -83,32 +83,38 @@ export function placementState(ctx: PlacementContext) {
     steppedAt.get(id) ?? recordOf.get(id);
 
   /** The record preview is about to write `record` into the document for
-   *  `id`: from then on it shows that record (editor ADR 291), so the
-   *  per-record status counts it placed, its placements name it, and a field
-   *  refresh keeps it there (Lower goes back to the binding's own record).
-   *  Recorded BEFORE the write, with the session version written, so the
-   *  label the write carries names the version that holds the record (as
+   *  `ids`: from then on they show that record (editor ADR 291), so the
+   *  per-record status counts them placed, their placements name it, and a
+   *  field refresh keeps them there (Lower goes back to a binding's own
+   *  record). Recorded BEFORE the write, with the session version written, so
+   *  the label the write carries names the version that holds the record (as
    *  the applied snapshot, `markAppliedBeforeWrite`). Returns what takes it
-   *  back when nothing was written. */
+   *  back for the bindings nothing was written for (all, by default). */
   async function steppedTo(
-    id: string,
+    ids: readonly string[],
     record: number,
     atRecord: boolean,
-  ): Promise<() => void> {
+  ): Promise<(unwritten?: readonly string[]) => void> {
     // An engine without the record lane writes the first record.
     const at = atRecord ? record : 0;
-    const before = steppedAt.get(id);
-    const set = (n: number | undefined) => {
+    const set = (id: string, n: number | undefined) => {
       if (n === undefined || n === (recordOf.get(id) ?? 0))
         steppedAt.delete(id);
       else steppedAt.set(id, n);
     };
-    set(at);
-    if (steppedAt.get(id) === before) return () => {};
+    const moved = new Map<string, number | undefined>();
+    for (const id of ids) {
+      const before = steppedAt.get(id);
+      set(id, at);
+      if (steppedAt.get(id) !== before) moved.set(id, before);
+    }
+    if (moved.size === 0) return () => {};
     ctx.markDirty();
     await ctx.settleLabel();
-    return () => {
-      set(before);
+    return (unwritten = ids) => {
+      const back = unwritten.filter((id) => moved.has(id));
+      if (back.length === 0) return;
+      for (const id of back) set(id, moved.get(id));
       ctx.markDirty();
     };
   }

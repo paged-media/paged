@@ -1130,6 +1130,7 @@ impl CanvasModel {
         use crate::batch_handles::{BoundHandle, HandleScope};
 
         let log_base = self.applied_log.len();
+        let seq_base = self.last_applied_seq;
         let mut created_id = None;
         // Every mint, in order — what `created_id` alone could not say.
         let mut minted: Vec<crate::channel::MintedElement> = Vec::new();
@@ -1168,7 +1169,7 @@ impl CanvasModel {
                     }
                     None => {
                         return Err(self.roll_back_batch(
-                            log_base,
+                            (log_base, seq_base),
                             i,
                             child,
                             format!(
@@ -1188,7 +1189,9 @@ impl CanvasModel {
                         resolved = m;
                         &resolved
                     }
-                    Err(err) => return Err(self.roll_back_batch(log_base, i, child, err)),
+                    Err(err) => {
+                        return Err(self.roll_back_batch((log_base, seq_base), i, child, err))
+                    }
                 }
             } else {
                 child
@@ -1251,7 +1254,8 @@ impl CanvasModel {
                     // Reverse what landed, newest first, then report
                     // WHICH child failed — a bare "batch failed" is what
                     // made the original rejection so hard to diagnose.
-                    let rolled_back = self.roll_back_batch(log_base, i, child, format!("{err:?}"));
+                    let rolled_back =
+                        self.roll_back_batch((log_base, seq_base), i, child, format!("{err:?}"));
                     // A typed refusal stays typed (engine ADR 1001): the
                     // batch is rolled back all the same. A group of one,
                     // an op with a name (engine ADR 1030, amendment), is
@@ -1329,10 +1333,11 @@ impl CanvasModel {
     /// way a batch can fail — a child's own error, an unbindable
     /// `bindCreated`, an unresolvable handle — leaves the SAME
     /// all-or-nothing state (C-14's promise) instead of each site
-    /// re-deriving it.
+    /// re-deriving it. The document's step count goes back too: who asks it
+    /// whether anything was written hears no.
     fn roll_back_batch(
         &mut self,
-        log_base: usize,
+        (log_base, seq_base): (usize, u64),
         index: usize,
         child: &Mutation,
         reason: String,
@@ -1345,6 +1350,7 @@ impl CanvasModel {
         for entry in applied.into_iter().rev() {
             self.revert_logged(&entry);
         }
+        self.last_applied_seq = seq_base;
         self.font_check_owed = true;
         let _ = self.rebuild_after_mutation();
         crate::channel::WorkerError::NotImplemented {

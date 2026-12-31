@@ -32,6 +32,7 @@ use paged_merge::{DataMergeOptions, MergeLabel, PerPage, Records, TemplateUse};
 use paged_wire::Address;
 use serde_json::{json, Map, Value};
 
+use super::fields::FieldKind;
 use super::manifest::Manifest;
 use super::{failed, invalid, refused, registry, values, Answer, Module, Object, Op, Read};
 use crate::data::live::{self, Live, Need};
@@ -39,6 +40,7 @@ use crate::data::{self, ApplyRun, Compose, ComposeSpec, NoFetch};
 use crate::DocSession;
 
 mod catalogue;
+mod fields;
 mod sets;
 mod template;
 
@@ -206,19 +208,30 @@ fn read_picture(doc: &DocSession) -> impl FnMut(&str) -> Result<(Vec<u8>, String
     }
 }
 
+/// A record the pages show for now; each binding keeps its own.
+struct Look<'a> {
+    record: usize,
+    /// The bindings that show it; every one without it.
+    only: Option<&'a [String]>,
+    /// The query the document then says it stands at that record of.
+    of: Option<&'a str>,
+}
+
 /// Run `on` over the data the document carries. A picture on the net is
 /// reported, not fetched: a command has no consent to give.
 fn run<T>(
     doc: &mut DocSession,
-    record: usize,
+    look: Option<Look<'_>>,
     on: impl FnOnce(&mut DocSession, &mut ApplyRun<'_>) -> anyhow::Result<T>,
 ) -> anyhow::Result<T> {
     let mut read_image = read_picture(doc);
     on(
         doc,
         &mut ApplyRun {
-            record: (record > 0).then_some(record),
-            look: record > 0,
+            record: look.as_ref().map(|l| l.record),
+            look: look.is_some(),
+            stands_at: look.as_ref().and_then(|l| l.of),
+            only: look.and_then(|l| l.only),
             key: None,
             today: data::clock_day(),
             locale: None,
@@ -257,7 +270,12 @@ fn apply(doc: &mut DocSession, record: usize) -> Answer<Value> {
         answer["applied"] = json!([]);
         return Ok(answer);
     }
-    let report = run(doc, record, data::apply).map_err(failed)?;
+    let look = (record > 0).then_some(Look {
+        record,
+        only: None,
+        of: None,
+    });
+    let report = run(doc, look, data::apply).map_err(failed)?;
     let queries = report["queries"].as_array();
     let queries = queries.into_iter().flatten().map(|q| {
         let text = |key: &str| q[key].as_str().unwrap_or_default();
@@ -385,7 +403,7 @@ fn repeat(doc: &mut DocSession, args: &Map<String, Value>) -> Answer<Value> {
         kept: Vec::new(),
     };
     let what = Compose::One(spec);
-    let made = run(doc, 0, |doc, run| data::compose(doc, run, &what));
+    let made = run(doc, None, |doc, run| data::compose(doc, run, &what));
     let mut report = made.map_err(|e| invalid(format!("{e:#}")))?;
     report["ok"] = json!(true);
     Ok(report)
@@ -657,6 +675,10 @@ impl Module for Data {
         Ok(made
             .map(|(kind, id)| format!("plugin:media.paged.data/{kind}/{id}"))
             .collect())
+    }
+
+    fn fields(&self) -> &'static [FieldKind] {
+        fields::FIELDS
     }
 
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {

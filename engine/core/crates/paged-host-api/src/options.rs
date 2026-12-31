@@ -1049,31 +1049,79 @@ impl PlaceOptions {
     }
 }
 
+/// A value for one field of a template, as a call gives it. What it says
+/// depends on the field: its kind, and for a module's field that module
+/// (engine ADR 1548).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FieldFill {
+    pub name: String,
+    pub value: serde_json::Value,
+}
+
+impl FieldFill {
+    /// The value as the engine's own fields take it: a text, a boolean, runs
+    /// (a list of `{text, style?}` and `{break}`), or a value of the wire.
+    pub fn engine_value(self) -> Result<TemplateFieldValue, String> {
+        use serde_json::Value;
+        let name = self.name;
+        let value = match self.value {
+            Value::String(text) => FieldValue::Text { text },
+            Value::Bool(visible) => FieldValue::Visible { visible },
+            runs @ Value::Array(_) => FieldValue::Runs {
+                runs: serde_json::from_value(runs)
+                    .map_err(|_| format!("{name}: runs are {{text, style?}} or {{break}}"))?,
+            },
+            other => serde_json::from_value(other).map_err(|e| format!("{name}: {e}"))?,
+        };
+        Ok(TemplateFieldValue { name, value })
+    }
+
+    /// The value as a module's field takes it: plain JSON, out of the wire's
+    /// wrapping when it came in one.
+    pub fn module_value(&self) -> &serde_json::Value {
+        let inner = match self.value["kind"].as_str() {
+            Some("module") => self.value.get("value"),
+            Some("text") => self.value.get("text").filter(|t| t.is_string()),
+            Some("visible") => self.value.get("visible").filter(|v| v.is_boolean()),
+            _ => None,
+        };
+        inner.unwrap_or(&self.value)
+    }
+}
+
 /// The values a template fill takes (`paged template fill --values`, a
 /// script's `doc.fillTemplate(values)`): a JSON list of `{name, value}`, or
-/// an object of name → text | boolean | runs (a list of `{text, style?}`
-/// and `{break}`) | value.
-pub fn template_values(parsed: serde_json::Value) -> Result<Vec<TemplateFieldValue>, String> {
+/// an object of name → value ([`FieldFill`]).
+pub fn template_values(parsed: serde_json::Value) -> Result<Vec<FieldFill>, String> {
     use serde_json::Value;
     match parsed {
         Value::Array(_) => serde_json::from_value(parsed).map_err(|e| e.to_string()),
-        Value::Object(map) => map
+        Value::Object(map) => Ok(map
             .into_iter()
-            .map(|(name, v)| {
-                let value: FieldValue = match v {
-                    Value::String(text) => FieldValue::Text { text },
-                    Value::Bool(visible) => FieldValue::Visible { visible },
-                    Value::Array(_) => FieldValue::Runs {
-                        runs: serde_json::from_value(v).map_err(|_| {
-                            format!("{name}: runs are {{text, style?}} or {{break}}")
-                        })?,
-                    },
-                    other => serde_json::from_value(other).map_err(|e| e.to_string())?,
-                };
-                Ok(TemplateFieldValue { name, value })
-            })
-            .collect(),
+            .map(|(name, value)| FieldFill { name, value })
+            .collect()),
         _ => Err("template values are a list of {name, value} or an object of name → value".into()),
+    }
+}
+
+/// What a document tagged for XML becomes a template with (engine ADR 1002):
+/// `paged template ingest`'s flags fill it, a script's
+/// `paged.openAsTemplate(options)` object deserialises into it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct OpenAsTemplateOptions {
+    /// Untagged page items with a name become fields of that name too.
+    pub names: bool,
+    /// A plug-in's placeholders (a data-merge field) become fields too.
+    pub placeholders: bool,
+}
+
+impl From<OpenAsTemplateOptions> for paged_canvas::template::DeriveOptions {
+    fn from(options: OpenAsTemplateOptions) -> Self {
+        Self {
+            include_names: options.names,
+            include_placeholders: options.placeholders,
+        }
     }
 }
 

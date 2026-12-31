@@ -63,7 +63,11 @@ fn strip_paragraph(p: &mut LoweredParagraph, marker: fn(char) -> bool) -> usize 
         }
         out
     };
-    p.runs.retain(|r| !r.text.is_empty());
+    let mut kept = docx_lower::kept_runs(&p.runs, |r| {
+        (r.merge_field.as_ref().map(|f| f.occurrence), &r.text)
+    })
+    .into_iter();
+    p.runs.retain(|_| kept.next().unwrap_or(true));
     let count = removed.iter().map(|(_, n)| n).sum();
     if count == 0 {
         return 0;

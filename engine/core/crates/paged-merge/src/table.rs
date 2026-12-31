@@ -146,9 +146,9 @@ pub fn table(
     }
     let mark = model.last_applied_seq();
     let out = write(model, binding, table, at, stamp);
-    model.group_undo_runs_since(mark, |_| true);
-    if out.is_err() && model.last_applied_seq() != mark {
-        model.undo();
+    match out {
+        Ok(_) => _ = model.group_undo_runs_since(mark, |_| true),
+        Err(_) => model.take_back_since(mark),
     }
     out
 }

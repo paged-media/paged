@@ -140,7 +140,7 @@ fn line_of(text: &str, at: usize) -> usize {
 
 /// A variable's name: a letter or `_`, then letters, digits, `_`, `.`, `-`.
 /// The dot is part of the name; nothing is looked up inside a value.
-pub(crate) fn is_name(text: &str) -> bool {
+pub fn is_name(text: &str) -> bool {
     let b = text.as_bytes();
     b.first()
         .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')

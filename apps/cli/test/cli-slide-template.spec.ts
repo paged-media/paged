@@ -29,7 +29,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 
 import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
@@ -55,7 +55,6 @@ const DECK = join(
   REPO_ROOT,
   "modules/slide/slide-conformance/fixtures/placeholders.pptx",
 );
-const PLUGINS = `--plugins=${SLIDE_BUNDLE}`;
 const P = "plugin:media.paged.slide";
 
 let tmp: ReturnType<typeof tempDir>;
@@ -171,14 +170,17 @@ describe.skipIf(!hasWasm)(
     }, 60_000);
     afterAll(() => tmp?.done());
 
-    it("lists the module fields with the values their module reads", async () => {
-      const r = await cli(["template", "fields", templatePath, PLUGINS]);
-      expect(r.code).toBe(0);
-      expect(byName(r.json.fields)).toEqual({
-        headline: { kind: "module", value: oldTitle },
-        appendix: { kind: "module", value: true },
-      });
-    });
+    itNative(
+      "lists the module fields with the values their module reads",
+      async () => {
+        const r = await cli(["template", "fields", templatePath, "--json"]);
+        expect(r.code).toBe(0);
+        expect(byName(r.json.fields)).toEqual({
+          headline: { kind: "module", value: oldTitle },
+          appendix: { kind: "module", value: true },
+        });
+      },
+    );
 
     itNative("fills them as a filler and writes the result", async () => {
       const out = join(tmp.dir, "filled.paged");
@@ -190,10 +192,9 @@ describe.skipIf(!hasWasm)(
         JSON.stringify({ headline: "Our results", appendix: false }),
         "-o",
         out,
-        PLUGINS,
       ]);
       expect(r.code).toBe(0);
-      const got = await cli(["template", "fields", out, PLUGINS]);
+      const got = await cli(["template", "fields", out, "--json"]);
       expect(byName(got.json.fields)).toEqual({
         headline: { kind: "module", value: "Our results" },
         appendix: { kind: "module", value: false },
@@ -211,7 +212,6 @@ describe.skipIf(!hasWasm)(
           JSON.stringify({ headline: "Two\nlines" }),
           "-o",
           join(tmp.dir, "never.paged"),
-          PLUGINS,
         ]);
         expect(r.code).toBe(1);
         expect(r.out + r.err).toContain("A title is one line");

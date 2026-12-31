@@ -83,6 +83,8 @@ export interface PropertyContext {
    *  text variable's instances are not listed by story, so its frame is
    *  found through these. */
   variableStories: Map<string, Set<string>>;
+  /** The same as the document's text says it: a reopened document's. */
+  variableInstances(): Promise<Map<string, Set<string>>>;
   /** Property bindings carried by an element: binding → oid. */
   hostOids: Map<string, string>;
   /** …and the element (raw `Self`) while this session knows it. */
@@ -239,9 +241,12 @@ export function propertyMethods(ctx: PropertyContext) {
     }
     // A text variable (ADR 559): the first frame of a story it was placed
     // into that still has one.
-    for (const id of variables) {
-      if (out.has(id)) continue;
-      for (const story of ctx.variableStories.get(id) ?? []) {
+    const left = variables.filter((id) => !out.has(id));
+    const unknown = left.some((id) => !ctx.variableStories.has(id));
+    const shown = unknown ? await ctx.variableInstances() : null;
+    for (const id of left) {
+      const stories = ctx.variableStories.get(id) ?? shown?.get(id) ?? [];
+      for (const story of stories) {
         const frame = await firstFrame(story);
         if (frame) {
           out.set(id, { frame });

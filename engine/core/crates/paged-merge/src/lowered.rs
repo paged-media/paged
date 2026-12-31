@@ -246,11 +246,9 @@ fn several(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
         .ok_or("name the contents to write (parts)")?;
     let mark = model.last_applied_seq();
     let written: Result<Vec<Value>, String> = parts.iter().map(|p| write_kind(model, p)).collect();
-    if model.last_applied_seq() != mark {
-        model.group_undo_runs_since(mark, |_| true);
-        if written.is_err() {
-            model.undo();
-        }
+    match written {
+        Ok(_) => _ = model.group_undo_runs_since(mark, |_| true),
+        Err(_) => model.take_back_since(mark),
     }
     Ok(json!({ "parts": written? }))
 }

@@ -294,10 +294,7 @@ impl DocSession {
     /// that stopped on an error leaves nothing partial.
     pub fn take_back(&mut self, mark: u64) {
         if let Ok(model) = self.model_mut() {
-            model.group_undo_runs_since(mark, |_| true);
-            if model.last_applied_seq() != mark {
-                model.undo();
-            }
+            model.take_back_since(mark);
         }
     }
 

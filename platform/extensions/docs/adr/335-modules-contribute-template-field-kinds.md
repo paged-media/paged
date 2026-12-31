@@ -49,6 +49,9 @@ session's role: a module field is never a way around the policy.
 - A value crosses JSON surfaces as JSON; a picture is `{ name, bytes }` in process and
   `{ "$file": path }` on the command line.
 - Each built-in module ships its kinds with tests (editor plan G3).
+- The built-in modules' kinds are filled without JavaScript too: `paged template`, scripts and the other surfaces of
+  the native host have them (engine ADR 1548), and `paged-node template` reads and writes only the fields of the
+  plug-ins it loads.
 
 ## Related
 

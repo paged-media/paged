@@ -35,10 +35,9 @@
 //     own story summaries so the spread can say honestly how much of
 //     the report paints.
 //
-// And the spread seam, measured not assumed: wire inserts re-base
-// page-local anchors by the spread origin while geometry/resize speak
-// STORED coords (verso = origin page, the facing recto at +540 on this
-// fixture) — `spreadOffset` probes the live answer per page.
+// And the spread seam: inserts take page coordinates while a resize
+// speaks the frame's own — `boundsOnPage` reads them off the frame, and
+// `spreadOffset` measures where a drawn item's lie.
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +73,45 @@ export const chapterDoc: {
 } = { placed: false, storyId: null, partPath: null, readiness: null };
 
 // ── the spread seam ──────────────────────────────────────────────────
+
+/** The bounds a frame stores to stand in `slot` of its page: `slot`,
+ *  page-space (x0, y0, x1, y1), taken back through the frame's own move.
+ *  A drawn frame stores spread coordinates, a placed document's frame its
+ *  page's, with the page's offset in its transform. */
+export async function boundsOnPage(
+  page: Page,
+  ref: { kind: string; id: string },
+  slot: [number, number, number, number],
+): Promise<[number, number, number, number]> {
+  const move = await page.evaluate(async (ref) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            elementGeometry: (
+              ids: unknown[],
+            ) => Promise<Array<{ itemTransform?: number[] | null }>>;
+          };
+        };
+      }
+    ).__canvas;
+    const [item] = await c.client.elementGeometry([ref]);
+    return item ? (item.itemTransform ?? [1, 0, 0, 1, 0, 0]) : null;
+  }, ref);
+  if (!move) throw new Error(`${ref.kind}:${ref.id} answered no geometry`);
+  const [a, b, c, d, tx, ty] = move as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (a !== 1 || b !== 0 || c !== 0 || d !== 1) {
+    throw new Error(`${ref.kind}:${ref.id} is turned or scaled: ${move}`);
+  }
+  return [slot[1] - ty, slot[0] - tx, slot[3] - ty, slot[2] - tx];
+}
 
 const offsetCache = new Map<string, [number, number]>();
 

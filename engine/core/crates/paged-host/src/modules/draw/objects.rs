@@ -266,7 +266,7 @@ fn symbol(doc: &DocSession, id: &str) -> Answer<Value> {
     symbol.ok_or_else(|| unknown(format!("no symbol {id}")))
 }
 
-fn instances(of: &Value) -> impl Iterator<Item = &str> {
+pub(super) fn instances(of: &Value) -> impl Iterator<Item = &str> {
     let all = of["instances"].as_array().into_iter().flatten();
     all.filter_map(|a| a.as_str().map(|a| a.strip_prefix("instance:").unwrap_or(a)))
 }

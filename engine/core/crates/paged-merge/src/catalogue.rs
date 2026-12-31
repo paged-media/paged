@@ -182,10 +182,7 @@ pub fn catalogue(
             Ok(report)
         }
         Err(e) => {
-            model.group_undo_runs_since(mark, |_| true);
-            if model.last_applied_seq() != mark {
-                model.undo();
-            }
+            model.take_back_since(mark);
             Err(e)
         }
     }
