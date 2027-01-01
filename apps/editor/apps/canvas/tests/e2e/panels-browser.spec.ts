@@ -370,7 +370,7 @@ test("Properties follows a click on the canvas, and its stroke weight writes the
   await expect(page.locator("[data-selection-label]")).toHaveText(
     "Frame · 1 frame",
   );
-  const weight = page
+  const weight = props
     .locator('[data-property-field="frameStrokeWeight"] input')
     .first();
   await weight.click();

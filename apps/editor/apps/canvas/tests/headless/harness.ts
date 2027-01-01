@@ -1502,7 +1502,13 @@ export async function createHeadlessEditor(
         altKey: parts.includes("alt") || parts.includes("option"),
       });
       keyTarget.dispatchEvent(event);
-      await worker.idle();
+      // The key starts its command and does not wait for it. The command is
+      // over once a turn of the event loop brings no further message.
+      for (let seen = -1; seen !== worker.posted.length;) {
+        seen = worker.posted.length;
+        await worker.idle();
+        await new Promise((r) => setTimeout(r, 0));
+      }
       return event.defaultPrevented;
     },
     problems: () => problemsSink.snapshot(),

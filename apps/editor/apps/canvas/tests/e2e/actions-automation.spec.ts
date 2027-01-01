@@ -129,7 +129,10 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
         to: "selection",
       });
       await openPanel(page, "paged.properties");
+      // In Properties: the Stroke panel, a tab behind another one, has the
+      // field too.
       const weight = page
+        .locator("[data-properties-panel]")
         .locator('[data-property-field="frameStrokeWeight"] input')
         .first();
       await weight.click();
