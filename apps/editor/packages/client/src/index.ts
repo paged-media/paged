@@ -64,6 +64,7 @@ export {
   closeDocument,
   DocumentClient,
   documentClientOf,
+  engineAnswers,
   setBeforePdfExport,
   listDocuments,
   newDocumentClient,

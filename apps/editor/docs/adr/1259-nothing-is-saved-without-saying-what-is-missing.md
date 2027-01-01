@@ -44,3 +44,11 @@ work cannot go in, the export is refused with the module's reason, since a PDF w
 with it in RGB, looks finished. Exporting another open document leaves the one on screen alone: its own
 work went in when it left the screen. Like a save, an export can add an undo step for the edit it
 committed.
+
+## Amendment (2027-01-01): a module the engine is serving is not stuck
+
+Ten seconds of waiting said "stuck" of a module whose requests stood in line: in a document of 134
+pages an edit sets the panels reading, and on a slow machine an export right after it was refused,
+with nothing wrong. Decision 4 now reads: a module fails when ten seconds pass in which the engine
+answered nothing at all, and after one minute in any case. An export that is refused names the module
+in the log, as a save does.

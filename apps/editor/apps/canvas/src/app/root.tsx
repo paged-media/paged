@@ -66,7 +66,11 @@ import {
   documentSessionsOf,
 } from "@paged-media/shell";
 import { t, useStrings } from "@paged-media/strings";
-import { CanvasClient, setBeforePdfExport } from "@paged-media/client";
+import {
+  CanvasClient,
+  engineAnswers,
+  setBeforePdfExport,
+} from "@paged-media/client";
 import { TOOL_OPTION_DEFAULTS } from "@paged-media/tools";
 // Vite `?worker` import — constructs the render worker in THIS (app) module
 // graph so Vite emits the worker chunk AND follows its transitive `?url` wasm
@@ -357,6 +361,7 @@ export function CanvasAppRoot() {
       // every load, so Inter Italic runs set in a slanted face.
       defaultFontFaces: fetchDefaultFontFaces,
     });
+    instance.services.willSave.followEngine(() => engineAnswers(c));
     setBeforePdfExport(c, async (asked) => {
       // Another open document's work went in when it left the screen.
       const shown = documentSessionsOf(instance.scope).snapshot().active;

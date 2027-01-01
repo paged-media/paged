@@ -242,6 +242,13 @@ export function setBeforePdfExport(
   coreOf(editor).shared.beforePdfExport = hook;
 }
 
+/** How many messages the engine has sent `editor`. A count that stands
+ *  still says the engine has nothing left to answer, or is at one long
+ *  piece of work; one that grows says whoever waits is being served. */
+export function engineAnswers(editor: CanvasClient): number {
+  return coreOf(editor).shared.answers;
+}
+
 /** The documents open in `editor`'s engine, in the order they opened, and
  *  the active one. */
 export async function listDocuments(

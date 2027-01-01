@@ -100,6 +100,8 @@ export class EditorShared {
   fatal: Error | null = null;
   /** The worker answered something other than a warning: its engine ran. */
   answered = false;
+  /** How many messages came from the worker (`engineAnswers`). */
+  answers = 0;
   readonly fatalListeners = new Set<(error: Error) => void>();
   hostObjects: HostObjectsAnswerer | null = null;
   /** Awaited before a PDF export begins (`setBeforePdfExport`). */
@@ -842,6 +844,7 @@ export class ClientCore {
     // Side-channel: binary loadDocument reply (skip the JSON envelope
     // because the request payload was binary, see `loadDocument`).
     const raw = event.data as { kind?: string };
+    this.shared.answers += 1;
     if (raw?.kind && raw.kind !== "warning") this.shared.answered = true;
     // A script's `paged.data` call, while the worker blocks on its answer.
     if (this.dataBridge?.handle(raw)) return;

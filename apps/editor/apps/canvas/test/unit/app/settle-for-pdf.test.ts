@@ -21,6 +21,7 @@ import { expect, it } from "bun:test";
 import {
   CanvasClient,
   documentClientOf,
+  engineAnswers,
   setBeforePdfExport,
 } from "@paged-media/client";
 
@@ -39,6 +40,48 @@ it("a PDF waits for the modules' open work, and is refused with the reason", asy
   image.dispose();
   modules.register("image", () => Promise.reject(new Error("too large")));
   await expect(settleForPdf(modules)).rejects.toThrow("too large");
+});
+
+it("a module the engine is still serving is waited for; a hung one is named, a busy engine or not", async () => {
+  const modules = createWillSaveRegistry();
+  let answers = 0;
+  modules.followEngine(() => answers);
+  const serve = setInterval(() => (answers += 1), 5);
+  const slow = modules.register(
+    "slow",
+    () => new Promise((done) => setTimeout(done, 120)),
+  );
+  // Three limits long, and served all the time.
+  expect((await modules.run({ format: "paged" }, 40)).timedOut).toEqual([]);
+  const hung = modules.register("hung", () => new Promise(() => {}));
+  expect((await modules.run({ format: "paged" }, 40)).timedOut).toEqual([
+    "hung",
+  ]);
+  hung.dispose();
+  // The engine says nothing more: one limit is all it gets.
+  clearInterval(serve);
+  expect((await modules.run({ format: "paged" }, 40)).timedOut).toEqual([
+    "slow",
+  ]);
+  slow.dispose();
+});
+
+it("the client counts what the engine answers", () => {
+  let hear!: (event: { data: unknown }) => void;
+  const client = new CanvasClient({
+    workerFactory: () =>
+      ({
+        postMessage() {},
+        addEventListener: (type: string, f: typeof hear) => {
+          if (type === "message") hear = f;
+        },
+        removeEventListener() {},
+        terminate() {},
+      }) as unknown as Worker,
+  });
+  const before = engineAnswers(client);
+  hear({ data: { kind: "pong", seq: null } });
+  expect(engineAnswers(client)).toBe(before + 1);
 });
 
 it("every PDF export asks first: the client's own and a module's raw begin, in any open document", async () => {

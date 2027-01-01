@@ -79,7 +79,9 @@ export async function prepareDocument(
  *  would lack it, or hold it in the wrong inks. */
 export async function settleForPdf(modules: Preparer): Promise<void> {
   const { failed, timedOut, reasons } = await modules.run({ format: "paged" });
-  if (failed.length + timedOut.length === 0) return;
+  const missing = [...failed, ...timedOut];
+  if (missing.length === 0) return;
+  console.warn(`Not in the document yet: ${missing.join(", ")}`, reasons);
   throw new Error(
     t(M.notPrepared, { reason: reasons?.join("; ") || t(M.slow) }),
   );

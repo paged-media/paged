@@ -5,7 +5,7 @@
   "counts": {
     "clientMembers": 139,
     "wireKinds": 85,
-    "exports": 117
+    "exports": 118
   },
   "wireKinds": [
     "activateDocument",
@@ -3873,6 +3873,12 @@
           "name": "documentClientOf",
           "kind": "value",
           "signature": "documentClientOf",
+          "summary": null
+        },
+        {
+          "name": "engineAnswers",
+          "kind": "value",
+          "signature": "engineAnswers",
           "summary": null
         },
         {
