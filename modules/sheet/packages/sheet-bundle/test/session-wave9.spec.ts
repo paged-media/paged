@@ -318,6 +318,38 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(tables[0].get("2:1")).toBe("later");
     });
 
+    it("a later session finds the table with one read of the pages, however many frames they have [sheet.plugin.persistence]", async () => {
+      const a = await firstSession();
+      await a.flushPersist();
+      a.dispose();
+      const [page] = await host.document.collection<{ selfId: string }>(
+        "pages",
+      );
+      const opened = async () => {
+        const tally = new Tally();
+        const b = createWorkbookSession(countingHost(host, tally).host);
+        sessions.push(b);
+        expect(await b.restore()).toBe(true);
+        await settle();
+        b.dispose();
+        return tally.work.calls;
+      };
+      const before = await opened();
+      const made = await host.document.mutate({
+        op: "batch",
+        args: {
+          ops: Array.from({ length: 40 }, (_, i) => ({
+            op: "insertTextFrame",
+            args: { pageId: page!.selfId, bounds: [i, 300, i + 12, 360] },
+          })),
+        },
+      } as never);
+      expect(made.applied).toBe(true);
+      // A workbook opened right after the document waits for this search.
+      expect(before["document.tree"]).toBe(1);
+      expect(await opened()).toEqual(before);
+    });
+
     it("a page that does not show the saved workbook is replaced on restore [sheet.plugin.persistence]", async () => {
       const a = await firstSession();
       // Edited and persisted, never refreshed onto the page.

@@ -108,7 +108,13 @@ import {
   storyOfFrame,
   tableOfFrame,
 } from "./page-reads";
-import { shownBy, type Relinked, type Stamped, type Takes } from "./former";
+import {
+  boundFrames,
+  shownBy,
+  type Relinked,
+  type Stamped,
+  type Takes,
+} from "./former";
 import { relinks } from "./relink";
 import {
   Emitter,
@@ -177,11 +183,7 @@ import {
   holdDocument,
 } from "@paged-media/helpers";
 import { seedSheetFromRecords } from "./seed-records";
-import {
-  textFramesOf,
-  workbookStore,
-  type BesideWorkbook,
-} from "./workbook-store";
+import { workbookStore, type BesideWorkbook } from "./workbook-store";
 import {
   chainPlacementSummary,
   type ChainPlacementSummary,
@@ -3677,7 +3679,7 @@ export function createWorkbookSession(
     const engine = state.engine;
     if (!engine) return 0;
     const ours = relink ?? shownBy(engine);
-    const frames = await textFramesOf(host);
+    const items = await stampedItems(host);
     const sheets = engine.listSheets();
     let found = 0;
     let stale = false;
@@ -3685,20 +3687,9 @@ export function createWorkbookSession(
       frameId: string;
       binding: NonNullable<ReturnType<typeof parseBinding>>;
     }[] = [];
-    for (const frameId of frames) {
+    for (const { frameId, binding } of boundFrames(items)) {
       if (loweredTables.has(frameId)) continue;
-      let binding: ReturnType<typeof parseBinding>;
-      try {
-        binding = parseBinding(
-          await host.document.getMetadata({
-            kind: "textFrame",
-            id: frameId,
-          } as ElementId),
-        );
-      } catch {
-        continue;
-      }
-      if (!binding || !ours(binding.data, frameId)) continue;
+      if (!ours(binding.data, frameId)) continue;
       if (binding.data.chain) {
         // ADR 522 amendment — the first frame of a paginated chain.
         chainHeads.push({ frameId, binding });
@@ -3771,7 +3762,6 @@ export function createWorkbookSession(
       revision += 1;
       scheduleRefresh();
     }
-    const items = await stampedItems(host);
     found += await rediscoverCharts(relink, items);
     if (!relink) await former.count(items);
     return found;

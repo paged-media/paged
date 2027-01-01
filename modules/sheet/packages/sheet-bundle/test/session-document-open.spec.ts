@@ -48,11 +48,18 @@ import type {
   WorkerToMain,
 } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import { BINDING_KEY } from "@paged-media/sheet-host-model";
 
 import { activate } from "../src/activate";
 import { bootEngine } from "../src/engine";
 
 import { fakeBundleHost } from "./fake-host";
+
+/** What a frame that shows a sheet's range says. */
+const BOUND = {
+  v: 2,
+  data: { sheet: "Sheet1", range: "A1:B2", contentVersion: 1 },
+};
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WASM = join(HERE, "..", "bin", "sheet_js_bg.wasm");
 const built = existsSync(WASM);
@@ -145,14 +152,17 @@ function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
       ],
       // `bound`: every document has a frame that shows a sheet's range.
       tree: async () =>
-        (opts.bound ? [{ id: { kind: "textFrame", id: "f1" } }] : []) as never,
-      getMetadata: async () =>
         (opts.bound
-          ? {
-              v: 2,
-              data: { sheet: "Sheet1", range: "A1:B2", contentVersion: 1 },
-            }
-          : null) as never,
+          ? [
+              {
+                id: { kind: "textFrame", id: "f1" },
+                pluginMetadata: [
+                  { key: BINDING_KEY, value: JSON.stringify(BOUND) },
+                ],
+              },
+            ]
+          : []) as never,
+      getMetadata: async () => (opts.bound ? BOUND : null) as never,
       onDidChange: () => ({ dispose() {} }),
       onDidOpen(l: (e: DocumentOpenedEvent) => void) {
         opened.add(l);

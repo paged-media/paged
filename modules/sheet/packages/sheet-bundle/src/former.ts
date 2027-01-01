@@ -14,6 +14,8 @@ import { stampedItems } from "./page-reads";
 /** The items that carry this plugin's metadata, as read from the pages. */
 export type Stamped = Awaited<ReturnType<typeof stampedItems>>;
 
+type Binding = NonNullable<ReturnType<typeof parseBinding>>;
+
 /** Which placements a read of the pages takes, by their binding and the id of
  *  the item that carries it. */
 export type Takes = (data: BindingData, id: string) => boolean;
@@ -24,12 +26,25 @@ export function shownBy(engine: SheetEngine): Takes {
   return ({ workbook }) => workbook === own;
 }
 
-function bindingOf(value: string): BindingData | undefined {
+function bindingOf(value: string): Binding | null {
   try {
-    return parseBinding(JSON.parse(value))?.data;
+    return parseBinding(JSON.parse(value));
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+/** The text frames among `items` that show a workbook. One read of the pages
+ *  names them all: to ask for each frame's metadata takes seconds in a long
+ *  document, and a workbook opened meanwhile waits for it. */
+export function boundFrames(
+  items: Stamped,
+): { frameId: string; binding: Binding }[] {
+  return items.flatMap(({ element, value }) => {
+    if (element.kind !== "textFrame") return [];
+    const binding = bindingOf(value);
+    return binding ? [{ frameId: String(element.id), binding }] : [];
+  });
 }
 
 /** What shows a workbook on a page, as `textFrame:<id>` or `group:<id>`. */
@@ -53,7 +68,7 @@ export async function pagePlacements(
   const found: PagePlacement[] = [];
   for (const { element, value, parent } of items ??
     (await stampedItems(host))) {
-    const data = bindingOf(value);
+    const data = bindingOf(value)?.data;
     if (!data) continue;
     const group = parent?.id?.kind === "group" ? parent.id : null;
     const address = ({ kind, id }: ElementId) => `${kind}:${String(id)}`;

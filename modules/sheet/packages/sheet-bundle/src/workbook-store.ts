@@ -21,11 +21,11 @@
 // browser, the cache of hosts without a container writer and the home of
 // workbooks from before documents had parts (S-08).
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type { BundleHost } from "@paged-media/plugin-api";
 
-import { parseBinding } from "../../sheet-host-model/src";
-
+import { boundFrames } from "./former";
 import type { WorkbookBase } from "./object-bridge";
+import { stampedItems } from "./page-reads";
 import { writeWorkbookPart, type DatasetLink } from "./workbook-part";
 
 /** S-08 persistence keys: the workbook bytes live in `host.blob` (binary),
@@ -102,7 +102,10 @@ export function workbookStore(host: BundleHost): WorkbookStore {
         host.log.warn("workbook restore read failed", err);
         return null;
       }
-      if (!bytes || (opened && !(await documentHasSheetFrame(host))))
+      if (
+        !bytes ||
+        (opened && boundFrames(await stampedItems(host)).length === 0)
+      )
         return null;
       return {
         bytes,
@@ -110,40 +113,4 @@ export function workbookStore(host: BundleHost): WorkbookStore {
       };
     },
   };
-}
-
-/** The ids of the document's text frames; none when the tree cannot be
- *  read. */
-export async function textFramesOf(host: BundleHost): Promise<string[]> {
-  const frames: string[] = [];
-  const walk = (nodes: Awaited<ReturnType<BundleHost["document"]["tree"]>>) => {
-    for (const n of nodes) {
-      if (n.id?.kind === "textFrame" && typeof n.id.id === "string")
-        frames.push(n.id.id);
-      if (n.children) walk(n.children);
-    }
-  };
-  try {
-    walk(await host.document.tree());
-  } catch (err) {
-    host.log.debug("sheet frames: scene tree read failed", err);
-  }
-  return frames;
-}
-
-/** Whether the open document holds a frame bound to this plugin: the test
- *  for lifting the per-browser blob into it (a pre-container document). */
-async function documentHasSheetFrame(host: BundleHost): Promise<boolean> {
-  for (const id of await textFramesOf(host)) {
-    try {
-      const meta = await host.document.getMetadata({
-        kind: "textFrame",
-        id,
-      } as ElementId);
-      if (parseBinding(meta)) return true;
-    } catch {
-      /* unreadable metadata is not a binding */
-    }
-  }
-  return false;
 }

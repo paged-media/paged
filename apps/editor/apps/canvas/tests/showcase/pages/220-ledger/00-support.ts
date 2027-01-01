@@ -188,11 +188,16 @@ export async function placeElements(
   }
 }
 
+/** A range no workbook of the showcase opens with. */
+const BEFORE_IMPORT = "ZZ99:ZZ99";
+
 /**
  * Import a workbook through the panel's K-5 host file picker. Returns
  * `true` when the sheet engine booted and parsed (its range control
  * rendered); `false` with the panel's own boot-error text pushed into
  * `notes` otherwise — the honest gate every sheet module branches on.
+ * A document that holds a workbook shows the range control already: there
+ * the range is marked first, and the imported workbook's own replaces it.
  */
 export async function importWorkbook(
   page: Page,
@@ -203,12 +208,16 @@ export async function importWorkbook(
   await expect(pick, "the workbook panel offers its file picker").toBeVisible({
     timeout: 120_000,
   });
+  const range = page.locator("[data-sheet-range]");
+  const held = await range.isVisible();
+  if (held) await range.fill(BEFORE_IMPORT);
   const chooser = page.waitForEvent("filechooser");
   await pick.click();
   await (await chooser).setFiles(absPath);
-  const range = page.locator("[data-sheet-range]");
   try {
     await expect(range).toBeVisible({ timeout: 40_000 });
+    if (held)
+      await expect(range).not.toHaveValue(BEFORE_IMPORT, { timeout: 120_000 });
     return true;
   } catch {
     const bootError = await page

@@ -7,7 +7,7 @@
     "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10083,
     "modules/image/image-js/src/lib.rs": 8401,
     "modules/image/glue/src/session.ts": 8012,
-    "modules/sheet/packages/sheet-bundle/src/session.ts": 7587,
+    "modules/sheet/packages/sheet-bundle/src/session.ts": 7577,
     "modules/image/image-engine/src/layers.rs": 7496,
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6414,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6294,
