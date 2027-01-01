@@ -161,7 +161,7 @@ async function orderOf(page: Page, ids: string[]): Promise<string[]> {
  *  then wait for the mirror to settle (the commands close over a ref,
  *  so an un-flushed render would hand them the previous selection). */
 async function select(page: Page, refs: ElementRef[]): Promise<void> {
-  await page.evaluate(async (ids) => {
+  const applied = await page.evaluate(async (ids) => {
     const c = (
       globalThis as unknown as {
         __canvas: {
@@ -186,8 +186,18 @@ async function select(page: Page, refs: ElementRef[]): Promise<void> {
     } catch {
       /* geometry is chrome only */
     }
+    return applied as ElementRef[];
   }, refs);
-  await expect.poll(() => selection(page)).toHaveLength(refs.length);
+  expect(applied).toHaveLength(refs.length);
+  await settled(page, applied);
+}
+
+/** The mirror shows exactly `refs`. Their number alone is not enough: one
+ *  object after another one has the same number. */
+async function settled(page: Page, refs: ElementRef[]): Promise<void> {
+  await expect
+    .poll(async () => (await selection(page)).map(key))
+    .toEqual(refs.map(key));
 }
 
 /** The selection the commands actually read (the React mirror). */
@@ -212,7 +222,7 @@ async function forceSelection(page: Page, refs: ElementRef[]): Promise<void> {
       }
     ).__canvas.setElementSelection?.(ids);
   }, refs);
-  await expect.poll(() => selection(page)).toHaveLength(refs.length);
+  await settled(page, refs);
 }
 
 async function undo(page: Page): Promise<void> {
