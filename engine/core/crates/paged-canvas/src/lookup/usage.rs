@@ -138,6 +138,19 @@ fn each_paragraph<'a>(
     }
 }
 
+/// The text variables `story` shows, each once, in the order of its text.
+pub(crate) fn text_variables_in(story: &paged_model::Story) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    each_paragraph(&story.paragraphs, &mut |p| {
+        for id in p.runs.iter().filter_map(|r| r.text_variable.as_ref()) {
+            if !out.contains(id) {
+                out.push(id.clone());
+            }
+        }
+    });
+    out
+}
+
 /// Counts the string values (object keys left out) of serialized JSON text
 /// that equal a key of `counts`, whose keys are JSON-escaped. One pass over
 /// the text, on the compact serializer the snippet clipboard already links,

@@ -52,6 +52,7 @@ pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
 pub use perspective::{PerspectiveFacts, PerspectiveHandleAt, PerspectivePlaneAt};
 pub use section_headers::{HeaderFrame, HeaderMaster, SectionHeaders};
 pub use tables::{TableCellFacts, TableFacts};
+pub(crate) use usage::text_variables_in;
 pub use usage::{ConditionUse, PrintedField, SwatchUse, TextFieldKind, TextFieldOccurrence};
 pub use wrap::WrapContour;
 

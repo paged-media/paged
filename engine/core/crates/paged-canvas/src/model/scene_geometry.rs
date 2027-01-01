@@ -113,60 +113,144 @@ fn frame_to_tree_node_at(
             })
             .unwrap_or_default()
     };
-    let leaf = |id: String, kind: &str, element: ElementId| SceneTreeNode {
+    // `$faded`: what holds the opacity and the blend mode of `$item`.
+    macro_rules! own {
+        ($item:expr, $faded:expr, $drawn:expr) => {
+            OwnFacts {
+                layer: $item.item_layer.as_deref(),
+                locked: $item.locked,
+                hidden: !$item.visible,
+                effects: fades($faded.opacity, $faded.blend_mode.as_deref()) || $drawn,
+            }
+        };
+        ($frame:expr) => {
+            own!(
+                $frame,
+                $frame,
+                $frame.drop_shadow.is_some()
+                    || has_effect($frame.effects.as_ref())
+                    || blends($frame.content_transparency.as_ref())
+            )
+        };
+    }
+    let node = |id: String, kind: &str, element: ElementId, own: OwnFacts| SceneTreeNode {
         id: Some(element),
         kind: kind.to_string(),
         label: format!("{kind} {id}"),
-        children: pasted_in(&id),
         plugin_metadata: Some(tree_plugin_metadata(spread, &id)),
-        clip: None,
+        layer_id: own.layer.filter(|l| !l.is_empty()).map(str::to_string),
+        name: spread
+            .item_names
+            .get(&id)
+            .filter(|n| !n.is_empty())
+            .cloned(),
+        locked: own.locked.then_some(true),
+        hidden: own.hidden.then_some(true),
+        effects: own.effects.then_some(true),
+        ..Default::default()
+    };
+    let leaf = |id: String, kind: &str, element: ElementId, own: OwnFacts| SceneTreeNode {
+        children: pasted_in(&id),
+        ..node(id, kind, element, own)
     };
     match fr {
         FrameRef::TextFrame(i) => spread.text_frames.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            Some(leaf(id.clone(), "TextFrame", ElementId::TextFrame(id)))
+            Some(leaf(
+                id.clone(),
+                "TextFrame",
+                ElementId::TextFrame(id),
+                own!(f),
+            ))
         }),
         FrameRef::Rectangle(i) => spread.rectangles.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            Some(leaf(id.clone(), "Rectangle", ElementId::Rectangle(id)))
+            Some(leaf(
+                id.clone(),
+                "Rectangle",
+                ElementId::Rectangle(id),
+                own!(f),
+            ))
         }),
         FrameRef::Oval(i) => spread.ovals.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            Some(leaf(id.clone(), "Oval", ElementId::Oval(id)))
+            Some(leaf(id.clone(), "Oval", ElementId::Oval(id), own!(f)))
         }),
         FrameRef::Polygon(i) => spread.polygons.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            Some(leaf(id.clone(), "Polygon", ElementId::Polygon(id)))
+            Some(leaf(id.clone(), "Polygon", ElementId::Polygon(id), own!(f)))
         }),
         FrameRef::GraphicLine(i) => spread.graphic_lines.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            Some(leaf(id.clone(), "GraphicLine", ElementId::GraphicLine(id)))
+            let drawn = f.drop_shadow.is_some() || has_effect(f.effects.as_ref());
+            let own = own!(f, f, drawn);
+            Some(leaf(
+                id.clone(),
+                "GraphicLine",
+                ElementId::GraphicLine(id),
+                own,
+            ))
         }),
         // Engine ADR 1039 — an instance is a leaf; the symbol it draws
         // rides its label.
         FrameRef::Instance(i) => spread.instances.get(i).and_then(|f| {
             let id = f.self_id.clone()?;
-            let mut node = leaf(id.clone(), "Instance", ElementId::Instance(id.clone()));
+            let own = own!(f, f.overrides, false);
+            let element = ElementId::Instance(id.clone());
+            let mut node = leaf(id.clone(), "Instance", element, own);
             node.label = format!("Instance {id} ({})", f.symbol);
             Some(node)
         }),
         FrameRef::Group(i) => spread.groups.get(i).map(|g| {
             let id = g.self_id.clone().unwrap_or_else(|| format!("group#{i}"));
-            let children = g
-                .members
-                .iter()
-                .filter_map(|m| frame_to_tree_node_at(spread, *m, depth + 1))
-                .collect();
+            let t = &g.transparency;
+            // Object ▸ Lock and Hide write a group's members, not the group.
+            let own = OwnFacts {
+                effects: fades(t.opacity, t.blend_mode.as_deref()),
+                ..Default::default()
+            };
             SceneTreeNode {
-                id: Some(ElementId::Group(id.clone())),
-                kind: "Group".to_string(),
-                label: format!("Group {id}"),
-                plugin_metadata: Some(tree_plugin_metadata(spread, &id)),
-                children,
+                children: g
+                    .members
+                    .iter()
+                    .filter_map(|m| frame_to_tree_node_at(spread, *m, depth + 1))
+                    .collect(),
                 clip: g.clip_member().is_some().then_some(true),
+                ..node(id.clone(), "Group", ElementId::Group(id), own)
             }
         }),
     }
+}
+
+/// What the tree says of an item itself (engine ADR 1583).
+#[derive(Default)]
+struct OwnFacts<'a> {
+    layer: Option<&'a str>,
+    locked: bool,
+    hidden: bool,
+    effects: bool,
+}
+
+fn fades(opacity: Option<f32>, blend_mode: Option<&str>) -> bool {
+    opacity.is_some_and(|o| o < 100.0) || blend_mode.is_some_and(|b| !matches!(b, "" | "Normal"))
+}
+
+/// Whether an item's content blends with what lies under the item.
+fn blends(content: Option<&paged_model::TargetTransparency>) -> bool {
+    content.is_some_and(|c| fades(None, c.blend_mode.as_deref()))
+}
+
+fn has_effect(effects: Option<&paged_model::FrameEffects>) -> bool {
+    effects.is_some_and(|e| {
+        e.inner_shadow.is_some()
+            || e.outer_glow.is_some()
+            || e.inner_glow.is_some()
+            || e.bevel.is_some()
+            || e.satin.is_some()
+            || e.feather.is_some()
+            || e.directional_feather.is_some()
+            || e.gradient_feather.is_some()
+    })
 }
 
 impl CanvasModel {
@@ -210,20 +294,16 @@ impl CanvasModel {
                 .and_then(|p| folios.get(p.self_id.as_deref()?).cloned())
                 .unwrap_or_else(|| "Page".to_string());
             page_nodes.push(SceneTreeNode {
-                id: None,
                 kind: "Page".to_string(),
                 label,
                 children: frame_nodes,
-                plugin_metadata: None,
-                clip: None,
+                ..Default::default()
             });
             spread_nodes.push(SceneTreeNode {
-                id: None,
                 kind: "Spread".to_string(),
                 label: spread_label,
                 children: page_nodes,
-                plugin_metadata: None,
-                clip: None,
+                ..Default::default()
             });
         }
         spread_nodes

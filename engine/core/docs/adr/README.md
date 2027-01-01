@@ -362,6 +362,7 @@ is not written yet.
 | [1580](1580-the-engine-edits-a-slide-deck.md) | The engine edits a slide deck: slides, layouts, sections, placeholders, themes and SmartArt text as ten operations over the labels `paged-deck` reads (applies PM-0026, extends 1529) | Accepted 2026-12-30 |
 | [1581](1581-breaks-page-setup-headers-media-and-replacement.md) | Breaks, page setup, a section's headers and footers (three switches and the lookup `sectionHeaders`), a movie or a sound on a page, an item in another's place (applies PM-0026, extends 1529 and 1390) | Accepted 2026-12-30 |
 | [1582](1582-how-a-module-is-asked-without-a-document.md) | How a module's objects and commands are answered by one model: it says what it needs read and what it writes, and each host has one driver for every module (extends 1539, applies PM-0026) | Accepted 2026-12-30 |
+| [1583](1583-lists-say-what-their-rows-show.md) | The page tree says each item's layer, name, lock, visibility and effects, and the list of stories the text variables each shows: a panel reads the list, not every object | Accepted 2027-01-01 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

@@ -138,3 +138,6 @@ address) and the record when known.
   additive, plugin-sdk 0.74.3-canary.32), so a table's notice is one per cell, "row 3, column
   2", at the table's frame; a table the composer names no cell of keeps the frame's notice.
   Nothing about a table is left to the measurement: whether a row grows is the composer's.
+- Amended 2027-01-01: the list of stories names the text variables each story shows
+  (`StorySummary.textVariables`, engine ADR 1583, additive), so the session reads that list once
+  instead of every story's runs. A variable shown in a table's cell counts as shown in the story.

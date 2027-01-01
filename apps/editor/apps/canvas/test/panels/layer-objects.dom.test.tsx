@@ -35,12 +35,8 @@ import {
   buildLayerTree,
   dropMutation,
   elementKey,
-  itemIds,
-  itemsToRead,
   layerColour,
-  reachOf,
-  widen,
-  readItem,
+  pageItems,
   type ObjectNode,
 } from "../../src/panels/structure/layer-objects";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
@@ -124,10 +120,14 @@ const topLevelOrder = async (h: H) =>
     .map((n) => (n.id ? elementKey(n.id) : "?"));
 
 describe("Layers objects: the tree's arithmetic", () => {
-  const rect = (id: string): SceneTreeNode => ({
+  const rect = (
+    id: string,
+    own: Partial<SceneTreeNode> = {},
+  ): SceneTreeNode => ({
     id: { kind: "rectangle", id } as ElementId,
     kind: "Rectangle",
     label: `Rectangle ${id}`,
+    ...own,
   });
   const roots: SceneTreeNode[] = [
     {
@@ -138,12 +138,21 @@ describe("Layers objects: the tree's arithmetic", () => {
           kind: "Page",
           label: "1",
           children: [
-            rect("a"),
+            rect("a", {
+              layerId: "L0",
+              name: "Masthead",
+              locked: true,
+              hidden: true,
+              effects: true,
+            }),
             {
               id: { kind: "group", id: "g" } as ElementId,
               kind: "Group",
               label: "Group g",
-              children: [rect("m1"), rect("m2")],
+              children: [
+                rect("m1", { layerId: "L1" }),
+                rect("m2", { layerId: "L1" }),
+              ],
             },
             rect("b"),
           ],
@@ -169,15 +178,8 @@ describe("Layers objects: the tree's arithmetic", () => {
       z: 1,
     },
   ];
-  const facts = new Map([
-    ["rectangle:a", { layerId: "L0", appearance: false }],
-    ["rectangle:m1", { layerId: "L1", appearance: true }],
-    ["rectangle:m2", { layerId: "L1", appearance: false }],
-    ["rectangle:b", { layerId: "", appearance: false }],
-  ]);
-
   test("layers front first, items front first, groups on their members' layer", () => {
-    const tree = buildLayerTree(roots, layers, facts);
+    const tree = buildLayerTree(roots, layers);
     expect(tree.map((b) => b.layer.selfId)).toEqual(["L1", "L0"]);
     expect(tree[0]!.items.map((n) => n.key)).toEqual(["group:g"]);
     expect(tree[0]!.items[0]!.children.map((n) => n.key)).toEqual([
@@ -193,43 +195,24 @@ describe("Layers objects: the tree's arithmetic", () => {
     expect(tree[1]!.colour).toBe(layerColour(0));
   });
 
-  test("an appearance is opacity, the object's blend mode or an effect switched on", () => {
-    const e = (path: string, value: unknown) => ({ path, value }) as never;
-    expect(
-      readItem([e("frameOpacity", { type: "length", value: 100 })]),
-    ).toEqual({
-      layerId: null,
-      appearance: false,
+  test("a row says what the tree says of the item itself", () => {
+    const [b, , a] = pageItems(roots);
+    expect(b).toMatchObject({
       name: null,
+      appearance: false,
+      locked: false,
+      hidden: false,
     });
-    expect(
-      readItem([e("frameOpacity", { type: "length", value: 40 })]).appearance,
-    ).toBe(true);
-    expect(
-      readItem([e("frameBlendMode", { type: "text", value: "Multiply" })])
-        .appearance,
-    ).toBe(true);
-    // A switched-off effect's own blend mode is no appearance.
-    expect(
-      readItem([
-        e("frameDropShadowBlendMode", { type: "text", value: "Multiply" }),
-      ]).appearance,
-    ).toBe(false);
-    expect(
-      readItem([e("frameOuterGlowEnabled", { type: "bool", value: true })])
-        .appearance,
-    ).toBe(true);
-    expect(
-      readItem([e("itemLayer", { type: "text", value: "L3" })]).layerId,
-    ).toBe("L3");
-    // The name the user gave it (the Layers lens shows and searches it).
-    expect(
-      readItem([e("itemName", { type: "text", value: "Masthead" })]).name,
-    ).toBe("Masthead");
+    expect(a).toMatchObject({
+      name: "Masthead",
+      appearance: true,
+      locked: true,
+      hidden: true,
+    });
   });
 
   test("a drop's mutation: a slot, a layer, both as one batch, or nothing", () => {
-    const tree = buildLayerTree(roots, layers, facts);
+    const tree = buildLayerTree(roots, layers);
     const a = tree[1]!.items[1]!;
     const b = tree[1]!.items[0]!;
     const g = tree[0]!.items[0]!;
@@ -447,105 +430,6 @@ describe("Layers objects: the panel", () => {
   });
 });
 
-describe("Layers objects: which items an edit makes it read again", () => {
-  const rect = (id: string): SceneTreeNode => ({
-    id: { kind: "rectangle", id } as ElementId,
-    kind: "Rectangle",
-    label: `Rectangle ${id}`,
-  });
-  const roots: SceneTreeNode[] = [
-    {
-      kind: "Spread",
-      label: "Spread 1",
-      children: [
-        {
-          kind: "Page",
-          label: "1",
-          children: [
-            rect("a"),
-            {
-              id: { kind: "group", id: "g" } as ElementId,
-              kind: "Group",
-              label: "Group g",
-              children: [rect("m1"), rect("m2")],
-            },
-          ],
-        },
-      ],
-    },
-  ];
-  const keys = (ids: ElementId[]) => ids.map(elementKey).sort();
-
-  test("a committed gesture reads only the items new to the tree; any other edit reads all", () => {
-    expect(reachOf({ kind: "gestureCommitted" })).toBe("new");
-    for (const kind of [
-      "documentLoaded",
-      "mutationApplied",
-      "undoApplied",
-      "redoApplied",
-    ])
-      expect(reachOf({ kind })).toBe("all");
-    const known = new Set(["rectangle:a", "group:g", "rectangle:m1"]);
-    expect(keys(itemsToRead(roots, known, "new"))).toEqual(["rectangle:m2"]);
-    expect(keys(itemsToRead(roots, known, "all"))).toEqual(
-      keys(itemIds(roots)),
-    );
-  });
-
-  const id = (kind: string, name: string) => ({ kind, id: name }) as ElementId;
-  const applied = (payload: Record<string, unknown>) => ({
-    kind: "mutationApplied",
-    payload: { clientSeq: 1, appliedSeq: 1, pageIds: [], ...payload },
-  });
-
-  test("a mutation that names the items it wrote reads those; one that does not reads all", () => {
-    expect(reachOf(applied({ changedIds: [id("rectangle", "a")] }))).toEqual({
-      changed: [id("rectangle", "a")],
-    });
-    // Absent (an insert, a group write, an older engine) and null: all.
-    expect(reachOf(applied({}))).toBe("all");
-    expect(reachOf(applied({ changedIds: null }))).toBe("all");
-    // A burst of typed keys writes text, no item.
-    expect(reachOf(applied({ typed: true }))).toBe("new");
-    // The field means nothing on another reply.
-    expect(reachOf({ kind: "undoApplied", payload: { changedIds: [] } })).toBe(
-      "all",
-    );
-
-    const known = new Set(keys(itemIds(roots)));
-    // Every item is known: only the named ones are read.
-    expect(
-      keys(
-        itemsToRead(roots, known, {
-          changed: [id("rectangle", "m1"), id("rectangle", "a")],
-        }),
-      ),
-    ).toEqual(["rectangle:a", "rectangle:m1"]);
-    // A named item that left the tree is not read; an unknown one is.
-    known.delete("rectangle:m2");
-    expect(
-      keys(itemsToRead(roots, known, { changed: [id("rectangle", "gone")] })),
-    ).toEqual(["rectangle:m2"]);
-  });
-
-  test("edits that arrive together are read together", () => {
-    const a = { changed: [id("rectangle", "a")] };
-    const b = { changed: [id("rectangle", "m1")] };
-    expect(widen(null, a)).toEqual(a);
-    expect(widen(null, "new")).toBe("new");
-    expect(widen("new", "new")).toBe("new");
-    expect(widen("new", a)).toEqual(a);
-    expect(widen(a, "new")).toEqual(a);
-    expect(widen(a, b)).toEqual({
-      changed: [id("rectangle", "a"), id("rectangle", "m1")],
-    });
-    for (const other of ["new", a, "all"] as const) {
-      expect(widen("all", other)).toBe("all");
-      expect(widen(other, "all")).toBe("all");
-    }
-  });
-});
-
 describe("Layers objects: reads after an edit", () => {
   const propertyReads = (h: PanelHarness<unknown>, from: number) =>
     h
@@ -604,7 +488,9 @@ describe("Layers objects: reads after an edit", () => {
     expect(propertyReads(h, from)).toEqual([]);
   });
 
-  test("a rename is read: the facts follow a mutation", async () => {
+  // Each object was read by itself after an insert, an undo or a rename:
+  // 3,123 requests in the 134-page showcase.
+  test("a rename and its undo read the tree and no item's properties", async () => {
     const h = await mount();
     await ready(h);
     const from = h.mark();
@@ -619,6 +505,11 @@ describe("Layers objects: reads after an edit", () => {
       } as Mutation),
     );
     await reread(h);
-    expect(propertyReads(h, from)).toContain(elementKey(h.scene.oval));
+    expect(objRow(h, h.scene.oval)!.textContent).toContain("Masthead");
+    await h.act(() => h.client.undo());
+    await reread(h);
+    expect(objRow(h, h.scene.oval)!.textContent).not.toContain("Masthead");
+    expect(h.sent("requestSceneTree", from)).toHaveLength(2);
+    expect(propertyReads(h, from)).toEqual([]);
   });
 });

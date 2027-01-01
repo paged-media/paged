@@ -27,7 +27,6 @@ import {
   labelOps,
   pageJson,
   type HostFacts,
-  type LabelledElement,
   type PayloadJson,
 } from "./labels";
 import {
@@ -45,7 +44,6 @@ import {
 } from "./record-status";
 import { textVariablesOn } from "./text-variables";
 import { errText } from "./err-text";
-import { labelledFrames, type Wanted } from "./variable-stories";
 
 type Diagnostic = {
   level: "error" | "warn" | "info";
@@ -86,9 +84,9 @@ export interface PropertyContext {
    *  text variable's instances are not listed by story, so its frame is
    *  found through these. */
   variableStories: Map<string, Set<string>>;
-  /** The same as the document's text says it (`storiesOfVariables`): a
-   *  reopened document's. */
-  variableInstances(wanted: Wanted): Promise<Map<string, Set<string>>>;
+  /** The same as the document says it (`storiesOfVariables`): a reopened
+   *  document's. */
+  variableInstances(): Promise<Map<string, Set<string>>>;
   /** Property bindings carried by an element: binding → oid. */
   hostOids: Map<string, string>;
   /** …and the element (raw `Self`) while this session knows it. */
@@ -221,7 +219,6 @@ export function propertyMethods(ctx: PropertyContext) {
 
   async function storyHosted(
     payload: PayloadJson,
-    elements: readonly LabelledElement[],
   ): Promise<HostFacts["storyHosted"]> {
     const out = new Map<string, { frame: string; extra?: unknown }>();
     const variables = (payload.bindings ?? [])
@@ -245,10 +242,7 @@ export function propertyMethods(ctx: PropertyContext) {
     // into that still has one.
     const left = variables.filter((id) => !out.has(id));
     const unknown = left.filter((id) => !ctx.variableStories.has(id));
-    const shown =
-      unknown.length > 0
-        ? await ctx.variableInstances(labelledFrames(unknown, elements))
-        : null;
+    const shown = unknown.length > 0 ? await ctx.variableInstances() : null;
     for (const id of left) {
       const stories = ctx.variableStories.get(id) ?? shown?.get(id) ?? [];
       for (const story of stories) {
@@ -331,7 +325,7 @@ export function propertyMethods(ctx: PropertyContext) {
       image: ctx.imageTargets,
       barcode: ctx.barcodeTargets,
       lowered: ctx.loweredInto,
-      storyHosted: await storyHosted(payload, elements),
+      storyHosted: await storyHosted(payload),
     };
     return labelOps(e, facts, elements);
   }
@@ -908,7 +902,7 @@ export function propertyMethods(ctx: PropertyContext) {
         image: ctx.imageTargets,
         barcode: ctx.barcodeTargets,
         lowered: ctx.loweredInto,
-        storyHosted: await storyHosted(payload, elements),
+        storyHosted: await storyHosted(payload),
       };
       const placed = e.placed_elements?.(pageJson(facts, elements)) ?? [];
       const out = placed.map((p) => ({

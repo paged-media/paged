@@ -86,6 +86,11 @@ pub struct StorySummary {
     /// v92 — the pages its frames are on, each once, in page order.
     #[serde(default)]
     pub pages: Vec<String>,
+    /// Engine ADR 1583 — the text variables its text shows, its tables'
+    /// cells included, each once: the ids `RunContent.textVariable` names.
+    /// Empty where it shows none. Additive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_variables: Vec<String>,
 }
 
 /// One table cell whose text does not fit its row ([`StorySummary::overset_cells`]).

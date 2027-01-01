@@ -195,3 +195,21 @@ each on the same machine):
 
 Evidence: `apps/canvas/test/unit/worker-render.test.ts` ("the width of a page's tile", "an edit
 keeps the page's picture on screen until the new one is decoded").
+
+## Amendment 2027-01-01: an edit reads the lists, not every object and every story
+
+After an insertion, a removal, an undo or a redo the Layers panel read the properties of every
+object, and paged.data the text of every story. The page tree says what the panel's rows show now,
+and the list of stories names the text variables each story shows (engine ADR 1583). The panel and
+the accessible object tree read the tree once after an edit; working out which objects an edit can
+have changed (`reachOf`, amendment 2026-12-19) is gone with the reads it avoided.
+
+One text frame inserted in the finished 134-page showcase document, requests to the worker:
+
+| | All | Properties of an object | Text of a story |
+|---|---|---|---|
+| Before | 4,879 | 3,126 | 1,091 |
+| After | 450 | at most 3 | at most 3 |
+
+Evidence: `apps/canvas/test/panels/layer-objects.dom.test.tsx` ("a rename and its undo read the
+tree and no item's properties"), `engine/core/crates/paged-canvas/tests/it/tree_item_facts.rs`.

@@ -3418,6 +3418,32 @@ export interface SceneTreeNode {
      * its own. Absent everywhere else. Additive.
      */
     clip?: boolean;
+    /**
+     * Engine ADR 1583 — the layer the item is on, so a list of the layers\'
+     * objects takes one tree read and no property read per item. Absent
+     * where the item names none, and on a group: its members have one each.
+     * Additive, as the four fields below.
+     */
+    layerId?: string;
+    /**
+     * The name the user gave the item (`itemName`).
+     */
+    name?: string;
+    /**
+     * `true` where the item is locked by itself (`elementLocked`), not by
+     * its layer. Absent elsewhere.
+     */
+    locked?: boolean;
+    /**
+     * `true` where the item is hidden by itself (`elementVisible`), not by
+     * its layer. Absent elsewhere.
+     */
+    hidden?: boolean;
+    /**
+     * `true` where the item has an opacity below 100, a blend mode or an
+     * effect of its own. Absent elsewhere.
+     */
+    effects?: boolean;
 }
 
 /**
@@ -5212,6 +5238,12 @@ export interface StorySummary {
      * v92 — the pages its frames are on, each once, in page order.
      */
     pages?: string[];
+    /**
+     * Engine ADR 1583 — the text variables its text shows, its tables\'
+     * cells included, each once: the ids `RunContent.textVariable` names.
+     * Empty where it shows none. Additive.
+     */
+    textVariables?: string[];
 }
 
 /**

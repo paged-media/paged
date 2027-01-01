@@ -711,6 +711,7 @@ impl CanvasModel {
                     excerpt: crate::lookup::story_excerpt(&s.story),
                     pages: pages_of(&frames),
                     frames,
+                    text_variables: crate::lookup::text_variables_in(&s.story),
                 }
             })
             .collect()

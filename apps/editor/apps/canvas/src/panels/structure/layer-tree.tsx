@@ -88,6 +88,7 @@ import {
   stateOwners,
   useRowContext,
   useRowFacts,
+  useSceneTree,
 } from "../../ui/object-tree-model";
 import {
   DELETE_SELECTION_COMMAND,
@@ -106,7 +107,6 @@ import {
   layerColour,
   pageItems,
   spreadContainers,
-  useObjectTree,
   type ObjectNode,
 } from "./layer-objects";
 import {
@@ -272,13 +272,7 @@ export function LayerTree(props: LayerTreeProps) {
   const touch = useTouchSized();
   const box = useRef<HTMLDivElement | null>(null);
   const core = props.provider === null;
-  const data = useObjectTree(core);
-  // A revision per read of the objects: the rows' facts are read per one.
-  const [seen, setSeen] = useState<{ data: unknown; rev: number }>({
-    data: null,
-    rev: 0,
-  });
-  if (data && seen.data !== data) setSeen({ data, rev: seen.rev + 1 });
+  const data = useSceneTree(core);
   const [drawn, setDrawn] = useState<readonly string[]>([]);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{
@@ -290,25 +284,12 @@ export function LayerTree(props: LayerTreeProps) {
   );
   const [dragKey, setDragKey] = useState<string | null>(null);
 
-  // The items' own flags come with the objects' read (`useObjectTree`):
-  // the rows read only their page, story and words.
   const { factsFor, excerpts } = useRowFacts(
-    data ? seen.rev : null,
+    data,
     drawn.filter((k) => !k.startsWith("layer:") && k !== ORPHAN_GROUP_ID),
-    (key) => {
-      const f = data?.facts.get(key);
-      return f
-        ? {
-            locked: f.locked ?? false,
-            hidden: f.hidden ?? false,
-            name: f.name ?? null,
-            layerId: f.layerId,
-          }
-        : undefined;
-    },
   );
   const ctx = useRowContext(excerpts);
-  const items = core && data ? pageItems(data.roots, data.facts) : null;
+  const items = core && data ? pageItems(data.roots) : null;
   const itemName = (n: ObjectNode) => {
     const words = itemWords(n, factsFor(n.key), ctx, strings);
     return [kindWord(n.kind, strings), words.name, words.detail]
@@ -317,11 +298,9 @@ export function LayerTree(props: LayerTreeProps) {
   };
   const all = layerTreeNodes(props.rows, items, itemName);
   const lockedOf = (n: LayerTreeNode) =>
-    n.layer?.locked ?? (n.item && itemFlag(n.item, "locked", data?.facts));
+    n.layer?.locked ?? (n.item && itemFlag(n.item, "locked"));
   const hiddenOf = (n: LayerTreeNode) =>
-    n.layer
-      ? !n.layer.visible
-      : n.item && itemFlag(n.item, "hidden", data?.facts);
+    n.layer ? !n.layer.visible : n.item && itemFlag(n.item, "hidden");
   // The spread in view, as the scene tree orders them, and what holds its
   // items (an item's outermost `parent`).
   const pages = useCollection<PageSummary>("pages") ?? [];
@@ -418,7 +397,7 @@ export function LayerTree(props: LayerTreeProps) {
   // Turn an item's own lock or visibility (a group: its members'). What is
   // hidden leaves the selection, as Object ▸ Hide does.
   const setFlag = (n: ObjectNode, flag: "hidden" | "locked") => {
-    const on = !itemFlag(n, flag, data?.facts);
+    const on = !itemFlag(n, flag);
     void props.run(flagMutation(n, flag, on), flag).then(() => {
       if (flag === "hidden" && on && selectedItems.has(n.key))
         void client

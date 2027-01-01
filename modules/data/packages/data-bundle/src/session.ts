@@ -2560,10 +2560,7 @@ export function createSession(
     loweredInto,
     ruleTargets: ruleTargets as never,
     variableStories,
-    variableInstances: async (wanted) =>
-      instanceStories?.at === docChanges
-        ? instanceStories.stories
-        : storiesOfVariables(host, wanted),
+    variableInstances: variableInstanceStories,
     hostOids,
     hostElements,
     relink: relinkSources,
@@ -2620,7 +2617,7 @@ export function createSession(
         if (placedVariables.has(binding))
           for (const storyId of stories) texts.push({ binding, storyId });
       // Every story an instance of the field's text variable is in, a copy
-      // pasted by hand included (a run names its variable, data ADR 564).
+      // pasted by hand included (the list of stories says it, data ADR 564).
       for (const [binding, stories] of await variableInstanceStories())
         if (placedVariables.has(binding))
           for (const storyId of stories) texts.push({ binding, storyId });

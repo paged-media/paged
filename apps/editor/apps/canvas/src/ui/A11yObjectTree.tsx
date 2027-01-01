@@ -110,13 +110,7 @@ import {
 import { OBJECT_TREE_SURFACE } from "./object-tree-surface";
 import { usePageCamera } from "../panels/pages/module/page-camera";
 
-export {
-  factsOf,
-  idOfKey,
-  itemKey,
-  kindWord,
-  type RowFacts,
-} from "./object-tree-model";
+export { idOfKey, itemKey, kindWord, type RowFacts } from "./object-tree-model";
 
 /** One row's height, px. Fixed, so the window is arithmetic. */
 export const OBJECT_TREE_ROW_PX = 24;
@@ -445,7 +439,7 @@ export function A11yObjectTree() {
     null,
   );
   const { factsFor, excerpts } = useRowFacts(
-    scene?.rev ?? null,
+    scene,
     drawn.filter((k) => !k.startsWith("spread:")),
   );
   const ctx = useRowContext(excerpts);
@@ -453,8 +447,8 @@ export function A11yObjectTree() {
   const nodes = scene
     ? buildObjectTree(scene.roots, handle?.pageCount ?? 0, strings)
     : [];
-  // The filter finds an item by its kind and its words (the drawn rows'
-  // words: what is read).
+  // The filter finds an item by its kind, its name and its words (the drawn
+  // rows' words: what is read).
   const items = objectTreeItems(nodes, (n) =>
     n.id === null
       ? n.label

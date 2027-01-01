@@ -45,7 +45,6 @@ import type {
   LayerSummary,
   LinkSummary,
   PageSummary,
-  PropertyEntry,
   SceneTreeNode,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
@@ -112,28 +111,35 @@ export interface RowFacts {
   storyId?: string | null;
 }
 
-/** What a property read tells about a row: lock, visibility, name, layer. */
-export type RowFlags = Omit<RowFacts, "page" | "storyId">;
+/** What the scene tree says about a row: lock, visibility, name, layer. */
+type RowFlags = Omit<RowFacts, "page" | "storyId">;
 
-/** A property read's lock, visibility, layer and the user's name for it. */
-export function factsOf(
-  entries: ReadonlyArray<PropertyEntry> | null,
-): RowFlags {
-  let locked = false;
-  let hidden = false;
-  let name: string | null = null;
-  let layerId: string | null = null;
-  for (const e of entries ?? []) {
-    const v = e.value as { type?: string; value?: unknown } | null | undefined;
-    if (!v || typeof v !== "object") continue;
-    if (e.path === "elementLocked" && v.value === true) locked = true;
-    if (e.path === "elementVisible" && v.value === false) hidden = true;
-    if (e.path === "itemName" && v.type === "text" && v.value)
-      name = String(v.value);
-    if (e.path === "itemLayer" && v.type === "text" && v.value)
-      layerId = String(v.value);
-  }
-  return { locked, hidden, name, layerId };
+/** The scene tree as one read answered it, with what it says of each item,
+ *  by the item's key. */
+export interface SceneTree {
+  readonly roots: SceneTreeNode[];
+  /** Counts the reads: the cache key of what is read per revision. */
+  readonly rev: number;
+  readonly flags: ReadonlyMap<string, RowFlags>;
+}
+
+/** Each item's own lock, visibility, name and layer, by its key. */
+export function flagsOf(
+  roots: ReadonlyArray<SceneTreeNode>,
+): ReadonlyMap<string, RowFlags> {
+  const out = new Map<string, RowFlags>();
+  const walk = (n: SceneTreeNode) => {
+    if (n.id)
+      out.set(itemKey(n.id), {
+        locked: n.locked === true,
+        hidden: n.hidden === true,
+        name: n.name ?? null,
+        layerId: n.layerId ?? null,
+      });
+    for (const c of n.children ?? []) walk(c);
+  };
+  roots.forEach(walk);
+  return out;
 }
 
 /** The type of an item, in the reader's words: by the tree's name of it
@@ -287,24 +293,22 @@ export function useRowContext(
 }
 
 /** The scene tree, re-read after every edit (debounced: a burst of edits
- *  costs one read); `rev` counts the reads, the facts' cache key. */
-export function useSceneTree(): {
-  roots: SceneTreeNode[];
-  rev: number;
-} | null {
+ *  costs one read). Null until the first read lands, and while not
+ *  `enabled`. */
+export function useSceneTree(enabled = true): SceneTree | null {
   const client = useCanvasClient();
-  const [state, setState] = useState<{
-    roots: SceneTreeNode[];
-    rev: number;
-  } | null>(null);
+  const [state, setState] = useState<SceneTree | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
-    const reads = { n: 0 };
     let timer: ReturnType<typeof setTimeout> | null = null;
     const land = (roots: SceneTreeNode[]) => {
-      if (!live) return;
-      reads.n += 1;
-      setState({ roots, rev: reads.n });
+      if (live)
+        setState((prev) => ({
+          roots,
+          rev: (prev?.rev ?? 0) + 1,
+          flags: flagsOf(roots),
+        }));
     };
     const refresh = () => {
       void client
@@ -322,39 +326,34 @@ export function useSceneTree(): {
       if (timer) clearTimeout(timer);
       off();
     };
-  }, [client]);
-  return state;
+  }, [client, enabled]);
+  return enabled ? state : null;
 }
 
 /**
- * The facts of the item rows in view (`keys`), read once per revision
- * `rev`: lock, visibility, name, layer (`elementProperties`), page and
- * story (`elementGeometry`), and each text frame's opening words. A read in
- * flight is not asked again; its answer lands under the revision it was
- * asked for, so a newer revision never takes an older answer. Until it
- * lands, the rows keep what the last revision read.
- *
- * A host that reads the items' properties already (Layers, for their
- * layers and appearance) passes `flagsOf`: the properties are then not
- * read twice.
+ * The facts of the item rows in view (`keys`): lock, visibility, name and
+ * layer as the tree says them, and, read once per revision of the tree,
+ * page and story (`elementGeometry`) and each text frame's opening words. A
+ * read in flight is not asked again; its answer lands under the revision it
+ * was asked for, so a newer revision never takes an older answer. Until it
+ * lands, the rows keep the page and the words the last revision read.
  */
 export function useRowFacts(
-  rev: number | null,
+  tree: SceneTree | null,
   keys: readonly string[],
-  flagsOf?: (key: string) => RowFlags | undefined,
 ): {
   factsFor: (key: string) => RowFacts | undefined;
   excerpts: ReadonlyMap<string, string>;
 } {
   const client = useCanvasClient();
   const { handle } = useDocument();
+  const rev = tree?.rev ?? null;
   const [facts, setFacts] = useState<{
     rev: number;
-    map: ReadonlyMap<string, RowFacts>;
+    map: ReadonlyMap<string, Pick<RowFacts, "page" | "storyId">>;
     excerpts: ReadonlyMap<string, string>;
   }>({ rev: -1, map: new Map(), excerpts: new Map() });
   const shownKeys = keys.join("|");
-  const readsFlags = flagsOf === undefined;
   const asked = useRef(new Set<string>());
   useEffect(() => {
     if (rev === null || !shownKeys) return;
@@ -374,27 +373,10 @@ export function useRowFacts(
     const ids = wanted.map(idOfKey);
     const pageIds = handle?.pageIds ?? [];
     const knownExcerpts = facts.rev === rev ? facts.excerpts : new Map();
-    const noFlags: RowFlags = {
-      locked: false,
-      hidden: false,
-      name: null,
-      layerId: null,
-    };
-    void Promise.all([
-      Promise.all(
-        ids.map((id) =>
-          readsFlags
-            ? client
-                .elementProperties(id)
-                .then((p) => factsOf(p?.entries ?? null))
-                .catch(() => noFlags)
-            : noFlags,
-        ),
-      ),
-      client
-        .elementGeometry(ids.filter((id) => id.kind !== "group"))
-        .catch(() => []),
-    ]).then(async ([flags, geometry]) => {
+    const read = client
+      .elementGeometry(ids.filter((id) => id.kind !== "group"))
+      .catch(() => []);
+    void read.then(async (geometry) => {
       const pageOf = new Map<string, number | null>();
       const storyOf = new Map<string, string>();
       for (const g of geometry) {
@@ -417,9 +399,8 @@ export function useRowFacts(
           const text = texts[i];
           excerpts.set(s, text ? excerptOf(plainText(text)) : "");
         });
-        wanted.forEach((k, i) =>
+        wanted.forEach((k) =>
           map.set(k, {
-            ...flags[i]!,
             page: pageOf.get(k) ?? null,
             storyId: storyOf.get(k) ?? null,
           }),
@@ -427,13 +408,11 @@ export function useRowFacts(
         return { rev, map, excerpts };
       });
     });
-  }, [client, rev, shownKeys, facts, handle, readsFlags]);
+  }, [client, rev, shownKeys, facts, handle]);
   return {
     factsFor: (key) => {
-      const read = facts.map.get(key);
-      const flags = flagsOf?.(key);
-      if (!flags) return read;
-      return { page: null, ...read, ...flags };
+      const flags = tree?.flags.get(key);
+      return flags && { page: null, ...facts.map.get(key), ...flags };
     },
     excerpts: facts.excerpts,
   };
