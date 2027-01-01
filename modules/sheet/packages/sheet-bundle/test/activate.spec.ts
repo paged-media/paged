@@ -175,6 +175,7 @@ describe("sheet_plugin_bundle_activate", () => {
     sheetBundle.activate(fake.host);
     expect(fake.commands.map((c) => c.id)).toEqual([
       "media.paged.sheet.command.importXlsx",
+      "media.paged.sheet.command.relink",
       "media.paged.sheet.command.exportCsv",
       "media.paged.sheet.command.toggleR1C1",
       "media.paged.sheet.command.lowerToFrame",

@@ -49,6 +49,26 @@ const q = (root: ParentNode, sel: string): HTMLElement => {
   return el;
 };
 
+describe("what the pages show of an earlier workbook (sheet ADR 543)", () => {
+  const line = "[data-sheet-former]";
+
+  it("is said with its number, and one click relinks it", () => {
+    const { root, session } = mount();
+    expect(root.querySelector(line)).toBeNull();
+    act(() => {
+      session.state().former = 2;
+      session.setRange("A1:B3"); // any change renders the panel
+    });
+    expect(q(root, line).textContent).toContain("2 ");
+    const relink = vi
+      .spyOn(session, "relinkPlacements")
+      .mockResolvedValue({ relinked: [], left: [] });
+    act(() => void fireEvent.click(q(root, `${line} button`)));
+    expect(relink).toHaveBeenCalledTimes(1);
+    expect(relink).toHaveBeenCalledWith();
+  });
+});
+
 describe("workbook panel confirmations", () => {
   it("deleting a sheet asks in a dialog; a second click on the button is no confirmation", () => {
     const { root, session } = mount();

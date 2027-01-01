@@ -20,7 +20,7 @@
 //! and the page modules' JSON doors (`sheet_file::page::doors`).
 
 use serde::Deserialize;
-use sheet_file::page::binding::{Print, Sizing};
+use sheet_file::page::binding::{Binding, Print, Sizing};
 use sheet_file::session::FrameBoxArg;
 use wasm_bindgen::prelude::*;
 
@@ -58,7 +58,28 @@ fn json_error(e: serde_json::Error) -> JsValue {
 impl SheetEngine {
     /// Answer a request of the page modules, JSON both ways.
     pub fn page(&self, request: &str) -> Result<String, JsValue> {
-        sheet_file::page::doors::answer(request).map_err(|e| JsValue::from_str(&e))
+        let of = self.session.workbook();
+        sheet_file::page::doors::answer(request, of).map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// Which of the document's workbooks this is; undefined for its first.
+    pub fn workbook(&self) -> Option<u32> {
+        self.session.workbook()
+    }
+
+    pub fn set_workbook(&mut self, number: Option<u32>) {
+        self.session.set_workbook(number);
+    }
+
+    /// What the placement with the metadata `value` would show of this
+    /// workbook, as JSON; undefined where it shows it already, or nothing of
+    /// a workbook.
+    pub fn former(&self, value: &str) -> Result<Option<String>, JsValue> {
+        let binding = Binding::parse(value);
+        let former = binding.and_then(|b| self.session.former(&b));
+        former
+            .map(|f| serde_json::to_string(&f).map_err(json_error))
+            .transpose()
     }
 
     /// Bring the workbook's threaded comments and the document's together:

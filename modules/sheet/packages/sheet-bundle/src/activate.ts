@@ -48,7 +48,8 @@ import { t } from "@paged-media/strings";
 import manifest from "../manifest.json";
 
 import { defaultCsvOptions } from "./engine-files";
-import { COMMANDS, FILES, PANELS } from "./messages";
+import { shownBy } from "./former";
+import { COMMANDS, FILES, NOTICES, PANELS } from "./messages";
 
 import {
   DELIMITED_MIMES,
@@ -233,6 +234,28 @@ export function activate(host: BundleHost): BundleHandle {
     // so whoever runs the command (a script, the palette, a test) can wait
     // for the workbook to be open.
     handler: () => pickAndImport(host, session, PANEL_ID),
+  });
+  // Sheet ADR 543 — what the pages show of a workbook the document had before
+  // shows this one.
+  host.contribute.command({
+    id: "media.paged.sheet.command.relink",
+    title: t(COMMANDS.relink),
+    category: "Sheet",
+    handler: async () => {
+      const { relinked } = (await session.ensureRestored())
+        ? await session.relinkPlacements()
+        : { relinked: [] };
+      host.notify({
+        action: t(NOTICES.relinkAction),
+        outcome: relinked.length > 0 ? "success" : "blocked",
+        prominent: true,
+        title:
+          relinked.length > 0
+            ? t(NOTICES.relinked, { count: relinked.length })
+            : t(NOTICES.nothingRelinked),
+        key: "sheet.former-workbook",
+      });
+    },
   });
   // Sheet ADR 521 — the active sheet as CSV through the host's save door;
   // the R1C1 reference style (kept in the workbook).
@@ -671,7 +694,11 @@ export function activate(host: BundleHost): BundleHandle {
     // chain record, ADR 522 amendment): it stays a text frame.
     matches: (c) => {
       const b = parseBinding(c.metadata);
-      return b !== null && !b.data.chain;
+      if (!b || b.data.chain) return false;
+      // What shows a workbook the document had before is a plain table
+      // (sheet ADR 543).
+      const { engine } = session.state();
+      return !engine || shownBy(engine)(b.data, "");
     },
     editContextType: "sheet",
   });

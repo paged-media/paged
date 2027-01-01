@@ -208,9 +208,10 @@ describe.skipIf(!ENGINE_BUILT)(
       const tally = new Tally();
       const { host } = countingHost(raw, tally);
       await chartScenario(host);
-      // The outcomes' `minted` lists name what each batch made: no tree read
+      // The import reads what the pages show already (sheet ADR 543). The
+      // outcomes' `minted` lists name what each batch made: no tree read
       // before or after either batch, no stories read at all.
-      expect(tally.work.count("document.tree")).toBe(0);
+      expect(tally.work.count("document.tree")).toBe(1);
       // pages (the active page, once) + one swatch read per lowering.
       expect(tally.work.count("document.collection")).toBe(3);
       expect(tally.work.count("document.mutate")).toBe(2); // place; replace (deletes + new art + labels)
@@ -888,12 +889,13 @@ describe.skipIf(!ENGINE_BUILT)(
       const tally = new Tally();
       const { host } = countingHost(raw, tally);
       const session = await placeBars(host);
-      // The batch's `minted` names the bars: no tree read.
-      expect(tally.work.count("document.tree")).toBe(0);
+      // The import's read of the pages (sheet ADR 543); the batch's `minted`
+      // names the bars: no tree read.
+      expect(tally.work.count("document.tree")).toBe(1);
       session.editCell(0, 1, 3, "5");
       await session.refreshPlacements();
       await settle();
-      expect(tally.work.count("document.tree")).toBe(0);
+      expect(tally.work.count("document.tree")).toBe(1);
       expect(
         (await stack()).filter((x) => x.startsWith("Polygon")),
       ).toHaveLength(5);

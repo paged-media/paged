@@ -477,6 +477,7 @@ fn a_shape_the_workbook_did_not_change_is_left_alone() {
         vec![PlacedShape {
             id: stamp.id.clone(),
             hash: hash.into(),
+            workbook: None,
             table: table.map(Into::into),
             items: vec![serde_json::from_value(json!({"kind": "polygon", "id": "u9"})).unwrap()],
         }]
@@ -489,6 +490,7 @@ fn a_shape_the_workbook_did_not_change_is_left_alone() {
                 placed,
                 table: Some("tf1"),
                 sheet: Some(0),
+                workbook: None,
             },
         )
     };
@@ -516,6 +518,7 @@ fn a_tables_shapes_are_found_by_their_stamps() {
             item,
             hash: "h".into(),
             sheet: Some(sheet),
+            workbook: None,
             table: table.map(Into::into),
         }
         .value(),
@@ -554,6 +557,7 @@ fn a_shapes_live_preset_is_written_to_the_workbook() {
         item,
         hash: "h".into(),
         sheet: None,
+        workbook: None,
         table: None,
     };
     let preset = r#"{"name":"roundRect","adjusts":[["adj","val 40000"]],"frame":[0,0,10,10]}"#;

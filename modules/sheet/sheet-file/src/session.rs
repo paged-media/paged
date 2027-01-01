@@ -474,6 +474,8 @@ pub struct SheetSession {
     /// The language formulas are shown and typed in (sheet ADR 521); the
     /// reference style is the workbook's own (`<calcPr refMode>`).
     formula_lang: sheet_parser::dialect::FormulaLang,
+    /// Which of the document's workbooks this is (sheet ADR 543).
+    workbook: Option<u32>,
 }
 
 /// The T0 cap on cells materialized by a single [`SheetSession::get_range_lowered`]
@@ -755,6 +757,7 @@ impl SheetSession {
             filter_views: Vec::new(),
             cf_caches: cf::CfCaches::default(),
             formula_lang: Default::default(),
+            workbook: None,
         }
     }
 
@@ -891,6 +894,7 @@ impl SheetSession {
             filter_views: Vec::new(),
             cf_caches: cf::CfCaches::default(),
             formula_lang: Default::default(),
+            workbook: None,
         };
         // A chart slot a save left empty (a deleted chart) stays deleted, so
         // every other chart keeps its index (ADR 519).
@@ -2261,32 +2265,6 @@ impl SheetSession {
                 }
             })
             .collect()
-    }
-
-    /// Enumerate the worksheets that carry a FROZEN PANE (spec §8.1), as
-    /// `[{sheet,rows,cols}]` in sheet order. Read-only derived state parsed
-    /// from each worksheet's `<sheetViews><pane>` on load (the view still
-    /// round-trips byte-identical — preservation invariant, spec §10.2). Empty
-    /// for a workbook with no frozen panes (the common case). The grid surface
-    /// also folds the split into the scene (`get_grid_scene`); this list lets
-    /// the panel show which sheets have one.
-    pub fn list_freeze_panes(&self) -> Vec<FreezeInfo> {
-        // The model lives in the engine after load (the doc model is a
-        // placeholder); use the engine's sheet count, then read the doc's
-        // freeze map (keyed by SheetId regardless of where the model sits).
-        let sheet_count = self.engine().model().sheets.len();
-        let mut out = Vec::new();
-        for sid in 0..sheet_count as SheetId {
-            let fp = self.doc.freeze_panes_of(sid);
-            if !fp.is_none() {
-                out.push(FreezeInfo {
-                    sheet: sid,
-                    rows: fp.rows,
-                    cols: fp.cols,
-                });
-            }
-        }
-        out
     }
 
     /// Enumerate the workbook's cell comments / notes (preserve-first; spec

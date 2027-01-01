@@ -29,7 +29,7 @@ use sheet_chart::{ChartGeometry, Primitive};
 use sheet_lower::LoweredStyle;
 
 use super::art::{losses, marked_items, Place};
-use super::binding::{Binding, Bounds, Print, Sizing, TableRecord, View};
+use super::binding::{next_workbook, Binding, Bounds, Print, Sizing, TableRecord, View};
 use super::cell_text::character_format;
 use super::chart::{draw_chart, labels};
 use super::content::PageContent;
@@ -60,10 +60,13 @@ struct Shown {
     sizing: Sizing,
 }
 
-impl From<Shown> for Binding {
-    fn from(s: Shown) -> Self {
+impl Shown {
+    /// The binding of what shows this of the document's workbook `workbook`.
+    fn of(self, workbook: Option<u32>) -> Binding {
+        let s = self;
         let plain = Binding::new(&s.sheet, &s.range, s.content_version);
         Binding {
+            workbook,
             view: s.view.unwrap_or_else(|| plain.view.clone()),
             print: s.print.unwrap_or_default(),
             sizing: s.sizing,
@@ -310,6 +313,12 @@ enum Request {
     PresetWrites {
         items: Vec<PresetArg>,
     },
+    /// The number of a workbook that takes the place of the one with the
+    /// numbers `held`, the frames with the metadata `values` on the pages.
+    NextWorkbook {
+        held: Vec<Option<u32>>,
+        values: Vec<String>,
+    },
     /// The swatches a placement of these would make.
     Palette {
         charts: Vec<Vec<Primitive>>,
@@ -455,8 +464,8 @@ fn to_read(content: &PageContent) -> ToRead {
     }
 }
 
-fn update(u: Update) -> Written<Refreshed> {
-    let binding = Binding::from(u.binding);
+fn update(u: Update, workbook: Option<u32>) -> Written<Refreshed> {
+    let binding = u.binding.of(workbook);
     let widths = Sizes::new(&u.next, &u.metrics, binding.sizing.sheet_sized()).widths;
     let placed = PlacedTable::from(u.placed);
     let mut batch = placed.refresh(&u.next, &widths, &binding, &u.known);
@@ -493,8 +502,10 @@ fn json<T: Serialize>(v: &T) -> Result<String, String> {
     serde_json::to_string(v).map_err(|e| e.to_string())
 }
 
-/// Answer one request; an error is one the caller sent wrongly.
-pub fn answer(request: &str) -> Result<String, String> {
+/// Answer one request about the document's workbook `workbook`
+/// ([`SheetSession::workbook`](crate::session::SheetSession::workbook)); an
+/// error is one the caller sent wrongly.
+pub fn answer(request: &str, workbook: Option<u32>) -> Result<String, String> {
     let request: Request = serde_json::from_str(request).map_err(|e| e.to_string())?;
     match request {
         Request::Read { content } => json(&to_read(&content)),
@@ -506,7 +517,7 @@ pub fn answer(request: &str) -> Result<String, String> {
             let mut new: Vec<NewTable> = tables
                 .into_iter()
                 .map(|t| {
-                    let binding = Binding::from(t.binding);
+                    let binding = t.binding.of(workbook);
                     NewTable {
                         sizes: Sizes::new(&t.content, &t.metrics, binding.sizing.sheet_sized()),
                         content: t.content,
@@ -535,7 +546,7 @@ pub fn answer(request: &str) -> Result<String, String> {
                 .collect();
             json(&written(batch, Tables { tables }))
         }
-        Request::Refresh(u) => json(&update(*u)),
+        Request::Refresh(u) => json(&update(*u, workbook)),
         Request::Remove { placed } => json(&PlacedTable::from(placed).remove()),
         Request::Stamp {
             frame_id,
@@ -551,7 +562,7 @@ pub fn answer(request: &str) -> Result<String, String> {
                     drawn,
                     ..table_record(ids, &shown.content, &shown.widths)
                 }),
-                ..binding.into()
+                ..binding.of(workbook)
             };
             json(&stamp(ElementId::TextFrame(frame_id), &binding))
         }
@@ -561,7 +572,7 @@ pub fn answer(request: &str) -> Result<String, String> {
             tables,
             known,
         } => {
-            let binding = Binding::from(chain.binding.clone());
+            let binding = chain.binding.clone().of(workbook);
             let pages: ChainPages = pages
                 .into_iter()
                 .map(|p| {
@@ -591,7 +602,7 @@ pub fn answer(request: &str) -> Result<String, String> {
             pages,
             tables,
         } => {
-            let binding = Binding::from(chain.binding.clone());
+            let binding = chain.binding.clone().of(workbook);
             let pages: ChainPages = pages.into_iter().map(|p| (p.content, p.widths)).collect();
             let record = chain_request(&chain, &binding, &pages, &[]).record(&tables);
             json(&stamp(ElementId::TextFrame(chain.head), &record))
@@ -635,7 +646,7 @@ pub fn answer(request: &str) -> Result<String, String> {
             ];
             let binding = Binding {
                 chart_box: Some(chart_box),
-                ..binding.into()
+                ..binding.of(workbook)
             };
             let at = Place {
                 page: page_id,
@@ -674,9 +685,14 @@ pub fn answer(request: &str) -> Result<String, String> {
         Request::PresetWrites { items } => {
             let writes: Vec<PresetWrite> = items
                 .iter()
-                .filter_map(|i| preset_write(&Stamp::parse(&i.value)?, &i.preset))
+                .filter_map(|i| Some((Stamp::parse(&i.value)?, &i.preset)))
+                .filter(|(stamp, _)| stamp.workbook == workbook)
+                .filter_map(|(stamp, preset)| preset_write(&stamp, preset))
                 .collect();
             json(&writes)
+        }
+        Request::NextWorkbook { held, values } => {
+            json(&next_workbook(held, values.iter().map(String::as_str)))
         }
         Request::Palette { charts, regions } => {
             let entry = |e: PaletteEntry| PaletteSwatch {

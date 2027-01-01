@@ -60,6 +60,7 @@ import { t } from "@paged-media/strings";
 import { columnLetters, parseBinding } from "../../sheet-host-model/src";
 
 import type { ResolvedRange, SheetEngine } from "./engine";
+import { shownBy } from "./former";
 import { TEMPLATE } from "./messages";
 import { PLUGIN_ID } from "./declared";
 import type { SheetObjectModel } from "./object-model";
@@ -218,12 +219,14 @@ async function fillerLacks(
 /** The page items that may carry a placement's binding. */
 const ITEM_KINDS = ["textFrame", "rectangle", "polygon", "graphicLine", "oval"];
 
-/** Every placement on the page: the item and its binding (sheet + range,
+/** What the page shows of the workbook: the item and its binding (sheet + range,
  *  `chart:<n>` for a chart). */
 async function placements(
   objects: ObjectsSurface,
+  engine: SheetEngine,
 ): Promise<{ address: string; sheet: string; range: string }[]> {
   const out: { address: string; sheet: string; range: string }[] = [];
+  const ours = shownBy(engine);
   for (const kind of ITEM_KINDS) {
     let addresses: readonly string[] = [];
     try {
@@ -245,7 +248,8 @@ async function placements(
         continue;
       }
       const b = parseBinding(env);
-      if (b) out.push({ address, sheet: b.data.sheet, range: b.data.range });
+      if (b && ours(b.data, address))
+        out.push({ address, sheet: b.data.sheet, range: b.data.range });
     }
   }
   return out;
@@ -311,7 +315,7 @@ export function contributeSheetTemplateFields(
     r: ResolvedRange,
     ref: string,
   ): Promise<void> {
-    for (const p of await placements(objects)) {
+    for (const p of await placements(objects, e)) {
       if (p.range.startsWith("chart:")) continue;
       const sheet = e.listSheets().find((s) => s.name === p.sheet);
       if (!sheet || sheet.id !== r.sheet || !e.resolveRange) continue;
@@ -603,11 +607,11 @@ export function contributeSheetTemplateFields(
             ok: false,
             problem: `${t(TEMPLATE.notAChoice, { value: String(value) })} (${d.allowed.map((a) => a.name).join(", ")}).`,
           };
-        await engine();
+        const e = await engine();
         const address = `${P}/chart/${d.chart}` as Address;
         valueOf(await objects.get(address, "kind")); // the chart exists
         // A placed chart is redrawn: its art is replaced.
-        for (const p of await placements(objects)) {
+        for (const p of await placements(objects, e)) {
           if (p.range !== `chart:${d.chart}`) continue;
           const lacks =
             (await fillerLacks(objects, null, ["document.add-item"])) ??

@@ -42,6 +42,7 @@ import {
   selectionIsInView,
   stampedItems,
 } from "./page-reads";
+import { shownBy, type Stamped, type Takes } from "./former";
 
 /** The size (pt) of a chart placed without one. */
 const CHART_SIZE_PT: [number, number] = [360, 240];
@@ -92,15 +93,19 @@ export const chartRemovalOps = ({ elementIds }: ChartElements): Mutation[] =>
     ? [{ op: "deleteItems", args: { items: elementIds } }]
     : [];
 
-/** Every copy of a chart on the pages, an earlier session's too: each item
- *  with this plugin's binding on `chart:<index>`, with the group it stands in
+/** Every copy of a chart on the pages that is `ours`, an earlier session's
+ *  too: each item with this plugin's binding on `chart:<index>`, with the group it stands in
  *  and every member of it. One outside a group is all that is found of its
  *  chart: the rest cannot be told from other art. */
 export async function placedChartCopies(
   host: BundleHost,
+  ours: Takes,
+  /** Read already; else the pages are read. */
+  items?: Stamped,
 ): Promise<PlacedChartCopy[]> {
   const found: PlacedChartCopy[] = [];
-  for (const { element, value, parent } of await stampedItems(host)) {
+  for (const { element, value, parent } of items ??
+    (await stampedItems(host))) {
     if (element.kind === "group") continue;
     let data: NonNullable<ReturnType<typeof parseBinding>>["data"] | undefined;
     try {
@@ -109,7 +114,8 @@ export async function placedChartCopies(
       // Not a binding.
     }
     const index = /^chart:(\d+)$/.exec(data?.range ?? "")?.[1];
-    if (!data || index === undefined) continue;
+    if (!data || index === undefined || !ours(data, String(element.id)))
+      continue;
     const group = parent?.id?.kind === "group" ? parent : null;
     const groupId = (group?.id?.id as string | undefined) ?? null;
     if (groupId && found.some((f) => f.groupId === groupId)) continue;
@@ -129,12 +135,15 @@ export async function placedChartCopies(
   return found;
 }
 
-/** The placed copies of one chart. */
+/** The placed copies of one chart of the workbook `engine` holds. */
 export const placedChartsOnPage = async (
   host: BundleHost,
+  engine: SheetEngine,
   chartIndex: number,
 ): Promise<ChartElements[]> =>
-  (await placedChartCopies(host)).filter((c) => c.chartIndex === chartIndex);
+  (await placedChartCopies(host, shownBy(engine))).filter(
+    (c) => c.chartIndex === chartIndex,
+  );
 
 /** Where a new chart goes, as InDesign places new content: beside what is
  *  selected on the spread in view, else at the start of the active page.

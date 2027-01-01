@@ -41,6 +41,7 @@ export interface BesideWorkbook {
   chartSlots?: readonly number[] | null;
   link?: DatasetLink | null;
   base?: WorkbookBase | null;
+  number?: number | null;
 }
 
 export interface WorkbookStore {
@@ -60,10 +61,18 @@ export function workbookStore(host: BundleHost): WorkbookStore {
   /** The flag at `BLOB_PLACED_KEY`, once written here. */
   let flag: boolean | null = null;
   return {
-    async write(bytes, name, { chartSlots, link, base }) {
+    async write(bytes, name, { chartSlots, link, base, number }) {
       let placed = true;
       try {
-        await writeWorkbookPart(host, bytes, name, chartSlots, link, base);
+        await writeWorkbookPart(
+          host,
+          bytes,
+          name,
+          chartSlots,
+          link,
+          base,
+          number,
+        );
       } catch (err) {
         placed = false;
         host.log.warn("workbook container-part persist failed", err);

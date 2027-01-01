@@ -126,6 +126,8 @@ const DECLARED = {
   panels: [WORKBOOK_PANEL, GRID_PANEL, DATASETS_PANEL, PROPERTIES_PANEL],
   commands: [
     "media.paged.sheet.command.importXlsx",
+    // What is placed stays with its workbook until relinked (sheet ADR 543).
+    "media.paged.sheet.command.relink",
     // The files work: CSV out and the R1C1 formula display.
     "media.paged.sheet.command.exportCsv",
     "media.paged.sheet.command.toggleR1C1",

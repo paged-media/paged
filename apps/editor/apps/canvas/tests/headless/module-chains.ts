@@ -394,6 +394,58 @@ export const CHAINS: Record<string, Chain> = {
       await m.run("sheet.command.place", { ref: "T!A1:B1" });
     },
   },
+  "sheet: another workbook in its place": {
+    run: async (m) => {
+      const rows = (text: string, name = "q.csv") =>
+        m.run("sheet.command.importCsv", { text, name });
+      await rows("a,1\nb,2\n");
+      const table = await m.run("sheet.command.place", { ref: "q!A1:B2" });
+      await rows("a,10\nb,20\n");
+      await m.write(["sheet/cell/q!B1", "value", "99"]);
+      const rectangle = table.frame.replace("textFrame", "rectangle");
+      for (const item of ["textFrame:none", "none", rectangle])
+        await m.run("sheet.command.relink", { items: [item] });
+      await m.run("sheet.command.relink", { items: [table.frame] });
+      await m.write(["sheet/cell/q!B2", "value", "98"]);
+      await rows("x,y\n", "other.csv");
+      await m.run("sheet.command.relink", {});
+      await m.run("sheet.command.place", { ref: "other!A1:B1" });
+    },
+  },
+  "sheet: linked frames and a chart of an earlier workbook": {
+    on: `${BOOKS}/09-chart.xlsx`,
+    files: { book: `${BOOKS}/09-chart.xlsx` },
+    run: async (m) => {
+      const [page] = await m.query("page");
+      const pageId = page!.replace("page:", "");
+      const frame = async (bounds: number[]) =>
+        (await m.op("insertTextFrame", { pageId, bounds })).created[0];
+      const chain: string = await frame([36, 36, 80, 296]);
+      const to: string = await frame([36, 316, 200, 576]);
+      const id = (address: string) => address.replace("textFrame:", "");
+      await m.op("linkFrames", { from: id(chain), to: id(to) });
+      await m.run("sheet.command.importCsv", {
+        text: "a,1\nb,2\nc,3\nd,4\n",
+        name: "q.csv",
+      });
+      await m.run("sheet.command.place", { ref: "q!A1:B4", chain });
+      // A chart is found by its number: only its own workbook may delete it.
+      await m.run("sheet.command.deleteChart", { chart: 0 });
+      await m.run("sheet.command.importCsv", {
+        text: "e,5\nf,6\ng,7\nh,8\n",
+        name: "q.csv",
+      });
+      await m.run("sheet.command.relink", { items: [chain] });
+      await m.write(["sheet/cell/q!B4", "value", "88"]);
+      await m.run("sheet.command.importXlsx", {
+        bytes: m.file("book"),
+        name: "book.xlsx",
+      });
+      await m.run("sheet.command.lowerChartToFrame", { chart: 0 });
+      await m.run("sheet.command.relink");
+      await m.run("sheet.command.deleteChart", { chart: 0 });
+    },
+  },
   "data: records, bindings and data sets": {
     files: {
       parts: "modules/data/conformance/publication/lighting/rows-v1.csv",

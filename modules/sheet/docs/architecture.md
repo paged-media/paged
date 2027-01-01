@@ -141,6 +141,11 @@ it stays until the workbook's own value there changes, and a table with other ro
 ([ADR 534](adr/534-a-workbook-writes-page-refresh-is-part-of-its-undo-step.md),
 [ADR 542](adr/542-a-text-typed-into-a-placed-table-stays.md)).
 
+**Another workbook.** What is placed belongs to the workbook it was placed from, told apart by a number in its binding.
+A workbook that takes another's place leaves it as it is, until the command `relink` binds it to the sheets and charts
+of the same name (`src/relink.ts`, `SheetSession::former`;
+[ADR 543](adr/543-what-is-placed-stays-with-its-workbook.md)).
+
 **Edit in place.** The frame is recognised as the object type `sheetFrame` by its metadata.
 A double-click enters the `sheet` edit context; the session asks the engine for a
 `GridScene` sized to the frame, translates it with `gridSceneToSceneLayer` and submits it

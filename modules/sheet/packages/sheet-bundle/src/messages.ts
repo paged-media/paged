@@ -78,6 +78,7 @@ export const COMMANDS = defineMessages("sheet.command", {
   findNext: "Find next in sheet",
   exportCsv: "Export sheet as CSV…",
   toggleR1C1: "R1C1 reference style",
+  relink: "Relink to this workbook",
   defaultStyleName: "Cell style",
 });
 
@@ -206,6 +207,14 @@ export const NOTICES = defineMessages("sheet.notice", {
     "{count, plural, one {A text changed on the page now shows} other {# texts changed on the page now show}} the workbook's new value. Undo brings the {count, plural, one {text} other {texts}} back.",
   tableAnew:
     "The table had rows or columns added or removed on the page. A new table from the workbook took its place. Undo brings yours back.",
+  openWorkbook: "open the workbook",
+  former:
+    "{count, plural, one {A table or chart on the pages still shows} other {# tables and charts on the pages still show}} the workbook that was open before.",
+  relinkAction: "relink to this workbook",
+  relinked:
+    "{count, plural, one {# table or chart now shows} other {# tables and charts now show}} this workbook.",
+  nothingRelinked:
+    "Nothing on the pages could be relinked. A table or chart needs a sheet of the same name in this workbook.",
   firstRows:
     "The pages show the first {shown, plural, other {#}} of {total, plural, other {# rows}}. The workbook has them all: select other rows there and place them.",
 });
@@ -298,6 +307,10 @@ export const WORKBOOK = defineMessages("sheet.workbook", {
   bootError: "The spreadsheet engine could not start: {error}.",
   empty: "Open a workbook or start a blank one to place a table on the page.",
   imported: "Imported",
+  former:
+    "{count, plural, one {A table or chart on the pages shows} other {# tables and charts on the pages show}} the workbook that was open before.",
+  relinkTitle:
+    "Show the sheets with the same names in this workbook instead. Undo brings the earlier ones back.",
   sheetKicker: "Sheet",
   activeSheet: "Active sheet",
   chartSheetOption: "{name} (chart sheet)",

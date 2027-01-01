@@ -562,6 +562,94 @@
       }
     },
     {
+      "name": "of a workbook that took the place of another",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "workbook": 3
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "workbook": 3,
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "the first workbook has no number",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "workbook": 1
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a broken workbook number is none",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "workbook": 2.5
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
       "name": "null",
       "value": null,
       "binding": null

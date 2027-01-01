@@ -56,6 +56,9 @@ pub fn save(s: &mut SheetSession, name: &str) -> Answer<Version> {
         /// them by.
         #[serde(skip_serializing_if = "Vec::is_empty")]
         chart_slots: Vec<u32>,
+        /// Which of the document's workbooks it is of.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        workbook: Option<u32>,
     }
     let xlsx = s.save_xlsx()?;
     let meta = js_json(&Meta {
@@ -64,6 +67,7 @@ pub fn save(s: &mut SheetSession, name: &str) -> Answer<Version> {
         chart_ops: [],
         charts_in_xlsx: true,
         chart_slots: s.chart_tombstones(),
+        workbook: s.workbook(),
     });
     let mut held = Sha256::new();
     read_zip_each(&xlsx, MAX_UNCOMPRESSED_BYTES, |entry| {
@@ -105,9 +109,12 @@ pub fn restore(s: &mut SheetSession, meta: &str) -> Answer<Restored> {
         charts_in_xlsx: bool,
         #[serde(default)]
         chart_slots: Vec<u32>,
+        #[serde(default)]
+        workbook: Option<u32>,
     }
     let meta: Meta =
         serde_json::from_str(meta).map_err(|e| failed(format!("the version's record: {e}")))?;
+    s.set_workbook(meta.workbook);
     s.restore_chart_slots(&meta.chart_slots)?;
     let mut refused = Vec::new();
     // A version saved before the engine wrote charts has the work on them

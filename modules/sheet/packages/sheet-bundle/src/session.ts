@@ -101,7 +101,28 @@ import {
   type LoweredTableInfo,
 } from "./lower";
 import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
-import { knownIds, outlineOf, storyOfFrame, tableOfFrame } from "./page-reads";
+import {
+  knownIds,
+  outlineOf,
+  stampedItems,
+  storyOfFrame,
+  tableOfFrame,
+} from "./page-reads";
+import { shownBy, type Relinked, type Stamped, type Takes } from "./former";
+import { relinks } from "./relink";
+import {
+  Emitter,
+  OTHER_CHANGE,
+  type BorderKind,
+  type DocStyleLook,
+  type DocStylesInfo,
+  type FormatTarget,
+  type PlaceOptions,
+  type SessionChange,
+  type SessionOptions,
+  type SessionResult,
+  type SessionState,
+} from "./session-state";
 import { keepShownContents, recallShownContent } from "./shown-content";
 import type { PaletteEntry } from "./page-doors";
 import { maxOf, minOf } from "./lists";
@@ -141,7 +162,7 @@ import {
   type DocumentStyleLists,
   type MissingReference,
 } from "./doc-styles";
-import type { DocStyleTarget, NamedStyleUsage } from "./engine-docstyles";
+import type { DocStyleTarget } from "./engine-docstyles";
 import type { ModelKeeper, ObjectBridge } from "./object-bridge";
 import { documentMemory, type FormatStep } from "./document-memory";
 import type {
@@ -219,26 +240,6 @@ import {
  *  charts and paginated chains are refreshed ONCE (Wave 4). */
 export const REFRESH_DEBOUNCE_MS = 300;
 
-/** A session verb's outcome: done, or the reason it was not. */
-export type SessionResult = { ok: true } | { ok: false; message: string };
-
-/** Sheet ADR 524 — the workbook's document-style mapping as the panel
- *  shows it. */
-export interface DocStylesInfo {
-  enabled: boolean;
-  entries: Record<string, DocStyleTarget>;
-  usage: NamedStyleUsage[];
-}
-
-/** How a document paragraph / character style looks (ADR 524 grid parity). */
-export interface DocStyleLook {
-  family?: string;
-  style?: string;
-  sizePt?: number;
-  /** `#rrggbb`, colour managed. */
-  color?: string;
-}
-
 /** How long after the last committed edit the workbook is re-saved to the
  *  container part + blob. One `saveXlsx` per burst of edits, not per
  *  keystroke-commit: the save re-emits the whole workbook. */
@@ -251,123 +252,11 @@ export const PERSIST_DEBOUNCE_MS = 750;
 const PALETTE_PROBE_WPT = 400;
 const PALETTE_PROBE_HPT = 300;
 
-/** What a change signal carried (Wave 2) — so a listener that only cares
- *  about some cells can skip the rest. Anything not classified is
- *  `other`, which every listener must treat as "anything may have
- *  changed".
- *
- *  - `selection`: only the grid selection moved.
- *  - `cells`: only the VALUES / inputs of these cells changed (an edit,
- *    paste, sort, replace, undo/redo of those) — no style, sheet or
- *    workbook structure. `regions` bound every written cell. */
-export type SessionChange =
-  | { kind: "selection" }
-  /** The in-frame cell edit opened, changed, committed or was cancelled
-   *  (the formula bar and the frame surface's editor follow it). */
-  | { kind: "edit" }
-  | { kind: "cells"; regions: readonly CellRegion[] }
-  | { kind: "other" };
-
-/** A rectangle of cells on one sheet (inclusive bounds). */
-export interface CellRegion {
-  sheet: number;
-  firstRow: number;
-  firstCol: number;
-  lastRow: number;
-  lastCol: number;
-}
-
-const OTHER_CHANGE: SessionChange = { kind: "other" };
-
-/** A tiny synchronous event emitter (one channel: "did the session
- *  state change"). Avoids dragging a dependency for a single signal. */
-class Emitter {
-  private listeners = new Set<(change: SessionChange) => void>();
-  /** Runs before the listeners on every emit (the session drops its read
-   *  caches and renews its state view there, so no listener can read a
-   *  stale answer). */
-  constructor(private readonly beforeEmit?: (change: SessionChange) => void) {}
-  on(listener: (change: SessionChange) => void): { dispose(): void } {
-    this.listeners.add(listener);
-    return {
-      dispose: () => {
-        this.listeners.delete(listener);
-      },
-    };
-  }
-  emit(change: SessionChange = OTHER_CHANGE): void {
-    this.beforeEmit?.(change);
-    for (const l of [...this.listeners]) l(change);
-  }
-  clear(): void {
-    this.listeners.clear();
-  }
-}
-
-/** What the object model (ADR 323, `src/object-model.ts`) needs from the
- *  session: the engine, the after-write bookkeeping, the version swap a
- *  document undo/redo or open drives, and the frames that host the
- *  workbook's label. */
-/** Plan G4 — how `lowerSelection` places the range: as a window frame
- *  (`"window"`, the default: the range's own size in sheet tracks), a window
- *  with a box the caller fixes (`"fixed"`, `boxPt` required), or the earlier
- *  fixed range with text-measured widths (`"fit"`); the view's top-left cell
- *  and lock, and the printed headings and gridlines. */
-export interface PlaceOptions {
-  sizing?: "window" | "fit" | "fixed";
-  boxPt?: { widthPt: number; heightPt: number };
-  view?: { topLeft?: string; lock?: boolean };
-  print?: { headings?: boolean; gridlines?: boolean };
-}
-
 /** The gap (pt) between a print area's placed areas. */
 const PLACE_GAP_PT = 12;
 
 export type { ObjectBridge } from "./object-bridge";
-
-/** The session's reactive state — a plain snapshot the panel renders. */
-export interface SessionState {
-  /** The booted engine, or null before the first successful import. */
-  engine: SheetEngine | null;
-  /** The imported workbook's file name (display only). */
-  fileName: string | null;
-  /** The active sheet's wasm id, or null. */
-  activeSheet: number | null;
-  /** The A1 range the panel will lower. */
-  selectedRange: string | null;
-  /** Set when boot failed (e.g. the artifact isn't built — S-10). */
-  bootError: string | null;
-  /** The sheets-mode grid selection rectangle (spec §8.1), or null. The
-   *  grid panel sets it on click; [`gridScene`] overlays it on the scene so
-   *  the SVG draws the selection chrome (the engine also gets told via
-   *  `setGridSelection` so the JOINS-phase wasm can carry it natively). */
-  gridSelection: GridSelection | null;
-  /** S-15 — when the active workbook was sourced from a governed dataset
-   *  (`sourceFromDataset`), the linked provider id + the revision the cells
-   *  were seeded from, and whether the provider has since announced a newer
-   *  revision (`stale`). Null when the workbook was hand-entered / imported
-   *  from XLSX (the snapshot is committed content either way — §1.1 honesty:
-   *  no auto-refetch; a refresh is an explicit re-source). */
-  dataSource: {
-    providerId: string;
-    revision: string;
-    stale: boolean;
-    /** Re-pulled on every provider revision (the default since the
-     *  object-model wave); false = the snapshot is kept and only marked
-     *  stale. */
-    live?: boolean;
-    /** `"table"`: a table of the document's data (`data@1`, extensions ADR
-     *  343), edited in place — a committed body cell is written back to the
-     *  table (`providerId` is the table's name). Absent: a published
-     *  dataset (`dataProviders@1`), read only. */
-    kind?: "table";
-    /** A table's `writable` (a query result is read only, 31.03). */
-    writable?: boolean;
-  } | null;
-  /** Wave 5 — bumps on every Cmd+F / "Find in sheet": the grid panel
-   *  focuses its find field when it changes. */
-  findRequest: number;
-}
+export type * from "./session-state";
 
 export interface WorkbookSession extends DataToolsApi {
   /** Read the current state snapshot. */
@@ -888,6 +777,9 @@ export interface WorkbookSession extends DataToolsApi {
   /** Bring every placed table, chart and paginated chain up to date with
    *  the workbook now (edits schedule this on their own, debounced). */
   refreshPlacements(): Promise<void>;
+  /** Let what the pages show of a workbook the document had before (`items`,
+   *  or all of it) show this one (sheet ADR 543). One undo step. */
+  relinkPlacements(items?: readonly string[]): Promise<Relinked>;
   /** Replace the workbook with a new blank one (one sheet, "Book1"). */
   newWorkbook(): Promise<void>;
   /** Import delimited text (CSV/TSV) as a one-sheet workbook. The host
@@ -1074,20 +966,6 @@ export interface WorkbookSession extends DataToolsApi {
   requestFind(): void;
 }
 
-/** Which edges `setBorders` draws. */
-export type BorderKind =
-  "all" | "outline" | "top" | "bottom" | "left" | "right" | "none";
-
-/** A resolved format target (0-based inclusive bounds). */
-export interface FormatTarget {
-  sheet: number;
-  range: string;
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
-}
-
 export {
   cellToString,
   columnLabel,
@@ -1111,17 +989,6 @@ import {
   type PasteOptions,
   type SessionNotice,
 } from "./session-helpers";
-
-/** Session wiring the bundle supplies (all optional). */
-export interface SessionOptions {
-  /** Cmd+F on the grid: the host side opens the find UI (the grid panel). */
-  onFindRequest?: () => void;
-  /** A workbook that is not the document's (extensions ADR 1102: a chart's
-   *  workbook another bundle hands over): nothing is persisted (no container
-   *  part, no blob), the document's changes, saves and comment threads are
-   *  not followed. The owner takes the bytes with `saveXlsx`. */
-  detached?: boolean;
-}
 
 export function createWorkbookSession(
   app: BundleHost,
@@ -1217,6 +1084,7 @@ export function createWorkbookSession(
     selectedRange: null,
     bootError: null,
     gridSelection: null,
+    former: 0,
     dataSource: null,
     findRequest: 0,
   };
@@ -1325,10 +1193,11 @@ export function createWorkbookSession(
   /** Where the in-frame grid starts for `frameId` (ADR 510): the bound
    *  sheet, made active, and the view's top-left cell. Falls back to the
    *  active sheet at A1 when the frame carries no binding, the binding names
-   *  a sheet the workbook does not have, or the read fails. */
+   *  a sheet the workbook does not have, or the read fails. Null for a frame
+   *  that shows a workbook the document had before (sheet ADR 543). */
   const frameStart = async (
     frameId: string,
-  ): Promise<{ row: number; col: number }> => {
+  ): Promise<{ row: number; col: number } | null> => {
     if (!state.engine || !host.document.getMetadata) return { row: 0, col: 0 };
     let binding: ReturnType<typeof parseBinding> = null;
     try {
@@ -1342,6 +1211,7 @@ export function createWorkbookSession(
       host.log.debug("showGridInFrame: binding read failed", err);
     }
     if (!binding) return { row: 0, col: 0 };
+    if (!shownBy(state.engine)(binding.data, frameId)) return null;
     const sheet = state.engine
       .listSheets()
       .find((x) => x.name === binding.data.sheet);
@@ -2163,9 +2033,30 @@ export function createWorkbookSession(
   // workbook follows — the journal unwinds to that version (redo: forward
   // again), without writing the page the document just restored.
 
+  /** Track what shows the workbook after an undo or a redo of a relink. */
+  async function retrack(engine: SheetEngine): Promise<void> {
+    const ours = shownBy(engine);
+    const left = async (frameId: string): Promise<boolean> => {
+      const head = { kind: "textFrame", id: frameId } as ElementId;
+      const env = await host.document.getMetadata(head).catch(() => null);
+      const data = parseBinding(env)?.data;
+      return !!data && !ours(data, frameId);
+    };
+    for (const frameId of [...loweredTables.keys()])
+      if (await left(frameId)) loweredTables.delete(frameId);
+    for (const [storyId, { sub }] of [...chains]) {
+      const head = sub.current()?.chain[0]?.frameId;
+      if (!head || !(await left(head))) continue;
+      sub.dispose();
+      chains.delete(storyId);
+    }
+    if (state.engine === engine) await rediscoverPlacements();
+  }
+
   async function followDocumentHistory(): Promise<void> {
-    if (!state.engine || loweredTables.size === 0 || !host.document.getMetadata)
-      return;
+    if (!state.engine || !host.document.getMetadata) return;
+    if (former.relinked()) await retrack(state.engine);
+    if (loweredTables.size === 0) return;
     let target: number | null = null;
     let from: number | null = null;
     const moved = new Map<string, BindingData>();
@@ -2216,7 +2107,7 @@ export function createWorkbookSession(
       const content =
         table &&
         (loweredTables.shown(table.hash) ??
-          (await recallShownContent(host, table.hash)));
+          (await recallShownContent(host, memory.current, table.hash)));
       const next = tableOfBinding(info, target, table, content);
       loweredTables.set(frameId, next);
       if (lastLoweredTable?.frameId === frameId) lastLoweredTable = next;
@@ -3164,6 +3055,20 @@ export function createWorkbookSession(
     return same ? saved : null;
   }
 
+  /** What is placed stays with its workbook until relinked (sheet ADR 543). */
+  const former = relinks({
+    host,
+    state,
+    detached,
+    changed: () => emitter.emit(),
+    work: held.run,
+    async show(takes) {
+      await rediscoverPlacements(takes);
+      revision += 1;
+      await refreshPlacements();
+    },
+  });
+
   /** Queue the write of the workbook to its two homes (workbook-store.ts):
    *  the container part, which travels with the document, and the
    *  per-browser blob. */
@@ -3177,11 +3082,12 @@ export function createWorkbookSession(
     saved = bytes;
     const epoch = docEpoch;
     const base = model?.base();
-    persistChain = persistChain.then(() =>
-      epoch === docEpoch
-        ? store.write(bytes, name, { ...beside, base })
-        : undefined,
-    );
+    const number = former.unwritten();
+    persistChain = persistChain.then(async () => {
+      if (epoch !== docEpoch) return;
+      await store.write(bytes, name, { ...beside, base, number });
+      former.written(number);
+    });
     return held.run(persistChain);
   }
 
@@ -3396,6 +3302,8 @@ export function createWorkbookSession(
   /** Frames whose view moved (ADR 510 render on leave): refreshed even when
    *  no cell changed since they were written. */
   const viewMoved = new Set<string>();
+  /** Frames being relinked (sheet ADR 543): written whatever they show. */
+  const relinking = new Set<string>();
   // ADR 510 (P6/P7), ADR 524, sheet ADR 534 amendment — the document changes
   // this session did not make, the refreshes they provoke (in their undo
   // step) and the records an undo or a redo leaves (document-changes.ts).
@@ -3417,6 +3325,7 @@ export function createWorkbookSession(
       scheduleStyleNotice();
       // A shape's preset edited on the page reaches the workbook.
       scheduleShapePresets();
+      former.recount();
     },
     historyMoved: () =>
       (historyChain = held.run(
@@ -3641,7 +3550,9 @@ export function createWorkbookSession(
             continue;
           }
           // A renamed sheet: the binding takes the new name like a view.
-          const moved = viewMoved.delete(frameId) || renamed.has(info.sheet);
+          const relinked = relinking.delete(frameId);
+          const moved =
+            viewMoved.delete(frameId) || relinked || renamed.has(info.sheet);
           // A window frame's binding names the cells it shows now.
           if (windowed && windowed !== info.range) {
             info = { ...info, range: windowed };
@@ -3654,7 +3565,8 @@ export function createWorkbookSession(
           if (info.content) {
             if (!moved && info.contentVersion === version) continue;
             if (JSON.stringify(next) === JSON.stringify(info.content)) {
-              // Same cells, new view (a lock): the binding alone records it.
+              // Same cells, new view (a lock) or workbook: the binding alone
+              // records it.
               if (moved) {
                 const placedInfo = info;
                 await ownWrite(() =>
@@ -3758,9 +3670,13 @@ export function createWorkbookSession(
    *  is replaced on the next refresh, which this schedules. The session's
    *  content version continues from the highest one found, so the document-
    *  undo follower never reads an older stamp as newer. Returns the count. */
-  async function rediscoverPlacements(): Promise<number> {
+  async function rediscoverPlacements(
+    /** The placements to relink; else those of the workbook are found. */
+    relink?: Takes,
+  ): Promise<number> {
     const engine = state.engine;
     if (!engine) return 0;
+    const ours = relink ?? shownBy(engine);
     const frames = await textFramesOf(host);
     const sheets = engine.listSheets();
     let found = 0;
@@ -3782,13 +3698,14 @@ export function createWorkbookSession(
       } catch {
         continue;
       }
-      if (binding?.data.chain) {
+      if (!binding || !ours(binding.data, frameId)) continue;
+      if (binding.data.chain) {
         // ADR 522 amendment — the first frame of a paginated chain.
         chainHeads.push({ frameId, binding });
         continue;
       }
-      const rec = binding?.data.table;
-      if (!binding || !rec) continue;
+      const rec = binding.data.table;
+      if (!rec) continue;
       const sheet = sheets.find((x) => x.name === binding.data.sheet);
       if (!sheet) continue;
       let ids: { storyId: string; tableId: string } | null;
@@ -3829,11 +3746,11 @@ export function createWorkbookSession(
       // What the page shows: the workbook's lowering when it is current,
       // else the content kept when it was placed — so the refresh diffs in
       // place rather than replacing the table.
-      const kept = await recallShownContent(host, rec.hash);
-      if (kept) memory.current.keptRecords.add(rec.hash);
+      const kept = await recallShownContent(host, memory.current, rec.hash);
       const shown = current ? now : (kept ?? undefined);
       // The document may have changed this table since it was written.
       unverified.add(frameId);
+      if (relink) relinking.add(frameId);
       loweredTables.set(frameId, {
         frameId,
         storyId: ids.storyId,
@@ -3848,13 +3765,15 @@ export function createWorkbookSession(
       lastFrameId ??= frameId;
       found += 1;
     }
-    const chainsFound = await rediscoverChains(chainHeads);
+    const chainsFound = await rediscoverChains(chainHeads, !!relink);
     found += chainsFound.found;
-    if (stale || chainsFound.stale) {
+    if (!relink && (stale || chainsFound.stale)) {
       revision += 1;
       scheduleRefresh();
     }
-    found += await rediscoverCharts();
+    const items = await stampedItems(host);
+    found += await rediscoverCharts(relink, items);
+    if (!relink) await former.count(items);
     return found;
   }
 
@@ -3871,6 +3790,8 @@ export function createWorkbookSession(
       frameId: string;
       binding: NonNullable<ReturnType<typeof parseBinding>>;
     }[],
+    /** Their records are written anew, with this workbook's number. */
+    relink = false,
   ): Promise<{ found: number; stale: boolean }> {
     const engine = state.engine;
     let found = 0;
@@ -3900,7 +3821,7 @@ export function createWorkbookSession(
       );
       if (!from) continue;
       const sub = subscribeChainReflow(host, engine, sheet.id, range, storyId, {
-        from,
+        from: relink ? { ...from, recordKey: undefined } : from,
         repeatedHeaderRows: record.repeatHeaderRows,
         steps: refreshSteps,
         work: held.run,
@@ -3923,10 +3844,14 @@ export function createWorkbookSession(
    *  changes the chart redraws it. A copy of a chart the workbook no longer
    *  has is left alone. Tracked charts whose art is gone from the page (an
    *  undone placement) are dropped. Returns how many were added. */
-  async function rediscoverCharts(): Promise<number> {
+  async function rediscoverCharts(
+    relink?: Takes,
+    items?: Stamped,
+  ): Promise<number> {
     const engine = state.engine;
     if (!engine) return 0;
-    const copies = await placedChartCopies(host);
+    const ours = relink ?? shownBy(engine);
+    const copies = await placedChartCopies(host, ours, items);
     // Art that left the page is no longer tracked (only when the tree was
     // read: an unreadable tree finds no copies and changes nothing).
     if (copies.length > 0 || placedCharts.length > 0) {
@@ -3973,14 +3898,22 @@ export function createWorkbookSession(
       } catch {
         continue;
       }
+      // Found meanwhile by another search of the pages.
+      if (
+        placedCharts.some((p) =>
+          p.elementIds.some((id) => ids.includes(String(id.id))),
+        )
+      )
+        continue;
       placedCharts.push({
         chartIndex: copy.chartIndex,
         pageId: at.pageId,
         bounds: at.bounds,
         elementIds: copy.elementIds,
         groupId: copy.groupId ?? null,
-        contentVersion: revision,
-        geometryKey,
+        // One to relink is drawn from a chart of another workbook.
+        contentVersion: relink ? -1 : revision,
+        geometryKey: relink ? "" : geometryKey,
         anchor: copy.anchor,
         ...(at.art ? { art: at.art } : {}),
       });
@@ -4170,6 +4103,8 @@ export function createWorkbookSession(
    *  workbook (import, blank, CSV, dataset) forgets them, and the cells cut
    *  in the one before are not its own. */
   function forgetPlacements(): void {
+    relinking.clear();
+    former.restart();
     cutPending = null;
     cancelRefresh();
     changes.cancel();
@@ -4269,6 +4204,8 @@ export function createWorkbookSession(
     epoch?: number,
     /** Plan G4 — deleted chart slots stored with the bytes. */
     chartSlots: readonly number[] = [],
+    /** Which of the document's workbooks it was stored as. */
+    stored?: number,
   ): Promise<boolean> {
     try {
       if (!state.engine) {
@@ -4293,6 +4230,18 @@ export function createWorkbookSession(
       emitter.emit();
       return false;
     }
+    // The same file again is the same workbook (sheet ADR 543).
+    const same =
+      persist &&
+      saved !== null &&
+      !persistDirty &&
+      bytesKey(saved) === bytesKey(bytes);
+    const number = same
+      ? state.engine.workbook?.()
+      : persist
+        ? await former.next(state.engine)
+        : stored;
+    if (!state.engine) return false;
     // The engine replaces its workbook only on a successful load, so a
     // failed one leaves the open workbook (if any) as it was; the session
     // keeps pointing at it rather than at nothing (SHT-1).
@@ -4303,6 +4252,9 @@ export function createWorkbookSession(
     };
     try {
       state.engine.loadXlsx(bytes);
+      former.take(state.engine, number);
+      // Stored with the document, or unchanged.
+      if (!persist || same) former.renumbered(undefined);
       // Plan G4 — the charts a save dropped keep their slots, so every
       // other chart is at the index the page's bindings name.
       chartSlotsTracked = false;
@@ -4320,6 +4272,7 @@ export function createWorkbookSession(
       defaultRangeForActive();
     } catch (err) {
       host.log.error("workbook load failed", err);
+      former.stays();
       state.fileName = before.fileName;
       state.activeSheet = before.activeSheet;
       state.selectedRange = before.selectedRange;
@@ -4332,6 +4285,7 @@ export function createWorkbookSession(
     saved = bytes;
     if (persist) await enqueueWrite(bytes, name);
     await joinDocument(!persist);
+    if (same) await rediscoverPlacements();
     return true;
   }
   async function joinDocument(restored: boolean): Promise<void> {
@@ -4384,7 +4338,10 @@ export function createWorkbookSession(
     journalCursor = aside.cursor;
     ({ chartSlotsTracked, hadFilterViews } = aside);
     saved = aside.bytes;
-    if (aside.unsaved) schedulePersist();
+    if (aside.unsaved) {
+      former.renumbered(aside.engine.workbook?.() ?? null);
+      schedulePersist();
+    }
     return aside;
   }
 
@@ -4423,6 +4380,7 @@ export function createWorkbookSession(
           false,
           epoch,
           fromPart.chartSlots,
+          fromPart.number ?? undefined,
         ));
       if (ok) {
         model?.open(fromPart.base, back?.model);
@@ -4470,6 +4428,7 @@ export function createWorkbookSession(
    *  selection, placements, journal, dataset link, the in-frame grid. */
   function unloadWorkbook(): void {
     cancelPendingPersist();
+    former.forget();
     forgetPlacements();
     try {
       dataSourceSub?.dispose();
@@ -4526,11 +4485,15 @@ export function createWorkbookSession(
     state.activeSheet = null;
     state.selectedRange = null;
     state.gridSelection = null;
+    state.former = 0;
     state.dataSource = null;
     emitter.emit();
   }
 
   // ADR 323 — the object model's door (src/object-model.ts).
+  /** The version loaded is of another workbook: its placements are found
+   *  with its charts. */
+  let relocate = false;
   const bridge: ObjectBridge = {
     host,
     run: held.run,
@@ -4546,11 +4509,14 @@ export function createWorkbookSession(
     },
     sheetRenamed,
     sheetDeleted,
-    rediscoverCharts: () =>
-      held.run(rediscoverCharts()).catch((err) => {
+    rediscoverCharts() {
+      const found = relocate ? rediscoverPlacements() : rediscoverCharts();
+      relocate = false;
+      return held.run(found).catch((err) => {
         host.log.warn("chart rediscovery failed", err);
         return 0;
-      }),
+      });
+    },
     refreshJoins: () => refreshSteps.joins,
     refreshInStep(seq) {
       // No step to join, or held while the frame is entered: debounced.
@@ -4574,9 +4540,18 @@ export function createWorkbookSession(
     loadVersion({ xlsx, meta }) {
       const engine = state.engine;
       if (!engine?.versionRestore) return false;
+      const number = engine.workbook?.();
       try {
         engine.loadXlsx(xlsx);
         const was = engine.versionRestore(meta);
+        // A version of a workbook the document had before: what the pages
+        // show of it is the document's again.
+        const now = engine.workbook?.();
+        if (now !== number) {
+          former.renumbered(now ?? null);
+          leavePlacements();
+          relocate = true;
+        }
         if (was.refused.length > 0)
           host.log.warn("object model: a chart op did not replay", was.refused);
         chartSlotsTracked ||= was.deletedCharts;
@@ -4807,6 +4782,10 @@ export function createWorkbookSession(
       enteredContinuation =
         head && headInfo && index > 0 ? { head, index } : null;
       let start = await frameStart(enteredContinuation && head ? head : target);
+      if (!start) {
+        host.log.info("showGridInFrame: the frame shows an earlier workbook");
+        return false;
+      }
       if (enteredContinuation && headInfo) {
         const row = headInfo.chainStarts?.[index];
         if (row !== undefined) start = { row, col: start.col };
@@ -6261,6 +6240,7 @@ export function createWorkbookSession(
         return;
       }
 
+      await former.replaces(engine);
       // Tear down any prior workbook engine (we're replacing it).
       try {
         state.engine?.dispose();
@@ -6352,6 +6332,7 @@ export function createWorkbookSession(
         engine.dispose();
         return false;
       }
+      await former.replaces(engine);
       try {
         prior.engine?.dispose();
       } catch (err) {
@@ -6541,6 +6522,8 @@ export function createWorkbookSession(
       return refreshPlacements();
     },
 
+    relinkPlacements: former.relink,
+
     placedChains() {
       return [...chains.values()].flatMap(({ sub, range }) => {
         const r = sub.current();
@@ -6577,6 +6560,7 @@ export function createWorkbookSession(
         emitter.emit();
         return;
       }
+      await former.replaces(engine);
       adoptWorkbook(engine, "Book1.xlsx");
       await adoptWithDocStyles();
     },
@@ -6600,6 +6584,7 @@ export function createWorkbookSession(
         engine.dispose();
         return false;
       }
+      await former.replaces(engine);
       adoptWorkbook(engine, name);
       return true;
     },
@@ -6627,6 +6612,7 @@ export function createWorkbookSession(
         engine.dispose();
         return false;
       }
+      await former.replaces(engine);
       adoptWorkbook(engine, name);
       await adoptWithDocStyles();
       return true;
@@ -7580,13 +7566,22 @@ export function createWorkbookSession(
     return r;
   };
 
-  held.work(api, [...REPLACES, "documentOpened", "ensureRestored"]);
+  held.work(api, [
+    ...REPLACES,
+    "documentOpened",
+    "ensureRestored",
+    "relinkPlacements",
+  ]);
   // A workbook opened for the document on screen waits until the session has
   // taken that document up.
   for (const key of REPLACES) {
     const open = api[key] as (...args: unknown[]) => Promise<never>;
     api[key] = (...args: unknown[]) =>
-      held.enter(() => Reflect.apply(open, api, args));
+      held.enter(async () => {
+        const opened = await Reflect.apply(open, api, args);
+        await former.tell();
+        return opened;
+      });
   }
   return api;
 }

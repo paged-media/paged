@@ -188,6 +188,7 @@ pub fn place(tables: &[NewTable], known: &Known) -> Batch {
             known,
             &Over {
                 sheet: Some(t.sheet),
+                workbook: t.binding.workbook,
                 ..Over::default()
             },
         );
@@ -352,22 +353,27 @@ pub struct PlacedTable {
 }
 
 impl PlacedTable {
-    fn over(&self) -> Over<'_> {
-        Over {
+    /// Take away what was drawn with the table and draw it again, of the
+    /// workbook with the number `workbook`.
+    fn redraw(
+        &self,
+        content: &PageContent,
+        widths: &[f64],
+        known: &Known,
+        workbook: Option<u32>,
+    ) -> Art {
+        let over = Over {
             placed: &self.shapes,
             table: Some(&self.frame),
             sheet: Some(self.sheet),
-        }
-    }
-
-    /// Take away what was drawn with the table and draw it again.
-    fn redraw(&self, content: &PageContent, widths: &[f64], known: &Known) -> Art {
+            workbook,
+        };
         let gone = self.art.iter().map(|id| Mutation::DeleteFrame {
             frame_id: id.clone(),
             with_story: false,
         });
         let at = self.at.as_ref();
-        let art = at.map(|at| drawn(content, widths, at, known, &self.over()));
+        let art = at.map(|at| drawn(content, widths, at, known, &over));
         let Art { ops, mark } = art.unwrap_or_default();
         Art {
             ops: gone.chain(ops).collect(),
@@ -406,7 +412,7 @@ impl PlacedTable {
         let (was, now) = (&said.before[0], &said.after[0]);
         let mut batch = change(was, was_widths, now, widths, &table, known);
         batch.outcome = said.outcome;
-        let art = self.redraw(next, widths, known);
+        let art = self.redraw(next, widths, known, binding.workbook);
         batch.ops.extend(art.ops);
         batch.marks.push(art.mark.clone());
         let binding = Binding {
@@ -444,7 +450,7 @@ impl PlacedTable {
             ..Batch::default()
         };
         fill(&mut batch, next, &TableRef::new(&self.story, &table), known);
-        let art = self.redraw(next, widths, known);
+        let art = self.redraw(next, widths, known, binding.workbook);
         batch.ops.extend(art.ops);
         batch.marks.push(art.mark.clone());
         let binding = Binding {

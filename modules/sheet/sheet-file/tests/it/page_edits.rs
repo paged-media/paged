@@ -28,7 +28,7 @@ use crate::page_support::{args, table};
 type Texts = Vec<Vec<String>>;
 
 fn ask(request: Value) -> Value {
-    serde_json::from_str(&answer(&request.to_string()).unwrap()).unwrap()
+    serde_json::from_str(&answer(&request.to_string(), None).unwrap()).unwrap()
 }
 
 fn shown(c: &PageContent) -> Value {

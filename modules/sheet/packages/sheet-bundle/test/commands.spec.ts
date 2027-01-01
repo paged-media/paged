@@ -62,6 +62,11 @@ describe.skipIf(!ENGINE_BUILT)(
       await S.importXlsx(env);
     });
 
+    it("relink — says when there is nothing to relink; refuses an item that shows no workbook; an earlier workbook's table shows this one", async () => {
+      covers("command:media.paged.sheet.command.relink");
+      await S.relink(env);
+    });
+
     it("lowerToFrame — places the range as a native table; nothing to place without a workbook", async () => {
       covers("command:media.paged.sheet.command.lowerToFrame");
       await S.lowerToFrame(env);

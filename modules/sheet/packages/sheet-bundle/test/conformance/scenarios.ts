@@ -45,6 +45,9 @@ import { expect } from "bun:test";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import type { ElementId, ProviderRecordSet } from "@paged-media/plugin-api";
 
+import { t } from "@paged-media/strings";
+
+import { NOTICES } from "../../src/messages";
 import { authorWorkbook, exportedTableCells } from "../perf/workload";
 import { P, value, type SheetEnv } from "./env";
 
@@ -186,6 +189,46 @@ export async function importXlsxRefusesGarbage(env: SheetEnv): Promise<void> {
       bytes: enc.encode("not a zip"),
     }),
   ).rejects.toThrow();
+}
+
+/** Sheet ADR 543: what the pages show of a workbook the document had before
+ *  shows this one. */
+export async function relink(env: SheetEnv): Promise<void> {
+  const nothing = "Nothing on the pages could be relinked";
+  // Without a workbook, and with one that no page shows: said, no mutation.
+  let m = env.mark();
+  await run(env, "relink");
+  expect(warned(env, nothing)).toBe(true);
+  await openBook(env);
+  env.logs.length = 0;
+  m = env.mark();
+  await run(env, "relink");
+  expect(warned(env, nothing)).toBe(true);
+  expect(env.mutationsSince(m)).toEqual([]);
+  const typed = (args: object) =>
+    env.objects.invoke(`${C}.relink` as never, args as never);
+  expect(await typed({})).toEqual({ relinked: [], left: [] });
+  await expect(typed({ items: ["textFrame:none"] })).rejects.toThrow(
+    "shows nothing of a workbook",
+  );
+  if (env.kind === "unit") return;
+
+  // A table of the workbook before: the palette's relink says how many.
+  await env.objects.invoke(`${C}.lowerToFrame` as never, {
+    range: "book!A1:B4",
+  });
+  await env.settle();
+  await env.objects.invoke(`${C}.importCsv` as never, {
+    text: BOOK_CSV.replace("12", "13"),
+    name: "book.csv",
+  });
+  await env.settle();
+  m = env.mark();
+  await run(env, "relink");
+  expect(logged(env, t(NOTICES.relinked, { count: 1 }))).toBe(true);
+  expect(env.mutationsSince(m).length).toBeGreaterThan(0);
+  const h = (env as SheetEnv & { h: HeadlessHost }).h;
+  expect((await exportedTableCells(h))[0].get("1:1")).toBe("13");
 }
 
 export async function lowerToFrame(env: SheetEnv): Promise<void> {

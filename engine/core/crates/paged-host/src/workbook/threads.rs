@@ -62,11 +62,14 @@ fn rows(model: &CanvasModel) -> Vec<Row> {
 }
 
 /// The frames that show cells of the workbook.
-fn frames(model: &CanvasModel) -> Vec<Frame> {
+fn frames(model: &CanvasModel, session: &SheetSession) -> Vec<Frame> {
     let bound = place::stamped(model).into_iter();
     bound
         .filter_map(|item| match item.element {
-            ElementId::TextFrame(id) => Some(Frame::new(id, &Binding::parse(&item.value)?)),
+            ElementId::TextFrame(id) => {
+                let binding = Binding::parse(&item.value).filter(|b| session.is_shown_by(b))?;
+                Some(Frame::new(id, &binding))
+            }
             _ => None,
         })
         .collect()
@@ -94,10 +97,11 @@ fn settle_in(session: &mut SheetSession, model: &CanvasModel, agreed: Agreed) ->
         return Settled::default();
     }
     let now = clock_ms();
+    let frames = frames(model, session);
     session.settle_threads(&Threads {
         rows,
         agreed,
-        frames: frames(model),
+        frames,
         now,
         seed: now as u64 as u32,
     })

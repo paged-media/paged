@@ -31,7 +31,7 @@ use paged_mutate::{PropertyPath, Value};
 use paged_wire::{ElementId, PageId};
 use sheet_file::objects::Written;
 use sheet_file::page::art::{losses, marked_items, Place};
-use sheet_file::page::binding::{Binding, Bounds, Sizing, TableRecord};
+use sheet_file::page::binding::{chart_index, Binding, Bounds, Sizing, TableRecord};
 use sheet_file::page::content::PageContent;
 use sheet_file::page::edits::{CellNow, Outcome, Standing, TableNow};
 use sheet_file::page::json::js_json;
@@ -90,8 +90,8 @@ struct Chart {
     page: PageId,
     /// Its box where it stands now.
     bounds: Bounds,
-    /// What it was drawn from.
-    geometry: String,
+    /// What it was drawn from; none for a chart of another workbook.
+    geometry: Option<String>,
 }
 
 /// Where a frame stands.
@@ -297,10 +297,6 @@ fn content_of(
     Ok((content.map_err(engine)?, None))
 }
 
-fn chart_index(binding: &Binding) -> Option<u32> {
-    binding.range.strip_prefix("chart:")?.parse().ok()
-}
-
 fn size(b: &Bounds) -> (f64, f64) {
     (b[3] - b[1], b[2] - b[0])
 }
@@ -342,11 +338,13 @@ impl Table {
             let binding = Binding {
                 sheet: name.into(),
                 range: range.unwrap_or_else(|| self.binding.range.clone()),
+                workbook: s.workbook(),
                 ..self.binding.clone()
             };
             if self.shown.as_ref().is_some_and(|(was, _)| *was == next) {
                 // The same cells under another name.
                 if binding != self.binding {
+                    let binding = self.naming(model, binding);
                     mutate(doc, vec![stamp(text_frame(&self.frame), &binding)])?;
                 }
                 return Ok(());
@@ -386,6 +384,20 @@ impl Table {
                 ..self
             };
         }
+    }
+
+    /// `binding`, naming the story and the table of the frame: one placed in
+    /// one go could not.
+    fn naming(&self, model: &CanvasModel, mut binding: Binding) -> Binding {
+        let Some(record) = &mut binding.table else {
+            return binding;
+        };
+        let story = at(model, &text_frame(&self.frame)).and_then(|a| a.story);
+        let table = story.as_deref().and_then(|s| table_in(model, s, record));
+        if let Some(id) = table.and_then(|t| t.self_id.clone()) {
+            (record.story_id, record.table_id) = (story, Some(id));
+        }
+        binding
     }
 
     /// Say what the page cannot hold of the new content, when it could not
@@ -566,6 +578,7 @@ impl Chain {
             .collect();
         let binding = Binding {
             sheet: name.into(),
+            workbook: s.workbook(),
             chain: None,
             ..self.binding.clone()
         };
@@ -653,7 +666,9 @@ impl Chart {
         Some(Chart {
             index,
             items,
-            geometry: js_json(&geometry_at(&bounds)?),
+            geometry: geometry_at(&bounds)
+                .filter(|_| s.is_shown_by(&b))
+                .map(|g| js_json(&g)),
             binding: b,
             page: here.page,
             bounds,
@@ -670,12 +685,13 @@ impl Chart {
         let (w, h) = size(&self.bounds);
         let geometry = s.get_chart_geometry(self.index, w, h).map_err(engine)?;
         // A change that does not touch its data, or leaves nothing to draw.
-        if js_json(&geometry) == self.geometry || geometry.prims.is_empty() {
+        if self.geometry.as_ref() == Some(&js_json(&geometry)) || geometry.prims.is_empty() {
             return Ok(());
         }
         let model = doc.model()?;
         let binding = Binding {
             chart_box: Some(self.bounds),
+            workbook: s.workbook(),
             content_version: content_version(model) + 1,
             ..self.binding.clone()
         };
@@ -703,6 +719,16 @@ fn id_after(mut sheet: u16, deleted: &[u16]) -> Option<u16> {
 impl Page {
     /// What the pages show of the workbook `s`, before it changes.
     pub fn read(model: &CanvasModel, s: &SheetSession) -> Page {
+        Self::of(model, s, |_, binding| s.is_shown_by(binding))
+    }
+
+    /// What the pages show and `ours` takes, by its sheet's name or its
+    /// chart's number in the workbook `s`.
+    pub fn of(
+        model: &CanvasModel,
+        s: &SheetSession,
+        ours: impl Fn(&Stamped, &Binding) -> bool,
+    ) -> Page {
         let sheets = s.list_sheets();
         let mut page = Page {
             tables: Vec::new(),
@@ -712,7 +738,7 @@ impl Page {
         let mut groups: Vec<ElementId> = Vec::new();
         for found in place::found(model) {
             let StampedItem { element, value } = &found.item;
-            let Some(binding) = Binding::parse(value) else {
+            let Some(binding) = Binding::parse(value).filter(|b| ours(&found, b)) else {
                 continue;
             };
             if chart_index(&binding).is_some() {

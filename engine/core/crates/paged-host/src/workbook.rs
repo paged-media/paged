@@ -48,7 +48,7 @@ use parts::More;
 use place::{Cells, Spot, What};
 
 pub(crate) use commands::{
-    adopt, place_ask, place_chart, shown, style_refs, table_frame, Shown, Source,
+    adopt, place_ask, place_chart, relink, shown, style_refs, table_frame, Shown, Source,
 };
 pub(crate) use live::{mutate, read as read_live, refusal, write as write_live, NO_WORKBOOK_OPEN};
 pub(crate) use place::Placed;
@@ -211,6 +211,7 @@ impl Workbook {
         let mut session = session.map_err(|e| {
             Error::engine(format!("read the document's workbook {}: {e}", kept.name))
         })?;
+        session.set_workbook(kept.number);
         match &kept.more {
             More::Slots(slots) => session.restore_chart_slots(slots).map_err(engine)?,
             // What a version saved long ago cannot do again, its file lacks.
@@ -316,7 +317,7 @@ impl Workbook {
     /// another now.
     fn take_presets(&mut self, model: &CanvasModel) -> Result<bool> {
         let mut changed = false;
-        for PresetWrite { id, name, adjusts } in presets_on_pages(model) {
+        for PresetWrite { id, name, adjusts } in presets_on_pages(model, self.session.workbook()) {
             changed |= self
                 .session
                 .set_shape_preset(&id, &name, &adjusts)
@@ -337,11 +338,12 @@ fn know_styles(session: &mut SheetSession, model: &CanvasModel) -> Result<()> {
     known.map(|_| ()).map_err(engine)
 }
 
-/// What the shapes of the workbook on the pages ask it to write.
-fn presets_on_pages(model: &CanvasModel) -> Vec<PresetWrite> {
+/// What the shapes on the pages ask the workbook they are of to write, the
+/// document's `workbook`.
+fn presets_on_pages(model: &CanvasModel, workbook: Option<u32>) -> Vec<PresetWrite> {
     use paged_mutate::{PropertyPath, Value};
     let written = place::stamped(model).into_iter().filter_map(|item| {
-        let stamp = Stamp::parse(&item.value)?;
+        let stamp = Stamp::parse(&item.value).filter(|s| s.workbook == workbook)?;
         item_id(&item.element)?;
         let props = model.element_properties(&item.element)?.entries;
         let mut presets = props.into_iter().filter_map(|e| match e.value {
@@ -481,7 +483,13 @@ pub(crate) fn place(
     };
     let model = session.model()?;
     let mark = model.last_applied_seq();
-    let held = parts::read(model).filter(|kept| kept.bytes != book.bytes);
+    let held = parts::read(model);
+    let another = held.as_ref().is_none_or(|kept| kept.bytes != book.bytes);
+    book.session.set_workbook(match &held {
+        Some(kept) if !another => kept.number,
+        _ => parts::next_number(model),
+    });
+    let held = held.filter(|_| another);
     let mut placing = place::plan(model, &book, &what, &spot)?;
     placing.also(Mutation::DeleteFrame {
         frame_id: frame.into(),
@@ -499,7 +507,8 @@ pub(crate) fn place(
     threads::agree(session, &book.session)?;
     if let Some(held) = held {
         placing.notes.push(format!(
-            "the document's workbook is now {}: what it shows of {} stays as it is",
+            "the document's workbook is now {}: what it shows of {} stays as it is until it is \
+             relinked",
             book.name, held.name
         ));
     }

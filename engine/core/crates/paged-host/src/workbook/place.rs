@@ -132,7 +132,7 @@ impl Placing {
 
     /// Keep the workbook and what was placed of it in the document.
     pub fn keep(&self, model: &mut CanvasModel, book: &Workbook) -> Result<()> {
-        parts::keep(model, &book.bytes, &book.name)?;
+        parts::keep(model, &book.bytes, &book.name, book.session.workbook())?;
         self.remember(model)
     }
 
@@ -163,6 +163,13 @@ pub(super) struct Stamped {
     /// The group it stands in, and the items that group is made of.
     pub group_id: Option<ElementId>,
     pub group: Option<Vec<ElementId>>,
+}
+
+impl Stamped {
+    /// What it is on the page: its group, where it stands in one.
+    pub fn element(&self) -> &ElementId {
+        self.group_id.as_ref().unwrap_or(&self.item.element)
+    }
 }
 
 /// The items of the document that carry the sheet module's metadata.
@@ -389,6 +396,7 @@ fn table(
     let sheets = session.list_sheets();
     let name = sheets.iter().find(|s| s.id == sheet).map(|s| &s.name);
     let binding = Binding {
+        workbook: session.workbook(),
         view,
         print,
         sizing: if flow.is_some() { Sizing::Flow } else { sizing },
@@ -490,6 +498,7 @@ fn chart(
     let host = charts.iter().find(|c| c.index == index);
     let host = host.and_then(|c| sheets.iter().find(|s| s.id == c.host_sheet));
     let binding = Binding {
+        workbook: session.workbook(),
         chart_box: Some(bounds),
         ..Binding::new(
             host.map_or("", |s| s.name.as_str()),

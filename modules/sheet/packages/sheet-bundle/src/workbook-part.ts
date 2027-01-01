@@ -61,7 +61,15 @@ export async function writeWorkbookPart(
   link: DatasetLink | null = null,
   /** The document label the bytes go on from (null: it has none). */
   base: WorkbookBase | null = null,
+  /** Which of the document's workbooks it is, where that changed (null: its
+   *  first). */
+  number?: number | null,
 ): Promise<void> {
+  if (number || (number === null && (await host.parts.read(NUMBER_PART))))
+    await host.parts.write(
+      NUMBER_PART,
+      new TextEncoder().encode(String(number ?? 1)),
+    );
   await host.parts.write(WORKBOOK_PART, bytes);
   await host.parts.write(WORKBOOK_NAME_PART, new TextEncoder().encode(name));
   if (base) {
@@ -94,6 +102,20 @@ export async function writeWorkbookPart(
   }
 }
 
+/** Which of the document's workbooks it is, for one that took another's
+ *  place (sheet ADR 543). Not keyed to the bytes: a program that does not
+ *  know it may edit the workbook, which stays the same one. */
+const NUMBER_PART = "workbook.number";
+
+/** The number of the document's workbook, null for its first. */
+export async function readWorkbookNumber(
+  host: PartsHost,
+): Promise<number | null> {
+  const bytes = await host.parts.read(NUMBER_PART);
+  const text = bytes ? new TextDecoder().decode(bytes) : "";
+  return /^\d{1,9}$/.test(text) && Number(text) > 1 ? Number(text) : null;
+}
+
 /** Plan G4 — the deleted chart slots stored beside the workbook bytes. */
 const CHART_SLOTS_PART = "workbook.chart-slots.json";
 
@@ -105,6 +127,7 @@ export async function readWorkbookPart(host: PartsHost): Promise<{
   chartSlots: number[];
   link: DatasetLink | null;
   base: WorkbookBase | null;
+  number: number | null;
 } | null> {
   const bytes = await host.parts.read(WORKBOOK_PART);
   if (!bytes) return null;
@@ -116,6 +139,7 @@ export async function readWorkbookPart(host: PartsHost): Promise<{
     chartSlots: await readChartSlots(host, bytes),
     link: await readDatasetLink(host, bytes),
     base: await readBase(host, bytes),
+    number: await readWorkbookNumber(host),
   };
 }
 

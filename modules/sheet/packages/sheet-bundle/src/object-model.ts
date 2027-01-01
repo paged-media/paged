@@ -326,7 +326,11 @@ export function contributeObjectModel(
    *  placements too) and what this session placed, each once. */
   async function chartPageRemovals(index: number): Promise<ChartElements[]> {
     const tracked = bridge.takeChartPlacements(index);
-    const found: ChartElements[] = await placedChartsOnPage(host, index);
+    const found: ChartElements[] = await placedChartsOnPage(
+      host,
+      engineOrThrow(),
+      index,
+    );
     const ids = (c: ChartElements) => c.elementIds.map((x) => String(x.id));
     for (const t of tracked) {
       if (t.elementIds.length === 0) continue;

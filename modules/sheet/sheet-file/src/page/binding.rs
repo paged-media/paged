@@ -141,6 +141,10 @@ pub struct Binding {
     pub sheet: String,
     /// The range, A1. The workbook resolves it.
     pub range: String,
+    /// Which of the document's workbooks it is of ([`next_workbook`]); none
+    /// for the first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workbook: Option<u32>,
     /// The version of the workbook the frame shows.
     pub content_version: u64,
     pub table: Option<TableRecord>,
@@ -170,12 +174,42 @@ pub fn range_top_left(range: &str) -> String {
     }
 }
 
+/// The number of a workbook that takes the place of another in a document
+/// (sheet ADR 543): above the ones it `held` and those the frames with the
+/// metadata `values` show. None, a document's first, where there is neither.
+pub fn next_workbook<'a>(
+    held: impl IntoIterator<Item = Option<u32>>,
+    values: impl IntoIterator<Item = &'a str>,
+) -> Option<u32> {
+    let values = values.into_iter();
+    let shown = values.filter_map(|v| Some(Binding::parse(v)?.workbook));
+    let numbers = held.into_iter().chain(shown).map(|n| n.unwrap_or(1));
+    numbers.max().map(|last| last + 1)
+}
+
+/// The chart a placement shows, by its number in the workbook.
+pub fn chart_index(binding: &Binding) -> Option<u32> {
+    binding.range.strip_prefix("chart:")?.parse().ok()
+}
+
+/// What a placement shows of a workbook the document had before, and whether
+/// the one it has now has it too (sheet ADR 543).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Former {
+    pub sheet: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chart: Option<u32>,
+    pub there: bool,
+}
+
 impl Binding {
     /// A frame that shows `range` of `sheet` as it is at `content_version`.
     pub fn new(sheet: &str, range: &str, content_version: u64) -> Self {
         Binding {
             sheet: sheet.into(),
             range: range.into(),
+            workbook: None,
             content_version,
             table: None,
             view: View {
@@ -214,6 +248,7 @@ impl Binding {
             d.get("range")?.as_str()?,
             version as u64,
         );
+        b.workbook = d.get("workbook").and_then(count).filter(|n| *n > 1);
         b.table = d.get("table").and_then(table_record);
         if v == 1.0 {
             b.view.lock = true;

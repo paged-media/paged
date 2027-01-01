@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1069,
+    "command": 1070,
     "keybinding": 259,
     "menu": 747,
     "panel": 141,
@@ -3177,6 +3177,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.publishDataset",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.relink",
       "kind": "command",
       "owner": "media.paged.sheet"
     },

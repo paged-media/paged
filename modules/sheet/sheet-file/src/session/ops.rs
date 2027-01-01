@@ -36,8 +36,10 @@ use sheet_lower::ViewOptions;
 use sheet_parser::{print, Edit};
 use sheet_xlsx::structure::{quote_sheet, rewrite_sheet_refs};
 
+use crate::page::binding::{chart_index, Binding, Former};
+
 use super::{
-    cell_display, CellChange, CircularRef, LowerOptions, ModelSheetNames, SessionError,
+    cell_display, CellChange, CircularRef, FreezeInfo, LowerOptions, ModelSheetNames, SessionError,
     SetCellResult, SheetSession, T0_LOWER_CELL_CAP,
 };
 
@@ -518,6 +520,48 @@ impl SheetSession {
         self.recalc_volatile()
     }
 
+    /// Which of the document's workbooks this is: none for its first, a number
+    /// for one that took the place of another (sheet ADR 543). What is placed
+    /// of it carries the number, and so does a stored version; the file does
+    /// not.
+    pub fn workbook(&self) -> Option<u32> {
+        self.workbook
+    }
+
+    pub fn set_workbook(&mut self, number: Option<u32>) {
+        self.workbook = number.filter(|n| *n > 1);
+    }
+
+    /// Whether what carries `binding` shows this workbook, not one that was
+    /// in its place before.
+    pub fn is_shown_by(&self, binding: &Binding) -> bool {
+        binding.workbook == self.workbook
+    }
+
+    /// What `binding`, which shows another of the document's workbooks, would
+    /// show of this one: its sheet by name, and on it the chart with its
+    /// number. None for what shows this workbook already.
+    pub fn former(&self, binding: &Binding) -> Option<Former> {
+        if self.is_shown_by(binding) {
+            return None;
+        }
+        let chart = chart_index(binding);
+        let sheets = self.list_sheets();
+        let sheet = sheets.iter().find(|s| s.name == binding.sheet);
+        let there = sheet.is_some_and(|sheet| {
+            chart.is_none_or(|n| {
+                let charts = self.list_charts();
+                let mut on = charts.iter().filter(|c| c.host_sheet == sheet.id);
+                on.any(|c| c.index == n)
+            })
+        });
+        Some(Former {
+            sheet: binding.sheet.clone(),
+            chart,
+            there,
+        })
+    }
+
     /// Toggle iterative calculation; written back to `<calcPr>` on save.
     pub fn set_iterative(&mut self, on: bool, max_iter: u32, max_change: f64) -> SetCellResult {
         let result = self.engine_mut().set_iterative(on, max_iter, max_change);
@@ -526,6 +570,32 @@ impl SheetSession {
     }
 
     // ── 5. worksheets ────────────────────────────────────────────────────
+
+    /// Enumerate the worksheets that carry a FROZEN PANE (spec §8.1), as
+    /// `[{sheet,rows,cols}]` in sheet order. Read-only derived state parsed
+    /// from each worksheet's `<sheetViews><pane>` on load (the view still
+    /// round-trips byte-identical — preservation invariant, spec §10.2). Empty
+    /// for a workbook with no frozen panes (the common case). The grid surface
+    /// also folds the split into the scene (`get_grid_scene`); this list lets
+    /// the panel show which sheets have one.
+    pub fn list_freeze_panes(&self) -> Vec<FreezeInfo> {
+        // The model lives in the engine after load (the doc model is a
+        // placeholder); use the engine's sheet count, then read the doc's
+        // freeze map (keyed by SheetId regardless of where the model sits).
+        let sheet_count = self.engine().model().sheets.len();
+        let mut out = Vec::new();
+        for sid in 0..sheet_count as SheetId {
+            let fp = self.doc.freeze_panes_of(sid);
+            if !fp.is_none() {
+                out.push(FreezeInfo {
+                    sheet: sid,
+                    rows: fp.rows,
+                    cols: fp.cols,
+                });
+            }
+        }
+        out
+    }
 
     /// The first free default name `SheetN`.
     fn default_sheet_name(&self) -> String {

@@ -306,6 +306,13 @@ export interface PageDoors {
     ask: { items: { value: string; preset: string }[] };
     answer: PresetWrite[];
   };
+  /** The number of a workbook that takes the place of those with the numbers
+   *  `held`, the items with the metadata `values` on the pages (sheet
+   *  ADR 543); null for a document's first. */
+  nextWorkbook: {
+    ask: { held: (number | null)[]; values: string[] };
+    answer: number | null;
+  };
   palette: {
     ask: { charts: ChartGeometry["prims"][]; regions: LoweredContent[] };
     answer: PaletteEntry[];

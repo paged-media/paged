@@ -32,7 +32,7 @@ use paged_pixel::fnv1a_32;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sheet_file::objects::version::Version;
-use sheet_file::page::binding::BINDING_KEY;
+use sheet_file::page::binding::{next_workbook, BINDING_KEY};
 use sheet_file::page::content::PageContent;
 
 use crate::error::{Error, Result};
@@ -48,6 +48,9 @@ const FILTER_VIEWS: &str = "filter-views.json";
 /// The label the workbook goes on from: an edit in the grid moves the
 /// workbook and not the label.
 const BASE: &str = "workbook.version.json";
+/// Which of the document's workbooks it is, for one that took another's
+/// place (sheet ADR 543).
+const NUMBER: &str = "workbook.number";
 /// Where the cells come from, for a workbook made of a dataset or a table.
 const DATASET: &str = "dataset.json";
 /// The module's id, as the engine's metadata gate knows the writer.
@@ -58,6 +61,8 @@ pub(super) struct Kept {
     pub bytes: Vec<u8>,
     pub name: String,
     pub more: More,
+    /// Which of the document's workbooks it is; none for the first.
+    pub number: Option<u32>,
 }
 
 /// What the workbook file does not hold.
@@ -141,6 +146,8 @@ pub(super) fn read(model: &CanvasModel) -> Option<Kept> {
     #[derive(Deserialize)]
     struct Meta {
         name: String,
+        #[serde(default)]
+        workbook: Option<u32>,
     }
     let bytes = base(model)?;
     let from: Option<GoesOnFrom> = beside(model, BASE, bytes);
@@ -148,11 +155,12 @@ pub(super) fn read(model: &CanvasModel) -> Option<Kept> {
     let stored = named.and_then(|hash| {
         let xlsx = part(model, &version_part(&hash, "xlsx"))?;
         let meta = String::from_utf8(part(model, &version_part(&hash, "json"))?.to_vec()).ok()?;
-        let name = serde_json::from_str::<Meta>(&meta).ok()?.name;
+        let said: Meta = serde_json::from_str(&meta).ok()?;
         Some(Kept {
             bytes: xlsx.to_vec(),
-            name,
+            name: said.name,
             more: More::Version(meta),
+            number: said.workbook,
         })
     });
     if stored.is_some() {
@@ -166,7 +174,24 @@ pub(super) fn read(model: &CanvasModel) -> Option<Kept> {
             || WORKBOOK.to_string(),
             |n| String::from_utf8_lossy(n).into_owned(),
         ),
+        number: number(model),
     })
+}
+
+/// The number `workbook.xlsx` has.
+fn number(model: &CanvasModel) -> Option<u32> {
+    let n: u32 = std::str::from_utf8(part(model, NUMBER)?)
+        .ok()?
+        .parse()
+        .ok()?;
+    Some(n).filter(|n| *n > 1)
+}
+
+/// The number of the workbook that takes the place of the document's.
+pub(super) fn next_number(model: &CanvasModel) -> Option<u32> {
+    let held = read(model).map(|kept| kept.number);
+    let items = super::place::stamped(model);
+    next_workbook(held, items.iter().map(|i| &*i.value))
 }
 
 fn version_part(hash: &str, extension: &str) -> String {
@@ -196,7 +221,12 @@ pub(super) fn data_source(model: &CanvasModel) -> Option<String> {
 /// Keep the workbook `bytes`, the file `name`, in place of the document's.
 /// The other parts name the bytes they belong to, but for the filter views,
 /// which go with the workbook that had them.
-pub(super) fn keep(model: &mut CanvasModel, bytes: &[u8], name: &str) -> Result<()> {
+pub(super) fn keep(
+    model: &mut CanvasModel,
+    bytes: &[u8],
+    name: &str,
+    number: Option<u32>,
+) -> Result<()> {
     if base(model).is_some_and(|held| held != bytes) {
         model
             .delete_paged_part_as(None, &format!("{PREFIX}{FILTER_VIEWS}"))
@@ -218,6 +248,10 @@ pub(super) fn keep(model: &mut CanvasModel, bytes: &[u8], name: &str) -> Result<
         };
         let from = serde_json::to_vec(&from).map_err(|e| Error::engine(e.to_string()))?;
         write(model, BASE, from)?;
+    }
+    if number.is_some() || part(model, NUMBER).is_some() {
+        let number = number.unwrap_or(1).to_string();
+        write(model, NUMBER, number.into_bytes())?;
     }
     write(model, WORKBOOK, bytes.to_vec())?;
     write(model, NAME, name.as_bytes().to_vec())

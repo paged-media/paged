@@ -1496,6 +1496,7 @@
       "media.paged.sheet.command.publishDataset": {
         "editorOnly": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
       },
+      "media.paged.sheet.command.relink": "everywhere",
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
       "media.paged.sheet.command.setRowHeight": "everywhere",

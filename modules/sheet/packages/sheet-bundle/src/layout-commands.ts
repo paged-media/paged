@@ -103,6 +103,12 @@ export function contributeLayoutCommands(
     kinds: [],
     commands: [
       command("place", place),
+      // Sheet ADR 543 — after another workbook took the document's place.
+      command("relink", async ({ items }: { items?: string[] }) => {
+        if (!(await session.ensureRestored()))
+          throw new Error("no workbook is open");
+        return session.relinkPlacements(items);
+      }),
       command(
         "importCsv",
         async ({ text, name }: { text: string; name: string }) => {

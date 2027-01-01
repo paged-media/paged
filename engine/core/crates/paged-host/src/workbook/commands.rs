@@ -19,17 +19,21 @@
 //! What the sheet module's commands do with a document: another workbook
 //! taken in, and cells and charts put on its pages (engine ADR 1540).
 
+use std::collections::HashSet;
+
 use paged_canvas::CanvasModel;
 use paged_sniff::office::{document_file, DocumentFile};
-use paged_wire::{ElementId, PageId};
-use sheet_file::objects::{self, Ask, Needs, Sizing, StyleRefs};
-use sheet_file::page::binding::{Binding, Chain as ChainRecord, Print};
+use paged_wire::{Address, ElementId, PageId};
+use sheet_file::objects::{self, Ask, Needs, Sizing, StyleRefs, Written};
+use sheet_file::page::binding::{Binding, Chain as ChainRecord, Former, Print};
+use sheet_file::page::shapes::StampedItem;
 use sheet_file::session::{DocSwatchArg, SheetSession};
 
 use super::live::{self, mutate, Live, NO_WORKBOOK_OPEN};
-use super::place::{self, content_version, Cells, Size, Spot, What};
+use super::parts::{self, Kept};
+use super::place::{self, content_version, Cells, Size, Spot, Stamped, What};
 use super::refresh::{at, text_frame, Chain, Page};
-use super::{clock_ms, parts, threads, Workbook};
+use super::{clock_ms, threads, Workbook};
 use crate::error::{Error, Result};
 use crate::modules::{failed, invalid, Answer};
 use crate::session::{DocSession, Notice};
@@ -48,7 +52,7 @@ pub(crate) enum Source<'a> {
 const NEW_WORKBOOK: &str = "Book1.xlsx";
 
 /// Make the workbook of `source` the document's. What the pages show of the
-/// one before stays as it is.
+/// one before stays as it is, until it is [relinked](relink).
 pub(crate) fn adopt(doc: &mut DocSession, source: &Source) -> Result<()> {
     let model = doc.model()?;
     let mut book = match source {
@@ -67,12 +71,29 @@ pub(crate) fn adopt(doc: &mut DocSession, source: &Source) -> Result<()> {
         }
         Source::Text(text, name) => Workbook::read(model, text.as_bytes(), name, None)?,
     };
+    let model = doc.model()?;
+    let same = |kept: &Kept| matches!(source, Source::File(_, bytes, _) if kept.bytes == *bytes);
+    let number = match parts::read(model) {
+        Some(kept) if same(&kept) => kept.number,
+        _ => parts::next_number(model),
+    };
+    book.session.set_workbook(number);
     let comments = threads::replaced(&mut book, doc)?;
-    parts::keep(doc.model_mut()?, &book.bytes, &book.name)?;
+    parts::keep(doc.model_mut()?, &book.bytes, &book.name, number)?;
     if let Some(comments) = comments {
         mutate(doc, vec![comments])?;
     }
     threads::agree(doc, &book.session)?;
+    let former = |i: &StampedItem| {
+        let former = book.session.former(&Binding::parse(&i.value)?)?;
+        Some(former.there)
+    };
+    let placed = place::stamped(doc.model()?);
+    if placed.iter().any(|i| former(i) == Some(true)) {
+        let words = "the pages still show tables or charts of the workbook the document had \
+                     before, until they are relinked";
+        say(doc, vec![words.into()]);
+    }
     doc.modules.remove::<Live>();
     Ok(())
 }
@@ -201,10 +222,11 @@ fn in_chain(
                 repeat_header_rows,
                 tables: Vec::new(),
             }),
+            workbook: session.workbook(),
             ..Binding::new(name, range, content_version(model))
         },
         sheet: place.sheet,
-        tables: Page::read(model, session).tables_of_chain(&story),
+        tables: Page::of(model, session, |_, _| true).tables_of_chain(&story),
         story,
     };
     chain.refresh(doc, session, name).map_err(failed)?;
@@ -219,16 +241,23 @@ pub(crate) struct Shown {
     pub what: String,
 }
 
+/// The items that show something of the workbook, with their bindings.
+fn bound(doc: &mut DocSession) -> Answer<Vec<(ElementId, Binding)>> {
+    let bound = live::read(doc, |doc, live| {
+        let session = &live.book.session;
+        let items = place::stamped(doc.model().map_err(failed)?).into_iter();
+        let bound = items.filter_map(|i| Some((i.element, Binding::parse(&i.value)?)));
+        Ok(bound.filter(|(_, b)| session.is_shown_by(b)).collect())
+    })?;
+    Ok(bound.unwrap_or_default())
+}
+
 /// What the pages show of the workbook, frames before shapes.
-pub(crate) fn shown(doc: &DocSession) -> Answer<Vec<Shown>> {
-    let items = place::stamped(doc.model().map_err(failed)?).into_iter();
-    let shown = items.filter_map(|i| {
-        let Binding { sheet, range, .. } = Binding::parse(&i.value)?;
-        Some(Shown {
-            item: i.element,
-            sheet,
-            what: range,
-        })
+pub(crate) fn shown(doc: &mut DocSession) -> Answer<Vec<Shown>> {
+    let shown = bound(doc)?.into_iter().map(|(item, binding)| Shown {
+        item,
+        sheet: binding.sheet,
+        what: binding.range,
     });
     let mut shown: Vec<Shown> = shown.collect();
     shown.sort_by_key(|s| !matches!(s.item, ElementId::TextFrame(_)));
@@ -236,15 +265,73 @@ pub(crate) fn shown(doc: &DocSession) -> Answer<Vec<Shown>> {
 }
 
 /// The first frame that shows cells of the workbook.
-pub(crate) fn table_frame(doc: &DocSession) -> Option<String> {
-    let model = doc.model().ok()?;
+pub(crate) fn table_frame(doc: &mut DocSession) -> Option<String> {
     let shows_cells = |b: &Binding| b.table.is_some() || b.chain.is_some();
-    place::stamped(model)
-        .into_iter()
-        .find_map(|i| match i.element {
-            ElementId::TextFrame(id) => Binding::parse(&i.value).filter(shows_cells).map(|_| id),
+    let bound = bound(doc).ok()?.into_iter();
+    bound
+        .filter(|(_, b)| shows_cells(b))
+        .find_map(|(item, _)| match item {
+            ElementId::TextFrame(id) => Some(id),
             _ => None,
         })
+}
+
+/// What a relink did (sheet ADR 543).
+#[derive(Debug, Default)]
+pub(crate) struct Relinked {
+    /// What shows the document's workbook now.
+    pub items: Vec<ElementId>,
+    /// What stays as it is: the workbook does not have what it shows.
+    pub left: Vec<(ElementId, Former)>,
+}
+
+/// Let what the pages show of a workbook the document had before show the one
+/// it has now: the same cells of the sheet with the same name, the chart with
+/// the same number on it. All of it, or the `named` items.
+pub(crate) fn relink(doc: &mut DocSession, named: Option<&[ElementId]>) -> Answer<Relinked> {
+    let done = live::read(doc, |doc, live| {
+        let session = &live.book.session;
+        let model = doc.model().map_err(failed)?;
+        let placed = place::found(model);
+        let is = |f: &Stamped, id: &ElementId| f.element() == id || f.item.element == *id;
+        for id in named.into_iter().flatten() {
+            let mut shows = placed.iter().filter(|f| is(f, id));
+            if !shows.any(|f| Binding::parse(&f.item.value).is_some()) {
+                let what = Address::from(id.clone());
+                return Err(invalid(format!("{what} shows nothing of a workbook")));
+            }
+        }
+        let asked = |f: &Stamped| named.is_none_or(|ids| ids.iter().any(|id| is(f, id)));
+        let mut before = HashSet::new();
+        let mut done = Relinked::default();
+        for f in &placed {
+            let Some(binding) = Binding::parse(&f.item.value) else {
+                continue;
+            };
+            let Some(former) = session.former(&binding) else {
+                before.insert(f.element().clone());
+                continue;
+            };
+            let there = done.left.iter().any(|(id, _)| id == f.element());
+            if asked(f) && !former.there && !there {
+                done.left.push((f.element().clone(), former));
+            }
+        }
+        let page = Page::of(model, session, |f, b| {
+            asked(f) && session.former(b).is_some_and(|former| former.there)
+        });
+        page.refresh(doc, session, &Written::default())
+            .map_err(failed)?;
+        for f in place::found(doc.model().map_err(failed)?) {
+            let shown = Binding::parse(&f.item.value).is_some_and(|b| session.is_shown_by(&b));
+            if shown && before.insert(f.element().clone()) {
+                done.items.push(f.element().clone());
+            }
+        }
+        live::settle_with(doc, live).map_err(failed)?;
+        Ok(done)
+    })?;
+    done.ok_or_else(|| failed(NO_WORKBOOK_OPEN))
 }
 
 /// What the document has of the swatches and colour groups a write names.

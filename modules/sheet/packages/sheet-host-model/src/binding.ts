@@ -87,6 +87,9 @@ export interface TableRecord {
 export interface BindingData {
   /** The bound worksheet name (the user-facing tab name). */
   sheet: string;
+  /** Which of the document's workbooks it shows (sheet ADR 543): absent for
+   *  the first, a number for one that took another's place. */
+  workbook?: number;
   /** The bound A1 range (e.g. `"A1:D20"`). Resolved + validated in Rust;
    *  carried here as the opaque string the engine round-trips. */
   range: string;
@@ -220,11 +223,17 @@ export function parseBinding(input: unknown): Binding | null {
   const box = parseBox(v2.box);
   const art = parseBox(v2.art);
   const chain = parseChain(v2.chain);
+  const workbook = v2.workbook;
   return {
     v: BINDING_VERSION,
     data: {
       sheet: d.sheet,
       range: d.range,
+      ...(typeof workbook === "number" &&
+      Number.isInteger(workbook) &&
+      workbook > 1
+        ? { workbook }
+        : {}),
       contentVersion: d.contentVersion,
       ...(table ? { table } : {}),
       view: {

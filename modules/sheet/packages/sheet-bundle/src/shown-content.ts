@@ -48,18 +48,24 @@ export async function rememberShownContent(
 }
 
 /** The content kept under `hash`; null when there is none, or it is not what
- *  the hash says. */
+ *  the hash says. What the tables of a workbook since replaced showed may not
+ *  have a record yet. */
 export async function recallShownContent(
   host: BundleHost,
+  { keptRecords, leftContents }: DocumentMemory,
   hash: string,
 ): Promise<LoweredContent | null> {
+  const left = leftContents.get(hash);
+  if (left) return left;
   try {
     const bytes = await host.parts.read(partOf(hash));
     if (!bytes) return null;
     const content = JSON.parse(
       new TextDecoder().decode(bytes),
     ) as LoweredContent;
-    return contentHash(content) === hash ? content : null;
+    if (contentHash(content) !== hash) return null;
+    keptRecords.add(hash);
+    return content;
   } catch (err) {
     host.log.warn("placement record read failed", err);
     return null;

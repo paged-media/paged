@@ -48,6 +48,7 @@ import {
   type LoweredContent,
 } from "../../sheet-host-model/src";
 import type { AgreedThreads, SheetEngine, ThreadFrame } from "./engine";
+import { shownBy } from "./former";
 
 /** One row of the engine's `comments` collection, as far as it is read here. */
 interface CommentRow {
@@ -232,8 +233,10 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
       .flatMap((sheet) => engine.listThreads?.(sheet.id) ?? [])
       .map((t) => ({ ...t, id: t.comments[0]?.id ?? "" }));
 
-  async function frames(): Promise<ThreadFrame[]> {
+  /** The frames that show cells of the workbook. */
+  async function frames(engine: SheetEngine): Promise<ThreadFrame[]> {
     const out: ThreadFrame[] = [];
+    const ours = shownBy(engine);
     let roots: Awaited<ReturnType<BundleHost["document"]["tree"]>>;
     try {
       roots = await host.document.tree();
@@ -257,7 +260,8 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
             id,
           } as ElementId),
         );
-        if (b) out.push({ id, sheet: b.data.sheet, range: b.data.range });
+        if (b && ours(b.data, id))
+          out.push({ id, sheet: b.data.sheet, range: b.data.range });
       } catch {
         /* unreadable metadata is not a binding */
       }
@@ -295,7 +299,7 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
     const settled = engine.settleThreads({
       rows: current,
       agreed,
-      frames: own.some((t) => !there.has(t.id)) ? await frames() : [],
+      frames: own.some((t) => !there.has(t.id)) ? await frames(engine) : [],
       now: (deps.now?.() ?? new Date()).getTime(),
       seed: deps.seed?.() ?? Math.floor(Math.random() * 0xffffffff),
     });
@@ -359,7 +363,9 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
       if (!rep.ok) return rep;
       threadId = existing.id;
     } else {
-      const showing = (await frames()).filter((f) => f.sheet === sheet.name);
+      const showing = (await frames(engine)).filter(
+        (f) => f.sheet === sheet.name,
+      );
       const item = (
         showing.find((f) => f.id === at.prefer) ??
         showing.find((f) => shows(f.range, at.row, at.col)) ??

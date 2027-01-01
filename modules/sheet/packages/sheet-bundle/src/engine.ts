@@ -428,6 +428,15 @@ export interface FunctionInfo {
   maxArgs: number | null;
 }
 
+/** What a placement shows of a workbook the document had before, and whether
+ *  the one it has now has it too (sheet ADR 543). */
+export interface FormerPlacement {
+  sheet: string;
+  /** The chart's number, where it shows one. */
+  chart?: number;
+  there: boolean;
+}
+
 /** The stable engine contract the bundle codes against. Every method is
  *  a forward to the wasm surface; the facade only renames + shapes. */
 export interface SheetEngine
@@ -709,6 +718,13 @@ export interface SheetEngine
   setFullPrecision?(full: boolean): void;
   /** Name the document for `CELL("filename")` (empty: an unsaved workbook). */
   setDocumentName?(name: string): { changed: CellChange[] };
+  /** Which of the document's workbooks this is (sheet ADR 543): undefined
+   *  for its first. The pages and the stored versions carry the number. */
+  workbook?(): number | undefined;
+  setWorkbook?(number: number | undefined): void;
+  /** What the placement with the metadata `value` would show of this
+   *  workbook; null where it shows it already, or nothing of a workbook. */
+  former?(value: string): FormerPlacement | null;
   /** Add a worksheet at the end (empty name = next free `SheetN`); its id. */
   addSheet?(name: string): number;
   /** Rename a worksheet (Excel's name rules; throws the reason). */
@@ -1415,6 +1431,9 @@ export interface SheetWasmEngine
   is_calc_pending?(): boolean;
   set_full_precision?(full: boolean): void;
   set_document_name?(name: string): { changed: CellChange[] };
+  workbook?(): number | undefined;
+  set_workbook?(number?: number): void;
+  former?(value: string): string | undefined;
   add_sheet?(name: string): number;
   rename_sheet?(sheet: number, name: string): void;
   delete_sheet?(sheet: number): { changed: CellChange[] };
@@ -1686,6 +1705,16 @@ export function wrapEngine(
     },
     setDocumentName: (name) =>
       need("set_document_name")(name) as { changed: CellChange[] },
+    workbook: () => wasm.workbook?.(),
+    setWorkbook: (number) => {
+      need("set_workbook")(number);
+    },
+    former: (value) => {
+      const former = wasm.former?.(value);
+      return former === undefined
+        ? null
+        : (JSON.parse(former) as FormerPlacement);
+    },
     addSheet: (name) => need("add_sheet")(name) as number,
     renameSheet: (sheet, name) => {
       need("rename_sheet")(sheet, name);

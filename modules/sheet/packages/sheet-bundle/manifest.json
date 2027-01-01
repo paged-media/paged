@@ -44,6 +44,7 @@
     ],
     "commands": [
       "media.paged.sheet.command.importXlsx",
+      "media.paged.sheet.command.relink",
       "media.paged.sheet.command.exportCsv",
       "media.paged.sheet.command.toggleR1C1",
       "media.paged.sheet.command.lowerToFrame",
@@ -691,6 +692,52 @@
                 "kind": "list",
                 "of": {
                   "kind": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.relink",
+          "title": "Relink to this workbook",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "items": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              }
+            }
+          },
+          "result": {
+            "kind": "struct",
+            "fields": {
+              "relinked": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "left": {
+                "kind": "list",
+                "of": {
+                  "kind": "struct",
+                  "fields": {
+                    "item": {
+                      "kind": "text"
+                    },
+                    "sheet": {
+                      "kind": "text"
+                    },
+                    "chart": {
+                      "kind": "number",
+                      "integer": true,
+                      "optional": true
+                    }
+                  }
                 }
               }
             }

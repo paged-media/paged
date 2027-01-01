@@ -36,6 +36,7 @@ use paged_wire::{ElementId, Mutation};
 use serde::{Deserialize, Serialize};
 
 use super::art::{anchored_box, created, Anchored, Place};
+use super::binding::Binding;
 use super::binding::BINDING_KEY;
 use super::content::PageContent;
 use super::json::{content_hash, js_json};
@@ -64,6 +65,9 @@ pub struct Stamp {
     /// The table frame it was drawn over, once known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<String>,
+    /// Which of the document's workbooks it is of; none for the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbook: Option<u32>,
 }
 
 /// The metadata value: `{v: 1, data: {}, shape}`. The engine takes no label
@@ -108,6 +112,7 @@ pub struct PlacedShape {
     pub id: String,
     pub hash: String,
     pub table: Option<String>,
+    pub workbook: Option<u32>,
     pub items: Vec<ElementId>,
 }
 
@@ -120,8 +125,12 @@ pub struct StampedItem {
 
 /// The shapes of a table on the page, among the document's stamped `items`:
 /// those stamped with `table`, and those drawn from `sheet` that name no
-/// table (placed in one batch with it, they could not yet).
+/// table (placed in one batch with it, they could not yet) and are of the
+/// workbook the table shows.
 pub fn placed_shapes(items: &[StampedItem], table: &str, sheet: Option<u16>) -> Vec<PlacedShape> {
+    let own = |i: &&StampedItem| matches!(&i.element, ElementId::TextFrame(id) if id == table);
+    let binding = items.iter().find(own).map(|i| Binding::parse(&i.value));
+    let workbook = binding.flatten().and_then(|b| b.workbook);
     let mut out: Vec<(PlacedShape, Vec<Option<ElementId>>)> = Vec::new();
     for i in items {
         let Some(s) = Stamp::parse(&i.value) else {
@@ -129,6 +138,7 @@ pub fn placed_shapes(items: &[StampedItem], table: &str, sheet: Option<u16>) -> 
         };
         let ours = match (&s.table, s.sheet, sheet) {
             (Some(t), _, _) => t == table,
+            _ if s.workbook != workbook => false,
             (None, Some(a), Some(b)) => a == b,
             _ => true,
         };
@@ -141,6 +151,7 @@ pub fn placed_shapes(items: &[StampedItem], table: &str, sheet: Option<u16>) -> 
                 id: s.id.clone(),
                 hash: s.hash.clone(),
                 table: s.table.clone(),
+                workbook: s.workbook,
                 items: Vec::new(),
             };
             out.push((shape, Vec::new()));
@@ -170,6 +181,7 @@ pub struct Over<'a> {
     pub placed: &'a [PlacedShape],
     pub table: Option<&'a str>,
     pub sheet: Option<u16>,
+    pub workbook: Option<u32>,
 }
 
 /// A shape item in the batch.
@@ -332,11 +344,14 @@ pub fn shape_ops(
             hash: content_hash(s),
             sheet: over.sheet,
             table: over.table.map(Into::into),
+            workbook: over.workbook,
         };
         if let Some(before) = over.placed.iter().find(|p| p.id == s.id) {
             if before.hash == stamp(0).hash {
-                // Kept; its stamp learns the table it is over.
-                if over.table.is_some() && before.table.as_deref() != over.table {
+                // Kept; its stamp learns the table it is over, and the
+                // workbook a relinked table shows.
+                let named = over.table.is_none() || before.table.as_deref() == over.table;
+                if !named || before.workbook != over.workbook {
                     let items = before.items.iter().enumerate();
                     kept.extend(items.map(|(i, e)| stamp(i).write(e.clone())));
                 }

@@ -33,6 +33,7 @@ mod links;
 mod modules;
 mod parity;
 mod pictures;
+mod relink;
 mod render_all;
 mod sheet;
 mod sheet_comments;

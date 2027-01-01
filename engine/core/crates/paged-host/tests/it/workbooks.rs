@@ -98,7 +98,7 @@ fn with_frame(app: &mut App, bounds: [f32; 4]) -> (DocHandle, String) {
 }
 
 /// A graphic frame on the first page, by its address.
-fn add_frame(app: &mut App, doc: DocHandle, bounds: [f32; 4]) -> String {
+pub(super) fn add_frame(app: &mut App, doc: DocHandle, bounds: [f32; 4]) -> String {
     let model = app.session(doc).unwrap().model_mut().unwrap();
     let op = serde_json::json!({
         "op": "insertFrame",
@@ -449,7 +449,7 @@ fn cells_are_placed_in_a_frame_s_place() {
     assert_eq!(
         placed.report()["notes"][0],
         "the document's workbook is now 02-formulas.xlsx: what it shows of 16-structure.xlsx \
-         stays as it is"
+         stays as it is until it is relinked"
     );
 }
 

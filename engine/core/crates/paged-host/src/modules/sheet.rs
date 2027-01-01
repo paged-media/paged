@@ -26,11 +26,12 @@ mod fields;
 use std::sync::LazyLock;
 
 use paged_sniff::office::DocumentFile;
+use paged_wire::Address;
 use serde_json::{json, Map, Value};
 use sheet_file::objects::{self, Held};
 use sheet_file::session::SheetSession;
 
-use super::fields::FieldKind;
+use super::fields::{address as item_address, FieldKind};
 use super::manifest::Manifest;
 use super::{failed, invalid, values, Answer, Module, Object, Op, Read};
 use crate::workbook::{self, refusal, Source, NO_WORKBOOK_OPEN};
@@ -103,6 +104,31 @@ fn frames(ids: &[String]) -> Value {
 fn adopt(doc: &mut DocSession, source: &Source) -> Answer<Value> {
     workbook::adopt(doc, source).map_err(failed)?;
     Ok(json!(WORKBOOK))
+}
+
+/// Let what shows a workbook the document had before show its own.
+fn relink(doc: &mut DocSession, args: &Map<String, Value>) -> Answer<Value> {
+    let named = args.get("items").and_then(Value::as_array).map(|items| {
+        let item = |item: &Value| {
+            let text = item.as_str().unwrap_or_default();
+            let item = Address::parse(text).ok().and_then(|a| a.to_element_id());
+            item.ok_or_else(|| invalid(format!("{text} shows nothing of a workbook")))
+        };
+        items.iter().map(item).collect::<Answer<Vec<_>>>()
+    });
+    let done = workbook::relink(doc, named.transpose()?.as_deref())?;
+    let mut relinked: Vec<String> = done.items.iter().map(item_address).collect();
+    relinked.sort_unstable();
+    let left = done.left.iter().map(|(item, former)| {
+        let (item, sheet) = (item_address(item), &former.sheet);
+        match former.chart {
+            Some(chart) => json!({ "item": item, "sheet": sheet, "chart": chart }),
+            None => json!({ "item": item, "sheet": sheet }),
+        }
+    });
+    let mut left: Vec<Value> = left.collect();
+    left.sort_by_cached_key(|l| l["item"].to_string());
+    Ok(json!({ "relinked": relinked, "left": left }))
 }
 
 /// A command of the workbook that changes it, by its short name.
@@ -240,6 +266,7 @@ impl Module for Sheet {
                 workbook::place_chart(doc, chart)?;
                 Ok(json!(true))
             }
+            "relink" => relink(doc, &args),
             "findInSheet" => {
                 let found = ask(doc, name, &args)?;
                 let ids = found

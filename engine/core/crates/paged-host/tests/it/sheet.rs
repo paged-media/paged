@@ -28,7 +28,7 @@ use sheet_file::page::binding::Binding;
 use super::workbooks::{app, bindings, notices, open, tables, workbook};
 
 /// What a script on the document `doc` logs, a line each.
-fn log(app: &mut App, doc: DocHandle, source: &str) -> Vec<String> {
+pub(super) fn log(app: &mut App, doc: DocHandle, source: &str) -> Vec<String> {
     app.activate(Some(doc));
     let budget = ScriptBudget {
         wall_clock_ms: None,
@@ -50,11 +50,11 @@ const all = async (kind) => JSON.parse(await paged.query(S + kind));
 }
 
 /// The text of the document's first table.
-fn shown(app: &mut App, doc: DocHandle) -> Vec<Vec<String>> {
+pub(super) fn shown(app: &mut App, doc: DocHandle) -> Vec<Vec<String>> {
     tables(app.session(doc).unwrap().model().unwrap()).remove(0)
 }
 
-fn bound(app: &mut App, doc: DocHandle) -> Vec<Binding> {
+pub(super) fn bound(app: &mut App, doc: DocHandle) -> Vec<Binding> {
     let items = bindings(app.session(doc).unwrap().model().unwrap());
     items.iter().filter_map(|v| Binding::parse(v)).collect()
 }

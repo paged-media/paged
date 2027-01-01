@@ -556,6 +556,19 @@ export function makeWorkbookPanel(
             </p>
           )}
           <SourceLine state={st} />
+          {st.former > 0 && (
+            <p data-sheet-former style={{ ...note, marginTop: 0 }}>
+              {t(M.former, { count: st.former })}{" "}
+              <button
+                type="button"
+                style={linkButton}
+                title={t(M.relinkTitle)}
+                onClick={() => void session.relinkPlacements()}
+              >
+                {t(COMMANDS.relink)}
+              </button>
+            </p>
+          )}
 
           {sheets.length > 0 && (
             <>

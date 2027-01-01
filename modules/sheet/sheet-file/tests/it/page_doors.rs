@@ -30,7 +30,7 @@ use sheet_file::session::SheetSession;
 use crate::page_support::{args, props, table};
 
 fn ask(request: Value) -> Value {
-    serde_json::from_str(&answer(&request.to_string()).unwrap()).unwrap()
+    serde_json::from_str(&answer(&request.to_string(), None).unwrap()).unwrap()
 }
 
 fn json(c: &PageContent) -> Value {
@@ -312,7 +312,7 @@ fn what_a_table_needs_read_of_the_document() {
         (&read["colors"], &read["cellStyles"]),
         (&json!(true), &json!(true))
     );
-    assert!(answer(r#"{"door": "nothing"}"#).is_err());
+    assert!(answer(r#"{"door": "nothing"}"#, None).is_err());
 }
 
 /// A chart 300 by 200 pt of a bar with a gradient, a wedge and two labels.
