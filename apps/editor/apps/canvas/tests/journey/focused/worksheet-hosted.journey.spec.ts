@@ -37,6 +37,16 @@ interface Asked {
   starts: string;
 }
 
+/** What of the editor's handle the tests use. */
+interface HostHandle {
+  save(): Promise<Uint8Array>;
+  load(job: {
+    bytes: Uint8Array;
+    name: string;
+    jobId: string;
+  }): Promise<{ jobId: string }>;
+}
+
 /** Sheet in a host's page, which takes its files: the workbooks, or the
  *  `.paged` a host stores that asked for nothing. */
 async function hosted(page: Page, files?: "application") {
@@ -58,19 +68,25 @@ async function hosted(page: Page, files?: "application") {
         connectEditor(
           frame: HTMLIFrameElement,
           config: unknown,
-        ): Promise<object>;
+        ): Promise<Handle>;
       };
+      interface Handle {
+        on(listener: (event: { type: string }) => void): void;
+      }
       const w = globalThis as unknown as {
         __asked: unknown[];
         __takes: boolean;
+        __changes: number;
+        __handle: Handle;
       };
       w.__asked = [];
       w.__takes = true;
+      w.__changes = 0;
       const frame = document.createElement("iframe");
       frame.src = "/embed.html";
       frame.style.cssText = "width:1200px;height:700px;border:0;display:block";
       document.body.append(frame);
-      await connectEditor(frame, {
+      w.__handle = await connectEditor(frame, {
         profile: "solo:sheet",
         ...(files ? { files } : {}),
         actions: {
@@ -88,9 +104,21 @@ async function hosted(page: Page, files?: "application") {
           },
         },
       });
+      w.__handle.on((event) => {
+        if (event.type === "change") w.__changes += 1;
+      });
     },
     { url: CONNECT_MODULE, files },
   );
+  const handle = <T, A>(act: (handle: HostHandle, given: A) => T, given: A) =>
+    page.evaluate(
+      ([source, given]) =>
+        (0, eval)(`(${source})`)(
+          (globalThis as unknown as { __handle: HostHandle }).__handle,
+          given,
+        ) as T,
+      [act.toString(), given] as const,
+    );
   const frame = page.frameLocator("iframe");
   // The driver's page is the frame's document with the browser's keys.
   const inside = new Proxy(page, {
@@ -106,6 +134,11 @@ async function hosted(page: Page, files?: "application") {
     asked: () =>
       page.evaluate(
         () => (globalThis as unknown as { __asked: Asked[] }).__asked,
+      ),
+    handle,
+    changes: () =>
+      page.evaluate(
+        () => (globalThis as unknown as { __changes: number }).__changes,
       ),
     takes: (yes: boolean) =>
       page.evaluate((yes) => {
@@ -152,6 +185,52 @@ test.describe("journey · a worksheet and what is around it", () => {
     expect(sent.every((file) => file.starts === "PK")).toBe(true);
     await sheet.enter("8");
     await expect(status).not.toHaveText(/^Saved/);
+  });
+
+  test("a host hears every change, takes the workbook when it wants it and loads the next one @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    const { sheet, frame, handle, changes } = await hosted(page, "application");
+    await expect(sheet.root()).toHaveAttribute(
+      "data-worksheet-state",
+      "ready",
+      { timeout: 60_000 },
+    );
+    await frame
+      .getByTestId("sheet-worksheet-area")
+      .click({ position: { x: 90, y: 40 } });
+    await sheet.goTo("A1");
+    expect(await changes()).toBe(0);
+    await sheet.enter("41");
+    await expect.poll(changes).toBeGreaterThan(0);
+    // An entry still being typed is in the file the host takes.
+    await sheet.goTo("A2");
+    await page.keyboard.type("=A1+1");
+    const first = await handle(
+      async (handle) => Array.from(await handle.save()),
+      null,
+    );
+    expect(String.fromCharCode(...first.slice(0, 2))).toBe("PK");
+    await expect(sheet.cell("A2")).toHaveText("42");
+    await sheet.goTo("A1");
+    await sheet.enter("1");
+    await expect(sheet.cell("A2")).toHaveText("2");
+
+    // Loading asks nobody. A file that is none leaves the workbook.
+    const load = (name: string, bytes: number[]) =>
+      handle(
+        (handle, { name, bytes }) =>
+          handle.load({ bytes: new Uint8Array(bytes), name, jobId: name }).then(
+            ({ jobId }) => jobId,
+            (error: { code?: string }) => error.code,
+          ),
+        { name, bytes },
+      );
+    expect(await load("broken.xlsx", [1, 2, 3])).toBe("documentRejected");
+    await expect(sheet.cell("A2")).toHaveText("2");
+    expect(await load("first.xlsx", first)).toBe("first.xlsx");
+    await expect(sheet.cell("A2")).toHaveText("42");
+    await expect(frame.locator("[data-document-chip]")).toHaveText("first");
   });
 
   test("a host that stores .paged files keeps the sheet on its page @feat:editor-shell.solo-mode @level:edge", async ({

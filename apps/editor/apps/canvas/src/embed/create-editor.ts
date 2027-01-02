@@ -36,12 +36,20 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  acceptKindLosses,
+  askKindLosses,
   documentSessionsOf,
   expectDocument,
+  finishKindEdit,
+  holdsItsDocument,
+  keepsKindFiles,
+  kindDocumentOf,
   memoryStorage,
   mintBlankDocument,
+  moduleDocumentOf,
   noStorage,
   onEachDocument,
+  onModuleRevision,
   pageStorage,
   setHostSettingsPolicy,
   setHostTokens,
@@ -326,7 +334,10 @@ export interface EditorHandle {
   /** Start a blank one-page document of this size, in points, in place of
    *  the open one. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
-  /** The open document as `.paged` bytes. */
+  /** The open document as `.paged` bytes; in an application with files of its
+   *  own (`files: "application"`), its file in the format it has. Rejects with
+   *  an `AbortError` when the customer, asked about what cannot be in it,
+   *  goes on editing. */
   save(): Promise<Uint8Array>;
   /** The open document as a PDF. */
   exportPdf(options?: ExportPdfWireOptions): Promise<Uint8Array>;
@@ -613,8 +624,15 @@ async function start(
     get client() {
       return jobDoc.client;
     },
+    docId: () => jobDoc.docId(),
+    revision: () => jobDoc.revision(),
+    // The second engine reads `.paged` and IDML, not an application's files.
+    ...(keepsKindFiles(mounted.instance.scope)
+      ? { keep: () => jobDoc.keep() }
+      : {}),
     open: (file) => jobDoc.open(file),
     async trial(bytes) {
+      if (keepsKindFiles(mounted.instance.scope)) return null;
       const side = await openSideDocument(mounted.instance.scope, bytes);
       return side ? { client: side.client, dispose: side.dispose } : null;
     },
@@ -686,10 +704,14 @@ async function start(
   // Every change of a document: a gesture's or a script's as much as a
   // panel's. The fields are read after the change; a read that settles
   // once another edit or another job has come is dropped.
-  const offClient = onEachDocument(paged.scope, ({ key: id, client: of }) => {
+  const offClient = onEachDocument(paged.scope, (session) => {
+    const { key: id, client: of } = session;
     let lastFields = "";
     const named = () => (documents.several() ? { document: id } : {});
     return onDocumentChange(of, () => {
+      // What the engine does beside an application's own document is none
+      // of its changes.
+      if (moduleDocumentOf(session.scope)) return;
       const at = jobDoc.is(id) ? tag() : null;
       emit({ type: "change", job: at, ...named() });
       const mark = of.editMark;
@@ -708,6 +730,9 @@ async function start(
       );
     });
   });
+  const offModule = onModuleRevision(paged.scope, () =>
+    emit({ type: "change", job: tag() }),
+  );
   const offDocuments = documents.onChange((open) => {
     if (documents.several())
       emit({ type: "documents", documents: open, job: tag() });
@@ -785,10 +810,28 @@ async function start(
         );
     },
     async save() {
-      const { willSave } = mounted.instance.services;
-      const prepared = await prepareDocument(paged.scope, willSave, "host");
-      if (prepared !== "ready") throw new DOMException("kept", "AbortError");
-      return documents.active().client.exportPaged();
+      const { scope } = documents.active();
+      const own = kindDocumentOf(scope);
+      const kept = () => new DOMException("kept", "AbortError");
+      if (own && !(await finishKindEdit(scope))) throw kept();
+      if (!own || !holdsItsDocument(own.kind)) {
+        const { willSave } = mounted.instance.services;
+        const prepared = await prepareDocument(paged.scope, willSave, "host");
+        if (prepared !== "ready") throw kept();
+      }
+      if (!own) return documents.active().client.exportPaged();
+      // An application's own file, in the document's format. What that one
+      // cannot hold is the person's to decide, once for a file.
+      const { key, format, accepted } = own;
+      const { bytes, losses } = await own.kind.serialize(format.id);
+      const lost = losses.filter((l) => !accepted.includes(l));
+      if (lost.length > 0) {
+        const fileName = own.name ?? `${own.kind.title}${format.extensions[0]}`;
+        const question = { fileName, format, losses: lost };
+        if ((await askKindLosses(scope, question)) !== "write") throw kept();
+        acceptKindLosses(scope, key, lost);
+      }
+      return bytes;
     },
     async exportPdf(options = {}) {
       // The one permission check (editor ADR 1253): the API asks what
@@ -882,6 +925,7 @@ async function start(
       if (disposed) return;
       disposed = true;
       offClient();
+      offModule();
       offDocuments();
       stay.left();
       offFatal();

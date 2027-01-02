@@ -45,7 +45,12 @@
 
 import { t } from "@paged-media/strings";
 import { REPLACE } from "./messages";
-import { kindDocumentDirty, moduleDocumentOf } from "./documents/document-kind";
+import {
+  kindDocumentDirty,
+  kindDocumentOf,
+  moduleDocumentOf,
+} from "./documents/document-kind";
+import { savesEnded } from "./documents/running-save";
 import { cancelPendingPlacement } from "./pending-placement";
 import {
   documentScoped,
@@ -279,10 +284,24 @@ export function setContextResolver(
   };
 }
 
-/** Does an edit context of `scope`'s document hold unfinished work? */
+/** Does an edit context of `scope`'s document hold unfinished work, or the
+ *  application's document an entry that is still being typed? */
 export function hasUnfinishedContext(scope: EditorScope): boolean {
-  return scope.get(OWN).contexts?.dirty() ?? false;
+  return (
+    (scope.get(OWN).contexts?.dirty() ?? false) ||
+    (kindDocumentOf(scope)?.kind.unfinished?.() ?? false)
+  );
 }
+
+/** Is the engine's document in `scope` changed since `mark`, or is there
+ *  work in a context that stays (a stroke on a picture)? What a save that
+ *  held `mark` leaves unsaved. */
+export const changedSince = (
+  scope: EditorScope,
+  client: { readonly editMark: number },
+  mark: number,
+): boolean =>
+  client.editMark !== mark || (contextsOf(scope)?.unsaved() ?? false);
 
 /** Resolve the unfinished edit contexts of `scope`'s document (a clean one
  *  stays): false when the user kept one. */
@@ -410,6 +429,9 @@ export async function confirmReplace(
   // still armed, and the next canvas click would drop that image into a
   // document the user never chose it for.
   cancelPendingPlacement(scope);
+  // A save at work ends first: its bytes go to this document's file, and
+  // what it stored is asked about no more.
+  await savesEnded(scope);
   // An edit context holding unfinished work is resolved first, whether or
   // not the document itself is dirty: typed source not yet committed is
   // no document edit, and would be lost with the document (UXI-T43).

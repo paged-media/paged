@@ -307,6 +307,32 @@ export function moduleDocumentOf(scope: EditorScope): KindDocument | null {
   return doc && holdsItsDocument(doc.kind) ? doc : null;
 }
 
+/** Hear the module's open document change; its opening is no change. */
+export function onModuleRevision(
+  scope: EditorScope,
+  listener: () => void,
+): () => void {
+  let last = moduleDocumentOf(scope);
+  return onKindDocument(scope, () => {
+    const before = last;
+    last = moduleDocumentOf(scope);
+    if (last && last.key === before?.key && last.revision !== before.revision)
+      listener();
+  });
+}
+
+/** The person agreed to leave `losses` out of `key`'s file: not asked
+ *  again. */
+export function acceptKindLosses(
+  scope: EditorScope,
+  key: string,
+  losses: readonly string[],
+): void {
+  const doc = scope.get(DOCUMENT).current;
+  if (doc?.key === key)
+    set(scope, { ...doc, accepted: [...doc.accepted, ...losses] });
+}
+
 /** A destination confirmed `revision` of `key`'s document, and what the
  *  person agreed to leave out of it. */
 export function kindDocumentSaved(

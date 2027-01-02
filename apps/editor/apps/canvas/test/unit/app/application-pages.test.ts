@@ -31,8 +31,10 @@ import type {
 } from "@paged-media/plugin-api";
 import {
   adoptKindDocument,
+  attachUnpreparedSurface,
   createDocumentKindRegistry,
   createEditorScope,
+  currentUnprepared,
   documentRecordOf,
   getOpenFileHandle,
   kindDocumentOf,
@@ -46,6 +48,7 @@ import {
 } from "@paged-media/shell";
 
 import { kindQuestions } from "../../../../../packages/shell/src/state/kind-save-questions";
+import { setContextResolver } from "../../../../../packages/shell/src/state/replace-guard";
 import { startRecovery } from "../../../src/app/recovery-start";
 import {
   savePagedFile,
@@ -165,7 +168,7 @@ function application() {
     setStatus: () => {},
     pushWarning: (w: string) => void warnings.push(w),
   };
-  const save = (): SavePagedContext => ({
+  const save = (extra: Partial<SavePagedContext> = {}): SavePagedContext => ({
     scope,
     client: client as unknown as SavePagedContext["client"],
     willSave: { run: async () => ({ failed: [], timedOut: [] }) },
@@ -173,6 +176,7 @@ function application() {
     download: () => {
       throw new Error("nothing is downloaded");
     },
+    ...extra,
   });
   return {
     scope,
@@ -186,7 +190,7 @@ function application() {
     questions: kindQuestions(scope),
     create: (request = {}) => openInApplication(editor, request, sinks),
     open: (file: File) => openInApplication(editor, { file }, sinks),
-    save: () => savePagedFile(save()),
+    save: (extra?: Partial<SavePagedContext>) => savePagedFile(save(extra)),
     dirty: () => engine.editMark !== engine.saved,
     title: () => documentRecordOf(scope).sourceName(),
   };
@@ -255,6 +259,61 @@ describe("a document of the application in the engine", () => {
     expect(app.dirty()).toBe(true);
     await app.save();
     expect(disk.text).toBe("docx:typed meanwhile");
+  });
+
+  test("a stroke painted while it is written is unsaved", async () => {
+    const app = application();
+    let painted = false;
+    const contexts = setContextResolver(app.scope, {
+      resolve: async () => true,
+      dirty: () => false,
+      unsaved: () => painted,
+      open: () => true,
+      leave: async () => true,
+      clear: () => undefined,
+    });
+    const disk = diskFile("a.docx", () => (painted = true));
+    await app.open(fileOf("a.docx", "A", disk.handle));
+    saveStateOf(app.scope).dispatch({
+      type: "opened",
+      origin: { kind: "opened", name: "a.docx" },
+      at: 1,
+    });
+    app.engine.type("one");
+    await app.save();
+    expect(disk.text).toBe("docx:one");
+    expect(saveStateOf(app.scope).get().dirty).toBe(true);
+    contexts();
+  });
+
+  test("without the work a module could not finish it is saved as a copy", async () => {
+    const app = application();
+    const disk = diskFile("a.docx");
+    await app.open(fileOf("a.docx", "A", disk.handle));
+    app.engine.type("one");
+    const shown = attachUnpreparedSurface(app.scope);
+    const downloads: string[] = [];
+    const saving = app.save({
+      willSave: {
+        run: async () => ({ failed: ["a module"], timedOut: [] }),
+      },
+      download: (bytes, name) =>
+        void downloads.push(`${name}=${new TextDecoder().decode(bytes)}`),
+    });
+    for (let i = 0; i < 50 && !currentUnprepared(app.scope); i++)
+      await new Promise((r) => setTimeout(r, 1));
+    currentUnprepared(app.scope)!.answer("proceed");
+    expect(
+      await answerNext(app, {
+        format: app.kind.formats[0],
+        fileName: "a-copy.docx",
+      }),
+    ).toMatchObject({ purpose: "copy" });
+    await saving;
+    expect(downloads).toEqual(["a-copy.docx=docx:one"]);
+    expect(disk.text).toBeNull();
+    expect(app.dirty()).toBe(true);
+    shown();
   });
 
   test("a save that fails says why, and keeps the file and the work", async () => {

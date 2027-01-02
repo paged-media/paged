@@ -20,6 +20,8 @@
 import { needsSave } from "@paged-media/repository";
 import { useEffect } from "react";
 import { useDocumentMeta } from "../catalog/use-collection";
+import { useDocument } from "../state/document-context";
+import { useKindDocument } from "../state/documents/document-kind";
 import { useContextEntered } from "../state/edit-context-stack";
 import { useEditorScope } from "../state/editor-scope";
 import { hasUnfinishedContext } from "../state/replace-guard";
@@ -48,13 +50,19 @@ import { useSaveState } from "../state/save-status";
  *  before Apply, a cell or web text still being typed. None of it is in
  *  the document, so neither its dirty flag nor a recovery copy knows it. A
  *  context tells nobody when its work begins, so the handler is there while
- *  one is entered, and asks it. */
+ *  one is entered, and asks it. So is a cell of an application's workbook
+ *  that is being typed (`DocumentKindContribution.unfinished`). A document
+ *  that was closed counts no more, though the engine holds it until the next
+ *  takes its place. */
 export function UnsavedChangesGuard() {
   const scope = useEditorScope();
-  const entered = useContextEntered();
+  const typing = useKindDocument()?.kind.unfinished !== undefined;
+  const entered = useContextEntered() || typing;
+  const { handle } = useDocument();
   const meta = useDocumentMeta();
   const saveState = useSaveState();
-  const dirty = (meta?.dirty ?? false) || needsSave(saveState);
+  const dirty =
+    (handle !== null && (meta?.dirty ?? false)) || needsSave(saveState);
   useEffect(() => {
     if (!dirty && !entered) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

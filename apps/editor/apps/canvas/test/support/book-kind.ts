@@ -93,6 +93,7 @@ export function bookKind() {
       if (book.typing !== null) book.type(book.typing);
       book.typing = null;
     },
+    unfinished: () => book.typing !== null,
     serialize: async (format) => ({
       bytes: new TextEncoder().encode(`${format}:${book.text}`),
       losses: format === "txt" ? ["Bold text"] : [],

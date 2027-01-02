@@ -882,6 +882,7 @@ export {
 } from "./state/new-document-presets";
 export {
   attachReplacePromptSurface,
+  changedSince,
   confirmDiscard,
   confirmClose,
   confirmReplace,
@@ -1808,6 +1809,7 @@ export {
   currentLibraryDocument,
   currentLibraryRef,
   getLibrary,
+  libraryChanged,
   libraryVersion,
   setCurrentLibraryDocument,
   setCurrentLibraryRef,

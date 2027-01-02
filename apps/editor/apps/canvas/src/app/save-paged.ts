@@ -63,7 +63,9 @@
 import type { SaveStateStore } from "@paged-media/repository";
 import {
   askWorkingCopy,
+  changedSince,
   canChooseSaveLocation,
+  documentInPlace,
   documentScopeOf,
   documentSessionOf,
   documentSessionsOf,
@@ -77,6 +79,7 @@ import {
   pickPagedDestination,
   saveStateOf,
   savesToLibraryOnly,
+  savingDocument,
   saveTargetOf,
   setDownloadDestination,
   setLibraryDestination,
@@ -109,6 +112,7 @@ const M = defineMessages("app.savePaged", {
   notWritten:
     "the file did not take the save; this browser's library and the document still hold the work",
   review: "Review…",
+  replaced: "another document was opened before it was written",
 });
 
 /** What the save needs of the engine client. */
@@ -325,8 +329,12 @@ const ofItsDocument = (ctx: SavePagedContext): SavePagedContext => ({
 
 /** Save the open document; resolves once every step has reported. A save
  *  whose destination question was cancelled stores nothing and says so. */
-export async function savePagedFile(asked: SavePagedContext): Promise<void> {
+export function savePagedFile(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
+  return savingDocument(ctx.scope, () => saveDocument(ctx));
+}
+
+async function saveDocument(ctx: SavePagedContext): Promise<void> {
   const own = kindDocumentOf(ctx.scope);
   if (own) return saveKindDocument(ctx, own, "save");
   const { scope } = ctx;
@@ -369,8 +377,12 @@ export async function savePagedFile(asked: SavePagedContext): Promise<void> {
  * later saves is a save (the state says so); one that is not changes no
  * state and says where it went. The original file is never written.
  */
-export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
+export function savePagedCopy(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
+  return savingDocument(ctx.scope, () => copyDocument(ctx));
+}
+
+async function copyDocument(ctx: SavePagedContext): Promise<void> {
   const own = kindDocumentOf(ctx.scope);
   if (own) return saveKindDocument(ctx, own, "copy");
   const prepared = await prepareDocument(ctx.scope, ctx.willSave, "copy");
@@ -446,36 +458,61 @@ async function writeCopy(ctx: SavePagedContext, whole = false): Promise<void> {
  * document that is a copy the person makes its destination; an
  * application's own document also chooses its format.
  */
-export async function savePagedAs(asked: SavePagedContext): Promise<void> {
+export function savePagedAs(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
-  const own = kindDocumentOf(ctx.scope);
-  return own ? saveKindDocument(ctx, own, "save-as") : savePagedCopy(ctx);
+  return savingDocument(ctx.scope, () => {
+    const own = kindDocumentOf(ctx.scope);
+    return own ? saveKindDocument(ctx, own, "save-as") : copyDocument(ctx);
+  });
 }
 
 /** The first save of a document into this browser's library, as `name`
  *  (Direct Layout 18.10): the library is its destination from then on. */
-export async function savePagedToLibrary(
+export function savePagedToLibrary(
   asked: SavePagedContext,
   name: string,
 ): Promise<void> {
   const ctx = ofItsDocument(asked);
-  if ((await prepareDocument(ctx.scope, ctx.willSave, "host")) === "ready")
-    await runReported(ctx, { kind: "library", name });
+  return savingDocument(ctx.scope, async () => {
+    if ((await prepareDocument(ctx.scope, ctx.willSave, "host")) === "ready")
+      await runReported(ctx, { kind: "library", name });
+  });
 }
+
+/** The save state of the document a save began with: once another is in its
+ *  place, what becomes of the save is not said about that one. */
+export function reportOf(
+  scope: EditorScope,
+  here: () => boolean,
+): SaveStateStore {
+  const store = saveStateOf(scope);
+  return {
+    ...store,
+    dispatch: (event) => {
+      if (here()) store.dispatch(event);
+    },
+  };
+}
+
+/** Another document took this one's place before it was written. Nothing is
+ *  written then: what the editor holds is the other one. */
+export const reportReplaced = (scope: EditorScope, action: string): void =>
+  reportCancelled(scope, action, t(M.replaced));
 
 async function runReported(
   ctx: SavePagedContext,
   chosen: Chosen | null,
 ): Promise<void> {
   const now = ctx.now ?? Date.now;
-  const report = saveStateOf(ctx.scope);
+  const here = documentInPlace(ctx.scope);
+  const report = reportOf(ctx.scope, here);
   report.dispatch({
     type: "save-started",
     at: now(),
     revision: ctx.client.editsSinceOpen ?? null,
   });
   try {
-    await runSave(ctx, report, now, chosen);
+    await runSave(ctx, report, now, chosen, here);
   } catch (err) {
     // Closes the running save: nothing stored reads as failed, something
     // stored as saved locally and not synced.
@@ -494,9 +531,11 @@ async function runSave(
   report: SaveStateStore,
   now: () => number,
   chosen: Chosen | null,
+  here: () => boolean,
 ): Promise<void> {
   const { scope, client } = ctx;
   const bytes = await client.exportPaged();
+  if (!here()) return reportReplaced(scope, t(M.save));
   // What the bytes hold: an edit landing while they are written out is
   // not part of this save.
   const savedMark = client.editMark;
@@ -509,8 +548,12 @@ async function runSave(
   /** The document is saved as of `savedMark`: clean unless an edit landed
    *  since (the client's own flag follows once the meta is read again). */
   const saved = () => {
+    if (!here()) return;
     client.markSaved(savedMark);
-    report.dispatch({ type: "dirty", dirty: client.editMark !== savedMark });
+    report.dispatch({
+      type: "dirty",
+      dirty: changedSince(scope, client, savedMark),
+    });
   };
   const finished = () => report.dispatch({ type: "save-finished", at: now() });
 
@@ -586,6 +629,8 @@ async function runSave(
     return;
   }
 
+  // The library took its time: the file to write is the document's own.
+  if (!here()) return reportReplaced(scope, t(M.save));
   await deliver(ctx, report, now, {
     bytes,
     fileName,

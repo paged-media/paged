@@ -164,6 +164,13 @@ export interface JobSessionDoors {
   > &
     Pick<CanvasClient, "editMark"> &
     Partial<Pick<CanvasClient, "documentRevision" | "startHistory">>;
+  /** Its id and its revision where it is not the engine's, but an
+   *  application's own (editor ADR 1266); absent: the client's. */
+  docId?(): string | null;
+  revision?(): number;
+  /** A file of the open document, in an application with files of its own;
+   *  null when it cannot be written. Absent: its `.paged` bytes. */
+  keep?(): Promise<{ bytes: Uint8Array; name: string } | null>;
   /** Open bytes as the document: whether it landed, else why not. */
   open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
   /** A second engine with `bytes` open; null when the editor has none.
@@ -285,9 +292,17 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
   let lift = 0;
   let highest = 0;
   const revision = () => {
-    const now = documentRevision(doors.client) + lift;
+    const now = (doors.revision?.() ?? documentRevision(doors.client)) + lift;
     if (now > highest) highest = now;
     return now;
+  };
+  const docId = () => (doors.docId ? doors.docId() : doors.client.openDocument);
+  /** The open document's file, to put it back from. An application's own
+   *  document stays when the next one does not open, so only `values`,
+   *  which are set after that, can send a job back. */
+  const keepOpen = async (name: string, values: boolean) => {
+    if (doors.keep) return values ? doors.keep() : null;
+    return { bytes: await doors.client.exportPaged(), name };
   };
   const model = createJobModel({ revision });
   let quote: (HostQuote & { readonly jobId: string }) | null = null;
@@ -411,18 +426,18 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     //    to put it back if this job is refused.
     const previous = model.tag();
     const keep =
-      !trial && previous && doors.client.openDocument !== null
-        ? await doors.client.exportPaged()
-        : null;
+      trial || !previous || docId() === null
+        ? null
+        : await keepOpen(name, values !== null);
     const putBack = async () => {
       if (!keep || !previous) return;
       const before = highest;
-      await doors.open({ bytes: keep, name });
+      await doors.open(keep);
       lift = 0;
       lift = before + 1 - revision();
       // The previous job is still the active one; its document is the
       // reopened one.
-      model.activate(previous.jobId, doors.client.openDocument);
+      model.activate(previous.jobId, docId());
     };
     superseded(jobId);
     const opened = await doors.open({ bytes: request.bytes.slice(), name });
@@ -431,7 +446,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       model.fail(jobId, "document", why);
       throw documentRejected(jobId, why);
     }
-    model.pass(jobId, "document", doors.client.openDocument);
+    model.pass(jobId, "document", docId());
     if (values) {
       const set = await doors.client.setTemplateFields(values);
       if (!set.ok) {
@@ -447,8 +462,8 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       superseded(jobId);
     }
     model.pass(jobId, "values");
-    switchTo(jobId, doors.client.openDocument);
-    return { jobId, docId: doors.client.openDocument, revision: revision() };
+    switchTo(jobId, docId());
+    return { jobId, docId: docId(), revision: revision() };
   };
 
   return {
@@ -458,7 +473,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     async adopt(jobId, product, values) {
       model.request(jobId, product ?? null);
       latest = jobId;
-      model.pass(jobId, "document", doors.client.openDocument);
+      model.pass(jobId, "document", docId());
       if (values) {
         const set = await doors.client.setTemplateFields(toValues(values));
         if (!set.ok) {
@@ -469,8 +484,8 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       }
       await handOver();
       model.pass(jobId, "values");
-      switchTo(jobId, doors.client.openDocument);
-      return { jobId, docId: doors.client.openDocument, revision: revision() };
+      switchTo(jobId, docId());
+      return { jobId, docId: docId(), revision: revision() };
     },
     load(request) {
       const jobId = request.jobId ?? mint("job");
@@ -485,7 +500,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     },
     returnTo: (jobId) => model.returnTo(jobId),
     async checkProof() {
-      const ticket = model.proofStarted(doors.client.openDocument);
+      const ticket = model.proofStarted(docId());
       if (!ticket) return { ok: false, reason: "noJob" };
       const rows = await doors.client.templateFields();
       const progress = formProgress(rows, doors.form?.());

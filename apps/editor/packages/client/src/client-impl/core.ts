@@ -214,6 +214,8 @@ export class ClientCore {
    *  the load). */
   editCount = 0;
   savedAtEdit: number | null = null;
+  /** Whether that save wrote the document somewhere (it named a mark). */
+  written = false;
   /** `editCount` when the open document landed. */
   openedAtEdit = 0;
   readonly savedListeners = new Set<() => void>();
@@ -507,6 +509,7 @@ export class ClientCore {
       case "documentLoaded":
         // A fresh document starts clean in the engine; forget the old save.
         this.savedAtEdit = null;
+        this.written = false;
         this.openedAtEdit = this.editCount;
         this.lastSelection = null;
         this.openDocId = msg.payload.docId;

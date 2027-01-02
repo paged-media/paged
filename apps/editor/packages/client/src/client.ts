@@ -946,15 +946,19 @@ export class CanvasClient {
    *
    * Edits are counted from the replies that can change the document:
    * mutations, undo, redo, committed gestures, plugin part writes, and
-   * every script result, because a script's writes arrive with no other
-   * notice. A read-only script after a save therefore reads as an edit;
-   * the flag errs on the side of asking.
+   * scripts that changed something. Undoing past a save is a change too:
+   * the file still holds what was taken back.
    *
-   * `mark` defaults to now; pass {@link editMark} as read when the export
-   * settled.
+   * `mark` is {@link editMark} as read when the bytes were. Without one
+   * nothing was written: what the editor did itself as the document opened
+   * (a conversion of an older file) is no edit, and taking that back
+   * neither.
    */
   markSaved(mark?: number): void {
+    // A mark of the document before this one says nothing about it.
+    if (mark !== undefined && mark < this.core.openedAtEdit) return;
     this.core.savedAtEdit = mark ?? this.core.editCount;
+    this.core.written ||= mark !== undefined;
     for (const l of this.core.savedListeners) this.core.call(l, "saved");
   }
 
