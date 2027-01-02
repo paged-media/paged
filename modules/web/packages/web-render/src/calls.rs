@@ -37,7 +37,7 @@ use crate::sheet::Sheet;
 use crate::source::{
     compose_document, content_hash, document_envelope, has_no_legacy_part,
     normalize_document_values, normalize_flow, normalize_overflow, normalize_vars,
-    normalize_viewport_width, source_ref, Media, Source, SourceRef, Stored, Vars,
+    normalize_viewport_width, source_ref, Media, Source, SourceRef, Stored, Vars, FIRST_LAYOUT,
 };
 use crate::starters;
 use crate::template;
@@ -77,7 +77,9 @@ pub fn answer(call: &str, args: &str) -> Result<String, String> {
                 "screen" => Media::Screen,
                 _ => Media::Print,
             };
-            string(compose_document(text(0), text(1), media, text(3), text(4)))
+            let first = arg(5).as_f64() == Some(1.0);
+            let head = format!("{}{}", text(4), if first { FIRST_LAYOUT } else { "" });
+            string(compose_document(text(0), text(1), media, text(3), &head))
         }
         "template" => {
             let (output, diagnostics) = template::apply(text(0), &vars(1));
@@ -344,8 +346,13 @@ mod tests {
         );
         says(
             "fromEnvelope",
-            r#"[{"v":1,"data":{"html":"<p>","css":""}}]"#,
+            r#"[{"v":1,"data":{"html":"<p>","css":"","layout":2}}]"#,
             r#"{"html":"<p>","css":"","options":{"media":"print","overflow":"clip"}}"#,
+        );
+        says(
+            "fromEnvelope",
+            r#"[{"v":1,"data":{"html":"<p>","css":""}}]"#,
+            r#"{"html":"<p>","css":"","options":{"media":"print","overflow":"clip"},"layout":1}"#,
         );
         says("fromEnvelope", "[null]", "null");
         says(

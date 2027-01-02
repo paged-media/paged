@@ -39,6 +39,15 @@ const VERSION: f64 = 1.0;
 /// engine's 64 KiB, so a host that writes the envelope a little differently
 /// never meets the cap.
 pub const LABEL_INLINE_MAX_BYTES: usize = 60 * 1024;
+/// The rules a threaded source is laid out by, written into every envelope.
+/// An envelope without the number has the first ones: text beside a block
+/// stayed in the frame it began in (ADR 421). It keeps them until its source
+/// is written again, so that a page people have does not change by being
+/// opened.
+const LAYOUT: f64 = 2.0;
+/// What a composed document says for a source with the first rules
+/// (`flow.rs` asks for it).
+pub const FIRST_LAYOUT: &str = "<meta name=\"paged-layout\" content=\"1\">";
 /// The widest viewport width an envelope may name.
 const MAX_VIEWPORT_WIDTH: f64 = 10000.0;
 
@@ -135,6 +144,8 @@ pub struct Source {
     /// `None`: the template pass is off.
     pub vars: Option<Vars>,
     pub flow: Option<Vec<Recipient>>,
+    /// Laid out by the first rules ([`LAYOUT`]).
+    pub first_layout: bool,
 }
 
 /// Where a source stands that is too large for a label.
@@ -312,10 +323,15 @@ impl Source {
     /// The source an envelope holds. An unknown version or a malformed
     /// payload is not a web frame.
     pub fn from_envelope(envelope: &Json) -> Option<Source> {
-        Source::from_data(data(envelope)?)
+        let data = data(envelope)?;
+        let written = data.get("layout").and_then(Json::as_f64);
+        Some(Source {
+            first_layout: written.is_none_or(|by| by < LAYOUT),
+            ..Source::from_data(data)?
+        })
     }
 
-    /// The source of an envelope's `data`.
+    /// The source [`Source::to_json`] wrote.
     pub fn from_data(d: &Json) -> Option<Source> {
         let options = d.get("options");
         let option = |key: &str| options.and_then(|o| o.get(key));
@@ -330,6 +346,7 @@ impl Source {
             viewport_width: normalize_viewport_width(option("viewportWidth")),
             vars: normalize_vars(d.get("vars")),
             flow: normalize_flow(d.get("flow")),
+            first_layout: d.get("layout").and_then(Json::as_f64) == Some(1.0),
         })
     }
 
@@ -372,13 +389,19 @@ impl Source {
                 object([("recipients", Json::Arr(recipients))]),
             ));
         }
+        if self.first_layout {
+            out.push(("layout".to_string(), Json::Num(1.0)));
+        }
         Json::Obj(out)
     }
 
-    /// The envelope written for this source.
+    /// The envelope written for this source, which is laid out by today's
+    /// rules from then on.
     pub fn envelope(&self) -> Json {
         let mut data = self.to_json();
         if let Json::Obj(members) = &mut data {
+            members.retain(|(key, _)| key != "layout");
+            members.push(("layout".to_string(), Json::Num(LAYOUT)));
             members.push(("legacyPart".to_string(), Json::Bool(false)));
         }
         envelope(data)
@@ -463,7 +486,8 @@ impl Source {
     /// The document the engine lays out for `html` and `css` under this
     /// source's media.
     pub fn compose(&self, html: &str, css: &str) -> String {
-        compose_document(html, css, self.media, "", "")
+        let head = if self.first_layout { FIRST_LAYOUT } else { "" };
+        compose_document(html, css, self.media, "", head)
     }
 }
 
@@ -509,11 +533,25 @@ mod tests {
         assert_eq!(stored.part, None);
         let label = stored.label.to_string();
         assert!(label.starts_with(r#"{"v":1,"data":{"html":"<p>{{b}}</p>","css":"#));
-        assert!(label.contains(r#""vars":{"b":"1","a":"2"},"legacyPart":false},"engine":{"blitz""#));
+        assert!(label.contains(
+            r#""vars":{"b":"1","a":"2"},"layout":2,"legacyPart":false},"engine":{"blitz""#
+        ));
         assert_eq!(
             Source::load(&label, "u1", |_| panic!("no part is read")),
             Some(s)
         );
+    }
+
+    #[test]
+    fn a_source_written_before_keeps_the_first_rules_until_it_is_written_again() {
+        let before = r#"{"v":1,"data":{"html":"a","css":"","options":{}}}"#;
+        let read = Source::load(before, "u1", |_| None).unwrap();
+        assert!(read.first_layout);
+        assert!(read.compose("a", "").contains(FIRST_LAYOUT));
+        assert_eq!(Source::from_data(&read.to_json()), Some(read.clone()));
+        let again = Source::load(&read.store().label.to_string(), "u1", |_| None).unwrap();
+        assert!(!again.first_layout);
+        assert!(!again.compose("a", "").contains(FIRST_LAYOUT));
     }
 
     #[test]

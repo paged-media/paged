@@ -238,7 +238,9 @@ fn thread(html: &str, chain: Chain, flow_root: Option<&str>) -> FlowResult {
     }
     .max(4096);
 
-    let root = flow_root_id(&doc, flow_root).filter(|_| chain.len() > 0);
+    let first_rules = doc.query_selector("meta[name=paged-layout]");
+    let root = flow_root_id(&doc, flow_root)
+        .filter(|_| chain.len() > 0 && !matches!(first_rules, Ok(Some(_))));
     if let Some(root) = root {
         doc.set_viewport(Viewport::new(
             chain.size(0).0,

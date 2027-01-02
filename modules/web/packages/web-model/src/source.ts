@@ -137,6 +137,9 @@ export interface WebFrameSource {
    *  envelope v1: legacy/single-frame web frames have none; a malformed
    *  chain reads as "not threaded" rather than poisoning the source. */
   flow?: WebFlowChain;
+  /** Written before web ADR 421: text beside a block stays in the frame it
+   *  begins in. Gone once the source is written again. */
+  layout?: 1;
 }
 
 /** What a new web frame holds (web-render's `starters.rs`). */
@@ -412,6 +415,7 @@ function composeDocument(
   fontFaceCss: string,
   policyMeta: string,
 ): string {
-  const { html, css, options } = source;
-  return ask("compose", html, css, options.media, fontFaceCss, policyMeta);
+  const { html, css, options, layout } = source;
+  const { media } = options;
+  return ask("compose", html, css, media, fontFaceCss, policyMeta, layout);
 }

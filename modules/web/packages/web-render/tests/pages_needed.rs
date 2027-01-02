@@ -116,3 +116,22 @@ fn text_beside_a_block_inside_another_comes_once() {
     assert_eq!(all.matches("\"Before\"").count(), 1);
     assert_eq!(all.matches("\"After\"").count(), 1);
 }
+
+#[test]
+fn a_source_with_the_first_rules_keeps_its_text_where_it_was() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let body = format!("<p>One</p>{}", "word ".repeat(200));
+    let first = |html: &str| {
+        let drawn = render_web_flow_variable_rooted(html, &[PAGE; 2], None);
+        drawn
+            .frames
+            .iter()
+            .map(|f| f.commands.len())
+            .collect::<Vec<_>>()
+    };
+    let now = first(&doc("", &body));
+    let before = format!("{}{}", web_render::source::FIRST_LAYOUT, doc("", &body));
+    let before = first(&before);
+    // The first rules begin such text on the page after the block beside it.
+    assert!(now[0] > before[0], "{now:?} {before:?}");
+}
