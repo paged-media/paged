@@ -18,10 +18,12 @@
 
 // The Word chrome's live state (doc ADR 608): what the Home group shows for
 // the selection (its effective format), the document's styles, fonts and
-// swatches, and what the status items read (page X of Y; the word counts are the host Info panel's).
+// swatches, and what the status items read (page X of Y, and in an
+// application of Word files its words; elsewhere the Info panel has them).
 // One store per activation; `refresh*` re-reads from the host and the
 // components subscribe (`useLive(store, subscribeOf)`).
 
+import { countWords } from "@paged-media/helpers";
 import type { BundleHost, PropertyPath } from "@paged-media/plugin-api";
 
 import type { Read, StyleRow } from "./format.js";
@@ -71,6 +73,8 @@ export interface WordSnapshot {
   fonts: string[];
   swatches: Array<{ selfId: string; name: string }>;
   page: { index: number; count: number } | null;
+  /** The document's words; null: not counted. */
+  words: number | null;
 }
 
 export interface WordStore {
@@ -79,6 +83,8 @@ export interface WordStore {
   refreshFormat(): Promise<void>;
   refreshDocument(): Promise<void>;
   refreshPage(): Promise<void>;
+  /** Count the words of these stories. */
+  refreshWords(stories: readonly string[]): Promise<void>;
   /** Read whether the document shows hidden text. */
   refreshShowHidden(): Promise<void>;
   /** Ask the style box for the focus. */
@@ -98,6 +104,7 @@ const EMPTY: WordSnapshot = {
   fonts: [],
   swatches: [],
   page: null,
+  words: null,
 };
 
 /**
@@ -111,7 +118,7 @@ export function createWordStore(host: BundleHost): WordStore {
     for (const fn of [...listeners]) fn();
   };
   // Answers arrive out of order; only the newest request of each kind lands.
-  const latest = { format: 0 };
+  const latest = { format: 0, words: 0 };
   let opened = 0;
 
   const story = async (id: string): Promise<StoryText | null> => {
@@ -192,6 +199,17 @@ export function createWordStore(host: BundleHost): WordStore {
             ? null
             : { index: index < 0 ? 0 : index, count: pages.length },
       });
+    },
+    async refreshWords(stories) {
+      const mine = opened;
+      const ask = ++latest.words;
+      const texts = await Promise.all(stories.map(story));
+      if (mine !== opened || ask !== latest.words) return;
+      let words = 0;
+      for (const text of texts)
+        for (const p of text?.paragraphs ?? [])
+          words += countWords(p.runs.map((r) => r.text).join(""));
+      set({ words });
     },
     async refreshShowHidden() {
       const mine = opened;

@@ -45,6 +45,15 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
 9. **The outline of the application lists the headings as they are now**, read from the text after each
    edit. What the other outline says (which frame holds the file, what an export writes) has no meaning
    where the file is the document.
+10. **The application's bar has what a writer uses and what a save keeps.** Styles, font and size, bold to
+    strikethrough with the text colour, lists and indents, alignment and line spacing; the rest is under
+    More. Left out are the controls whose result the writer drops (decision 8) and the kinds of list, which
+    the Format menu has. The colours are Word's standard ones and the document's own; a standard colour
+    becomes the document's swatch with the first text that takes it. The fonts are the document's and the
+    three every Word file has here (Arial, Calibri, Calibri Light; engine ADR 1585). The status bar says the
+    page and the number of words.
+11. **A script can have the file a document was opened from.** *Export the original file…* saves it where a
+    person says; called as a typed command it answers the bytes and the name.
 
 ## Consequences
 
@@ -52,6 +61,7 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
 - A save builds the as-opened document once more to compare with. It did so already for a deleted section.
 - Shading and borders set in Paged are in the file, and Word shows them. The importer still does not show
   a paragraph's `w:shd` and `w:pBdr`, so Paged does not show them again after the file is opened anew.
+- Another font than the document's and those three comes in through the Fonts panel first.
 - The application's menus leave out what the writer leaves out: Insert ▸ Table, Picture and Link, Text
   highlight color, Hidden text, Double underline. A row comes with its writer.
 

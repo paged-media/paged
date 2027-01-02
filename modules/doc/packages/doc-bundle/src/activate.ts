@@ -583,6 +583,7 @@ export function activate(host: BundleHost): BundleHandle {
       return docs.some((d) => d.frame === OPENED_FRAME);
     },
     saveDocx: () => exportDocx(),
+    application: kind.active,
   });
 
   // ADR 323 — the object model: the placed document, its blocks, runs and

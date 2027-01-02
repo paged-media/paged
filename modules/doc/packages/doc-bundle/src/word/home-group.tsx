@@ -27,7 +27,9 @@
 // presets with Restart / Continue Numbering, Show ¶ (hidden text) and Clear
 // paragraph formatting. Amendment 2 (Direct Layout 09.60): the strip is one
 // group per subject, so a short bar moves the least used into More instead
-// of running past its end.
+// of running past its end. In an application of Word files (doc ADR 633) the
+// strip has nothing its file does not keep (highlight, hidden text, double
+// underline), and the style actions are in the Format menu alone.
 
 import type { ControlBarGroupProps } from "@paged-media/plugin-api";
 import {
@@ -38,16 +40,18 @@ import {
   FieldSelect,
 } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
-import { t, useStrings } from "@paged-media/strings";
+import { formatUpTo, t, useStrings } from "@paged-media/strings";
 import { useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { WORD } from "../messages.js";
+import { textColors, type ColorChoice } from "./colors.js";
 import type { WordCommandName } from "./commands.js";
 import {
   alignmentOf,
   isBold,
   isItalic,
+  leadingFor,
   lineSpacingOf,
   styleBoxOrder,
   styleLabel,
@@ -96,6 +100,16 @@ const swatchOptions = (swatches: WordSnapshot["swatches"]) =>
       </option>
     ));
 
+const choice = ({ id, name }: ColorChoice) => (
+  <option key={id} value={id}>
+    {name}
+  </option>
+);
+
+/** The families every Word has and the editor has a face for (engine ADR
+ *  1585), which a document can change to before it uses them. */
+const WORD_FONTS = ["Arial", "Calibri", "Calibri Light"];
+
 export interface HomeGroup {
   /** The last part of the group's contribution id. */
   key: string;
@@ -111,6 +125,7 @@ export interface HomeGroup {
 export function makeHomeGroups(
   store: WordStore,
   actions: HomeGroupActions,
+  application = false,
 ): HomeGroup[] {
   function Style(_props: ControlBarGroupProps) {
     const { strings, snap, f, off } = useFormat(store);
@@ -155,27 +170,29 @@ export function makeHomeGroups(
             <option value={style}>{style.replace(/^.*\//, "")}</option>
           )}
         </FieldSelect>
-        <FieldSelect
-          data-word-styles-menu
-          aria-label={strings.t(WORD.stylesMenu)}
-          title={strings.t(WORD.stylesMenu)}
-          disabled={off}
-          value=""
-          onChange={(e) => {
-            const name = e.target.value as WordCommandName;
-            if (name) actions.run(name);
-          }}
-          onKeyDown={keepFieldKeys}
-          className="pg-select"
-          style={{ flexShrink: 0, width: 28 }}
-        >
-          <option value="">⋯</option>
-          {STYLE_ACTIONS.map((name) => (
-            <option key={name} value={name}>
-              {strings.t(WORD[name])}
-            </option>
-          ))}
-        </FieldSelect>
+        {!application && (
+          <FieldSelect
+            data-word-styles-menu
+            aria-label={strings.t(WORD.stylesMenu)}
+            title={strings.t(WORD.stylesMenu)}
+            disabled={off}
+            value=""
+            onChange={(e) => {
+              const name = e.target.value as WordCommandName;
+              if (name) actions.run(name);
+            }}
+            onKeyDown={keepFieldKeys}
+            className="pg-select"
+            style={{ flexShrink: 0, width: 28 }}
+          >
+            <option value="">⋯</option>
+            {STYLE_ACTIONS.map((name) => (
+              <option key={name} value={name}>
+                {strings.t(WORD[name])}
+              </option>
+            ))}
+          </FieldSelect>
+        )}
       </span>
     );
   }
@@ -188,6 +205,11 @@ export function makeHomeGroups(
       typeof size === "number" && !WORD_SIZES.includes(size)
         ? [...WORD_SIZES, size].sort((a, b) => a - b)
         : WORD_SIZES;
+    const fonts = application
+      ? [...new Set([...snap.fonts, ...WORD_FONTS])].sort((a, b) =>
+          a.localeCompare(b),
+        )
+      : snap.fonts;
     return (
       <span data-word-home="font" style={row}>
         <FieldSelect
@@ -214,10 +236,8 @@ export function makeHomeGroups(
           )}
           {typeof family === "string" &&
             family !== "mixed" &&
-            !snap.fonts.includes(family) && (
-              <option value={family}>{family}</option>
-            )}
-          {snap.fonts.map((name) => (
+            !fonts.includes(family) && <option value={family}>{family}</option>}
+          {fonts.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
@@ -295,6 +315,7 @@ export function makeHomeGroups(
             <s>S</s>
           </Toggle>
         </BarJoined>
+        {application && <TextColor />}
       </span>
     );
   }
@@ -324,31 +345,34 @@ export function makeHomeGroups(
             <span>1≡</span>
           </Toggle>
         </BarJoined>
-        <FieldSelect
-          data-word-multilevel
-          aria-label={strings.t(WORD.multilevelList)}
-          title={strings.t(WORD.multilevelList)}
-          disabled={off}
-          value=""
-          onChange={(e) => {
-            const name = e.target.value as WordCommandName;
-            if (name) actions.run(name);
-          }}
-          onKeyDown={keepFieldKeys}
-          className="pg-select"
-          style={{ flexShrink: 0, width: 28 }}
-        >
-          <option value="">▾</option>
-          <option value="listOutline">1. a. i.</option>
-          <option value="listLegal">1. 1.1. 1.1.1.</option>
-          <option value="listBullets">• ◦ ▪</option>
-          <option value="restartNumbering">
-            {strings.t(WORD.restartNumbering)}
-          </option>
-          <option value="continueNumbering">
-            {strings.t(WORD.continueNumbering)}
-          </option>
-        </FieldSelect>
+        {/* In an application the Format menu has the kinds of list. */}
+        {!application && (
+          <FieldSelect
+            data-word-multilevel
+            aria-label={strings.t(WORD.multilevelList)}
+            title={strings.t(WORD.multilevelList)}
+            disabled={off}
+            value=""
+            onChange={(e) => {
+              const name = e.target.value as WordCommandName;
+              if (name) actions.run(name);
+            }}
+            onKeyDown={keepFieldKeys}
+            className="pg-select"
+            style={{ flexShrink: 0, width: 28 }}
+          >
+            <option value="">▾</option>
+            <option value="listOutline">1. a. i.</option>
+            <option value="listLegal">1. 1.1. 1.1.1.</option>
+            <option value="listBullets">• ◦ ▪</option>
+            <option value="restartNumbering">
+              {strings.t(WORD.restartNumbering)}
+            </option>
+            <option value="continueNumbering">
+              {strings.t(WORD.continueNumbering)}
+            </option>
+          </FieldSelect>
+        )}
         <BarJoined label={strings.t(WORD.indents)}>
           <Toggle
             id="decreaseIndent"
@@ -377,7 +401,15 @@ export function makeHomeGroups(
     const { strings, f, off } = useFormat(store);
     const size = f.characterFontSize as Read<number>;
     const align = alignmentOf(f.paragraphJustification as Read<string>);
-    const spacing = lineSpacingOf(f.characterLeading as Read<number>, size);
+    const leading = f.characterLeading as Read<number>;
+    const spacing = lineSpacingOf(leading, size);
+    // Another multiple than the three (a new document has Word's 1.08).
+    const multiple =
+      spacing === null &&
+      typeof leading === "number" &&
+      typeof size === "number"
+        ? leading / leadingFor(size, 1)
+        : null;
     return (
       <span data-word-home="paragraph" style={row}>
         <BarJoined label={strings.t(WORD.alignment)}>
@@ -436,7 +468,9 @@ export function makeHomeGroups(
         >
           {spacing === null && (
             <option value={MIXED} disabled>
-              {strings.t(WORD.lineSpacing)}
+              {multiple === null
+                ? "—"
+                : formatUpTo(multiple, 1, strings.locale)}
             </option>
           )}
           <option value="1">{strings.t(WORD.single)}</option>
@@ -465,9 +499,51 @@ export function makeHomeGroups(
     );
   }
 
-  function Color(_props: ControlBarGroupProps) {
+  function TextColor() {
     const { strings, snap, f, off } = useFormat(store);
     const color = f.characterFillColor as Read<string>;
+    const colors = application ? textColors(snap.swatches) : null;
+    return (
+      <FieldSelect
+        data-word-color
+        aria-label={strings.t(WORD.textColor)}
+        title={strings.t(WORD.textColor)}
+        disabled={off || snap.swatches.length === 0}
+        value={typeof color === "string" && color !== "mixed" ? color : MIXED}
+        onChange={(e) => {
+          if (e.target.value !== MIXED) actions.setTextColor(e.target.value);
+        }}
+        onKeyDown={keepFieldKeys}
+        className="pg-select"
+        style={{ flexShrink: 0, width: 92 }}
+      >
+        {(typeof color !== "string" || color === "mixed") && (
+          <option value={MIXED} disabled>
+            {strings.t(WORD.textColor)}
+          </option>
+        )}
+        {colors ? (
+          <>
+            <optgroup label={strings.t(WORD.standardColors)}>
+              {colors.standard.map(choice)}
+            </optgroup>
+            <optgroup label={strings.t(WORD.documentColors)}>
+              {colors.own.map(choice)}
+            </optgroup>
+          </>
+        ) : (
+          snap.swatches.map((s) => (
+            <option key={s.selfId} value={s.selfId}>
+              {s.name.replace(/^\$ID\//, "")}
+            </option>
+          ))
+        )}
+      </FieldSelect>
+    );
+  }
+
+  function Color(_props: ControlBarGroupProps) {
+    const { strings, snap, f, off } = useFormat(store);
     const highlight = f.characterHighlightColor as Read<string>;
     const highlighted =
       typeof highlight === "string" &&
@@ -476,30 +552,7 @@ export function makeHomeGroups(
       highlight !== NO_SWATCH;
     return (
       <span data-word-home="color" style={row}>
-        <FieldSelect
-          data-word-color
-          aria-label={strings.t(WORD.textColor)}
-          title={strings.t(WORD.textColor)}
-          disabled={off || snap.swatches.length === 0}
-          value={typeof color === "string" && color !== "mixed" ? color : MIXED}
-          onChange={(e) => {
-            if (e.target.value !== MIXED) actions.setTextColor(e.target.value);
-          }}
-          onKeyDown={keepFieldKeys}
-          className="pg-select"
-          style={{ flexShrink: 0, width: 92 }}
-        >
-          {(typeof color !== "string" || color === "mixed") && (
-            <option value={MIXED} disabled>
-              {strings.t(WORD.textColor)}
-            </option>
-          )}
-          {snap.swatches.map((s) => (
-            <option key={s.selfId} value={s.selfId}>
-              {s.name.replace(/^\$ID\//, "")}
-            </option>
-          ))}
-        </FieldSelect>
+        <TextColor />
         <Toggle
           alone
           id="highlight"
@@ -540,15 +593,17 @@ export function makeHomeGroups(
     return (
       <span data-word-home="character" style={row}>
         <BarJoined label={strings.t(WORD.character)}>
-          <Toggle
-            id="doubleUnderline"
-            label={strings.t(WORD.doubleUnderline)}
-            on={f.characterUnderlineType === "double"}
-            off={off}
-            run={actions.run}
-          >
-            <span style={{ textDecoration: "underline double" }}>D</span>
-          </Toggle>
+          {!application && (
+            <Toggle
+              id="doubleUnderline"
+              label={strings.t(WORD.doubleUnderline)}
+              on={f.characterUnderlineType === "double"}
+              off={off}
+              run={actions.run}
+            >
+              <span style={{ textDecoration: "underline double" }}>D</span>
+            </Toggle>
+          )}
           <Toggle
             id="subscript"
             label={strings.t(WORD.subscript)}
@@ -571,15 +626,17 @@ export function makeHomeGroups(
               x<sup>2</sup>
             </span>
           </Toggle>
-          <Toggle
-            id="hidden"
-            label={strings.t(WORD.hidden)}
-            on={f.characterHidden === true}
-            off={off}
-            run={actions.run}
-          >
-            <span style={{ textDecoration: "underline dotted" }}>ab</span>
-          </Toggle>
+          {!application && (
+            <Toggle
+              id="hidden"
+              label={strings.t(WORD.hidden)}
+              on={f.characterHidden === true}
+              off={off}
+              run={actions.run}
+            >
+              <span style={{ textDecoration: "underline dotted" }}>ab</span>
+            </Toggle>
+          )}
         </BarJoined>
       </span>
     );
@@ -672,8 +729,12 @@ export function makeHomeGroups(
       priority: 75,
       Group: Paragraph,
     },
-    { key: "show", title: t(WORD.show), priority: 60, Group: Show },
-    { key: "color", title: t(WORD.color), priority: 50, Group: Color },
+    ...(application
+      ? []
+      : [
+          { key: "show", title: t(WORD.show), priority: 60, Group: Show },
+          { key: "color", title: t(WORD.color), priority: 50, Group: Color },
+        ]),
     {
       key: "character",
       title: t(WORD.character),
