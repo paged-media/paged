@@ -412,6 +412,117 @@ fn date_and_time_fields_are_engine_fields_and_are_written_back_as_fields() {
     assert_eq!(kinds, vec!["datetime2", "datetime13"]);
 }
 
+/// What the title paragraph of the text deck says that the model does not
+/// hold: spacing in percent, a tab stop, an outline, a kerning threshold, an
+/// East Asian font, the language of each run.
+const RICH: [&str; 4] = [
+    r#"<a:pPr algn="ctr" rtl="0" fontAlgn="base"><a:lnSpc><a:spcPct val="80000"/></a:lnSpc><a:tabLst><a:tab pos="914400" algn="r"/></a:tabLst></a:pPr>"#,
+    r#"<a:rPr lang="fr-FR" kern="1200"><a:ln w="9525"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln><a:ea typeface="MS Gothic"/></a:rPr>"#,
+    r#"<a:rPr lang="it-IT" b="1"/>"#,
+    r#"<a:endParaRPr lang="nl-NL"/>"#,
+];
+
+fn rich_deck() -> Vec<u8> {
+    let bytes = fixture("text");
+    let mut pkg = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+    let part = "ppt/slides/slide1.xml";
+    let xml = String::from_utf8(pkg.part(part).unwrap().to_vec()).unwrap();
+    let old = r#"<a:p><a:r><a:rPr lang="de-DE"/><a:t>List levels</a:t></a:r></a:p>"#;
+    assert!(xml.contains(old));
+    let [ppr, plain, bold, end] = RICH;
+    let with = format!(
+        "<a:p>{ppr}<a:r>{plain}<a:t>List </a:t></a:r><a:r>{bold}<a:t>levels</a:t></a:r>{end}</a:p>"
+    );
+    pkg.set_part(part, xml.replacen(old, &with, 1).into_bytes());
+    pkg.write().unwrap()
+}
+
+/// The title of the rich deck after `edit`, as it is written.
+fn rich_title(edit: impl Fn(&mut Vec<paged_model::Paragraph>)) -> String {
+    let bytes = rich_deck();
+    let part = resolved(&bytes).slides[0].part.clone();
+    let mut doc = imported(&bytes);
+    let title = story_of(&doc, 0, &format!("{part}#4"));
+    edit(&mut story_mut(&mut doc, &title).paragraphs);
+    let out = export_doc(&bytes, &doc);
+    assert!(out.not_exported.is_empty(), "{:?}", out.not_exported);
+    let (was, now) = (part_text(&bytes, &part), part_text(&out.bytes, &part));
+    let at = was.find(RICH[0]).unwrap() - "<a:p>".len();
+    let after = was[at..].find("</p:txBody>").unwrap();
+    let rest = &was[at + after..];
+    assert_eq!(&was[..at], &now[..at], "what is before the title");
+    let end = now.find(rest).expect("what is after the title");
+    now[at..end].to_string()
+}
+
+#[test]
+fn an_edited_paragraph_keeps_what_was_not_changed_of_it() {
+    let [ppr, plain, bold, end] = RICH;
+    let typed = rich_title(|p| p[0].runs[1].text = "many levels".into());
+    assert_eq!(
+        typed,
+        format!(
+            "<a:p>{ppr}<a:r>{plain}<a:t>List </a:t></a:r><a:r>{bold}<a:t>many levels</a:t></a:r>{end}</a:p>"
+        )
+    );
+
+    // Enter in the middle: both paragraphs are its like.
+    let parted = rich_title(|p| {
+        let mut second = p[0].clone();
+        p[0].runs.truncate(1);
+        second.runs.remove(0);
+        p.push(second);
+    });
+    assert_eq!(
+        parted,
+        format!(
+            "<a:p>{ppr}<a:r>{plain}<a:t>List </a:t></a:r>{end}</a:p><a:p>{ppr}<a:r>{bold}<a:t>levels</a:t></a:r>{end}</a:p>"
+        )
+    );
+
+    // One property changed is that property written.
+    let changed = rich_title(|p| {
+        p[0].justification = Some(paged_model::Justification::RightAlign);
+        p[0].runs[0].font_style = Some("Italic".into());
+    });
+    let ppr = ppr.replace(
+        r#" algn="ctr" rtl="0" fontAlgn="base""#,
+        r#" rtl="0" fontAlgn="base" algn="r""#,
+    );
+    let plain = plain.replace(r#" kern="1200""#, r#" kern="1200" i="1""#);
+    assert_eq!(
+        changed,
+        format!(
+            "<a:p>{ppr}<a:r>{plain}<a:t>List </a:t></a:r><a:r>{bold}<a:t>levels</a:t></a:r>{end}</a:p>"
+        )
+    );
+}
+
+#[test]
+fn an_edited_text_does_not_move_its_turned_shape() {
+    let bytes = fixture("rotated-text");
+    let before = resolved(&bytes);
+    let part = before.slides[0].part.clone();
+    let places = |bytes: &[u8]| -> Vec<String> {
+        let xml = part_text(bytes, &part);
+        let all = xml.split("<a:xfrm").skip(1);
+        all.map(|x| x[..x.find("</a:xfrm>").unwrap()].to_string())
+            .collect()
+    };
+    let mut doc = imported(&bytes);
+    let mut edited = 0;
+    for key in top_keys(&doc, 0) {
+        let story = story_of(&doc, 0, &key);
+        let paragraphs = &mut story_mut(&mut doc, &story).paragraphs;
+        paragraphs[0].runs[0].text.insert(1, 'x');
+        edited += 1;
+    }
+    assert!(edited > 1);
+    let out = export_doc(&bytes, &doc);
+    assert_eq!(changed_parts(&bytes, &out.bytes), vec![part.clone()]);
+    assert_eq!(places(&out.bytes), places(&bytes));
+}
+
 /// The text deck whose title paragraph is a red 80 % Wingdings bullet.
 fn bulleted_deck() -> Vec<u8> {
     let bytes = fixture("text");

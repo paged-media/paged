@@ -74,6 +74,7 @@ import {
   useEditorScope,
   useItemPermission,
   useOptionalTool,
+  useRegistries,
   useSelection,
   useEditorKeys,
   isEscapeKey,
@@ -139,6 +140,24 @@ export function usePathEditMode() {
       live = false;
     };
   }, [singleKey, isOwnedContent]);
+
+  // A document's module may enter a selected text frame by key (a deck's
+  // Enter and F2). On an owned frame the press is the owner's, so it is
+  // answered here, before the bindings hear it.
+  const { keybindings } = useRegistries();
+  const enterOwner = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== "F2") return;
+    if (!single || singleKey !== ownedKey) return;
+    if (activeContext || pathEditMode) return;
+    if (canvasSurfaceOf(e.target) === "text" || !keybindings.claims(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void tryEnterOwnedContent({ element: single, groupChain: [] });
+  });
+  useEffect(
+    () => keys.listen("keydown", (e) => enterOwner(e), { capture: true }),
+    [keys],
+  );
 
   const target =
     pathEditMode &&

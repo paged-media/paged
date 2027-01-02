@@ -29,7 +29,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use paged_model::live_shape::{PresetConnector, PresetPart, PresetShape};
+use paged_model::live_shape::{PresetConnector, PresetPart};
 use paged_model::Spread;
 use paged_ooxml::rels::{part_dir, Relationship, Relationships};
 use paged_scene::Document;
@@ -38,7 +38,7 @@ use pptx_core::{Presentation, Shape, Xfrm, EMU_PER_PT};
 use serde_json::Value;
 use slide_resolve::model::{Item, ItemKind};
 
-use crate::geom::{self, Affine, Placed, Space, IDENTITY};
+use crate::geom::{self, preset_placed, preset_xml, Affine, Placed, Space, IDENTITY};
 use crate::native::{self, Elem, Kind, NShape};
 use crate::probe::{self, Defaults, Probed};
 use crate::text::{self, Colors, Reuse, TextCtx};
@@ -1335,15 +1335,22 @@ impl<'a> Writer<'a, '_> {
             let p =
                 preset_placed(&m, preset).ok_or("it is skewed, which DrawingML cannot place")?;
             let nx = ctx.space.xfrm_of(&p).ok_or("its group cannot hold it")?;
-            let was = o
-                .item
-                .map(|it| Placed {
-                    map: it.transform,
-                    w: it.w,
-                    h: it.h,
-                })
-                .and_then(|p| ctx.space.xfrm_of(&p));
-            if !was.is_some_and(|w| geom::same_xfrm(&w, &nx)) {
+            let was = o.item.map(|it| Placed {
+                map: it.transform,
+                w: it.w,
+                h: it.h,
+            });
+            // A turned box comes out of the document a little off the
+            // file's: unmoved is where the document had it at import, too.
+            let had = b.elems.iter().find(|e| e.kind == Kind::Polygon);
+            let had = had.and_then(|e| {
+                preset_placed(&geom::mul(&ctx.fx_base, &e.transform()), &e.live_preset()?)
+            });
+            let unmoved = [was, had].into_iter().flatten().any(|p| {
+                let was = ctx.space.xfrm_of(&p);
+                was.is_some_and(|w| geom::same_xfrm(&w, &nx))
+            });
+            if !unmoved {
                 x = set_sppr(
                     &x,
                     &["a:xfrm"],
@@ -2763,41 +2770,6 @@ fn pairs<'s>(b: &'s NShape, c: &'s NShape) -> Result<Vec<(&'s Elem, Option<&'s E
         return Err("its items changed kind".into());
     }
     Ok(out)
-}
-
-/// Where a live preset's box is (engine ADR 1096): its own box `frame`
-/// placed by `m` (the element's transform onto the slide), mirrored within
-/// the box by the preset's own flips.
-fn preset_placed(m: &Affine, p: &PresetShape) -> Option<Placed> {
-    let [x, y, w, h] = p.frame.map(f64::from);
-    let mirror = [
-        if p.flip_h { -1.0 } else { 1.0 },
-        0.0,
-        0.0,
-        if p.flip_v { -1.0 } else { 1.0 },
-        if p.flip_h { w } else { 0.0 },
-        if p.flip_v { h } else { 0.0 },
-    ];
-    let at = geom::mul(m, &geom::mul(&geom::translate(x, y), &mirror));
-    Placed::normalised(at, w, h)
-}
-
-fn preset_xml(prst: &str, adj: &[(String, String)]) -> String {
-    let gds: String = adj
-        .iter()
-        .map(|(n, f)| format!(r#"<a:gd name="{}" fmla="{}"/>"#, esc(n), esc(f)))
-        .collect();
-    if gds.is_empty() {
-        format!(
-            r#"<a:prstGeom prst="{}"><a:avLst/></a:prstGeom>"#,
-            esc(prst)
-        )
-    } else {
-        format!(
-            r#"<a:prstGeom prst="{}"><a:avLst>{gds}</a:avLst></a:prstGeom>"#,
-            esc(prst)
-        )
-    }
 }
 
 /// One closed contour of four sharp corners on two x and two y values.

@@ -39,3 +39,14 @@ Export reads the document through `host.documents.exportPaged`.
 [ADR 712](712-two-level-masters-and-placeholders-as-overrides.md): masters and layouts are
 written where the document changed them (name, Preserve, shapes and placeholders, a
 placeholder's text style, a deleted layout), and kept byte for byte otherwise.
+
+## Amendment (2027-01-02): identity per property of an edited text
+
+One letter typed into a title rewrote its paragraph from the document, and what the document does
+not hold was lost: an outline or a shadow of the letters, tab stops, the kerning threshold, an East
+Asian font, the language of a run; line spacing in percent became a fixed one. Now an edited
+paragraph keeps the XML of every property that was not changed (`kept.rs`): its `a:pPr`, the
+`a:rPr` of each run whose text stood there, and its `a:endParaRPr`. A typed letter takes the
+properties of the run it is in, and a paragraph begun with Enter those of the one before. Only a
+changed property is written anew. A shape whose text was edited keeps its place to the EMU, a
+turned one too.

@@ -18,8 +18,9 @@
 
 //! Text back to DrawingML (ADR 704, ADR 711): a story's paragraphs as
 //! `a:p` elements. A paragraph that is the one the slide had keeps its
-//! original XML; a changed or new one is written with only what differs
-//! from the text's inherited defaults (see `probe`): its list level from
+//! original XML, a changed one keeps what was not changed of it (see
+//! `kept`); the rest is written with only what differs from the text's
+//! inherited defaults (see `probe`): its list level from
 //! the `Body Ln` style, alignment, indents, spacing, bullets; each run's
 //! size, typeface, weight and slant, underline, strike, caps, tracking,
 //! baseline, colour (a theme swatch as `a:schemeClr` while it still is the
@@ -32,6 +33,7 @@ use paged_scene::Document;
 use pptx_core::EMU_PER_PT;
 use slide_resolve::model::{Bullet, Para};
 
+use crate::kept::{self, Old};
 use crate::native::swatch_rgb;
 use crate::probe::Defaults;
 use crate::xml::{esc, text as esc_text, El};
@@ -250,7 +252,12 @@ pub fn paragraphs(
             out.push_str(r.els[*j].text(r.xml));
             continue;
         }
-        out.push_str(&paragraph(p, defaults, ctx, link, lost));
+        let old = reuse
+            .filter(|r| r.base.len() == r.els.len())
+            .and_then(|r| Some((r, kept::partner(i, &keep, r.base.len())?)))
+            .filter(|(r, j)| r.base[*j].paragraph_style == p.paragraph_style)
+            .and_then(|(r, j)| Old::read(&r.base[j], r.xml, &r.els[j]));
+        out.push_str(&paragraph(p, defaults, old.as_ref(), ctx, link, lost));
     }
     if out.is_empty() {
         out = format!(
@@ -261,10 +268,12 @@ pub fn paragraphs(
     out
 }
 
-/// One paragraph, written as differences from its level's defaults.
-pub fn paragraph(
+/// One paragraph, written as differences from its level's defaults; what it
+/// was (`old`) stays where the document did not change it.
+fn paragraph(
     p: &Paragraph,
     defaults: &Defaults,
+    old: Option<&Old>,
     ctx: &TextCtx,
     link: &mut dyn FnMut(&str) -> Option<String>,
     lost: &mut Vec<String>,
@@ -416,42 +425,44 @@ pub fn paragraph(
             }
         }
     }
+    let ppr = match (attrs.is_empty(), kids.is_empty()) {
+        (true, true) => String::new(),
+        (_, true) => format!("<a:pPr{attrs}/>"),
+        _ => format!("<a:pPr{attrs}>{kids}</a:pPr>"),
+    };
     let mut out = String::from("<a:p>");
-    if !attrs.is_empty() || !kids.is_empty() {
-        if kids.is_empty() {
-            out.push_str(&format!("<a:pPr{attrs}/>"));
-        } else {
-            out.push_str(&format!("<a:pPr{attrs}>{kids}</a:pPr>"));
-        }
-    }
+    out.push_str(&old.map_or_else(|| ppr.clone(), |o| o.ppr(p, &ppr)));
     let mut wrote = false;
-    for r in &p.runs {
-        if r.text.is_empty() {
+    for piece in kept::pieces(p, old) {
+        let (r, text) = (piece.run, piece.text);
+        if text.is_empty() {
             continue;
         }
-        let rpr = run_props(r, d, ctx, link, lost);
+        let rpr = match piece.was {
+            Some((was, xml)) if kept::alike(r, was) => xml.to_string(),
+            Some((was, xml)) => kept::rpr(r, was, xml, &run_props(r, d, ctx, link, lost)),
+            None => run_props(r, d, ctx, link, lost),
+        };
         // A date or time field follows the clock in PowerPoint too: written
         // back as its `a:fld`, with the text it shows now as the result.
         if let Some(field_type) = r.field.as_ref().and_then(slide_native::datetime_type_of) {
             out.push_str(&format!(
-                r#"<a:fld id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" type="{field_type}">{}<a:t>{}</a:t></a:fld>"#,
-                rpr("a:rPr"),
-                esc_text(&clean(&r.text))
+                r#"<a:fld id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" type="{field_type}">{rpr}<a:t>{}</a:t></a:fld>"#,
+                esc_text(&clean(&text))
             ));
             wrote = true;
             continue;
         }
-        for (k, piece) in r.text.split('\u{2028}').enumerate() {
+        for (k, line) in text.split('\u{2028}').enumerate() {
             if k > 0 {
-                out.push_str(&format!("<a:br>{}</a:br>", rpr("a:rPr")));
+                out.push_str(&format!("<a:br>{rpr}</a:br>"));
             }
-            let mut rest = piece;
+            let mut rest = line;
             while !rest.is_empty() {
                 match rest.find(AUTO_PAGE_NUMBER_MARKER) {
                     Some(0) => {
                         out.push_str(&format!(
-                            r#"<a:fld id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" type="slidenum">{}<a:t>{}</a:t></a:fld>"#,
-                            rpr("a:rPr"),
+                            r#"<a:fld id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" type="slidenum">{rpr}<a:t>{}</a:t></a:fld>"#,
                             ctx.slide_no
                         ));
                         rest = &rest[AUTO_PAGE_NUMBER_MARKER.len_utf8()..];
@@ -459,8 +470,7 @@ pub fn paragraph(
                     found => {
                         let end = found.unwrap_or(rest.len());
                         out.push_str(&format!(
-                            "<a:r>{}<a:t>{}</a:t></a:r>",
-                            rpr("a:rPr"),
+                            "<a:r>{rpr}<a:t>{}</a:t></a:r>",
                             esc_text(&clean(&rest[..end]))
                         ));
                         rest = &rest[end..];
@@ -469,6 +479,11 @@ pub fn paragraph(
             }
             wrote = true;
         }
+    }
+    if let Some(old) = old.filter(|_| wrote) {
+        out.push_str(old.end());
+        out.push_str("</a:p>");
+        return out;
     }
     // The end of the paragraph carries the size of an empty one.
     let end_size = p
@@ -500,15 +515,15 @@ fn clean(s: &str) -> String {
         .collect()
 }
 
-/// A run's properties as differences from its level's default run; the
-/// returned closure writes them under a given element name.
+/// A run's `a:rPr`: its properties as differences from its level's default
+/// run.
 fn run_props(
     r: &CharacterRun,
     d: &Para,
     ctx: &TextCtx,
     link: &mut dyn FnMut(&str) -> Option<String>,
     lost: &mut Vec<String>,
-) -> impl Fn(&str) -> String {
+) -> String {
     let dr = d.runs.first().cloned().unwrap_or_default();
     let mut attrs = format!(r#" lang="{}""#, esc(&ctx.lang));
     if let Some(s) = r.point_size {
@@ -611,12 +626,10 @@ fn run_props(
             kids.push_str(&h);
         }
     }
-    move |name: &str| {
-        if kids.is_empty() {
-            format!("<{name}{attrs}/>")
-        } else {
-            format!("<{name}{attrs}>{kids}</{name}>")
-        }
+    if kids.is_empty() {
+        format!("<a:rPr{attrs}/>")
+    } else {
+        format!("<a:rPr{attrs}>{kids}</a:rPr>")
     }
 }
 
