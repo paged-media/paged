@@ -50,7 +50,7 @@ test.describe("journey · paged.image specialist layers", () => {
     // High Pass on flat quadrants: grey but at their edges.
     await designer.runCommand(`${CMD}.filterHighPass`);
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "OK", exact: true }).click();
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
     const row = page.locator('[data-image-smart-filter="0"]');
     await expect(row).toBeAttached({ timeout: 15_000 });
     const filtered = await settledRender(designer, page);
