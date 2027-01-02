@@ -329,6 +329,8 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await expect(chosen(page)).toHaveText("");
     const text = { name: "notes.txt", type: "text/plain", bytes: [104, 105] };
     await dragFile(page, text, at, true);
-    await expect(page.getByText(/cannot open notes\.txt/)).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: /cannot open notes\.txt/ }),
+    ).toBeVisible();
   });
 });
