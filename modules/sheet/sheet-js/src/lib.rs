@@ -451,59 +451,55 @@ mod wasm {
             h_pt: f64,
             opts: JsValue,
         ) -> Result<JsValue, JsValue> {
-            // Accept undefined/null/partial — serde defaults fill the rest.
-            let opts: GridSceneOptions = if opts.is_undefined() || opts.is_null() {
-                GridSceneOptions::default()
-            } else {
-                serde_wasm_bindgen::from_value(opts)
-                    .map_err(|e| JsValue::from_str(&e.to_string()))?
-            };
+            let opts: Option<GridSceneOptions> = from_js(opts)?;
             let scene = self
                 .session
-                .get_grid_scene(sheet, first_row, first_col, w_pt, h_pt, opts)
+                .get_grid_scene(
+                    sheet,
+                    first_row,
+                    first_col,
+                    w_pt,
+                    h_pt,
+                    opts.unwrap_or_default(),
+                )
                 .map_err(map_err)?;
             to_js(&scene)
         }
 
         /// One frame of a worksheet that is its own surface: the bytes of a
         /// view scene (`paged-view-scene`) the engine shapes and presents.
-        /// The window starts at `firstRow` / `firstCol`, scrolled
-        /// `scrollX` / `scrollY` points into it.
-        #[allow(clippy::too_many_arguments)]
+        /// `window` is `{firstRow, firstCol, scrollX, scrollY, widthPt,
+        /// heightPt, font?, sizePt?, headings?, gridlines?}`, `marks` what is
+        /// marked on the cells (`sheet_grid::Marks`).
         pub fn get_grid_view(
             &self,
             sheet: u16,
-            first_row: u32,
-            first_col: u32,
-            scroll_x: f64,
-            scroll_y: f64,
-            w_pt: f64,
-            h_pt: f64,
-            font: String,
-            size_pt: f64,
+            window: JsValue,
+            marks: JsValue,
         ) -> Result<Vec<u8>, JsValue> {
-            // The window lists whole tracks only: ask for more than shows,
-            // so the tracks the surface cuts are in it.
-            let grid = self
+            let window: sheet_grid::ViewWindow = from_js(window)?;
+            let marks: Option<sheet_grid::Marks> = from_js(marks)?;
+            let scene = self
                 .session
-                .get_grid_scene(
-                    sheet,
-                    first_row,
-                    first_col,
-                    w_pt + scroll_x + 200.0,
-                    h_pt + scroll_y + 60.0,
-                    GridSceneOptions::default(),
-                )
+                .get_grid_view(sheet, &window, &marks.unwrap_or_default())
                 .map_err(map_err)?;
-            let view = sheet_grid::SheetView {
-                width_pt: w_pt as f32,
-                height_pt: h_pt as f32,
-                scroll: (scroll_x as f32, scroll_y as f32),
-                headings: true,
-                font,
-                size_pt: size_pt as f32,
-            };
-            Ok(sheet_grid::view_scene(&grid, &view).encode())
+            Ok(scene.encode())
+        }
+
+        /// A window `{firstRow, firstCol, scrollX, scrollY}` moved by `dx`,
+        /// `dy` points: the same four.
+        pub fn scroll_grid(
+            &self,
+            sheet: u16,
+            at: JsValue,
+            dx: f64,
+            dy: f64,
+        ) -> Result<JsValue, JsValue> {
+            let at = self
+                .session
+                .scroll_grid(sheet, from_js(at)?, dx, dy)
+                .map_err(map_err)?;
+            to_js(&at)
         }
 
         /// The tracks a sheet frame shows (ADR 510) for
@@ -1313,6 +1309,11 @@ mod wasm {
     /// NOT boundary errors — they are display strings, never reach here.
     pub(crate) fn map_err(e: sheet_file::session::SessionError) -> JsValue {
         JsValue::from_str(&e.to_string())
+    }
+
+    /// What a caller sends, read as `T`; `undefined` and `null` are `None`.
+    pub(crate) fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
+        serde_wasm_bindgen::from_value(value).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
     /// A placed table's content: its cells are flattened into it, so it

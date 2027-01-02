@@ -21,7 +21,7 @@
 
 import { useLayoutEffect } from "react";
 
-import type { GridMarks } from "../engine-view";
+import type { ViewMarks } from "../engine-view";
 import { REF_COLORS, formulaRefs } from "./formula-refs";
 import type { CellsProps } from "./surface-link";
 
@@ -36,9 +36,9 @@ export function marksOf({
 }: Pick<
   CellsProps,
   "session" | "scene" | "edit" | "guide" | "circles" | "filter"
->): GridMarks {
+>): ViewMarks {
   const areas = session.selectionAreas();
-  const marks: GridMarks = {
+  const marks: ViewMarks = {
     selection: areas.at(-1) ?? null,
     areas: areas.slice(0, -1),
     active: session.activeCell(),

@@ -306,7 +306,7 @@ impl SheetSession {
     }
 
     /// Reject an out-of-range sheet id (finding-2 discipline).
-    fn check_sheet(&self, sheet: u16) -> Result<(), SessionError> {
+    pub(super) fn check_sheet(&self, sheet: u16) -> Result<(), SessionError> {
         let sheet_count = self.engine().model().sheets.len();
         if (sheet as usize) >= sheet_count {
             return Err(SessionError(format!(

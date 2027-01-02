@@ -53,9 +53,14 @@
 //! style/rule wire shape (see the crate's Cargo.toml note). `sheet-lower`
 //! is pure IR, so this does not cross the §4 SDK-isolation rule.
 
+mod tracks;
 mod view;
 
-pub use view::{row_heading_width_pt, view_scene, SheetView};
+pub use tracks::{SheetTracks, Tracks};
+pub use view::{
+    row_heading_width_pt, view_scene, Area, CellAt, FilterButton, Guide, GuideAxis, Marks,
+    Reference, SheetView, ViewWindow,
+};
 
 use sheet_core::{Align, CellValue, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
@@ -339,7 +344,7 @@ pub struct GridMerge {
 
 /// A selection rectangle, anchored at `(anchor_row, anchor_col)` and
 /// spanning `rows`×`cols` SHEET tracks. The session folds it in.
-#[derive(serde::Serialize, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GridSelection {
     pub anchor_row: u32,
@@ -429,98 +434,85 @@ pub struct FrameWindow {
 /// increasing (the body starts after the frozen band). Hidden columns are
 /// skipped like hidden rows.
 pub fn frame_window(model: &SheetModel, sheet: SheetId, spec: &FrameWindowSpec) -> FrameWindow {
-    let ws = model.sheet(sheet);
-    let hidden = |r: u32| ws.is_some_and(|w| w.row_hidden(r));
+    window_of(&SheetTracks::of(model, sheet), spec, false)
+}
 
-    // Rows: the frozen band (visible ones only), then the body from top_row.
-    let mut rows = Vec::new();
-    let mut row_heights_pt = Vec::new();
-    let mut y = 0.0_f64;
-    let freeze_rows = spec.freeze_rows.min(sheet_core::MAX_ROW + 1);
-    for r in 0..freeze_rows {
-        if hidden(r) {
-            continue;
-        }
-        let h = row_height_pt(ws, r);
-        rows.push(r);
-        row_heights_pt.push(h);
-        y += h;
-    }
-    let frozen_rows = rows.len() as u32;
-    let mut partial_row = None;
-    let mut body_rows = 0u32;
-    let mut r = spec.top_row.max(freeze_rows);
-    while r <= sheet_core::MAX_ROW {
-        if !hidden(r) {
-            let h = row_height_pt(ws, r);
-            if body_rows > 0 && y + h > spec.height_pt {
-                if y < spec.height_pt {
-                    partial_row = Some(r);
-                }
-                break;
-            }
-            rows.push(r);
-            row_heights_pt.push(h);
-            y += h;
-            body_rows += 1;
-        }
-        if r == sheet_core::MAX_ROW {
-            break;
-        }
-        r += 1;
-    }
-
-    // Columns: the frozen band, then the body from left_col.
-    let mut cols = Vec::new();
-    let mut col_widths_pt = Vec::new();
-    let mut x = 0.0_f64;
-    let freeze_cols = spec.freeze_cols.min(sheet_core::MAX_COL + 1);
-    let col_hidden = |c: u32| ws.is_some_and(|w| w.col_hidden(c));
-    for c in 0..freeze_cols {
-        if col_hidden(c) {
-            continue;
-        }
-        let w = model.col_width_pt(sheet, c);
-        cols.push(c);
-        col_widths_pt.push(w);
-        x += w;
-    }
-    let frozen_cols = cols.len() as u32;
-    let mut partial_col = None;
-    let mut body_cols = 0u32;
-    let mut c = spec.left_col.max(freeze_cols);
-    while c <= sheet_core::MAX_COL {
-        if !col_hidden(c) {
-            let w = model.col_width_pt(sheet, c);
-            if body_cols > 0 && x + w > spec.width_pt {
-                if x < spec.width_pt {
-                    partial_col = Some(c);
-                }
-                break;
-            }
-            cols.push(c);
-            col_widths_pt.push(w);
-            x += w;
-            body_cols += 1;
-        }
-        if c == sheet_core::MAX_COL {
-            break;
-        }
-        c += 1;
-    }
-
+/// [`frame_window`] over a sheet whose tracks are known. With `cut` the
+/// tracks the box cuts are listed too, as a surface that clips them shows.
+pub fn window_of(tracks: &SheetTracks, spec: &FrameWindowSpec, cut: bool) -> FrameWindow {
+    let rows = axis(
+        &tracks.rows,
+        spec.freeze_rows,
+        spec.top_row,
+        spec.height_pt,
+        cut,
+    );
+    let cols = axis(
+        &tracks.cols,
+        spec.freeze_cols,
+        spec.left_col,
+        spec.width_pt,
+        cut,
+    );
     FrameWindow {
-        rows,
-        cols,
-        row_heights_pt,
-        col_widths_pt,
-        frozen_rows,
-        frozen_cols,
-        width_pt: x,
-        height_pt: y,
-        partial_row,
-        partial_col,
+        rows: rows.shown,
+        cols: cols.shown,
+        row_heights_pt: rows.sizes,
+        col_widths_pt: cols.sizes,
+        frozen_rows: rows.frozen,
+        frozen_cols: cols.frozen,
+        width_pt: cols.total,
+        height_pt: rows.total,
+        partial_row: rows.partial,
+        partial_col: cols.partial,
     }
+}
+
+/// The tracks a window shows on one axis.
+struct Axis {
+    shown: Vec<u32>,
+    sizes: Vec<f64>,
+    frozen: u32,
+    total: f64,
+    partial: Option<u32>,
+}
+
+/// The frozen tracks, then the body from `first`, as far as `room` reaches.
+fn axis(tracks: &Tracks, freeze: u32, first: u32, room: f64, cut: bool) -> Axis {
+    let mut out = Axis {
+        shown: Vec::new(),
+        sizes: Vec::new(),
+        frozen: 0,
+        total: 0.0,
+        partial: None,
+    };
+    let add = |out: &mut Axis, i: u32| {
+        let size = tracks.size(i);
+        out.shown.push(i);
+        out.sizes.push(size);
+        out.total += size;
+    };
+    let mut at = tracks.shown_from(0);
+    while let Some(i) = at.filter(|i| *i < freeze) {
+        add(&mut out, i);
+        at = tracks.shown_from(i + 1);
+    }
+    out.frozen = out.shown.len() as u32;
+    at = tracks.shown_from(first.max(freeze));
+    while let Some(i) = at {
+        let body = out.shown.len() as u32 > out.frozen;
+        let fits = match cut {
+            true => out.total < room,
+            false => out.total + tracks.size(i) <= room,
+        };
+        if body && !fits {
+            out.partial = (out.total < room).then_some(i);
+            break;
+        }
+        add(&mut out, i);
+        at = tracks.shown_from(i + 1);
+    }
+    out
 }
 
 /// serde hook: render `Align` as the agreed lowercase variant name (the
@@ -711,29 +703,66 @@ pub fn grid_scene_cf(
     visual: &impl VisualStyleSource,
     src: Option<&dyn sheet_lower::cfdraw::CellCfSource>,
 ) -> GridScene {
+    let ask = SceneSpec {
+        window: *spec,
+        scroll: (0.0, 0.0),
+        cut: false,
+        cells: true,
+        gridlines: include_gridlines,
+    };
+    let tracks = SheetTracks::of(model, sheet);
+    grid_scene_in(model, sheet, &tracks, &ask, comment_cells, cf, visual, src)
+}
+
+/// What [`grid_scene_in`] is asked for.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct SceneSpec {
+    pub window: FrameWindowSpec,
+    /// How far the body is scrolled into its first column and row. The
+    /// scene's offsets and boxes are those of what shows: the first body
+    /// track is cut by this and what follows it moves.
+    pub scroll: (f64, f64),
+    /// List the tracks the box cuts too, not only whole ones.
+    pub cut: bool,
+    /// Materialize the cells. Without them the scene holds the window, the
+    /// boxes of the merged areas and the frozen split: what a pointer needs.
+    pub cells: bool,
+    pub gridlines: bool,
+}
+
+/// [`grid_scene_cf`] over a sheet whose tracks are known.
+#[allow(clippy::too_many_arguments)]
+pub fn grid_scene_in(
+    model: &SheetModel,
+    sheet: SheetId,
+    tracks: &SheetTracks,
+    ask: &SceneSpec,
+    comment_cells: &[(u32, u32)],
+    cf: &SheetCondFmt,
+    visual: &impl VisualStyleSource,
+    src: Option<&dyn sheet_lower::cfdraw::CellCfSource>,
+) -> GridScene {
+    let spec = &ask.window;
+    let include_gridlines = ask.gridlines;
     let ws = model.sheet(sheet);
-    let win = frame_window(model, sheet, spec);
+    let win = window_of(
+        tracks,
+        &FrameWindowSpec {
+            width_pt: spec.width_pt + ask.scroll.0,
+            height_pt: spec.height_pt + ask.scroll.1,
+            ..*spec
+        },
+        ask.cut,
+    );
     let n_rows = win.rows.len();
     let n_cols = win.cols.len();
     let fr = win.frozen_rows as usize;
     let fc = win.frozen_cols as usize;
 
-    let mut x_offsets = Vec::with_capacity(n_cols + 1);
-    x_offsets.push(0.0);
-    let mut x = 0.0_f64;
-    for w in &win.col_widths_pt {
-        x += w;
-        x_offsets.push(x);
-    }
-    let mut y_offsets = Vec::with_capacity(n_rows + 1);
-    y_offsets.push(0.0);
-    let mut y = 0.0_f64;
-    for h in &win.row_heights_pt {
-        y += h;
-        y_offsets.push(y);
-    }
-    let total_width = x;
-    let total_height = y;
+    let x_offsets = offsets(&win.col_widths_pt, fc, ask.scroll.0);
+    let y_offsets = offsets(&win.row_heights_pt, fr, ask.scroll.1);
+    let total_width = x_offsets[n_cols];
+    let total_height = y_offsets[n_rows];
     let row_panes = panes(fr, n_rows);
     let col_panes = panes(fc, n_cols);
     let row_pos = |r: u32| win.rows.binary_search(&r).ok();
@@ -802,7 +831,7 @@ pub fn grid_scene_cf(
     let mut anchors: std::collections::HashMap<usize, (String, Align, u32, Option<String>)> =
         std::collections::HashMap::new();
     let empties = styler.styles_empty_cells();
-    if let Some(ws) = ws {
+    if let Some(ws) = ws.filter(|_| ask.cells) {
         for (dr, &r) in win.rows.iter().enumerate() {
             for &(a, b) in &col_panes {
                 let (lo, hi) = (win.cols[a], win.cols[b - 1]);
@@ -1116,6 +1145,22 @@ pub fn grid_scene_cf(
     }
 }
 
+/// The leading edge of every track and the trailing edge of the last, the
+/// first one after the `frozen` cut by `scroll`.
+fn offsets(sizes: &[f64], frozen: usize, scroll: f64) -> Vec<f64> {
+    let mut out = Vec::with_capacity(sizes.len() + 1);
+    out.push(0.0);
+    let mut at = 0.0_f64;
+    for (i, size) in sizes.iter().enumerate() {
+        at += match i == frozen {
+            true => (size - scroll.max(0.0)).max(0.0),
+            false => *size,
+        };
+        out.push(at);
+    }
+    out
+}
+
 /// Push the rule at `at` running `0..len`, minus the `gaps` (merged areas it
 /// would cross), as one [`Rule`] per remaining segment.
 fn push_broken_rule(
@@ -1144,11 +1189,6 @@ fn push_broken_rule(
     if from < len {
         out.push(Rule { at, from, to: len });
     }
-}
-
-/// Row height in pt — the page lowering's own rule.
-fn row_height_pt(ws: Option<&sheet_core::Worksheet>, row: u32) -> f64 {
-    sheet_lower::row_height_pt(ws, row)
 }
 
 // ---- The page side of the window (ADR 510, render on leave). ----

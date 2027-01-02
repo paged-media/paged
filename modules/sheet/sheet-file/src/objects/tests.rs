@@ -338,6 +338,7 @@ fn four() -> SheetSession {
 }
 
 #[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
 fn a_command_moves_a_sheet_and_says_what_number_each_has__feat__sheet_workbook_move() {
     let mut s = four();
     let ran = run(&mut s, "moveSheet", json!({"sheet": "a", "to": 2})).unwrap();
@@ -373,6 +374,7 @@ fn a_command_moves_a_sheet_and_says_what_number_each_has__feat__sheet_workbook_m
 }
 
 #[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
 fn a_command_copies_a_sheet_and_names_the_copy__feat__sheet_workbook_duplicate() {
     let mut s = four();
     let ran = run(&mut s, "duplicateSheet", json!({"sheet": "B"})).unwrap();
@@ -396,6 +398,7 @@ fn a_command_copies_a_sheet_and_names_the_copy__feat__sheet_workbook_duplicate()
 }
 
 #[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
 fn commands_set_and_clear_what_a_sheet_prints__feat__sheet_workbook_print_areas() {
     let mut s = book();
     let printed = |s: &SheetSession| {

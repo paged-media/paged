@@ -172,6 +172,7 @@ fn frame_page_door_shows_the_grid_window__feat__sheet_lower_page() {
                 include_gridlines: Some(true),
                 freeze_rows: Some(1),
                 freeze_cols: Some(0),
+                ..GridSceneOptions::default()
             },
         )
         .unwrap();

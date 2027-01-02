@@ -22,7 +22,7 @@
 // asks for what it shows as a view scene the host's engine draws.
 
 import { rectOf, type SelectionModel } from "./grid-nav";
-import type { GridMarks, GridOriginAt, SheetEngineView } from "./engine-view";
+import type { ViewMarks, GridAt, SheetEngineView } from "./engine-view";
 import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
 import type { Renumbering } from "./sheet-tabs";
 import type { GridScene, GridSelection } from "../../sheet-host-model/src";
@@ -34,7 +34,7 @@ export interface Worksheets {
    *  points, headings included. Null without a workbook. */
   worksheetView(
     size: { widthPt: number; heightPt: number },
-    marks: GridMarks,
+    marks: ViewMarks,
   ): Uint8Array | null;
   /** The cells the surface shows, for what reads them aloud. */
   worksheetCells(): GridScene | null;
@@ -61,7 +61,7 @@ export interface WorksheetTarget extends Worksheets {
   follow(): void;
   /** The sheets have other ids. */
   renumber(to: Renumbering): void;
-  moved(from: GridOrigin, dxPt: number, dyPt: number): GridOriginAt | null;
+  moved(from: GridOrigin, dxPt: number, dyPt: number): GridAt | null;
 }
 
 /** Where a sheet was left. */
@@ -71,7 +71,7 @@ interface Place {
   areas: readonly GridSelection[];
 }
 
-const START: GridOriginAt = {
+const START: GridAt = {
   firstRow: 0,
   firstCol: 0,
   scrollX: 0,
@@ -91,7 +91,7 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
   let over: number | null = null;
   let epoch = -1;
 
-  const originOf = (at: GridOrigin): GridOriginAt => ({
+  const originOf = (at: GridOrigin): GridAt => ({
     firstRow: at.firstRow,
     firstCol: at.firstCol,
     scrollX: at.scrollX ?? 0,

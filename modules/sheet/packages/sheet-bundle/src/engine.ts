@@ -57,7 +57,13 @@ import {
   type SheetEngineSheets,
   type SheetWasmEngineSheets,
 } from "./engine-sheets";
-import type { SheetEngineView } from "./engine-view";
+import {
+  wrapView,
+  type GridSceneOptions,
+  type SheetEngineView,
+  type SheetWasmEngineView,
+} from "./engine-view";
+export type { GridSceneOptions };
 import {
   wrapSnapshot,
   type SheetEngineSnapshot,
@@ -130,21 +136,6 @@ export interface CellChange {
 export interface LowerOptions {
   includeGridRules?: boolean;
   headerRows?: number;
-}
-
-/** Options the grid-scene windowing honours (forwarded verbatim to wasm —
- *  the engine windows in Rust, spec §8.1). `freezeRows`/`freezeCols` OVERRIDE
- *  the workbook's stored frozen-pane split for this scene; omit them to use
- *  the workbook's own `<sheetViews><pane>` split (the engine reads it). */
-export interface GridSceneOptions {
-  includeGridlines?: boolean;
-  freezeRows?: number;
-  freezeCols?: number;
-  /** How far the body is scrolled into its first track, in points. */
-  scrollX?: number;
-  scrollY?: number;
-  /** `false`: where the cells are, without what they show. */
-  cells?: boolean;
 }
 
 /** One worksheet's frozen-pane split (spec §8.1) — read-only derived state
@@ -1320,6 +1311,7 @@ export interface SheetWasmEngine
     SheetWasmEngineW2,
     SheetWasmEngineFiles,
     SheetWasmEngineSheets,
+    SheetWasmEngineView,
     SheetWasmEngineDocStyles,
     SheetWasmEngineObjects,
     SheetWasmEngineSnapshot {
@@ -1885,6 +1877,7 @@ export function wrapEngine(
     ...wrapFiles(need as Parameters<typeof wrapFiles>[0], tick),
     // Sheet ADR 544 — sheets moved and copied (src/engine-sheets.ts).
     ...wrapSheets(need as Parameters<typeof wrapSheets>[0], tick),
+    ...wrapView(need as Parameters<typeof wrapView>[0]),
     // Sheet ADR 524 — the document-style mapping (src/engine-docstyles.ts).
     ...wrapDocStyles(need as Parameters<typeof wrapDocStyles>[0]),
     // Sheet ADR 539 — the object model (src/engine-objects.ts).
