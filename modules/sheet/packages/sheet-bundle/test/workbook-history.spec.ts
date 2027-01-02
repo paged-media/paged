@@ -361,8 +361,14 @@ describe.skipIf(!ENGINE_BUILT)(
       const run = (name: string, args: Record<string, unknown>) =>
         h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);
       const names = () => s.sheets().map((x) => x.name);
-      const printed = () =>
-        s.state().engine!.printAreas!(0).map((area) => area.range);
+      // A sheet without one answers with an error, not with none.
+      const printed = () => {
+        try {
+          return s.state().engine!.printAreas!(0).map((area) => area.range);
+        } catch {
+          return [];
+        }
+      };
       s.addSheet("Two");
       s.editCell(1, 0, 0, "on Two");
       // "Two" is on show, and stays so wherever it stands.

@@ -49,7 +49,8 @@ export interface FileDoors {
    * Register a DOCUMENT KIND (editor ADR 1266): this module's documents are
    * files of their own, and an application whose profile names the kind
    * makes, opens, saves, closes and undoes them through it. The full editor
-   * keeps using the module's importer and exporter. The `id` must be listed
+   * keeps using the module's importer and exporter. Nothing is asked of a
+   * kind before the module's `activate` has returned. The `id` must be listed
    * in `contributes.documentKinds[]`. Probe
    * `supports("contribute.documentKind@1")`.
    */

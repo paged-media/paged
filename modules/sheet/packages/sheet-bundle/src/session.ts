@@ -75,6 +75,7 @@ import {
   contentAsRecorded,
   placementForContent,
   placementWindow,
+  refreshedContent,
   refreshLoweredTable,
   stampPlacedView,
   tellFirstRows,
@@ -2513,10 +2514,10 @@ export function createWorkbookSession(
     return r;
   }
 
-  /** A workbook made in paged takes the document's styles from the start
-   *  (not an undo step of its own). */
+  /** A workbook made in a publication takes its styles from the start (not
+   *  an undo step of its own). */
   async function adoptWithDocStyles(): Promise<void> {
-    if (!state.engine?.setDocStyleMap) return;
+    if (detached || !state.engine?.setDocStyleMap) return;
     const r = await enableDocStyles();
     if (r.ok) {
       journal.clear();
@@ -2606,10 +2607,10 @@ export function createWorkbookSession(
           let windowed: string | null = null;
           let starts: number[] | undefined;
           try {
-            const win = placementWindow(engine, info);
-            windowed = win?.range ?? null;
-            starts = win?.chainStarts;
-            next = win?.content ?? engine.placedRange(info.sheet, info);
+            const now = refreshedContent(engine, info);
+            windowed = now.win?.range ?? null;
+            starts = now.win?.chainStarts;
+            next = now.next;
           } catch (err) {
             host.log.warn(`refresh: could not lower ${info.range}`, err);
             continue;
@@ -2811,6 +2812,7 @@ export function createWorkbookSession(
         tableId: ids.tableId,
         ...placed,
         content: shown,
+        reopened: true,
         columnWidths: rec.widths,
         drawn: rec.drawn,
         contentVersion: binding.data.contentVersion,

@@ -36,8 +36,16 @@ describe.skipIf(!built)(
   `the comments of a workbook${built ? "" : " (unavailable: the sheet wasm)"}`,
   () => {
     const open = async () => {
+      const stored = new Map<string, unknown>();
       const s = createWorkbookSession(
-        fakeBundleHost({ supports: () => false, document: {} }),
+        fakeBundleHost({
+          supports: () => false,
+          document: {},
+          storage: {
+            get: <T>(key: string) => stored.get(key) as T | undefined,
+            set: (key: string, value: unknown) => void stored.set(key, value),
+          },
+        }),
         { detached: true },
       );
       await s.newWorkbook();

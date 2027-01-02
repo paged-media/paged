@@ -83,6 +83,9 @@ export interface LoweredTableInfo {
    *  of an earlier session whose content was not kept: a refresh puts a new
    *  table in its place. */
   content?: LoweredContent;
+  /** Whether an earlier session wrote it and none since: the widths it shows
+   *  may be those of the earlier rule (sheet ADR 544). */
+  reopened?: boolean;
   /** The widths its columns have. */
   columnWidths?: number[];
   /** The workbook's version it shows. */
@@ -234,6 +237,21 @@ export function asRecorded<T>(
   if (recorded(now) || !engine.withEarlierWidths) return now;
   const earlier = engine.withEarlierWidths(ask);
   return recorded(earlier) ? earlier : now;
+}
+
+/** What a refresh puts into the placed table `info`, and the window of a
+ *  frame that has one. */
+export function refreshedContent(
+  engine: SheetEngine,
+  info: ShownInfo & Pick<LoweredTableInfo, "content" | "reopened">,
+): { win: ReturnType<typeof placementWindow>; next: LoweredContent } {
+  const ask = () => {
+    const win = placementWindow(engine, info);
+    return { win, next: win?.content ?? engine.placedRange(info.sheet, info) };
+  };
+  if (!info.reopened || !info.content) return ask();
+  const shown = JSON.stringify(info.content);
+  return asRecorded(engine, ask, ({ next }) => JSON.stringify(next) === shown);
 }
 
 /** What the table of an earlier session shows now, `hash` being the content
@@ -691,6 +709,7 @@ export async function refreshLoweredTable(
         ? { tableId: table.id.table_id }
         : {}),
       typedOver: outcome.kept.length > 0,
+      reopened: undefined,
       content: next,
       columnWidths: answer.widths,
       contentVersion,

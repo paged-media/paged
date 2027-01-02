@@ -222,7 +222,12 @@ export function createDocumentKindRegistry(
       if (byId.has(id))
         throw new Error(`DocumentKindRegistry: id "${id}" already registered`);
       byId.set(id, contribution);
-      emit();
+      // A module registers its kind while it is being activated, and a kind
+      // is asked for its document as soon as it is known: not before the
+      // module is ready to answer.
+      queueMicrotask(() => {
+        if (byId.get(id) === contribution) emit();
+      });
       return {
         dispose() {
           if (byId.get(id) !== contribution) return;

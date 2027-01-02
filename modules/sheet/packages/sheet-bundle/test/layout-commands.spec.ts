@@ -112,27 +112,27 @@ describe.skipIf(!ENGINE_BUILT)(
       ).rejects.toThrow(/no sheet named "nosheet"/);
     });
 
-    it("setPrintArea / clearPrintArea — what the sheet prints, placed by name", async () => {
+    it("setPrintArea / clearPrintArea — what the sheet prints, a name of the file", async () => {
       covers(
         "command:media.paged.sheet.command.setPrintArea",
         "command:media.paged.sheet.command.clearPrintArea",
       );
       await openBook(env);
-      const ask = { source: "printArea", ref: "book" };
       await invoke(env, "setPrintArea", {
         sheet: "book",
         ranges: ["A1:A4", "book!B1:B4"],
       });
-      expect(await invoke(env, "place", ask)).toMatchObject({
-        frames: [expect.any(String), expect.any(String)],
-      });
+      expect((await savedWorkbook(env)).workbook).toMatch(
+        /<definedName name="_xlnm\.Print_Area" localSheetId="0"[^>]*>book!\$A\$1:\$A\$4,book!\$B\$1:\$B\$4</,
+      );
       await expect(
         invoke(env, "setPrintArea", { sheet: "book", ranges: [] }),
       ).rejects.toThrow(/ranges names no range/);
       await invoke(env, "clearPrintArea", { sheet: "book" });
-      await expect(invoke(env, "place", ask)).rejects.toThrow(
-        /has no print area/,
-      );
+      expect((await savedWorkbook(env)).workbook).not.toContain("Print_Area");
+      await expect(
+        invoke(env, "place", { source: "printArea", ref: "book" }),
+      ).rejects.toThrow(/has no print area/);
     });
 
     it("setBorders — every cell's edges, or the outline only", async () => {

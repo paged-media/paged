@@ -85,6 +85,37 @@ function declaration() {
   };
 }
 
+/** Commands on what the person has selected or looks at (sheet ADR 546). A
+ *  script names what it means instead: each has the object's property or the
+ *  typed command that does the same. */
+const BY_HAND = [
+  // The view: nothing of it is in the workbook.
+  "zoomIn",
+  "zoomOut",
+  "zoom100",
+  "nextSheet",
+  "previousSheet",
+  // sheet: delete, `name`, `freeze`; moveSheet.
+  "deleteSheet",
+  "renameSheet",
+  "toggleFreeze",
+  "moveSheetLeft",
+  "moveSheetRight",
+  // cell and range: `bold`, `italic`, `underline`; mergeCells.
+  "toggleBold",
+  "toggleItalic",
+  "toggleUnderline",
+  "mergeSelection",
+  "unmergeSelection",
+  // setColumnWidth, setRowHeight; setPrintArea, clearPrintArea.
+  "fitColumns",
+  "fitRows",
+  "printSelection",
+  "printWholeSheet",
+  // Every write calculates.
+  "calculateNow",
+].map((name) => `media.paged.sheet.command.${name}`);
+
 describe("the manifest declares the object model the bundle registers [sheet.objects]", () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
 
@@ -104,7 +135,7 @@ describe("the manifest declares the object model the bundle registers [sheet.obj
       (id) =>
         !manifest.contributes.objectModel.commands.some(
           (c: { id: string }) => c.id === id,
-        ),
+        ) && !BY_HAND.includes(id),
     );
     // Shrink-only: 24 untyped at the object-model baseline (2026-10-06).
     expect(untyped.sort()).toEqual([

@@ -27,6 +27,7 @@ import { parseBinding } from "@paged-media/sheet-host-model";
 
 import { sheetBundle } from "../src";
 import { SHEET_KINDS } from "../src/declared";
+import { contributeLayoutCommands } from "../src/layout-commands";
 import { contributeObjectModel } from "../src/object-model";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
 import { readFileSync } from "node:fs";
@@ -716,6 +717,7 @@ describe.skipIf(!ENGINE_BUILT)(
     });
 
     it("a print area is set and cleared, each one step", async () => {
+      const layout = contributeLayoutCommands(host, s);
       const run = (name: string, args: Record<string, unknown>) =>
         h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);
       const placed = () =>
@@ -737,6 +739,7 @@ describe.skipIf(!ENGINE_BUILT)(
       await expect(
         run("setPrintArea", { sheet: "Sheet1", ranges: [] }),
       ).rejects.toThrow(/ranges names no range/);
+      layout.dispose();
     });
 
     it("named ranges: create, read, retarget, delete", async () => {
