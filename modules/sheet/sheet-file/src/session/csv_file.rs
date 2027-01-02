@@ -33,8 +33,7 @@ use paged_fmt::text_file::{self, Encoding, TextFile};
 use serde::{Deserialize, Serialize};
 use sheet_chart::native::{LossEntry, LossSeverity};
 use sheet_core::{Cell, CellValue, Locale, SheetId, SheetModel};
-use sheet_format::locale::locale_data;
-use sheet_format::{format_general, FormatCache, FormatCtx};
+use sheet_format::{format_general_in, FormatCache, FormatCtx};
 use sheet_parser::{edit_is_rows, shift_index, Edit};
 
 use super::csv::{csv_to_xlsx_at, same_text, type_field_at, Typed};
@@ -241,13 +240,13 @@ impl<'a> Shown<'a> {
 
     fn text(&mut self, row: u32, col: u32) -> String {
         match self.cell(row, col) {
-            // A cell shows eleven characters of a plain number, and a decimal
-            // point in every language: the file gets every digit, and its sign.
+            // A cell shows eleven characters of a plain number; the file gets
+            // every digit.
             Some(cell)
                 if matches!(cell.value, CellValue::Number(_))
                     && self.model.styles.num_fmt_of(cell.style) == "General" =>
             {
-                format_general(&cell.value).replace('.', locale_data(self.ctx.locale).decimal)
+                format_general_in(&cell.value, self.ctx.locale)
             }
             _ => cell_display(self.model, self.sheet, row, col, &mut self.cache, &self.ctx),
         }

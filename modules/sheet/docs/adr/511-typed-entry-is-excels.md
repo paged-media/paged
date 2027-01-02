@@ -52,6 +52,10 @@ the recorded ones (the module documentation lists them). Choices beyond the reco
   replace and copy enter what they read, and writing back an input that was read changes nothing.
   An input is therefore text. Who needs a number reads the cell's value, which the object model
   writes with a point in every language, and takes written that way too.
+- **A General number is shown with that sign too** (2027-01-02): `1,5` and `1,5E+12` where `0.00`
+  shows `1,50`, in cells, charts' labels, `TEXT(x,"General")` and everything made of them. What a
+  cell shows can be typed, or pasted as a value, and is the number again. A number joined to a text
+  (`&`, `CONCAT`) keeps the point, as the ruling on coercion has it.
 - **The CSV import keeps four of its own rules:** a leading `=` or `'` stays text; a
   group-separated number imports in General (its existing behaviour and regression tests); a date
   written `2027-01-31` keeps that form, in every language (amended 2027-01-02); and the language

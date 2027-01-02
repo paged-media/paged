@@ -754,6 +754,9 @@ pub(crate) fn format_number(v: f64, format: Option<&str>, data: &PlotData) -> St
         Some(f) => {
             sheet_format::format_value(&sheet_core::CellValue::Number(v), &f, &data.format_ctx)
         }
-        None => sheet_format::format_general(&sheet_core::CellValue::Number(v)),
+        None => {
+            let v = sheet_core::CellValue::Number(v);
+            sheet_format::format_general_in(&v, data.format_ctx.locale)
+        }
     }
 }

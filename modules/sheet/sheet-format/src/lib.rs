@@ -58,7 +58,7 @@ use sheet_core::{CellValue, DateSystem, Locale};
 
 pub use cache::FormatCache;
 pub use dml_native::theme::ThemeRef;
-pub use general::format_general;
+pub use general::{format_general, format_general_in};
 pub use locale::{locale_data, locale_from_lcid, LocaleData};
 pub use number::{parse_number_locale, parse_number_seps};
 pub use parse::{compile, FormatError};
@@ -268,11 +268,12 @@ fn format_number_value(
     ctx: &FormatCtx,
 ) -> (String, Option<FormatColor>) {
     let (section, force_minus, color) = fmt.select_numeric_styled(n);
+    let loc = locale::locale_data(ctx.locale);
 
     // The General keyword (or empty whole-code) renders via General. A color
     // bracket on a `[Red]General` section still colors the output.
     if section.general {
-        return (general::general_cell_number(n), color);
+        return (general::general_cell_text(n, loc), color);
     }
     // An explicitly empty section (e.g. from `;;;`) hides the value.
     if section.tokens.is_empty() {
@@ -285,13 +286,12 @@ fn format_number_value(
     // €1,234 under en-US (recorded). The token still declares the workbook
     // locale on load (ruling `sheet.format.locale.locale-from-workbook`).
     let names = locale::locale_data(fmt.locale.unwrap_or(ctx.locale));
-    let loc = locale::locale_data(ctx.locale);
     if let [sections::Token::System(kind)] = section.tokens.as_slice() {
         let pattern = system_pattern(fmt.locale.unwrap_or(ctx.locale), *kind);
         let s = compile(pattern)
             .ok()
             .and_then(|f| datetime::render_datetime(n, &f.pos, ctx.date_system, names))
-            .unwrap_or_else(|| format_general(&CellValue::Number(n)));
+            .unwrap_or_else(|| format_general_in(&CellValue::Number(n), ctx.locale));
         return (s, color);
     }
     let s = match section.kind {
@@ -300,14 +300,14 @@ fn format_number_value(
                 Some(s) => s,
                 // Out-of-domain serial: Excel shows ###### but for typeset
                 // output we fall back to General.
-                None => format_general(&CellValue::Number(n)),
+                None => format_general_in(&CellValue::Number(n), ctx.locale),
             }
         }
         sections::SectionKind::Number => number::render_number(n, section, force_minus, loc),
         // A text section selected for a number (`@`, `"x"@`) shows the number
         // as General (Excel 16, recorded: `@` over 123 shows `123`, `"x"@`
         // over 5 shows `5`).
-        sections::SectionKind::Text => general::general_cell_number(n),
+        sections::SectionKind::Text => general::general_cell_text(n, loc),
     };
     (s, color)
 }

@@ -1831,7 +1831,7 @@ impl SheetSession {
             let code = model.styles.num_fmt_of(first_style.unwrap_or_default());
             let show = |v: f64, cache: &mut FormatCache| match cache.get(code) {
                 Ok(fmt) => sheet_format::format_value(&CellValue::Number(v), fmt, &ctx),
-                Err(_) => sheet_format::format_general(&CellValue::Number(v)),
+                Err(_) => sheet_format::format_general_in(&CellValue::Number(v), ctx.locale),
             };
             stats.sum_display = show(stats.sum, &mut cache);
             stats.average_display = show(average, &mut cache);
@@ -2159,7 +2159,7 @@ fn cell_display(
     let code = model.styles.num_fmt_of(cell.style);
     match cache.get(code) {
         Ok(fmt) => sheet_format::format_value(&cell.value, fmt, ctx),
-        Err(_) => sheet_format::format_general(&cell.value),
+        Err(_) => sheet_format::format_general_in(&cell.value, ctx.locale),
     }
 }
 

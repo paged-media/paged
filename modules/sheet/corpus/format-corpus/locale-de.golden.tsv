@@ -23,6 +23,14 @@ de-neg	0.00	-1.5	-1,50
 de-zero-fixed	0.00	0	0,00
 de-percent	0.00%	0.1234	12,34%
 de-scientific	0.00E+00	12345	1,23E+04
+de-general	General	1.5	1,5
+de-general-neg	General	-1234.5	-1234,5
+de-general-int	General	1234	1234
+de-general-rounded	General	3.14159265358979	3,141592654
+de-general-scientific	General	1500000000000	1,5E+12
+de-general-unit	General" kg"	1.5	1,5 kg
+de-general-percent	General%	0.5	0,5%
+de-text-format	@	1.5	1,5
 # ---- month/day names (sheet.format.locale.month-day-names) ----
 de-fullmonth-jan	mmmm	44197	Januar
 de-fullmonth-feb	mmmm	44228	Februar

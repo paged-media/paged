@@ -25,6 +25,7 @@ fr	fr-group-millions	#,##0	1234567	1 234 567
 fr	fr-group-decimals	#,##0.00	1234.5	1 234,50
 fr	fr-neg	0.00	-1.5	-1,50
 fr	fr-percent	0.00%	0.1234	12,34%
+fr	fr-general	General	1.5	1,5
 fr	fr-fullmonth-jan	mmmm	44197	janvier
 fr	fr-fullmonth-feb	mmmm	44228	février
 fr	fr-fullmonth-dec	mmmm	44531	décembre

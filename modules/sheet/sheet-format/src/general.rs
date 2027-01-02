@@ -44,7 +44,10 @@
 //! and is reused by [`format_general`] (General cells) and by the numeric
 //! `@`/text-coercion path in [`crate::number`].
 
-use sheet_core::CellValue;
+use sheet_core::{CellValue, Locale};
+
+use crate::locale::{locale_data, LocaleData};
+use crate::number::localize_point;
 
 /// Format any [`CellValue`] under `General` (spec §9; ruling
 /// `sheet.format.general`). The number path is [`general_number`].
@@ -56,6 +59,20 @@ pub fn format_general(v: &CellValue) -> String {
         CellValue::Error(e) => e.as_str().to_string(),
         CellValue::Number(n) => general_number(*n),
     }
+}
+
+/// [`format_general`] with the decimal sign of `locale`: a number as a cell
+/// shows it, with all of its digits.
+pub fn format_general_in(v: &CellValue, locale: Locale) -> String {
+    match v {
+        CellValue::Number(n) => localize_point(&general_number(*n), locale_data(locale)),
+        _ => format_general(v),
+    }
+}
+
+/// [`general_cell_number`] with the decimal sign of `loc`: what a cell shows.
+pub(crate) fn general_cell_text(x: f64, loc: &LocaleData) -> String {
+    localize_point(&general_cell_number(x), loc)
 }
 
 /// The width, in characters, General fits a number into in a CELL (Excel 16
