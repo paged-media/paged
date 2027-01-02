@@ -351,6 +351,7 @@ describe("sheet_plugin_bundle_activate", () => {
     expect(fake.kinds.map((k) => k.id)).toEqual(
       sheetBundle.manifest.contributes?.documentKinds,
     );
+    expect(fake.kinds[0]?.id).toBe("media.paged.sheet.documentKind.workbook");
     expect(offered(fake, ".importXlsx")).toBe(true);
     expect(offered(fake, ".newWorkbook")).toBe(true);
   });
