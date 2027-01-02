@@ -30,6 +30,7 @@ import { createCommandRegistry } from "../../src/registries/command";
 import { createKeybindingRegistry } from "../../src/registries/keybinding";
 import { entryApplies } from "../../src/registries/types";
 import { createFeatureStore } from "../../src/state/features";
+import { createShellRegistries } from "../../src/state/registries-context";
 
 describe("createFeatureStore", () => {
   test("a denial is a ceiling: no rule before or after lifts it, a glob covers a family (editor ADR 1253)", () => {
@@ -106,6 +107,39 @@ describe("createFeatureStore", () => {
 });
 
 describe("the registries consult it", () => {
+  test("a panel whose own condition does not hold is offered nowhere, nor is its command", () => {
+    let workbook = false;
+    const { features, panels, commands } = createShellRegistries(() => ({
+      workbook,
+    }));
+    panels.register({
+      id: "cells",
+      title: "Cells",
+      component: () => null,
+      when: (state) => (state as { workbook: boolean }).workbook,
+    });
+    commands.register({
+      id: "paged.panel.show.cells",
+      title: "Show: Cells",
+      handler: () => {},
+    });
+    const offered = () => [
+      features.allows("panel", "cells"),
+      commands.applicability!("paged.panel.show.cells").state,
+    ];
+    expect(offered()).toEqual([false, "absent"]);
+    workbook = true;
+    expect(offered()).toEqual([true, "here"]);
+    features.disable("panel:cells");
+    expect(offered()).toEqual([false, "absent"]);
+    // The chrome asks before the editor is there.
+    const early = createShellRegistries(() => {
+      throw new Error("before mount");
+    }).features;
+    expect(early.allows("chrome", "settings")).toBe(true);
+    expect(early.allows("panel", "paged.layers")).toBe(true);
+  });
+
   const setup = () => {
     const features = createFeatureStore();
     const commands = createCommandRegistry(() => null, features);

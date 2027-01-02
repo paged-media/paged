@@ -28,8 +28,8 @@
 //              step and is saved with the document; the story a new frame
 //              creates takes them, whatever inserted it.
 //
-// Both groups step aside while text is selected: the bar is then the
-// selection's text bar.
+// The bar has neither while text is selected: it is then the selection's
+// text bar (the shell's contexts.ts).
 //
 // The brief's Leading and Columns are not here: the text defaults hold no
 // leading and no column count (`TextDefaults`, `Mutation::SetTextDefaults`),
@@ -42,7 +42,7 @@ import {
   type ControlContribution,
   type ControlGroupContribution,
 } from "@paged-media/shell";
-import { BAR_CONTEXT, toolContext } from "@paged-media/shell/control-bar-ui";
+import { toolContext } from "@paged-media/shell/control-bar-ui";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { cleanStyleName, NumField, useStyleRows } from "../fields";
@@ -70,17 +70,9 @@ export const TT = defineMessages("app.typeTool", {
   fromStyles: "From the style",
   reset: "Reset",
   resetTitle: "New text frames take their styles' look again",
-  textSelected: "The selected text has its own controls",
 });
 
 const TYPE_CONTEXTS = [toolContext(TYPE_TOOL_ID)] as const;
-
-/** Available while no text is selected: then the text controls are the
- *  selection's. */
-const noTextSelected = (s: { contexts: readonly string[] }) =>
-  s.contexts.includes(BAR_CONTEXT.text) || s.contexts.includes(BAR_CONTEXT.cell)
-    ? { available: false as const, reason: t(TT.textSelected) }
-    : { available: true as const };
 
 /** The text defaults as `setTextDefaults` takes them: every field, so the
  *  write keeps what it does not change. */
@@ -231,20 +223,17 @@ export function typeToolContribution(): BarContribution {
     c("typeClick", "typeTool", t(TT.click), TYPE_CONTEXTS, {
       type: "readout",
       minWidth: 72,
-      availability: noTextSelected,
       render: TypeClick,
     }),
     c("typeDrag", "typeTool", t(TT.drag), TYPE_CONTEXTS, {
       type: "readout",
       minWidth: 72,
-      availability: noTextSelected,
       render: TypeDrag,
     }),
     c("typeDefaultStyle", "typeDefaults", t(TT.style), TYPE_CONTEXTS, {
       type: "select",
       minWidth: 140,
       priority: 80,
-      availability: noTextSelected,
       aliases: ["paragraph style", "default"],
       render: DefaultStyle,
     }),
@@ -252,7 +241,6 @@ export function typeToolContribution(): BarContribution {
       type: "select",
       minWidth: 140,
       priority: 75,
-      availability: noTextSelected,
       aliases: ["font family", "typeface", "default"],
       render: DefaultFont,
     }),
@@ -261,7 +249,6 @@ export function typeToolContribution(): BarContribution {
       unitPolicy: "points",
       minWidth: 64,
       priority: 75,
-      availability: noTextSelected,
       aliases: ["point size", "default"],
       render: DefaultSize,
     }),
@@ -269,7 +256,6 @@ export function typeToolContribution(): BarContribution {
       type: "action",
       minWidth: 56,
       priority: 30,
-      availability: noTextSelected,
       render: ResetDefaults,
     }),
   ];

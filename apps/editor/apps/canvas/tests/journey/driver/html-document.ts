@@ -18,24 +18,20 @@
 // the engine, so what the panel says of them is checked against both.
 
 import { unzip, zip } from "@paged-media/helpers";
-import { expect, type Locator, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { expect } from "@playwright/test";
 import { PNG } from "pngjs";
 
-const KEY = process.platform === "darwin" ? "Meta" : "Control";
+import { SoloWindow } from "./solo-window";
 
 interface Canvas {
   __canvas: {
     client: {
       camera: { read(): { scale: number; tx: number; ty: number } };
-      collection(name: string): Promise<unknown[]>;
     };
   };
 }
 
-export class HtmlDocument {
-  constructor(readonly page: Page) {}
-
+export class HtmlDocument extends SoloWindow {
   readonly html = () =>
     this.page.getByRole("textbox", { name: "HTML of the document" });
   readonly css = () =>
@@ -44,23 +40,10 @@ export class HtmlDocument {
     this.page.getByRole("tab", { name, exact: true });
   /** What the panel says of the pages. */
   readonly status = () => this.page.locator("[data-web-document-status]");
-  readonly name = () => this.page.locator("[data-document-chip]");
-  readonly saved = () => this.page.locator("[data-save-status]");
-  readonly undo = (name: "Undo" | "Redo"): Locator =>
-    this.page.getByRole("button", { name: new RegExp(`^${name}`) }).first();
 
   async open(): Promise<void> {
     await this.page.goto("/?solo=paged.web");
     await expect(this.status()).toHaveText(/page/, { timeout: 60_000 });
-  }
-
-  chord(key: string): Promise<void> {
-    return this.page.keyboard.press(`${KEY}+${key}`);
-  }
-
-  /** The person pauses: what comes next is an edit of its own. */
-  settled(): Promise<void> {
-    return this.page.waitForTimeout(1500);
   }
 
   /** Paste `text` at the end of the HTML. */
@@ -86,18 +69,6 @@ export class HtmlDocument {
     const css = await this.css().inputValue();
     await this.tab("HTML").click();
     return { html: await this.html().inputValue(), css };
-  }
-
-  /** How many pages the document has. */
-  pages(): Promise<number> {
-    return this.page.evaluate(
-      async () =>
-        (
-          await (globalThis as unknown as Canvas).__canvas.client.collection(
-            "pages",
-          )
-        ).length,
-    );
   }
 
   /** The colour the screen shows at a point of the first page (pt). */
@@ -132,39 +103,6 @@ export class HtmlDocument {
         { timeout: 10_000 },
       )
       .toEqual([...colour]);
-  }
-
-  /** What a row of the File menu hands over as a download. */
-  async handedOver(row: string): Promise<{ name: string; bytes: Uint8Array }> {
-    const given = this.page.waitForEvent("download");
-    await this.menu("File", row);
-    const file = await given;
-    return {
-      name: file.suggestedFilename(),
-      bytes: new Uint8Array(await readFile(await file.path())),
-    };
-  }
-
-  /** What search lists for `words`. */
-  async search(words: string): Promise<string> {
-    await this.chord("k");
-    const field = this.page.getByRole("combobox").last();
-    await field.fill(words);
-    await this.page.waitForTimeout(300);
-    const list = await this.page.getByRole("option").allTextContents();
-    await this.page.keyboard.press("Escape");
-    return list.join("\n");
-  }
-
-  async menu(top: string, name: string | RegExp): Promise<void> {
-    await this.page
-      .locator('nav[aria-label="Main menu"]')
-      .getByRole("menuitem", { name: top, exact: true })
-      .click();
-    await this.page
-      .getByRole("menuitem", { name, exact: typeof name === "string" })
-      .first()
-      .click();
   }
 }
 

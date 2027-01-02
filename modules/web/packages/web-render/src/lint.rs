@@ -32,6 +32,27 @@ const VOID: [&str; 13] = [
     "wbr",
 ];
 
+/// Elements whose end tag may be left out: the next tag or the end of their
+/// parent closes them.
+const ENDS_BY_ITSELF: [&str; 21] = [
+    "body", "caption", "colgroup", "dd", "dt", "head", "html", "li", "optgroup", "option", "p",
+    "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr",
+];
+
+/// Elements in a line of text. Their end closes no paragraph inside them.
+const IN_TEXT: [&str; 34] = [
+    "a", "abbr", "audio", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em",
+    "font", "i", "ins", "kbd", "label", "map", "mark", "noscript", "q", "s", "samp", "small",
+    "span", "strong", "sub", "sup", "time", "tt", "u", "var", "video",
+];
+
+/// Whether HTML closes an open `tag` by itself at the end of `parent`, or at
+/// the end of the text (None).
+fn ends_by_itself(tag: &str, parent: Option<&str>) -> bool {
+    let in_text = |parent: &str| IN_TEXT.contains(&parent) || parent.contains('-');
+    ENDS_BY_ITSELF.contains(&tag) && !(tag == "p" && parent.is_some_and(in_text))
+}
+
 /// A tag as it is written: `[start, end)` with its angle brackets.
 struct Tag<'a> {
     end: usize,
@@ -132,26 +153,32 @@ impl Places<'_> {
     }
 }
 
-fn finding(severity: &'static str, message: String, at: Place) -> Diagnostic {
+fn finding(
+    severity: &'static str,
+    code: &'static str,
+    message: String,
+    tag: &str,
+    at: Place,
+) -> Diagnostic {
     Diagnostic {
-        severity,
-        message,
-        source: "html",
         line: Some(at.line),
         column: Some(at.column),
         length: Some(at.length),
+        ..Diagnostic::plain(severity, message, "html").about(code, [("tag", tag)])
     }
 }
 
 /// What is wrong with the tags of `html`: scripts, event handlers, and tags
-/// that do not balance.
+/// that do not balance. An end tag HTML does without is not missing.
 pub fn html_findings(html: &str) -> Vec<Diagnostic> {
     if js::trim(html).is_empty() {
-        return vec![Diagnostic::plain("info", "empty web frame", "html")];
+        return vec![Diagnostic::plain("info", "empty web frame", "html").about("empty", [])];
     }
     let mut out = Vec::new();
-    let never_closed =
-        |(tag, at): &(String, Place)| finding("warning", format!("<{tag}> is never closed"), *at);
+    let never_closed = |parent: Option<&str>, (tag, at): &(String, Place)| {
+        let message = format!("<{tag}> is never closed");
+        (!ends_by_itself(tag, parent)).then(|| finding("warning", "neverClosed", message, tag, *at))
+    };
     let mut open: Vec<(String, Place)> = Vec::new();
     let mut places = Places {
         html,
@@ -172,14 +199,14 @@ pub fn html_findings(html: &str) -> Vec<Diagnostic> {
             if !tag.closing {
                 let message = "page JavaScript never executes in a web frame (platform policy) \
                                — remove <script>";
-                out.push(finding("error", message.into(), place));
+                out.push(finding("error", "script", message.into(), &name, place));
             }
             continue;
         }
         if !tag.closing && has_handler(&html[start..tag.end], tag.rest) {
             let message =
                 format!("event-handler attribute on <{name}> is ignored (no page JavaScript)");
-            out.push(finding("warning", message, place));
+            out.push(finding("warning", "eventHandler", message, &name, place));
         }
         if VOID.contains(&name.as_str()) || tag.self_closing {
             continue;
@@ -190,16 +217,17 @@ pub fn html_findings(html: &str) -> Vec<Diagnostic> {
         }
         match open.iter().rposition(|(tag, _)| *tag == name) {
             Some(i) => {
-                out.extend(open[i + 1..].iter().rev().map(never_closed));
+                let left = open[i + 1..].iter().rev();
+                out.extend(left.filter_map(|tag| never_closed(Some(&name), tag)));
                 open.truncate(i);
             }
             None => {
                 let message = format!("</{name}> has no matching open tag");
-                out.push(finding("warning", message, place));
+                out.push(finding("warning", "noOpenTag", message, &name, place));
             }
         }
     }
-    out.extend(open.iter().map(never_closed));
+    out.extend(open.iter().filter_map(|tag| never_closed(None, tag)));
     out
 }
 
@@ -211,10 +239,10 @@ pub fn flow_findings(css: &str) -> Vec<Diagnostic> {
     let info = |message: String| Diagnostic::plain("info", message, "css");
     let mut out = Vec::new();
     if let Some(first) = into.first() {
-        out.push(info(format!(
-            "CSS Regions: '{}' flows into '{}' across the frame chain",
-            first.selector, first.name
-        )));
+        let (selector, flow) = (&*first.selector, &*first.name);
+        let message =
+            format!("CSS Regions: '{selector}' flows into '{flow}' across the frame chain");
+        out.push(info(message).about("flowInto", [("selector", selector), ("flow", flow)]));
     }
     let mut names: Vec<&str> = Vec::new();
     for rule in &into {
@@ -223,18 +251,20 @@ pub fn flow_findings(css: &str) -> Vec<Diagnostic> {
         }
     }
     if names.len() > 1 {
-        out.push(info(format!(
-            "multiple named flows ({}); thread frames into any of them via the Web frame \
-             panel's flow picker",
-            names.join(", ")
-        )));
+        let flows = names.join(", ");
+        let message = format!(
+            "multiple named flows ({flows}); thread frames into any of them via the Web frame \
+             panel's flow picker"
+        );
+        out.push(info(message).about("namedFlows", [("flows", &flows)]));
     }
     for rule in named_flows(css, "flow-from") {
-        out.push(info(format!(
-            "flow-from '{}' on '{}' — DOM regions are not used; the frame chain receives the \
-             flow",
-            rule.name, rule.selector
-        )));
+        let (selector, flow) = (&*rule.selector, &*rule.name);
+        let message = format!(
+            "flow-from '{flow}' on '{selector}' — DOM regions are not used; the frame chain \
+             receives the flow"
+        );
+        out.push(info(message).about("flowFrom", [("selector", selector), ("flow", flow)]));
     }
     out
 }
@@ -265,14 +295,73 @@ mod tests {
     #[test]
     fn tags_that_do_not_balance_are_named() {
         assert_eq!(
-            said("<div>\n<p>text"),
-            ["<div> is never closed", "<p> is never closed"]
+            said("<div>\n<h2>text"),
+            ["<div> is never closed", "<h2> is never closed"]
         );
         assert_eq!(said("<p>x</p></div>"), ["</div> has no matching open tag"]);
         assert_eq!(said("<div><span>x</div>"), ["<span> is never closed"]);
         assert!(said("<br><hr/><meta charset=\"utf-8\"><p>x</p>").is_empty());
         assert!(said("<div class=\"a>b\"><p>x <b>y</b></p><img src=\"i.png\"></div>").is_empty());
         assert_eq!(said("  \n"), ["empty web frame"]);
+    }
+
+    #[test]
+    fn an_end_tag_html_does_without_is_not_missing() {
+        for html in [
+            "<table><caption>Prices<colgroup><col><thead><tr><th>Item<th>Price</tr>\
+             <tbody><tr><td>Apple<td>2<tfoot><tr><td>Sum<td>2</table>",
+            "<ul><li>One<li>Two <b>bold</b></ul>",
+            "<dl><dt>Word<dd>Meaning<dt>Next<dd>More</dl>",
+            "<select><optgroup label=\"a\"><option>1<option>2</select>",
+            "<ruby>漢<rp>(<rt>kan<rp>)</ruby>",
+            "<div><p>One<p>Two</div><p>Three",
+            "<html><head><title>x</title><body><p>y",
+        ] {
+            assert!(said(html).is_empty(), "{html}: {:?}", said(html));
+        }
+        // What stands in one of them is still missed.
+        assert_eq!(said("<ul><li><b>One<li>Two</ul>"), ["<b> is never closed"]);
+        assert_eq!(
+            said("<table><tr><td><div>x</table>"),
+            ["<div> is never closed"]
+        );
+        // The end of a link or of a span closes no paragraph.
+        for html in [
+            "<a href=\"#\"><p>x</a>",
+            "<span><p>x</span>",
+            "<my-box><p>x</my-box>",
+        ] {
+            assert_eq!(said(html), ["<p> is never closed"], "{html}");
+        }
+    }
+
+    #[test]
+    fn a_finding_names_what_it_is_and_what_about() {
+        let named = |d: Vec<Diagnostic>| -> Vec<String> {
+            d.iter()
+                .map(|d| format!("{} {:?}", d.code.unwrap(), d.values))
+                .collect()
+        };
+        let html = "<script></script><b onclick=\"x()\">a</i>";
+        assert_eq!(
+            named(html_findings(html)),
+            [
+                r#"script {"tag": "script"}"#,
+                r#"eventHandler {"tag": "b"}"#,
+                r#"noOpenTag {"tag": "i"}"#,
+                r#"neverClosed {"tag": "b"}"#,
+            ]
+        );
+        assert_eq!(named(html_findings("")), ["empty {}"]);
+        let css = "a { flow-into: one } b { flow-into: two } c { flow-from: one }";
+        assert_eq!(
+            named(flow_findings(css)),
+            [
+                r#"flowInto {"flow": "one", "selector": "a"}"#,
+                r#"namedFlows {"flows": "one, two"}"#,
+                r#"flowFrom {"flow": "one", "selector": "c"}"#,
+            ]
+        );
     }
 
     #[test]

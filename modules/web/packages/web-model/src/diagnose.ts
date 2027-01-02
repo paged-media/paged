@@ -32,6 +32,10 @@ export interface WebDiagnostic {
   column?: number;
   /** The tag's length in characters, from `column`. */
   length?: number;
+  /** What was found and what it is about, for who says it in another
+   *  language than `message`. */
+  code?: string;
+  values?: Readonly<Record<string, string>>;
 }
 
 /** The findings in an HTML fragment, each at its tag. */

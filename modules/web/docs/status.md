@@ -37,8 +37,9 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   the editor, every PDF, image and SVG shows the web frames, and `paged bake` turns them into page
   items (engine ADR 1545).
 - **Source panel.** HTML and CSS editors, a sandboxed browser preview at the frame's content
-  size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter, font diagnostics, template variables (`{{name}}` plus four
-  filters), a tag outline, sanitised clipboard paste, an explicit "Save to document", and a
+  size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter (scripts, event handlers, tags that do not balance; an end tag HTML does
+  without, such as `</td>` or `</li>`, is not missed; in the editor's language), font diagnostics, template
+  variables (`{{name}}` plus four filters), a tag outline, sanitised clipboard paste, an explicit "Save to document", and a
   readout of the last render, flow render or flatten. Unsaved edits are kept per frame while
   the panel is open and come back, still marked unsaved, when the frame is selected again.
   While the frame's edit context is active, the host's Undo/Redo step the frame's draft edits

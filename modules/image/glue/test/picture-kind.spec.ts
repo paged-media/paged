@@ -175,6 +175,7 @@ describe("what the application opens and saves", () => {
 
   it("is the kind the manifest declares", () => {
     expect(setUp().kind.id).toBe(PICTURE_KIND_ID);
+    expect(PICTURE_KIND_ID).toBe("media.paged.image.documentKind.picture");
     expect(manifest.contributes.documentKinds).toEqual([PICTURE_KIND_ID]);
   });
 

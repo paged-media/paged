@@ -183,6 +183,15 @@ describe("opening", () => {
     expect(saveTargetOf(app.scope)).toEqual({ kind: "ask", source: null });
   });
 
+  test("a kind that begins with a choice gets no blank document, but the one asked for", async () => {
+    const app = application();
+    app.kind.start = () => null;
+    expect(await app.create({ yields: true })).toBe("yielded");
+    expect(app.book.opened).toEqual([]);
+    expect(await app.create()).toBe("opened");
+    expect(app.book.opened).toEqual(["new"]);
+  });
+
   test("the start's blank document never takes the place of an open one", async () => {
     const app = application();
     const opened = app.open(fileOf("a.book", "A"));
@@ -474,10 +483,12 @@ describe("saving", () => {
           throw err;
         },
       } as never).filter((c) => c.id === "paged.file.saveAs");
-    expect(commands(createEditorScope())).toEqual([]);
     const [saveAs] = commands(app.scope);
     const offered = (c: typeof saveAs) => (c.when as () => boolean)();
     expect(offered(saveAs)).toBe(true);
+    // Its key names it in every editor, and there it declines.
+    const [elsewhere] = commands(createEditorScope());
+    expect(offered(elsewhere)).toBe(false);
     const [stored] = commands(app.scope, { save: () => {} });
     expect(offered(stored)).toBe(false);
     const saving = saveAs.handler(null as never, undefined);

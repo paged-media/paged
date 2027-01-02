@@ -115,11 +115,11 @@ export function SheetFooter({
         display: "flex",
         alignItems: "center",
         gap: 4,
-        padding: "0 6px",
+        padding: "0 12px",
         boxSizing: "border-box",
         borderTop: "1px solid var(--pg-border, #c9c9c4)",
         background: "var(--pg-bar, #f4f4f1)",
-        font: "12px var(--font-sans, sans-serif)",
+        font: "13px var(--font-sans, sans-serif)",
         color: "var(--pg-fg, #1a1a1a)",
       }}
     >

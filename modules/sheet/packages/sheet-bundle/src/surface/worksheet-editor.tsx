@@ -61,7 +61,7 @@ import { useAreaSize, useViewCanvas } from "./view-canvas";
 import { makeViewCells } from "./view-cells";
 import { useWorksheetUi, type WorksheetUi } from "./worksheet-ui";
 
-const FOOTER_PX = 26;
+const FOOTER_PX = 34;
 /** CSS pixels for each point at 100 %, as Excel shows a sheet. */
 const PX_PER_PT = 4 / 3;
 
@@ -79,7 +79,7 @@ const NO_FRAME = {
 } satisfies Partial<FrameSurfaceProps>;
 
 const box: CSSProperties = {
-  font: "12px var(--font-mono, monospace)",
+  font: "14px var(--font-mono, monospace)",
   padding: "2px 6px",
   border: "1px solid var(--pg-border, #c9c9c4)",
   borderRadius: 4,
@@ -88,7 +88,7 @@ const box: CSSProperties = {
 };
 const button: CSSProperties = {
   ...box,
-  font: "12px var(--font-sans, sans-serif)",
+  font: "14px var(--font-sans, sans-serif)",
   cursor: "pointer",
   padding: "1px 6px",
 };
@@ -102,7 +102,7 @@ const card: CSSProperties = {
   border: "1px solid var(--pg-border, #c9c9c4)",
   borderRadius: 6,
   boxShadow: "0 2px 10px rgba(0,0,0,0.18)",
-  font: "12px var(--font-sans, sans-serif)",
+  font: "14px var(--font-sans, sans-serif)",
 };
 
 export interface WorksheetEditorDeps {
@@ -323,12 +323,12 @@ function FormulaRow({
         display: "flex",
         alignItems: "center",
         gap: 6,
-        padding: "4px 6px",
+        padding: "4px 12px",
         flexShrink: 0,
         borderBottom: "1px solid var(--pg-border, #c9c9c4)",
         background: "var(--pg-bg, #ffffff)",
         color: "var(--pg-fg, #1a1a1a)",
-        font: "12px var(--font-sans, sans-serif)",
+        font: "14px var(--font-sans, sans-serif)",
       }}
     >
       <input

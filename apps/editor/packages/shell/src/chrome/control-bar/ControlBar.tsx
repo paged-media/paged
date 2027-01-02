@@ -57,6 +57,7 @@ import {
 
 import { appliesIn } from "../../registries/controls";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
+import { applicationOf } from "../../state/documents/document-kind";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
@@ -92,7 +93,8 @@ import { BarLabelSlot } from "./label-slot";
 import { BarLocalChanges } from "./LocalChanges";
 import { BarGroupSummary } from "./BarSummary";
 import { BarTarget } from "./BarTarget";
-import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
+import { useContextName } from "./context-name";
+import { LAYOUT_CONTEXT, useBarContexts } from "./contexts";
 import { useToolOptionControls } from "./tool-options";
 import { useViewToolControls } from "./view-tool";
 
@@ -568,53 +570,6 @@ function MorePopover({
 
 // ── Customize (07.06) ────────────────────────────────────────────────
 
-function contextName(
-  strings: ReturnType<typeof useStrings>,
-  context: string,
-  modeTitle?: (id: string) => string | undefined,
-): string {
-  switch (context) {
-    case BAR_CONTEXT.empty:
-      return strings.t(M.ctxEmpty);
-    case BAR_CONTEXT.opening:
-      return strings.t(M.ctxOpening);
-    case BAR_CONTEXT.document:
-      return strings.t(M.ctxDocument);
-    case BAR_CONTEXT.object:
-      return strings.t(M.ctxObject);
-    case BAR_CONTEXT.locked:
-      return strings.t(M.ctxLocked);
-    case BAR_CONTEXT.text:
-      return strings.t(M.ctxText);
-    case BAR_CONTEXT.cell:
-      return strings.t(M.ctxCell);
-    case BAR_CONTEXT.cellRange:
-      return strings.t(M.ctxCellRange);
-    case BAR_CONTEXT.loaded:
-      return strings.t(M.ctxLoaded);
-    case BAR_CONTEXT.thread:
-      return strings.t(M.ctxThread);
-    default:
-      if (context.startsWith(MODE_PREFIX))
-        return strings.t(M.ctxMode, {
-          mode:
-            modeTitle?.(context.slice(MODE_PREFIX.length)) ??
-            context.slice(MODE_PREFIX.length),
-        });
-      return context.startsWith(`${LAYOUT_CONTEXT}tool:`)
-        ? strings.t(M.ctxTool)
-        : context;
-  }
-}
-
-const MODE_PREFIX = `${LAYOUT_CONTEXT}mode:`;
-
-/** A workflow mode's title, from the modes registry, read through a view. */
-function useModeTitle(): (id: string) => string | undefined {
-  const modes = useRegistryView(useRegistries().modes);
-  return (id) => modes.list().find((m) => m.id === id)?.title;
-}
-
 /** One arrangement Customize can change: the primary context's, or the
  *  workspace's beside it. */
 interface Arrangeable {
@@ -637,14 +592,14 @@ function CustomizePopover({
 }) {
   const strings = useStrings();
   const scope = useEditorScope();
-  const modeTitle = useModeTitle();
+  const contextName = useContextName();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const target =
     arrangeable.find((a) => a.context === chosen) ?? arrangeable[0]!;
   const { context, candidates, pins } = target;
   const primary = target === arrangeable[0];
-  const name = contextName(strings, context, modeTitle);
+  const name = contextName(context);
   const placed = views.filter(
     (v) =>
       !v.id.startsWith(OFFERED) &&
@@ -683,7 +638,7 @@ function CustomizePopover({
                 ...(a === target ? { fontWeight: 600 } : {}),
               }}
             >
-              {contextName(strings, a.context, modeTitle)}
+              {contextName(a.context)}
             </button>
           ))}
         </div>
@@ -911,7 +866,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   useToolOptionControls();
   useViewToolControls();
   const { bar, prefs, views, arrangeable } = useBarOffer();
-  const modeTitle = useModeTitle();
+  const contextName = useContextName();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));
 
@@ -923,8 +878,13 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     if (!el) return;
     const read = () => {
       const width = el.clientWidth;
-      const start = startRef.current?.offsetWidth ?? 0;
-      setMeasured({ width, start: start > 0 ? start : START_DEFAULT });
+      const target = startRef.current;
+      // Nothing to name there (an application's text): no width is kept.
+      const start =
+        target?.childElementCount === 0
+          ? 0
+          : target?.offsetWidth || START_DEFAULT;
+      setMeasured({ width, start });
     };
     read();
     if (typeof ResizeObserver === "undefined") {
@@ -1138,11 +1098,17 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
       className="pg-bar"
     >
       <span ref={startRef} className="pg-bar-start">
-        <BarTarget context={contextName(strings, bar.primary, modeTitle)} />
+        <BarTarget context={contextName(bar.primary)} />
         {/* The local overrides whose field is in More, so none goes unseen
             however narrow the bar (09.75); a field on the bar says it
-            itself. */}
-        <BarLocalChanges controls={displacedControls} contexts={bar.contexts} />
+            itself. An application's document has no layout styles to
+            differ from. */}
+        {applicationOf(scope) ? null : (
+          <BarLocalChanges
+            controls={displacedControls}
+            contexts={bar.contexts}
+          />
+        )}
       </span>
       {layout.shown.map((s) => {
         const view = views.find((v) => v.id === s.id)!;

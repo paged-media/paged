@@ -82,6 +82,14 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
 
 ## Shipped
 
+- **A data template of its own** ([ADR 574](adr/574-a-template-is-a-document-its-pages-are-a-result.md),
+  2027-01-02). The editor's Data application begins with the choice of a template (two samples, a blank
+  page, a Paged project or an IDML document) and then of its data. A panel leads over the bindings and a
+  look at single records to the pages, which are made in a copy and shown beside it. They leave as a
+  project, a PDF or print, and the template keeps its pages, its bindings and its data. Other data is one
+  undo step and changes no page. Which column fills a field of another name is kept in the query, where
+  the full editor and `paged data merge` read it too. Not kept: how many records stand on a page and their
+  spacing. Only the first page with text fields is repeated.
 - **The workflow is legible (ADR 566, 2026-11-14).** The Bindings panel opens with six steps,
   Connect source → Choose records → Bind fields → Preview variants → Validate → Publish, each
   saying its state and going there. A record scrubber (Previous, Next, a slider, a record

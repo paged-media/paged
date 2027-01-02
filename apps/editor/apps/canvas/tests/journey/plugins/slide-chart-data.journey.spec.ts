@@ -29,6 +29,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { PNG } from "pngjs";
 
 import { readZipText } from "../../e2e/harness/read-zip";
 import { Designer } from "../driver/designer";
@@ -179,6 +180,23 @@ test.describe("paged.slide: live chart data", () => {
     const grid = surface.locator("[data-grid-cells]");
     await expect(grid).toBeVisible({ timeout: 10_000 });
     await expect(grid.getByRole("gridcell", { name: "North" })).toHaveCount(1);
+
+    // The lines are drawn where the presses and the tints expect the cells.
+    const edges = (await grid.getAttribute("data-grid-edges"))!;
+    const [, b] = edges.split(";")[0]!.split(",").map(Number);
+    await expect
+      .poll(async () => {
+        const at = (await grid.boundingBox())!;
+        const clip = { x: at.x, y: at.y + 150, width: 2 * b!, height: 9 };
+        const png = PNG.sync.read(await page.screenshot({ clip }));
+        const k = png.width / clip.width;
+        const mid = 4 * Math.round(k) * png.width;
+        const lines: number[] = [];
+        for (let x = 4; x < png.width - 4; x += 1)
+          if (png.data[(mid + x) * 4]! < 235) lines.push(Math.round(x / k));
+        return lines.length > 0 && lines.every((x) => Math.abs(x - b!) < 2);
+      })
+      .toBe(true);
 
     // B3: two rows under the first series name (the leftmost red tint, B1).
     const b3 = await surface.evaluate((root) => {

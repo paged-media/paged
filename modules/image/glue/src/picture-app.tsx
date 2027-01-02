@@ -44,22 +44,26 @@ const M = defineMessages("image.application", {
 
 const COMMAND = "media.paged.image.command.";
 
-/** The verbs' keys; `cmd` stands for Ctrl where there is no Command key. */
-const COMMAND_KEYS: ReadonlyArray<readonly [string, string]> = [
-  ["cmd+a", "selectAll"],
-  ["cmd+d", "deselect"],
-  ["cmd+shift+i", "invertSelection"],
-  ["shift+f6", "featherSelection"],
+/** The verbs' keys with Cmd, or Ctrl where there is no Cmd key. */
+const COMMAND_KEYS: ReadonlyArray<readonly [key: string, command: string]> = [
+  ["a", "selectAll"],
+  ["d", "deselect"],
+  ["shift+i", "invertSelection"],
   // ⌘T is the browser's.
-  ["cmd+alt+t", "freeTransform"],
-  ["cmd+j", "layerViaCopy"],
-  ["cmd+shift+j", "layerViaCut"],
-  ["cmd+alt+shift+n", "addLayer"],
-  ["cmd+e", "mergeDown"],
-  ["cmd+shift+e", "mergeVisible"],
-  ["cmd+alt+shift+e", "stampVisible"],
-  ["cmd+alt+i", "imageSize"],
-  ["cmd+alt+shift+s", "exportAs"],
+  ["alt+t", "freeTransform"],
+  ["j", "layerViaCopy"],
+  ["shift+j", "layerViaCut"],
+  ["alt+shift+n", "addLayer"],
+  ["e", "mergeDown"],
+  ["shift+e", "mergeVisible"],
+  ["alt+shift+e", "stampVisible"],
+  ["alt+i", "imageSize"],
+  ["alt+shift+s", "exportAs"],
+];
+
+/** And those without it. */
+const KEYS: ReadonlyArray<readonly [key: string, command: string]> = [
+  ["shift+f6", "featherSelection"],
   ["alt+backspace", "fillForeground"],
   ["shift+f5", "contentAwareFill"],
   ["q", "quickMask"],
@@ -132,16 +136,25 @@ export function contributePictureApplication({
   ];
   if (active) {
     const scope = { editContext: "rasterImage" };
-    if (host.supports("contribute.keybinding.scope@1"))
+    if (host.supports("contribute.keybinding.scope@1")) {
       for (const [key, id] of COMMAND_KEYS)
-        for (const combo of new Set([key, key.replace("cmd", "ctrl")]))
+        for (const mod of ["cmd", "ctrl"])
           subs.push(
             host.contribute.keybinding({
-              key: combo,
-              command: COMMAND + id,
+              key: `${mod}+${key}`,
+              command: `${COMMAND}${id}`,
               scope,
             }),
           );
+      for (const [key, id] of KEYS)
+        subs.push(
+          host.contribute.keybinding({
+            key,
+            command: `${COMMAND}${id}`,
+            scope,
+          }),
+        );
+    }
     if (host.supports("contribute.statusItem@1"))
       subs.push(
         host.contribute.statusItem({

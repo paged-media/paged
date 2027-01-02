@@ -63,6 +63,10 @@
 // The workspace's context keeps its own arrangement (pins and order) beside
 // the primary's: Customize offers both.
 //
+// Text selected with the Type tool in hand adds no tool context: the bar is
+// the text's. An application's pages (editor ADR 1267) have their module's
+// controls where a layout has its document's.
+//
 // Inside an edit context whose module brought a strip through the older
 // group door (ADR 298: the strip was the whole toolbar there, its type
 // controls included), a caret adds no `text` context: the strip is the one
@@ -76,7 +80,10 @@ import { useObjectModel } from "../../catalog/object-model";
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
-import { useModuleDocument } from "../../state/documents/document-kind";
+import {
+  keepsKindFiles,
+  useModuleDocument,
+} from "../../state/documents/document-kind";
 import { useContextStays } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -88,7 +95,7 @@ import { useOptionalSelection } from "../../state/selection-context";
 import { useSessionRole } from "../../state/session-role";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { useOptionalThreading } from "../../state/threading-context";
-import { useOptionalTool } from "../../state/tool-context";
+import { TEXT_TOOL_ID, useOptionalTool } from "../../state/tool-context";
 import { useFrameFlow } from "./frame-flow";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
@@ -185,6 +192,9 @@ export interface BarContextInput {
   /** An application's own document is open (editor ADR 1266): it has no
    *  pages, so its module's context is the whole bar. */
   own?: boolean;
+  /** The pages are an application's document (editor ADR 1267): a layout's
+   *  controls for its pages, its new frames and its proof are not its. */
+  ofKind?: boolean;
   /** The document is what its context edits (editor ADR 1268): there is no
    *  page or frame to speak of, so the bar is the module's context and the
    *  tool in hand. */
@@ -241,14 +251,17 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
       for (const q of OBJECT_QUALIFIERS) if (input[q]) out.push(BAR_CONTEXT[q]);
       if (input.textFrame && input.overset) out.push(BAR_CONTEXT.overset);
     }
-    if (input.tool && !SELECTION_TOOLS.has(input.tool))
+    const typing =
+      input.tool === TEXT_TOOL_ID && (input.text || input.ofKind === true);
+    if (input.tool && !SELECTION_TOOLS.has(input.tool) && !typing)
       out.push(toolContext(input.tool));
-    if (!input.text && !input.cell && input.elements === 0)
+    if (!input.text && !input.cell && input.elements === 0 && !input.ofKind)
       out.push(BAR_CONTEXT.document);
   }
   // A tool in hand over a selection still has its context; with neither,
   // the document's.
-  if (out.length === 0) out.push(BAR_CONTEXT.document);
+  if (out.length === 0)
+    out.push(input.ofKind ? BAR_CONTEXT.own : BAR_CONTEXT.document);
   // The workspace's task joins whatever the bar is for, never first.
   const mode =
     input.mode && input.mode !== DEFAULT_MODE && input.documentOpen
@@ -414,6 +427,7 @@ export function useBarContexts(): BarContexts {
   const mode = useOptionalWorkflowMode()?.mode ?? null;
   const editContext = activeScopeContext(paged);
   const own = useModuleDocument();
+  const ofKind = keepsKindFiles(useEditorScope());
   const stays = useContextStays();
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
@@ -425,6 +439,7 @@ export function useBarContexts(): BarContexts {
     mode,
     documentOpen: !!doc?.handle,
     own: own !== null,
+    ofKind,
     stays,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,

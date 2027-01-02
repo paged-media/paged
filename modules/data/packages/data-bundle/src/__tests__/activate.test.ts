@@ -141,7 +141,7 @@ describe("data_plugin_bundle_activate", () => {
     expect(fake.panels[0].title).toBe("Data workspace");
   });
 
-  it("registers the eleven commands under their declared ids", () => {
+  it("registers its commands under their declared ids", () => {
     const fake = fakeHost();
     dataBundle.activate(fake.host);
     expect(fake.commands.map((c) => c.id)).toEqual([
@@ -158,6 +158,12 @@ describe("data_plugin_bundle_activate", () => {
       "media.paged.data.command.editQuery",
       // ADR 558: "Bind to data…" (its typed twin is the object model's).
       "media.paged.data.bindProperty",
+      // ADR 574: an application of templates has them; here they decline.
+      "media.paged.data.command.replaceData",
+      "media.paged.data.command.showTemplate",
+      "media.paged.data.command.generatePages",
+      "media.paged.data.command.savePages",
+      "media.paged.data.command.exportPagesPdf",
     ]);
   });
 
