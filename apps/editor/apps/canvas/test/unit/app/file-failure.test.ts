@@ -34,7 +34,7 @@ test("a failed save is said until the document is saved; another failure stays",
       .snapshot()
       .toasts.map((x) => x.text.headline);
   reportFileFailure(scope, "Open PDF", new Error("it is damaged."));
-  save.dispatch({ type: "opened", origin: { kind: "new" }, at: 1 });
+  save.dispatch({ type: "opened", origin: { kind: "blank" }, at: 1 });
   save.dispatch({ type: "save-started", at: 2, revision: 0 });
   save.dispatch({
     type: "save-failed",
