@@ -292,11 +292,14 @@ export default defineConfig({
             "--enable-unsafe-webgpu",
             ...(process.platform === "darwin"
               ? ["--use-angle=metal"]
-              : [
+              : // The one set that also puts a WebGPU canvas on the screen:
+                // with others the device works and the canvas stays white.
+                [
+                  "--use-vulkan=swiftshader",
+                  "--use-webgpu-adapter=swiftshader",
                   "--use-angle=swiftshader",
                   "--enable-unsafe-swiftshader",
                   "--enable-features=Vulkan",
-                  "--disable-vulkan-surface",
                 ]),
           ],
         },
