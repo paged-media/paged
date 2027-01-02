@@ -184,6 +184,30 @@ export interface TextDoor {
   ): Promise<{ applied: boolean; error?: string }>;
 }
 
+/** Word's list indents, in points: half an inch per level, the marker a
+ *  quarter inch before the text. */
+export const LIST_INDENT = 36;
+export const LIST_HANGING = -18;
+
+/** What takes paragraphs out of their list. Word's hanging indent goes with
+ *  it; any other indent (`firstLine` is the one they have) stays. */
+export function listOff(firstLine: unknown): TextVerbWrite[] {
+  const off: TextVerbWrite = {
+    path: "paragraphListType",
+    value: { type: "text", value: "NoList" },
+  };
+  return firstLine === LIST_HANGING
+    ? [
+        off,
+        { path: "paragraphLeftIndent", value: { type: "length", value: null } },
+        {
+          path: "paragraphFirstLineIndent",
+          value: { type: "length", value: null },
+        },
+      ]
+    : [off];
+}
+
 /** The verbs `runTextVerb` runs. */
 export const TEXT_VERBS = [
   "bold",

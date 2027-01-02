@@ -31,8 +31,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { buildTextFormatCommands } from "../../src/commands/text-format-commands";
+import {
+  buildTextFormatCommands,
+  textDoorOf,
+} from "../../src/commands/text-format-commands";
 import { caretScreenBox } from "../../src/ui/TextInputSurface";
+import { endEmptyListItem } from "../../src/ui/text-editing/empty-list-item";
 import {
   composition,
   keydown,
@@ -354,6 +358,34 @@ describe("text entry with a caret in a story", () => {
     await t.storyIs(`\t\u2028${before}`);
     await t.dispatch(t.surface(), keydown({ key: "Enter" }));
     await t.storyIs(`\t\u2028\n${before}`);
+  });
+
+  test("Enter in an empty list item ends the list, indents and all", async () => {
+    const t = await mount();
+    await t.caretAt(0);
+    await t.dispatch(t.surface(), keydown({ key: "Enter" }));
+    await t.caretAt(0);
+    const at = () => t.probe.selection()!;
+    const door = textDoorOf({ client: t.client, getSelection: at });
+    await door.format([
+      {
+        path: "paragraphListType",
+        value: { type: "text", value: "BulletList" },
+      },
+      { path: "paragraphLeftIndent", value: { type: "length", value: 36 } },
+      {
+        path: "paragraphFirstLineIndent",
+        value: { type: "length", value: -18 },
+      },
+    ]);
+    expect(await door.read("paragraphListType")).toBe("BulletList");
+    expect(await endEmptyListItem(t.client, at())).toBe(true);
+    expect(await door.read("paragraphListType")).toBe("NoList");
+    expect((await door.read("paragraphLeftIndent")) ?? 0).toBe(0);
+    // No list, or a paragraph with text: Enter is Enter.
+    expect(await endEmptyListItem(t.client, at())).toBe(false);
+    await t.caretAt(3);
+    expect(await endEmptyListItem(t.client, at())).toBe(false);
   });
 
   test("Cmd+B between keys takes its place among them, however fast they come", async () => {

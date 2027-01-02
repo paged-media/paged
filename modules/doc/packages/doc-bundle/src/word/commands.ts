@@ -57,7 +57,10 @@ import type {
 } from "@paged-media/plugin-api";
 
 import {
+  LIST_HANGING,
+  LIST_INDENT,
   TEXT_VERBS,
+  listOff,
   runTextVerb,
   type TextDoor,
   type TextVerb,
@@ -329,11 +332,6 @@ async function applyNamedStyle(
   return host.text.applyStyle("paragraph", style.selfId);
 }
 
-/** Word's list indents, in points: half an inch per level, the marker a
- *  quarter inch before the text. */
-const LIST_INDENT = 36;
-const LIST_HANGING = -18;
-
 /** The list of the selected paragraphs, with its indents and its level. */
 async function listOf(host: BundleHost) {
   const read = <T>(path: string) => readOne<T>(host, path);
@@ -352,22 +350,18 @@ async function toggleList(
   type: "BulletList" | "NumberedList",
 ): Promise<unknown> {
   const now = await listOf(host);
-  const indents = (
-    left: number | null,
-    first: number | null,
-  ): TextPropertyWrite[] => [
-    { path: "paragraphLeftIndent", value: length(left) },
-    { path: "paragraphFirstLineIndent", value: length(first) },
-  ];
   if (now.type === type)
-    return host.text.format([
-      { path: "paragraphListType", value: text("NoList") },
-      ...(now.first === LIST_HANGING ? indents(null, null) : []),
-    ]);
+    return host.text.format(listOff(now.first) as TextPropertyWrite[]);
   return host.text.format([
     { path: "paragraphListType", value: text(type) },
     ...(now.left === 0 && now.first === 0
-      ? indents(LIST_INDENT, LIST_HANGING)
+      ? [
+          { path: "paragraphLeftIndent" as const, value: length(LIST_INDENT) },
+          {
+            path: "paragraphFirstLineIndent" as const,
+            value: length(LIST_HANGING),
+          },
+        ]
       : []),
   ]);
 }
