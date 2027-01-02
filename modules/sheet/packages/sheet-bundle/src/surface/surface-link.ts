@@ -20,7 +20,12 @@
 // use, and the text field the bar hands the keys back to.
 
 import { useMemo, useSyncExternalStore, type ComponentType } from "react";
-import type { NumericFieldProps } from "@paged-media/plugin-api";
+import type {
+  FrameSurfaceProps,
+  NumericFieldProps,
+} from "@paged-media/plugin-api";
+
+import type { GridScene } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
 import type { DataToolsApi } from "../data-tools";
 
@@ -65,8 +70,6 @@ export type FrameSurfaceSession = Pick<
   | "activeCell"
   | "selectCell"
   | "extendSelection"
-  | "setColumnWidth"
-  | "setRowHeight"
   | "selectionStats"
   | "cellInputAt"
   | "functionList"
@@ -74,8 +77,34 @@ export type FrameSurfaceSession = Pick<
   | "state"
   | "undoCellEdit"
   | "startCellComment"
+  | "showWorksheet"
+  | "worksheetView"
+  | "worksheetCells"
+  | "autoFit"
+  | "sizeTracks"
   | keyof DataToolsApi
 >;
+
+/** What draws the cells gets this, and draws what is on them with them. */
+export interface CellsProps {
+  session: FrameSurfaceSession;
+  scene: GridScene;
+  /** The heading strips, pt. */
+  headW: number;
+  headH: number;
+  /** The surface, headings included, pt, and CSS pixels for each. */
+  widthPt: number;
+  heightPt: number;
+  pxPerPt: number;
+  presentation: FrameSurfaceProps["presentation"];
+  frameBoxPt: FrameSurfaceProps["frameBoxPt"];
+  /** The cell being typed into. */
+  edit: ReturnType<FrameSurfaceSession["cellEditState"]>;
+  /** The line a resize follows. */
+  guide: { axis: "col" | "row"; at: number } | null;
+  circles: ReturnType<FrameSurfaceSession["invalidCircles"]>;
+  filter: ReturnType<FrameSurfaceSession["filterButtons"]>;
+}
 
 /** The cell editor's text, as the painter draws cell text. */
 export const EDITOR_FONT_PT = 10;

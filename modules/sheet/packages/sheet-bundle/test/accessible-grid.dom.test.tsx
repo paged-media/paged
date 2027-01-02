@@ -120,8 +120,6 @@ function fakeSession() {
     activeCell: () => active,
     selectCell: () => {},
     extendSelection: () => {},
-    setColumnWidth: () => ({ ok: true as const }),
-    setRowHeight: () => ({ ok: true as const }),
     selectionStats: () => null,
     cellInputAt: () => "",
     functionList: () => [],

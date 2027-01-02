@@ -21,10 +21,9 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
-  useMemo,
   useRef,
   useState,
+  type ComponentType,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
@@ -44,40 +43,25 @@ import {
   MAX_COL,
   MAX_ROW,
   a1OfCell,
-  paintGridScene,
   rowHeadingWidthPt,
   type FunctionEntry,
   type GridScene,
+  type GridSelection,
 } from "../../../sheet-host-model/src";
 import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
+import { CanvasCells } from "./canvas-cells";
 import { CellChrome } from "./cell-chrome";
-import { useDocStyleLooks, withDocumentStyles } from "./doc-style-looks";
-import {
-  DOCUMENT_DEFAULT_SIZE_PT,
-  withSwatchColors,
-  useSwatchColors,
-  useDocumentTextDefault,
-  useDocumentFaces,
-} from "./document-faces";
-import {
-  REF_COLORS,
-  cycleAbsolute,
-  formulaRefs,
-  refEndingAt,
-  refInsertable,
-} from "./formula-refs";
-import { boundaryNear, cellRect, rangeRect, trackAt } from "./grid-geometry";
+import { cycleAbsolute, refEndingAt, refInsertable } from "./formula-refs";
+import { boundaryNear, cellRect, trackAt } from "./grid-geometry";
 import { OverlayScrollbars } from "./overlay-scrollbars";
-import { usePictureImages } from "./picture-images";
 import {
   EDITOR_FONT_PT,
   useSessionView,
+  type CellsProps,
+  type FrameSurfaceSession,
   type SurfaceLink,
   editors,
 } from "./surface-link";
-
-/** Points per xlsx width character (the page lowering's constant). */
-const CHAR_TO_PT = 5.25;
 
 /** How far the whole cells of a window reach inside a `w × h` pt cell
  *  area, as "w,h" (a partly shown last column or row does not count). */
@@ -90,28 +74,83 @@ export function wholeCellsPt(scene: GridScene, w: number, h: number): string {
   return `${fit(scene.viewport.xOffsets, w)},${fit(scene.viewport.yOffsets, h)}`;
 }
 
+/** The tracks a heading's edge at `at` sizes: all that are selected when it
+ *  is one of them and they are selected whole, else itself. */
+function tracksOf(
+  axis: "col" | "row",
+  at: number,
+  areas: readonly GridSelection[],
+): [number, number] {
+  for (const a of areas) {
+    const [whole, first, count] =
+      axis === "col"
+        ? [a.rows > MAX_ROW, a.anchorCol, a.cols]
+        : [a.cols > MAX_COL, a.anchorRow, a.rows];
+    if (whole && at >= first && at < first + count)
+      return [first, first + count - 1];
+  }
+  return [at, at];
+}
+
+/** How long a window has rested when its cells are read for what is read
+ *  aloud, in milliseconds. */
+const RESTED_MS = 120;
+
+/** A worksheet's scene says where its cells are; what they show is read when
+ *  the window rests. */
+function useRestedCells(
+  session: FrameSurfaceSession,
+  scene: GridScene | null,
+  on: boolean,
+): GridScene | null {
+  const [cells, setCells] = useState<GridScene | null>(null);
+  const where = useRef("");
+  useEffect(() => {
+    if (!on || !scene) return;
+    const { frozenRows = 0, frozenCols = 0, ...vp } = scene.viewport;
+    const at = [
+      vp.firstRow,
+      vp.firstCol,
+      vp.yOffsets[frozenRows + 1],
+      vp.xOffsets[frozenCols + 1],
+    ].join();
+    const moved = where.current !== at;
+    where.current = at;
+    const read = () => setCells(session.worksheetCells());
+    const timer = setTimeout(read, moved ? RESTED_MS : 0);
+    return () => clearTimeout(timer);
+  }, [session, scene, on]);
+  return cells;
+}
+
+/** The font the cell being typed into has. */
+function fontOf(session: FrameSurfaceSession) {
+  const style = session.styleAtTarget();
+  if (!style) return null;
+  const size = style.fontSize ?? EDITOR_FONT_PT;
+  const look = `${style.italic ? "italic " : ""}${style.bold ? "bold " : ""}`;
+  const face = style.fontName ? `"${style.fontName}", ` : "";
+  return { size, css: `${look}${size}px ${face}sans-serif` };
+}
+
+export interface GridSurfaceProps extends FrameSurfaceProps {
+  link: SurfaceLink;
+  /** The grid is a worksheet, which is no frame of a page and has no way
+   *  out: what draws its cells. */
+  worksheet?: ComponentType<CellsProps>;
+}
+
 export function SheetFrameSurfaceView({
   link,
+  worksheet,
   ...props
-}: FrameSurfaceProps & { link: SurfaceLink }) {
+}: GridSurfaceProps) {
   const session = link.session;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const Cells = worksheet ?? CanvasCells;
+  const standsAlone = worksheet !== undefined;
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
-  const [rawScene, setScene] = useState<GridScene | null>(null);
-  const textDefault = useDocumentTextDefault(session);
-  // ADR 524 — cells in document styles draw in those styles' looks.
-  const docLooks = useDocStyleLooks(session, rawScene);
-  const scene = useMemo(
-    () => (rawScene ? withDocumentStyles(rawScene, docLooks) : null),
-    [rawScene, docLooks],
-  );
-  const swatchColors = useSwatchColors(session, scene);
-  const facesLoaded = useDocumentFaces(
-    session,
-    scene,
-    textDefault?.family ?? null,
-  );
+  const [scene, setScene] = useState<GridScene | null>(null);
   const edit = useSessionView(session, () => session.cellEditState());
   // The accessible grid's state: the active cell, the selected areas and
   // the sheet's name (accessible-grid.tsx).
@@ -178,7 +217,7 @@ export function SheetFrameSurfaceView({
   // reduced motion), so the switch from page to grid is not a jump.
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || typeof el.animate !== "function") return;
+    if (standsAlone || !el || typeof el.animate !== "function") return;
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -187,7 +226,7 @@ export function SheetFrameSurfaceView({
       duration: 180,
       easing: "ease-out",
     });
-  }, []);
+  }, [standsAlone]);
   const [resizeGhost, setResizeGhost] = useState<{
     axis: "col" | "row";
     at: number;
@@ -195,14 +234,13 @@ export function SheetFrameSurfaceView({
   const headW = rowHeadingWidthPt(scene?.viewport.firstRow ?? 0);
   const headH = DEFAULT_HEADING_STYLE.colHeightPt;
 
-  useEffect(
-    () =>
-      session.attachFrameSurface(setScene, {
-        wPt: props.widthPt - headW,
-        hPt: props.heightPt - headH,
-      }),
-    [session, props.widthPt, props.heightPt, headW, headH],
-  );
+  useEffect(() => {
+    const area = { wPt: props.widthPt - headW, hPt: props.heightPt - headH };
+    return standsAlone
+      ? session.showWorksheet(setScene, area)
+      : session.attachFrameSurface(setScene, area);
+  }, [session, standsAlone, props.widthPt, props.heightPt, headW, headH]);
+  const rested = useRestedCells(session, scene, standsAlone);
 
   useEffect(() => {
     const el = editorRef.current;
@@ -221,170 +259,6 @@ export function SheetFrameSurfaceView({
     if (el.value !== text) el.value = text;
     // (The suggestion list only shows while an edit is open.)
   }, [edit]);
-
-  // W2.3 — the pictures' decoded images (a repaint when one arrives).
-  const pictures = usePictureImages(
-    scene,
-    session.pictureBytes,
-    session.adjustPicture,
-  );
-
-  // The grid, at screen resolution, and the formula's reference boxes.
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current;
-    // (Repainted when a document face arrives: `facesLoaded` moves.)
-    if (!canvas || !scene || facesLoaded < 0) return;
-    const dpr =
-      typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const scale = Math.min(props.pxPerPt * dpr, 8);
-    const w = Math.max(1, Math.ceil(props.widthPt * scale));
-    const h = Math.max(1, Math.ceil(props.heightPt * scale));
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    paintGridScene(ctx, withSwatchColors(scene, swatchColors), {
-      // P7 — un-styled cells in the face the page prints them in. A
-      // document whose basic paragraph style sets no size composes at the
-      // engine's default, 12 pt (InDesign's).
-      grid: {
-        ...(textDefault
-          ? { fontFamily: `"${textDefault.family}", sans-serif` }
-          : {}),
-        fontSizePt: textDefault?.sizePt ?? DOCUMENT_DEFAULT_SIZE_PT,
-      },
-      headings: true,
-      rowHeadingWidthPt: headW,
-      widthPt: props.widthPt,
-      heightPt: props.heightPt,
-      pictureImage: pictures.imageOf,
-    });
-    // The other areas of a multi-area selection (the current one is the
-    // scene's own selection).
-    const areas = session.selectionAreas();
-    if (areas.length > 1) {
-      ctx.save();
-      ctx.translate(headW, headH);
-      for (const a of areas.slice(0, -1)) {
-        const box = rangeRect(
-          scene,
-          a.anchorRow,
-          a.anchorCol,
-          a.anchorRow + a.rows - 1,
-          a.anchorCol + a.cols - 1,
-        );
-        if (!box) continue;
-        ctx.fillStyle = "rgba(31, 79, 138, 0.14)";
-        ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-        ctx.strokeStyle = "rgba(31, 79, 138, 0.8)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-      }
-      ctx.restore();
-    }
-    // Excel colours each reference of the formula being typed.
-    if (edit?.text.startsWith("=")) {
-      ctx.save();
-      ctx.translate(headW, headH);
-      for (const r of formulaRefs(edit.text)) {
-        const box = rangeRect(scene, r.top, r.left, r.bottom, r.right);
-        if (!box) continue;
-        const color = REF_COLORS[r.color]!;
-        ctx.fillStyle = `${color}22`;
-        ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.25;
-        ctx.strokeRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-      }
-      ctx.restore();
-    }
-    // Circle invalid data: a red ellipse around each cell breaking its rule.
-    if (data.circles && data.circles.length > 0) {
-      ctx.save();
-      ctx.translate(headW, headH);
-      ctx.strokeStyle = "#d62020";
-      ctx.lineWidth = 1.25;
-      for (const c of data.circles) {
-        const box = cellRect(scene, c.row, c.col);
-        if (!box) continue;
-        const rx = (box[2] - box[0]) / 2 + 2;
-        const ry = (box[3] - box[1]) / 2 + 1.5;
-        ctx.beginPath();
-        ctx.ellipse(
-          box[0] + rx - 2,
-          box[1] + ry - 1.5,
-          rx,
-          ry,
-          0,
-          0,
-          2 * Math.PI,
-        );
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    // Full screen shows more than the frame: a dashed outline marks the
-    // frame-sized window that lands on the page when the frame is left.
-    if (props.presentation === "fullscreen") {
-      ctx.save();
-      ctx.strokeStyle = "#2b6cb0";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 4]);
-      // Where the page window lands on leaving (one per chain frame); a
-      // frame that is no window keeps the frame-sized box at the origin.
-      const windows = session.pageWindowsOnLeave();
-      if (windows.length === 0) {
-        ctx.strokeRect(
-          headW,
-          headH,
-          props.frameBoxPt.widthPt,
-          props.frameBoxPt.heightPt,
-        );
-      } else {
-        ctx.translate(headW, headH);
-        for (const w of windows) {
-          const box = rangeRect(scene, w.top, w.left, w.bottom, w.right);
-          if (box)
-            ctx.strokeRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-        }
-      }
-      ctx.restore();
-    }
-    if (resizeGhost) {
-      ctx.strokeStyle = "#2b6cb0";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 2]);
-      ctx.beginPath();
-      if (resizeGhost.axis === "col") {
-        ctx.moveTo(resizeGhost.at, 0);
-        ctx.lineTo(resizeGhost.at, props.heightPt);
-      } else {
-        ctx.moveTo(0, resizeGhost.at);
-        ctx.lineTo(props.widthPt, resizeGhost.at);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-  }, [
-    scene,
-    pictures,
-    headH,
-    props.presentation,
-    props.frameBoxPt.widthPt,
-    props.frameBoxPt.heightPt,
-    props.pxPerPt,
-    props.widthPt,
-    props.heightPt,
-    headW,
-    edit?.text,
-    resizeGhost,
-    data.circles,
-    facesLoaded,
-    textDefault,
-    swatchColors,
-    session,
-  ]);
 
   // ── pointer ─────────────────────────────────────────────────────────
 
@@ -601,16 +475,16 @@ export function SheetFrameSurfaceView({
       setResizeGhost(null);
       if (!p) return;
       const widthPt = Math.max(2, p[0] - headW - g.from);
-      session.selectCell(0, g.col);
-      session.setColumnWidth(Math.round((widthPt / CHAR_TO_PT) * 100) / 100);
+      const at = tracksOf("col", g.col, session.selectionAreas());
+      session.sizeTracks("col", ...at, widthPt);
       return;
     }
     if (g.kind === "resize-row") {
       setResizeGhost(null);
       if (!p) return;
       const heightPt = Math.max(2, p[1] - headH - g.from);
-      session.selectCell(g.row, 0);
-      session.setRowHeight(Math.round(heightPt * 4) / 4);
+      const at = tracksOf("row", g.row, session.selectionAreas());
+      session.sizeTracks("row", ...at, heightPt);
       return;
     }
     if (g.kind === "cells" && p)
@@ -622,28 +496,20 @@ export function SheetFrameSurfaceView({
     if (!p || !scene) return;
     const [x, y] = p;
     const vp = scene.viewport;
-    // A double-click on a column heading's border fits the column to its
-    // widest visible text.
+    // A double-click on a heading's edge fits the column or row to what it
+    // shows.
+    const fit = (axis: "col" | "row", track: number) => {
+      const at = tracksOf(axis, track, session.selectionAreas());
+      void session.autoFit(axis, ...at);
+    };
     if (y < headH && x >= headW) {
       const b = boundaryNear(vp.xOffsets, x - headW);
-      if (b > 0) {
-        const col = colAt(vp, b - 1);
-        const ctx = canvasRef.current?.getContext("2d");
-        let widest = 0;
-        if (ctx) {
-          ctx.font = `${EDITOR_FONT_PT}px sans-serif`;
-          for (const c of scene.cells) {
-            if (c.col === col)
-              widest = Math.max(widest, ctx.measureText(c.text).width);
-          }
-        }
-        session.selectCell(0, col);
-        session.setColumnWidth(
-          widest > 0
-            ? Math.round(((widest + 8) / CHAR_TO_PT) * 100) / 100
-            : null,
-        );
-      }
+      if (b > 0) fit("col", colAt(vp, b - 1));
+      return;
+    }
+    if (x < headW && y >= headH) {
+      const b = boundaryNear(vp.yOffsets, y - headH);
+      if (b > 0) fit("row", rowAt(vp, b - 1));
       return;
     }
     if (x < headW || y < headH) return;
@@ -785,7 +651,8 @@ export function SheetFrameSurfaceView({
     // second Esc; one level per press).
     if (e.key === "Escape") {
       e.preventDefault();
-      if (props.presentation === "fullscreen")
+      if (standsAlone) session.handleGridKey(e);
+      else if (props.presentation === "fullscreen")
         props.requestPresentation("frame");
       else props.exit({ commit: true });
       return;
@@ -817,9 +684,13 @@ export function SheetFrameSurfaceView({
 
   const active = edit ?? session.activeCell();
   const rect = scene && active ? cellRect(scene, active.row, active.col) : null;
-  const cells = scene
-    ? accessibleGridOf(scene, gridId, cellsView.active, cellsView.areas)
+  const read = standsAlone ? rested : scene;
+  const cells = read
+    ? accessibleGridOf(read, gridId, cellsView.active, cellsView.areas)
     : null;
+  const lines = edit ? edit.text.split("\n").length : 1;
+  const font = edit && standsAlone ? fontOf(session) : null;
+  const fontPt = font?.size ?? EDITOR_FONT_PT;
   const editorStyle: CSSProperties = rect
     ? {
         position: "absolute",
@@ -828,7 +699,9 @@ export function SheetFrameSurfaceView({
         width: edit
           ? Math.max(
               rect[2] - rect[0],
-              (edit.text.length + 1) * EDITOR_FONT_PT * 0.6,
+              (Math.max(...edit.text.split("\n").map((l) => l.length)) + 1) *
+                fontPt *
+                0.6,
             )
           : 1,
         minHeight: edit ? rect[3] - rect[1] : 1,
@@ -838,8 +711,8 @@ export function SheetFrameSurfaceView({
         margin: 0,
         border: edit ? "1.5px solid #2b6cb0" : "none",
         boxSizing: "border-box",
-        font: `${EDITOR_FONT_PT}px sans-serif`,
-        lineHeight: `${rect[3] - rect[1] - 3}px`,
+        font: font?.css ?? `${EDITOR_FONT_PT}px sans-serif`,
+        lineHeight: lines > 1 ? 1.2 : `${rect[3] - rect[1] - 3}px`,
         color: "#1a1a1a",
         background: "#ffffff",
         resize: "none",
@@ -915,15 +788,23 @@ export function SheetFrameSurfaceView({
         if (session.wheelInFrame(dx, dy)) e.stopPropagation();
       }}
     >
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        style={{
-          display: "block",
-          width: props.widthPt,
-          height: props.heightPt,
-        }}
-      />
+      {scene ? (
+        <Cells
+          session={session}
+          scene={scene}
+          headW={headW}
+          headH={headH}
+          widthPt={props.widthPt}
+          heightPt={props.heightPt}
+          pxPerPt={props.pxPerPt}
+          presentation={props.presentation}
+          frameBoxPt={props.frameBoxPt}
+          edit={edit}
+          guide={resizeGhost}
+          circles={data.circles}
+          filter={data.filter}
+        />
+      ) : null}
       {cells ? (
         <AccessibleGrid
           id={gridId}
@@ -953,7 +834,7 @@ export function SheetFrameSurfaceView({
         }
         spellCheck={false}
         autoComplete="off"
-        rows={1}
+        rows={lines}
         style={editorStyle}
         onKeyDown={onKeyDown}
         onInput={onInput}
@@ -1021,6 +902,7 @@ export function SheetFrameSurfaceView({
         listOpen={data.listOpen}
         listIndex={listIndex}
         filter={data.filter}
+        drawn={standsAlone}
         onListOpen={() => setListIndex(0)}
         focusEditor={() => editorRef.current?.focus({ preventScroll: true })}
       />

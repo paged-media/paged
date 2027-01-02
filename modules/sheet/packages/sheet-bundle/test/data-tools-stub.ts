@@ -1,9 +1,14 @@
-// A do-nothing DataToolsApi for surface tests that do not exercise the data
-// tools (sheet ADR 517); tests that do pass their own members over it.
+// Do-nothing data tools (sheet ADR 517), sizes (ADR 544) and worksheet (ADR
+// 546) for the surface tests that exercise none of them; tests that do pass
+// their own members over it.
 
+import type { AutoFit } from "../src/autofit";
 import type { DataToolsApi } from "../src/data-tools";
+import type { Worksheets } from "../src/worksheet";
 
-export function dataToolsStub(over: Partial<DataToolsApi> = {}): DataToolsApi {
+type Stubbed = DataToolsApi & AutoFit & Worksheets;
+
+export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
   const fail = { ok: false as const, message: "stub" };
   return {
     entryAlert: () => null,
@@ -32,6 +37,11 @@ export function dataToolsStub(over: Partial<DataToolsApi> = {}): DataToolsApi {
     groupSelection: () => fail,
     canGoalSeek: () => false,
     goalSeek: () => fail,
+    autoFit: async () => fail,
+    sizeTracks: () => fail,
+    showWorksheet: () => () => {},
+    worksheetView: () => null,
+    worksheetCells: () => null,
     ...over,
   };
 }

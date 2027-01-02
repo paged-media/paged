@@ -57,6 +57,7 @@ import {
   type SheetEngineSheets,
   type SheetWasmEngineSheets,
 } from "./engine-sheets";
+import type { SheetEngineView } from "./engine-view";
 import {
   wrapSnapshot,
   type SheetEngineSnapshot,
@@ -139,6 +140,11 @@ export interface GridSceneOptions {
   includeGridlines?: boolean;
   freezeRows?: number;
   freezeCols?: number;
+  /** How far the body is scrolled into its first track, in points. */
+  scrollX?: number;
+  scrollY?: number;
+  /** `false`: where the cells are, without what they show. */
+  cells?: boolean;
 }
 
 /** One worksheet's frozen-pane split (spec §8.1) — read-only derived state
@@ -449,6 +455,7 @@ export interface SheetEngine
     SheetEngineW2,
     SheetEngineFiles,
     SheetEngineSheets,
+    SheetEngineView,
     SheetEngineDocStyles,
     Partial<SheetEngineObjects>,
     SheetEngineSnapshot {

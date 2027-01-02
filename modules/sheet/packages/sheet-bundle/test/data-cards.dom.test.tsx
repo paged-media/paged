@@ -97,8 +97,6 @@ function fakeSession(
       changed();
     },
     extendSelection: () => {},
-    setColumnWidth: () => ({ ok: true as const }),
-    setRowHeight: () => ({ ok: true as const }),
     selectionStats: () => null,
     cellInputAt: () => "=SECRET()",
     functionList: () => [],

@@ -146,8 +146,11 @@ function fakeSession(shown: GridScene = scene) {
     activeCell: () => ({ row: 0, col: 0 }),
     selectCell: (r, c) => void calls.push(["select", r, c]),
     extendSelection: (r, c) => void calls.push(["extend", r, c]),
-    setColumnWidth: (w) => (calls.push(["width", w]), { ok: true as const }),
-    setRowHeight: (h) => (calls.push(["height", h]), { ok: true as const }),
+    sizeTracks: (...at) => (calls.push(["size", ...at]), { ok: true as const }),
+    autoFit: async (...at) => (
+      calls.push(["fit", ...at]),
+      { ok: true as const }
+    ),
     selectionStats: () => null,
     cellInputAt: () => "12",
     functionList: () => [
@@ -283,8 +286,21 @@ describe("sheet frame surface", () => {
     fireEvent.pointerDown(root, { button: 0, clientX: hw + 44, clientY: 4 });
     fireEvent.pointerMove(root, { clientX: hw + 65, clientY: 4 });
     fireEvent.pointerUp(root, { button: 0, clientX: hw + 65, clientY: 4 });
-    expect(calls).toContainEqual(["select", 0, 0]);
-    expect(calls).toContainEqual(["width", 12.38]); // the column now ends at 65 pt: 65 / 5.25
+    // The column now ends at 65 pt; what is selected stays selected.
+    expect(calls).toContainEqual(["size", "col", 0, 0, 65]);
+    expect(calls.some(([what]) => what === "select")).toBe(false);
+  });
+
+  it("a double-click on a heading's edge fits the column or the row", () => {
+    const { session, calls } = fakeSession();
+    const r = render(
+      createElement(makeSheetFrameSurface(session).render, props()),
+    );
+    const root = r.getByTestId("sheet-frame-surface");
+    fireEvent.doubleClick(root, { clientX: hw + 44, clientY: 4 });
+    expect(calls).toContainEqual(["fit", "col", 0, 0]);
+    fireEvent.doubleClick(root, { clientX: 4, clientY: 14 + 15 });
+    expect(calls).toContainEqual(["fit", "row", 0, 0]);
   });
 
   it("typing starts an edit; Enter goes to the grid's key map; Esc then leaves the frame", () => {

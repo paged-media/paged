@@ -51,6 +51,7 @@ export function CellChrome({
   listOpen,
   listIndex,
   filter,
+  drawn = false,
   onListOpen,
   focusEditor,
 }: {
@@ -64,6 +65,8 @@ export function CellChrome({
   listOpen: boolean;
   listIndex: number;
   filter: ReturnType<FrameSurfaceSession["filterButtons"]>;
+  /** The filter buttons are drawn with the cells: here they are pressed. */
+  drawn?: boolean;
   onListOpen: () => void;
   focusEditor: () => void;
 }) {
@@ -117,6 +120,7 @@ export function CellChrome({
               top: headH + box[3] - size - 1,
               width: size,
               height: size,
+              ...(drawn ? { opacity: 0 } : {}),
             }}
             onPointerDown={stop}
             onClick={() => {
