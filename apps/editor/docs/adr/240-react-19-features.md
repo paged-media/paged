@@ -44,8 +44,9 @@ The editor is a client-only Vite SPA: the Server Components and SSR features do 
    Shift+Tab hide the side columns. The left panel of every mode visited stays mounted beside the
    current one. An export-style mode hides the viewport (its transferred canvas and its camera
    stay). A hidden subtree keeps its state and DOM, and its effects are unmounted: it holds no
-   subscription and fetches nothing while hidden. Tests check what is shown, not what is
-   mounted.
+   subscription and fetches nothing while hidden. So are the panels of a dock that is closed or
+   an unopened drawer: a selection does no work for them. Tests check what is shown, not what
+   is mounted.
 3. **View transitions animate moves between siblings, and only those.** `transitionWith(direction,
    update)` runs an update as a Transition typed `paged-next` / `paged-prev`; a `<ViewTransition>`
    names classes for those types only and `none` for everything else, so a transition started for

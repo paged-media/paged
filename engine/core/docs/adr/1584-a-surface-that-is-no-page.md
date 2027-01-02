@@ -45,6 +45,8 @@ module.
    letters, and encoding each of them again took most of a frame's time.
 7. **What a frame lacks is named.** A face or a picture that is not there is reported
    (`ViewMisses`), and its text is set in the first face.
+8. **`measureText` needs no document either.** Without one it measures in the session's faces, as
+   `presentView` sets them, so a module can size a column to its texts.
 
 ## Consequences
 

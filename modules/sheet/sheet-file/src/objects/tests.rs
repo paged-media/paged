@@ -65,6 +65,24 @@ fn run(s: &mut SheetSession, name: &str, args: Value) -> Result<Ran, Refusal> {
 }
 
 #[test]
+fn a_whole_column_says_how_large_it_is_and_gives_no_list_of_its_cells() {
+    let s = book();
+    assert_eq!(
+        at(&s, "range", "Sheet1!A1:A1048576", "rows"),
+        json!(1_048_576)
+    );
+    for path in ["values", "inputs", "display"] {
+        let e = read(&s, &Book::default(), "range", "Sheet1!A1:A1048576", path);
+        let e = e.expect_err("refused").to_string();
+        assert!(e.contains("1048576 cells") && e.contains(path), "{e}");
+    }
+    assert_eq!(
+        at(&s, "range", "Sheet1!A1:A2", "values"),
+        json!([["Item"], ["Pen"]])
+    );
+}
+
+#[test]
 fn a_cell_reads_its_value_its_input_and_its_text() {
     let mut s = book();
     done(

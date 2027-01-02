@@ -2164,7 +2164,6 @@ export function createBundleHost(
               editContext?: { type?: string } | null;
               documentContext?: string | null;
             } | null;
-            // A document: of pages, or one a module holds itself.
             if (
               (st?.document?.handle?.pageCount ?? 0) === 0 &&
               !st?.documentContext
@@ -2173,6 +2172,7 @@ export function createBundleHost(
             }
             if (editContext !== null && !contextScopeActive(st, editContext))
               return false;
+            if (c.when && !c.when()) return false;
             // The command's own `when` decides too (MNU-1): an entry onto
             // a command that cannot run where the user stands is greyed,
             // not offered for a click the registry then refuses silently.

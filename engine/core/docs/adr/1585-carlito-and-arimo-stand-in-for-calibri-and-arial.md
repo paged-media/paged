@@ -28,7 +28,8 @@ are equal.
 4. **The engine asks, the host fetches.** `standInsWanted` names the faces the open document or the
    view surface would use and does not have. The editor ships both families (3.7 MB in six files)
    and fetches a file the first time it is asked for. A PDF export waits for the files under way.
-   A host without them sets the text in the default face, as before.
+   A host without them sets the text in the default face, as before. The editor also gives the page's
+   own fields the face, so a cell being typed in looks as it does drawn.
 5. **Calibri Light is set in Carlito too**, which has no light weight: its widths are nearer than any
    other family's.
 

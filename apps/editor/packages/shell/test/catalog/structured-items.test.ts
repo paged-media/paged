@@ -55,6 +55,12 @@ describe("item identity", () => {
     ).toEqual(ids);
   });
 
+  test("a list of a whole column gets its ids at once", () => {
+    const from = performance.now();
+    expect(new Set(alignItemIds(["n1"], 200_000)).size).toBe(200_000);
+    expect(performance.now() - from).toBeLessThan(2_000);
+  });
+
   test("ids follow the list's length", () => {
     expect(alignItemIds(["x", "y", "z"], 2)).toEqual(["x", "y"]);
     const grown = alignItemIds(["x"], 3);

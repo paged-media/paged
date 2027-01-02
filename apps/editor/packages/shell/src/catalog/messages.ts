@@ -99,6 +99,7 @@ export const SECTION = defineMessages("shell.section", {
 export const LIST = defineMessages("shell.list", {
   addItem: "Add an item",
   noItems: "No items",
+  moreItems: "Show more ({count} not shown)",
   moveUp: "Move up",
   moveDown: "Move down",
   remove: "Remove",

@@ -703,6 +703,7 @@
   "shell.list.moveConfirm": "Verschieben",
   "shell.list.moved": "{label} an Position {to} von {count} verschoben",
   "shell.list.noItems": "Keine Einträge",
+  "shell.list.moreItems": "Mehr anzeigen ({count} nicht angezeigt)",
   "shell.list.none": "[Ohne]",
   "shell.list.remove": "Entfernen",
   "shell.list.showMore": "{count} weitere anzeigen ({shown} von {total})",

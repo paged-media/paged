@@ -1,0 +1,178 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The commands only a workbook's application has, over the real engine: the
+// zoom, naming a sheet, AutoFit and what is printed.
+
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "bun:test";
+import type {
+  CommandContribution,
+  KeybindingContribution,
+  PanelContribution,
+} from "@paged-media/plugin-api";
+import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import { covers } from "@paged-media/test-kit";
+
+import { contributeApplication } from "../src/application";
+import { contributeGridCommands } from "../src/grid-commands";
+import { createWorkbookSession } from "../src/session";
+import { fakeBundleHost } from "./fake-host";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const built = existsSync(join(HERE, "..", "bin", "sheet_js_bg.wasm"));
+const C = "media.paged.sheet.command";
+
+async function application(active = true) {
+  const commands = new Map<string, CommandContribution>();
+  const keys: KeybindingContribution[] = [];
+  const panels: PanelContribution[] = [];
+  const contexts: (string | null)[] = [];
+  const refusals: string[] = [];
+  const off = { dispose() {} };
+  const host = fakeBundleHost({
+    log: { debug() {}, info() {}, warn() {}, error() {} },
+    document: {},
+    widgets: FALLBACK_WIDGETS,
+    supports: (f) => f === "shell.documentContext@1",
+    contribute: {
+      command: (c) => (commands.set(c.id, c), off),
+      keybinding: (c) => (keys.push(c), off),
+      panel: (c) => (panels.push(c), off),
+    },
+    shell: { setDocumentContext: (id) => contexts.push(id) > 0 },
+    text: {
+      // Half the size a letter.
+      measureStrings: async (_family, _style, texts, size) =>
+        texts.map((text) => ({
+          advance: text.length * size * 0.5,
+          ascender: size,
+          descender: size * -0.25,
+        })),
+    },
+  });
+  const session = createWorkbookSession(host, { detached: true });
+  const open = () => session.state().engine !== null;
+  const refused = (what: string, why: string) =>
+    void refusals.push(`${what}: ${why}`);
+  const app = contributeApplication(host, session, {
+    active,
+    workbookIsOpen: open,
+    refused,
+  });
+  contributeGridCommands(host, session, open, refused);
+  app.begin();
+  const run = async (id: string) => {
+    const c = commands.get(`${C}.${id}`)!;
+    const may = typeof c.when === "function" ? c.when({} as never) : true;
+    if (!may) return false;
+    await c.handler({} as never);
+    return true;
+  };
+  return { session, app, run, keys, panels, contexts, refusals };
+}
+
+describe("a workbook's application", () => {
+  it("has its worksheet and its keys, and takes the document while a workbook is open", async () => {
+    const a = await application();
+    expect(a.panels.map((p) => p.id)).toEqual([
+      "media.paged.sheet.panel.worksheet",
+    ]);
+    expect(a.keys.map((k) => `${k.key} ${k.command}`)).toContain(
+      `shift+f2 ${C}.newComment`,
+    );
+    expect(a.keys.every((k) => k.scope?.editContext === "sheet")).toBe(true);
+    expect(await a.run("zoomIn")).toBe(false);
+    // In a publication nothing of it is there.
+    const other = await application(false);
+    expect(other.keys).toEqual([]);
+    expect(other.contexts).toEqual([]);
+  });
+
+  it.skipIf(!built)(
+    "zooms, and asks for a sheet's name on its tab",
+    async () => {
+      covers(
+        "command:media.paged.sheet.command.zoomIn",
+        "command:media.paged.sheet.command.zoomOut",
+        "command:media.paged.sheet.command.zoom100",
+        "command:media.paged.sheet.command.renameSheet",
+      );
+      const { session, app, run, contexts } = await application();
+      await session.newWorkbook();
+      expect(contexts).toEqual(["sheet"]);
+      await run("zoomIn");
+      await run("zoomIn");
+      expect(app.ui.zoom.get()).toBe(1.5);
+      await run("zoomOut");
+      expect(app.ui.zoom.get()).toBe(1.25);
+      await run("zoom100");
+      expect(app.ui.zoom.get()).toBe(1);
+
+      await run("renameSheet");
+      const on = session.state().activeSheet!;
+      expect(app.ui.shown().renaming).toBe(on);
+      expect(app.ui.rename(on, "Inputs")).toBe(true);
+      expect(session.sheets()[0]!.name).toBe("Inputs");
+    },
+  );
+
+  it.skipIf(!built)("fits columns and rows to their texts", async () => {
+    covers(
+      "command:media.paged.sheet.command.fitColumns",
+      "command:media.paged.sheet.command.fitRows",
+    );
+    const { session, run, refusals } = await application();
+    await session.newWorkbook();
+    session.selectCell(0, 0);
+    session.beginCellEdit("a long entry that wants a wide column", "enter");
+    session.commitCellEdit();
+    const sheet = session.state().activeSheet!;
+    const layout = () => session.state().engine!.getLayout!(sheet);
+    await run("fitColumns");
+    const [column] = layout().colWidths;
+    expect(column![0]).toBe(0);
+    expect(column![1]).toBeGreaterThan(30);
+
+    session.setStyle({ fontSize: 36 });
+    await run("fitRows");
+    expect(new Map(layout().rowHeights).get(0)).toBeGreaterThan(40);
+    expect(refusals).toEqual([]);
+  });
+
+  it.skipIf(!built)("prints a selection, or the whole sheet", async () => {
+    covers(
+      "command:media.paged.sheet.command.printSelection",
+      "command:media.paged.sheet.command.printWholeSheet",
+    );
+    const { session, run } = await application();
+    await session.newWorkbook();
+    session.selectCell(0, 0);
+    session.extendSelection(1, 1);
+    const on = session.state().activeSheet!;
+    const areas = () =>
+      session.state().engine!.printAreas!(on).map((r) => r.range);
+    await run("printSelection");
+    expect(areas()).toEqual(["A1:B2"]);
+    await run("printWholeSheet");
+    expect(areas).toThrow("no print area");
+  });
+});

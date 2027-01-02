@@ -202,7 +202,8 @@ function WorksheetView({
           flex: 1,
           minHeight: 0,
           position: "relative",
-          overflow: "hidden",
+          // Not even a field at its edge scrolls it.
+          overflow: "clip",
           // The paper's white, as the cells are, in every theme.
           background: "#ffffff",
         }}

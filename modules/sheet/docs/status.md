@@ -425,7 +425,7 @@ each published canary added is under [Releases](#releases).
   kinds under `plugin:media.paged.sheet/…`: `workbook/main`, `sheet/<name>`,
   `cell/<sheet>!<A1>` (value, formula, input, display, number format, font, fill, alignment,
   wrap), `range/<sheet>!<A1:B2>` (values, inputs, formula fill, display and the same format
-  rows), `namedRange/<name>`, `table/<name>` and `chart/<index>` (type, title, legend, series
+  rows; the contents of at most 250,000 cells are read at once), `namedRange/<name>`, `table/<name>` and `chart/<index>` (type, title, legend, series
   ranges, axis titles and bounds). The rows are in `packages/sheet-bundle/object-model/`. A
   `host.objects` batch reaches ONE plugin-level planner (every kind's ops, in batch order),
   applies to the engine, stores the workbook as a content-addressed version

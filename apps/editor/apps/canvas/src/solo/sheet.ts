@@ -94,13 +94,7 @@ export const SHEET_APPLICATION: EditorProfile = {
     return t(M.blurb);
   },
   bundles: ["media.paged.sheet"],
-  panels: [
-    "paged.history",
-    "paged.problems",
-    "paged.keyboard-shortcuts",
-    "paged.swatches",
-    "paged.character",
-  ],
+  panels: ["paged.history", "paged.problems", "paged.keyboard-shortcuts"],
   modes: [
     {
       id: "design",
@@ -223,7 +217,6 @@ export const SHEET_APPLICATION: EditorProfile = {
           panel("media.paged.sheet.panel.properties"),
           panel("media.paged.sheet.panel.workbook"),
         ],
-        [panel("paged.character"), panel("paged.swatches")],
         [panel("paged.history")],
       ),
       HELP_MENU,

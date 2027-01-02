@@ -43,18 +43,23 @@ export function ownItemId(item: unknown): string | null {
   return null;
 }
 
-/** An identity none of `used` has. */
-function fresh(used: readonly string[]): string {
+/** Mints identities none of `used` has. */
+function minter(used: readonly string[]): () => string {
+  const taken = new Set(used);
   let k = used.length;
-  while (used.includes(`n${k}`)) k += 1;
-  return `n${k}`;
+  return () => {
+    while (taken.has(`n${k}`)) k += 1;
+    taken.add(`n${k}`);
+    return `n${k}`;
+  };
 }
 
 /** `ids` made as long as the list: kept in order, new ones at the end,
  *  extra ones dropped. */
 export function alignItemIds(ids: readonly string[], length: number): string[] {
   const out = ids.slice(0, length);
-  while (out.length < length) out.push(fresh(out));
+  const fresh = minter(out);
+  while (out.length < length) out.push(fresh());
   return out;
 }
 
@@ -81,7 +86,7 @@ export function followListEdit(
         edit.index === undefined
           ? out.length
           : Math.max(0, Math.min(edit.index, out.length));
-      out.splice(at, 0, fresh(out));
+      out.splice(at, 0, minter(out)());
       return out;
     }
     default:

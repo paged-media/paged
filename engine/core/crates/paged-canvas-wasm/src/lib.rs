@@ -733,8 +733,9 @@ mod wasm {
         /// registry. Returns a plain JS object
         /// `{ advance, ascender, descender }` (all in POINTS;
         /// `descender` is negative per the OpenType convention) or
-        /// `null` when no document is loaded / the family resolves to no
-        /// face (and no default font is registered). `style` is IDML's
+        /// `null` when the family resolves to no face (and no default font
+        /// is registered). With no document loaded the session's faces
+        /// measure, as `presentView` sets them. `style` is IDML's
         /// `FontStyle` ("Bold", "Italic", …) or omitted. A READ — no
         /// protocol / wire change, no mutation, no undo-log touch. The
         /// face resolution uses the renderer's styled → bare-family →
@@ -748,10 +749,15 @@ mod wasm {
             text: &str,
             size_pt: f32,
         ) -> JsValue {
-            let Some(model) = self.core.model.as_ref() else {
-                return JsValue::NULL;
+            let style = style.as_deref();
+            let metrics = match self.core.model.as_ref() {
+                Some(model) => model.measure_text(family, style, text, size_pt),
+                None => {
+                    let fonts = self.core.view_fonts();
+                    paged_canvas::measure_without_document(fonts, family, style, text, size_pt)
+                }
             };
-            let Some(metrics) = model.measure_text(family, style.as_deref(), text, size_pt) else {
+            let Some(metrics) = metrics else {
                 return JsValue::NULL;
             };
             let obj = js_sys::Object::new();
@@ -1035,10 +1041,7 @@ mod wasm {
             let Some(presenter) = presenter.as_mut().filter(|p| p.lost_reason().is_none()) else {
                 return Ok(false);
             };
-            let fonts = match self.core.scene_font_registry.as_slice() {
-                [] => &self.core.font_registry,
-                _ => &self.core.scene_font_registry,
-            };
+            let fonts = self.core.view_fonts();
             let frame = self
                 .view
                 .frame(scene, fonts)

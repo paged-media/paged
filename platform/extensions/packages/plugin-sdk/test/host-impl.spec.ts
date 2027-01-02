@@ -993,6 +993,22 @@ describe("contribute.menu — the menu door", () => {
     expect(item.when({ document: { handle: null } })).toBe(false);
   });
 
+  it("an entry's own when is asked each time, beside its command's", () => {
+    const h = withCommand();
+    let on = "cells";
+    h.host.contribute.menu({
+      path: "Context/Rename sheet",
+      command: cmd,
+      when: () => on === "tab",
+    });
+    const item = h.fake.menus.last() as { when: (s: unknown) => boolean };
+    const doc = { document: { handle: { pageCount: 1 } } };
+    expect(item.when(doc)).toBe(false);
+    on = "tab";
+    expect(item.when(doc)).toBe(true);
+    expect(item.when({ document: null })).toBe(false);
+  });
+
   it("editContext scope applies ONLY inside that context", () => {
     // The half that matters most: inside a plugin's own edit context the
     // menu bar otherwise shows the host's menus, about the document the

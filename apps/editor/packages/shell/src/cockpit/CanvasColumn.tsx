@@ -185,7 +185,9 @@ export function CanvasColumn({
           display: "flex",
           background: isOverride ? "var(--pg-bg)" : "var(--canvas-surround)",
           position: "relative",
-          overflow: "hidden",
+          // Clipped, not hidden: a field that takes the keys near an edge
+          // scrolled the whole canvas under the bar over it.
+          overflow: "clip",
         }}
       >
         {!isOverride && rulers && <VRulerStrip />}

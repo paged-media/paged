@@ -147,6 +147,19 @@ mod tests {
     }
 
     #[test]
+    fn text_is_measured_without_a_document() {
+        let of = |family: &str, text: &str| {
+            crate::measure_without_document(&[inter()], family, None, text, 11.0)
+        };
+        let sum = of("Inter", "Sum").expect("measured");
+        assert!(sum.advance > 15.0 && sum.advance < 30.0, "{sum:?}");
+        assert!(sum.ascender > 0.0 && sum.descender < 0.0);
+        // Set in the first face as a frame sets it, not as nothing.
+        assert_eq!(of("No such family", "Sum"), Some(sum));
+        assert!(crate::measure_without_document(&[], "Inter", None, "Sum", 11.0).is_none());
+    }
+
+    #[test]
     fn a_face_that_is_not_here_is_named_and_its_text_still_shows() {
         let mut scene = ViewScene::new(200.0, 100.0, Rgba::WHITE);
         let face = scene.face("Calibri", 400, false);

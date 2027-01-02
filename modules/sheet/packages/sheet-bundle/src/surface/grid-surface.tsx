@@ -134,7 +134,8 @@ function fontOf(session: FrameSurfaceSession) {
   if (!style) return null;
   const size = style.fontSize ?? EDITOR_FONT_PT;
   const look = `${style.italic ? "italic " : ""}${style.bold ? "bold " : ""}`;
-  const face = style.fontName ? `"${style.fontName}", ` : "";
+  // Carlito stands in for Calibri, as it does in the cells.
+  const face = style.fontName ? `"${style.fontName}", Carlito, ` : "";
   return { size, css: `${look}${size}px ${face}sans-serif` };
 }
 
@@ -700,7 +701,7 @@ export function SheetFrameSurfaceView({
     }
     // A printable key starts an edit through the text field (input event).
     if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) return;
-    if (e.key === "F2") {
+    if (e.key === "F2" && !e.shiftKey) {
       e.preventDefault();
       session.beginCellEdit(null, "edit");
       requestAnimationFrame(() => {
@@ -746,9 +747,13 @@ export function SheetFrameSurfaceView({
             )
           : 1,
         minHeight: edit ? rect[3] - rect[1] : 1,
-        height: edit ? undefined : 1,
+        maxWidth: "none",
+        borderRadius: 0,
+        // As high as its lines: a panel's fields have a height of their own.
+        height: edit ? "auto" : 1,
         opacity: edit ? 1 : 0,
-        padding: "1px 3px",
+        // A worksheet's cells begin their text 2.25 points in.
+        padding: standsAlone ? "1px 0.75px" : "1px 3px",
         margin: 0,
         border: edit ? "1.5px solid #2b6cb0" : "none",
         boxSizing: "border-box",

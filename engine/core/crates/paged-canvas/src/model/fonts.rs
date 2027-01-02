@@ -74,23 +74,7 @@ impl CanvasModel {
                 )
             })
             .or_else(|| resolver.resolve_font(family, style))?;
-        let face = paged_text::Face::from_bytes(&bytes, 0)?;
-
-        let upem = face.units_per_em() as f32;
-        if upem <= 0.0 {
-            return None;
-        }
-        let scale = size_pt / upem;
-
-        let shaped = paged_text::shape_run(&face, text, size_pt);
-        // `total_advance` is in 1/64 pt (ADVANCE_PRECISION); convert.
-        let advance = shaped.total_advance as f32 / paged_text::shape::ADVANCE_PRECISION;
-
-        Some(TextMetrics {
-            advance,
-            ascender: face.ascender() as f32 * scale,
-            descender: face.descender() as f32 * scale,
-        })
+        measure_in(&bytes, text, size_pt)
     }
 
     pub fn icc_bytes(&self) -> Option<&[u8]> {
@@ -457,6 +441,39 @@ impl CanvasModel {
             .retain(|(story, _), _| !affected.contains(story));
         affected.into_iter().collect()
     }
+}
+
+/// `text` set in the face `bytes` at `size_pt`; `None` for no face.
+fn measure_in(bytes: &bytes::Bytes, text: &str, size_pt: f32) -> Option<TextMetrics> {
+    let face = paged_text::Face::from_bytes(bytes, 0)?;
+    let upem = face.units_per_em() as f32;
+    if upem <= 0.0 {
+        return None;
+    }
+    let scale = size_pt / upem;
+    let shaped = paged_text::shape_run(&face, text, size_pt);
+    Some(TextMetrics {
+        // `total_advance` is in 1/64 pt (ADVANCE_PRECISION); convert.
+        advance: shaped.total_advance as f32 / paged_text::shape::ADVANCE_PRECISION,
+        ascender: face.ascender() as f32 * scale,
+        descender: face.descender() as f32 * scale,
+    })
+}
+
+/// [`CanvasModel::measure_text`] for a session without a document: in
+/// `registry`, its first face for what it lacks, as a module's own view
+/// (`crate::view_surface`) sets its text.
+pub fn measure_without_document(
+    registry: &[FontEntry],
+    family: &str,
+    style: Option<&str>,
+    text: &str,
+    size_pt: f32,
+) -> Option<TextMetrics> {
+    use paged_renderer::AssetResolver;
+    let first = registry.first().map(|f| &f.bytes);
+    let bytes = build_font_resolver(registry, first, None)?.resolve_font(family, style)?;
+    measure_in(&bytes, text, size_pt)
 }
 
 /// The model's font table for `scene`: one place, so a load, a late

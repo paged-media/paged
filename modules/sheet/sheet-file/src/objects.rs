@@ -275,6 +275,14 @@ fn style_key(path: &str) -> Option<&'static str> {
 /// How many cells are compared before a range is said to have one style.
 const COMPARED: u64 = 256;
 
+/// The most cells whose contents one read answers: a whole column is over a
+/// million, and nobody who selects one asks for a list of them.
+const READ_AT_ONCE: u64 = 250_000;
+
+fn cells_of(r: &ResolvedRange) -> u64 {
+    u64::from(r.bottom - r.top + 1) * u64::from(r.right - r.left + 1)
+}
+
 fn style(s: &SheetSession, r: &ResolvedRange, key: &str) -> Answer<Held> {
     let of = |row, col| -> Answer<Value> {
         let style = serde_json::to_value(s.get_style(r.sheet, row, col)?)
@@ -282,8 +290,7 @@ fn style(s: &SheetSession, r: &ResolvedRange, key: &str) -> Answer<Held> {
         Ok(number(style.get(key).cloned().unwrap_or(Value::Null)))
     };
     let first = of(r.top, r.left)?;
-    let area = u64::from(r.bottom - r.top + 1) * u64::from(r.right - r.left + 1);
-    if area <= COMPARED {
+    if cells_of(r) <= COMPARED {
         for row in r.top..=r.bottom {
             for col in r.left..=r.right {
                 if of(row, col)? != first {
@@ -334,6 +341,12 @@ fn read_cells(s: &SheetSession, kind: &str, id: &str, path: &str) -> Answer<Held
     };
     if let Some(key) = style_key(path) {
         return style(s, &r, key);
+    }
+    if matches!(path, "values" | "inputs" | "display") && cells_of(&r) > READ_AT_ONCE {
+        return Err(failed(format!(
+            "\"{id}\" has {} cells; the {path} of at most {READ_AT_ONCE} are read at once",
+            cells_of(&r)
+        )));
     }
     let at = a1(r.top, r.left);
     let value = match (kind, path) {

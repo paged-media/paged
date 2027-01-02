@@ -49,5 +49,20 @@ export async function standInFace(
   const served =
     style in files ? style : /italic|oblique/i.test(style) ? "Italic" : "";
   const bytes = await fetchFont(fontUrl(files[served]!));
-  return bytes ? { family, style: served || null, bytes } : null;
+  if (!bytes) return null;
+  forFields(family, served, bytes);
+  return { family, style: served || null, bytes };
+}
+
+/** The face as the page's own fields can use it: text being typed over a
+ *  drawing stands in the face the drawing has. */
+function forFields(family: string, style: string, bytes: ArrayBuffer): void {
+  if (typeof FontFace === "undefined" || typeof document === "undefined")
+    return;
+  const face = new FontFace(family, bytes, {
+    style: /italic/i.test(style) ? "italic" : "normal",
+    weight:
+      family === "Arimo" ? "400 700" : /bold/i.test(style) ? "bold" : "normal",
+  });
+  document.fonts?.add(face);
 }
