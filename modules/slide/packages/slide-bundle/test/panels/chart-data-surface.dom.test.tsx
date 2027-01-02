@@ -131,7 +131,11 @@ describe("[plugin-slide.charts] the chart data sheet", () => {
     const { p, calls } = props();
     const view = render(<Surface {...p} />);
     expect(view.container.querySelector("[data-test-grid]")).not.toBeNull();
-    expect(seen.at(-1)).toEqual({ width: 400, height: 216 });
+    expect(seen.at(-1)).toEqual({
+      width: 400,
+      height: 216,
+      magnified: 1,
+    });
     // A re-render with a new requestPresentation (hosts hand a new one)
     // leaves the focus in the grid's cell editor.
     const cellEditor = view.getByLabelText("B2");

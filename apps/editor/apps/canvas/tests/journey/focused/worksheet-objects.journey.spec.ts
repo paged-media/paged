@@ -290,7 +290,7 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     );
     await sheet.chord("v");
     await expect(chosen(page)).toHaveText(/^Picture .* selected$/);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveText("");
     await sheet.menu("Edit", /^Undo/);
     await expect(chosen(page)).toHaveText("");
   });
