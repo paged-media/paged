@@ -295,11 +295,16 @@ fn paragraph_format(cell: &LoweredCell, width: f64, style: Option<&LoweredStyle>
         cell.align
     };
     let mut props = Vec::new();
-    match align {
-        Align::Center => props.push((P::ParagraphJustification, text("CenterAlign"))),
-        Align::Right => props.push((P::ParagraphJustification, text("RightAlign"))),
-        _ => {}
-    }
+    let named = style.and_then(|s| s.h_align.as_deref());
+    let justification = match (named.filter(|_| fill.is_none()), align) {
+        (Some("justify"), _) => Some("LeftJustified"),
+        (Some("distributed"), _) if cell.text.contains(' ') => Some("FullyJustified"),
+        // One word is in the middle.
+        (Some("distributed"), _) | (_, Align::Center) => Some("CenterAlign"),
+        (_, Align::Right) => Some("RightAlign"),
+        _ => None,
+    };
+    props.extend(justification.map(|j| (P::ParagraphJustification, text(j))));
     let indent = style.and_then(|s| s.indent_pt).unwrap_or(0.0);
     if indent > 0.0 {
         // Excel indents from the edge the text is aligned to.

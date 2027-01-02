@@ -31,14 +31,14 @@ import { fakeEngine, fakeHost } from "./workbook-fakes";
 
 afterEach(cleanup);
 
-function mount(sheetCount = 2) {
+function mount(sheetCount = 2, alone = false) {
   const { host } = fakeHost();
   const session = createWorkbookSession(host);
   const st = session.state();
   st.engine = fakeEngine(sheetCount);
   st.activeSheet = 0;
   st.selectedRange = "A1:B2";
-  const Panel = makeWorkbookPanel(host, session);
+  const Panel = makeWorkbookPanel(host, session, alone);
   const { container } = render(createElement(Panel));
   return { root: container, session };
 }
@@ -48,6 +48,23 @@ const q = (root: ParentNode, sel: string): HTMLElement => {
   if (!el) throw new Error(`no ${sel}`);
   return el;
 };
+
+describe("the panel of a workbook that is the document (sheet ADR 546)", () => {
+  const said = (root: HTMLElement) => root.textContent ?? "";
+
+  it("offers nothing of a page", () => {
+    const { root } = mount(2, true);
+    expect(root.querySelector('[data-workbook-group="place"]')).toBeNull();
+    expect(said(root)).not.toMatch(/Grid panel|\.paged|Place/);
+    expect(root.querySelector("[data-sheet-chart-author]")).not.toBeNull();
+  });
+
+  it("keeps it for a workbook in a publication", () => {
+    const { root } = mount();
+    expect(root.querySelector('[data-workbook-group="place"]')).not.toBeNull();
+    expect(said(root)).toMatch(/Grid panel/);
+  });
+});
 
 describe("what the pages show of an earlier workbook (sheet ADR 543)", () => {
   const line = "[data-sheet-former]";

@@ -62,7 +62,6 @@ function frozenScene(): GridScene {
         text: "spills",
         align: "left",
         styleKey: 0,
-        overflowTo: 0,
       },
       {
         row: 1,
@@ -70,7 +69,6 @@ function frozenScene(): GridScene {
         text: "long heading",
         align: "left",
         styleKey: 0,
-        overflowTo: 8,
       },
     ],
     styles: [

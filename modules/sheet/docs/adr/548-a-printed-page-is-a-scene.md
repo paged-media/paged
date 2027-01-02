@@ -48,8 +48,7 @@ the worksheet does, knew nothing of the page setup Excel keeps with a sheet, and
 - Excel sometimes chooses a fitted scale a few percent below the largest one that fits (59 and 74 percent where 60 and 77
   fit). Here it is always the largest whole percent that fits.
 - A print of more than 50,000 pages is refused. One cell in the last row and column makes 200 million.
-- Not printed: pictures in headers, comments, the black and white and the draft options (both are kept in the file), and a
-  right-aligned text that runs over the page before it.
+- Not printed: pictures in headers, comments, and the black and white and the draft options (both are kept in the file).
 - How far a text runs over its neighbours is estimated when the pages are counted, because no face is measured there.
 
 ## Evidence

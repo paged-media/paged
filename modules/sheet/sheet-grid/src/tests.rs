@@ -718,7 +718,7 @@ fn sheet_grid_scene_skips_hidden_columns__feat__sheet_grid_inframe() {
     let cols: Vec<u32> = scene.cells.iter().map(|c| c.col).collect();
     assert_eq!(cols, vec![0, 2]);
     // "a" may overflow over nothing: its neighbour (C) is occupied.
-    assert_eq!(scene.cells[0].overflow_to, None);
+    assert_eq!(scene.cells[0].reach, Reach::default());
 }
 
 #[test]
@@ -961,17 +961,21 @@ fn sheet_grid_scene_text_overflow_hints__feat__sheet_grid_inframe() {
             .iter()
             .find(|x| x.row == r && x.col == c)
             .unwrap()
-            .overflow_to
+            .reach
+            .ink
     };
+    let end = SheetTracks::of(&m, s).cols.end();
     assert_eq!(scene.viewport.cols, 5);
-    assert_eq!(ov(0, 0), Some(2), "spills into B and C, stops before D");
-    assert_eq!(ov(0, 3), Some(4), "to the window edge");
+    assert_eq!(
+        ov(0, 0),
+        Some([0.0, 144.0]),
+        "spills into B and C, stops before D"
+    );
+    assert_eq!(ov(0, 3), Some([144.0, end]), "over all that follow");
     assert_eq!(ov(1, 0), None);
     assert_eq!(ov(2, 0), None, "occupied neighbour");
-    assert_eq!(ov(3, 4), None, "already at the edge");
-    assert_eq!(ov(4, 3), Some(0), "right-aligned spills left");
+    assert_eq!(ov(4, 3), Some([0.0, 192.0]), "right-aligned spills left");
     let json = serde_json::to_string(&scene).unwrap();
-    assert!(json.contains("\"overflowTo\":2"));
     assert!(json.contains("\"rowIndices\"") && json.contains("\"frozenRows\":0"));
 }
 

@@ -29,6 +29,7 @@ use super::{
     split_sheet, text_of, Answer, Written,
 };
 use crate::session::files::CsvExportOptions;
+use crate::session::print::{PageSetupPatch, PrintPage, PrintScope};
 use crate::session::ResolvedRange;
 use crate::session::{FindOptions, SheetSession, StructuralEdit};
 
@@ -60,8 +61,11 @@ const COMMANDS: &[&str] = &[
     "insertRows",
     "mergeCells",
     "moveSheet",
+    "pageSetup",
+    "printPages",
     "setBorders",
     "setColumnWidth",
+    "setPageSetup",
     "setPrintArea",
     "setRowHeight",
     "sortRange",
@@ -84,6 +88,11 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
     let value = match name {
         "findInSheet" => return find(s, args).map(read),
         "exportCsv" => return csv(s, args, active).map(read),
+        "pageSetup" => {
+            let setup = s.page_setup(sheet_of(s, args)?)?;
+            return Ok(read(json!(setup)));
+        }
+        "printPages" => return pages(s, args).map(read),
         "addSheet" => {
             let made = s.add_sheet(text_of(args, "name").unwrap_or_default())?;
             let id = escape_id(&sheet_name(s, made)?);
@@ -113,6 +122,11 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
         }
         "clearPrintArea" => {
             s.set_print_areas(sheet_of(s, args)?, &[])?;
+            Value::Null
+        }
+        "setPageSetup" => {
+            let sheet = sheet_of(s, args)?;
+            s.set_page_setup(sheet, setup(args)?)?;
             Value::Null
         }
         "insertRows" => edit(s, args, StructuralEdit::InsertRows)?,
@@ -247,17 +261,44 @@ fn tab(s: &SheetSession, args: &Args) -> Answer<u16> {
         })
 }
 
-/// The ranges a print area is set to.
-fn areas(args: &Args) -> Answer<Vec<String>> {
-    let ranges = args.get("ranges").and_then(Value::as_array);
-    let Some(ranges) = ranges.filter(|ranges| !ranges.is_empty()) else {
-        return Err(invalid("ranges names no range; clearPrintArea clears one"));
-    };
+/// The ranges the argument `ranges` lists; none when it is not there.
+fn ranges(args: &Args) -> Answer<Option<Vec<String>>> {
     let range = |r: &Value| match r {
         Value::String(r) => Ok(r.clone()),
         r => Err(invalid(format!("ranges: {r} is not a range"))),
     };
-    ranges.iter().map(range).collect()
+    let ranges = args.get("ranges").and_then(Value::as_array);
+    ranges.map(|r| r.iter().map(range).collect()).transpose()
+}
+
+/// The ranges a print area is set to.
+fn areas(args: &Args) -> Answer<Vec<String>> {
+    ranges(args)?
+        .filter(|ranges| !ranges.is_empty())
+        .ok_or_else(|| invalid("ranges names no range; clearPrintArea clears one"))
+}
+
+/// What the argument `setup` changes of a page setup.
+fn setup(args: &Args) -> Answer<PageSetupPatch> {
+    let setup = args
+        .get("setup")
+        .ok_or_else(|| invalid("setup is missing"))?;
+    serde_json::from_value(setup.clone()).map_err(|e| invalid(format!("setup: {e}")))
+}
+
+/// The pages of a print, each with its sheet's name.
+fn pages(s: &SheetSession, args: &Args) -> Answer<Value> {
+    let sheet = text_of(args, "sheet").map(|name| named(s, name));
+    let scope = PrintScope {
+        sheet: sheet.transpose()?,
+        ranges: ranges(args)?,
+    };
+    let page = |p: &PrintPage| {
+        let mut page = json!(p);
+        page["sheet"] = json!(sheet_name(s, p.sheet)?);
+        Ok(page)
+    };
+    s.print_pages(&scope)?.iter().map(page).collect()
 }
 
 fn edit(s: &mut SheetSession, args: &Args, kind: StructuralEdit) -> Answer<Value> {

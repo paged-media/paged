@@ -20,8 +20,9 @@
 
 import { useState, type ComponentType, type CSSProperties } from "react";
 
+import { PT_PER_MM } from "@paged-media/helpers";
 import type { NumericFieldProps } from "@paged-media/plugin-api";
-import { Checkbox, Disclosure } from "@paged-media/panel-kit";
+import { Checkbox, Disclosure, FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type {
@@ -51,7 +52,6 @@ const note: CSSProperties = {
   color: "var(--pg-muted-fg, #5b5b57)",
 };
 
-const MM_PER_PT = 25.4 / 72;
 const inch = (n: number) => n * 72;
 
 /** Excel's margins by name. */
@@ -121,6 +121,11 @@ export function PrintSettings({
   const { t } = useStrings();
   const setup = useSessionView(session, () => session.pageSetup(sheet));
   const papers = useSessionView(session, () => session.paperSizes());
+  // A chart sheet fills its page and has no cells to set.
+  const cells = useSessionView(
+    session,
+    () => session.sheets().find((s) => s.id === sheet)?.kind !== "chartsheet",
+  );
   const [refused, setRefused] = useState<string | null>(null);
   // Chosen here, though the sheet's own numbers are still one of the others.
   const [own, setOwn] = useState<{ pages?: boolean; margins?: boolean }>({});
@@ -132,7 +137,7 @@ export function PrintSettings({
   };
   const sizing = own.pages && setup.fit ? "pages" : sizingOf(setup);
   const edges = own.margins ? "own" : marginsName(setup.margins);
-  const mm = (pt: number) => Math.round(pt * MM_PER_PT);
+  const mm = (pt: number) => Math.round(pt / PT_PER_MM);
 
   return (
     <>
@@ -143,7 +148,7 @@ export function PrintSettings({
       )}
       <label style={settingRow}>
         {t(PRINT.paper)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={setup.paper.id ?? "own"}
           onChange={(e) =>
@@ -164,11 +169,11 @@ export function PrintSettings({
               {p.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <label style={settingRow}>
         {t(PRINT.orientation)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={setup.orientation}
           onChange={(e) =>
@@ -179,62 +184,68 @@ export function PrintSettings({
         >
           <option value="portrait">{t(PRINT.portrait)}</option>
           <option value="landscape">{t(PRINT.landscape)}</option>
-        </select>
+        </FieldSelect>
       </label>
-      <label style={settingRow}>
-        {t(PRINT.size)}
-        <select
-          className="pg-select"
-          value={sizing}
-          onChange={(e) => {
-            const next = e.currentTarget.value as Sizing;
-            setOwn({ ...own, pages: next === "pages" });
-            set({
-              fit: next === "pages" && setup.fit ? setup.fit : FITS[next],
-            });
-          }}
-        >
-          <option value="percent">{t(PRINT.percent)}</option>
-          <option value="page">{t(PRINT.onePage)}</option>
-          <option value="columns">{t(PRINT.oneWide)}</option>
-          <option value="rows">{t(PRINT.oneTall)}</option>
-          <option value="pages">{t(PRINT.pages)}</option>
-        </select>
-      </label>
-      {sizing === "percent" ? (
-        <label style={settingRow}>
-          {t(PRINT.scale)}
-          <NumericField
-            value={setup.scale}
-            min={10}
-            max={400}
-            suffix="%"
-            ariaLabel={t(PRINT.scale)}
-            onCommit={(scale) => void set({ scale: Math.round(scale) })}
-          />
-        </label>
-      ) : null}
-      {sizing === "pages" && setup.fit
-        ? (["wide", "tall"] as const).map((way) => (
-            <label key={way} style={settingRow}>
-              {t(PRINT[way])}
+      {cells ? (
+        <>
+          <label style={settingRow}>
+            {t(PRINT.size)}
+            <FieldSelect
+              className="pg-select"
+              value={sizing}
+              onChange={(e) => {
+                const next = e.currentTarget.value as Sizing;
+                setOwn({ ...own, pages: next === "pages" });
+                set({
+                  fit: next === "pages" && setup.fit ? setup.fit : FITS[next],
+                });
+              }}
+            >
+              <option value="percent">{t(PRINT.percent)}</option>
+              <option value="page">{t(PRINT.onePage)}</option>
+              <option value="columns">{t(PRINT.oneWide)}</option>
+              <option value="rows">{t(PRINT.oneTall)}</option>
+              <option value="pages">{t(PRINT.pages)}</option>
+            </FieldSelect>
+          </label>
+          {sizing === "percent" ? (
+            <label style={settingRow}>
+              {t(PRINT.scale)}
               <NumericField
-                value={setup.fit![way] || null}
-                min={0}
-                max={32767}
-                placeholder={t(PRINT.anyNumber)}
-                ariaLabel={t(PRINT[way])}
-                onCommit={(n) =>
-                  void set({ fit: { ...setup.fit!, [way]: Math.round(n) } })
-                }
-                onClear={() => void set({ fit: { ...setup.fit!, [way]: 0 } })}
+                value={setup.scale}
+                min={10}
+                max={400}
+                suffix="%"
+                ariaLabel={t(PRINT.scale)}
+                onCommit={(scale) => void set({ scale: Math.round(scale) })}
               />
             </label>
-          ))
-        : null}
+          ) : null}
+          {sizing === "pages" && setup.fit
+            ? (["wide", "tall"] as const).map((way) => (
+                <label key={way} style={settingRow}>
+                  {t(PRINT[way])}
+                  <NumericField
+                    value={setup.fit![way] || null}
+                    min={0}
+                    max={32767}
+                    placeholder={t(PRINT.anyNumber)}
+                    ariaLabel={t(PRINT[way])}
+                    onCommit={(n) =>
+                      void set({ fit: { ...setup.fit!, [way]: Math.round(n) } })
+                    }
+                    onClear={() =>
+                      void set({ fit: { ...setup.fit!, [way]: 0 } })
+                    }
+                  />
+                </label>
+              ))
+            : null}
+        </>
+      ) : null}
       <label style={settingRow}>
         {t(PRINT.margins)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={edges}
           onChange={(e) => {
@@ -247,7 +258,7 @@ export function PrintSettings({
           <option value="narrow">{t(PRINT.narrow)}</option>
           <option value="wide">{t(PRINT.wideMargins)}</option>
           <option value="own">{t(PRINT.ownMargins)}</option>
-        </select>
+        </FieldSelect>
       </label>
       {edges === "own"
         ? MARGIN_KEYS.map((key) => (
@@ -266,59 +277,63 @@ export function PrintSettings({
             </label>
           ))
         : null}
-      <Checkbox
-        label={t(PRINT.gridlines)}
-        checked={setup.gridlines}
-        onChange={(gridlines) => void set({ gridlines })}
-      />
-      <Checkbox
-        label={t(PRINT.headings)}
-        checked={setup.headings}
-        onChange={(headings) => void set({ headings })}
-      />
-      <Checkbox
-        label={t(PRINT.centerAcross)}
-        checked={setup.centered.h}
-        onChange={(h) => void set({ centered: { ...setup.centered, h } })}
-      />
-      <Checkbox
-        label={t(PRINT.centerDown)}
-        checked={setup.centered.v}
-        onChange={(v) => void set({ centered: { ...setup.centered, v } })}
-      />
-      <TextSetting
-        label={t(PRINT.area)}
-        value={setup.areas.join(", ")}
-        hint={t(PRINT.areaHint)}
-        commit={(text) =>
-          set({
-            areas: text
-              .split(/[,;]/)
-              .map((a) => a.trim())
-              .filter(Boolean),
-          })
-        }
-      />
-      <Disclosure summary={t(PRINT.repeat)}>
-        <div style={group}>
-          <TextSetting
-            label={t(PRINT.repeatRows)}
-            value={setup.titles.rows ?? ""}
-            placeholder="1:1"
-            commit={(text) =>
-              set({ titles: { ...setup.titles, rows: text || null } })
-            }
+      {cells ? (
+        <>
+          <Checkbox
+            label={t(PRINT.gridlines)}
+            checked={setup.gridlines}
+            onChange={(gridlines) => void set({ gridlines })}
+          />
+          <Checkbox
+            label={t(PRINT.headings)}
+            checked={setup.headings}
+            onChange={(headings) => void set({ headings })}
+          />
+          <Checkbox
+            label={t(PRINT.centerAcross)}
+            checked={setup.centered.h}
+            onChange={(h) => void set({ centered: { ...setup.centered, h } })}
+          />
+          <Checkbox
+            label={t(PRINT.centerDown)}
+            checked={setup.centered.v}
+            onChange={(v) => void set({ centered: { ...setup.centered, v } })}
           />
           <TextSetting
-            label={t(PRINT.repeatColumns)}
-            value={setup.titles.cols ?? ""}
-            placeholder="A:A"
+            label={t(PRINT.area)}
+            value={setup.areas.join(", ")}
+            hint={t(PRINT.areaHint)}
             commit={(text) =>
-              set({ titles: { ...setup.titles, cols: text || null } })
+              set({
+                areas: text
+                  .split(/[,;]/)
+                  .map((a) => a.trim())
+                  .filter(Boolean),
+              })
             }
           />
-        </div>
-      </Disclosure>
+          <Disclosure summary={t(PRINT.repeat)}>
+            <div style={group}>
+              <TextSetting
+                label={t(PRINT.repeatRows)}
+                value={setup.titles.rows ?? ""}
+                placeholder="1:1"
+                commit={(text) =>
+                  set({ titles: { ...setup.titles, rows: text || null } })
+                }
+              />
+              <TextSetting
+                label={t(PRINT.repeatColumns)}
+                value={setup.titles.cols ?? ""}
+                placeholder="A:A"
+                commit={(text) =>
+                  set({ titles: { ...setup.titles, cols: text || null } })
+                }
+              />
+            </div>
+          </Disclosure>
+        </>
+      ) : null}
       <Disclosure summary={t(PRINT.headFoot)}>
         <div style={group}>
           {(["header", "footer"] as const).map((part) => (
@@ -337,19 +352,23 @@ export function PrintSettings({
       </Disclosure>
       <Disclosure summary={t(PRINT.more)}>
         <div style={group}>
-          <label style={settingRow}>
-            {t(PRINT.order)}
-            <select
-              className="pg-select"
-              value={setup.order}
-              onChange={(e) =>
-                void set({ order: e.currentTarget.value as PageSetup["order"] })
-              }
-            >
-              <option value="downThenOver">{t(PRINT.downThenOver)}</option>
-              <option value="overThenDown">{t(PRINT.overThenDown)}</option>
-            </select>
-          </label>
+          {cells ? (
+            <label style={settingRow}>
+              {t(PRINT.order)}
+              <FieldSelect
+                className="pg-select"
+                value={setup.order}
+                onChange={(e) =>
+                  void set({
+                    order: e.currentTarget.value as PageSetup["order"],
+                  })
+                }
+              >
+                <option value="downThenOver">{t(PRINT.downThenOver)}</option>
+                <option value="overThenDown">{t(PRINT.overThenDown)}</option>
+              </FieldSelect>
+            </label>
+          ) : null}
           <label style={settingRow}>
             {t(PRINT.firstPage)}
             <NumericField
@@ -360,23 +379,25 @@ export function PrintSettings({
               onClear={() => void set({ firstPage: null })}
             />
           </label>
-          <label style={settingRow}>
-            {t(PRINT.errors)}
-            <select
-              className="pg-select"
-              value={setup.errors}
-              onChange={(e) =>
-                void set({
-                  errors: e.currentTarget.value as PageSetup["errors"],
-                })
-              }
-            >
-              <option value="displayed">{t(PRINT.errorsDisplayed)}</option>
-              <option value="blank">{t(PRINT.errorsBlank)}</option>
-              <option value="dash">--</option>
-              <option value="NA">#N/A</option>
-            </select>
-          </label>
+          {cells ? (
+            <label style={settingRow}>
+              {t(PRINT.errors)}
+              <FieldSelect
+                className="pg-select"
+                value={setup.errors}
+                onChange={(e) =>
+                  void set({
+                    errors: e.currentTarget.value as PageSetup["errors"],
+                  })
+                }
+              >
+                <option value="displayed">{t(PRINT.errorsDisplayed)}</option>
+                <option value="blank">{t(PRINT.errorsBlank)}</option>
+                <option value="dash">--</option>
+                <option value="NA">#N/A</option>
+              </FieldSelect>
+            </label>
+          ) : null}
         </div>
       </Disclosure>
       {refused ? (

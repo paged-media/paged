@@ -331,6 +331,9 @@ pub enum Token {
     },
     /// The `@` text placeholder (text sections).
     TextPlaceholder,
+    /// `General` among literals (`General" kg"`): the number as a General cell
+    /// shows it, or the text itself.
+    General,
 
     // ---- date/time tokens ----
     Year4,
@@ -531,6 +534,7 @@ impl CompiledFormat {
                         Token::DigitZero
                             | Token::DigitHash
                             | Token::DigitSpace
+                            | Token::General
                             | Token::Fraction(_)
                     )
                 });

@@ -135,6 +135,51 @@ describe.skipIf(!ENGINE_BUILT)(
       ).rejects.toThrow(/has no print area/);
     });
 
+    it("setPageSetup / pageSetup / printPages — how the sheet prints, and its pages", async () => {
+      covers(
+        "command:media.paged.sheet.command.setPageSetup",
+        "command:media.paged.sheet.command.pageSetup",
+        "command:media.paged.sheet.command.printPages",
+      );
+      await openBook(env);
+      const sheet = "book";
+      const before = await invoke(env, "pageSetup", { sheet });
+      expect(before).toMatchObject({ orientation: "portrait", fit: null });
+      const m = env.mark();
+      await invoke(env, "setPageSetup", {
+        sheet,
+        setup: {
+          orientation: "landscape",
+          fit: { wide: 1, tall: 0 },
+          titles: { rows: "1:1" },
+        },
+      });
+      expect(env.mutationsSince(m).map((x) => x.op)).toEqual([
+        "setDocumentMetadata",
+      ]);
+      const saved = await savedWorkbook(env);
+      expect(saved.sheet).toMatch(/<pageSetup [^>]*orientation="landscape"/);
+      expect(saved.workbook).toContain("book!$1:$1");
+      const pages = (await invoke(env, "printPages", {
+        sheet,
+        ranges: ["A1:B2"],
+      })) as { width: number; height: number }[];
+      expect(pages).toMatchObject([{ sheet, rows: [0, 1], cols: [0, 1] }]);
+      expect(pages[0]!.width).toBeGreaterThan(pages[0]!.height);
+      await expect(
+        invoke(env, "setPageSetup", { sheet, setup: { scale: 5 } }),
+      ).rejects.toThrow(/10/);
+      await expect(
+        invoke(env, "setPageSetup", { sheet, setup: { scael: 50 } }),
+      ).rejects.toThrow(/unknown field `scael`/);
+      await expect(
+        invoke(env, "pageSetup", { sheet: "nosheet" }),
+      ).rejects.toThrow(/no sheet named "nosheet"/);
+      // What is read can be set.
+      await invoke(env, "setPageSetup", { sheet, setup: before });
+      expect(await invoke(env, "pageSetup", { sheet })).toEqual(before);
+    });
+
     it("setBorders — every cell's edges, or the outline only", async () => {
       covers("command:media.paged.sheet.command.setBorders");
       await openBook(env);

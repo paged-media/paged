@@ -182,6 +182,9 @@ jobs:
       # engine glue's types (no job typechecked them on push until 2026-11-28).
       - name: typecheck
         run: bun run --filter './packages/*' typecheck
+
+      - name: validate manifest
+        run: bun run validate:manifest
       # A red spec FAILS this job. It used to end in `|| true` (so red
       # results would still be published as evidence), which also meant the
       # TS lane could never go red: a failing spec merged green. Evidence

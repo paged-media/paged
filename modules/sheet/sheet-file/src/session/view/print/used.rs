@@ -22,7 +22,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use sheet_core::{Align, Cell, CellValue, SheetId, StyleId};
-use sheet_grid::SheetTracks;
+use sheet_grid::{last_across, SheetTracks};
 use sheet_lower::{VisualAttrs, VisualStyleSource};
 
 use super::pages::Span;
@@ -36,10 +36,19 @@ const PAD_PT: f64 = 2.25;
 struct Style {
     /// An empty cell in it shows something.
     shows: bool,
-    /// Its text may go on over the cells to the right.
-    spills: bool,
+    /// Where a text that may go on over the cells to the right starts from.
+    spills: Option<Spill>,
     bold: bool,
     size: f64,
+}
+
+/// How a text is set that may go on over the cells to the right.
+#[derive(Clone, Copy, PartialEq)]
+enum Spill {
+    Left,
+    Center,
+    /// Centred across the empty cells after it too.
+    Across,
 }
 
 /// What a sheet prints: the cells that show something and the boxes of what
@@ -130,7 +139,7 @@ impl<'a> Used<'a> {
             let align = self.session.engine().model().styles.style(id).align;
             Style {
                 shows: shows(&v),
-                spills: matches!(align, Align::General | Align::Left) && spills(&v),
+                spills: spills(align, &v),
                 bold: v.bold,
                 size: v.font_size_pt.unwrap_or_else(|| self.session.normal_size()),
             }
@@ -142,15 +151,24 @@ impl<'a> Used<'a> {
     }
 
     /// The last column a cell's text reaches over, when that is another one.
-    fn spill(&self, tracks: &SheetTracks, (_, col): (u32, u32), cell: &Cell) -> Option<u32> {
+    fn spill(&self, tracks: &SheetTracks, (row, col): (u32, u32), cell: &Cell) -> Option<u32> {
         let CellValue::Text(text) = &cell.value else {
             return None;
         };
         let style = self.style(cell.style);
-        if !style.spills {
-            return None;
-        }
-        let end = tracks.cols.start(col) + PAD_PT + width(text, &style);
+        let start = |col| tracks.cols.start(col);
+        let middle = |last| (start(col) + start(last + 1)) / 2.0;
+        let width = width(text, &style);
+        let end = match style.spills? {
+            Spill::Left => start(col) + PAD_PT + width,
+            Spill::Center => middle(col) + width / 2.0,
+            Spill::Across => {
+                let ws = self.session.engine().model().sheet(self.sheet)?;
+                let visual = &self.session.doc.visual_styles;
+                let last = last_across(ws, visual, (row, col), "centerContinuous", |_| false);
+                middle(last) + width / 2.0
+            }
+        };
         let to = tracks.cols.at(end).0;
         (end > tracks.cols.start(col + 1) && to > col).then_some(to)
     }
@@ -200,9 +218,22 @@ fn shows(v: &VisualAttrs) -> bool {
         || lines.iter().any(|l| l.is_some())
 }
 
-fn spills(v: &VisualAttrs) -> bool {
-    let plain = matches!(v.h_align.as_deref(), None | Some("general" | "left"));
-    plain && !v.wrap && !v.shrink && v.rotation.unwrap_or(0) == 0
+fn spills(align: Align, v: &VisualAttrs) -> Option<Spill> {
+    let across = match v.h_align.as_deref() {
+        None | Some("general" | "left" | "center") => false,
+        Some("centerContinuous") => true,
+        _ => return None,
+    };
+    let justified = matches!(v.v_align.as_deref(), Some("justify" | "distributed"));
+    if v.wrap || justified || v.shrink || v.rotation.unwrap_or(0) != 0 {
+        return None;
+    }
+    match align {
+        _ if across => Some(Spill::Across),
+        Align::General | Align::Left => Some(Spill::Left),
+        Align::Center => Some(Spill::Center),
+        Align::Right => None,
+    }
 }
 
 /// About how wide a text is. The page is not drawn here, so the letters are

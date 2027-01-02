@@ -246,6 +246,7 @@ pub(crate) fn decor(content: &PageContent) -> Vec<Decor> {
                 Some("top") => Some("TopAlign"),
                 Some("center") => Some("CenterAlign"),
                 Some("bottom") => Some("BottomAlign"),
+                Some("justify" | "distributed") => Some("JustifyAlign"),
                 Some(_) => None,
                 None => (has_text && r.height_pt > 1.5 * 1.2 * size).then_some("BottomAlign"),
             };

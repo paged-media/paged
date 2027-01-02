@@ -102,6 +102,8 @@ export function SheetFooter({
   });
   const refocus = () => requestAnimationFrame(focusGrid);
   const { stats } = view;
+  // A chart sheet is as large as its place.
+  const fitted = view.sheets.some((s) => s.chart && s.id === view.sheetId);
   const percent = (z: number) =>
     t(FOOTER.percent, { percent: Math.round(z * 100) });
   return (
@@ -168,38 +170,43 @@ export function SheetFooter({
           })}
         </span>
       ) : null}
-      <button
-        type="button"
-        aria-label={t(FOOTER.zoomOut)}
-        style={chip}
-        onClick={() => zoom.step(-1)}
-      >
-        −
-      </button>
-      <FieldSelect
-        data-testid="sheet-zoom"
-        aria-label={t(FOOTER.zoom)}
-        value={String(at)}
-        style={chip}
-        onChange={(e) => zoom.set(Number(e.currentTarget.value))}
-      >
-        {ZOOM_STEPS.includes(at) ? null : (
-          <option value={String(at)}>{percent(at)}</option>
-        )}
-        {ZOOM_STEPS.map((z) => (
-          <option key={z} value={String(z)}>
-            {percent(z)}
-          </option>
-        ))}
-      </FieldSelect>
-      <button
-        type="button"
-        aria-label={t(FOOTER.zoomIn)}
-        style={chip}
-        onClick={() => zoom.step(1)}
-      >
-        +
-      </button>
+      {fitted ? null : (
+        <>
+          {" "}
+          <button
+            type="button"
+            aria-label={t(FOOTER.zoomOut)}
+            style={chip}
+            onClick={() => zoom.step(-1)}
+          >
+            −
+          </button>
+          <FieldSelect
+            data-testid="sheet-zoom"
+            aria-label={t(FOOTER.zoom)}
+            value={String(at)}
+            style={chip}
+            onChange={(e) => zoom.set(Number(e.currentTarget.value))}
+          >
+            {ZOOM_STEPS.includes(at) ? null : (
+              <option value={String(at)}>{percent(at)}</option>
+            )}
+            {ZOOM_STEPS.map((z) => (
+              <option key={z} value={String(z)}>
+                {percent(z)}
+              </option>
+            ))}
+          </FieldSelect>
+          <button
+            type="button"
+            aria-label={t(FOOTER.zoomIn)}
+            style={chip}
+            onClick={() => zoom.step(1)}
+          >
+            +
+          </button>
+        </>
+      )}
     </div>
   );
 }

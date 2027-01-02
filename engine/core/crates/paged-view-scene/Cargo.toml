@@ -5,9 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "View scenes: what a module draws on a surface of its own that is no page (a worksheet's grid): clipped areas, paths, text boxes with runs and pictures by key, and their binary form. Leaf crate without dependencies, so a module links the types and not the engine; paged-renderer shapes and draws them."
+description = "View scenes: what a module draws on a surface of its own that is no page (a worksheet's grid): clipped areas, paths, text boxes with runs and pictures by key, and their binary form. A module links the types and not the engine; paged-renderer shapes and draws them."
 
 [lints]
 workspace = true
 
 [dependencies]
+# The points of a curve (`ViewScene::draws_at`).
+paged-geom = { path = "../paged-geom" }
+
+[dev-dependencies]
+# The hash the bytes of a version are known by.
+paged-pixel = { path = "../paged-pixel" }

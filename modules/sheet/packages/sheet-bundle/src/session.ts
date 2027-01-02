@@ -536,6 +536,7 @@ export function createWorkbookSession(
     grid,
     engine: () => state.engine,
     sheet: () => state.activeSheet,
+    sheets: () => api.sheets(),
     epoch: () => loadEpoch,
     selection: () => {
       const model = currentModel();
@@ -551,11 +552,8 @@ export function createWorkbookSession(
       api.setFrameSheet(sheet);
       applyModel(model);
     },
-    change(make) {
-      const r = structureVerb(make);
-      if (!r.ok) notices.post(r.message, "error");
-      return r.ok;
-    },
+    change: (make) => structureVerb(make),
+    refused: (message) => notices.post(message, "error"),
     marked: () => emitter.emit({ kind: "selection" }),
     failed: (what, err) => host.log.error(`${what} failed`, err),
   });

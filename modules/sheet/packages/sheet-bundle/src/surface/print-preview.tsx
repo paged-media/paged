@@ -30,6 +30,7 @@ import {
 } from "react";
 
 import type { BundleHost, ViewPdfFile } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { GridSelection } from "../../../sheet-host-model/src";
@@ -384,7 +385,7 @@ export function PrintPreview({
         >
           <label style={settingRow}>
             {t(PRINT.what)}
-            <select
+            <FieldSelect
               {...aimed("setup")}
               className="pg-select"
               value={what}
@@ -396,7 +397,7 @@ export function PrintPreview({
               <option value="sheet">{t(PRINT.thisSheet)}</option>
               <option value="selection">{t(PRINT.selection)}</option>
               <option value="workbook">{t(PRINT.workbook)}</option>
-            </select>
+            </FieldSelect>
           </label>
           {sheet === null ? null : (
             <PrintSettings
@@ -472,11 +473,9 @@ function ShownPage({
 
   useLayoutEffect(() => {
     if (on === 0 || scale === null || pxPerPt === null) return;
+    const options = { scale, file: file ?? undefined };
     try {
-      const view = session.printedPage(scope, index, {
-        scale,
-        file: file ?? undefined,
-      });
+      const view = session.printedPage(scope, index, options);
       draw({ view, pxPerPt });
     } catch (err) {
       host.log.warn(`page ${index + 1} cannot be shown`, err);

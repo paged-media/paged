@@ -1492,16 +1492,19 @@
         "editorOnly": "it opens a card of the grid"
       },
       "media.paged.sheet.command.newWorkbook": "everywhere",
+      "media.paged.sheet.command.pageSetup": "everywhere",
       "media.paged.sheet.command.pasteSpecial": {
         "editorOnly": "it opens a card of the grid"
       },
       "media.paged.sheet.command.place": "everywhere",
+      "media.paged.sheet.command.printPages": "everywhere",
       "media.paged.sheet.command.publishDataset": {
         "editorOnly": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
       },
       "media.paged.sheet.command.relink": "everywhere",
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
+      "media.paged.sheet.command.setPageSetup": "everywhere",
       "media.paged.sheet.command.setPrintArea": "everywhere",
       "media.paged.sheet.command.setRowHeight": "everywhere",
       "media.paged.sheet.command.sheetFromDataset": {

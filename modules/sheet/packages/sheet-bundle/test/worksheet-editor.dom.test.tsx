@@ -169,6 +169,58 @@ const state = () =>
 const cell = () => screen.getByTestId("sheet-cell-editor");
 
 describe("the worksheet's screen", () => {
+  test("shows a chart sheet without cells, and leaves it by the keys", async () => {
+    const acted: unknown[] = [];
+    const asked: unknown[] = [];
+    const session = fakeSession({
+      sheets: () => [
+        { id: 0, name: "Costs", rows: 2, cols: 2 },
+        { id: 1, name: "Chart1", rows: 0, cols: 0, kind: "chartsheet" },
+      ],
+      listCharts: () => [
+        {
+          index: 0,
+          hostSheet: 1,
+          kind: "column",
+          title: "Costs by month",
+          seriesCount: 1,
+          chartsheet: true,
+        },
+      ],
+      editRevision: () => 1,
+      gridView: (window) => (asked.push(window), new Uint8Array([3])),
+      act: (action) => (acted.push(action), true),
+    });
+    const { surfaces } = await open(["ready"], { session });
+    const tab = () => screen.getByRole("tab", { name: "Chart1" });
+    expect(tab()).toHaveProperty("disabled", false);
+    await act(async () => void fireEvent.click(tab()));
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    const chart = screen.getByRole("img", {
+      name: "Costs by month: Chart1, a chart sheet",
+    });
+    expect(screen.queryByTestId("sheet-cell-editor")).toBeNull();
+    expect(
+      screen.getByTestId("sheet-bar-formula").closest("[inert]"),
+    ).not.toBeNull();
+    // The surface is 800 by 400 CSS pixels; a point is 4/3 of one.
+    expect(asked.at(-1)).toMatchObject({
+      firstRow: 0,
+      widthPt: 600,
+      heightPt: 300,
+    });
+    expect(surfaces[0]!.frames.at(-1)).toMatchObject({
+      width: 1600,
+      height: 800,
+    });
+    expect(document.activeElement).toBe(chart);
+    fireEvent.keyDown(chart, { key: "7" });
+    fireEvent.keyDown(chart, { key: "ArrowDown" });
+    expect(acted).toEqual([]);
+    fireEvent.keyDown(chart, { key: "PageUp", ctrlKey: true });
+    expect(acted).toEqual([{ kind: "sheet", dir: -1 }]);
+  });
+
   test("hands the engine frames of the display's own pixels", async () => {
     covers("panel:media.paged.sheet.panel.worksheet");
     const { surfaces, ui } = await open();

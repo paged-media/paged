@@ -30,7 +30,9 @@
 // baseline, a NEW untyped command fails and a baseline entry that is no
 // longer untyped warns ("shrink the baseline"); for a plugin not in it,
 // untyped commands warn. `--untyped-baseline <file>` points at another
-// baseline. `paged-plugin untyped <manifest...>` prints a baseline.
+// baseline. Its `byHand` names, per plugin, the commands on what a person has
+// selected or looks at, each with what a script uses instead.
+// `paged-plugin untyped <manifest...>` prints a baseline.
 //
 // ADR 326 — the module door. A wasm artifact may carry `integrity`
 // (`sha384-…`); `validate` fails a stamp that does not match the file next
@@ -401,7 +403,8 @@ function checkUntyped(manifest, baseline, err, warn) {
     }
     return;
   }
-  const allowed = new Set(listed);
+  const byHand = baseline.byHand?.[manifest.id] ?? {};
+  const allowed = new Set([...listed, ...Object.keys(byHand)]);
   for (const id of untyped) {
     if (!allowed.has(id))
       err(
@@ -409,7 +412,7 @@ function checkUntyped(manifest, baseline, err, warn) {
       );
   }
   const still = new Set(untyped);
-  for (const id of listed) {
+  for (const id of allowed) {
     if (!still.has(id))
       warn(
         `the baseline lists "${id}" as a command without declared arguments, but it declares them or is gone: remove it from untyped-commands.baseline.json`,
@@ -917,6 +920,7 @@ function validateManifest(manifest, manifestDir) {
             "presentations",
             "views",
             "partTypes",
+            "documentKinds",
             "objectModel",
           ].includes(key)
         ) {
@@ -931,6 +935,7 @@ function validateManifest(manifest, manifestDir) {
         "exporters",
         "presentations",
         "views",
+        "documentKinds",
       ]) {
         const ids = contributes[kind];
         if (ids === undefined) continue;

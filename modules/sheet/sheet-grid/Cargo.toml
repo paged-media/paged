@@ -24,9 +24,11 @@ sheet-chart = { path = "../sheet-chart" }
 # (model -> IR, no SDK), so the §4 SDK isolation rule is not crossed; this
 # is a leaf-IR reuse, not a render-surface dependency.
 sheet-lower = { path = "../sheet-lower" }
-# The frame the engine shapes and presents (`view`): types and bytes only,
-# a leaf crate without dependencies, so no engine code enters the sheet wasm.
+# The frame the engine shapes and presents (`view`): types and bytes only, so
+# no engine code enters the sheet wasm.
 paged-view-scene = { path = "../../../engine/core/crates/paged-view-scene" }
+# The one constant that makes a circle of four curves.
+paged-geom = { path = "../../../engine/core/crates/paged-geom" }
 serde.workspace = true
 
 [dev-dependencies]

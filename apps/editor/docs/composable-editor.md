@@ -305,6 +305,12 @@ The six solo profiles become presets: `solo:draw`, `solo:image`, `solo:sheet`, `
 | `embed-anonymous`      | all but `paged.image`, in the order named; no assistant   | all, as `full`                                                                         | `editor`     |
 | `template-constrained` | `paged.publish`, `paged.pdf`, `paged.image`; no assistant | all, as `full`                                                                         | `filler`     |
 
+A `solo:` preset can also name an **application** ([ADR 1265](adr/1265-a-profile-names-an-application.md)):
+the kind of document it makes and opens, its menus, its panels and its recovery. New, Open, Save
+and Undo then act on that document, such as a workbook, and a page is only made where the kind has
+pages ([ADR 1266](adr/1266-a-document-kind-owns-the-files.md)). A host that embeds such a preset
+exchanges `.paged` bytes as before, until it sets `files: "application"`.
+
 "Those the template uses" is computed from the document: a template with a sheet frame
 activates `paged.sheet`, and one without does not.
 

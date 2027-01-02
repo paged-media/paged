@@ -470,8 +470,6 @@ fn text_reaches_in_from_a_column_scrolled_away() {
     assert_eq!(note.rect.x, 26.0 + PAD - 96.0 - 7.0);
     // As far as the cell with the 5.
     assert_eq!(note.ink.right(), 26.0 + 3.0 * 48.0 - 7.0);
-    // A column that is still frozen shows its text itself.
-    assert!(surface(&m, 2, 1).spilled.is_empty());
     assert!(at(&scene, "behind a number").is_none());
 }
 

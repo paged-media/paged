@@ -256,6 +256,70 @@ describe("plugin-cli — the untyped-command baseline (shrink-only)", () => {
     expect(typed.code).toBe(0);
   });
 
+  it("knows every contribution kind of the manifest's schema", () => {
+    const schema = JSON.parse(
+      readFileSync(
+        resolve(here, "../../plugin-api/src/manifest.schema.json"),
+        "utf8",
+      ),
+    );
+    const kinds = Object.keys(schema.properties.contributes.properties);
+    expect(kinds).toContain("documentKinds");
+    dir = mkdtempSync(join(tmpdir(), "paged-om-"));
+    const path = join(dir, "manifest.json");
+    const m = om({ kinds: [k] }, []) as { contributes: object };
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ...m,
+        contributes: {
+          ...Object.fromEntries(kinds.map((kind) => [kind, []])),
+          ...m.contributes,
+        },
+      }),
+    );
+    expect(run(["validate", path]).err).not.toMatch(
+      /unknown contribution kind/,
+    );
+  });
+
+  it("a command by hand passes, and says what a script uses instead", () => {
+    dir = mkdtempSync(join(tmpdir(), "paged-om-"));
+    const path = join(dir, "manifest.json");
+    const baseline = join(dir, "baseline.json");
+    writeFileSync(
+      path,
+      JSON.stringify(
+        om({ kinds: [k] }, ["media.paged.om.a", "media.paged.om.b"]),
+      ),
+    );
+    const validate = (byHand: Record<string, string>) => {
+      writeFileSync(
+        baseline,
+        JSON.stringify({
+          adr: "323",
+          plugins: { "media.paged.om": [] },
+          byHand: { "media.paged.om": byHand },
+        }),
+      );
+      return run(["validate", path, "--untyped-baseline", baseline]);
+    };
+    expect(validate({ "media.paged.om.a": "setA" }).err).toMatch(
+      /"media\.paged\.om\.b" declares no arguments/,
+    );
+    expect(
+      validate({ "media.paged.om.a": "setA", "media.paged.om.b": "setB" }).code,
+    ).toBe(0);
+    const shipped = JSON.parse(
+      readFileSync(resolve(here, "../untyped-commands.baseline.json"), "utf8"),
+    ) as { byHand: Record<string, Record<string, string>> };
+    for (const [plugin, commands] of Object.entries(shipped.byHand))
+      for (const [id, instead] of Object.entries(commands)) {
+        expect(id.startsWith(`${plugin}.`)).toBe(true);
+        expect(instead.trim()).not.toBe("");
+      }
+  });
+
   it("the shipped baseline is well formed and the untyped generator reproduces a plugin's list", () => {
     const shipped = JSON.parse(
       readFileSync(resolve(here, "../untyped-commands.baseline.json"), "utf8"),

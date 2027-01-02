@@ -76,6 +76,7 @@ import { contributeSheetTemplateFields } from "./template-fields";
 import { makeWorkbookPanel } from "./panels/workbook-panel";
 import { revealWorkbookSection } from "./panels/workbook-groups";
 import { makeGridPanel } from "./panels/grid-panel";
+import { chartOnShow } from "./sheet-tabs";
 import { contributeWorkbookEditor } from "./workbook-editor";
 import { contributeWorkbookKind } from "./workbook-kind";
 import type { WorksheetUi } from "./surface/worksheet-ui";
@@ -161,10 +162,11 @@ export function activate(host: BundleHost): BundleHandle {
     session.state().engine !== null && session.state().activeSheet !== null;
   /** The worksheet's screen in an application, once there is one. */
   let screen: WorksheetUi | null = null;
-  /** What acts on cells is not offered while the pages of a print are on
-   *  show in their place. */
-  const cellsAreShown = () =>
+  /** What acts on a sheet is not offered while the pages of a print are on
+   *  show in its place, and what acts on cells not on a chart sheet. */
+  const sheetIsShown = () =>
     workbookIsOpen() && !(screen?.shown().printing ?? null);
+  const cellsAreShown = () => sheetIsShown() && chartOnShow(session) === null;
   // ADR 023 — the binding-provider handle is the SECOND thing allocated
   // outside a facade-tracked registration (the session is the first), so
   // dispose tears it down explicitly. `null` on a host with no registry.
@@ -688,7 +690,7 @@ export function activate(host: BundleHost): BundleHandle {
   const gridCommands = contributeGridCommands(
     host,
     session,
-    cellsAreShown,
+    { cells: cellsAreShown, sheet: sheetIsShown },
     refused,
   );
   // Where a comment thread's cell address points on the page (the host pins

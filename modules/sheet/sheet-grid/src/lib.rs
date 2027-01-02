@@ -42,9 +42,10 @@
 //!   [`GridMerge`] rectangles (split at the frozen band), carrying the
 //!   anchor cell's text and style; gridlines inside a merge are omitted and
 //!   the covered cells are not emitted as cells.
-//! - **Text overflow** — a left- or right-aligned text cell that does not
-//!   wrap names how far it may spill into empty neighbours
-//!   ([`GridCell::overflow_to`]), as Excel draws it.
+//! - **Text overflow** — a text that does not wrap goes on over the empty
+//!   cells beside its own, to the sides its alignment leaves free, and a value
+//!   centred across a selection is set in all its cells ([`Reach`]), as Excel
+//!   draws them.
 //!
 //! ## IR reuse (documented spec §4 deviation)
 //!
@@ -54,10 +55,12 @@
 //! is pure IR, so this does not cross the §4 SDK-isolation rule.
 
 mod look;
+mod reach;
 mod tracks;
 mod view;
 
 pub use look::{DocumentLook, StyleLook};
+pub use reach::{last_across, wraps, Extent, Reach};
 pub use tracks::{SheetTracks, Tracks};
 pub use view::{
     object_at, object_box, page_scene, row_heading_width_pt, view_scene, Area, CellAt,
@@ -134,8 +137,8 @@ pub struct GridScene {
     /// caller supplies them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<GridPicture>,
-    /// Text that reaches in from cells scrolled out on the left, when the
-    /// scene lists the tracks its box cuts ([`SceneSpec::cut`]).
+    /// The cells beside a pane that reach into it, when the scene lists the
+    /// tracks its box cuts ([`SceneSpec::cut`]).
     #[serde(skip)]
     pub spilled: Vec<GridSpill>,
 }
@@ -304,14 +307,6 @@ pub struct GridCell {
     /// style); omitted for the default (bottom).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub v_align: Option<String>,
-    /// For a left- or right-aligned, non-wrapping TEXT cell: the farthest
-    /// sheet column its text may spill into — the run of empty neighbours to
-    /// the right (left-aligned) or left (right-aligned), stopped by the next
-    /// cell with text, a merged area, the frozen split or the window edge.
-    /// The painter clips the text there (it measures; the engine does not).
-    /// Omitted when the immediate neighbour is occupied.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub overflow_to: Option<u32>,
     /// The number format's repeat-fill character; `text` then holds a TAB
     /// where it stands (see `sheet_lower::LoweredCell::fill`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -325,13 +320,17 @@ pub struct GridCell {
     /// The style names no alignment, so turned text has its own.
     #[serde(skip)]
     pub general: bool,
+    /// How far its text goes beside it.
+    #[serde(skip)]
+    pub reach: Reach,
 }
 
-/// A cell scrolled out of the window on the left whose text reaches into it.
+/// A cell outside a pane whose text reaches into it.
 #[derive(Debug, PartialEq)]
 pub struct GridSpill {
-    /// Its `overflow_to` is the last column the text may show in.
     pub cell: GridCell,
+    /// The pane is the one of the frozen columns.
+    pub frozen: bool,
     /// Where the cell's sides are, in points from the sheet's left edge.
     pub left: f64,
     pub right: f64,
@@ -766,11 +765,6 @@ pub struct SceneSpec {
     pub gridlines: bool,
 }
 
-/// How many cells back a row is searched for text that reaches into the
-/// window, and how far away that text may start.
-const SPILL_CELLS: usize = 64;
-const SPILL_PT: f64 = 3000.0;
-
 /// What a merged area shows: its first cell, lowered.
 #[derive(Clone, Default)]
 struct Anchor {
@@ -882,6 +876,9 @@ pub fn grid_scene_in(
     // merge index -> its anchor, once seen.
     let mut anchors: std::collections::HashMap<usize, Anchor> = std::collections::HashMap::new();
     let empties = styler.styles_empty_cells();
+    // Per display row, the columns shown that hold a value: no other cell's
+    // text goes into them.
+    let mut taken: Vec<Vec<u32>> = vec![Vec::new(); n_rows];
     if let Some(ws) = ws.filter(|_| ask.cells) {
         for (dr, &r) in win.rows.iter().enumerate() {
             for &(a, b) in &col_panes {
@@ -921,11 +918,11 @@ pub fn grid_scene_in(
                             style_key: key,
                             wrap: false,
                             v_align: None,
-                            overflow_to: None,
                             fill: None,
                             runs: None,
                             narrow: Narrow::Text,
                             general: false,
+                            reach: Reach::default(),
                         });
                         continue;
                     };
@@ -984,6 +981,9 @@ pub fn grid_scene_in(
                         }
                         continue;
                     }
+                    if cell.value != CellValue::Empty {
+                        taken[dr].push(c);
+                    }
                     if text.is_empty() && key == 0 {
                         continue; // nothing to draw beyond the blank grid
                     }
@@ -998,11 +998,11 @@ pub fn grid_scene_in(
                         style_key: key,
                         wrap: false,
                         v_align: None,
-                        overflow_to: None,
                         fill,
                         runs,
                         narrow: d.narrow,
                         general: d.general,
+                        reach: Reach::default(),
                     });
                 }
             }
@@ -1032,50 +1032,66 @@ pub fn grid_scene_in(
             }
         }
     }
-    let mut spilled: Vec<(usize, GridSpill)> = Vec::new();
-    if let Some(ws) = ws.filter(|_| ask.cells && ask.cut && fc < n_cols) {
-        // The columns between the frozen ones and the body's first.
-        let passed = ask.window.freeze_cols..win.cols[fc];
-        for (dr, &r) in win.rows.iter().enumerate() {
-            let reaching = ws
-                .cells
-                .range((r, passed.start)..(r, passed.end.max(passed.start)))
-                .rev()
-                .take(SPILL_CELLS)
-                .find(|(_, cell)| cell.value != CellValue::Empty);
-            let Some((&(_, c), cell)) = reaching else {
-                continue;
+    let rows: Vec<reach::Row<'_, _>> = match ws.filter(|_| ask.cells) {
+        Some(ws) => {
+            let row = |&row: &u32| reach::Row {
+                ws,
+                cols: &tracks.cols,
+                visual,
+                row,
+                merged: Vec::new(),
             };
-            let CellValue::Text(_) = cell.value else {
-                continue;
-            };
-            let (left, right) = (tracks.cols.start(c), tracks.cols.start(c + 1));
-            if tracks.cols.start(passed.end) - right > SPILL_PT || left == right {
-                continue;
+            let mut rows: Vec<_> = win.rows.iter().map(row).collect();
+            for m in ws.merges.iter().map(sheet_core::RangeRef::normalized) {
+                for &pane in &row_panes {
+                    let (from, to) = band(&win.rows, pane, m.start.row, m.end.row);
+                    for row in &mut rows[from..to] {
+                        row.merged.push((m.start.col, m.end.col));
+                    }
+                }
             }
-            let d = sheet_lower::lower_cell_cf(&mut styler, model, r, c, cell, &mut cache, &ctx);
-            let merged = |m: &sheet_core::RangeRef| {
-                let n = m.normalized();
-                (n.start.row..=n.end.row).contains(&r) && (n.start.col..=n.end.col).contains(&c)
-            };
-            if !matches!(d.align, Align::Left | Align::General) || ws.merges.iter().any(merged) {
-                continue;
+            rows
+        }
+        None => Vec::new(),
+    };
+    // Cells beside a pane that may reach into it: the display row, the pane
+    // and whether the cell is before it.
+    let mut beside: Vec<(usize, (usize, usize), bool, GridCell)> = Vec::new();
+    for (dr, row) in rows.iter().enumerate().filter(|_| ask.cut) {
+        for &(a, b) in &col_panes {
+            let found = [
+                (true, row.before(win.cols[a])),
+                (false, row.after(win.cols[b - 1])),
+            ];
+            for (before, (c, cell)) in found.into_iter().filter_map(|(k, f)| Some((k, f?))) {
+                let r = row.row;
+                // A text the other way round does not come here.
+                let goes = match model.styles.style(cell.style).align {
+                    Align::Center => true,
+                    Align::Right => !before,
+                    Align::General | Align::Left => before,
+                };
+                if !goes {
+                    continue;
+                }
+                let d =
+                    sheet_lower::lower_cell_cf(&mut styler, model, r, c, cell, &mut cache, &ctx);
+                let cell = GridCell {
+                    row: r,
+                    col: c,
+                    style_key: styler.key_for_display(r, c, cell, d.color),
+                    runs: styler.runs(sheet, (r, c), cell, &d.text),
+                    text: d.text,
+                    align: d.align,
+                    wrap: false,
+                    v_align: None,
+                    fill: d.fill.map(String::from),
+                    narrow: d.narrow,
+                    general: d.general,
+                    reach: Reach::default(),
+                };
+                beside.push((dr, (a, b), before, cell));
             }
-            let cell = GridCell {
-                row: r,
-                col: c,
-                style_key: styler.key_for_display(r, c, cell, d.color),
-                runs: styler.runs(sheet, (r, c), cell, &d.text),
-                text: d.text,
-                align: d.align,
-                wrap: false,
-                v_align: None,
-                overflow_to: None,
-                fill: None,
-                narrow: Narrow::Text,
-                general: false,
-            };
-            spilled.push((dr, GridSpill { cell, left, right }));
         }
     }
     let styles = styler.into_styles();
@@ -1084,7 +1100,7 @@ pub fn grid_scene_in(
     // ---- Wrap / vertical alignment from the style; overflow hints. ----
     for cell in &mut cells {
         let s = style_of(cell.style_key);
-        cell.wrap = s.wrap;
+        cell.wrap = reach::wraps(s);
         cell.v_align = s.v_align.clone();
         // Stacked text: one character per line, as the page lowers it.
         if s.rotation == Some(sheet_core::visual::ROTATION_STACKED) {
@@ -1094,74 +1110,53 @@ pub fn grid_scene_in(
             cell.narrow = Narrow::Text;
         }
     }
-    let mut start = 0;
-    while start < cells.len() {
-        let dr = meta[start].0;
-        let mut end = start;
-        while end < cells.len() && meta[end].0 == dr {
-            end += 1;
+    // The columns next to a text it cannot go into, in the pane it shows in.
+    let stops = |dr: usize, (a, b): (usize, usize)| {
+        let (first, last) = (win.cols[a], win.cols[b - 1]);
+        let (taken, merged) = (&taken[dr], &rows[dr].merged);
+        move |col: u32, end: u32| {
+            let before = taken[..taken.partition_point(|c| *c < col)].last();
+            let after = taken[taken.partition_point(|c| *c <= end)..].first();
+            let before = before.copied().filter(|c| *c >= first);
+            let after = after.copied().filter(|c| *c <= last);
+            let left = merged.iter().map(|m| m.1).filter(|c| *c < col).max();
+            let right = merged.iter().map(|m| m.0).filter(|c| *c > end).min();
+            let after = [after, right].into_iter().flatten().min();
+            (before.max(left), after)
         }
-        // Occupied display columns in this row: cells with text + merges.
-        let mut occupied: Vec<usize> = (start..end)
-            .filter(|&i| !cells[i].text.is_empty())
-            .map(|i| meta[i].1)
-            .collect();
-        for &fi in &frags_by_row[dr] {
-            occupied.extend(frags[fi].dc0..frags[fi].dc1);
+    };
+    for (cell, &(dr, dc, is_text)) in cells.iter_mut().zip(&meta) {
+        let style = style_of(cell.style_key);
+        let sets = is_text || reach::is_across(style.h_align.as_deref());
+        if !sets || cell.text.is_empty() {
+            continue;
         }
-        occupied.sort_unstable();
-        for i in start..end {
-            let (_, dc, is_text) = meta[i];
-            let cell = &cells[i];
-            if !is_text || cell.wrap || cell.text.is_empty() || cell.fill.is_some() {
-                continue;
-            }
-            let (seg_lo, seg_hi) = if dc < fc { (0, fc) } else { (fc, n_cols) };
-            let to = match cell.align {
-                Align::Left | Align::General => {
-                    let next = occupied[occupied.partition_point(|&o| o <= dc)..]
-                        .first()
-                        .copied()
-                        .unwrap_or(seg_hi)
-                        .min(seg_hi);
-                    (next > dc + 1).then(|| win.cols[next - 1])
-                }
-                Align::Right => {
-                    let p = occupied.partition_point(|&o| o < dc);
-                    let prev = if p == 0 { None } else { Some(occupied[p - 1]) };
-                    let first = prev.map_or(seg_lo, |o| o + 1).max(seg_lo);
-                    (first < dc).then(|| win.cols[first])
-                }
-                Align::Center => None,
-            };
-            cells[i].overflow_to = to;
-        }
-        start = end;
+        let pane = if dc < fc { (0, fc) } else { (fc, n_cols) };
+        let (is_text, stops) = (is_text && cell.fill.is_none(), stops(dr, pane));
+        cell.reach = rows[dr].of(cell.col, (cell.align, is_text), style, stops);
     }
-    // The first body column of each row that text from before the body
-    // cannot go into.
-    let mut taken = vec![n_cols; n_rows];
-    if !spilled.is_empty() {
-        let texts = meta.iter().zip(&cells);
-        let texts = texts.filter(|(_, cell)| !cell.text.is_empty());
-        let texts = texts.map(|((dr, dc, _), _)| (*dr, *dc));
-        let merged = frags
-            .iter()
-            .flat_map(|f| (f.dr0..f.dr1).map(|dr| (dr, f.dc0)));
-        for (dr, dc) in texts.chain(merged).filter(|(_, dc)| *dc >= fc) {
-            taken[dr] = taken[dr].min(dc);
-        }
-    }
-    let spilled = spilled
+    let spilled = beside
         .into_iter()
-        .filter_map(|(dr, mut spill)| {
-            let style = style_of(spill.cell.style_key);
-            if taken[dr] == fc || style.wrap || style.shrink || style.rotation.is_some() {
-                return None;
-            }
-            spill.cell.v_align = style.v_align.clone();
-            spill.cell.overflow_to = Some(win.cols[taken[dr] - 1]);
-            Some(spill)
+        .filter_map(|(dr, pane, before, mut cell)| {
+            let style = style_of(cell.style_key);
+            let is_text = cell.narrow == Narrow::Text && cell.fill.is_none();
+            let stops = stops(dr, pane);
+            cell.reach = rows[dr].of(cell.col, (cell.align, is_text), style, stops);
+            (cell.wrap, cell.v_align) = (reach::wraps(style), style.v_align.clone());
+            let ink = cell.reach.ink?;
+            let cols = &tracks.cols;
+            let reaches = match before {
+                true => ink[1] > cols.start(win.cols[pane.0]),
+                false => ink[0] < cols.start(win.cols[pane.1 - 1] + 1),
+            };
+            let frozen = pane.0 < fc;
+            let (left, right) = (cols.start(cell.col), cols.start(cell.col + 1));
+            (reaches && !cell.text.is_empty()).then_some(GridSpill {
+                cell,
+                frozen,
+                left,
+                right,
+            })
         })
         .collect();
 
@@ -1192,7 +1187,7 @@ pub fn grid_scene_in(
                 text: anchor.text,
                 align: anchor.align,
                 style_key: anchor.key,
-                wrap: s.wrap,
+                wrap: reach::wraps(s),
                 v_align: s.v_align.clone(),
                 fill: anchor.fill,
                 runs: anchor.runs,

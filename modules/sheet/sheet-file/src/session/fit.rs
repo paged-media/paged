@@ -168,8 +168,7 @@ impl Fonts<'_> {
     fn text(&self, found: Found, styles: &[LoweredStyle], width: f64) -> FitText {
         let style_of = |key: u32| styles.get(key as usize).unwrap_or(&styles[0]);
         let s = style_of(found.style);
-        let justified = matches!(s.h_align.as_deref(), Some("justify" | "distributed"));
-        let wraps = (s.wrap || justified) && !found.one_line;
+        let wraps = sheet_grid::wraps(s) && !found.one_line;
         let line = |text: String| match wraps {
             true => text,
             false => text.replace(['\r', '\n'], ""),

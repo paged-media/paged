@@ -89,6 +89,61 @@ export function withMacros(parts: Map<string, Buffer>): Buffer {
   );
 }
 
+/** With the chart of its first sheet as a tab of its own, `Chart1`, before or
+ *  after the others. */
+export function chartAsTab(
+  parts: Map<string, Buffer>,
+  place: "first" | "last",
+): Buffer {
+  const files = new Map(parts);
+  const edit = (name: string, to: (xml: string) => string) => {
+    const was = files.get(name)?.toString();
+    const now = was === undefined ? was : to(was);
+    if (now === undefined || now === was)
+      throw new Error(`${name} did not change`);
+    files.set(name, Buffer.from(now));
+  };
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const RELS = "xl/worksheets/_rels/sheet1.xml.rels";
+  const DRAWING = /<Relationship [^>]*relationships\/drawing"[^>]*>/;
+  const drawing = DRAWING.exec(files.get(RELS)!.toString())![0];
+  const id = /\bId="([^"]+)"/.exec(drawing)![1]!;
+  edit(SHEET, (xml) => xml.replace(/<drawing [^>]*>/, ""));
+  edit(RELS, (xml) => xml.replace(drawing, ""));
+  const REL = "http://schemas.openxmlformats.org/officeDocument/2006";
+  files.set(
+    "xl/chartsheets/sheet1.xml",
+    Buffer.from(
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}/relationships"><sheetViews><sheetView workbookViewId="0" zoomToFit="1"/></sheetViews><drawing r:id="${id}"/></chartsheet>`,
+    ),
+  );
+  files.set(
+    "xl/chartsheets/_rels/sheet1.xml.rels",
+    Buffer.from(
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drawing}</Relationships>`,
+    ),
+  );
+  edit("[Content_Types].xml", (xml) =>
+    xml.replace(
+      "</Types>",
+      `<Override PartName="/xl/chartsheets/sheet1.xml" ContentType="${MAIN}.chartsheet+xml"/></Types>`,
+    ),
+  );
+  edit("xl/_rels/workbook.xml.rels", (xml) =>
+    xml.replace(
+      "</Relationships>",
+      `<Relationship Id="rIdTab" Type="${REL}/relationships/chartsheet" Target="chartsheets/sheet1.xml"/></Relationships>`,
+    ),
+  );
+  const tab = '<sheet name="Chart1" sheetId="99" r:id="rIdTab"/>';
+  edit("xl/workbook.xml", (xml) =>
+    place === "first"
+      ? xml.replace("<sheets>", `<sheets>${tab}`)
+      : xml.replace("</sheets>", `${tab}</sheets>`),
+  );
+  return zip(files);
+}
+
 /** As a template. */
 export function asTemplate(parts: Map<string, Buffer>): Buffer {
   return changed(parts, "[Content_Types].xml", (xml) =>

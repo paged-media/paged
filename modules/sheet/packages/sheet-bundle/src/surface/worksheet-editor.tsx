@@ -39,7 +39,9 @@ import { useStrings } from "@paged-media/strings";
 import type { SheetObjectKind } from "../engine-drawn";
 import { WORKSHEET } from "../messages";
 import type { WorkbookSession } from "../session";
+import { chartOnShow } from "../sheet-tabs";
 import { ChartCard } from "./chart-card";
+import { ChartTab } from "./chart-tab";
 import { DataCards } from "./data-cards";
 import { FindReplace } from "./find-replace";
 import { entryOf, FormulaField } from "./formula-row";
@@ -151,7 +153,7 @@ function WorksheetView({
     session.worksheetPicture,
   );
   const [worksheet] = useState(() => ({
-    Cells: makeViewCells(canvas),
+    ...makeViewCells(canvas),
     aim: ui.aim,
     focusable: mayFocus ?? (() => false),
   }));
@@ -164,6 +166,10 @@ function WorksheetView({
   const pxPerPt = PX_PER_PT * useZoom(ui.zoom);
   useWheelZoom(areaRef, ui.zoom);
   const { renaming, printing } = useWorksheetUi(ui);
+  const chart = useSessionView(session, () => {
+    const sheet = chartOnShow(session);
+    return sheet && { id: sheet.id, name: sheet.name };
+  });
   const shows = canvas.state === "opening" || canvas.state === "ready";
 
   useEffect(
@@ -206,7 +212,12 @@ function WorksheetView({
           background: "var(--pg-bg, #ffffff)",
         }}
       >
-        <FormulaRow session={session} focusGrid={focusGrid} />
+        <div
+          inert={chart !== null}
+          style={chart ? { opacity: 0.5 } : undefined}
+        >
+          <FormulaRow session={session} focusGrid={focusGrid} />
+        </div>
         <div
           ref={areaRef}
           data-testid="sheet-worksheet-area"
@@ -233,15 +244,30 @@ function WorksheetView({
                 transformOrigin: "0 0",
               }}
             >
-              <SheetFrameSurfaceView
-                {...NO_FRAME}
-                widthPt={widthPt}
-                heightPt={heightPt}
-                pxPerPt={pxPerPt}
-                toContentPt={toContentPt}
-                link={link}
-                worksheet={worksheet}
-              />
+              {chart ? (
+                <ChartTab
+                  key={chart.id}
+                  session={session}
+                  link={link}
+                  sheet={chart.id}
+                  name={chart.name}
+                  Chart={worksheet.Chart}
+                  focusable={worksheet.focusable}
+                  widthPt={widthPt}
+                  heightPt={heightPt}
+                  pxPerPt={pxPerPt}
+                />
+              ) : (
+                <SheetFrameSurfaceView
+                  {...NO_FRAME}
+                  widthPt={widthPt}
+                  heightPt={heightPt}
+                  pxPerPt={pxPerPt}
+                  toContentPt={toContentPt}
+                  link={link}
+                  worksheet={worksheet}
+                />
+              )}
             </div>
           ) : null}
           <ObjectSelected session={session} />
@@ -262,6 +288,7 @@ function WorksheetView({
           focusGrid={focusGrid}
           height={FOOTER_PX}
           tabs={{ ...ui, renaming }}
+          chartSheets
         />
       </div>
       {printing === null ? null : (

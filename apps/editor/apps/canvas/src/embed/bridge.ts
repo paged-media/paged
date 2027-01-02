@@ -145,14 +145,7 @@ export function serveBridge(
     const out: HostActions = {};
     for (const name of names) {
       if (name === "save")
-        out.save = (file) =>
-          ask("save", {
-            bytes: file.bytes,
-            name: file.name,
-            ...(file.jobId !== undefined ? { jobId: file.jobId } : {}),
-            ...(file.revision !== undefined ? { revision: file.revision } : {}),
-            ...(file.document !== undefined ? { document: file.document } : {}),
-          }).then(() => undefined);
+        out.save = (file) => ask("save", file).then(() => undefined);
       else if (name === "submit")
         out.submit = (request?: SubmitRequest) =>
           ask("submit", request ? { request } : {}).then(

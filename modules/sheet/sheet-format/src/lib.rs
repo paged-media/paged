@@ -135,7 +135,7 @@ pub fn as_displayed(x: f64, fmt: &CompiledFormat) -> f64 {
         || section
             .tokens
             .iter()
-            .any(|t| matches!(t, Token::Exponent { .. }))
+            .any(|t| matches!(t, Token::Exponent { .. } | Token::General))
     {
         return x;
     }
@@ -336,6 +336,7 @@ fn format_text_value(v: &CellValue, fmt: &CompiledFormat) -> (String, Option<For
     // display format paints `note` under `[Red]@` or `0;0;0;[Red]@` in the
     // font colour (recorded, display lane).
     match text_section {
+        Some(sec) if sec.general => (raw, None),
         Some(sec) => (render_text_section(sec, &raw), None),
         None => (raw, None),
     }
@@ -348,7 +349,7 @@ fn render_text_section(section: &sections::Section, value: &str) -> String {
     let mut out = String::new();
     for t in &section.tokens {
         match t {
-            Token::TextPlaceholder => out.push_str(value),
+            Token::TextPlaceholder | Token::General => out.push_str(value),
             Token::Literal(s) => out.push_str(s),
             Token::Fill(c) => {
                 out.push(sections::FILL_MARK);
