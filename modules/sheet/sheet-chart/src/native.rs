@@ -254,6 +254,14 @@ pub fn shape_look(
     ((!fx.is_empty()).then_some(fx), n.take_losses())
 }
 
+/// A colour against the workbook theme, with its opacity (0 to 1).
+pub fn theme_color(
+    theme: &[u32; 12],
+    color: &paged_ooxml::drawingml::Color,
+) -> (paged_ooxml::drawingml::resolved::Rgb, f64) {
+    paged_ooxml::drawingml::resolved::color(color, &scheme_slots(theme))
+}
+
 /// A cropped picture's placement in its frame (sheet ADR 529): the engine's
 /// inner image transform `[a, b, c, d, e, f]` (natural pixels to points, in
 /// the frame's own box) for an image of `px` pixels shown in a `w` × `h` pt

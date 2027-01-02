@@ -24,6 +24,11 @@ use crate::{grid_scene_cf, FrameWindowSpec, GridSelection};
 use sheet_core::{Cell, CellValue, SheetModel};
 use sheet_lower::{condfmt::SheetCondFmt, NoStyles};
 
+/// A frame of a sheet nothing lies on.
+fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScene {
+    super::view_scene(grid, view, marks, &SheetObjects::NONE)
+}
+
 /// Forty rows of ten numbers from 1000 up, a hundred to the row.
 pub(super) fn sheet() -> (SheetModel, u16) {
     let mut m = SheetModel::new();

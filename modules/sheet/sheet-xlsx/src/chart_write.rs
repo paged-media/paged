@@ -56,6 +56,8 @@ use crate::parts::chart::{
     color_roles, concrete_rgb, parse, text_roles, ParsedChart, SheetResolver, PAGED_EXT_NS,
     PAGED_EXT_URI,
 };
+use crate::parts::drawing::{corner, next_item_number};
+use crate::parts::pictures::CellOffset;
 use crate::preserve::{Anchor, CapturedSubtree};
 use crate::rels::{parse_rels, part_dir, rels_part_name, resolve_target, REL_DRAWING};
 use crate::splice::{render_tag, root_children, splice};
@@ -68,7 +70,8 @@ const RT_CHART: &str = "http://schemas.openxmlformats.org/officeDocument/2006/re
 const RT_CHART_EX: &str = "http://schemas.microsoft.com/office/2014/relationships/chartEx";
 const RT_DRAWING: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing";
-const NS_XDR: &str = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
+pub(crate) const NS_XDR: &str =
+    "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
 
 /// Resolves sheet names against the live model.
 struct LiveNames<'a>(&'a SheetModel);
@@ -333,7 +336,7 @@ impl XlsxDocument {
         let drels = rels_part_name(&drawing);
         let target = relative(part_dir(&drawing), &part);
         let rid = self.add_rel(&drels, if ex { RT_CHART_EX } else { RT_CHART }, &target)?;
-        let anchor = chart.anchor.unwrap_or_else(|| default_anchor(&chart.model));
+        let anchor = chart.corners();
         self.add_anchor(&drawing, &rid, anchor, ex, n)?;
         let c = &mut self.charts[i];
         c.part = Some(part);
@@ -345,7 +348,7 @@ impl XlsxDocument {
 
     /// The host sheet's drawing part, created (with its relationship and the
     /// worksheet's `<drawing>`) when the sheet has none.
-    fn drawing_of(&mut self, sheet: SheetId) -> Result<String, XlsxError> {
+    pub(crate) fn drawing_of(&mut self, sheet: SheetId) -> Result<String, XlsxError> {
         let Some(bi) = self.bindings.iter().position(|b| b.sheet_id == sheet) else {
             return Err(XlsxError::Structure(format!(
                 "no sheet {sheet} to anchor a chart on"
@@ -469,24 +472,14 @@ impl XlsxDocument {
         &mut self,
         drawing: &str,
         rid: &str,
-        (c0, r0, c1, r1): (u32, u32, u32, u32),
+        (from, to): (CellOffset, CellOffset),
         ex: bool,
         n: usize,
     ) -> Result<(), XlsxError> {
         let raw = self
             .part_bytes(drawing)
             .ok_or_else(|| XlsxError::Structure(format!("missing {drawing}")))?;
-        // A drawing-unique shape id.
-        let text = String::from_utf8_lossy(&raw);
-        let mut id = 1u32;
-        for (at, _) in text.match_indices(" id=\"") {
-            let rest = &text[at + 5..];
-            if let Some(end) = rest.find('"') {
-                if let Ok(v) = rest[..end].parse::<u32>() {
-                    id = id.max(v + 1);
-                }
-            }
-        }
+        let id = next_item_number(&raw);
         let frame = |inner: &str| {
             format!(
                 r#"<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="{id}" name="Chart {n}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>{inner}</a:graphic></xdr:graphicFrame>"#
@@ -513,8 +506,10 @@ impl XlsxDocument {
             ))
         };
         let anchor = format!(
-            r#"<xdr:twoCellAnchor xmlns:xdr="{NS_XDR}" xmlns:a="{}" editAs="oneCell"><xdr:from><xdr:col>{c0}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{r0}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>{c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>{body}<xdr:clientData/></xdr:twoCellAnchor>"#,
-            w::NS_A
+            r#"<xdr:twoCellAnchor xmlns:xdr="{NS_XDR}" xmlns:a="{}" editAs="oneCell">{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>"#,
+            w::NS_A,
+            corner("xdr:from", &from),
+            corner("xdr:to", &to),
         );
         let (_, close) = root_children(&raw)?;
         let out = splice(&raw, close, close, anchor.as_bytes());
@@ -524,7 +519,7 @@ impl XlsxDocument {
 }
 
 /// A part's target relative to a base directory (`../charts/chart1.xml`).
-fn relative(base_dir: &str, part: &str) -> String {
+pub(crate) fn relative(base_dir: &str, part: &str) -> String {
     let base: Vec<&str> = base_dir.split('/').filter(|s| !s.is_empty()).collect();
     let target: Vec<&str> = part.split('/').filter(|s| !s.is_empty()).collect();
     let common = base.iter().zip(&target).take_while(|(a, b)| a == b).count();
@@ -538,8 +533,15 @@ fn relative(base_dir: &str, part: &str) -> String {
     out.join("/")
 }
 
+impl ParsedChart {
+    /// The corners of a chart that is not in a drawing yet.
+    pub fn corners(&self) -> (CellOffset, CellOffset) {
+        self.anchor.unwrap_or_else(|| default_anchor(&self.model))
+    }
+}
+
 /// Where an authored chart goes: right of its data, 8 columns × 15 rows.
-fn default_anchor(m: &ChartModel) -> (u32, u32, u32, u32) {
+fn default_anchor(m: &ChartModel) -> (CellOffset, CellOffset) {
     let (mut right, mut top) = (0u32, u32::MAX);
     for s in m.series() {
         let n = s.values.normalized();
@@ -555,7 +557,12 @@ fn default_anchor(m: &ChartModel) -> (u32, u32, u32, u32) {
         top.saturating_sub(1)
     };
     let c0 = right + 2;
-    (c0, top, c0 + 8, top + 15)
+    let at = |col, row| CellOffset {
+        col,
+        row,
+        ..CellOffset::default()
+    };
+    (at(c0, top), at(c0 + 8, top + 15))
 }
 
 // ── the model as written ────────────────────────────────────────────────────

@@ -201,7 +201,7 @@ impl Tracks {
     }
 
     /// The shown track at `pt`, and how far into it that is.
-    fn at(&self, pt: f64) -> (u32, f64) {
+    pub fn at(&self, pt: f64) -> (u32, f64) {
         let n = self.runs.partition_point(|r| r.start <= pt);
         let run = n.checked_sub(1).and_then(|n| self.runs.get(n));
         let (from, start, size) = match run {

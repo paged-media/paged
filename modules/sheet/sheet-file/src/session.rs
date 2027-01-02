@@ -50,6 +50,7 @@ mod chart_style;
 mod charts;
 pub mod csv;
 mod docstyles;
+mod drawn;
 pub mod files;
 mod fill;
 pub mod filter;
@@ -462,8 +463,7 @@ pub struct SheetSession {
     /// Conditional-format evaluation caches per sheet (W2.4), dropped on
     /// every engine write.
     cf_caches: cf::CfCaches,
-    /// Where each sheet's tracks start, dropped with them.
-    tracks: view::TrackCache,
+    view: view::ViewCache,
     /// The language formulas are shown and typed in (sheet ADR 521); the
     /// reference style is the workbook's own (`<calcPr refMode>`).
     formula_lang: sheet_parser::dialect::FormulaLang,
@@ -715,10 +715,9 @@ impl SheetSession {
 
     /// Mutable twin of [`SheetSession::engine`].
     fn engine_mut(&mut self) -> &mut Engine {
-        // Any write may change what a conditional format sees, and the
-        // size of a row or a column.
+        // What a conditional format sees and how big a track is may change.
         self.cf_caches.clear();
-        self.tracks.clear();
+        self.view.written();
         self.engine
             .as_mut()
             .expect("engine present outside save_xlsx")
@@ -751,7 +750,7 @@ impl SheetSession {
             removed_charts: BTreeSet::new(),
             filter_views: Vec::new(),
             cf_caches: cf::CfCaches::default(),
-            tracks: Default::default(),
+            view: Default::default(),
             formula_lang: Default::default(),
             workbook: None,
         }

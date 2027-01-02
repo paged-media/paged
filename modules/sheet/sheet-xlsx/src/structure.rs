@@ -390,6 +390,23 @@ impl XlsxDocument {
         })
     }
 
+    /// Say what the parts with a file extension are, when nothing does yet.
+    pub(crate) fn add_default_type(
+        &mut self,
+        ext: &str,
+        content_type: &str,
+    ) -> Result<(), XlsxError> {
+        let defaults = &mut self.container.content_types.defaults;
+        if defaults.iter().any(|(e, _)| e.eq_ignore_ascii_case(ext)) {
+            return Ok(());
+        }
+        defaults.push((ext.to_string(), content_type.to_string()));
+        self.patch_content_types(&paged_ooxml::content_types::Patch {
+            add_defaults: vec![(ext, content_type)],
+            ..Default::default()
+        })
+    }
+
     /// Remove a `[Content_Types]` override (model + bytes).
     pub(crate) fn remove_override(&mut self, part: &str) -> Result<(), XlsxError> {
         let pn = format!("/{part}");
@@ -689,7 +706,7 @@ impl XlsxDocument {
     }
 
     /// Whether any `.rels` part of the package resolves to `part`.
-    fn part_is_targeted(&self, part: &str) -> Result<bool, XlsxError> {
+    pub(crate) fn part_is_targeted(&self, part: &str) -> Result<bool, XlsxError> {
         for p in &self.container.parts {
             let name = p.name();
             let Some(dir_end) = name.find("_rels/") else {

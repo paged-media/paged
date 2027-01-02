@@ -19,7 +19,7 @@
 //! A scene drawn inside another: a chart is drawn once, in a box of its own,
 //! and every frame places it where the sheet has it.
 
-use crate::{GradientShape, PathSeg, ViewItem, ViewRect, ViewScene};
+use crate::{Gradient, GradientShape, PathSeg, ShapeFill, ViewItem, ViewRect, ViewScene};
 
 impl ViewScene {
     /// Draw `drawing` with its corner at `(x, y)`. Its size and background
@@ -63,18 +63,25 @@ impl ViewItem {
                 }
             }
         };
+        let gradient = |gradient: &mut Gradient| match &mut gradient.shape {
+            GradientShape::Linear { from, to } => {
+                point(from);
+                point(to);
+            }
+            GradientShape::Radial { center, .. } => point(center),
+        };
         match self {
             ViewItem::PushClip(r) | ViewItem::FillRect(r, _) => rect(r),
             ViewItem::PopClip => {}
             ViewItem::FillPath(p, _) | ViewItem::Stroke(p, _) => path(p),
-            ViewItem::FillGradient(p, gradient) => {
+            ViewItem::FillGradient(p, g) => {
                 path(p);
-                match &mut gradient.shape {
-                    GradientShape::Linear { from, to } => {
-                        point(from);
-                        point(to);
-                    }
-                    GradientShape::Radial { center, .. } => point(center),
+                gradient(g);
+            }
+            ViewItem::FillShape(p, fill) => {
+                path(p);
+                if let ShapeFill::Gradient(g) = fill {
+                    gradient(g);
                 }
             }
             ViewItem::FillPattern(p, pattern) => {

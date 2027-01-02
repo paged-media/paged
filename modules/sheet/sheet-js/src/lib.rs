@@ -43,6 +43,8 @@
 //! panel uses them).
 
 #[cfg(target_arch = "wasm32")]
+mod wasm_drawn;
+#[cfg(target_arch = "wasm32")]
 mod wasm_files;
 #[cfg(target_arch = "wasm32")]
 mod wasm_objects;
