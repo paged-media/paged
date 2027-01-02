@@ -22,8 +22,8 @@
 // Frame | Text switch: the frame as an object, or the text inside it
 // (a caret at its start). It extends the frame levels of editor ADR 1215
 // (frame-levels.tsx) to text frames. An application (editor ADR 1267) has
-// no levels of its text, and none to name where the caret stands: what one
-// types in is the document.
+// no levels of its text, and names an object only: with none selected, what
+// one types in and works on is the document.
 
 import type { ElementId } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
@@ -355,10 +355,11 @@ export function BarTarget({ context }: { context: string }) {
   const client = useOptionalCanvasClient();
   const application = applicationOf(useEditorScope()) !== null;
   const typing = useOptionalContentSelection()?.contentSelection != null;
+  const objects = useOptionalSelection()?.elementSelection.length ?? 0;
   // The selection of a document the engine does not hold, or one that is
   // what its context edits, is its module's, whose controls say what they
   // act on.
-  if (own || stays || (application && typing)) return null;
+  if (own || stays || (application && (typing || objects === 0))) return null;
   const view = { context, levelled: !application };
   return client ? <FrameTarget {...view} /> : <Target {...view} frame={null} />;
 }

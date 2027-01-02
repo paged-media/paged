@@ -23,7 +23,8 @@
 // ADR 227) or a chrome id (`chrome:rulers`). A rule is a boolean or a
 // predicate over the editor state and the answer before it; rules apply in
 // the order they were set, so the newest wins and a predicate may defer to
-// the older answer. Everything is on until a rule says otherwise.
+// the older answer. Everything is on until a rule says otherwise, but a panel
+// whose own `when` does not hold.
 //
 // Features shape the UI. They are not security: what must not happen to a
 // document is a permission, checked by the engine.
@@ -108,6 +109,8 @@ export interface FeatureStore {
 
 export function createFeatureStore(
   getState: () => unknown = () => undefined,
+  /** The answer before any rule: what the feature says of itself. */
+  offers: (id: FeatureId, getState: () => unknown) => boolean = () => true,
 ): FeatureStore {
   let rules: { pattern: FeatureId; rule: FeatureRule }[] = [];
   let denied: FeatureId[] = [];
@@ -138,7 +141,7 @@ export function createFeatureStore(
     },
     isEnabled(id) {
       if (denied.some((pattern) => globMatches(pattern, id))) return false;
-      let answer = true;
+      let answer = offers(id, getState);
       for (const { pattern, rule } of rules) {
         if (!globMatches(pattern, id)) continue;
         if (typeof rule === "boolean") {
