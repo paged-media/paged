@@ -217,4 +217,41 @@ describe("File ▸ Open recent", () => {
       ["library", "doc old"],
     ]);
   });
+
+  test("an application lists the files it opens", async () => {
+    const scope = scopeWith([entry("pages", 30)]);
+    const file = (name: string, seenAt: number) => ({
+      key: name,
+      name,
+      handle: { name },
+      seenAt,
+    });
+    // Eleven newer files of another program do not push its own off the list.
+    const files = [
+      ...Array.from({ length: 11 }, (_, i) => file(`photo${i}.psd`, 90 - i)),
+      file("budget.xlsx", 20),
+      file("annual.paged", 10),
+    ];
+    const names = async (kind: unknown) =>
+      (
+        await recentDocuments(
+          scope,
+          { recentFiles: async (n = 8) => files.slice(0, n) },
+          kind as never,
+        )
+      ).map((r) => r.name);
+    const formats = [
+      { id: "xlsx", label: "", extensions: [".xlsx"], mimeType: "" },
+    ];
+    // Its documents are its module's.
+    expect(await names({ formats, revision: () => 0 })).toEqual([
+      "budget.xlsx",
+    ]);
+    // Its documents are the editor's, kept as Paged documents too.
+    expect(await names({ formats })).toEqual([
+      "doc pages",
+      "budget.xlsx",
+      "annual.paged",
+    ]);
+  });
 });

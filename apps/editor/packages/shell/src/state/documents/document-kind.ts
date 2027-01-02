@@ -462,8 +462,14 @@ async function load(
   }
   const state = scope.get(DOCUMENT);
   let key = `${kind.id}#${state.opened + 1}`;
-  if (holdsItsDocument(kind)) state.opened += 1;
-  else {
+  if (holdsItsDocument(kind)) {
+    state.opened += 1;
+    declareDocumentSource(
+      scope,
+      key,
+      named ? sourceOfFile(named) : { kind: "transient" },
+    );
+  } else {
     const docId = documentRecordOf(scope).handle()?.docId;
     // The one that was open is not what was asked for.
     if (docId === undefined || docId === before)

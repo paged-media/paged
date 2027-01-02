@@ -170,6 +170,15 @@ describe("document identity (editor ADR 264)", () => {
     expect(s.held()).toEqual([]);
   });
 
+  test("a file saved for the first time is a recent one", async () => {
+    const s = session(memoryHandleStore(), memoryStorage());
+    await s.open({ kind: "transient" });
+    s.identity.written(fileHandle("new.xlsx"), { lastModified: 8, size: 3 });
+    await s.identity.ready();
+    const recent = await s.identity.recentFiles();
+    expect(recent.map((r) => r.name)).toEqual(["new.xlsx"]);
+  });
+
   test("a library document is recognised by its library id", async () => {
     const s = session(memoryHandleStore(), memoryStorage());
     await s.open({ kind: "library", documentId: "lib-1" });
