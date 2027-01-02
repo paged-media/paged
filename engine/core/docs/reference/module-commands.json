@@ -625,6 +625,9 @@
       "media.paged.image.command.curvesTarget": {
         "editorOnly": "it acts on the image open in the editor, and none is open"
       },
+      "media.paged.image.command.defaultColors": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
       "media.paged.image.command.defineBrushPreset": {
         "editorOnly": "it asks in a dialog, for the image open in the editor"
       },
