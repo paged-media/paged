@@ -36,20 +36,23 @@ export class PanelShown {
     return () => void this.listeners.delete(listener);
   }
 
-  private set(on: boolean): void {
+  set(on: boolean): void {
     this.on = on;
     for (const listener of [...this.listeners]) listener();
   }
+}
 
-  /** `Panel`, saying here while it is on screen. */
-  track(Panel: ComponentType<PanelProps>): ComponentType<PanelProps> {
-    const Tracked = (props: PanelProps) => {
-      useEffect(() => {
-        this.set(true);
-        return () => this.set(false);
-      }, []);
-      return <Panel {...props} />;
-    };
-    return Tracked;
+/** `Panel`, saying in `shown` while it is on screen. */
+export function trackPanel(
+  shown: PanelShown,
+  Panel: ComponentType<PanelProps>,
+): ComponentType<PanelProps> {
+  function Tracked(props: PanelProps) {
+    useEffect(() => {
+      shown.set(true);
+      return () => shown.set(false);
+    }, []);
+    return <Panel {...props} />;
   }
+  return Tracked;
 }

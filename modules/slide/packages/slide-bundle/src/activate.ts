@@ -89,7 +89,7 @@ import {
 import { NotesDrafts } from "./panels/notes-drafts.js";
 import { makeNotesPanel } from "./panels/notes-panel.js";
 import { makeSlidesPanel } from "./panels/slides-panel.js";
-import { PanelShown } from "./panel-shown.js";
+import { PanelShown, trackPanel } from "./panel-shown.js";
 import { Prompts, promptsOverlay } from "./prompts.js";
 import { SlidesStore } from "./slides-model.js";
 import {
@@ -882,7 +882,7 @@ export function activate(host: BundleHost): BundleHandle {
           title: t(NOTES.title),
           // Its title before Direct Layout 28.02: search still finds it so.
           aliases: ["Notes"],
-          component: notesShown.track(makeNotesPanel(host, s, notes)),
+          component: trackPanel(notesShown, makeNotesPanel(host, s, notes)),
           defaultDock: "bottom",
           rail,
           // A slide with lines of notes under it.
