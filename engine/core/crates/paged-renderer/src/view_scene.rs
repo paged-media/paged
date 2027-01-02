@@ -29,21 +29,27 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use bytes::Bytes;
 use paged_compose::sweep::Sweep;
 use paged_compose::{
     emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FontRef,
-    GlyphOutliner, LineCap, Paint, PathData, PathSegment, Rect, Stroke, Transform, TtfOutliner,
+    GlyphOutliner, GradientStop, LineCap, LinearGradient, Paint, PathData, PathSegment,
+    PatternPaint, PatternShape, PatternTile, RadialGradient, Rect, Stroke, Transform, TtfOutliner,
 };
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
-    HAlign, LineCap as ViewCap, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, TooWide, Underline,
-    VAlign, ViewFace, ViewItem, ViewRect, ViewScene,
+    Gradient, GradientShape, HAlign, LineCap as ViewCap, PathSeg, Pattern, Rgba, StrokeStyle,
+    TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewRect, ViewScene,
 };
 
 use crate::pipeline::font_id;
+use crate::view_number::fit_number;
 use crate::AssetResolver;
+
+/// How many patterns are kept between frames.
+const KEEP_PATTERNS: usize = 32;
 
 /// How many frames a shaped text stays after the last one that used it.
 const KEEP_FRAMES: u32 = 10;
@@ -83,6 +89,8 @@ pub struct PlacedText {
     pub color: Color,
     /// Where its baseline starts, in view units.
     pub at: (f32, f32),
+    /// How far it is turned about that point: degrees, clockwise.
+    pub turn: f32,
 }
 
 /// A painted frame with its text beside it.
@@ -116,6 +124,8 @@ pub struct ViewPainter {
     frame: u32,
     /// How many texts it has shaped: the next one's id.
     count: u64,
+    /// The last patterns, each with its tile at the list's origin.
+    patterns: Vec<(Pattern, Arc<PatternTile>)>,
 }
 
 /// A face's bytes and the weight it is drawn at.
@@ -211,15 +221,27 @@ impl ViewPainter {
             list: DisplayList::new(),
             texts,
         };
-        let list = &mut out.list;
         for item in &scene.items {
+            let list = &mut out.list;
             match item {
                 ViewItem::PushClip(r) => push_clip(list, *r),
                 ViewItem::PopClip => list.push(DisplayCommand::PopClip(Transform::IDENTITY)),
                 ViewItem::FillRect(r, color) => fill(list, rect_path(*r), *color),
                 ViewItem::FillPath(path, color) => fill(list, path_data(path), *color),
+                ViewItem::FillGradient(path, gradient) => {
+                    let paint = gradient_paint(list, gradient);
+                    fill_with(list, path_data(path), paint);
+                }
+                ViewItem::FillPattern(path, pattern) => {
+                    let (x, y) = pattern.origin;
+                    let id = list.push_pattern(PatternPaint {
+                        tile: self.tile(pattern),
+                        to_local: Transform::translate(x, y),
+                    });
+                    fill_with(list, path_data(path), Paint::Pattern(id));
+                }
                 ViewItem::Stroke(path, style) => stroke(list, path, style),
-                ViewItem::Text(text) => self.text(list, &mut out.texts, text, &faces),
+                ViewItem::Text(text) => self.text(&mut out, text, &faces),
                 ViewItem::Image { key, dest, src } => match image(key) {
                     Some(picture) => draw_image(list, picture, *dest, *src),
                     None => {
@@ -250,11 +272,32 @@ impl ViewPainter {
             .map(|f| face_bytes(f, fonts, fallback, &mut misses))
             .collect();
         let faces: Vec<Option<Face<'_>>> = bytes.iter().map(open_face).collect();
-        let lines = self.lines(text, &faces);
+        let lines = self.lines(text, room(text), &faces);
         (
             lines.iter().map(|l| l.width).fold(0.0, f32::max),
             lines.iter().map(Line::height).sum(),
         )
+    }
+
+    fn tile(&mut self, pattern: &Pattern) -> Arc<PatternTile> {
+        let same = |p: &Pattern| {
+            (p.size, p.color, &p.marks) == (pattern.size, pattern.color, &pattern.marks)
+        };
+        if let Some((_, tile)) = self.patterns.iter().find(|(p, _)| same(p)) {
+            return tile.clone();
+        }
+        let marks = PatternShape {
+            path: path_data(&pattern.marks),
+            fill: Some(Paint::Solid(color(pattern.color))),
+            stroke: None,
+        };
+        let tile = PatternTile::new(pattern.size, vec![marks], vec![(0.0, 0.0)]);
+        let tile = Arc::new(tile);
+        if self.patterns.len() == KEEP_PATTERNS {
+            self.patterns.remove(0);
+        }
+        self.patterns.push((pattern.clone(), tile.clone()));
+        tile
     }
 
     fn drop_unused(&mut self) {
@@ -332,83 +375,180 @@ impl ViewPainter {
         shaped
     }
 
-    fn text(
-        &mut self,
-        list: &mut DisplayList,
-        texts: &mut Option<Vec<PlacedText>>,
-        text: &TextBox,
-        faces: &[Option<Face<'_>>],
-    ) {
-        let mut lines = self.lines(text, faces);
-        let hashes;
-        if text.too_wide == TooWide::Hashes && lines.iter().any(|l| l.width > text.rect.w) {
-            let Some(filled) = self.hashes(text, faces) else {
-                return;
-            };
-            hashes = filled;
-            lines = self.lines(&hashes, faces);
+    fn text(&mut self, out: &mut Out, text: &TextBox, faces: &[Option<Face<'_>>]) {
+        let length = room(text);
+        let (mut lines, mut width) = measured(self.lines(text, length, faces));
+        let given;
+        if width > length {
+            if let Some(way) = self.give_way(text, length, width, faces) {
+                given = way;
+                (lines, width) = measured(self.lines(&given, length, faces));
+            }
         }
         let height: f32 = lines.iter().map(Line::height).sum();
-        let width = lines.iter().map(|l| l.width).fold(0.0, f32::max);
-        let rect = text.rect;
-        let mut top = match text.v_align {
-            VAlign::Top => rect.y,
-            VAlign::Middle => rect.y + (rect.h - height) / 2.0,
-            VAlign::Bottom => rect.bottom() - height,
-        };
+        let (rect, ink) = (text.rect, text.ink);
+        if text.turn != 0.0 {
+            return self.turned(out, text, &lines, (width, height), faces);
+        }
+        let top = top_of(text, height);
+        // A number that takes its box's margins is in the middle of them.
+        let over = width > rect.w && text.too_wide != TooWide::Clip;
         let left = |line: f32| match text.h_align {
+            _ if over => ink.x + (ink.w - line) / 2.0,
             HAlign::Left => rect.x,
             HAlign::Center => rect.x + (rect.w - line) / 2.0,
             HAlign::Right => rect.right() - line,
         };
         // A clip costs the presenter a layer, so only text that leaves its
         // box gets one.
-        let ink = text.ink;
         let clipped = top < ink.y
             || top + height > ink.bottom()
             || left(width) < ink.x
             || left(width) + width > ink.right();
         if clipped {
-            push_clip(list, ink);
+            push_clip(&mut out.list, ink);
         }
-        for line in &lines {
-            let (x, baseline) = (left(line.width), top + line.ascent);
-            for piece in &line.pieces {
-                let Some(face) = faces.get(piece.run.face as usize).and_then(Option::as_ref) else {
-                    continue;
-                };
-                draw_piece(list, texts, piece, face, x + piece.x, baseline);
+        draw_lines(out, &lines, faces, top, left);
+        if clipped {
+            out.list.push(DisplayCommand::PopClip(Transform::IDENTITY));
+        }
+    }
+
+    /// Lines turned as one block, which then stands where the box aligns it.
+    fn turned(
+        &mut self,
+        out: &mut Out,
+        text: &TextBox,
+        lines: &[Line<'_>],
+        (width, height): (f32, f32),
+        faces: &[Option<Face<'_>>],
+    ) {
+        let (rect, ink) = (text.rect, text.ink);
+        let (sin, cos) = text.turn.to_radians().sin_cos();
+        let w = width * cos.abs() + height * sin.abs();
+        let h = width * sin.abs() + height * cos.abs();
+        let y = top_of(text, h);
+        let aligned = |w: f32| match text.h_align {
+            HAlign::Left => rect.x,
+            HAlign::Center => rect.x + (rect.w - w) / 2.0,
+            HAlign::Right => rect.right() - w,
+        };
+        let x = if cos < 1e-3 {
+            aligned(w)
+        } else {
+            // Along the box's leaning sides the block is this wide, and the
+            // further up it stands the further the sides have gone.
+            let between = height / sin.abs();
+            let lean = (rect.bottom() - (y + h)) / sin.abs() * cos;
+            match sin > 0.0 {
+                true => aligned(between) + between + lean - height * sin,
+                false => aligned(between) - lean - width * cos,
             }
-            top += line.height();
+        };
+        let clipped = x < ink.x || y < ink.y || x + w > ink.right() || y + h > ink.bottom();
+        if clipped {
+            push_clip(&mut out.list, ink);
+        }
+        let from = (
+            out.list.commands.len(),
+            out.texts.as_ref().map_or(0, Vec::len),
+        );
+        draw_lines(out, lines, faces, -height / 2.0, |line| {
+            match text.h_align {
+                HAlign::Left => -width / 2.0,
+                HAlign::Center => -line / 2.0,
+                HAlign::Right => width / 2.0 - line,
+            }
+        });
+        let turn = Transform::translate(x + w / 2.0, y + h / 2.0)
+            .compose(&Transform::rotate_deg(-text.turn));
+        for command in &mut out.list.commands[from.0..] {
+            if let DisplayCommand::FillPath { transform, .. } = command {
+                *transform = turn.compose(transform);
+            }
+        }
+        for placed in out.texts.iter_mut().flat_map(|t| &mut t[from.1..]) {
+            placed.at = turn.apply(placed.at.0, placed.at.1);
+            placed.turn = -text.turn;
         }
         if clipped {
-            list.push(DisplayCommand::PopClip(Transform::IDENTITY));
+            out.list.push(DisplayCommand::PopClip(Transform::IDENTITY));
         }
     }
 
-    /// `text` with as many `#` as its box holds, in its first run's face.
-    fn hashes(&mut self, text: &TextBox, faces: &[Option<Face<'_>>]) -> Option<TextBox> {
+    /// `text`, `width` wide, as it shows where a line is at most `length`.
+    fn give_way(
+        &mut self,
+        text: &TextBox,
+        length: f32,
+        width: f32,
+        faces: &[Option<Face<'_>>],
+    ) -> Option<TextBox> {
         let first = text.runs.first()?;
         let face = faces.get(first.face as usize)?.as_ref()?;
-        let one = self.shape(face, first.size, "#").width;
-        let n = match one > 0.0 {
-            true => (text.rect.w / one) as usize,
-            false => 0,
-        };
-        Some(TextBox {
-            runs: vec![TextRun {
-                text: "#".repeat(n.min(1024)),
-                ..first.clone()
-            }],
+        let one = |run: TextRun| TextBox {
+            runs: vec![run],
             wrap: false,
-            too_wide: TooWide::Clip,
+            fill: None,
             ..text.clone()
-        })
+        };
+        let number = match text.too_wide {
+            TooWide::Clip => return None,
+            TooWide::Shrink => {
+                let mut smaller = text.clone();
+                // Rounding must not leave it too wide again.
+                let by = length / width * 0.999;
+                for run in &mut smaller.runs {
+                    run.size = (run.size * by).max(1.0);
+                    run.rise *= by;
+                }
+                return Some(smaller);
+            }
+            TooWide::Hashes => None,
+            TooWide::Number { start, end } => {
+                let all = first.text.as_str();
+                let (start, end) = (start as usize, end as usize);
+                match (all.get(..start), all.get(start..end), all.get(end..)) {
+                    (Some(before), Some(number), Some(after)) => {
+                        let mut wide = |n: &str| {
+                            let shown = [before, n, after].concat();
+                            self.shape(face, first.size, &shown).width
+                        };
+                        fit_number(number, length, &mut wide)
+                            .map(|n| [before, n.as_str(), after].concat())
+                    }
+                    _ => None,
+                }
+            }
+        };
+        let shown = number.unwrap_or_else(|| {
+            let hash = self.shape(face, first.size, "#").width;
+            let n = match hash > 0.0 {
+                true => (length / hash) as usize,
+                false => 0,
+            };
+            "#".repeat(n.min(1024))
+        });
+        Some(one(TextRun {
+            text: shown,
+            ..first.clone()
+        }))
     }
 
-    /// The box's text as lines.
-    fn lines<'s>(&mut self, text: &'s TextBox, faces: &[Option<Face<'_>>]) -> Vec<Line<'s>> {
+    /// The box's text as lines, broken at `length` when it wraps.
+    fn lines<'s>(
+        &mut self,
+        text: &'s TextBox,
+        length: f32,
+        faces: &[Option<Face<'_>>],
+    ) -> Vec<Line<'s>> {
         let mut lines = vec![Line::default()];
+        if let (Some(fill), [run]) = (text.fill, text.runs.as_slice()) {
+            if let Some((head, tail)) = run.text.split_once('\t') {
+                self.filled(&mut lines, run, [head, tail], fill, text.rect.w, faces);
+                return lines;
+            }
+        }
         for atom in atoms(&text.runs) {
             let Atom::Text(parts) = atom else {
                 // An empty line is as high as the run that ends it.
@@ -428,11 +568,11 @@ impl ViewPainter {
                     })
                     .sum();
                 let line = lines.last().map_or(0.0, |l| l.width);
-                if line > 0.0 && line + width > text.rect.w {
+                if line > 0.0 && line + width > length {
                     lines.push(Line::default());
                 }
-                if width > text.rect.w {
-                    self.break_anywhere(&mut lines, &parts, text.rect.w, faces);
+                if width > length {
+                    self.break_anywhere(&mut lines, &parts, length, faces);
                     continue;
                 }
             }
@@ -441,6 +581,38 @@ impl ViewPainter {
             }
         }
         lines
+    }
+
+    /// One line with `head` at its start, `tail` at its end and `fill` as
+    /// often as there is room for between them.
+    fn filled<'s>(
+        &mut self,
+        lines: &mut [Line<'s>],
+        run: &'s TextRun,
+        [head, tail]: [&str; 2],
+        fill: char,
+        length: f32,
+        faces: &[Option<Face<'_>>],
+    ) {
+        let Some(face) = faces.get(run.face as usize).and_then(Option::as_ref) else {
+            return;
+        };
+        self.place(lines, run, head, faces);
+        let end = length - self.shape(face, run.size, tail).width;
+        let between = end - lines.last().map_or(0.0, |l| l.width);
+        // Blanks are as good as no text.
+        if fill != ' ' && between > 0.0 {
+            let one = self.shape(face, run.size, fill.encode_utf8(&mut [0; 4]));
+            if one.width > 0.0 {
+                let n = (between / one.width) as usize;
+                let many = fill.to_string().repeat(n.min(1024));
+                self.place(lines, run, &many, faces);
+            }
+        }
+        if let Some(line) = lines.last_mut() {
+            line.width = line.width.max(end);
+        }
+        self.place(lines, run, tail, faces);
     }
 
     /// Put a word wider than the box on lines, breaking between characters.
@@ -497,6 +669,53 @@ impl ViewPainter {
     }
 }
 
+/// How long a line of `text` may be.
+fn room(text: &TextBox) -> f32 {
+    let rect = match text.too_wide {
+        TooWide::Hashes | TooWide::Number { .. } => text.ink,
+        TooWide::Clip | TooWide::Shrink => text.rect,
+    };
+    if text.turn == 0.0 {
+        return rect.w;
+    }
+    rect.h / text.turn.to_radians().sin().abs().max(1e-3)
+}
+
+/// Lines with the width of the widest.
+fn measured(lines: Vec<Line<'_>>) -> (Vec<Line<'_>>, f32) {
+    let width = lines.iter().map(|l| l.width).fold(0.0, f32::max);
+    (lines, width)
+}
+
+/// Where a block `height` high starts in the box.
+fn top_of(text: &TextBox, height: f32) -> f32 {
+    let rect = text.rect;
+    match text.v_align {
+        VAlign::Top => rect.y,
+        VAlign::Middle => rect.y + (rect.h - height) / 2.0,
+        VAlign::Bottom => rect.bottom() - height,
+    }
+}
+
+/// Draw lines from `top` down, each from where `left` puts its width.
+fn draw_lines(
+    out: &mut Out,
+    lines: &[Line<'_>],
+    faces: &[Option<Face<'_>>],
+    mut top: f32,
+    left: impl Fn(f32) -> f32,
+) {
+    for line in lines {
+        let (x, baseline) = (left(line.width), top + line.ascent);
+        for piece in &line.pieces {
+            if let Some(face) = faces.get(piece.run.face as usize).and_then(Option::as_ref) {
+                draw_piece(out, piece, face, x + piece.x, baseline);
+            }
+        }
+        top += line.height();
+    }
+}
+
 /// What a line breaks between: a word with the spaces after it, or a line
 /// break the text itself has.
 enum Atom<'s> {
@@ -534,6 +753,9 @@ fn atoms(runs: &[TextRun]) -> Vec<Atom<'_>> {
             }
         }
         cut(&mut word, start, text.len());
+        if text.is_empty() {
+            word.push((run, text));
+        }
     }
     if !word.is_empty() {
         out.push(Atom::Text(word));
@@ -598,14 +820,8 @@ fn open_face(f: &FaceBytes) -> Option<Face<'_>> {
     })
 }
 
-fn draw_piece(
-    list: &mut DisplayList,
-    texts: &mut Option<Vec<PlacedText>>,
-    piece: &Piece<'_>,
-    face: &Face<'_>,
-    x: f32,
-    baseline: f32,
-) {
+fn draw_piece(out: &mut Out, piece: &Piece<'_>, face: &Face<'_>, x: f32, baseline: f32) {
+    let Out { list, texts } = out;
     let run = piece.run;
     let y = baseline - run.rise;
     let outliner = TtfOutliner::new(&face.outline);
@@ -621,6 +837,7 @@ fn draw_piece(
                 text: piece.shaped.clone(),
                 color: color(run.color),
                 at: (x, y),
+                turn: 0.0,
             });
         }
         None => {
@@ -764,12 +981,44 @@ fn push_clip(list: &mut DisplayList, r: ViewRect) {
 }
 
 fn fill(list: &mut DisplayList, path: PathData, c: Rgba) {
+    fill_with(list, path, Paint::Solid(color(c)));
+}
+
+fn fill_with(list: &mut DisplayList, path: PathData, paint: Paint) {
     let path_id = list.paths.push_anon(path);
     list.push(DisplayCommand::FillPath {
         path_id,
-        paint: Paint::Solid(color(c)),
+        paint,
         transform: Transform::IDENTITY,
     });
+}
+
+fn gradient_paint(list: &mut DisplayList, gradient: &Gradient) -> Paint {
+    let stops = gradient
+        .stops
+        .iter()
+        .map(|(at, c)| GradientStop {
+            offset: at.clamp(0.0, 1.0),
+            color: color(*c),
+            ink: None,
+        })
+        .collect();
+    match gradient.shape {
+        GradientShape::Linear { from, to } => {
+            Paint::LinearGradient(list.push_linear_gradient(LinearGradient {
+                start: from,
+                end: to,
+                stops,
+            }))
+        }
+        GradientShape::Radial { center, radius } => {
+            Paint::RadialGradient(list.push_radial_gradient(RadialGradient {
+                center,
+                radius,
+                stops,
+            }))
+        }
+    }
 }
 
 fn stroke(list: &mut DisplayList, path: &[PathSeg], style: &StrokeStyle) {
@@ -835,7 +1084,6 @@ mod tests {
             h_align: HAlign::Left,
             v_align: VAlign::Bottom,
             wrap: false,
-            too_wide: TooWide::Clip,
             runs: vec![TextRun {
                 face,
                 size: 11.0,
@@ -845,6 +1093,7 @@ mod tests {
                 rise: 0.0,
                 text: text.to_string(),
             }],
+            ..Default::default()
         };
         (s, text)
     }
@@ -945,6 +1194,267 @@ mod tests {
         assert!(paths.iter().all(|p| *p == paths[0]), "one glyph repeated");
     }
 
+    /// The text a box shows, its placement and how wide it is.
+    fn shown(s: &mut ViewScene, text: TextBox) -> Vec<(String, PlacedText)> {
+        let (r, inter) = fonts();
+        s.items = vec![ViewItem::Text(text)];
+        let mut painter = ViewPainter::new();
+        let paint = painter.paint_apart(s, &r, &inter, &|_| None);
+        let name = |id: u64| {
+            let mut kept = painter.shaped.values().flatten();
+            kept.find(|(_, k)| k.shaped.id == id).unwrap().0.to_string()
+        };
+        let texts = paint.texts.into_iter();
+        texts.map(|t| (name(t.text.id), t)).collect()
+    }
+
+    #[test]
+    fn a_number_gives_up_decimals_before_it_is_hashes() {
+        let number = |w: f32, s: &str| {
+            let cell = ViewRect::new(10.0, 0.0, w, 20.0);
+            let (mut scene, text) = scene(cell, s);
+            let at = s.find(|c: char| c.is_ascii_digit()).unwrap() as u32;
+            let end = s.rfind(|c: char| c.is_ascii_digit()).unwrap() as u32 + 1;
+            let text = TextBox {
+                rect: ViewRect::new(12.0, 0.0, w - 4.0, 20.0),
+                h_align: HAlign::Right,
+                too_wide: TooWide::Number { start: at, end },
+                ..text
+            };
+            let words = shown(&mut scene, text);
+            let (first, last) = (&words[0].1, &words[words.len() - 1].1);
+            let right = last.at.0 + last.text.width;
+            assert!(first.at.0 >= 9.99 && right <= 10.01 + w, "{s} in {w}");
+            words
+                .iter()
+                .map(|(word, _)| word.as_str())
+                .collect::<String>()
+        };
+        assert_eq!(number(80.0, "1234.5678"), "1234.5678");
+        assert_eq!(number(44.0, "1234.5678"), "1234.57");
+        assert_eq!(number(30.0, "1234.5678"), "1235");
+        assert_eq!(number(44.0, "123456789"), "1.2E+08");
+        assert_eq!(number(54.0, "1234.5678 kg"), "1234.6 kg");
+        assert!(number(20.0, "1234.5678").chars().all(|c| c == '#'));
+    }
+
+    #[test]
+    fn text_shrinks_until_it_fits() {
+        let rect = ViewRect::new(0.0, 0.0, 60.0, 20.0);
+        let (mut s, text) = scene(rect, "longer than its cell");
+        let text = TextBox {
+            too_wide: TooWide::Shrink,
+            ..text
+        };
+        let list = painted(&mut s, text.clone());
+        assert!(!list
+            .commands
+            .iter()
+            .any(|c| matches!(c, DisplayCommand::PushClip { .. })));
+        let (r, inter) = fonts();
+        let (wide, _) = ViewPainter::new().measure(&s, &text, &r, &inter);
+        let placed = shown(&mut s, text);
+        let end = placed.last().unwrap();
+        let used = end.1.at.0 + end.1.text.width;
+        assert!(
+            wide > 90.0 && used < 60.0 && used > 59.0,
+            "{wide} to {used}"
+        );
+    }
+
+    #[test]
+    fn a_tab_is_filled_up_to_the_boxs_end() {
+        let rect = ViewRect::new(10.0, 0.0, 100.0, 20.0);
+        let (mut s, text) = scene(rect, "$\t1,234.00");
+        let filled = |fill: char| TextBox {
+            fill: Some(fill),
+            ..text.clone()
+        };
+        let blank = shown(&mut s, filled(' '));
+        assert_eq!(blank.len(), 2);
+        assert_eq!(blank[0].1.at.0, 10.0);
+        let (amount, placed) = &blank[1];
+        assert_eq!(amount, "1,234.00");
+        assert!((placed.at.0 + placed.text.width - 110.0).abs() < 0.01);
+        let dotted = shown(&mut s, filled('.'));
+        assert_eq!(dotted.len(), 3);
+        assert!(dotted[1].0.len() > 10 && dotted[1].0.chars().all(|c| c == '.'));
+        let end = dotted[1].1.at.0 + dotted[1].1.text.width;
+        assert!(end <= dotted[2].1.at.0 && dotted[2].1.at.0 - end < 4.0);
+    }
+
+    /// Turned text and what it takes up, its letters beside the list and in
+    /// it in the same place.
+    fn turned(turn: f32, h_align: HAlign, v_align: VAlign) -> [f32; 4] {
+        let (mut s, text) = scene(ViewRect::new(100.0, 50.0, 80.0, 90.0), "Turned");
+        let text = TextBox {
+            turn,
+            h_align,
+            v_align,
+            ..text
+        };
+        let placed = shown(&mut s, text.clone());
+        let (_, t) = &placed[0];
+        assert_eq!(t.turn, -turn);
+        let to = Transform::translate(t.at.0, t.at.1).compose(&Transform::rotate_deg(t.turn));
+        let outline = t.text.outline().unwrap().clone();
+        let apart = corners(std::iter::once((outline, to)));
+        let list = painted(&mut s, text);
+        let letters = list.commands.iter().filter_map(|c| match c {
+            DisplayCommand::FillPath {
+                path_id, transform, ..
+            } => Some((list.paths.get(*path_id)?.clone(), *transform)),
+            _ => None,
+        });
+        for (a, b) in corners(letters).into_iter().zip(apart) {
+            assert!((a - b).abs() < 0.01, "{turn}: {a} and {b}");
+        }
+        apart
+    }
+
+    #[test]
+    fn upright_text_is_aligned_by_the_box_it_takes_up() {
+        // A line is 13.3 high, its letters from 2.7 below its top to 2.7
+        // above its bottom.
+        let [x0, _, x1, y1] = turned(90.0, HAlign::Left, VAlign::Bottom);
+        assert!(x0 > 100.0 && x1 < 113.4, "{x0} {x1}");
+        assert!(y1 <= 140.0 && y1 > 138.0, "{y1}");
+        let [x0, y0, x1, _] = turned(-90.0, HAlign::Right, VAlign::Top);
+        assert!(x0 > 166.6 && x1 < 180.0, "{x0} {x1}");
+        assert!((50.0..52.0).contains(&y0), "{y0}");
+    }
+
+    #[test]
+    fn slanted_text_is_aligned_between_the_boxs_leaning_sides() {
+        let (s, text) = scene(ViewRect::default(), "Turned");
+        let (r, inter) = fonts();
+        let (_, height) = ViewPainter::new().measure(&s, &text, &r, &inter);
+        for turn in [30.0, 45.0, 80.0] {
+            let line = height / f32::to_radians(turn).sin();
+            let [x0, y0, _, y1] = turned(turn, HAlign::Left, VAlign::Bottom);
+            assert!(y1 <= 140.0 && y1 > 130.0);
+            // The start of the text: its foot is as far from the left side as
+            // the line is high between leaning sides, its head at the side.
+            let (sin, cos) = f32::to_radians(turn).sin_cos();
+            let foot = 100.0 + line;
+            let head = (foot - height * sin, 140.0 - height * cos);
+            let side = 100.0 + (140.0 - head.1) * cos / sin;
+            assert!((head.0 - side).abs() < 1e-3);
+            assert!(x0 > head.0 && x0 < head.0 + 6.0, "{turn}: {x0} {head:?}");
+            // Right is as much further as the box is wider than the line.
+            let [right, ..] = turned(turn, HAlign::Right, VAlign::Bottom);
+            assert!((right - x0 - (80.0 - line)).abs() < 0.1, "{turn}");
+            // At the top it has gone with the sides.
+            let [top, up, ..] = turned(turn, HAlign::Left, VAlign::Top);
+            let gone = (y0 - up) / f32::to_radians(turn).tan();
+            assert!((top - x0 - gone).abs() < 0.1, "{turn}");
+            // Falling text is the same the other way round.
+            let [.., end, _] = turned(-turn, HAlign::Right, VAlign::Bottom);
+            let [.., left, _] = turned(-turn, HAlign::Left, VAlign::Bottom);
+            assert!((end - left - (80.0 - line)).abs() < 0.1, "{turn}");
+        }
+    }
+
+    #[test]
+    fn a_run_without_text_holds_its_lines_height() {
+        let (mut s, text) = scene(ViewRect::new(0.0, 0.0, 90.0, 20.0), "high");
+        let full = text.runs[0].clone();
+        let small = TextRun {
+            size: 7.0,
+            rise: 3.6,
+            ..full.clone()
+        };
+        let empty = TextRun {
+            text: String::new(),
+            ..full
+        };
+        let baseline = |s: &mut ViewScene, runs: &[TextRun]| {
+            let text = TextBox {
+                runs: runs.to_vec(),
+                ..text.clone()
+            };
+            shown(s, text)[0].1.at.1
+        };
+        let line = baseline(&mut s, &text.runs);
+        let raised = baseline(&mut s, &[small.clone(), empty]);
+        assert!((line - 3.6 - raised).abs() < 0.01, "{line} {raised}");
+        // Without it the line is only as high as the small letters.
+        assert!(baseline(&mut s, &[small]) > raised + 2.0);
+    }
+
+    #[test]
+    fn a_pattern_repeats_from_where_the_scene_says_and_is_made_once() {
+        let square = |x: f32, size: f32| {
+            vec![
+                PathSeg::Move(x, 0.0),
+                PathSeg::Line(x + size, 0.0),
+                PathSeg::Line(x + size, size),
+                PathSeg::Line(x, size),
+                PathSeg::Close,
+            ]
+        };
+        let pattern = |x: f32| {
+            let pattern = Pattern {
+                size: (6.0, 3.0),
+                origin: (x, 1.0),
+                marks: square(0.0, 0.75),
+                color: Rgba::BLACK,
+            };
+            ViewItem::FillPattern(square(x, 20.0), pattern)
+        };
+        let (mut s, _) = scene(ViewRect::default(), "");
+        s.items = vec![pattern(2.0), pattern(40.0)];
+        let (r, inter) = fonts();
+        let (list, _) = ViewPainter::new().paint(&s, &r, &inter, &|_| None);
+        let used: Vec<_> = list
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DisplayCommand::FillPath {
+                    paint: Paint::Pattern(id),
+                    ..
+                } => list.pattern(*id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(used.len(), 2);
+        assert_eq!(used[1].to_local.apply(0.0, 0.0), (40.0, 1.0));
+        assert!(Arc::ptr_eq(&used[0].tile, &used[1].tile));
+        assert!(used[0].tile.is_drawable());
+    }
+
+    #[test]
+    fn a_gradient_is_filled_where_the_scene_says() {
+        let (mut s, _) = scene(ViewRect::default(), "");
+        s.items = vec![ViewItem::FillGradient(
+            vec![
+                PathSeg::Move(0.0, 0.0),
+                PathSeg::Line(9.0, 0.0),
+                PathSeg::Line(9.0, 9.0),
+                PathSeg::Close,
+            ],
+            Gradient {
+                shape: GradientShape::Linear {
+                    from: (0.0, 0.0),
+                    to: (9.0, 0.0),
+                },
+                stops: vec![(0.0, Rgba::WHITE), (1.0, Rgba::BLACK)],
+            },
+        )];
+        let (r, inter) = fonts();
+        let (list, _) = ViewPainter::new().paint(&s, &r, &inter, &|_| None);
+        let [DisplayCommand::FillPath {
+            paint: Paint::LinearGradient(id),
+            ..
+        }] = list.commands.as_slice()
+        else {
+            panic!("{:?}", list.commands);
+        };
+        let gradient = list.linear_gradient(*id).unwrap();
+        assert_eq!((gradient.start, gradient.end), ((0.0, 0.0), (9.0, 0.0)));
+        assert_eq!(gradient.stops.len(), 2);
+    }
+
     #[test]
     fn wrapped_text_breaks_at_spaces_and_then_anywhere() {
         let rect = ViewRect::new(0.0, 0.0, 60.0, 200.0);
@@ -1019,16 +1529,16 @@ mod tests {
         assert_eq!(misses.images, vec!["image1".to_string()]);
     }
 
-    /// The corners of everything `list` fills, in view units.
-    fn bounds(paths: impl Iterator<Item = (PathData, [f32; 6])>) -> [f32; 4] {
+    /// The corners of everything that is filled, in view units.
+    fn corners(paths: impl Iterator<Item = (PathData, Transform)>) -> [f32; 4] {
         let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for (path, [a, _, _, d, tx, ty]) in paths {
+        for (path, to) in paths {
             for s in &path.segments {
                 let (x, y) = match *s {
                     PathSegment::MoveTo { x, y }
                     | PathSegment::LineTo { x, y }
                     | PathSegment::QuadTo { x, y, .. }
-                    | PathSegment::CubicTo { x, y, .. } => (a * x + tx, d * y + ty),
+                    | PathSegment::CubicTo { x, y, .. } => to.apply(x, y),
                     PathSegment::Close => continue,
                 };
                 b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
@@ -1068,15 +1578,15 @@ mod tests {
             DisplayCommand::FillPath {
                 path_id, transform, ..
             } if transform.0 != Transform::IDENTITY.0 => {
-                Some((within.paths.get(*path_id)?.clone(), transform.0))
+                Some((within.paths.get(*path_id)?.clone(), *transform))
             }
             _ => None,
         });
         let placed = apart.texts.iter().filter_map(|t| {
-            let at = [1.0, 0.0, 0.0, 1.0, t.at.0, t.at.1];
+            let at = Transform::translate(t.at.0, t.at.1);
             Some((t.text.outline()?.clone(), at))
         });
-        for (a, b) in bounds(letters).into_iter().zip(bounds(placed)) {
+        for (a, b) in corners(letters).into_iter().zip(corners(placed)) {
             assert!((a - b).abs() < 0.01, "{a} and {b}");
         }
     }

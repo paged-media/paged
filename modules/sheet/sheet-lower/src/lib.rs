@@ -236,7 +236,7 @@ pub struct LoweredCell {
 
 /// One run of a rich-text cell: its text and its style (a key into the same
 /// styles table).
-#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq, Hash, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredRun {
     pub text: String,
@@ -679,11 +679,7 @@ pub fn lower_range_cf(
                     let d = lower_cell_cf(&mut styler, model, r, c, cell, &mut cache, &ctx);
                     // cf evaluates at the cell's MODEL (absolute) coordinates.
                     let key = styler.key_for_display(r, c, cell, d.color);
-                    let runs = styler.runs(sheet, r, c, cell, &d.text).map(|rs| {
-                        rs.into_iter()
-                            .map(|(text, style_key)| LoweredRun { text, style_key })
-                            .collect()
-                    });
+                    let runs = styler.runs(sheet, (r, c), cell, &d.text);
                     // Data-bar geometry (the page-draw lane): a separate pass
                     // from the style override — a cell can carry both a dxf
                     // style and a drawn bar (Excel layers them).
@@ -875,6 +871,56 @@ pub fn lower_cell(
     (text, align)
 }
 
+/// What a cell shows of a value it is too narrow for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Narrow {
+    /// As much of the text as there is room for.
+    #[default]
+    Text,
+    /// `#` from side to side.
+    Hashes,
+    /// The number at these bytes of the text with fewer decimals or an
+    /// exponent, and `#` when that does not fit either.
+    Number { start: usize, end: usize },
+}
+
+impl Narrow {
+    /// Only General rounds to the cell; any other format says its digits.
+    fn of(
+        value: &CellValue,
+        code: &str,
+        text: &str,
+        cache: &mut FormatCache,
+        ctx: &FormatCtx,
+    ) -> Self {
+        let number = match value {
+            CellValue::Text(_) | CellValue::Empty => return Self::Text,
+            CellValue::Bool(_) | CellValue::Error(_) => return Self::Hashes,
+            CellValue::Number(n) => *n,
+        };
+        if code.eq_ignore_ascii_case("general") {
+            let start = text.len() - text.trim_start_matches('-').len();
+            let end = text.len();
+            return Self::Number { start, end };
+        }
+        if !code.to_ascii_lowercase().contains("general") {
+            return Self::Hashes;
+        }
+        let written = cache.get("General").ok().and_then(|general| {
+            let value = CellValue::Number(number.abs());
+            let number = sheet_format::format_value_display(&value, general, ctx).text;
+            Some((text.find(&number)?, number.len()))
+        });
+        match written {
+            Some((start, n)) => Self::Number {
+                start,
+                end: start + n,
+            },
+            None => Self::Hashes,
+        }
+    }
+}
+
 /// One cell as it displays: its text (a TAB where a repeat fill stands), its
 /// alignment, the number format's colour and the fill character. What both
 /// surfaces render a cell's text from ([`lower_cell`] is its text and
@@ -885,6 +931,9 @@ pub struct CellDisplay {
     pub align: Align,
     pub color: Option<sheet_format::FormatColor>,
     pub fill: Option<char>,
+    pub narrow: Narrow,
+    /// The style names no alignment: `align` is the value's own.
+    pub general: bool,
 }
 
 /// [`lower_cell`] with the number format's colour and repeat fill
@@ -926,8 +975,10 @@ pub fn lower_cell_display_code(
     };
     let style_align = model.styles.style(cell.style).align;
     CellDisplay {
+        narrow: Narrow::of(&cell.value, code, &text, cache, ctx),
         text,
         align: resolve_align(style_align, &cell.value),
+        general: style_align == Align::General,
         color,
         fill,
     }
@@ -1026,6 +1077,28 @@ mod tests {
             value: CellValue::from(s),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn only_a_general_number_is_shortened() {
+        let ctx = FormatCtx::new(Default::default(), Default::default());
+        let mut cache = FormatCache::default();
+        let mut of =
+            |v: CellValue, code: &str, text: &str| Narrow::of(&v, code, text, &mut cache, &ctx);
+        let number = |start, end| Narrow::Number { start, end };
+        let n = CellValue::Number;
+        assert_eq!(of(n(-1234.5), "General", "-1234.5"), number(1, 7));
+        // Eleven digits are all it shows.
+        assert_eq!(
+            of(n(123456789.123), "General", "123456789.1"),
+            number(0, 11)
+        );
+        let unit = "\"Q1 \"General\" kg\"";
+        assert_eq!(of(n(0.1), unit, "Q1 0.1 kg"), number(3, 6));
+        assert_eq!(of(n(0.5), "0.0", "0.5"), Narrow::Hashes);
+        let text = CellValue::Text("1234.5".into());
+        assert_eq!(of(text, "General", "1234.5"), Narrow::Text);
+        assert_eq!(of(CellValue::Bool(true), "General", "TRUE"), Narrow::Hashes);
     }
 
     #[test]
