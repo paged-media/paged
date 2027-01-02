@@ -26,14 +26,15 @@ import { demoPage, section } from "./page";
 const page = demoPage({
   title: "Focused editors",
   intro:
-    "One module's application: drawing, image, sheet, word processing, web, data.",
+    "One module's application: sheet, word processing, slides, image, drawing, web, data.",
   aside: true,
 });
 const choices = [
-  ["solo:draw", "Drawing"],
-  ["solo:image", "Image"],
   ["solo:sheet", "Spreadsheet"],
   ["solo:doc", "Word processing"],
+  ["solo:slide", "Slides"],
+  ["solo:image", "Image"],
+  ["solo:draw", "Drawing"],
   ["solo:web", "Web"],
   ["solo:data", "Data"],
 ] as const;
