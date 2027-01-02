@@ -220,6 +220,44 @@ fn handles(out: &mut ViewScene, on: ViewRect) {
     }
 }
 
+/// How far to scroll a surface, across and down, until it shows an object
+/// whole with its handles, or from its corner on when what scrolls is too
+/// small for it. What lies over frozen cells is there already.
+pub fn to_show(grid: &GridScene, view: &SheetView, object: &SheetObject) -> (f64, f64) {
+    let (left, top) = corner(grid, view);
+    let panes = panes(grid, view, left, top);
+    let Some(body) = panes.iter().find(|p| !p.frozen_rows && !p.frozen_cols) else {
+        return (0.0, 0.0);
+    };
+    let along = |(offsets, frozen): (&[f64], u32), at: f64, room: f32, from: f64, size: f64| {
+        let seam = offsets[(frozen as usize).min(offsets.len() - 1)];
+        let to = from + size;
+        if to <= seam {
+            return 0.0;
+        }
+        let (knob, room) = (f64::from(HANDLE) / 2.0, f64::from(room));
+        let (from, to) = (from.max(seam) - knob - at, to + knob - at);
+        if from < 0.0 || to - from > room {
+            from
+        } else {
+            (to - room).max(0.0)
+        }
+    };
+    let (vp, scroll, clip) = (&grid.viewport, view.scroll, &body.clip);
+    let (x, y) = (
+        view.origin.0 + f64::from(scroll.0),
+        view.origin.1 + f64::from(scroll.1),
+    );
+    let (cols, rows) = (
+        (&vp.x_offsets[..], vp.frozen_cols),
+        (&vp.y_offsets[..], vp.frozen_rows),
+    );
+    (
+        along(cols, x, clip.w, object.x, object.w),
+        along(rows, y, clip.h, object.y, object.h),
+    )
+}
+
 /// The topmost object a surface shows at a point. A shape is there where it
 /// draws something, anything else in all of its box.
 pub fn object_at(

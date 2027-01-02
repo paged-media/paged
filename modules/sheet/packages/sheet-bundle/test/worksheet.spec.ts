@@ -23,6 +23,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { GridScene } from "../../sheet-host-model/src";
+import type { SheetObjectInfo } from "../src/engine-drawn";
 import { collapsed, type SelectionModel } from "../src/grid-nav";
 import { gridViewport, type GridWindow } from "../src/grid-viewport";
 import { movedSheet } from "../src/sheet-tabs";
@@ -69,6 +70,7 @@ function open() {
   let epoch = 1;
   let model: SelectionModel | null = null;
   const drawn: unknown[] = [];
+  const shown: unknown[] = [];
   const along = (first: number, scroll: number, by: number, each: number) => {
     const to = Math.max(0, first * each + scroll + by);
     return [Math.floor(to / each), to % each] as const;
@@ -94,6 +96,11 @@ function open() {
       return new Uint8Array([1]);
     },
     addChart: () => 0,
+    listObjects: (on: number) => (on === 0 ? [FAR] : []),
+    showObject: (_: number, window: object, id: string) => {
+      shown.push([window, id]);
+      return { firstRow: 50, firstCol: 7, scrollX: 3, scrollY: 4 };
+    },
     resolveRange(from: number, text: string) {
       if (text === "Prices!B3:C4")
         return {
@@ -153,6 +160,7 @@ function open() {
     grid,
     target,
     drawn,
+    shown,
     show,
     at: () => ({
       firstRow: grid.window?.firstRow,
@@ -173,6 +181,21 @@ function open() {
   };
 }
 
+/** Something that lies beyond the window. */
+const FAR: SheetObjectInfo = {
+  id: "chart:0",
+  kind: "chart",
+  name: "Chart 1",
+  x: 400,
+  y: 1000,
+  w: 360,
+  h: 216,
+  hidden: false,
+  inCell: false,
+  canMove: true,
+  canSize: true,
+  canDelete: true,
+};
 /** The id of a sheet that is a chart. */
 const CHART = 9;
 const START = { firstRow: 0, firstCol: 0, scrollX: 0, scrollY: 0 };
@@ -288,6 +311,25 @@ describe("a worksheet's window", () => {
     w.target.doors.showWorksheet(() => {}, AREA);
     expect(w.target.doors.worksheetView(size, {})).toEqual(new Uint8Array([1]));
     expect(w.drawn).toEqual([[0, { ...START, ...size }, { object: null }]]);
+  });
+
+  test("goes to an object, and is kept there", () => {
+    const w = open();
+    w.target.doors.showWorksheet(() => {}, AREA);
+    // Nothing is drawn yet: there is no window to scroll.
+    w.target.doors.nextObject(1);
+    expect(w.shown).toEqual([]);
+    const size = { widthPt: 240, heightPt: 110, scale: 2 };
+    w.target.doors.worksheetView(size, {});
+    w.target.doors.nextObject(1);
+    expect(w.target.doors.selectedObject()?.id).toBe("chart:0");
+    expect(w.shown).toEqual([[{ ...START, ...size }, "chart:0"]]);
+    const there = { firstRow: 50, firstCol: 7, scrollX: 3, scrollY: 4 };
+    expect(w.at()).toEqual(there);
+    w.target.follow();
+    w.show(1);
+    w.show(0);
+    expect(w.at()).toEqual(there);
   });
 
   test("closing the workbook closes the window", () => {

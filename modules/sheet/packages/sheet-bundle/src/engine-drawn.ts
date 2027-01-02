@@ -19,7 +19,7 @@
 // The engine doors of what lies on a worksheet: charts, pictures, shapes and
 // groups (sheet ADR 544). Every method forwards to a sheet-js wasm call, and
 // is optional on the facade like the ones of `engine-view.ts`.
-import type { ViewWindow } from "./engine-view";
+import type { GridAt, ViewWindow } from "./engine-view";
 
 /** `other` is something only its own application edits, such as a slicer. */
 export type SheetObjectKind = "chart" | "picture" | "shape" | "group" | "other";
@@ -87,8 +87,9 @@ export interface SheetEngineCharts {
     kind: string,
     title: string,
     seriesIn?: string,
-    /** Where it lies, points from the sheet's corner (absent: beside its
-     *  data), and the cells that name its series. */
+    /** Where it lies, points from the sheet's corner (absent: an empty
+     *  column to the right of its data, under what lies there already), and
+     *  the cells that name its series. */
     more?: { rect?: SheetRect; names?: string },
   ): number;
 }
@@ -115,6 +116,9 @@ export interface SheetEngineDrawn {
     window: ViewWindow,
     id: string,
   ): SheetObjectAt | null;
+  /** That surface scrolled just far enough to show an object whole, from
+   *  its corner on when it is too small for it; null without the object. */
+  showObject?(sheet: number, window: ViewWindow, id: string): GridAt | null;
   /** The file's bytes of the picture a frame names `key`. */
   viewPicture?(key: string): Uint8Array;
   /** Move and size an object; throws when it cannot be. A place beyond the
@@ -152,6 +156,11 @@ export interface SheetWasmEngineDrawn {
     window: ViewWindow,
     id: string,
   ): SheetObjectAt | null | undefined;
+  show_object?(
+    sheet: number,
+    window: ViewWindow,
+    id: string,
+  ): GridAt | null | undefined;
   view_picture?(key: string): Uint8Array;
   set_object_rect?(sheet: number, id: string, to: SheetRect): void;
   delete_object?(sheet: number, id: string): void;
@@ -179,6 +188,8 @@ export function wrapDrawn(need: Need): Required<SheetEngineDrawn> {
       (need("object_at")(sheet, window, x, y) ?? null) as SheetObjectAt | null,
     objectBox: (sheet, window, id) =>
       (need("object_box")(sheet, window, id) ?? null) as SheetObjectAt | null,
+    showObject: (sheet, window, id) =>
+      (need("show_object")(sheet, window, id) ?? null) as GridAt | null,
     viewPicture: (key) => need("view_picture")(key) as Uint8Array,
     setObjectRect: (sheet, id, to) =>
       void need("set_object_rect")(sheet, id, to),

@@ -34,6 +34,7 @@
 //! first column the outermost level (treemap, sunburst).
 
 mod data;
+mod place;
 pub use data::ChartData;
 
 use sheet_chart::model::{
@@ -42,7 +43,7 @@ use sheet_chart::model::{
 use sheet_chart::{generate as generate_chart, ChartGeometry, PlotData, Primitive};
 use sheet_core::{CellRef, CellValue, RangeRef, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
-use sheet_xlsx::XlsxChart;
+use sheet_grid::SheetRect;
 
 use super::{cell_display, parse_range, SessionError, SheetSession};
 
@@ -236,15 +237,17 @@ impl SheetSession {
             series_in,
             names: "",
         };
-        self.author_chart(sheet, &ranges, kind, title)
+        self.author_chart(sheet, &ranges, kind, title, None)
     }
 
+    /// Make a chart and lay it at `rect`, beside its data without.
     pub(super) fn author_chart(
         &mut self,
         sheet: u16,
         ranges: &ChartRanges<'_>,
         kind: &str,
         title: &str,
+        rect: Option<SheetRect>,
     ) -> Result<u32, SessionError> {
         let &ChartRanges {
             values,
@@ -396,10 +399,9 @@ impl SheetSession {
         if model.kind().is_xy() {
             model.cat_axis.kind = sheet_chart::model::AxisKind::Value;
         }
-        self.doc
-            .charts
-            .push(XlsxChart::authored(sheet as SheetId, model));
-        Ok((self.doc.charts.len() - 1) as u32)
+        let cells = lanes.into_iter().chain(cat_ref).chain(names);
+        let rect = rect.unwrap_or_else(|| self.beside(sheet, cells, None));
+        self.lay_chart(sheet, model, &rect)
     }
 
     /// Every chart: index (the geometry handle), host sheet, kind, title,
@@ -523,7 +525,7 @@ impl SheetSession {
         w_pt: f64,
         h_pt: f64,
     ) -> Result<ChartGeometry, SessionError> {
-        let chart: &XlsxChart = self.doc.charts.get(chart_index as usize).ok_or_else(|| {
+        let chart = self.doc.charts.get(chart_index as usize).ok_or_else(|| {
             SessionError(format!(
                 "chart index {chart_index} out of range ({} charts)",
                 self.doc.charts.len()

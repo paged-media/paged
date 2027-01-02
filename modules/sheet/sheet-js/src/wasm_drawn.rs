@@ -54,6 +54,14 @@ impl SheetEngine {
         to_js(&found.map_err(map_err)?)
     }
 
+    /// That surface scrolled just far enough to show the object `id` whole,
+    /// from its corner on when it is too small for it: `{firstRow, firstCol,
+    /// scrollX, scrollY}`, or nothing without the object.
+    pub fn show_object(&self, sheet: u16, window: JsValue, id: &str) -> Result<JsValue, JsValue> {
+        let to = self.session.show_object(sheet, &from_js(window)?, id);
+        to_js(&to.map_err(map_err)?)
+    }
+
     /// A cell's box `{x, y, w, h}` in points from the sheet's corner; in a
     /// merged area the area's.
     pub fn cell_box(&self, sheet: u16, row: u32, col: u32) -> Result<JsValue, JsValue> {
