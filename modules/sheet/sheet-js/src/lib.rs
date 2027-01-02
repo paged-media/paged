@@ -463,6 +463,47 @@ mod wasm {
             to_js(&scene)
         }
 
+        /// One frame of a worksheet that is its own surface: the bytes of a
+        /// view scene (`paged-view-scene`) the engine shapes and presents.
+        /// The window starts at `firstRow` / `firstCol`, scrolled
+        /// `scrollX` / `scrollY` points into it.
+        #[allow(clippy::too_many_arguments)]
+        pub fn get_grid_view(
+            &self,
+            sheet: u16,
+            first_row: u32,
+            first_col: u32,
+            scroll_x: f64,
+            scroll_y: f64,
+            w_pt: f64,
+            h_pt: f64,
+            font: String,
+            size_pt: f64,
+        ) -> Result<Vec<u8>, JsValue> {
+            // The window lists whole tracks only: ask for more than shows,
+            // so the tracks the surface cuts are in it.
+            let grid = self
+                .session
+                .get_grid_scene(
+                    sheet,
+                    first_row,
+                    first_col,
+                    w_pt + scroll_x + 200.0,
+                    h_pt + scroll_y + 60.0,
+                    GridSceneOptions::default(),
+                )
+                .map_err(map_err)?;
+            let view = sheet_grid::SheetView {
+                width_pt: w_pt as f32,
+                height_pt: h_pt as f32,
+                scroll: (scroll_x as f32, scroll_y as f32),
+                headings: true,
+                font,
+                size_pt: size_pt as f32,
+            };
+            Ok(sheet_grid::view_scene(&grid, &view).encode())
+        }
+
         /// The tracks a sheet frame shows (ADR 510) for
         /// `{topRow, leftCol, widthPt, heightPt, freezeRows?, freezeCols?}`:
         /// `{rows, cols, rowHeightsPt, colWidthsPt, frozenRows, frozenCols,

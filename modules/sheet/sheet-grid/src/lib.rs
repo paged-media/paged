@@ -53,6 +53,10 @@
 //! style/rule wire shape (see the crate's Cargo.toml note). `sheet-lower`
 //! is pure IR, so this does not cross the §4 SDK-isolation rule.
 
+mod view;
+
+pub use view::{row_heading_width_pt, view_scene, SheetView};
+
 use sheet_core::{Align, CellValue, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_lower::condfmt::SheetCondFmt;

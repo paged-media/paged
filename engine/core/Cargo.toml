@@ -35,6 +35,8 @@ members = [
     "crates/paged-blend",
     "crates/paged-compose",
     "crates/paged-gpu",
+    # What a module draws on a surface that is no page, and its bytes.
+    "crates/paged-view-scene",
     "crates/paged-renderer",
     "crates/paged-fidelity",
     "crates/paged-sdk",

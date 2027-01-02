@@ -24,6 +24,8 @@ paged-fmt = { path = "../paged-fmt" }
 paged-pixel = { path = "../paged-pixel" }
 paged-blend = { path = "../paged-blend" }
 paged-renderer = { path = "../paged-renderer", default-features = false }
+# A surface that shows what a module drew (`view_surface`).
+paged-view-scene = { path = "../paged-view-scene" }
 # v77 — the view settings name the rasterizers' `RasterView` (editor ADR 287).
 paged-gpu = { path = "../paged-gpu", default-features = false }
 idml-import = { path = "../idml-import" }

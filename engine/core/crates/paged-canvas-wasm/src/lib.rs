@@ -104,6 +104,10 @@ mod wasm {
         /// The tone around the pages of a presented frame (`setPasteboard`).
         #[cfg(feature = "gpu")]
         pasteboard: paged_compose::Color,
+        /// What a surface that shows no page keeps between frames
+        /// (`presentView`).
+        #[cfg(feature = "gpu")]
+        view: paged_canvas::view_surface::ViewSurface,
     }
 
     /// The page-scene cache, keyed by page and view (editor ADR 287;
@@ -142,6 +146,8 @@ mod wasm {
                 scene_cache: SceneCache::new(DEFAULT_SCENE_CACHE_PAGES),
                 #[cfg(feature = "gpu")]
                 pasteboard: paged_compose::Color::rgba(0.831, 0.851, 0.871, 1.0),
+                #[cfg(feature = "gpu")]
+                view: Default::default(),
             }
         }
 
@@ -936,6 +942,42 @@ mod wasm {
                 Ok(()) => Ok(true),
                 Err(e) => {
                     web_sys::console::warn_1(&format!("presentFrame: {e}").into());
+                    Ok(false)
+                }
+            }
+        }
+
+        /// Show a module's frame (`paged-view-scene` bytes, in points) in the
+        /// bound surface instead of pages. No document is needed: the text
+        /// is set in the session's faces. `zoom` is 1 at 100 % (96 CSS
+        /// pixels an inch). Returns `false` when there is no device to draw
+        /// with, as [`Self::present_frame`] does.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = presentView)]
+        pub fn present_view(&mut self, scene: &[u8], zoom: f32, dpr: f32) -> Result<bool, JsValue> {
+            let mut presenter = self.presenter.borrow_mut();
+            let Some(presenter) = presenter.as_mut().filter(|p| p.lost_reason().is_none()) else {
+                return Ok(false);
+            };
+            let fonts = match self.core.scene_font_registry.as_slice() {
+                [] => &self.core.font_registry,
+                _ => &self.core.scene_font_registry,
+            };
+            let frame = self
+                .view
+                .frame(scene, fonts)
+                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+            let viewport = paged_gpu::Viewport {
+                base_scale: 96.0 / 72.0,
+                zoom,
+                pan_x: 0.0,
+                pan_y: 0.0,
+                dpr,
+            };
+            match presenter.present(&frame.list, viewport, frame.background) {
+                Ok(()) => Ok(true),
+                Err(e) => {
+                    web_sys::console::warn_1(&format!("presentView: {e}").into());
                     Ok(false)
                 }
             }

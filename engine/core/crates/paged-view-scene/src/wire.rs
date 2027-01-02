@@ -1,0 +1,536 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The binary form of a [`ViewScene`]: little-endian, no padding.
+//!
+//! `"PVS1"`, the surface's size and background, the faces, then the items,
+//! each a tag byte and its fields. The reader takes bytes from another wasm
+//! module, so it checks every length against what is left, refuses numbers
+//! that are not finite, and refuses clips that do not pair up.
+
+use crate::{
+    HAlign, LineCap, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign,
+    ViewFace, ViewItem, ViewRect, ViewScene,
+};
+
+const MAGIC: &[u8; 4] = b"PVS1";
+/// The most on and off lengths a dash has (the engine's own limit).
+const MAX_DASH: usize = 8;
+/// The deepest clips may nest.
+const MAX_CLIPS: usize = 64;
+
+/// Why bytes are not a view scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewSceneError {
+    /// The bytes do not start with this version's mark.
+    NotAViewScene,
+    /// They end before the scene does.
+    Truncated,
+    /// Bytes are left after the scene.
+    TrailingBytes,
+    /// A tag, a face index or a text that cannot be; the byte offset.
+    Invalid(usize),
+    /// A number that is not finite; the byte offset.
+    NotFinite(usize),
+    /// A clip is popped that was not pushed, or stays open.
+    UnbalancedClip,
+}
+
+impl std::fmt::Display for ViewSceneError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotAViewScene => f.write_str("not a view scene"),
+            Self::Truncated => f.write_str("the view scene is cut short"),
+            Self::TrailingBytes => f.write_str("bytes after the view scene"),
+            Self::Invalid(at) => write!(f, "invalid view scene at byte {at}"),
+            Self::NotFinite(at) => write!(f, "a number that is not finite at byte {at}"),
+            Self::UnbalancedClip => f.write_str("a clip of the view scene has no pair"),
+        }
+    }
+}
+
+impl std::error::Error for ViewSceneError {}
+
+mod tag {
+    pub const PUSH_CLIP: u8 = 1;
+    pub const POP_CLIP: u8 = 2;
+    pub const FILL_RECT: u8 = 3;
+    pub const FILL_PATH: u8 = 4;
+    pub const STROKE: u8 = 5;
+    pub const TEXT: u8 = 6;
+    pub const IMAGE: u8 = 7;
+
+    pub const MOVE: u8 = 0;
+    pub const LINE: u8 = 1;
+    pub const CUBIC: u8 = 2;
+    pub const CLOSE: u8 = 3;
+}
+
+struct Writer(Vec<u8>);
+
+impl Writer {
+    fn u8(&mut self, v: u8) {
+        self.0.push(v);
+    }
+    fn u16(&mut self, v: u16) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn f32(&mut self, v: f32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn rgba(&mut self, v: Rgba) {
+        self.0.extend_from_slice(&v.0);
+    }
+    fn rect(&mut self, r: ViewRect) {
+        for v in [r.x, r.y, r.w, r.h] {
+            self.f32(v);
+        }
+    }
+    fn text(&mut self, s: &str) {
+        self.u32(s.len() as u32);
+        self.0.extend_from_slice(s.as_bytes());
+    }
+    fn path(&mut self, path: &[PathSeg]) {
+        self.u32(path.len() as u32);
+        for seg in path {
+            match seg {
+                PathSeg::Move(x, y) => {
+                    self.u8(tag::MOVE);
+                    self.f32(*x);
+                    self.f32(*y);
+                }
+                PathSeg::Line(x, y) => {
+                    self.u8(tag::LINE);
+                    self.f32(*x);
+                    self.f32(*y);
+                }
+                PathSeg::Cubic(c) => {
+                    self.u8(tag::CUBIC);
+                    c.iter().for_each(|v| self.f32(*v));
+                }
+                PathSeg::Close => self.u8(tag::CLOSE),
+            }
+        }
+    }
+    fn item(&mut self, item: &ViewItem) {
+        match item {
+            ViewItem::PushClip(r) => {
+                self.u8(tag::PUSH_CLIP);
+                self.rect(*r);
+            }
+            ViewItem::PopClip => self.u8(tag::POP_CLIP),
+            ViewItem::FillRect(r, color) => {
+                self.u8(tag::FILL_RECT);
+                self.rect(*r);
+                self.rgba(*color);
+            }
+            ViewItem::FillPath(path, color) => {
+                self.u8(tag::FILL_PATH);
+                self.path(path);
+                self.rgba(*color);
+            }
+            ViewItem::Stroke(path, style) => {
+                self.u8(tag::STROKE);
+                self.path(path);
+                self.f32(style.width);
+                self.rgba(style.color);
+                self.u8(style.cap as u8);
+                let dash = &style.dash[..style.dash.len().min(MAX_DASH)];
+                self.u8(dash.len() as u8);
+                dash.iter().for_each(|v| self.f32(*v));
+            }
+            ViewItem::Text(t) => {
+                self.u8(tag::TEXT);
+                self.rect(t.rect);
+                self.rect(t.ink);
+                self.u8(t.h_align as u8);
+                self.u8(t.v_align as u8);
+                self.u8(u8::from(t.wrap));
+                self.u8(t.too_wide as u8);
+                self.u16(t.runs.len().min(u16::MAX as usize) as u16);
+                for run in t.runs.iter().take(u16::MAX as usize) {
+                    self.u16(run.face);
+                    self.f32(run.size);
+                    self.rgba(run.color);
+                    self.u8(run.underline as u8);
+                    self.u8(u8::from(run.strikethrough));
+                    self.f32(run.rise);
+                    self.text(&run.text);
+                }
+            }
+            ViewItem::Image { key, dest, src } => {
+                self.u8(tag::IMAGE);
+                self.text(key);
+                self.rect(*dest);
+                self.u8(u8::from(src.is_some()));
+                if let Some(src) = src {
+                    self.rect(*src);
+                }
+            }
+        }
+    }
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+type Read<T> = Result<T, ViewSceneError>;
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Read<&'a [u8]> {
+        let end = self.at.checked_add(n).ok_or(ViewSceneError::Truncated)?;
+        let out = self
+            .bytes
+            .get(self.at..end)
+            .ok_or(ViewSceneError::Truncated)?;
+        self.at = end;
+        Ok(out)
+    }
+    fn array<const N: usize>(&mut self) -> Read<[u8; N]> {
+        let mut out = [0; N];
+        out.copy_from_slice(self.take(N)?);
+        Ok(out)
+    }
+    fn u8(&mut self) -> Read<u8> {
+        Ok(self.array::<1>()?[0])
+    }
+    fn u16(&mut self) -> Read<u16> {
+        Ok(u16::from_le_bytes(self.array()?))
+    }
+    fn u32(&mut self) -> Read<u32> {
+        Ok(u32::from_le_bytes(self.array()?))
+    }
+    fn f32(&mut self) -> Read<f32> {
+        let at = self.at;
+        let v = f32::from_le_bytes(self.array()?);
+        match v.is_finite() {
+            true => Ok(v),
+            false => Err(ViewSceneError::NotFinite(at)),
+        }
+    }
+    fn rgba(&mut self) -> Read<Rgba> {
+        Ok(Rgba(self.array()?))
+    }
+    fn rect(&mut self) -> Read<ViewRect> {
+        Ok(ViewRect::new(
+            self.f32()?,
+            self.f32()?,
+            self.f32()?,
+            self.f32()?,
+        ))
+    }
+    fn flag(&mut self) -> Read<bool> {
+        self.one_of(&[false, true])
+    }
+    /// A byte that is an index into `values`.
+    fn one_of<T: Copy>(&mut self, values: &[T]) -> Read<T> {
+        let at = self.at;
+        values
+            .get(self.u8()? as usize)
+            .copied()
+            .ok_or(ViewSceneError::Invalid(at))
+    }
+    fn text(&mut self) -> Read<String> {
+        let len = self.u32()? as usize;
+        let at = self.at;
+        std::str::from_utf8(self.take(len)?)
+            .map(str::to_string)
+            .map_err(|_| ViewSceneError::Invalid(at))
+    }
+    /// A count of things that take at least `least` bytes each: one the
+    /// bytes left cannot hold is refused before anything is allocated.
+    fn count(&mut self, least: usize) -> Read<usize> {
+        let n = self.u32()? as usize;
+        match n <= (self.bytes.len() - self.at) / least {
+            true => Ok(n),
+            false => Err(ViewSceneError::Truncated),
+        }
+    }
+    fn path(&mut self) -> Read<Vec<PathSeg>> {
+        let n = self.count(1)?;
+        let mut out = Vec::with_capacity(n);
+        for _ in 0..n {
+            let at = self.at;
+            out.push(match self.u8()? {
+                tag::MOVE => PathSeg::Move(self.f32()?, self.f32()?),
+                tag::LINE => PathSeg::Line(self.f32()?, self.f32()?),
+                tag::CUBIC => {
+                    let mut c = [0.0; 6];
+                    for v in &mut c {
+                        *v = self.f32()?;
+                    }
+                    PathSeg::Cubic(c)
+                }
+                tag::CLOSE => PathSeg::Close,
+                _ => return Err(ViewSceneError::Invalid(at)),
+            });
+        }
+        Ok(out)
+    }
+    fn stroke(&mut self) -> Read<StrokeStyle> {
+        let width = self.f32()?;
+        let color = self.rgba()?;
+        let cap = self.one_of(&[LineCap::Butt, LineCap::Round, LineCap::Square])?;
+        let at = self.at;
+        let n = self.u8()? as usize;
+        if n > MAX_DASH {
+            return Err(ViewSceneError::Invalid(at));
+        }
+        let dash = (0..n).map(|_| self.f32()).collect::<Read<_>>()?;
+        Ok(StrokeStyle {
+            width,
+            color,
+            dash,
+            cap,
+        })
+    }
+    fn run(&mut self, faces: usize) -> Read<TextRun> {
+        let at = self.at;
+        let face = self.u16()?;
+        if face as usize >= faces {
+            return Err(ViewSceneError::Invalid(at));
+        }
+        Ok(TextRun {
+            face,
+            size: self.f32()?,
+            color: self.rgba()?,
+            underline: self.one_of(&[Underline::None, Underline::Single, Underline::Double])?,
+            strikethrough: self.flag()?,
+            rise: self.f32()?,
+            text: self.text()?,
+        })
+    }
+    fn item(&mut self, faces: usize) -> Read<ViewItem> {
+        let at = self.at;
+        Ok(match self.u8()? {
+            tag::PUSH_CLIP => ViewItem::PushClip(self.rect()?),
+            tag::POP_CLIP => ViewItem::PopClip,
+            tag::FILL_RECT => ViewItem::FillRect(self.rect()?, self.rgba()?),
+            tag::FILL_PATH => ViewItem::FillPath(self.path()?, self.rgba()?),
+            tag::STROKE => ViewItem::Stroke(self.path()?, self.stroke()?),
+            tag::TEXT => ViewItem::Text(TextBox {
+                rect: self.rect()?,
+                ink: self.rect()?,
+                h_align: self.one_of(&[HAlign::Left, HAlign::Center, HAlign::Right])?,
+                v_align: self.one_of(&[VAlign::Top, VAlign::Middle, VAlign::Bottom])?,
+                wrap: self.flag()?,
+                too_wide: self.one_of(&[TooWide::Clip, TooWide::Hashes])?,
+                runs: {
+                    let n = self.u16()? as usize;
+                    (0..n).map(|_| self.run(faces)).collect::<Read<_>>()?
+                },
+            }),
+            tag::IMAGE => ViewItem::Image {
+                key: self.text()?,
+                dest: self.rect()?,
+                src: match self.flag()? {
+                    true => Some(self.rect()?),
+                    false => None,
+                },
+            },
+            _ => return Err(ViewSceneError::Invalid(at)),
+        })
+    }
+}
+
+impl ViewScene {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut w = Writer(Vec::with_capacity(64 + self.items.len() * 64));
+        w.0.extend_from_slice(MAGIC);
+        w.f32(self.width);
+        w.f32(self.height);
+        w.rgba(self.background);
+        w.u32(self.faces.len() as u32);
+        for face in &self.faces {
+            w.u16(face.weight);
+            w.u8(u8::from(face.italic));
+            w.text(&face.family);
+        }
+        w.u32(self.items.len() as u32);
+        for item in &self.items {
+            w.item(item);
+        }
+        w.0
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, ViewSceneError> {
+        let Some(rest) = bytes.strip_prefix(MAGIC.as_slice()) else {
+            return Err(ViewSceneError::NotAViewScene);
+        };
+        let mut r = Reader {
+            bytes,
+            at: bytes.len() - rest.len(),
+        };
+        let (width, height, background) = (r.f32()?, r.f32()?, r.rgba()?);
+        let n = r.count(7)?;
+        let mut faces = Vec::with_capacity(n);
+        for _ in 0..n {
+            faces.push(ViewFace {
+                weight: r.u16()?,
+                italic: r.flag()?,
+                family: r.text()?,
+            });
+        }
+        let n = r.count(1)?;
+        let mut items = Vec::with_capacity(n);
+        let mut clips = 0usize;
+        for _ in 0..n {
+            let item = r.item(faces.len())?;
+            match item {
+                ViewItem::PushClip(_) => clips += 1,
+                ViewItem::PopClip => {
+                    clips = clips.checked_sub(1).ok_or(ViewSceneError::UnbalancedClip)?;
+                }
+                _ => {}
+            }
+            if clips > MAX_CLIPS {
+                return Err(ViewSceneError::UnbalancedClip);
+            }
+            items.push(item);
+        }
+        if clips != 0 {
+            return Err(ViewSceneError::UnbalancedClip);
+        }
+        if r.at != bytes.len() {
+            return Err(ViewSceneError::TrailingBytes);
+        }
+        Ok(Self {
+            width,
+            height,
+            background,
+            faces,
+            items,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn every_item() -> ViewScene {
+        let mut s = ViewScene::new(800.0, 600.0, Rgba::WHITE);
+        let body = s.face("Calibri", 400, false);
+        let bold = s.face("Calibri", 700, true);
+        assert_eq!(s.face("Calibri", 400, false), body);
+        let run = |face, text: &str| TextRun {
+            face,
+            size: 11.0,
+            color: Rgba::BLACK,
+            underline: Underline::Double,
+            strikethrough: true,
+            rise: 2.5,
+            text: text.to_string(),
+        };
+        let path = vec![
+            PathSeg::Move(0.0, 0.0),
+            PathSeg::Line(4.0, 0.5),
+            PathSeg::Cubic([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+            PathSeg::Close,
+        ];
+        let rect = ViewRect::new(1.0, 2.0, 30.0, 15.0);
+        s.items = vec![
+            ViewItem::PushClip(rect),
+            ViewItem::FillRect(rect, Rgba::rgb(0xD9E1F2).with_alpha(128)),
+            ViewItem::FillPath(path.clone(), Rgba::rgb(0x217346)),
+            ViewItem::Stroke(
+                path,
+                StrokeStyle {
+                    width: 0.75,
+                    color: Rgba::BLACK,
+                    dash: vec![3.0, 1.0],
+                    cap: LineCap::Square,
+                },
+            ),
+            ViewItem::Text(TextBox {
+                rect,
+                ink: ViewRect::new(1.0, 2.0, 90.0, 15.0),
+                h_align: HAlign::Right,
+                v_align: VAlign::Middle,
+                wrap: true,
+                too_wide: TooWide::Hashes,
+                runs: vec![run(body, "Umsätze 2027 €"), run(bold, "")],
+            }),
+            ViewItem::Image {
+                key: "xl/media/image1.png".to_string(),
+                dest: rect,
+                src: Some(ViewRect::new(0.0, 0.0, 10.0, 10.0)),
+            },
+            ViewItem::PopClip,
+        ];
+        s
+    }
+
+    #[test]
+    fn a_scene_comes_back_as_it_was() {
+        let scene = every_item();
+        assert_eq!(ViewScene::decode(&scene.encode()), Ok(scene));
+    }
+
+    #[test]
+    fn a_scene_cut_short_anywhere_is_refused() {
+        let bytes = every_item().encode();
+        for end in 0..bytes.len() {
+            assert!(ViewScene::decode(&bytes[..end]).is_err(), "cut at {end}");
+        }
+        let mut more = bytes;
+        more.push(0);
+        assert_eq!(ViewScene::decode(&more), Err(ViewSceneError::TrailingBytes));
+    }
+
+    #[test]
+    fn no_flipped_byte_panics_or_allocates_more_than_the_bytes_hold() {
+        let bytes = every_item().encode();
+        for at in 0..bytes.len() {
+            for flip in [0x01, 0x80, 0xFF] {
+                let mut b = bytes.clone();
+                b[at] ^= flip;
+                let _ = ViewScene::decode(&b);
+            }
+        }
+    }
+
+    #[test]
+    fn clips_pair_up() {
+        let mut s = ViewScene::new(1.0, 1.0, Rgba::WHITE);
+        s.items = vec![ViewItem::PopClip];
+        assert_eq!(
+            ViewScene::decode(&s.encode()),
+            Err(ViewSceneError::UnbalancedClip)
+        );
+        s.items = vec![ViewItem::PushClip(ViewRect::default())];
+        assert_eq!(
+            ViewScene::decode(&s.encode()),
+            Err(ViewSceneError::UnbalancedClip)
+        );
+    }
+
+    #[test]
+    fn a_number_that_is_not_finite_is_refused() {
+        let s = ViewScene::new(f32::NAN, 1.0, Rgba::WHITE);
+        assert_eq!(
+            ViewScene::decode(&s.encode()),
+            Err(ViewSceneError::NotFinite(4))
+        );
+    }
+}

@@ -984,7 +984,7 @@ thread_local! {
 /// different font) while its entry exists. `Bytes` is immutable, so same
 /// pointer and length means the same content, and the id is the same value
 /// `fnv_1a_u32` returns: output is unchanged.
-pub(super) fn font_id(bytes: &Bytes) -> u32 {
+pub(crate) fn font_id(bytes: &Bytes) -> u32 {
     let key = (bytes.as_ptr() as usize, bytes.len());
     FONT_IDS.with(|ids| {
         if let Some((_, id)) = ids.borrow().get(&key) {
