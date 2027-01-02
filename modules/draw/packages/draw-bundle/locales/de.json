@@ -93,6 +93,7 @@
   "draw.blendPanel.travel": "Laufrichtung",
   "draw.blendPanel.travelNote": "Eine umgekehrte Laufrichtung verschiebt jede Form zum anderen Ende. Die Stapelreihenfolge bleibt.",
   "draw.boardStatus.next": "Nächste Zeichenfläche",
+  "draw.boardStatus.zoom": "{percent} %",
   "draw.boardStatus.place": "{name}, {at} von {count}",
   "draw.boardStatus.previous": "Vorherige Zeichenfläche",
   "draw.boardStatus.unnamed": "Zeichenfläche {at} von {count}",

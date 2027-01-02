@@ -157,6 +157,7 @@ export default function SchemaPropertyRowV2({
                 aria-checked={on}
                 disabled={!write}
                 data-choice={c.value}
+                title={c.label}
                 className="flex cursor-pointer flex-col items-stretch gap-[3px] rounded-[7px] border p-[5px] text-left disabled:cursor-default"
                 style={{
                   borderColor: on ? "var(--pg-primary)" : "var(--pg-border)",
@@ -167,13 +168,9 @@ export default function SchemaPropertyRowV2({
                 }}
               >
                 {c.image ? (
-                  <img
-                    src={c.image}
-                    alt=""
-                    className="aspect-[4/3] w-full rounded-[4px] object-cover"
-                  />
+                  <img src={c.image} alt="" className="w-full rounded-[4px]" />
                 ) : null}
-                <span className="truncate text-note">{c.label}</span>
+                <span className="line-clamp-2 text-note">{c.label}</span>
                 {c.detail ? (
                   <span
                     className="truncate text-note"

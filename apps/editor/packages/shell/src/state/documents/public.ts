@@ -60,6 +60,7 @@ export {
   applicationKindOf,
   applicationOf,
   applicationStage,
+  caretKeysAreSystem,
   documentKindOf,
   formatOfFile,
   historyKindOf,

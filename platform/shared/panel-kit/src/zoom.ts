@@ -16,31 +16,25 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// How large the document is shown, for the foot of an application's window.
+// The zoom an application says in its status row.
 
+import type { BundleHost } from "@paged-media/plugin-api";
 import { useEffect, useState } from "react";
-import { defineMessages, useStrings } from "@paged-media/strings";
 
-const M = defineMessages("zoomReadout", { percent: "{percent}%" });
-
-/** The viewport door has no camera event; a quarter second behind a zoom is
- *  a lag nobody sees. */
+/** How often the camera is looked at: the viewport door has no camera event,
+ *  and nobody sees a readout a quarter second behind a zoom. */
 const POLL_MS = 250;
 
-export function ZoomReadout(props: {
-  /** Pixels of the screen per point (or pixel) of the document. */
-  scale(): number;
-}) {
-  const { scale } = props;
-  const strings = useStrings();
-  const [shown, setShown] = useState(scale);
+/** The zoom of the view `host` shows, in whole per cent. */
+export function useZoomPercent(host: Pick<BundleHost, "viewport">): number {
+  const read = () => Math.round(host.viewport.camera().scale * 100);
+  const [percent, setPercent] = useState(read);
   useEffect(() => {
-    const timer = setInterval(() => setShown(scale()), POLL_MS);
+    const timer = setInterval(
+      () => setPercent(Math.round(host.viewport.camera().scale * 100)),
+      POLL_MS,
+    );
     return () => clearInterval(timer);
-  }, [scale]);
-  return (
-    <span data-status-zoom="">
-      {strings.t(M.percent, { percent: Math.round(shown * 100) })}
-    </span>
-  );
+  }, [host]);
+  return percent;
 }

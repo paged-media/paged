@@ -38,16 +38,23 @@ would have opened as an empty page.
    the left, the slide's settings and its transition stand above its notes and comments at the right, and
    *Present* is a button in the header. The rail is Select, Type, the shapes and the line. Swatches, text
    panels, rulers and the path tools are not there at the start: the bar has the text, and the Window menu
-   the panels.
+   the panels. With a caret or a range the bar is font, size, larger and smaller, bold, italic and
+   underline, lists, alignment, line spacing and colour (`bar/text-bar.tsx` on the editor's own text bar);
+   with nothing selected it is *New slide*, the layout and the transition (`bar/deck-bar.tsx`). The row under
+   the slide says which slide it is, and has the notes and the zoom (`bar/status-items.tsx`).
 8. **The Slide and the Placeholder panel need no selection.** They are about the selected object's slide
    and placeholder, else about the slide on screen and the placeholder the caret is in. The Slide panel
-   begins with the layouts, which no longer list the slide master. All of it in the full editor too.
+   begins with the layouts, as pictures under their full names, which no longer list the slide master. All
+   of it in the full editor too.
+9. **A slide has one place for its layout.** *New slide* stands above the thumbnails, with a menu of the
+   layouts beside it; the layout of a slide that is there, and *Reset slide*, are in the Slide panel.
 
 ## Consequences
 
 - Notes are in the right dock: the editor has no bottom dock (editor ADR 307).
 - A deck opened in the full editor shows its empty text placeholders too, as frames without text.
-- No prompt ("Click to add title") is drawn in an empty placeholder. Its frame shows when it is selected.
+- What an empty placeholder asks for is drawn over the slide (ADR 731).
+- **Open:** a slide's background is kept and shown, but nothing sets one, in the application or elsewhere.
 
 ## Evidence
 

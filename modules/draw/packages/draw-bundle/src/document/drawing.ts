@@ -22,10 +22,9 @@
 // the window.
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
-import { ZoomReadout } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { boardStatus } from "./board-status";
+import { boardStatus, zoomStatus } from "./board-status";
 import { drawingKind } from "./drawing-kind";
 
 /** The open document is a drawing. Nothing enters it by double-click. */
@@ -68,7 +67,6 @@ export function contributeDrawing(host: BundleHost): Disposable {
       }
       if (host.supports("contribute.statusItem@1")) {
         const scope = { editContext: DRAWING_CONTEXT };
-        const zoom = () => host.viewport.camera().scale;
         subs.push(
           host.contribute.statusItem({
             id: "media.paged.draw.status.artboard",
@@ -79,7 +77,7 @@ export function contributeDrawing(host: BundleHost): Disposable {
             id: "media.paged.draw.status.zoom",
             scope,
             align: "end",
-            render: () => <ZoomReadout scale={zoom} />,
+            render: zoomStatus(host),
           }),
         );
       }

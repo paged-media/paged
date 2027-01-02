@@ -22,7 +22,7 @@
 
 import type { BundleHost } from "@paged-media/plugin-api";
 import { artboardNameOf } from "@paged-media/helpers";
-import { BarStepper } from "@paged-media/panel-kit";
+import { BarStepper, useZoomPercent } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { createLiveRead, useBarStore } from "../bar/store";
@@ -32,6 +32,7 @@ const M = defineMessages("draw.boardStatus", {
   unnamed: "Artboard {at} of {count}",
   previous: "Previous artboard",
   next: "Next artboard",
+  zoom: "{percent}%",
 });
 
 interface Board {
@@ -67,7 +68,7 @@ export function boardStatus(host: BundleHost) {
       return () => subs.forEach((s) => s.dispose());
     },
   );
-  return function BoardStatus() {
+  function BoardStatus() {
     const strings = useStrings();
     const { boards, at } = useBarStore(store);
     const board = boards[at];
@@ -87,5 +88,18 @@ export function boardStatus(host: BundleHost) {
         onNext={() => go(1)}
       />
     );
-  };
+  }
+  return BoardStatus;
+}
+
+/** The zoom, at the end of the row. */
+export function zoomStatus(host: BundleHost) {
+  function ZoomStatus() {
+    const strings = useStrings();
+    const percent = useZoomPercent(host);
+    return (
+      <span data-drawing-status="zoom">{strings.t(M.zoom, { percent })}</span>
+    );
+  }
+  return ZoomStatus;
 }

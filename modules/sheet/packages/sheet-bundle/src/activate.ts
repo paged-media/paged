@@ -716,6 +716,8 @@ export function activate(host: BundleHost): BundleHandle {
   for (const [key, command] of [
     ["cmd+c", "media.paged.sheet.command.copySelection"],
     ["ctrl+c", "media.paged.sheet.command.copySelection"],
+    ["cmd+x", "media.paged.sheet.command.cutSelection"],
+    ["ctrl+x", "media.paged.sheet.command.cutSelection"],
     ["cmd+v", "media.paged.sheet.command.pasteSelection"],
     ["ctrl+v", "media.paged.sheet.command.pasteSelection"],
     ["cmd+d", "media.paged.sheet.command.fillDown"],

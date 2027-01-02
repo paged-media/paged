@@ -27,6 +27,7 @@
 
 import type {
   BundleHost,
+  ControlAvailability,
   ControlContribution,
   ControlGroupContribution,
   ControlProps,
@@ -34,7 +35,7 @@ import type {
   PropertySchema,
 } from "@paged-media/plugin-api";
 import { enumMemberLabel } from "@paged-media/panel-kit";
-import { subscribeOf, useLive } from "@paged-media/react-live";
+import { onDidChangeOf, subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import { useEffect, useState, type CSSProperties } from "react";
 
@@ -42,7 +43,8 @@ import { CMD, DECK_CONTEXT } from "../commands.js";
 import { CONTENT_CMD } from "../content-commands.js";
 import { goToSlide } from "../go-to-slide.js";
 import { DECK_BAR as M } from "../messages.js";
-import { SLIDE_SCHEMA, slideAddress } from "../object-model.js";
+import { layoutAddress, SLIDE_SCHEMA, slideAddress } from "../object-model.js";
+import { SLIDE_BIND } from "../panel-bindings.js";
 import type { SlidesStore } from "../slides-model.js";
 import { placeholderBar } from "./placeholder-bar.js";
 
@@ -57,7 +59,26 @@ export interface DeckBarDeps {
   showFromCurrent(): Promise<boolean>;
   /** The Notes panel's id, when the host has panels. */
   notesPanel: string | null;
+  /** In an application of decks (slide ADR 730): the presenter's bar, with
+   *  nothing of the slide on it while a text or an object is selected. */
+  application?: boolean;
 }
+
+const SELECTED = [
+  "paged.layout.text",
+  "paged.layout.cell",
+  "paged.layout.object",
+];
+
+/** With nothing selected and no caret, the bar is the slide's. */
+const atRest = ({
+  contexts,
+}: {
+  contexts: readonly string[];
+}): ControlAvailability =>
+  contexts.some((c) => SELECTED.includes(c))
+    ? { available: false, reason: t(M.needsNothing) }
+    : { available: true };
 
 /** The effects the transition list offers, PowerPoint's names. */
 const EFFECTS: readonly string[] = (() => {
@@ -264,6 +285,38 @@ export function deckBar(
     );
   }
 
+  /** The slide's layout, to choose: the Slide panel's row on the bar. */
+  function LayoutChoice(_props: ControlProps) {
+    const strings = useStrings();
+    const live = useLive(store, subscribeOf);
+    const bindings = useLive(host.bindings, onDidChangeOf);
+    const choices = (bindings.get(SLIDE_BIND.layouts) ?? []) as readonly {
+      value: string;
+      label: string;
+    }[];
+    const active = live.activeSlide();
+    const now = active?.state.layout;
+    const Select = host.widgets.Select;
+    return (
+      <span data-deck-bar="layout" style={row}>
+        <Select
+          value={now ? layoutAddress(now) : ""}
+          disabled={!active || choices.length === 0}
+          ariaLabel={strings.t(M.layout)}
+          options={choices.map(({ value, label }) => ({ value, label }))}
+          onChange={(next) => {
+            if (active)
+              void host.objects.set(
+                slideAddress(active.pageId),
+                "layout",
+                next,
+              );
+          }}
+        />
+      </span>
+    );
+  }
+
   const group = (
     id: string,
     label: string,
@@ -292,6 +345,48 @@ export function deckBar(
     ...rest,
   });
 
+  // Direct Layout 09.68 — the selected placeholder, after the slide.
+  const placeholder = placeholderBar(host);
+  if (deps.application) {
+    const controls: ControlContribution[] = [
+      {
+        id: `${NS}.slide.new`,
+        label: t(M.newSlide),
+        contexts,
+        group: `${NS}.slide`,
+        type: "action",
+        command: CMD.newSlide,
+        priority: 90,
+      },
+      custom("layout", "choice", t(M.layout), LayoutChoice, { minWidth: 160 }),
+      custom("transition", "effect", t(M.transition), TransitionEffect, {
+        minWidth: 120,
+      }),
+      custom("transition", "duration", t(M.duration), TransitionDuration, {
+        minWidth: 80,
+      }),
+    ];
+    return {
+      groups: [
+        group("slide", t(M.slide), 10, { priority: 90 }),
+        group("layout", t(M.layout), 20, {
+          priority: 80,
+          detail: { panel: "media.paged.slide.panel.slide" },
+        }),
+        group("transition", t(M.transition), 40, {
+          priority: 70,
+          detail: { panel: "media.paged.slide.panel.transition" },
+        }),
+        placeholder.group,
+      ],
+      controls: [
+        ...controls.map((c) => ({ ...c, availability: atRest })),
+        // A picture's: what it is a placeholder of is not a presenter's.
+        ...placeholder.controls.filter((c) => c.availability),
+      ],
+    };
+  }
+
   return {
     groups: [
       group("slide", t(M.slide), 10, { priority: 90, collapse: "never" }),
@@ -307,6 +402,7 @@ export function deckBar(
       }),
       group("notes", t(M.notes), 50, { priority: 30 }),
       group("show", t(M.show), 60, { priority: 70 }),
+      placeholder.group,
     ],
     controls: [
       custom("slide", "position", t(M.slide), SlidePosition, {
@@ -349,6 +445,7 @@ export function deckBar(
         minWidth: 96,
         priority: 70,
       }),
+      ...placeholder.controls,
     ],
   };
 }
@@ -360,15 +457,9 @@ export function contributeDeckBar(
 ): Disposable {
   if (!host.supports("contribute.control@1")) return { dispose() {} };
   const bar = deckBar(host, deps);
-  // Direct Layout 09.68 — the selected placeholder, after the slide.
-  const placeholder = placeholderBar(host);
   const handles: Disposable[] = [
-    ...[...bar.groups, placeholder.group].map((g) =>
-      host.contribute.controlGroup(g),
-    ),
-    ...[...bar.controls, ...placeholder.controls].map((c) =>
-      host.contribute.control(c),
-    ),
+    ...bar.groups.map((g) => host.contribute.controlGroup(g)),
+    ...bar.controls.map((c) => host.contribute.control(c)),
   ];
   return {
     dispose() {

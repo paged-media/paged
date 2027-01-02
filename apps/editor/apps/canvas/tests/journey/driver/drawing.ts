@@ -44,7 +44,7 @@ interface Canvas {
 export class Drawing extends SoloWindow {
   /** "Poster, 1 of 3" at the foot of the window. */
   readonly foot = () => this.page.locator("[data-bar-readout=artboard]");
-  readonly zoom = () => this.page.locator("[data-status-zoom]");
+  readonly zoom = () => this.page.locator("[data-drawing-status=zoom]");
   /** Where one is, in the row above the canvas. */
   readonly crumb = () => this.page.locator('[data-dl-crumb="page"]');
   readonly newForm = () => this.page.getByTestId("kind-new-dialog");

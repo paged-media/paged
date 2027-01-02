@@ -190,6 +190,9 @@ pub struct ItemMeta {
     /// shapes in, and paints them).
     pub order: usize,
     pub placeholder: Option<(String, Option<u32>)>,
+    /// A layout's placeholder whose text is its own prompt.
+    #[serde(default)]
+    pub custom_prompt: bool,
     pub preset: Option<(String, Vec<(String, String)>)>,
     /// What a graphic frame drawn as a group holds (`chart`, `diagram`):
     /// its members are a drawing of it, not shapes of the slide.

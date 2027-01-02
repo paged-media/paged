@@ -107,6 +107,7 @@ const own = (objectKind: string, id: string): Address =>
 
 export const slideAddress = (pageId: string): Address =>
   own(SLIDE_KIND, pageId);
+export const layoutAddress = (master: string): Address => own("layout", master);
 export const DECK_ADDRESS: Address = own(DECK_KIND, "deck");
 
 // ------------------------------------------------------------ contribution

@@ -34,7 +34,7 @@ import { subscribeOf, useLive, useNearViewport } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { color, FieldSelect } from "@paged-media/panel-kit";
+import { color, MenuButton } from "@paged-media/panel-kit";
 
 import { edit } from "../edit.js";
 import { goToSlide } from "../go-to-slide.js";
@@ -151,11 +151,11 @@ export function makeSlidesPanel(
     );
   };
 
-  /** New slide: a layout picker and the button, above the list. */
+  /** New slide, above the list: after the slide in view, in the layout that
+   *  follows its own, or in one chosen from the menu beside it. */
   const NewSlide: React.FC<{ slides: readonly Slide[] }> = ({ slides }) => {
     const { t } = useStrings();
-    const [options, setOptions] = React.useState<Layout[]>([]);
-    const [chosen, setChosen] = React.useState<string>("");
+    const [layouts, setLayouts] = React.useState<Layout[]>([]);
     const [busy, setBusy] = React.useState(false);
     const key = slides
       .map((s) => `${s.pageId}:${s.state.layout ?? ""}`)
@@ -167,83 +167,47 @@ export function makeSlidesPanel(
       void model
         .run<{ layouts: Layout[] }>("layouts", {}, host)
         .then((read) => {
-          if (!live) return;
-          const ls = read.layouts.filter((l) => l.kind === "layout");
-          setOptions(ls);
-          setChosen((c) =>
-            ls.some((l) => l.layout === c) ? c : (ls[0]?.layout ?? ""),
-          );
+          if (live) setLayouts(read.layouts.filter((l) => l.kind === "layout"));
         })
         .catch(() => {}); // no deck
       return () => {
         live = false;
       };
     }, [key]);
-    if (options.length === 0) return null;
-    const { layout } = options.find((l) => l.layout === chosen) ?? options[0];
-    /** Run a command on the active slide, the buttons off until it is done. */
-    const run = async (command: string, args: object) => {
+    if (layouts.length === 0) return null;
+    const make = async (layout?: string) => {
+      const stays = documentStays(host);
+      const after = store.activePage() ?? undefined;
       setBusy(true);
-      const out = await model.attempt<{ slide?: string }>(command, args);
+      const made = await model.attempt<{ slide?: string }>("newSlide", {
+        after,
+        ...(layout ? { layout } : {}),
+      });
       setBusy(false);
-      return out;
+      if (made?.slide && stays()) void goToSlide(host, pageOfSlide(made.slide));
     };
     return (
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 6,
-          alignItems: "center",
-        }}
-        data-new-slide
-      >
-        <FieldSelect
-          aria-label={t(SLIDES.layout)}
-          value={layout}
-          onChange={(e) => setChosen(e.target.value)}
-          // A line of its own: beside three buttons it had no width left.
-          className="pg-select"
-          style={{ flex: "1 1 100%", minWidth: 0 }}
-        >
-          {options.map((l) => (
-            <option key={l.layout} value={l.layout}>
-              {l.name}
-            </option>
-          ))}
-        </FieldSelect>
+      <div style={{ display: "flex", gap: 6 }} data-new-slide>
         <button
           type="button"
           disabled={busy}
-          onClick={() => {
-            const stays = documentStays(host);
-            const after = store.activePage() ?? undefined;
-            void run("newSlide", { after, layout }).then((made) => {
-              if (made?.slide && stays())
-                void goToSlide(host, pageOfSlide(made.slide));
-            });
-          }}
+          onClick={() => void make()}
+          style={{ flex: 1 }}
         >
           {t(SLIDES.newSlide)}
         </button>
-        <button
-          type="button"
-          data-change-layout
-          disabled={busy || !store.activePage()}
-          title={t(MASTERS.changeLayout)}
-          onClick={() => void run("changeLayout", { layout })}
+        <MenuButton
+          label={t(MASTERS.newSlideFrom)}
+          triggerData={{ "data-new-slide-layouts": "" }}
+          items={layouts.map((l) => ({
+            id: l.layout,
+            label: l.name,
+            disabled: busy,
+            onSelect: () => void make(l.layout),
+          }))}
         >
-          {t(MASTERS.changeLayout)}
-        </button>
-        <button
-          type="button"
-          data-reset-slide
-          disabled={busy || !store.activePage()}
-          title={t(MASTERS.resetSlide)}
-          onClick={() => void run("resetSlide", {})}
-        >
-          ↺
-        </button>
+          ▾
+        </MenuButton>
       </div>
     );
   };

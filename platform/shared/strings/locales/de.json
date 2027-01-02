@@ -32,7 +32,6 @@
   "panelState.browseOnly": "In dieser Sitzung kann die Liste durchsucht, aber nicht ergänzt werden.",
   "panelState.clearFilters": "Filter zurücksetzen",
   "panelState.filters": "Filter: {filters}",
-  "zoomReadout.percent": "{percent} %",
   "panelState.retry": "Erneut versuchen",
   "panelState.retrying": "Wird erneut versucht …",
   "panelState.unchanged": "Im Dokument hat sich nichts geändert.",

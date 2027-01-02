@@ -549,7 +549,7 @@ const SLIDE_PROFILE: SoloProfile = {
     return t(M.slideBlurb);
   },
   features: SLIDE_FEATURES,
-  canvas: { rulers: false },
+  canvas: { rulers: false, thumbnails: false },
   application: SLIDE_APPLICATION,
   paletteSuggestions: SLIDE_SUGGESTIONS,
 };

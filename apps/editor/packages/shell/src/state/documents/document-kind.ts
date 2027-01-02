@@ -101,6 +101,14 @@ export function textIsDocument(scope: EditorScope): boolean {
   return keepsKindFiles(scope) && applicationOf(scope)?.text === "document";
 }
 
+/** Does the caret have the system's keys (`ApplicationSpec.caretKeys`)? */
+export function caretKeysAreSystem(scope: EditorScope): boolean {
+  return (
+    textIsDocument(scope) ||
+    (keepsKindFiles(scope) && applicationOf(scope)?.caretKeys === "system")
+  );
+}
+
 type WithKinds = {
   readonly scope: EditorScope;
   readonly registries: Pick<PagedEditor["registries"], "documentKinds">;

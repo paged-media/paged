@@ -120,6 +120,7 @@ mod text_frame;
 mod text_path;
 mod text_slots;
 mod text_warp;
+mod vertical_justify;
 pub mod word_fields;
 mod wrap_alpha;
 mod wrap_zone;

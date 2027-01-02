@@ -84,6 +84,7 @@ defineMessages("menu", {
   "Paragraph formatting": "Paragraph formatting",
   Alignment: "Alignment",
   Indents: "Indents",
+  Lists: "Lists",
   "Line spacing": "Line spacing",
   Glyphs: "Glyphs",
   "Back to previous view": "Back to previous view",

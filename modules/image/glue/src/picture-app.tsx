@@ -27,7 +27,7 @@ import type {
   CommandContribution,
   Disposable,
 } from "@paged-media/plugin-api";
-import { ZoomReadout } from "@paged-media/panel-kit";
+import { useZoomPercent } from "@paged-media/panel-kit";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
@@ -38,6 +38,7 @@ const M = defineMessages("image.application", {
   size: "{width} × {height} px",
   ppi: "{ppi} ppi",
   mode: "{mode} · {bits} bit",
+  zoom: "{percent}%",
   defaultColors: "Default colors: black and white",
 });
 
@@ -68,6 +69,18 @@ const KEYS: ReadonlyArray<readonly [key: string, command: string]> = [
   ["q", "quickMask"],
   ["d", "defaultColors"],
 ];
+
+/** Zoom, as image pixels per pixel of the screen. */
+function zoomStatus(host: BundleHost) {
+  function ZoomStatus() {
+    const strings = useStrings();
+    const percent = useZoomPercent(host);
+    return (
+      <span data-picture-status="zoom">{strings.t(M.zoom, { percent })}</span>
+    );
+  }
+  return ZoomStatus;
+}
 
 /** The picture's size in pixels, its resolution, its mode and depth. */
 function sizeStatus(session: ImageSession) {
@@ -114,8 +127,6 @@ export function contributePictureApplication({
   ];
   if (active) {
     const scope = { editContext: "rasterImage" };
-    // Image pixels per pixel of the screen.
-    const zoom = () => host.viewport.camera().scale;
     if (host.supports("contribute.keybinding.scope@1")) {
       for (const [key, id] of COMMAND_KEYS)
         for (const mod of ["cmd", "ctrl"])
@@ -148,7 +159,7 @@ export function contributePictureApplication({
           scope,
           align: "end",
           order: 20,
-          render: () => <ZoomReadout scale={zoom} />,
+          render: zoomStatus(host),
         }),
       );
   }

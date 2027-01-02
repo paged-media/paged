@@ -138,6 +138,12 @@ export function steppedIndent(indent: number, direction: 1 | -1): number {
   return Math.max(0, (base + direction) * INDENT_STEP_PT);
 }
 
+/** How far a list item's text stands from its bullet, for text of `sizePt`:
+ *  a quarter inch for running text, more for a slide's. */
+export function listHanging(sizePt: number): number {
+  return Math.max(18, Math.round(sizePt * 2.5) / 2);
+}
+
 /** Word's line-spacing multiples. */
 export const LINE_SPACINGS = [1, 1.5, 2] as const;
 
@@ -182,6 +188,17 @@ export interface TextDoor {
   format(
     writes: readonly TextVerbWrite[],
   ): Promise<{ applied: boolean; error?: string }>;
+  /** Where the text of a new list stands, in a file that says so (Word);
+   *  else it follows the text's size ({@link listHanging}). */
+  list?: ListIndents;
+}
+
+/** `hanging` is how far the bullet stands before the text at `left`; `off`
+ *  is what the indents are set to when the list goes (null: the style's). */
+export interface ListIndents {
+  left: number;
+  hanging: number;
+  off: number | null;
 }
 
 /** The verbs `runTextVerb` runs. */
@@ -205,6 +222,8 @@ export const TEXT_VERBS = [
   "lineSpacing1",
   "lineSpacing15",
   "lineSpacing2",
+  "bullets",
+  "numbering",
   "increaseLeading",
   "decreaseLeading",
   "increaseTracking",
@@ -247,6 +266,8 @@ const length = (value: number | null): TextVerbValue => ({
   value,
 });
 const bool = (value: boolean): TextVerbValue => ({ type: "bool", value });
+
+const LIST_OF = { bullets: "BulletList", numbering: "NumberedList" } as const;
 
 const LINE_SPACING_OF: Record<string, number> = {
   lineSpacing1: 1,
@@ -333,6 +354,35 @@ export async function runTextVerb(
         },
       ]);
     }
+    case "bullets":
+    case "numbering": {
+      const [list, left, first, size] = await Promise.all([
+        door.read("paragraphListType"),
+        door.read("paragraphLeftIndent"),
+        door.read("paragraphFirstLineIndent"),
+        door.read("characterFontSize"),
+      ]);
+      const hanging = listHanging(typeof size === "number" ? size : 12);
+      const at = door.list ?? { left: hanging, hanging, off: 0 };
+      const indents = (by: number | null, to: number | null) => [
+        { path: "paragraphLeftIndent", value: length(by) },
+        { path: "paragraphFirstLineIndent", value: length(to) },
+      ];
+      const set = (to: string, more: TextVerbWrite[]) =>
+        door.format([{ path: "paragraphListType", value: text(to) }, ...more]);
+      // Off: the text goes back to where the bullet stood.
+      if (list === LIST_OF[verb])
+        return set(
+          "NoList",
+          first === -at.hanging || (!door.list && !!left && first === -left)
+            ? indents(at.off, at.off)
+            : [],
+        );
+      return set(
+        LIST_OF[verb],
+        !left && !first ? indents(at.left, -at.hanging) : [],
+      );
+    }
     case "increaseLeading":
     case "decreaseLeading": {
       const leading = (await door.read("characterLeading")) as Read<number>;
@@ -385,6 +435,7 @@ export const TEXT_VERB_STATE_PATHS = [
   "characterPosition",
   "characterCase",
   "paragraphJustification",
+  "paragraphListType",
 ] as const;
 
 /**
@@ -422,6 +473,9 @@ export function textVerbState(
       return is("characterCase", (v) => v === "AllCaps");
     case "smallCaps":
       return is("characterCase", (v) => v === "SmallCaps");
+    case "bullets":
+    case "numbering":
+      return is("paragraphListType", (v) => v === LIST_OF[verb]);
     case "alignLeft":
     case "alignCenter":
     case "alignRight":
