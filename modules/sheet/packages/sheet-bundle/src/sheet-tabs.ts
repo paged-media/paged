@@ -23,6 +23,7 @@
 
 import type { FormatStep } from "./document-memory";
 import type { SheetEngine, SheetInfo } from "./engine";
+import type { SheetRenumbered } from "./engine-objects";
 import type { SessionResult } from "./session-state";
 
 export interface SheetTabs {
@@ -60,6 +61,12 @@ export const withoutSheet =
   (id) =>
     id === gone ? null : id > gone ? id - 1 : id;
 
+/** What a sheet that is new at `at` does to them. */
+export const withSheetAt =
+  (at: number): Renumbering =>
+  (id) =>
+    id >= at ? id + 1 : id;
+
 /** What moving `from` to `to` does to them. */
 export const movedSheet =
   (from: number, to: number): Renumbering =>
@@ -68,6 +75,31 @@ export const movedSheet =
     if (from < id && id <= to) return id - 1;
     return to <= id && id < from ? id + 1 : id;
   };
+
+/** What a change the engine reports does to them. */
+export function renumbering(r: SheetRenumbered): Renumbering {
+  if (r.change === "moved") return movedSheet(r.from, r.to);
+  return r.change === "deleted" ? withoutSheet(r.sheet) : withSheetAt(r.sheet);
+}
+
+/** What going from a version with the sheets `was` to one with the sheets
+ *  `now` does to them; null when they are the same. A sheet is known by its
+ *  name. Those that have another are taken for each other in their order,
+ *  if there are as many on both sides; otherwise nothing says which is
+ *  which, and they count as gone. */
+export function betweenVersions(
+  was: readonly string[],
+  now: readonly string[],
+): Renumbering | null {
+  if (was.length === now.length && was.every((name, id) => name === now[id]))
+    return null;
+  const places = was.map((name) => now.indexOf(name));
+  const renamed = now.flatMap((name, id) => (was.includes(name) ? [] : [id]));
+  const lost = places.filter((at) => at < 0).length;
+  const next = lost === renamed.length ? renamed.values() : [].values();
+  const to = places.map((at) => (at < 0 ? (next.next().value ?? null) : at));
+  return (id) => to[id] ?? null;
+}
 
 /** The shown sheet before (-1) or after (1) `id`; null at the end. */
 export function sheetBeside(
@@ -130,7 +162,7 @@ export function sheetTabs(deps: SheetTabsDeps): SheetTabs {
       };
       const undo = (e: SheetEngine) => door(e, "deleteSheet")(id + 1);
       return then(change(copy, { undo, redo: copy }), () => {
-        deps.renumber((at) => (at > id ? at + 1 : at));
+        deps.renumber(withSheetAt(id + 1));
         deps.show(id + 1);
       });
     },

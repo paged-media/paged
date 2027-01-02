@@ -84,6 +84,57 @@ describe.skipIf(!ENGINE_BUILT)(
       ).rejects.toThrow(/no sheet/);
     });
 
+    it("duplicateSheet / moveSheet — the copy is named and stands beside; one version each", async () => {
+      covers(
+        "command:media.paged.sheet.command.duplicateSheet",
+        "command:media.paged.sheet.command.moveSheet",
+      );
+      await openBook(env);
+      const sheets = () => value(env, `${P}/workbook/main`, "sheets");
+      const m = env.mark();
+      expect(await invoke(env, "duplicateSheet", { sheet: "book" })).toBe(
+        `${P}/sheet/book%20(2)`,
+      );
+      expect(env.mutationsSince(m).map((x) => x.op)).toEqual([
+        "setDocumentMetadata",
+      ]);
+      expect(await sheets()).toEqual(["book", "book (2)"]);
+      expect(await value(env, `${P}/cell/book%20(2)!A2`, "value")).toBe(
+        "Apples",
+      );
+      await invoke(env, "moveSheet", { sheet: "book", to: 1 });
+      expect(await sheets()).toEqual(["book (2)", "book"]);
+      await expect(
+        invoke(env, "moveSheet", { sheet: "book", to: 2 }),
+      ).rejects.toThrow(/the last of 2 sheets is 1/);
+      await expect(
+        invoke(env, "duplicateSheet", { sheet: "nosheet" }),
+      ).rejects.toThrow(/no sheet named "nosheet"/);
+    });
+
+    it("setPrintArea / clearPrintArea — what the sheet prints, placed by name", async () => {
+      covers(
+        "command:media.paged.sheet.command.setPrintArea",
+        "command:media.paged.sheet.command.clearPrintArea",
+      );
+      await openBook(env);
+      const ask = { source: "printArea", ref: "book" };
+      await invoke(env, "setPrintArea", {
+        sheet: "book",
+        ranges: ["A1:A4", "book!B1:B4"],
+      });
+      expect(await invoke(env, "place", ask)).toMatchObject({
+        frames: [expect.any(String), expect.any(String)],
+      });
+      await expect(
+        invoke(env, "setPrintArea", { sheet: "book", ranges: [] }),
+      ).rejects.toThrow(/ranges names no range/);
+      await invoke(env, "clearPrintArea", { sheet: "book" });
+      await expect(invoke(env, "place", ask)).rejects.toThrow(
+        /has no print area/,
+      );
+    });
+
     it("setBorders — every cell's edges, or the outline only", async () => {
       covers("command:media.paged.sheet.command.setBorders");
       await openBook(env);

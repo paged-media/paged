@@ -1451,6 +1451,7 @@
         "editorOnly": "it marks cells in the grid on screen"
       },
       "media.paged.sheet.command.clearCells": "everywhere",
+      "media.paged.sheet.command.clearPrintArea": "everywhere",
       "media.paged.sheet.command.cutSelection": {
         "editorOnly": "it acts on the cells selected in the grid"
       },
@@ -1460,6 +1461,7 @@
       "media.paged.sheet.command.deleteChart": "everywhere",
       "media.paged.sheet.command.deleteColumns": "everywhere",
       "media.paged.sheet.command.deleteRows": "everywhere",
+      "media.paged.sheet.command.duplicateSheet": "everywhere",
       "media.paged.sheet.command.exportCsv": "everywhere",
       "media.paged.sheet.command.fillDown": "everywhere",
       "media.paged.sheet.command.fillRight": "everywhere",
@@ -1485,6 +1487,7 @@
       "media.paged.sheet.command.lowerChartToFrame": "everywhere",
       "media.paged.sheet.command.lowerToFrame": "everywhere",
       "media.paged.sheet.command.mergeCells": "everywhere",
+      "media.paged.sheet.command.moveSheet": "everywhere",
       "media.paged.sheet.command.newComment": {
         "editorOnly": "it opens a card of the grid"
       },
@@ -1499,6 +1502,7 @@
       "media.paged.sheet.command.relink": "everywhere",
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
+      "media.paged.sheet.command.setPrintArea": "everywhere",
       "media.paged.sheet.command.setRowHeight": "everywhere",
       "media.paged.sheet.command.sheetFromDataset": {
         "editorOnly": "the datasets it reads are those the modules of an open editor offer"

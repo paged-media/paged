@@ -30,7 +30,7 @@ use crate::page::content::{PageContent, PageSparkline};
 
 /// The grid's own padding of a cell's text (pt), which a frame page sets the
 /// text with.
-const TEXT_PAD_PT: f64 = 3.0;
+pub(super) const TEXT_PAD_PT: f64 = 3.0;
 
 /// The height (pt) printed headings take from a frame.
 const HEADING_ROW_PT: f64 = 15.0;
