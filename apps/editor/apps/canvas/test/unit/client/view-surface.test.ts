@@ -26,39 +26,58 @@ import { CanvasClient, type AttachView } from "@paged-media/client";
 
 import {
   serveView,
+  type EngineView,
   type ServedView,
   type ViewEngine,
 } from "../../../src/worker/view-surface";
 
-/** An engine whose device can be taken away. */
-function fakeEngine(adapters: { granted: boolean }) {
+/** An engine whose device can be taken away. Its canvases share one tally. */
+function fakeEngine(adapters: { granted: boolean }, pictures = noPictures) {
   const shown: number[] = [];
   const sizes: number[][] = [];
   let lost = false;
-  const engine: ViewEngine & { shown: number[]; sizes: number[][] } = {
+  const engine = {
     shown,
     sizes,
-    initView: async () => true,
-    resizeView: (w, h) => sizes.push([w, h]),
-    presentView: (scene) => {
-      if (scene[0] === 255) throw new Error("no scene");
-      if (!lost) shown.push(scene[0]!);
-      return !lost;
+    views: 0,
+    lose: () => (lost = true),
+    newView(): EngineView {
+      engine.views += 1;
+      return {
+        ...pictures,
+        init: async () => true,
+        resize: (w, h) => sizes.push([w, h]),
+        present: (of, scene) => {
+          expect(of).toBe(engine);
+          if (scene[0] === 255) throw new Error("no scene");
+          if (!lost) shown.push(scene[0]!);
+          return !lost;
+        },
+        lostReason: () => (lost ? "destroyed" : undefined),
+        recover: async () => {
+          if (adapters.granted) lost = false;
+          return adapters.granted;
+        },
+        paint: (_, scene, width, height) => {
+          shown.push(scene[0]!);
+          return new Uint8ClampedArray(width * height * 4).fill(scene[0]!);
+        },
+        simulateLoss: () => (lost = true),
+        free: () => void (engine.views -= 1),
+      };
     },
-    viewLostReason: () => (lost ? "destroyed" : undefined),
-    recoverView: async () => {
-      if (adapters.granted) lost = false;
-      return adapters.granted;
-    },
-    paintView: (scene, width, height) => {
-      shown.push(scene[0]!);
-      return new Uint8ClampedArray(width * height * 4).fill(scene[0]!);
-    },
-    closeView: () => shown.push(-1),
-    simulateViewLoss: () => (lost = true),
   };
   return engine;
 }
+
+const noPictures: Pick<
+  EngineView,
+  "setPicture" | "picturesWanted" | "forgetPictures"
+> = {
+  setPicture: () => false,
+  picturesWanted: () => [],
+  forgetPictures: () => {},
+};
 
 function open(
   engine: ViewEngine | null,
@@ -134,14 +153,19 @@ test("a face that arrives draws the last frame again", async () => {
 });
 
 test("the pictures a frame lacks are asked for once, and it shows again with them", async () => {
-  const engine = fakeEngine({ granted: true });
   const given = new Map<string, number>();
-  engine.setViewPicture = (key, bytes) => {
-    given.set(key, bytes.length);
-    return key !== "no picture";
-  };
-  engine.viewPicturesWanted = () =>
-    ["logo", "gone", "broken", "no picture"].filter((k) => !given.has(k));
+  const engine = fakeEngine(
+    { granted: true },
+    {
+      ...noPictures,
+      setPicture(key, bytes) {
+        given.set(key, bytes.length);
+        return key !== "no picture";
+      },
+      picturesWanted: () =>
+        ["logo", "gone", "broken", "no picture"].filter((k) => !given.has(k)),
+    },
+  );
   const asked: string[] = [];
   const { surface, drawn } = open(engine, {
     picture(key) {
@@ -180,7 +204,7 @@ test("with no other device it says so once, and a retry shows the newest frame",
   const lost: string[] = [];
   const { surface } = open(engine, { onLost: (why) => lost.push(why) });
   await surface.draw(frame(1));
-  engine.simulateViewLoss!();
+  engine.lose();
   expect(await surface.draw(frame(2))).toBe(false);
   expect(await surface.draw(frame(3))).toBe(false);
   expect(lost).toEqual(["destroyed"]);
@@ -191,9 +215,27 @@ test("with no other device it says so once, and a retry shows the newest frame",
   surface.dispose();
 });
 
+test("several show at once, and each lets its own canvas go", async () => {
+  const engine = fakeEngine({ granted: true });
+  const [grid, sheet] = [open(engine).surface, open(engine).surface];
+  await grid.draw(frame(1));
+  expect(await sheet.draw(frame(2))).toBe(true);
+  expect(await grid.draw(frame(3))).toBe(true);
+  expect(engine.shown).toEqual([1, 2, 3]);
+  grid.dispose();
+  expect(await sheet.draw(frame(4))).toBe(true);
+  expect(engine.views).toBe(1);
+  sheet.dispose();
+  for (let i = 0; engine.views > 0 && i < 50; i += 1)
+    await new Promise((r) => setTimeout(r, 2));
+  expect(engine.views).toBe(0);
+});
+
 test("it says why there is no surface", async () => {
-  const none = open(fakeEngine({ granted: true }), { adapter: false }).surface;
+  const engine = fakeEngine({ granted: true });
+  const none = open(engine, { adapter: false }).surface;
   expect(await none.opened).toBe("unsupported");
+  expect(engine.views).toBe(0);
   expect(await none.draw(frame(1))).toBe(false);
   expect(await open({}).surface.opened).toBe("engine");
   expect(await open(null).surface.opened).toBe("engine");

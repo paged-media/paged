@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2027-01-02.
 - **Scope:** the crate `paged-view-scene`, `view_scene.rs` and `view_pictures.rs` of `paged-renderer`, `view_surface.rs` of
-  `paged-canvas`, `view_frame.rs` and `surface.rs` of `paged-gpu`, `presentView` of
+  `paged-canvas`, `view_frame.rs` and `surface.rs` of `paged-gpu`, `ViewCanvas` of
   `paged-canvas-wasm`. Its first producer is `sheet-grid`.
 
 ## Context
@@ -34,11 +34,14 @@ module.
 4. **The scene crosses as bytes.** The module's wasm encodes it (`ViewScene::encode`), and the
    engine's decodes it. The format has a version and reads nothing it does not know: a wrong length,
    index or clip is an error, never a partial frame. The two sides ship together.
-5. **A presenter of its own.** `initView` gives the surface a canvas and a device beside the pages',
-   so a worksheet and the pages can show at once and neither takes the other's canvas.
-   `presentView` shows the scene with the session's faces. It needs no document. It answers `false`
-   when there is no device, as `presentFrame` does, and never draws in another way by itself. A lost
-   device is asked for again on the same canvas (`recoverView`), as often as the host likes.
+5. **An object for each surface.** `CanvasWorker.newView()` answers a `ViewCanvas` with a canvas and a
+   device of its own, so a worksheet, a grid in a panel and the pages can show at once and none takes
+   another's. `present` shows the scene in the faces of the session and needs no document. It answers
+   `false` when there is no device, as `presentFrame` does, and never draws in another way by itself.
+   A lost device is asked for again on the same canvas (`recover`), as often as the host likes. A
+   scene the engine cannot draw counts as lost too: an empty canvas would pass for a drawn one.
+   `paint` answers the same frame as pixels, drawn without a GPU, for a host that wants that: a sheet
+   on a page shows everywhere a page does.
 6. **Shaped text is kept between frames** for as long as frames use it: a scrolling grid shapes the
    rows that come in and no others. The presenter keeps the drawn form too: a word in one colour is
    encoded once (`Stamps`) and placed where the frame has it. A frame is so encoded without the page's
@@ -48,15 +51,15 @@ module.
    (`ViewMisses`), and its text is set in the first face.
 8. **Pictures are given once, by key.** A scene names a picture, says which part of it fills which box,
    whether it keeps its proportions, how opaque it is and which filters it goes through (the stack a
-   page's picture has, as JSON). The host gives the surface the file's bytes (`setViewPicture`) when a
-   frame asked for them (`viewPicturesWanted`), and lets them go (`forgetViewPicture`). One the engine
+   page's picture has, as JSON). The host gives the surface the file's bytes (`setPicture`) when a
+   frame asked for them (`picturesWanted`), and lets them go (`forgetPictures`). One the engine
    cannot read is not asked for again. Pixels are read and filtered by the code a page uses, so no 2D
    canvas takes part.
 9. **A drawing is placed, not drawn again.** `ViewScene::place` puts one scene into another. A chart is
    described once in a box of its own, and each frame places it where the sheet has it.
    `ViewScene::draws_at` says whether a drawing has ink near a point, for a pointer over a shape.
 10. **`measureText` needs no document either.** Without one it measures in the session's faces, as
-   `presentView` sets them, so a module can size a column to its texts.
+   `present` sets them, so a module can size a column to its texts.
 
 ## Consequences
 

@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! A frame of a surface that shows no page (`presentView`): a display list
+//! A frame of a surface that shows no page (`ViewCanvas::present`): a display list
 //! with its texts beside it.
 //!
 //! A worksheet shows thousands of texts and scrolls them sixty times a

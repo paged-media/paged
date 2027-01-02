@@ -30,8 +30,8 @@ export interface ViewSurfaceDoors {
    *
    * Capability-gated: `capabilities.rendering` must include `"viewSurface"`.
    * Probe `supports("rendering.viewSurface@1")`; without it `opened` answers
-   * `"engine"`. An editor has one view surface: opening another ends the
-   * first.
+   * `"engine"`. Several show at once, each on a canvas and a device of its
+   * own.
    */
   viewSurface(
     canvas: OffscreenCanvas,
