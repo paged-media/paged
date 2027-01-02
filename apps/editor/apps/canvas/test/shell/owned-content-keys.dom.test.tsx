@@ -98,6 +98,7 @@ async function mount() {
     r.objectTypes.register({
       type: "test.sheet",
       editContextType: "test.grid",
+      bakedFallback: "rectangle",
       matches: (c) => (c.id as { id: string }).id === idOf(placed),
     });
     r.commands.register({
