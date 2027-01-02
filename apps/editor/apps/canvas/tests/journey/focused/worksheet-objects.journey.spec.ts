@@ -25,12 +25,26 @@ import { parts } from "../../headless/file-parts";
 import { pickNext, readFromDisk, withDisk } from "../driver/disk";
 import { Worksheet } from "../driver/worksheet";
 
-/** A plain red picture. */
-function red(width: number, height: number): Buffer {
+const RED = [220, 20, 20, 255];
+const BLUE = [20, 20, 220, 255];
+
+/** A picture of one colour. */
+function plain(color: number[], width: number, height: number): Buffer {
   const png = new PNG({ width, height });
-  for (let i = 0; i < png.data.length; i += 4)
-    png.data.set([220, 20, 20, 255], i);
+  for (let i = 0; i < png.data.length; i += 4) png.data.set(color, i);
   return PNG.sync.write(png);
+}
+
+const chosen = (page: Page) => page.getByTestId("sheet-object-selected");
+
+async function insertPicture(sheet: Worksheet, name: string, buffer: Buffer) {
+  const asked = sheet.page.waitForEvent("filechooser");
+  await sheet.menu("Insert", /^Insert picture/);
+  const chooser = await asked;
+  await chooser.setFiles({ name, mimeType: "image/png", buffer });
+  await expect(chosen(sheet.page)).toHaveText(
+    `Picture ${name.replace(".png", "")} selected`,
+  );
 }
 
 /** The box of what is red on the cells, in CSS pixels of the page; null
@@ -63,8 +77,6 @@ async function redBox(page: Page) {
   );
 }
 
-const chosen = (page: Page) => page.getByTestId("sheet-object-selected");
-
 async function drag(page: Page, from: [number, number], by: [number, number]) {
   await page.mouse.move(...from);
   await page.mouse.down();
@@ -79,7 +91,10 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
   }) => {
     covers("command:media.paged.sheet.command.insertChart");
     covers("command:media.paged.sheet.command.deleteObject");
-    covers("command:media.paged.sheet.command.nextObject");
+    covers(
+      "keybinding:ctrl+alt+5→media.paged.sheet.command.nextObject",
+      "command:media.paged.sheet.command.nextObject",
+    );
     await withDisk(page);
     const sheet = new Worksheet(page);
     await sheet.open();
@@ -123,7 +138,8 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await expect(chosen(page)).toHaveText("");
     await expect(sheet.cell("B2")).toHaveText(/120/);
     await sheet.chord("z");
-    await sheet.menu("Edit", /^Select the next chart/);
+    // Excel's key for what lies on the cells.
+    await page.keyboard.press("Control+Alt+5");
     await expect(chosen(page)).toHaveText(/selected/);
 
     await pickNext(page, "costs.xlsx");
@@ -145,16 +161,7 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     const sheet = new Worksheet(page);
     await sheet.open();
     const b3 = await sheet.box("B3");
-    const chooser = page.waitForEvent("filechooser");
-    await sheet.menu("Insert", /^Insert picture/);
-    await (
-      await chooser
-    ).setFiles({
-      name: "flag.png",
-      mimeType: "image/png",
-      buffer: red(120, 60),
-    });
-    await expect(chosen(page)).toHaveText("Picture flag selected");
+    await insertPicture(sheet, "flag.png", plain(RED, 120, 60));
     // 96 pixels of it are an inch, as in Excel.
     const near = (to: number) => expect.closeTo(to, 0);
     await expect
@@ -195,5 +202,68 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await expect(page.locator("[data-save-status]")).toHaveText(/^Saved/);
     const file = parts((await readFromDisk(page, "flag.xlsx"))!);
     expect([...file.keys()].some((k) => k.startsWith("xl/media/"))).toBe(true);
+  });
+
+  test("of two pictures in one place the menu says which is over the other @feat:editor-shell.solo-mode @level:gesture", async ({
+    page,
+  }) => {
+    covers(
+      "menu:Context/Bring to front",
+      "menu:Context/Bring forward",
+      "menu:Context/Send backward",
+      "menu:Context/Send to back",
+      "menu:Context/Delete",
+      "command:media.paged.sheet.command.objectToFront",
+      "command:media.paged.sheet.command.objectForward",
+      "command:media.paged.sheet.command.objectBackward",
+      "command:media.paged.sheet.command.objectToBack",
+    );
+    await withDisk(page);
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    const at = await sheet.box("B2");
+    await insertPicture(sheet, "red.png", plain(RED, 160, 100));
+    await sheet.goTo("B2");
+    await insertPicture(sheet, "blue.png", plain(BLUE, 160, 100));
+    const [x, y] = [at.x + 60, at.y + 50];
+    /** The colour in the middle of both. */
+    const over = async () => {
+      const clip = { x, y, width: 1, height: 1 };
+      const [r, , b] = PNG.sync.read(await page.screenshot({ clip })).data;
+      if (r! > 190 && b! < 60) return "red";
+      return b! > 190 && r! < 60 ? "blue" : "neither";
+    };
+    /** What lies there is taken, and its menu used. */
+    const does = async (item: string) => {
+      await page.mouse.click(x, y, { button: "right" });
+      await sheet.choose(item);
+    };
+    await expect.poll(over).toBe("blue");
+    await does("Send to back");
+    await expect.poll(over).toBe("red");
+    await does("Send backward");
+    await expect.poll(over).toBe("blue");
+    await does("Send backward");
+    await expect.poll(over).toBe("red");
+    await sheet.chord("z");
+    await expect.poll(over).toBe("blue");
+    await does("Delete");
+    await expect.poll(over).toBe("red");
+    await does("Delete");
+    await expect.poll(over).toBe("neither");
+    await sheet.chord("z");
+    await sheet.chord("z");
+    await expect.poll(over).toBe("blue");
+
+    // The one under the other is reached by the keys.
+    await page.keyboard.press("Escape");
+    await sheet.menu("Edit", /^Select the next chart/);
+    await expect(chosen(page)).toHaveText("Picture red selected");
+    await sheet.submenu("Format", "Arrange", "Bring forward");
+    await expect.poll(over).toBe("red");
+    await sheet.submenu("Format", "Arrange", "Send to back");
+    await expect.poll(over).toBe("blue");
+    await sheet.submenu("Format", "Arrange", "Bring to front");
+    await expect.poll(over).toBe("red");
   });
 });

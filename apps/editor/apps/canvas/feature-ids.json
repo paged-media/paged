@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1105,
-    "keybinding": 284,
+    "command": 1106,
+    "keybinding": 285,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -3221,6 +3221,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.nextObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.nextSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -6299,6 +6304,11 @@
       "id": "keybinding:ctrl+alt+3→media.paged.doc.command.word.heading3",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+5→media.paged.sheet.command.nextObject",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+alt+[→paged.edit.selectBelow",
