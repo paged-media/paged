@@ -66,6 +66,8 @@ import {
   type EditorScope,
 } from "../state/editor-scope";
 import { useRegistryView } from "../state/live";
+import { useChromeRegions } from "../state/chrome-regions";
+import { filterByRegion } from "../profile/region-filter";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
 import { useOptionalPaged } from "../state/paged-editor";
 import type { PagedEditor } from "../state/paged-editor";
@@ -402,6 +404,7 @@ export function CommandPalette() {
   const menus = useRegistryView(registries.menus);
   const features = useRegistryView(registries.features);
   const providers = useRegistryView(registries.searchProviders);
+  const chrome = useChromeRegions();
   const menuReveal = useMenuReveal();
   const canReveal = useMenuRevealAvailable();
 
@@ -418,10 +421,11 @@ export function CommandPalette() {
   //
   // The chord for THIS platform, spelled as the menus spell it (one
   // formatter, MenuBar's `acceleratorLookup`). A binding the host does
-  // not offer is no chord to show (`keybinding:` features, MN-2).
+  // not offer is no chord to show (`keybinding:` features, MN-2), and
+  // neither is one another command answers here (`hints`).
   const keyFor = acceleratorLookup(
     keybindings
-      .list()
+      .hints(paged)
       .filter((b) => features.allows("keybinding", `${b.key}→${b.command}`)),
   );
   const workflowMode = useOptionalWorkflowMode();
@@ -523,18 +527,24 @@ export function CommandPalette() {
 
   // Where each command sits in the menus the host offers (Direct Layout
   // MN-2): the bar's own model, its core menus (a plug-in's menu is under
-  // Plugins there).
+  // Plugins there), as the profile's menu bar keeps them. A route through
+  // a menu this editor does not show is not one a reader can follow.
   const placeOf = open
     ? indexMenuLeaves(
-        buildMenuTree(
-          menus
-            .list()
-            .filter(
-              (m) =>
-                features.allows("menu", m.path) &&
-                commands.offered?.(m.command) !== false,
-            ),
-        ).filter(([top]) => CORE_MENUS.includes(top)),
+        filterByRegion(
+          chrome.region("menubar"),
+          buildMenuTree(
+            menus
+              .list()
+              .filter(
+                (m) =>
+                  features.allows("menu", m.path) &&
+                  commands.offered?.(m.command) !== false,
+              ),
+          ).filter(([top]) => CORE_MENUS.includes(top)),
+          ([top]) => top,
+          () => false,
+        ),
       )
     : new Map<string, MenuLeafPlace>();
   // The words a command is also found by: its routes' own aliases and

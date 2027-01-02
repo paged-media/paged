@@ -279,6 +279,57 @@ describe("the dispatch rule among bindings on one key", () => {
     );
   });
 
+  test("a hint is shown for the command its key runs here: Place has none beside Fill down", () => {
+    const registry = createKeybindingRegistry(
+      createCommandRegistry(() => null),
+      undefined,
+      undefined,
+      undefined,
+      { listen: false },
+    );
+    const inSheet = (s: unknown) => (s as { sheet: boolean }).sheet;
+    for (const key of ["cmd+d", "ctrl+d"]) {
+      registry.register({ key, command: "t.place" });
+      registry.register({ key, command: "t.fillDown", when: inSheet });
+    }
+    registry.register({ key: "cmd+e", command: "t.place" });
+    const hinted = (sheet: boolean) =>
+      registry.hints({ sheet }).map((b) => `${b.key} ${b.command}`);
+    expect(hinted(true)).toEqual([
+      "cmd+d t.fillDown",
+      "ctrl+d t.fillDown",
+      "cmd+e t.place",
+    ]);
+    // Outside the worksheet the key is Place's; Fill down's row is greyed
+    // and still says which key it has where it applies.
+    expect(hinted(false)).toEqual([
+      "cmd+d t.place",
+      "cmd+d t.fillDown",
+      "ctrl+d t.place",
+      "ctrl+d t.fillDown",
+      "cmd+e t.place",
+    ]);
+    registry.dispose();
+  });
+
+  test("a hint whose command this editor does not offer hides no other", () => {
+    const registry = createKeybindingRegistry(
+      createCommandRegistry(() => null),
+      undefined,
+      { allows: (_kind, id) => id !== "cmd+d→t.fillDown" },
+      undefined,
+      { listen: false },
+    );
+    registry.register({
+      key: "cmd+d",
+      command: "t.fillDown",
+      when: () => true,
+    });
+    registry.register({ key: "cmd+d", command: "t.place" });
+    expect(registry.hints({}).map((b) => b.command)).toContain("t.place");
+    registry.dispose();
+  });
+
   test("within a class, the first registration wins the tie", () => {
     const a = guarded(() => true, "t.first");
     const b = guarded(() => true, "t.second");

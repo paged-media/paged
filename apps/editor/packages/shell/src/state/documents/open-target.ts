@@ -43,6 +43,9 @@ import { documentSessionsOf, type DocumentSession } from "./sessions";
 
 /** Where a load says what it is doing. */
 export interface OpenSinks {
+  /** The size of a blank page made to hold a file that only adds content:
+   *  the profile's. Absent: US Letter. */
+  defaultSizePt?: readonly [number, number];
   setStatus: (s: string) => void;
   pushWarning: (w: string) => void;
 }

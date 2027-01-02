@@ -162,6 +162,26 @@ describe("applyProfile", () => {
     ]);
   });
 
+  test("the panel a mode puts in the centre is registered", () => {
+    const { profile } = resolveProfile(
+      {
+        extends: "full",
+        panels: [],
+        modes: [
+          {
+            id: "design",
+            title: "Centre",
+            slots: { left: "", canvas: "panel:paged.preflight" },
+          },
+        ],
+      },
+      PRESETS,
+    );
+    expect(applyProfile(profile, SOURCE).panels).toEqual([
+      { id: "paged.preflight" },
+    ]);
+  });
+
   test("excluding a menu from the whole bar drops its items", () => {
     const { profile } = resolveProfile(
       {

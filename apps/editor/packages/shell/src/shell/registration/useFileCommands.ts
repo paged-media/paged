@@ -42,7 +42,12 @@ import { pickDocumentFile } from "./pick-document-file";
  *  so the palette can invoke it without depending on the header's
  *  `<input type="file">`), New, New document…, New from a brief…, the
  *  swatch-library import/export, and Export PDF…. */
-export function useFileCommands(setStatus: (s: string) => void): void {
+export function useFileCommands(
+  setStatus: (s: string) => void,
+  /** The profile's document size (ADR 213): what New makes, as the start
+   *  did. Absent: US Letter. */
+  defaultSizePt?: readonly [number, number],
+): void {
   const scope = useEditorScope();
   const registries = useRegistries();
   const feedback = useOperationFeedback();
@@ -50,6 +55,7 @@ export function useFileCommands(setStatus: (s: string) => void): void {
     const handle = registries.commands.register(
       buildOpenIdmlCommand({
         pickFile: async () => pickDocumentFile(registries),
+        defaultSizePt,
         setStatus,
         pushWarning: (w) => feedback.report(shellWarning(w)),
       }),
@@ -59,6 +65,7 @@ export function useFileCommands(setStatus: (s: string) => void): void {
     // one path.
     const newDoc = registries.commands.register(
       buildNewDocumentCommand({
+        defaultSizePt,
         setStatus,
         pushWarning: (w) => feedback.report(shellWarning(w)),
       }),
@@ -101,5 +108,5 @@ export function useFileCommands(setStatus: (s: string) => void): void {
       exportAse.dispose();
       exportPdf.dispose();
     };
-  }, [registries, scope, feedback, setStatus]);
+  }, [registries, scope, feedback, setStatus, defaultSizePt]);
 }

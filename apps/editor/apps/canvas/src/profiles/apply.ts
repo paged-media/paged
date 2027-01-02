@@ -112,6 +112,8 @@ export function applyProfile<
       if (mode.slots?.left) allow.add(mode.slots.left);
       for (const id of mode.slots?.tabs ?? []) allow.add(id);
       if (mode.slots?.inspector) allow.add(mode.slots.inspector);
+      const centre = mode.slots?.canvas;
+      if (centre?.startsWith("panel:")) allow.add(centre.slice(6));
     }
     for (const id of namedIn(regions["panel-rail"])) allow.add(id);
     panels = source.panels.filter((p) => allow.has(p.id));

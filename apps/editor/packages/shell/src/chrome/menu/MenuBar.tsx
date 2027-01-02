@@ -107,11 +107,17 @@ export function MenuBar() {
   const activeContext = useOptionalEditContextStack()?.active ?? null;
   const selectionContext = useSelectionEditContext();
   const { mode } = useWorkflowMode();
+  // ADR 024 — the menus reflect WHERE THE USER IS: `useOptionalPaged`
+  // supplies the state `when` is evaluated against AND the re-render on
+  // a selection or context change. Optional so a standalone mount
+  // degrades to "everything enabled" rather than throwing.
+  const paged = useOptionalPaged();
   // Rebuilt per render, not memoised on the registry: its identity never
   // changes while its CONTENTS grow as bundles load, so a memo would
   // freeze the accelerator column at first render (82 bindings live, 0
-  // drawn, once).
-  const keyFor = acceleratorLookup(keybindings.list());
+  // drawn, once). A key another command answers here is not shown: beside
+  // Fill down in a worksheet, Place has no ⌘D.
+  const keyFor = acceleratorLookup(keybindings.hints(paged));
   const iconFor = (item: MenuLeaf): string | null => {
     if (item.icon && hasIcon(item.icon)) return item.icon;
     const panel = item.command.match(/^paged\.panel\.show\.(.+)$/)?.[1];
@@ -126,11 +132,6 @@ export function MenuBar() {
     }
     return null;
   };
-  // ADR 024 — the menus reflect WHERE THE USER IS: `useOptionalPaged`
-  // supplies the state `when` is evaluated against AND the re-render on
-  // a selection or context change. Optional so a standalone mount
-  // degrades to "everything enabled" rather than throwing.
-  const paged = useOptionalPaged();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   // The open submenus, by path (`View/Editing aids`): controlled, so a
   // reveal can open the way to a row (Direct Layout MN-2). Radix still

@@ -84,6 +84,11 @@ export interface KeybindingRegistry extends Api.KeybindingRegistry {
   attach(): void;
   /** Remove the global keydown listener, keeping the bindings. */
   detach(): void;
+  /** The bindings a surface may show beside their commands in `state`: all
+   *  but those another command's binding beats on the same key, where the
+   *  key would run that command. A binding whose own `when` fails keeps
+   *  its place; its command's row is greyed. */
+  hints(state: unknown): KeybindingContribution[];
   /** The binding a key press would fire — with the live state, or with
    *  `state` when given (diagnostics, the registry invariants). */
   resolve(event: KeyEventLike, state?: unknown): KeybindingContribution | null;
@@ -497,6 +502,23 @@ export function targetOwnsKey(
   return compositeOwnsKey(event, target, WIDGET_KEY_OWNERS);
 }
 
+/** A binding's rank among the enabled ones on its key (`resolveParsed`). */
+function rankOf(
+  { when, precedence, scope }: KeybindingContribution,
+  getState?: () => unknown,
+): number {
+  // Inside its context a scoped binding outranks every host binding.
+  if (scope) return SCOPED_BINDING_RANK;
+  const rank = when !== undefined ? 1 : 0;
+  if (!precedence) return rank;
+  try {
+    return precedence(getState?.());
+  } catch {
+    // A throwing rank keeps its class's default.
+    return rank;
+  }
+}
+
 /**
  * Which binding a key press fires. A disabled binding yields to any
  * other binding on the same combo. Among the enabled ones, a GUARDED
@@ -550,19 +572,8 @@ function resolveParsed(
     // Only the first step that names a binding: a disabled binding on the
     // typed character does not hand the press to another key's binding.
     if (step !== first) continue;
-    const { when, precedence, scope } = b.contribution;
-    if (!isEnabled(when, getState)) continue;
-    let rank = when !== undefined ? 1 : 0;
-    // Inside its context a scoped binding outranks every host binding.
-    if (scope) {
-      rank = SCOPED_BINDING_RANK;
-    } else if (precedence) {
-      try {
-        rank = precedence(getState?.());
-      } catch {
-        // A throwing rank keeps its class's default.
-      }
-    }
+    if (!isEnabled(b.contribution.when, getState)) continue;
+    const rank = rankOf(b.contribution, getState);
     // Strictly greater: the first registration wins a tie.
     if (rank > bestRank) {
       best = b.contribution;
@@ -589,6 +600,38 @@ export function resolveBinding(
     getState,
     undefined,
     layout,
+  );
+}
+
+/** `KeybindingRegistry.hints`: one pass finds the winner of every combo,
+ *  a second drops the live bindings that lost to another command. */
+function hintsOf(
+  bindings: readonly ParsedBinding[],
+  getState: () => unknown,
+  offered: (binding: KeybindingContribution) => boolean,
+): ParsedBinding[] {
+  const comboId = ({ key, cmd, ctrl, alt, shift }: KeyCombo) =>
+    `${Number(cmd)}${Number(ctrl)}${Number(alt)}${Number(shift)}${key}`;
+  const active = activeScopeContext(getState());
+  const live = (c: KeybindingContribution) =>
+    offered(c) &&
+    (!c.scope || c.scope.editContext === active) &&
+    isEnabled(c.when, getState);
+  const winners = new Map<string, { command: string; rank: number }>();
+  const alive = new Set<ParsedBinding>();
+  for (const b of bindings) {
+    if (!live(b.contribution)) continue;
+    alive.add(b);
+    const id = comboId(b.combo);
+    const rank = rankOf(b.contribution, getState);
+    const best = winners.get(id);
+    if (!best || rank > best.rank)
+      winners.set(id, { command: b.contribution.command, rank });
+  }
+  return bindings.filter(
+    (b) =>
+      !alive.has(b) ||
+      winners.get(comboId(b.combo))?.command === b.contribution.command,
   );
 }
 
@@ -727,6 +770,9 @@ export function createKeybindingRegistry(
     },
     list() {
       return bindings.map((b) => b.contribution);
+    },
+    hints(state) {
+      return hintsOf(bindings, () => state, offered).map((b) => b.contribution);
     },
     attach,
     detach,

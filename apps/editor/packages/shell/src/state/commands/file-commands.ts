@@ -173,11 +173,9 @@ export async function mintBlankDocument(
  * invocation, OS file dialog) — every entry point hands in its
  * own picker and the loader runs identically afterward.
  */
-export function buildOpenIdmlCommand(options: {
-  pickFile: () => Promise<File | null>;
-  setStatus: (s: string) => void;
-  pushWarning: (w: string) => void;
-}): CommandContribution {
+export function buildOpenIdmlCommand(
+  options: OpenSinks & { pickFile: () => Promise<File | null> },
+): CommandContribution {
   return {
     id: PAGED_FILE_OPEN_IDML,
     // "Open…", not "Open IDML…": the picker's accept list is computed from
@@ -327,7 +325,11 @@ async function openThroughImporter(
   // and the content went there (it would be imported twice, the second
   // time into an "Untitled document" of its own).
   if (nothingOpen && outcome === "added" && !hasDocument(editor)) {
-    const handle = await mintBlankDocument(editor, LETTER_PT, sinks);
+    const handle = await mintBlankDocument(
+      editor,
+      sinks.defaultSizePt ?? LETTER_PT,
+      sinks,
+    );
     if (!handle) return;
     await editorWithDocument(editor, handle);
     const placed = await runImporter(editor, importer, file, sinks, {
@@ -410,10 +412,7 @@ export async function dropFile(
   editor: PagedEditor,
   file: File,
   at: { clientX: number; clientY: number } | null,
-  sinks: {
-    setStatus: (s: string) => void;
-    pushWarning: (w: string) => void;
-  },
+  sinks: OpenSinks,
 ): Promise<void> {
   const handle = editor.document.handle;
   if (

@@ -81,6 +81,7 @@ export function soloPreset(profile: SoloProfile): EditorProfile {
       // One mode: the switcher, and the zoom control it holds, are not rendered.
       "mode-bar": null,
     },
+    ...(profile.features ? { features: profile.features } : {}),
     documentSizePt: profile.documentSizePt,
     storageScope: `.solo.${profile.bundleId}`,
   };

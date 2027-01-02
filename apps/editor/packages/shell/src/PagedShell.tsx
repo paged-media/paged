@@ -501,7 +501,7 @@ function ShellChrome({
   const chromeHide = useChromeToggles();
   useDerivedContributions();
   useWorkflowModes(modes);
-  useFileCommands(setStatus);
+  useFileCommands(setStatus, initialDocumentSizePt);
   usePaletteCommand();
   useDefaultMenuItems();
   const debugContextRef = useCanvasDebugHandle();
@@ -517,6 +517,7 @@ function ShellChrome({
   ) => {
     if (!paged) return;
     const sinks = {
+      defaultSizePt: initialDocumentSizePt,
       setStatus,
       pushWarning: (w: string) => {
         feedback.report(shellWarning(w));

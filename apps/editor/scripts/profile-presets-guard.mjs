@@ -95,6 +95,8 @@ for (const name of Object.keys(PRESETS)) {
         check(name, `${at}.slots.tabs`, "panel", id);
       if (slots?.inspector)
         check(name, `${at}.slots.inspector`, "panel", slots.inspector);
+      if (slots?.canvas?.startsWith("panel:"))
+        check(name, `${at}.slots.canvas`, "panel", slots.canvas.slice(6));
       for (const id of mode.paletteSuggestions ?? [])
         check(name, `${at}.paletteSuggestions`, "command", id);
     });

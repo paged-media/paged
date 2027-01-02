@@ -44,6 +44,11 @@ import {
   type MenuRevealRequest,
 } from "../../src/chrome/menu/reveal";
 import { barPinsOf, type BarPin } from "../../src/state/bar-pins";
+import { resolveProfile, type EditorProfile } from "../../src/profile";
+import {
+  ChromeRegionsProvider,
+  chromeRegionsOf,
+} from "../../src/state/chrome-regions";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import {
   RegistriesProvider,
@@ -65,14 +70,20 @@ function Grab() {
   return null;
 }
 
-function mount(setup?: (r: ShellRegistries) => void) {
+function mount(setup?: (r: ShellRegistries) => void, profile?: EditorProfile) {
+  const chrome = chromeRegionsOf(
+    resolveProfile(profile ?? {}, {}).profile.regions,
+    undefined,
+  );
   render(
     <RegistriesProvider getEditor={() => null}>
       <Grab />
       <button type="button" data-opener>
         opener
       </button>
-      <CommandPalette />
+      <ChromeRegionsProvider value={chrome}>
+        <CommandPalette />
+      </ChromeRegionsProvider>
     </RegistriesProvider>,
   );
   const r = registries!;
@@ -181,6 +192,21 @@ describe("result rows (MN-2)", () => {
         "t.threads",
       )!,
     );
+  });
+
+  test("a command in a menu this editor's bar does not keep has no route to show", async () => {
+    mount(undefined, {
+      regions: { menubar: { items: ["File", "Edit"] } },
+    });
+    open();
+    await type("text threads");
+    const el = await waitFor(() => {
+      const found = row("t.threads");
+      if (!found) throw new Error("no row");
+      return found;
+    });
+    expect(el.querySelector("[data-palette-route]")).toBeNull();
+    expect(el.querySelector("[data-palette-show-in-menu]")).toBeNull();
   });
 
   test("a binding the host forbids is no chord to show", async () => {

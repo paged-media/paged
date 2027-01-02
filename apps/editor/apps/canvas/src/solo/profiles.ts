@@ -114,6 +114,9 @@ export interface SoloProfile {
   blurb: string;
   /** Command ids the palette surfaces first. */
   paletteSuggestions: readonly string[];
+  /** Feature switches (`EditorProfile.features`): what the editor offers
+   *  elsewhere and this application does not. */
+  features?: Readonly<Record<string, boolean>>;
 }
 
 /**
@@ -338,6 +341,9 @@ const SHEET_PROFILE: SoloProfile = {
   get blurb() {
     return t(M.sheetBlurb);
   },
+  // Place puts a picture on a page. A workbook has no page for it, and its
+  // key, Ctrl+D, is Fill down.
+  features: { "command:paged.insert.placeImage": false },
   paletteSuggestions: [
     "media.paged.sheet.command.openGrid",
     "media.paged.sheet.command.sortRange",

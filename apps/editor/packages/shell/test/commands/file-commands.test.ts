@@ -809,6 +809,19 @@ describe("a file opened with no document (F-03)", () => {
     expect(h.prompts).toEqual([]);
   });
 
+  test("that document has the size of the profile's own", async () => {
+    const h = harness({ noDocument: true });
+    importerInto(h, ".xlsx", false);
+    const budget = new File([new Uint8Array([7])], "Budget.xlsx");
+    await dropFile(h.editor as never, budget, null, {
+      ...sinks,
+      defaultSizePt: [1400, 900],
+    });
+    expect(h.calls.newBlankDocument?.map((c) => c.slice(0, 2))).toEqual([
+      [1400, 900],
+    ]);
+  });
+
   test("a workbook chosen while another file still loads goes into that file once it lands, and only there", async () => {
     const h = harness({ noDocument: true });
     const runs: Array<string | null> = [];

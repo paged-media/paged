@@ -77,6 +77,12 @@ describe("solo presets", () => {
   }
 });
 
+test("Solo Sheet does not place pictures, so Ctrl+D is Fill down's alone", () => {
+  const place: FeatureId = "command:paged.insert.placeImage";
+  expect(featuresOf({ extends: "solo:sheet" }).isEnabled(place)).toBe(false);
+  expect(featuresOf({ extends: "solo:doc" }).isEnabled(place)).toBe(true);
+});
+
 /** What an editor offers with `profile`'s feature switches. */
 function featuresOf(profile: EditorProfile) {
   const store = createFeatureStore();
