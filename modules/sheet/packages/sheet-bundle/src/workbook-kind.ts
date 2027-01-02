@@ -189,6 +189,14 @@ export function workbookKind(
       if (!session().commitCellEdit()) throw new Error(t(SAVING.entryRefused));
     },
 
+    unfinished() {
+      const edit = session().cellEditState();
+      if (!edit) return false;
+      // A cell that was opened and not changed is none.
+      const here = edit.sheet === session().state().activeSheet;
+      return !here || edit.text !== session().cellInputAt(edit.row, edit.col);
+    },
+
     async serialize(format) {
       const { engine, sheet } = open();
       const losses = lossLines(
