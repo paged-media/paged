@@ -89,6 +89,7 @@ export function CanvasPanel(_props: PanelProps) {
   // and a gesture. ViewportCanvas needs to know, because otherwise the
   // gesture branch commits and returns before the click branch ever runs.
   const tools = useRegistryView(useRegistries().tools);
+  const features = useRegistryView(useRegistries().features);
   const legacyKeyForTool = tools.get(effectiveTool)?.legacyKey ?? null;
   // A preview canvas (the `form` preset, editor ADR 294) only pans and
   // zooms: every drag pans and a click selects nothing, as with the Hand.
@@ -695,7 +696,9 @@ export function CanvasPanel(_props: PanelProps) {
         resolution={resolution}
         layoutCacheStats={layoutCacheStats}
       />
-      <ModifierHints toolId={effectiveTool} hints={modifierHints} />
+      {features.allows("chrome", "modifier-hints") && (
+        <ModifierHints toolId={effectiveTool} hints={modifierHints} />
+      )}
     </div>
   );
 }

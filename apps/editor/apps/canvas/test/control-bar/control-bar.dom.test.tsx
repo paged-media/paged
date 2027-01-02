@@ -344,6 +344,28 @@ describe("the bar in its contexts", () => {
 });
 
 describe("More, Customize and the boundary", () => {
+  test("a profile takes a control off the bar by its id or its group's, and it is in no More", async () => {
+    const h = await mount();
+    await h.selectText(h.scene.storyId, 0, 11);
+    await h.settle();
+    const leading = () => bar(h).querySelector('[aria-label="Leading"]');
+    expect(leading()).not.toBeNull();
+    expect(entries(h)).toContain("paged.layout.trackingKerning");
+    await h.act(() =>
+      h.registries.features.disable([
+        "control:paged.layout.leading",
+        "control:paged.layout.trackingKerning",
+      ]),
+    );
+    await h.settle();
+    expect(leading()).toBeNull();
+    expect(entries(h)).toContain("paged.layout.sizeLeading");
+    expect(entries(h)).not.toContain("paged.layout.trackingKerning");
+    const more = bar(h).querySelector("[data-bar-more]");
+    if (more) await press(h, more);
+    expect(document.body.textContent).not.toContain("Tracking");
+  });
+
   test("a narrow bar moves whole groups into More, counted, searchable, in the bar's order", async () => {
     const h = await mount();
     await h.selectText(h.scene.storyId, 0, 11);

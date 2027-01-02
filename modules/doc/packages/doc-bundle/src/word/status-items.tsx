@@ -21,9 +21,9 @@
 // of Word files (doc ADR 633).
 
 import type { BundleHost, StatusItemProps } from "@paged-media/plugin-api";
+import { useZoomPercent } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
-import { useEffect, useState } from "react";
 
 import { WORD } from "../messages.js";
 import type { WordStore } from "./word-state.js";
@@ -56,26 +56,12 @@ export function makeWordsStatus(store: WordStore) {
   return WordsStatus;
 }
 
-/** How often the zoom readout looks at the camera: the viewport door has
- *  no camera event, and a readout a quarter second behind a zoom is one
- *  nobody can see lag. */
-const ZOOM_POLL_MS = 250;
-
 export function makeZoomStatus(host: BundleHost) {
   function ZoomStatus(_props: StatusItemProps) {
     const strings = useStrings();
-    const [scale, setScale] = useState(() => host.viewport.camera().scale);
-    useEffect(() => {
-      const timer = setInterval(
-        () => setScale(host.viewport.camera().scale),
-        ZOOM_POLL_MS,
-      );
-      return () => clearInterval(timer);
-    }, []);
+    const percent = useZoomPercent(host);
     return (
-      <span data-word-status="zoom">
-        {strings.t(WORD.zoom, { percent: Math.round(scale * 100) })}
-      </span>
+      <span data-word-status="zoom">{strings.t(WORD.zoom, { percent })}</span>
     );
   }
   return ZoomStatus;

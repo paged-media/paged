@@ -580,6 +580,14 @@ describe("the application a profile names (ADR 1265)", () => {
     expect(text("frame")).toBeUndefined();
   });
 
+  test("says whose keys move its caret", () => {
+    const keys = (value: unknown) =>
+      validateProfile({ application: { id: "mine", caretKeys: value } }).profile
+        .application?.caretKeys;
+    expect(keys("system")).toBe("system");
+    expect(keys("vi")).toBeUndefined();
+  });
+
   test("brings its exports, its buttons and the arrangement of its docks", () => {
     const docks = { right: [["a", "b"], ["c"]] };
     const read = (application: unknown) => validateProfile({ application });

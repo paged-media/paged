@@ -46,6 +46,8 @@ export const FEATURE_KINDS = [
   "menu",
   "keybinding",
   "overlay",
+  // A control of the control bar, by its id or its group's.
+  "control",
   "chrome",
 ] as const;
 
@@ -56,6 +58,8 @@ export type FeatureKind = (typeof FEATURE_KINDS)[number];
 export const CHROME_FEATURES = [
   "rulers",
   "thumbnails",
+  // The strip of a tool's keys over the canvas.
+  "modifier-hints",
   "context-menu",
   // The rail's All tools (the inventory and Customize) and its Settings
   // button: off in the presets that fill in or look at a document (editor

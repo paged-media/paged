@@ -22,12 +22,12 @@
 // editor belong to the page's tools and objects; the foot of the window says
 // how large the picture is and how large it is shown.
 
-import { useEffect, useState } from "react";
 import type {
   BundleHost,
   CommandContribution,
   Disposable,
 } from "@paged-media/plugin-api";
+import { useZoomPercent } from "@paged-media/panel-kit";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
@@ -70,22 +70,13 @@ const KEYS: ReadonlyArray<readonly [key: string, command: string]> = [
   ["d", "defaultColors"],
 ];
 
-const ZOOM_POLL_MS = 250;
-
 /** Zoom, as image pixels per pixel of the screen. */
 function zoomStatus(host: BundleHost) {
-  const read = () => host.viewport.camera().scale;
   function ZoomStatus() {
     const strings = useStrings();
-    const [scale, setScale] = useState(read);
-    useEffect(() => {
-      const timer = setInterval(() => setScale(read()), ZOOM_POLL_MS);
-      return () => clearInterval(timer);
-    }, []);
+    const percent = useZoomPercent(host);
     return (
-      <span data-picture-status="zoom">
-        {strings.t(M.zoom, { percent: Math.round(scale * 100) })}
-      </span>
+      <span data-picture-status="zoom">{strings.t(M.zoom, { percent })}</span>
     );
   }
   return ZoomStatus;
