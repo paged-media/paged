@@ -53,7 +53,7 @@ module.
    canvas takes part.
 9. **A drawing is placed, not drawn again.** `ViewScene::place` puts one scene into another. A chart is
    described once in a box of its own, and each frame places it where the sheet has it.
-9. **`measureText` needs no document either.** Without one it measures in the session's faces, as
+10. **`measureText` needs no document either.** Without one it measures in the session's faces, as
    `presentView` sets them, so a module can size a column to its texts.
 
 ## Consequences
