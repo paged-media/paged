@@ -81,6 +81,7 @@ export type FrameSurfaceSession = Pick<
   | "worksheetView"
   | "worksheetCells"
   | "worksheetPicture"
+  | "gridView"
   | keyof WorksheetObjects
   | "autoFit"
   | "sizeTracks"

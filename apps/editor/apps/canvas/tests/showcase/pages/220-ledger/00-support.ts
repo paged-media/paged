@@ -236,7 +236,7 @@ export async function importWorkbook(
 
 // ── grid-panel formula bar ───────────────────────────────────────────
 //
-// The grid SVG's viewBox is content-space pt at PX_PER_PT = 1, so a
+// The grid's viewBox is content-space pt at PX_PER_PT = 1, so a
 // click's cell depends on the WORKBOOK's own row heights and column
 // widths — fixed pixel constants (the journeys' 18 px row step) bind
 // the wrong cell the moment the scene's rows are 15 pt. This drive
@@ -245,7 +245,7 @@ export async function importWorkbook(
 // target click is computed from them, and the binding is verified —
 // with a nudge loop for rounding — before anything is typed.
 
-/** Click cell (row, col) in the grid SVG so the formula bar binds, and
+/** Click cell (row, col) in the grid so the formula bar binds, and
  *  ASSERT it bound to that cell (the drive is honest about which cell
  *  it hit) — then the caller types. */
 export async function selectGridCell(
@@ -253,8 +253,8 @@ export async function selectGridCell(
   row: number,
   col: number,
 ): Promise<void> {
-  const svg = page.locator("[data-grid-svg-root]");
-  await expect(svg, "the grid panel rendered its SVG").toBeVisible({
+  const cells = page.locator("[data-grid-cells]");
+  await expect(cells, "the grid panel rendered its cells").toBeVisible({
     timeout: 120_000,
   });
   // In a short dock the Grid's group scrolls, and the grid is taller than
@@ -268,20 +268,20 @@ export async function selectGridCell(
     await splitter.focus();
     await splitter.press("End");
   }
-  const box = await svg.boundingBox();
-  if (!box) throw new Error("grid SVG has no bounding box");
+  const box = await cells.boundingBox();
+  if (!box) throw new Error("the grid's cells have no bounding box");
   const badge = page.locator("[data-formula-cellref]");
   const clickAndRead = async (
     x: number,
     y: number,
   ): Promise<{ row: number; col: number } | null> => {
-    await svg.click({ position: { x, y } });
+    await cells.click({ position: { x, y } });
     await page.waitForTimeout(150);
     return cellOfA1((await badge.textContent())?.trim() ?? "");
   };
 
   // Two probes: near the origin, and a point far enough to cross both
-  // a row and a column boundary (clamped inside the SVG).
+  // a row and a column boundary (clamped inside the cells).
   const p1x = 18;
   const p1y = 7;
   const p1 = await clickAndRead(p1x, p1y);

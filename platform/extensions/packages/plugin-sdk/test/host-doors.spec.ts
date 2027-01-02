@@ -389,4 +389,47 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
       none.contribute.viewSurface({} as OffscreenCanvas, options),
     ).toThrow();
   });
+
+  it("contribute.viewPdf writes through the editor, and refuses without it", async () => {
+    const fake = makeFakeEditor();
+    const file = {
+      bytes: new Uint8Array([37]),
+      pages: 1,
+      missingFaces: [],
+      outlinedFaces: [],
+    };
+    let disposed = 0;
+    const titles: unknown[] = [];
+    fake.editor.viewSurfaces = {
+      open: () => {
+        throw new Error("no canvas is asked for");
+      },
+      pdf: (options) => {
+        titles.push(options.title);
+        return {
+          add: async () => 1,
+          finish: async () => file,
+          dispose: () => void disposed++,
+        };
+      },
+    };
+    const { host, dispose } = createBundleHost(
+      () => fake.editor,
+      manifest({ rendering: ["viewSurface"] }),
+      { console: silent, storage: mapBacking(), capabilityMode: "enforce" },
+    );
+    expect(host.supports("rendering.viewPdf@1")).toBe(true);
+    const pdf = host.contribute.viewPdf({ title: "Sales" });
+    expect(await pdf.add(new Uint8Array(1))).toBe(1);
+    expect(await pdf.finish()).toBe(file);
+    expect(titles).toEqual(["Sales"]);
+    dispose();
+    expect(disposed).toBe(1);
+
+    const without = makeHost({ rendering: ["viewSurface"] }).host;
+    expect(without.supports("rendering.viewPdf@1")).toBe(false);
+    expect(without.contribute.viewPdf().finish()).rejects.toThrow("no PDF");
+    const undeclared = makeHost({ rendering: [] }).host;
+    expect(() => undeclared.contribute.viewPdf()).toThrow();
+  });
 });

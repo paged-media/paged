@@ -39,12 +39,12 @@ import { describe, expect, it } from "bun:test";
 import { waitFor, inertSurface } from "@paged-media/test-kit";
 
 import type {
+  BundleHost,
   DocumentOpenedEvent,
   EditContextContribution,
   ElementId,
   ExporterContribution,
   ImporterContribution,
-  SceneLayer,
   WorkerToMain,
 } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
@@ -54,6 +54,8 @@ import { activate } from "../src/activate";
 import { bootEngine } from "../src/engine";
 
 import { fakeBundleHost } from "./fake-host";
+import { sessionOf } from "./session-of";
+import { shownGrid } from "./shown-grid";
 
 /** What a frame that shows a sheet's range says. */
 const BOUND = {
@@ -105,11 +107,9 @@ function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
   const exporters: ExporterContribution[] = [];
   const importers: ImporterContribution[] = [];
   const editContexts: EditContextContribution[] = [];
-  const submits: SceneLayer[] = [];
   const supported = new Set([
     "storage.parts@1",
     "storage.blob@1",
-    "rendering.sceneLayer@1",
     "contribute.exporter@1",
     "contribute.editContext@1",
     "document.onDidOpen@1",
@@ -189,16 +189,6 @@ function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
         editContexts.push(c);
         return { dispose() {} };
       },
-      sceneLayer: () => ({
-        async submit(_id: string, layer: SceneLayer) {
-          submits.push(layer);
-          return { fontFallbacks: [] };
-        },
-        async clear() {},
-        async submitImage() {},
-        async submitImageTiles() {},
-        dispose() {},
-      }),
     },
     bindings: inertSurface(),
     selection: inertSurface({ get: () => [] }),
@@ -209,7 +199,6 @@ function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
   return {
     host,
     blobs,
-    submits,
     /** Open document `id` (its parts become the live container) and
      *  broadcast the load. A new id starts with `parts`. */
     open(id: string, parts?: Record<string, Uint8Array>) {
@@ -250,8 +239,11 @@ async function a10(bytes: Uint8Array | null): Promise<string | null> {
   return v;
 }
 
-const texts = (layer: SceneLayer) =>
-  layer.items.flatMap((i) => (i.kind === "text" ? [i.text] : []));
+/** The bundle on `host`, a surface mounted over the frame it enters. */
+function activated(host: BundleHost) {
+  const { out: handle, session } = sessionOf(() => activate(host));
+  return { handle, shown: shownGrid(session) };
+}
 
 describe.skipIf(!built)(
   "the workbook follows the open document [sheet.plugin.persistence]",
@@ -276,7 +268,7 @@ describe.skipIf(!built)(
 
     it("entering a sheet frame with no workbook loaded restores it first (no open signal)", async () => {
       const ed = fakeEditor({ broadcasts: false });
-      const handle = activate(ed.host);
+      const { handle, shown } = activated(ed.host);
       await new Promise((r) => setTimeout(r, 20)); // the boot restore found nothing
       ed.open("A", { "workbook.xlsx": await workbookWith("lazy") });
 
@@ -284,8 +276,8 @@ describe.skipIf(!built)(
         type: "sheet",
         id: { kind: "textFrame", id: "f1" },
       } as never);
-      await waitFor(() => expect(ed.submits.length).toBeGreaterThan(0));
-      expect(texts(ed.submits.at(-1)!)).toContain("lazy");
+      await waitFor(() => expect(shown.scenes.length).toBeGreaterThan(0));
+      expect(shown.texts()).toContain("lazy");
       handle.dispose();
     });
 
@@ -338,7 +330,7 @@ describe.skipIf(!built)(
 
     it("an edit pending when another document opens is not written into it", async () => {
       const ed = fakeEditor({ broadcasts: true });
-      const handle = activate(ed.host);
+      const { handle, shown } = activated(ed.host);
       ed.open("A", { "workbook.xlsx": await workbookWith("from A") });
       await waitFor(async () =>
         expect(await a10(await ed.exported())).toBe("from A"),
@@ -349,7 +341,7 @@ describe.skipIf(!built)(
         type: "sheet",
         id: { kind: "textFrame", id: "f1" },
       } as never);
-      await waitFor(() => expect(ed.submits.length).toBeGreaterThan(0));
+      await waitFor(() => expect(shown.scenes.length).toBeGreaterThan(0));
       ctx.onContentPointerDown?.({
         contentPoint: [5, 5],
         button: 0,
@@ -357,7 +349,7 @@ describe.skipIf(!built)(
       } as never);
       for (const key of ["x", "Enter"])
         ctx.onContentKey?.({ key } as KeyboardEvent);
-      await waitFor(() => expect(texts(ed.submits.at(-1)!)).toContain("x")); // the edit landed
+      await waitFor(() => expect(shown.texts()).toContain("x")); // the edit landed
 
       ed.open("B", { "workbook.xlsx": await workbookWith("from B") });
       await waitFor(async () =>
@@ -375,7 +367,7 @@ describe.skipIf(!built)(
   () => {
     it("declares onContentWheel: down scrolls by rows and claims; up at row 1 declines", async () => {
       const ed = fakeEditor({ broadcasts: true });
-      const handle = activate(ed.host);
+      const { handle, shown } = activated(ed.host);
       ed.open("A", { "workbook.xlsx": await workbookWith("row ten") });
       await waitFor(async () =>
         expect(await a10(await ed.exported())).toBe("row ten"),
@@ -397,21 +389,21 @@ describe.skipIf(!built)(
         type: "sheet",
         id: { kind: "textFrame", id: "f1" },
       } as never);
-      await waitFor(() => expect(ed.submits.length).toBeGreaterThan(0));
+      await waitFor(() => expect(shown.scenes.length).toBeGreaterThan(0));
       expect(wheel(-40)).toBe(false); // already at row 1: decline
 
-      const before = ed.submits.length;
-      expect(texts(ed.submits.at(-1)!)).toContain("1"); // A1's value
+      const before = shown.scenes.length;
+      expect(shown.texts()).toContain("1"); // A1's value
       expect(wheel(400)).toBe(true); // many rows down
-      await waitFor(() => expect(ed.submits.length).toBeGreaterThan(before));
-      expect(texts(ed.submits.at(-1)!)).not.toContain("1"); // row 1 scrolled off
+      await waitFor(() => expect(shown.scenes.length).toBeGreaterThan(before));
+      expect(shown.texts()).not.toContain("1"); // row 1 scrolled off
 
-      const scrolled = ed.submits.length;
+      const scrolled = shown.scenes.length;
       expect(wheel(1)).toBe(true); // a sub-row step is still the grid's (carried)
       await new Promise((r) => setTimeout(r, 20));
-      expect(ed.submits.length).toBe(scrolled); // …but moves nothing yet
+      expect(shown.scenes.length).toBe(scrolled); // …but moves nothing yet
       expect(wheel(-4000)).toBe(true); // back up, clamped at row 1
-      await waitFor(() => expect(texts(ed.submits.at(-1)!)).toContain("1"));
+      await waitFor(() => expect(shown.texts()).toContain("1"));
       expect(wheel(-40)).toBe(false);
       handle.dispose();
     });

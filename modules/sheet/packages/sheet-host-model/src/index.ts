@@ -56,6 +56,7 @@ export {
 export {
   a1OfCell,
   a1OfRange,
+  columnLetters,
   columnIndex,
   MAX_COL,
   MAX_ROW,
@@ -88,7 +89,6 @@ export {
 } from "./cell-style";
 
 export {
-  DEFAULT_GRID_SVG_OPTIONS,
   cellEditorRect,
   cellRect,
   fillOnce,
@@ -97,18 +97,15 @@ export {
   colPos,
   rowAt,
   rowBand,
+  rowHeadingWidthPt,
   rowPos,
-  cssColorToScenePaint,
+  COL_HEADING_HEIGHT_PT,
   FILL_HANDLE_PT,
   fillHandleRect,
   hitFillHandle,
   hitSelectionBorder,
-  gridSceneToSceneLayer,
-  gridSceneToSvg,
   hitCell,
   linkAt,
-  pictureBox,
-  pictureKey,
   selectionRect,
   viewportHeightPt,
   viewportWidthPt,
@@ -124,20 +121,8 @@ export {
   type GridMerge,
   type GridScene,
   type GridSelection,
-  type GridSvgOptions,
   type GridViewport,
 } from "./grid";
-
-export {
-  columnLetters,
-  DEFAULT_HEADING_STYLE,
-  paintGridScene,
-  rowHeadingWidthPt,
-  type HeadingStyle,
-  type PaintContext,
-  type PaintOptions,
-  hiddenBoundaries,
-} from "./grid-paint";
 
 export {
   applyCompletion,

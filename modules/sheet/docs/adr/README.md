@@ -61,6 +61,7 @@ it stood, for decisions made earlier; their status says so.
 | [545](545-a-workbook-of-its-own-has-one-history.md) | A workbook of its own has one history | Accepted 2027-01-02 |
 | [546](546-the-worksheet-of-an-application.md) | The worksheet of an application is the sheet itself, drawn by the engine | Accepted 2027-01-02 |
 | [547](547-objects-are-edited-in-the-drawing-part.md) | What lies on a sheet is changed in its drawing part | Accepted 2027-01-02 |
+| [548](548-a-printed-page-is-a-scene.md) | A printed page is a scene, and the tracks alone divide a sheet into pages | Accepted 2027-01-02 |
 
 The measured comparison behind ADR 501 is [`DECIMAL-SPIKE.md`](../../DECIMAL-SPIKE.md) at the
 repo root. Decisions made in other repositories that this plugin's code rests on are listed

@@ -29,6 +29,11 @@ import {
   type SheetRect,
   type SheetWasmEngineDrawn,
 } from "./engine-drawn";
+import {
+  wrapPrint,
+  type SheetEnginePrint,
+  type SheetWasmEnginePrint,
+} from "./engine-print";
 
 /** What a grid scene is asked for (`getGridScene`). */
 export interface GridSceneOptions {
@@ -139,7 +144,7 @@ export interface ViewMarks {
   object?: { id: string; to?: SheetRect | null } | null;
 }
 
-export interface SheetEngineView extends SheetEngineDrawn {
+export interface SheetEngineView extends SheetEngineDrawn, SheetEnginePrint {
   /** One frame of a surface that shows `window` of a sheet with `marks` on
    *  it: the bytes `draw` of a view surface takes. The marks are the
    *  caller's own; `setGridSelection` is not read. */
@@ -158,7 +163,8 @@ export interface SheetEngineView extends SheetEngineDrawn {
   colWidthOfPt?(pt: number): number;
 }
 
-export interface SheetWasmEngineView extends SheetWasmEngineDrawn {
+export interface SheetWasmEngineView
+  extends SheetWasmEngineDrawn, SheetWasmEnginePrint {
   get_grid_view?(
     sheet: number,
     window: ViewWindow,
@@ -177,6 +183,7 @@ type Need = <K extends keyof SheetWasmEngineView>(
 export function wrapView(need: Need): Required<SheetEngineView> {
   return {
     ...wrapDrawn(need),
+    ...wrapPrint(need),
     getGridView: (sheet, window, marks) =>
       need("get_grid_view")(sheet, window, marks) as Uint8Array,
     scrollGrid: (sheet, at, dx, dy) =>

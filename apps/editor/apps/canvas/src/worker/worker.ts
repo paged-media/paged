@@ -763,7 +763,7 @@ function onScreen(reply: WorkerToMain): boolean {
  *  a fresh document re-lays the renderer; a change repaints the pages it
  *  names (all of them when it names none). A change of a document not on
  *  screen drops its tiles, which are drawn again when it is. */
-let view: ServedView | null = null;
+const views = new Set<ServedView>();
 let viewPdf: ServedViewPdf | null = null;
 /** What the doors of a module's own frames and pages ask of the worker. */
 const viewHost = {
@@ -782,7 +782,7 @@ const standIns = standInAsker((message) =>
 function applyReplyEffects(reply: WorkerToMain): void {
   const switched = syncActiveDocument();
   if (reply.kind === "fontRegistryCleared") standIns.forget();
-  if (reply.kind === "fontRegistered") view?.redraw();
+  if (reply.kind === "fontRegistered") for (const v of views) v.redraw();
   if (worker) standIns.ask(worker);
   if (!onScreen(reply)) {
     offScreenEffects(reply, reply.doc!);
@@ -1352,14 +1352,18 @@ async function dispatch(data: IncomingMessage): Promise<void> {
   }
   if (data.kind === "attachView") {
     await initPromise;
-    view?.end();
-    view = await serveView(data, {
+    const host = {
       ...viewHost,
-      adapter: () => webgpuAdapterAvailable("a worksheet cannot be shown"),
-      drawn: () => {
-        if (worker) standIns.ask(worker);
-      },
-    });
+      adapter: () =>
+        webgpuAdapterAvailable(
+          data.cpu
+            ? "the cells of a frame are drawn on the CPU"
+            : "a worksheet cannot be shown",
+        ),
+      drawn: standIns.ask,
+    };
+    const served = await serveView(data, host, (v) => views.delete(v));
+    if (served) views.add(served);
     return;
   }
   if (data.kind === "startViewPdf") {

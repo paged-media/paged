@@ -103,6 +103,12 @@ export interface SerializedDocument {
   losses: readonly string[];
 }
 
+/**
+ * What an application opens, edits and saves. A kind that shows its document
+ * itself (it has a `revision`) marks the element that takes its keys with
+ * `data-document-field`: focus comes back there when a menu or a dialog
+ * closes.
+ */
 export interface DocumentKindContribution {
   /** Stable id, `<namespace>.<kind>`: namespace-checked at register. */
   id: string;

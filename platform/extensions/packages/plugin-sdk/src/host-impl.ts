@@ -5907,6 +5907,7 @@ export function createBundleHost(
     featureSet.add("text.measureStrings@1");
   }
   if (getEditor().viewSurfaces) featureSet.add("rendering.viewSurface@1");
+  if (getEditor().viewSurfaces?.pdf) featureSet.add("rendering.viewPdf@1");
   if (getEditor().sceneLayers) {
     // C-1 — a real scene channel: the in-frame layer will render. The
     // door always exists, and warns and does nothing without one.
@@ -6184,7 +6185,6 @@ export function createBundleHost(
     featureSet.add("viewport.pages@1");
   }
   if (options?.text) {
-    // Taking the user to a piece of text (an outline entry, a find hit).
     featureSet.add("viewport.revealText@1").add("viewport.revealText@2");
   }
   if (options?.documents) {

@@ -62,6 +62,10 @@ export interface WorkbookEditRequest {
 export interface WorkbookEditorProps {
   width: number;
   height: number;
+  /** How much the box is magnified on the screen (a frame surface's
+   *  `pxPerPt`), so that the cells are drawn as sharp as they show. Absent:
+   *  1. */
+  magnified?: number;
 }
 
 /** One open workbook. */

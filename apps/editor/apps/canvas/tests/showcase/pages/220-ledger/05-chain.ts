@@ -124,7 +124,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // session did.
     await doc.runCommand(`${SHEET_CMD}.openGrid`);
     await expect(
-      page.locator("[data-grid-svg-root]"),
+      page.locator("[data-grid-cells]"),
       "the grid panel is live for the chain's formulas",
     ).toBeVisible({ timeout: 120_000 });
   }
@@ -133,8 +133,10 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   // The grid panel shares a dock group with the workbook panel —
   // re-activate its tab before the formula-bar drive.
   await openPanel(page, GRID_PANEL);
-  const svg = page.locator("[data-grid-svg-root]");
-  await expect(svg, "the grid panel is live").toBeVisible({ timeout: 120_000 });
+  const cells = page.locator("[data-grid-cells]");
+  await expect(cells, "the grid panel is live").toBeVisible({
+    timeout: 120_000,
+  });
   await enterCell(page, 7, 0, `=SEQUENCE(${DAYS})`);
   await enterCell(page, 7, 1, `=SEQUENCE(${DAYS},1,1840,7)`);
   await enterCell(page, 7, 2, `=SEQUENCE(${DAYS},1,620,13)`);

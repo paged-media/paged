@@ -83,12 +83,12 @@ describe.skipIf(!ENGINE_BUILT)(
       await S.openGrid(env);
     });
 
-    it("showGridInFrame — submits the live grid to the placed frame; names what is missing first", async () => {
+    it("showGridInFrame — enters the frame placed last, which shows its cells; names what is missing first", async () => {
       covers("command:media.paged.sheet.command.showGridInFrame");
       await S.showGridInFrame(env);
     });
 
-    it("hideGridInFrame — clears the in-frame grid layer", async () => {
+    it("hideGridInFrame — leaves the entered frame", async () => {
       covers("command:media.paged.sheet.command.hideGridInFrame");
       await S.hideGridInFrame(env);
     });

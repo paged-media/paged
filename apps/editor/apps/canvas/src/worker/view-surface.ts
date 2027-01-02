@@ -29,31 +29,44 @@ import type {
   ViewFrame,
   ViewRefusal,
 } from "@paged-media/client";
+import type { StandInEngine } from "./stand-ins";
 
-/** The engine's doors a view needs (the `gpu` build's). */
-export interface ViewEngine {
-  initView?(
+/** The engine's canvas of a module's own frames (the `gpu` build's). */
+export interface EngineView extends StandInEngine {
+  init(
     canvas: OffscreenCanvas,
     width: number,
     height: number,
   ): Promise<boolean>;
-  resizeView?(width: number, height: number): void;
-  presentView?(scene: Uint8Array, zoom: number, dpr: number): boolean;
+  resize(width: number, height: number): void;
+  /** Frames are set in the faces of `engine`. */
+  present(
+    engine: unknown,
+    scene: Uint8Array,
+    zoom: number,
+    dpr: number,
+  ): boolean;
   /** The frame as RGBA pixels, drawn without a GPU. */
-  paintView?(
+  paint(
+    engine: unknown,
     scene: Uint8Array,
     width: number,
     height: number,
     zoom: number,
     dpr: number,
   ): Uint8ClampedArray<ArrayBuffer>;
-  viewPicturesWanted?(): string[];
-  setViewPicture?(key: string, bytes: Uint8Array): boolean;
-  forgetViewPicture?(key?: string): void;
-  viewLostReason?(): string | undefined;
-  recoverView?(): Promise<boolean>;
-  closeView?(): void;
-  simulateViewLoss?(): boolean;
+  picturesWanted(): string[];
+  setPicture(key: string, bytes: Uint8Array): boolean;
+  forgetPictures(): void;
+  lostReason(): string | undefined;
+  recover(): Promise<boolean>;
+  simulateLoss(): boolean;
+  free(): void;
+}
+
+export interface ViewEngine {
+  /** Absent in an engine built without the GPU. */
+  newView?(): EngineView;
 }
 
 export interface ViewHost {
@@ -64,14 +77,12 @@ export interface ViewHost {
   /** A call into the engine threw: the worker looks whether it trapped. */
   threw(err: unknown): void;
   /** A frame was drawn: it may want faces nobody has asked for. */
-  drawn(): void;
+  drawn(view: StandInEngine): void;
 }
 
 export interface ServedView {
   /** Draw the last frame again: a face arrived. */
   redraw(): void;
-  /** Another surface takes the engine's view. */
-  end(): void;
 }
 
 /** The most the files of a view's pictures take, in bytes. Beyond it all go,
@@ -82,21 +93,22 @@ const PICTURES = 256 * 1024 * 1024;
  *  no pixels: it was a lost device's. */
 function pixelsOn(
   canvas: OffscreenCanvas,
-): ((engine: ViewEngine, frame: ViewFrame) => void) | null {
+): ((view: EngineView, engine: ViewEngine, frame: ViewFrame) => void) | null {
   const to = canvas.getContext("2d", { alpha: false });
   if (!to) return null;
-  return (engine, { scene, width, height, zoom, dpr }) => {
-    const rgba = engine.paintView!(scene, width, height, zoom, dpr);
+  return (view, engine, { scene, width, height, zoom, dpr }) => {
+    const rgba = view.paint(engine, scene, width, height, zoom, dpr);
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     to.putImageData(new ImageData(rgba, width, height), 0, 0);
   };
 }
 
-/** Serve one view surface until it is closed. */
+/** Serve one view surface until it is closed, which `closed` hears. */
 export async function serveView(
   attach: AttachView,
   host: ViewHost,
+  closed: (view: ServedView) => void = () => {},
 ): Promise<ServedView | null> {
   const { port } = attach;
   const say = (message: FromView) => port.postMessage(message);
@@ -105,22 +117,24 @@ export async function serveView(
     port.close();
     return null;
   };
-  const engine = host.engine();
-  if (!engine?.presentView || !engine.initView) return refuse("engine");
+  const view = host.engine()?.newView?.();
+  if (!view) return refuse("engine");
   let size = [attach.width, attach.height];
   let onGpu = false;
   if (attach.cpu !== "only" && (await host.adapter())) {
     try {
       const { canvas, width, height } = attach;
-      onGpu = await engine.initView(canvas, width, height);
+      onGpu = await view.init(canvas, width, height);
     } catch (err) {
       host.threw(err);
       return refuse("engine");
     }
   }
-  const pixels =
-    !onGpu && attach.cpu && engine.paintView ? pixelsOn(attach.canvas) : null;
-  if (!onGpu && !pixels) return refuse("unsupported");
+  const pixels = !onGpu && attach.cpu ? pixelsOn(attach.canvas) : null;
+  if (!onGpu && !pixels) {
+    view.free();
+    return refuse("unsupported");
+  }
 
   let last: ViewFrame | null = null;
   let over = false;
@@ -133,10 +147,10 @@ export async function serveView(
   let held = 0;
 
   /** Ask for the pictures the last frame lacks, each once. */
-  const askPictures = (now: ViewEngine) => {
-    const keys = (now.viewPicturesWanted?.() ?? []).filter(
-      (key) => !asked.has(key) && !missing.has(key),
-    );
+  const askPictures = () => {
+    const keys = view
+      .picturesWanted()
+      .filter((key) => !asked.has(key) && !missing.has(key));
     if (keys.length === 0) return;
     for (const key of keys) asked.add(key);
     say({ kind: "pictures", keys });
@@ -144,14 +158,13 @@ export async function serveView(
 
   const takePicture = (key: string, bytes: Uint8Array | null) => {
     asked.delete(key);
-    const now = host.engine();
-    if (!now) return;
+    if (over || !host.engine()) return;
     try {
       if (bytes && held > 0 && held + bytes.length > PICTURES) {
-        now.forgetViewPicture?.();
+        view.forgetPictures();
         held = 0;
       }
-      if (bytes && now.setViewPicture?.(key, bytes)) held += bytes.length;
+      if (bytes && view.setPicture(key, bytes)) held += bytes.length;
       else missing.add(key);
     } catch (err) {
       host.threw(err);
@@ -166,7 +179,7 @@ export async function serveView(
     (asking ??= (async () => {
       let got = false;
       try {
-        got = (!noOther && (await host.engine()?.recoverView?.())) || false;
+        got = !noOther && host.engine() !== null && (await view.recover());
       } catch (err) {
         host.threw(err);
       }
@@ -183,22 +196,22 @@ export async function serveView(
 
   /** Draw the last frame; false when it does not show. */
   const draw = async (): Promise<boolean> => {
-    const now = host.engine();
-    if (!last || over || lost || !now) return false;
+    const engine = host.engine();
+    if (!last || over || lost || !engine) return false;
     try {
       if (pixels) {
-        pixels(now, last);
-        host.drawn();
-        askPictures(now);
+        pixels(view, engine, last);
+        host.drawn(view);
+        askPictures();
         return true;
       }
       if (size[0] !== last.width || size[1] !== last.height) {
         size = [last.width, last.height];
-        now.resizeView?.(last.width, last.height);
+        view.resize(last.width, last.height);
       }
-      if (now.presentView!(last.scene, last.zoom, last.dpr)) {
-        host.drawn();
-        askPictures(now);
+      if (view.present(engine, last.scene, last.zoom, last.dpr)) {
+        host.drawn(view);
+        askPictures();
         return true;
       }
     } catch (err) {
@@ -208,7 +221,7 @@ export async function serveView(
       giveUp(err instanceof Error ? err.message : String(err));
       return false;
     }
-    const why = now.viewLostReason?.();
+    const why = view.lostReason();
     // Not lost: a frame the display skipped; the next one shows.
     if (!why) return false;
     if (await recover()) return draw();
@@ -216,11 +229,15 @@ export async function serveView(
     return false;
   };
 
-  const end = () => {
-    if (over) return;
+  const served: ServedView = { redraw: () => void draw() };
+  const end = async () => {
     over = true;
     last = null;
     port.close();
+    closed(served);
+    // A device that is being asked for is the view's.
+    await asking;
+    if (host.engine()) view.free();
   };
 
   port.onmessage = (event: MessageEvent<ToView>) => {
@@ -246,14 +263,13 @@ export async function serveView(
         return;
       case "loseDevice":
         noOther = m.forGood;
-        host.engine()?.simulateViewLoss?.();
+        if (host.engine()) view.simulateLoss();
         void draw();
         return;
       case "close":
-        end();
-        host.engine()?.closeView?.();
+        void end();
     }
   };
   say({ kind: "ready" });
-  return { redraw: () => void draw(), end };
+  return served;
 }

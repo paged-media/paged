@@ -19,15 +19,10 @@
 // sheet.grid.panel-edit-contract: the Grid panel's cells are readable in
 // every editor theme (happy-dom, `bun run test:dom`).
 //
-// The scene carries the workbook's own colours (sheet ADR 510, ADR 518). An
-// Excel workbook's default font is "Text 1", so the engine gives every body
-// cell a stored #000000; a styled header has its own fill and white text; a
-// Total row in a plain bold font has no colour and takes the panel's ink.
-// The panel drew all of it on the editor's dark --pg-bg, and the body cells
-// could not be read. The grid surface is paper (--paper-*): every cell's
-// text is checked against the ground it is drawn on (its own fill, else the
-// surface) with the colours resolved from the editor's theme.css, in the
-// light and dark themes and their high-contrast variants.
+// The cells carry the workbook's own colours (sheet ADR 510, ADR 518) and the
+// engine draws them on white, so the surface around them and the cell editor
+// over them are paper (--paper-*) in every theme, and not the editor's dark
+// --pg-bg, on which a stored black could not be read.
 
 import { afterEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -42,6 +37,7 @@ import { placementDoors } from "./page-door";
 import { createWorkbookSession, makeGridPanel, type SheetEngine } from "../src";
 
 import { fakeBundleHost } from "./fake-host";
+import { fakeHost as engineHost, handsOverCanvases } from "./fake-surfaces";
 // ── the editor's theme, from its one token file (editor ADR 210) ─────────
 
 const css = readFileSync(
@@ -239,8 +235,11 @@ function fakeEngine(): SheetEngine {
   };
 }
 
-function fakeHost(): BundleHost {
+function fakeHost(
+  viewSurface: BundleHost["contribute"]["viewSurface"],
+): BundleHost {
   return fakeBundleHost({
+    contribute: { viewSurface },
     log: { debug() {}, info() {}, warn() {}, error() {} },
     supports: () => false,
     document: {
@@ -251,16 +250,23 @@ function fakeHost(): BundleHost {
 }
 
 /** The Grid panel over a loaded session, a body cell selected. */
-function mount(): HTMLElement {
-  const host = fakeHost();
+function mount() {
+  const engine = engineHost();
+  const host = fakeHost(engine.host.contribute.viewSurface);
   const session = createWorkbookSession(host);
   const st = session.state();
-  st.engine = fakeEngine();
+  const asked: Parameters<NonNullable<SheetEngine["getGridView"]>>[] = [];
+  st.engine = {
+    ...fakeEngine(),
+    getGridView: (...args) => (asked.push(args), new Uint8Array(1)),
+  };
   st.activeSheet = 0;
   st.fileName = "prices.xlsx";
   st.gridSelection = { anchorRow: 1, anchorCol: 0, rows: 1, cols: 1 };
   const Panel = makeGridPanel(host, session);
-  return render(createElement(Panel)).container;
+  handsOverCanvases();
+  const root = render(createElement(Panel)).container;
+  return { root, asked, engine };
 }
 
 const q = (root: ParentNode, sel: string) => {
@@ -276,100 +282,36 @@ function declared(el: HTMLElement, prop: string): string {
   return v;
 }
 
-const num = (el: Element, attr: string) => Number(el.getAttribute(attr));
-
-/** Each cell's text with the colour it is drawn in and the ground under
- *  it: the cell's own fill rect, else the grid surface. */
-function drawnTexts(root: HTMLElement) {
-  const surface = q(root, "[data-grid-surface]");
-  const svg = q(root, "[data-grid-svg-root]");
-  // Cell fills are the rects without a stroke (the selection has one).
-  const fills = [...svg.querySelectorAll("rect")].filter(
-    (r) => !r.hasAttribute("stroke") && r.getAttribute("fill") !== "none",
-  );
-  return [...svg.querySelectorAll("text")].map((t) => {
-    const x = num(t, "x");
-    const y = num(t, "y");
-    const under = fills.find(
-      (r) =>
-        x >= num(r, "x") &&
-        x <= num(r, "x") + num(r, "width") &&
-        y >= num(r, "y") &&
-        y <= num(r, "y") + num(r, "height"),
-    );
-    return {
-      text: t.textContent ?? "",
-      ink: t.getAttribute("fill") ?? "",
-      ground: under?.getAttribute("fill") ?? declared(surface, "background"),
-    };
-  });
-}
-
 afterEach(() => cleanup());
 
-describe("sheet_grid_panel_edit_contract: the cells are readable in every theme", () => {
-  it("draws every cell's text at 4.5:1 or more on its ground, light and dark", () => {
-    const root = mount();
-    const texts = drawnTexts(root);
-    expect(texts.map((t) => t.text)).toContain("Notebooks");
-    for (const [theme, tokens] of Object.entries(THEMES)) {
-      const below = texts
-        .map((t) => ({
-          theme,
-          text: t.text,
-          ratio: contrast(resolve(tokens, t.ink), resolve(tokens, t.ground)),
-        }))
-        .filter((r) => r.ratio < 4.5);
-      expect(below).toEqual([]);
-    }
-  });
-
-  it("is paper: the ground, and the ink of text without a colour of its own, are the paper's in every theme", () => {
-    const root = mount();
+describe("sheet_grid_panel_edit_contract: the cells lie on paper in every theme", () => {
+  it("the engine draws the window's cells, and the ground is the paper's", async () => {
+    const { root, asked, engine } = mount();
+    await act(async () => {});
     const ground = declared(q(root, "[data-grid-surface]"), "background");
-    const total = drawnTexts(root).find((t) => t.text === "Total")!;
-    for (const tokens of Object.values(THEMES)) {
+    for (const tokens of Object.values(THEMES))
       expect(resolve(tokens, ground)).toEqual(resolve(tokens, "var(--paper)"));
-      expect(resolve(tokens, total.ink)).toEqual(
-        resolve(tokens, "var(--paper-fg)"),
-      );
-    }
-    // The workbook's stored colours still win: the header's white on its
-    // fill, the body's Text 1.
-    const byText = new Map(drawnTexts(root).map((t) => [t.text, t]));
-    expect(byText.get("Item")!.ink).toBe("#FFFFFF");
-    expect(byText.get("Item")!.ground).toBe("#2A2140");
-    expect(byText.get("Notebooks")!.ink).toBe("#000000");
-  });
-
-  it("draws gridlines and the selection with the paper's tokens, the selection at 3:1 or more", () => {
-    const root = mount();
-    const svg = q(root, "[data-grid-svg-root]");
-    const ground = declared(q(root, "[data-grid-surface]"), "background");
-    const lines = [...svg.querySelectorAll("line")];
-    expect(lines.length).toBeGreaterThan(0);
-    const selection = [...svg.querySelectorAll("rect")].find(
-      (r) => r.hasAttribute("stroke") && !r.hasAttribute("data-fill-preview"),
-    )!;
-    expect(selection).toBeDefined();
-    for (const tokens of Object.values(THEMES)) {
-      for (const l of lines)
-        expect(resolve(tokens, l.getAttribute("stroke")!)).toEqual(
-          resolve(tokens, "var(--paper-rule)"),
-        );
-      const outline = resolve(tokens, selection.getAttribute("stroke")!);
-      expect(outline).toEqual(resolve(tokens, "var(--paper-selection)"));
-      expect(contrast(outline, resolve(tokens, ground))).toBeGreaterThanOrEqual(
-        3,
-      );
-    }
+    const [sheet, window, marks] = asked.at(-1)!;
+    expect(sheet).toBe(0);
+    expect(window).toMatchObject({ firstRow: 0, firstCol: 0, page: true });
+    expect(marks).toMatchObject({
+      selection: { anchorRow: 1, anchorCol: 0, rows: 1, cols: 1 },
+      active: { row: 1, col: 0 },
+      editing: null,
+    });
+    const cells = q(root, "[data-grid-cells]");
+    expect(engine.surfaces[0]!.frames.at(-1)).toMatchObject({
+      width: parseFloat(declared(cells, "width")),
+      height: parseFloat(declared(cells, "height")),
+    });
+    expect(engine.surfaces[0]!.cpu).toBe(true);
   });
 
   it("opens the cell editor on the paper, its text at 4.5:1 or more", () => {
-    const root = mount();
-    const svg = q(root, "[data-grid-svg-root]");
+    const { root } = mount();
+    const cells = q(root, "[data-grid-cells]");
     act(() => {
-      fireEvent.doubleClick(svg, { clientX: 20, clientY: 22 });
+      fireEvent.doubleClick(cells, { clientX: 20, clientY: 22 });
     });
     const input = q(root, "[data-grid-editor]") as HTMLInputElement;
     expect(input.value).toBe("Notebooks");

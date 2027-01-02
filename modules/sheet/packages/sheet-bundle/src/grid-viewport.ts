@@ -17,18 +17,12 @@
  */
 
 // WHERE THE GRID IS, and drawing it there: the window of tracks that shows,
-// the scene last drawn in it, the surface it goes to (a mounted one, or the
-// frame's scene layer), scrolling, the wheel and one draw per animation
-// frame. It knows no workbook and no selection: the session composes what
-// the window shows and decides what a pointer does to it.
+// the scene last drawn in it, the mounted surface it goes to, scrolling, the
+// wheel and one draw per animation frame. It knows no workbook and no
+// selection: the session composes what the window shows and decides what a
+// pointer does to it.
 
-import type { SceneLayerSurface } from "@paged-media/plugin-api";
-
-import {
-  gridSceneToSceneLayer,
-  hitCell,
-  type GridScene,
-} from "../../sheet-host-model/src";
+import { hitCell, type GridScene } from "../../sheet-host-model/src";
 import { fullyVisible, scrollToShow, type Cell } from "./grid-nav";
 import { nextFrame } from "./session-helpers";
 
@@ -57,16 +51,13 @@ export interface GridViewportDeps {
   /** The window `from`, moved by that many points over tracks of any size;
    *  null when the engine cannot. */
   moved(from: GridOrigin, dxPt: number, dyPt: number): GridOrigin | null;
-  /** The frame whose scene layer takes the grid while no surface is mounted. */
-  frame(): string | null;
-  layer(): SceneLayerSurface | null;
-  layerFailed(err: unknown): void;
 }
 
 export interface GridViewport {
   /** The window; null while the grid shows nowhere. */
   window: GridWindow | null;
-  /** The scene last drawn: what a pointer hits. */
+  /** The scene last composed: what a pointer hits, and what the mounted
+   *  surface shows. */
   scene: GridScene | null;
   /** The mounted surface's cell area; null without one. */
   readonly area: GridArea | null;
@@ -198,27 +189,11 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
   let wheelCarry: [number, number] = [0, 0];
   let pending: Promise<boolean> | null = null;
 
-  /** The scene contract (`SceneLayerSurface.submit`) replaces the frame's
-   *  whole layer (there is no per-item patch), so a keystroke re-sends the
-   *  window. */
-  async function drawNow(): Promise<boolean> {
-    const frame = deps.frame();
-    if (!view.window || (!sink && !frame)) return false;
-    const layer = sink ? null : deps.layer();
-    if (!layer && !sink) return false;
-    const scene = deps.compose(view.window);
+  function drawNow(): boolean {
+    const scene = view.window && deps.compose(view.window);
     if (!scene) return false;
     view.scene = scene;
-    if (sink) {
-      sink(scene);
-      return true;
-    }
-    try {
-      await layer!.submit(frame!, gridSceneToSceneLayer(scene));
-    } catch (err) {
-      deps.layerFailed(err);
-      return false;
-    }
+    sink?.(scene);
     return true;
   }
 
@@ -373,9 +348,8 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
     draw() {
       pending ??= new Promise<boolean>((resolve) => {
         nextFrame(() => {
-          // Asks arriving while this draw is in flight schedule the next.
           pending = null;
-          void drawNow().then(resolve);
+          resolve(drawNow());
         });
       });
       return pending;

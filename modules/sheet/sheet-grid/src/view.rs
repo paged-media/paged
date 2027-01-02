@@ -29,6 +29,7 @@ mod cells;
 mod headings;
 mod marks;
 mod objects;
+mod page;
 mod patterns;
 
 use paged_view_scene::{PathSeg, Rgba, ViewItem, ViewRect, ViewScene};
@@ -38,6 +39,7 @@ pub use marks::{Area, CellAt, FilterButton, Guide, GuideAxis, Marks, Reference};
 pub use objects::{
     object_at, object_box, ObjectAt, ObjectKind, ObjectMark, SheetObject, SheetObjects, SheetRect,
 };
+pub use page::{page_scene, Strip, Strips};
 
 use crate::{DocumentLook, GridScene};
 use headings::COLUMN_HEADING_PT;
@@ -105,11 +107,13 @@ pub struct SheetView {
     /// Where the first body column and row start in the sheet: a track is as
     /// many pixels wide wherever the surface is scrolled to.
     pub origin: (f64, f64),
+    /// It is a printed page: the grid lines are black.
+    pub print: bool,
 }
 
 impl SheetView {
     /// `pt` on a whole device pixel.
-    fn whole(&self, pt: f64) -> f64 {
+    pub fn whole(&self, pt: f64) -> f64 {
         match self.scale {
             Some(s) if s.is_finite() && s > 0.0 => (pt * s).round() / s,
             _ => pt,

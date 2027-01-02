@@ -54,6 +54,7 @@ function recordingHost() {
     manifest: { id: "media.paged.sheet" },
     log: { debug() {}, info() {}, warn() {}, error() {} },
     supports: () => false,
+    contribute: {},
     document: door("document"),
     parts: door("parts"),
     blob: door("blob"),
@@ -135,12 +136,13 @@ describe.skipIf(!ENGINE_BUILT)(
         );
       });
       // The sheet's grid, without the panel's find and notes.
-      expect(byData(tree, "data-grid-svg-root")).toHaveLength(1);
+      expect(byData(tree, "data-grid-cells")).toHaveLength(1);
       expect(byData(tree, "data-grid-find")).toHaveLength(0);
       expect(byData(tree, "data-grid-honesty")).toHaveLength(0);
-      const inner = byData(tree, "data-grid-svg-root")[0]!.props
-        .dangerouslySetInnerHTML.__html as string;
-      expect(inner).toContain(">North</text>");
+      const texts = tree.root
+        .findAll((n) => n.props.role === "gridcell")
+        .map((n) => n.props.children);
+      expect(texts).toContain("North");
       // Seven cells read by the chart, tinted by role.
       const rects = byData(tree, "data-grid-ranges")[0]!.findAllByType("rect");
       expect(rects).toHaveLength(7);
@@ -152,7 +154,7 @@ describe.skipIf(!ENGINE_BUILT)(
       session.onDidChange(() => heard++);
       const b4 = rects.at(-1)!.props;
       act(() => {
-        byData(tree, "data-grid-svg-root")[0]!.props.onDoubleClick(
+        byData(tree, "data-grid-cells")[0]!.props.onDoubleClick(
           at(b4.x + b4.width / 2, b4.y + b4.height / 2),
         );
       });

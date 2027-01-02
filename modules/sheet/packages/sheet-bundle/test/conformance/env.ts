@@ -32,12 +32,10 @@
 // (`test/*.spec.ts` unit, `test/headless/*.headless.test.ts` headless).
 //
 // Two editor UI doors the hosts lack are recorded here instead of faked
-// away: `shell.openPanel` (which panel a command opened) and the scene
-// channel (`rendering.sceneLayer@1`, what the in-frame grid submitted).
+// away: `shell.openPanel` (which panel a command opened) and
+// `shell.enterEditContext` / `exitEditContext` (which frame it entered).
 
 import { readFileSync } from "node:fs";
-
-import { mock } from "bun:test";
 
 import {
   createBundleHost,
@@ -71,38 +69,9 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { sheetBundle } from "../../src";
-import * as sessionModule from "../../src/session";
 import type { WorkbookSession } from "../../src/session";
+import { sessionOf } from "../session-of";
 import { blankPageIdml, settle } from "../perf/workload";
-
-// The bundle's workbook session, as `activate` creates it. A command whose
-// effect is grid UI state (a card under the bar, the circles over invalid
-// cells, the AutoFilter's buttons, hidden rows) changes nothing the object
-// model or a host door reports, so a scenario reads it off the session the
-// bundle runs on. The factory is wrapped, never replaced: every session is
-// the real one.
-const realCreateSession = sessionModule.createWorkbookSession;
-const createdSessions: WorkbookSession[] = [];
-mock.module("../../src/session", () => ({
-  ...sessionModule,
-  createWorkbookSession: (
-    ...args: Parameters<typeof realCreateSession>
-  ): WorkbookSession => {
-    const s = realCreateSession(...args);
-    createdSessions.push(s);
-    return s;
-  },
-}));
-
-/** Activate `run` and answer the session it created. */
-function sessionOf<T>(run: () => T): { out: T; session: WorkbookSession } {
-  const before = createdSessions.length;
-  const out = run();
-  const session = createdSessions[before];
-  if (!session || createdSessions.length !== before + 1)
-    throw new Error("the sheet bundle did not create exactly one session");
-  return { out, session };
-}
 
 const PKG = new URL("../..", import.meta.url).pathname;
 
@@ -114,12 +83,8 @@ export interface LogLine {
   text: string;
 }
 
-export interface SceneCall {
-  op: "submit" | "clear";
-  elementId: string;
-  /** The text items of a submitted layer (the grid's cell values). */
-  texts: string[];
-}
+/** A frame entered (its id), or the entered one left (null). */
+export type ContextCall = string | null;
 
 export interface SheetEnv {
   kind: "unit" | "headless";
@@ -140,7 +105,7 @@ export interface SheetEnv {
   opened: string[];
   logs: LogLine[];
   clipboard: { payload: ClipboardPayload | null };
-  scene: SceneCall[];
+  contexts: ContextCall[];
   /** The next `shell.pickFile` answer. */
   pick(files: PickedFile[]): void;
   /** Document mutations applied since `mark()` (the fake's log, or the
@@ -192,36 +157,25 @@ const consoleInto = (logs: LogLine[]) => {
 function withEditorDoors(
   host: BundleHost,
   opened: string[],
-  scene: SceneCall[],
+  contexts: ContextCall[],
   pickQueue: PickedFile[][],
   mutations: Array<{ op: string; applied: boolean; amended?: boolean }>,
   saveFile?: BundleHost["shell"]["saveFile"],
 ): BundleHost {
-  const surface = {
-    submit: async (elementId: string, layer: { items: unknown[] }) => {
-      scene.push({
-        op: "submit",
-        elementId,
-        texts: (layer.items as { kind?: string; text?: string }[])
-          .filter((i) => i.kind === "text")
-          .map((i) => i.text ?? ""),
-      });
-    },
-    clear: async (elementId: string) => {
-      scene.push({ op: "clear", elementId, texts: [] });
-    },
-    dispose: () => {},
-  };
-  const contribute = new Proxy(host.contribute, {
-    get(o, p, r) {
-      if (p === "sceneLayer") return () => surface;
-      return Reflect.get(o, p, r);
-    },
-  });
   const shell = new Proxy(host.shell, {
     get(o, p, r) {
       if (p === "openPanel") return (id: string) => void opened.push(id);
       if (p === "closePanel") return () => {};
+      if (p === "enterEditContext")
+        return async (_type: string, element: { id: string }) => {
+          contexts.push(element.id);
+          return true;
+        };
+      if (p === "exitEditContext")
+        return async () => {
+          contexts.push(null);
+          return true;
+        };
       if (p === "pickFile") return async () => pickQueue.shift() ?? [];
       if (p === "saveFile" && saveFile) return saveFile;
       return Reflect.get(o, p, r);
@@ -254,13 +208,13 @@ function withEditorDoors(
       if (p === "document") return document;
       if (p === "supports") {
         return (f: string) =>
-          f === "rendering.sceneLayer@1" ||
           f === "shell.openPanel@1" ||
+          f === "shell.enterEditContext@1" ||
+          f === "shell.exitEditContext@1" ||
           f === "shell.pickFile@1" ||
           (f === "shell.saveFile@1" && !!saveFile) ||
           o.supports(f);
       }
-      if (p === "contribute") return contribute;
       if (p === "shell") return shell;
       return Reflect.get(o, p, r);
     },
@@ -302,7 +256,7 @@ export function unitEnv(
 ): SheetEnv & { fake: FakeEditor; parts: Map<string, Uint8Array> } {
   const logs: LogLine[] = [];
   const opened: string[] = [];
-  const scene: SceneCall[] = [];
+  const contexts: ContextCall[] = [];
   const pickQueue: PickedFile[][] = [];
   const clip: { payload: ClipboardPayload | null } = { payload: null };
   const fake = createFakeEditor();
@@ -341,7 +295,7 @@ export function unitEnv(
   const host = withEditorDoors(
     handle.host,
     opened,
-    scene,
+    contexts,
     pickQueue,
     mutations,
     options.saveFile,
@@ -373,7 +327,7 @@ export function unitEnv(
     opened,
     logs,
     clipboard: clip,
-    scene,
+    contexts,
     pick: (files) => void pickQueue.push(files),
     mark: () => mutations.length,
     mutationsSince: (m) => mutations.slice(m),
@@ -412,7 +366,7 @@ export async function headlessEnv(
 ): Promise<SheetEnv & { h: HeadlessHost }> {
   const logs: LogLine[] = [];
   const opened: string[] = [];
-  const scene: SceneCall[] = [];
+  const contexts: ContextCall[] = [];
   const pickQueue: PickedFile[][] = [];
   const clip: { payload: ClipboardPayload | null } = { payload: null };
   const h = await createHeadlessHost({
@@ -440,7 +394,7 @@ export async function headlessEnv(
         captured = withEditorDoors(
           options.wrap?.(host) ?? host,
           opened,
-          scene,
+          contexts,
           pickQueue,
           mutations,
           options.saveFile,
@@ -478,7 +432,7 @@ export async function headlessEnv(
     opened,
     logs,
     clipboard: clip,
-    scene,
+    contexts,
     pick: (files) => void pickQueue.push(files),
     mark: () => mutations.length,
     mutationsSince: (m) => mutations.slice(m),

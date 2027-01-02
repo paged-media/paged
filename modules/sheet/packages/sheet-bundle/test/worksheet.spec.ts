@@ -117,10 +117,7 @@ function open() {
     },
   };
   const grid = gridViewport({
-    frame: () => null,
-    layer: () => null,
     compose: sceneOf,
-    layerFailed: () => {},
     moved: (from, dx, dy) => target.moved(from, dx, dy),
   });
   const target = worksheetTarget({

@@ -176,20 +176,20 @@ test.describe("paged.slide: live chart data", () => {
     await page.mouse.dblclick(before!.x, before!.y);
     const surface = page.locator("[data-slide-chart-surface]");
     await expect(surface).toBeVisible({ timeout: 10_000 });
-    const grid = surface.locator("[data-grid-svg-root]");
+    const grid = surface.locator("[data-grid-cells]");
     await expect(grid).toBeVisible({ timeout: 10_000 });
-    await expect.poll(() => grid.innerHTML()).toContain(">North</text>");
+    await expect(grid.getByRole("gridcell", { name: "North" })).toHaveCount(1);
 
     // B3: two rows under the first series name (the leftmost red tint, B1).
     const b3 = await surface.evaluate((root) => {
-      const svg = root.querySelector("[data-grid-svg-root]")!;
+      const cells = root.querySelector<HTMLElement>("[data-grid-cells]")!;
       const names = Array.from(
         root.querySelectorAll("[data-grid-ranges] rect"),
       ).filter((r) => r.getAttribute("fill")!.startsWith("rgba(220"));
       const n = (r: Element, a: string) => Number(r.getAttribute(a));
       const b1 = names.sort((a, b) => n(a, "x") - n(b, "x"))[0]!;
-      const box = svg.getBoundingClientRect();
-      const k = box.width / Number(svg.getAttribute("width"));
+      const box = cells.getBoundingClientRect();
+      const k = box.width / cells.offsetWidth;
       return {
         x: box.left + (n(b1, "x") + n(b1, "width") / 2) * k,
         y: box.top + (n(b1, "y") + n(b1, "height") * 2.5) * k,

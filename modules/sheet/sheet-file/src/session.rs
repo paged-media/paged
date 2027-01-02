@@ -81,7 +81,7 @@ pub use format::{
 };
 pub use objects::{ChartPatch, ChartSpec, RawValue, SeriesArg, SeriesSpec, TableInfo};
 pub use ops::{CalcSettingsInfo, FramePageSpec, StructuralEdit, TracksSpec};
-pub use view::{GridAt, GridSceneOptions};
+pub use view::{print, GridAt, GridSceneOptions};
 
 // ─────────────────────────────────────────── serde wire structs (camelCase)
 

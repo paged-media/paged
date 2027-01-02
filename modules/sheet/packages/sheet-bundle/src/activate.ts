@@ -341,24 +341,28 @@ export function activate(host: BundleHost): BundleHandle {
     category: "Sheet",
     handler: () => host.shell.openPanel(GRID_PANEL_ID),
   });
-  // C-1 / S-02 — render the live grid INSIDE the lowered frame on the
-  // canvas (gridlines + cell fills + values) via host.contribute
-  // .sceneLayer(). The honest companion to the lowered native table:
-  // "show me the editable grid in place." Needs rendering ∋ sceneLayer
-  // (declared) + the host's scene channel; degrades with a logged warning.
+  // The sheet's grid in the frame placed last: the same as a double-click
+  // on it, and leaving it again.
   host.contribute.command({
     id: "media.paged.sheet.command.showGridInFrame",
     title: t(COMMANDS.showGridInFrame),
     category: "Sheet",
     handler: async () => {
-      await session.showGridInFrame();
+      const id = session.placedFrame();
+      if (!id) {
+        host.log.warn("showGridInFrame: no target frame — lower a range first");
+        return;
+      }
+      await host.shell.enterEditContext("sheet", { kind: "textFrame", id });
     },
   });
   host.contribute.command({
     id: "media.paged.sheet.command.hideGridInFrame",
     title: t(COMMANDS.hideGridInFrame),
     category: "Sheet",
-    handler: () => session.hideGridInFrame(),
+    handler: async () => {
+      await host.shell.exitEditContext({ commit: true });
+    },
   });
   // Phase 4b — "Sort range…" leads to the workbook panel (key column /
   // direction / header); "Find & replace…" to the grid panel's find field,
@@ -707,7 +711,7 @@ export function activate(host: BundleHost): BundleHandle {
   }
 
   // K-1 entry — double-click a lowered sheet frame to ENTER "sheet" mode:
-  // the live in-frame grid renders (C-1 sceneLayer); Esc / exit clears it.
+  // the live grid lies over it; Esc / exit takes it away.
   // The objectType marks a frame as a sheet by its OWN binding metadata
   // (x-paged:media.paged.sheet — the host resolves the candidate's
   // metadata from this plugin's envelope, so `parseBinding` validates it)
@@ -837,11 +841,9 @@ export function activate(host: BundleHost): BundleHandle {
   });
 
   // Sheet ADR 510 / extensions ADR 334 — while the frame is entered the
-  // grid is a FRAME SURFACE: a main-thread surface over the frame with
-  // headings, native pointer and key input, no render-worker round trip
-  // per keystroke. A host without frame surfaces keeps the scene layer:
-  // the probe is the DYNAMIC flag (a host that mounts them), not the
-  // static door every SDK has.
+  // grid is a FRAME SURFACE: it lies over the frame with its headings, takes
+  // the pointer and the keys itself, and the engine draws its cells (sheet
+  // ADR 546). A host without frame surfaces (the command line) shows none.
   if (host.supports("editContext.frameSurface@1")) {
     host.contribute.frameSurface({
       contextType: "sheet",

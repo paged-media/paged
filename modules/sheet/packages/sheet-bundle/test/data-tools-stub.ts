@@ -46,6 +46,7 @@ export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
     sizeTracks: () => fail,
     showWorksheet: () => () => {},
     worksheetView: () => null,
+    gridView: () => null,
     worksheetCells: () => null,
     worksheetPicture: () => null,
     selectedObject: () => null,

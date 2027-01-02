@@ -80,7 +80,7 @@ export async function openHost(
 
 /** The host core hands paged.sheet itself: a stand-in bundle carrying
  *  the REAL sheet manifest (its namespace, its declared capabilities —
- *  `rendering.sceneLayer`, `storage.blob`, `clipboard`) whose activate
+ *  `storage.blob`, `clipboard`) whose activate
  *  only captures the host. The harness's own `h.host` is a different
  *  plugin (`media.paged.harness`), and core refuses its writes into the
  *  sheet's metadata namespace. The sheet bundle's own activate is NOT
@@ -96,43 +96,6 @@ export function sheetHost(h: HeadlessHost): BundleHost {
   } as typeof sheetBundle);
   if (!captured) throw new Error("the stand-in bundle did not activate");
   return captured;
-}
-
-/** The editor's scene channel, which the headless host does not wire
- *  (`supports("rendering.sceneLayer@1")` is false there): a recording
- *  surface, so the in-frame grid has somewhere to submit and the counting
- *  host can count what it submits. Everything else forwards untouched. */
-export function withSceneChannel(host: BundleHost): {
-  host: BundleHost;
-  submits: { elementId: string; items: number; texts: string[] }[];
-} {
-  const submits: { elementId: string; items: number; texts: string[] }[] = [];
-  const surface = {
-    submit: async (elementId: string, layer: { items: unknown[] }) => {
-      const texts = (layer.items as { kind?: string; text?: string }[])
-        .filter((i) => i.kind === "text")
-        .map((i) => i.text ?? "");
-      submits.push({ elementId, items: layer.items.length, texts });
-    },
-    clear: async () => {},
-    dispose: () => {},
-  };
-  const contribute = new Proxy(host.contribute, {
-    get(o, p, r) {
-      if (p === "sceneLayer") return () => surface;
-      return Reflect.get(o, p, r);
-    },
-  });
-  const wrapped = new Proxy(host, {
-    get(o, p, r) {
-      if (p === "supports") {
-        return (f: string) => f === "rendering.sceneLayer@1" || o.supports(f);
-      }
-      if (p === "contribute") return contribute;
-      return Reflect.get(o, p, r);
-    },
-  });
-  return { host: wrapped, submits };
 }
 
 /** One empty Letter page (612 × 792 pt) to place into. */
