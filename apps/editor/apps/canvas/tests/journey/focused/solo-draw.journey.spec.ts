@@ -17,6 +17,8 @@
 // where an artboard is and its place in the order are two things, a file
 // keeps both, and an export has the chosen artboards, each cut at its edges.
 
+import { gzipSync } from "node:zlib";
+
 import { unzip } from "@paged-media/helpers";
 import { expect, test } from "@playwright/test";
 import { PNG } from "pngjs";
@@ -28,6 +30,27 @@ type Page = import("@playwright/test").Page;
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">
 <rect x="20" y="20" width="60" height="40" fill="#ff0000"/></svg>`;
+/** Two pages with a red square each, as Illustrator writes them too. */
+function pdf(): string {
+  const square = "1 0 0 rg 20 20 60 40 re f";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    ...[120, 200].map(
+      (width) =>
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 80] /Contents 5 0 R >>`,
+    ),
+    `<< /Length ${square.length} >>\nstream\n${square}\nendstream`,
+  ];
+  let text = "%PDF-1.6\n";
+  const at = objects.map((body, i) => {
+    const offset = text.length;
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  const table = at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`);
+  return `${text}xref\n0 6\n0000000000 65535 f \n${table.join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${text.length}\n%%EOF\n`;
+}
 const WHITE = [255, 255, 255];
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -286,5 +309,41 @@ test.describe("journey · a drawing of its own", () => {
 
     await drawing.menu("File", "Close");
     await expect(drawing.start()).toBeVisible();
+  });
+
+  test("a PDF's pages, an Illustrator file with a PDF in it and a packed SVG are artboards @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    const drawing = await started(page);
+    const sizes = async () => (await drawing.boards()).map((b) => b.size);
+    const open = async (name: string, bytes: Uint8Array) => {
+      await writeToDisk(page, name, bytes);
+      await pickNext(page, name);
+      await drawing.chord("o");
+    };
+    for (const name of ["leaflet.pdf", "logo.ai"]) {
+      await open(name, utf8(pdf()));
+      await expect(drawing.name()).toHaveText(name.split(".")[0]!);
+      await expect.poll(sizes).toEqual([
+        [120, 80],
+        [200, 80],
+      ]);
+      await drawing.still();
+      await drawing.shows(50, 40, [255, 0, 0]);
+    }
+
+    await open("packed.svgz", new Uint8Array(gzipSync(MARK)));
+    await expect(drawing.name()).toHaveText("packed");
+    await expect.poll(sizes).toEqual([[120, 80]]);
+
+    // An old Illustrator file is PostScript, which holds no pages to read.
+    await open("old.ai", utf8("%!PS-Adobe-3.0\n%%BoundingBox: 0 0 9 9\n"));
+    await expect(
+      page
+        .locator("[data-feedback-headline]")
+        .filter({ hasText: /old\.ai could not be opened/ })
+        .last(),
+    ).toBeVisible();
+    await expect(drawing.name()).toHaveText("packed");
   });
 });
