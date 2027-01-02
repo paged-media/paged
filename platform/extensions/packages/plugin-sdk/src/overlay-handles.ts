@@ -667,7 +667,7 @@ export function wrapToolGesture(
   /** A box drag runs to its release even if the pointer leaves it. */
   let boxOwnsDrag = false;
   const wrapped: GestureHandler = {
-    onActivate: (p) => inner.onActivate(p),
+    onActivate: (p, reason) => inner.onActivate(p, reason),
     onDeactivate: (r) => inner.onDeactivate(r),
     onPointerDown(e) {
       if (boxes.route("down", e)) {
@@ -698,7 +698,13 @@ export function wrapToolGesture(
       if (own) return own;
       return sets.hit(e.pageId, e.pagePoint)?.handle.cursor;
     },
+    get modifierHints() {
+      return inner.modifierHints;
+    },
   };
+  if (inner.hints) wrapped.hints = (state) => inner.hints!(state);
+  if (inner.busy) wrapped.busy = () => inner.busy!();
+  if (inner.finish) wrapped.finish = () => inner.finish!();
   if (inner.renderOverlay)
     wrapped.renderOverlay = (ctx) => inner.renderOverlay!(ctx);
   return wrapped;

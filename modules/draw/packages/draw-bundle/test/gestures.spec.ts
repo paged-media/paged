@@ -155,6 +155,38 @@ describe("paged.draw tools through the gesture DSL", () => {
     }
   });
 
+  it("Curvature: a save takes the path in progress in; one that is refused is drawn on and goes in with the next @level:gesture", async () => {
+    let refuses = true;
+    const { fake, g } = drawHarness({
+      refuse: () => (refuses ? "the layer is locked" : null),
+    });
+    const curvature = fake
+      .tools()
+      .find((t) => t.id === "media.paged.draw.tool.curvature")!.gesture!();
+    await g
+      .tool(() => curvature)
+      .click([400, 100])
+      .click([450, 200])
+      .settle();
+    expect(curvature.busy!()).toBe(true);
+    await expect(curvature.finish!()).rejects.toThrow();
+    expect(curvature.busy!()).toBe(true);
+    refuses = false;
+    await g.click([500, 100]).settle();
+    const mark = fake.mark();
+    await curvature.finish!();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
+    expect(curvature.busy!()).toBe(false);
+  });
+
+  it("Curvature: another tool finishes the path in progress, as it does the Pen's @level:gesture", async () => {
+    const { fake, g } = drawHarness();
+    await g.tool("curvature").click([400, 100]).click([450, 200]).settle();
+    const mark = fake.mark();
+    await g.tool("addAnchor").settle();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
+  });
+
   const warn = console.warn;
   for (const id of [
     "addAnchor",

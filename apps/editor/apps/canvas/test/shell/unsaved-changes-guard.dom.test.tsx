@@ -29,6 +29,7 @@ import { useEffect } from "react";
 
 import {
   documentSessionsOf,
+  setToolWork,
   useEditContextStack,
   type EditContextContribution,
   type EditContextStackValue,
@@ -85,6 +86,19 @@ const enter = async (held: { work: boolean }) => {
 };
 
 describe("leaving the page", () => {
+  test("asks while a path is being drawn, over a clean document too", async () => {
+    const s = await mounted();
+    let drawing = true;
+    const gone = setToolWork(s.editor().scope, {
+      busy: () => drawing,
+      finish: async () => undefined,
+    });
+    expect(asks()).toBe(true);
+    drawing = false;
+    expect(asks()).toBe(false);
+    gone();
+  });
+
   test("asks while the document has unsaved edits", async () => {
     const s = await mounted();
     expect(asks()).toBe(false);

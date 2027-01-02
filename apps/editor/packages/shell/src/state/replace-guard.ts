@@ -60,6 +60,7 @@ import {
 } from "./editor-scope";
 import { saveTargetOf, type SaveTarget } from "./save-dialogs";
 import { documentNeedsSave, saveStateOf } from "./save-status";
+import { finishToolWork, toolIsBusy } from "./tool-work";
 
 /** The user's answer to the replace question. */
 export type ReplaceAnswer = "save" | "discard" | "cancel";
@@ -284,12 +285,14 @@ export function setContextResolver(
   };
 }
 
-/** Does an edit context of `scope`'s document hold unfinished work, or the
- *  application's document an entry that is still being typed? */
+/** Does an edit context of `scope`'s document hold unfinished work, the
+ *  application's document an entry that is still being typed, or the tool in
+ *  hand a path that is still being drawn? */
 export function hasUnfinishedContext(scope: EditorScope): boolean {
   return (
     (scope.get(OWN).contexts?.dirty() ?? false) ||
-    (kindDocumentOf(scope)?.kind.unfinished?.() ?? false)
+    (kindDocumentOf(scope)?.kind.unfinished?.() ?? false) ||
+    toolIsBusy(scope)
   );
 }
 
@@ -437,6 +440,7 @@ export async function confirmReplace(
   // no document edit, and would be lost with the document (UXI-T43).
   // Cancel there keeps the document and the context as they were.
   if (!(await resolveContexts(scope))) return false;
+  if (!(await finishToolWork(scope))) return false;
   if (!(await documentDirty(scope, client))) return true;
   await runBeforeReplace(scope);
   if (g.surfaces === 0) return globalThis.confirm(replaceConfirmText(request));

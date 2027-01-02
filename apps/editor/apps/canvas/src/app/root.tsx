@@ -369,7 +369,7 @@ export function CanvasAppRoot() {
       // Another open document's work went in when it left the screen.
       const shown = documentSessionsOf(instance.scope).snapshot().active;
       if (asked.openDocument === shown.client?.openDocument)
-        await settleForPdf(instance.services.willSave);
+        await settleForPdf(instance.scope, instance.services.willSave);
     });
     clientStore.set(c);
     instance.onClient?.(c);

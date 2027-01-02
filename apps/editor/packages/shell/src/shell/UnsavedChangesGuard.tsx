@@ -51,14 +51,15 @@ import { useSaveState } from "../state/save-status";
  *  the document, so neither its dirty flag nor a recovery copy knows it. A
  *  context tells nobody when its work begins, so the handler is there while
  *  one is entered, and asks it. So is a cell of an application's workbook
- *  that is being typed (`DocumentKindContribution.unfinished`). A document
+ *  that is being typed (`DocumentKindContribution.unfinished`), and a path
+ *  that is being drawn, which any open document may get (`tool-work.ts`). A document
  *  that was closed counts no more, though the engine holds it until the next
  *  takes its place. */
 export function UnsavedChangesGuard() {
   const scope = useEditorScope();
   const typing = useKindDocument()?.kind.unfinished !== undefined;
-  const entered = useContextEntered() || typing;
   const { handle } = useDocument();
+  const entered = useContextEntered() || typing || handle !== null;
   const meta = useDocumentMeta();
   const saveState = useSaveState();
   const dirty =

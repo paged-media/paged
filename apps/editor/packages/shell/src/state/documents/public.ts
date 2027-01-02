@@ -85,6 +85,7 @@ export {
   type KindDocument,
 } from "./document-kind";
 export { documentInPlace, savingDocument } from "./running-save";
+export { finishToolWork, setToolWork, type ToolWork } from "../tool-work";
 export {
   finishKindEdit,
   openInApplication,

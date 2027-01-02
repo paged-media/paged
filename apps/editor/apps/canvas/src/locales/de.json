@@ -6749,6 +6749,7 @@
   "app.swatchesBrowser.reserved": "{name} gehört zu jedem Dokument und kann nicht gelöscht werden.",
   "app.prepareDocument.notPrepared": "Ein Teil der Arbeit ist noch nicht im Dokument: {reason}",
   "app.prepareDocument.slow": "es dauerte zu lange",
+  "app.prepareDocument.toolKept": "der Pfad, der gerade gezeichnet wird, ist noch nicht im Dokument",
   "app.themePreview.tints": "Farbfelder, die mit einer Designfarbe verknüpft sind, ändern sich mit ihr.",
   "app.libraryPanel.actionFailed": "Die Bibliothek konnte dies nicht abschließen.",
   "app.printCheck.title": "Druckprüfung",
