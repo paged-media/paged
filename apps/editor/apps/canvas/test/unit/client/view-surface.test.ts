@@ -186,6 +186,58 @@ test("the pictures a frame lacks are asked for once, and it shows again with the
   surface.dispose();
 });
 
+test("a frame with more pictures than the budget stops asking for them", async () => {
+  const given = new Set<string>();
+  const engine = fakeEngine(
+    { granted: true },
+    {
+      setPicture: (key) => !!given.add(key),
+      picturesWanted: () => ["left", "right"].filter((k) => !given.has(k)),
+      forgetPictures: () => given.clear(),
+    },
+  );
+  const asked: string[] = [];
+  // A port that hands its messages over as they are: of a picture of
+  // 130 MiB only the length is needed.
+  const port = {
+    onmessage: null as ((event: { data: unknown }) => void) | null,
+    close() {},
+    postMessage(message: { kind: string; keys?: string[] }) {
+      if (message.kind !== "pictures") return;
+      asked.push(...message.keys!);
+      if (asked.length > 20) return;
+      queueMicrotask(() => {
+        for (const key of message.keys!)
+          port.onmessage!({
+            data: {
+              kind: "picture",
+              key,
+              bytes: { length: 130 * 1024 * 1024 },
+            },
+          });
+      });
+    },
+  };
+  let drawn = 0;
+  await serveView(
+    { port, canvas: {}, width: 800, height: 600 } as unknown as AttachView,
+    {
+      engine: () => engine,
+      adapter: async () => true,
+      threw: () => {},
+      drawn: () => drawn++,
+    },
+  );
+  for (const id of [1, 2]) {
+    port.onmessage!({ data: { kind: "frame", id, frame: frame(id) } });
+    await new Promise((r) => setTimeout(r, 10));
+    expect([...given].sort()).toEqual(["left", "right"]);
+  }
+  expect(asked).toEqual(["left", "right", "left"]);
+  expect(drawn).toBe(4);
+  port.onmessage!({ data: { kind: "close" } });
+});
+
 test("a lost device is replaced without the module noticing", async () => {
   const engine = fakeEngine({ granted: true });
   const lost: string[] = [];

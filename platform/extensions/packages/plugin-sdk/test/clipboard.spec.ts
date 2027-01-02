@@ -274,6 +274,7 @@ describe("host.clipboard — a picture is read", () => {
 
   it("and is kept from a vector grant", async () => {
     const { host } = makeHost(VECTOR, backend);
-    expect(await host.clipboard.read()).toEqual({});
+    // Nothing it may read is nothing, as before there were pictures.
+    expect(await host.clipboard.read()).toBeNull();
   });
 });

@@ -148,6 +148,8 @@ export async function serveView(
   const asked = new Set<string>();
   const missing = new Set<string>();
   let held = 0;
+  /** Whether the pictures went once for the frame on show. */
+  let forgot = false;
 
   /** Ask for the pictures the last frame lacks, each once. */
   const askPictures = () => {
@@ -163,9 +165,11 @@ export async function serveView(
     asked.delete(key);
     if (over || !host.engine()) return;
     try {
-      if (bytes && held > 0 && held + bytes.length > PICTURES) {
+      // Once a frame: one that shows more than the budget would ask for ever.
+      if (bytes && !forgot && held > 0 && held + bytes.length > PICTURES) {
         view.forgetPictures();
         held = 0;
+        forgot = true;
       }
       if (bytes && view.setPicture(key, bytes)) held += bytes.length;
       else missing.add(key);
@@ -258,6 +262,7 @@ export async function serveView(
     switch (m.kind) {
       case "frame":
         last = m.frame;
+        forgot = false;
         void draw().then((ok) => say({ kind: "shown", id: m.id, ok }));
         return;
       case "picture":

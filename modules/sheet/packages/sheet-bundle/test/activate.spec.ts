@@ -181,7 +181,6 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.panel.grid",
       "media.paged.sheet.panel.datasets",
       "media.paged.sheet.panel.properties",
-      "media.paged.sheet.panel.worksheet",
     ]);
     expect(fake.panels[0].title).toBe("Workbook");
     expect(fake.panels[0].defaultDock).toBe("right");
@@ -325,9 +324,11 @@ describe("sheet_plugin_bundle_activate", () => {
   it("registered ids match the manifest's contributes declaration", () => {
     const fake = fakeHost();
     sheetBundle.activate(fake.host);
-    expect(fake.panels.map((p) => p.id)).toEqual(
-      sheetBundle.manifest.contributes?.panels,
-    );
+    // The worksheet is its application's alone (application.spec.ts).
+    expect([
+      ...fake.panels.map((p) => p.id),
+      "media.paged.sheet.panel.worksheet",
+    ]).toEqual(sheetBundle.manifest.contributes?.panels);
     expect(fake.commands.map((c) => c.id)).toEqual(
       sheetBundle.manifest.contributes?.commands,
     );

@@ -346,7 +346,10 @@ function ProofChooser() {
   );
   // An application without the proof view itself has no such button: the
   // other modes are rows of its View menu.
-  if (!items.some((m) => m.command === SCREEN_PREVIEW_TOGGLE_COMMAND))
+  if (
+    items.length === 0 ||
+    (own && !items.some((m) => m.command === SCREEN_PREVIEW_TOGGLE_COMMAND))
+  )
     return null;
   return (
     <DropdownMenu>

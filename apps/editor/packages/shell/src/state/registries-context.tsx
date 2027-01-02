@@ -18,7 +18,6 @@
  */
 
 import { escapeArbiterOf } from "../interaction/escape-arbiter";
-import { isEnabled } from "../registries/types";
 import { createFeatureStore, type FeatureStore } from "./features";
 import { editorRootOf, ownsEvent } from "./editor-root";
 import { applicationOf, keepsKindFiles } from "./documents/document-kind";
@@ -173,13 +172,7 @@ export function createShellRegistries(
     documentKind?: () => string | null;
   } = {},
 ): ShellRegistries {
-  const panels = createPanelRegistry();
-  const features = createFeatureStore(
-    getEditor,
-    (id, getState) =>
-      !id.startsWith("panel:") ||
-      isEnabled(panels.get(id.slice(6))?.when, getState),
-  );
+  const features = createFeatureStore(getEditor);
   const commands = createCommandRegistry(getEditor, features);
   // Pass `getEditor` as the keybinding state thunk too, so `when`
   // predicates (e.g. the tool-shortcut text-suppression guard) read
@@ -198,7 +191,7 @@ export function createShellRegistries(
   const tools = createToolRegistry();
   return {
     features,
-    panels,
+    panels: createPanelRegistry(),
     modes: createModeRegistry(),
     commands,
     keybindings,

@@ -23,6 +23,7 @@
 // break, over the real engine. Before, each of them replaced the whole
 // editor with the crash screen, the open document with it.
 
+import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 import { act } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
@@ -286,6 +287,26 @@ describe("a plug-in's frame surface that throws", () => {
     expect(at("frame-surface")?.textContent).toBe("Grid");
     expect(at("frame-surface-bar")).toBeNull();
     expect(feedback().problems).toHaveLength(1);
+  });
+
+  test("without a bar of its own keeps the strip's way out in full screen", async () => {
+    const strip = () =>
+      c!.root().querySelector("[data-edit-context-breadcrumb]") !== null;
+    for (const bar of [undefined, () => <p>Formula</p>]) {
+      let fill!: () => void;
+      await entered({
+        render: ((props: FrameSurfaceProps) => {
+          fill = () => props.requestPresentation("fullscreen");
+          return <p>Grid</p>;
+        }) as never,
+        bar,
+      });
+      expect(strip()).toBe(true);
+      await act(async () => fill());
+      expect(strip()).toBe(bar === undefined);
+      c!.dispose();
+      c = null;
+    }
   });
 });
 

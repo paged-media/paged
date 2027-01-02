@@ -5478,7 +5478,9 @@ export function createBundleHost(
       // A "vector" grant receives neither the tabular half nor a picture.
       if (tier === "vector") {
         const { tabular: _cells, picture: _picture, ...rest } = payload;
-        return rest;
+        return Object.values(rest).some((half) => half !== undefined)
+          ? rest
+          : null;
       }
       return payload;
     },

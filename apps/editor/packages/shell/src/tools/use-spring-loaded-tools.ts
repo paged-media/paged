@@ -29,6 +29,8 @@ import { useContentSelection } from "../state/content-selection-context";
 import type { ToolId } from "../registries/tool";
 import { canvasKeyYields } from "../focus/key-ownership";
 import { useEditorKeys } from "../state/editor-root";
+import { applicationOf } from "../state/documents/document-kind";
+import { useEditorScope } from "../state/editor-scope";
 import { useRegistries } from "../state/registries-context";
 import { useInteractionCoordinator } from "../interaction/coordinator";
 
@@ -63,6 +65,7 @@ export function useSpringLoadedTools(): void {
   const keys = useEditorKeys();
   const { pushOverride, popOverride, clearOverrides, toolStateRef } = useTool();
   const { tools, features } = useRegistries();
+  const application = applicationOf(useEditorScope()) !== null;
   const { contentSelectionRef } = useContentSelection();
   const { keybindings } = useRegistries();
 
@@ -107,8 +110,9 @@ export function useSpringLoadedTools(): void {
           ? ZOOM_TOOL_ID
           : DIRECT_SELECT_TOOL_ID;
       }
-      // A tool this editor does not offer is not held either.
-      if (!features.allows("tool", id)) return;
+      // What an application does not offer is not held in it either. Any
+      // other editor pans with Space whatever tools its host took away.
+      if (application && !features.allows("tool", id)) return;
       const held = interactions.current();
       if (
         held?.mutating === true &&
@@ -164,6 +168,7 @@ export function useSpringLoadedTools(): void {
     popOverride,
     clearOverrides,
     contentSelectionRef,
+    application,
     features,
     keybindings,
     toolStateRef,

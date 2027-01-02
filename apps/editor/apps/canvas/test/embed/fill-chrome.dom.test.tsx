@@ -200,3 +200,25 @@ test("the views tick the one in use, and Normal leads back from any", async () =
   await editor.settle();
   expect(ticked(await open())).toEqual(["Normal"]);
 });
+
+test("a host that takes the proof view or the tools away loses nothing else", async () => {
+  const editor = await mount([SPACER, SUBMIT]);
+  const { features } = editor.state.registries;
+  const proof = () => editor.root().querySelector("[data-dl-proof]") !== null;
+  await act(async () => {
+    features.disable("command:paged.view.toggleScreenPreview");
+    features.disable("tool:*");
+  });
+  await editor.settle();
+  expect(proof()).toBe(true);
+  // Space holds the Hand: the way about the page is no tool of the rail's.
+  const space = (type: "keyDown" | "keyUp") =>
+    act(async () => {
+      fireEvent[type](editor.host(), { key: " ", code: "Space" });
+    });
+  const before = editor.state.paged.tool.effectiveTool;
+  await space("keyDown");
+  expect(editor.state.paged.tool.effectiveTool).toBe("paged.tool.hand");
+  await space("keyUp");
+  expect(editor.state.paged.tool.effectiveTool).toBe(before);
+});

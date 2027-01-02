@@ -88,8 +88,6 @@ const stop = (e: SyntheticEvent) => e.stopPropagation();
 const FULLSCREEN_OVERRIDE = {
   keep: ["canvas", "context-menu"] as const,
   canvas: { titleBar: false, rulers: false, thumbnails: false },
-  // The surface's bar has the way out, where the strip would stand.
-  editingStrip: false,
 };
 
 /** The bar's height before it is measured. */
@@ -114,14 +112,16 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
   const [fullscreenOf, setFullscreenOf] = useState<string | null>(null);
   const fullscreen = activeKey !== null && fullscreenOf === activeKey;
   const [barPx, setBarPx] = useState(FULLSCREEN_BAR_PX);
+  const hasBar = active !== null && !!surfaces.get(active.type)?.bar;
   useEffect(() => {
     if (!fullscreen) return;
     return pushOverride({
       keep: [...FULLSCREEN_OVERRIDE.keep],
       canvas: FULLSCREEN_OVERRIDE.canvas,
-      editingStrip: FULLSCREEN_OVERRIDE.editingStrip,
+      // A surface's own bar has the way out, where the strip would stand.
+      editingStrip: !hasBar,
     });
-  }, [fullscreen, pushOverride]);
+  }, [fullscreen, hasBar, pushOverride]);
 
   if (!active || !stack) return null;
   const surface = surfaces.get(active.type);

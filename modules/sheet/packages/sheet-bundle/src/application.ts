@@ -88,13 +88,14 @@ export function contributeApplication(
   dispose(): void;
 } {
   const ui = worksheetUi(session, refused);
-  contributePanel(host, {
-    id: WORKSHEET_PANEL_ID,
-    title: t(PANELS.worksheet),
-    icon: "panel-canvas",
-    component: makeWorksheetEditor({ host, session, ui }),
-    when: () => active,
-  });
+  // Full Paged has no worksheet to show: a sheet lies on a page there.
+  if (active)
+    contributePanel(host, {
+      id: WORKSHEET_PANEL_ID,
+      title: t(PANELS.worksheet),
+      icon: "panel-canvas",
+      component: makeWorksheetEditor({ host, session, ui }),
+    });
   const sheetIsShown = () => workbookIsOpen() && ui.shown().printing === null;
   const cellsAreShown = () => sheetIsShown() && chartOnShow(session) === null;
   const command = (

@@ -147,6 +147,7 @@ describe("a workbook's application", () => {
     expect(await a.run("zoomIn")).toBe(false);
     // In a publication nothing of it is there.
     const other = await application(false);
+    expect(other.panels).toEqual([]);
     expect(other.keys).toEqual([]);
     expect(other.contexts).toEqual([]);
   });
