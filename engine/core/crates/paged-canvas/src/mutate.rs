@@ -44,7 +44,7 @@
 
 use crate::selection::TextCellAddr;
 pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
-use following::{following, typing_run};
+use following::{following, next_style_at, typing_run};
 mod following;
 mod put_paragraphs;
 mod text_offsets;
@@ -489,40 +489,6 @@ fn apply_insert_text(
             keep_run,
         },
     })
-}
-
-/// The paragraph `offset` ends, when it stands at the end of one (past its
-/// last character; empty runs after it do not count).
-fn paragraph_end_at(paragraphs: &[paged_model::Paragraph], offset: u32) -> Option<usize> {
-    match locate(paragraphs, offset) {
-        Locate::InRun {
-            paragraph_idx,
-            run_idx,
-            byte_in_run,
-        } => {
-            let p = &paragraphs[paragraph_idx];
-            let rest_empty = p.runs[run_idx + 1..].iter().all(|r| r.text.is_empty());
-            (byte_in_run == p.runs[run_idx].text.len() && rest_empty).then_some(paragraph_idx)
-        }
-        Locate::EndOfStory { paragraph_idx } => Some(paragraph_idx),
-        Locate::AtParagraphBreak { .. } => None,
-    }
-}
-
-/// The style of the paragraph that Enter at `offset` starts, when that is
-/// the end of one whose style names another the document has.
-fn next_style_at(
-    doc: &mut Document,
-    story_id: &str,
-    cell: &Option<TextCellAddr>,
-    offset: u32,
-) -> Option<String> {
-    let paragraphs = find_paragraphs_mut(doc, story_id, cell).ok()?;
-    let ended = paragraphs.get(paragraph_end_at(paragraphs, offset)?)?;
-    let current = ended.paragraph_style.clone()?;
-    let styles = &doc.styles.paragraph_styles;
-    let next = styles.get(&current)?.next_style.clone()?;
-    (next != current && styles.contains_key(&next)).then_some(next)
 }
 
 /// `text` with every paragraph return spelled `\n`: `\r\n`, `\r` and

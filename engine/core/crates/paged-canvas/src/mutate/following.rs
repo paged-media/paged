@@ -20,10 +20,48 @@
 
 use paged_model::{CharacterRun, Paragraph};
 
+use super::{find_paragraphs_mut, locate, Document, Locate};
+use crate::selection::TextCellAddr;
+
+/// The paragraph `offset` ends, when it stands at the end of one (past its
+/// last character; empty runs after it do not count).
+fn paragraph_end_at(paragraphs: &[Paragraph], offset: u32) -> Option<usize> {
+    match locate(paragraphs, offset) {
+        Locate::InRun {
+            paragraph_idx,
+            run_idx,
+            byte_in_run,
+        } => {
+            let p = &paragraphs[paragraph_idx];
+            let rest_empty = p.runs[run_idx + 1..].iter().all(|r| r.text.is_empty());
+            (byte_in_run == p.runs[run_idx].text.len() && rest_empty).then_some(paragraph_idx)
+        }
+        Locate::EndOfStory { paragraph_idx } => Some(paragraph_idx),
+        Locate::AtParagraphBreak { .. } => None,
+    }
+}
+
+/// The style of the paragraph that Enter at `offset` starts, when that is
+/// the end of one whose style names another the document has.
+pub(super) fn next_style_at(
+    doc: &mut Document,
+    story_id: &str,
+    cell: &Option<TextCellAddr>,
+    offset: u32,
+) -> Option<String> {
+    let paragraphs = find_paragraphs_mut(doc, story_id, cell).ok()?;
+    let ended = paragraphs.get(paragraph_end_at(paragraphs, offset)?)?;
+    let current = ended.paragraph_style.clone()?;
+    let styles = &doc.styles.paragraph_styles;
+    let next = styles.get(&current)?.next_style.clone()?;
+    (next != current && styles.contains_key(&next)).then_some(next)
+}
+
 /// The formatting of the paragraph after `para`, and of what is typed in it
 /// while it is empty: `para`'s own and that of `typed`, its runs up to the
-/// caret's, or `next_style` and nothing else. What marks one place stays where it is: a drop cap, a break before
-/// the paragraph, a list's new count, a link, a comment.
+/// caret's, or `next_style` and nothing else. What marks one place stays where
+/// it is: a drop cap, a break before the paragraph, a list's new count, a link,
+/// a comment.
 pub(super) fn following(
     para: &Paragraph,
     typed: &[CharacterRun],
