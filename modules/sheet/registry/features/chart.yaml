@@ -129,18 +129,43 @@
   ruling: >
     `Axis::title` has been parsed from the chart part since M2 and drew
     NOTHING — a modelled field with no output. It draws now on every cartesian
-    kind. PLACEMENT: the frozen `Primitive::Text` carries no rotation angle
-    and adding one would break the wire IR every consumer mirrors, so the
-    value-axis title is set HORIZONTALLY above its axis (start-anchored at the
-    content-box left) rather than rotated up the side, and the category-axis
-    title is centered under the category labels. The `Bar` family transposes
-    the two (its value axis runs along the bottom). Both are common publishing
-    placements; neither fakes a rotation the IR cannot express. Pie/donut/radar
+    kind. PLACEMENT: the value-axis title is set HORIZONTALLY above its axis
+    (start-anchored at the content-box left) rather than turned up the side,
+    where Excel sets it, and the category-axis title is centered under the
+    category labels. The `Bar` family transposes the two (its value axis runs
+    along the bottom). Both are common publishing placements. Pie/donut/radar
     have no cartesian axes to title and emit nothing.
   status: implemented
   provenance: ["Illustrator capability catalog §16.4 (labels, axes)", "spec §8.4", "sheet-chart/src/geometry.rs::draw_axis_titles"]
   tests:
     rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_axis_titles"]
+
+- id: sheet.chart.category-levels
+  title: Categories of several levels (a year over its quarters) — grouped axis labels as Excel sets them
+  ruling: >
+    A category range of several columns (or rows) has levels, the last one
+    next to the axis. Each outer level has a row below the labels, its groups'
+    texts centred on their points, with lines in the axis line's colour
+    between the groups: as far out as the outermost level that changes there.
+    Beside bars the outer levels are columns whose text reads from the bottom
+    up (`Primitive::Text::upward`). A blank cell continues the group above it,
+    and a group ends where one further out does. With `c:noMultiLvlLbl` (which
+    an axis that does not say has) the first point of a group names it on
+    further lines of its own label, cut off with an ellipsis where a bar
+    chart has no room for them. A text that would lie over the one before it
+    is left out, where Excel turns or wraps it. Written as
+    `c:multiLvlStrRef`.
+  status: implemented
+  provenance: ["ECMA-376 §21.2.2.95 (c:multiLvlStrRef)", "ECMA-376 §21.2.2.119 (c:noMultiLvlLbl)", "sheet-chart/src/levels.rs"]
+  tests:
+    rust:
+      - "sheet-chart/src/levels.rs::a_group_ends_with_the_one_around_it"
+      - "sheet-chart/src/levels.rs::the_first_of_a_group_names_it"
+      - "sheet-chart/src/levels.rs::what_has_no_room_is_cut_off"
+      - "sheet-chart/tests/kinds.rs::outer_levels_have_rows_of_their_own"
+      - "sheet-chart/tests/kinds.rs::outer_levels_are_lines_of_a_groups_first_label"
+      - "sheet-conformance/tests/it/chart_write.rs::categories_of_two_levels_are_written_and_read"
+      - "sheet-file/tests/it/page_drawn.rs::a_label_read_from_the_bottom_up_is_turned_on_its_page"
 
 - id: sheet.chart.xlsx.grouping
   title: XLSX chart part — c:grouping selects the stacked kind; c:radarChart parses

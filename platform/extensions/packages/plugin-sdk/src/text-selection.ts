@@ -16,14 +16,62 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Extensions ADR 348 (C4) — the pure half of `host.text`'s selection
-// doors. Two offset spaces meet here. The text selection is in CONTENT
+// Extensions ADR 348 (C4) — what the editor gives `host.text`'s selection
+// doors, and their pure half. Two offset spaces meet here. The text selection is in CONTENT
 // offsets (UTF-8 bytes of the paragraph text, one synthetic "\n" between
 // paragraphs: what the caret, `insertText` and `deleteRange` count), while
 // the engine's story-range address (`setElementProperty` on a
 // `storyRange`, `RequestGet` on `storyRange:`) counts CHARACTERS with no
 // paragraph separator. Passing one as the other formats the wrong text
 // from the second paragraph on, so every write converts here.
+
+import type {
+  TextCaret,
+  TextPropertyWrite,
+  TextSelection,
+} from "@paged-media/plugin-api";
+
+/**
+ * The reader the editor injects to back `host.text.caret()` (C-9): a
+ * synchronous read of the user's ACTIVE text caret from the editor's
+ * text-editing/content-selection state (the caret lives in EDITOR
+ * state, not the engine). The SDK adapter owns nothing here but the
+ * pass-through + the honest no-backend default — `read()` answers the
+ * caret in the engine text-op offset convention (`ContentSelection`
+ * story-local offsets; see `TextCaret`), `null` when no caret is
+ * active. The editor's backend also answers `null` for a
+ * cell-qualified caret (cell-local offsets must not leak as
+ * story-local — the documented v1 gap). When absent,
+ * `host.text.caret()` is always `null` and `supports("text.caret@1")`
+ * is false.
+ */
+export interface TextCaretBackend {
+  read(): TextCaret | null;
+}
+
+/**
+ * Extensions ADR 348 (C4) — the reader the editor injects to back
+ * `host.text.selection()` / `onDidChangeSelection`: the user's text
+ * selection in content offsets (`null` for none, and for a cell-qualified
+ * one — the C-9 gap), and a change subscription. The SDK builds the
+ * property reads and format writes on it over the document doors.
+ */
+export interface TextSelectionBackend {
+  read(): TextSelection | null;
+  subscribe(listener: () => void): () => void;
+  /** Take the caret out of the text: `host.selection.set` selects as a
+   *  click does, and a click leaves the text. */
+  clear?(): void;
+  /** The formatting the caret holds for the text typed next, which
+   *  `host.text.properties` reads before the document's. */
+  held?(): readonly Pick<TextPropertyWrite, "path" | "value">[];
+  /** Hold, of `writes`, what is for the text typed next (a caret outside a
+   *  word has no characters to format) and answer the writes that are left
+   *  for the document. */
+  hold?(
+    writes: readonly TextPropertyWrite[],
+  ): Promise<readonly TextPropertyWrite[]>;
+}
 
 /** The text of a story's paragraphs, in body order. */
 export type ParagraphTexts = readonly string[];

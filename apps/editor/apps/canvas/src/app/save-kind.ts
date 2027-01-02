@@ -30,11 +30,17 @@
 //   4. the file, the host or a download takes them. Only then is the
 //      document saved, and only the revision the bytes hold: an edit made
 //      meanwhile is still unsaved.
+//
+// Another document can take this one's place meanwhile (a host's load asks
+// nobody; New and Open wait for the save). Then nothing is written: the
+// module holds the other document, and the file to write is the other's.
 
 import {
   askKindLosses,
   askKindName,
   canChooseSaveLocation,
+  changedSince,
+  documentInPlace,
   documentSessionOf,
   documentSessionsOf,
   documentTitleOf,
@@ -48,13 +54,13 @@ import {
   operationFeedbackOf,
   pickFileDestination,
   saveFormats,
-  saveStateOf,
   saveTargetOf,
   writeToChosenFile,
   type KindDestination,
   type KindDocument,
   type KindSavePurpose,
 } from "@paged-media/shell";
+import type { SaveStateStore } from "@paged-media/repository";
 import { defineMessages, t } from "@paged-media/strings";
 import type { DocumentFormat } from "@paged-media/plugin-api";
 
@@ -64,6 +70,8 @@ import {
   deliver,
   detailOf,
   reportCancelled,
+  reportOf,
+  reportReplaced,
   type Chosen,
   type SavePagedContext,
 } from "./save-paged";
@@ -99,7 +107,9 @@ async function askWhere(
     purpose === "save"
       ? [format]
       : [format, ...saveFormats(doc.kind).filter((f) => f.id !== format.id)];
-  if (canChooseSaveLocation()) {
+  // What a host stores gets a name here, and no file on this computer.
+  const stored = ctx.hostSave !== undefined && purpose !== "copy";
+  if (!stored && canChooseSaveLocation()) {
     const choice = await pickFileDestination(
       `${baseName}${format.extensions[0]}`,
       ...formats.map((f) => ({
@@ -169,28 +179,36 @@ export async function saveKindDocument(
 ): Promise<void> {
   const { scope, client } = ctx;
   const { kind } = doc;
+  const here = documentInPlace(scope);
   if (!(await finishKindEdit(scope, action(purpose)))) return;
+  let asking: KindSavePurpose = purpose;
   if (!holdsItsDocument(kind)) {
     // The pages are the engine's: the other modules' work goes in first.
-    const prepared = await prepareDocument(scope, ctx.willSave, "copy");
-    if (prepared !== "ready") return;
+    const prepared = await prepareDocument(
+      scope,
+      ctx.willSave,
+      purpose === "copy" ? "copy" : ctx.hostSave ? "host" : "save",
+    );
+    if (prepared === "keep") return;
+    // Without that work it is a copy: this document stays unsaved.
+    if (prepared === "proceed") asking = "copy";
   }
+  const saving = asking !== "copy";
   const now = ctx.now ?? Date.now;
   let format = doc.format;
-  let asking: KindSavePurpose = purpose;
   for (;;) {
     const target = await targetOf(ctx, doc, asking, format);
     if (!target) {
       reportCancelled(scope, action(purpose));
       return;
     }
+    if (!here()) return reportReplaced(scope, action(purpose));
     ({ format } = target);
     // Read before the bytes are: an edit that lands while they are written
     // is not in them, and stays unsaved.
     const mark = client.editMark;
     const revision = kind.revision?.() ?? client.editsSinceOpen ?? 0;
-    const report = saveStateOf(scope);
-    const saving = purpose !== "copy";
+    const report = reportOf(scope, here);
     if (saving) report.dispatch({ type: "save-started", at: now(), revision });
     let written: Awaited<ReturnType<typeof kind.serialize>>;
     try {
@@ -205,6 +223,7 @@ export async function saveKindDocument(
         });
       throw err;
     }
+    if (!here()) return reportReplaced(scope, action(purpose));
     const accepted =
       format.id === doc.format.id
         ? (kindDocumentOf(scope)?.accepted ?? [])
@@ -216,10 +235,11 @@ export async function saveKindDocument(
         format,
         losses: lost,
       });
+      if (!here()) return reportReplaced(scope, action(purpose));
       if (answer !== "write") {
         if (saving) report.dispatch({ type: "save-canceled" });
         if (answer === "other-format") {
-          asking = purpose === "copy" ? "copy" : "save-as";
+          asking = saving ? "save-as" : "copy";
           continue;
         }
         reportCancelled(scope, action(purpose), t(M.partsKept));
@@ -231,6 +251,7 @@ export async function saveKindDocument(
       return;
     }
     const saved = () => {
+      if (!here()) return;
       kindDocumentSaved(scope, doc.key, {
         revision: holdsItsDocument(kind) ? revision : 0,
         format,
@@ -240,11 +261,17 @@ export async function saveKindDocument(
       if (!holdsItsDocument(kind)) client.markSaved(mark);
       const dirty = holdsItsDocument(kind)
         ? kind.revision!() !== revision
-        : client.editMark !== mark;
+        : changedSince(scope, client, mark);
       report.dispatch({ type: "dirty", dirty });
     };
     if (ctx.hostSave) {
-      await hostTakes(ctx, { target, bytes: written.bytes, revision, saved });
+      await hostTakes(ctx, {
+        report,
+        target,
+        bytes: written.bytes,
+        revision,
+        saved,
+      });
       return;
     }
     await deliver(ctx, report, now, {
@@ -263,15 +290,21 @@ export async function saveKindDocument(
 async function hostTakes(
   ctx: SavePagedContext,
   {
+    report,
     target,
     bytes,
     revision,
     saved,
-  }: { target: Target; bytes: Uint8Array; revision: number; saved(): void },
+  }: {
+    report: SaveStateStore;
+    target: Target;
+    bytes: Uint8Array;
+    revision: number;
+    saved(): void;
+  },
 ): Promise<void> {
   const { scope } = ctx;
   const now = ctx.now ?? Date.now;
-  const report = saveStateOf(scope);
   const { format } = target;
   const host = { kind: "host" } as const;
   report.dispatch({ type: "sync-started", target: host });

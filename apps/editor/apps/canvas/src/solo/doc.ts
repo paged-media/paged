@@ -24,12 +24,13 @@
 import type { ApplicationSpec } from "@paged-media/shell";
 import { defineMessages } from "@paged-media/strings";
 
+import { NO_PAGE_OBJECTS } from "./features";
 import {
-  editMenu,
   fileMenu,
   HELP_MENU,
   menu,
   panel,
+  textEditMenu,
   windowMenu,
   ZOOM,
   type Rows,
@@ -75,6 +76,11 @@ export const DOC_APPLICATION: ApplicationSpec = {
   documentKind: "media.paged.doc.documentKind.word",
   library: true,
   recovery: true,
+  text: "document",
+  exports: ["paged.file.exportPdf"],
+  docks: {
+    right: [["paged.paragraph-styles"], ["paged.paragraph", "paged.character"]],
+  },
   menus: [
     fileMenu({
       make: "New document",
@@ -84,7 +90,7 @@ export const DOC_APPLICATION: ApplicationSpec = {
         `${DOC}.exportOriginal`,
       ],
     }),
-    editMenu(["paged.edit.goTo"]),
+    textEditMenu(["paged.edit.goTo"]),
     menu(
       "View",
       ZOOM,
@@ -233,6 +239,38 @@ export const DOC_APPLICATION: ApplicationSpec = {
     ),
     HELP_MENU,
   ],
+};
+
+/** What is for objects on a page is not here: one types in the document, and
+ *  neither it nor its margins have an outline. */
+export const DOC_FEATURES: Readonly<Record<string, boolean>> = {
+  ...NO_PAGE_OBJECTS,
+  "command:paged.edit.*": true,
+  "command:paged.edit.pasteInPlace": false,
+  "command:paged.edit.duplicate": false,
+  "command:paged.text.*": true,
+  "command:paged.view.toggleHiddenCharacters": true,
+  "tool:paged.tool.type": true,
+  "command:paged.tool.activate.paged.tool.type": true,
+  "command:paged.text.explainFormatting": false,
+  "command:paged.text.whyThisBreak": false,
+  // Option and an arrow move the caret here, not letters and lines.
+  "keybinding:*→paged.text.increaseLeading": false,
+  "keybinding:*→paged.text.decreaseLeading": false,
+  "keybinding:*→paged.text.increaseTracking": false,
+  "keybinding:*→paged.text.decreaseTracking": false,
+  "command:paged.view.showGrid": false,
+  "command:paged.view.pixelGrid": false,
+  "command:paged.view.rotate*": false,
+  "command:paged.view.resetRotation": false,
+  // The header edited in place, and the comments in the margin.
+  "overlay:paged.subContext": true,
+  "overlay:paged.marginBand": true,
+  "overlay:paged.caret": true,
+  "overlay:paged.selection-chrome": true,
+  "overlay:paged.table-cell-overlay": true,
+  "overlay:paged.overlay.hiddenCharacters": true,
+  "overlay:paged.overlay.tab-ruler": true,
 };
 
 /** What search offers first: a document to begin with, then what one

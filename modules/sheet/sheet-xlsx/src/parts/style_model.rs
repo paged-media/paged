@@ -643,8 +643,7 @@ fn apply_doc_refs(v: &mut CellVisual, refs: &XfDocRefs, palette: &ColorPalette) 
     v.doc_cell_style = refs.cell_style.clone();
 }
 
-/// A rich shared string's runs as visual runs (each run's `<rPr>` read as
-/// a font; a run without one keeps the cell's font).
+/// A rich string's runs as visual runs, each run's `<rPr>` read as a font.
 pub fn rich_runs_visual(
     rich: &crate::parts::shared_strings::RichText,
 ) -> Vec<sheet_core::RichRunVisual> {

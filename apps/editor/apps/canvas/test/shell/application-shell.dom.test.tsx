@@ -268,6 +268,48 @@ describe("an application's shell", () => {
     expect(app.q("[data-document-chip]")?.textContent).toBe("plan");
   });
 
+  test("leaving the page asks about an entry still being typed, and not about a closed document", async () => {
+    const asks = () => {
+      const leaving = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    const app = await mountApplication();
+    await app.arrive();
+    expect(asks()).toBe(false);
+    app.book.typing = "a wor";
+    expect(asks()).toBe(true);
+    app.book.typing = null;
+    expect(asks()).toBe(false);
+    cleanup();
+
+    const pages = await mountApplication({ pages: await letters() });
+    await pages.arrive();
+    await act(async () => {
+      const { client } = pages.editor();
+      const [page] = (await client.collection("pages")) as Array<{
+        selfId: string;
+      }>;
+      await client.mutate({
+        op: "insertFrame",
+        args: { pageId: page!.selfId, bounds: [20, 20, 80, 80] },
+      } as never);
+    });
+    await settle();
+    expect(asks()).toBe(true);
+    let closing!: Promise<boolean>;
+    await act(async () => {
+      closing = closeDocument(pages.editor());
+    });
+    await settle();
+    await act(async () =>
+      pages.q('[data-testid="replace-document-discard"]')!.click(),
+    );
+    expect(await closing).toBe(true);
+    await settle();
+    expect(asks()).toBe(false);
+  });
+
   test("its pages in the engine have no file until they come from one or are saved", async () => {
     const app = await mountApplication({ pages: await letters() });
     await app.arrive();

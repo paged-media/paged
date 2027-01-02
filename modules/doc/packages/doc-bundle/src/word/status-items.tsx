@@ -17,7 +17,8 @@
  */
 
 // Word's status bar (doc ADR 608, editor ADR 298): page X of Y and the
-// zoom (the word count is the host Info panel's). Language and Track Changes join in waves 3 and 4.
+// zoom. The word count is the host Info panel's, and here in an application
+// of Word files (doc ADR 633).
 
 import type { BundleHost, StatusItemProps } from "@paged-media/plugin-api";
 import { subscribeOf, useLive } from "@paged-media/react-live";
@@ -39,6 +40,20 @@ export function makePageStatus(store: WordStore) {
     );
   }
   return PageStatus;
+}
+
+export function makeWordsStatus(store: WordStore) {
+  function WordsStatus(_props: StatusItemProps) {
+    const strings = useStrings();
+    const count = useLive(store, subscribeOf).get().words;
+    if (count === null) return null;
+    return (
+      <span data-word-status="words">
+        {strings.t(WORD.wordCount, { count })}
+      </span>
+    );
+  }
+  return WordsStatus;
 }
 
 /** How often the zoom readout looks at the camera: the viewport door has

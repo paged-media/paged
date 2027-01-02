@@ -30,14 +30,17 @@
 // click in the body moves it to another story; either way the selection
 // leaves the sub-context's story, and that ends the sub-context. The
 // bar's Close, the bundle's `exitSubContext` and a new document end it
-// too, and take the caret with them.
+// too, and take the caret with them. Where the text is the document (editor
+// ADR 1267) the caret goes back to where it was before.
 
 import { useCallback, useEffect, useEffectEvent } from "react";
 
-import type { CanvasClient } from "@paged-media/client";
+import type { CanvasClient, ContentSelection } from "@paged-media/client";
 
 import { useOptionalCanvasClient } from "./canvas-client-context";
 import { useContentSelection } from "./content-selection-context";
+import { textIsDocument } from "./documents/document-kind";
+import { useEditorScope } from "./editor-scope";
 import { useOptionalEditContextStack } from "./edit-context-stack";
 import { useOptionalRegistries, useRegistries } from "./registries-context";
 import { TEXT_TOOL_ID, useOptionalTool } from "./tool-context";
@@ -77,9 +80,11 @@ export function SubContextController() {
   // The tool store's value changes with the tool; the effect must not
   // re-subscribe for it.
   const takeTypeTool = useEffectEvent(() => tool?.setBaseTool(TEXT_TOOL_ID));
+  const scope = useEditorScope();
 
   useEffect(() => {
     let entered: SubContextState | null = subContexts.current();
+    let before: ContentSelection | null = null;
     const sync = () => {
       const now = subContexts.current();
       if (now === entered) return;
@@ -89,11 +94,13 @@ export function SubContextController() {
         setPagePin(null);
         // Left by the bar, the bundle or a new document: the caret goes
         // with it. (Left by the caret leaving, there is nothing to take.)
-        if (left && contentSelectionRef.current?.storyId === left.storyId) {
-          setContentSelection(null);
-        }
+        const caret = contentSelectionRef.current;
+        const back = textIsDocument(scope) ? before : null;
+        if (caret ? caret.storyId === left?.storyId : back)
+          setContentSelection(back);
         return;
       }
+      before = contentSelectionRef.current;
       setPagePin({ storyId: now.storyId, pageId: String(now.pageId) });
       takeTypeTool();
       const place = (offset: number) => {
@@ -120,7 +127,9 @@ export function SubContextController() {
       if (sel?.storyId !== now.storyId) subContexts.exit();
     });
     const offClient = client?.subscribe((msg) => {
-      if (msg.kind === "documentLoaded") subContexts.exit();
+      if (msg.kind !== "documentLoaded") return;
+      before = null;
+      subContexts.exit();
     });
     return () => {
       changes.dispose();
@@ -128,6 +137,7 @@ export function SubContextController() {
       offClient?.();
     };
   }, [
+    scope,
     subContexts,
     client,
     setContentSelection,

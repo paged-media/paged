@@ -178,6 +178,29 @@ describe("protocol 91: the document revision", () => {
     expect((await client.documentMeta()).dirty).toBe(true);
   });
 
+  test("taken back to how it was loaded, a saved document is not what the file holds", async () => {
+    let differs = true;
+    const { client, w } = await loaded((m) =>
+      m.kind === "requestDocumentMeta"
+        ? {
+            kind: "documentMetaReply",
+            payload: { meta: { dirty: differs, pageCount: 1 } },
+          }
+        : null,
+    );
+    client.markSaved(client.editMark);
+    expect((await client.documentMeta()).dirty).toBe(false);
+    w.push("undoApplied", {
+      pageIds: [],
+      cacheStats: stats,
+      docId: "doc-1",
+      revision: 9,
+    });
+    await settle();
+    differs = false;
+    expect((await client.documentMeta()).dirty).toBe(true);
+  });
+
   test("a composition step of a document no longer open is dropped", async () => {
     const { client, w } = await loaded();
     const seen: string[] = [];

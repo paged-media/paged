@@ -37,6 +37,8 @@ import {
   useCanvasClient,
   useEditorScope,
   usePaged,
+  useRegistries,
+  useRegistryView,
   type EditorScope,
   type PanelMenuItem,
 } from "@paged-media/shell";
@@ -153,20 +155,26 @@ export function StylesBrowserTabs({
       ?.querySelector<HTMLElement>('[aria-selected="true"]')
       ?.focus({ preventScroll: true });
   }, [scope, family]);
-  const others: PanelMenuItem[] = STYLE_FAMILIES.filter(
-    (f) => f.menu && f.family !== family,
-  ).map((f, i) => ({
-    id: `family-${f.family}`,
-    label: strings.t(f.menu!),
-    onSelect: () => showFamily(scope, family, f.family),
-    separator: i === 0 && menu.length > 0,
-    data: { "data-styles-family": f.family },
-  }));
+  // An application has the families its documents have (editor ADR 1267).
+  const panels = useRegistryView(useRegistries().panels);
+  const families = STYLE_FAMILIES.filter(
+    (f) => f.family === family || panels.get(f.panel),
+  );
+  const others: PanelMenuItem[] = families
+    .filter((f) => f.menu && f.family !== family)
+    .map((f, i) => ({
+      id: `family-${f.family}`,
+      label: strings.t(f.menu!),
+      onSelect: () => showFamily(scope, family, f.family),
+      separator: i === 0 && menu.length > 0,
+      data: { "data-styles-family": f.family },
+    }));
   return (
     <div ref={own} className="pg-style-families">
       <TabList label={strings.t(M.families)} data-styles-browser={family}>
-        {STYLE_FAMILIES.filter((f) => !f.menu || f.family === family).map(
-          (f) => (
+        {families
+          .filter((f) => !f.menu || f.family === family)
+          .map((f) => (
             <Tab
               key={f.family}
               selected={f.family === family}
@@ -176,8 +184,7 @@ export function StylesBrowserTabs({
             >
               {strings.t(f.title)}
             </Tab>
-          ),
-        )}
+          ))}
       </TabList>
       <PanelMenu label={strings.t(M.menu)} items={[...menu, ...others]} />
     </div>

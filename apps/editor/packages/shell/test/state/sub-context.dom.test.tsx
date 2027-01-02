@@ -42,6 +42,12 @@ import {
   pinToPage,
   useContentSelection,
 } from "../../src/state/content-selection-context";
+import { setApplication } from "../../src/state/documents/document-kind";
+import {
+  createEditorScope,
+  EditorScopeProvider,
+  type EditorScope,
+} from "../../src/state/editor-scope";
 import {
   RegistriesProvider,
   useRegistries,
@@ -119,7 +125,7 @@ function fakeClient() {
   };
 }
 
-function mount() {
+function mount(scope: EditorScope = createEditorScope()) {
   const fake = fakeClient();
   let registries: ShellRegistries | null = null;
   let content: ReturnType<typeof useContentSelection> | null = null;
@@ -133,21 +139,23 @@ function mount() {
     return null;
   }
   const view = render(
-    <RegistriesProvider getEditor={() => null}>
-      <CanvasClientProvider client={fake.client}>
-        <ContentSelectionProvider>
-          <Probe />
-          <SubContextController />
-          <svg>
-            <Render
-              paged={null as never}
-              camera={{ scale: 2, tx: 0, ty: 0 }}
-              pageRects={pageRects}
-            />
-          </svg>
-        </ContentSelectionProvider>
-      </CanvasClientProvider>
-    </RegistriesProvider>,
+    <EditorScopeProvider scope={scope}>
+      <RegistriesProvider getEditor={() => null}>
+        <CanvasClientProvider client={fake.client}>
+          <ContentSelectionProvider>
+            <Probe />
+            <SubContextController />
+            <svg>
+              <Render
+                paged={null as never}
+                camera={{ scale: 2, tx: 0, ty: 0 }}
+                pageRects={pageRects}
+              />
+            </svg>
+          </ContentSelectionProvider>
+        </CanvasClientProvider>
+      </RegistriesProvider>
+    </EditorScopeProvider>,
   );
   const regs = () => registries!;
   act(() => {
@@ -313,6 +321,37 @@ describe("a header edited in place (editor ADR 301)", () => {
     await settle();
     act(() => h.content().setContentSelection(null));
     expect(h.regs().subContexts.current()).toBeNull();
+  });
+
+  test("where the text is the document, Close takes the caret back to it", async () => {
+    const scope = createEditorScope();
+    setApplication(scope, {
+      id: "words",
+      documentKind: "words.file",
+      text: "document",
+    });
+    const h = mount(scope);
+    const body = { storyId: "s1", start: 3, end: 3, affinity: false };
+    const enter = () =>
+      act(() => {
+        h.regs().subContexts.enter("media.paged.test", {
+          ...HEADER,
+          offset: 1,
+        });
+      });
+    act(() => h.content().setContentSelection(body));
+    enter();
+    await settle();
+    expect(h.content().contentSelection?.storyId).toBe(HEADER.storyId);
+    await act(async () => {
+      fireEvent.click(h.q("[data-sub-context-close]")!);
+    });
+    expect(h.content().contentSelection).toEqual(body);
+    // Another document has no such place.
+    enter();
+    await settle();
+    act(() => h.emit({ kind: "documentLoaded", payload: {} } as never));
+    expect(h.content().contentSelection).toBeNull();
   });
 
   test("Close and a new document end it and take the caret", async () => {

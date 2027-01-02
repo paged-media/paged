@@ -502,6 +502,7 @@ fn axis<P: Props>(el: &El, props: &P) -> Axis<P::Shape, P::Text> {
             .filter(|f| f.attr("sourceLinked") != Some("1"))
             .and_then(|f| f.attr("formatCode"))
             .map(str::to_string),
+        no_multi_level: el.local == "catAx" && val_bool(el.child(Ns::C, "noMultiLvlLbl"), true),
     }
 }
 

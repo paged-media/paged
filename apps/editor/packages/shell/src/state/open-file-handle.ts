@@ -62,6 +62,7 @@
 // was.
 
 import { noteFileWritten } from "./document-source";
+import { documentInPlace } from "./documents/running-save";
 import { documentScoped, type EditorScope } from "./editor-scope";
 import { writesBackTo } from "./picker-types";
 
@@ -477,7 +478,9 @@ export async function writeBackToOpenFile(
  * a file the user just chose, and only once the write landed make it the
  * file every later save writes to (`commit`). A write that fails changes
  * no destination: the document keeps its own, the imported source stays
- * unwritten, and the caller reports what happened.
+ * unwritten, and the caller reports what happened. Nor does one whose
+ * document was replaced while it was written: the file is not the next
+ * one's.
  */
 export async function writeToChosenFile(
   scope: EditorScope,
@@ -486,6 +489,7 @@ export async function writeToChosenFile(
   mimeType: string,
   options: WriteBackOptions & { commit: boolean },
 ): Promise<WriteBackResult> {
+  const here = documentInPlace(scope);
   const done = await writeHandle(handle, bytes, mimeType, {
     ask: options.ask === true,
     expect: null,
@@ -497,7 +501,7 @@ export async function writeToChosenFile(
       code: done.code,
       detail: done.detail,
     };
-  if (options.commit) {
+  if (options.commit && here()) {
     setOpenFileHandle(scope, handle);
     noteWritten(scope, handle, done.file, options);
   }

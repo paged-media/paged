@@ -214,6 +214,8 @@ export class ClientCore {
    *  the load). */
   editCount = 0;
   savedAtEdit: number | null = null;
+  /** Whether that save wrote the document somewhere (it named a mark). */
+  written = false;
   /** `editCount` when the open document landed. */
   openedAtEdit = 0;
   readonly savedListeners = new Set<() => void>();
@@ -363,6 +365,15 @@ export class ClientCore {
     for (const wake of waiters) wake();
   }
 
+  /** See `CanvasClient.markSaved`. */
+  markSaved(mark?: number): void {
+    // A mark of the document before this one says nothing about it.
+    if (mark !== undefined && mark < this.openedAtEdit) return;
+    this.savedAtEdit = mark ?? this.editCount;
+    this.written ||= mark !== undefined;
+    for (const l of this.savedListeners) this.call(l, "saved");
+  }
+
   /** The subscribers that threw, so each is reported once. */
   readonly threw = new WeakSet<object>();
 
@@ -507,6 +518,7 @@ export class ClientCore {
       case "documentLoaded":
         // A fresh document starts clean in the engine; forget the old save.
         this.savedAtEdit = null;
+        this.written = false;
         this.openedAtEdit = this.editCount;
         this.lastSelection = null;
         this.openDocId = msg.payload.docId;

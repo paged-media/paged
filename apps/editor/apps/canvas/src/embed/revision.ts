@@ -26,6 +26,7 @@
 // place that reads it.
 
 import type { CanvasClient } from "@paged-media/client";
+import { moduleDocumentOf, type DocumentSession } from "@paged-media/shell";
 
 /** The revision of the document `client` holds now. */
 export function documentRevision(
@@ -34,3 +35,11 @@ export function documentRevision(
 ): number {
   return client.documentRevision?.revision ?? client.editMark;
 }
+
+/** The revision of the document in `session`, whoever keeps it: a module's
+ *  own document (editor ADR 1266) counts its changes itself. */
+export const revisionIn = ({
+  client,
+  scope,
+}: Pick<DocumentSession, "client" | "scope">): number =>
+  moduleDocumentOf(scope)?.revision ?? documentRevision(client);

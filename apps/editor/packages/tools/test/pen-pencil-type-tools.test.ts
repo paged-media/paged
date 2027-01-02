@@ -23,6 +23,7 @@
 import { describe, expect, it, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
+import { createEditorScope, setApplication } from "@paged-media/shell";
 import { covers, expectNoCommit, expectOneCommit } from "@paged-media/test-kit";
 
 import { createPencilHandler } from "../src/handlers/pencil-tool";
@@ -502,6 +503,23 @@ describe("Type tool (the drag)", () => {
         args: { pageId: "page-1", bounds: [100, 700, 200, 800] },
       },
     ]);
+  });
+
+  it("where the text is the document a drag pulls out no frame @level:gesture", async () => {
+    const { fake, g } = harness();
+    const scope = createEditorScope();
+    Object.assign(fake.shell, { scope });
+    setApplication(scope, {
+      id: "words",
+      documentKind: "words.file",
+      text: "document",
+    });
+    await g
+      .tool(createTypeHandler)
+      .drag({ from: [100, 100], to: [300, 160] })
+      .settle();
+    expect(previews(fake)).toEqual([]);
+    expect(fake.mutations()).toEqual([]);
   });
 
   it("a frame under 8 pt on either axis is not pulled out @level:gesture", async () => {

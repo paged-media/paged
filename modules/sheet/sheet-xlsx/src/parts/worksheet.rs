@@ -31,6 +31,7 @@
 
 use crate::error::XlsxError;
 use crate::opc::attr;
+use crate::parts::shared_strings::{self, RichText};
 use crate::preserve::{Anchor, CapturedSubtrees};
 use compact_str::CompactString;
 use sheet_core::value::{CellError, CellValue};
@@ -57,6 +58,8 @@ pub struct ParsedCell {
     pub cm: Option<u32>,
     /// `t="s"`: the shared-string index (its rich runs are read by it).
     pub shared_index: Option<u32>,
+    /// The formatted runs of a cell with its own string (`t="inlineStr"`).
+    pub rich: Option<RichText>,
 }
 
 /// Everything a worksheet part yields.
@@ -147,6 +150,8 @@ pub fn parse(xml: &[u8], shared: &[CompactString]) -> Result<ParsedWorksheet, Xl
     let mut cur_row_idx: u32 = 0;
     let mut cur_cell: Option<CellAccum> = None;
     let mut text_target: Option<TextTarget> = None;
+    let mut inline_from = 0;
+    let mut in_reading = false;
 
     loop {
         // Byte position BEFORE reading the next event — start of a child
@@ -197,7 +202,10 @@ pub fn parse(xml: &[u8], shared: &[CompactString]) -> Result<ParsedWorksheet, Xl
                             cur_cell = Some(CellAccum::start(&e)?);
                         }
                         b"v" => text_target = Some(TextTarget::Value),
-                        b"t" => text_target = Some(TextTarget::InlineText),
+                        b"is" => inline_from = pos_before,
+                        // How a word is read (`<rPh>`) is no part of it.
+                        b"rPh" => in_reading = true,
+                        b"t" if !in_reading => text_target = Some(TextTarget::InlineText),
                         b"f" => {
                             if let Some(dt) = data_table_of(&e)? {
                                 out.data_tables.push(dt);
@@ -297,34 +305,21 @@ pub fn parse(xml: &[u8], shared: &[CompactString]) -> Result<ParsedWorksheet, Xl
                 }
             }
             Event::Text(t) => {
-                if capturing.is_none() {
-                    if let Some(tt) = text_target {
-                        let s = t.xml10_content()?;
-                        if let Some(c) = cur_cell.as_mut() {
-                            match tt {
-                                TextTarget::Value => c.v.push_str(&s),
-                                TextTarget::Formula => c.f.push_str(&s),
-                                TextTarget::InlineText => c.inline_t.push_str(&s),
-                            }
-                        }
-                    }
+                if let (None, Some(at), Some(c)) = (&capturing, text_target, cur_cell.as_mut()) {
+                    c.add(at, &t.xml10_content()?);
                 }
             }
             // 0.38+: `&…;` in element content arrives as its own event.
             // While `capturing` the raw bytes of an unknown subtree the
             // event is skipped like Text is (capture is positional).
             Event::GeneralRef(r) => {
-                if capturing.is_none() {
-                    if let Some(tt) = text_target {
-                        let s = crate::opc::general_ref(&r)?;
-                        if let Some(c) = cur_cell.as_mut() {
-                            match tt {
-                                TextTarget::Value => c.v.push_str(&s),
-                                TextTarget::Formula => c.f.push_str(&s),
-                                TextTarget::InlineText => c.inline_t.push_str(&s),
-                            }
-                        }
-                    }
+                if let (None, Some(at), Some(c)) = (&capturing, text_target, cur_cell.as_mut()) {
+                    c.add(at, &crate::opc::general_ref(&r)?);
+                }
+            }
+            Event::CData(t) => {
+                if let (None, Some(at), Some(c)) = (&capturing, text_target, cur_cell.as_mut()) {
+                    c.add(at, &String::from_utf8_lossy(&t.into_inner()));
                 }
             }
             Event::End(e) => {
@@ -352,6 +347,13 @@ pub fn parse(xml: &[u8], shared: &[CompactString]) -> Result<ParsedWorksheet, Xl
                             }
                         }
                         b"v" | b"f" | b"t" => text_target = None,
+                        b"rPh" => in_reading = false,
+                        b"is" => {
+                            if let Some(c) = cur_cell.as_mut() {
+                                let end = reader.buffer_position() as usize;
+                                c.rich = shared_strings::rich_inline(&xml[inline_from..end])?;
+                            }
+                        }
                         _ => {}
                     }
                     depth -= 1;
@@ -388,6 +390,7 @@ struct CellAccum {
     v: String,
     f: String,
     inline_t: String,
+    rich: Option<RichText>,
     f_shared_si: Option<u32>,
     f_is_shared_master: bool,
     array_area: Option<(u32, u32)>,
@@ -395,6 +398,14 @@ struct CellAccum {
 }
 
 impl CellAccum {
+    fn add(&mut self, at: TextTarget, text: &str) {
+        match at {
+            TextTarget::Value => self.v.push_str(text),
+            TextTarget::Formula => self.f.push_str(text),
+            TextTarget::InlineText => self.inline_t.push_str(text),
+        }
+    }
+
     fn start(e: &quick_xml::events::BytesStart<'_>) -> Result<CellAccum, XlsxError> {
         let r = attr(e, b"r")?.ok_or_else(|| XlsxError::Structure("<c> missing r=".into()))?;
         let (row, col, _, _) =
@@ -412,6 +423,7 @@ impl CellAccum {
             v: String::new(),
             f: String::new(),
             inline_t: String::new(),
+            rich: None,
             f_shared_si: None,
             f_is_shared_master: false,
             array_area: None,
@@ -466,6 +478,7 @@ fn push_cell(
         formula,
         style_index: acc.style_index,
         shared_index: (acc.ty == "s").then(|| acc.v.trim().parse().ok()).flatten(),
+        rich: acc.rich.filter(|_| acc.ty == "inlineStr"),
     });
     Ok(())
 }
@@ -656,6 +669,30 @@ mod tests {
             CellValue::Text(CompactString::new("inline here"))
         );
         assert_eq!(by(1, 2).style_index, 3);
+    }
+
+    #[test]
+    fn a_cells_own_string_keeps_its_runs__feat__sheet_xlsx_shared_strings() {
+        let xml = r#"<worksheet><sheetData><row r="1">
+  <c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t xml:space="preserve">Net </t></r><r><t>&lt;5</t></r></is></c>
+  <c r="B1" t="inlineStr"><is><r><t>no </t></r><r><t><![CDATA[format]]></t></r></is></c>
+  <c r="C1" t="inlineStr"><is><t>東</t><rPh sb="0" eb="1"><t>to</t></rPh></is></c>
+</row></sheetData></worksheet>"#;
+        let ws = parse(xml.as_bytes(), &[]).unwrap();
+        let text = |i: usize| match &ws.cells[i].value {
+            CellValue::Text(t) => t.to_string(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(text(0), "Net <5");
+        let rich = ws.cells[0].rich.as_ref().unwrap();
+        let runs: Vec<_> = rich.runs.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(runs, ["Net ", "<5"]);
+        assert_eq!(rich.runs[0].rpr.as_deref(), Some("<rPr><b/></rPr>"));
+        assert_eq!(rich.runs[1].rpr, None);
+        // One without a format is a plain text, and how a word is read is no
+        // part of it.
+        assert_eq!((text(1).as_str(), &ws.cells[1].rich), ("no format", &None));
+        assert_eq!((text(2).as_str(), &ws.cells[2].rich), ("東", &None));
     }
 
     /// `&` is the concat operator, so real-world `<f>` text routinely

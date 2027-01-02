@@ -267,19 +267,16 @@ impl sheet_lower::VisualStyleSource for VisualStyles {
         if runs.iter().map(|r| r.text.as_str()).collect::<String>() != text {
             return None;
         }
-        Some(
-            runs.iter()
-                .map(|r| {
-                    let attrs = match &r.font {
-                        Some(f) => {
-                            sheet_lower::run_attrs(base, f, &self.palette, &self.default_font)
-                        }
-                        None => base.clone(),
-                    };
-                    (r.text.clone(), attrs)
-                })
-                .collect(),
-        )
+        let set_in =
+            |f: &FontSpec| sheet_lower::run_attrs(base, f, &self.palette, &self.default_font);
+        // Only a text that begins without a format begins in the cell's font.
+        let attrs = |(i, r): (usize, &RichRunVisual)| match &r.font {
+            Some(f) => set_in(f),
+            None if i == 0 => base.clone(),
+            None => set_in(&FontSpec::default()),
+        };
+        let runs = runs.iter().enumerate();
+        Some(runs.map(|r| (r.1.text.clone(), attrs(r))).collect())
     }
 
     fn format_color_rgb(&self, color: sheet_format::FormatColor) -> String {

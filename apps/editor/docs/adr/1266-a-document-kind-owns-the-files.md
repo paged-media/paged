@@ -22,6 +22,8 @@ around it.
    - `newDocument(template?)` and `open(file)`, which resolve when the document is on screen and
      reject when it could not be read, leaving the open one as it was;
    - `finishEdit()`: put the edit in progress into the document, or say why it cannot be;
+   - `unfinished()`: whether there is such an edit, for the question on leaving the page, which
+     cannot wait for `finishEdit`;
    - `serialize(format)`: the bytes and the `losses`, what this format cannot hold;
    - `savedAs(name)`: a first save or Save as… gave the document this file, so that what names it by
      its file (an export, a field) follows;
@@ -73,6 +75,16 @@ around it.
     printed, is `inert` and gets none; that view marks an element of its own.
 13. **The control bar is the kind's.** While the module has no edit context, the bar is empty: an
     application's document has no page whose controls could stand in.
+14. **A save belongs to the document it began with.** Saves of a document run one after the other, and
+    New, Open and Close wait for them before they ask. A host's `load` asks nobody and waits for
+    nothing: a save that finds another document in its place writes nothing and says so, and its file,
+    its host and its state never become the next document's. This holds for Paged documents too.
+15. **Saved is measured against the file, not against the opening.** Once a document was saved, going
+    back past that point with Undo is a change like any other.
+16. **The embedding API speaks of the application's document.** With `files: "application"`,
+    `handle.save()` answers that file, in the document's format, after the question about losses;
+    `change` is heard for every change of it; and a second `load` opens it without a trial in the
+    engine, which cannot read it. One that does not open leaves the open document.
 
 ## Alternatives considered
 

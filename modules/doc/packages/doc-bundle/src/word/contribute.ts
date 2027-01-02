@@ -40,8 +40,13 @@ import {
   type WordCommandName,
   type WordCommandState,
 } from "./commands.js";
+import { setTextColor } from "./colors.js";
 import { makeHomeGroups } from "./home-group.js";
-import { makePageStatus, makeZoomStatus } from "./status-items.js";
+import {
+  makePageStatus,
+  makeWordsStatus,
+  makeZoomStatus,
+} from "./status-items.js";
 import { makeControlPanel } from "../panels/control-panel.js";
 import { makeReferencesPanel } from "../panels/references-panel.js";
 import {
@@ -68,8 +73,11 @@ import {
 
 export interface WordDeps {
   model: WordModel;
-  /** The stories that are the open Word document(s), for the word count. */
+  /** The stories that are the open Word document(s). */
   docStories(): Promise<string[]>;
+  /** The editor is an application of Word files (doc ADR 633): the chrome is
+   *  a word processor's, with no layout around it. */
+  application?: boolean;
   /** Is the open document a Word document opened as the document (its
    *  standalone label)? Asked on every document open. */
   isWordDocument(): Promise<boolean>;
@@ -256,55 +264,58 @@ export function contributeWord(
 
   const write = (
     path:
-      | "characterFontFamily"
-      | "characterFontSize"
-      | "characterFillColor"
-      | "characterHighlightColor",
+      "characterFontFamily" | "characterFontSize" | "characterHighlightColor",
     value:
       | { type: "text"; value: string }
       | { type: "length"; value: number }
       | { type: "colorRef"; value: string },
   ) =>
     void host.text.format([{ path, value }]).then(() => store.refreshFormat());
-  const home = makeHomeGroups(store, {
-    run: (name) => void run(name).then(() => store.refreshFormat()),
-    applyParagraphStyle: (id) =>
-      void host.text
-        .applyStyle("paragraph", id)
-        .then(() => store.refreshFormat()),
-    setFontFamily: (family) =>
-      write("characterFontFamily", { type: "text", value: family }),
-    setFontSize: (size) =>
-      write("characterFontSize", { type: "length", value: size }),
-    setTextColor: (swatch) =>
-      write("characterFillColor", { type: "colorRef", value: swatch }),
-    setHighlight: (swatch) => {
-      if (swatch !== "Swatch/None") state.highlight = swatch;
-      write("characterHighlightColor", {
-        type: "colorRef",
-        value: swatch,
-      });
+  const home = makeHomeGroups(
+    store,
+    {
+      run: (name) => void run(name).then(() => store.refreshFormat()),
+      applyParagraphStyle: (id) =>
+        void host.text
+          .applyStyle("paragraph", id)
+          .then(() => store.refreshFormat()),
+      setFontFamily: (family) =>
+        write("characterFontFamily", { type: "text", value: family }),
+      setFontSize: (size) =>
+        write("characterFontSize", { type: "length", value: size }),
+      setTextColor: (swatch) =>
+        void setTextColor(host, store.get().swatches, swatch).then(() =>
+          store.refreshFormat(),
+        ),
+      setHighlight: (swatch) => {
+        if (swatch !== "Swatch/None") state.highlight = swatch;
+        write("characterHighlightColor", {
+          type: "colorRef",
+          value: swatch,
+        });
+      },
+      setShading: (swatch) => {
+        state.shading = swatch;
+        void host.text
+          .format([
+            {
+              path: "paragraphShadingOn",
+              value: { type: "bool", value: true },
+            },
+            {
+              path: "paragraphShadingColor",
+              value: { type: "colorRef", value: swatch },
+            },
+            {
+              path: "paragraphShadingTint",
+              value: { type: "length", value: 100 },
+            },
+          ])
+          .then(() => store.refreshFormat());
+      },
     },
-    setShading: (swatch) => {
-      state.shading = swatch;
-      void host.text
-        .format([
-          {
-            path: "paragraphShadingOn",
-            value: { type: "bool", value: true },
-          },
-          {
-            path: "paragraphShadingColor",
-            value: { type: "colorRef", value: swatch },
-          },
-          {
-            path: "paragraphShadingTint",
-            value: { type: "length", value: 100 },
-          },
-        ])
-        .then(() => store.refreshFormat());
-    },
-  });
+    deps.application,
+  );
   for (const [order, { key, title, priority, Group }] of home.entries())
     disposers.push(
       host.contribute.controlBarGroup({
@@ -319,6 +330,15 @@ export function contributeWord(
 
   const items = [
     { id: "page", align: "start" as const, render: makePageStatus(store) },
+    ...(deps.application
+      ? [
+          {
+            id: "words",
+            align: "start" as const,
+            render: makeWordsStatus(store),
+          },
+        ]
+      : []),
     { id: "zoom", align: "end" as const, render: makeZoomStatus(host) },
   ];
   for (const [order, item] of items.entries()) {
@@ -406,6 +426,7 @@ export function contributeWord(
     model: deps.model,
     docStories: deps.docStories,
     editContext: WORD_CONTEXT,
+    application: deps.application,
   });
   disposers.push(() => review.dispose());
 
@@ -433,13 +454,32 @@ export function contributeWord(
     );
   }
 
-  // Direct Layout 09.60 — the bar's Save and Return groups.
-  const bar = contributeWordBar(
-    host,
-    deps.saveDocx ? { saveDocx: deps.saveDocx } : {},
-    WORD_CONTEXT,
+  // Direct Layout 09.60 — the bar's Save and Return groups. An application
+  // saves its file as every one does, and has no layout to return to.
+  const bar = deps.application
+    ? null
+    : contributeWordBar(
+        host,
+        deps.saveDocx ? { saveDocx: deps.saveDocx } : {},
+        WORD_CONTEXT,
+      );
+  if (bar) disposers.push(() => bar.dispose());
+
+  // Once the typing pauses: a count reads the whole text.
+  let counting: ReturnType<typeof setTimeout> | undefined;
+  const countWords = (delay = 0) => {
+    if (!deps.application) return;
+    clearTimeout(counting);
+    counting = setTimeout(() => {
+      const mine = opened;
+      void deps.docStories().then((stories) => {
+        if (mine === opened) return store.refreshWords(stories);
+      });
+    }, delay);
+  };
+  disposers.push(host.document.onDidChange(() => countWords(400)).dispose, () =>
+    clearTimeout(counting),
   );
-  disposers.push(() => bar.dispose());
 
   // The document context: a Word document opened as the document IS Word
   // content on every page. The importer holds it after an open; a document
@@ -450,7 +490,7 @@ export function contributeWord(
     asked++;
     if (!host.supports("shell.documentContext@1")) return;
     host.shell.setDocumentContext(on ? WORD_CONTEXT : null);
-    bar.setDocumentContext(on);
+    bar?.setDocumentContext(on);
     if (on) {
       refreshDocument();
       void review.store.refresh();
@@ -460,6 +500,7 @@ export function contributeWord(
     void store.refreshDocument();
     void store.refreshPage();
     void store.refreshShowHidden();
+    countWords();
   };
   disposers.push(
     host.document.onDidOpen(() => {

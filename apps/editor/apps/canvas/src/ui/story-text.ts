@@ -24,9 +24,9 @@
 // revision: `requestStoryContent`, the engine's own text.
 
 import type { CanvasClient } from "@paged-media/client";
+import { countWords } from "@paged-media/helpers";
 
 import {
-  countWords,
   paragraphsOf,
   type StoryText,
 } from "../panels/inspector/info-readouts";

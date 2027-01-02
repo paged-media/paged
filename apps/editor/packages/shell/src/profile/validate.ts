@@ -343,6 +343,7 @@ function readApplication(
     spec.documentKind = value.documentKind;
   if (typeof value.library === "boolean") spec.library = value.library;
   if (typeof value.recovery === "boolean") spec.recovery = value.recovery;
+  if (value.text === "document") spec.text = value.text;
   const docks = readDocks(value.docks, problems);
   if (docks) spec.docks = docks;
   if (isStringArray(value.exports)) spec.exports = value.exports as string[];

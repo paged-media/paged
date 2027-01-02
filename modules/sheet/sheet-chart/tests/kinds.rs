@@ -356,7 +356,114 @@ fn fixtures() -> Vec<(&'static str, ChartModel, PlotData)> {
     refs.plot_area.fill =
         Some(color_scheme(3, 0.0).with_doc(doc_swatch("Color/Paper", OFFICE_THEME[3])));
     v.push(("column-style-refs", refs, two()));
+    v.push(("column-levels", towns(ChartKind::Column), towns_data()));
+    v.push(("bar-levels", towns(ChartKind::Bar), towns_data()));
+    let mut lines = towns(ChartKind::Column);
+    lines.cat_axis.no_multi_level = true;
+    v.push(("column-levels-in-labels", lines, towns_data()));
     v
+}
+
+fn towns(kind: ChartKind) -> ChartModel {
+    let mut m = chart(kind, Grouping::Standard, 1);
+    (m.legend, m.title) = (None, None);
+    m
+}
+
+/// Six shops of four towns in two countries.
+fn towns_data() -> PlotData {
+    let level = |t: [&str; 6]| t.map(str::to_string).to_vec();
+    let shops = level(["Market", "Station", "Square", "North", "South", "Mitte"]);
+    PlotData {
+        category_levels: vec![
+            level(["Austria", "", "", "Germany", "", ""]),
+            level(["Salzburg", "", "Linz", "Munich", "", "Berlin"]),
+            shops.clone(),
+        ],
+        ..PlotData::of(vec![vec![5.0, 7.0, 3.0, 9.0, 4.0, 6.0]], shops)
+    }
+}
+
+/// Where a text stands, and whether it reads from the bottom up.
+fn place_of(g: &ChartGeometry, text: &str) -> (f64, f64, bool) {
+    let at = g.prims.iter().find_map(|p| match p {
+        Primitive::Text {
+            x, y, s, upward, ..
+        } if s == text => Some((*x, *y, *upward)),
+        _ => None,
+    });
+    at.unwrap_or_else(|| panic!("no {text} in {:?}", texts(g)))
+}
+
+/// The ends of the lines that leave the axis at `from`, along the axis and
+/// away from it.
+fn separators(g: &ChartGeometry, upright: bool, from: f64) -> Vec<(f64, f64)> {
+    let of = |(x, y): (f64, f64)| if upright { (y, x) } else { (x, y) };
+    let lines = g.prims.iter().filter_map(|p| match p {
+        Primitive::Line { pts, .. } if pts.len() == 2 => Some((of(pts[0]), of(pts[1]))),
+        _ => None,
+    });
+    let out = |end: f64| if upright { end < from } else { end > from };
+    lines
+        .filter(|(a, b)| a.0 == b.0 && (a.1 - from).abs() < 1e-6 && out(b.1))
+        .map(|(a, b)| (a.0, b.1))
+        .collect()
+}
+
+#[test]
+fn outer_levels_have_rows_of_their_own__feat__sheet_chart_category_levels() {
+    let d = towns_data();
+    let g = generate(&towns(ChartKind::Column), &d, 360.0, 240.0);
+    let (market, station) = (place_of(&g, "Market"), place_of(&g, "Station"));
+    let (salzburg, linz) = (place_of(&g, "Salzburg"), place_of(&g, "Linz"));
+    let (austria, germany) = (place_of(&g, "Austria"), place_of(&g, "Germany"));
+    // Each level below the one before it, and centred on its group.
+    assert!(market.1 < salzburg.1 && salzburg.1 < austria.1);
+    assert!((salzburg.0 - (market.0 + station.0) / 2.0).abs() < 1e-6);
+    assert_eq!(linz.0, place_of(&g, "Square").0);
+    assert!((austria.0 - station.0).abs() < 1e-6 && germany.1 == austria.1);
+    assert!(!austria.2);
+    // The line before a country goes on to the bottom, the one before a
+    // town ends with the towns.
+    let slot = station.0 - market.0;
+    let axis = (market.0 - slot / 2.0, market.1 - 9.0 * 1.2);
+    let lines = separators(&g, false, axis.1);
+    let at: Vec<f64> = lines.iter().map(|(x, _)| (x - axis.0) / slot).collect();
+    for (at, want) in at.iter().zip([0.0, 2.0, 3.0, 5.0, 6.0]) {
+        assert!((at - want).abs() < 1e-6, "{at} is not {want}");
+    }
+    let ends: Vec<f64> = lines.iter().map(|l| l.1).collect();
+    assert_eq!((ends.len(), ends[1]), (5, ends[3]));
+    assert!(ends[1] < ends[0] && ends[0] == ends[2] && ends[2] == ends[4]);
+    assert!(salzburg.1 < ends[1] && austria.1 < ends[0] && ends[0] <= 240.0);
+
+    // Beside bars the outer levels read from the bottom up.
+    let g = generate(&towns(ChartKind::Bar), &d, 360.0, 240.0);
+    let (market, station) = (place_of(&g, "Market"), place_of(&g, "Station"));
+    let (salzburg, austria) = (place_of(&g, "Salzburg"), place_of(&g, "Austria"));
+    assert!(salzburg.2 && austria.2 && !market.2);
+    assert!(austria.0 < salzburg.0 && salzburg.0 < market.0);
+    let middle = (market.1 + station.1) / 2.0 - 9.0 * 0.35;
+    assert!((salzburg.1 - middle).abs() < 1e-6);
+    assert_eq!(separators(&g, true, market.0 + 4.0).len(), 5);
+}
+
+#[test]
+fn outer_levels_are_lines_of_a_groups_first_label__feat__sheet_chart_category_levels() {
+    let mut m = towns(ChartKind::Column);
+    m.cat_axis.no_multi_level = true;
+    let g = generate(&m, &towns_data(), 360.0, 240.0);
+    let (market, salzburg) = (place_of(&g, "Market"), place_of(&g, "Salzburg"));
+    let austria = place_of(&g, "Austria");
+    assert!(market.0 == salzburg.0 && salzburg.0 == austria.0);
+    assert!(market.1 < salzburg.1 && salzburg.1 < austria.1 && austria.1 <= 240.0);
+    assert_eq!(separators(&g, false, market.1 - 9.0 * 1.2), []);
+    // Beside a bar there is room for so many lines; the others are cut off.
+    let mut m = towns(ChartKind::Bar);
+    m.cat_axis.no_multi_level = true;
+    let t = texts(&generate(&m, &towns_data(), 360.0, 160.0));
+    assert!(t.contains(&"Salzburg\u{2026}".to_string()), "{t:?}");
+    assert!(t.contains(&"Station".to_string()) && !t.contains(&"Austria".to_string()));
 }
 
 fn rounded(v: serde_json::Value) -> serde_json::Value {
@@ -428,7 +535,7 @@ fn svg(g: &ChartGeometry) -> String {
                 };
                 s.push_str(&format!(r#"<path d="{d}" fill="{}" stroke="{}" stroke-width="0.75"/>"#, paint(fill), paint(stroke)));
             }
-            Primitive::Text { x, y, s: t, size_pt, anchor, color, bold, .. } => {
+            Primitive::Text { x, y, s: t, size_pt, anchor, color, bold, upward, .. } => {
                 let a = match anchor {
                     sheet_chart::TextAnchor::Start => "start",
                     sheet_chart::TextAnchor::Middle => "middle",
@@ -436,9 +543,10 @@ fn svg(g: &ChartGeometry) -> String {
                 };
                 let t = paged_ooxml::xml::escape_text(t);
                 s.push_str(&format!(
-                    r#"<text x="{x:.2}" y="{y:.2}" font-size="{size_pt}" font-family="Helvetica" text-anchor="{a}" fill="{}"{}>{t}</text>"#,
+                    r#"<text x="{x:.2}" y="{y:.2}" font-size="{size_pt}" font-family="Helvetica" text-anchor="{a}" fill="{}"{}{}>{t}</text>"#,
                     color.clone().unwrap_or_else(|| "#595959".into()),
-                    if *bold { r#" font-weight="bold""# } else { "" }
+                    if *bold { r#" font-weight="bold""# } else { "" },
+                    if *upward { format!(r#" transform="rotate(-90 {x:.2} {y:.2})""#) } else { String::new() }
                 ));
             }
         }

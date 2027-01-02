@@ -54,6 +54,7 @@ pub mod colors;
 mod extras;
 mod frame;
 pub mod geometry;
+mod levels;
 pub mod model;
 pub mod native;
 mod radial;

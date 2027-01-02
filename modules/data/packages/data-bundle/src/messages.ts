@@ -719,6 +719,11 @@ export const STATUS = defineMessages("data.status", {
   appliedRule: `Applied rule "{id}".`,
   loweredBarcode: `Resolved + lowered barcode "{id}".`,
   lowered: `Resolved + lowered "{id}".`,
+  dataNotSaved: "The data could not be written into the document: {reason}",
+  dataWaits:
+    "The data is not in the document yet: the data tools did not start.",
+  picturesNotSaved:
+    "The pictures of the data could not be written into the document: {reason}",
   previewBarcode: `Preview: barcode "{id}" against record {record}.`,
   previewTable: `Preview: table "{id}" shows every record — nothing to step.`,
   preview: `Preview: "{id}" against record {record}.`,

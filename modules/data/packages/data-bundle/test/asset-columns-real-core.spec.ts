@@ -170,6 +170,18 @@ describe.skipIf(!ready && !required)(
         one.s.addImageBinding("img", "urect", "q", "photo");
         await one.s.lowerBinding("img");
         expect(fetchSpy).toHaveBeenCalledTimes(1);
+        // A picture that cannot be written is not left out in silence.
+        const write = one.bh.parts.write.bind(one.bh.parts);
+        const broken = vi
+          .spyOn(one.bh.parts, "write")
+          .mockImplementation(async (path, bytes) => {
+            if (path.startsWith("assets/")) throw new Error("no room is left");
+            return write(path, bytes);
+          });
+        await expect(h1.willSave.fire()).rejects.toThrow(
+          "The pictures of the data could not be written into the document: no room is left",
+        );
+        broken.mockRestore();
         await h1.willSave.fire();
         const index = decodeAssetIndex(
           await one.bh.parts.read(ASSET_INDEX_PART),

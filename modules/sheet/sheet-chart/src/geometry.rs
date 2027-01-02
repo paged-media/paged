@@ -180,6 +180,10 @@ pub enum Primitive {
         character_style: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         role: Option<String>,
+        /// Turned a quarter to the left about its anchor point, to be read
+        /// from the bottom up.
+        #[serde(default, skip_serializing_if = "is_false")]
+        upward: bool,
     },
 }
 
@@ -212,6 +216,7 @@ impl Primitive {
             paragraph_style: None,
             character_style: None,
             role: None,
+            upward: false,
         }
     }
 }
@@ -245,9 +250,9 @@ pub struct PlotData {
     pub series: Vec<Vec<f64>>,
     /// The category labels, shared across series.
     pub categories: Vec<String>,
-    /// Hierarchical categories (treemap, sunburst; a multi-level category
-    /// range): `category_levels[level][point]`, outermost level first. Empty
-    /// = one level, `categories`.
+    /// Categories of several levels (the rings of a sunburst, the groups
+    /// of an axis): `category_levels[level][point]`, outermost level first.
+    /// Empty = one level, `categories`.
     pub category_levels: Vec<Vec<String>>,
     /// The categories as numbers (a date axis), when every one is.
     pub category_serials: Option<Vec<f64>>,
@@ -648,6 +653,17 @@ impl Pen {
             *paragraph_style = spec.paragraph.clone();
             *character_style = spec.character.clone();
             *role = Some(spec.role.to_string());
+        }
+    }
+
+    /// A text label read from the bottom up, about its anchor point.
+    pub fn text_upward(&self, x: f64, y: f64, s: &str, spec: &TextSpec) {
+        let before = self.sink.borrow().len();
+        self.text(x, y, s, spec);
+        let mut sink = self.sink.borrow_mut();
+        let made = sink.iter_mut().skip(before).last();
+        if let Some(Primitive::Text { upward, .. }) = made {
+            *upward = true;
         }
     }
 

@@ -32,11 +32,13 @@ import {
   useCanvasClient,
   useCamera,
   pressSelection,
+  textIsDocument,
   textPlaceOf,
   useContentSelection,
   useDocument,
   useInstrumentation,
   useOverlaySignals,
+  useEditorScope,
   useSelection,
   useScoped,
   ALIGN_SCOPE,
@@ -123,6 +125,7 @@ export function CanvasPanel(_props: PanelProps) {
   useCellFollowsCaret();
   const { fps, gpuActive, layoutCacheStats } = useInstrumentation();
   const { hitSelection, setHitSelection } = useOverlaySignals();
+  const editorScope = useEditorScope();
   // WP4.4 — the Align panel's scope and key object (a click sets the key).
   const alignScope = useScoped(ALIGN_SCOPE);
 
@@ -428,6 +431,7 @@ export function CanvasPanel(_props: PanelProps) {
       // the cell's own text (its offset counts there), and every insert and
       // deletion that follows carries that cell.
       const place = s ? textPlaceOf(s.hit) : null;
+      if (!place && textIsDocument(editorScope)) return;
       setContentSelection(
         place
           ? pressSelection(
@@ -448,6 +452,7 @@ export function CanvasPanel(_props: PanelProps) {
       tableSelection,
       setActiveGroup,
       directSelect,
+      editorScope,
       contentSelectionRef,
       setContentSelection,
       setElementGeometry,

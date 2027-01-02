@@ -25,6 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { FindHit, WorkerToMain } from "@paged-media/client";
+import type { ShellRegistries } from "@paged-media/shell";
 
 import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
 import { pageDoorsOf } from "../../src/plugins/plugin-pages";
@@ -96,6 +97,23 @@ async function otherUses(h: H): Promise<string[]> {
   expect(all).toHaveLength(FEATURE.uses);
   return all.filter((a) => a !== HEADLINE);
 }
+
+/** Registers the browser's other families, as the editor does. */
+const families =
+  (...names: string[]) =>
+  ({ panels }: ShellRegistries) => {
+    for (const name of names)
+      panels.register({
+        id: `paged.${name}-styles`,
+        title: name,
+        component: () => null,
+      });
+  };
+
+const tabsOf = (h: PanelHarness<unknown>) =>
+  [...h.root.querySelectorAll<HTMLElement>("[data-styles-family]")].map((t) =>
+    t.getAttribute("data-styles-family"),
+  );
 
 const leading = async (h: H, address: string) =>
   ((await h.get(address, "characterLeading")) as { value: number }).value;
@@ -205,11 +223,9 @@ describe("Styles browser: paragraph styles", () => {
     const h = await mountPanel(ParagraphStylesPanel, {
       id: "paged.paragraph-styles",
       document: featureTitleDocument(),
+      registries: families("character", "object", "table", "cell"),
     });
-    const tabs = [
-      ...h.root.querySelectorAll<HTMLElement>("[data-styles-family]"),
-    ].map((t) => t.getAttribute("data-styles-family"));
-    expect(tabs).toEqual(["paragraph", "character", "object"]);
+    expect(tabsOf(h)).toEqual(["paragraph", "character", "object"]);
     // The other families are in the panel's menu, never cut off the row.
     for (const family of ["table", "cell"])
       await panelMenuItem(h, `[data-styles-family="${family}"]`);
@@ -235,5 +251,15 @@ describe("Styles browser: paragraph styles", () => {
     expect(h.root.querySelector("[data-style-search-empty]")).not.toBeNull();
     // Nothing selected: no local differences, no applied style.
     expect(h.root.querySelector("[data-local-differences]")).toBeNull();
+  });
+
+  test("an editor without object styles has no tab for them", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mountPanel(ParagraphStylesPanel, {
+      id: "paged.paragraph-styles",
+      document: featureTitleDocument(),
+      registries: families("character"),
+    });
+    expect(tabsOf(h)).toEqual(["paragraph", "character"]);
   });
 });

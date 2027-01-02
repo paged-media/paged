@@ -462,6 +462,7 @@ export {
   textPlaceOf,
   type TextPlace,
 } from "./state/selection-ends";
+export { pressHit } from "./state/text-hit";
 export {
   StoryRangeProvider,
   unconvertedStoryRange,
@@ -882,6 +883,7 @@ export {
 } from "./state/new-document-presets";
 export {
   attachReplacePromptSurface,
+  changedSince,
   confirmDiscard,
   confirmClose,
   confirmReplace,
@@ -1808,6 +1810,7 @@ export {
   currentLibraryDocument,
   currentLibraryRef,
   getLibrary,
+  libraryChanged,
   libraryVersion,
   setCurrentLibraryDocument,
   setCurrentLibraryRef,

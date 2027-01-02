@@ -52,7 +52,7 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { DATA_APPLICATION, DATA_FEATURES, DATA_SUGGESTIONS } from "./data";
-import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { DOC_APPLICATION, DOC_FEATURES, DOC_SUGGESTIONS } from "./doc";
 import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_FEATURES, SLIDE_SUGGESTIONS } from "./slide";
 import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
@@ -389,6 +389,10 @@ const DOC_PROFILE: SoloProfile = {
   get blurb() {
     return t(M.docBlurb);
   },
+  features: DOC_FEATURES,
+  // The pointer types: there is no tool to choose.
+  regions: { "tool-rail": null },
+  canvas: { rulers: false, thumbnails: false },
   application: DOC_APPLICATION,
   paletteSuggestions: DOC_SUGGESTIONS,
 };

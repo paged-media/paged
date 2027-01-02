@@ -572,6 +572,14 @@ describe("the application a profile names (ADR 1265)", () => {
     expect(validateProfile({ application: {} }).profile).toEqual({});
   });
 
+  test("says whether its text is the document", () => {
+    const text = (value: unknown) =>
+      validateProfile({ application: { id: "mine", text: value } }).profile
+        .application?.text;
+    expect(text("document")).toBe("document");
+    expect(text("frame")).toBeUndefined();
+  });
+
   test("brings its exports, its buttons and the arrangement of its docks", () => {
     const docks = { right: [["a", "b"], ["c"]] };
     const read = (application: unknown) => validateProfile({ application });

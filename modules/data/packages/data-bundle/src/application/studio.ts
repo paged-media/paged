@@ -310,19 +310,43 @@ export function createStudio(
 
   // ── the data is the document's ────────────────────────────────────
 
+  /** The session writes its data and says in its state whether it could. */
+  const unwritten = () => session.getState().persistence.failed;
+  function written(): void {
+    const failed = unwritten();
+    if (failed) throw new Error(failed);
+  }
+
   let keeping: Promise<void> = Promise.resolve();
   let keeps = 0;
-  /** What changed in the data is a step of the document, one at a time. */
+  /** What changed in the data is a step of the document, one at a time.
+   *  Rejects when it is none: it is still to be kept then, by the next
+   *  change or the next save. */
   function keep(label: string): Promise<void> {
     keeps += 1;
-    keeping = keeping
-      .then(async () => void (committed = await session.keepAsStep(label)))
-      .catch((err) => set({ problem: errText(err) }))
-      .finally(() => {
+    const done = keeping.then(async () => {
+      const version = await session.keepAsStep(label);
+      written();
+      committed = version;
+    });
+    keeping = done.then(
+      () => {
         keeps -= 1;
         keepChanged();
-      });
-    return keeping;
+      },
+      () => void (keeps -= 1),
+    );
+    return done;
+  }
+
+  /** Do `work`; what goes wrong is told in the panel. */
+  async function attempt(work: () => Promise<void>): Promise<void> {
+    const mine = era;
+    try {
+      await work();
+    } catch (err) {
+      if (mine === era) set({ problem: errText(err) });
+    }
   }
 
   /** What another part of the module changed in the data. */
@@ -334,7 +358,7 @@ export function createStudio(
       hash !== null &&
       hash !== committed
     )
-      void keep(t(M.dataStep));
+      void attempt(() => keep(t(M.dataStep)));
   }
 
   let offs: { dispose(): void }[] | null = null;
@@ -440,10 +464,17 @@ export function createStudio(
     picture: (page, width) => copy.picture(page, width),
   });
 
-  /** What is not in the document yet goes in, and what is there is read. */
+  /** What is not in the document yet goes in, and what is there is read.
+   *  Rejects when something could not be put in. */
   async function settle(): Promise<void> {
     if (!state.open) return;
     await session.flushPersist();
+    if (unwritten()) {
+      // What was defined before the data's engine was up is written by it.
+      await session.refreshData();
+      await session.flushPersist();
+    }
+    written();
     const { hash } = session.getState().persistence;
     if (hash !== null && hash !== committed) await keep(t(M.dataStep));
     await readAll();
@@ -504,7 +535,9 @@ export function createStudio(
         throw err;
       }
     } catch (err) {
-      if (mine === era) set({ problem: errText(err) });
+      // The pages made before stay, and are not taken for these.
+      if (mine === era)
+        set({ problem: errText(err), stale: state.output !== null });
       return false;
     } finally {
       if (mine === era) set({ working: null });
@@ -617,61 +650,59 @@ export function createStudio(
     },
     takeSample: () =>
       takeData(t(M.sampleFile), new TextEncoder().encode(sampleCsv())),
-    async takeSheet(sheet) {
-      const source = state.records?.from?.source;
-      if (!source) return;
-      const read = await session.selectSheet(source, sheet);
-      if (read.error) {
-        set({ problem: read.error });
-        return;
-      }
-      await readFrom(source);
-      await keep(t(M.dataStep));
-      await readAll(true);
-    },
+    takeSheet: (sheet) =>
+      attempt(async () => {
+        const source = state.records?.from?.source;
+        if (!source) return;
+        const read = await session.selectSheet(source, sheet);
+        if (read.error) throw new Error(read.error);
+        await readFrom(source);
+        await keep(t(M.dataStep));
+        await readAll(true);
+      }),
 
-    async fillFrom(field, column) {
-      const { records } = state;
-      if (!records?.from) return;
-      const filled = { ...records.from.filled };
-      if (column === null) delete filled[field];
-      else filled[field] = column;
-      session.addQuery(
-        records.query,
-        recordsSql(records.from.source, filled),
-        "recordStream",
-      );
-      await session.refreshData();
-      await keep(t(M.columnStep));
-      await readAll(true);
-    },
+    fillFrom: (field, column) =>
+      attempt(async () => {
+        const { records } = state;
+        if (!records?.from) return;
+        const filled = { ...records.from.filled };
+        if (column === null) delete filled[field];
+        else filled[field] = column;
+        session.addQuery(
+          records.query,
+          recordsSql(records.from.source, filled),
+          "recordStream",
+        );
+        await session.refreshData();
+        await keep(t(M.columnStep));
+        await readAll(true);
+      }),
 
-    async insertField(column, picture) {
-      const text = picture ? `<<@${column}>>` : `<<${column}>>`;
-      const caret = host.text.caret();
-      let at = caret && { storyId: caret.storyId, offset: caret.offset };
-      if (!at) {
-        const frame = host.selection
-          .get()
-          .find((id: ElementId) => id.kind === "textFrame");
-        const storyId = frame && (await frameStory(host, String(frame.id)));
-        const content = storyId && (await host.document.storyContent(storyId));
-        if (content)
-          at = {
-            storyId,
-            offset: textOffsetLength(storyText(content)),
-          };
-      }
-      if (!at) {
-        set({ problem: t(M.noCaret) });
-        return;
-      }
-      const written = await host.document.mutate(
-        { op: "insertText", args: { ...at, text } } as MutationInput,
-        { label: t(M.fieldStep) },
-      );
-      set({ problem: written.applied ? null : errText(written.error) });
-    },
+    insertField: (column, picture) =>
+      attempt(async () => {
+        const text = picture ? `<<@${column}>>` : `<<${column}>>`;
+        const caret = host.text.caret();
+        let at = caret && { storyId: caret.storyId, offset: caret.offset };
+        if (!at) {
+          const frame = host.selection
+            .get()
+            .find((id: ElementId) => id.kind === "textFrame");
+          const storyId = frame && (await frameStory(host, String(frame.id)));
+          const content =
+            storyId && (await host.document.storyContent(storyId));
+          if (content)
+            at = {
+              storyId,
+              offset: textOffsetLength(storyText(content)),
+            };
+        }
+        if (!at) throw new Error(t(M.noCaret));
+        const written = await host.document.mutate(
+          { op: "insertText", args: { ...at, text } } as MutationInput,
+          { label: t(M.fieldStep) },
+        );
+        set({ problem: written.applied ? null : errText(written.error) });
+      }),
 
     layOut(next) {
       if (next.recordsPerPage) layoutChosen = true;
