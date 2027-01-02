@@ -390,3 +390,35 @@ fn an_empty_picture_placeholder_is_an_empty_graphic_frame() {
         .as_deref()
         .is_some_and(|c| c.ends_with("None")));
 }
+
+/// Slide ADR 731: a layout that words its own prompt says so, and its text
+/// is what an empty placeholder asks for; PowerPoint's own words are not.
+#[test]
+fn a_layout_says_which_prompts_are_its_own() {
+    let layout = "ppt/slideLayouts/slideLayout1.xml";
+    let mut pkg = paged_ooxml::OpcPackage::read(&fixture("placeholders")).unwrap();
+    let xml = String::from_utf8(pkg.part(layout).unwrap().to_vec()).unwrap();
+    let own = xml.replace(
+        r#"<p:ph type="ctrTitle"/>"#,
+        r#"<p:ph type="ctrTitle" hasCustomPrompt="1"/>"#,
+    );
+    assert_ne!(own, xml);
+    pkg.set_part(layout, own.into_bytes());
+    let bytes = pkg.write().unwrap();
+    let deck = slide_resolve::resolve(&pptx_import::import_pptx(&bytes).unwrap());
+    let written = slide_native::write(&deck, &|_| None, "prompts").unwrap();
+    let doc = &open(&written.paged).document;
+    let mut prompts: Vec<_> = doc
+        .master_spreads
+        .values()
+        .flat_map(|m| m.spread.labels.values().flatten())
+        .filter_map(|(_, v)| serde_json::from_str::<serde_json::Value>(v).ok())
+        .filter(|j| !j["data"]["placeholder"]["prompt"].is_null())
+        .map(|j| j["data"]["placeholder"].clone())
+        .collect();
+    assert_eq!(
+        prompts.pop(),
+        Some(serde_json::json!({ "type": "title", "idx": null, "prompt": true }))
+    );
+    assert!(prompts.is_empty(), "{prompts:?}");
+}

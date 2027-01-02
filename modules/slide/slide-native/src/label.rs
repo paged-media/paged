@@ -50,7 +50,8 @@ pub fn link_json(h: &pptx_core::Hyperlink) -> serde_json::Value {
 /// An item's metadata (slide ADR 703, ADR 711): the shape it came from
 /// (`key`: its slide part, `#`, then the `cNvPr` ids from the slide's tree
 /// down: `ppt/slides/slide2.xml#4/12` for shape 12 in group 4, `…#bg` for
-/// the background), its placeholder type and index, its click action and
+/// the background), its placeholder type and index (`prompt`: a layout's
+/// whose text is its own prompt), its click action and
 /// what a graphic frame drawn as a group holds. Export reads it to write
 /// the shape back. A preset's geometry, its box and a connector's glue
 /// are the engine's (`Polygon::preset`, engine ADR 1096), not the
@@ -62,10 +63,11 @@ pub fn item_label(it: &Item, key: Option<&str>) -> Option<String> {
     }
     if !matches!(it.kind, ItemKind::Group { .. }) {
         if let Some((kind, idx)) = &it.meta.placeholder {
-            data.insert(
-                "placeholder".into(),
-                serde_json::json!({ "type": kind, "idx": idx }),
-            );
+            let mut placeholder = serde_json::json!({ "type": kind, "idx": idx });
+            if it.meta.custom_prompt {
+                placeholder["prompt"] = true.into();
+            }
+            data.insert("placeholder".into(), placeholder);
         }
     }
     if let Some(h) = &it.meta.link {

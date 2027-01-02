@@ -440,6 +440,14 @@ export const DECK = defineMessages("slide.deck", {
     ") was not loaded: {reason}. Text set in it is drawn in a substitute.",
 });
 
+/** What an empty placeholder asks for on screen (slide ADR 731):
+ *  PowerPoint's words. */
+export const PROMPTS = defineMessages("slide.prompts", {
+  title: "Click to add title",
+  subtitle: "Click to add subtitle",
+  text: "Click to add text",
+});
+
 /** The PowerPoint file as the document of an application (slide ADR 730). */
 export const KIND = defineMessages("slide.deckKind", {
   title: "PowerPoint presentation",
@@ -687,6 +695,20 @@ export const MASTERS = defineMessages("slide.masters", {
 });
 
 /** The deck's control bar (Direct Layout 09.67, slide ADR 727). */
+export const TEXT_BAR = defineMessages("slide.textBar", {
+  steps: "Size step",
+  larger: "Larger",
+  smaller: "Smaller",
+  emphasis: "Emphasis",
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  lists: "Lists",
+  bullets: "Bullets",
+  numbering: "Numbering",
+  lineSpacing: "Line spacing",
+});
+
 export const DECK_BAR = defineMessages("slide.deckBar", {
   slide: "Slide",
   slideOf: "{at} of {of}",
@@ -716,4 +738,8 @@ export const DECK_BAR = defineMessages("slide.deckBar", {
   replaceHere: "Replace on this slide",
   viewMaster: "View master",
   needsPicture: "Select a picture placeholder",
+  needsNothing: "Select nothing to set the slide itself",
+  newSlide: "New slide",
+  position: "Slide {at} of {of}",
+  zoom: "{percent} %",
 });

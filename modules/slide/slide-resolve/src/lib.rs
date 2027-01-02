@@ -742,6 +742,7 @@ fn shape(s: &Shape, space: &Space, ctx: &Ctx) -> Option<Item> {
                         .placeholder
                         .as_ref()
                         .map(|p| (canonical(p.kind.as_deref()).to_string(), p.idx)),
+                    custom_prompt: sp.nv.placeholder.as_ref().is_some_and(|p| p.custom_prompt),
                     preset: match geometry {
                         Some(Geometry::Preset { name, adjust }) => {
                             Some((name.clone(), adjust.clone()))

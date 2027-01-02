@@ -40,7 +40,7 @@ export const SLIDE_PANEL_FIELDS: readonly PanelFieldList[] = [
   {
     panel: "media.paged.slide.panel.slide",
     kind: SLIDE,
-    fields: ["layout", "hidden", "index"],
+    fields: ["layout", "hidden"],
   },
   // One line per entry: the cockpit object matrix reads `kind: K, fields: [...]` as written.
   // prettier-ignore

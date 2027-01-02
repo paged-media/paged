@@ -52,7 +52,8 @@ import { commandRow, propertyRows, textRow } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { transitionOptions } from "./effect-names.js";
-import { PANELS, PANEL_TEXT } from "./messages.js";
+import { MASTER_CMD } from "./masters-commands.js";
+import { MASTERS, PANELS, PANEL_TEXT } from "./messages.js";
 import {
   MOVE_SLIDE_TO_COMMAND,
   SHOW_FONTS_COMMAND,
@@ -132,12 +133,15 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
     noSlide(),
     {
       id: "layout",
-      title: t(PANEL_TEXT.layout),
       visible: ON_SLIDE,
       rows: [
         row(rows, "layout", {
           style: "thumbnails",
           choices: { bind: SLIDE_BIND.layouts },
+        }),
+        commandRow({
+          command: MASTER_CMD.resetSlide,
+          label: t(MASTERS.resetSlide),
         }),
       ],
     },
@@ -156,7 +160,6 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
       visible: ON_SLIDE,
       rows: [
         textRow({ bind: SLIDE_BIND.positionText }),
-        row(rows, "index", { readOnly: true, label: t(PANEL_TEXT.position) }),
         commandRow({
           command: MOVE_SLIDE_TO_COMMAND,
           label: t(PANEL_TEXT.move),

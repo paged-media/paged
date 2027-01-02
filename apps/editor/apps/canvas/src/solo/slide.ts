@@ -60,14 +60,31 @@ const object = (...names: string[]): Rows =>
   names.map((name) => `paged.object.${name}`);
 const named = (command: string, label: string) => ({ command, label });
 
-/** What a presentation program does without: the page designer's tools. The
- *  rail is select, type, the shapes and the line; space and the trackpad
- *  move the view, and zoom has its control. */
+/** What a presentation program does without: the page designer's tools and
+ *  the typesetter's controls. The rail is select, type, the shapes and the
+ *  line; space and the trackpad move the view, and zoom has its control. The
+ *  text bar is font, size, colour and alignment with the module's own bold,
+ *  lists and line spacing (`bar/text-bar.tsx`). */
 export const SLIDE_FEATURES: Readonly<Record<string, boolean>> = {
   "chrome:all-tools": false,
+  "chrome:modifier-hints": false,
+  // The slide's name is under its thumbnail.
+  "overlay:paged.page-decorations": false,
   "tool:paged.tool.directSelect": false,
   "tool:paged.tool.hand": false,
   "tool:paged.tool.zoom": false,
+  // Option and an arrow move the caret here, not letters and lines.
+  "keybinding:*→paged.text.increaseLeading": false,
+  "keybinding:*→paged.text.decreaseLeading": false,
+  "keybinding:*→paged.text.increaseTracking": false,
+  "keybinding:*→paged.text.decreaseTracking": false,
+  "control:paged.layout.paragraphStyle": false,
+  "control:paged.layout.nextText": false,
+  "control:paged.layout.characterStyle": false,
+  "control:paged.layout.fontStyle": false,
+  "control:paged.layout.leading": false,
+  "control:paged.layout.trackingKerning": false,
+  "control:paged.layout.openType": false,
 };
 
 export const SLIDE_APPLICATION: ApplicationSpec = {
@@ -75,6 +92,7 @@ export const SLIDE_APPLICATION: ApplicationSpec = {
   documentKind: "media.paged.slide.documentKind.deck",
   library: true,
   recovery: true,
+  caretKeys: "system",
   actions: [named(`${SLIDE}.slideShowFromCurrent`, "Present")],
   exports: slide("export", "saveAsTemplate"),
   // The slides beside the slide, its settings above its notes. Narrow
@@ -138,6 +156,7 @@ export const SLIDE_APPLICATION: ApplicationSpec = {
           menu: "Line spacing",
           rows: text("lineSpacing1", "lineSpacing15", "lineSpacing2"),
         },
+        ...text("bullets", "numbering"),
         panel("paged.bullets-numbering"),
         ...text("increaseIndent", "decreaseIndent"),
       ],
