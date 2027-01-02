@@ -38,6 +38,7 @@ import {
   setApplication,
   usePaged,
   useRegistries,
+  type ApplicationSpec,
   type ModeContribution,
   type PagedEditor,
   type ShellRegistries,
@@ -63,7 +64,9 @@ afterEach(cleanup);
 
 /** The module comes in after the shell, as a downloaded one does;
  *  `missing`: it never does. */
-async function mountApplication(options: { missing?: boolean } = {}) {
+async function mountApplication(
+  options: { missing?: boolean; spec?: Partial<ApplicationSpec> } = {},
+) {
   const { worker } = await headlessEngine();
   const client: CanvasClient = new Client({
     workerFactory: () => new EngineWorker(worker) as unknown as Worker,
@@ -71,7 +74,7 @@ async function mountApplication(options: { missing?: boolean } = {}) {
   const scope = createEditorScope();
   let settled!: () => void;
   const ready = new Promise<void>((r) => (settled = r));
-  const spec = { id: "book", documentKind: BOOK_KIND };
+  const spec = { id: "book", documentKind: BOOK_KIND, ...options.spec };
   setApplication(scope, spec, { ready: () => ready });
   const { book, kind } = bookKind();
   const live: { editor?: PagedEditor; registries?: ShellRegistries } = {};
@@ -121,6 +124,12 @@ async function mountApplication(options: { missing?: boolean } = {}) {
     q: (selector: string) => document.querySelector<HTMLElement>(selector),
   };
 }
+
+/** The docks that are closed: each leaves a button that opens it. */
+const closed = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-dl-show-dock]")].map(
+    (b) => b.dataset.dlShowDock,
+  );
 
 const START = "[data-application-start]";
 const sinks = { setStatus: () => {}, pushWarning: () => {} };
@@ -208,6 +217,59 @@ describe("an application's shell", () => {
     expect(own.history?.()).toEqual({ undo: { label: "typing" }, redo: null });
     await act(async () => void (await own.undo?.()));
     expect(app.book.text).toBe("");
+  });
+
+  test("its Export button runs its own exports", async () => {
+    const app = await mountApplication({
+      spec: { exports: ["test.csv", "test.print"] },
+    });
+    const ran: string[] = [];
+    await act(async () => {
+      for (const [id, title] of [
+        ["test.csv", "Export CSV…"],
+        ["test.print", "Export pages…"],
+      ] as const)
+        app.registries.commands.register({
+          id,
+          title,
+          category: "Test",
+          handler: () => void ran.push(id),
+        });
+    });
+    await app.arrive();
+    const face = app.q("[data-dl-export-primary]")!;
+    expect(face.getAttribute("aria-label")).toBe("Export CSV…");
+    expect(face.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(face);
+    await act(async () => {
+      fireEvent.keyDown(app.q("[data-dl-export-more]")!, { key: "Enter" });
+    });
+    await settle();
+    const items = [...document.querySelectorAll("[data-dl-export-item]")];
+    expect(items.map((i) => i.textContent)).toEqual(["Export pages…"]);
+    expect(ran).toEqual(["test.csv"]);
+  });
+
+  test("one that names no export has no Export button", async () => {
+    const app = await mountApplication({ spec: { exports: [] } });
+    await app.arrive();
+    expect(app.q("[data-dl-export]")).toBeNull();
+  });
+
+  test("its docks are closed at first where it says so, and a panel opens its dock", async () => {
+    const open = await mountApplication();
+    await open.arrive();
+    expect(closed()).toEqual([]);
+    cleanup();
+    const app = await mountApplication({ spec: { docks: "closed" } });
+    await app.arrive();
+    // The right one has no panel here.
+    expect(closed()).toEqual(["left"]);
+    await act(async () => {
+      await app.registries.commands.invoke("paged.panel.show.test.left");
+    });
+    await settle();
+    expect(closed()).toEqual([]);
   });
 
   test("a module that did not load leaves a start screen that says so", async () => {
