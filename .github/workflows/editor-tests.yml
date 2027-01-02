@@ -284,3 +284,22 @@ jobs:
             modules/draw/packages/draw-bundle/wasm
             modules/image/glue/wasm
             modules/image/manifest/wasm
+
+  goldens:
+    name: the sheet documents this host makes
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: engine/core
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: engine/core }
+      - run: PAGED_UPDATE_GOLDEN=1 cargo test -p paged-host the_documents_the_editor_s_tests_open_are_current
+      - run: cargo test -p paged-host
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sheet-goldens
+          path: modules/sheet/packages/sheet-bundle/test/fixtures/native-*.paged
