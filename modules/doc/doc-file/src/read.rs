@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use docx_export::crop::{CellPicturesIn, PictureIn, PicturesIn};
 use docx_export::lineup::PlacesIn;
+use docx_export::para_format::Formats;
 use docx_export::shapes::ShapeFrameIn;
 use docx_export::structure::{AnchorIn, HeaderContentIn, NoteTextIn, StructureIn};
 use docx_export::textbox::TextBoxIn;
@@ -43,6 +44,7 @@ use paged_wire::content;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+use crate::formats;
 use crate::parts::WordDocument;
 use crate::tables::{self, Live};
 use crate::DocSession;
@@ -107,7 +109,7 @@ fn pictures(paragraphs: &[Paragraph]) -> Result<Vec<Vec<PictureIn>>, String> {
 /// more per break that splits it, and one per table when tables have a
 /// paragraph of their own. The paragraphs of a table that became text count
 /// as paragraphs.
-fn paragraph_count(blocks: &[LoweredBlock], layout: TableParagraphs) -> usize {
+pub(crate) fn paragraph_count(blocks: &[LoweredBlock], layout: TableParagraphs) -> usize {
     blocks
         .iter()
         .map(|b| match b {
@@ -143,6 +145,7 @@ pub fn read(
     };
     let mut anchors = Vec::new();
     let mut body_pictures = Vec::new();
+    let mut formats = Formats::default();
     let mut skips = Vec::new();
     let as_opened = OnceCell::new();
     let mut live: Vec<Live> = Vec::new();
@@ -203,6 +206,8 @@ pub fn read(
         }));
         body.paragraphs.extend(paragraph_contents(paragraphs)?);
         body_pictures.extend(pictures(paragraphs)?);
+        let of = |p| formats::of(doc, p, shown);
+        formats.now.extend(paragraphs.iter().map(of));
         for c in content::comments(story) {
             if body.comments.iter().any(|x| x.id == c.comment.id) {
                 continue;
@@ -285,6 +290,14 @@ pub fn read(
         }
     }
 
+    // Doc ADR 633: a paragraph's own formatting is compared with the one it
+    // was opened with.
+    let opened = as_opened.get_or_init(|| word.build("section"));
+    let tables = found.iter().map(|(block, j)| (*block, (doc, held[*j])));
+    let (was, lost) = formats::opened(opened, ir, &tables.collect(), shown);
+    formats.opened = was;
+    skips.extend(lost);
+
     // The text boxes of a placed document are page items like any other.
     let boxes = if from.is_placed() {
         Vec::new()
@@ -303,6 +316,7 @@ pub fn read(
         },
         shapes: shapes(doc, ir, ids),
         places: Some(places),
+        formats,
     };
     let styles = styles(doc, &word.style_tokens())?;
     let mut used = BTreeSet::new();

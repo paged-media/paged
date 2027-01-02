@@ -33,6 +33,7 @@ mod blank;
 mod export;
 pub mod files;
 pub mod fonts;
+mod formats;
 mod open;
 pub mod parts;
 mod place;
