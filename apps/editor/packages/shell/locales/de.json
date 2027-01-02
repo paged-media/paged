@@ -376,6 +376,7 @@
   "shell.commands.open": "Öffnen …",
   "shell.commands.pickerDocuments": "Paged- und IDML-Dokumente",
   "shell.commands.pickerEverything": "Alles, was Paged öffnet",
+  "shell.commands.pickerKind": "{kind}-Dateien",
   "shell.commands.saveSwatches": "Farbfelder speichern (.ase) …",
   "shell.commands.showPanel": "Einblenden: {panel}",
   "shell.commands.toggleAll": "Bedienfelder und Werkzeugleiste ein-/ausblenden",

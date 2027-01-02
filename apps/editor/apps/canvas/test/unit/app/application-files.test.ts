@@ -24,6 +24,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import type { DocumentKindContribution } from "@paged-media/plugin-api";
+import { memoryFs, memoryLiveness, type RepoFs } from "@paged-media/repository";
 import {
   createDocumentKindRegistry,
   createEditorScope,
@@ -31,17 +32,23 @@ import {
   getOpenFileHandle,
   kindDocumentDirty,
   kindDocumentOf,
+  onKindDocument,
   openInApplication,
   operationFeedbackOf,
   pendWriteBackHandle,
+  recoveryOffers,
+  restoreCheckpoint,
   saveStateOf,
   saveTargetOf,
   setApplication,
+  writeCheckpoint,
   type PagedEditor,
   type WritableFileHandle,
 } from "@paged-media/shell";
+import { takeNextOrigin } from "../../../../../packages/shell/src/state/save-status";
 import { kindQuestions } from "../../../../../packages/shell/src/state/kind-save-questions";
 
+import { startRecovery } from "../../../src/app/recovery-start";
 import {
   savePagedAs,
   savePagedCopy,
@@ -184,6 +191,8 @@ function application(options: { registered?: boolean } = {}) {
   });
   return {
     scope,
+    editor,
+    sinks,
     book,
     kind,
     documentKinds,
@@ -505,5 +514,109 @@ describe("saving", () => {
     );
     await expect(refused).rejects.toThrow("offline");
     expect(app.dirty()).toBe(true);
+  });
+});
+
+describe("recovery", () => {
+  /** What the shell's save-state controller tells the store. */
+  function followSaveState(app: App) {
+    const store = saveStateOf(app.scope);
+    let key: string | null = null;
+    onKindDocument(app.scope, () => {
+      const doc = kindDocumentOf(app.scope);
+      if (doc && doc.key !== key) {
+        key = doc.key;
+        store.dispatch({
+          type: "opened",
+          origin:
+            takeNextOrigin(app.scope) ??
+            (doc.name ? { kind: "opened", name: doc.name } : { kind: "blank" }),
+          at: Date.now(),
+        });
+      }
+      store.dispatch({ type: "dirty", dirty: kindDocumentDirty(doc) });
+    });
+  }
+
+  async function started(fs: RepoFs, id = "book") {
+    const app = application();
+    setApplication(app.scope, { id, documentKind: KIND });
+    followSaveState(app);
+    const close = await startRecovery(
+      app.scope,
+      () => ({ key: "t:1", stable: false }),
+      { fs: async () => fs, liveness: memoryLiveness() },
+    );
+    const keep = () =>
+      writeCheckpoint(app.scope, app.editor.client, {
+        reason: "idle",
+        name: documentRecordOf(app.scope).sourceName() ?? "Untitled",
+        pages: null,
+      });
+    return { ...app, keep, crash: () => close!({ keep: true }) };
+  }
+
+  test("work from a crashed application comes back unsaved, with no file", async () => {
+    const fs = memoryFs();
+    const first = await started(fs);
+    await first.open(fileOf("plan.txt", "P", diskFile("plan.txt").handle));
+    expect(await first.keep()).toBeNull();
+    first.book.type("P, edited");
+    first.book.typing = "half a word";
+    const kept = await first.keep();
+    // Text loses its bold, so the copy is a book; the entry stays open.
+    expect(kept?.document.application).toEqual({
+      id: "book",
+      extension: ".book",
+    });
+    expect(kept?.edits).toBe(1);
+    expect(first.book.typing).toBe("half a word");
+    await first.crash();
+
+    const next = await started(fs);
+    await next.create({ yields: true });
+    const offer = recoveryOffers(next.scope).current()!;
+    expect(offer.document.name).toBe("plan");
+    expect(await restoreCheckpoint(next.editor, offer, next.sinks)).toBe(true);
+    expect(next.book.text).toBe("book:P, edited");
+    expect(kindDocumentOf(next.scope)?.name).toBeNull();
+    expect(getOpenFileHandle(next.scope)).toBeNull();
+    expect(next.dirty()).toBe(true);
+    expect(documentRecordOf(next.scope).sourceName()).toContain("plan");
+    // The copy is this session's now, and was offered once.
+    expect(recoveryOffers(next.scope).current()).toBeNull();
+    await next.crash();
+    const third = await started(fs);
+    expect(recoveryOffers(third.scope).list()).toHaveLength(1);
+  });
+
+  test("another application is not offered it, and a save ends it", async () => {
+    const fs = memoryFs();
+    const first = await started(fs);
+    await first.open(fileOf("a.book", "A", diskFile("a.book").handle));
+    first.book.type("edited");
+    await first.keep();
+    await first.crash();
+    const other = await started(fs, "sheet");
+    expect(recoveryOffers(other.scope).list()).toEqual([]);
+    await other.crash();
+    const again = await started(fs);
+    expect(recoveryOffers(again.scope).list()).toHaveLength(1);
+    await restoreCheckpoint(
+      again.editor,
+      recoveryOffers(again.scope).current()!,
+      again.sinks,
+    );
+    const saving = savePagedFile(again.save());
+    await answerNext(again, {
+      format: again.kind.formats[0],
+      fileName: "a.book",
+    });
+    await saving;
+    expect(again.dirty()).toBe(false);
+    await new Promise((r) => setTimeout(r, 5));
+    await again.crash();
+    const last = await started(fs);
+    expect(recoveryOffers(last.scope).list()).toEqual([]);
   });
 });

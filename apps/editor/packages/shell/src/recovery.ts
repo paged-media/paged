@@ -24,6 +24,7 @@ export {
   attachRecovery,
   recoveryCloseFor,
   discardCheckpoint,
+  offersCheckpoint,
   postponeCheckpoint,
   purgeCheckpoints,
   recoveryAttached,

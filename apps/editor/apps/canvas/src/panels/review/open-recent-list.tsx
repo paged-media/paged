@@ -194,12 +194,13 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
       void locateRecent(
         paged,
         () =>
-          pickDocumentFile(registries, { startIn: row.file.handle }).then(
-            (file) => {
-              if (file) onClose();
-              return file;
-            },
-          ),
+          pickDocumentFile(registries, {
+            startIn: row.file.handle,
+            scope,
+          }).then((file) => {
+            if (file) onClose();
+            return file;
+          }),
         feedbackSinks(row),
       ).then((outcome) => {
         if (outcome !== "cancelled") return;

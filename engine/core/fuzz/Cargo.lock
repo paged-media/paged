@@ -2501,6 +2501,7 @@ dependencies = [
  "paged-trace",
  "paged-vector-fx",
  "paged-vector-ops",
+ "paged-view-scene",
  "paged-wire",
  "regress",
  "serde",
@@ -3031,6 +3032,7 @@ dependencies = [
  "paged-svg",
  "paged-text",
  "paged-vector-fx",
+ "paged-view-scene",
  "paged-warp",
  "paged-wire",
  "serde",
@@ -3215,6 +3217,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "paged-view-scene"
+version = "0.0.0"
 
 [[package]]
 name = "paged-warp"

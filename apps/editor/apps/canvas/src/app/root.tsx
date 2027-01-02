@@ -443,6 +443,7 @@ export function CanvasAppRoot() {
       canvasFurniture={instance.profile.canvas}
       compactLayout={instance.profile.compact}
       features={instance.profile.features}
+      application={instance.profile.application}
       sessionPolicy={{ role, overrides: [...instance.overrides] }}
       onSessionRoleChange={instance.role.set}
       bindingProviders={instance.services.bindingProviders}

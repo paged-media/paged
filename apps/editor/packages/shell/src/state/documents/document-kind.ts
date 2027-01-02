@@ -305,6 +305,18 @@ function savedAs(
   return { format, untitled: own === null };
 }
 
+/** `doc` as a recovery copy keeps it: its own format if that holds all of
+ *  it, else the kind's first. What is being typed stays where it is. */
+export async function kindRecoveryCopy(
+  doc: KindDocument,
+): Promise<{ bytes: Uint8Array; extension: string }> {
+  const first = saveFormats(doc.kind)[0]!;
+  const own = await doc.kind.serialize(doc.format.id);
+  const whole = own.losses.length === 0 || doc.format.id === first.id;
+  const { bytes } = whole ? own : await doc.kind.serialize(first.id);
+  return { bytes, extension: (whole ? doc.format : first).extensions[0]! };
+}
+
 // ── opening, making and closing one ─────────────────────────────────
 
 /** Hear the module's document change: its revision is the dirty flag. */
@@ -329,6 +341,9 @@ export interface KindRequest {
   readonly file?: File;
   /** The file is a template: the document has no name and no destination. */
   readonly template?: boolean;
+  /** The file is a recovery copy: the document has no destination, and is
+   *  unsaved work from the start. */
+  readonly recovered?: boolean;
   /** Give up when a document is open by its turn: the blank document an
    *  editor starts with. */
   readonly yields?: boolean;
@@ -396,9 +411,12 @@ async function load(
     client.markSaved();
   }
   const key = inModule ? `${kind.id}#${++state.opened}` : docId!;
-  const named = file && !template ? file : null;
+  const named = file && !template && !request.recovered ? file : null;
   commitOpenedFile(scope, { file: named, own: true });
-  documentRecordOf(scope).setSourceName(named && nameOfFile(named.name));
+  const titled = request.recovered ? file : named;
+  documentRecordOf(scope).setSourceName(
+    titled ? nameOfFile(titled.name) : null,
+  );
   const revision = kind.revision?.() ?? 0;
   set(scope, {
     key,
@@ -406,7 +424,7 @@ async function load(
     name: named?.name ?? null,
     format,
     revision,
-    saved: revision,
+    saved: request.recovered ? revision - 1 : revision,
     accepted: [],
   });
   follow(scope, key);

@@ -41,6 +41,7 @@ export const COMMANDS = defineMessages("shell.commands", {
   tabHidesPanels: "Tab hides panels (InDesign)",
   pickerDocuments: "Paged and IDML documents",
   pickerEverything: "Everything Paged opens",
+  pickerKind: "{kind} files",
 });
 
 export const REPLACE = defineMessages("shell.replace", {

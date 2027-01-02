@@ -38,6 +38,11 @@ import { useDocumentMeta } from "../catalog/use-collection";
 import { HEADER } from "../chrome/messages";
 import { useCanvasClient } from "./canvas-client-context";
 import { useDocument } from "./document-context";
+import {
+  kindDocumentDirty,
+  moduleDocumentOf,
+  onKindDocument,
+} from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
 import { purgeCheckpoints, resetEditBase, writeCheckpoint } from "./recovery";
 import { draftRevision, onDraftChange } from "./recovery-draft";
@@ -55,12 +60,17 @@ export function RecoveryController() {
   const docId = handle?.docId ?? null;
 
   const facts = useEffectEvent(() => ({
-    name: meta?.documentName || sourceName || t(HEADER.untitled),
-    pages: handle?.pageCount ?? null,
+    name:
+      (moduleDocumentOf(scope) ? null : meta?.documentName) ||
+      sourceName ||
+      t(HEADER.untitled),
+    pages: moduleDocumentOf(scope) ? null : (handle?.pageCount ?? null),
   }));
 
   useEffect(() => {
-    let seen = client.editMark;
+    let own = moduleDocumentOf(scope);
+    const markNow = () => own?.revision ?? client.editMark;
+    let seen = markNow();
     let pending = 0;
     let lastWrite = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -82,14 +92,26 @@ export function RecoveryController() {
         if (pending > 0) write("idle");
       }, wait);
     };
-    const off = client.subscribe(() => {
-      const mark = client.editMark;
+    const edited = () => {
+      const mark = markNow();
       if (mark === seen) return;
       pending += Math.max(1, mark - seen);
       seen = mark;
       if (pending >= EVERY_OPS && Date.now() - lastWrite >= MIN_INTERVAL_MS)
         write("operations");
       else schedule();
+    };
+    const off = client.subscribe(edited);
+    // An application's own document (editor ADR 1266): another one opened,
+    // this one was saved, or it changed.
+    const offOwn = onKindDocument(scope, () => {
+      const before = own;
+      own = moduleDocumentOf(scope);
+      if (own?.key !== before?.key || (own && !kindDocumentDirty(own))) {
+        clear();
+        pending = 0;
+        seen = markNow();
+      } else edited();
     });
     let draft = draftRevision(scope);
     const offDraft = onDraftChange(scope, () => {
@@ -122,6 +144,7 @@ export function RecoveryController() {
     return () => {
       clear();
       off();
+      offOwn();
       offDraft();
       offSaved();
       offBefore();

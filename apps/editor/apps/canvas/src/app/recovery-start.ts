@@ -38,6 +38,7 @@ import {
 import {
   attachRecovery,
   flagCodec,
+  offersCheckpoint,
   recoveryUnavailable,
   storedSetting,
   type EditorScope,
@@ -126,6 +127,7 @@ async function begin(
   const offers = [];
   // One pass: the retention bounds, then what is left to offer.
   for (const checkpoint of await journal.sweep()) {
+    if (!offersCheckpoint(scope, checkpoint)) continue;
     // Claimed while offered, so a second tab does not offer it too.
     const release = await journal.claim(checkpoint.session);
     if (release) offers.push({ checkpoint, release });

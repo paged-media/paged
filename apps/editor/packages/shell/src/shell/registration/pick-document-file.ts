@@ -29,16 +29,26 @@ import {
   pendWriteBackHandle,
   type WritableFileHandle,
 } from "../../state/open-file-handle";
-import { pickerTypes } from "../../state/picker-types";
+import {
+  documentKindOf,
+  openFormats,
+} from "../../state/documents/document-kind";
+import type { EditorScope } from "../../state/editor-scope";
+import { kindPickerTypes, pickerTypes } from "../../state/picker-types";
 import type { ShellRegistries } from "../../state/registries-context";
 
 /** The file the user picked to open, or null when they cancelled.
  *  `startIn`: a file handle whose folder the picker opens in (Open
  *  recent's Locate file, Direct Layout 13.02), where the platform can. */
-export function pickDocumentFile(
+export async function pickDocumentFile(
   registries: ShellRegistries,
-  options: { startIn?: unknown } = {},
+  options: { startIn?: unknown; scope?: EditorScope } = {},
 ): Promise<File | null> {
+  // An application lists what its kind opens (editor ADR 1266).
+  const kind =
+    options.scope === undefined
+      ? null
+      : documentKindOf({ scope: options.scope, registries });
   return new Promise<File | null>((resolve) => {
     void (async () => {
       // A5 — prefer the File System Access picker, which hands
@@ -86,10 +96,15 @@ export function pickDocumentFile(
             // F-10 (editor ADR 1205) — every format an importer
             // opens, not `.paged` and `.idml` alone; resolved at
             // click time so late-registered importers are listed.
-            types: pickerTypes(registries.importers.list(), {
-              everything: t(COMMANDS.pickerEverything),
-              documents: t(COMMANDS.pickerDocuments),
-            }),
+            types: kind
+              ? kindPickerTypes(
+                  openFormats(kind),
+                  t(COMMANDS.pickerKind, { kind: kind.title }),
+                )
+              : pickerTypes(registries.importers.list(), {
+                  everything: t(COMMANDS.pickerEverything),
+                  documents: t(COMMANDS.pickerDocuments),
+                }),
           });
           if (picked) {
             const file = await (
@@ -155,13 +170,15 @@ export function pickDocumentFile(
       // the whole change; leaving it out only meant the picker
       // hid files it could already open.
       void chooseFiles({
-        accept: [
-          ".idml",
-          ".paged",
-          "application/vnd.adobe.indesign-idml-package",
-          "application/x-paged+zip",
-          ...registries.importers.acceptExtensions(),
-        ],
+        accept: kind
+          ? openFormats(kind).flatMap((f) => f.extensions)
+          : [
+              ".idml",
+              ".paged",
+              "application/vnd.adobe.indesign-idml-package",
+              "application/x-paged+zip",
+              ...registries.importers.acceptExtensions(),
+            ],
       }).then((files) => {
         if (files.length === 0) {
           resolve(null); // cancelled — as the handle path answers it

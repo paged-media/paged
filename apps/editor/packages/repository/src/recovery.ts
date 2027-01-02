@@ -62,6 +62,14 @@ export interface RecoveryDocument {
   readonly openedAt: number;
   /** When this session last saved it (null: not since it was opened). */
   readonly savedAt: number | null;
+  /** The application it was open in, which alone offers it (editor ADR
+   *  1266); absent: the editor of Paged documents. */
+  readonly application?: {
+    readonly id: string;
+    /** The type of the copy's file, where that is the application's own
+     *  (".xlsx"); absent: a `.paged`. */
+    readonly extension?: string;
+  };
 }
 
 export type CheckpointReason =

@@ -87,6 +87,33 @@ export function pickerTypes(
   ];
 }
 
+/** The picker's types in an application with documents of its own (editor
+ *  ADR 1266): what its kind opens, everything first. */
+export function kindPickerTypes(
+  formats: readonly {
+    label: string;
+    extensions: readonly string[];
+    mimeType: string;
+  }[],
+  everything: string,
+): PickerType[] {
+  const all: Record<string, string[]> = {};
+  const own: PickerType[] = [];
+  for (const format of formats) {
+    const accept = acceptOf({
+      title: format.label,
+      extensions: format.extensions,
+      mimeTypes: [format.mimeType],
+    });
+    if (Object.keys(accept).length === 0) continue;
+    merge(all, accept);
+    own.push({ description: format.label, accept });
+  }
+  return own.length > 1
+    ? [{ description: everything, accept: all }, ...own]
+    : own;
+}
+
 /** May Save write `.paged` bytes back over the picked file? Only over a
  *  `.paged`. Over anything else it would replace the imported source with
  *  another format (a `.paged` is a valid IDML package, but not the IDML

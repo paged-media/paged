@@ -93,7 +93,13 @@ export async function finishKindEdit(
  */
 export async function openInApplication(
   editor: PagedEditor,
-  request: { file?: File; from?: string; agreed?: boolean; yields?: boolean },
+  request: {
+    file?: File;
+    from?: string;
+    agreed?: boolean;
+    yields?: boolean;
+    recovered?: boolean;
+  },
   sinks: OpenSinks,
 ): Promise<KindOutcome> {
   const { scope, client } = editor;
@@ -132,6 +138,7 @@ export async function openInApplication(
     const shown = await openKindDocument(editor, kind, {
       file,
       yields: request.yields,
+      recovered: request.recovered,
     });
     return shown ? "opened" : "yielded";
   } catch (err) {

@@ -50,6 +50,12 @@ import type { CanvasClient } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 
 import { loadDocumentFile } from "./document-loader";
+import { openInApplication } from "./commands/application-files";
+import {
+  applicationOf,
+  kindRecoveryCopy,
+  moduleDocumentOf,
+} from "./documents/document-kind";
 import { confirmOpen, openDocumentIn } from "./documents/open-target";
 import { documentIdOf } from "./documents/sessions";
 import {
@@ -375,6 +381,7 @@ function describeOpenDocument(
   scope: EditorScope,
   attachment: RecoveryAttachment,
   name: string,
+  extension: string | undefined,
 ): RecoveryDocument {
   const state = saveStateOf(scope).get();
   const library = currentLibraryDocument(scope);
@@ -391,8 +398,23 @@ function describeOpenDocument(
         : { kind: "none" },
     openedAt: state.document?.openedAt ?? Date.now(),
     savedAt: state.saved?.at ?? null,
+    ...inApplication(scope, extension),
   };
 }
+
+const inApplication = (scope: EditorScope, extension?: string) => {
+  const id = applicationOf(scope)?.id;
+  return id === undefined
+    ? {}
+    : { application: { id, ...(extension ? { extension } : {}) } };
+};
+
+/** Is `checkpoint` this editor's to offer? An application has its own
+ *  documents, and the editor of Paged documents those of no application. */
+export const offersCheckpoint = (
+  scope: EditorScope,
+  checkpoint: RecoveryCheckpoint,
+): boolean => checkpoint.document.application?.id === applicationOf(scope)?.id;
 
 /** The open document was saved, or another one opened: its edits count
  *  from `mark` now. */
@@ -432,9 +454,12 @@ export async function writeCheckpoint(
     }
     return null;
   }
-  const mark = client.editMark;
+  // An application's own document counts its changes itself (ADR 1266).
+  const own = moduleDocumentOf(scope);
+  const mark = own?.revision ?? client.editMark;
   const revision =
-    typeof client.editsSinceOpen === "number" ? client.editsSinceOpen : null;
+    own?.revision ??
+    (typeof client.editsSinceOpen === "number" ? client.editsSinceOpen : null);
   const draftMark = draftRevision(scope);
   const current = () => st.checkpointMark === mark;
   if (!input.force && current() && st.draftMark === draftMark) return null;
@@ -442,7 +467,8 @@ export async function writeCheckpoint(
   const generation = st.generation;
   let draftLeftOut = false;
   const run = (async () => {
-    const bytes = await client.exportPaged();
+    const copy = own ? await kindRecoveryCopy(own) : null;
+    const bytes = copy?.bytes ?? (await client.exportPaged());
     let draft = await takeDraft(scope);
     if (st.generation !== generation || !unsaved()) return null;
     // Not to be had right now: the copy that may hold it stays.
@@ -463,10 +489,15 @@ export async function writeCheckpoint(
     const session = await sessionFor(journal, attachment, st);
     if (st.generation !== generation) return null;
     const checkpoint = await session.write({
-      document: describeOpenDocument(scope, attachment, input.name),
+      document: describeOpenDocument(
+        scope,
+        attachment,
+        input.name,
+        copy?.extension,
+      ),
       bytes,
       reason: input.reason,
-      edits: Math.max(0, mark - st.baseMark) + (draft ? 1 : 0),
+      edits: Math.max(0, mark - (own?.saved ?? st.baseMark)) + (draft ? 1 : 0),
       pages: input.pages,
       ...(draft ? { draft } : {}),
     });
@@ -669,7 +700,9 @@ export async function restoreCheckpoint(
   const attachment = editor.scope.get(JOURNAL).attachment;
   if (!attachment) return false;
   const name = t(RECOVERY.recoveredName, { name: checkpoint.document.name });
+  const extension = checkpoint.document.application?.extension;
   if (
+    !extension &&
     !(await confirmOpen(editor.scope, editor.client, {
       action: t(RECOVERY.restoring, { name: checkpoint.document.name }),
       documentName: name,
@@ -688,6 +721,27 @@ export async function restoreCheckpoint(
     name: checkpoint.document.name,
     checkpointAt: checkpoint.at,
   };
+  if (extension) {
+    // The application's own file: its kind opens it, and asks first.
+    const { scope, client } = editor;
+    declareNextOrigin(scope, origin);
+    const outcome = await openInApplication(
+      editor,
+      {
+        file: new File([bytes.slice()], `${name}${extension}`),
+        recovered: true,
+      },
+      sinks,
+    );
+    if (outcome !== "opened") {
+      declareNextOrigin(scope, null);
+      if (outcome === "failed") postponeCheckpoint(scope, checkpoint);
+      return false;
+    }
+    await untilOpened(scope, checkpoint.at);
+    await keepRestoredCopy(scope, client, checkpoint, { name, pages: null });
+    return true;
+  }
   const opened = await openDocumentIn(editor, (target) => {
     // Never write back to the file the source came from: the copy carries no
     // handle, so the loader leaves it none once it lands (R01, ADR 1248).

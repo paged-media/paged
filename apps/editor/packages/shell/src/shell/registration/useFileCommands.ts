@@ -54,7 +54,7 @@ export function useFileCommands(
   useEffect(() => {
     const handle = registries.commands.register(
       buildOpenIdmlCommand({
-        pickFile: async () => pickDocumentFile(registries),
+        pickFile: async () => pickDocumentFile(registries, { scope }),
         defaultSizePt,
         setStatus,
         pushWarning: (w) => feedback.report(shellWarning(w)),
