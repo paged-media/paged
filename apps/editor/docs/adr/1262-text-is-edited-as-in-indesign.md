@@ -45,7 +45,10 @@ work in a table cell.
 6. **A table cell is text like any other.** Click, drag, copy, bold and the rest work in it. Tab
    goes to the next cell and Shift+Tab to the one before; Tab in the last cell adds a row.
 7. **A format chosen at a caret is held for the text typed next.** Inside a word it formats the
-   word, as before.
+   word, as before. What was pressed first takes effect first: a command on the caret's formatting
+   takes its turn among the keys (`ui/text-editing/text-turns.ts`, a module's through
+   `host.text.inTurn`), so ⌘B between two words typed quickly stands between them. Enter carries a
+   held format to the next line.
 8. **The view follows the caret** when a key takes it out of the window, just far enough. A press
    or a scroll on the canvas stops that until the next key.
 9. **A field keeps its own keys and lets the shortcuts through.** Save, Search and Find work with
