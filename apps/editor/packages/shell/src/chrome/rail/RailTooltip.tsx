@@ -27,7 +27,7 @@ import { useStrings } from "@paged-media/strings";
 import type { ToolContribution } from "../../registries/tool";
 import { usePortalContainer } from "../../state/editor-root";
 import { TOOL_RAIL } from "../messages";
-import { formatShortcut, isPlanned } from "./model";
+import { formatShortcut, isInert } from "./model";
 import {
   tooltipStyle,
   tooltipClusterStyle,
@@ -136,7 +136,7 @@ export function useRailTooltip() {
 function RailTooltip({ hint }: { hint: RailHint }) {
   const strings = useStrings();
   const { tool, cluster, more, anchor } = hint;
-  const planned = isPlanned(tool);
+  const inert = isInert(tool);
   return (
     <div
       role="tooltip"
@@ -150,12 +150,14 @@ function RailTooltip({ hint }: { hint: RailHint }) {
       {cluster && <div style={tooltipClusterStyle}>{cluster}</div>}
       <div style={tooltipHeadStyle}>
         <span style={tooltipTitleStyle}>{tool.title}</span>
-        {!planned && tool.shortcut && (
+        {!inert && tool.shortcut && (
           <kbd style={tooltipKeyStyle}>{formatShortcut(tool.shortcut)}</kbd>
         )}
       </div>
-      {planned ? (
-        <div style={tooltipBodyStyle}>{strings.t(TOOL_RAIL.comingSoon)}</div>
+      {inert ? (
+        <div style={tooltipBodyStyle}>
+          {tool.unavailable ?? strings.t(TOOL_RAIL.comingSoon)}
+        </div>
       ) : (
         tool.description && (
           <div style={tooltipBodyStyle}>{tool.description}</div>

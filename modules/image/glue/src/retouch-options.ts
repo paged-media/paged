@@ -27,6 +27,7 @@
 import type {
   BundleHost,
   Disposable,
+  ToolOptionField,
   ToolSettingValue,
 } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
@@ -37,24 +38,9 @@ import {
   type SampleMode,
   type SpotType,
 } from "./retouch-engine";
+import { initialRetouch } from "./retouch";
 import type { ImageSession } from "./session";
-
-type Field =
-  | {
-      kind: "number";
-      key: string;
-      label: string;
-      min?: number;
-      max?: number;
-      step?: number;
-    }
-  | { kind: "toggle"; key: string; label: string }
-  | {
-      kind: "select";
-      key: string;
-      label: string;
-      options: Array<{ value: string; label: string }>;
-    };
+import { followSettings, withDefaults } from "./tool-defaults";
 
 const M = defineMessages("image.retouchOptions", {
   sample: "Sample",
@@ -78,7 +64,7 @@ const M = defineMessages("image.retouchOptions", {
 
 export type RetouchToolKind = "clone" | "heal" | "spotHeal" | "move" | "remove";
 
-const sampleField = (): Field => ({
+const sampleField = (): ToolOptionField => ({
   kind: "select",
   key: "sample",
   label: t(M.sample),
@@ -88,7 +74,7 @@ const sampleField = (): Field => ({
     { value: "all", label: t(M.all) },
   ],
 });
-const diffusionField = (): Field => ({
+const diffusionField = (): ToolOptionField => ({
   kind: "number",
   key: "diffusion",
   label: t(M.diffusion),
@@ -104,61 +90,75 @@ export function retouchToolOptionFields(ids: {
   spotHeal: string;
   move: string;
   remove: string;
-}): Record<string, Field[]> {
+}): Record<string, ToolOptionField[]> {
+  const { cloneSource, heal, move, remove } = initialRetouch();
+  const clone = { sample: cloneSource.sample, aligned: true };
   return {
-    [ids.clone]: [
-      sampleField(),
-      { kind: "toggle", key: "aligned", label: t(M.aligned) },
-    ],
-    [ids.heal]: [
-      diffusionField(),
-      sampleField(),
-      { kind: "toggle", key: "aligned", label: t(M.aligned) },
-    ],
-    [ids.spotHeal]: [
-      {
-        kind: "select",
-        key: "type",
-        label: t(M.type),
-        options: [
-          { value: "content-aware", label: t(M.contentAware) },
-          { value: "create-texture", label: t(M.createTexture) },
-          { value: "proximity", label: t(M.proximity) },
-        ],
-      },
-      diffusionField(),
-      sampleField(),
-    ],
-    [ids.move]: [
-      {
-        kind: "select",
-        key: "mode",
-        label: t(M.mode),
-        options: [
-          { value: "move", label: t(M.move) },
-          { value: "extend", label: t(M.extend) },
-        ],
-      },
-      {
-        kind: "number",
-        key: "structure",
-        label: t(M.structure),
-        min: 1,
-        max: 7,
-        step: 1,
-      },
-      {
-        kind: "number",
-        key: "colour",
-        label: t(M.colour),
-        min: 0,
-        max: 10,
-        step: 1,
-      },
-      { kind: "toggle", key: "transformOnDrop", label: t(M.transformOnDrop) },
-      { kind: "toggle", key: "sampleAll", label: t(M.sampleAll) },
-    ],
-    [ids.remove]: [{ kind: "toggle", key: "sampleAll", label: t(M.sampleAll) }],
+    [ids.clone]: withDefaults(
+      [sampleField(), { kind: "toggle", key: "aligned", label: t(M.aligned) }],
+      clone,
+    ),
+    [ids.heal]: withDefaults(
+      [
+        diffusionField(),
+        sampleField(),
+        { kind: "toggle", key: "aligned", label: t(M.aligned) },
+      ],
+      { ...clone, ...heal },
+    ),
+    [ids.spotHeal]: withDefaults(
+      [
+        {
+          kind: "select",
+          key: "type",
+          label: t(M.type),
+          options: [
+            { value: "content-aware", label: t(M.contentAware) },
+            { value: "create-texture", label: t(M.createTexture) },
+            { value: "proximity", label: t(M.proximity) },
+          ],
+        },
+        diffusionField(),
+        sampleField(),
+      ],
+      { ...heal, type: heal.spotType },
+    ),
+    [ids.move]: withDefaults(
+      [
+        {
+          kind: "select",
+          key: "mode",
+          label: t(M.mode),
+          options: [
+            { value: "move", label: t(M.move) },
+            { value: "extend", label: t(M.extend) },
+          ],
+        },
+        {
+          kind: "number",
+          key: "structure",
+          label: t(M.structure),
+          min: 1,
+          max: 7,
+          step: 1,
+        },
+        {
+          kind: "number",
+          key: "colour",
+          label: t(M.colour),
+          min: 0,
+          max: 10,
+          step: 1,
+        },
+        { kind: "toggle", key: "transformOnDrop", label: t(M.transformOnDrop) },
+        { kind: "toggle", key: "sampleAll", label: t(M.sampleAll) },
+      ],
+      { ...move },
+    ),
+    [ids.remove]: withDefaults(
+      [{ kind: "toggle", key: "sampleAll", label: t(M.sampleAll) }],
+      remove,
+    ),
   };
 }
 
@@ -206,15 +206,14 @@ export function applyRetouchSettings(
 export function bindRetouchToolSettings(
   host: BundleHost,
   session: ImageSession,
+  fields: Record<string, ToolOptionField[]> | null,
   tools: Record<string, RetouchToolKind>,
 ): Disposable | null {
   if (!host.supports("tools.settings@1")) return null;
-  const surface = host.tools;
-  const subs = Object.entries(tools).map(([id, kind]) => {
-    applyRetouchSettings(session, kind, surface.settings(id));
-    return surface.onDidChangeSettings(id, (v) =>
+  const subs = Object.entries(tools).map(([id, kind]) =>
+    followSettings(host.tools, id, fields?.[id], (v) =>
       applyRetouchSettings(session, kind, v),
-    );
-  });
+    ),
+  );
   return { dispose: () => subs.forEach((s) => s.dispose()) };
 }

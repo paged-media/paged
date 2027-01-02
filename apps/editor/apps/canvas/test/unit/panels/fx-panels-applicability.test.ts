@@ -68,10 +68,11 @@ describe("host effect panels apply in every edit context [editor-shell.shared-pa
     });
   }
 
-  test("every module's solo profile keeps them, but a word processor's", () => {
+  test("every solo profile keeps them, but a word processor's and a picture editor's", () => {
     for (const profile of Object.values(SOLO_PROFILES)) {
-      // What they set has no place in a Word file (editor ADR 1267).
-      if (profile.bundleId === "media.paged.doc") {
+      // What they set has no place in a Word file (editor ADR 1267), and a
+      // picture's layers have styles of their own (image ADR 498).
+      if (["media.paged.doc", "media.paged.image"].includes(profile.bundleId)) {
         for (const id of HOST_FX_PANELS)
           expect(profile.panelIds).not.toContain(id);
         continue;

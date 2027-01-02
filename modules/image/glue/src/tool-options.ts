@@ -8,40 +8,34 @@
  * keeps its own controls either way (the host offers no write-back, so
  * a change made in the panel is not reflected in the bar).
  */
-import type { BundleHost, Disposable } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  Disposable,
+  ToolOptionField,
+  ToolSettingValue,
+} from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { GRADIENT_KINDS, type GradientKind } from "./engine";
 import {
   ART_HISTORY_STYLES,
   COLOR_REPLACE_MODES,
+  DEFAULT_BRUSH_DYNAMICS,
+  DEFAULT_PAINT_TOOL_OPTIONS,
   LIMITS_MODES,
   SAMPLING_MODES,
   SYMMETRY_KINDS,
   type PaintToolOptions,
 } from "./brush-dynamics";
-import { isSampleSize, SAMPLE_SIZES } from "./color-state";
+import { DEFAULT_EYEDROPPER, isSampleSize, SAMPLE_SIZES } from "./color-state";
+import { DEFAULT_BRUSH_PARAMS } from "./engine";
+import {
+  WAND_CONTIGUOUS_DEFAULT,
+  WAND_TOLERANCE_DEFAULT,
+} from "./selection-machine";
+import { followSettings, withDefaults } from "./tool-defaults";
 import { gradientKindLabel } from "./words";
-import type { ToolSettingValue } from "@paged-media/plugin-api";
 import type { ImageSession } from "./session";
-
-type ToolOptionField =
-  | {
-      kind: "number";
-      key: string;
-      label: string;
-      min?: number;
-      max?: number;
-      step?: number;
-      unit?: string;
-    }
-  | { kind: "toggle"; key: string; label: string }
-  | {
-      kind: "select";
-      key: string;
-      label: string;
-      options: Array<{ value: string; label: string }>;
-    };
 
 const pct = (key: string, label: string): ToolOptionField => ({
   kind: "number",
@@ -220,33 +214,54 @@ export function toolOptionFields(ids: {
   paintTools?: Partial<Record<PaintToolKind, string>>;
 }): Record<string, ToolOptionField[]> {
   const p = ids.paintTools ?? {};
+  // Every painting tool paints with the one brush.
+  const brush = {
+    ...DEFAULT_BRUSH_PARAMS,
+    lockAlpha: DEFAULT_BRUSH_DYNAMICS.lockAlpha,
+    symmetry: DEFAULT_BRUSH_DYNAMICS.symmetry.kind,
+  };
+  const paint = (kind: PaintToolKind, fields: ToolOptionField[]) => {
+    const id = p[kind];
+    const start = { ...brush, ...DEFAULT_PAINT_TOOL_OPTIONS[kind] };
+    return id ? { [id]: withDefaults(fields, start) } : {};
+  };
+  const regions = {
+    tolerance: WAND_TOLERANCE_DEFAULT,
+    contiguous: WAND_CONTIGUOUS_DEFAULT,
+  };
   return {
-    ...(p.smudge ? { [p.smudge]: smudgeFields() } : {}),
-    ...(p.mixer ? { [p.mixer]: mixerFields() } : {}),
-    ...(p.history ? { [p.history]: historyFields() } : {}),
-    ...(p.artHistory ? { [p.artHistory]: artHistoryFields() } : {}),
-    ...(p.backgroundEraser
-      ? { [p.backgroundEraser]: backgroundEraserFields() }
+    ...paint("smudge", smudgeFields()),
+    ...paint("mixer", mixerFields()),
+    ...paint("history", historyFields()),
+    ...paint("artHistory", artHistoryFields()),
+    ...paint("backgroundEraser", backgroundEraserFields()),
+    ...paint("colorReplace", colorReplaceFields()),
+    ...paint("magicEraser", magicEraserFields()),
+    ...(ids.colorSampler
+      ? {
+          [ids.colorSampler]: withDefaults([sampleSize()], {
+            sampleSize: DEFAULT_EYEDROPPER.size,
+          }),
+        }
       : {}),
-    ...(p.colorReplace ? { [p.colorReplace]: colorReplaceFields() } : {}),
-    ...(p.magicEraser ? { [p.magicEraser]: magicEraserFields() } : {}),
-    ...(ids.colorSampler ? { [ids.colorSampler]: [sampleSize()] } : {}),
-    [ids.brush]: [
-      size(),
-      pct("hardness", t(M.hardness)),
-      pct("opacity", t(M.opacity)),
-      pct("flow", t(M.flow)),
-      toggle("lockAlpha", t(M.lockTransparent)),
-      choice("symmetry", t(M.symmetry), SYMMETRY_KINDS),
-    ],
-    [ids.pencil]: [size(), pct("opacity", t(M.opacity))],
-    [ids.eraser]: [
-      size(),
-      pct("hardness", t(M.hardness)),
-      pct("opacity", t(M.opacity)),
-    ],
-    [ids.wand]: wand(),
-    [ids.bucket]: wand(),
+    [ids.brush]: withDefaults(
+      [
+        size(),
+        pct("hardness", t(M.hardness)),
+        pct("opacity", t(M.opacity)),
+        pct("flow", t(M.flow)),
+        toggle("lockAlpha", t(M.lockTransparent)),
+        choice("symmetry", t(M.symmetry), SYMMETRY_KINDS),
+      ],
+      brush,
+    ),
+    [ids.pencil]: withDefaults([size(), pct("opacity", t(M.opacity))], brush),
+    [ids.eraser]: withDefaults(
+      [size(), pct("hardness", t(M.hardness)), pct("opacity", t(M.opacity))],
+      brush,
+    ),
+    [ids.wand]: withDefaults(wand(), regions),
+    [ids.bucket]: withDefaults(wand(), regions),
     [ids.gradient]: [
       {
         kind: "select",
@@ -256,6 +271,7 @@ export function toolOptionFields(ids: {
           value: k,
           label: gradientKindLabel(k),
         })),
+        default: "linear",
       },
     ],
   };
@@ -383,15 +399,14 @@ export function applyPaintToolSettings(
 export function bindToolSettings(
   host: BundleHost,
   session: ImageSession,
+  fields: Record<string, ToolOptionField[]> | null,
   tools: Record<string, ToolSettingsKind>,
 ): Disposable | null {
   if (!host.supports("tools.settings@1")) return null;
-  const surface = host.tools;
-  const subs = Object.entries(tools).map(([id, kind]) => {
-    applyToolSettings(session, kind, surface.settings(id));
-    return surface.onDidChangeSettings(id, (v) =>
+  const subs = Object.entries(tools).map(([id, kind]) =>
+    followSettings(host.tools, id, fields?.[id], (v) =>
       applyToolSettings(session, kind, v),
-    );
-  });
+    ),
+  );
   return { dispose: () => subs.forEach((s) => s.dispose()) };
 }

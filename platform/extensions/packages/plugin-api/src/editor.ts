@@ -389,6 +389,14 @@ export interface ToolContribution {
    * Absent: the card has no note.
    */
   familyHint?: string;
+  /**
+   * Extensions ADR 348, amendment 9 — why the tool cannot be used on this
+   * device, in a few words ("Needs WebGPU"). The rail and its cards show the
+   * tool disabled with them, and the host derives no command and no key for
+   * it. A bundle that learns this later takes the tool back and contributes
+   * it again. Absent: the tool can be used.
+   */
+  unavailable?: string;
 }
 
 // --------------------------------------------------------------- panels

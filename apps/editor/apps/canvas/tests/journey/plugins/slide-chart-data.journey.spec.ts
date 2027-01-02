@@ -200,7 +200,7 @@ test.describe("paged.slide: live chart data", () => {
     await expect(editor).toBeVisible();
     await editor.fill("9.25");
     await editor.press("Enter");
-    await expect.poll(() => grid.innerHTML()).toContain(">9.25</text>");
+    await expect(grid.getByRole("gridcell", { name: "9.25" })).toHaveCount(1);
     if (process.env.PAGED_SHOT)
       await page.screenshot({ path: process.env.PAGED_SHOT });
     await surface.locator("[data-slide-chart-done]").click();

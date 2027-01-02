@@ -31,7 +31,13 @@ import type { ToolContribution } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
 import type { RailFamilies } from "./arrangement";
 import { familyCardOf } from "./family-card";
-import { formatShortcut, isPlanned, tooltipFor, type SlotModel } from "./model";
+import {
+  formatShortcut,
+  isInert,
+  toolStatusOf,
+  tooltipFor,
+  type SlotModel,
+} from "./model";
 import { plannedStyle, slotActiveStyle } from "./styles";
 import { SlotGlyph } from "./ToolSlot";
 
@@ -145,7 +151,7 @@ export default function SlotFlyoutItems({
         const member = row.tool;
         const memberActive = member.id === effectiveTool;
         const memberDimmed = restricted ? !restricted.has(member.id) : false;
-        const memberPlanned = isPlanned(member);
+        const memberInert = isInert(member);
         return (
           <button
             key={member.id}
@@ -153,8 +159,8 @@ export default function SlotFlyoutItems({
             role="menuitem"
             title={tooltipFor(member)}
             data-tool={member.id}
-            data-tool-status={memberPlanned ? "planned" : undefined}
-            aria-disabled={memberPlanned ? true : undefined}
+            data-tool-status={toolStatusOf(member)}
+            aria-disabled={memberInert ? true : undefined}
             data-context-dimmed={memberDimmed ? "true" : undefined}
             data-applies={applicabilityOf({
               exists: true,
@@ -162,7 +168,7 @@ export default function SlotFlyoutItems({
               id: member.id,
             })}
             onClick={(e) => {
-              if (memberPlanned) return;
+              if (memberInert) return;
               onPick(member, e.detail > 0);
             }}
             style={{
@@ -170,14 +176,14 @@ export default function SlotFlyoutItems({
                 ? { ...flyoutItemStyle, ...slotActiveStyle }
                 : flyoutItemStyle),
               ...(memberDimmed ? { opacity: 0.35 } : null),
-              ...(memberPlanned ? plannedStyle : null),
+              ...(memberInert ? plannedStyle : null),
             }}
           >
             <SlotGlyph tool={member} />
             <span style={flyoutLabelStyle}>{member.title}</span>
-            {memberPlanned ? (
+            {memberInert ? (
               <span style={flyoutShortcutStyle}>
-                {strings.t(TOOL_RAIL.comingSoon)}
+                {member.unavailable ?? strings.t(TOOL_RAIL.comingSoon)}
               </span>
             ) : (
               member.shortcut && (

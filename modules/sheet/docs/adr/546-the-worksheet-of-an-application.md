@@ -43,6 +43,17 @@ the document there is no frame. A page was made to have one, and a user who want
    object stays selected until a cell, another sheet or Esc is chosen, and while it is, the keys are its own. One
    finished drag is one undo step. An object that only its own application edits, such as a slicer, can be selected and
    nothing more. The selected object is named in a status region, because its handles are only pixels.
+10. **Print shows the pages in the worksheet's place** (`src/printing.ts`, `surface/print-preview.tsx`; the pages are
+    ADR 548's). One page at a time on the engine's surface, its settings beside it, and Print and Save as PDF above. The
+    worksheet stays mounted under it and is inert, so an open find card, the place and the selection are still there
+    afterwards. A setting is written to the sheet at once, as one undo step; there is no dialog with a copy of the setup
+    and an OK. What is printed (the sheet, the workbook, the selection) is not a setting of the file. While the pages
+    show, commands on cells and sheets are not offered. A new workbook takes the paper of the region, A4 or Letter,
+    and a new sheet the paper of its workbook.
+11. **A chart sheet is a tab like the others** (`surface/chart-tab.tsx`). It shows its page (ADR 548), has no cells, no
+    selection and no zoom, and takes only the keys that go to another sheet or calculate. Commands on a sheet are offered
+    there, commands on cells are not. On a page of a publication it still cannot be shown in a frame; its chart can be
+    placed.
 
 ## Consequences
 

@@ -36,7 +36,7 @@ import type {
   Value,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
-import { newObjectPaint } from "@paged-media/helpers";
+import { newObjectPaint, rgbToHex } from "@paged-media/helpers";
 
 import { Icon } from "../icons";
 import { useCanvasClient } from "../state/canvas-client-context";
@@ -103,6 +103,19 @@ function colorRef(id: string | null): Value {
 function unwrapColorRef(v: Value | null): string | null {
   if (!v || v.type !== "colorRef") return null;
   return (v.value as string | null) ?? null;
+}
+
+/** A color a module mixes itself (a picture's foreground), as the wells
+ *  draw it; null for a swatch. */
+function mixedHex(v: Value | null): string | null {
+  if (v?.type !== "swatchColor") return null;
+  const { space, value } = v.value as {
+    space: string;
+    value: readonly number[];
+  };
+  return space.toUpperCase() === "RGB" && value.length === 3
+    ? rgbToHex(value)
+    : null;
 }
 
 /**
@@ -258,8 +271,10 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
   const strokeRef = stroke.onCommit
     ? unwrapColorRef(stroke.value)
     : (nextPaint?.stroke ?? null);
-  const fillHex = useColorHex(fillRef);
-  const strokeHex = useColorHex(strokeRef);
+  const fillMixed = mixedHex(fill.value);
+  const strokeMixed = mixedHex(stroke.value);
+  const fillHex = useColorHex(fillRef) ?? fillMixed;
+  const strokeHex = useColorHex(strokeRef) ?? strokeMixed;
 
   // Remember the last solid colour / gradient applied, for the
   // `[colour]` / `[gradient]` buttons.
@@ -700,7 +715,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
         ref={fillWell}
         kind="fill"
         hex={fillHex}
-        isNone={fillRef === null && !fill.mixed}
+        isNone={fillRef === null && !fillMixed && !fill.mixed}
         mixed={fill.mixed === true}
         active={activeWell === "fill"}
         onOpen={() => openPicker("fill")}
@@ -709,7 +724,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
       <Well
         kind="stroke"
         hex={strokeHex}
-        isNone={strokeRef === null && !stroke.mixed}
+        isNone={strokeRef === null && !strokeMixed && !stroke.mixed}
         mixed={stroke.mixed === true}
         active={activeWell === "stroke"}
         onOpen={() => openPicker("stroke")}

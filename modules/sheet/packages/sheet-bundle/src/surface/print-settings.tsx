@@ -20,8 +20,9 @@
 
 import { useState, type ComponentType, type CSSProperties } from "react";
 
+import { PT_PER_MM } from "@paged-media/helpers";
 import type { NumericFieldProps } from "@paged-media/plugin-api";
-import { Checkbox, Disclosure } from "@paged-media/panel-kit";
+import { Checkbox, Disclosure, FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type {
@@ -51,7 +52,6 @@ const note: CSSProperties = {
   color: "var(--pg-muted-fg, #5b5b57)",
 };
 
-const MM_PER_PT = 25.4 / 72;
 const inch = (n: number) => n * 72;
 
 /** Excel's margins by name. */
@@ -137,7 +137,7 @@ export function PrintSettings({
   };
   const sizing = own.pages && setup.fit ? "pages" : sizingOf(setup);
   const edges = own.margins ? "own" : marginsName(setup.margins);
-  const mm = (pt: number) => Math.round(pt * MM_PER_PT);
+  const mm = (pt: number) => Math.round(pt / PT_PER_MM);
 
   return (
     <>
@@ -148,7 +148,7 @@ export function PrintSettings({
       )}
       <label style={settingRow}>
         {t(PRINT.paper)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={setup.paper.id ?? "own"}
           onChange={(e) =>
@@ -169,11 +169,11 @@ export function PrintSettings({
               {p.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <label style={settingRow}>
         {t(PRINT.orientation)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={setup.orientation}
           onChange={(e) =>
@@ -184,13 +184,13 @@ export function PrintSettings({
         >
           <option value="portrait">{t(PRINT.portrait)}</option>
           <option value="landscape">{t(PRINT.landscape)}</option>
-        </select>
+        </FieldSelect>
       </label>
       {cells ? (
         <>
           <label style={settingRow}>
             {t(PRINT.size)}
-            <select
+            <FieldSelect
               className="pg-select"
               value={sizing}
               onChange={(e) => {
@@ -206,7 +206,7 @@ export function PrintSettings({
               <option value="columns">{t(PRINT.oneWide)}</option>
               <option value="rows">{t(PRINT.oneTall)}</option>
               <option value="pages">{t(PRINT.pages)}</option>
-            </select>
+            </FieldSelect>
           </label>
           {sizing === "percent" ? (
             <label style={settingRow}>
@@ -245,7 +245,7 @@ export function PrintSettings({
       ) : null}
       <label style={settingRow}>
         {t(PRINT.margins)}
-        <select
+        <FieldSelect
           className="pg-select"
           value={edges}
           onChange={(e) => {
@@ -258,7 +258,7 @@ export function PrintSettings({
           <option value="narrow">{t(PRINT.narrow)}</option>
           <option value="wide">{t(PRINT.wideMargins)}</option>
           <option value="own">{t(PRINT.ownMargins)}</option>
-        </select>
+        </FieldSelect>
       </label>
       {edges === "own"
         ? MARGIN_KEYS.map((key) => (
@@ -355,7 +355,7 @@ export function PrintSettings({
           {cells ? (
             <label style={settingRow}>
               {t(PRINT.order)}
-              <select
+              <FieldSelect
                 className="pg-select"
                 value={setup.order}
                 onChange={(e) =>
@@ -366,7 +366,7 @@ export function PrintSettings({
               >
                 <option value="downThenOver">{t(PRINT.downThenOver)}</option>
                 <option value="overThenDown">{t(PRINT.overThenDown)}</option>
-              </select>
+              </FieldSelect>
             </label>
           ) : null}
           <label style={settingRow}>
@@ -382,7 +382,7 @@ export function PrintSettings({
           {cells ? (
             <label style={settingRow}>
               {t(PRINT.errors)}
-              <select
+              <FieldSelect
                 className="pg-select"
                 value={setup.errors}
                 onChange={(e) =>
@@ -395,7 +395,7 @@ export function PrintSettings({
                 <option value="blank">{t(PRINT.errorsBlank)}</option>
                 <option value="dash">--</option>
                 <option value="NA">#N/A</option>
-              </select>
+              </FieldSelect>
             </label>
           ) : null}
         </div>

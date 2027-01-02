@@ -181,8 +181,17 @@ export interface ApplicationSpec {
   readonly recovery?: boolean;
   /** `closed`: the side docks are closed the first time the application
    *  starts, and open with the panel a command or the Window menu shows.
-   *  Absent: they show the mode's panels. */
-  readonly docks?: "closed";
+   *  Its own arrangement: what the docks open with in place of the
+   *  editor's (editor ADR 1268). Absent: they show the mode's panels. */
+  readonly docks?: "closed" | ApplicationDocks;
+}
+
+/** The panels an application's docks open with: by side, the groups from
+ *  the top, each the panels of its tabs, the first one shown. A side that
+ *  is absent or empty has no dock until a panel opens there. */
+export interface ApplicationDocks {
+  readonly left?: readonly (readonly string[])[];
+  readonly right?: readonly (readonly string[])[];
 }
 
 /** An editor profile as a host or a preset writes it. */

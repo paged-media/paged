@@ -783,7 +783,10 @@ export async function restoreCheckpoint(
   // writes the application's file.
   const format = checkpoint.document.application?.format;
   const kind = format ? await whenDocumentKind(editor).catch(() => null) : null;
-  if (format && kind) adoptKindDocument(scope, kind, format);
+  if (format && kind)
+    await adoptKindDocument(scope, kind, format).catch((err: unknown) =>
+      console.error(err),
+    );
   await untilOpened(scope, checkpoint.at);
   const { draft } = checkpoint;
   if (draft) {

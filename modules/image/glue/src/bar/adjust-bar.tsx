@@ -118,6 +118,14 @@ interface CurvesUi {
   input: BarValue<number>;
 }
 
+/** Is a Curves layer the active one? */
+export function curvesActive(session: ImageSession): boolean {
+  const layer = activeLayer(session);
+  return (
+    layer !== null && session.layerParams(layer.index)?.adjustment === "curves"
+  );
+}
+
 type CurvesReading = { name: string; output: number } | null;
 
 function curvesReading(session: ImageSession, ui: CurvesUi): CurvesReading {

@@ -120,6 +120,22 @@ describe("what a workflow mode's workspace opens with", () => {
     expect(modeWorkspace({})).toEqual(defaultWorkspace());
   });
 
+  test("an application's own arrangement stands in place of the brief's", () => {
+    const ws = modeWorkspace({
+      left: "paged.pages",
+      docks: { right: [["a", "b"], ["paged.layers"]] },
+    });
+    expect(tabsOf(ws, "left")).toEqual([]);
+    expect(tabsOf(ws, "right")).toEqual([
+      ["right.application.0", ["a", "b"]],
+      ["right.application.1", ["paged.layers"]],
+    ]);
+    expect(activeOf(ws, "right.application.0")).toBe("a");
+    // A panel opens on the side it asks for, in a dock without groups too.
+    const opened = openTab(ws, "paged.info", "left");
+    expect(tabsOf(opened, "left")).toEqual([["left.opened", ["paged.info"]]]);
+  });
+
   test("a panel the brief's groups hold is shown there, never twice", () => {
     const ws = modeWorkspace({
       left: "paged.stories",

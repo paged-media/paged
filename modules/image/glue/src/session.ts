@@ -170,11 +170,13 @@ import {
 import { isPsd, sniffFormat } from "./source-format";
 import { lockReason, type LockedEdit } from "./layer-locks";
 import { cropStatus } from "./crop-status";
+import { wordsOf } from "./own-status";
 import { S } from "./session-status";
 import { createFileOutput } from "./file-output";
 import { adoptInks, framePicture, registerDecoded } from "./output-engine";
 import { createModeVerbs } from "./mode-verbs";
-import { createNewImage, type NewImageOptions } from "./new-image";
+import { createPpiHistory } from "./ppi-history";
+import { createNewImageVerbs, type NewImageVerbs } from "./new-image";
 import { createDraftVerbs, type DraftVerbs } from "./draft-copy";
 import { createRevisions, type EditKind, type RevisionMark } from "./revisions";
 import { ERASING_TOOLS, HISTORY_TOOLS } from "./region-engine";
@@ -727,7 +729,7 @@ export interface ImageSessionState {
 
 /** WP5.8 — the retouching verbs are `RetouchApi` (retouch.ts). */
 export interface ImageSession
-  extends RetouchApi, HistoryOps, PresetOps, DraftVerbs {
+  extends RetouchApi, HistoryOps, PresetOps, DraftVerbs, NewImageVerbs {
   /** Selection and masking: Color Range, Grow / Similar, Focus Area,
    *  Select and Mask, Quick Mask, channels, paths, the display view
    *  (image ADR 470). */
@@ -786,8 +788,6 @@ export interface ImageSession
    *  did not take it: the frame is then as it was, and the image is still
    *  open here. */
   placeInto(frame: ElementId): Promise<boolean>;
-  /** FILE ▸ NEW IMAGE: an image to paint in, in a frame of its own. */
-  newImage(options: NewImageOptions): Promise<boolean>;
   /** IMAGE SIZE: resample every layer and mask of the engine-held source
    *  to a new pixel size (GPU-only — rejects honestly without a device),
    *  in place, as one undo step. Document unchanged until Apply
@@ -833,13 +833,14 @@ export interface ImageSession
    *  unsupported. The DOCUMENT is untouched either way — this produces
    *  bytes, it does not write files (the host wires no save-file door). */
   applyToFile(): Promise<SaveBackResult | null>;
-  /** What the PSD exporter hands out: the ADJUSTED save-back when the
-   *  panel is off identity or the pixels were edited since ingest, else
-   *  the preservation-safe re-emit (zero-edit ⇒ BYTE-IDENTICAL — the
-   *  §10.4 invariant survives; a plain export never rewrites the
-   *  composite). Null when no PSD is loaded, and null (with the reason
-   *  as the status) when the save-back declines an edited file. */
+  /** What the PSD exporter hands out: an unedited PSD byte for byte, else
+   *  the layers in a PSD (ADR 492). Null, with the reason as the status,
+   *  when they cannot be written. */
   psdExportBytes(): Promise<{ bytes: Uint8Array; fileName: string } | null>;
+  /** The image as it shows, in a new PSD of one 8-bit RGB layer (ADR 498). */
+  flatPsdBytes(): Promise<{ bytes: Uint8Array; fileName: string } | null>;
+  /** The open image is the file `name` from now on. */
+  nameSource(name: string): void;
   /** The PSD export's document as a layered TIFF (engine ADR 1038): the
    *  composite as the TIFF's image and the layers in its ImageSourceData
    *  tag, which Photoshop reopens with its layers. Null, with the reason
@@ -2216,6 +2217,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     refreshSamplers();
     for (const l of [...listeners]) l();
   };
+  const W = () => wordsOf(api);
   const setStatus = (s: string) => {
     state.status = s;
     emit();
@@ -2320,6 +2322,9 @@ export function createImageSession(host: BundleHost): ImageSession {
 
   const markPixelsEdited = () => edited("pixels");
 
+  const layersHistory = () => engine?.layersHistory() ?? null;
+  const ppiSteps = createPpiHistory(state, layersHistory, host);
+
   /** Re-read the engine's layer stack + undo readout into state. */
   const refreshLayers = () => {
     if (!engine || !state.source) {
@@ -2329,7 +2334,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     try {
       state.layers = engine.layers();
-      state.history = engine.layersHistory();
+      state.history = ppiSteps.readout();
       const act = state.layers.layers.find(
         (l) => l.index === state.layers.active,
       );
@@ -2564,18 +2569,20 @@ export function createImageSession(host: BundleHost): ImageSession {
     () => engine,
   );
 
-  /** Undo/redo one journaled PIXEL edit. An empty label means the
-   *  journal had nothing — said plainly rather than as a silent no-op,
-   *  since a bounded journal CAN run out earlier than the user expects. */
+  /** Undo or redo one step. That there is none is said: a bounded journal
+   *  can run out earlier than the user expects. */
   const historyStep = async (undo: boolean): Promise<boolean> => {
     const src = state.source;
     if (!engine || !src) {
       setStatus(t(S.nothingIngestedIngestAPlacedImage));
       return false;
     }
-    // An in-flight stroke holds a base snapshot of the active layer;
-    // undoing under it would commit into pixels that no longer exist.
+    // A stroke in flight would commit into pixels that no longer exist.
     discardStroke();
+    if (ppiSteps.step(undo)) {
+      api.setResolution(state.ppi);
+      return true;
+    }
     let label: string;
     const steps = engine.layersHistory();
     try {
@@ -2596,14 +2603,19 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
+    const id = undo ? steps?.undoIds.at(-1) : steps?.redoIds[0];
+    ppiSteps.followed(undo, id);
     refreshLayers();
-    followAdjustmentStep(
-      undo ? steps?.undoIds.at(-1) : steps?.redoIds[0],
-      undo,
-    );
+    followAdjustmentStep(id, undo);
     await followHistoryMove();
     const ok = await recomposite();
     if (ok) setStatus(t(undo ? S.undid : S.redid, { label }));
+    return ok;
+  };
+
+  const historySteps = async (undo: boolean, n: number): Promise<boolean> => {
+    let ok = true;
+    for (let i = 0; i < n && ok; i++) ok = await historyStep(undo);
     return ok;
   };
 
@@ -2868,6 +2880,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     dropFilterDialog();
     state.dialog = null;
     state.ppi = null;
+    ppiSteps.clear();
     state.curvesPicker = null;
     state.channelCurves = null;
     curvePicks = {};
@@ -4255,7 +4268,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       return true;
     }
     state.busy = true;
-    setStatus(t(S.committingTheImageToTheDocument));
+    setStatus(t(W().committingTheImageToTheDocument));
     emit();
     try {
       // The STACK's composite — what the layers show. Pending panel
@@ -4302,11 +4315,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       );
       if (isOpen(src))
         setStatus(
-          t(S.committed, {
+          t(W().committed, {
             rev,
             count: state.layers.layers.length,
             pieces: t(S.pieces, { count: written }),
-          }) + (inRgb ? ` ${t(S.committedInRgb)}` : ""),
+          }) + (inRgb ? ` ${t(W().committedInRgb)}` : ""),
         );
       return true;
     } catch (err) {
@@ -4437,8 +4450,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       redisplay: () => api.apply(),
       profileBytes: () => exportProfileBytes,
     }),
-    newImage: (options) =>
-      createNewImage(host, api, ensureEngine, setStatus, options),
+    ...createNewImageVerbs(host, () => api, ensureEngine, setStatus),
     masking: () => masking,
     ml: () => mlFeatures,
     vectors: () => vectors,
@@ -4761,7 +4773,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
-      setStatus(t(S.cropped, { width: wh.width, height: wh.height }));
+      setStatus(t(W().cropped, { width: wh.width, height: wh.height }));
       emit();
       return true;
     },
@@ -5111,8 +5123,9 @@ export function createImageSession(host: BundleHost): ImageSession {
       return true;
     },
 
-    setResolution(ppi) {
-      state.ppi = ppi !== null && Number.isFinite(ppi) && ppi > 0 ? ppi : null;
+    setResolution(n) {
+      ppiSteps.set(n !== null && Number.isFinite(n) && n > 0 ? n : null);
+      refreshLayers();
       if (state.source) edited("document");
       setStatus(t(S.resolutionSet, { ppi: state.ppi ?? 72 }));
     },
@@ -5312,7 +5325,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.mode = { ...state.mode, proof: next };
       // The frame re-derives from the composite through the view.
       if (state.source.elementId) await api.apply();
-      setStatus(on ? t(S.proofOn) : t(S.proofOff));
+      setStatus(on ? t(W().proofOn) : t(S.proofOff));
       emit();
       return true;
     },
@@ -5880,7 +5893,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       refreshSourceReadout();
       setStatus(
-        t(state.selection ? S.filledSelection : S.filledImage, {
+        t(state.selection ? W().filledSelection : W().filledImage, {
           what:
             req.kind === "gradient"
               ? t(S.aGradient, { kind: gradientKindLabel(req.gradient) })
@@ -5954,7 +5967,7 @@ export function createImageSession(host: BundleHost): ImageSession {
           },
         };
         emit();
-        setStatus(t(S.autoEnhanceSetLevelsWhiteBalance));
+        setStatus(t(W().autoEnhanceSetLevelsWhiteBalance));
       } catch (err) {
         setStatus(t(S.autoEnhanceFailed, { error: errText(err) }));
       }
@@ -5974,7 +5987,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.selection = engine.selectionStats();
       // A selection change is an undo step (ADR 470): the readout follows.
       try {
-        state.history = engine.layersHistory();
+        state.history = ppiSteps.readout();
       } catch (err) {
         host.log.debug("history readout failed", err);
       }
@@ -6091,10 +6104,10 @@ export function createImageSession(host: BundleHost): ImageSession {
         return false;
       }
       if (!adoptCanvasExtent(src, wh)) return false;
-      if (ppi !== undefined) state.ppi = ppi;
+      if (ppi !== undefined) ppiSteps.set(ppi, true);
       if (state.dialog?.kind === "imageSize") state.dialog = null;
       setStatus(
-        t(S.resampled, {
+        t(W().resampled, {
           width: wh.width,
           height: wh.height,
           filter,
@@ -6915,7 +6928,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         : t(S.intoEngineImage);
       setStatus(
         t(S.painted, { count: dabs, where }) +
-          t(layered ? S.paintedUndoable : S.paintedDestructive) +
+          t(layered ? W().paintedUndoable : S.paintedDestructive) +
           (state.history?.dropped
             ? ` ${t(S.historyWindow, {
                 steps: t(S.steps, { count: state.history.depth }),
@@ -7813,25 +7826,10 @@ export function createImageSession(host: BundleHost): ImageSession {
       return ok;
     },
 
-    undo() {
-      return historyStep(true);
-    },
-
-    async undoSteps(n) {
-      let ok = true;
-      for (let i = 0; i < n && ok; i++) ok = await historyStep(true);
-      return ok;
-    },
-
-    async redoSteps(n) {
-      let ok = true;
-      for (let i = 0; i < n && ok; i++) ok = await historyStep(false);
-      return ok;
-    },
-
-    redo() {
-      return historyStep(false);
-    },
+    undo: () => historyStep(true),
+    redo: () => historyStep(false),
+    undoSteps: (n) => historySteps(true, n),
+    redoSteps: (n) => historySteps(false, n),
 
     brushCancel() {
       if (!state.strokeActive) return;
@@ -7869,7 +7867,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
-      setStatus(cropStatus(wh, angle, before, state.layers.layers));
+      setStatus(cropStatus(W(), wh, angle, before, state.layers.layers));
       emit();
       return true;
     },
@@ -7912,7 +7910,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         // The engine masked the chain by the bound selection (if any) —
         // say so, honestly.
         setStatus(
-          t(state.selection ? S.compositedMasked : S.composited, {
+          t(state.selection ? W().compositedMasked : W().composited, {
             width: src.width,
             height: src.height,
           }),

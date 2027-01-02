@@ -103,6 +103,55 @@ export interface SerializedDocument {
   losses: readonly string[];
 }
 
+/** What New asks for, as the person fills it in: a number or a choice's
+ *  value, by field id. */
+export type NewDocumentAnswers = Readonly<Record<string, number | string>>;
+
+/** One question of `NewDocumentForm`. */
+export type NewDocumentField =
+  | {
+      kind: "number";
+      id: string;
+      label: string;
+      value: number;
+      min: number;
+      max: number;
+      /** Digits after the point; 0, the default: a whole number. */
+      decimals?: number;
+      /** What it counts, shown beside it: `"px"`. */
+      unit?: string;
+    }
+  | {
+      kind: "choice";
+      id: string;
+      label: string;
+      value: string;
+      options: readonly { value: string; label: string }[];
+    };
+
+/** What New asks before it makes a document (editor ADR 1268). */
+export interface NewDocumentForm {
+  /** `"New picture"`. */
+  title: string;
+  fields: readonly NewDocumentField[];
+  /** Common answers to begin with; each sets the fields it names. */
+  presets?: readonly {
+    id: string;
+    label: string;
+    answers: NewDocumentAnswers;
+  }[];
+  /** The person changed `field`: the answers that follow from it (lengths in
+   *  another unit). Absent: only that one changes. */
+  changed?(
+    answers: NewDocumentAnswers,
+    field: string,
+    before: NewDocumentAnswers,
+  ): NewDocumentAnswers;
+  /** What the answers make, in a line below the fields, and why it cannot
+   *  be made, which holds Create back. */
+  check?(answers: NewDocumentAnswers): { problem?: string; note?: string };
+}
+
 /**
  * What an application opens, edits and saves. A kind that shows its document
  * itself (it has a `revision`) marks the element that takes its keys with
@@ -123,8 +172,14 @@ export interface DocumentKindContribution {
   savesAs?(format: string): boolean;
   /** Make a new document, or one from `template`. Resolves when it is on
    *  screen; rejects when it could not be made, and leaves the open one as
-   *  it was. */
-  newDocument(template?: DocumentFile): Promise<void>;
+   *  it was. `answers`: what the person said to `newForm`; absent, the kind
+   *  makes its usual one (the document an editor starts with). */
+  newDocument(
+    template?: DocumentFile,
+    answers?: NewDocumentAnswers,
+  ): Promise<void>;
+  /** What New asks first. Absent: nothing, New makes the usual document. */
+  newForm?(): NewDocumentForm;
   /** Open `file`. Resolves and rejects as `newDocument` does. */
   open(file: DocumentFile): Promise<void>;
   /** Where typing begins in the document `newDocument` or `open` has put on
@@ -144,6 +199,10 @@ export interface DocumentKindContribution {
    *  save or Save as… wrote it to `name`. What names the document by its
    *  file (a field, an export's suggested name) follows. */
   savedAs?(name: string): void;
+  /** The pages on screen are one of the kind's documents that came by
+   *  another way than `open` (a recovery copy, kept as pages): do what `open`
+   *  does once they are there. Only for a document in the editor's engine. */
+  adopted?(): Promise<void>;
   /** Print…: show how the document comes onto paper, and print it from there
    *  with `host.shell.printPdf`. Resolves when that is on screen. Absent: the
    *  host prints the pages the editor's engine holds. */

@@ -41,6 +41,8 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { contextHistory } from "./context-history";
 import { draftCopyFor } from "./draft-copy";
+import { isIdentity } from "./engine";
+import { ownPicture } from "./own-picture";
 import type { ImageSession } from "./session";
 
 const M = defineMessages("image.draft", {
@@ -67,10 +69,18 @@ export interface RasterContextOptions {
   left(): void;
 }
 
+/** Do the panel's sliders hold an adjustment that is in no layer? */
+export const adjustmentsPending = (session: ImageSession): boolean => {
+  const { params, editingAdjustment } = session.state();
+  return editingAdjustment === null && !isIdentity(params);
+};
+
 /** The rasterImage context, and what keeps its pending work current. */
 export function rasterImageContext(options: RasterContextOptions): {
   contribution: EditContextContribution;
   subscription: Disposable;
+  /** Settles once the picture the context was entered on is taken in. */
+  taken(): Promise<unknown>;
 } {
   const { host, session } = options;
   const drafts = host.supports("editContext.draft@1");
@@ -146,7 +156,10 @@ export function rasterImageContext(options: RasterContextOptions): {
     // discarded (extensions ADR 1116). A host without drafts reads the
     // policy it knows and leaving commits, as before (onExit below).
     exitPolicy: drafts ? "draft" : "commit-if-safe",
-    isDirty: () => session.state().uncommitted,
+    // Where the picture is the document, its preview is unsaved work too.
+    isDirty: () =>
+      session.state().uncommitted ||
+      (ownPicture(host) && adjustmentsPending(session)),
     pendingWork,
     // The context that edits a placed image's pixels: the host offers it
     // as a picture frame's explicit "Edit image" level (D-05).
@@ -232,6 +245,7 @@ export function rasterImageContext(options: RasterContextOptions): {
         )
       : contribution,
     subscription,
+    taken: () => entering,
   };
 }
 

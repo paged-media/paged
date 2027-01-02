@@ -22,7 +22,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { PNG } from "pngjs";
 
 import { parts } from "../../headless/file-parts";
-import { pickNext, readFromDisk, withDisk, writeToDisk } from "../driver/disk";
+import {
+  diskDoes,
+  diskGoesOn,
+  pickNext,
+  readFromDisk,
+  withDisk,
+  writeToDisk,
+} from "../driver/disk";
 import {
   asTemplate,
   chartAsTab,
@@ -33,27 +40,6 @@ import { Worksheet } from "../driver/worksheet";
 
 const status = (page: Page) => page.locator("[data-save-status]");
 const chip = (page: Page) => page.locator("[data-document-chip]");
-
-/** What the disk does with the writes to come. */
-type Disk = "works" | "refuses" | "waits";
-const diskDoes = (page: Page, what: Disk) =>
-  page.evaluate((what) => {
-    const w = globalThis as unknown as {
-      __write?: typeof FileSystemFileHandle.prototype.createWritable;
-      __go?: () => void;
-    };
-    const proto = FileSystemFileHandle.prototype;
-    w.__write ??= proto.createWritable;
-    const real = w.__write;
-    proto.createWritable = async function (...args) {
-      if (what === "refuses")
-        throw new DOMException("The request is not allowed", "NotAllowedError");
-      if (what === "waits") await new Promise<void>((go) => (w.__go = go));
-      return real.apply(this, args);
-    };
-  }, what);
-const diskGoesOn = (page: Page) =>
-  page.evaluate(() => (globalThis as unknown as { __go(): void }).__go());
 
 /** The sheet of `name` on the disk, as the file has it. */
 const cellsOf = async (page: Page, name: string) =>

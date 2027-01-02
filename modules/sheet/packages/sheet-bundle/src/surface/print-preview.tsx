@@ -30,6 +30,7 @@ import {
 } from "react";
 
 import type { BundleHost, ViewPdfFile } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { GridSelection } from "../../../sheet-host-model/src";
@@ -384,7 +385,7 @@ export function PrintPreview({
         >
           <label style={settingRow}>
             {t(PRINT.what)}
-            <select
+            <FieldSelect
               {...aimed("setup")}
               className="pg-select"
               value={what}
@@ -396,7 +397,7 @@ export function PrintPreview({
               <option value="sheet">{t(PRINT.thisSheet)}</option>
               <option value="selection">{t(PRINT.selection)}</option>
               <option value="workbook">{t(PRINT.workbook)}</option>
-            </select>
+            </FieldSelect>
           </label>
           {sheet === null ? null : (
             <PrintSettings

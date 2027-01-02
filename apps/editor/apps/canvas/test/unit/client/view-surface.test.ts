@@ -198,6 +198,26 @@ test("a lost device is replaced without the module noticing", async () => {
   surface.dispose();
 });
 
+test("a device lost while nothing is drawn is replaced, or missed, at once", async () => {
+  const adapters = { granted: true };
+  const engine = fakeEngine(adapters);
+  const lost: string[] = [];
+  const { surface } = open(engine, { onLost: (why) => lost.push(why) });
+  await surface.draw(frame(1));
+  const until = async (seen: () => boolean) => {
+    for (let i = 0; !seen() && i < 100; i += 1)
+      await new Promise((r) => setTimeout(r, 20));
+  };
+  engine.lose();
+  await until(() => engine.shown.length > 1);
+  expect(engine.shown).toEqual([1, 1]);
+  adapters.granted = false;
+  engine.lose();
+  await until(() => lost.length > 0);
+  expect(lost).toEqual(["destroyed"]);
+  surface.dispose();
+});
+
 test("with no other device it says so once, and a retry shows the newest frame", async () => {
   const adapters = { granted: false };
   const engine = fakeEngine(adapters);

@@ -118,6 +118,13 @@ describe("the shared host panels and Free Transform in every edit context [edito
 
   test("every solo profile keeps them, each once", () => {
     for (const profile of Object.values(SOLO_PROFILES)) {
+      // A picture editor has its own adjustments, tools and transform: there
+      // is no object on a page to change (image ADR 498).
+      if (profile.bundleId === "media.paged.image") {
+        expect(profile.panelIds).not.toContain("paged.picture-adjustments");
+        expect(profile.toolIds).toEqual([]);
+        continue;
+      }
       for (const id of PANELS)
         expect(profile.panelIds, profile.bundleId).toContain(id);
       // A word processor is typed in; what is drawn has no place in its
