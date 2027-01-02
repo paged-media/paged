@@ -46,6 +46,10 @@ jobs:
     runs-on: ubuntu-latest
     # Minutes when the engines' wasm is in the cache; a cold build otherwise.
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3, 4, 5, 6]
     env:
       PAGED_E2E_SERVER: preview
       PAGED_REQUIRE_GPU: "1"
@@ -100,16 +104,16 @@ jobs:
         working-directory: apps/editor/apps/canvas
         run: bun run build:e2e
       - name: playwright (worksheet)
-        timeout-minutes: 20
+        timeout-minutes: 30
         working-directory: apps/editor/apps/canvas
         env:
           CI: "1"
-        run: npx playwright test --project=worksheet --reporter=list --retries=0 --trace=retain-on-failure solo-image
+        run: npx playwright test --project=worksheet --reporter=list --retries=0 --repeat-each=2 --trace=retain-on-failure solo-image
       - name: upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: image-results
+          name: image-results-${{ matrix.round }}
           path: apps/editor/apps/canvas/test-results
           retention-days: 7
 
