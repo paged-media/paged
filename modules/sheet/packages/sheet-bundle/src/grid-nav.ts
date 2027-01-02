@@ -8,7 +8,12 @@
 // ACTIVE cell (where typing lands; the anchor, except while Tab/Enter
 // walk inside a multi-cell selection).
 
-import type { GridScene, GridSelection } from "../../sheet-host-model/src";
+import {
+  MAX_COL,
+  MAX_ROW,
+  type GridScene,
+  type GridSelection,
+} from "../../sheet-host-model/src";
 
 export interface Cell {
   row: number;
@@ -21,9 +26,10 @@ export interface SelectionModel {
   active: Cell;
 }
 
-const clampCell = (c: Cell): Cell => ({
-  row: Math.max(0, c.row),
-  col: Math.max(0, c.col),
+/** `c`, or the cell of the sheet nearest to it. */
+export const clampCell = (c: Cell): Cell => ({
+  row: Math.min(MAX_ROW, Math.max(0, c.row)),
+  col: Math.min(MAX_COL, Math.max(0, c.col)),
 });
 
 /** A one-cell selection. */
@@ -157,6 +163,24 @@ export function fillTarget(
         rows: source.rows,
         cols: source.cols + before,
       };
+}
+
+/** Where `source` lands when it is dragged by its cell `from` to the one
+ *  under the pointer: as far as the sheet goes. */
+export function movedArea(
+  source: GridSelection,
+  from: Cell,
+  to: Cell,
+): GridSelection {
+  const at = clampCell({
+    row: source.anchorRow + to.row - from.row,
+    col: source.anchorCol + to.col - from.col,
+  });
+  return {
+    ...source,
+    anchorRow: Math.min(at.row, MAX_ROW - source.rows + 1),
+    anchorCol: Math.min(at.col, MAX_COL - source.cols + 1),
+  };
 }
 
 /** How many leading rows / columns of a window are FULLY visible within
@@ -385,6 +409,8 @@ export function gridKeyAction(
       return { kind: "page", dir: -1, extend: shift };
     case "Home":
       return { kind: "home", origin: false };
+    case "Escape":
+      return { kind: "cancel" };
     default:
       break;
   }

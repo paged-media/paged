@@ -22,7 +22,12 @@
 // selection: the session composes what the window shows and decides what a
 // pointer does to it.
 
-import { hitCell, type GridScene } from "../../sheet-host-model/src";
+import {
+  hitCell,
+  MAX_COL,
+  MAX_ROW,
+  type GridScene,
+} from "../../sheet-host-model/src";
 import { fullyVisible, scrollToShow, type Cell } from "./grid-nav";
 import { nextFrame } from "./session-helpers";
 
@@ -226,8 +231,8 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
       if (view.window)
         view.window = {
           ...view.window,
-          firstRow: Math.max(0, firstRow),
-          firstCol: Math.max(0, firstCol),
+          firstRow: Math.min(MAX_ROW, Math.max(0, firstRow)),
+          firstCol: Math.min(MAX_COL, Math.max(0, firstCol)),
           scrollX: 0,
           scrollY: 0,
         };

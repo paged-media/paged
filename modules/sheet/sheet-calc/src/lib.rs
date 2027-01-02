@@ -442,7 +442,7 @@ impl Engine {
             .unwrap_or("General");
         if raw.starts_with('=') && !is_text_format(fmt) {
             return Ok(TypedInput {
-                input: self.parse_input(sheet, raw)?,
+                input: self.typed_formula(sheet, raw)?,
                 hint: None,
                 quote_prefix: false,
             });

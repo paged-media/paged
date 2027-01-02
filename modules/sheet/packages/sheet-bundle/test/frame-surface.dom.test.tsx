@@ -108,7 +108,8 @@ function fakeSession(shown: GridScene = scene) {
     wheelInFrame: (dx, dy) => (calls.push(["wheel", dx, dy]), true),
     handleGridKey: (e) => {
       calls.push(["key", e.key]);
-      if (edit && (e.key === "Enter" || e.key === "Escape")) {
+      if (!edit) return e.key !== "Escape"; // nothing of the grid's to end
+      if (e.key === "Enter" || e.key === "Escape") {
         edit = null;
         changed();
       }

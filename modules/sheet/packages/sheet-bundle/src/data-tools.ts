@@ -67,6 +67,25 @@ export interface EntryAlert extends ValidationAlert {
   protected: boolean;
 }
 
+/** An entry its alert holds back, and the cell it is meant for. */
+type HeldEntry = EntryAlert & {
+  sheet: number;
+  row: number;
+  col: number;
+  text: string;
+};
+
+/** The alert on an entry the engine does not take. */
+const refusedEntry = (text: string, why = ""): ValidationAlert => ({
+  style: "stop",
+  ...(text.startsWith("=") || !why
+    ? {
+        title: say(DATA_TOOLS.formulaTitle),
+        message: say(DATA_TOOLS.formulaMistake),
+      }
+    : { title: say(DATA_TOOLS.entryTitle), message: why }),
+});
+
 /** The buttons an entry alert offers, per style (Excel's). */
 export type EntryAnswer = "ok" | "yes" | "no" | "retry" | "cancel";
 
@@ -200,8 +219,8 @@ export interface DataToolsContext {
   revision(): number;
   /** The sheet's used extent. */
   extent(): { rows: number; cols: number } | null;
-  /** Typed entry through validation and journal it; null when no engine
-   *  or the write failed. */
+  /** Typed entry through validation and journal it; null without an
+   *  engine. */
   enter(
     sheet: number,
     row: number,
@@ -209,8 +228,11 @@ export interface DataToolsContext {
     input: string,
     confirmed: boolean,
   ): EnterResult | null;
-  /** Select `(row, col)` and open an edit on it holding `text`. */
-  reopenEdit(row: number, col: number, text: string): void;
+  /** Put what is being typed into its cell; why not, when it refuses. */
+  settle(): { ok: false; message: string } | null;
+  /** Show `sheet`, select `(row, col)` and open an edit on it holding
+   *  `text`. */
+  reopenEdit(sheet: number, row: number, col: number, text: string): void;
   /** Journal cell rewrites and an engine step as one undo step. */
   journal(edits: readonly CellEditRecord[], step: DataStep | null): void;
   /** Change engine state no journal entry of cells describes, then bump the
@@ -238,13 +260,12 @@ export function createDataTools(ctx: DataToolsContext): {
   enterTyped(sheet: number, row: number, col: number, text: string): boolean;
   /** Before an edit opens on `(row, col)`: false (and the protected-cell
    *  alert shows) when the cell is locked on a protected sheet. */
-  mayEdit(row: number, col: number): boolean;
+  mayEdit(row: number, col: number, sheet?: number): boolean;
   /** Drop every open alert, list and card (a workbook or frame change). */
   reset(): void;
 } {
   const { host } = ctx;
-  let alert: (EntryAlert & { row: number; col: number; text: string }) | null =
-    null;
+  let alert: HeldEntry | null = null;
   let card: DataCard | null = null;
   let listOpen = false;
   let circlesOn = false;
@@ -274,19 +295,22 @@ export function createDataTools(ctx: DataToolsContext): {
     memoRev = -1;
   };
 
-  function protectionAt(row: number, col: number): CellProtection | null {
+  function protectionAt(
+    row: number,
+    col: number,
+    sheet = ctx.sheet(),
+  ): CellProtection | null {
     const e = ctx.engine();
-    const sheet = ctx.sheet();
     if (!e?.cellProtection || sheet === null) return null;
     return cached(`prot:${sheet}:${row}:${col}`, () =>
       e.cellProtection!(sheet, row, col),
     );
   }
 
-  function mayEdit(row: number, col: number): boolean {
-    const p = protectionAt(row, col);
-    if (!p || !p.sheetProtected || !p.locked) return true;
-    alert = { ...PROTECTED_ALERT, protected: true, row, col, text: "" };
+  function mayEdit(row: number, col: number, sheet = ctx.sheet()): boolean {
+    const p = protectionAt(row, col, sheet);
+    if (sheet === null || !p || !p.sheetProtected || !p.locked) return true;
+    alert = { ...PROTECTED_ALERT, protected: true, sheet, row, col, text: "" };
     listOpen = false;
     ctx.changedUi();
     return false;
@@ -299,19 +323,18 @@ export function createDataTools(ctx: DataToolsContext): {
     text: string,
     confirmed = false,
   ): boolean {
-    if (!mayEdit(row, col)) return false;
+    if (!mayEdit(row, col, sheet)) return false;
     const r = ctx.enter(sheet, row, col, text, confirmed);
-    if (!r) return true; // the write failed and was logged; nothing to ask
+    if (!r) return true; // no workbook: nothing to ask
     if (r.applied) {
       dropMemo();
       return true;
     }
-    if (r.alert) {
-      alert = { ...r.alert, protected: false, row, col, text };
-      ctx.changedUi();
-      return false;
-    }
-    return true;
+    // What was typed is held until the person has corrected or dropped it.
+    const why = r.alert ?? refusedEntry(text, r.refused);
+    alert = { ...why, protected: false, sheet, row, col, text };
+    ctx.changedUi();
+    return false;
   }
 
   function target(): {
@@ -402,6 +425,8 @@ export function createDataTools(ctx: DataToolsContext): {
     const sheet = ctx.sheet();
     if (!e?.sortRangeBy || sheet === null)
       return { ok: false, message: say(DATA_TOOLS.cannotSort) };
+    const open = ctx.settle();
+    if (open) return open;
     let res: ReturnType<NonNullable<SheetEngine["sortRangeBy"]>>;
     try {
       res = e.sortRangeBy(sheet, range, spec);
@@ -443,20 +468,19 @@ export function createDataTools(ctx: DataToolsContext): {
       const a = alert;
       if (!a) return;
       alert = null;
-      const sheet = ctx.sheet();
-      if (a.protected || answer === "cancel" || sheet === null) {
+      if (a.protected || answer === "cancel") {
         ctx.changedUi();
         return;
       }
       if (answer === "retry" || answer === "no") {
-        ctx.reopenEdit(a.row, a.col, a.text);
+        ctx.reopenEdit(a.sheet, a.row, a.col, a.text);
         return;
       }
       if (
         (answer === "yes" && a.style === "warning") ||
         (answer === "ok" && a.style === "information")
       ) {
-        enterTyped(sheet, a.row, a.col, a.text, true);
+        enterTyped(a.sheet, a.row, a.col, a.text, true);
         ctx.repaint();
         return;
       }

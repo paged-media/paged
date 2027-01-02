@@ -20,14 +20,29 @@
 //! data-validation rule, a table's totals function, a list source. The
 //! formula is evaluated as if it stood at `(sheet, row, col)` — relative
 //! references read from there — against the current values, without
-//! touching the model, the graph or the dirty set.
+//! touching the model, the graph or the dirty set. And reading one that is
+//! typed, before it is stored.
 
 use sheet_core::{CellRef, CellValue, Formula, RangeRef, SheetId};
 use sheet_fn::FnResult;
 
-use crate::{eval, volatile, Engine, IntoShown};
+use crate::{eval, volatile, Engine, IntoShown, ModelParseCtx, SetInput};
 
 impl Engine {
+    /// The formula `raw` (with its `=`) as an entry on `sheet`: what it may
+    /// leave out is added (`sheet_parser::parse_entry`).
+    pub(crate) fn typed_formula(
+        &self,
+        sheet: SheetId,
+        raw: &str,
+    ) -> Result<SetInput, sheet_parser::ParseError> {
+        let ctx = ModelParseCtx {
+            model: &self.model,
+            current: sheet,
+        };
+        sheet_parser::parse_entry(&raw[1..], &ctx).map(SetInput::Formula)
+    }
+
     fn adhoc_ctx(&self, sheet: SheetId, row: u32, col: u32) -> sheet_fn::EvalCtx {
         let cref = CellRef {
             sheet,

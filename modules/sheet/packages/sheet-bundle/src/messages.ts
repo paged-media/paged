@@ -282,6 +282,9 @@ export const NOTICES = defineMessages("sheet.notice", {
   cantPaste: "Can't paste: {reason}.",
   nothingToPaste: "there are no cells, text or picture on the clipboard",
   pictureNotPasted: "a picture cannot be put here",
+  pastTheSheet: "the cells would go past the last row or column of the sheet",
+  cutIsMoved: "cells that were cut can only be pasted whole",
+  finishEntry: "Finish or discard what you are typing first.",
   placeRange: "place the range",
   refreshPages: "update the pages",
   textReplaced:
@@ -1151,6 +1154,10 @@ export const DATA_TOOLS = defineMessages("sheet.dataTools", {
   notACell: "“{text}” is not a cell reference.",
   targetNumber: "The target must be a number.",
   column: "Column {letters}",
+  formulaTitle: "Formula",
+  formulaMistake:
+    "This formula has a mistake, so it was not entered. Check its brackets, quotation marks and separators. To enter it as text, type an apostrophe (') before the equals sign.",
+  entryTitle: "Entry",
 });
 
 /** Where the workbook's cells come from and what an edit does there

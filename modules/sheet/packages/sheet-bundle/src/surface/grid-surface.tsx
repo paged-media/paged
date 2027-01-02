@@ -758,12 +758,12 @@ export function SheetFrameSurfaceView({
       if (session.handleGridKey(e)) e.preventDefault();
       return;
     }
-    // No edit open: Esc leaves full screen, else the frame (Excel's
-    // second Esc; one level per press).
+    // No edit open: Esc gives up a cut, then it leaves full screen, else
+    // the frame (Excel's second Esc; one level per press).
     if (e.key === "Escape") {
       e.preventDefault();
-      if (standsAlone) session.handleGridKey(e);
-      else if (props.presentation === "fullscreen")
+      if (session.handleGridKey(e) || standsAlone) return;
+      if (props.presentation === "fullscreen")
         props.requestPresentation("frame");
       else props.exit({ commit: true });
       return;

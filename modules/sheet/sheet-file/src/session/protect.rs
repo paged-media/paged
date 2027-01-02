@@ -25,6 +25,7 @@
 //! stored hash (SHA-512 spin or the legacy 16-bit hash); a new password is
 //! stored as Excel 2013+ stores it (SHA-512, 100,000 spins).
 
+use sheet_core::refs::{MAX_COL, MAX_ROW};
 use sheet_xlsx::parts::protection::{PasswordHash, SheetProtection, WorkbookProtection};
 
 use super::outline::Axis;
@@ -36,6 +37,9 @@ const SPIN_COUNT: u32 = 100_000;
 /// The refusal a locked cell gives (the UI shows it as Excel's alert).
 pub const LOCKED_MESSAGE: &str =
     "is on a protected sheet: to change it, unprotect the sheet (Review ▸ Unprotect Sheet)";
+
+/// The refusal a cell outside the sheet gives.
+const PAST_THE_GRID: &str = "a sheet ends at column XFD and row 1,048,576";
 
 /// A sheet's protection as the API reports it (no hash).
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq)]
@@ -376,7 +380,9 @@ impl SheetSession {
         !unlocked.contains(&style)
     }
 
-    /// Refuse when any of `cells` is locked on a protected sheet.
+    /// Refuse when any of `cells` is locked on a protected sheet, or lies
+    /// past the last row or column: a file with such a cell cannot be opened
+    /// (sheet ADR 551).
     pub(crate) fn guard_cells(
         &self,
         cells: impl IntoIterator<Item = (u16, u32, u32)>,
@@ -384,6 +390,9 @@ impl SheetSession {
         let mut unlocked: Option<BTreeSet<u32>> = None;
         let mut protected: std::collections::BTreeMap<u16, bool> = Default::default();
         for (s, r, c) in cells {
+            if r > MAX_ROW || c > MAX_COL {
+                return Err(SessionError(PAST_THE_GRID.into()));
+            }
             let on = *protected
                 .entry(s)
                 .or_insert_with(|| self.active_protection(s).is_some());

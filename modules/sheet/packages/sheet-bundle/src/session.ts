@@ -111,13 +111,14 @@ import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { noticeBoard } from "./notices";
 import { NOTICES } from "./messages";
-import { readClipboard } from "./clipboard-read";
 import {
   blockOf,
   fittedWindow,
   previewOf,
   type CellBlock,
 } from "./publication-preview";
+import { cellChanges, type CellsDoors } from "./cell-changes";
+import { cellClipboard } from "./cell-clipboard";
 import { createDataTools } from "./data-tools";
 import type { EnterResult } from "./engine-w2";
 import {
@@ -160,11 +161,7 @@ import {
   wholeChange,
   type Place,
 } from "./workbook-steps";
-import {
-  clipboardText,
-  DocumentLeft,
-  holdDocument,
-} from "@paged-media/helpers";
+import { DocumentLeft, holdDocument } from "@paged-media/helpers";
 import { seedSheetFromRecords } from "./seed-records";
 import { workbookStore, type BesideWorkbook } from "./workbook-store";
 import { chainPlacementSummary } from "./placement-summary";
@@ -200,6 +197,7 @@ import {
   collapsed,
   extendTo,
   fillTarget,
+  movedArea,
   gridKeyAction,
   modelOfRect,
   moveBy,
@@ -252,13 +250,11 @@ export {
 import {
   BASIC_PARAGRAPH_STYLES,
   REPLACES,
-  combinePaste,
   regionsOf,
   selectionRangeA1,
   styleEntryNum,
   styleEntryText,
   usedRangeA1,
-  type PasteOptions,
 } from "./session-helpers";
 
 export function createWorkbookSession(
@@ -516,9 +512,6 @@ export function createWorkbookSession(
     return cellOfA1(binding.data.view.topLeft) ?? { row: 0, col: 0 };
   };
 
-  // Ctrl+X: the cut range, cleared when its paste lands (Excel moves it).
-  let cutPending: GridSelection | null = null;
-
   // The grid's window, its last scene and the surface it is drawn on
   // (grid-viewport.ts). `compose` overlays what is not committed: the open
   // edit's text and a fill or move drag's target.
@@ -594,79 +587,7 @@ export function createWorkbookSession(
       }
     | null = null;
 
-  /** Move (or, with `copy`, copy) the cells of `source` to `target` — one
-   *  undo step. A move keeps its formulas as they are; a copy re-addresses
-   *  them like a paste. The source cells the target does not cover are
-   *  emptied on a move. (Cell formats stay where they are.) */
-  function moveCells(
-    source: GridSelection,
-    target: GridSelection,
-    copy: boolean,
-  ): SessionResult {
-    const engine = state.engine;
-    const sheet = state.activeSheet;
-    if (!engine || sheet === null || !engine.getRangeInputs)
-      return { ok: false, message: "open a workbook first" };
-    const range = selectionRangeA1(
-      source.anchorRow,
-      source.anchorCol,
-      source.rows,
-      source.cols,
-    );
-    let inputs = engine.getRangeInputs(sheet, range);
-    const dRow = target.anchorRow - source.anchorRow;
-    const dCol = target.anchorCol - source.anchorCol;
-    if (copy && engine.shiftFormulas) {
-      try {
-        inputs = engine.shiftFormulas(sheet, inputs, dRow, dCol);
-      } catch {
-        return { ok: false, message: "the copy could not adjust its formulas" };
-      }
-    }
-    const targets: CellEditRecord[] = [];
-    inputs.forEach((row, r) =>
-      row.forEach((next, c) =>
-        targets.push({
-          sheet,
-          row: target.anchorRow + r,
-          col: target.anchorCol + c,
-          prevInput: "",
-          nextInput: next,
-        }),
-      ),
-    );
-    if (!copy) {
-      const inTarget = (r: number, c: number) =>
-        r >= target.anchorRow &&
-        r < target.anchorRow + target.rows &&
-        c >= target.anchorCol &&
-        c < target.anchorCol + target.cols;
-      for (let r = source.anchorRow; r < source.anchorRow + source.rows; r++)
-        for (let c = source.anchorCol; c < source.anchorCol + source.cols; c++)
-          if (!inTarget(r, c))
-            targets.push({
-              sheet,
-              row: r,
-              col: c,
-              prevInput: "",
-              nextInput: "",
-            });
-    }
-    const { written, journaled } = writeTargets(engine, targets, "moveCells");
-    if (journaled) journalBatch(written);
-    else markEdited();
-    emitter.emit({ kind: "cells", regions: regionsOf(written) });
-    applyModel(modelOfRect(target));
-    void submitInFrameGrid();
-    return { ok: true };
-  }
   let fillPreview: GridSelection | null = null;
-  let copySource: {
-    sheet: number;
-    rect: GridSelection;
-    displays: string[][];
-    inputs: string[][];
-  } | null = null;
   let lastFind: { needle: string; opts: FindOptions } | null = null;
   // Whether the in-frame grid is showing (a sheet frame is entered).
   let inFrameActive = false;
@@ -753,8 +674,8 @@ export function createWorkbookSession(
   /** A typed entry through the engine's validation (`enterCell`, sheet ADR
    *  517) and journaled like `journaledSetCell`: the prior input is read
    *  first, the format the text implied rides the same step. An engine
-   *  without the door takes `journaledSetCell`. Null when the write failed
-   *  (logged; nothing journaled). */
+   *  without the door takes `journaledSetCell`. Null without an engine;
+   *  nothing is journaled when it refuses. */
   function journaledEnterCell(
     sheet: number,
     row: number,
@@ -767,7 +688,7 @@ export function createWorkbookSession(
     if (!engine.enterCell)
       return journaledSetCell(sheet, row, col, input)
         ? { applied: true }
-        : null;
+        : { applied: false, refused: "" };
     let prev: string;
     let res: EnterResult;
     try {
@@ -779,7 +700,8 @@ export function createWorkbookSession(
       res = engine.enterCell(sheet, row, col, input, confirmed);
     } catch (err) {
       host.log.warn("enterCell refused", err);
-      return null;
+      const refused = err instanceof Error ? err.message : String(err);
+      return { applied: false, refused };
     }
     if (!res.applied) return res;
     const restyled = (res.result as { restyled?: readonly Restyle[] } | null)
@@ -1124,7 +1046,7 @@ export function createWorkbookSession(
     if (state.engine) {
       // Sheet ADR 517 — protection and validation decide; a held-back
       // entry waits on its alert (Retry / Yes / OK reopen or apply it).
-      if (!data.enterTyped(sheet, row, col, fromDisplay(row, col, text))) {
+      if (!data.enterTyped(sheet, row, col, text)) {
         emitter.emit({ kind: "edit" });
         void submitInFrameGrid();
         return false;
@@ -1281,179 +1203,33 @@ export function createWorkbookSession(
     void submitInFrameGrid();
   }
 
-  /** Write `targets` (their `nextInput`): ONE write + ONE recalc through
-   *  the batch door, whose reply carries every cell's PRIOR input — the
-   *  journal's inverse, so nothing is read first. The door refuses the
-   *  whole batch on any bad input; then the cells go one by one (prior read
-   *  per cell), so a single bad cell is skipped, not the operation.
-   *  Returns the written cells with their priors; `journaled: false` when
-   *  an engine's reply predates `prevInputs` (written, priors unknown —
-   *  journal nothing rather than an undo that restores the wrong text). */
-  function writeTargets(
-    engine: SheetEngine,
-    targets: readonly CellEditRecord[],
-    what: string,
-  ): { written: CellEditRecord[]; journaled: boolean } {
-    if (engine.setCells && targets.length > 0) {
-      try {
-        const res = engine.setCells(
-          targets.map((t) => ({
-            sheet: t.sheet,
-            row: t.row,
-            col: t.col,
-            input: t.nextInput,
-          })),
-        );
-        const prev = res.prevInputs;
-        if (prev && prev.length === targets.length) {
-          return {
-            written: targets.map((t, i) => ({ ...t, prevInput: prev[i] })),
-            journaled: true,
-          };
-        }
-        host.log.warn(
-          `${what}: setCells reply has no prevInputs — not journaled`,
-        );
-        return { written: [...targets], journaled: false };
-      } catch (err) {
-        host.log.debug(`${what}: batch write refused — per cell`, err);
-      }
-    }
-    const written: CellEditRecord[] = [];
-    for (const t of targets) {
-      let prevInput: string;
-      try {
-        prevInput = engine.getCellInput(t.sheet, t.row, t.col);
-        engine.setCell(t.sheet, t.row, t.col, t.nextInput);
-      } catch (err) {
-        host.log.warn(
-          `${what}: setCell(${t.sheet},${t.row},${t.col}) failed`,
-          err,
-        );
-        continue;
-      }
-      written.push({ ...t, prevInput });
-    }
-    return { written, journaled: true };
-  }
+  /** What is being typed goes into its cell before the cells change. Why
+   *  not, when its cell refuses it. */
+  const settleEdit = () =>
+    cellEdit && !commitEdit()
+      ? { ok: false as const, message: t(NOTICES.finishEntry) }
+      : null;
 
-  /** Fill `target` from the current selection through the engine
-   *  (`series` = the fill handle; false = fill down / right). One undo
-   *  step; the filled range becomes the selection. */
-  function fillTo(
-    source: GridSelection,
-    target: GridSelection,
-    series: boolean,
-    select: GridSelection,
-  ): SessionResult {
-    const engine = state.engine;
-    const sheet = state.activeSheet;
-    if (!engine || sheet === null)
-      return { ok: false, message: "no workbook / sheet" };
-    if (!engine.fillRange) {
-      return {
-        ok: false,
-        message: "engine wasm predates fill_range — rebuild it",
-      };
-    }
-    if (cellEdit) commitEdit();
-    let res;
-    try {
-      res = engine.fillRange(
-        sheet,
-        selectionRangeA1(
-          source.anchorRow,
-          source.anchorCol,
-          source.rows,
-          source.cols,
-        ),
-        selectionRangeA1(
-          target.anchorRow,
-          target.anchorCol,
-          target.rows,
-          target.cols,
-        ),
-        series,
-      );
-    } catch (err) {
-      return {
-        ok: false,
-        message: err instanceof Error ? err.message : String(err),
-      };
-    }
-    // The formats the fill carried (the engine reports the style ids it
-    // swapped) are part of the same step: one Cmd-Z undoes the whole fill.
-    journalBatch(res.edits, carriedStep(sheet, res));
-    emitter.emit({ kind: "cells", regions: regionsOf(res.edits) });
-    applyModel(modelOfRect(select));
-    return { ok: true };
-  }
-
-  /** Cmd+D / Cmd+R: fill the selection from its first row / column (a
-   *  one-row / one-column selection takes the cell above / to the left).
-   *  A plain repeat — never a series. */
-  function fillAlong(dir: "down" | "right"): SessionResult {
-    const sel = state.gridSelection;
-    if (!sel) return { ok: false, message: "select the cells to fill" };
-    const down = dir === "down";
-    const span = down ? sel.rows : sel.cols;
-    let source: GridSelection;
-    let target: GridSelection;
-    if (span > 1) {
-      source = down ? { ...sel, rows: 1 } : { ...sel, cols: 1 };
-      target = sel;
-    } else {
-      if ((down ? sel.anchorRow : sel.anchorCol) === 0) {
-        return {
-          ok: false,
-          message: `nothing ${down ? "above" : "to the left"} to fill from`,
-        };
-      }
-      source = down
-        ? { ...sel, anchorRow: sel.anchorRow - 1, rows: 1 }
-        : { ...sel, anchorCol: sel.anchorCol - 1, cols: 1 };
-      target = down ? { ...source, rows: 2 } : { ...source, cols: 2 };
-    }
-    return fillTo(source, target, false, sel);
-  }
-
-  /** Delete / Backspace on a selection: clear every populated cell in it
-   *  as ONE undo step. */
-  function clearSelection(): SessionResult {
-    const engine = state.engine;
-    const sheet = state.activeSheet;
-    const sel = state.gridSelection;
-    if (!engine || sheet === null)
-      return { ok: false, message: "no workbook / sheet" };
-    if (!sel) return { ok: false, message: "select the cells to clear" };
-    // Every cell of the selection (every area of it) written "" in ONE
-    // batch; the reply's priors say which held something (only those
-    // journal).
-    const targets: CellEditRecord[] = [];
-    for (const area of [...extraAreas, sel])
-      for (let r = 0; r < area.rows; r++) {
-        for (let c = 0; c < area.cols; c++) {
-          targets.push({
-            sheet,
-            row: area.anchorRow + r,
-            col: area.anchorCol + c,
-            prevInput: "",
-            nextInput: "",
-          });
-        }
-      }
-    const { written, journaled } = writeTargets(
-      engine,
-      targets,
-      "clearSelection",
-    );
-    const cleared = written.filter((t) => t.prevInput !== "");
-    if (journaled) journalBatch(cleared);
-    else markEdited();
-    emitter.emit({ kind: "cells", regions: regionsOf(written) });
-    void submitInFrameGrid();
-    return { ok: true };
-  }
+  // The operations on the selected cells, and the clipboard (sheet ADR 551).
+  const cellDoors: CellsDoors = {
+    log: host.log,
+    engine: () => state.engine,
+    sheet: () => state.activeSheet,
+    selection: () => state.gridSelection,
+    extraAreas: () => extraAreas,
+    settle: settleEdit,
+    keep: (edits, step) => journalBatch(edits, step),
+    changed: () => markEdited(),
+    repaint(changed) {
+      emitter.emit({ kind: "cells", regions: regionsOf(changed) });
+      void submitInFrameGrid();
+    },
+    select: (area) => applyModel(modelOfRect(area)),
+  };
+  const cells = cellChanges(cellDoors);
+  const clip = cellClipboard(host, cellDoors, cells, (bytes) =>
+    worksheet.shown ? worksheet.doors.addPicture(bytes, "") : null,
+  );
 
   /** The next match of `needle` after the active cell (row-major, wrapping)
    *  on the active sheet — selected and scrolled into view. Null when
@@ -1545,10 +1321,11 @@ export function createWorkbookSession(
       }
 
       case "cancel":
+        if (!cellEdit) return clip.keepCut();
         cancelEdit();
         return true;
       case "clear": {
-        const r = clearSelection();
+        const r = cells.clear();
         if (!r.ok) host.log.warn(`clear: ${r.message}`);
         return true;
       }
@@ -1563,7 +1340,7 @@ export function createWorkbookSession(
         });
         return true;
       case "fill": {
-        const r = fillAlong(a.dir);
+        const r = cells.fillAlong(a.dir);
         if (!r.ok) host.log.warn(`fill ${a.dir}: ${r.message}`);
         return true;
       }
@@ -1661,39 +1438,15 @@ export function createWorkbookSession(
           commitEdit();
           return true;
         }
-        const text = cellEdit.text;
+        const { text } = cellEdit;
         cellEdit = null;
-        const targets: CellEditRecord[] = [];
-        const rows = Math.min(sel.rows, 10_000);
-        const cols = Math.min(sel.cols, 256);
-        for (let r = 0; r < rows; r++)
-          for (let c = 0; c < cols; c++)
-            targets.push({
-              sheet,
-              row: sel.anchorRow + r,
-              col: sel.anchorCol + c,
-              prevInput: "",
-              nextInput: text,
-            });
-        const { written, journaled } = writeTargets(
-          engine,
-          targets,
-          "commitFill",
-        );
-        if (journaled) journalBatch(written);
-        else markEdited();
+        cells.enterAll(text);
         emitter.emit({ kind: "edit" });
-        emitter.emit({ kind: "cells", regions: regionsOf(written) });
-        void submitInFrameGrid();
         return true;
       }
       case "cut":
-        cutPending = state.gridSelection ? { ...state.gridSelection } : null;
-        void api.copySelection().then((r) => {
-          if (!r.ok) {
-            cutPending = null;
-            host.log.warn(`cut: ${r.message}`);
-          }
+        void clip.cut().then((r) => {
+          if (!r.ok) host.log.warn(`cut: ${r.message}`);
         });
         return true;
       case "toggleStyle": {
@@ -2121,6 +1874,7 @@ export function createWorkbookSession(
    *  refresh waits for it (`STEP_WAIT_MS` at most, sheet ADR 534). */
   function markEdited(stepped = false): void {
     readCache.clear();
+    clip.keepCut();
     if (!state.engine) return;
     revision += 1;
     scheduleRefresh(stepped ? STEP_WAIT_MS : REFRESH_DEBOUNCE_MS);
@@ -3108,7 +2862,7 @@ export function createWorkbookSession(
   function forgetPlacements(): void {
     relinking.clear();
     former.restart();
-    cutPending = null;
+    clip.keepCut();
     cancelRefresh();
     changes.cancel();
     lastLoweredTable = null;
@@ -3682,8 +3436,17 @@ export function createWorkbookSession(
       const info = api.sheets().find((x) => x.id === state.activeSheet);
       return info ? { rows: info.rows, cols: info.cols } : null;
     },
-    enter: journaledEnterCell,
-    reopenEdit: (row, col, text) => {
+    enter: (sheet, row, col, text, confirmed) =>
+      journaledEnterCell(
+        sheet,
+        row,
+        col,
+        fromDisplay(row, col, text),
+        confirmed,
+      ),
+    settle: settleEdit,
+    reopenEdit: (sheet, row, col, text) => {
+      if (!api.setFrameSheet(sheet)) return emitter.emit();
       applyModel(collapsed({ row, col }));
       cellEdit = openEditOf(state.activeSheet, { row, col }, text);
       cellEditMode = "edit";
@@ -4640,76 +4403,7 @@ export function createWorkbookSession(
       return toDisplay(row, col, input);
     },
 
-    async copySelection() {
-      // K-6 / S-14 — read the selected range's FORMATTED display strings from
-      // the engine (all formatting in Rust) and write a tabular payload (+ a
-      // TSV text fallback) to the system clipboard. Thin glue (§3): the engine
-      // owns the values, the host owns the clipboard.
-      if (!state.engine || state.activeSheet === null) {
-        return { ok: false as const, message: "open a workbook first" };
-      }
-      const sel = state.gridSelection;
-      if (!sel) {
-        return { ok: false as const, message: "select a range to copy" };
-      }
-      // Excel: a copy takes one range, not several separate areas.
-      if (extraAreas.length > 0) {
-        return {
-          ok: false as const,
-          message: "this can't be done with several separate areas selected",
-        };
-      }
-      const range = selectionRangeA1(
-        sel.anchorRow,
-        sel.anchorCol,
-        sel.rows,
-        sel.cols,
-      );
-      let grid: string[][];
-      try {
-        grid = state.engine.getRangeValues(state.activeSheet, range);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        host.log.warn("copySelection: range read failed", err);
-        return { ok: false as const, message };
-      }
-      if (grid.length === 0) {
-        return { ok: false as const, message: "the selection is empty" };
-      }
-      // Wave 5 — snapshot the INPUTS too: pasting our own copy carries
-      // formulas (re-addressed), Excel's in-app copy. Other apps get values.
-      copySource = null;
-      if (state.engine.getRangeInputs) {
-        try {
-          copySource = {
-            sheet: state.activeSheet,
-            rect: { ...sel },
-            displays: grid,
-            inputs: state.engine.getRangeInputs(state.activeSheet, range),
-          };
-        } catch (err) {
-          host.log.debug(
-            "copySelection: input snapshot failed (values only)",
-            err,
-          );
-        }
-      }
-      const text = clipboardText(grid);
-      try {
-        await host.clipboard.write({ text, tabular: { rows: grid } });
-      } catch (err) {
-        // The SDK door already swallows a platform refusal; a throw here would
-        // be a gate/contract error — report it honestly, never crash the grid.
-        const message = err instanceof Error ? err.message : String(err);
-        host.log.warn("copySelection: clipboard write failed", err);
-        return { ok: false as const, message };
-      }
-      return {
-        ok: true as const,
-        rows: grid.length,
-        cols: grid[0]?.length ?? 0,
-      };
-    },
+    copySelection: () => clip.copy(),
 
     pasteSpecialOpen() {
       return pasteSpecialCard;
@@ -4725,187 +4419,9 @@ export function createWorkbookSession(
       emitter.emit();
     },
 
-    async pasteAtSelection(options: PasteOptions = {}) {
+    pasteAtSelection(options) {
       pasteSpecialCard = false;
-      // K-6 / S-14 — read the clipboard, land its grid at the selection anchor
-      // through the JOURNALED editCell lane as ONE grouped undo step. Prefers
-      // the rich tabular half; falls back to TSV. Thin glue (§3): the engine
-      // re-types each cell's string in Rust; this only routes + journals.
-      if (!state.engine || state.activeSheet === null) {
-        return { ok: false as const, message: "open a workbook first" };
-      }
-      const sel = state.gridSelection;
-      if (!sel) {
-        return { ok: false as const, message: "select a cell to paste at" };
-      }
-      const found = await readClipboard(host);
-      if (found.kind === "none")
-        return { ok: false as const, message: found.message };
-      // A picture goes on the cells of a worksheet, selected as a new one is.
-      if (found.kind === "picture") {
-        if (!worksheet.shown)
-          return { ok: false as const, message: t(NOTICES.pictureNotPasted) };
-        return worksheet.doors.addPicture(found.bytes, "")
-          ? { ok: true as const, rows: 0, cols: 0 }
-          : { ok: false as const, message: "" };
-      }
-      const grid = found.rows;
-      // Our own copy still on the clipboard (same cells, same displays) →
-      // paste its INPUTS, formulas re-addressed by the engine for the paste
-      // offset. Anything else is text the engine re-types per cell.
-      const sheet = state.activeSheet;
-      const engine = state.engine;
-      const own =
-        copySource &&
-        engine.shiftFormulas &&
-        JSON.stringify(copySource.displays) === JSON.stringify(grid)
-          ? copySource
-          : null;
-      const what = options.what ?? "all";
-      const op = options.operation ?? "none";
-      const decimal = engine.decimalSign?.();
-      const useInputs = own !== null && what !== "values";
-      const transpose = (g: string[][]) => {
-        const w = maxOf(g.map((r) => r.length));
-        return Array.from({ length: w }, (_, c) => g.map((r) => r[c] ?? ""));
-      };
-      const raw = useInputs
-        ? own.inputs
-        : what === "values" && own
-          ? own.displays
-          : grid;
-      const block = options.transpose ? transpose(raw) : raw;
-      const bRows = block.length;
-      const bCols = maxOf(block.map((r) => r.length));
-      // A selection that is a whole multiple of the block tiles it (copy one
-      // cell, select a column, paste — Excel).
-      const tile =
-        sel.rows % bRows === 0 &&
-        sel.cols % bCols === 0 &&
-        (sel.rows > bRows || sel.cols > bCols);
-      const area: GridSelection = tile
-        ? { ...sel }
-        : {
-            anchorRow: sel.anchorRow,
-            anchorCol: sel.anchorCol,
-            rows: bRows,
-            cols: bCols,
-          };
-      const targets: CellEditRecord[] = [];
-      for (let tr = 0; tr < area.rows; tr += bRows) {
-        for (let tc = 0; tc < area.cols; tc += bCols) {
-          const top = area.anchorRow + tr;
-          const left = area.anchorCol + tc;
-          let rows = block;
-          if (useInputs && !options.transpose) {
-            try {
-              rows = engine.shiftFormulas!(
-                sheet,
-                own.inputs,
-                top - own.rect.anchorRow,
-                left - own.rect.anchorCol,
-              );
-            } catch (err) {
-              host.log.warn("pasteAtSelection: formula adjust failed", err);
-              return {
-                ok: false as const,
-                message: "the paste could not adjust its formulas",
-              };
-            }
-          } else if (useInputs) {
-            // Transposed: each source cell moves by its own offset, so each
-            // formula is re-addressed alone.
-            try {
-              rows = block.map((row, r) =>
-                row.map((input, c) => {
-                  if (!input.startsWith("=")) return input;
-                  // Block cell (r, c) came from source cell (c, r).
-                  const dRow = top + r - (own.rect.anchorRow + c);
-                  const dCol = left + c - (own.rect.anchorCol + r);
-                  return (
-                    engine.shiftFormulas!(
-                      sheet,
-                      [[input]],
-                      dRow,
-                      dCol,
-                    )[0]?.[0] ?? input
-                  );
-                }),
-              );
-            } catch (err) {
-              host.log.warn("pasteAtSelection: formula adjust failed", err);
-              return {
-                ok: false as const,
-                message: "the paste could not adjust its formulas",
-              };
-            }
-          }
-          rows.forEach((row, r) =>
-            row.forEach((next, c) => {
-              if (options.skipBlanks && next === "") return;
-              let input: string | null = next;
-              if (op !== "none") {
-                const dst = engine.getCellInput(sheet, top + r, left + c);
-                input = combinePaste(dst, next, op, decimal);
-                if (input === null) return;
-              }
-              targets.push({
-                sheet,
-                row: top + r,
-                col: left + c,
-                prevInput: "",
-                nextInput: input,
-              });
-            }),
-          );
-        }
-      }
-      const { written: edits, journaled } = writeTargets(
-        engine,
-        targets,
-        "pasteAtSelection",
-      );
-      if (edits.length === 0) {
-        return { ok: false as const, message: "the paste wrote no cells" };
-      }
-      // A cut moves: the source cells outside the paste are emptied in the
-      // same undo step.
-      if (cutPending) {
-        const src = cutPending;
-        cutPending = null;
-        const inPaste = (r: number, c: number) =>
-          r >= area.anchorRow &&
-          r < area.anchorRow + area.rows &&
-          c >= area.anchorCol &&
-          c < area.anchorCol + area.cols;
-        const clears: CellEditRecord[] = [];
-        for (let r = src.anchorRow; r < src.anchorRow + src.rows; r++)
-          for (let c = src.anchorCol; c < src.anchorCol + src.cols; c++)
-            if (!inPaste(r, c))
-              clears.push({
-                sheet,
-                row: r,
-                col: c,
-                prevInput: "",
-                nextInput: "",
-              });
-        if (clears.length > 0) {
-          const cleared = writeTargets(engine, clears, "cut");
-          edits.push(...cleared.written);
-        }
-      }
-      if (journaled)
-        journalBatch(edits); // one grouped Cmd-Z undoes the whole paste
-      else markEdited();
-      emitter.emit({ kind: "cells", regions: regionsOf(edits) });
-      // The pasted cells become the selection (Excel).
-      if (area.rows > 1 || area.cols > 1) applyModel(modelOfRect(area));
-      void submitInFrameGrid();
-      return {
-        ok: true as const,
-        rows: area.rows,
-        cols: area.cols,
-      };
+      return clip.paste(options);
     },
 
     sheets() {
@@ -5666,6 +5182,8 @@ export function createWorkbookSession(
           message: "select the rows or columns first",
         };
       }
+      const open = settleEdit();
+      if (open) return open;
       const rows = kind === "insertRows" || kind === "deleteRows";
       const at = rows ? sel.anchorRow : sel.anchorCol;
       const n = Math.max(1, rows ? sel.rows : sel.cols);
@@ -6274,11 +5792,7 @@ export function createWorkbookSession(
       if (!hit) return false;
       if (drag.kind === "move") {
         const d = drag;
-        const target: GridSelection = {
-          ...d.source,
-          anchorRow: Math.max(0, d.source.anchorRow + hit.row - d.anchor.row),
-          anchorCol: Math.max(0, d.source.anchorCol + hit.col - d.anchor.col),
-        };
+        const target = movedArea(d.source, d.anchor, hit);
         drag = { ...d, target };
         fillPreview = target;
         void submitInFrameGrid();
@@ -6312,7 +5826,7 @@ export function createWorkbookSession(
           (t.anchorRow !== d.source.anchorRow ||
             t.anchorCol !== d.source.anchorCol)
         ) {
-          const r = moveCells(d.source, t, d.copy);
+          const r = cells.move(d.source, t, d.copy);
           if (!r.ok) host.log.warn(`move: ${r.message}`);
         } else {
           void submitInFrameGrid();
@@ -6322,7 +5836,7 @@ export function createWorkbookSession(
       if (d.kind === "fill") {
         fillPreview = null;
         if (d.target) {
-          const r = fillTo(d.source, d.target, true, d.target);
+          const r = cells.fill(d.source, d.target, true, d.target);
           if (!r.ok) host.log.warn(`fill: ${r.message}`);
         } else {
           void submitInFrameGrid();
@@ -6346,20 +5860,18 @@ export function createWorkbookSession(
     fillSelectionTo(target, series = true) {
       const sel = state.gridSelection;
       if (!sel) return { ok: false, message: "select the cells to fill from" };
-      return fillTo(sel, target, series, target);
+      return cells.fill(sel, target, series, target);
     },
 
     fillDown() {
-      return fillAlong("down");
+      return cells.fillAlong("down");
     },
 
     fillRight() {
-      return fillAlong("right");
+      return cells.fillAlong("right");
     },
 
-    clearSelection() {
-      return clearSelection();
-    },
+    clearSelection: () => cells.clear(),
 
     findNext(needle, opts, backwards = false) {
       return findNext(

@@ -136,6 +136,8 @@ export interface EntryCheck {
 export interface EnterResult {
   applied: boolean;
   alert?: ValidationAlert | null;
+  /** The engine cannot read the entry, or may not write it: its words. */
+  refused?: string;
   result?: ChangedCells | null;
 }
 
