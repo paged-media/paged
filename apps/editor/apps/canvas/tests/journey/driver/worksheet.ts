@@ -40,7 +40,7 @@ export class Worksheet {
   readonly tab = (name: string) =>
     this.page.getByTestId("sheet-tab").filter({ hasText: name });
 
-  async open(search = "?profile=solo:sheet-next"): Promise<void> {
+  async open(search = "?profile=solo:sheet"): Promise<void> {
     await this.page.goto(`/${search}`);
     await this.ready();
   }

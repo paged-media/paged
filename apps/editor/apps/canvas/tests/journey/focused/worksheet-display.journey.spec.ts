@@ -109,7 +109,7 @@ test.describe("journey · the display of a worksheet", () => {
       `Object.defineProperty(WorkerNavigator.prototype, "gpu", { get: () => undefined });`,
     );
     await withDisk(page);
-    await page.goto("/?profile=solo:sheet-next");
+    await page.goto("/?profile=solo:sheet");
     const sheet = new Worksheet(page);
     await expect(sheet.root()).toHaveAttribute(
       "data-worksheet-state",

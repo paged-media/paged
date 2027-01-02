@@ -60,8 +60,8 @@ import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
 const M = defineMessages("app.soloProfiles", {
   drawBlurb: "Paths, shapes, appearance",
   imageBlurb: "Pixels, layers, adjustments",
-  sheetBlurb: "Workbooks, ranges, charts",
   docBlurb: "Text, styles, outline",
+  sheetBlurb: "Workbooks, ranges, charts",
   webBlurb: "HTML source, pages, PDF",
   dataBlurb: "Sources, bindings, generated pages",
   slideBlurb: "Slides, notes, comments",
@@ -296,19 +296,16 @@ const IMAGE_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.sheet — a spreadsheet application.
+ * paged.sheet in a host that stores `.paged` files: a page that holds the
+ * workbook's table, landscape, because a sheet is wider than it is tall.
  *
- * The grid is the plugin's own Rust/WASM engine rendering IN a frame, so
- * the document is a page that holds one — landscape, because a sheet is
- * wider than it is tall. The host keeps the table and cell-style panels
- * because a spreadsheet placed on a page is still a paged table.
- *
- * paged.sheet contributes NO tools at all: everything happens inside the
- * grid's own modal session (K-1). So the tool rail here is the
- * navigation set and the two frame primitives — which is honest, not
- * impoverished: there is nothing to draw with in a spreadsheet.
+ * Where the files are the application's own, `solo:sheet` is a worksheet
+ * (`sheet.ts`). A workbook has no page, and a `.paged` keeps one only in a
+ * frame, so a host that has not asked for `files: "application"` keeps what
+ * it has (editor ADR 1266, decision 6). The module contributes no tools:
+ * the rail is the navigation set and the two frame primitives.
  */
-const SHEET_PROFILE: SoloProfile = {
+export const SHEET_ON_A_PAGE: SoloProfile = {
   bundleId: "media.paged.sheet",
   title: "paged.sheet",
   documentSizePt: [1400, 900],
@@ -569,18 +566,25 @@ const SLIDE_PROFILE: SoloProfile = {
   paletteSuggestions: SLIDE_SUGGESTIONS,
 };
 
-/** Every profile, keyed by the `?solo=` value a user types. The key is
- *  the SHORT name (`paged.draw`), not the manifest id — a URL is typed
- *  by a person. */
+/** The profiles of the applications whose document stands on pages, keyed
+ *  by the `?solo=` value a user types. The key is the SHORT name
+ *  (`paged.draw`), not the manifest id — a URL is typed by a person. A
+ *  workbook has no page, so `paged.sheet` is a preset of its own
+ *  (`sheet.ts`). */
 export const SOLO_PROFILES: Readonly<Record<string, SoloProfile>> = {
   "paged.draw": DRAW_PROFILE,
   "paged.image": IMAGE_PROFILE,
-  "paged.sheet": SHEET_PROFILE,
   "paged.doc": DOC_PROFILE,
   "paged.web": WEB_PROFILE,
   "paged.data": DATA_PROFILE,
   "paged.slide": SLIDE_PROFILE,
 };
+
+/** Every name `?solo=` takes. */
+export const SOLO_NAMES: readonly string[] = [
+  ...Object.keys(SOLO_PROFILES),
+  "paged.sheet",
+];
 
 // NO PROFILE FOR paged.pdf OR paged.publish, and the reason is measured
 // rather than aesthetic: between them they contribute ONE importer, one

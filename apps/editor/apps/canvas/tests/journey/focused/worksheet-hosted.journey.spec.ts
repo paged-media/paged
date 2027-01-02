@@ -37,8 +37,9 @@ interface Asked {
   starts: string;
 }
 
-/** A worksheet in a host's page, which takes its files. */
-async function hosted(page: Page) {
+/** Sheet in a host's page, which takes its files: the workbooks, or the
+ *  `.paged` a host stores that asked for nothing. */
+async function hosted(page: Page, files?: "application") {
   await page.route("**/__host/workbook.html", (route) =>
     route.fulfill({
       status: 200,
@@ -51,36 +52,45 @@ async function hosted(page: Page) {
     }),
   );
   await page.goto("/__host/workbook.html");
-  await page.evaluate(async (url) => {
-    const { connectEditor } = (await import(/* @vite-ignore */ url)) as {
-      connectEditor(frame: HTMLIFrameElement, config: unknown): Promise<object>;
-    };
-    const w = globalThis as unknown as { __asked: unknown[]; __takes: boolean };
-    w.__asked = [];
-    w.__takes = true;
-    const frame = document.createElement("iframe");
-    frame.src = "/embed.html";
-    frame.style.cssText = "width:1200px;height:700px;border:0;display:block";
-    document.body.append(frame);
-    await connectEditor(frame, {
-      profile: "solo:sheet-next",
-      files: "application",
-      actions: {
-        save(file: {
-          bytes: Uint8Array;
-          name: string;
-          format?: { extension: string };
-        }) {
-          w.__asked.push({
-            name: file.name,
-            extension: file.format?.extension,
-            starts: String.fromCharCode(...file.bytes.subarray(0, 2)),
-          });
-          if (!w.__takes) throw new Error("The server is not there");
+  await page.evaluate(
+    async ({ url, files }) => {
+      const { connectEditor } = (await import(/* @vite-ignore */ url)) as {
+        connectEditor(
+          frame: HTMLIFrameElement,
+          config: unknown,
+        ): Promise<object>;
+      };
+      const w = globalThis as unknown as {
+        __asked: unknown[];
+        __takes: boolean;
+      };
+      w.__asked = [];
+      w.__takes = true;
+      const frame = document.createElement("iframe");
+      frame.src = "/embed.html";
+      frame.style.cssText = "width:1200px;height:700px;border:0;display:block";
+      document.body.append(frame);
+      await connectEditor(frame, {
+        profile: "solo:sheet",
+        ...(files ? { files } : {}),
+        actions: {
+          save(file: {
+            bytes: Uint8Array;
+            name: string;
+            format?: { extension: string };
+          }) {
+            w.__asked.push({
+              name: file.name,
+              extension: file.format?.extension,
+              starts: String.fromCharCode(...file.bytes.subarray(0, 2)),
+            });
+            if (!w.__takes) throw new Error("The server is not there");
+          },
         },
-      },
-    });
-  }, CONNECT_MODULE);
+      });
+    },
+    { url: CONNECT_MODULE, files },
+  );
   const frame = page.frameLocator("iframe");
   // The driver's page is the frame's document with the browser's keys.
   const inside = new Proxy(page, {
@@ -108,7 +118,7 @@ test.describe("journey · a worksheet and what is around it", () => {
   test("a host's failed save leaves the workbook unsaved, and the next one sends it again @feat:editor-shell.solo-mode @level:edge", async ({
     page,
   }) => {
-    const { frame, sheet, asked, takes } = await hosted(page);
+    const { frame, sheet, asked, takes } = await hosted(page, "application");
     const status = frame.locator("[data-save-status]");
     await expect(sheet.root()).toHaveAttribute(
       "data-worksheet-state",
@@ -142,6 +152,27 @@ test.describe("journey · a worksheet and what is around it", () => {
     expect(sent.every((file) => file.starts === "PK")).toBe(true);
     await sheet.enter("8");
     await expect(status).not.toHaveText(/^Saved/);
+  });
+
+  test("a host that stores .paged files keeps the sheet on its page @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    const { frame, asked } = await hosted(page);
+    // The page that holds the workbook's table, with the panels beside it.
+    const make = frame
+      .getByRole("button", { name: "New blank workbook" })
+      .last();
+    await expect(make).toBeVisible({ timeout: 60_000 });
+    await expect(frame.getByTestId("sheet-worksheet")).toHaveCount(0);
+    await make.click();
+    await expect(frame.getByRole("grid")).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(async () => (await asked()).length).toBe(1);
+    // A `.paged`, which names no format.
+    expect((await asked())[0]).toEqual({
+      name: "Untitled document",
+      starts: "PK",
+    });
   });
 
   test("an older arrangement brings no second grid and nothing of a page @feat:editor-shell.solo-mode @level:edge", async ({

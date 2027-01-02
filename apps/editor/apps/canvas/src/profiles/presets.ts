@@ -31,7 +31,11 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { SOLO_PROFILES, type SoloProfile } from "../solo/profiles";
+import {
+  SHEET_ON_A_PAGE,
+  SOLO_PROFILES,
+  type SoloProfile,
+} from "../solo/profiles";
 import { SHEET_APPLICATION } from "../solo/sheet";
 
 const M = defineMessages("app.profilesPresets", {
@@ -322,8 +326,7 @@ function buildPresets(): Record<string, EditorProfile> {
     "embed-anonymous": oneDocument(EMBED_ANONYMOUS),
     "template-constrained": oneDocument(TEMPLATE_CONSTRAINED),
   };
-  // The sheet as a program of its own, until it takes `solo:sheet`'s place.
-  presets["solo:sheet-next"] = oneDocument(SHEET_APPLICATION);
+  presets["solo:sheet"] = oneDocument(SHEET_APPLICATION);
   for (const [name, profile] of Object.entries(SOLO_PROFILES)) {
     presets[soloPresetId(name)] = oneDocument(soloPreset(profile));
   }
@@ -332,3 +335,10 @@ function buildPresets(): Record<string, EditorProfile> {
 
 /** Every preset, by id. */
 export const PRESETS: Readonly<Record<string, EditorProfile>> = buildPresets();
+
+/** The presets of an editor whose host stores `.paged` files: a workbook
+ *  is in one only on a page (editor ADR 1266, decision 6). */
+export const PAGED_FILE_PRESETS: typeof PRESETS = {
+  ...PRESETS,
+  "solo:sheet": oneDocument(soloPreset(SHEET_ON_A_PAGE)),
+};
