@@ -44,7 +44,8 @@ The points of a path between two clicks were on the screen only. Cmd+S wrote the
 7. **What a tool holds between two clicks goes into the document first.** A tool says that it holds something
    (`GestureHandler.busy`) and puts it in (`finish`). Save, Save as, Export as PDF, Close, a switch to another
    document, New and Open ask for it before anything else. When the write does not happen, the save is
-   refused, the person is told why, the path stays to be drawn on, and the next save tries again. While a path
+   refused, the person is told why, the path stays to be drawn on, and the next save tries again. A save
+   also takes in what is typed in a field and not entered, and the person types on. While a path
    is being drawn the browser asks before the window closes. This holds in every editor. One point alone is
    no path and stays on the screen.
 

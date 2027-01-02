@@ -277,6 +277,25 @@ test.describe("journey · a drawing of its own", () => {
     await expect(drawing.foot()).toHaveText("Artboard 2 of 2");
   });
 
+  test("a value typed in a field and not entered is saved too @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    const drawing = await started(page);
+    await drawing.make({ width: "400", height: "300" });
+    await drawing.pick(0);
+    const width = page.locator("[data-artboard-width] input");
+    await pickNext(page, "card.paged");
+    await width.fill("123");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(drawing.saved()).toHaveText("Saved");
+    await expect(width).toBeFocused();
+    await drawing.make({ width: "50", height: "50" });
+    await pickNext(page, "card.paged");
+    await drawing.chord("o");
+    await expect(drawing.name()).toHaveText("card");
+    expect((await drawing.boards()).map((b) => b.size)).toEqual([[123, 300]]);
+  });
+
   test("an SVG becomes a drawing of its size; what is no drawing leaves the open one @feat:editor-shell.solo-mode @level:edge", async ({
     page,
   }) => {

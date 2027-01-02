@@ -162,6 +162,9 @@ export interface DocumentSessions {
    *  document still the active one. A switch waits for its promise; a
    *  `close` takes only what it does at once, as the document goes. */
   onLeave(listener: LeaveListener): () => void;
+  /** A value typed in a field and not entered goes into the document on
+   *  screen, as with a click beside the field, and the person types on. */
+  enterTyped(): void;
   /** Finish what is under way in the document on screen, as before a
    *  switch, and stay in it: what a close asks about is then all there.
    *  False when some of it could not go in and the person goes on editing. */
@@ -367,6 +370,9 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       return () => {
         leaving.delete(listener);
       };
+    },
+    enterTyped() {
+      setTimeout(commitTypedField(editorRootOf(editor)), 0);
     },
     finish() {
       commitTypedField(editorRootOf(editor));
