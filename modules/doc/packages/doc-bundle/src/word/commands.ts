@@ -338,38 +338,10 @@ const LIST_HANGING = -18;
 async function listOf(host: BundleHost) {
   const read = <T>(path: string) => readOne<T>(host, path);
   return {
-    type: await read<string>("paragraphListType"),
     left: (await read<number>("paragraphLeftIndent")) ?? 0,
     first: (await read<number>("paragraphFirstLineIndent")) ?? 0,
     level: (await read<number>("paragraphNumberingLevel")) ?? 1,
   };
-}
-
-/** Bullets and Numbering: the list, with Word's hanging indent where the
- *  text has no indent; turned off, that indent goes with it. */
-async function toggleList(
-  host: BundleHost,
-  type: "BulletList" | "NumberedList",
-): Promise<unknown> {
-  const now = await listOf(host);
-  const indents = (
-    left: number | null,
-    first: number | null,
-  ): TextPropertyWrite[] => [
-    { path: "paragraphLeftIndent", value: length(left) },
-    { path: "paragraphFirstLineIndent", value: length(first) },
-  ];
-  if (now.type === type)
-    return host.text.format([
-      { path: "paragraphListType", value: text("NoList") },
-      ...(now.first === LIST_HANGING ? indents(null, null) : []),
-    ]);
-  return host.text.format([
-    { path: "paragraphListType", value: text(type) },
-    ...(now.left === 0 && now.first === 0
-      ? indents(LIST_INDENT, LIST_HANGING)
-      : []),
-  ]);
 }
 
 /** Tab / Shift+Tab in a list: the engine's `setListLevel` by a delta on
@@ -523,6 +495,7 @@ async function applyListPreset(host: BundleHost, id: ListPresetId) {
 const doorOf = (host: BundleHost): TextDoor => ({
   read: (path) => readOne<unknown>(host, path),
   format: (writes) => host.text.format(writes as never),
+  list: { left: LIST_INDENT, hanging: -LIST_HANGING, off: null },
 });
 
 /** The ids of the commands the header and footer bar shows. */
@@ -558,10 +531,6 @@ export async function runWordCommand(
       return applyNamedStyle(host, ["Heading 3"]);
     case "normal":
       return applyNamedStyle(host, ["Normal", "[Basic Paragraph]"]);
-    case "bullets":
-      return toggleList(host, "BulletList");
-    case "numbering":
-      return toggleList(host, "NumberedList");
     case "listLevelDown":
       return listLevel(host, 1);
     case "listLevelUp":
