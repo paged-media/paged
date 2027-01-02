@@ -142,7 +142,7 @@ describe("the summary after an import (strategy §6.4)", () => {
 
 describe("an application opens its own files (editor ADR 1267)", () => {
   /** What an editor says when a file came in with `losses`. */
-  const said = (losses: LossEntry[], own: boolean) => {
+  const said = (losses: LossEntry[], own: boolean, name?: string) => {
     const scope = createEditorScope();
     if (own) setApplication(scope, { id: "deck", documentKind: "test.deck" });
     const titles: unknown[] = [];
@@ -152,7 +152,7 @@ describe("an application opens its own files (editor ADR 1267)", () => {
       id: "paged.document|import",
       direction: "import",
       format: "pptx",
-      name: "deck.pptx",
+      ...(name ? { name } : {}),
       losses,
       source: "paged.document",
       missingFonts: ["Gill Sans"],
@@ -164,9 +164,12 @@ describe("an application opens its own files (editor ADR 1267)", () => {
   test("what was only noted is in the report and says nothing; what was left out is said, as opened", () => {
     expect(said([NOTE, CONVERTED], true)).toEqual([]);
     expect(said([NOTE, EFFECT], true)).toEqual([
+      "Opened · 1 missing font · 1 unsupported effect · 1 note",
+    ]);
+    expect(said([NOTE, EFFECT], true, "deck.pptx")).toEqual([
       "Opened deck.pptx · 1 missing font · 1 unsupported effect · 1 note",
     ]);
-    expect(said([NOTE], false)).toEqual([
+    expect(said([NOTE], false, "deck.pptx")).toEqual([
       "Imported deck.pptx · 1 missing font · 1 note",
     ]);
   });
