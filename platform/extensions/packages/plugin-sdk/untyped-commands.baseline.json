@@ -5,9 +5,7 @@
   "byHand": {
     "media.paged.sheet": {
       "media.paged.sheet.command.calculateNow": "Every write calculates.",
-      "media.paged.sheet.command.deleteObject": "deleteObject, with the object's id",
       "media.paged.sheet.command.deleteSheet": "Deleting the sheet.",
-      "media.paged.sheet.command.exportPdf": "exportPdf, with its scope",
       "media.paged.sheet.command.fitColumns": "setColumnWidth",
       "media.paged.sheet.command.fitRows": "setRowHeight",
       "media.paged.sheet.command.insertChart": "addChart",
@@ -22,7 +20,6 @@
       "media.paged.sheet.command.objectForward": "orderObject",
       "media.paged.sheet.command.objectToBack": "orderObject",
       "media.paged.sheet.command.objectToFront": "orderObject",
-      "media.paged.sheet.command.pageSetup": "setPageSetup",
       "media.paged.sheet.command.previousSheet": "Another sheet on the screen; name the sheet.",
       "media.paged.sheet.command.printSelection": "setPrintArea",
       "media.paged.sheet.command.printWholeSheet": "clearPrintArea",
