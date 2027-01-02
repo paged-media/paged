@@ -954,21 +954,24 @@ test.describe("plugin surface · paged.slide", () => {
     expect(deck.name).toBe("slide-deck");
     expect(deck.slideCount).toBe(10);
 
-    // The slide, transition and placeholder panels address the SELECTION
-    // (the slide the selected item sits on; the selected frame as a
-    // placeholder): empty until something is selected…
-    for (const id of [SLIDE_PANEL, TRANSITION_PANEL, PLACEHOLDER_PANEL]) {
+    // With nothing selected the slide and transition panels are about the
+    // slide on screen (slide ADR 730); no placeholder is meant then.
+    for (const id of [SLIDE_PANEL, TRANSITION_PANEL] as const) {
       await openPanel(page, id);
-      await expect(page.locator(`[data-schema-panel="${id}"]`)).toBeVisible({
-        timeout: 15_000,
-      });
-      expect(
-        await fieldsOf(page, id),
-        `${id} is empty with nothing selected`,
-      ).toEqual([]);
+      await expect
+        .poll(() => fieldsOf(page, id), {
+          timeout: 15_000,
+          message: `${id} of the slide on screen`,
+        })
+        .toEqual(PANEL_FIELDS[id]);
     }
+    await openPanel(page, PLACEHOLDER_PANEL);
+    await expect(
+      page.locator(`[data-schema-panel="${PLACEHOLDER_PANEL}"]`),
+    ).toBeVisible({ timeout: 15_000 });
+    expect(await fieldsOf(page, PLACEHOLDER_PANEL)).toEqual([]);
 
-    // …and fill once the title placeholder of slide 1 is selected, as a
+    // It fills once the title placeholder of slide 1 is selected, as a
     // click selects it: through the engine, whose answer tells the bundles
     // (their selection door), so the panels' sections follow it.
     const frame = await firstPlaceholderFrame(page);

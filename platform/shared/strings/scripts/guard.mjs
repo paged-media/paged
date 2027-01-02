@@ -7,8 +7,8 @@
  * `locales/de.json` and each package's own `locales/de.json`), and fails
  * when a message has no German text, when a German key names no message,
  * when two catalogues translate one key differently,
- * or when the two disagree on their {parameters}. Static: no bundle needs
- * to load for the check.
+ * when the two disagree on their {parameters}, or when a word of a menu
+ * path is no message. Static: no bundle needs to load for the check.
  *
  *   bun platform/shared/strings/scripts/guard.mjs
  */
@@ -197,6 +197,20 @@ for (const [key, { value, file }] of english) {
 }
 for (const [key, { file }] of german)
   if (!english.has(key)) problems.push(`${key} in ${file} names no message`);
+
+// A menu row's path is its identity, in English; each segment is shown through
+// the message `menu.<segment>`, and one nobody defines stays English on
+// screen. The paths of the editor and its modules are the generated list.
+const IDS = "apps/editor/apps/canvas/feature-ids.json";
+for (const { id, kind, owner } of JSON.parse(
+  readFileSync(join(ROOT, IDS), "utf8"),
+).features) {
+  // A context menu's first two segments are where it opens, not words.
+  if (kind !== "menu" || id.startsWith("menu:Context/")) continue;
+  for (const segment of id.slice("menu:".length).split("/"))
+    if (segment !== "*" && !english.has(`menu.${segment}`))
+      problems.push(`menu.${segment} (${id}, ${owner}) is no message`);
+}
 
 if (problems.length) {
   console.error(
