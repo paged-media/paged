@@ -1,7 +1,7 @@
 # ADR 548 — A printed page is a scene, and the tracks alone divide a sheet into pages
 
 - **Status:** Accepted 2027-01-02. Extends ADRs 544 and 546 and engine ADR 1586.
-- **Scope:** `sheet-xlsx/src/parts/page_setup.rs`, `sheet-file/src/session/view/print/`, `sheet-grid/src/view/page.rs`,
+- **Scope:** `sheet-xlsx/src/parts/page_setup.rs`, `sheet-file/src/session/view/{print,chart_tab}`, `sheet-grid/src/view/page.rs`,
   `sheet-js/src/wasm_print.rs`, `packages/sheet-bundle/src/engine-print.ts`.
 
 ## Context
@@ -34,6 +34,12 @@ the worksheet does, knew nothing of the page setup Excel keeps with a sheet, and
 6. **No grid line touches a cell with a fill**, on the surface and on paper, as in Excel. Cells over a page frame keep theirs,
    because the frame's own lowering has them.
 
+7. **A chartsheet is one page**, its chart as large as the margins leave it. Without a page setup it lies on its side, with
+   one it stands upright unless that says otherwise, as Excel has it. Its tab shows the same page in the middle of the surface,
+   with a thin line at the paper's edge and without header and footer. There is nothing of cells on it: no headings, no
+   marks, nothing to point at, and no print area, scale or grid lines to set. A change of its setup writes the chartsheet
+   part as a chartsheet.
+
 ## Consequences
 
 - Rows and columns are printed in the sizes the worksheet shows. Excel for Mac prints a row of 15 points 14 points high and
@@ -50,3 +56,4 @@ the worksheet does, knew nothing of the page setup Excel keeps with a sheet, and
 
 `sheet-file/tests/it/print.rs` (the workbooks Excel printed, page by page), `sheet-file/src/session/view/print/tests.rs`
 (the codes), `packages/sheet-bundle/test/engine-print.spec.ts` (the doors).
+Excel for Mac opened a worksheet and a chartsheet whose page setup was written here, and printed the same pages.

@@ -172,7 +172,7 @@ pub(super) fn upright(setup: &PageSetup) -> (f64, f64) {
 }
 
 /// The paper as the sheet is printed on it.
-pub(super) fn turned(setup: &PageSetup) -> (f64, f64) {
+pub(in crate::session::view) fn turned(setup: &PageSetup) -> (f64, f64) {
     let (w, h) = upright(setup);
     match setup.landscape {
         true => (h, w),

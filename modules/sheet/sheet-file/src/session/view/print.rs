@@ -41,7 +41,9 @@ use sheet_grid::SheetTracks;
 use sheet_xlsx::parts::page_setup::PageSetup;
 
 pub use draw::PageViewOptions;
+pub(super) use papers::turned;
 pub use papers::{papers, PaperSize};
+pub(super) use setup::room;
 pub use setup::{
     Breaks, Centered, Fit, HeadFootText, MarginsPt, PageSetupInfo, PageSetupPatch, Paper, Sections,
     Titles,
@@ -74,6 +76,9 @@ pub struct PrintPage {
     pub sheet: u16,
     /// The number a header or footer shows for it.
     pub number: u32,
+    /// It is a chartsheet, which has no cells.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chart: bool,
     /// The first and the last row and column it shows, zero-based.
     pub rows: Span,
     pub cols: Span,
@@ -163,6 +168,11 @@ impl SheetSession {
 
     fn printed(&self, sheet: u16, ranges: Option<&[String]>) -> Result<Printed, SessionError> {
         self.check_sheet(sheet)?;
+        if ranges.is_some() && self.is_chart_tab(sheet) {
+            return Err(SessionError(
+                "A chart sheet has no cells: print all of it.".into(),
+            ));
+        }
         let areas = match ranges {
             Some(ranges) => ranges
                 .iter()
@@ -209,6 +219,22 @@ impl SheetSession {
         first: u32,
         room: u64,
     ) -> Result<(Vec<PrintPage>, (f64, f64)), SessionError> {
+        if self.is_chart_tab(p.sheet) {
+            let (width, height) = papers::turned(&p.setup);
+            let page = PrintPage {
+                sheet: p.sheet,
+                number: first,
+                chart: true,
+                rows: (0, 0),
+                cols: (0, 0),
+                title_rows: None,
+                title_cols: None,
+                width,
+                height,
+                scale: 100,
+            };
+            return Ok((vec![page], (0.0, 0.0)));
+        }
         // An area of whole rows or columns ends where the sheet does.
         let open = p.areas.iter().any(|a| a.is_open());
         let used = (p.whole || open).then(|| Used::of(self, p.sheet, &p.tracks, &p.lying));
@@ -272,6 +298,7 @@ impl SheetSession {
                 out.push(PrintPage {
                     sheet: p.sheet,
                     number: first.saturating_add(out.len() as u32),
+                    chart: false,
                     rows: r.span,
                     cols: c.span,
                     title_rows: r.titles,

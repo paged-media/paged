@@ -296,7 +296,7 @@ fn band(text: &str) -> Option<Area> {
 }
 
 /// What the margins leave of a page, in points.
-pub(super) fn room(setup: &PageSetup, (width, height): (f64, f64)) -> (f64, f64) {
+pub(in crate::session::view) fn room(setup: &PageSetup, (width, height): (f64, f64)) -> (f64, f64) {
     let m = &setup.margins;
     (
         width - (m.left + m.right) * PT_PER_INCH,
@@ -569,6 +569,21 @@ impl SheetSession {
         if let Some(b) = patch.breaks {
             s.row_breaks = breaks(b.rows, MAX_ROW)?;
             s.col_breaks = breaks(b.cols, MAX_COL)?;
+        }
+        if self.is_chart_tab(sheet) {
+            let cells = |s: &PageSetup| {
+                let options = (s.gridlines, s.headings, s.centered, s.errors);
+                let breaks = (s.row_breaks.clone(), s.col_breaks.clone());
+                (s.scale, s.fit, s.over_then_down, options, breaks)
+            };
+            let areas = patch.areas.iter().any(|a| !a.is_empty());
+            let titles = patch.titles.iter().any(|t| *t != Titles::default());
+            if areas || titles || cells(&s) != cells(&now) {
+                return refused(
+                    "A chart sheet is one page as large as its paper. It has a paper, an \
+                     orientation, margins, a header and a footer, and nothing of cells.",
+                );
+            }
         }
         let space = room(&s, papers::turned(&s));
         if s != now && space.0.min(space.1) < 1.0 {

@@ -115,6 +115,9 @@ export interface PrintPage {
   sheet: number;
   /** The number its header or footer shows. */
   number: number;
+  /** It is a chart sheet: its chart alone, and no rows or columns to read
+   *  from `rows` and `cols`. */
+  chart?: boolean;
   rows: PrintSpan;
   cols: PrintSpan;
   /** The rows and columns it repeats before them. */
@@ -145,7 +148,7 @@ export interface SheetEnginePrint {
   pageSetup?(sheet: number): PageSetup;
   /** Change what `change` has of it. Answers how it was: setting that again
    *  takes the change back. Throws, and changes nothing, when something
-   *  cannot be. */
+   *  cannot be; a chart sheet has nothing of cells to set. */
   setPageSetup?(sheet: number, change: PageSetupChange): PageSetup;
   /** The papers to choose from. */
   paperSizes?(): PaperSize[];
