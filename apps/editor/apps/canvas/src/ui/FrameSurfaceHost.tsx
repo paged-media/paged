@@ -88,13 +88,16 @@ const stop = (e: SyntheticEvent) => e.stopPropagation();
 const FULLSCREEN_OVERRIDE = {
   keep: ["canvas", "context-menu"] as const,
   canvas: { titleBar: false, rulers: false, thumbnails: false },
+  // The surface's bar has the way out, where the strip would stand.
+  editingStrip: false,
 };
 
 /** The bar's height before it is measured. */
 const BAR_HEIGHT_PX = 44;
 /** The least the bar keeps from the canvas's left edge. */
 const BAR_EDGE_PX = 4;
-/** Height reserved for the bar along the top in full screen. */
+/** The least height of the bar along the top in full screen; the surface
+ *  starts below the bar, however many rows it has. */
 const FULLSCREEN_BAR_PX = 44;
 
 export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
@@ -110,11 +113,13 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
     : null;
   const [fullscreenOf, setFullscreenOf] = useState<string | null>(null);
   const fullscreen = activeKey !== null && fullscreenOf === activeKey;
+  const [barPx, setBarPx] = useState(FULLSCREEN_BAR_PX);
   useEffect(() => {
     if (!fullscreen) return;
     return pushOverride({
       keep: [...FULLSCREEN_OVERRIDE.keep],
       canvas: FULLSCREEN_OVERRIDE.canvas,
+      editingStrip: FULLSCREEN_OVERRIDE.editingStrip,
     });
   }, [fullscreen, pushOverride]);
 
@@ -138,14 +143,14 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
   // On the frame: the content-box transform. Full screen: upright, one CSS
   // pixel a point, below the bar.
   const m: Mat = fullscreen
-    ? [1, 0, 0, 1, 0, FULLSCREEN_BAR_PX]
+    ? [1, 0, 0, 1, 0, barPx]
     : contentToHostMatrix(props.camera, page, geom);
   const inverse = invert(m);
   const widthPt = fullscreen
     ? Math.max(props.hostSize.width, 1)
     : frameBoxPt.widthPt;
   const heightPt = fullscreen
-    ? Math.max(props.hostSize.height - FULLSCREEN_BAR_PX, 1)
+    ? Math.max(props.hostSize.height - barPx, 1)
     : frameBoxPt.heightPt;
   // Screen pixels per content point: the camera scale times the frame's own
   // scale (the square root of its linear part's determinant).
@@ -232,6 +237,7 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
             top={minY}
             bottom={maxY}
             hostHeight={props.hostSize.height}
+            onFullscreenHeight={setBarPx}
           >
             <Bar {...surfaceProps} />
           </SurfaceBar>
@@ -272,6 +278,7 @@ function SurfaceBar({
   top,
   bottom,
   hostHeight,
+  onFullscreenHeight,
   children,
 }: {
   type: string;
@@ -281,14 +288,18 @@ function SurfaceBar({
   top: number;
   bottom: number;
   hostHeight: number;
+  /** What the bar takes of the screen's height in full screen. */
+  onFullscreenHeight: (px: number) => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(BAR_HEIGHT_PX);
   useLayoutEffect(() => {
     const measured = ref.current?.offsetHeight ?? 0;
-    if (measured > 0) setHeight(measured);
-  }, [presentation]);
+    if (measured === 0) return;
+    if (presentation === "fullscreen") onFullscreenHeight(measured);
+    else setHeight(measured);
+  }, [presentation, onFullscreenHeight]);
   const style: CSSProperties =
     presentation === "fullscreen"
       ? {
@@ -296,10 +307,10 @@ function SurfaceBar({
           left: 0,
           right: 0,
           top: 0,
-          height: FULLSCREEN_BAR_PX,
+          minHeight: FULLSCREEN_BAR_PX,
           display: "flex",
           alignItems: "center",
-          padding: "0 8px",
+          padding: "4px 8px",
           boxSizing: "border-box",
           pointerEvents: "auto",
           zIndex: 5,
