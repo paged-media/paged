@@ -133,9 +133,9 @@ export function activate(host: BundleHost): BundleHandle {
     // A file that did not open leaves the workspace as it was: the refusal
     // says "Nothing changed", and a new tab would say otherwise.
     const before = target();
-    const { into, report } = await become(name, bytes, (why) =>
-      refuse(before, why),
-    );
+    const { into, report } = await become(name, bytes, {
+      refused: (why) => refuse(before, why),
+    });
     // ADR 293's rule for a template opened as a document: say so. A Word
     // template opens as a new document; the panel names where it came from
     // and that saving writes a new .docx.
@@ -151,18 +151,20 @@ export function activate(host: BundleHost): BundleHandle {
   }
 
   /** Put the file on screen as the document. One the engine refuses rejects
-   *  with the reason in plain words, and nothing has changed. */
+   *  with the reason in plain words, and nothing has changed. Of a `blank`
+   *  one there is nothing to report. */
   async function become(
     name: string,
     bytes: Uint8Array,
-    refused?: (why: string) => void,
+    how: { refused?: (why: string) => void; blank?: boolean } = {},
   ): Promise<{ into: Target; report: OpenReport }> {
     const engine = await DocEngine.boot();
     try {
       const { paged, report } = await readFile(
         () => engine.open(bytes, name),
-        refused,
+        how.refused,
       );
+      if (how.blank) report.losses = [];
       await host.nativeDocument.open(paged);
       const into = target();
       // Doc ADR 608 — the Word document IS the document: its context applies
@@ -355,7 +357,8 @@ export function activate(host: BundleHost): BundleHandle {
 
   // Doc ADR 633 — the Word file as the document of an application.
   const kind = contributeWordKind(host, {
-    open: async (name, bytes) => (await become(name, bytes)).report,
+    open: async (name, bytes, blank) =>
+      (await become(name, bytes, { blank })).report,
     write: () => wordFile(host, documentHere(host)),
     firstStory: () => imported.current.last?.storyIds[0] ?? null,
     original: async () => {

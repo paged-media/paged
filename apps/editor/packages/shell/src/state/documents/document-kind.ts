@@ -55,6 +55,7 @@ import {
 import { allowImportReplace, setPendingImportSource } from "../import-source";
 import { commitOpenedFile } from "../open-file-handle";
 import type { PagedEditor } from "../paged-editor";
+import { declareNextOrigin } from "../save-status";
 
 // ── the application ─────────────────────────────────────────────────
 
@@ -234,6 +235,14 @@ export function onKindDocument(
 export function useKindDocument(): KindDocument | null {
   const scope = useEditorScope();
   const read = () => kindDocumentOf(scope);
+  return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
+}
+
+/** Which document the application has open, by its key; null for none. It
+ *  changes as one is opened or closed, and not with every edit. */
+export function useKindDocumentKey(): string | null {
+  const scope = useEditorScope();
+  const read = () => kindDocumentOf(scope)?.key ?? null;
   return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
 }
 
@@ -466,14 +475,25 @@ async function load(
     request.template === true || (format !== null && isTemplate(format));
   // One that saves in another format than its own has a title and no file.
   const named = own && !template && !request.recovered ? file! : null;
+  const titled = template && !request.recovered ? null : file;
   const before = documentRecordOf(scope).handle()?.docId;
   // A module whose document is the engine's opens it through the host's own
   // doors: the question was asked, and the file names the document.
   setPendingImportSource(scope, file?.name ?? kind.title, { ofKind: true });
   allowImportReplace(scope);
+  // The bytes have a name, a blank document's too; only a file the person
+  // opened is one the document came from. A restore says its own.
+  if (!request.recovered)
+    declareNextOrigin(
+      scope,
+      titled ? { kind: "opened", name: titled.name } : { kind: "blank" },
+    );
   try {
     if (given && !template) await kind.open(given);
     else await kind.newDocument(given, request.answers);
+  } catch (err) {
+    declareNextOrigin(scope, null);
+    throw err;
   } finally {
     setPendingImportSource(scope, null);
   }
@@ -503,7 +523,6 @@ async function load(
     if (!editedWhileLoading(scope, docId)) client.markSaved();
   }
   commitOpenedFile(scope, { file: named, own: true });
-  const titled = template && !request.recovered ? null : file;
   documentRecordOf(scope).setSourceName(
     titled ? nameOfFile(titled.name) : null,
   );

@@ -26,6 +26,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { useKindDocumentKey } from "./documents/document-kind";
 import { useEditorScope, type EditorScope } from "./editor-scope";
 import {
   useInteractionCoordinator,
@@ -335,6 +336,11 @@ export interface PagedEditor {
    */
   documentContext: string | null;
 
+  /** The key of the document an application has open (ADR 1265), or null: a
+   *  module's own document changes nothing of the engine's, and a menu that
+   *  asks a command's `when` has to ask again when one opens or closes. */
+  kindDocument: string | null;
+
   /** The four shell registries. */
   registries: ShellRegistries;
 
@@ -407,6 +413,7 @@ function PagedEditorBinder({
   const editContext = editContextStack?.active ?? null;
   const documentContext =
     useRegistryView(registries.documentContext).get()?.type ?? null;
+  const kindDocument = useKindDocumentKey();
   // A loaded document is a new document: whatever content type the last
   // one was, this one is not it until its plugin says so again.
   useEffect(() => {
@@ -430,6 +437,7 @@ function PagedEditorBinder({
     ...engineDoorsOf(client),
     editContext,
     documentContext,
+    kindDocument,
     registries,
     scope,
     interactions,

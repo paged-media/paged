@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 6,
     "command": 1127,
-    "keybinding": 287,
+    "keybinding": 316,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -5701,6 +5701,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:alt+backspace→media.paged.image.command.fillForeground",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:alt+cmd+0→paged.view.fitSpread",
       "kind": "keybinding",
       "owner": "editor"
@@ -5961,6 +5966,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+alt+i→media.paged.image.command.imageSize",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:cmd+alt+m→media.paged.doc.command.review.newComment",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -5976,9 +5986,29 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+alt+shift+e→media.paged.image.command.stampVisible",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:cmd+alt+shift+n→media.paged.image.command.addLayer",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:cmd+alt+shift+s→media.paged.image.command.exportAs",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:cmd+alt+shift+v→paged.edit.pasteInPlace",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+alt+t→media.paged.image.command.freeTransform",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:cmd+alt+v→media.paged.doc.command.word.pasteFormat",
@@ -5994,6 +6024,11 @@
       "id": "keybinding:cmd+arrowup→media.paged.slide.command.moveSlideUp",
       "kind": "keybinding",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:cmd+a→media.paged.image.command.selectAll",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:cmd+a→paged.edit.selectAll",
@@ -6026,6 +6061,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+d→media.paged.image.command.deselect",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:cmd+d→media.paged.sheet.command.fillDown",
       "kind": "keybinding",
       "owner": "media.paged.sheet"
@@ -6049,6 +6089,11 @@
       "id": "keybinding:cmd+e→media.paged.doc.command.word.alignCenter",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+e→media.paged.image.command.mergeDown",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:cmd+f6→paged.document.next",
@@ -6104,6 +6149,11 @@
       "id": "keybinding:cmd+j→media.paged.doc.command.word.justify",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+j→media.paged.image.command.layerViaCopy",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:cmd+j→paged.edit.goTo",
@@ -6206,6 +6256,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+shift+e→media.paged.image.command.mergeVisible",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:cmd+shift+f6→paged.document.previous",
       "kind": "keybinding",
       "owner": "editor"
@@ -6219,6 +6274,16 @@
       "id": "keybinding:cmd+shift+h→media.paged.doc.command.word.hidden",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+shift+i→media.paged.image.command.invertSelection",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:cmd+shift+j→media.paged.image.command.layerViaCut",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:cmd+shift+k→media.paged.doc.command.word.smallCaps",
@@ -6446,6 +6511,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+alt+i→media.paged.image.command.imageSize",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:ctrl+alt+m→media.paged.doc.command.review.newComment",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -6461,9 +6531,29 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+alt+shift+e→media.paged.image.command.stampVisible",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:ctrl+alt+shift+n→media.paged.image.command.addLayer",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:ctrl+alt+shift+s→media.paged.image.command.exportAs",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:ctrl+alt+shift+v→paged.edit.pasteInPlace",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+alt+t→media.paged.image.command.freeTransform",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:ctrl+alt+v→media.paged.doc.command.word.pasteFormat",
@@ -6479,6 +6569,11 @@
       "id": "keybinding:ctrl+arrowup→media.paged.slide.command.moveSlideUp",
       "kind": "keybinding",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:ctrl+a→media.paged.image.command.selectAll",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:ctrl+a→paged.edit.selectAll",
@@ -6511,6 +6606,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+d→media.paged.image.command.deselect",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:ctrl+d→media.paged.sheet.command.fillDown",
       "kind": "keybinding",
       "owner": "media.paged.sheet"
@@ -6534,6 +6634,11 @@
       "id": "keybinding:ctrl+e→media.paged.doc.command.word.alignCenter",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+e→media.paged.image.command.mergeDown",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:ctrl+f6→paged.document.next",
@@ -6589,6 +6694,11 @@
       "id": "keybinding:ctrl+j→media.paged.doc.command.word.justify",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+j→media.paged.image.command.layerViaCopy",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:ctrl+j→paged.edit.goTo",
@@ -6696,6 +6806,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+shift+e→media.paged.image.command.mergeVisible",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:ctrl+shift+f6→paged.document.previous",
       "kind": "keybinding",
       "owner": "editor"
@@ -6709,6 +6824,16 @@
       "id": "keybinding:ctrl+shift+h→media.paged.doc.command.word.hidden",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+i→media.paged.image.command.invertSelection",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "keybinding:ctrl+shift+j→media.paged.image.command.layerViaCut",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:ctrl+shift+k→media.paged.doc.command.word.smallCaps",
@@ -6806,6 +6931,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:d→media.paged.image.command.defaultColors",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:d→paged.fillStroke.default",
       "kind": "keybinding",
       "owner": "editor"
@@ -6869,6 +6999,11 @@
       "id": "keybinding:pageup→paged.view.previousPage",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:q→media.paged.image.command.quickMask",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:shift+arrowdown→paged.object.nudgeDownLarge",
@@ -7071,9 +7206,19 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "keybinding:shift+f5→media.paged.image.command.contentAwareFill",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "keybinding:shift+f5→media.paged.slide.command.slideShowFromCurrent",
       "kind": "keybinding",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:shift+f6→media.paged.image.command.featherSelection",
+      "kind": "keybinding",
+      "owner": "media.paged.image"
     },
     {
       "id": "keybinding:shift+f9→media.paged.doc.command.word.toggleFieldCodes",

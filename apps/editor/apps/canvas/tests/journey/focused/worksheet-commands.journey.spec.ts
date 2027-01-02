@@ -202,6 +202,16 @@ test.describe("journey · the commands of a worksheet", () => {
       const file = parts((await readFromDisk(page, name))!);
       return file.get("xl/workbook.xml")!.toString("utf8");
     };
+    // The menu shows the key beside the command that has it, and there alone.
+    await page
+      .getByRole("menuitem", { name: "File", exact: true })
+      .first()
+      .click();
+    const named = (item: RegExp) =>
+      page.getByRole("menu").getByRole("menuitem", { name: item });
+    await expect(named(/^Save as/)).toHaveText(/S$/);
+    await expect(named(/^Save a copy/)).toHaveText("Save a copy…");
+    await page.keyboard.press("Escape");
     await sheet.goTo("A1:B2");
     await sheet.submenu("File", "Print area", "Print only the selection");
     expect(await saveAs("Meta+Shift+s", "area.xlsx")).toMatch(

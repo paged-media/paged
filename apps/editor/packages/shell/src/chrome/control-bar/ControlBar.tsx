@@ -57,6 +57,7 @@ import {
 
 import { appliesIn } from "../../registries/controls";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
+import { applicationOf } from "../../state/documents/document-kind";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
@@ -923,8 +924,13 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     if (!el) return;
     const read = () => {
       const width = el.clientWidth;
-      const start = startRef.current?.offsetWidth ?? 0;
-      setMeasured({ width, start: start > 0 ? start : START_DEFAULT });
+      const target = startRef.current;
+      // Nothing to name there (an application's text): no width is kept.
+      const start =
+        target?.childElementCount === 0
+          ? 0
+          : target?.offsetWidth || START_DEFAULT;
+      setMeasured({ width, start });
     };
     read();
     if (typeof ResizeObserver === "undefined") {
@@ -1141,8 +1147,14 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
         <BarTarget context={contextName(strings, bar.primary, modeTitle)} />
         {/* The local overrides whose field is in More, so none goes unseen
             however narrow the bar (09.75); a field on the bar says it
-            itself. */}
-        <BarLocalChanges controls={displacedControls} contexts={bar.contexts} />
+            itself. An application's document has no layout styles to
+            differ from. */}
+        {applicationOf(scope) ? null : (
+          <BarLocalChanges
+            controls={displacedControls}
+            contexts={bar.contexts}
+          />
+        )}
       </span>
       {layout.shown.map((s) => {
         const view = views.find((v) => v.id === s.id)!;

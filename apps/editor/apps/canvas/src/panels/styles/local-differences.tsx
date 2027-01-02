@@ -117,7 +117,7 @@ export function useLocalDifferences(only?: (path: string) => boolean): {
         const item = report.items[0];
         setRead({
           address,
-          facts: item?.found ? item.facts : [],
+          facts: item?.found ? item.facts : null,
           error: item && !item.found ? item.error : null,
         });
       })

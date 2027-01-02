@@ -233,11 +233,14 @@ async function open(
 /** Stand the caret where the document begins, with its context's first tool
  *  where that one is entered by tool: the next key goes into the text. */
 async function startTyping(
-  { registries, contentSelection, tool }: PagedEditor,
+  { scope, registries, contentSelection, tool }: PagedEditor,
   kind: DocumentKindContribution,
 ): Promise<void> {
+  const record = documentRecordOf(scope);
+  const opened = record.handle()?.docId;
   const at = await kind.startAt?.().catch(() => null);
-  if (!at) return;
+  // Another document may have been opened meanwhile.
+  if (!at || record.handle()?.docId !== opened) return;
   const type = registries.documentContext.get()?.type;
   const context = type && registries.editContexts.get(type);
   const first =
