@@ -50,8 +50,9 @@ export class Drawing extends SoloWindow {
   readonly newForm = () => this.page.getByTestId("kind-new-dialog");
   readonly exportForm = () => this.page.locator("[data-export-artboards]");
   readonly boardRows = () => this.page.locator("[data-artboard-list] li");
+  /** The objects of that name in the Layers panel. */
   readonly objects = (name: string): Locator =>
-    this.page.locator("[data-list-row]").filter({ hasText: name });
+    this.page.getByRole("treeitem", { name: new RegExp(`^${name}`) });
 
   async open(): Promise<void> {
     await this.page.goto("/?solo=paged.draw");
