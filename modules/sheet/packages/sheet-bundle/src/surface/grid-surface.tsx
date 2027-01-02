@@ -28,6 +28,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
+import { useStrings } from "@paged-media/strings";
+
 import { FieldTextarea } from "@paged-media/panel-kit";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
@@ -48,6 +50,7 @@ import {
   type GridScene,
   type GridSelection,
 } from "../../../sheet-host-model/src";
+import { SURFACE } from "../messages";
 import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
 import { CanvasCells } from "./canvas-cells";
 import { CellChrome } from "./cell-chrome";
@@ -63,6 +66,9 @@ import {
   editors,
   IS_MAC,
 } from "./surface-link";
+
+/** How near the corner of a cell a click is on its comment's mark. */
+const MARKER_PT = 7;
 
 /** How far the whole cells of a window reach inside a `w × h` pt cell
  *  area, as "w,h" (a partly shown last column or row does not count). */
@@ -158,6 +164,7 @@ export function SheetFrameSurfaceView({
   worksheet,
   ...props
 }: GridSurfaceProps) {
+  const { t } = useStrings();
   const session = link.session;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const Cells = worksheet?.Cells ?? CanvasCells;
@@ -251,6 +258,8 @@ export function SheetFrameSurfaceView({
     : null;
   const onPixels = (pt: number) =>
     scale === null ? pt : Math.round(pt * scale) / scale;
+  // A heading's edge is as wide to the pointer at every zoom.
+  const grab = standsAlone ? 4 / props.pxPerPt : undefined;
   const headW = onPixels(rowHeadingWidthPt(scene?.viewport.firstRow ?? 0));
   const headH = onPixels(DEFAULT_HEADING_STYLE.colHeightPt);
 
@@ -379,7 +388,7 @@ export function SheetFrameSurfaceView({
     }
     // Column headings: a border resizes, a heading selects its column.
     if (y < headH) {
-      const b = boundaryNear(vp.xOffsets, x - headW);
+      const b = boundaryNear(vp.xOffsets, x - headW, grab);
       if (b > 0) {
         gesture.current = {
           kind: "resize-col",
@@ -405,7 +414,7 @@ export function SheetFrameSurfaceView({
     }
     // Row headings likewise.
     if (x < headW) {
-      const b = boundaryNear(vp.yOffsets, y - headH);
+      const b = boundaryNear(vp.yOffsets, y - headH, grab);
       if (b > 0) {
         gesture.current = {
           kind: "resize-row",
@@ -476,6 +485,16 @@ export function SheetFrameSurfaceView({
         object ??
         (grab === "move" ? "move" : grab === "fill" ? "crosshair" : "cell");
       if (next !== cursor) setCursor(next);
+    }
+    if (!g && p && scene && standsAlone && (p[0] < headW || p[1] < headH)) {
+      const { xOffsets, yOffsets } = scene.viewport;
+      const edge =
+        p[1] < headH && p[0] >= headW
+          ? boundaryNear(xOffsets, p[0] - headW, grab) > 0 && "col-resize"
+          : p[1] >= headH &&
+            boundaryNear(yOffsets, p[1] - headH, grab) > 0 &&
+            "row-resize";
+      if (cursor !== (edge || "default")) setCursor(edge || "default");
     }
     if (!g || !p || !scene) return;
     const [x, y] = p;
@@ -548,8 +567,19 @@ export function SheetFrameSurfaceView({
       return;
     }
     if (g.kind === "object") session.objectUp();
-    if (g.kind === "cells" && p)
-      session.pointerUpInFrame(p[0] - headW, p[1] - headH);
+    if (g.kind !== "cells" || !p) return;
+    session.pointerUpInFrame(p[0] - headW, p[1] - headH);
+    if (standsAlone && scene && onMarker(scene, p[0] - headW, p[1] - headH))
+      session.openDataCard({ kind: "comment" });
+  };
+
+  /** Whether a click is on the mark of the active cell's comment or note. */
+  const onMarker = (on: GridScene, x: number, y: number): boolean => {
+    const at = session.activeCell();
+    const box = at && cellRect(on, at.row, at.col);
+    if (!box || x > box[2] || x < box[2] - MARKER_PT) return false;
+    if (y < box[1] || y > box[1] + MARKER_PT) return false;
+    return !!(session.cellComments?.thread() ?? session.cellComments?.note());
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -564,12 +594,12 @@ export function SheetFrameSurfaceView({
       void session.autoFit(axis, ...at);
     };
     if (y < headH && x >= headW) {
-      const b = boundaryNear(vp.xOffsets, x - headW);
+      const b = boundaryNear(vp.xOffsets, x - headW, grab);
       if (b > 0) fit("col", colAt(vp, b - 1));
       return;
     }
     if (x < headW && y >= headH) {
-      const b = boundaryNear(vp.yOffsets, y - headH);
+      const b = boundaryNear(vp.yOffsets, y - headH, grab);
       if (b > 0) fit("row", rowAt(vp, b - 1));
       return;
     }
@@ -812,7 +842,7 @@ export function SheetFrameSurfaceView({
       // The cells' grid is the accessible grid below; this is the surface
       // around it (the canvas, the cell editor, the cell's buttons).
       role="group"
-      aria-label="Sheet"
+      aria-label={t(SURFACE.sheet)}
       data-testid="sheet-frame-surface"
       // The heading strips, pt (tests line the cells up with the page).
       data-heading-pt={`${headW},${headH}`}
@@ -883,7 +913,7 @@ export function SheetFrameSurfaceView({
       {cells ? (
         <AccessibleGrid
           id={gridId}
-          label={cellsView.sheet ?? "Sheet"}
+          label={cellsView.sheet ?? t(SURFACE.sheet)}
           model={cells}
         />
       ) : null}
@@ -900,7 +930,11 @@ export function SheetFrameSurfaceView({
       <FieldTextarea
         ref={editorRef}
         data-testid="sheet-cell-editor"
-        aria-label={edit ? `Cell ${a1OfCell(edit.row, edit.col)}` : "Cell"}
+        aria-label={
+          edit
+            ? t(SURFACE.cellAt, { address: a1OfCell(edit.row, edit.col) })
+            : t(SURFACE.cell)
+        }
         // The field controls the accessible grid and names its active cell
         // while no edit is open; an open edit is read as the text typed.
         aria-controls={cells ? gridId : undefined}

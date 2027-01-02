@@ -97,6 +97,15 @@ describe.skipIf(!built)(
       expect(texts(comments)).toEqual(["Is this net?"]);
     });
 
+    it("a note of the file is read where it is", async () => {
+      const { s, comments } = await open();
+      expect(comments.note()).toBeNull();
+      s.state().engine!.setNote!(0, 2, 1, "Bo", "Without VAT");
+      expect(comments.note()).toEqual({ author: "Bo", text: "Without VAT" });
+      s.selectCell(0, 0);
+      expect(comments.note()).toBeNull();
+    });
+
     it("another cell has another thread", async () => {
       const { s, comments } = await open();
       comments.say("here");

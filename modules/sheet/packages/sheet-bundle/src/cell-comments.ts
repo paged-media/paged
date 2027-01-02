@@ -37,6 +37,8 @@ const AUTHOR_KEY = "comments.author";
 /** The comments of the active cell. */
 export interface CellComments {
   thread(): CellThreadInfo | null;
+  /** The cell's note, which Excel had before comments were threads. */
+  note(): { author: string; text: string } | null;
   /** The name comments are written under; empty until one is given. */
   author(): string;
   setAuthor(name: string): void;
@@ -104,6 +106,18 @@ export function cellComments(
   return {
     cell: {
       thread: () => threadAt(deps.at()),
+      note() {
+        const at = deps.at();
+        const all = deps.engine()?.listComments() ?? [];
+        const own = all.find(
+          (c) =>
+            !c.threaded &&
+            c.sheet === at?.sheet &&
+            c.row === at.row &&
+            c.col === at.col,
+        );
+        return own ? { author: own.author, text: own.text } : null;
+      },
       author,
       setAuthor: (name) => host.storage.set(AUTHOR_KEY, name.trim()),
       say: (text) => here((at) => say(at, text)),

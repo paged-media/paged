@@ -45,7 +45,11 @@ const said = (id: string, text: string, by = "Ada") => ({
 });
 
 /** The comments of a cell and the card over them. */
-function open(comments: CellThreadInfo["comments"] = [], resolved = false) {
+function open(
+  comments: CellThreadInfo["comments"] = [],
+  resolved = false,
+  note: { author: string; text: string } | null = null,
+) {
   let thread: CellThreadInfo | null = comments.length
     ? { sheet: 0, row: 0, col: 0, resolved, comments }
     : null;
@@ -66,6 +70,7 @@ function open(comments: CellThreadInfo["comments"] = [], resolved = false) {
     );
   const cell: CellComments = {
     thread: () => thread,
+    note: () => note,
     author: () => author,
     setAuthor: (name) => {
       author = name;
@@ -127,6 +132,14 @@ describe("the comments card", () => {
     expect(c.texts()).toEqual(["Is this net?"]);
     expect(c.by()).toBe("Ada");
     expect(c.closed()).toBe(1);
+  });
+
+  test("shows the cell's note, and a thread can be started beside it", () => {
+    const c = open([], false, { author: "Bo", text: "Without VAT" });
+    expect(screen.getByTestId("sheet-note").textContent).toBe("BoWithout VAT");
+    type("sheet-comment-text", "Still so?");
+    press("Add comment");
+    expect(c.texts()).toEqual(["Still so?"]);
   });
 
   test("shows the thread and answers it from the keyboard", () => {
