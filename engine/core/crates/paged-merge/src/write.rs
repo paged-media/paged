@@ -22,16 +22,21 @@
 //! Template frames are not copied: a placeholder is a hyperlink source, and
 //! a copy of its story would carry it. Each merged frame is minted fresh at
 //! its planned bounds, and the template's story-level and frame-level
-//! formatting is set on it.
+//! formatting is set on it; what varies inside the template's text is set on
+//! the stretch of the merged text it became.
 
 use data_lower::merge::{Bounds, MergePlan};
 use paged_canvas::channel::Mutation;
 use paged_canvas::element_selection::ElementId;
+use paged_mutate::{PropertyPath, Value};
 use paged_wire::PageId;
 use serde::{Deserialize, Serialize};
 
 use crate::inline_picture;
-use crate::template::{MergeTemplate, DEFAULT_SIZE_PT};
+use crate::template::{
+    cuts_of, is_paragraph_path, CopiedProperty, MergeTemplate, TemplateFrame, VaryingProperty,
+    DEFAULT_SIZE_PT,
+};
 
 /// The plugin-metadata key a merged frame's label is written under: paged.data's.
 pub const LABEL_KEY: &str = "x-paged:media.paged.data";
@@ -80,6 +85,9 @@ pub struct WriteOptions<'a> {
     pub clear: &'a [Mutation],
     /// False when a consumed template's frames are already gone.
     pub template_present: bool,
+    /// Whether the plan took out the lines of empty fields; else such a line
+    /// stands empty and keeps its paragraph's formatting.
+    pub remove_blank_lines: bool,
 }
 
 /// The label a merged frame carries (`{v, data}`, paged.data's envelope).
@@ -291,19 +299,8 @@ fn content(
                         text: text.clone(),
                         cell: None,
                     });
-                    let range = ElementId::StoryRange {
-                        story_id: handle.clone(),
-                        start: 0,
-                        end: text.len() as u32,
-                        cell: None,
-                        paragraph: None,
-                    };
-                    for p in info.map_or(&[][..], |i| i.format.as_slice()) {
-                        ops.push(Mutation::SetElementProperty {
-                            element_id: range.clone(),
-                            path: p.path,
-                            value: p.value.clone(),
-                        });
+                    if let Some(info) = info {
+                        ops.extend(formatting(&handle, text, info, &f.cuts, o));
                     }
                 }
                 // The pictures standing in the text, last first.
@@ -348,10 +345,67 @@ fn content(
     ops
 }
 
+/// What formats a merged `text`: the template's formatting over the whole
+/// of it, and what varies inside the template over the stretch it became
+/// (`cuts`: where the template's [`cuts_of`] stand in `text`). Styles come
+/// first so the overrides after them win.
+fn formatting(
+    story: &str,
+    text: &str,
+    info: &TemplateFrame,
+    cuts: &[usize],
+    o: &WriteOptions<'_>,
+) -> Vec<Mutation> {
+    let set =
+        |(start, end, paragraph), path: PropertyPath, value: &Value| Mutation::SetElementProperty {
+            element_id: ElementId::StoryRange {
+                story_id: story.to_string(),
+                start,
+                end,
+                cell: None,
+                paragraph,
+            },
+            path,
+            value: value.clone(),
+        };
+    let whole = |p: &CopiedProperty| set((0, text.len() as u32, None), p.path, &p.value);
+    let places = cuts_of(&info.varying);
+    let stretch = |v: &VaryingProperty| {
+        let at = |place| cuts.get(places.binary_search(&place).ok()?).copied();
+        let from = at(v.start)?;
+        let start = inline_picture::stand_in(text, from);
+        let end = inline_picture::stand_in(text, at(v.end)?);
+        if start.offset < end.offset {
+            return Some(set((start.offset, end.offset, None), v.path, &v.value));
+        }
+        // An empty line has no character: its paragraph is named instead.
+        let broken = |c: Option<char>| c.is_none_or(|c| matches!(c, '\n' | '\r'));
+        let empty = broken(text[..from].chars().next_back()) && broken(text[from..].chars().next());
+        let line = (start.offset, start.offset, Some(start.paragraph));
+        (empty && !o.remove_blank_lines && is_paragraph_path(&v.path))
+            .then(|| set(line, v.path, &v.value))
+    };
+    let style = |p: &PropertyPath| {
+        matches!(
+            p,
+            PropertyPath::AppliedParagraphStyle | PropertyPath::AppliedCharacterStyle
+        )
+    };
+    let (styles, rest): (Vec<_>, Vec<_>) = info.format.iter().partition(|p| style(&p.path));
+    let (own_styles, own): (Vec<_>, Vec<_>) = info.varying.iter().partition(|v| style(&v.path));
+    styles
+        .into_iter()
+        .map(whole)
+        .chain(own_styles.into_iter().filter_map(stretch))
+        .chain(rest.into_iter().map(whole))
+        .chain(own.into_iter().filter_map(stretch))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::template::{FrameFont, TemplateFrame, TemplateSpec};
+    use crate::template::{FrameFont, TemplateSpec};
     use data_lower::merge::{MergeFrameContent, MergeTemplateFrame, MergedFrame, MergedRecord};
 
     fn template() -> MergeTemplate {
@@ -362,6 +416,7 @@ mod tests {
                     element: ElementId::TextFrame("t1".into()),
                     story_id: Some("s1".into()),
                     format: Vec::new(),
+                    varying: Vec::new(),
                     frame: Vec::new(),
                     font: FrameFont::default(),
                     pictures: Vec::new(),
@@ -370,6 +425,7 @@ mod tests {
                     element: ElementId::Rectangle("r1".into()),
                     story_id: None,
                     format: Vec::new(),
+                    varying: Vec::new(),
                     frame: Vec::new(),
                     font: FrameFont::default(),
                     pictures: Vec::new(),
@@ -383,6 +439,7 @@ mod tests {
                         bounds: [36.0, 36.0, 60.0, 236.0],
                         content: MergeFrameContent::Text {
                             text: "<<name>>".into(),
+                            cuts: Vec::new(),
                         },
                     },
                     MergeTemplateFrame {
@@ -416,6 +473,7 @@ mod tests {
                             text: Some(format!("R{k}")),
                             image: None,
                             pictures: Vec::new(),
+                            cuts: Vec::new(),
                         },
                         MergedFrame {
                             template: 1,
@@ -423,6 +481,7 @@ mod tests {
                             text: None,
                             image: Some("red.png".into()),
                             pictures: Vec::new(),
+                            cuts: Vec::new(),
                         },
                     ],
                 })
@@ -587,6 +646,79 @@ mod tests {
         assert_eq!(read.keys, ["B"]);
         let old: MergeLabel = serde_json::from_str(r#"{"merge":"m"}"#).unwrap();
         assert!(old.keys.is_empty() && old.revision.is_none());
+    }
+
+    /// What formats the merged text "R0": range and property of each write.
+    fn formats(template: &MergeTemplate, cuts: Vec<usize>) -> Vec<String> {
+        let mut plan = plan(1);
+        plan.records[0].frames[0].cuts = cuts;
+        ops(merge_batch(&plan, template, &WriteOptions::default()))
+            .iter()
+            .filter_map(|m| match m {
+                Mutation::SetElementProperty {
+                    element_id:
+                        ElementId::StoryRange {
+                            start,
+                            end,
+                            paragraph: None,
+                            ..
+                        },
+                    path,
+                    ..
+                } => Some(format!("{start}..{end} {path:?}")),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_text_with_one_look_is_formatted_as_a_whole_in_the_order_it_was_read() {
+        let set = |path| CopiedProperty {
+            path,
+            value: Value::Text("x".into()),
+        };
+        let mut t = template();
+        t.frames[0].format = [
+            PropertyPath::AppliedParagraphStyle,
+            PropertyPath::AppliedCharacterStyle,
+            PropertyPath::CharacterFontStyle,
+            PropertyPath::ParagraphJustification,
+        ]
+        .map(set)
+        .to_vec();
+        let whole = [
+            "0..2 AppliedParagraphStyle",
+            "0..2 AppliedCharacterStyle",
+            "0..2 CharacterFontStyle",
+            "0..2 ParagraphJustification",
+        ];
+        assert_eq!(formats(&t, Vec::new()), whole);
+
+        // What varies comes after what the whole text sets, its styles
+        // after the whole text's styles; a stretch whose field is empty
+        // is not written.
+        let varies = |path, start, end| VaryingProperty {
+            path,
+            value: Value::Text("y".into()),
+            start,
+            end,
+        };
+        t.frames[0].varying = vec![
+            varies(PropertyPath::CharacterFontFamily, 0, 4),
+            varies(PropertyPath::AppliedCharacterStyle, 4, 8),
+            varies(PropertyPath::CharacterFontFamily, 8, 9),
+        ];
+        t.frames[0].format.remove(1);
+        assert_eq!(
+            formats(&t, vec![0, 1, 2, 2]),
+            [
+                "0..2 AppliedParagraphStyle",
+                "1..2 AppliedCharacterStyle",
+                "0..2 CharacterFontStyle",
+                "0..2 ParagraphJustification",
+                "0..1 CharacterFontFamily",
+            ]
+        );
     }
 
     #[test]

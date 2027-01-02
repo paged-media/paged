@@ -425,6 +425,7 @@ pub fn merge(
         label,
         clear: &clear,
         template_present,
+        remove_blank_lines: options.remove_blank_lines,
     };
     let batch = merge_batch(&plan, &template, &write);
     let outcome = match model.apply_mutation(&batch) {
@@ -468,6 +469,11 @@ pub fn merge(
         .iter()
         .enumerate()
         .map(|(i, f)| {
+            // The words of one font tell nothing of a text in several: there
+            // the layout alone says what is overset.
+            if !f.varying.is_empty() {
+                return FrameMetrics::default();
+            }
             let advances = words
                 .get(i)
                 .map(|ws| {
