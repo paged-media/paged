@@ -351,6 +351,11 @@ export function worksheetObjects(
     },
 
     key(e) {
+      // Excel's key for the first object, which a Mac types ∞ with.
+      if (e.ctrlKey && e.altKey && (e.key === "5" || e.key === "∞")) {
+        target.nextObject(1);
+        return true;
+      }
       const object = selected();
       if (!object) return false;
       if (e.key === "Escape") {
