@@ -1306,10 +1306,17 @@ jobs:
   # PAGED_REQUIRE_GPU=1, and the `worksheet` project has no way to skip, so a
   # runner without an adapter fails here.
   worksheet:
-    name: worksheet (WebGPU, required)
+    name: worksheet (WebGPU, required, ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # Minutes when the engines' wasm is in the cache; a cold build otherwise.
-    timeout-minutes: 75
+    # Minutes when the engines' wasm is in the cache; a cold build otherwise
+    # takes an hour before the tests begin.
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      # WebGPU in software draws every frame on the runner's four cores: a
+      # test takes about a minute, and there are forty of them.
+      matrix:
+        shard: [1, 2, 3]
     env:
       PAGED_E2E_SERVER: preview
       PAGED_REQUIRE_GPU: "1"
@@ -1364,16 +1371,16 @@ jobs:
         working-directory: apps/editor/apps/canvas
         run: bun run build:e2e
       - name: playwright (worksheet)
-        timeout-minutes: 20
+        timeout-minutes: 35
         working-directory: apps/editor/apps/canvas
         env:
           CI: "1"
-        run: npx playwright test --project=worksheet --reporter=blob,list
+        run: npx playwright test --project=worksheet --shard=${{ matrix.shard }}/3 --reporter=blob,list
       - name: upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: blob-report-worksheet
+          name: blob-report-worksheet-${{ matrix.shard }}
           path: apps/editor/apps/canvas/blob-report
           retention-days: 7
 
