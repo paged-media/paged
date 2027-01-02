@@ -34,6 +34,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
+import { countWords } from "@paged-media/helpers";
 import type { Mutation } from "@paged-media/plugin-api";
 import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
@@ -159,12 +160,7 @@ export function StoryView({ doors, focus, close }: StoryViewProps) {
   }, [blocks]);
 
   const outline = blocks ? outlineOf(blocks) : [];
-  const words = blocks
-    ? blocks.reduce(
-        (n, b) => n + (b.text.trim() ? b.text.trim().split(/\s+/).length : 0),
-        0,
-      )
-    : 0;
+  const words = blocks?.reduce((n, b) => n + countWords(b.text), 0) ?? 0;
   const oversetAt = blocks?.find((b) => b.overset)?.index ?? null;
 
   const jump = (index: number) => {
