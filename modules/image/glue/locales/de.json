@@ -3591,7 +3591,6 @@
   "image.application.size": "{width} × {height} px",
   "image.application.ppi": "{ppi} ppi",
   "image.application.mode": "{mode} · {bits} Bit",
-  "image.application.zoom": "{percent} %",
   "image.application.defaultColors": "Standardfarben: Schwarz und Weiß",
   "image.documentKind.title": "Bild",
   "image.documentKind.psd": "Photoshop-Bild",

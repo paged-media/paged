@@ -93,7 +93,13 @@ import { BarLabelSlot } from "./label-slot";
 import { BarLocalChanges } from "./LocalChanges";
 import { BarGroupSummary } from "./BarSummary";
 import { BarTarget } from "./BarTarget";
-import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
+import {
+  BAR_CONTEXT,
+  LAYOUT_CONTEXT,
+  useBarContexts,
+  type BarContexts,
+} from "./contexts";
+import { contextLabel } from "../../state/edit-context-store";
 import { useToolOptionControls } from "./tool-options";
 import { useViewToolControls } from "./view-tool";
 
@@ -567,12 +573,25 @@ function MorePopover({
   );
 }
 
+/** What kind of target the chip names: objects are objects in a module's
+ *  document too. */
+const targetContext = (bar: BarContexts): string =>
+  (bar.selectionCount > 0 &&
+    bar.contexts.find((c) => c.startsWith(LAYOUT_CONTEXT))) ||
+  bar.primary;
+
 // ── Customize (07.06) ────────────────────────────────────────────────
+
+interface ContextTitles {
+  mode(id: string): string | undefined;
+  /** A module's own context, by the name it gave it. */
+  module(type: string): string | undefined;
+}
 
 function contextName(
   strings: ReturnType<typeof useStrings>,
   context: string,
-  modeTitle?: (id: string) => string | undefined,
+  titles: ContextTitles,
 ): string {
   switch (context) {
     case BAR_CONTEXT.empty:
@@ -599,21 +618,30 @@ function contextName(
       if (context.startsWith(MODE_PREFIX))
         return strings.t(M.ctxMode, {
           mode:
-            modeTitle?.(context.slice(MODE_PREFIX.length)) ??
+            titles.mode(context.slice(MODE_PREFIX.length)) ??
             context.slice(MODE_PREFIX.length),
         });
       return context.startsWith(`${LAYOUT_CONTEXT}tool:`)
         ? strings.t(M.ctxTool)
-        : context;
+        : (titles.module(context) ?? context);
   }
 }
 
 const MODE_PREFIX = `${LAYOUT_CONTEXT}mode:`;
 
-/** A workflow mode's title, from the modes registry, read through a view. */
-function useModeTitle(): (id: string) => string | undefined {
-  const modes = useRegistryView(useRegistries().modes);
-  return (id) => modes.list().find((m) => m.id === id)?.title;
+/** The names of workflow modes and modules' contexts, from their
+ *  registries, read through views. */
+function useContextTitles(): ContextTitles {
+  const registries = useRegistries();
+  const modes = useRegistryView(registries.modes);
+  const contexts = useRegistryView(registries.editContexts);
+  return {
+    mode: (id) => modes.list().find((m) => m.id === id)?.title,
+    module(type) {
+      const known = contexts.get(type);
+      return known && contextLabel(known);
+    },
+  };
 }
 
 /** One arrangement Customize can change: the primary context's, or the
@@ -638,14 +666,14 @@ function CustomizePopover({
 }) {
   const strings = useStrings();
   const scope = useEditorScope();
-  const modeTitle = useModeTitle();
+  const titles = useContextTitles();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const target =
     arrangeable.find((a) => a.context === chosen) ?? arrangeable[0]!;
   const { context, candidates, pins } = target;
   const primary = target === arrangeable[0];
-  const name = contextName(strings, context, modeTitle);
+  const name = contextName(strings, context, titles);
   const placed = views.filter(
     (v) =>
       !v.id.startsWith(OFFERED) &&
@@ -684,7 +712,7 @@ function CustomizePopover({
                 ...(a === target ? { fontWeight: 600 } : {}),
               }}
             >
-              {contextName(strings, a.context, modeTitle)}
+              {contextName(strings, a.context, titles)}
             </button>
           ))}
         </div>
@@ -912,7 +940,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   useToolOptionControls();
   useViewToolControls();
   const { bar, prefs, views, arrangeable } = useBarOffer();
-  const modeTitle = useModeTitle();
+  const titles = useContextTitles();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));
 
@@ -1144,7 +1172,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
       className="pg-bar"
     >
       <span ref={startRef} className="pg-bar-start">
-        <BarTarget context={contextName(strings, bar.primary, modeTitle)} />
+        <BarTarget context={contextName(strings, targetContext(bar), titles)} />
         {/* The local overrides whose field is in More, so none goes unseen
             however narrow the bar (09.75); a field on the bar says it
             itself. An application's document has no layout styles to

@@ -38,6 +38,25 @@ import { spreadPages } from "../../src/state/viewed-spread";
 
 const ORDER = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"];
 
+describe("pages in the document's own words", () => {
+  test("one with a name is called by it; the others by the noun and their place", () => {
+    const words = {
+      noun: { one: "artboard", other: "artboards" },
+      nameOf: (id: string) => (id === "p2" ? "Poster" : null),
+    };
+    const say = (ids: string[], title = false) =>
+      pagesPhrase(ids, ORDER, title, words);
+    expect(say(["p2"])).toBe("Poster");
+    expect(say(["p3"])).toBe("artboard 3");
+    expect(say(["p3"], true)).toBe("Artboard 3");
+    expect(say(["p2", "p3"], true)).toBe("Artboards 2–3");
+    // Without a noun they are pages, names or not.
+    expect(pagesPhrase(["p2"], ORDER, true, { ...words, noun: null })).toBe(
+      "Page 2",
+    );
+  });
+});
+
 describe("the page selection", () => {
   test("a plain pick replaces, Shift extends from the anchor, Cmd/Ctrl toggles", () => {
     const scope = createEditorScope();

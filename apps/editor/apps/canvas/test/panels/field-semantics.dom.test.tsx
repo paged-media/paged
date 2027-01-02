@@ -25,7 +25,11 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { PropertyField } from "@paged-media/shell";
+import {
+  createEditorScope,
+  PropertyField,
+  setApplication,
+} from "@paged-media/shell";
 
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -131,6 +135,32 @@ describe("the value's standing beside it", () => {
     expect(size().querySelector("[data-field-state-text]")!.textContent).toBe(
       "Local override",
     );
+  });
+
+  test("an object's own weight is local to its style, and just its weight in an application, which has no object styles", async () => {
+    const standingIn = async (application: boolean) => {
+      const scope = createEditorScope();
+      if (application) setApplication(scope, { id: "test" });
+      const h = await mountPanel(Sized, {
+        id: "test.sized",
+        scene: richScene,
+        scope,
+      });
+      await h.mutate(
+        set(addr(h.scene.rect), "frameStrokeWeight", len(3)) as never,
+      );
+      await h.select([h.scene.rect]);
+      await h.settle();
+      const field = h.field("frameStrokeWeight");
+      expect(inputOf(field).value).toBe("3 pt");
+      const state = field
+        .querySelector("[data-numeric-field]")!
+        .getAttribute("data-field-state");
+      unmountAll();
+      return state;
+    };
+    expect(await standingIn(false)).toBe("local");
+    expect(await standingIn(true)).not.toBe("local");
   });
 
   test("a locked object's weight is read-only and says who holds it", async () => {

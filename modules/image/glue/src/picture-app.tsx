@@ -22,12 +22,12 @@
 // editor belong to the page's tools and objects; the foot of the window says
 // how large the picture is and how large it is shown.
 
-import { useEffect, useState } from "react";
 import type {
   BundleHost,
   CommandContribution,
   Disposable,
 } from "@paged-media/plugin-api";
+import { ZoomReadout } from "@paged-media/panel-kit";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
@@ -38,7 +38,6 @@ const M = defineMessages("image.application", {
   size: "{width} × {height} px",
   ppi: "{ppi} ppi",
   mode: "{mode} · {bits} bit",
-  zoom: "{percent}%",
   defaultColors: "Default colors: black and white",
 });
 
@@ -69,27 +68,6 @@ const KEYS: ReadonlyArray<readonly [key: string, command: string]> = [
   ["q", "quickMask"],
   ["d", "defaultColors"],
 ];
-
-const ZOOM_POLL_MS = 250;
-
-/** Zoom, as image pixels per pixel of the screen. */
-function zoomStatus(host: BundleHost) {
-  const read = () => host.viewport.camera().scale;
-  function ZoomStatus() {
-    const strings = useStrings();
-    const [scale, setScale] = useState(read);
-    useEffect(() => {
-      const timer = setInterval(() => setScale(read()), ZOOM_POLL_MS);
-      return () => clearInterval(timer);
-    }, []);
-    return (
-      <span data-picture-status="zoom">
-        {strings.t(M.zoom, { percent: Math.round(scale * 100) })}
-      </span>
-    );
-  }
-  return ZoomStatus;
-}
 
 /** The picture's size in pixels, its resolution, its mode and depth. */
 function sizeStatus(session: ImageSession) {
@@ -136,6 +114,8 @@ export function contributePictureApplication({
   ];
   if (active) {
     const scope = { editContext: "rasterImage" };
+    // Image pixels per pixel of the screen.
+    const zoom = () => host.viewport.camera().scale;
     if (host.supports("contribute.keybinding.scope@1")) {
       for (const [key, id] of COMMAND_KEYS)
         for (const mod of ["cmd", "ctrl"])
@@ -168,7 +148,7 @@ export function contributePictureApplication({
           scope,
           align: "end",
           order: 20,
-          render: zoomStatus(host),
+          render: () => <ZoomReadout scale={zoom} />,
         }),
       );
   }

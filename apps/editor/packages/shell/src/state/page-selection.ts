@@ -44,6 +44,8 @@ import {
   type EditorScope,
 } from "./editor-scope";
 import { useOptionalDocument } from "./document-context";
+import { capitalise } from "./page-noun";
+import type { PageWords } from "./page-words";
 
 type Listener = () => void;
 
@@ -58,6 +60,7 @@ export const PAGE_SELECTION = defineMessages("shell.pageSelection", {
   pages: "pages {range}",
   pageTitle: "Page {range}",
   pagesTitle: "Pages {range}",
+  named: "{noun} {range}",
 });
 
 /** How a pick combines with the selection: a plain click replaces it,
@@ -197,14 +200,24 @@ export function pageRange(
 }
 
 /** "page 9" or "pages 6–7", for a sentence; "Page 9", "Pages 6–7" as a
- *  title. */
+ *  title. In the document's own `words`: "Poster", "Artboards 6–7". */
 export function pagesPhrase(
   ids: readonly string[],
   order: readonly string[],
   asTitle = false,
+  words?: PageWords,
 ): string {
   const range = pageRange(ids, order);
   const one = ids.length === 1;
+  if (words?.noun) {
+    const name = one ? words.nameOf(ids[0]!) : null;
+    if (name) return name;
+    const noun = one ? words.noun.one : words.noun.other;
+    return t(PAGE_SELECTION.named, {
+      noun: asTitle ? capitalise(noun) : noun,
+      range,
+    });
+  }
   const message = asTitle
     ? one
       ? PAGE_SELECTION.pageTitle

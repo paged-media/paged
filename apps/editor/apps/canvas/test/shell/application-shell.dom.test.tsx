@@ -281,6 +281,25 @@ describe("an application's shell", () => {
     expect(origin()).toEqual({ kind: "blank" });
   });
 
+  test("what its module says of a document as it is loaded stays, and the row names its pages so", async () => {
+    const app = await mountApplication({ pages: await letters() });
+    const { editContexts, documentContext } = app.registries;
+    editContexts.register({
+      type: CONTEXT,
+      entry: "doubleClick",
+      matches: () => false,
+      pageNoun: { one: "sheet", other: "sheets" },
+    });
+    const off = app.editor().client!.subscribe((msg) => {
+      if (msg.kind === "documentLoaded")
+        documentContext.set("media.paged.test", CONTEXT);
+    });
+    await app.arrive();
+    expect(documentContext.get()?.type).toBe(CONTEXT);
+    expect(app.q('[data-dl-crumb="page"]')?.textContent).toContain("Sheet 1");
+    off();
+  });
+
   test("its document row has the page views its own menus name", async () => {
     const proof = "paged.view.toggleScreenPreview";
     const row = async (rows: string[]) => {

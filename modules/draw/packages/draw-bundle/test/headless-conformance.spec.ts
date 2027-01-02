@@ -416,6 +416,9 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         "exporter",
         "importer",
         "exporter",
+        // The drawing as a document of its own (draw ADR 385).
+        "editContext",
+        "documentKind",
         // ADR 323 — the Draw properties schema panel (property rows over
         // host.objects), registered after the object model.
         "panel",
@@ -434,7 +437,7 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       // W3.2 — the edit context is recorded with its matcher + sets, and
       // the host stamped the own-namespace metadata key.
       const ecs = harness.editContextsContributed();
-      expect(ecs.map((c) => c.type)).toEqual(["vectorGraphic"]);
+      expect(ecs.map((c) => c.type)).toEqual(["vectorGraphic", "drawing"]);
       expect(ecs[0].metadataKey).toBe("x-paged:media.paged.draw");
       expect(
         ecs[0].matches?.({

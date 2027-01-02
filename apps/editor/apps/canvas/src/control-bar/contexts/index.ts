@@ -36,7 +36,9 @@ import { textFrameContribution } from "./text-frame";
 import { typeToolContribution } from "./type-tool";
 import type { BarContribution } from "./types";
 
-export function objectContextContributions(): BarContribution {
+export function objectContextContributions(
+  hasFrames: () => boolean,
+): BarContribution {
   const parts = [
     selectionContribution(),
     multipleContribution(),
@@ -52,7 +54,7 @@ export function objectContextContributions(): BarContribution {
     // tools' shared options (CB-2c): the Type tool, frames and shapes,
     // pages and artboards.
     typeToolContribution(),
-    frameToolsContribution(),
+    frameToolsContribution(hasFrames),
     // The Gradient tool's target, stops and axis (09.32).
     gradientToolContribution(),
     pageToolsContribution(),

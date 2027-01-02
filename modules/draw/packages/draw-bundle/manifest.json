@@ -7,10 +7,14 @@
   "capabilities": {
     "document": {
       "read": "broad",
-      "write": "scoped"
+      "write": "scoped",
+      "openNative": true
+    },
+    "documents": {
+      "export": true
     },
     "rendering": ["overlay", "hitTest"],
-    "editContext": ["vectorGraphic"],
+    "editContext": ["vectorGraphic", "drawing"],
     "assets": ["images"],
     "ml": ["generate"],
     "network": false,
@@ -293,9 +297,14 @@
         "linkable": false
       }
     ],
+    "documentKinds": ["media.paged.draw.documentKind.drawing"],
     "editContexts": [
       {
         "type": "vectorGraphic",
+        "entry": "doubleClick"
+      },
+      {
+        "type": "drawing",
         "entry": "doubleClick"
       }
     ],

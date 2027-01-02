@@ -257,6 +257,27 @@ describe("an application whose document is pages in the engine", () => {
     // Before its module's context is there.
     expect(bar({})).toEqual([BAR_CONTEXT.own]);
   });
+
+  test("one draws in has the new objects' paint while nothing is selected", () => {
+    const bar = (over: Partial<BarContextInput>) =>
+      resolveBarContexts(
+        state({
+          ofKind: true,
+          newObjects: true,
+          editContext: "drawing",
+          ...over,
+        }),
+      ).contexts;
+    const tool = "paged.tool.rectangle";
+    expect(bar({})).toEqual(["drawing", BAR_CONTEXT.newObjects]);
+    expect(bar({ tool })).toEqual([
+      "drawing",
+      toolContext(tool),
+      BAR_CONTEXT.newObjects,
+    ]);
+    expect(bar({ elements: 1 })).toEqual(["drawing", BAR_CONTEXT.object]);
+    expect(bar({ text: true })).not.toContain(BAR_CONTEXT.newObjects);
+  });
 });
 
 describe("an application's own document", () => {

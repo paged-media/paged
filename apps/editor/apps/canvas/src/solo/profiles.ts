@@ -52,6 +52,7 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { DRAW_APPLICATION, DRAW_FEATURES, DRAW_SUGGESTIONS } from "./draw";
 import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
 import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
@@ -158,9 +159,8 @@ const DRAW_PROFILE: SoloProfile = {
   // Illustrator files, and one page of a PDF, are read by the PDF module.
   alsoBundles: ["media.paged.pdf"],
   title: "paged.draw",
-  // Square, and large enough that the artboard reads as a canvas rather
-  // than a page. Verified end-to-end at this exact size.
-  documentSizePt: [2000, 2000],
+  // A4 landscape, what New asks for first.
+  documentSizePt: [842, 595],
   panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
     "paged.properties",
     "paged.object-transform",
@@ -176,6 +176,7 @@ const DRAW_PROFILE: SoloProfile = {
     "paged.attributes",
     "paged.character",
     "paged.paragraph",
+    "paged.glyphs",
     // The boards of the drawing, and what leaves them: per-board files,
     // SVG and PNG at several sizes, a PDF, its inks and its problems.
     "paged.artboards",
@@ -226,7 +227,6 @@ const DRAW_PROFILE: SoloProfile = {
     // and polygon are the HOST's. A profile of "draw's tools plus
     // navigation" would be an illustration program you cannot draw in.
   ]),
-  // `Draw` itself is contributed by the bundle, not listed here.
   menuTopLevels: ["File", "Edit", "View", "Object", "Window", "Help"],
   slots: {
     // The HOST's layers panel, not a draw one — draw has no layers
@@ -248,10 +248,9 @@ const DRAW_PROFILE: SoloProfile = {
   get blurb() {
     return t(M.drawBlurb);
   },
-  paletteSuggestions: [
-    "paged.pathfinder.unite",
-    "media.paged.draw.command.outlineStroke",
-  ],
+  application: DRAW_APPLICATION,
+  features: DRAW_FEATURES,
+  paletteSuggestions: DRAW_SUGGESTIONS,
 };
 
 /**

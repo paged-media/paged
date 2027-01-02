@@ -210,7 +210,11 @@ function NextDragReadout() {
   );
 }
 
-export function frameToolsContribution(): BarContribution {
+/** `hasFrames`: does this editor have the frame tools? Without them there is
+ *  no empty frame to tell a painted shape from, and no next drag to say. */
+export function frameToolsContribution(
+  hasFrames: () => boolean,
+): BarContribution {
   const { g, c } = barContribution();
   const groups: ControlGroupContribution[] = [
     g("frameTool", t(FT.frame), FRAME_CONTEXTS, 20, {
@@ -264,6 +268,10 @@ export function frameToolsContribution(): BarContribution {
     c("nextDrag", "nextDrag", t(NEXT_DRAG.label), FRAMES_AND_SHAPES_CONTEXTS, {
       type: "readout",
       minWidth: 140,
+      availability: () =>
+        hasFrames()
+          ? { available: true }
+          : { available: false, reason: t(NEXT_DRAG.label) },
       render: NextDragReadout,
     }),
   ];

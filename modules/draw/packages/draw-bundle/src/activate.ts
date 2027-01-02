@@ -235,6 +235,7 @@ import { contributeSvgIo } from "./io/svg";
 import { contributeDxfIo } from "./io/dxf";
 import { registerDrawActions } from "./actions";
 import { contributeDrawBar, createDrawBar } from "./bar";
+import { contributeDrawing } from "./document/drawing";
 import { followTypePathPreview } from "./type-path";
 import { contributeDrawObjectModel } from "./object-model";
 import {
@@ -576,6 +577,7 @@ export function activate(host: BundleHost): BundleHandle {
   // Capability-gated; degrades honestly when the host lacks a door.
   const svgIoSub = contributeSvgIo(host);
   const dxfIoSub = contributeDxfIo(host);
+  const drawingSub = contributeDrawing(host);
   // F1 — the menu bar.
   const menuSub = contributeMenu(host);
   // ADR 323 — the OBJECT MODEL: ten kinds (path geometry, appearance
@@ -655,6 +657,7 @@ export function activate(host: BundleHost): BundleHandle {
       objectModelHandle.dispose();
       svgIoSub.dispose();
       dxfIoSub.dispose();
+      drawingSub.dispose();
       menuSub.dispose();
       imageTraceCommandSub.dispose();
       liveRetraceSub.dispose();

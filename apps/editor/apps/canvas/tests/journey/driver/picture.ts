@@ -18,11 +18,10 @@
 // the screen, so both hold whatever size the picture is shown at.
 
 import { crc32 } from "@paged-media/helpers";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { PNG } from "pngjs";
 
-const KEY = process.platform === "darwin" ? "Meta" : "Control";
+import { Application } from "./application";
 
 export const RED = [255, 0, 0];
 export const GREEN = [0, 255, 0];
@@ -79,14 +78,9 @@ export function cornersPng(
   );
 }
 
-export class Picture {
-  constructor(readonly page: Page) {}
-
+export class Picture extends Application {
   readonly size = () => this.page.locator("[data-picture-status=size]");
   readonly zoom = () => this.page.locator("[data-picture-status=zoom]");
-  readonly name = () => this.page.locator("[data-document-chip]");
-  readonly saved = () => this.page.locator("[data-save-status]");
-  readonly start = () => this.page.locator("[data-application-start]");
   readonly layers = () => this.page.locator("[data-list-row]");
 
   readonly eye = (name: string) =>
@@ -97,62 +91,6 @@ export class Picture {
   async open(search = "?solo=paged.image"): Promise<void> {
     await this.page.goto(`/${search}`);
     await expect(this.size()).toBeVisible({ timeout: 60_000 });
-  }
-
-  chord(key: string): Promise<void> {
-    return this.page.keyboard.press(`${KEY}+${key}`);
-  }
-
-  /** Where the picture's point is on the screen, in pixels of the picture. */
-  async at(x: number, y: number): Promise<{ x: number; y: number }> {
-    return this.page.evaluate(
-      ([x, y]) => {
-        const { client } = (
-          globalThis as unknown as {
-            __canvas: {
-              client: {
-                camera: {
-                  read(): { scale: number; tx: number; ty: number };
-                };
-              };
-            };
-          }
-        ).__canvas;
-        const camera = client.camera.read();
-        const view = document
-          .querySelector("[data-paged-viewport]")!
-          .getBoundingClientRect();
-        return {
-          x: view.left + x! * camera.scale + camera.tx,
-          y: view.top + y! * camera.scale + camera.ty,
-        };
-      },
-      [x, y] as const,
-    );
-  }
-
-  /** The picture stands still: it is fitted once it is open. */
-  async still(): Promise<void> {
-    const place = async () => JSON.stringify(await this.at(0, 0));
-    let last = "";
-    await expect
-      .poll(async () => last === (last = await place()), { intervals: [150] })
-      .toBe(true);
-  }
-
-  /** The colour the screen shows at a point of the picture. */
-  async colour(x: number, y: number): Promise<number[]> {
-    const at = await this.at(x, y);
-    const shot = await this.page.screenshot({
-      clip: { x: Math.round(at.x), y: Math.round(at.y), width: 1, height: 1 },
-    });
-    return [...PNG.sync.read(shot).data.subarray(0, 3)];
-  }
-
-  async shows(x: number, y: number, colour: readonly number[]): Promise<void> {
-    await expect
-      .poll(() => this.colour(x, y), { timeout: 10_000 })
-      .toEqual([...colour]);
   }
 
   async tool(name: string): Promise<void> {
@@ -167,17 +105,6 @@ export class Picture {
         ).__canvas.registries.commands.invoke(id),
       `paged.tool.activate.media.paged.image.tool.${name}`,
     );
-  }
-
-  /** Press and drag from one point of the picture to another. */
-  async drag(from: [number, number], to: [number, number]): Promise<void> {
-    const a = await this.at(...from);
-    const b = await this.at(...to);
-    await this.page.mouse.move(a.x, a.y);
-    await this.page.mouse.down();
-    await this.page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2);
-    await this.page.mouse.move(b.x, b.y);
-    await this.page.mouse.up();
   }
 
   /** One dab of the tool in hand. */
@@ -204,17 +131,5 @@ export class Picture {
     await field.fill(name);
     await field.press("Enter");
     await expect(this.layers().nth(row)).toContainText(name);
-  }
-
-  async menu(top: string, ...path: (string | RegExp)[]): Promise<void> {
-    await this.page
-      .locator('nav[aria-label="Main menu"]')
-      .getByRole("menuitem", { name: top, exact: true })
-      .click();
-    for (const name of path)
-      await this.page
-        .getByRole("menuitem", { name, exact: typeof name === "string" })
-        .first()
-        .click();
   }
 }

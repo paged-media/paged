@@ -37,6 +37,8 @@
 //   paged.layout.loaded    a story or picture held for placing (09.15)
 //   paged.layout.thread    a story's out-port loaded to thread on (09.15)
 //   paged.layout.tool:<id> a tool in hand other than the selection tools
+//   paged.layout.newObjects nothing selected in an application one draws in
+//                          (editor ADR 1269): what the next object wears
 //
 // After `object` come its qualifiers, never first (the object bar's pins
 // and order serve them all): what the one selected item is, for the
@@ -81,6 +83,7 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import {
+  applicationOf,
   keepsKindFiles,
   useModuleDocument,
 } from "../../state/documents/document-kind";
@@ -123,6 +126,7 @@ export const BAR_CONTEXT = {
   caret: "paged.layout.caret",
   thread: "paged.layout.thread",
   field: "paged.layout.field",
+  newObjects: "paged.layout.newObjects",
 } as const;
 
 /** The object bar's qualifiers, in the order they follow `object`. */
@@ -195,6 +199,9 @@ export interface BarContextInput {
   /** The pages are an application's document (editor ADR 1267): a layout's
    *  controls for its pages, its new frames and its proof are not its. */
   ofKind?: boolean;
+  /** …and the application is one to draw in: with nothing selected the bar
+   *  has the new objects' paint. */
+  newObjects?: boolean;
   /** The document is what its context edits (editor ADR 1268): there is no
    *  page or frame to speak of, so the bar is the module's context and the
    *  tool in hand. */
@@ -255,8 +262,10 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
       input.tool === TEXT_TOOL_ID && (input.text || input.ofKind === true);
     if (input.tool && !SELECTION_TOOLS.has(input.tool) && !typing)
       out.push(toolContext(input.tool));
-    if (!input.text && !input.cell && input.elements === 0 && !input.ofKind)
-      out.push(BAR_CONTEXT.document);
+    if (!input.text && !input.cell && input.elements === 0) {
+      if (!input.ofKind) out.push(BAR_CONTEXT.document);
+      else if (input.newObjects) out.push(BAR_CONTEXT.newObjects);
+    }
   }
   // A tool in hand over a selection still has its context; with neither,
   // the document's.
@@ -427,7 +436,8 @@ export function useBarContexts(): BarContexts {
   const mode = useOptionalWorkflowMode()?.mode ?? null;
   const editContext = activeScopeContext(paged);
   const own = useModuleDocument();
-  const ofKind = keepsKindFiles(useEditorScope());
+  const scope = useEditorScope();
+  const ofKind = keepsKindFiles(scope);
   const stays = useContextStays();
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
@@ -440,6 +450,7 @@ export function useBarContexts(): BarContexts {
     documentOpen: !!doc?.handle,
     own: own !== null,
     ofKind,
+    newObjects: applicationOf(scope)?.newObjects === true,
     stays,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,

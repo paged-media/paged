@@ -184,6 +184,10 @@ export interface ApplicationSpec {
    *  Its own arrangement: what the docks open with in place of the
    *  editor's (editor ADR 1268). Absent: they show the mode's panels. */
   readonly docks?: "closed" | ApplicationDocks;
+  /** With nothing selected the control bar says what the next object is
+   *  painted with, and changes it: an application one draws in. Default
+   *  false. */
+  readonly newObjects?: boolean;
 }
 
 /** The panels an application's docks open with: by side, the groups from

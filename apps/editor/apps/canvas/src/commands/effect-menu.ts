@@ -205,14 +205,23 @@ export function buildEffectMenuCommands(): CommandContribution[] {
   );
 }
 
+const segmentOf = (category: string) => CATEGORY_SEGMENTS[category] ?? category;
+
+/** An application's Effect menu: a submenu per group. */
+export const effectMenuRows = () =>
+  effectMenu().map(({ category, kinds }) => ({
+    menu: segmentOf(category),
+    rows: kinds.map(({ kind }) => `${EFFECT_COMMAND_PREFIX}${kind}`),
+  }));
+
 /** Object ▸ Effects ▸ <group> ▸ <effect>, below Effects… and Global
  *  light…, one group per Effect menu group. */
 export function buildEffectMenuItems(): MenuItemContribution[] {
   return effectMenu().flatMap((group, g) =>
     group.kinds.map((k, i) => ({
-      path: `Object/Effects/${
-        CATEGORY_SEGMENTS[group.category] ?? group.category
-      }/${kindOf(k.kind)?.title ?? k.kind}`,
+      path: `Object/Effects/${segmentOf(group.category)}/${
+        kindOf(k.kind)?.title ?? k.kind
+      }`,
       command: `${EFFECT_COMMAND_PREFIX}${k.kind}`,
       order: 100 + g * 50 + i,
       group: "effect-kinds",

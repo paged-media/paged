@@ -18,24 +18,19 @@
 // the engine, so what the panel says of them is checked against both.
 
 import { unzip, zip } from "@paged-media/helpers";
-import { expect, type Locator, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
-import { PNG } from "pngjs";
+import { expect, type Locator } from "@playwright/test";
 
-const KEY = process.platform === "darwin" ? "Meta" : "Control";
+import { Application } from "./application";
 
 interface Canvas {
   __canvas: {
     client: {
-      camera: { read(): { scale: number; tx: number; ty: number } };
       collection(name: string): Promise<unknown[]>;
     };
   };
 }
 
-export class HtmlDocument {
-  constructor(readonly page: Page) {}
-
+export class HtmlDocument extends Application {
   readonly html = () =>
     this.page.getByRole("textbox", { name: "HTML of the document" });
   readonly css = () =>
@@ -44,18 +39,12 @@ export class HtmlDocument {
     this.page.getByRole("tab", { name, exact: true });
   /** What the panel says of the pages. */
   readonly status = () => this.page.locator("[data-web-document-status]");
-  readonly name = () => this.page.locator("[data-document-chip]");
-  readonly saved = () => this.page.locator("[data-save-status]");
   readonly undo = (name: "Undo" | "Redo"): Locator =>
     this.page.getByRole("button", { name: new RegExp(`^${name}`) }).first();
 
   async open(): Promise<void> {
     await this.page.goto("/?solo=paged.web");
     await expect(this.status()).toHaveText(/page/, { timeout: 60_000 });
-  }
-
-  chord(key: string): Promise<void> {
-    return this.page.keyboard.press(`${KEY}+${key}`);
   }
 
   /** The person pauses: what comes next is an edit of its own. */
@@ -98,73 +87,6 @@ export class HtmlDocument {
           )
         ).length,
     );
-  }
-
-  /** The colour the screen shows at a point of the first page (pt). */
-  async shows(x: number, y: number, colour: readonly number[]): Promise<void> {
-    await expect
-      .poll(
-        async () => {
-          const at = await this.page.evaluate(
-            ([x, y]) => {
-              const { client } = (globalThis as unknown as Canvas).__canvas;
-              const camera = client.camera.read();
-              const view = document
-                .querySelector("[data-paged-viewport]")!
-                .getBoundingClientRect();
-              return {
-                x: view.left + x! * camera.scale + camera.tx,
-                y: view.top + y! * camera.scale + camera.ty,
-              };
-            },
-            [x, y] as const,
-          );
-          const shot = await this.page.screenshot({
-            clip: {
-              x: Math.round(at.x),
-              y: Math.round(at.y),
-              width: 1,
-              height: 1,
-            },
-          });
-          return [...PNG.sync.read(shot).data.subarray(0, 3)];
-        },
-        { timeout: 10_000 },
-      )
-      .toEqual([...colour]);
-  }
-
-  /** What a row of the File menu hands over as a download. */
-  async handedOver(row: string): Promise<{ name: string; bytes: Uint8Array }> {
-    const given = this.page.waitForEvent("download");
-    await this.menu("File", row);
-    const file = await given;
-    return {
-      name: file.suggestedFilename(),
-      bytes: new Uint8Array(await readFile(await file.path())),
-    };
-  }
-
-  /** What search lists for `words`. */
-  async search(words: string): Promise<string> {
-    await this.chord("k");
-    const field = this.page.getByRole("combobox").last();
-    await field.fill(words);
-    await this.page.waitForTimeout(300);
-    const list = await this.page.getByRole("option").allTextContents();
-    await this.page.keyboard.press("Escape");
-    return list.join("\n");
-  }
-
-  async menu(top: string, name: string | RegExp): Promise<void> {
-    await this.page
-      .locator('nav[aria-label="Main menu"]')
-      .getByRole("menuitem", { name: top, exact: true })
-      .click();
-    await this.page
-      .getByRole("menuitem", { name, exact: typeof name === "string" })
-      .first()
-      .click();
   }
 }
 
