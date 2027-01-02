@@ -75,6 +75,7 @@ function fakeSession() {
     refuses: false,
     opens: true,
     chart: false,
+    saves: null as Uint8Array | null,
     edit: () => void (revision += 1),
     startTyping: () => void (editing = true),
   };
@@ -112,7 +113,7 @@ function fakeSession() {
       return true;
     },
     saveWorkbookAs: (kind: string) => ({
-      bytes: new TextEncoder().encode(`${kind} r${revision}`),
+      bytes: fake.saves ?? new TextEncoder().encode(`${kind} r${revision}`),
       fileName: "x",
     }),
   };
@@ -214,6 +215,30 @@ describe("the workbook kind", () => {
     expect(textOf((await kind.serialize("xlsm")).bytes)).toBe("xlsm r1");
     fake.edit();
     expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("xlsx r2");
+  });
+
+  it("keeps its own copy of the file when a host takes the bytes", async () => {
+    const { kind } = fakeSession();
+    await kind.open(file("Budget.xlsx", "as it came"));
+    const { bytes } = await kind.serialize("xlsx");
+    // Handed to a worker, the buffer is empty here.
+    structuredClone(bytes, { transfer: [bytes.buffer as ArrayBuffer] });
+    expect(bytes.length).toBe(0);
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("as it came");
+
+    // And so is the one the host opened it from.
+    const mine = file("Budget.xlsx", "as it came");
+    await kind.open(mine);
+    mine.bytes.fill(0);
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("as it came");
+  });
+
+  it("writes no empty file", async () => {
+    const { fake, kind } = fakeSession();
+    fake.saves = new Uint8Array();
+    await expect(kind.serialize("xlsx")).rejects.toThrow(
+      "could not be written",
+    );
   });
 
   it("writes the sheet on show as text", async () => {

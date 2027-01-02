@@ -146,11 +146,13 @@ export function workbookKind(
     const named = format.extensions.some((e) => name.toLowerCase().endsWith(e))
       ? name
       : `${name}${format.extensions[0]}`;
+    // A copy of its own: the host may hand its buffer on, which empties it.
+    const bytes = file.bytes.slice();
     await openWorkbook(session(), file.bytes, named);
     screen()?.print(null);
     opened = {
       format: format.id,
-      bytes: file.bytes,
+      bytes,
       revision: session().editRevision(),
     };
   }
@@ -210,9 +212,9 @@ export function workbookKind(
         opened?.format === format &&
         opened.revision === session().editRevision()
       )
-        return { bytes: opened.bytes, losses };
+        return { bytes: opened.bytes.slice(), losses };
       const saved = session().saveWorkbookAs(format as WorkbookKind);
-      if (!saved) throw new Error(t(SAVING.failed));
+      if (!saved?.bytes.length) throw new Error(t(SAVING.failed));
       return { bytes: saved.bytes, losses };
     },
 

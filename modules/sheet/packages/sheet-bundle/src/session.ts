@@ -84,6 +84,7 @@ import {
   tableOfBinding,
   type LoweredTableInfo,
 } from "./lower";
+import { carryOut } from "./carry-out";
 import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
 import {
   knownIds,
@@ -829,69 +830,24 @@ export function createWorkbookSession(
 
   /** Un/re-apply ONE journal step (a batched group whole) through one
    *  batch write when the engine has the door. False when exhausted or the
-   *  write fails. Emits + re-renders. */
+   *  write fails. Emits + re-renders. A step that fails half way has changed
+   *  the workbook all the same: it is marked edited, and the journal stays
+   *  before the step. */
   function stepJournal(dir: "undo" | "redo"): boolean {
     const engine = state.engine;
-    if (!engine) return false;
-    const undo = dir === "undo";
-    const next = journal.next(dir);
-    if (!next) return false;
-    const { entries } = next;
-    // Format steps run in journal order (reversed for undo), before the
-    // cell writes on undo (a merge's anchor must be unmerged before its
-    // cleared cells get their inputs back) and after them on redo. A typed
-    // entry's restyle (`undoAfterCells`) undoes after the writes too.
-    const steps = entries.filter((e) => e.fmt);
-    const runSteps = (late = false): boolean => {
-      for (const e of steps) {
-        if (undo && (e.fmt!.undoAfterCells ?? false) !== late) continue;
-        try {
-          if (undo) e.fmt!.undo(engine);
-          else e.fmt!.redo(engine);
-        } catch (err) {
-          host.log.error(`${dir}: format step failed`, err);
-          return false;
-        }
-      }
-      return true;
-    };
-    if (undo && !runSteps()) return false;
-    const cells = entries.filter((e) => !e.fmt);
-    const writes = cells.map((e) => ({
-      sheet: e.sheet,
-      row: e.row,
-      col: e.col,
-      input: undo ? e.prev : e.next,
-    }));
-    let done = writes.length === 0;
-    if (!done && engine.setCells && writes.length > 1) {
-      try {
-        engine.setCells(writes);
-        done = true;
-      } catch (err) {
-        host.log.debug(`${dir}: batch write refused — per cell`, err);
-      }
-    }
-    if (!done) {
-      for (const w of writes) {
-        try {
-          writeOneCell(engine, w.sheet, w.row, w.col, w.input);
-        } catch (err) {
-          host.log.error(`${dir}: engine write failed`, err);
-          return false;
-        }
-      }
-    }
-    if (!runSteps(true)) return false;
-    next.done();
+    const next = engine && journal.next(dir);
+    if (!engine || !next) return false;
+    const carried = carryOut(engine, next.entries, dir, writeOneCell, host.log);
+    if (carried === "nothing") return false;
+    if (carried === "all") next.done();
     markEdited();
     emitter.emit(
-      steps.length > 0
+      next.entries.some((e) => e.fmt)
         ? undefined
-        : { kind: "cells", regions: regionsOf(entries) },
+        : { kind: "cells", regions: regionsOf(next.entries) },
     );
     void submitInFrameGrid();
-    return true;
+    return carried === "all";
   }
 
   /** Journal a BULK op's per-cell rewrites (the engine's `edits` lane —
