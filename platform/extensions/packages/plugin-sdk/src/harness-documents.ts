@@ -48,6 +48,8 @@ export interface HeadlessDocumentsDeps {
   editor: PagedEditor;
   /** Load `bytes` beside the open documents; the handle, or a throw. */
   add(bytes: Uint8Array): DocumentOpenedEvent;
+  /** The document its message is addressed to, as a file. */
+  bytes(): Promise<Uint8Array>;
   /** The engine's reply to a message about documents. */
   ask(kind: string, payload: unknown): { kind: string };
   /** Run `work` with every message it sends addressed to `docId`. */
@@ -69,6 +71,8 @@ export function createHeadlessDocuments(
   deps: HeadlessDocumentsDeps,
 ): HeadlessDocumentsHandle {
   const open = new Map<string, DocumentOpenedEvent>();
+  /** `documents.withCopy`'s, which no list names. */
+  const copies = new Set<string>();
   const listeners = new Set<(e: ActiveDocumentEvent) => void>();
   let active: string | null = null;
 
@@ -98,7 +102,7 @@ export function createHeadlessDocuments(
    *  document; the direct lanes, which address the one on screen, are left
    *  out, so the SDK takes the message lane. */
   const editorOf = (docId: string): PagedEditor | null => {
-    if (!open.has(docId)) return null;
+    if (!open.has(docId) && !copies.has(docId)) return null;
     const client = new Proxy(deps.editor.client, {
       get(target, key, receiver) {
         const member: unknown = Reflect.get(target, key, receiver);
@@ -129,6 +133,18 @@ export function createHeadlessDocuments(
       onDidChange(listener) {
         listeners.add(listener);
         return () => listeners.delete(listener);
+      },
+      async copy() {
+        const { docId } = deps.add(await deps.bytes());
+        copies.add(docId);
+        return {
+          docId,
+          exportPaged: () => deps.addressed(docId, () => deps.bytes()),
+          async dispose() {
+            copies.delete(docId);
+            deps.ask("closeDocument", { doc: docId });
+          },
+        };
       },
     },
     surface: {

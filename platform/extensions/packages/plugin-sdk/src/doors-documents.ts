@@ -64,7 +64,7 @@ export function createDocumentsSurface(
   },
   requireDeclared: RequireDeclared,
   send: Parameters<typeof exportPdfSession>[0],
-): DocumentsSurface {
+): Omit<DocumentsSurface, "withCopy"> {
   const granted = (dir: "export" | "open"): boolean =>
     manifest.capabilities?.documents?.[dir] === true;
   return {

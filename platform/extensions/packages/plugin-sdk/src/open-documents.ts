@@ -28,7 +28,10 @@ import type {
   ActiveDocumentSurface,
   BundleHost,
   Disposable,
+  DocumentCopies,
   DocumentOpenedEvent,
+  DocumentsDoor,
+  DocumentsSurface,
   DocumentSurface,
   ElementId,
   PagedEditor,
@@ -37,6 +40,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { toDisposable, type DisposableStore } from "./disposables.js";
+import { exportPdfSession } from "./doors-pdf-export.js";
 import { documentChangeOf, type ClientMessage } from "./document-change.js";
 
 /** One change of the document on screen, as the host reports it. */
@@ -63,6 +67,18 @@ export interface OpenDocumentsBackend {
    *  switch, the last one closed), after `getEditor()` addresses the new
    *  one. */
   onDidChange(listener: (e: ActiveDocumentEvent) => void): () => void;
+  /** Open a copy of the document on screen behind everything: `editorOf`
+   *  answers for it until it is disposed of, nothing else names it. Absent:
+   *  `documents.withCopy` refuses and `supports("documents.copy@1")` is
+   *  false. */
+  copy?(): Promise<DocumentCopy>;
+}
+
+/** A copy of a document, as the host keeps it. */
+export interface DocumentCopy {
+  docId: string;
+  exportPaged(): Promise<Uint8Array>;
+  dispose(): Promise<void>;
 }
 
 type DocumentEvents = Pick<DocumentSurface, "onDidChange" | "onDidOpen"> &
@@ -256,43 +272,87 @@ const DOCUMENT_DOORS = [
 ] as const satisfies readonly (keyof BundleHost)[];
 
 /**
- * `host.forDocument`: `host` with its document doors made over the editor of
- * one open document. `build` makes a bundle host over an editor (the SDK's
- * `createBundleHost`); each document's is made once.
+ * `host.forDocument` and `host.documents.withCopy`: `host` with its document
+ * doors made over the editor of one document. `build` makes a bundle host
+ * over an editor (the SDK's `createBundleHost`); each open document's is
+ * made once, a copy's goes with the copy.
  */
 export function createDocumentsDoor(deps: {
   host: () => BundleHost;
   backend: OpenDocumentsBackend | undefined;
   store: DisposableStore;
   build(getEditor: () => PagedEditor): { host: BundleHost; dispose(): void };
-}): (docId: string) => BundleHost | null {
-  const made = new Map<string, BundleHost>();
-  return (docId) => {
-    const { backend } = deps;
-    if (!backend?.editorOf(docId)) return null;
-    const known = made.get(docId);
-    if (known) return known;
-    // Built at the first use: asking whether a document is open costs
-    // nothing.
-    let inner: BundleHost | null = null;
-    const doors = () => {
-      if (inner) return inner;
-      const built = deps.build(() => backend.editorOf(docId) ?? CLOSED);
-      deps.store.add(built);
-      return (inner = built.host);
+  /** Throws when the bundle may not export. */
+  requireExport(door: string): void;
+}): DocumentsDoor & DocumentCopies {
+  /** `host` over `docId`. Built at the first use: asking whether a document
+   *  is open costs nothing. */
+  const over = (
+    { editorOf }: Pick<OpenDocumentsBackend, "editorOf">,
+    docId: string,
+    own: (editor: () => PagedEditor) => PropertyDescriptorMap = () => ({}),
+  ): { host: BundleHost; dispose(): void } => {
+    const editor = () => editorOf(docId) ?? CLOSED;
+    let inner: { host: BundleHost; dispose(): void } | null = null;
+    const doors = () => (inner ??= deps.build(editor)).host;
+    return {
+      // The host's own members stay live (`editor` is a getter), so they are
+      // inherited, never copied.
+      host: Object.create(deps.host(), {
+        ...Object.fromEntries(
+          DOCUMENT_DOORS.map((door) => [
+            door,
+            { get: () => doors()[door], enumerable: true },
+          ]),
+        ),
+        ...own(editor),
+      }) as BundleHost,
+      dispose: () => inner?.dispose(),
     };
-    // The host's own members stay live (`editor` is a getter), so they are
-    // inherited, never copied.
-    const kept = Object.create(
-      deps.host(),
-      Object.fromEntries(
-        DOCUMENT_DOORS.map((door) => [
-          door,
-          { get: () => doors()[door], enumerable: true },
-        ]),
-      ),
-    ) as BundleHost;
-    made.set(docId, kept);
-    return kept;
+  };
+  const made = new Map<string, BundleHost>();
+  return {
+    forDocument(docId) {
+      const { backend } = deps;
+      if (!backend?.editorOf(docId)) return null;
+      let kept = made.get(docId);
+      if (!kept) {
+        const open = over(backend, docId);
+        deps.store.add(open);
+        made.set(docId, (kept = open.host));
+      }
+      return kept;
+    },
+    async withCopy(work) {
+      deps.requireExport("documents.withCopy");
+      const { backend } = deps;
+      if (!backend?.copy)
+        throw new Error(
+          "host.documents.withCopy: the host keeps no copy of a document " +
+            '(supports("documents.copy@1") is false)',
+        );
+      const copy = await backend.copy();
+      const kept = over(backend, copy.docId, (editor) => ({
+        documents: {
+          enumerable: true,
+          value: {
+            ...deps.host().documents,
+            exportPaged: () => copy.exportPaged(),
+            exportPdf: (options, hooks) =>
+              exportPdfSession(
+                (message) => editor().client.send(message),
+                options,
+                hooks,
+              ),
+          } satisfies DocumentsSurface,
+        },
+      }));
+      try {
+        return await work(kept.host);
+      } finally {
+        kept.dispose();
+        await copy.dispose();
+      }
+    },
   };
 }

@@ -22,7 +22,7 @@
 // editor handle of one that is not on screen. The sessions say all of it;
 // this file says it in the contract's words.
 
-import type { DocumentHandle } from "@paged-media/client";
+import { openDocument, type DocumentHandle } from "@paged-media/client";
 import type { DocumentOpenedEvent } from "@paged-media/plugin-api";
 import type {
   ActiveDocumentEvent,
@@ -31,7 +31,9 @@ import type {
 import {
   documentRecordOf,
   documentSessionsOf,
+  createDocumentScope,
   editorOfSession,
+  fetchDefaultFont,
   type DocumentSession,
   type EditorScope,
   type PagedEditor,
@@ -58,6 +60,9 @@ export function createOpenDocuments(
   const sessions = documentSessionsOf(scope);
   const idOf = (session: DocumentSession) =>
     session.client?.openDocument ?? null;
+  /** Copies a plugin works on (`documents.withCopy`), by document: no
+   *  session of the editor, so no tab, no question and no file names one. */
+  const copies = new Map<string, DocumentSession>();
   const listeners = new Set<(e: ActiveDocumentEvent) => void>();
   /** The documents that have been on screen. */
   const seen = new Set<string>();
@@ -106,7 +111,7 @@ export function createOpenDocuments(
     backend: {
       activeId: () => idOf(sessions.snapshot().active),
       editorOf(docId) {
-        const session = sessions.byDocument(docId);
+        const session = sessions.byDocument(docId) ?? copies.get(docId);
         const editor = live();
         return session && editor ? editorOfSession(editor, session) : null;
       },
@@ -116,10 +121,35 @@ export function createOpenDocuments(
           listeners.delete(listener);
         };
       },
+      async copy() {
+        const root = sessions.root();
+        if (!root) throw new Error("no document is open");
+        const bytes = await sessions.snapshot().active.client.exportPaged();
+        const { client, handle } = await openDocument(root, bytes, {
+          font: await fetchDefaultFont(),
+        });
+        const { docId } = handle;
+        copies.set(docId, {
+          key: `copy-${docId}`,
+          opened: 0,
+          client,
+          scope: createDocumentScope(scope),
+        });
+        return {
+          docId,
+          exportPaged: () => client.exportPaged(),
+          async dispose() {
+            copies.delete(docId);
+            await client.close();
+          },
+        };
+      },
     },
     dispose() {
       offLoads();
       for (const off of offs) off();
+      for (const { client } of copies.values()) client.dispose();
+      copies.clear();
       listeners.clear();
     },
   };

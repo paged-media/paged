@@ -90,8 +90,10 @@ export {
   type WorkbookEditorBackend,
 } from "./doors-workbooks.js";
 export type { DocumentsBackend } from "./doors-documents.js";
+export type { NativeDocumentBackend } from "./doors-native-document.js";
 export type {
   ActiveDocumentEvent,
+  DocumentCopy,
   OpenDocumentsBackend,
 } from "./open-documents.js";
 // Extensions ADR 1114 — how a host asks the person to sign off.
@@ -187,7 +189,6 @@ export {
   type NotifySink,
   type JournalSink,
   type BundleAssetProvider,
-  type NativeDocumentBackend,
   type PagesBackend,
   type TextRevealBackend,
   type BlobStore,

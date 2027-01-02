@@ -125,12 +125,12 @@ import {
   type DataProviderBackend,
 } from "./data-providers.js";
 import type { DocumentsBackend } from "./doors-documents.js";
+import type { NativeDocumentBackend } from "./doors-native-document.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import {
   createBundleHost,
   createBindingProviderRegistry,
   type BindingProviderBackend,
-  type NativeDocumentBackend,
   type TextSelectionBackend,
   type DocumentContextBackend,
   type CreateBundleHostOptions,
@@ -915,6 +915,26 @@ export async function createHeadlessHost(
     return handle.pageIds;
   };
 
+  /** File > New: a blank document takes the active one's place. */
+  const makeBlank = async (
+    widthPt: number,
+    heightPt: number,
+    margin = 0,
+    pages = 1,
+  ): Promise<string[]> => {
+    const reply = (await editor.client.send({
+      kind: "newBlankDocument",
+      payload: {
+        widthPt,
+        heightPt,
+        font: options.defaultFont ? Array.from(options.defaultFont) : null,
+        ...(margin > 0 && { setup: { margins: Array(4).fill(margin) } }),
+        ...(pages > 1 && { pages }),
+      },
+    } as MainToWorkerKind)) as WorkerToMain;
+    return landed(reply);
+  };
+
   // Extensions ADR 348 — the caret the test plays and the document
   // context a bundle holds, shared across the harness's hosts.
   let textSel: TextSelection | null = null;
@@ -1021,6 +1041,11 @@ export async function createHeadlessHost(
           async open(bytes) {
             landed(loadDirect(bytes));
           },
+          async create({ size, count, margin }, fill) {
+            await makeBlank(size[0], size[1], margin, count);
+            await fill?.();
+            await editor.client.send({ kind: "startHistory" });
+          },
         });
 
   // A placeholder manifest until a bundle is loaded; `loadBundle`
@@ -1089,6 +1114,7 @@ export async function createHeadlessHost(
   const several = createHeadlessDocuments({
     editor,
     add: (bytes) => handleOf(loadDirect(bytes, true)),
+    bytes: documentsBackend.exportPaged,
     ask: dispatch,
     addressed,
     shown(docId) {
@@ -1385,17 +1411,8 @@ export async function createHeadlessHost(
       // loadDirect mirrors the worker's post-load resolve step.
       return landed(loadDirect(idml));
     },
-    async newBlank(widthPt: number, heightPt: number): Promise<string[]> {
-      const reply = (await editor.client.send({
-        kind: "newBlankDocument",
-        payload: {
-          widthPt,
-          heightPt,
-          font: options.defaultFont ? Array.from(options.defaultFont) : null,
-        },
-      } as MainToWorkerKind)) as WorkerToMain;
-      return landed(reply);
-    },
+    newBlank: (widthPt: number, heightPt: number) =>
+      makeBlank(widthPt, heightPt),
     async exportDocument(format, exportOptions = {}) {
       const send = (kind: string, payload: unknown) =>
         editor.client.send({ kind, payload } as MainToWorkerKind) as Promise<{

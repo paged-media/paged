@@ -26,6 +26,7 @@ import {
   editorOnScreen,
   editorShown,
   loadDocumentFile,
+  mintBlankDocument,
   onEachDocument,
   openDocumentIn,
   importsForKind,
@@ -43,7 +44,10 @@ import { loadBundle, mlObjectModel } from "@paged-media/plugin-sdk";
 import { createEditorMlService } from "../ml/create-editor-ml";
 import { browserPngCodec } from "../ml/png-codec";
 import { setMlService } from "../ml/scope";
-import type { SchemaPanelRenderer as SchemaPanelRendererType } from "@paged-media/plugin-api";
+import type {
+  NewDocumentPages,
+  SchemaPanelRenderer as SchemaPanelRendererType,
+} from "@paged-media/plugin-api";
 import { journal, notePluginLoaded } from "../document/journal-sink";
 import { createGuardedLoader } from "../plugins/plugin-load-guard";
 import { answerScriptData } from "../document/script-data";
@@ -255,10 +259,27 @@ export function PluginBundles() {
       // page count, the selection) is this document's.
       await editorOnScreen(editor);
     };
+    const makeBlank = async ({ size, count, margin = 0 }: NewDocumentPages) => {
+      const editor = shownEditor();
+      if (!editor) return;
+      const made = await mintBlankDocument(
+        editor,
+        size,
+        SILENT,
+        {
+          pages: count,
+          setup: { margins: [margin, margin, margin, margin] },
+        },
+        { now: true },
+      );
+      if (!made) throw new Error("the new document could not be made");
+      await editorOnScreen(editor);
+    };
     const nativeDocument = createEditorNativeDocumentBackend(
       scope,
       () => shownEditor()?.client ?? null,
       openBytes,
+      makeBlank,
     );
     // D-26 — the same File > Open orchestration for a plugin-built document,
     // but strict: it resolves the handle (the door answers its page ids) and
