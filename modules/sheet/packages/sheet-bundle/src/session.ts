@@ -60,7 +60,6 @@ import {
   bootEngine,
   ENGINE_NOT_BUILT,
   firstSheet,
-  sheetBeside,
   type CalcSettingsInfo,
   type CellEditRecord,
   type CellStylePatch,
@@ -174,6 +173,7 @@ import { documentMemory, type FormatStep } from "./document-memory";
 import type { DocumentMemory, WorkbookAside } from "./document-memory";
 import { editJournal } from "./edit-journal";
 import {
+  sheetBeside,
   sheetTabs,
   withoutSheet,
   type Renumbering,

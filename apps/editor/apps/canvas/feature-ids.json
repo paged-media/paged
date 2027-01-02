@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1071,
+    "command": 1084,
     "keybinding": 259,
     "menu": 747,
     "panel": 141,
@@ -3006,6 +3006,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.calculateNow",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.circleInvalid",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3042,6 +3047,16 @@
     },
     {
       "id": "command:media.paged.sheet.command.deleteRows",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.deleteSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.duplicateSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3141,12 +3156,32 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.mergeSelection",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.moveSheetLeft",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.moveSheetRight",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.newComment",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
       "id": "command:media.paged.sheet.command.newWorkbook",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.nextSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3172,6 +3207,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.place",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.previousSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3221,12 +3261,32 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.toggleBold",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.toggleFilter",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.toggleFreeze",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.toggleItalic",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.toggleR1C1",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.toggleUnderline",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3242,6 +3302,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.unmergeCells",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.unmergeSelection",
       "kind": "command",
       "owner": "media.paged.sheet"
     },

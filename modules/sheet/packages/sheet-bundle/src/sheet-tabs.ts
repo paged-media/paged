@@ -22,7 +22,7 @@
 // session keeps by an id follows through `renumber`.
 
 import type { FormatStep } from "./document-memory";
-import type { SheetEngine } from "./engine";
+import type { SheetEngine, SheetInfo } from "./engine";
 import type { SessionResult } from "./session-state";
 
 export interface SheetTabs {
@@ -68,6 +68,16 @@ export const movedSheet =
     if (from < id && id <= to) return id - 1;
     return to <= id && id < from ? id + 1 : id;
   };
+
+/** The shown sheet before (-1) or after (1) `id`; null at the end. */
+export function sheetBeside(
+  sheets: readonly SheetInfo[],
+  id: number | null,
+  dir: 1 | -1,
+): number | null {
+  const shown = sheets.filter((s) => (s.state ?? "visible") === "visible");
+  return shown[shown.findIndex((s) => s.id === id) + dir]?.id ?? null;
+}
 
 const door = <K extends keyof SheetEngine>(
   engine: SheetEngine,

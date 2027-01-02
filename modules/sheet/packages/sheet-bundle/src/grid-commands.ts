@@ -25,10 +25,10 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
-import { sheetBeside } from "./engine";
 import type { GridKeyAction } from "./grid-nav";
 import { COMMANDS } from "./messages";
 import type { SessionResult, WorkbookSession } from "./session";
+import { sheetBeside } from "./sheet-tabs";
 
 type Run = (session: WorkbookSession) => SessionResult | void;
 
