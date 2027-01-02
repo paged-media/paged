@@ -195,13 +195,6 @@ const CELL_RANGE_KEYS = [
   "shift+arrowdown→paged.table.extendDown",
 ] as const;
 
-/** Save as… in an application of one document kind (editor ADR 1266): its
- *  guard keeps them from firing in the full editor. */
-const APPLICATION_KEYS = [
-  "cmd+shift+s→paged.file.saveAs",
-  "ctrl+shift+s→paged.file.saveAs",
-];
-
 /** The text-format chords (`TEXT_FORMAT_KEYBINDINGS`): guarded on a text
  *  selection, so they are quiet in the one-context test below and run with a
  *  caret. */
@@ -338,13 +331,7 @@ test.describe("host keybindings", () => {
   }) => {
     await openShell(page, { doc: true });
     expect((await hostSignatures(page)).sort()).toEqual(
-      [
-        ...HOST_KEYS,
-        ...APPLICATION_KEYS,
-        ...TEXT_KEYS,
-        ...CELL_RANGE_KEYS,
-        ...DOCUMENT_KEYS,
-      ].sort(),
+      [...HOST_KEYS, ...TEXT_KEYS, ...CELL_RANGE_KEYS, ...DOCUMENT_KEYS].sort(),
     );
   });
 

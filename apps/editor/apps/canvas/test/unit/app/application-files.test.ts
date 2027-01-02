@@ -486,7 +486,7 @@ describe("saving", () => {
     const [saveAs] = commands(app.scope);
     const offered = (c: typeof saveAs) => (c.when as () => boolean)();
     expect(offered(saveAs)).toBe(true);
-    // Its key names it in every editor, and there it declines.
+    // Without files of its own it declines.
     const [elsewhere] = commands(createEditorScope());
     expect(offered(elsewhere)).toBe(false);
     const [stored] = commands(app.scope, { save: () => {} });

@@ -45,7 +45,11 @@ import {
 } from "@paged-media/slide";
 
 import { APP_KEYBINDINGS } from "../../src/commands/app";
-import { PAGED_FILE_SAVE_AS } from "../../src/commands/app/ids";
+import { ofApplication } from "../../src/commands/app/file";
+import {
+  PAGED_FILE_SAVE_AS,
+  PAGED_FILE_SAVE_COPY,
+} from "../../src/commands/app/ids";
 import { INSERT_KEYBINDINGS } from "../../src/commands/insert";
 import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
 import { SELECT_ALL_KEYBINDINGS } from "../../src/commands/select-all";
@@ -382,11 +386,6 @@ describe("the tables as a whole", () => {
   test("one key fans out only to one command in these tables", () => {
     const byKey = new Map<string, Set<string>>();
     for (const k of TABLES) {
-      // In an application the key is its Save as…, and there alone.
-      if (k.command === PAGED_FILE_SAVE_AS) {
-        expect((k.when as (state: unknown) => boolean)({})).toBe(false);
-        continue;
-      }
       const s = byKey.get(k.key) ?? new Set<string>();
       s.add(k.command);
       byKey.set(k.key, s);
@@ -394,6 +393,22 @@ describe("the tables as a whole", () => {
     expect(
       [...byKey].filter(([, cmds]) => cmds.size > 1).map(([k]) => k),
     ).toEqual([]);
+  });
+
+  test("in an application of its own files the key is Save as…, and Save a copy… has none", () => {
+    covers(
+      "keybinding:cmd+shift+s→paged.file.saveAs",
+      "keybinding:ctrl+shift+s→paged.file.saveAs",
+    );
+    const keys = (of: readonly KeybindingContribution[], command: string) =>
+      of.filter((k) => k.command === command).map((k) => k.key);
+    const both = ["cmd+shift+s", "ctrl+shift+s"];
+    expect(keys(APP_KEYBINDINGS, PAGED_FILE_SAVE_COPY)).toEqual(both);
+    expect(keys(APP_KEYBINDINGS, PAGED_FILE_SAVE_AS)).toEqual([]);
+    const own = ofApplication(APP_KEYBINDINGS);
+    expect(keys(own, PAGED_FILE_SAVE_COPY)).toEqual([]);
+    expect(keys(own, PAGED_FILE_SAVE_AS)).toEqual(both);
+    expect(own).toHaveLength(APP_KEYBINDINGS.length);
   });
 
   test("Place yields Cmd+D to a context's guarded binding, and keeps it elsewhere", () => {

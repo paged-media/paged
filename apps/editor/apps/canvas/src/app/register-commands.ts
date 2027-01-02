@@ -35,6 +35,7 @@ import {
   zoomCameraTo,
   setPendingImportSource,
   isReplaceDeclined,
+  keepsKindFiles,
   useContentSelection,
   useSelection,
   useEditContextStack,
@@ -83,6 +84,7 @@ import { pickFiles } from "../document/shell-file-picker";
 import { pageDoorsOf } from "../plugins/plugin-pages";
 import { cockpitActionsOf } from "@paged-media/shell";
 import { APP_KEYBINDINGS, buildAppCommands } from "../commands/app";
+import { ofApplication } from "../commands/app/file";
 import { onDocumentStepsChange } from "../commands/app/undo-steps";
 import {
   arrangeSelection,
@@ -1005,7 +1007,9 @@ export function registerCanvasCommands({
     .filter((m) => instance.surfaces.keepMenu(m))
     .map((m) => registries.menus.register(m));
   const keyDisposables = [
-    ...APP_KEYBINDINGS,
+    ...(keepsKindFiles(scope)
+      ? ofApplication(APP_KEYBINDINGS)
+      : APP_KEYBINDINGS),
     ...SELECT_ALL_KEYBINDINGS,
     ...FIND_KEYBINDINGS,
     ...CLIPBOARD_KEYBINDINGS,

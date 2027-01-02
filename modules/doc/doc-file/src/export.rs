@@ -56,9 +56,12 @@ pub fn is_word(paged: &[u8]) -> bool {
     read_document(paged).is_ok_and(|doc| !WordDocument::all(&doc).is_empty())
 }
 
+/// A Word file's bytes and its name, where it is known.
+pub type NamedFile = (Vec<u8>, Option<String>);
+
 /// The Word file the container `paged` was opened from, or the first one
 /// placed in it, as it was then, with its name.
-pub fn original(paged: &[u8]) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
+pub fn original(paged: &[u8]) -> Result<Option<NamedFile>, String> {
     let words = WordDocument::all(&read_document(paged)?);
     Ok(words.into_iter().next().and_then(|word| {
         let file = parts_below(paged, parts::PREFIX).remove(&word.label.source_part())?;

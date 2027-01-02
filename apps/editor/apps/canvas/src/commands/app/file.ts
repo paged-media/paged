@@ -23,7 +23,6 @@
 import {
   closeDocument,
   commandNeeds,
-  keepsKindFiles,
   kindDocumentOf,
   placed,
   saveTargetOf,
@@ -147,12 +146,6 @@ export function saveLabel(state: unknown): string | null {
   }
 }
 
-/** Does an application keep its own files here (a workbook)? Its Save as…
- *  changes the document's file, as the key does in every application. */
-const ofApplication = (state: unknown) =>
-  !!(state as { scope?: EditorScope } | null)?.scope &&
-  keepsKindFiles(scopeOf(state));
-
 export const FILE_KEYBINDINGS: KeybindingContribution[] = [
   // Unbound, the browser would open the file over the editor.
   { key: "cmd+o", command: PAGED_FILE_OPEN_IDML },
@@ -165,24 +158,21 @@ export const FILE_KEYBINDINGS: KeybindingContribution[] = [
   // a save.
   { key: "cmd+s", command: PAGED_FILE_SAVE_PAGED },
   { key: "ctrl+s", command: PAGED_FILE_SAVE_PAGED },
-  {
-    key: "cmd+shift+s",
-    command: PAGED_FILE_SAVE_COPY,
-    when: (state) => !ofApplication(state),
-  },
-  {
-    key: "ctrl+shift+s",
-    command: PAGED_FILE_SAVE_COPY,
-    when: (state) => !ofApplication(state),
-  },
-  {
-    key: "cmd+shift+s",
-    command: PAGED_FILE_SAVE_AS,
-    when: ofApplication,
-  },
-  {
-    key: "ctrl+shift+s",
-    command: PAGED_FILE_SAVE_AS,
-    when: ofApplication,
-  },
+  { key: "cmd+shift+s", command: PAGED_FILE_SAVE_COPY },
+  { key: "ctrl+shift+s", command: PAGED_FILE_SAVE_COPY },
+];
+
+const SAVE_AS_KEYBINDINGS: KeybindingContribution[] = [
+  { key: "cmd+shift+s", command: PAGED_FILE_SAVE_AS },
+  { key: "ctrl+shift+s", command: PAGED_FILE_SAVE_AS },
+];
+
+/** `bindings` where an application keeps its own files (a workbook): the key
+ *  is Save as…, which changes the document's file as it does in every
+ *  application, and no other row shows it. */
+export const ofApplication = (
+  bindings: readonly KeybindingContribution[],
+): KeybindingContribution[] => [
+  ...bindings.filter((b) => b.command !== PAGED_FILE_SAVE_COPY),
+  ...SAVE_AS_KEYBINDINGS,
 ];
