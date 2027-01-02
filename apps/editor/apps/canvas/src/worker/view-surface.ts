@@ -89,6 +89,9 @@ export interface ServedView {
  *  and the next frame asks again for those it shows. */
 const PICTURES = 256 * 1024 * 1024;
 
+/** How often a view that draws nothing looks whether its device is there. */
+const LOOK_MS = 250;
+
 /** Draws frames the engine painted without a GPU; null where a canvas takes
  *  no pixels: it was a lost device's. */
 function pixelsOn(
@@ -229,9 +232,18 @@ export async function serveView(
     return false;
   };
 
+  // A lost device has blanked what is on screen: nothing fails until the next
+  // frame, and a person who reads asks for none.
+  const looks = onGpu
+    ? setInterval(() => {
+        if (!lost && !asking && host.engine() && view.lostReason()) void draw();
+      }, LOOK_MS)
+    : undefined;
+
   const served: ServedView = { redraw: () => void draw() };
   const end = async () => {
     over = true;
+    clearInterval(looks);
     last = null;
     port.close();
     closed(served);

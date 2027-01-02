@@ -222,6 +222,11 @@ export interface BindingCollectionRequest {
   collection: CollectionName;
 }
 
+/** One row of a collection, by the `selfId` it is served with. */
+export interface BindingRowRequest extends BindingCollectionRequest {
+  id: string;
+}
+
 // ---------------------------------------------------------------- answers
 
 /**
@@ -397,6 +402,14 @@ export interface BindingProviderScope {
    *  WHOLE batch: the registry never decomposes one to route children
    *  separately (that would split one undo step across two authorities). */
   ops?: readonly BindingOp[];
+  /**
+   * The collections whose rows have a CURRENT one, which the context's
+   * edits go to (a picture's active layer): that row is served with
+   * `current: true`, and a row chosen in the host's panel comes to
+   * `chooseRow`. Declaring one requires it. Probe
+   * `supports("bindings.currentRow@1")`.
+   */
+  currentRows?: readonly CollectionName[];
   /**
    * Extensions ADR 340 — this provider supplies the active context's
    * WORKSPACE: the coordinate frame the host RULERS measure in, the
@@ -623,6 +636,9 @@ export interface BindingProvider {
   /** Take first refusal on a declared structural op. Required iff
    *  `provides.ops` is non-empty. */
   applyMutation?(mutation: MutationInput): BindingWrite | Promise<BindingWrite>;
+  /** A row of a `provides.currentRows` collection was chosen. Not an edit:
+   *  nothing goes into a history. */
+  chooseRow?(request: BindingRowRequest): void;
   /** The context's workspace (rulers, guides, grid area). Required iff
    *  `provides.workspace`. */
   readWorkspace?(): BindingWorkspaceRead | Promise<BindingWorkspaceRead>;

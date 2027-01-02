@@ -389,6 +389,14 @@ export interface ToolContribution {
    * Absent: the card has no note.
    */
   familyHint?: string;
+  /**
+   * Extensions ADR 348, amendment 9 — why the tool cannot be used on this
+   * device, in a few words ("Needs WebGPU"). The rail and its cards show the
+   * tool disabled with them, and the host derives no command and no key for
+   * it. A bundle that learns this later takes the tool back and contributes
+   * it again. Absent: the tool can be used.
+   */
+  unavailable?: string;
 }
 
 // --------------------------------------------------------------- panels
@@ -1665,9 +1673,10 @@ export interface PagedEditor {
     ): Promise<Array<{ advance: number; ascender: number; descender: number }>>;
   };
   /** The canvases the engine draws a bundle's own frames on
-   *  (`host.contribute.viewSurface`). Absent when the host has none. */
+   *  (`host.contribute.viewSurface`). Absent when the host has none; without
+   *  `open`, as in a headless host, it only prints them. */
   viewSurfaces?: {
-    open(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
+    open?(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
     /** A PDF of such frames (`host.contribute.viewPdf`). */
     pdf?(options: ViewPdfOptions): ViewPdfWriter;
   };

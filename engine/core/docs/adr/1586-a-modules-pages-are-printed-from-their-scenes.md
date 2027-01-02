@@ -25,6 +25,8 @@ twice. A module already describes what a surface shows as a view scene (ADR 1584
    that is not here, and names both. The worker asks the host once for each and adds the page again. What cannot be had is
    left out (a picture) or set in the first face (text), and the finished print names the missing faces and the ones that may
    not be embedded.
+   A native host has everything at hand: it gives the writer the scene itself, the faces its document is set in and the
+   pictures (`ViewPrint::add_beside`), and no page waits. The SDK's headless host calls the same doors as the worker.
 5. **The colours are sRGB**, tagged as such. A print has no output intent and no CMYK.
 6. **The scene's bytes carry a version.** The engine and a module are two wasm files that can be of different builds. A scene
    of another version is refused with both versions named. A test holds the bytes of the current version, so a change to them

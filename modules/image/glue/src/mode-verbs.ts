@@ -53,7 +53,7 @@ const MODE_NAME: Record<ColorModeName, string> = {
   multichannel: S.modeNameMultichannel,
   duotone: S.modeNameDuotone,
 };
-const modeLabel = (m: ColorModeName): string => t(MODE_NAME[m]);
+export const modeLabel = (m: ColorModeName): string => t(MODE_NAME[m]);
 
 export function createModeVerbs(
   ctx: ModeVerbsCtx,

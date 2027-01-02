@@ -20,6 +20,9 @@
 
 import type { SaveBackFormat } from "./engine";
 
+/** The largest side a PSD can have; a larger image is a PSB. */
+export const PSD_MAX_SIDE = 30_000;
+
 /** "8BPS" — the PSD/PSB magic. */
 export const isPsd = (bytes: Uint8Array): boolean =>
   bytes.length >= 4 &&

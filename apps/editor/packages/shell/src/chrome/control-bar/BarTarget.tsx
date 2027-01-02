@@ -32,6 +32,7 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import { useModuleDocument } from "../../state/documents/document-kind";
+import { useContextStays } from "../../state/edit-context-stack";
 import { frameTextRange } from "../../state/frame-text";
 import { useOptionalRegistries } from "../../state/registries-context";
 import { useOptionalSelection } from "../../state/selection-context";
@@ -344,10 +345,12 @@ function useTextLevels(): Levels | null {
  *  "Rectangle"). `context` is that kind, in the bar's words. */
 export function BarTarget({ context }: { context: string }) {
   const own = useModuleDocument();
+  const stays = useContextStays();
   const client = useOptionalCanvasClient();
-  // The selection of a document the engine does not hold is its module's,
-  // whose controls say what they act on.
-  if (own) return null;
+  // The selection of a document the engine does not hold, or one that is
+  // what its context edits, is its module's, whose controls say what they
+  // act on.
+  if (own || stays) return null;
   return client ? (
     <FrameTarget context={context} />
   ) : (

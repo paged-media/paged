@@ -40,11 +40,17 @@
 //   `tree: { parentField: "parentId" }`. Groups render as folders for
 //   free; nothing here draws a tree.
 //
-//   OPS — `layerMove` / `layerSetVisible` / `layerSetLocked` /
-//   `layerSetName` / `layerRemove`, the structural edits the host
-//   panel's own actions send. Taking first refusal is what makes the
-//   panel's buttons act on the RASTER stack instead of quietly editing
-//   the document's layers behind a panel that is showing ours.
+//   OPS — `layerInsert` / `layerMove` / `layerSetVisible` /
+//   `layerSetLocked` / `layerSetName` / `layerRemove`, the structural
+//   edits the host panel's own actions send, with core's own arguments
+//   (`layerId`, `newIndex` among the siblings). Taking first refusal is
+//   what makes the panel's buttons act on the RASTER stack instead of
+//   quietly editing the document's layers behind a panel that is showing
+//   ours. A row of ours whose edit the engine refuses is refused here; it
+//   never goes on to core, which has no such layer.
+//
+//   THE CURRENT ROW — the active layer, which every stroke goes to. A row
+//   chosen in the panel becomes the active layer.
 //
 //   NOT opacity, NOT blend mode. `LayerSummary` models neither, and the
 //   host Layers panel has no control for either — so those stay in the
@@ -56,23 +62,34 @@ import type {
   BindingCollection,
   BindingProvider,
   BindingProviderScope,
+  BindingRead,
   BindingWrite,
   MutationInput,
+  MutationOutcome,
 } from "@paged-media/plugin-api";
 
 import type { ImageSession } from "../session";
-import type { LayerGroupInfo, LayerInfo } from "../engine";
+import type { LayerGroupInfo, LayerInfo, LayerStackInfo } from "../engine";
 
 /** Core ops this provider takes first refusal on — exactly the ones the
  *  host Layers panel's actions and drag-reorder emit. An op NOT listed
  *  here reaches core untouched, which is correct: the panel is showing
  *  our rows, but a verb we do not implement is not ours to swallow. */
 const SERVED_OPS: BindingProviderScope["ops"] = [
+  "layerInsert",
   "layerMove",
   "layerSetVisible",
   "layerSetLocked",
   "layerSetName",
   "layerRemove",
+];
+
+/** What the panel may edit on a row: its name, its eye and its lock. The
+ *  edits come as the ops above. */
+const SERVED_PATHS: NonNullable<BindingProviderScope["paths"]> = [
+  "layerName",
+  "layerVisible",
+  "layerLocked",
 ];
 
 /** A group's row id. Groups and layers share one id space in the host
@@ -93,6 +110,17 @@ export function parseRowId(
   return { kind: m[1] === "g" ? "group" : "layer", id: Number(m[2]) };
 }
 
+/** A row as the host's Layers panel reads it (core's `LayerSummary`). */
+interface Row {
+  selfId: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  printable: boolean;
+  z: number;
+  parentId: string | null;
+}
+
 /**
  * One raster layer as core's `LayerSummary`.
  *
@@ -104,7 +132,7 @@ export function parseRowId(
  * `visible`, would invent a second control that silently moved the
  * first.
  */
-function layerRow(l: LayerInfo, z: number): Record<string, unknown> {
+function layerRow(l: LayerInfo, z: number): Row {
   return {
     selfId: layerRowId(l.id),
     name: l.name,
@@ -119,7 +147,7 @@ function layerRow(l: LayerInfo, z: number): Record<string, unknown> {
 /** A layer GROUP as a `LayerSummary` row — the folder its members hang
  *  under. Groups nest one level in the raster model's own terms (a
  *  group's parent is always the stack root), so `parentId` is null. */
-function groupRow(g: LayerGroupInfo, z: number): Record<string, unknown> {
+function groupRow(g: LayerGroupInfo, z: number): Row {
   return {
     selfId: groupRowId(g.id),
     name: g.name,
@@ -134,6 +162,46 @@ function groupRow(g: LayerGroupInfo, z: number): Record<string, unknown> {
   };
 }
 
+/** The rows of a stack, back to front: a group directly in front of its
+ *  topmost member, so the panel draws the folder above what it holds. */
+function rowsOf(stack: LayerStackInfo): Row[] {
+  const rows = stack.layers.map((l, i) => layerRow(l, i));
+  for (const g of stack.groups) {
+    const top = stack.layers.map((l) => l.group).lastIndexOf(g.id);
+    rows.push(groupRow(g, top + 0.5));
+  }
+  rows.sort((a, b) => a.z - b.z);
+  return rows.map((r, z) => ({
+    ...r,
+    z,
+    ...(r.selfId === layerRowId(stack.layers[stack.active]?.id ?? -1)
+      ? { current: true }
+      : {}),
+  }));
+}
+
+/**
+ * Where a layer goes in the stack when the panel drops it on place
+ * `newIndex` of its siblings (the rows under one parent, back to front):
+ * the place of the sibling there, or the far side of a group.
+ */
+export function stackPlace(
+  stack: LayerStackInfo,
+  from: number,
+  newIndex: number,
+): number | null {
+  const own = stack.layers[from];
+  if (!own) return null;
+  const parent = own.group === null ? null : groupRowId(own.group);
+  const siblings = rowsOf(stack).filter((r) => r.parentId === parent);
+  const at = parseRowId(siblings[newIndex]?.selfId ?? "");
+  if (!at) return null;
+  if (at.kind === "layer") return stack.layers.findIndex((l) => l.id === at.id);
+  const last = stack.layers.map((l) => l.group).lastIndexOf(at.id);
+  if (last > from) return last;
+  return stack.layers.findIndex((l) => l.group === at.id);
+}
+
 export interface LayersBindingProvider {
   provider: BindingProvider;
 }
@@ -141,23 +209,17 @@ export interface LayersBindingProvider {
 export function makeLayersBindingProvider(
   session: ImageSession,
 ): LayersBindingProvider {
-  /** The index `layerMove` and friends address, from a row id. The host
-   *  panel speaks row ids; the raster engine speaks INDEXES, and the
-   *  translation is here rather than in the session so the session
-   *  never learns that a host panel exists. */
-  const indexOfRow = (selfId: string): number | null => {
-    const parsed = parseRowId(selfId);
-    if (!parsed || parsed.kind !== "layer") return null;
-    const i = session
-      .state()
-      .layers.layers.findIndex((l) => l.id === parsed.id);
-    return i < 0 ? null : i;
-  };
+  const indexOf = (id: number): number =>
+    session.state().layers.layers.findIndex((l) => l.id === id);
 
   const provider: BindingProvider = {
     provides: {
       collections: ["layers"],
+      paths: SERVED_PATHS,
+      // Written through the ops, which carry the whole edit.
+      writablePaths: [],
       ops: SERVED_OPS,
+      currentRows: ["layers"],
     },
 
     readCollection(request): BindingCollection {
@@ -172,54 +234,81 @@ export function makeLayersBindingProvider(
         // own layers are then the truthful thing to show.
         return { kind: "decline", reason: "no raster layer stack is open" };
       }
-      // FRONT-FIRST is the panel's job, not ours: the host list declares
-      // `displayOrder: "frontFirst"` and re-orders what we hand it. We
-      // emit the engine's own order and let one place own that rule.
-      //
-      // Groups first so a folder exists before the rows that point at
-      // it; the host builds the tree from `parentId` regardless, but a
-      // parent-after-child list is the kind of thing that works until a
-      // renderer stops sorting.
-      const rows: Record<string, unknown>[] = [];
-      stack.groups.forEach((g, i) => rows.push(groupRow(g, i)));
-      stack.layers.forEach((l, i) =>
-        rows.push(layerRow(l, stack.groups.length + i)),
+      return { kind: "rows", rows: rowsOf(stack) };
+    },
+
+    readProperty(request): BindingRead {
+      const { target } = request;
+      if (target.kind !== "row" || target.collection !== "layers")
+        return { kind: "decline", reason: "only the layers' rows" };
+      const row = rowsOf(session.state().layers).find(
+        (r) => r.selfId === target.id,
       );
-      return { kind: "rows", rows };
+      if (!row) return { kind: "absent", reason: `no row "${target.id}"` };
+      switch (request.path) {
+        case "layerName":
+          return { kind: "value", value: { type: "text", value: row.name } };
+        case "layerVisible":
+          return { kind: "value", value: { type: "bool", value: row.visible } };
+        case "layerLocked":
+          return { kind: "value", value: { type: "bool", value: row.locked } };
+        default:
+          return { kind: "absent", reason: `no "${request.path}" on a layer` };
+      }
+    },
+
+    chooseRow(request): void {
+      const at = parseRowId(request.id);
+      if (at?.kind === "layer") session.setActiveLayer(indexOf(at.id));
     },
 
     async applyMutation(mutation: MutationInput): Promise<BindingWrite> {
+      if (mutation.op === "layerInsert")
+        // In front of the active layer, with the name the engine gives it.
+        return outcome(await session.addLayer());
+      const id = (mutation.args as { layerId?: string } | undefined)?.layerId;
+      const at = parseRowId(id ?? "");
+      if (!at)
+        return {
+          kind: "decline",
+          reason: `"${id ?? "(no id)"}" is not a raster layer row`,
+        };
+      if (at.kind === "group") {
+        switch (mutation.op) {
+          case "layerSetVisible":
+            return outcome(
+              await session.setGroupVisible(at.id, mutation.args.visible),
+            );
+          case "layerSetName":
+            return outcome(
+              await session.setGroupName(at.id, mutation.args.name),
+            );
+          default:
+            return outcome(false, "the edit is not one of a layer group");
+        }
+      }
+      const index = indexOf(at.id);
+      if (index < 0) return outcome(false, "the layer is gone");
       switch (mutation.op) {
-        case "layerSetVisible": {
-          const a = mutation.args as { id?: string; visible?: boolean };
-          const i = a.id ? indexOfRow(a.id) : null;
-          if (i === null) return notOurs(a.id);
-          const ok = await session.setLayerVisible(i, a.visible !== false);
-          return applied(ok);
-        }
-        case "layerSetLocked": {
-          const a = mutation.args as { id?: string; locked?: boolean };
-          const i = a.id ? indexOfRow(a.id) : null;
-          if (i === null) return notOurs(a.id);
-          return applied(session.setLayerLocked(i, a.locked !== false));
-        }
-        case "layerSetName": {
-          const a = mutation.args as { id?: string; name?: string };
-          const i = a.id ? indexOfRow(a.id) : null;
-          if (i === null) return notOurs(a.id);
-          return applied(session.setLayerName(i, a.name ?? ""));
-        }
-        case "layerRemove": {
-          const a = mutation.args as { id?: string };
-          const i = a.id ? indexOfRow(a.id) : null;
-          if (i === null) return notOurs(a.id);
-          return applied(await session.removeLayer(i));
-        }
+        case "layerSetVisible":
+          return outcome(
+            await session.setLayerVisible(index, mutation.args.visible),
+          );
+        case "layerSetLocked":
+          return outcome(session.setLayerLocked(index, mutation.args.locked));
+        case "layerSetName":
+          return outcome(session.setLayerName(index, mutation.args.name));
+        case "layerRemove":
+          return outcome(await session.removeLayer(index));
         case "layerMove": {
-          const a = mutation.args as { id?: string; to?: number };
-          const from = a.id ? indexOfRow(a.id) : null;
-          if (from === null || typeof a.to !== "number") return notOurs(a.id);
-          return applied(await session.reorderLayer(from, a.to));
+          const to = stackPlace(
+            session.state().layers,
+            index,
+            mutation.args.newIndex,
+          );
+          return outcome(
+            to !== null && (await session.reorderLayer(index, to)),
+          );
         }
         default:
           // Declared ops only ever route here, so this is unreachable by
@@ -236,16 +325,6 @@ export function makeLayersBindingProvider(
   return { provider };
 }
 
-/** A row this provider did not mint — a GROUP row, or a stale id. The
- *  host is showing our rows, so this is a real miss worth naming rather
- *  than a silent false. */
-function notOurs(id: string | undefined): BindingWrite {
-  return {
-    kind: "decline",
-    reason: `"${id ?? "(no id)"}" is not a raster layer row`,
-  };
-}
-
 /**
  * The engine's boolean, as the contract's outcome. A refusal is a
  * RESOLVED VALUE here, never a throw — the raster engine declines for
@@ -258,11 +337,12 @@ function notOurs(id: string | undefined): BindingWrite {
  * the host has no page to invalidate for it. Claiming a page here would
  * make the host re-render something that did not change.
  */
-function applied(ok: boolean): BindingWrite {
-  return ok
-    ? {
-        kind: "applied",
-        outcome: { applied: true, createdId: null, pageIds: [] },
-      }
-    : { kind: "decline", reason: "the raster engine refused the edit" };
+function outcome(
+  ok: boolean,
+  error = "the raster engine refused the edit",
+): BindingWrite {
+  const said: MutationOutcome = ok
+    ? { applied: true, createdId: null, pageIds: [] }
+    : { applied: false, error };
+  return { kind: "applied", outcome: said };
 }

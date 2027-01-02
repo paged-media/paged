@@ -43,7 +43,8 @@ import type {
 
 import type { PerspectiveCropMachine } from "../perspective-crop-tool";
 import type { ImageSession } from "../session";
-import { adjustBar } from "./adjust-bar";
+import { ownPicture } from "../own-picture";
+import { adjustBar, curvesActive } from "./adjust-bar";
 import { cropBar } from "./crop-bar";
 import { landingBar } from "./landing-bar";
 import { paintBar } from "./paint-bar";
@@ -51,26 +52,48 @@ import { pathBar } from "./path-bar";
 import { pixelsBar } from "./pixels-bar";
 import { selectionBar } from "./selection-bar";
 
+interface BarPart {
+  groups: ControlGroupContribution[];
+  controls: ControlContribution[];
+}
+
 /** Every group and control of the image bar. */
 export function imageBar(
   host: BundleHost,
   session: ImageSession,
   panelId: string,
   crop: PerspectiveCropMachine,
-): { groups: ControlGroupContribution[]; controls: ControlContribution[] } {
+): BarPart {
   const parts = [
-    selectionBar(host, session, panelId),
-    pixelsBar(session, crop),
-    landingBar(host, session),
-    cropBar(session, crop),
-    paintBar(host, session),
+    ...toolParts(host, session, panelId, crop),
     adjustBar(host, session),
-    pathBar(session),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),
     controls: parts.flatMap((p) => p.controls),
   };
+}
+
+const toolParts = (
+  host: BundleHost,
+  session: ImageSession,
+  panelId: string,
+  crop: PerspectiveCropMachine,
+): BarPart[] => [
+  selectionBar(host, session, panelId),
+  pixelsBar(session, crop),
+  landingBar(host, session),
+  cropBar(session, crop),
+  paintBar(host, session),
+  pathBar(session),
+];
+
+function contribute(host: BundleHost, parts: readonly BarPart[]): Disposable {
+  const subs = parts.flatMap(({ groups, controls }) => [
+    ...groups.map((g) => host.contribute.controlGroup(g)),
+    ...controls.map((c) => host.contribute.control(c)),
+  ]);
+  return { dispose: () => subs.forEach((s) => s.dispose()) };
 }
 
 /** Register the image bar; null where the host has no control door. */
@@ -81,10 +104,28 @@ export function contributeImageBar(
   crop: PerspectiveCropMachine,
 ): Disposable | null {
   if (!host.supports("contribute.control@1")) return null;
-  const { groups, controls } = imageBar(host, session, panelId, crop);
-  const subs = [
-    ...groups.map((g) => host.contribute.controlGroup(g)),
-    ...controls.map((c) => host.contribute.control(c)),
-  ];
-  return { dispose: () => subs.forEach((s) => s.dispose()) };
+  if (!ownPicture(host))
+    return contribute(host, [imageBar(host, session, panelId, crop)]);
+  // In an application of pictures the bar is the tool's: the controls of a
+  // Curves layer come when one is active, and take no room before.
+  const tools = contribute(host, toolParts(host, session, panelId, crop));
+  const adjust = adjustBar(host, session);
+  let curves: Disposable | null = null;
+  const follow = () => {
+    const active = curvesActive(session);
+    if (active) curves ??= contribute(host, [adjust]);
+    else {
+      curves?.dispose();
+      curves = null;
+    }
+  };
+  const followed = session.onDidChange(follow);
+  follow();
+  return {
+    dispose() {
+      followed.dispose();
+      curves?.dispose();
+      tools.dispose();
+    },
+  };
 }

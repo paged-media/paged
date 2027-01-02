@@ -1270,3 +1270,35 @@ describe("the eyedropper lane", () => {
     ).toThrow(/without takeEyedropperSample/);
   });
 });
+
+describe("the current row of a collection", () => {
+  const layers = (chosen: unknown[]): BindingProvider => ({
+    provides: { collections: ["layers"], currentRows: ["layers"] },
+    readCollection: () => ({ kind: "rows", rows: [] }),
+    chooseRow: (request) => void chosen.push(request),
+  });
+
+  it("is chosen with the provider of the active context, and only there", () => {
+    const { enter, exit, host, registry } = setup();
+    const chosen: unknown[] = [];
+    contributeBindingProvider(host, "rasterImage", layers(chosen));
+    expect(host.supports("bindings.currentRow@1")).toBe(true);
+
+    const request = { collection: "layers", id: "7" } as const;
+    expect(registry.chooseRow(request)).toBe(false);
+    enter();
+    expect(registry.chooseRow(request)).toBe(true);
+    expect(registry.chooseRow({ collection: "swatches", id: "7" })).toBe(false);
+    exit();
+    expect(registry.chooseRow(request)).toBe(false);
+    expect(chosen).toEqual([request]);
+  });
+
+  it("cannot be declared without the function that chooses", () => {
+    const { host } = setup();
+    const { chooseRow: _, ...rest } = layers([]);
+    expect(() => contributeBindingProvider(host, "rasterImage", rest)).toThrow(
+      /chooseRow/,
+    );
+  });
+});

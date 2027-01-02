@@ -63,10 +63,14 @@ import {
   hasUnfinishedContext,
   isReplaceDeclined,
 } from "../replace-guard";
-import { setCurrentLibraryDocument } from "../library-document";
-import { commitOpenedFile, setOpenFileHandle } from "../open-file-handle";
+import { commitOpenedFile } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
-import { finishKindEdit, openInApplication } from "./application-files";
+import {
+  answersFromPayload,
+  finishKindEdit,
+  openInApplication,
+  showNoDocument,
+} from "./application-files";
 import { pageSetupOf } from "./new-document";
 
 export { confirmDiscard };
@@ -104,7 +108,9 @@ export function buildNewDocumentCommand(options: {
       // dialog's Create, a script's `{ widthPt, heightPt, pages, … }`)
       // makes that document; none makes the quick blank page.
       const setup = setupFromPayload(payload);
-      if ((await openInApplication(editor, {}, options)) !== "paged") return;
+      const answers = answersFromPayload(payload);
+      if ((await openInApplication(editor, { answers }, options)) !== "paged")
+        return;
       if (
         !(await confirmOpen(editor.scope, editor.client, {
           action: t(REPLACE.creatingNew),
@@ -786,13 +792,7 @@ export async function closeDocument(editor: PagedEditor): Promise<boolean> {
     return true;
   }
   if (own) await closeKindDocument(editor.scope);
-  editor.document.resetForNewDocument();
-  editor.document.setHandle(null);
-  setCurrentLibraryDocument(editor.scope, null);
-  setOpenFileHandle(editor.scope, null);
-  editor.selection.setElementSelection([]);
-  editor.selection.setElementGeometry([]);
-  editor.contentSelection.setContentSelection(null);
+  showNoDocument(editor);
   return true;
 }
 

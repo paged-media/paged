@@ -37,6 +37,7 @@ import type {
   ToolPreviewPolyline,
 } from "@paged-media/plugin-api";
 
+import { ownPicture } from "./own-picture";
 import type { ImageSession } from "./session";
 import {
   imageToPage as toPage,
@@ -104,6 +105,18 @@ export function makeCropGesture(
     },
     onPointerUp() {
       session.cropMachine()?.pointerUp();
+      renderOverlay();
+    },
+    onKey(e: KeyboardEvent) {
+      // In an application of pictures the crop is the document's: Enter cuts
+      // it, Escape puts the frame back around all of it.
+      const source = session.state().source;
+      if (!ownPicture(host) || !source) return;
+      if (e.key === "Enter") void session.commitCrop().then(ensureFit);
+      else if (e.key === "Escape")
+        session.cropMachine()?.reset(source.width, source.height);
+      else return;
+      e.preventDefault();
       renderOverlay();
     },
   };

@@ -45,6 +45,7 @@ import type {
   ActiveBindingProvider,
   AssetSurface,
   BindingCollectionRequest,
+  BindingRowRequest,
   BindingCollectionResult,
   BindingGuideEdit,
   BindingReadoutRequest,
@@ -838,9 +839,11 @@ export interface BindingProviderBackend {
   /** Offer a structural mutation to the active providers before sending
    *  it to core (`layerMove`, `createSwatch`, …). */
   applyMutation(mutation: MutationInput): Promise<BindingWriteResult>;
-  /** Extensions ADR 340 — the active context's workspace (the frame the
-   *  rulers measure in, its guides, the grid's area), innermost claimer
-   *  first; `resolved: false` keeps the page rulers and guides. */
+  /** A row of a collection was chosen; `true`: its provider took it as the
+   *  one its edits go to. */
+  chooseRow(request: BindingRowRequest): boolean;
+  /** Extensions ADR 340 — the active context's workspace (rulers, guides,
+   *  grid area), innermost first; `resolved: false` keeps the page's. */
   readWorkspace(): Promise<BindingWorkspaceResult>;
   /** A guide edit from the host's guide machinery, to the provider whose
    *  workspace the host is showing (the innermost claimer). */
@@ -890,11 +893,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
       // A throwing provider must not break the host's view sync.
     }
   };
-  // The separator is the ESCAPE `\u0000`, not a literal NUL byte. A raw
-  // control character in the source makes every tool that sniffs content
-  // treat this 3k-line file as BINARY — `grep` silently matches nothing
-  // in it, `file(1)` reports "data", and diffs go opaque. Same value,
-  // same collision-proof key, readable file.
+  // The ESCAPE `\u0000`, not a literal NUL byte: with one in it, tools take
+  // this file for binary.
   const key = (plugin: string, contextType: string) =>
     `${plugin}\u0000${contextType}`;
   const emit = () => {
@@ -922,12 +922,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
 
   const declaresPath = (e: RegisteredBindingProvider, path: PropertyPath) =>
     e.provider.provides.paths?.includes(path) ?? false;
-  /** Does this provider accept WRITES for `path`? `writablePaths` is the
-   *  optional NARROWING of `paths`; omitted keeps the pre-existing
-   *  "everything declared is writable". A declared-but-not-writable path
-   *  is skipped here so the provider's `writeProperty` is never called
-   *  for it — the declaration is the gate on this lane exactly as it is
-   *  on the others. */
+  /** Does this provider accept WRITES for `path`? `writablePaths` narrows
+   *  `paths`; omitted, every declared path is writable. */
   const declaresWritablePath = (
     e: RegisteredBindingProvider,
     path: PropertyPath,
@@ -963,9 +959,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
         for (const entry of providers.get(key(plugin, contextType)) ?? [])
           deliverView(entry);
       } else {
-        // Pop the INNERMOST matching frame: the same context type can be
-        // entered twice (a frame inside a frame), and exiting must
-        // unwind the one the shell is unwinding, not the outer one.
+        // The innermost matching frame: one context type can be entered
+        // twice, and the shell unwinds the inner one first.
         for (let i = stack.length - 1; i >= 0; i--) {
           if (
             stack[i].plugin === plugin &&
@@ -990,13 +985,9 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
       }));
     },
     async readProperty(request) {
-      // A ROW target is special, and the special case is the whole
-      // reason the model is honest: a row this provider handed out does
-      // NOT exist in core, so an undeclared path over it must NOT fall
-      // through — the panel would then show the CORE selection's value
-      // for a row core has never heard of. Only providers owning that
-      // collection are consulted, and an owned-but-undeclared path is
-      // `absent` (blank the control), never `decline`.
+      // A row this provider handed out does not exist in core, so an
+      // undeclared path over it must not fall through: only providers
+      // owning the collection are asked, and such a path is `absent`.
       const rowScoped =
         request.target.kind === "row" ? request.target.collection : null;
       for (const { entry } of active()) {
@@ -1076,6 +1067,13 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
         handled: false,
         reason: `no active binding provider claimed the "${mutation.op}" op`,
       };
+    },
+    chooseRow(request) {
+      const owner = active().find(({ entry }) =>
+        entry.provider.provides.currentRows?.includes(request.collection),
+      );
+      owner?.entry.provider.chooseRow?.(request);
+      return owner !== undefined;
     },
     async readWorkspace() {
       for (const { frame, entry } of active()) {
@@ -1890,6 +1888,8 @@ export function createBundleHost(
       gaps.push("provides.collections declared without readCollection()");
     if ((p.provides.ops?.length ?? 0) > 0 && !p.applyMutation)
       gaps.push("provides.ops declared without applyMutation()");
+    if ((p.provides.currentRows?.length ?? 0) > 0 && !p.chooseRow)
+      gaps.push("provides.currentRows declared without chooseRow()");
     if (p.provides.workspace && !p.readWorkspace)
       gaps.push("provides.workspace declared without readWorkspace()");
     if (p.provides.workspace && !p.editGuide)
@@ -5883,7 +5883,7 @@ export function createBundleHost(
     // D-27 — a batch is one round trip; the door fans out without this.
     featureSet.add("text.measureStrings@1");
   }
-  if (getEditor().viewSurfaces) featureSet.add("rendering.viewSurface@1");
+  if (getEditor().viewSurfaces?.open) featureSet.add("rendering.viewSurface@1");
   if (getEditor().viewSurfaces?.pdf) featureSet.add("rendering.viewPdf@1");
   if (getEditor().sceneLayers) {
     // C-1 — a real scene channel: the in-frame layer will render. The
@@ -6104,10 +6104,10 @@ export function createBundleHost(
     // adapter reports context activation into it.
     featureSet.add("bindings.provider@1");
     // Extensions ADR 340 — the same registry carries the workspace lane
-    // (the host rulers, guides and grid follow an active context's frame)
-    // and the readout lane (the Info panel shows a context's rows). The
-    // flags say the REGISTRY routes them; a host that reads them is the
-    // editor that wired it.
+    // (rulers, guides and grid follow an active context's frame), the
+    // readout lane (the Info panel shows a context's rows), and a
+    // collection's current row.
+    featureSet.add("bindings.currentRow@1");
     featureSet.add("bindings.workspace@1");
     featureSet.add("bindings.readouts@1");
     // Extensions ADR 1104 — and the eyedropper lane (the host Eyedropper

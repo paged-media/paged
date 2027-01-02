@@ -62,7 +62,7 @@ import { useInteractionCoordinator } from "../interaction/coordinator";
 export function useSpringLoadedTools(): void {
   const keys = useEditorKeys();
   const { pushOverride, popOverride, clearOverrides, toolStateRef } = useTool();
-  const { tools } = useRegistries();
+  const { tools, features } = useRegistries();
   const { contentSelectionRef } = useContentSelection();
   const { keybindings } = useRegistries();
 
@@ -107,6 +107,8 @@ export function useSpringLoadedTools(): void {
           ? ZOOM_TOOL_ID
           : DIRECT_SELECT_TOOL_ID;
       }
+      // A tool this editor does not offer is not held either.
+      if (!features.allows("tool", id)) return;
       const held = interactions.current();
       if (
         held?.mutating === true &&
@@ -162,6 +164,7 @@ export function useSpringLoadedTools(): void {
     popOverride,
     clearOverrides,
     contentSelectionRef,
+    features,
     keybindings,
     toolStateRef,
     tools,

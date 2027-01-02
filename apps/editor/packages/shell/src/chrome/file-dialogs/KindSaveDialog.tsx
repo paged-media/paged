@@ -17,11 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The questions of an application's own save (state/kind-save-questions.ts,
+// The questions of an application's own files (state/kind-save-questions.ts,
 // editor ADR 1266): the file's name and format, where the browser cannot ask
-// for a place itself, and what a format would leave out.
+// for a place itself, what a format would leave out, and what a new document
+// is to be (KindNewQuestion.tsx).
 
 import { useId, useState, useSyncExternalStore } from "react";
+import type { NewDocumentAnswers } from "@paged-media/plugin-api";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitSelect } from "@paged-media/ui";
 
@@ -42,6 +44,7 @@ import {
   type LossRequest,
   type NameRequest,
 } from "../../state/kind-save-questions";
+import { KindNewQuestion } from "./KindNewQuestion";
 import {
   columnStyle,
   defStyle,
@@ -77,6 +80,14 @@ export function KindSaveDialog() {
   );
   if (!pending) return null;
   const { request } = pending;
+  if (request.question === "new")
+    return (
+      <KindNewQuestion
+        key={pending.id}
+        request={request}
+        answer={pending.answer as (a: NewDocumentAnswers | null) => void}
+      />
+    );
   return request.question === "name" ? (
     <NameQuestion
       key={pending.id}

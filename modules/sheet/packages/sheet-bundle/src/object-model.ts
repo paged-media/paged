@@ -62,7 +62,7 @@ import type {
   ProviderRecordSet,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { labelKey } from "@paged-media/helpers";
+import { bytesToBase64, labelKey } from "@paged-media/helpers";
 
 import { a1OfCell, columnLetters } from "../../sheet-host-model/src";
 
@@ -90,6 +90,7 @@ import {
   placedChartsOnPage,
   type ChartElements,
 } from "./lower-chart";
+import { printFileName, writePdf } from "./printing";
 import { publishRanges, type PublishedRange } from "./published-ranges";
 import type { ObjectBridge, WorkbookSession } from "./session";
 import { betweenVersions, renumbering } from "./sheet-tabs";
@@ -649,6 +650,53 @@ export function contributeObjectModel(
     const active = session.state().activeSheet;
     return engineOrThrow().objectCommand(name, args, active).value;
   };
+  /** One that deletes: the charts that go take every placed copy along, in
+   *  one workbook version and one document undo step; answers how many
+   *  copies went (plan G4). */
+  const deleting = (name: string) =>
+    command(name, async (args) => {
+      let removed = 0;
+      await commandWrite(name, args, async (done) => {
+        const copies: ChartElements[] = [];
+        for (const index of done.deletedCharts)
+          copies.push(...(await chartPageRemovals(index)));
+        removed = copies.length;
+        return copies.flatMap((c) => chartRemovalOps(c));
+      });
+      return removed;
+    });
+  /** The printed pages in a PDF, written by the host's engine. */
+  async function exportPdf(args: {
+    sheet?: string;
+    ranges?: string[];
+    title?: string;
+  }) {
+    const { sheet: named, ranges } = args;
+    // What cannot be printed is refused as `printPages` refuses it.
+    const all = (await reading("printPages", { sheet: named, ranges })) as [];
+    if (all.length === 0) throw new Error("There is nothing to print.");
+    const of = named && escapeId(named);
+    const sheet =
+      of && engineOrThrow().objectRead(book(), "sheet", of, "index");
+    const file = session.state().fileName;
+    const fileName = printFileName(file);
+    const pdf = await writePdf(
+      host,
+      session,
+      {
+        sheet:
+          sheet && sheet.kind === "value" ? Number(sheet.value) : undefined,
+        ranges,
+      },
+      {
+        title: args.title || fileName.replace(/\.pdf$/, ""),
+        file: file ?? undefined,
+        written: () => true,
+      },
+    );
+    const { bytes, pages, missingFaces } = pdf!;
+    return { bytes, fileName, pages, missingFaces };
+  }
   /** One that opens what it needs on screen. */
   const onScreen = (name: string, open: () => unknown) =>
     command(name, async () => {
@@ -685,19 +733,8 @@ export function contributeObjectModel(
     command("lowerChartToFrame", async ({ chart }: { chart: number }) =>
       session.lowerChart(chart),
     ),
-    // Plan G4 — the chart and every placed copy, one workbook version and
-    // one document undo step; answers how many copies went.
-    command("deleteChart", async (args: { chart: number }) => {
-      let removed = 0;
-      await commandWrite("deleteChart", args, async (done) => {
-        const copies: ChartElements[] = [];
-        for (const index of done.deletedCharts)
-          copies.push(...(await chartPageRemovals(index)));
-        removed = copies.length;
-        return copies.flatMap((c) => chartRemovalOps(c));
-      });
-      return removed;
-    }),
+    deleting("deleteChart"),
+    deleting("deleteObject"),
     command(
       "sheetFromDataset",
       async ({ providerId, live }: { providerId: string; live: boolean }) => {
@@ -743,13 +780,20 @@ export function contributeObjectModel(
       "setPrintArea",
       "clearPrintArea",
       "setPageSetup",
+      "addChart",
+      "setObjectBox",
+      "orderObject",
     ].map(ofEngine),
+    command("addPicture", ({ bytes, ...args }: { bytes: Uint8Array }) =>
+      commandWrite("addPicture", { ...args, bytes: bytesToBase64(bytes) }),
+    ),
+    command("exportPdf", exportPdf),
     command("findInSheet", async (args) =>
       ((await reading("findInSheet", args)) as string[]).map((id) =>
         addressOf("cell", id),
       ),
     ),
-    ...["exportCsv", "pageSetup", "printPages"].map((name) =>
+    ...["exportCsv", "listObjects", "pageSetup", "printPages"].map((name) =>
       command(name, (args) => reading(name, args)),
     ),
     // Sheet ADR 510 — the grid's own: cut its selection, open the cell

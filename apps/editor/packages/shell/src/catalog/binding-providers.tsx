@@ -157,6 +157,9 @@ export interface ShellBindingProviderHost {
     collection: CollectionName;
   }): Promise<ShellBindingCollectionResult>;
   applyMutation(mutation: Mutation): Promise<ShellBindingWriteResult>;
+  /** A row chosen in a panel, to the provider whose edits go to it; false
+   *  when no provider has a current row in that collection. */
+  chooseRow?(request: { collection: CollectionName; id: string }): boolean;
   onDidChange(listener: () => void): { dispose(): void };
   /** Extensions ADR 340 — the active context's workspace (rulers, guides,
    *  grid area). Optional: a registry predating the lane answers nothing,

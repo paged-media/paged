@@ -28,9 +28,11 @@ import {
   deriveSections,
   formatShortcut,
   humanize,
+  isInert,
   isPlanned,
   LAST_USED_STORAGE_KEY,
   readLastUsed,
+  toolStatusOf,
   tooltipFor,
   writeLastUsed,
   type SectionModel,
@@ -282,5 +284,20 @@ describe("the flyout's place", () => {
       bottom: 60,
       maxHeight: 532,
     });
+  });
+});
+
+describe("a tool that does not run here", () => {
+  const brush = tool("brush", "brush", "drawType", {
+    title: "Brush",
+    shortcut: "b",
+    unavailable: "Needs WebGPU",
+  });
+
+  test("is no planned one, is inert like it, and says why", () => {
+    expect([isPlanned(brush), isInert(brush)]).toEqual([false, true]);
+    expect(toolStatusOf(brush)).toBe("unavailable");
+    expect(tooltipFor(brush)).toBe("Brush (Needs WebGPU)");
+    expect(isInert(tool("hand", "hand", "modNav"))).toBe(false);
   });
 });

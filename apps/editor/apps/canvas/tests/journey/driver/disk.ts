@@ -90,3 +90,31 @@ export async function readFromDisk(
   }, name);
   return bytes && new Uint8Array(bytes);
 }
+
+/** What the disk does with the writes to come. */
+export const diskDoes = (page: Page, what: "works" | "refuses" | "waits") =>
+  page.evaluate((what) => {
+    const w = globalThis as unknown as {
+      __write?: typeof FileSystemFileHandle.prototype.createWritable;
+      __go?: () => void;
+    };
+    const proto = FileSystemFileHandle.prototype;
+    w.__write ??= proto.createWritable;
+    const real = w.__write;
+    proto.createWritable = async function (...args) {
+      if (what === "refuses")
+        throw new DOMException("The request is not allowed", "NotAllowedError");
+      if (what === "waits") await new Promise<void>((go) => (w.__go = go));
+      return real.apply(this, args);
+    };
+  }, what);
+
+/** A write has come to the disk that waits. */
+export const diskHolds = (page: Page) =>
+  page.waitForFunction(() => "__go" in globalThis);
+
+/** The disk that waits writes. */
+export const diskGoesOn = async (page: Page) => {
+  await diskHolds(page);
+  await page.evaluate(() => (globalThis as unknown as { __go(): void }).__go());
+};

@@ -60,7 +60,8 @@ export function historySourceChoices(
   const steps = (labels: readonly string[], ids: readonly number[]) =>
     labels.forEach((label, i) => {
       const id = ids[i];
-      if (id !== undefined)
+      // A step of the resolution's holds no pixels (ppi-history.ts).
+      if (id !== undefined && id >= 0)
         out.push({ value: `step:${id}`, label: t(M.sourceStep, { label }) });
     });
   steps(history.undoSteps, history.undoIds);

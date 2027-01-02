@@ -485,7 +485,18 @@ size? }` (no size clears it), each one workbook version and one undo step.
   `pageSetup` answered can be set as it is. `printPages { sheet?, ranges? }` lists the pages of a
   print (every sheet that is not hidden, one sheet, or ranges of it), each with its `sheet`, its
   `number`, the `rows` and `cols` it shows (first and last, zero-based), the titles it repeats
-  and the size of its paper; no page is drawn for it.
+  and the size of its paper; no page is drawn for it. `exportPdf { sheet?, ranges?, title? }`
+  writes the same pages into a PDF and answers `bytes`, `fileName`, `pages` and `missingFaces`:
+  the engine writes the file, in the editor, in a headless host and in `paged`.
+- **Commands on what lies on a sheet** (ADR 547). `listObjects { sheet }` lists the charts,
+  pictures and shapes, the lowest first: `id`, `kind`, `name`, `box { x, y, width, height }`,
+  `order`, `hidden`, `inCell`, `canPlace`, `canDelete` and `why` not. `addChart { sheet, values,
+categories?, names?, kind, title?, seriesIn?, box? }` and `addPicture { sheet, bytes, name?,
+cell, width?, height? }` answer the id of what they put there; `setObjectBox { sheet, object, x,
+y, width, height }` places it; `orderObject { sheet, object, to }` (`front`, `forward`,
+  `backward`, `back`) answers its id, which changes with the order; `deleteObject { sheet, object }`
+  answers how many copies placed on pages went with a chart. Lengths are in points from the
+  sheet's corner. Each is one undo step.
 - **A worksheet's own surface** (ADR 544, engine ADR 1584; `src/engine-view.ts`). `getGridView`
   answers one frame of a scrolled window with the host's marks, as the bytes a view surface draws;
   `scrollGrid` moves a window by points; `getGridScene` takes `scrollX`, `scrollY` and
@@ -495,8 +506,8 @@ size? }` (no size clears it), each one workbook version and one undo step.
   with a click or with Ctrl+Alt+5, moved and sized by its box, its handles and the arrow keys,
   ordered, and deleted, each one undo step; a chart is made of the selected cells on a card, a
   picture from a file (PNG, JPEG, GIF, BMP, TIFF). Notes and comments open from their mark.
-  Shadows, glows, reflections and pattern fills of shapes are not drawn. Pictures and shapes are
-  not objects of the scripting model yet; charts are.
+  Shadows, glows, reflections and pattern fills of shapes are not drawn. A script changes pictures
+  and shapes with the commands above; only charts are objects with an address.
 - **Printing** (ADR 548, ADR 546; `src/printing.ts`). `pageSetup`, `setPageSetup`, `paperSizes`,
   `printPages` and `pageView` of the engine; in a workbook's own editor Print… shows the pages
   with their settings, prints them or writes them as a PDF. A PDF of a sheet has no links,

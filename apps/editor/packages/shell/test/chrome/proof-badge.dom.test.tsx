@@ -31,6 +31,7 @@ import {
   createStrings,
   StringsProvider,
   type Strings,
+  setActiveStrings,
 } from "@paged-media/strings";
 import {
   createDocumentUnitStore,
@@ -50,7 +51,10 @@ import {
   useScreenMode,
 } from "../../src/state/screen-mode-context";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setActiveStrings(createStrings());
+});
 
 // One A4 page with 3 mm of bleed.
 const A4: [number, number] = [595.276, 841.89];

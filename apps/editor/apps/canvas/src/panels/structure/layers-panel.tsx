@@ -79,6 +79,7 @@ import {
   lazyPart,
   PanelMenu,
   PanelMenuButton,
+  useBindingProviderHost,
   useCollectionPathOffered,
   useProvidedCollection,
   useProviderName,
@@ -199,7 +200,7 @@ defineMessages("commandCategory", { Layers: "Layers" });
 /** A row as the panel reads it. Structurally `LayerSummary` — the
  *  vocabulary rule means a PROVIDER's rows carry the same shape, which
  *  is exactly what lets one renderer draw both. */
-type LayerRow = LayerSummary;
+type LayerRow = LayerSummary & { current?: boolean };
 
 /** The writes a panel command goes through (`run` below); true when the
  *  write landed. */
@@ -273,6 +274,7 @@ export function LayersView(props: { query?: string }) {
   // this (a toggle needs the current flag) so a write always acts on the
   // row the user clicked, not on core's idea of it.
   const { rows, provider } = useProvidedCollection<LayerRow>("layers");
+  const providers = useBindingProviderHost();
   const rowsRef = useRef<readonly LayerRow[]>([]);
   // Updated after each commit, before any input can reach a command.
   useLayoutEffect(() => {
@@ -719,7 +721,11 @@ export function LayersView(props: { query?: string }) {
     ? null
     : (shown.find((r) => r.selfId === options) ?? null);
   const selectedCount = selectedElements.length;
-  const currentRow = shown.find((r) => r.selfId === current) ?? null;
+  // A provider may have a current row of its own (a picture's active layer):
+  // then that is the one shown as current, and a choice here is the provider's.
+  const currentId =
+    (provider && shown.find((r) => r.current)?.selfId) || current;
+  const currentRow = shown.find((r) => r.selfId === currentId) ?? null;
   const showName = strings.t(FILTERS.find((f) => f.id === show)!.words);
 
   const toggleFilter = () => {
@@ -833,8 +839,9 @@ export function LayersView(props: { query?: string }) {
       <LayerTree
         rows={shown}
         provider={provider ?? null}
-        current={current}
+        current={currentId}
         onCurrent={(id) => {
+          providers?.chooseRow?.({ collection: "layers", id });
           setCurrent(id);
           if (options !== null) setOptions(id);
         }}

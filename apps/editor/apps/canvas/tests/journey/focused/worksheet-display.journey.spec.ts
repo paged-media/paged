@@ -22,7 +22,15 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { PNG } from "pngjs";
 
-import { withDisk } from "../driver/disk";
+import { parts } from "../../headless/file-parts";
+import {
+  diskDoes,
+  diskGoesOn,
+  diskHolds,
+  pickNext,
+  readFromDisk,
+  withDisk,
+} from "../driver/disk";
 import { Worksheet } from "../driver/worksheet";
 
 /** Run `shim` in the engine's worker before the worker's own code: in the
@@ -136,6 +144,38 @@ test.describe("journey · the display of a worksheet", () => {
     await expect(sheet.cell("A3")).toHaveText("123");
     await expect(sheet.root()).toHaveAttribute("data-worksheet-state", "ready");
     await expect.poll(() => inked(sheet)).toBeGreaterThan(1000);
+  });
+
+  test("a device lost in the middle of a save changes nothing in the file @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+    context,
+  }) => {
+    await inWorker(context, GPU_HAND);
+    await withDisk(page);
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    await sheet.enter("3", "=A1*2");
+    await diskDoes(page, "waits");
+    await pickNext(page, "costs.xlsx");
+    await sheet.chord("s");
+    await diskHolds(page);
+    await hand(page, "refuse");
+    await hand(page, "lose");
+    await expect(sheet.root()).toHaveAttribute("data-worksheet-state", "lost");
+    await diskGoesOn(page);
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-state",
+      /^(saved-local|synced)$/,
+    );
+    const written = parts((await readFromDisk(page, "costs.xlsx"))!)
+      .get("xl/worksheets/sheet1.xml")!
+      .toString();
+    expect(written).toContain("<v>3</v>");
+    expect(written).toContain("<v>6</v>");
+    await hand(page, "allow");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(sheet.root()).toHaveAttribute("data-worksheet-state", "ready");
+    await expect(sheet.cell("A2")).toHaveText("6");
   });
 
   test("a device lost for good leaves the workbook and the entry; Try again draws them @feat:editor-shell.solo-mode @level:edge", async ({

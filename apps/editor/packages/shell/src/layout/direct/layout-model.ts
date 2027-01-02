@@ -53,6 +53,7 @@
 // it replaced, apart from the document's history (DL-07.02).
 
 import { isRecord } from "../../lib/stored-settings";
+import type { ApplicationDocks } from "../../profile/types";
 import {
   DEFAULT_DOCK_WIDTH,
   DEFAULT_GROUPS,
@@ -135,6 +136,23 @@ export function defaultWorkspace(): WorkspaceLayout {
 export interface ModePanels {
   readonly left?: string;
   readonly right?: readonly string[];
+  /** An application's own arrangement, in place of the brief's. */
+  readonly docks?: ApplicationDocks;
+}
+
+/** The arrangement an application opens with (editor ADR 1268). */
+function applicationWorkspace(docks: ApplicationDocks): WorkspaceLayout {
+  const dock = (side: DockSide): LayoutDock => ({
+    width: null,
+    groups: (docks[side] ?? [])
+      .filter((tabs) => tabs.length > 0)
+      .map((tabs, i) => ({
+        id: `${side}.application.${i}`,
+        active: tabs[0]!,
+        tabs: tabs.map(tab),
+      })),
+  });
+  return { docks: { left: dock("left"), right: dock("right") }, lastGroup: {} };
 }
 
 /** The group each dock gives a mode's own panels, above the brief's. */
@@ -147,6 +165,7 @@ export const MODE_GROUPS: Readonly<Record<DockSide, string>> = {
  *  above them, in one group of their own, the mode's panels that have no
  *  place in those. The first panel of each side is shown where it lives. */
 export function modeWorkspace(panels: ModePanels = {}): WorkspaceLayout {
+  if (panels.docks) return applicationWorkspace(panels.docks);
   let ws = defaultWorkspace();
   const bySide = {
     left: panels.left === undefined ? [] : [panels.left],

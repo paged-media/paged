@@ -32,6 +32,7 @@ import type {
   DocumentFile,
   DocumentFormat,
   DocumentKindContribution,
+  NewDocumentAnswers,
 } from "@paged-media/plugin-api";
 import { useSyncExternalStore } from "react";
 
@@ -400,6 +401,8 @@ export interface KindRequest {
   /** The file is a recovery copy: the document has no destination, and is
    *  unsaved work from the start. */
   readonly recovered?: boolean;
+  /** What the person said the new document is to be (`newForm`). */
+  readonly answers?: NewDocumentAnswers;
   /** Give up when a document is open by its turn: the blank document an
    *  editor starts with. */
   readonly yields?: boolean;
@@ -467,7 +470,7 @@ async function load(
   allowImportReplace(scope);
   try {
     if (given && !template) await kind.open(given);
-    else await kind.newDocument(given);
+    else await kind.newDocument(given, request.answers);
   } finally {
     setPendingImportSource(scope, null);
   }
@@ -518,13 +521,14 @@ async function load(
  * The pages on screen are a document of `kind` with no file: a recovery
  * copy of one, which the editor keeps as pages (they hold all of it, and a
  * copy is wanted most when the module could not write its own file). Its
- * first save asks where, and writes `format`.
+ * first save asks where, and writes `format`. The kind then does what it
+ * does with a file it opened; where it cannot, the pages stay.
  */
-export function adoptKindDocument(
+export async function adoptKindDocument(
   scope: EditorScope,
   kind: DocumentKindContribution,
   format: string,
-): void {
+): Promise<void> {
   const docId = documentRecordOf(scope).handle()?.docId;
   if (docId === undefined || holdsItsDocument(kind)) return;
   const formats = saveFormats(kind);
@@ -539,6 +543,7 @@ export function adoptKindDocument(
     accepted: [],
   });
   follow(scope, docId);
+  await kind.adopted?.();
 }
 
 /** Let the open document go: nothing of it is on screen afterwards. The

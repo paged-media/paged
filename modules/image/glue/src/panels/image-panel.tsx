@@ -32,6 +32,9 @@ import {
   ScaleEffectsDialog,
   StylesSection,
 } from "./sections/layer-style";
+import { CommitButtons } from "./commit-buttons";
+import { ownPicture } from "../own-picture";
+import { NONE_OPEN } from "../own-status";
 import { styleOptionsFromBits } from "../layer-style";
 import { Children, Fragment, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
@@ -1837,19 +1840,6 @@ export function LayersSection({
 
 const P = defineMessages("image.panel", {
   title: "Image adjustments",
-  ingestFrame: "Use selected frame",
-  ingestFrameTitle: "Load the selected image frame into the panel",
-  liveTitle:
-    "Sliders update the frame as they move; full resolution follows when " +
-    "they rest",
-  live: "Live",
-  working: "Working…",
-  loadFirst: "Load an image first",
-  applyTitle:
-    "Show the adjusted image in its frame (the placed file is unchanged)",
-  apply: "Apply",
-  resetTitle: "Return every adjustment to its starting value",
-  reset: "Reset",
   noGpu:
     "WebGPU is not available here, so adjustments, filters and painting " +
     "are disabled.",
@@ -2318,70 +2308,26 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             (where every refusal is written) stay in view while the
             sections below scroll. */}
           <StickyBar style={actionBar} data-image-action-bar>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: space[2],
+            <CommitButtons
+              session={session}
+              busy={s.busy}
+              disabled={disabled}
+              live={s.livePreview}
+              onReset={() => {
+                setCurvePointsBy({
+                  rgb: IDENTITY_CURVE,
+                  r: IDENTITY_CURVE,
+                  g: IDENTITY_CURVE,
+                  b: IDENTITY_CURVE,
+                });
+                setAspect("free");
+                setAngle(0);
+                setGradKind("linear");
+                setStop0(0);
+                setStop1(1);
+                setNoiseAmount(0.5);
               }}
-            >
-              <button
-                type="button"
-                disabled={s.busy}
-                onClick={() => void session.ingestSelection()}
-                title={t(P.ingestFrameTitle)}
-              >
-                {t(P.ingestFrame)}
-              </button>
-              <Checkbox
-                label={t(P.live)}
-                checked={s.livePreview}
-                onChange={(on) => session.setLivePreview(on)}
-                labelProps={{ title: t(P.liveTitle) }}
-                inputProps={{ "data-image-live-preview": true }}
-              />
-              <button
-                type="button"
-                disabled={disabled}
-                title={
-                  disabled
-                    ? s.busy
-                      ? t(P.working)
-                      : t(P.loadFirst)
-                    : t(P.applyTitle)
-                }
-                onClick={() => void session.apply()}
-              >
-                {t(P.apply)}
-              </button>
-              <button
-                type="button"
-                data-image-reset
-                disabled={s.busy}
-                title={t(P.resetTitle)}
-                onClick={() => {
-                  // session.reset() restores the FULL identity params — every
-                  // stage below, including the extended ones; the local
-                  // pickers are the panel's own state.
-                  void session.reset();
-                  setCurvePointsBy({
-                    rgb: IDENTITY_CURVE,
-                    r: IDENTITY_CURVE,
-                    g: IDENTITY_CURVE,
-                    b: IDENTITY_CURVE,
-                  });
-                  setAspect("free");
-                  setAngle(0);
-                  setGradKind("linear");
-                  setStop0(0);
-                  setStop1(1);
-                  setNoiseAmount(0.5);
-                }}
-              >
-                {t(P.reset)}
-              </button>
-            </div>
+            />
             {/* The one line every door writes its outcome to — a result, or
               a stated reason there is none. Addressable so a journey can
               assert the app answered at all: silence here is what an
@@ -2391,7 +2337,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               data-image-status
               role="status"
             >
-              {s.status}
+              {ownPicture(session) && !s.source ? t(NONE_OPEN) : s.status}
             </div>
             {s.engine === "ready" && !s.gpu ? (
               <div style={note} data-image-no-gpu>
@@ -3962,43 +3908,48 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             host's K-10 saver. That door was added to the contract FOR
             this consumer and this bundle had never called it, so the
             Export Center was doing work the panel could do itself. The
-            exporters remain the fallback for a host with no saver. */}
-              <div style={sectionTitle}>{t(P.applyToFile)}</div>
-              <div style={{ display: "flex", gap: space[2] }}>
-                <button
-                  type="button"
-                  data-image-apply-to-file
-                  disabled={disabled}
-                  onClick={() => void session.applyToFile()}
-                >
-                  {t(P.applyToFile)}
-                </button>
-                <button
-                  type="button"
-                  data-image-save-to-file
-                  disabled={disabled}
-                  onClick={() => void session.saveToFile()}
-                >
-                  {t(P.save)}
-                </button>
-              </div>
-              {s.saveBack ? (
+            exporters remain the fallback for a host with no saver. A picture
+            that is the document has Save and Export instead. */}
+              {ownPicture(session) ? null : (
                 <>
-                  <div className="pg-row">
-                    <span>{t(P.ready)}</span>
-                    <span style={mono} data-image-saveback-file>
-                      {s.saveBack.fileName} · {s.saveBack.bytes.length} B
-                    </span>
+                  <div style={sectionTitle}>{t(P.applyToFile)}</div>
+                  <div style={{ display: "flex", gap: space[2] }}>
+                    <button
+                      type="button"
+                      data-image-apply-to-file
+                      disabled={disabled}
+                      onClick={() => void session.applyToFile()}
+                    >
+                      {t(P.applyToFile)}
+                    </button>
+                    <button
+                      type="button"
+                      data-image-save-to-file
+                      disabled={disabled}
+                      onClick={() => void session.saveToFile()}
+                    >
+                      {t(P.save)}
+                    </button>
                   </div>
-                  <div style={note} data-image-saveback-note>
-                    {s.saveBack.note}
-                  </div>
+                  {s.saveBack ? (
+                    <>
+                      <div className="pg-row">
+                        <span>{t(P.ready)}</span>
+                        <span style={mono} data-image-saveback-file>
+                          {s.saveBack.fileName} · {s.saveBack.bytes.length} B
+                        </span>
+                      </div>
+                      <div style={note} data-image-saveback-note>
+                        {s.saveBack.note}
+                      </div>
+                    </>
+                  ) : (
+                    <div style={note}>
+                      {t(P.saveNote)}
+                      <About>{t(P.saveAbout)}</About>
+                    </div>
+                  )}
                 </>
-              ) : (
-                <div style={note}>
-                  {t(P.saveNote)}
-                  <About>{t(P.saveAbout)}</About>
-                </div>
               )}
 
               {/* DIAGNOSTICS — the developer readout (bundle, engine, source),

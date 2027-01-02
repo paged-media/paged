@@ -43,7 +43,9 @@ import type {
   SaveBackResult,
   SourceImage,
 } from "./session";
+import { wordsOf } from "./own-status";
 import { S } from "./session-status";
+import { PSD_MAX_SIDE } from "./source-format";
 
 const PSD_TYPE = "image/vnd.adobe.photoshop";
 
@@ -92,6 +94,8 @@ type Output = Pick<
   | "saveToFile"
   | "exportAs"
   | "psdExportBytes"
+  | "flatPsdBytes"
+  | "nameSource"
   | "layeredTiffExportBytes"
   | "rasterExportBytes"
 >;
@@ -125,9 +129,6 @@ const SAVE_BACK_NOTE: Record<SaveBackFormat, (typeof S)[keyof typeof S]> = {
   tiff: S.tiffSaveBack,
   webp: S.webpSaveBack,
 };
-
-/** The largest side a PSD can have; a larger image is a PSB. */
-const PSD_MAX_SIDE = 30_000;
 
 export function createFileOutput(ctx: FileOutputCtx): {
   /** The session's own verbs. */
@@ -513,7 +514,7 @@ export function createFileOutput(ctx: FileOutputCtx): {
           const { bytes, shape } = intoCopy(engine, psd, (copy) =>
             engine.psdSaveLayers(copy),
           );
-          setStatus(t(S.psdExport, { note: shape }));
+          setStatus(t(wordsOf(host).psdExport, { note: shape }));
           emit();
           return { bytes, fileName: psdName(src) };
         } catch (err) {
@@ -527,6 +528,37 @@ export function createFileOutput(ctx: FileOutputCtx): {
       return back?.mimeType === PSD_TYPE
         ? { bytes: back.bytes, fileName: back.fileName }
         : null;
+    },
+
+    nameSource(name) {
+      const { source, status } = state;
+      if (!source) return;
+      state.source = { ...source, name };
+      // What was said when it was taken in names it too.
+      state.status = status.replaceAll(source.name, name);
+      emit();
+    },
+
+    async flatPsdBytes() {
+      const engine = ctx.engine();
+      const src = state.source;
+      if (!engine || !src) return null;
+      await ctx.folded();
+      try {
+        const { width, height } = src;
+        const pending = ctx.pending();
+        const rgba = isIdentity(pending)
+          ? engine.tile(src.handle, 0, 0, width, height)
+          : await engine.adjust(src.handle, pending);
+        const { bytes } = intoCopy(engine, null, (copy) =>
+          engine.psdApplyAdjusted(copy, width, height, rgba),
+        );
+        return { bytes, fileName: psdName(src) };
+      } catch (err) {
+        setStatus(t(S.psdSaveFailed, { error: errText(err) }));
+        emit();
+        return null;
+      }
     },
 
     async layeredTiffExportBytes() {

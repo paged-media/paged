@@ -26,7 +26,7 @@ import type {
   ControlContribution,
   ControlGroupContribution,
 } from "@paged-media/plugin-api";
-import { BarReadout } from "@paged-media/panel-kit";
+import { BarButton, BarReadout } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 import { useSyncExternalStore } from "react";
 
@@ -34,6 +34,7 @@ import {
   perspectiveCropSize,
   type PerspectiveCropMachine,
 } from "../perspective-crop-tool";
+import { ownPicture } from "../own-picture";
 import type { ImageSession } from "../session";
 import { activeLayer } from "../landing";
 import { follow, toolContext, useFollowed } from "./kit";
@@ -156,6 +157,22 @@ export function pixelsBar(
       control("output", t(IMG_BAR.output), 92, 80, ({ context }) => (
         <Output tool={toolOf(context)} />
       )),
+      // Where the picture is the document, the crop is applied beside what it
+      // comes out at, not in the adjustments' panel.
+      ...(ownPicture(session)
+        ? [
+            {
+              ...control("cropApply", t(IMG_BAR.cropPicture), 91, 64, () => (
+                <BarButton
+                  id="image.pixels.crop"
+                  label={`✓ ${t(IMG_BAR.apply)}`}
+                  onClick={() => void session.commitCrop()}
+                />
+              )),
+              contexts: [toolContext("crop")],
+            },
+          ]
+        : []),
     ],
   };
 }

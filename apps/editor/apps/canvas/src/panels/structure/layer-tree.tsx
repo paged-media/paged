@@ -56,6 +56,7 @@ import {
   isEscapeKey,
   useCanvasClient,
   useCollection,
+  useContextStays,
   useCurrentPage,
   useDocument,
   useEditorRoot,
@@ -272,6 +273,7 @@ export function LayerTree(props: LayerTreeProps) {
   const touch = useTouchSized();
   const box = useRef<HTMLDivElement | null>(null);
   const core = props.provider === null;
+  const stays = useContextStays();
   const data = useSceneTree(core);
   const [drawn, setDrawn] = useState<readonly string[]>([]);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -411,12 +413,14 @@ export function LayerTree(props: LayerTreeProps) {
   };
 
   const W = ROW_ACTION_WORDS;
+  /** What a picture's layer has none of (editor ADR 1268). */
+  const ofPage = new Set(stays ? ["printable", "assign", "options"] : []);
   const menuItems = (key: string): RowMenuItem[] => {
     const node = byId.get(key);
     const layer = node?.layer;
     if (layer) {
       const id = layer.selfId;
-      return [
+      const items: RowMenuItem[] = [
         {
           id: "visible",
           label: strings.t(layer.visible ? M.hide : M.show),
@@ -465,6 +469,7 @@ export function LayerTree(props: LayerTreeProps) {
           run: () => props.invoke(LAYERS_ADD_COMMAND, id),
         },
       ];
+      return items.filter((item) => !ofPage.has(item.id));
     }
     const item = node?.item;
     if (!item) return [];
@@ -745,13 +750,16 @@ export function LayerTree(props: LayerTreeProps) {
           n,
           name,
           <>
-            <span
-              className="pg-tree-chip pg-tree-wide"
-              style={{ background: colour }}
-              title={strings.t(M.layerColour)}
-              data-layer-colour={colour}
-              data-color-preview
-            />
+            {/* The colour of a page's frames: a picture's layers have none. */}
+            {!stays && (
+              <span
+                className="pg-tree-chip pg-tree-wide"
+                style={{ background: colour }}
+                title={strings.t(M.layerColour)}
+                data-layer-colour={colour}
+                data-color-preview
+              />
+            )}
             {core && (
               <span className="pg-tree-note pg-tree-wide">
                 {counts.get(n.id) ?? 0}

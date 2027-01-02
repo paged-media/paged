@@ -425,6 +425,7 @@ export type {
   BindingPropertyRequest,
   BindingPropertyWrite,
   BindingCollectionRequest,
+  BindingRowRequest,
   BindingRead,
   BindingResolved,
   BindingDecline,

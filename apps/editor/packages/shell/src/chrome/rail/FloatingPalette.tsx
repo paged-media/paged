@@ -22,7 +22,7 @@ import { useStrings } from "@paged-media/strings";
 import { IconButton } from "@paged-media/panel-kit";
 import type { ToolContribution } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
-import { isPlanned, tooltipFor, type SlotModel } from "./model";
+import { isInert, toolStatusOf, tooltipFor, type SlotModel } from "./model";
 import { SlotGlyph } from "./ToolSlot";
 import { slotStyle, plannedStyle, slotActiveStyle } from "./styles";
 
@@ -97,14 +97,14 @@ export function FloatingToolPalette({
             type="button"
             title={tooltipFor(m)}
             data-tool={m.id}
-            data-tool-status={isPlanned(m) ? "planned" : undefined}
-            aria-disabled={isPlanned(m) ? true : undefined}
+            data-tool-status={toolStatusOf(m)}
+            aria-disabled={isInert(m) ? true : undefined}
             onClick={() => onPick(m)}
             style={{
               ...(m.id === effectiveTool
                 ? { ...slotStyle, ...slotActiveStyle }
                 : slotStyle),
-              ...(isPlanned(m) ? plannedStyle : null),
+              ...(isInert(m) ? plannedStyle : null),
             }}
           >
             <SlotGlyph tool={m} />

@@ -31,6 +31,7 @@ import {
   REGION_IDS,
   type ApplicationMenu,
   type ApplicationMenuRow,
+  type ApplicationDocks,
   type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,
@@ -284,6 +285,25 @@ function readMenu(
   };
 }
 
+function readDocks(
+  value: unknown,
+  problems: ProfileProblem[],
+): ApplicationSpec["docks"] {
+  const side = (of: unknown) =>
+    of === undefined || (Array.isArray(of) && of.every(isStringArray));
+  if (value === undefined || value === "closed") return value;
+  if (isRecord(value) && side(value.left) && side(value.right)) {
+    const { left, right } = value as ApplicationDocks;
+    return { ...(left ? { left } : {}), ...(right ? { right } : {}) };
+  }
+  problems.push({
+    path: "application.docks",
+    message:
+      'expected "closed" or the groups of panels by side, { left, right }; ignored',
+  });
+  return undefined;
+}
+
 function readApplication(
   value: unknown,
   problems: ProfileProblem[],
@@ -304,6 +324,14 @@ function readApplication(
     spec.documentKind = value.documentKind;
   if (typeof value.library === "boolean") spec.library = value.library;
   if (typeof value.recovery === "boolean") spec.recovery = value.recovery;
+  const docks = readDocks(value.docks, problems);
+  if (docks) spec.docks = docks;
+  if (isStringArray(value.exports)) spec.exports = value.exports as string[];
+  else if (value.exports !== undefined)
+    problems.push({
+      path: `${path}.exports`,
+      message: "expected a list of commands; ignored",
+    });
   if (Array.isArray(value.menus)) {
     spec.menus = value.menus.flatMap(
       (m, i) => readMenu(m, `${path}.menus[${i}]`, problems) ?? [],
