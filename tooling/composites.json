@@ -576,6 +576,12 @@
       "why": "a form's value on each use of its merge field, through the form's own doors, which ask the template's policy"
     },
     {
+      "file": "modules/doc/packages/doc-bundle/src/word/colors.ts",
+      "in": "setTextColor",
+      "kind": "ui",
+      "why": "a standard colour's swatch and the selected text in it, one undo step"
+    },
+    {
       "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",
       "in": "moveAnchor",
       "kind": "ui",
