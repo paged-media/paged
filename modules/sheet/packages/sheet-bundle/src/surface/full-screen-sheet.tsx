@@ -28,7 +28,7 @@ import { sheetZoom, useWheelZoom, useZoom, type SheetZoom } from "./sheet-zoom";
 import { editors, type SurfaceLink } from "./surface-link";
 
 /** The strip under the grid in full screen (sheet tabs, status, zoom). */
-export const FOOTER_PT = 26;
+export const FOOTER_PT = 34;
 /** Each surface's full-screen zoom, kept while the frame is re-entered. */
 const zooms = new WeakMap<SurfaceLink, SheetZoom>();
 
