@@ -1355,7 +1355,12 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     view?.end();
     view = await serveView(data, {
       ...viewHost,
-      adapter: () => webgpuAdapterAvailable("a worksheet cannot be shown"),
+      adapter: () =>
+        webgpuAdapterAvailable(
+          data.cpu
+            ? "the cells of a frame are drawn on the CPU"
+            : "a worksheet cannot be shown",
+        ),
       drawn: () => {
         if (worker) standIns.ask(worker);
       },
