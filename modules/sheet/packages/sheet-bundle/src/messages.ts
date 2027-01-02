@@ -96,6 +96,7 @@ export const COMMANDS = defineMessages("sheet.command", {
   renameSheet: "Rename sheet",
   insertChart: "Insert chart…",
   insertPicture: "Insert picture…",
+  nextObject: "Select the next chart, picture or shape",
   deleteObject: "Delete the selected object",
   objectToFront: "Bring to front",
   objectForward: "Bring forward",
@@ -780,6 +781,12 @@ export const WORKSHEET = defineMessages("sheet.worksheet", {
   close: "Close",
   insertChart: "Insert chart",
   insert: "Insert",
+  // Read aloud when one is selected.
+  chartSelected: "Chart {name} selected",
+  pictureSelected: "Picture {name} selected",
+  shapeSelected: "Shape {name} selected",
+  groupSelected: "Group {name} selected",
+  otherSelected: "{name} selected",
   needsGpu: "Sheet needs WebGPU to display this workbook.",
   needsGpuHelp:
     "This browser does not offer it. Use a current version of Chrome, Edge or Safari, or switch on hardware acceleration in its settings. The workbook is open and unchanged.",

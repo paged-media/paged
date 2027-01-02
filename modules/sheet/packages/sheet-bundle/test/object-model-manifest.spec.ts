@@ -95,6 +95,7 @@ const BY_HAND = [
   "zoom100",
   "insertChart",
   "insertPicture",
+  "nextObject",
   "deleteObject",
   "objectToFront",
   "objectForward",

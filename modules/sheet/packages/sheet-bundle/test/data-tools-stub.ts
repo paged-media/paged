@@ -50,6 +50,7 @@ export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
     worksheetPicture: () => null,
     selectedObject: () => null,
     selectObject: () => {},
+    nextObject: () => {},
     chartData: () => ({ ok: false, message: "stub" }),
     addChart: () => false,
     addPicture: () => false,
