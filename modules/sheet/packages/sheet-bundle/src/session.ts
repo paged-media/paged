@@ -37,7 +37,6 @@ import type {
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 import {
-  gridSceneToSceneLayer,
   hitCell,
   hitFillHandle,
   hitSelectionBorder,
@@ -221,17 +220,16 @@ import {
   collapsed,
   extendTo,
   fillTarget,
-  fullyVisible,
   gridKeyAction,
   modelOfRect,
   moveBy,
   rectOf,
-  scrollToShow,
   type Cell,
   type GridKeyAction,
   type KeyLike,
   type SelectionModel,
 } from "./grid-nav";
+import { gridViewport } from "./grid-viewport";
 import {
   planCellStyleFromEntries,
   tableCellPositionOf,
@@ -984,7 +982,6 @@ import {
   BASIC_PARAGRAPH_STYLES,
   REPLACES,
   combinePaste,
-  nextFrame,
   regionsOf,
   selectionRangeA1,
   styleEntryNum,
@@ -1232,29 +1229,31 @@ export function createWorkbookSession(
   let sceneSurface: SceneLayerSurface | null = null;
   // Ctrl+X: the cut range, cleared when its paste lands (Excel moves it).
   let cutPending: GridSelection | null = null;
-  // Extensions ADR 334 — the mounted frame surface's sink and cell area;
-  // while set, the grid goes there instead of the scene layer.
-  let surfaceSink: ((scene: GridScene) => void) | null = null;
-  let surfaceArea: { wPt: number; hPt: number } | null = null;
   const sceneChannel = (): SceneLayerSurface | null => {
     if (!host.supports("rendering.sceneLayer@1")) return null;
     if (!sceneSurface) sceneSurface = host.contribute.sceneLayer();
     return sceneSurface;
   };
 
-  // K-1 — the LAST in-frame grid this session rendered: the window it was
-  // computed with (so a re-render keeps the same viewport) + the resolved
-  // scene (so a content-space pointer can `hitCell` against it without
-  // re-querying the engine). Both null until `showGridInFrame` runs.
-  let lastGridWindow: {
-    firstRow: number;
-    firstCol: number;
-    wPt: number;
-    hPt: number;
-  } | null = null;
-  let lastGridScene: GridScene | null = null;
-  // The wheel's sub-step remainder in content points [x, y].
-  let wheelCarry: [number, number] = [0, 0];
+  // The grid's window, its last scene and the surface it is drawn on
+  // (grid-viewport.ts). `compose` overlays what is not committed: the open
+  // edit's text and a fill or move drag's target.
+  const grid = gridViewport({
+    compose(at) {
+      const base = computeGridScene(at.firstRow, at.firstCol, at.wPt, at.hPt);
+      if (!base) return null;
+      const edited =
+        cellEdit?.sheet === state.activeSheet
+          ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
+          : base;
+      return fillPreview ? { ...edited, fillPreview } : edited;
+    },
+    frame: () => lastFrameId,
+    layer: () => sceneChannel(),
+    layerFailed: (err) => host.log.error("showGridInFrame: submit failed", err),
+  });
+  /** Draw the grid as it is now (one draw per animation frame). */
+  const submitInFrameGrid = () => grid.draw();
 
   // K-1 — the in-frame cell EDITOR buffer (a keystroke edit, no DOM
   // overlay): the cell being typed into + its in-progress text. The grid
@@ -1282,43 +1281,6 @@ export function createWorkbookSession(
         copy: boolean;
       }
     | null = null;
-
-  /** Excel's auto-scroll: a drag past the cell area's edge scrolls the
-   *  window one track toward it per move; answers the cell under the
-   *  clamped point. */
-  function autoScrollHit(
-    contentX: number,
-    contentY: number,
-  ): { row: number; col: number } | null {
-    if (!lastGridScene || !lastGridWindow) return null;
-    const w = lastGridWindow.wPt;
-    const h = lastGridWindow.hPt;
-    const dRow = contentY > h ? 1 : contentY < 0 ? -1 : 0;
-    const dCol = contentX > w ? 1 : contentX < 0 ? -1 : 0;
-    if (dRow === 0 && dCol === 0) return null;
-    const scene = lastGridScene;
-    const vp = scene.viewport;
-    const xs = vp.xOffsets;
-    const ys = vp.yOffsets;
-    const cx = Math.min(
-      Math.max(contentX, 0.5),
-      (xs[xs.length - 1] ?? 1) - 0.5,
-    );
-    const cy = Math.min(
-      Math.max(contentY, 0.5),
-      (ys[ys.length - 1] ?? 1) - 0.5,
-    );
-    const hit = hitCell(scene, cx, cy);
-    if (!hit) return null;
-    // The scene repaints asynchronously: place the cell by the window's
-    // new origin, which the scroll moves at once.
-    api.scrollInFrame(dRow, dCol);
-    const win = lastGridWindow;
-    return {
-      row: Math.max(0, hit.row - vp.firstRow + win.firstRow),
-      col: Math.max(0, hit.col - vp.firstCol + win.firstCol),
-    };
-  }
 
   /** Move (or, with `copy`, copy) the cells of `source` to `target` — one
    *  undo step. A move keeps its formulas as they are; a copy re-addresses
@@ -2154,25 +2116,8 @@ export function createWorkbookSession(
     if (!addingArea) extraAreas = [];
     const r = rectOf(m);
     applyGridSelection(r.anchorRow, r.anchorCol, r.rows, r.cols, m);
-    revealInFrame(m.active);
+    grid.reveal(m.active);
     void submitInFrameGrid();
-  }
-
-  /** Move the in-frame window (as little as possible) so `cell` shows. */
-  function revealInFrame(cell: Cell): void {
-    if (!lastGridWindow || !lastGridScene) return;
-    const vis = fullyVisible(
-      lastGridScene,
-      lastGridWindow.wPt,
-      lastGridWindow.hPt,
-    );
-    const next = scrollToShow(lastGridWindow, vis, cell);
-    if (
-      next.firstRow !== lastGridWindow.firstRow ||
-      next.firstCol !== lastGridWindow.firstCol
-    ) {
-      lastGridWindow = { ...lastGridWindow, ...next };
-    }
   }
 
   /** Write `targets` (their `nextInput`): ONE write + ONE recalc through
@@ -2402,20 +2347,9 @@ export function createWorkbookSession(
         return true;
       case "page": {
         if (!m) return false;
-        const rows =
-          lastGridScene && lastGridWindow
-            ? fullyVisible(
-                lastGridScene,
-                lastGridWindow.wPt,
-                lastGridWindow.hPt,
-              ).rows
-            : 20;
-        if (lastGridWindow) {
-          lastGridWindow = {
-            ...lastGridWindow,
-            firstRow: Math.max(0, lastGridWindow.firstRow + a.dir * rows),
-          };
-        }
+        const rows = grid.whole()?.rows ?? 20;
+        const at = grid.window;
+        if (at) grid.startAt(at.firstRow + a.dir * rows, at.firstCol);
         applyModel(moveBy(m, a.dir * rows, 0, a.extend));
         return true;
       }
@@ -2633,20 +2567,9 @@ export function createWorkbookSession(
       }
       case "pageAcross": {
         if (!m) return false;
-        const cols =
-          lastGridScene && lastGridWindow
-            ? fullyVisible(
-                lastGridScene,
-                lastGridWindow.wPt,
-                lastGridWindow.hPt,
-              ).cols
-            : 8;
-        if (lastGridWindow) {
-          lastGridWindow = {
-            ...lastGridWindow,
-            firstCol: Math.max(0, lastGridWindow.firstCol + a.dir * cols),
-          };
-        }
+        const cols = grid.whole()?.cols ?? 8;
+        const at = grid.window;
+        if (at) grid.startAt(at.firstRow, at.firstCol + a.dir * cols);
         applyModel(moveBy(m, 0, a.dir * cols, a.extend));
         return true;
       }
@@ -2683,72 +2606,6 @@ export function createWorkbookSession(
       }
     }
     emitter.emit({ kind: "selection" });
-  }
-
-  /** The in-frame grid as it is NOW, submitted once per animation frame
-   *  (Wave 2). Every edit, keystroke and selection change asks for it;
-   *  the asks inside one frame (one microtask turn where there is no
-   *  `requestAnimationFrame`, e.g. a worker or the headless host) collapse
-   *  into ONE window + submit of the final state — typing a burst of
-   *  characters no longer submits the whole grid per character. The
-   *  returned promise settles with that submit's outcome. Never throws. */
-  let gridSubmitPending: Promise<boolean> | null = null;
-  function submitInFrameGrid(): Promise<boolean> {
-    if (gridSubmitPending) return gridSubmitPending;
-    const pending = new Promise<boolean>((resolve) => {
-      nextFrame(() => {
-        // Asks arriving while this submit is in flight schedule the next.
-        gridSubmitPending = null;
-        void flushInFrameGrid().then(resolve);
-      });
-    });
-    gridSubmitPending = pending;
-    return pending;
-  }
-
-  /** Re-window + submit the in-frame grid for `lastGridWindow` (carrying
-   *  the current selection and the open cell edit). Caches `lastGridScene`
-   *  for the next hit-test. Returns false when there is no target frame /
-   *  scene channel / window / engine. Never throws.
-   *
-   *  The scene contract (`SceneLayerSurface.submit`) replaces the frame's
-   *  whole layer — there is no per-item patch — so a keystroke still
-   *  re-sends the window; what it no longer does is re-window it: the
-   *  engine scene is memoised until the next change signal, and the edit
-   *  buffer is overlaid on a copy. */
-  async function flushInFrameGrid(): Promise<boolean> {
-    if (!lastFrameId || !lastGridWindow) return false;
-    const surface = surfaceSink ? null : sceneChannel();
-    if (!surface && !surfaceSink) return false;
-    const base = computeGridScene(
-      lastGridWindow.firstRow,
-      lastGridWindow.firstCol,
-      lastGridWindow.wPt,
-      lastGridWindow.hPt,
-    );
-    if (!base) return false;
-    // K-1 — overlay the in-progress cell-edit text on its cell (the engine
-    // scene still shows the COMMITTED value; the buffer is uncommitted).
-    const edited =
-      cellEdit?.sheet === state.activeSheet
-        ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
-        : base;
-    // Wave 5 — a fill-handle drag shows its target (a copy: the engine
-    // window is memoised).
-    const scene = fillPreview ? { ...edited, fillPreview } : edited;
-    lastGridScene = scene;
-    if (surfaceSink) {
-      surfaceSink(scene);
-      return true;
-    }
-    if (!surface) return false;
-    try {
-      await surface.submit(lastFrameId, gridSceneToSceneLayer(scene));
-    } catch (err) {
-      host.log.error("showGridInFrame: submit failed", err);
-      return false;
-    }
-    return true;
   }
 
   /** `scene` with `(row, col)` rendering `text` — the uncommitted cell-edit
@@ -3340,9 +3197,9 @@ export function createWorkbookSession(
     idle: () => refreshChain,
     run: held.run,
     rewindowed(frameId, boxPt) {
-      if (lastFrameId === frameId && lastGridWindow && !surfaceArea) {
-        lastGridWindow = {
-          ...lastGridWindow,
+      if (lastFrameId === frameId && grid.window && !grid.mounted) {
+        grid.window = {
+          ...grid.window,
           wPt: boxPt.widthPt,
           hPt: boxPt.heightPt,
         };
@@ -4453,9 +4310,7 @@ export function createWorkbookSession(
     fillPreview = null;
     refreshDeferred = false;
     lastFrameId = null;
-    lastGridWindow = null;
-    lastGridScene = null;
-    wheelCarry = [0, 0];
+    grid.close();
     selModel = null;
     extraAreas = [];
     pasteSpecialCard = false;
@@ -4765,7 +4620,7 @@ export function createWorkbookSession(
       const surface = sceneChannel();
       if (
         !surface &&
-        !surfaceSink &&
+        !grid.mounted &&
         !host.supports("editContext.frameSurface@1")
       ) {
         host.log.warn(
@@ -4830,15 +4685,14 @@ export function createWorkbookSession(
         });
       }
       // Wave 5 — keep the window's scroll when re-showing the same frame.
-      const keep =
-        lastGridWindow && prevFrame === target ? lastGridWindow : null;
-      lastGridWindow = {
+      const keep = grid.window && prevFrame === target ? grid.window : null;
+      grid.window = {
         firstRow: keep?.firstRow ?? start.row,
         firstCol: keep?.firstCol ?? start.col,
         // A mounted frame surface windows to its cell area (its headings
         // take part of the content box).
-        wPt: surfaceArea?.wPt ?? wPt,
-        hPt: surfaceArea?.hPt ?? hPt,
+        wPt: grid.area?.wPt ?? wPt,
+        hPt: grid.area?.hPt ?? hPt,
       };
       if (!inFrameActive) sessionFloor = journalCursor; // the modal boundary
       inFrameActive = true;
@@ -4846,12 +4700,7 @@ export function createWorkbookSession(
       // a frame entered for the first time), the grid starts on its view's
       // top-left cell so the keys work at once.
       if (!state.gridSelection) {
-        applyGridSelection(
-          lastGridWindow.firstRow,
-          lastGridWindow.firstCol,
-          1,
-          1,
-        );
+        applyGridSelection(grid.window.firstRow, grid.window.firstCol, 1, 1);
         emitter.emit();
       }
       const ok = await submitInFrameGrid();
@@ -4864,10 +4713,10 @@ export function createWorkbookSession(
       // (it inverted the frame's ItemTransform + content offset, §8.5).
       // Hit-test it against the last rendered grid, select that cell, and
       // re-render in-frame so the selection chrome shows. No engine round-
-      // trip for the hit (pure geometry off `lastGridScene`). A click ALSO
+      // trip for the hit (pure geometry off `grid.scene`). A click ALSO
       // cancels any in-progress edit on another cell (Excel behavior).
-      if (!lastGridScene) return false;
-      const hit = hitCell(lastGridScene, contentX, contentY);
+      if (!grid.scene) return false;
+      const hit = hitCell(grid.scene, contentX, contentY);
       if (!hit) return false;
       cellEdit = null;
       applyGridSelection(hit.row, hit.col, 1, 1);
@@ -4939,23 +4788,9 @@ export function createWorkbookSession(
     },
 
     attachFrameSurface(sink, cellArea) {
-      surfaceSink = sink;
-      surfaceArea = {
-        wPt: Math.max(cellArea.wPt, 0),
-        hPt: Math.max(cellArea.hPt, 0),
-      };
       // A scene layer shown before the surface mounted would sit under it.
       if (lastFrameId) void sceneSurface?.clear(lastFrameId);
-      if (lastGridWindow) {
-        lastGridWindow = { ...lastGridWindow, ...surfaceArea };
-        void submitInFrameGrid();
-      }
-      return () => {
-        if (surfaceSink === sink) {
-          surfaceSink = null;
-          surfaceArea = null;
-        }
-      };
+      return grid.mount(sink, cellArea);
     },
 
     hideGridInFrame() {
@@ -4973,14 +4808,11 @@ export function createWorkbookSession(
       const cont = enteredContinuation;
       enteredContinuation = null;
       const headInfo = cont ? loweredTables.get(cont.head) : undefined;
-      if (cont && headInfo?.view && !headInfo.view.lock && lastGridWindow) {
+      if (cont && headInfo?.view && !headInfo.view.lock && grid.window) {
         const head = cellOfA1(headInfo.view.topLeft) ?? { row: 0, col: 0 };
         const startedAt = headInfo.chainStarts?.[cont.index] ?? head.row;
-        const row = Math.max(
-          0,
-          head.row + (lastGridWindow.firstRow - startedAt),
-        );
-        const topLeft = a1OfCell(row, lastGridWindow.firstCol);
+        const row = Math.max(0, head.row + (grid.window.firstRow - startedAt));
+        const topLeft = a1OfCell(row, grid.window.firstCol);
         if (topLeft !== headInfo.view.topLeft) {
           loweredTables.set(cont.head, {
             ...headInfo,
@@ -4997,17 +4829,17 @@ export function createWorkbookSession(
         placedInfo?.sizing === "window" &&
         placedInfo.view &&
         !placedInfo.view.lock &&
-        lastGridWindow
+        grid.window
       ) {
         // What the grid showed stays on the page; the page window moves
         // only as far as that needs (ADR 510).
         // The grid's body tracks from the window's CURRENT origin (a scroll
         // moves it at once; the painted scene can lag a frame), sized by
         // the last scene's body counts.
-        const vp = lastGridScene?.viewport;
+        const vp = grid.scene?.viewport;
         const bodyRows = vp ? vp.rows - (vp.frozenRows ?? 0) : 0;
         const bodyCols = vp ? vp.cols - (vp.frozenCols ?? 0) : 0;
-        const win = lastGridWindow;
+        const win = grid.window;
         const gridRows = Array.from(
           { length: Math.max(0, bodyRows) },
           (_, i) => win.firstRow + i,
@@ -5023,7 +4855,7 @@ export function createWorkbookSession(
                 rows: gridRows,
                 cols: gridCols,
               })
-            : { row: lastGridWindow.firstRow, col: lastGridWindow.firstCol };
+            : { row: grid.window.firstRow, col: grid.window.firstCol };
         const topLeft = a1OfCell(next.row, next.col);
         if (topLeft !== placedInfo.view.topLeft) {
           loweredTables.set(lastFrameId, {
@@ -5459,8 +5291,7 @@ export function createWorkbookSession(
         });
         viewMoved.add(id);
       }
-      if (lastGridWindow)
-        lastGridWindow = { ...lastGridWindow, firstRow: 0, firstCol: 0 };
+      grid.startAt(0, 0);
       if (inFrameActive) void submitInFrameGrid();
       else if (id && viewMoved.has(id)) void refreshPlacements();
       return true;
@@ -5478,8 +5309,8 @@ export function createWorkbookSession(
       const info = id ? loweredTables.get(id) : undefined;
       if (!id || !info || info.sizing !== "window" || !info.view) return false;
       const topLeft =
-        inFrameActive && id === lastFrameId && lastGridWindow
-          ? a1OfCell(lastGridWindow.firstRow, lastGridWindow.firstCol)
+        inFrameActive && id === lastFrameId && grid.window
+          ? a1OfCell(grid.window.firstRow, grid.window.firstCol)
           : info.view.topLeft;
       if (info.view.lock === lock && info.view.topLeft === topLeft) return true;
       loweredTables.set(id, { ...info, view: { topLeft, lock } });
@@ -7160,16 +6991,16 @@ export function createWorkbookSession(
     },
 
     pointerDownInFrame(contentX, contentY, mods) {
-      if (!lastGridScene) return false;
+      if (!grid.scene) return false;
       const sel = state.gridSelection;
-      if (sel && hitFillHandle(lastGridScene, contentX, contentY)) {
+      if (sel && hitFillHandle(grid.scene, contentX, contentY)) {
         if (cellEdit) commitEdit();
         drag = { kind: "fill", source: sel, target: null };
         return true;
       }
       // Excel — a press on the selection's border grabs it to move.
-      if (sel && hitSelectionBorder(lastGridScene, contentX, contentY)) {
-        const at = hitCell(lastGridScene, contentX, contentY);
+      if (sel && hitSelectionBorder(grid.scene, contentX, contentY)) {
+        const at = hitCell(grid.scene, contentX, contentY);
         if (at) {
           if (cellEdit) commitEdit();
           drag = {
@@ -7182,7 +7013,7 @@ export function createWorkbookSession(
           return true;
         }
       }
-      const hit = hitCell(lastGridScene, contentX, contentY);
+      const hit = hitCell(grid.scene, contentX, contentY);
       if (!hit) return false;
       // A click elsewhere COMMITS the open edit (Excel).
       if (cellEdit) commitEdit();
@@ -7210,9 +7041,9 @@ export function createWorkbookSession(
       if (page.rows.length === 0 || page.cols.length === 0) return [];
       const at = cellOfA1(info.view.topLeft) ?? { row: 0, col: 0 };
       let next = at;
-      const vp = lastGridScene?.viewport;
-      if (!info.view.lock && vp && lastGridWindow) {
-        const win = lastGridWindow;
+      const vp = grid.scene?.viewport;
+      if (!info.view.lock && vp && grid.window) {
+        const win = grid.window;
         next = viewToContain(at, page, {
           rows: Array.from(
             { length: Math.max(0, vp.rows - (vp.frozenRows ?? 0)) },
@@ -7264,20 +7095,19 @@ export function createWorkbookSession(
     },
 
     grabAt(contentX, contentY) {
-      if (!lastGridScene) return null;
+      if (!grid.scene) return null;
       if (state.gridSelection) {
-        if (hitFillHandle(lastGridScene, contentX, contentY)) return "fill";
-        if (hitSelectionBorder(lastGridScene, contentX, contentY))
-          return "move";
+        if (hitFillHandle(grid.scene, contentX, contentY)) return "fill";
+        if (hitSelectionBorder(grid.scene, contentX, contentY)) return "move";
       }
-      return hitCell(lastGridScene, contentX, contentY) ? "cell" : null;
+      return hitCell(grid.scene, contentX, contentY) ? "cell" : null;
     },
 
     pointerMoveInFrame(contentX, contentY) {
-      if (!drag || !lastGridScene) return false;
+      if (!drag || !grid.scene) return false;
       const hit =
-        autoScrollHit(contentX, contentY) ??
-        hitCell(lastGridScene, contentX, contentY);
+        grid.dragPast(contentX, contentY) ??
+        hitCell(grid.scene, contentX, contentY);
       if (!hit) return false;
       if (drag.kind === "move") {
         const d = drag;
@@ -7339,43 +7169,11 @@ export function createWorkbookSession(
     },
 
     scrollInFrame(dRows, dCols) {
-      if (!lastGridWindow) return false;
-      const firstRow = Math.max(0, lastGridWindow.firstRow + dRows);
-      const firstCol = Math.max(0, lastGridWindow.firstCol + dCols);
-      if (
-        firstRow === lastGridWindow.firstRow &&
-        firstCol === lastGridWindow.firstCol
-      ) {
-        return false;
-      }
-      lastGridWindow = { ...lastGridWindow, firstRow, firstCol };
-      void submitInFrameGrid();
-      return true;
+      return grid.scroll(dRows, dCols);
     },
 
     wheelInFrame(dxPt, dyPt) {
-      if (!inFrameActive || !lastGridWindow || !lastGridScene) return false;
-      const vp = lastGridScene.viewport;
-      // One step = the first visible row's height / column's width.
-      const rowH = vp.rows > 0 ? vp.yOffsets[1] - vp.yOffsets[0] : 0;
-      const colW = vp.cols > 0 ? vp.xOffsets[1] - vp.xOffsets[0] : 0;
-      const atTop = lastGridWindow.firstRow === 0;
-      const atLeft = lastGridWindow.firstCol === 0;
-      // Toward an edge the window is already at: decline (the canvas pans).
-      if (
-        (dyPt === 0 || (dyPt < 0 && atTop)) &&
-        (dxPt === 0 || (dxPt < 0 && atLeft))
-      ) {
-        wheelCarry = [0, 0];
-        return false;
-      }
-      wheelCarry = [wheelCarry[0] + dxPt, wheelCarry[1] + dyPt];
-      const dRows = rowH > 0 ? Math.trunc(wheelCarry[1] / rowH) : 0;
-      const dCols = colW > 0 ? Math.trunc(wheelCarry[0] / colW) : 0;
-      wheelCarry = [wheelCarry[0] - dCols * colW, wheelCarry[1] - dRows * rowH];
-      if (dRows !== 0 || dCols !== 0) api.scrollInFrame(dRows, dCols);
-      // A partial step is still the grid's wheel: the canvas stays put.
-      return true;
+      return inFrameActive && grid.wheel(dxPt, dyPt);
     },
 
     isInFrameActive() {
