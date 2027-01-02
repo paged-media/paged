@@ -24,6 +24,7 @@
 //! GPU presenter or the CPU rasteriser.
 
 use paged_compose::{Color, DisplayList};
+use paged_renderer::view_pictures::ViewPictures;
 pub use paged_renderer::view_scene::PlacedText;
 use paged_renderer::view_scene::{style_name, ViewMisses, ViewPaint, ViewPainter};
 use paged_renderer::{AssetResolver, BytesResolver};
@@ -46,6 +47,9 @@ pub struct ViewFrame {
 #[derive(Default)]
 pub struct ViewSurface {
     painter: ViewPainter,
+    pictures: ViewPictures,
+    /// The pictures the last frame shows and was never given.
+    pictures_wanted: Vec<String>,
     /// The stand-in faces the last frame would use and does not have.
     stand_ins_wanted: Vec<StandInFace>,
 }
@@ -77,9 +81,15 @@ impl ViewSurface {
             misses,
         } = self
             .painter
-            .paint_apart(&scene, &resolver as &dyn AssetResolver, &fallback, &|_| {
-                None
+            .paint_apart(&scene, &resolver as &dyn AssetResolver, &fallback, &|p| {
+                self.pictures.image(p)
             });
+        self.pictures_wanted = misses
+            .images
+            .iter()
+            .filter(|key| !self.pictures.has(key))
+            .cloned()
+            .collect();
         let [r, g, b, _] = scene.background.0;
         Ok(ViewFrame {
             list,
@@ -87,6 +97,22 @@ impl ViewSurface {
             background: Color::from_srgb8(r, g, b),
             misses,
         })
+    }
+
+    /// Keep a picture under the key scenes name it with. `false` when the
+    /// engine cannot read it; it is then not asked for again.
+    pub fn set_picture(&mut self, key: &str, bytes: &[u8]) -> bool {
+        self.pictures.set(key, bytes)
+    }
+
+    /// Let one picture go, or all of them.
+    pub fn forget_picture(&mut self, key: Option<&str>) {
+        self.pictures.forget(key);
+    }
+
+    /// The keys of the pictures the last frame shows and was never given.
+    pub fn pictures_wanted(&self) -> &[String] {
+        &self.pictures_wanted
     }
 
     /// The stand-in faces the last frame would use and does not have.
@@ -98,7 +124,7 @@ impl ViewSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use paged_view_scene::{Rgba, TextBox, TextRun, Underline, ViewItem, ViewRect};
+    use paged_view_scene::{Rgba, TextBox, TextRun, Underline, ViewItem, ViewPicture, ViewRect};
 
     fn inter() -> FontEntry {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/fonts/Inter.ttf");
@@ -165,6 +191,30 @@ mod tests {
         let frame = surface.frame(&scene.encode(), &[inter(), carlito]);
         assert_eq!(frame.expect("a frame").misses, ViewMisses::default());
         assert!(surface.stand_ins_wanted().is_empty());
+    }
+
+    #[test]
+    fn a_picture_is_asked_for_once_and_shown_when_it_is_here() {
+        let mut scene = ViewScene::new(200.0, 100.0, Rgba::WHITE);
+        let dest = ViewRect::new(0.0, 0.0, 20.0, 20.0);
+        for key in ["logo", "chart.emf"] {
+            let picture = ViewPicture::new(key, dest);
+            scene.items.push(ViewItem::Image(picture));
+        }
+        let (bytes, mut surface) = (scene.encode(), ViewSurface::default());
+        let frame = surface.frame(&bytes, &[inter()]).expect("a frame");
+        assert!(frame.list.commands.is_empty());
+        assert_eq!(surface.pictures_wanted(), ["logo", "chart.emf"]);
+        let logo = include_bytes!("../../../corpus/generated-fixtures/checker-128.png");
+        assert!(surface.set_picture("logo", logo));
+        assert!(!surface.set_picture("chart.emf", b"a metafile"));
+        let frame = surface.frame(&bytes, &[inter()]).expect("a frame");
+        assert_eq!(frame.list.commands.len(), 1);
+        assert_eq!(frame.misses.images, ["chart.emf"]);
+        assert!(surface.pictures_wanted().is_empty());
+        surface.forget_picture(None);
+        surface.frame(&bytes, &[inter()]).expect("a frame");
+        assert_eq!(surface.pictures_wanted().len(), 2);
     }
 
     #[test]

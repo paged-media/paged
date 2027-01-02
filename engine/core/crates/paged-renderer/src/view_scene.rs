@@ -41,7 +41,8 @@ use paged_compose::{
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
     Gradient, GradientShape, HAlign, LineCap as ViewCap, PathSeg, Pattern, Rgba, StrokeStyle,
-    TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewRect, ViewScene,
+    TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture, ViewRect,
+    ViewScene,
 };
 
 use crate::pipeline::font_id;
@@ -179,7 +180,7 @@ impl ViewPainter {
         scene: &ViewScene,
         fonts: &dyn AssetResolver,
         fallback: &Bytes,
-        image: &dyn Fn(&str) -> Option<DecodedImage>,
+        image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
     ) -> (DisplayList, ViewMisses) {
         let (out, misses) = self.paint_into(None, scene, fonts, fallback, image);
         (out.list, misses)
@@ -191,7 +192,7 @@ impl ViewPainter {
         scene: &ViewScene,
         fonts: &dyn AssetResolver,
         fallback: &Bytes,
-        image: &dyn Fn(&str) -> Option<DecodedImage>,
+        image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
     ) -> ViewPaint {
         let (out, misses) = self.paint_into(Some(Vec::new()), scene, fonts, fallback, image);
         ViewPaint {
@@ -207,7 +208,7 @@ impl ViewPainter {
         scene: &ViewScene,
         fonts: &dyn AssetResolver,
         fallback: &Bytes,
-        image: &dyn Fn(&str) -> Option<DecodedImage>,
+        image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
     ) -> (Out, ViewMisses) {
         self.frame = self.frame.wrapping_add(1);
         let mut misses = ViewMisses::default();
@@ -242,11 +243,11 @@ impl ViewPainter {
                 }
                 ViewItem::Stroke(path, style) => stroke(list, path, style),
                 ViewItem::Text(text) => self.text(&mut out, text, &faces),
-                ViewItem::Image { key, dest, src } => match image(key) {
-                    Some(picture) => draw_image(list, picture, *dest, *src),
+                ViewItem::Image(picture) => match image(picture) {
+                    Some(image) => draw_image(list, image, picture),
                     None => {
-                        if !misses.images.contains(key) {
-                            misses.images.push(key.clone());
+                        if !misses.images.contains(&picture.key) {
+                            misses.images.push(picture.key.clone());
                         }
                     }
                 },
@@ -390,7 +391,8 @@ impl ViewPainter {
         if text.turn != 0.0 {
             return self.turned(out, text, &lines, (width, height), faces);
         }
-        let top = top_of(text, height);
+        let ascent = lines.first().map_or(0.0, |l| l.ascent);
+        let top = top_of(text, height, ascent);
         // A number that takes its box's margins is in the middle of them.
         let over = width > rect.w && text.too_wide != TooWide::Clip;
         let left = |line: f32| match text.h_align {
@@ -427,7 +429,7 @@ impl ViewPainter {
         let (sin, cos) = text.turn.to_radians().sin_cos();
         let w = width * cos.abs() + height * sin.abs();
         let h = width * sin.abs() + height * cos.abs();
-        let y = top_of(text, h);
+        let y = top_of(text, h, 0.0);
         let aligned = |w: f32| match text.h_align {
             HAlign::Left => rect.x,
             HAlign::Center => rect.x + (rect.w - w) / 2.0,
@@ -688,9 +690,10 @@ fn measured(lines: Vec<Line<'_>>) -> (Vec<Line<'_>>, f32) {
 }
 
 /// Where a block `height` high starts in the box.
-fn top_of(text: &TextBox, height: f32) -> f32 {
+fn top_of(text: &TextBox, height: f32, ascent: f32) -> f32 {
     let rect = text.rect;
     match text.v_align {
+        VAlign::Baseline => rect.y - ascent,
         VAlign::Top => rect.y,
         VAlign::Middle => rect.y + (rect.h - height) / 2.0,
         VAlign::Bottom => rect.bottom() - height,
@@ -1039,31 +1042,37 @@ fn stroke(list: &mut DisplayList, path: &[PathSeg], style: &StrokeStyle) {
     });
 }
 
-fn draw_image(list: &mut DisplayList, image: DecodedImage, dest: ViewRect, src: Option<ViewRect>) {
+fn draw_image(list: &mut DisplayList, image: DecodedImage, picture: &ViewPicture) {
     let (w, h) = (image.width as f32, image.height as f32);
+    let src = picture.src.filter(|s| s.w > 0.0 && s.h > 0.0);
+    let part = src.unwrap_or(ViewRect::new(0.0, 0.0, 1.0, 1.0));
+    let mut dest = picture.dest;
+    let (part_w, part_h) = (w * part.w, h * part.h);
+    if picture.contain && part_w > 0.0 && part_h > 0.0 {
+        let k = (dest.w / part_w).min(dest.h / part_h);
+        let (fit_w, fit_h) = (part_w * k, part_h * k);
+        dest = ViewRect::new(
+            dest.x + (dest.w - fit_w) / 2.0,
+            dest.y + (dest.h - fit_h) / 2.0,
+            fit_w,
+            fit_h,
+        );
+    }
     let image_id = list.push_image(image);
-    // The whole picture, placed so that `src` covers `dest`.
-    let whole = match src {
-        Some(s) if s.w > 0.0 && s.h > 0.0 => {
-            let (kx, ky) = (dest.w / s.w, dest.h / s.h);
-            ViewRect::new(dest.x - s.x * kx, dest.y - s.y * ky, w * kx, h * ky)
-        }
-        _ => dest,
+    // The whole picture, placed so that the part covers `dest`.
+    let (kx, ky) = (dest.w / part.w, dest.h / part.h);
+    let whole = Rect {
+        x: dest.x - part.x * kx,
+        y: dest.y - part.y * ky,
+        w: kx,
+        h: ky,
     };
     if src.is_some() {
         push_clip(list, dest);
     }
     list.push(DisplayCommand::Image {
         image_id,
-        transform: Transform::for_rect_in(
-            Rect {
-                x: whole.x,
-                y: whole.y,
-                w: whole.w,
-                h: whole.h,
-            },
-            Transform::IDENTITY,
-        ),
+        transform: Transform::for_rect_in(whole, Transform::IDENTITY),
     });
     if src.is_some() {
         list.push(DisplayCommand::PopClip(Transform::IDENTITY));
@@ -1516,17 +1525,74 @@ mod tests {
         text.runs[0].face = calibri;
         s.items = vec![
             ViewItem::Text(text),
-            ViewItem::Image {
-                key: "image1".to_string(),
-                dest: ViewRect::new(0.0, 0.0, 5.0, 5.0),
-                src: None,
-            },
+            ViewItem::Image(ViewPicture::new(
+                "image1",
+                ViewRect::new(0.0, 0.0, 5.0, 5.0),
+            )),
         ];
         let (r, inter) = fonts();
         let (list, misses) = ViewPainter::new().paint(&s, &r, &inter, &|_| None);
         assert_eq!(origins(&list).len(), 5);
         assert_eq!(misses.faces, vec![s.faces[calibri as usize].clone()]);
         assert_eq!(misses.images, vec!["image1".to_string()]);
+    }
+
+    #[test]
+    fn a_picture_fills_its_box_cut_and_in_proportion() {
+        let wide = DecodedImage {
+            width: 40,
+            height: 20,
+            encoded: Bytes::new(),
+            rgba: Bytes::from(vec![0; 40 * 20 * 4]),
+            icc: None,
+            rendering: None,
+        };
+        let drawn = |picture: ViewPicture| {
+            let mut s = ViewScene::new(100.0, 100.0, Rgba::WHITE);
+            s.items = vec![ViewItem::Image(picture)];
+            let (r, inter) = fonts();
+            let image = |_: &ViewPicture| Some(wide.clone());
+            let (list, _) = ViewPainter::new().paint(&s, &r, &inter, &image);
+            let placed = list.commands.iter().find_map(|c| match c {
+                DisplayCommand::Image { transform, .. } => Some(transform.0),
+                _ => None,
+            });
+            let [w, _, _, h, x, y] = placed.unwrap();
+            ([x, y, w, h], list.commands.len())
+        };
+        let dest = ViewRect::new(10.0, 10.0, 40.0, 40.0);
+        let whole = ViewPicture::new("a", dest);
+        assert_eq!(drawn(whole.clone()), ([10.0, 10.0, 40.0, 40.0], 1));
+        let fitted = ViewPicture {
+            contain: true,
+            ..whole.clone()
+        };
+        assert_eq!(drawn(fitted.clone()), ([10.0, 20.0, 40.0, 20.0], 1));
+        // The middle half: the rest is there and cut away.
+        let src = Some(ViewRect::new(0.25, 0.0, 0.5, 1.0));
+        assert_eq!(
+            drawn(ViewPicture { src, ..whole }),
+            ([-10.0, 10.0, 80.0, 40.0], 3)
+        );
+        assert_eq!(
+            drawn(ViewPicture { src, ..fitted }),
+            ([-10.0, 10.0, 80.0, 40.0], 3)
+        );
+    }
+
+    #[test]
+    fn text_stands_on_its_boxs_edge_when_asked() {
+        let (mut s, text) = scene(ViewRect::new(50.0, 60.0, 0.0, 0.0), "Q1");
+        let text = TextBox {
+            v_align: VAlign::Baseline,
+            h_align: HAlign::Center,
+            ink: ViewRect::new(0.0, 0.0, 200.0, 200.0),
+            ..text
+        };
+        let placed = shown(&mut s, text);
+        let (_, t) = &placed[0];
+        assert!((t.at.1 - 60.0).abs() < 1e-3, "{}", t.at.1);
+        assert!(t.at.0 < 50.0 && t.at.0 > 40.0, "{}", t.at.0);
     }
 
     /// The corners of everything that is filled, in view units.

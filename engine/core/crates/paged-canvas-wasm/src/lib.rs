@@ -1060,6 +1060,32 @@ mod wasm {
             }
         }
 
+        /// Give the view surface a picture, as its file has it, under the key
+        /// its scenes name it with. Returns `false` when the engine cannot
+        /// read it; it is then not asked for again. It is kept until it is
+        /// forgotten or the surface is closed.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = setViewPicture)]
+        pub fn set_view_picture(&mut self, key: &str, bytes: &[u8]) -> bool {
+            self.view.set_picture(key, bytes)
+        }
+
+        /// Let one picture of the view surface go, or all of them without a
+        /// key.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = forgetViewPicture)]
+        pub fn forget_view_picture(&mut self, key: Option<String>) {
+            self.view.forget_picture(key.as_deref());
+        }
+
+        /// The keys of the pictures the last `presentView` shows and was never
+        /// given.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = viewPicturesWanted)]
+        pub fn view_pictures_wanted(&self) -> Vec<String> {
+            self.view.pictures_wanted().to_vec()
+        }
+
         /// [`Self::gpu_lost_reason`] of the view surface.
         #[cfg(feature = "gpu")]
         #[wasm_bindgen(js_name = viewLostReason)]
