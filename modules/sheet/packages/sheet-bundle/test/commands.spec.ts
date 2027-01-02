@@ -293,6 +293,21 @@ describe.skipIf(!ENGINE_BUILT)(
       await G.gridCommand(env, "calculateNow");
     });
 
+    it("duplicateSheet — copies the sheet on show and shows the copy", async () => {
+      covers("command:media.paged.sheet.command.duplicateSheet");
+      await G.gridCommand(env, "duplicateSheet");
+    });
+
+    it("moveSheetLeft — puts the sheet on show before the one on its left", async () => {
+      covers("command:media.paged.sheet.command.moveSheetLeft");
+      await G.gridCommand(env, "moveSheetLeft");
+    });
+
+    it("moveSheetRight — puts the sheet on show after the one on its right", async () => {
+      covers("command:media.paged.sheet.command.moveSheetRight");
+      await G.gridCommand(env, "moveSheetRight");
+    });
+
     it("deleteSheet — deletes the sheet on show; the only one stays", async () => {
       covers("command:media.paged.sheet.command.deleteSheet");
       await G.deleteSheet(env);

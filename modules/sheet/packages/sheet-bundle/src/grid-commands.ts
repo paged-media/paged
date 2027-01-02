@@ -25,6 +25,7 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
+import { sheetBeside } from "./engine";
 import type { GridKeyAction } from "./grid-nav";
 import { COMMANDS } from "./messages";
 import type { SessionResult, WorkbookSession } from "./session";
@@ -37,6 +38,16 @@ const key =
   (session) =>
     void session.act(action);
 
+/** Puts the sheet on show before or after its neighbour; at the end of the
+ *  tabs it stays. */
+const moved =
+  (dir: 1 | -1): Run =>
+  (session) => {
+    const { activeSheet } = session.state();
+    const to = sheetBeside(session.sheets(), activeSheet, dir);
+    if (to !== null) return session.moveSheet(activeSheet!, to);
+  };
+
 const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
   ["toggleBold", key({ kind: "toggleStyle", style: "bold" })],
   ["toggleItalic", key({ kind: "toggleStyle", style: "italic" })],
@@ -46,6 +57,9 @@ const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
   ["toggleFreeze", (s) => s.toggleFreeze()],
   ["nextSheet", key({ kind: "sheet", dir: 1 })],
   ["previousSheet", key({ kind: "sheet", dir: -1 })],
+  ["duplicateSheet", (s) => s.duplicateSheet(s.state().activeSheet!)],
+  ["moveSheetLeft", moved(-1)],
+  ["moveSheetRight", moved(1)],
   ["deleteSheet", (s) => s.deleteSheet(s.state().activeSheet!)],
   ["calculateNow", key({ kind: "calculate" })],
 ];

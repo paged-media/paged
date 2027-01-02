@@ -30,6 +30,7 @@ import type { FormatStep } from "../src/document-memory";
 import { editJournal } from "../src/edit-journal";
 import { contributeObjectModel } from "../src/object-model";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
+import { movedSheet, withoutSheet } from "../src/sheet-tabs";
 import { fakeBundleHost } from "./fake-host";
 import { ENGINE_BUILT, openHost, sheetHost } from "./perf/workload";
 
@@ -93,6 +94,15 @@ describe("the undo journal", () => {
     back.restore(j.aside());
     back.keep([edit(1, "b")], null, 2);
     expect(back.next("undo")!.entries).toHaveLength(1);
+  });
+});
+
+describe("the sheets' ids after a change", () => {
+  const of = (to: (id: number) => number | null) => [0, 1, 2, 3].map(to);
+  it("moves the ones between, and closes the gap of a deleted one", () => {
+    expect(of(movedSheet(0, 2))).toEqual([2, 0, 1, 3]);
+    expect(of(movedSheet(3, 1))).toEqual([0, 2, 3, 1]);
+    expect(of(withoutSheet(1))).toEqual([0, null, 1, 2]);
   });
 });
 
@@ -181,6 +191,30 @@ describe.skipIf(!built)(
       expect(shown(s, 2, 0)).toBe("kept");
       expect(s.redoCellEdit()).toBe(true);
       expect(sheets(s)).toEqual(["Sheet1", "Three"]);
+      s.dispose();
+    });
+
+    it("takes back a copied and a moved sheet, each formula reading its own", async () => {
+      const s = await workbook();
+      s.addSheet("Two");
+      s.editCell(0, 0, 0, "1");
+      s.editCell(1, 0, 0, "=Sheet1!A1+1");
+      expect(s.duplicateSheet(0).ok).toBe(true);
+      expect(sheets(s)).toEqual(["Sheet1", "Sheet1 (2)", "Two"]);
+      expect(s.state().activeSheet).toBe(1);
+      expect(s.moveSheet(2, 0).ok).toBe(true);
+      expect(sheets(s)).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
+      // The copy is still the one on show.
+      expect(s.state().activeSheet).toBe(2);
+      expect(shown(s, 0, 0)).toBe("2");
+      s.undoCellEdit();
+      expect(sheets(s)).toEqual(["Sheet1", "Sheet1 (2)", "Two"]);
+      expect(s.state().activeSheet).toBe(1);
+      s.undoCellEdit();
+      expect(sheets(s)).toEqual(["Sheet1", "Two"]);
+      expect(shown(s, 1, 0)).toBe("2");
+      while (s.redoCellEdit());
+      expect(sheets(s)).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
       s.dispose();
     });
 

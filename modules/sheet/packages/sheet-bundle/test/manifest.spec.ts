@@ -102,6 +102,9 @@ describe("sheet_plugin_manifest_valid", () => {
       "media.paged.sheet.command.toggleFreeze",
       "media.paged.sheet.command.nextSheet",
       "media.paged.sheet.command.previousSheet",
+      "media.paged.sheet.command.duplicateSheet",
+      "media.paged.sheet.command.moveSheetLeft",
+      "media.paged.sheet.command.moveSheetRight",
       "media.paged.sheet.command.deleteSheet",
       "media.paged.sheet.command.calculateNow",
     ]);

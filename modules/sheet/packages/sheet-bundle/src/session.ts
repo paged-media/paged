@@ -173,6 +173,12 @@ import type { ModelKeeper, ObjectBridge } from "./object-bridge";
 import { documentMemory, type FormatStep } from "./document-memory";
 import type { DocumentMemory, WorkbookAside } from "./document-memory";
 import { editJournal } from "./edit-journal";
+import {
+  sheetTabs,
+  withoutSheet,
+  type Renumbering,
+  type SheetTabs,
+} from "./sheet-tabs";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
 import {
   placedStep,
@@ -263,7 +269,7 @@ const PLACE_GAP_PT = 12;
 export type { ObjectBridge } from "./object-bridge";
 export type * from "./session-state";
 
-export interface WorkbookSession extends DataToolsApi {
+export interface WorkbookSession extends DataToolsApi, SheetTabs {
   /** Read the current state snapshot. */
   state(): SessionState;
   /** Subscribe to state changes (the panel's render trigger). The
@@ -796,12 +802,6 @@ export interface WorkbookSession extends DataToolsApi {
   /** Sheet ADR 521 — import an OpenDocument spreadsheet (`.ods`, `.ots`) as
    *  a workbook (converted in Rust; saved as `.xlsx`). */
   importOds(bytes: Uint8Array, name: string): Promise<boolean>;
-  /** Add a worksheet (empty name = next free `SheetN`) and make it active. */
-  addSheet(name?: string): SessionResult;
-  /** Rename a worksheet. */
-  renameSheet(id: number, name: string): SessionResult;
-  /** Delete a worksheet (references to it become #REF!). */
-  deleteSheet(id: number): SessionResult;
   /** Insert/delete rows or columns at the grid selection (its rows / cols
    *  are the count). Clears the cell-edit journal (its addresses moved). */
   structuralEdit(kind: StructuralEditKind): SessionResult;
@@ -1140,15 +1140,35 @@ export function createWorkbookSession(
   function sheetRenamed(id: number, was: string): void {
     if (!boundSheetNames.has(id)) boundSheetNames.set(id, was);
   }
-  /** The ids after a deleted sheet moved up: the journal is moot. */
-  function sheetDeleted(id: number): void {
-    boundSheetNames.clear();
+  /** The sheets have other ids now: what is kept by one follows. In a
+   *  document's workbook the journal, whose entries name them, is moot. */
+  function sheetsRenumbered(to: Renumbering): void {
     if (!detached) journal.clear();
-    loweredTables.sheetDeleted(id);
-    if (state.activeSheet === null || state.activeSheet < id) return;
-    state.activeSheet = 0;
-    state.gridSelection = null;
-    defaultRangeForActive();
+    const bound = [...boundSheetNames];
+    boundSheetNames.clear();
+    for (const [id, name] of bound) {
+      const at = to(id);
+      if (at !== null) boundSheetNames.set(at, name);
+    }
+    loweredTables.renumber(to);
+    for (const [storyId, chain] of [...chains]) {
+      const at = to(chain.sheet);
+      if (at !== null) chain.sheet = at;
+      else {
+        chain.sub.dispose();
+        chains.delete(storyId);
+      }
+    }
+    const was = state.activeSheet;
+    if (was === null) return;
+    const now = to(was);
+    if (now !== null) state.activeSheet = now;
+    // The sheet on show is gone: the one that has its place, or the last.
+    else {
+      const last = (state.engine?.listSheets().length ?? 1) - 1;
+      api.setActiveSheet(Math.min(was, last));
+    }
+    emitter.emit();
   }
   // Wave 4 — the charts this session placed (their elements, so a refresh
   // can replace them) and the live paginated chains (storyId → handle).
@@ -4359,7 +4379,7 @@ export function createWorkbookSession(
       return taken;
     },
     sheetRenamed,
-    sheetDeleted,
+    sheetDeleted: (id) => sheetsRenumbered(withoutSheet(id)),
     rediscoverCharts() {
       const found = relocate ? rediscoverPlacements() : rediscoverCharts();
       relocate = false;
@@ -6400,52 +6420,14 @@ export function createWorkbookSession(
       return true;
     },
 
-    addSheet(name) {
-      let id = -1;
-      const add = (e: SheetEngine) => {
-        if (!e.addSheet) throw new Error("engine wasm predates add_sheet");
-        id = e.addSheet(name ?? "");
-      };
-      const r = structureVerb(add, {
-        undo: (e) => e.deleteSheet!(id),
-        redo: add,
-      });
-      if (r.ok) {
-        state.activeSheet = id;
-        state.gridSelection = null;
-        defaultRangeForActive();
-        emitter.emit();
-      }
-      return r;
-    },
-
-    renameSheet(id, name) {
-      let was: string | undefined;
-      const rename = (e: SheetEngine) => {
-        if (!e.renameSheet)
-          throw new Error("engine wasm predates rename_sheet");
-        was = e.listSheets().find((x) => x.id === id)?.name;
-        e.renameSheet(id, name);
-        if (was !== undefined) sheetRenamed(id, was);
-      };
-      return structureVerb(rename, {
-        undo: (e) => e.renameSheet!(id, was!),
-        redo: rename,
-      });
-    },
-
-    deleteSheet(id) {
-      const r = structureVerb((e) => {
-        if (!e.deleteSheet)
-          throw new Error("engine wasm predates delete_sheet");
-        e.deleteSheet(id);
-      });
-      if (r.ok) {
-        sheetDeleted(id);
-        emitter.emit();
-      }
-      return r;
-    },
+    ...sheetTabs({
+      change: structureVerb,
+      renamed: sheetRenamed,
+      renumber: sheetsRenumbered,
+      show(id) {
+        api.setActiveSheet(id);
+      },
+    }),
 
     structuralEdit(kind) {
       const sel = state.gridSelection;

@@ -35,8 +35,12 @@ interface GridCommand {
   read: Read;
   before: unknown;
   after: unknown;
-  /** It changes what is on screen and not the workbook: no step. */
+  /** No step takes it back: it changes what is on screen and not the
+   *  workbook, or the workbook is a document's, whose journal a change of
+   *  its sheets empties (`workbook-history.spec.ts` has the other one). */
   noStep?: true;
+  /** Done again, it changes nothing more. */
+  ends?: true;
 }
 
 const style: Read = (env) => {
@@ -110,6 +114,7 @@ export const GRID_COMMANDS: Readonly<Record<string, GridCommand>> = {
     before: 0,
     after: 1,
     noStep: true,
+    ends: true,
   },
   previousSheet: {
     says: "shows the previous sheet, and stays on the first",
@@ -118,6 +123,33 @@ export const GRID_COMMANDS: Readonly<Record<string, GridCommand>> = {
     before: 1,
     after: 0,
     noStep: true,
+    ends: true,
+  },
+  duplicateSheet: {
+    says: "copies the sheet on show and shows the copy",
+    select: two(0),
+    read: (env) => [names(env), active(env)],
+    before: [["book", "Two"], 0],
+    after: [["book", "book (2)", "Two"], 1],
+    noStep: true,
+  },
+  moveSheetLeft: {
+    says: "puts the sheet on show before the one on its left",
+    select: two(1),
+    read: (env) => [names(env), active(env)],
+    before: [["book", "Two"], 1],
+    after: [["Two", "book"], 0],
+    noStep: true,
+    ends: true,
+  },
+  moveSheetRight: {
+    says: "puts the sheet on show after the one on its right",
+    select: two(0),
+    read: (env) => [names(env), active(env)],
+    before: [["book", "Two"], 0],
+    after: [["Two", "book"], 1],
+    noStep: true,
+    ends: true,
   },
   calculateNow: {
     says: "calculates a workbook that waits to be asked",
@@ -136,6 +168,7 @@ export const GRID_COMMANDS: Readonly<Record<string, GridCommand>> = {
     before: [],
     after: ["book!B5"],
     noStep: true,
+    ends: true,
   },
 };
 
@@ -155,12 +188,11 @@ export async function gridCommand(env: SheetEnv, id: string): Promise<void> {
   expect(c.read(env)).toEqual(c.before);
   await run();
   expect(c.read(env)).toEqual(c.after);
-  if (c.noStep) {
-    // At the end it stays.
+  if (c.ends) {
     await run();
     expect(c.read(env)).toEqual(c.after);
-    return;
   }
+  if (c.noStep) return;
   expect(env.editContext().onUndo?.()).toBe(true);
   expect(c.read(env)).toEqual(c.before);
 }
