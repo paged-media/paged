@@ -401,3 +401,62 @@ describe("leaving through the resolver", () => {
     expect(store.getSnapshot().stack).toHaveLength(1);
   });
 });
+
+describe("a context that is the whole document (ADR 1268)", () => {
+  function staying(dirty = false) {
+    const calls: string[] = [];
+    const asked: unknown[] = [];
+    const store = createEditContextStore();
+    store.configure({
+      ask: async (request) => {
+        asked.push(request);
+        return "discard";
+      },
+    });
+    store.enter(
+      ctx("picture", calls, { exitPolicy: "ask", isDirty: () => dirty }),
+      A,
+      undefined,
+      { stays: true },
+    );
+    calls.length = 0;
+    const open = () => store.getSnapshot().stack.length;
+    return { asked, calls, open, store };
+  }
+
+  test("no way out but the document's own ends it, dirty or not", async () => {
+    for (const dirty of [false, true]) {
+      const { asked, calls, open, store } = staying(dirty);
+      store.commit();
+      store.cancel();
+      const { outcome, done } = store.leave("escape");
+      // The key or the click that wanted to leave is used up.
+      expect([outcome, await done]).toEqual(["asking", false]);
+      expect([open(), calls, asked]).toEqual([1, [], []]);
+      store.exitAll();
+      expect([open(), calls]).toEqual([0, ["exit picture a"]]);
+    }
+  });
+
+  test("its unfinished work is the document's, and no question of its own", async () => {
+    const { asked, store } = staying(true);
+    expect(store.unsaved()).toBe(true);
+    expect(await store.resolveForDocumentSwitch()).toBe(true);
+    expect(asked).toEqual([]);
+    expect(staying(false).store.unsaved()).toBe(false);
+
+    // A frame's context has its own question, and is no document.
+    const other = createEditContextStore();
+    other.enter(ctx("web", [], { isDirty: () => true }), A);
+    expect(other.unsaved()).toBe(false);
+  });
+
+  test("one opened inside it is left as ever", () => {
+    const { calls, open, store } = staying();
+    store.enter(ctx("text", calls), B);
+    expect(open()).toBe(2);
+    expect(store.leave("escape").outcome).toBe("left");
+    expect(open()).toBe(1);
+    expect(store.leave("escape").outcome).toBe("asking");
+  });
+});

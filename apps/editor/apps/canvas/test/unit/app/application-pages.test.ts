@@ -27,6 +27,7 @@ import { memoryFs, memoryLiveness } from "@paged-media/repository";
 import type {
   DocumentFormat,
   DocumentKindContribution,
+  NewDocumentAnswers,
 } from "@paged-media/plugin-api";
 import {
   adoptKindDocument,
@@ -68,6 +69,7 @@ function application() {
   const scope = createEditorScope();
   setApplication(scope, { id: "letters", documentKind: KIND });
   let opened = 0;
+  const made: Array<NewDocumentAnswers | undefined> = [];
   const engine = {
     text: "",
     editMark: 0,
@@ -111,7 +113,8 @@ function application() {
       format("rtf", { save: false, template: false }),
     ],
     savesAs: (id) => (id === "docm") === engine.macros,
-    async newDocument(template) {
+    async newDocument(template, answers) {
+      made.push(answers);
       engine.show(template ? new TextDecoder().decode(template.bytes) : "");
     },
     async open(file) {
@@ -119,6 +122,8 @@ function application() {
       if (text === "damaged") throw new Error("the file is damaged");
       engine.macros = file.name.endsWith(".docm");
       if (text !== "nothing") engine.show(text);
+      // The engine took it, and the module cannot go on with it.
+      if (text === "unusable") throw new Error("it has no address");
     },
     finishEdit: async () => undefined,
     async serialize(id) {
@@ -146,6 +151,11 @@ function application() {
       },
     },
     tool: { setBaseTool: (id: string) => void tools.push(id) },
+    document: {
+      resetForNewDocument: () => {},
+      setHandle: (h: null) => documentRecordOf(scope).setHandle(h),
+    },
+    selection: { setElementSelection() {}, setElementGeometry() {} },
     contentSelection: {
       setContentSelection: (at: unknown) => void carets.push(at),
     },
@@ -169,6 +179,7 @@ function application() {
     client,
     engine,
     kind,
+    made,
     tools,
     carets,
     warnings,
@@ -356,5 +367,54 @@ describe("a document of the application in the engine", () => {
       formats: [{ id: "docx" }],
     });
     await saving;
+  });
+
+  test("one the module could not go on with leaves none open, and says so", async () => {
+    const app = application();
+    await app.open(fileOf("a.docx", "A"));
+    expect(await app.open(fileOf("b.docx", "unusable"))).toBe("failed");
+    expect(app.warnings).toEqual([
+      "b.docx could not be opened: it has no address. No document is open now.",
+    ]);
+    expect(documentRecordOf(app.scope).handle()).toBeNull();
+    expect(kindDocumentOf(app.scope)).toBeNull();
+    // The work of the one that is gone is no reason to ask now.
+    app.engine.type("left in the engine");
+    expect(await app.open(fileOf("c.docx", "C"))).toBe("opened");
+  });
+});
+
+describe("New, where the kind asks what it is to be", () => {
+  function asking() {
+    const app = application();
+    app.kind.newForm = () => ({ title: "New letter", fields: [] });
+    return app;
+  }
+
+  test("makes what was answered, and nothing when called off", async () => {
+    const app = asking();
+    const off = app.create();
+    expect(await answerNext(app, null)).toMatchObject({
+      question: "new",
+      kindId: KIND,
+      form: { title: "New letter" },
+    });
+    expect(await off).toBe("kept");
+    expect(app.made).toEqual([]);
+
+    const going = app.create();
+    await answerNext(app, { width: 200 });
+    expect(await going).toBe("opened");
+    expect(app.made).toEqual([{ width: 200 }]);
+  });
+
+  test("does not ask a script, a host or the launch, nor for a file", async () => {
+    const app = asking();
+    await app.create({ yields: true });
+    await app.create({ agreed: true });
+    await app.create({ answers: { width: 7 } });
+    await app.open(fileOf("letter.dotx", "Dear"));
+    expect(app.questions.current()).toBeNull();
+    expect(app.made).toEqual([undefined, undefined, { width: 7 }, undefined]);
   });
 });

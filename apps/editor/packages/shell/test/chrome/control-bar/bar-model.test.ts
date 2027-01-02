@@ -102,6 +102,19 @@ describe("resolveBarContexts", () => {
     expect(cells.selectionCount).toBe(0);
   });
 
+  test("where the document is what a context edits, no object and no page is spoken of", () => {
+    const at = (more: Partial<BarContextInput>) =>
+      resolveBarContexts(
+        state({ editContext: "picture", elements: 1, ...more }),
+      ).contexts;
+    expect(at({})).toContain(BAR_CONTEXT.object);
+    expect(at({ stays: true })).toEqual(["picture"]);
+    expect(at({ stays: true, tool: "x.tool.brush" })).toEqual([
+      "picture",
+      toolContext("x.tool.brush"),
+    ]);
+  });
+
   test("a tool in hand adds its context; the selection tools do not", () => {
     expect(
       resolveBarContexts(state({ tool: "paged.tool.freeTransform" })).contexts,

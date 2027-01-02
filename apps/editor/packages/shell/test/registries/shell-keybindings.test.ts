@@ -220,6 +220,21 @@ describe("tool shortcuts, derived live from the tool registry", () => {
     s.dispose();
   });
 
+  test("nor does one this device cannot run", async () => {
+    const s = shell();
+    s.tools.register({
+      id: "x.tool.gpu",
+      title: "Brush",
+      icon: "x",
+      group: "g",
+      shortcut: "q",
+      unavailable: "Needs WebGPU",
+    } as never);
+    expect(s.commands.get("paged.tool.activate.x.tool.gpu")).toBeUndefined();
+    expect(await keydown("q")).toBe(false);
+    s.dispose();
+  });
+
   test("a frame tool's key outranks the host's inside its context and yields outside", async () => {
     const s = shell();
     s.commands.register({
