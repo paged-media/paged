@@ -281,6 +281,15 @@ describe("an application's shell", () => {
     expect(origin()).toEqual({ kind: "blank" });
   });
 
+  test("with nothing selected its control bar names no target", async () => {
+    const app = await mountApplication({ pages: await letters() });
+    await app.arrive();
+    expect(app.q("[data-paged-control-bar]")?.dataset.barContext).toBe(
+      "paged.layout.own",
+    );
+    expect(app.q("[data-bar-target]")).toBeNull();
+  });
+
   test("its document row has the page views its own menus name", async () => {
     const proof = "paged.view.toggleScreenPreview";
     const row = async (rows: string[]) => {
