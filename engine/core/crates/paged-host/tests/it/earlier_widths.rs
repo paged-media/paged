@@ -60,7 +60,8 @@ fn a_table_placed_before_the_width_rule_follows_the_workbook_in_place() {
             if !kept {
                 let model = app.session(doc).unwrap().model_mut().unwrap();
                 for part in model.list_paged_parts(CONTENTS) {
-                    assert!(model.delete_paged_part_as(None, &part).unwrap());
+                    // A record names it, so it is not deleted: it is spoiled.
+                    model.set_paged_part(part, b"{}".to_vec()).unwrap();
                 }
             }
             let (ids, was) = (tables(&mut app, doc), shown(&mut app, doc));
