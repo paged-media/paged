@@ -22,7 +22,8 @@
 
 #![allow(non_snake_case)]
 
-use sheet_file::session::csv_file::{CsvReadOptions, EncodingLoss};
+use sheet_chart::native::LossEntry;
+use sheet_file::session::csv_file::{CsvReadOptions, LOSS_ENCODING, LOSS_UNREADABLE};
 use sheet_file::session::{SheetSession, StructuralEdit, StylePatchArg};
 
 fn open(bytes: &[u8]) -> SheetSession {
@@ -147,6 +148,15 @@ fn a_changed_cell_is_written_as_it_is_shown__feat__sheet_export_csv() {
     };
     s.set_style(0, "B2", places).unwrap();
     assert_eq!(text(&s), "id,price\n00123,1.500\n00124,3\n");
+    // With the decimal sign and the dates of the file's language.
+    let mut german = open(b"Lampe;1,50;31.12.2026\nTisch;2,5;1.1.2027\n");
+    german.set_cell(0, 0, 1, "3,75").unwrap();
+    assert_eq!(german.get_cell_input(0, 0, 1), "3.75");
+    german.set_cell(0, 1, 2, "2.1.2027").unwrap();
+    assert_eq!(
+        text(&german),
+        "Lampe;3,75;31.12.2026\nTisch;2,5;02.01.2027\n"
+    );
     // A cell beyond the file's lines and fields widens them.
     s.set_cell(0, 3, 2, "x").unwrap();
     assert_eq!(text(&s), "id,price,\n00123,1.500,\n00124,3,\n,,x\n");
@@ -198,24 +208,21 @@ fn a_character_the_encoding_has_not_makes_it_utf8__feat__sheet_export_csv() {
     let mut s = open(b"Gr\xf6\xdfe;1,5\n");
     assert_eq!(s.get_cell_display(0, 0, 0), "Größe");
     s.set_cell(0, 1, 0, "€").unwrap();
-    assert_eq!(s.losses_as("csv", 0).unwrap().encoding, None);
+    assert_eq!(s.losses_as("csv", 0).unwrap().text, []);
     assert_eq!(save(&s), b"Gr\xf6\xdfe;1,5\n\x80;\n");
     s.set_cell(0, 1, 0, "Ω ≤ Ω").unwrap();
-    let losses = s.losses_as("csv", 0).unwrap();
-    assert_eq!(
-        losses.encoding,
-        Some(EncodingLoss {
-            encoding: "Windows-1252",
-            characters: "Ω≤".into()
-        })
-    );
+    let losses = s.losses_as("csv", 0).unwrap().text;
+    assert_eq!((losses.len(), losses[0].count), (1, 2));
+    assert_eq!(losses[0].code, LOSS_ENCODING);
+    assert_eq!(losses[0].items, ["Ω", "≤"]);
     assert_eq!(text(&s), "\u{feff}Größe;1,5\nΩ ≤ Ω;\n");
     // A workbook holds every character.
-    assert_eq!(s.losses_as("xlsx", 0).unwrap().encoding, None);
+    assert_eq!(s.losses_as("xlsx", 0).unwrap().text, []);
 
     // Half a UTF-16 pair cannot be read, and is not what was there.
     let s = open(&[0xff, 0xfe, b'a', 0, 0, 0xd8, b',', 0, b'b', 0]);
-    assert_eq!(s.losses_as("csv", 0).unwrap().unreadable, 1);
+    let losses = s.losses_as("csv", 0).unwrap().text;
+    assert_eq!(losses, [LossEntry::counted(LOSS_UNREADABLE, 1)]);
 }
 
 #[test]
@@ -259,7 +266,7 @@ fn a_file_says_how_its_numbers_and_dates_are_read__feat__sheet_import_csv() {
     assert_eq!(s.get_cell_input(0, 0, 0), "1.5");
     // Semicolons with decimal commas show otherwise.
     let s = open(b"x;1,5;31.12.2026\n");
-    assert_eq!(shown(&s, 0), "x 1,5 31.12.2026");
+    assert_eq!(shown(&s, 0), "x 1.5 31.12.2026");
     assert_eq!(s.get_cell_input(0, 0, 1), "1.5");
     // Who says the language has it.
     let told = CsvReadOptions {

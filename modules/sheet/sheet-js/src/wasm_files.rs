@@ -48,10 +48,10 @@ impl SheetEngine {
         self.session.save_as(ext).map_err(map_err)
     }
 
-    /// `{macros, sheets, formulas, formatting, objects, unreadable}`, and
-    /// `encoding: {encoding, characters}` where a CSV file's own encoding
-    /// does not do: what a file of the format `ext` (`"xlsx"`, `"csv"`, …)
-    /// leaves out of the workbook, of `sheet` where the format holds one.
+    /// `{macros, sheets, formulas, formatting, objects}`, and `text` with the
+    /// loss entries of a CSV file's own encoding where there are any: what a
+    /// file of the format `ext` (`"xlsx"`, `"csv"`, …) leaves out of the
+    /// workbook, of `sheet` where the format holds one.
     pub fn losses_as(&self, ext: &str, sheet: u16) -> Result<JsValue, JsValue> {
         to_js(&self.session.losses_as(ext, sheet).map_err(map_err)?)
     }

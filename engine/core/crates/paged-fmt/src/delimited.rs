@@ -207,14 +207,22 @@ impl Iterator for Records<'_> {
 
 /// The separator of a text that does not say: of `,`, `;`, tab and `|`, the
 /// one that parts its first lines into the same number of fields, the most
-/// fields winning. Where the lines differ in length, the one the first line
-/// has most of among those that half of the lines have; else the comma.
+/// fields winning; commas that all stand between digits are decimal ones
+/// where another sign parts the lines. Where the lines differ in length (a
+/// title stands above the table), the one the first line has most of, or the
+/// longest line, among those that half of the lines have; else the comma.
 pub fn separator(text: &str) -> char {
+    let decimal = text.lines().take(20).all(|line| {
+        let signs = line.as_bytes();
+        let digit = |i: usize| signs.get(i).is_some_and(u8::is_ascii_digit);
+        let mut commas = (0..signs.len()).filter(|&i| signs[i] == b',');
+        commas.all(|i| i > 0 && digit(i - 1) && digit(i + 1))
+    });
     let sample = |separator| {
         let lines = records(text, separator).filter(|r| !r.is_empty());
         lines.take(20).map(|r| r.len()).collect::<Vec<_>>()
     };
-    let (mut even, mut most) = ((',', 1), (',', 1));
+    let (mut even, mut most) = ((',', 1), (',', (1, 1)));
     for candidate in [',', ';', '\t', '|'] {
         let fields = sample(candidate);
         let Some(&first) = fields.first() else {
@@ -225,12 +233,14 @@ pub fn separator(text: &str) -> char {
         // few lines, all but one).
         let agree = fields.iter().filter(|&&n| n == first).count();
         let agrees = agree * 5 >= fields.len() * 4 || agree + 1 >= fields.len();
-        if first > even.1 && agrees {
+        let better = first > even.1 || (first > 1 && even.0 == ',' && decimal);
+        if better && agrees {
             even = (candidate, first);
         }
         let parted = fields.iter().filter(|&&n| n > 1).count();
-        if first > most.1 && parted * 2 >= fields.len() {
-            most = (candidate, first);
+        let wide = (first, fields.iter().copied().max().unwrap_or(first));
+        if wide > most.1 && parted * 2 >= fields.len() {
+            most = (candidate, wide);
         }
     }
     if even.1 > 1 {

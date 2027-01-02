@@ -24,6 +24,8 @@
 // into `wrapEngine`'s. All methods are optional on the facade so a test fake
 // or an older artifact without them stays a valid engine.
 
+import type { LossEntry } from "@paged-media/plugin-api";
+
 /** The CSV export options; every field is optional. */
 export interface CsvExportOptions {
   /** `","` (default), `";"` or `"\t"`. */
@@ -61,11 +63,10 @@ export interface FormatLosses {
   formatting: boolean;
   /** Charts, pictures, shapes, notes and comments. */
   objects: boolean;
-  /** The characters that the encoding of the CSV file it was read from does
-   *  not have: the file becomes UTF-8. */
-  encoding?: { encoding: string; characters: string };
-  /** How many characters of that file could not be read. */
-  unreadable?: number;
+  /** What becomes of the text of the CSV file it was read from:
+   *  `csv.encoding`, the characters its encoding does not have as the items
+   *  (the file becomes UTF-8), and `csv.unreadable`, counted. */
+  text?: LossEntry[];
 }
 
 /** The texts of a CSV file that a sort carried along with its lines. */
