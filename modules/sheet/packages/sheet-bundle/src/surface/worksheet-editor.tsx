@@ -44,7 +44,9 @@ import { DataCards } from "./data-cards";
 import { FindReplace } from "./find-replace";
 import { entryOf, FormulaField } from "./formula-row";
 import { SheetFrameSurfaceView } from "./grid-surface";
+import { NoDisplay } from "./no-display";
 import { PasteSpecialCard } from "./paste-special-card";
+import { PrintPreview } from "./print-preview";
 import { SheetFooter } from "./sheet-footer";
 import { useWheelZoom, useZoom } from "./sheet-zoom";
 import {
@@ -53,7 +55,7 @@ import {
   useSessionView,
   type SurfaceLink,
 } from "./surface-link";
-import { useAreaSize, useViewCanvas, type ViewCanvas } from "./view-canvas";
+import { useAreaSize, useViewCanvas } from "./view-canvas";
 import { makeViewCells } from "./view-cells";
 import { useWorksheetUi, type WorksheetUi } from "./worksheet-ui";
 
@@ -161,7 +163,7 @@ function WorksheetView({
   };
   const pxPerPt = PX_PER_PT * useZoom(ui.zoom);
   useWheelZoom(areaRef, ui.zoom);
-  const { renaming } = useWorksheetUi(ui);
+  const { renaming, printing } = useWorksheetUi(ui);
   const shows = canvas.state === "opening" || canvas.state === "ready";
 
   useEffect(
@@ -188,78 +190,84 @@ function WorksheetView({
     return at ? [(x - at.left) / pxPerPt, (y - at.top) / pxPerPt] : null;
   };
   return (
-    <div
-      {...SURFACE}
-      data-testid="sheet-worksheet"
-      data-worksheet-state={canvas.state}
-      // A menu opened by a key is the active cell's.
-      onKeyDownCapture={() => ui.aim("cells")}
-      style={{
-        position: "absolute",
-        inset: 0,
-        display: "flex",
-        flexDirection: "column",
-        background: "var(--pg-bg, #ffffff)",
-      }}
-    >
-      <FormulaRow session={session} focusGrid={focusGrid} />
+    <>
       <div
-        ref={areaRef}
-        data-testid="sheet-worksheet-area"
+        {...SURFACE}
+        inert={printing !== null}
+        data-testid="sheet-worksheet"
+        data-worksheet-state={canvas.state}
+        // A menu opened by a key is the active cell's.
+        onKeyDownCapture={() => ui.aim("cells")}
         style={{
-          flex: 1,
-          minHeight: 0,
-          position: "relative",
-          // Not even a field at its edge scrolls it.
-          overflow: "clip",
-          // The paper's white, as the cells are, in every theme.
-          background: "#ffffff",
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          flexDirection: "column",
+          background: "var(--pg-bg, #ffffff)",
         }}
       >
-        {size ? (
-          <div
-            inert={!shows}
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: widthPt,
-              height: heightPt,
-              transform: `scale(${pxPerPt})`,
-              transformOrigin: "0 0",
-            }}
-          >
-            <SheetFrameSurfaceView
-              {...NO_FRAME}
-              widthPt={widthPt}
-              heightPt={heightPt}
-              pxPerPt={pxPerPt}
-              toContentPt={toContentPt}
-              link={link}
-              worksheet={worksheet}
+        <FormulaRow session={session} focusGrid={focusGrid} />
+        <div
+          ref={areaRef}
+          data-testid="sheet-worksheet-area"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            position: "relative",
+            // Not even a field at its edge scrolls it.
+            overflow: "clip",
+            // The paper's white, as the cells are, in every theme.
+            background: "#ffffff",
+          }}
+        >
+          {size ? (
+            <div
+              inert={!shows}
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width: widthPt,
+                height: heightPt,
+                transform: `scale(${pxPerPt})`,
+                transformOrigin: "0 0",
+              }}
+            >
+              <SheetFrameSurfaceView
+                {...NO_FRAME}
+                widthPt={widthPt}
+                heightPt={heightPt}
+                pxPerPt={pxPerPt}
+                toContentPt={toContentPt}
+                link={link}
+                worksheet={worksheet}
+              />
+            </div>
+          ) : null}
+          <ObjectSelected session={session} />
+          <Cards session={session} ui={ui} link={link} focusGrid={focusGrid} />
+          {shows ? null : (
+            <NoDisplay
+              host={host}
+              session={session}
+              canvas={canvas}
+              lost={canvas.state === "lost"}
             />
-          </div>
-        ) : null}
-        <ObjectSelected session={session} />
-        <Cards session={session} ui={ui} link={link} focusGrid={focusGrid} />
-        {shows ? null : (
-          <NoDisplay
-            host={host}
-            session={session}
-            canvas={canvas}
-            lost={canvas.state === "lost"}
-          />
-        )}
+          )}
+        </div>
+        <SheetFooter
+          session={session}
+          zoom={ui.zoom}
+          show={ui.show}
+          focusGrid={focusGrid}
+          height={FOOTER_PX}
+          tabs={{ ...ui, renaming }}
+        />
       </div>
-      <SheetFooter
-        session={session}
-        zoom={ui.zoom}
-        show={ui.show}
-        focusGrid={focusGrid}
-        height={FOOTER_PX}
-        tabs={{ ...ui, renaming }}
-      />
-    </div>
+      {printing === null ? null : (
+        <PrintPreview host={host} session={session} ui={ui} link={link} />
+      )}
+    </>
   );
 }
 
@@ -476,120 +484,6 @@ function ObjectSelected({ session }: { session: WorkbookSession }) {
       }}
     >
       {object ? t(SELECTED[object.kind], { name: object.name }) : ""}
-    </div>
-  );
-}
-
-/** A button on the sheet's white, in every theme. */
-const onPaper: CSSProperties = { color: "#1a1a1a" };
-
-/** Nothing can be shown: the workbook is whole, and can be taken away. */
-function NoDisplay({
-  host,
-  session,
-  canvas,
-  lost,
-}: {
-  host: BundleHost;
-  session: WorkbookSession;
-  canvas: ViewCanvas;
-  lost: boolean;
-}) {
-  const { t } = useStrings();
-  const draft = useSessionView(
-    session,
-    () => session.cellEditState()?.text ?? null,
-  );
-  const again = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => again.current?.focus(), []);
-  const copy = (text: string) => void navigator.clipboard?.writeText(text);
-  const details = [
-    `state: ${canvas.state}`,
-    `gpu: ${"gpu" in navigator}`,
-    `secure: ${globalThis.isSecureContext}`,
-    `reason: ${canvas.why ?? "-"}`,
-    `size: ${canvas.size?.deviceWidth ?? 0}x${canvas.size?.deviceHeight ?? 0}`,
-    `browser: ${navigator.userAgent}`,
-  ].join("\n");
-  return (
-    <div
-      role="alert"
-      data-testid="sheet-no-display"
-      style={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 5,
-        display: "grid",
-        placeItems: "center",
-        background: lost ? "rgba(255,255,255,0.86)" : "#ffffff",
-        color: "#1a1a1a",
-        font: "14px var(--font-sans, sans-serif)",
-      }}
-    >
-      <div style={{ maxWidth: 440, padding: 20, textAlign: "center" }}>
-        <p style={{ margin: 0, fontWeight: 600 }}>
-          {t(lost ? WORKSHEET.lost : WORKSHEET.needsGpu)}
-        </p>
-        <p style={{ margin: "8px 0 16px" }}>
-          {t(
-            lost
-              ? WORKSHEET.lostHelp
-              : canvas.state === "engine"
-                ? WORKSHEET.engineHelp
-                : WORKSHEET.needsGpuHelp,
-          )}
-        </p>
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            justifyContent: "center",
-            flexWrap: "wrap",
-          }}
-        >
-          <button
-            ref={again}
-            type="button"
-            className="pg-outline-button pg-primary-button"
-            onClick={canvas.retry}
-          >
-            {t(WORKSHEET.retry)}
-          </button>
-          <button
-            type="button"
-            className="pg-outline-button"
-            style={onPaper}
-            onClick={() => {
-              const copy = session.saveWorkbook();
-              if (copy)
-                void host.shell.saveFile({
-                  suggestedName: copy.fileName,
-                  bytes: copy.bytes,
-                });
-            }}
-          >
-            {t(WORKSHEET.saveCopy)}
-          </button>
-          {draft ? (
-            <button
-              type="button"
-              className="pg-outline-button"
-              style={onPaper}
-              onClick={() => copy(draft)}
-            >
-              {t(WORKSHEET.copyEntry)}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="pg-outline-button"
-            style={onPaper}
-            onClick={() => copy(details)}
-          >
-            {t(WORKSHEET.copyDetails)}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

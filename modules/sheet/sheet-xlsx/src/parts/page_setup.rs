@@ -376,7 +376,15 @@ impl XlsxDocument {
     /// How a sheet is printed, with Excel's defaults for what its part does
     /// not say.
     pub fn page_setup(&self, sheet: SheetId) -> PageSetup {
-        PageSetup::read(|local| self.ws_node(sheet, local))
+        let mut setup = PageSetup::read(|local| self.ws_node(sheet, local));
+        setup.landscape |= self.lies_by_itself(sheet);
+        setup
+    }
+
+    /// Whether a sheet is on a landscape page because nothing is said: a
+    /// chartsheet without a `<pageSetup>`.
+    fn lies_by_itself(&self, sheet: SheetId) -> bool {
+        self.chartsheets.contains(&sheet) && self.ws_child(sheet, "pageSetup").is_none()
     }
 
     /// Print a sheet as `setup` says. Only what differs from what its part
@@ -384,6 +392,7 @@ impl XlsxDocument {
     pub fn set_page_setup(&mut self, sheet: SheetId, setup: &PageSetup) -> Result<(), XlsxError> {
         let was = self.page_setup(sheet);
         let prefix = self.ws_prefix(sheet);
+        let by_itself = self.lies_by_itself(sheet);
         let mut change = |local: &str, edit: &dyn Fn(&mut XNode)| -> Result<(), XlsxError> {
             let before = match self.ws_child(sheet, local) {
                 Some(bytes) => Some(XNode::parse(bytes)?),
@@ -475,6 +484,9 @@ impl XlsxDocument {
             if was.errors != setup.errors {
                 let as_is = setup.errors == ErrorsAs::Displayed;
                 node.set("errors", said(setup.errors.name(), as_is));
+            }
+            if by_itself && setup.landscape && !node.attrs.is_empty() {
+                node.set("orientation", Some("landscape".to_string()));
             }
         })?;
         change("headerFooter", &|node| {

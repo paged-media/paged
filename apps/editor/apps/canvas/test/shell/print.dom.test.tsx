@@ -23,13 +23,18 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { createEditorScope, operationFeedbackOf } from "@paged-media/shell";
+import {
+  createEditorScope,
+  operationFeedbackOf,
+  setApplication,
+} from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
   buildPrintCommands,
   PAGED_FILE_PRINT,
   PRINT_SANDBOX,
+  printAndSay,
   printFileName,
   printPdf,
   type PrintOutcome,
@@ -141,5 +146,45 @@ describe("File ▸ Print…", () => {
     const last = operationFeedbackOf(scope).snapshot().log.at(-1)!;
     expect(last.outcome).toBe("blocked");
     expect(last.reason).toContain("Download started: Issue 04 (print).pdf");
+  });
+
+  test("an application's own document is printed by its module", async () => {
+    const scope = createEditorScope();
+    let asked = 0;
+    const kind = { id: "test.book", print: async () => void (asked += 1) };
+    setApplication(scope, { id: "book", documentKind: "test.book" });
+    const [command] = buildPrintCommands({
+      sourceName: () => null,
+      print: async () => {
+        throw new Error("the editor's own page was printed");
+      },
+    });
+    await command!.handler(
+      {
+        scope,
+        registries: { documentKinds: { get: () => kind } },
+      } as never,
+      undefined as never,
+    );
+    expect(asked).toBe(1);
+  });
+
+  test("what a module prints is said like the editor's own", async () => {
+    const scope = createEditorScope();
+    const pdf = { bytes: new Uint8Array([37]), suggestedName: "Costs.pdf" };
+    const last = () => operationFeedbackOf(scope).snapshot().log.at(-1);
+    expect(await printAndSay(scope, pdf, { print: async () => "opened" })).toBe(
+      "opened",
+    );
+    expect(last()).toMatchObject({ title: "The print dialog opened" });
+    const files: string[] = [];
+    expect(
+      await printAndSay(scope, pdf, {
+        print: async () => "blocked",
+        download: (_, name) => void files.push(name),
+      }),
+    ).toBe("downloaded");
+    expect(files).toEqual(["Costs.pdf"]);
+    expect(last()!.reason).toContain("Download started: Costs.pdf");
   });
 });

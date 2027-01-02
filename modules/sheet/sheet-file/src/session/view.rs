@@ -20,6 +20,7 @@
 //! (`sheet_grid::frame_window`), the scene of its cells and the frame the
 //! engine draws of it, and a window moved by points.
 
+mod chart_tab;
 mod look;
 pub mod print;
 
@@ -200,13 +201,17 @@ impl SheetSession {
 
     /// One frame of a surface that shows `window` of `sheet`, with `marks` on
     /// it. The marks are the host's own: the selection recorded by
-    /// `set_grid_selection` is not read.
+    /// `set_grid_selection` is not read. A chartsheet shows its chart on its
+    /// page, whatever the window and the marks say.
     pub fn get_grid_view(
         &self,
         sheet: u16,
         window: &ViewWindow,
         marks: &Marks,
     ) -> Result<ViewScene, SessionError> {
+        if self.is_chart_tab(sheet) {
+            return Ok(self.chart_tab_view(sheet, window));
+        }
         let (mut grid, view) = self.view_of(sheet, window, true)?;
         if let Some(look) = &window.look {
             look::dress(&mut grid.styles, look);

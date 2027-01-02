@@ -147,6 +147,7 @@ import type { WorkbookSession } from "./workbook-session";
 import { documentMemory, type FormatStep } from "./document-memory";
 import type { DocumentMemory, WorkbookAside } from "./document-memory";
 import { editJournal } from "./edit-journal";
+import { printing } from "./printing";
 import { sheetBeside, sheetTabs, type Renumbering } from "./sheet-tabs";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
 import {
@@ -185,7 +186,7 @@ import {
   createSheetComments,
   type SheetComments,
 } from "./comments-model";
-import { csvBytes } from "./engine-files";
+import { sheetAsCsv } from "./engine-files";
 import {
   advance,
   collapsed,
@@ -5467,14 +5468,9 @@ export function createWorkbookSession(
     exportCsv(opts) {
       const e = state.engine;
       const sheet = state.activeSheet;
-      if (!e?.exportCsv || sheet === null) return null;
+      if (!e || sheet === null) return null;
       try {
-        const text = e.exportCsv(sheet, opts);
-        const sheetName =
-          e.listSheets().find((s) => s.id === sheet)?.name ?? "Sheet1";
-        const many = e.listSheets().length > 1;
-        const name = many ? `${baseName()} - ${sheetName}` : baseName();
-        return { bytes: csvBytes(text), fileName: `${name}.csv` };
+        return sheetAsCsv(e, sheet, baseName(), opts);
       } catch (err) {
         host.log.error("exportCsv failed", err);
         return null;
@@ -5700,9 +5696,13 @@ export function createWorkbookSession(
       change: structureVerb,
       renamed: sheetRenamed,
       renumber: sheetsRenumbered,
-      show(id) {
-        api.setActiveSheet(id);
-      },
+      show: (id) => void api.setActiveSheet(id),
+    }),
+    ...printing({
+      engine: () => state.engine,
+      sheet: () => state.activeSheet,
+      selection: () => state.gridSelection,
+      change: structureVerb,
     }),
 
     structuralEdit(kind) {

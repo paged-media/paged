@@ -29,19 +29,26 @@
 // will not open its print dialog, is told honestly: the PDF is handed over
 // as a download, named as one, to print from a PDF reader. Nothing claims
 // a print happened: the editor only knows that the dialog opened.
+//
+// An application whose document is its module's (a workbook) shows how it
+// comes onto paper first (its kind's `print`, editor ADR 1266), and prints
+// the PDF it made through the same door, `host.shell.printPdf`.
 
+import type { PrintPdfOptions, PrintPdfOutcome } from "@paged-media/plugin-api";
 import {
   commandNeeds,
+  documentKindOf,
   documentTitleOf,
   operationFeedbackOf,
   scopeOf,
   whenNeeds,
   type CommandContribution,
+  type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { downloadBytes } from "../document/shell-file-saver";
+import { downloadBytes, safeDownloadName } from "../document/shell-file-saver";
 
 const M = defineMessages("app.print", {
   command: "Print…",
@@ -122,11 +129,44 @@ export function printFileName(sourceName: string | null): string {
   return `${documentTitleOf(null, sourceName)} (print).pdf`;
 }
 
-export function buildPrintCommands(deps: {
-  sourceName: () => string | null;
+interface PrintDoors {
   print?: typeof printPdf;
   download?: (bytes: Uint8Array, name: string) => void;
-}): CommandContribution[] {
+}
+
+/** Print a PDF and say what became of it: the dialog, or the file to print
+ *  where the browser shows none. */
+export async function printAndSay(
+  scope: EditorScope,
+  { bytes, suggestedName }: PrintPdfOptions,
+  doors: PrintDoors = {},
+): Promise<PrintPdfOutcome> {
+  const feedback = operationFeedbackOf(scope);
+  const of = {
+    action: t(M.action),
+    document: "unchanged",
+    source: PAGED_FILE_PRINT,
+  } as const;
+  if ((await (doors.print ?? printPdf)(bytes, suggestedName)) === "opened") {
+    feedback.report({ ...of, outcome: "success", title: t(M.opened) });
+    return "opened";
+  }
+  const name = safeDownloadName(suggestedName);
+  (doors.download ?? ((b, n) => downloadBytes(b, n, "application/pdf")))(
+    bytes,
+    name,
+  );
+  feedback.report({
+    ...of,
+    outcome: "blocked",
+    reason: t(M.downloaded, { name }),
+  });
+  return "downloaded";
+}
+
+export function buildPrintCommands(
+  deps: { sourceName: () => string | null } & PrintDoors,
+): CommandContribution[] {
   return [
     {
       id: PAGED_FILE_PRINT,
@@ -134,17 +174,18 @@ export function buildPrintCommands(deps: {
         return t(M.command);
       },
       category: "File",
-      when: whenNeeds("document"),
-      applicability: commandNeeds("document"),
+      when: whenNeeds("file"),
+      applicability: commandNeeds("file"),
       handler: async (paged) => {
         const editor = paged as PagedEditor;
-        const feedback = operationFeedbackOf(scopeOf(paged));
-        const name = printFileName(deps.sourceName());
+        const scope = scopeOf(paged);
+        const kind = editor.registries && documentKindOf(editor);
+        if (kind?.print) return kind.print();
         let bytes: Uint8Array;
         try {
           ({ bytes } = await editor.client.exportPdf({ standard: "pdf17" }));
         } catch (err) {
-          feedback.report({
+          operationFeedbackOf(scope).report({
             action: t(M.action),
             outcome: "recoverable-failure",
             reason: t(M.failed),
@@ -154,28 +195,8 @@ export function buildPrintCommands(deps: {
           });
           return;
         }
-        const outcome = await (deps.print ?? printPdf)(bytes, name);
-        if (outcome === "opened") {
-          feedback.report({
-            action: t(M.action),
-            outcome: "success",
-            title: t(M.opened),
-            document: "unchanged",
-            source: PAGED_FILE_PRINT,
-          });
-          return;
-        }
-        (deps.download ?? ((b, n) => downloadBytes(b, n, "application/pdf")))(
-          bytes,
-          name,
-        );
-        feedback.report({
-          action: t(M.action),
-          outcome: "blocked",
-          reason: t(M.downloaded, { name }),
-          document: "unchanged",
-          source: PAGED_FILE_PRINT,
-        });
+        const suggestedName = printFileName(deps.sourceName());
+        await printAndSay(scope, { bytes, suggestedName }, deps);
       },
     },
   ];

@@ -197,6 +197,7 @@ import { createDocumentOpening } from "./document-opening.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
 import { createFileDoors } from "./file-doors.js";
+import { shellFiles } from "./shell-files.js";
 import { createViewSurfaces } from "./view-surfaces.js";
 import {
   createToolDoors,
@@ -1182,15 +1183,15 @@ export type BundleTrust = "first-party";
 /**
  * What the HOST APP injects as `shell` (K-10). Structurally the
  * bundle-facing {@link ShellSurface}, except that doors added AFTER a
- * host app adopted the option are optional here — today `saveFile`,
- * which the editor gained one release after `pickFile`. A host that
- * implements the full surface is assignable unchanged; a host that
- * omits `saveFile` still injects a valid backend and
- * `supports("shell.saveFile@1")` reports the truth.
+ * host app adopted the option are optional here (`saveFile`, `printPdf`).
+ * A host that implements the full surface is assignable unchanged; one
+ * that omits a door still injects a valid backend, and `supports` reports
+ * the truth.
  */
 export type ShellBackend = Omit<
   ShellSurface,
   | "saveFile"
+  | "printPdf"
   | "enterEditContext"
   | "exitEditContext"
   | "setDocumentContext"
@@ -1209,7 +1210,7 @@ export type ShellBackend = Omit<
   | "subContext"
   | "onDidChangeSubContext"
 > &
-  Partial<Pick<ShellSurface, "saveFile" | "enterEditContext">> & {
+  Partial<Pick<ShellSurface, "saveFile" | "printPdf" | "enterEditContext">> & {
     /** Leave the active context of `type` (ADR 334); false if not active. */
     exitEditContext?(type: string, o: ExitEditContextOptions): Promise<boolean>;
   };
@@ -4695,31 +4696,7 @@ export function createBundleHost(
       /* same contract as openPanel — warn once is enough */
       shellBackend?.closePanel(panelId);
     },
-    async pickFile(pickOptions) {
-      // No picker wired (headless / not-yet-adopted host): the honest
-      // no-picker door resolves empty (probe supports("shell.pickFile@1")).
-      if (shellBackend) return shellBackend.pickFile(pickOptions);
-      log.warn(
-        `shell.pickFile() ignored — the host app provided no shell actions ` +
-          `(probe with supports("shell.pickFile@1"))`,
-      );
-      return [];
-    },
-    // K-10 — the write half. No saver wired (headless, or a host app
-    // older than the door) answers FALSE, never a throw: "the bytes were
-    // not delivered" is a result a bundle can act on (keep the Export
-    // Center path, disable the menu item), which a rejection would turn
-    // into an unhandled promise in a click handler.
-    async saveFile(saveOptions) {
-      if (shellBackend?.saveFile) {
-        return shellBackend.saveFile(saveOptions);
-      }
-      log.warn(
-        `shell.saveFile("${saveOptions.suggestedName}") ignored — the host ` +
-          `app wired no file saver (probe with supports("shell.saveFile@1"))`,
-      );
-      return false;
-    },
+    ...shellFiles(shellBackend, log),
     // Programmatic entry into one of THIS bundle's edit contexts — the
     // same stack push a double-click performs. A foreign or unregistered
     // type is a bug in the bundle, so it throws; a host that cannot enter
@@ -5962,13 +5939,10 @@ export function createBundleHost(
     // contract mandates pickFile); the flag tells a bundle a real picker
     // is reachable rather than the empty no-picker door (K-5 / S-11).
     featureSet.add("shell.pickFile@1");
-    if (typeof options.shell.saveFile === "function") {
-      // K-10 — PER-MEMBER, unlike pickFile above: `saveFile` joined the
-      // backend after hosts had already adopted the option, so its
-      // presence is the only truthful signal that bytes handed to
-      // `host.shell.saveFile` reach the user's filesystem.
-      featureSet.add("shell.saveFile@1");
-    }
+    // Per door, unlike the picker: these joined after hosts had taken the
+    // option up, so that the door is there is the only truthful sign.
+    if (options.shell.saveFile) featureSet.add("shell.saveFile@1");
+    if (options.shell.printPdf) featureSet.add("shell.printPdf@1");
   }
   if (options?.widgets?.CodeEditor) {
     featureSet.add("widgets.codeEditor@1");

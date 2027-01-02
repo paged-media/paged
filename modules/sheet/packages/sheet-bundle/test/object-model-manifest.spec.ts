@@ -120,6 +120,10 @@ const BY_HAND = [
   "fitRows",
   "printSelection",
   "printWholeSheet",
+  "insertPageBreak",
+  "removePageBreaks",
+  "pageSetup",
+  "exportPdf",
   // Every write calculates.
   "calculateNow",
 ].map((name) => `media.paged.sheet.command.${name}`);

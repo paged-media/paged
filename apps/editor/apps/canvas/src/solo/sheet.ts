@@ -39,6 +39,7 @@ import {
 defineMessages("menu", {
   "New workbook": "New workbook",
   "Print area": "Print area",
+  "Page breaks": "Page breaks",
   Insert: "Insert",
   Format: "Format",
   Data: "Data",
@@ -143,17 +144,22 @@ export const SHEET_APPLICATION: EditorProfile = {
     library: true,
     recovery: true,
     docks: "closed",
-    exports: ids("exportCsv"),
+    exports: ids("exportPdf", "exportCsv"),
     menus: [
       fileMenu({
         make: "New workbook",
         setup: [
+          ...sheet("pageSetup"),
           {
             menu: "Print area",
             rows: sheet("printSelection", "printWholeSheet"),
           },
+          {
+            menu: "Page breaks",
+            rows: sheet("insertPageBreak", "removePageBreaks"),
+          },
         ],
-        deliver: sheet("exportCsv"),
+        deliver: ["paged.file.print", ...sheet("exportPdf", "exportCsv")],
       }),
       menu(
         "Edit",

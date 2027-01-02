@@ -25,10 +25,10 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
-import { a1OfRange } from "../../sheet-host-model/src";
 import type { Refused } from "./application";
 import type { GridKeyAction } from "./grid-nav";
 import { COMMANDS } from "./messages";
+import { areaA1 } from "./printing";
 import type { SessionResult, WorkbookSession } from "./session";
 import { sheetBeside } from "./sheet-tabs";
 
@@ -54,16 +54,7 @@ const moved =
 
 /** The selected areas, as the workbook names them. */
 const chosen = (session: WorkbookSession): string[] =>
-  session
-    .selectionAreas()
-    .map((a) =>
-      a1OfRange(
-        a.anchorRow,
-        a.anchorCol,
-        a.anchorRow + a.rows - 1,
-        a.anchorCol + a.cols - 1,
-      ),
-    );
+  session.selectionAreas().map(areaA1);
 
 const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
   ["toggleBold", key({ kind: "toggleStyle", style: "bold" })],
@@ -76,6 +67,8 @@ const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
   ["fitRows", (s) => s.autoFit("row")],
   ["printSelection", (s) => s.setPrintAreas(s.state().activeSheet!, chosen(s))],
   ["printWholeSheet", (s) => s.setPrintAreas(s.state().activeSheet!, [])],
+  ["insertPageBreak", (s) => s.insertPageBreaks()],
+  ["removePageBreaks", (s) => s.removePageBreaks()],
   ["nextSheet", key({ kind: "sheet", dir: 1 })],
   ["previousSheet", key({ kind: "sheet", dir: -1 })],
   ["duplicateSheet", (s) => s.duplicateSheet(s.state().activeSheet!)],

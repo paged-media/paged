@@ -60,6 +60,10 @@ const HOST_KEYS = [
   "ctrl+plus→paged.view.zoomIn",
   "cmd+-→paged.view.zoomOut",
   "ctrl+-→paged.view.zoomOut",
+  "cmd+o→paged.file.openIdml",
+  "ctrl+o→paged.file.openIdml",
+  "cmd+p→paged.file.print",
+  "ctrl+p→paged.file.print",
   "cmd+s→paged.file.savePaged",
   "ctrl+s→paged.file.savePaged",
   "cmd+shift+s→paged.file.saveCopy",
@@ -190,6 +194,13 @@ const CELL_RANGE_KEYS = [
   "shift+arrowup→paged.table.extendUp",
   "shift+arrowdown→paged.table.extendDown",
 ] as const;
+
+/** Save as… in an application of one document kind (editor ADR 1266): its
+ *  guard keeps them from firing in the full editor. */
+const APPLICATION_KEYS = [
+  "cmd+shift+s→paged.file.saveAs",
+  "ctrl+shift+s→paged.file.saveAs",
+];
 
 /** The text-format chords (`TEXT_FORMAT_KEYBINDINGS`): guarded on a text
  *  selection, so they are quiet in the one-context test below and run with a
@@ -327,7 +338,13 @@ test.describe("host keybindings", () => {
   }) => {
     await openShell(page, { doc: true });
     expect((await hostSignatures(page)).sort()).toEqual(
-      [...HOST_KEYS, ...TEXT_KEYS, ...CELL_RANGE_KEYS, ...DOCUMENT_KEYS].sort(),
+      [
+        ...HOST_KEYS,
+        ...APPLICATION_KEYS,
+        ...TEXT_KEYS,
+        ...CELL_RANGE_KEYS,
+        ...DOCUMENT_KEYS,
+      ].sort(),
     );
   });
 
@@ -344,6 +361,10 @@ test.describe("host keybindings", () => {
       "keybinding:ctrl+plus→paged.view.zoomIn",
       "keybinding:cmd+-→paged.view.zoomOut",
       "keybinding:ctrl+-→paged.view.zoomOut",
+      "keybinding:cmd+o→paged.file.openIdml",
+      "keybinding:ctrl+o→paged.file.openIdml",
+      "keybinding:cmd+p→paged.file.print",
+      "keybinding:ctrl+p→paged.file.print",
       "keybinding:cmd+s→paged.file.savePaged",
       "keybinding:ctrl+s→paged.file.savePaged",
       "keybinding:cmd+shift+s→paged.file.saveCopy",

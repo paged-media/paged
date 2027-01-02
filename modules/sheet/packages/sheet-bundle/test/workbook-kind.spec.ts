@@ -97,10 +97,8 @@ function fakeSession() {
       fileName: "x",
     }),
   };
-  return {
-    fake,
-    kind: workbookKind(() => session as unknown as WorkbookSession),
-  };
+  const the = session as unknown as WorkbookSession;
+  return { fake, session: the, kind: workbookKind(() => the) };
 }
 
 describe("the workbook kind", () => {
@@ -119,6 +117,20 @@ describe("the workbook kind", () => {
     await expect(kind.open(file("photo.png"))).rejects.toThrow(
       "not a spreadsheet",
     );
+  });
+
+  it("shows its pages for Print…, and its cells for another workbook", async () => {
+    const { session } = fakeSession();
+    const shown: (string | null)[] = [];
+    const kind = workbookKind(
+      () => session,
+      () => ({ print: (aim) => void shown.push(aim) }),
+    );
+    await kind.print!();
+    await kind.open(file("Budget.xlsx"));
+    await kind.newDocument(file("Invoice.xltx"));
+    await kind.close!();
+    expect(shown).toEqual(["print", null, null, null]);
   });
 
   it("says so when a file does not open", async () => {

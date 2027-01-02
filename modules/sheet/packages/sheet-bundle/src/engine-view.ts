@@ -147,7 +147,8 @@ export interface ViewMarks {
 export interface SheetEngineView extends SheetEngineDrawn, SheetEnginePrint {
   /** One frame of a surface that shows `window` of a sheet with `marks` on
    *  it: the bytes `draw` of a view surface takes. The marks are the
-   *  caller's own; `setGridSelection` is not read. */
+   *  caller's own; `setGridSelection` is not read. A chart sheet shows its
+   *  chart on its page, in the middle of the surface, without the marks. */
   getGridView?(
     sheet: number,
     window: ViewWindow,

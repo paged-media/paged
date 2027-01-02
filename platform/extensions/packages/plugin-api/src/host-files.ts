@@ -144,6 +144,10 @@ export interface DocumentKindContribution {
    *  save or Save as… wrote it to `name`. What names the document by its
    *  file (a field, an export's suggested name) follows. */
   savedAs?(name: string): void;
+  /** Print…: show how the document comes onto paper, and print it from there
+   *  with `host.shell.printPdf`. Resolves when that is on screen. Absent: the
+   *  host prints the pages the editor's engine holds. */
+  print?(): Promise<void>;
   /** Let the document go. The host asked about unsaved work already. */
   close?(): Promise<void>;
   /** Grows with every change, an undone one too. Absent: the document is in

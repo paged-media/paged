@@ -27,6 +27,7 @@ use sheet_file::session::print::{
     papers, PageSetupPatch, PageViewOptions, PrintPage, PrintScope, Sections,
 };
 use sheet_file::session::SheetSession;
+use sheet_grid::{Marks, ViewWindow};
 
 use crate::objects::{anchored, shape, RED};
 use crate::w2_annotations::{part, rezip};
@@ -800,4 +801,212 @@ fn a_page_setup_that_cannot_be_is_refused__feat__sheet_print_setup() {
     assert!(s.set_page_setup(0, long).is_err());
     assert_eq!(s.page_setup(0).unwrap(), was);
     assert!(papers().iter().any(|p| p.name == "A4" && p.id == 9));
+}
+
+/// A workbook whose second tab is a chart of the first, with `more` between
+/// its views and its drawing.
+fn chart_tab(more: &str) -> Vec<u8> {
+    let bytes = SheetSession::new().save_xlsx().unwrap();
+    let workbook = part(&bytes, WORKBOOK).unwrap().replace(
+        "</sheets>",
+        r#"<sheet name="Chart1" sheetId="9" r:id="rId99"/></sheets>"#,
+    );
+    let root = r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+    let workbook = match workbook.contains("xmlns:r=") {
+        true => workbook,
+        false => workbook.replacen("<workbook ", &format!("<workbook {root} "), 1),
+    };
+    let rel = |id: &str, kind: &str, target: &str| {
+        format!(
+            r#"<Relationship Id="{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{target}"/>"#
+        )
+    };
+    let rels = |inner: String| {
+        format!(
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{inner}</Relationships>"#
+        )
+    };
+    const RELS: &str = "xl/_rels/workbook.xml.rels";
+    let tab = rel("rId99", "chartsheet", "chartsheets/sheet1.xml") + "</Relationships>";
+    let of_workbook = part(&bytes, RELS).unwrap();
+    let of_workbook = of_workbook.replace("</Relationships>", &tab);
+    let types = part(&bytes, "[Content_Types].xml").unwrap().replace(
+        "</Types>",
+        r#"<Override PartName="/xl/chartsheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"/><Override PartName="/xl/drawings/drawing9.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart9.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>"#,
+    );
+    let sheet = format!(
+        r#"<chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" {root}><sheetViews><sheetView workbookViewId="0" zoomToFit="1"/></sheetViews>{more}<drawing r:id="rId1"/></chartsheet>"#
+    );
+    let drawing = format!(
+        r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" {root}><xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="0" cy="0"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>"#
+    );
+    let chart = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Sheet1!$A$1:$A$3</c:f></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart><c:catAx><c:axId val="1"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:crossAx val="1"/></c:valAx></c:plotArea></c:chart></c:chartSpace>"#;
+    rezip(
+        &bytes,
+        &[
+            (WORKBOOK, workbook.into_bytes()),
+            (RELS, of_workbook.into_bytes()),
+            ("[Content_Types].xml", types.into_bytes()),
+            (TAB, sheet.into_bytes()),
+            (
+                "xl/chartsheets/_rels/sheet1.xml.rels",
+                rels(rel("rId1", "drawing", "../drawings/drawing9.xml")).into_bytes(),
+            ),
+            ("xl/drawings/drawing9.xml", drawing.into_bytes()),
+            (
+                "xl/drawings/_rels/drawing9.xml.rels",
+                rels(rel("rId1", "chart", "../charts/chart9.xml")).into_bytes(),
+            ),
+            ("xl/charts/chart9.xml", chart.as_bytes().to_vec()),
+        ],
+    )
+}
+
+const TAB: &str = "xl/chartsheets/sheet1.xml";
+
+fn charted(more: &str) -> SheetSession {
+    let mut s = SheetSession::load_xlsx(&chart_tab(more)).unwrap();
+    for (row, v) in ["1", "2", "3"].into_iter().enumerate() {
+        s.set_cell(0, row as u32, 0, v).unwrap();
+    }
+    s
+}
+
+/// The shapes with a fill, as their boxes: the columns of a chart.
+fn filled(scene: &ViewScene) -> Vec<[f32; 4]> {
+    let mut out = Vec::new();
+    for item in &scene.items {
+        let path = match item {
+            ViewItem::FillRect(r, c) if *c != Rgba::WHITE => {
+                out.push([r.x, r.y, r.right(), r.bottom()]);
+                continue;
+            }
+            ViewItem::FillShape(path, _) => path,
+            _ => continue,
+        };
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for seg in path {
+            if let PathSeg::Move(x, y) | PathSeg::Line(x, y) = *seg {
+                b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+            }
+        }
+        out.push(b);
+    }
+    out
+}
+
+#[test]
+fn a_chart_tab_is_one_page_with_its_chart__feat__sheet_print_chart_tab() {
+    let s = charted("");
+    let all = s.print_pages(&PrintScope::default()).unwrap();
+    assert_eq!(all.len(), 2);
+    let page = &all[1];
+    assert!(page.chart && (page.sheet, page.number, page.scale) == (1, 2, 100));
+    // Letter on its side, when the tab says nothing.
+    assert_eq!((page.width, page.height), (792.0, 612.0));
+    let paper = s
+        .page_view(&PrintScope::default(), 1, &PageViewOptions::default())
+        .unwrap();
+    let columns = filled(&paper);
+    assert!(columns.len() >= 3, "{columns:?}");
+    for c in &columns {
+        let inside = c[0] >= 50.0 && c[1] >= 53.9 && c[2] <= 742.0 && c[3] <= 558.1;
+        assert!(inside, "{c:?}");
+    }
+
+    // A tab with a page setup is upright unless that says otherwise.
+    let margins =
+        r#"<pageMargins left="1" right="1" top="1" bottom="1" header="0.3" footer="0.3"/>"#;
+    let upright = charted(&format!(
+        r#"{margins}<pageSetup paperSize="9"/><headerFooter><oddHeader>&amp;A</oddHeader></headerFooter>"#
+    ));
+    let scope = PrintScope {
+        sheet: Some(1),
+        ranges: None,
+    };
+    let page = &upright.print_pages(&scope).unwrap()[0];
+    assert!(page.width < page.height);
+    let options = PageViewOptions::default();
+    text(&upright.page_view(&scope, 0, &options).unwrap(), "Chart1");
+
+    let cells = PrintScope {
+        ranges: Some(vec!["A1".into()]),
+        ..scope
+    };
+    let why = s.print_pages(&cells).unwrap_err().to_string();
+    assert!(why.contains("no cells"), "{why}");
+}
+
+#[test]
+fn a_surface_shows_a_chart_tab_as_its_page__feat__sheet_print_chart_tab() {
+    let s = charted("");
+    let window = ViewWindow {
+        width_pt: 1000.0,
+        height_pt: 500.0,
+        scale: Some(2.0),
+        ..ViewWindow::default()
+    };
+    let marks: Marks = serde_json::from_str(r#"{"active": {"row": 0, "col": 0}}"#).unwrap();
+    let scene = s.get_grid_view(1, &window, &marks).unwrap();
+    assert_eq!((scene.width, scene.height), (1000.0, 500.0));
+    assert_eq!(
+        scene,
+        s.get_grid_view(1, &window, &Marks::default()).unwrap()
+    );
+    // The page in the middle, 476 points high, with the line at its edge.
+    let Some(ViewItem::Stroke(edge, style)) = scene.items.last() else {
+        panic!("no edge");
+    };
+    assert_eq!(style.width, 0.5);
+    let (PathSeg::Move(x, y), PathSeg::Line(right, _), PathSeg::Line(_, bottom)) =
+        (&edge[0], &edge[1], &edge[2])
+    else {
+        panic!("{edge:?}");
+    };
+    assert!((y - 11.75).abs() < 0.01 && (bottom - 488.25).abs() < 0.01);
+    assert!((x + right - 1000.0).abs() < 0.6);
+    assert!(((right - x) / (bottom - y) - 792.0 / 612.0).abs() < 0.01);
+    for c in filled(&scene) {
+        assert!(c[0] > *x && c[2] < *right && c[1] > *y && c[3] < *bottom);
+    }
+    // No headings, nothing to point at.
+    assert!(texts(&scene).iter().all(|t| said(t) != "A"));
+    assert!(s.object_at(1, &window, 500.0, 250.0).unwrap().is_none());
+    assert!(s.list_objects(1).unwrap().is_empty());
+    // No room, no page.
+    let small = ViewWindow {
+        width_pt: 20.0,
+        ..window
+    };
+    let small = s.get_grid_view(1, &small, &marks).unwrap();
+    assert!(small.items.is_empty());
+}
+
+#[test]
+fn a_chart_tab_keeps_its_page_setup__feat__sheet_print_setup() {
+    let mut s = charted("");
+    let was = s.page_setup(1).unwrap();
+    assert_eq!(serde_json::to_value(was.orientation).unwrap(), "landscape");
+    let change = r#"{"paper": {"name": "A4"}, "header": {"center": "&A"}}"#;
+    s.set_page_setup(1, patch(change)).unwrap();
+    let saved = s.save_xlsx().unwrap();
+    let tab = part(&saved, TAB).unwrap();
+    let kept = r#"<sheetViews><sheetView workbookViewId="0" zoomToFit="1"/></sheetViews><pageSetup paperSize="9" orientation="landscape"/><headerFooter><oddHeader>&amp;C&amp;A</oddHeader></headerFooter><drawing r:id="rId1"/></chartsheet>"#;
+    assert!(tab.contains(kept), "{tab}");
+    let again = SheetSession::load_xlsx(&saved).unwrap();
+    assert_eq!(again.page_setup(1).unwrap(), s.page_setup(1).unwrap());
+    assert_eq!(again.list_sheets()[1].kind, "chartsheet");
+
+    for json in [
+        r#"{"gridlines": true}"#,
+        r#"{"areas": ["A1"]}"#,
+        r#"{"fit": {"wide": 1, "tall": 1}}"#,
+    ] {
+        let why = s.set_page_setup(1, patch(json)).unwrap_err().to_string();
+        assert!(why.contains("chart sheet"), "{why}");
+    }
+    // The answer of a change is one that can be set.
+    let json = serde_json::to_string(&was).unwrap();
+    s.set_page_setup(1, patch(&json)).unwrap();
+    assert_eq!(s.page_setup(1).unwrap(), was);
 }

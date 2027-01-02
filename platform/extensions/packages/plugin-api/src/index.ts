@@ -266,6 +266,10 @@ export type {
   PickedFile,
   // K-10 — the save-file door's payload (the inverse of PickedFile).
   SaveFileOptions,
+  // Editor ADR 1266 — the print dialog on a PDF a module wrote.
+  PrintPdfOptions,
+  PrintPdfOutcome,
+  ShellFiles,
   StorageSurface,
   BlobSurface,
   BlobUsage,

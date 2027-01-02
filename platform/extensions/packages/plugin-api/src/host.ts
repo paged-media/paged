@@ -116,7 +116,7 @@ import type { ControlBarDoors } from "./host-control-bar.js";
 import type { FileDoors } from "./host-files.js";
 import type { MenuContribution } from "./host-menu.js";
 import type { ViewSurfaceDoors } from "./view-surface.js";
-import type { OpenPanelOptions } from "./host-shell.js";
+import type { OpenPanelOptions, ShellFiles } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
 import type { WidgetSurface } from "./widgets.js";
@@ -2021,21 +2021,26 @@ export interface OverlayLayer extends Disposable {
 
 // ---------------------------------------------------------------- shell
 
-export type { OpenPanelOptions, PanelFocus } from "./host-shell.js";
+export type {
+  FilePickerOptions,
+  OpenPanelOptions,
+  PanelFocus,
+  PickedFile,
+  PrintPdfOptions,
+  PrintPdfOutcome,
+  SaveFileOptions,
+  ShellFiles,
+} from "./host-shell.js";
 
 /**
  * Shell actions the HOST APP injects at `loadBundle` time (the
  * cockpit owns panel placement; the SDK's adapter stays a pure
  * function over the editor handle). When the host app provides no
  * implementation, calls warn and no-op — probe with
- * `host.supports("shell.openPanel@1")`.
- *
- * The two FILE doors are a pair: `pickFile` reads bytes IN (K-5 / S-11),
- * `saveFile` hands bytes OUT (K-10). Both are byte-level by design —
- * no DOM `File`/`Blob` ever crosses the contract — and both answer an
- * honest "nothing happened" value rather than throwing.
+ * `host.supports("shell.openPanel@1")`. Its doors to files are
+ * {@link ShellFiles}.
  */
-export interface ShellSurface {
+export interface ShellSurface extends ShellFiles {
   /** Open a REGISTERED panel as the active dock tab (the
    *  Window-menu / panel-rail path). Extensions ADR 348 amendment 1:
    *  `options.target` first points a panel that edits one object at it —
@@ -2046,34 +2051,6 @@ export interface ShellSurface {
    *  panel opened); a host that does not move the focus opens the panel. */
   openPanel(panelId: string, options?: OpenPanelOptions): void;
   closePanel(panelId: string): void;
-  /** Open the host's file picker and resolve to the chosen files' bytes
-   *  (read at the host boundary — the contract never leaks a DOM `File`,
-   *  so a bundle stays isolate-ready, K-5 / S-11). Resolves to `[]` when
-   *  the user cancels OR no picker is wired (the honest no-picker door);
-   *  probe `host.supports("shell.pickFile@1")` for the latter. */
-  pickFile(options?: FilePickerOptions): Promise<readonly PickedFile[]>;
-  /**
-   * K-10 — the WRITE half of the picker door: hand the host bytes to
-   * deliver to the user's filesystem under `suggestedName`.
-   * The mirror of `pickFile`: bytes cross, never a DOM `File`
-   * or a `Blob`, so a bundle stays isolate-ready.
-   *
-   * Consumer: **paged.image**, which can compute an adjusted
-   * PSD/PNG/JPEG but — with `pickFile` READ-only — could only deliver it
-   * through the Export Center's exporter registry, so "Save adjusted
-   * copy…" was unofferable from the bundle's own panel.
-   *
-   * Answers `true` when the host ACCEPTED the bytes and handed them to
-   * its save path, `false` when it did not — no saver wired (probe
-   * `supports("shell.saveFile@1")` to know that up front), the user
-   * declined, or the host refused. Never throws: a refused save is a
-   * result, like a refused mutation. Honest ceiling: a host backed by
-   * the browser's anchor-download cannot observe a user cancel, so
-   * `true` means "delivered to the browser's download path", not "a file
-   * exists on disk"; a File System Access backing can answer a real
-   * `false`.
-   */
-  saveFile(options: SaveFileOptions): Promise<boolean>;
   /**
    * Enter one of THIS bundle's registered edit contexts on `elementId`
    * programmatically (a panel button, an importer that just placed a
@@ -2162,40 +2139,6 @@ export interface ShellSurface {
   onDidChangeSubContext(
     handler: (state: SubContextState | null) => void,
   ): Disposable;
-}
-
-/** What `ShellSurface.saveFile` delivers (K-10) — the inverse of
- *  {@link PickedFile}, field-for-field, so bytes picked from disk can be
- *  handed straight back after an edit. */
-export interface SaveFileOptions {
-  /** File name incl. extension the host proposes to the user (it may
-   *  sanitize or de-duplicate it — the name is a suggestion, not a
-   *  path; a bundle can never target a location). */
-  suggestedName: string;
-  /** The bytes to write. */
-  bytes: Uint8Array;
-  /** MIME type for the saved file (same field name as `PickedFile`).
-   *  Absent ⇒ the host uses `application/octet-stream`. */
-  mimeType?: string;
-}
-
-/** Filter + multiplicity for `ShellSurface.pickFile` (K-5 / S-11). */
-export interface FilePickerOptions {
-  /** Accept filter — extensions (leading dot) and/or MIME types, passed
-   *  straight to the picker's `accept` (e.g. `[".xlsx"]`). Absent = any. */
-  accept?: readonly string[];
-  /** Allow choosing more than one file. Default `false`. */
-  multiple?: boolean;
-}
-
-/** A file the user chose through `pickFile`, bytes already read. */
-export interface PickedFile {
-  /** File name incl. extension. */
-  name: string;
-  /** The file's raw bytes. */
-  bytes: Uint8Array;
-  /** MIME type the browser reported (may be `""`). */
-  mimeType: string;
 }
 
 // -------------------------------------------------------------- storage

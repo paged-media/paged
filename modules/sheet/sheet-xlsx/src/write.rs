@@ -194,13 +194,16 @@ pub fn save(
                                     })?;
                                 match patched {
                                     Some(bytes) => Cow::Owned(bytes),
-                                    None => Cow::Owned(encode_worksheet(
-                                        model,
-                                        binding,
-                                        raw,
-                                        formula_texts,
-                                        dynamic,
-                                    )?),
+                                    None => match encode_chartsheet(binding, raw)? {
+                                        Some(bytes) => Cow::Owned(bytes),
+                                        None => Cow::Owned(encode_worksheet(
+                                            model,
+                                            binding,
+                                            raw,
+                                            formula_texts,
+                                            dynamic,
+                                        )?),
+                                    },
                                 }
                             } else {
                                 Cow::Borrowed(raw)
@@ -253,6 +256,26 @@ fn strip_calc_chain_rel(raw: &[u8]) -> Result<Vec<u8>, XlsxError> {
     }
     s.push_str("</Relationships>");
     Ok(s.into_bytes())
+}
+
+/// A changed chartsheet: its root element as it is, around the children it
+/// has now. `None` for a worksheet, which has cells to write too.
+fn encode_chartsheet(
+    binding: &SheetBinding,
+    original: &[u8],
+) -> Result<Option<Vec<u8>>, XlsxError> {
+    let (root, attrs) = root_tag(original)?;
+    if root.rsplit(':').next() != Some("chartsheet") {
+        return Ok(None);
+    }
+    let mut out = String::from(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#);
+    out.push('\n');
+    out.push_str(&crate::splice::render_tag(&root, &attrs, false));
+    for c in &binding.captured.items {
+        out.push_str(&String::from_utf8_lossy(&c.bytes));
+    }
+    out.push_str(&format!("</{root}>"));
+    Ok(Some(out.into_bytes()))
 }
 
 /// Re-encode a dirty worksheet from the model.
@@ -417,6 +440,11 @@ const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/rela
 /// The attributes of a part's root element (namespace declarations
 /// included), values unescaped.
 fn root_attrs(xml: &[u8]) -> Result<Vec<(String, String)>, XlsxError> {
+    Ok(root_tag(xml)?.1)
+}
+
+/// The name of a part's root element, and its attributes.
+fn root_tag(xml: &[u8]) -> Result<(String, Vec<(String, String)>), XlsxError> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();
     loop {
@@ -432,9 +460,10 @@ fn root_attrs(xml: &[u8]) -> Result<Vec<(String, String)>, XlsxError> {
                             .into_owned(),
                     ));
                 }
-                return Ok(out);
+                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                return Ok((name, out));
             }
-            quick_xml::events::Event::Eof => return Ok(Vec::new()),
+            quick_xml::events::Event::Eof => return Ok((String::new(), Vec::new())),
             _ => {}
         }
         buf.clear();

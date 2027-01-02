@@ -431,6 +431,23 @@ impl SheetSession {
         charts.push((index, c.model.clone()));
     }
 
+    /// The chart of a chartsheet in a size, blank when it cannot be read.
+    pub(super) fn tab_chart(&self, sheet: SheetId, (w, h): (f64, f64), font: &str) -> ViewScene {
+        let mut scene = ViewScene::new(w as f32, h as f32, Rgba::WHITE);
+        let mut charts = self.doc.charts.iter();
+        if let Some(i) = charts.position(|c| c.chartsheet && c.host_sheet == sheet) {
+            let theme = self.theme();
+            let ink = shape::Ink {
+                theme: &theme,
+                font,
+            };
+            let map = dml_geom::place::IDENTITY;
+            let whole = Placed { map, w, h };
+            self.draw_chart(&mut scene, i as u32, &whole, &ink, &mut Vec::new());
+        }
+        scene
+    }
+
     /// What lies on a sheet for a surface that sets text in `font`.
     pub(super) fn with_objects<T>(
         &self,
