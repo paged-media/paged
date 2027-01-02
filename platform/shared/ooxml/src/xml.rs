@@ -107,6 +107,19 @@ pub fn general_ref_as<E: FromXmlError>(r: &BytesRef<'_>) -> Result<String, E> {
     }
 }
 
+/// `language` as `w:lang` or DrawingML's `lang` may say it (a BCP 47 tag,
+/// `de-AT`), from what a browser or a person gives; what is no tag becomes
+/// American English.
+pub fn language_tag(language: &str) -> String {
+    let tag = language.replace('_', "-");
+    let part = |p: &str| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric());
+    if tag.len() <= 35 && tag.split('-').all(part) {
+        tag
+    } else {
+        "en-US".into()
+    }
+}
+
 /// Escape element text (`&`, `<`, `>`) and attribute values (and `"`):
 /// the engine's one XML escaper.
 pub use paged_fmt::xml::{escape_attr, escape_text};
@@ -125,6 +138,22 @@ pub fn unescape(s: &str) -> String {
 mod tests {
     use super::*;
     use quick_xml::events::Event;
+
+    #[test]
+    fn a_language_is_a_tag_or_american_english() {
+        assert_eq!(language_tag("de-AT"), "de-AT");
+        assert_eq!(language_tag("pt_BR"), "pt-BR");
+        assert_eq!(language_tag("zh-Hant-TW"), "zh-Hant-TW");
+        for no_tag in [
+            "",
+            "\"><x/>",
+            "de--AT",
+            "Österreichisch",
+            "english language",
+        ] {
+            assert_eq!(language_tag(no_tag), "en-US", "{no_tag}");
+        }
+    }
 
     fn first_start(xml: &[u8]) -> BytesStart<'static> {
         let mut r = quick_xml::Reader::from_reader(xml);

@@ -132,6 +132,56 @@ impl SchemeColors for Theme {
     }
 }
 
+/// A whole theme part for a file made here (a blank document or deck): the
+/// [`OFFICE`] colours, `major` for headings and `minor` for body text, and a
+/// plain format scheme of solid fills, three line widths and no effects.
+pub fn office_part(major: &str, minor: &str) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::from(concat!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+        r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Paged">"#,
+        r#"<a:themeElements><a:clrScheme name="Office">"#
+    ));
+    for (slot, rgb) in SLOTS.iter().zip(OFFICE) {
+        // Text and background follow the system's, as every application has them.
+        let color = match *slot {
+            "dk1" => r#"<a:sysClr val="windowText" lastClr="000000"/>"#.to_string(),
+            "lt1" => r#"<a:sysClr val="window" lastClr="FFFFFF"/>"#.to_string(),
+            _ => format!(r#"<a:srgbClr val="{rgb:06X}"/>"#),
+        };
+        let _ = write!(s, "<a:{slot}>{color}</a:{slot}>");
+    }
+    s.push_str(r#"</a:clrScheme><a:fontScheme name="Paged">"#);
+    for (set, face) in [("majorFont", major), ("minorFont", minor)] {
+        let face = quick_xml::escape::escape(face);
+        let _ = write!(
+            s,
+            r#"<a:{set}><a:latin typeface="{face}"/><a:ea typeface=""/><a:cs typeface=""/></a:{set}>"#
+        );
+    }
+    s.push_str(r#"</a:fontScheme><a:fmtScheme name="Paged">"#);
+    const SOLID: &str = r#"<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>"#;
+    const PLAIN: &str = "<a:effectStyle><a:effectLst/></a:effectStyle>";
+    let line = |w: u32| {
+        format!(
+            r#"<a:ln w="{w}" cap="flat" cmpd="sng" algn="ctr">{SOLID}<a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>"#
+        )
+    };
+    let _ = write!(
+        s,
+        "<a:fillStyleLst>{fills}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst>{}</a:effectStyleLst><a:bgFillStyleLst>{fills}</a:bgFillStyleLst>",
+        line(6350),
+        line(12700),
+        line(19050),
+        PLAIN.repeat(3),
+        fills = SOLID.repeat(3),
+    );
+    s.push_str(
+        "</a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+    );
+    s
+}
+
 /// A slot's colour: its one child colour element, resolved. A `sysClr` with no
 /// `lastClr` gives no colour (the system value is the viewer's, not the file's).
 fn slot_color(slot: &El) -> Option<Rgba> {
@@ -221,6 +271,20 @@ mod tests {
         .unwrap();
         assert_eq!(resolve(&accent, &t).hex(), 0x4F81BD);
         assert_eq!(resolve(&accent, &()).hex(), 0x000000); // no theme: black
+    }
+
+    #[test]
+    fn the_part_written_for_a_new_file_reads_back() {
+        let t = Theme::parse(office_part("Aptos & Co", "Calibri").as_bytes()).unwrap();
+        let colors: Vec<(&str, u32)> = t
+            .colors
+            .iter()
+            .map(|(k, c)| (k.as_str(), c.hex()))
+            .collect();
+        let office: Vec<(&str, u32)> = SLOTS.into_iter().zip(OFFICE).collect();
+        assert_eq!(colors, office);
+        assert_eq!(t.major_font.latin.as_deref(), Some("Aptos & Co"));
+        assert_eq!(t.minor_font.latin.as_deref(), Some("Calibri"));
     }
 
     #[test]

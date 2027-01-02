@@ -33,3 +33,5 @@ serde_json.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
+# What the shared package check hashes its parts with (tests/blank.rs).
+paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }

@@ -520,6 +520,16 @@ fn smartart_text_box(tx: &Xfrm, x: &Xfrm, scale: (f64, f64)) -> ((f64, f64, f64,
     )
 }
 
+/// Whether `sp` is a placeholder a person types in: a title, a subtitle or
+/// a body. An empty one is a text frame of its slide (slide ADR 730), as it
+/// stands in PowerPoint while editing; it draws nothing.
+fn takes_text(sp: &Sp) -> bool {
+    sp.nv
+        .placeholder
+        .as_ref()
+        .is_some_and(|p| matches!(canonical(p.kind.as_deref()), "title" | "subTitle" | "body"))
+}
+
 fn text_frame(
     chain: &[&Sp],
     rect: (f64, f64, f64, f64),
@@ -528,7 +538,8 @@ fn text_frame(
     ctx: &Ctx,
 ) -> Option<TextFrame> {
     let own = chain[0].text.as_ref()?;
-    if own.paragraphs.iter().all(|p| p.runs.is_empty()) {
+    let untyped = own.paragraphs.iter().all(|p| p.runs.is_empty());
+    if untyped && !(ctx.level == Level::Slide && takes_text(chain[0])) {
         return None;
     }
     let body = merge_body(chain);
@@ -617,7 +628,11 @@ fn text_frame(
         shrink,
         rotation,
         turn: 0.0,
-        paragraphs: text::body(own, &tctx),
+        paragraphs: if untyped {
+            text::untyped(own, &tctx)
+        } else {
+            text::body(own, &tctx)
+        },
         warp: body.warp.clone().filter(|w| w.preset != "textNoShape"),
     })
 }

@@ -157,6 +157,13 @@ impl ExportedDeck {
     }
 }
 
+/// The `.pptx` a new presentation starts from ([`slide_file::blank()`]), its
+/// text in `language`.
+#[wasm_bindgen(js_name = blankDeck)]
+pub fn blank_deck(language: &str) -> Result<Vec<u8>, JsError> {
+    slide_file::blank(language).map_err(|e| JsError::new(&e))
+}
+
 /// Write the deck the document's container `paged` describes
 /// ([`slide_file::export`]) as `format` (`pptx`, `potx`, `ppsx`). `rasters`
 /// is a JSON object of PNGs by element id (base64), what a first export

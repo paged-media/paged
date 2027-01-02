@@ -1795,6 +1795,12 @@ impl Builder<'_> {
 
     fn paragraphs(&mut self, paras: &[Para]) -> Vec<Paragraph> {
         let mut out = Vec::with_capacity(paras.len());
+        // A placeholder nobody typed in yet keeps its empty run: the look
+        // of what is typed there (slide-resolve, `text::untyped`).
+        let untyped = paras
+            .iter()
+            .flat_map(|p| &p.runs)
+            .all(|r| r.text.is_empty() && !r.line_break && r.math.is_none() && r.field.is_none());
         for p in paras {
             // The theme font the paragraph's style is rooted in: a run in
             // that font takes it from the style, a run in the other theme
@@ -1899,7 +1905,7 @@ impl Builder<'_> {
                 } else {
                     clean_text(&r.text)
                 };
-                if text.is_empty() {
+                if text.is_empty() && !untyped {
                     continue;
                 }
                 chars += text.chars().count() as u32;
