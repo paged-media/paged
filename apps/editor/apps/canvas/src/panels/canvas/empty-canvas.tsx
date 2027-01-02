@@ -36,10 +36,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentEntry } from "@paged-media/repository";
 import {
+  ApplicationStart,
   Icon,
   PAGED_FILE_NEW_DIALOG,
   PAGED_FILE_OPEN_IDML,
   getLibrary,
+  keepsKindFiles,
   libraryVersion,
   openLibraryDocument,
   subscribeLibrary,
@@ -138,6 +140,16 @@ export function PrivacyLine({
 const RECENT = 5;
 
 export function EmptyCanvas() {
+  // An application whose documents are pages (a word processor; editor ADR
+  // 1266) has its own start screen here, as one without pages has.
+  return keepsKindFiles(useEditorScope()) ? (
+    <ApplicationStart />
+  ) : (
+    <EmptyEditor />
+  );
+}
+
+function EmptyEditor() {
   const strings = useStrings();
   const scope = useEditorScope();
   const paged = useOptionalPaged();

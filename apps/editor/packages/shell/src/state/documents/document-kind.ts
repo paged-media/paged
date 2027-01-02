@@ -38,7 +38,12 @@ import { useSyncExternalStore } from "react";
 import type { ApplicationSpec } from "../../profile/types";
 import { fileExtension } from "../../registries/document-io";
 import { documentRecordOf } from "../document-context";
-import { nameOfFile } from "../document-loader";
+import {
+  documentLoadsBegun,
+  editedWhileLoading,
+  nameOfFile,
+} from "../document-loader";
+import { declareDocumentSource, sourceOfFile } from "../document-source";
 import {
   createEmitter,
   documentScoped,
@@ -312,6 +317,7 @@ export function kindDocumentSaved(
 
 const opens = (f: DocumentFormat) => f.open !== false;
 const saves = (f: DocumentFormat) => f.save !== false;
+const isTemplate = (f: DocumentFormat) => f.template ?? !saves(f);
 
 /** The format a file is in by its name, among those `kind` opens. */
 export function formatOfFile(
@@ -330,25 +336,19 @@ export function formatOfFile(
 
 export const openFormats = (kind: DocumentKindContribution) =>
   kind.formats.filter(opens);
-export const saveFormats = (kind: DocumentKindContribution) =>
-  kind.formats.filter(saves);
+
+/** The formats the open document saves in, the kind's default first. */
+export function saveFormats(
+  kind: DocumentKindContribution,
+): readonly DocumentFormat[] {
+  const all = kind.formats.filter(saves);
+  const now = all.filter((f) => kind.savesAs?.(f.id) ?? true);
+  return now.length > 0 ? now : all;
+}
 
 /** The extensions `kind` opens, as a person reads them: ".xlsx, .csv". */
 export const openExtensions = (kind: DocumentKindContribution): string =>
   [...new Set(openFormats(kind).flatMap((f) => f.extensions))].join(", ");
-
-/** What a document opened from `file` is saved as: its own format, or the
- *  kind's first where that one is not written (a template). */
-function savedAs(
-  kind: DocumentKindContribution,
-  fileName: string | null,
-): { format: DocumentFormat; untitled: boolean } {
-  const own = fileName === null ? null : formatOfFile(kind, fileName, "save");
-  const format = own ?? saveFormats(kind)[0];
-  if (!format)
-    throw new Error(`the document kind "${kind.id}" saves in no format`);
-  return { format, untitled: own === null };
-}
 
 /** `doc` as a recovery copy keeps it: its own format if that holds all of
  *  it, else the kind's first. What is being typed stays where it is. */
@@ -417,7 +417,8 @@ export async function openKindDocument(
   const before = state.work;
   const run = async (): Promise<boolean> => {
     await before.catch(() => undefined);
-    if (request.yields && state.current) return false;
+    if (request.yields && (state.current || opensPages(scope, kind)))
+      return false;
     await load(editor, kind, request);
     return true;
   };
@@ -426,21 +427,32 @@ export async function openKindDocument(
   return work;
 }
 
+/** Has the editor's engine a document, or is one on its way, that `kind`'s
+ *  blank one would take the place of: a Paged file, a recovery copy? */
+const opensPages = (scope: EditorScope, kind: DocumentKindContribution) =>
+  !holdsItsDocument(kind) &&
+  (documentRecordOf(scope).handle() !== null || documentLoadsBegun(scope) > 0);
+
 async function load(
   editor: Pick<PagedEditor, "scope" | "client">,
   kind: DocumentKindContribution,
   request: KindRequest,
 ): Promise<void> {
   const { scope, client } = editor;
-  const state = scope.get(DOCUMENT);
   const { file } = request;
   const given = file ? await readFile(file) : undefined;
-  const { format, untitled } = savedAs(kind, file?.name ?? null);
+  if (!kind.formats.some(saves))
+    throw new Error(`the document kind "${kind.id}" saves in no format`);
+  const format = file ? formatOfFile(kind, file.name) : null;
+  const own = format && saves(format) && !isTemplate(format) ? format : null;
   const template =
-    request.template === true || (file !== undefined && untitled);
+    request.template === true || (format !== null && isTemplate(format));
+  // One that saves in another format than its own has a title and no file.
+  const named = own && !template && !request.recovered ? file! : null;
+  const before = documentRecordOf(scope).handle()?.docId;
   // A module whose document is the engine's opens it through the host's own
   // doors: the question was asked, and the file names the document.
-  setPendingImportSource(scope, file?.name ?? kind.title);
+  setPendingImportSource(scope, file?.name ?? kind.title, { ofKind: true });
   allowImportReplace(scope);
   try {
     if (given && !template) await kind.open(given);
@@ -448,17 +460,27 @@ async function load(
   } finally {
     setPendingImportSource(scope, null);
   }
-  const inModule = holdsItsDocument(kind);
-  const docId = documentRecordOf(scope).handle()?.docId;
-  if (!inModule) {
-    if (docId === undefined)
+  const state = scope.get(DOCUMENT);
+  let key = `${kind.id}#${state.opened + 1}`;
+  if (holdsItsDocument(kind)) state.opened += 1;
+  else {
+    const docId = documentRecordOf(scope).handle()?.docId;
+    // The one that was open is not what was asked for.
+    if (docId === undefined || docId === before)
       throw new Error(`"${kind.id}" opened no document in the editor`);
-    client.markSaved();
+    key = docId;
+    // The pages came from bytes of the module's making: their file is this.
+    declareDocumentSource(
+      scope,
+      docId,
+      named ? sourceOfFile(named) : { kind: "transient" },
+    );
+    // Editable before its last page is there: what was typed meanwhile is
+    // in no file.
+    if (!editedWhileLoading(scope, docId)) client.markSaved();
   }
-  const key = inModule ? `${kind.id}#${++state.opened}` : docId!;
-  const named = file && !template && !request.recovered ? file : null;
   commitOpenedFile(scope, { file: named, own: true });
-  const titled = request.recovered ? file : named;
+  const titled = template && !request.recovered ? null : file;
   documentRecordOf(scope).setSourceName(
     titled ? nameOfFile(titled.name) : null,
   );
@@ -467,12 +489,39 @@ async function load(
     key,
     kind,
     name: named?.name ?? null,
-    format,
+    format: own ?? saveFormats(kind)[0]!,
     revision,
     saved: request.recovered ? revision - 1 : revision,
     accepted: [],
   });
   follow(scope, key);
+}
+
+/**
+ * The pages on screen are a document of `kind` with no file: a recovery
+ * copy of one, which the editor keeps as pages (they hold all of it, and a
+ * copy is wanted most when the module could not write its own file). Its
+ * first save asks where, and writes `format`.
+ */
+export function adoptKindDocument(
+  scope: EditorScope,
+  kind: DocumentKindContribution,
+  format: string,
+): void {
+  const docId = documentRecordOf(scope).handle()?.docId;
+  if (docId === undefined || holdsItsDocument(kind)) return;
+  const formats = saveFormats(kind);
+  commitOpenedFile(scope, { file: null });
+  set(scope, {
+    key: docId,
+    kind,
+    name: null,
+    format: formats.find((f) => f.id === format) ?? formats[0]!,
+    revision: 0,
+    saved: 0,
+    accepted: [],
+  });
+  follow(scope, docId);
 }
 
 /** Let the open document go: nothing of it is on screen afterwards. The

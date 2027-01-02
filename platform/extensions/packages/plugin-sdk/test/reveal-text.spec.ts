@@ -38,11 +38,11 @@ const manifest = (): PluginManifest => ({
 
 function withText(answer: boolean | (() => never) = true) {
   const calls: Array<
-    [{ storyId: string; start: number; end: number }, boolean]
+    [{ storyId: string; start: number; end: number }, boolean, boolean]
   > = [];
   const text: TextRevealBackend = {
-    revealText(range, select) {
-      calls.push([range, select]);
+    revealText(range, select, move) {
+      calls.push([range, select, move]);
       if (typeof answer === "function") answer();
       return range.storyId === "u1" ? (answer as boolean) : false;
     },
@@ -68,13 +68,21 @@ describe("host.viewport.revealText", () => {
         { select: false },
       ),
     ).toBe(true);
+    expect(host.supports("viewport.revealText@2")).toBe(true);
+    expect(
+      await host.viewport.revealText(
+        { storyId: "u1", start: 2, end: 2 },
+        { move: false },
+      ),
+    ).toBe(true);
     expect(
       await host.viewport.revealText({ storyId: "missing", start: 0, end: 1 }),
     ).toBe(false);
     expect(calls).toEqual([
-      [{ storyId: "u1", start: 4, end: 12 }, true],
-      [{ storyId: "u1", start: 0, end: 0 }, false],
-      [{ storyId: "missing", start: 0, end: 1 }, true],
+      [{ storyId: "u1", start: 4, end: 12 }, true, true],
+      [{ storyId: "u1", start: 0, end: 0 }, false, true],
+      [{ storyId: "u1", start: 2, end: 2 }, true, false],
+      [{ storyId: "missing", start: 0, end: 1 }, true, true],
     ]);
   });
 

@@ -69,6 +69,9 @@ export interface RecoveryDocument {
     /** The type of the copy's file, where that is the application's own
      *  (".xlsx"); absent: a `.paged`. */
     readonly extension?: string;
+    /** The copy is a `.paged`, and its document one of the application's
+     *  own, which it saves in this format ("docx"). */
+    readonly format?: string;
   };
 }
 

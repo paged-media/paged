@@ -75,9 +75,13 @@ export interface DocumentFormat {
   mimeType: string;
   /** Opens files of this format. Default true. */
   open?: boolean;
-  /** Saves in this format. Default true. A file opened in a format that
-   *  does not save (a template) is a new, untitled document. */
+  /** Saves in this format. Default true. */
   save?: boolean;
+  /** A file of this format is a template: opening one makes a new, untitled
+   *  document (`newDocument(template)`). Absent: a format that does not
+   *  save is one. `false` with `save: false`: the file opens under its name
+   *  and is saved in another format (an RTF letter as `.docx`). */
+  template?: boolean;
 }
 
 /** A file as a document kind opens it. */
@@ -106,12 +110,23 @@ export interface DocumentKindContribution {
   /** What it opens and saves. The first one that saves is what a new
    *  document is saved as. */
   formats: readonly DocumentFormat[];
+  /** Can the open document be saved in `format` (one that saves) as it is?
+   *  A Word document takes the type with macros only when it has some.
+   *  Asked while a document is open. Absent: in every one that saves. */
+  savesAs?(format: string): boolean;
   /** Make a new document, or one from `template`. Resolves when it is on
    *  screen; rejects when it could not be made, and leaves the open one as
    *  it was. */
   newDocument(template?: DocumentFile): Promise<void>;
   /** Open `file`. Resolves and rejects as `newDocument` does. */
   open(file: DocumentFile): Promise<void>;
+  /** Where typing begins in the document `newDocument` or `open` has put on
+   *  screen: the host stands the caret there, with the Type tool in hand
+   *  where the document's context is entered by tool (`entryMode`). Null,
+   *  or no such member: nowhere until the person chooses a place. Only for
+   *  a document in the editor's engine. Offsets as `viewport.revealText`
+   *  takes them. */
+  startAt?(): Promise<{ storyId: string; start: number; end: number } | null>;
   /** Put the edit in progress (a cell being typed) into the document.
    *  Rejects with the reason when it cannot go in; then nothing is saved. */
   finishEdit(): Promise<void>;

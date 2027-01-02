@@ -25,6 +25,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import {
+  createEditorScope,
+  setApplication,
   useCanvasClient,
   useEditorScope,
   useRegistries,
@@ -100,6 +102,18 @@ describe("the canvas with nothing open", () => {
       false,
     ]);
   });
+});
+
+test("an application with files of its own has its own start screen", async () => {
+  const scope = createEditorScope();
+  setApplication(scope, { id: "letters", documentKind: "test.letter" });
+  const h = await mountPanel(EmptyCanvas, {
+    id: "test.empty",
+    document: "none",
+    scope,
+  });
+  expect(h.root.querySelector("[data-application-start]")).not.toBeNull();
+  expect(doors(h.root)).toEqual([false, false, false]);
 });
 
 describe("the host's permissions in a customer's preset", () => {

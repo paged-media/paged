@@ -749,16 +749,15 @@ export interface PagesBackend {
 }
 
 /**
- * The backend the editor injects to back `host.viewport.revealText`. The
- * editor owns the camera, the page layout and the text selection, so it
- * locates the range on the page, moves there and (optionally) selects it.
- * No backend → `revealText` answers false and
- * `supports("viewport.revealText@1")` is false.
+ * Backs `host.viewport.revealText`: the editor owns the camera, the layout
+ * and the text selection, so it locates the range, goes there (`move`) and
+ * selects it (`select`). Without it the door answers false.
  */
 export interface TextRevealBackend {
   revealText(
     range: { storyId: string; start: number; end: number },
     select: boolean,
+    move: boolean,
   ): boolean | Promise<boolean>;
 }
 
@@ -3618,6 +3617,7 @@ export function createBundleHost(
           (await textBackend.revealText(
             { storyId: range.storyId, start, end },
             select,
+            opts?.move !== false,
           )) === true
         );
       } catch {
@@ -6186,7 +6186,7 @@ export function createBundleHost(
   }
   if (options?.text) {
     // Taking the user to a piece of text (an outline entry, a find hit).
-    featureSet.add("viewport.revealText@1");
+    featureSet.add("viewport.revealText@1").add("viewport.revealText@2");
   }
   if (options?.documents) {
     // D-26 — the documents doors always exist (no backend: both reject);

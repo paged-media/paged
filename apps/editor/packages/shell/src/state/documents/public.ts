@@ -56,6 +56,7 @@ export {
 } from "./sessions";
 export { onEachDocument, onShownDocument } from "./follow";
 export {
+  adoptKindDocument,
   applicationKindOf,
   applicationOf,
   applicationStage,
