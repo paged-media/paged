@@ -77,3 +77,51 @@ export type FromView =
   | { kind: "lost"; why: string }
   /** What a `retry` came to; `ok`: the last frame shows again. */
   | { kind: "retried"; ok: boolean };
+
+// A PDF of a module's own pages (engine ADR 1586), on a port of its own too.
+
+/** Starts one. The engine makes one at a time: another ends the first. */
+export interface StartViewPdf {
+  kind: "startViewPdf";
+  port: MessagePort;
+  /** What a reader shows for the file. */
+  title?: string;
+}
+
+/** To the engine. */
+export type ToViewPdf =
+  /** The next page, `paged-view-scene` bytes as large as the paper, in
+   *  points. Answered with `added`, maybe after a `wants`. */
+  | { kind: "page"; scene: Uint8Array }
+  /** A picture `wants` asked for, as its file has it; null: there is none. */
+  | { kind: "picture"; key: string; bytes: Uint8Array | null }
+  /** Everything `wants` asked for that can be had is there. */
+  | { kind: "given" }
+  | { kind: "finish" }
+  | { kind: "cancel" };
+
+/** The printed pages. */
+export interface ViewPdf {
+  bytes: Uint8Array;
+  pages: number;
+  /** The faces that are not here, by name: their text is set in another. */
+  missingFaces: string[];
+  /** The faces a file may not embed: their text is drawn and cannot be
+   *  searched. */
+  outlinedFaces: string[];
+}
+
+/** From the engine. */
+export type FromViewPdf =
+  /** The page shows these pictures and is set in these stand-in faces, which
+   *  the engine does not have. It waits for `given`. */
+  | {
+      kind: "wants";
+      pictures: string[];
+      faces: { family: string; style: string }[];
+    }
+  /** The page is in the file, which has this many now. */
+  | { kind: "added"; pages: number }
+  | { kind: "done"; pdf: ViewPdf }
+  /** There will be no file. */
+  | { kind: "failed"; why: string };

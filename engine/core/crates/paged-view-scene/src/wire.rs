@@ -18,10 +18,11 @@
 
 //! The binary form of a [`ViewScene`]: little-endian, no padding.
 //!
-//! `"PVS1"`, the surface's size and background, the faces, then the items,
-//! each a tag byte and its fields. The reader takes bytes from another wasm
-//! module, so it checks every length against what is left, refuses numbers
-//! that are not finite, and refuses clips that do not pair up.
+//! `"PVSC"` and the version of this format, the surface's size and
+//! background, the faces, then the items, each a tag byte and its fields. The
+//! reader takes bytes from another wasm module, which may be of another build:
+//! it refuses other versions, checks every length against what is left,
+//! refuses numbers that are not finite, and refuses clips that do not pair up.
 
 use crate::{
     Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, ShapeFill, StrokeStyle,
@@ -29,7 +30,11 @@ use crate::{
     ViewScene,
 };
 
-const MAGIC: &[u8; 4] = b"PVS1";
+const MAGIC: &[u8; 4] = b"PVSC";
+/// The version of the bytes: one more with every change to what is written.
+pub const VERSION: u16 = 2;
+/// How the first version, which said no number, started.
+const FIRST: &[u8; 4] = b"PVS1";
 /// The most on and off lengths a dash has (the engine's own limit).
 const MAX_DASH: usize = 8;
 /// The deepest clips may nest.
@@ -38,8 +43,10 @@ const MAX_CLIPS: usize = 64;
 /// Why bytes are not a view scene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewSceneError {
-    /// The bytes do not start with this version's mark.
+    /// The bytes do not start as a view scene does.
     NotAViewScene,
+    /// They are of another version than [`VERSION`].
+    OtherVersion(u16),
     /// They end before the scene does.
     Truncated,
     /// Bytes are left after the scene.
@@ -56,6 +63,11 @@ impl std::fmt::Display for ViewSceneError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotAViewScene => f.write_str("not a view scene"),
+            Self::OtherVersion(found) => write!(
+                f,
+                "the view scene has format {found} and this engine reads format {VERSION}: \
+                 the module and the engine are of different builds"
+            ),
             Self::Truncated => f.write_str("the view scene is cut short"),
             Self::TrailingBytes => f.write_str("bytes after the view scene"),
             Self::Invalid(at) => write!(f, "invalid view scene at byte {at}"),
@@ -503,6 +515,7 @@ impl ViewScene {
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer(Vec::with_capacity(64 + self.items.len() * 64));
         w.0.extend_from_slice(MAGIC);
+        w.u16(VERSION);
         w.f32(self.width);
         w.f32(self.height);
         w.rgba(self.background);
@@ -520,13 +533,15 @@ impl ViewScene {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, ViewSceneError> {
-        let Some(rest) = bytes.strip_prefix(MAGIC.as_slice()) else {
-            return Err(ViewSceneError::NotAViewScene);
+        let mut r = Reader { bytes, at: 0 };
+        let version = match &r.array()? {
+            MAGIC => r.u16()?,
+            FIRST => 1,
+            _ => return Err(ViewSceneError::NotAViewScene),
         };
-        let mut r = Reader {
-            bytes,
-            at: bytes.len() - rest.len(),
-        };
+        if version != VERSION {
+            return Err(ViewSceneError::OtherVersion(version));
+        }
         let (width, height, background) = (r.f32()?, r.f32()?, r.rgba()?);
         let n = r.count(7)?;
         let mut faces = Vec::with_capacity(n);
@@ -686,6 +701,35 @@ mod tests {
         assert_eq!(ViewScene::decode(&scene.encode()), Ok(scene));
     }
 
+    /// When this fails, the bytes are others: raise [`VERSION`] and take the
+    /// new numbers.
+    #[test]
+    fn the_bytes_of_a_version_stay() {
+        let bytes = every_item().encode();
+        let sum = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
+        });
+        assert_eq!(
+            (VERSION, bytes.len(), sum),
+            (2, 950, 11_550_241_616_117_233_907)
+        );
+    }
+
+    #[test]
+    fn a_scene_of_another_build_says_so() {
+        let bytes = every_item().encode();
+        let mut later = bytes.clone();
+        later[4] = 9;
+        let e = ViewScene::decode(&later).unwrap_err();
+        assert_eq!(e, ViewSceneError::OtherVersion(9));
+        assert!(e.to_string().contains("format 9") && e.to_string().contains("format 2"));
+        let first = [FIRST.as_slice(), &bytes[6..]].concat();
+        let e = ViewScene::decode(&first).unwrap_err();
+        assert_eq!(e, ViewSceneError::OtherVersion(1));
+        let other = ViewScene::decode(b"<svg></svg>");
+        assert_eq!(other, Err(ViewSceneError::NotAViewScene));
+    }
+
     #[test]
     fn a_scene_cut_short_anywhere_is_refused() {
         let bytes = every_item().encode();
@@ -729,7 +773,7 @@ mod tests {
         let s = ViewScene::new(f32::NAN, 1.0, Rgba::WHITE);
         assert_eq!(
             ViewScene::decode(&s.encode()),
-            Err(ViewSceneError::NotFinite(4))
+            Err(ViewSceneError::NotFinite(6))
         );
     }
 }

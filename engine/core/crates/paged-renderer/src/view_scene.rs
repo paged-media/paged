@@ -35,8 +35,9 @@ use bytes::Bytes;
 use paged_compose::sweep::Sweep;
 use paged_compose::{
     emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FillRule,
-    FontRef, GlyphOutliner, GradientStop, LineCap, LinearGradient, Paint, PathData, PathSegment,
-    PatternPaint, PatternShape, PatternTile, RadialGradient, Rect, Stroke, Transform, TtfOutliner,
+    FontFace, FontRef, GlyphOutliner, GradientStop, LineCap, LinearGradient, Paint, PathData,
+    PathSegment, PatternPaint, PatternShape, PatternTile, RadialGradient, Rect, Stroke, Transform,
+    TtfOutliner,
 };
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
@@ -68,6 +69,7 @@ pub struct ViewMisses {
 pub struct Shaped {
     /// Names it for as long as its painter lives.
     pub id: u64,
+    text: Rc<str>,
     glyphs: Vec<PositionedGlyph>,
     width: f32,
     outline: OnceCell<PathData>,
@@ -101,7 +103,17 @@ pub struct ViewPaint {
     pub misses: ViewMisses,
 }
 
+/// A scene painted for a file: its list names the glyphs of its text
+/// ([`DisplayList::glyph_runs`]).
+pub struct ViewPrinted {
+    pub list: DisplayList,
+    /// The faces those glyphs are of, by the id the list has for their bytes.
+    pub faces: Vec<(u32, ViewFace, Bytes)>,
+    pub misses: ViewMisses,
+}
+
 /// Where a frame is painted: letters go into the list, or the texts beside it.
+#[derive(Default)]
 struct Out {
     list: DisplayList,
     texts: Option<Vec<PlacedText>>,
@@ -121,6 +133,10 @@ impl Out {
             if let DisplayCommand::FillPath { transform, .. } = command {
                 *transform = turn.compose(transform);
             }
+        }
+        let glyphs = self.list.glyph_runs.iter_mut().flat_map(|g| &mut g.entries);
+        for glyph in glyphs.filter(|g| g.command_index as usize >= from.0) {
+            glyph.transform = turn.compose(&glyph.transform);
         }
         for placed in self.texts.iter_mut().flat_map(|t| &mut t[from.1..]) {
             placed.at = turn.apply(placed.at.0, placed.at.1);
@@ -165,14 +181,17 @@ pub struct ViewPainter {
 /// A face's bytes and the weight it is drawn at.
 struct FaceBytes {
     bytes: Bytes,
+    /// Names the bytes.
+    of: u32,
     wght: f32,
-    id: u32,
 }
 
 struct Face<'a> {
     shape: paged_text::Face<'a>,
     outline: ttf_parser::Face<'a>,
-    id: u32,
+    /// Names its letters, which another weight of the same bytes has others
+    /// of, and the bytes with the weight a file embeds.
+    font: FontRef,
     /// Above and below the baseline and between lines, per unit of size.
     ascent: f32,
     descent: f32,
@@ -215,8 +234,27 @@ impl ViewPainter {
         fallback: &Bytes,
         image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
     ) -> (DisplayList, ViewMisses) {
-        let (out, misses) = self.paint_into(None, scene, fonts, fallback, image);
+        let (out, misses, _) = self.paint_into(Out::default(), scene, fonts, fallback, image);
         (out.list, misses)
+    }
+
+    /// [`Self::paint`] for a file that has the text as text.
+    pub fn paint_for_file(
+        &mut self,
+        scene: &ViewScene,
+        fonts: &dyn AssetResolver,
+        fallback: &Bytes,
+        image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
+    ) -> ViewPrinted {
+        let mut out = Out::default();
+        out.list.glyph_runs = Some(Default::default());
+        let (out, misses, bytes) = self.paint_into(out, scene, fonts, fallback, image);
+        let faces = scene.faces.iter().zip(bytes);
+        ViewPrinted {
+            list: out.list,
+            faces: faces.map(|(f, b)| (b.of, f.clone(), b.bytes)).collect(),
+            misses,
+        }
     }
 
     /// [`Self::paint`] with the text beside the list instead of in it.
@@ -227,7 +265,11 @@ impl ViewPainter {
         fallback: &Bytes,
         image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
     ) -> ViewPaint {
-        let (out, misses) = self.paint_into(Some(Vec::new()), scene, fonts, fallback, image);
+        let out = Out {
+            texts: Some(Vec::new()),
+            ..Default::default()
+        };
+        let (out, misses, _) = self.paint_into(out, scene, fonts, fallback, image);
         ViewPaint {
             list: out.list,
             texts: out.texts.unwrap_or_default(),
@@ -237,12 +279,12 @@ impl ViewPainter {
 
     fn paint_into(
         &mut self,
-        texts: Option<Vec<PlacedText>>,
+        mut out: Out,
         scene: &ViewScene,
         fonts: &dyn AssetResolver,
         fallback: &Bytes,
         image: &dyn Fn(&ViewPicture) -> Option<DecodedImage>,
-    ) -> (Out, ViewMisses) {
+    ) -> (Out, ViewMisses, Vec<FaceBytes>) {
         self.frame = self.frame.wrapping_add(1);
         let mut misses = ViewMisses::default();
         let bytes: Vec<FaceBytes> = scene
@@ -251,10 +293,6 @@ impl ViewPainter {
             .map(|f| face_bytes(f, fonts, fallback, &mut misses))
             .collect();
         let faces: Vec<Option<Face<'_>>> = bytes.iter().map(open_face).collect();
-        let mut out = Out {
-            list: DisplayList::new(),
-            texts,
-        };
         for item in &scene.items {
             let list = &mut out.list;
             match item {
@@ -294,8 +332,9 @@ impl ViewPainter {
                 },
             }
         }
+        drop(faces);
         self.drop_unused();
-        (out, misses)
+        (out, misses, bytes)
     }
 
     /// How wide and how high `text` is when nothing limits it: what fits a
@@ -365,27 +404,30 @@ impl ViewPainter {
     fn shape(&mut self, face: &Face<'_>, size: f32, text: &str) -> Rc<Shaped> {
         let frame = self.frame;
         self.used += 1;
-        let face_size = (face.id, size.to_bits());
+        let face_size = (face.font.outline, size.to_bits());
         let texts = self.shaped.entry(face_size).or_default();
         if let Some(kept) = texts.get_mut(text) {
             kept.frame = frame;
             return kept.shaped.clone();
         }
         let run = paged_text::shape_run(&face.shape, text, size);
-        let mut pen = 0i32;
+        let (mut pen, mut cluster) = (0i32, None);
         let glyphs = run
             .glyphs
             .iter()
             .map(|g| {
                 let x = pen + g.x_offset;
                 pen = pen.saturating_add(g.x_advance);
+                // Glyphs that share a character: the first stands for it.
+                let first = cluster.replace(g.cluster) != Some(g.cluster);
+                let ch = text.get(g.cluster as usize..).filter(|_| first);
                 PositionedGlyph {
                     glyph_id: g.glyph_id,
                     cluster: g.cluster,
                     x,
                     y: g.y_offset,
                     x_advance: g.x_advance,
-                    font_id: face.id,
+                    font_id: face.font.outline,
                     point_size: size,
                     underline: false,
                     strikethru: false,
@@ -393,19 +435,20 @@ impl ViewPainter {
                     x_scale: 1.0,
                     y_scale: 1.0,
                     skew_deg: 0.0,
-                    ch: None,
+                    ch: ch.and_then(|t| t.chars().next()),
                     upright: None,
                 }
             })
             .collect();
+        let text: Rc<str> = text.into();
         let shaped = Rc::new(Shaped {
             id: self.count,
+            text: text.clone(),
             glyphs,
             width: run.total_advance as f32 / ADVANCE_PRECISION,
             outline: OnceCell::new(),
         });
         self.count += 1;
-        let text: Rc<str> = text.into();
         self.sweep.added((face_size, text.clone()));
         texts.insert(
             text,
@@ -838,7 +881,7 @@ fn face_bytes(
     let bytes = found.unwrap_or_else(|| fallback.clone());
     let wght = f32::from(face.weight.clamp(1, 1000));
     FaceBytes {
-        id: font_id(&bytes) ^ wght.to_bits(),
+        of: font_id(&bytes),
         bytes,
         wght,
     }
@@ -848,7 +891,8 @@ fn open_face(f: &FaceBytes) -> Option<Face<'_>> {
     let tag = ttf_parser::Tag::from_bytes(b"wght");
     let mut shape = paged_text::Face::from_bytes(&f.bytes, 0)?;
     let mut outline = ttf_parser::Face::parse(&f.bytes, 0).ok()?;
-    if outline.variation_axes().into_iter().any(|a| a.tag == tag) {
+    let axis = outline.variation_axes().into_iter().find(|a| a.tag == tag);
+    if axis.is_some() {
         let _ = outline.set_variation(tag, f.wght);
         shape.set_variations(&[Variation { tag, value: f.wght }]);
     }
@@ -859,7 +903,16 @@ fn open_face(f: &FaceBytes) -> Option<Face<'_>> {
         gap: f32::from(outline.line_gap()) / em,
         shape,
         outline,
-        id: f.id,
+        font: FontRef {
+            outline: f.of ^ f.wght.to_bits(),
+            face: Some(FontFace {
+                bytes: f.of,
+                // The bytes alone are set at the weight the face starts at.
+                weight: axis
+                    .filter(|a| (a.def_value - f.wght).abs() >= 0.01)
+                    .map(|_| f.wght),
+            }),
+        },
     })
 }
 
@@ -885,10 +938,14 @@ fn draw_piece(out: &mut Out, piece: &Piece<'_>, face: &Face<'_>, x: f32, baselin
         }
         None => {
             let paint = Paint::Solid(color(run.color));
+            let glyphs = &piece.shaped.glyphs;
+            if let Some(runs) = list.glyph_runs.as_mut() {
+                let text = &piece.shaped.text;
+                runs.set_line_text(text, 0..text.len(), glyphs.iter().map(|g| g.cluster));
+            }
             emit_glyph_slice(
-                &piece.shaped.glyphs,
-                // No document holds these bytes, so nothing may embed them.
-                FontRef::outlines_only(face.id),
+                glyphs,
+                face.font,
                 run.size,
                 |_| paint,
                 (x, y),
@@ -1796,5 +1853,64 @@ mod tests {
             painter.paint(&s, &r, &inter, &|_| None);
         }
         assert!(painter.shaped.is_empty());
+    }
+
+    #[test]
+    fn a_file_is_told_the_glyphs_and_the_faces_of_the_text() {
+        let (mut s, mut text) = scene(ViewRect::new(10.0, 10.0, 90.0, 20.0), "Sum 12");
+        text.spin = 90.0;
+        s.faces.push(ViewFace {
+            weight: 700,
+            ..s.faces[0].clone()
+        });
+        text.runs.push(TextRun {
+            face: 1,
+            text: "fi".into(),
+            ..text.runs[0].clone()
+        });
+        s.items = vec![ViewItem::Text(text)];
+        let (r, inter) = fonts();
+        let mut painter = ViewPainter::new();
+        let printed = painter.paint_for_file(&s, &r, &inter, &|_| None);
+        let (plain, _) = painter.paint(&s, &r, &inter, &|_| None);
+        assert!(plain.glyph_runs.is_none());
+        assert_eq!(printed.list.commands.len(), plain.commands.len());
+        let glyphs = &printed
+            .list
+            .glyph_runs
+            .as_ref()
+            .expect("the glyphs")
+            .entries;
+        let said: String = glyphs
+            .iter()
+            .flat_map(|g| match &g.text {
+                Some(text) => text.chars().collect::<Vec<_>>(),
+                None => g.unicode.into_iter().collect(),
+            })
+            .collect();
+        // A space draws nothing.
+        assert_eq!(said, "Sum12fi");
+        for g in glyphs {
+            let DisplayCommand::FillPath { transform, .. } =
+                printed.list.commands[g.command_index as usize]
+            else {
+                panic!("a glyph is a filled path");
+            };
+            assert_eq!(g.transform.0, transform.0, "turned with its letter");
+        }
+        // One file, set at its own weight and at another.
+        let weights: Vec<Option<f32>> = glyphs
+            .iter()
+            .map(|g| g.face.expect("a face").weight)
+            .collect();
+        assert_eq!(
+            (weights[0], weights[weights.len() - 1]),
+            (None, Some(700.0))
+        );
+        let id = glyphs[0].face.expect("a face").bytes;
+        assert!(printed
+            .faces
+            .iter()
+            .all(|(of, _, b)| *of == id && *b == inter));
     }
 }
