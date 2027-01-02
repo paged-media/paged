@@ -71,6 +71,7 @@ defineMessages("menu", {
   Alignment: "Alignment",
   "Select same": "Select same",
   "Fit artboard": "Fit artboard",
+  "Fit all artboards": "Fit all artboards",
   "Fit selection": "Fit selection",
   "Snap and grid": "Snap and grid",
   "Print production": "Print production",
@@ -385,6 +386,7 @@ export const DRAW_APPLICATION: ApplicationSpec = {
       [
         ...view("zoomIn", "zoomOut", "zoom100"),
         named("paged.view.fitPage", "Fit artboard"),
+        named("paged.view.zoomFit", "Fit all artboards"),
         named("paged.view.fitSelection", "Fit selection"),
       ],
       view("outline", "pixelPreview"),

@@ -49,6 +49,30 @@ const shape = (drawing: Drawing, x: number, y: number, there: boolean) =>
     .poll(async () => inked(await drawing.colour(x, y)), { timeout: 10_000 })
     .toBe(there);
 
+/** Does a hairline run through the point? Its selection would lie on it. */
+const line = async (drawing: Drawing, x: number, y: number, there: boolean) => {
+  await drawing.page.keyboard.press("Escape");
+  await expect
+    .poll(
+      async () => {
+        const at = await drawing.at(x, y);
+        const png = PNG.sync.read(
+          await drawing.page.screenshot({
+            clip: {
+              x: Math.round(at.x) - 2,
+              y: Math.round(at.y) - 2,
+              width: 5,
+              height: 5,
+            },
+          }),
+        );
+        return png.data.some((v, i) => i % 4 === 0 && v < 150);
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(there);
+};
+
 /** The size of each picture, and whether it is dark at a point. */
 function picture(bytes: Uint8Array) {
   const png = PNG.sync.read(Buffer.from(bytes));
@@ -71,15 +95,15 @@ test.describe("journey · a drawing of its own", () => {
     // Nothing was clicked before: the rectangle tool is in hand.
     await drawing.drag([100, 100], [300, 250]);
     await expect(drawing.objects("Rectangle")).toHaveCount(1);
-    await shape(drawing, 200, 100, true);
+    await line(drawing, 150, 100, true);
     await drawing.shows(200, 175, WHITE);
     await expect(drawing.saved()).toHaveText("Unsaved changes");
     await drawing.chord("z");
     await expect(drawing.objects("Rectangle")).toHaveCount(0);
-    await shape(drawing, 200, 100, false);
+    await line(drawing, 150, 100, false);
     await drawing.chord("Shift+z");
     await expect(drawing.objects("Rectangle")).toHaveCount(1);
-    await shape(drawing, 200, 100, true);
+    await line(drawing, 150, 100, true);
 
     // Nothing of a publication is offered.
     for (const word of ["Facing pages", "Thread", "Parent page", "Bleed"])
@@ -99,6 +123,8 @@ test.describe("journey · a drawing of its own", () => {
         { name: null, size: [200, 100], at: [544, 0] },
       ]);
     await expect(drawing.foot()).toHaveText("Artboard 1 of 3");
+    await drawing.menu("View", "Fit all artboards");
+    await drawing.still();
 
     // Black without an outline, one on each; the second runs over the edge.
     await page.getByRole("button", { name: "Swap", exact: true }).click();

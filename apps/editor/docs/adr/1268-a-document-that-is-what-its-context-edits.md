@@ -22,8 +22,8 @@ and the frame are only where the engine keeps the picture. What an application o
 ## Decision
 
 1. **A kind says what New asks** (`DocumentKindContribution.newForm`): a title, number and choice fields,
-   presets, a `check` that says a note or a problem, and `changed` for fields that depend on each other.
-   The editor shows the form in its own dialog, before the question about unsaved work, and gives
+   presets, and a `check` that says a note or a problem (lengths and their unit:
+   [ADR 1269](1269-an-application-of-drawings.md)). The editor shows the form in its own dialog, before the question about unsaved work, and gives
    `newDocument` the answers. The launch, a host and a script that brings the answers are not asked. The
    last answers of the session come back in the form.
 2. **An edit context can stay** (`enterEditContext(type, id, { stays: true })`). The document is what it

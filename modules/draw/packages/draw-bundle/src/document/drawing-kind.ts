@@ -275,7 +275,8 @@ export function drawingKind(host: BundleHost): DocumentKindContribution {
       await hold("rectangle");
     },
     open: ({ name, bytes }) => open(name, bytes),
-    // What is drawn is in the document as it is drawn.
+    // What is drawn is in the document; a path between two clicks the editor
+    // puts in (editor ADR 1269).
     finishEdit: () => Promise.resolve(),
     serialize: async () => ({
       bytes: await host.documents.exportPaged(),

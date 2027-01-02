@@ -49,7 +49,8 @@ export class Drawing extends SoloWindow {
   readonly crumb = () => this.page.locator('[data-dl-crumb="page"]');
   readonly newForm = () => this.page.getByTestId("kind-new-dialog");
   readonly exportForm = () => this.page.locator("[data-export-artboards]");
-  readonly boardRows = () => this.page.locator("[data-artboard-list] li");
+  readonly boardRows = () =>
+    this.page.locator("[data-artboard-list] [data-list-row]");
   /** The objects of that name in the Layers panel. */
   readonly objects = (name: string): Locator =>
     this.page.getByRole("treeitem", { name: new RegExp(`^${name}`) });

@@ -48,6 +48,7 @@ their status says so.
 | [382](382-shapes-brushes-styles-and-colour-over-the-engine.md) | Shapes, brushes, distortion, symbols, graphic styles and recolouring send the engine's operations | Accepted 2026-12-30 |
 | [383](383-image-trace-and-brushes-over-the-engine.md) | Image Trace, brushes and width profiles send the engine's operations; the worker stays for the time tracing takes | Accepted 2026-12-30 |
 | [384](384-drawing-without-the-editor.md) | The module's typed commands and objects are answered natively, without an editor | Accepted 2026-12-30 |
+| [385](385-a-drawing-is-a-document.md) | A drawing is a document whose pages are its artboards: what New asks, which files open as one, and what is no drawing | Accepted 2027-01-02 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).
