@@ -403,8 +403,8 @@ export interface KindRequest {
   readonly recovered?: boolean;
   /** What the person said the new document is to be (`newForm`). */
   readonly answers?: NewDocumentAnswers;
-  /** Give up when a document is open by its turn: the blank document an
-   *  editor starts with. */
+  /** Give up when a document is open by its turn, or when the kind begins
+   *  with a choice (`start`): the blank document an editor starts with. */
   readonly yields?: boolean;
 }
 
@@ -431,7 +431,10 @@ export async function openKindDocument(
   const before = state.work;
   const run = async (): Promise<boolean> => {
     await before.catch(() => undefined);
-    if (request.yields && (state.current || opensPages(scope, kind)))
+    if (
+      request.yields &&
+      (kind.start || state.current || opensPages(scope, kind))
+    )
       return false;
     await load(editor, kind, request);
     return true;

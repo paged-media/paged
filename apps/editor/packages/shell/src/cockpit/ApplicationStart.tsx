@@ -20,7 +20,9 @@
 // The start screen of an application with documents of its own (editor ADR
 // 1266): what stands in its centre while nothing is open. The application
 // starts with a new document, so a person meets this after Close, or when
-// the document could not be made.
+// the document could not be made. A kind that begins with a choice brings its
+// own (`DocumentKindContribution.start`, editor ADR 1271), and a person meets
+// that one first.
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -61,6 +63,16 @@ export function ApplicationStart() {
         <p role="status" style={quietStyle}>
           {strings.t(stage === "opening" ? M.opening : M.starting)}
         </p>
+      </div>
+    );
+  const Start = kind?.start;
+  if (Start)
+    return (
+      <div style={wrapStyle} data-application-start="choice">
+        <Start
+          newDocument={(answers) => void commands.invoke(NEW, answers)}
+          open={() => void commands.invoke(OPEN)}
+        />
       </div>
     );
   return (

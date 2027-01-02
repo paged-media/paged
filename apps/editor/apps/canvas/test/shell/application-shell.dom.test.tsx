@@ -27,6 +27,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { useLayoutEffect } from "react";
 
 import type { CanvasClient } from "@paged-media/client";
+import type {
+  DocumentKindContribution,
+  NewDocumentAnswers,
+} from "@paged-media/plugin-api";
 import {
   applicationStage,
   closeDocument,
@@ -65,7 +69,12 @@ afterEach(cleanup);
 /** The module comes in after the shell, as a downloaded one does;
  *  `missing`: it never does. */
 async function mountApplication(
-  options: { missing?: boolean; spec?: Partial<ApplicationSpec> } = {},
+  options: {
+    missing?: boolean;
+    spec?: Partial<ApplicationSpec>;
+    /** What this book has beside the usual ones. */
+    kind?: Partial<DocumentKindContribution>;
+  } = {},
 ) {
   const { worker } = await headlessEngine();
   const client: CanvasClient = new Client({
@@ -76,7 +85,8 @@ async function mountApplication(
   const ready = new Promise<void>((r) => (settled = r));
   const spec = { id: "book", documentKind: BOOK_KIND, ...options.spec };
   setApplication(scope, spec, { ready: () => ready });
-  const { book, kind } = bookKind();
+  const { book, kind: usual } = bookKind();
+  const kind = { ...usual, ...options.kind };
   const live: { editor?: PagedEditor; registries?: ShellRegistries } = {};
   function Capture() {
     const editor = usePaged();
@@ -302,6 +312,41 @@ describe("an application's shell", () => {
     });
     await settle();
     expect(closed()).toEqual([]);
+  });
+
+  test("a kind that begins with a choice brings its own start, and no document comes before it", async () => {
+    const answered: (NewDocumentAnswers | undefined)[] = [];
+    const app = await mountApplication({
+      kind: {
+        async newDocument(_template, answers) {
+          answered.push(answers);
+        },
+        newForm: () => ({ title: "New book", fields: [] }),
+        start: ({ newDocument, open }) => (
+          <div data-book-start="">
+            <button onClick={() => newDocument({ cover: "red" })}>Red</button>
+            <button onClick={open}>Open</button>
+          </div>
+        ),
+      },
+    });
+    await app.arrive();
+    expect(app.q(START)?.dataset.applicationStart).toBe("choice");
+    expect(app.q("[data-book-start]")).not.toBeNull();
+    expect(app.q("[data-application-start-command]")).toBeNull();
+    expect([answered, kindDocumentOf(app.scope)]).toEqual([[], null]);
+
+    // The answer is given there, so New asks for none.
+    fireEvent.click(app.q("[data-book-start] button")!);
+    await settle();
+    expect(answered).toEqual([{ cover: "red" }]);
+    expect(app.q("[data-book-page]")).not.toBeNull();
+    expect(app.q("[data-book-start]")).toBeNull();
+
+    // Close leads back to it.
+    await act(async () => void (await closeDocument(app.editor())));
+    await settle();
+    expect(app.q("[data-book-start]")).not.toBeNull();
   });
 
   test("a module that did not load leaves a start screen that says so", async () => {
