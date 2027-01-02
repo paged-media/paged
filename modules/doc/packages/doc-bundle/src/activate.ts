@@ -199,7 +199,10 @@ export function activate(host: BundleHost): BundleHandle {
     const text = await model.lowered(id, into.host);
     const story = placed.story.replace(/^story:/, "");
     show(into, placed.report, text, item, story ? [story] : []);
-    if (into.stays()) host.shell.openPanel(PANEL_ID);
+    if (into.stays()) {
+      kind.placed();
+      host.shell.openPanel(PANEL_ID);
+    }
     return placed;
   }
 
@@ -365,6 +368,7 @@ export function activate(host: BundleHost): BundleHandle {
       const { host: here } = target();
       return keptFile(here, await model.documents(here));
     },
+    keepsOriginal: async () => (await model.documents(host)).length > 0,
   });
   disposers.push(() => kind.dispose());
 

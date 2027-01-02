@@ -51,6 +51,8 @@ export interface WordFiles {
   firstStory(): string | null;
   /** The Word file the document keeps, as it was opened. */
   original(): Promise<WordFile | null>;
+  /** Does it keep one? */
+  keepsOriginal(): Promise<boolean>;
 }
 
 /** What an application of Word documents opens and saves. */
@@ -109,6 +111,8 @@ interface Opened {
   macros: boolean | null;
   /** It began blank: the file it keeps is nobody's. */
   blank: boolean;
+  /** It keeps the Word file it came from, or one that was placed in it. */
+  keeps: boolean;
 }
 
 function wordKind(
@@ -156,6 +160,8 @@ export interface WordKind {
   active: boolean;
   /** The file the document was opened from, as it was; null: from none. */
   original(): Promise<WordFile | null>;
+  /** A Word file was placed in the document on screen. */
+  placed(): void;
   dispose(): void;
 }
 
@@ -168,15 +174,24 @@ export function contributeWordKind(
   const open = perDocument(host, (): Opened => ({
     macros: null,
     blank: false,
+    keeps: false,
   }));
   const parts: Array<{ dispose(): void }> = [open];
   const original = async () =>
     open.current.blank ? null : await files.original();
-  if (host.supports("shell.saveFile@1"))
+  if (host.supports("shell.saveFile@1")) {
+    const look = async () => {
+      const into = open.current;
+      into.keeps = await files.keepsOriginal().catch(() => false);
+    };
+    void look();
     parts.push(
+      host.document.onDidOpen(() => void look()),
       host.contribute.command({
         id: EXPORT_ORIGINAL_COMMAND,
         title: t(KIND.exportOriginal),
+        category: "Word",
+        when: () => open.current.keeps && !open.current.blank,
         handler: async () => {
           const kept = await original();
           if (kept)
@@ -194,6 +209,7 @@ export function contributeWordKind(
         },
       }),
     );
+  }
   let active = false;
   if (
     host.supports("contribute.documentKind@1") &&
@@ -206,6 +222,7 @@ export function contributeWordKind(
   return {
     active,
     original,
+    placed: () => void (open.current.keeps = true),
     dispose() {
       for (const part of parts) part.dispose();
     },
