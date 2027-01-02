@@ -146,18 +146,25 @@ async function boxOf(t: FitText, size: Measure): Promise<Box> {
     };
   }
   if (t.wrapPt !== undefined) {
-    let [widest, height] = [0, 0];
-    for (const paragraph of paragraphsOf(runs)) {
-      const words = paragraph.flatMap((r) =>
-        wordsOf(r.text).map((text) => ({ ...r, text })),
-      );
-      const sizes = await size(words);
-      const widths = sizes.map((m) => m.advance);
-      const line = Math.max(...sizes.map((m) => m.ascender - m.descender));
-      height += line * linesOf(widths, t.wrapPt - t.indentPt);
-      widest = Math.max(widest, ...widths);
-    }
-    return { width: widest + t.indentPt, height };
+    const room = t.wrapPt - t.indentPt;
+    const boxes = await Promise.all(
+      paragraphsOf(runs).map(async (paragraph): Promise<Box> => {
+        const words = paragraph.flatMap((r) =>
+          wordsOf(r.text).map((text) => ({ ...r, text })),
+        );
+        const sizes = await size(words);
+        const widths = sizes.map((m) => m.advance);
+        const line = Math.max(...sizes.map((m) => m.ascender - m.descender));
+        return {
+          width: Math.max(...widths),
+          height: line * linesOf(widths, room),
+        };
+      }),
+    );
+    return {
+      width: Math.max(...boxes.map((b) => b.width)) + t.indentPt,
+      height: boxes.reduce((sum, b) => sum + b.height, 0),
+    };
   }
   const sizes = await size(runs);
   const line = {
@@ -184,15 +191,17 @@ async function sizesOf(
   axis: FitAxis,
   size: Measure,
 ): Promise<Map<number, number>> {
-  const sizes = new Map<number, number>();
-  for (const track of tracks) {
-    const boxes = await Promise.all(
-      track.texts.map((text) => boxOf(text, size)),
-    );
-    const along = boxes.map((b) => (axis === "col" ? b.width : b.height));
-    sizes.set(track.index, Math.max(0, ...along));
-  }
-  return sizes;
+  // All asked for at once, so that each font is asked once.
+  const sizes = await Promise.all(
+    tracks.map(async (track): Promise<[number, number]> => {
+      const boxes = await Promise.all(
+        track.texts.map((text) => boxOf(text, size)),
+      );
+      const along = boxes.map((b) => (axis === "col" ? b.width : b.height));
+      return [track.index, Math.max(0, ...along)];
+    }),
+  );
+  return new Map(sizes);
 }
 
 export interface AutoFitDeps {

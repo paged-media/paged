@@ -266,4 +266,28 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await sheet.submenu("Format", "Arrange", "Bring to front");
     await expect.poll(over).toBe("red");
   });
+
+  test("a copied picture is pasted onto the cells @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    await sheet.goTo("B3");
+    await page.evaluate(
+      async (bytes) => {
+        const png = new Blob([new Uint8Array(bytes)], { type: "image/png" });
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+      },
+      [...plain(RED, 120, 60)],
+    );
+    await sheet.chord("v");
+    await expect(chosen(page)).toHaveText(/^Picture .* selected$/);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await sheet.menu("Edit", /^Undo/);
+    await expect(chosen(page)).toHaveText("");
+  });
 });

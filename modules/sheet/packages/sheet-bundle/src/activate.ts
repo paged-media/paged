@@ -148,6 +148,10 @@ export function activate(host: BundleHost): BundleHandle {
     },
   });
   const refused = refusals(host, ownFiles.active);
+  /** The application shows the session's own notice (application.ts). */
+  const clipboardRefused = (command: string, message: string) => {
+    if (!ownFiles.active) refused(command, message);
+  };
   const showFind = () => {
     if (ownFiles.active) return application.ui.find();
     host.shell.openPanel(GRID_PANEL_ID);
@@ -424,7 +428,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: cellsAreShown,
     handler: async () => {
       const r = await session.copySelection();
-      if (!r.ok) refused("copySelection", r.message);
+      if (!r.ok) clipboardRefused("copySelection", r.message);
     },
   });
   // K-6 / S-14 — PASTE the system clipboard into the grid at the selection
@@ -445,7 +449,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: cellsAreShown,
     handler: async () => {
       const r = await session.pasteAtSelection();
-      if (!r.ok) refused("pasteSelection", r.message);
+      if (!r.ok) clipboardRefused("pasteSelection", r.message);
     },
   });
   // S-04 — the palette entry for the panel's style-from-cell affordance

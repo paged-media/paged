@@ -90,6 +90,20 @@ export interface ClipboardPayload {
    * ADR 341).
    */
   svg?: string;
+  /**
+   * The picture the clipboard holds, such as a screenshot. READ only, and
+   * only where there is no text: a program that copies cells or words adds a
+   * picture of them, which is not what was copied. Needs
+   * `capabilities.clipboard: "full"`; probe `supports("clipboard.picture@1")`.
+   */
+  picture?: ClipboardPicture;
+}
+
+/** An encoded picture on the clipboard. */
+export interface ClipboardPicture {
+  bytes: Uint8Array;
+  /** As the platform hands it out; browsers give PNG. */
+  mediaType: string;
 }
 
 /**

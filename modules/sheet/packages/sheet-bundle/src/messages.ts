@@ -273,6 +273,8 @@ export const NOTICES = defineMessages("sheet.notice", {
     "Pasted {rows} × {cols}: {cells, plural, one {# cell} other {# cells}}.",
   cantCopy: "Can't copy: {reason}.",
   cantPaste: "Can't paste: {reason}.",
+  nothingToPaste: "there are no cells, text or picture on the clipboard",
+  pictureNotPasted: "a picture cannot be put here",
   placeRange: "place the range",
   refreshPages: "update the pages",
   textReplaced:

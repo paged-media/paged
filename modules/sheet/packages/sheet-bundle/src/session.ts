@@ -109,6 +109,8 @@ import { keepShownContents, recallShownContent } from "./shown-content";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { noticeBoard } from "./notices";
+import { NOTICES } from "./messages";
+import { readClipboard } from "./clipboard-read";
 import {
   blockOf,
   fittedWindow,
@@ -157,7 +159,6 @@ import {
   type Place,
 } from "./workbook-steps";
 import {
-  clipboardRows,
   clipboardText,
   DocumentLeft,
   holdDocument,
@@ -4785,25 +4786,18 @@ export function createWorkbookSession(
       if (!sel) {
         return { ok: false as const, message: "select a cell to paste at" };
       }
-      let payload;
-      try {
-        payload = await host.clipboard.read();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        host.log.warn("pasteAtSelection: clipboard read failed", err);
-        return { ok: false as const, message };
+      const found = await readClipboard(host);
+      if (found.kind === "none")
+        return { ok: false as const, message: found.message };
+      // A picture goes on the cells of a worksheet, selected as a new one is.
+      if (found.kind === "picture") {
+        if (!worksheet.shown)
+          return { ok: false as const, message: t(NOTICES.pictureNotPasted) };
+        return worksheet.doors.addPicture(found.bytes, "")
+          ? { ok: true as const, rows: 0, cols: 0 }
+          : { ok: false as const, message: "" };
       }
-      if (!payload) {
-        return { ok: false as const, message: "the clipboard is empty" };
-      }
-      // Prefer the rich grid; fall back to parsing the TSV text half.
-      const grid = payload.tabular?.rows ?? clipboardRows(payload.text ?? "");
-      if (grid.length === 0) {
-        return {
-          ok: false as const,
-          message: "nothing tabular on the clipboard",
-        };
-      }
+      const grid = found.rows;
       // Our own copy still on the clipboard (same cells, same displays) →
       // paste its INPUTS, formulas re-addressed by the engine for the paste
       // offset. Anything else is text the engine re-types per cell.

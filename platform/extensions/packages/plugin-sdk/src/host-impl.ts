@@ -689,6 +689,8 @@ export interface ClipboardBackend {
    *  the clipboard's SVG back. Absent/false: the door strips `svg` from a
    *  write and a read, and `supports("clipboard.svg@1")` is false. */
   readonly svg?: boolean;
+  /** `read` answers the clipboard's picture where it holds no text. */
+  readonly picture?: boolean;
 }
 
 /**
@@ -5507,15 +5509,11 @@ export function createBundleHost(
   );
 
   // ----------------------------------------------------- clipboard
-  // The capability-gated SYSTEM-clipboard door (K-6 / S-14). Read/write a
-  // `{ text?, tabular?, svg? }` payload through the injected backend. The gate
-  // is a READ-AND-WRITE door: it THROWS in 'enforce' (a manifest bug —
-  // the bundle used a door it didn't declare), warns+proceeds in 'warn',
-  // like every other gated door. The TIER decides tabular: `"full"` ⇒
-  // both halves; `"vector"` ⇒ text only (a tabular WRITE is stripped + a
-  // tabular READ is never surfaced); `"none"`/absent ⇒ denied. No backend
-  // wired → read answers `null`, write no-ops (the honest no-clipboard
-  // door); supports("clipboard@1") is false.
+  // The SYSTEM clipboard (K-6 / S-14) through the injected backend, gated
+  // for reading and writing as every other door is. The tier decides what
+  // goes through: "full" everything, "vector" text and svg, "none" or
+  // absent nothing. Without a backend read answers null, write does
+  // nothing and supports("clipboard@1") is false.
   const clipboardBackend = options?.clipboard;
   const clipboardSvg = clipboardBackend?.svg === true;
   const clipboardGate = (door: string): "full" | "vector" => {
@@ -5548,9 +5546,9 @@ export function createBundleHost(
         const { svg: _dropped, ...rest } = payload;
         payload = rest;
       }
-      // A "vector" grant never receives the tabular half.
-      if (tier === "vector" && payload.tabular !== undefined) {
-        const { tabular: _dropped, ...rest } = payload;
+      // A "vector" grant receives neither the tabular half nor a picture.
+      if (tier === "vector") {
+        const { tabular: _cells, picture: _picture, ...rest } = payload;
         return rest;
       }
       return payload;
@@ -6128,6 +6126,8 @@ export function createBundleHost(
     // Extensions ADR 341 — the backend carries the `svg` half
     // (`image/svg+xml`, the vector interchange).
     if (options.clipboard.svg === true) featureSet.add("clipboard.svg@1");
+    if (options.clipboard.picture === true)
+      featureSet.add("clipboard.picture@1");
   }
   // Extensions ADR 348 amendment 1 — find and replace go to the engine
   // (`RequestFindText`, `findReplace`), which every host of this contract

@@ -237,6 +237,8 @@
   "sheet.names.thisSheetOnly": "Nur dieses Tabellenblatt",
   "sheet.notice.cantCopy": "Kopieren nicht möglich: {reason}.",
   "sheet.notice.cantPaste": "Einfügen nicht möglich: {reason}.",
+  "sheet.notice.nothingToPaste": "in der Zwischenablage sind keine Zellen, kein Text und kein Bild",
+  "sheet.notice.pictureNotPasted": "ein Bild kann hier nicht eingefügt werden",
   "sheet.notice.copied": "{rows} × {cols} kopiert: {cells, plural, one {# Zelle} other {# Zellen}}.",
   "sheet.notice.firstRows": "Die Seiten zeigen die ersten {shown, plural, other {#}} von {total, plural, other {# Zeilen}}. Die Arbeitsmappe enthält alle: Wählen Sie dort andere Zeilen aus und platzieren Sie sie.",
   "sheet.notice.placeRange": "Bereich platzieren",

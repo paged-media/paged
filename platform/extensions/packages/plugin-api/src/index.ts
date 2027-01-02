@@ -628,6 +628,7 @@ export type {
 export type {
   ClipboardSurface,
   ClipboardPayload,
+  ClipboardPicture,
   TabularClipboard,
 } from "./clipboard.js";
 

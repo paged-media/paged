@@ -339,3 +339,25 @@ describe("ADR 289: the vector clipboard [editor-shell.vector-clipboard]", () => 
     expect(refused).rejects.toThrow("denied");
   });
 });
+
+describe("the plugin clipboard reads a picture", () => {
+  const png = new Blob([new Uint8Array([7, 8])], { type: "image/png" });
+
+  test("where the clipboard holds nothing else to read", async () => {
+    const store = fakeClipboard(() => true);
+    // A picture copied from a web page comes with its markup.
+    store.item = { "text/html": new Blob(["<img>"]), "image/png": png };
+    expect(await createEditorClipboardBackend().read()).toEqual({
+      picture: { bytes: new Uint8Array([7, 8]), mediaType: "image/png" },
+    });
+  });
+
+  test("and not the one that copied cells bring of themselves", async () => {
+    const store = fakeClipboard(() => true);
+    store.item = { "image/png": png, "text/plain": new Blob(["a\tb"]) };
+    expect(await createEditorClipboardBackend().read()).toEqual({
+      text: "a\tb",
+      tabular: { rows: [["a", "b"]] },
+    });
+  });
+});

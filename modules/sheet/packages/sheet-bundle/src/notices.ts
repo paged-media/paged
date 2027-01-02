@@ -52,6 +52,8 @@ export function noticeBoard() {
     ) {
       return async (...args: A): Promise<Moved> => {
         const r = await run(...args);
+        // A pasted picture is seen selected, or why not has been said.
+        if (r.ok ? r.rows === 0 : !r.message) return r;
         if (r.ok) {
           const { rows, cols } = r;
           post(t(NOTICES[as], { rows, cols, cells: rows * cols }), "ok");

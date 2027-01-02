@@ -252,3 +252,28 @@ describe("host.clipboard — the svg half (extensions ADR 341) [editor-shell.vec
     expect(await host.clipboard.read()).toEqual({ text: "t" });
   });
 });
+
+describe("host.clipboard — a picture is read", () => {
+  const picture = { bytes: new Uint8Array([1, 2]), mediaType: "image/png" };
+  const backend: ClipboardBackend = {
+    picture: true,
+    async read() {
+      return { picture };
+    },
+    async write() {},
+  };
+
+  it("by a full grant from a backend that reads them", async () => {
+    const { host } = makeHost(FULL, backend);
+    expect(host.supports("clipboard.picture@1")).toBe(true);
+    expect(await host.clipboard.read()).toEqual({ picture });
+    expect(
+      makeHost(FULL, inMemoryClipboard()).host.supports("clipboard.picture@1"),
+    ).toBe(false);
+  });
+
+  it("and is kept from a vector grant", async () => {
+    const { host } = makeHost(VECTOR, backend);
+    expect(await host.clipboard.read()).toEqual({});
+  });
+});
