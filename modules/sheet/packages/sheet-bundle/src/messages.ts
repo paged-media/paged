@@ -719,6 +719,45 @@ export const SURFACE = defineMessages("sheet.surface", {
   backToPageTitle: "Back to the frame on the page (Esc)",
 });
 
+/** The strip under a sheet: the sheets, the totals and the zoom. */
+export const FOOTER = defineMessages("sheet.footer", {
+  sheets: "Sheets",
+  addSheet: "Add sheet",
+  sheetName: "Sheet name",
+  chartSheet: "A chart sheet cannot be shown in a frame",
+  ready: "Ready",
+  enter: "Enter",
+  edit: "Edit",
+  totals: "Average {average} · Count {count} · Sum {sum}",
+  count: "Count {count}",
+  zoom: "Zoom",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  percent: "{percent} %",
+});
+
+/** The worksheet of an application of workbooks. */
+export const WORKSHEET = defineMessages("sheet.worksheet", {
+  address: "Address",
+  addressHint: "The active cell. Type a cell, a range or a name to go there.",
+  noSuchCell: "This workbook has no such cell, range or name.",
+  find: "Find and replace",
+  close: "Close",
+  needsGpu: "Sheet needs WebGPU to display this workbook.",
+  needsGpuHelp:
+    "This browser does not offer it. Use a current version of Chrome, Edge or Safari, or switch on hardware acceleration in its settings. The workbook is open and unchanged.",
+  engineHelp:
+    "The part of the editor that draws the sheet has stopped. Try again, or reload the page. The workbook is open and unchanged.",
+  lost: "The display of this worksheet was lost.",
+  lostHelp:
+    "The browser took the graphics processor away, as after sleep or a driver update. Your workbook and what you were typing are still here.",
+  retry: "Try again",
+  saveCopy: "Save a copy…",
+  copyName: "Recovered workbook.xlsx",
+  copyEntry: "Copy the open entry",
+  copyDetails: "Copy technical details",
+});
+
 /** The cards under the sheet bar: the entry alert, Data validation, Filter,
  *  Sort, Goal Seek, New comment and Paste special. */
 export const CARDS = defineMessages("sheet.card", {

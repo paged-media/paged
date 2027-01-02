@@ -28,6 +28,8 @@ import { COCKPIT } from "./messages";
 import { PanelErrorBoundary } from "../chrome/ContainedError";
 import { PanelBindingScope } from "../catalog/panel-binding-surface";
 import { PerDocument } from "../state/documents/per-document";
+import { mayTakeFocus } from "../state/editor-root";
+import { useEditorScope } from "../state/editor-scope";
 import { usePaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
@@ -35,6 +37,7 @@ import { useRegistryView } from "../state/live";
 export function PanelHost({ id }: { id: string }) {
   const strings = useStrings();
   const paged = usePaged();
+  const scope = useEditorScope();
   // A view (state/live.ts, ADR 229): the panel a mode slot names may
   // register after this host first rendered.
   const registries = useRegistries();
@@ -92,7 +95,10 @@ export function PanelHost({ id }: { id: string }) {
             {contribution.devOnly ? <DeveloperLabel /> : null}
             {/* A panel's own state is of the document it was drawn for. */}
             <PerDocument>
-              <Component paged={paged} api={{ id }} />
+              <Component
+                paged={paged}
+                api={{ id, mayTakeFocus: () => mayTakeFocus(scope) }}
+              />
             </PerDocument>
           </FieldScope>
         </PanelErrorBoundary>

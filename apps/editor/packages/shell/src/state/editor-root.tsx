@@ -90,6 +90,18 @@ export function editorOwnsPage(scope: EditorScope): boolean {
   return store.element !== null && store.ownsPage;
 }
 
+/** Whether something of `scope`'s editor may take the focus unasked: the
+ *  editor is the page, or the focus is in it already. An embedded editor
+ *  leaves the focus where its host's page has it. */
+export function mayTakeFocus(scope: EditorScope): boolean {
+  const { element, ownsPage } = scope.get(ROOT);
+  return (
+    !element ||
+    ownsPage ||
+    element.contains(element.ownerDocument.activeElement)
+  );
+}
+
 // The page's keyboard: the editors' roots on it (and whether each owns the
 // page), and which one gets the keys typed with nothing focused. One per
 // page, by nature (instance-guard-allow.json).

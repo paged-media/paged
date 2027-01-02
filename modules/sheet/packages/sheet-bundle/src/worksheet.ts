@@ -22,6 +22,7 @@
 // asks for what it shows as a view scene the host's engine draws.
 
 import { rectOf, type SelectionModel } from "./grid-nav";
+import type { ResolvedRange, SheetEngine } from "./engine";
 import type { ViewMarks, GridAt, SheetEngineView } from "./engine-view";
 import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
 import type { Renumbering } from "./sheet-tabs";
@@ -38,11 +39,14 @@ export interface Worksheets {
   ): Uint8Array | null;
   /** The cells the surface shows, for what reads them aloud. */
   worksheetCells(): GridScene | null;
+  /** Select what an address names, on its sheet: a cell, a range, a defined
+   *  name or a table. False when it names nothing of the workbook. */
+  goToAddress(address: string): boolean;
 }
 
 export interface WorksheetDeps {
   grid: GridViewport;
-  engine(): SheetEngineView | null;
+  engine(): (SheetEngineView & Pick<SheetEngine, "resolveRange">) | null;
   sheet(): number | null;
   /** Counts the workbooks: what was remembered is the last one's. */
   epoch(): number;
@@ -52,6 +56,8 @@ export interface WorksheetDeps {
   } | null;
   select(model: SelectionModel, areas: readonly GridSelection[]): void;
   cells(window: GridOrigin & GridArea): GridScene | null;
+  /** Select on a sheet, which is then on show, and bring it into view. */
+  go(sheet: number, model: SelectionModel): void;
   failed(what: string, err: unknown): void;
 }
 
@@ -180,6 +186,26 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
       const scene = deps.cells(grid.window);
       const now = deps.selection();
       return scene && now ? { ...scene, selection: rectOf(now.model) } : scene;
+    },
+
+    goToAddress(address) {
+      const sheet = deps.sheet();
+      const resolve = deps.engine()?.resolveRange;
+      if (sheet === null || !resolve || address.trim() === "") return false;
+      let at: ResolvedRange;
+      try {
+        // Excel's address box takes $A$1 as it takes A1.
+        at = resolve(sheet, address.replace(/\$(?=[^!]*$)/g, ""));
+      } catch {
+        return false;
+      }
+      const from = { row: at.top, col: at.left };
+      deps.go(at.sheet, {
+        anchor: from,
+        focus: { row: at.bottom, col: at.right },
+        active: from,
+      });
+      return true;
     },
   };
   return target;

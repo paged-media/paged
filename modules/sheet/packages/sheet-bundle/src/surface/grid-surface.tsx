@@ -61,6 +61,7 @@ import {
   type FrameSurfaceSession,
   type SurfaceLink,
   editors,
+  IS_MAC,
 } from "./surface-link";
 
 /** How far the whole cells of a window reach inside a `w × h` pt cell
@@ -74,13 +75,12 @@ export function wholeCellsPt(scene: GridScene, w: number, h: number): string {
   return `${fit(scene.viewport.xOffsets, w)},${fit(scene.viewport.yOffsets, h)}`;
 }
 
-/** The tracks a heading's edge at `at` sizes: all that are selected when it
- *  is one of them and they are selected whole, else itself. */
-function tracksOf(
+/** The columns or rows selected whole that `at` is one of. */
+function wholeTracks(
   axis: "col" | "row",
   at: number,
   areas: readonly GridSelection[],
-): [number, number] {
+): [number, number] | null {
   for (const a of areas) {
     const [whole, first, count] =
       axis === "col"
@@ -89,8 +89,13 @@ function tracksOf(
     if (whole && at >= first && at < first + count)
       return [first, first + count - 1];
   }
-  return [at, at];
+  return null;
 }
+
+/** The tracks a heading's edge at `at` sizes: all that are selected when it
+ *  is one of them and they are selected whole, else itself. */
+const tracksOf = (...[axis, at, areas]: Parameters<typeof wholeTracks>) =>
+  wholeTracks(axis, at, areas) ?? ([at, at] as const);
 
 /** How long a window has rested when its cells are read for what is read
  *  aloud, in milliseconds. */
@@ -136,8 +141,15 @@ function fontOf(session: FrameSurfaceSession) {
 export interface GridSurfaceProps extends FrameSurfaceProps {
   link: SurfaceLink;
   /** The grid is a worksheet, which is no frame of a page and has no way
-   *  out: what draws its cells. */
-  worksheet?: ComponentType<CellsProps>;
+   *  out. */
+  worksheet?: {
+    /** What draws its cells. */
+    Cells: ComponentType<CellsProps>;
+    /** A right-click says what its menu is for. */
+    aim(part: "cells" | "rows" | "columns"): void;
+    /** Whether the cells may take the keys as the sheet opens. */
+    focusable(): boolean;
+  };
 }
 
 export function SheetFrameSurfaceView({
@@ -147,7 +159,7 @@ export function SheetFrameSurfaceView({
 }: GridSurfaceProps) {
   const session = link.session;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const Cells = worksheet ?? CanvasCells;
+  const Cells = worksheet?.Cells ?? CanvasCells;
   const standsAlone = worksheet !== undefined;
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const [scene, setScene] = useState<GridScene | null>(null);
@@ -245,11 +257,11 @@ export function SheetFrameSurfaceView({
   useEffect(() => {
     const el = editorRef.current;
     if (el) editors.set(link, el);
-    el?.focus({ preventScroll: true });
+    if (!worksheet || worksheet.focusable()) el?.focus({ preventScroll: true });
     return () => {
       if (editors.get(link) === el) editors.delete(link);
     };
-  }, [link]);
+  }, [link, worksheet]);
 
   // The text field follows the open edit (the formula bar may change it).
   useEffect(() => {
@@ -300,7 +312,42 @@ export function SheetFrameSurfaceView({
     gesture.current = { kind: "ref", start, end: caret, anchor };
   };
 
+  /** Select a whole column or row, or from the active one to it. */
+  const selectTrack = (axis: "col" | "row", at: number, extend = false) => {
+    if (edit) session.commitCellEdit();
+    if (axis === "col") {
+      if (!extend) session.selectCell(0, at);
+      session.extendSelection(MAX_ROW, at);
+    } else {
+      if (!extend) session.selectCell(at, 0);
+      session.extendSelection(at, MAX_COL);
+    }
+  };
+
+  /** A right-click: its menu is for the cells, or for the columns or rows
+   *  whose headings it is on, which it selects. */
+  const aim = (e: React.PointerEvent) => {
+    const p = contentPoint(e.clientX, e.clientY);
+    if (!worksheet || !p || !scene) return;
+    const [x, y] = p;
+    const axis =
+      y < headH && x >= headW ? "col" : x < headW && y >= headH ? "row" : null;
+    worksheet.aim(
+      axis === null ? "cells" : axis === "col" ? "columns" : "rows",
+    );
+    if (!axis) return;
+    const vp = scene.viewport;
+    const i =
+      axis === "col"
+        ? trackAt(vp.xOffsets, x - headW)
+        : trackAt(vp.yOffsets, y - headH);
+    if (i < 0) return;
+    const at = axis === "col" ? colAt(vp, i) : rowAt(vp, i);
+    if (!wholeTracks(axis, at, session.selectionAreas())) selectTrack(axis, at);
+  };
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button === 2 || (e.ctrlKey && IS_MAC)) return aim(e);
     if (e.button !== 0) return;
     e.preventDefault(); // keep the caret in the cell editor
     editorRef.current?.focus({ preventScroll: true });
@@ -333,15 +380,9 @@ export function SheetFrameSurfaceView({
       }
       const i = trackAt(vp.xOffsets, x - headW);
       if (i < 0) return;
-      if (edit) session.commitCellEdit();
       const col = colAt(vp, i);
       const active = session.activeCell();
-      if (e.shiftKey && active) {
-        session.extendSelection(MAX_ROW, col);
-      } else {
-        session.selectCell(0, col);
-        session.extendSelection(MAX_ROW, col);
-      }
+      selectTrack("col", col, e.shiftKey && active !== null);
       gesture.current = {
         kind: "heading-col",
         anchor: e.shiftKey && active ? active.col : col,
@@ -365,15 +406,9 @@ export function SheetFrameSurfaceView({
       }
       const i = trackAt(vp.yOffsets, y - headH);
       if (i < 0) return;
-      if (edit) session.commitCellEdit();
       const row = rowAt(vp, i);
       const active = session.activeCell();
-      if (e.shiftKey && active) {
-        session.extendSelection(row, MAX_COL);
-      } else {
-        session.selectCell(row, 0);
-        session.extendSelection(row, MAX_COL);
-      }
+      selectTrack("row", row, e.shiftKey && active !== null);
       gesture.current = {
         kind: "heading-row",
         anchor: e.shiftKey && active ? active.row : row,

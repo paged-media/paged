@@ -554,6 +554,10 @@ export function createWorkbookSession(
       applyGridSelection(r.anchorRow, r.anchorCol, r.rows, r.cols, model);
     },
     cells: (at) => computeGridScene(at),
+    go(sheet, model) {
+      api.setFrameSheet(sheet);
+      applyModel(model);
+    },
     failed: (what, err) => host.log.error(`${what} failed`, err),
   });
   emitter.on((change) => {
@@ -4537,6 +4541,7 @@ export function createWorkbookSession(
         return false;
       if (state.activeSheet === sheetId) return true;
       api.setActiveSheet(sheetId);
+      if (worksheet.shown) return true;
       const id = lastFrameId;
       const info = id ? loweredTables.get(id) : undefined;
       if (id && info?.sizing === "window" && info.view) {
@@ -5731,6 +5736,7 @@ export function createWorkbookSession(
     showWorksheet: worksheet.showWorksheet,
     worksheetView: worksheet.worksheetView,
     worksheetCells: worksheet.worksheetCells,
+    goToAddress: worksheet.goToAddress,
     ...sheetTabs({
       change: structureVerb,
       renamed: sheetRenamed,
