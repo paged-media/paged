@@ -24,7 +24,9 @@
 //! It looks as a new document looks in Word: Calibri 11 with 8 pt after a
 //! paragraph, an inch of margin all round, and the built-in styles under the
 //! names Word knows them by (Word shows `heading 1` in the reader's
-//! language).
+//! language). Its pages have an empty header and an empty footer, so that
+//! there is one to write in: the writer saves the headers a file has and
+//! adds none.
 
 use std::fmt::Write as _;
 
@@ -98,6 +100,8 @@ pub fn blank(paper: Option<Paper>, language: &str) -> Result<Vec<u8>, String> {
         ("/word/document.xml", "document.main"),
         ("/word/styles.xml", "styles"),
         ("/word/settings.xml", "settings"),
+        ("/word/header1.xml", "header"),
+        ("/word/footer1.xml", "footer"),
     ] {
         types.add_override(part, &format!("{WML}.{kind}+xml"));
     }
@@ -116,12 +120,16 @@ pub fn blank(paper: Option<Paper>, language: &str) -> Result<Vec<u8>, String> {
     ] {
         rels.add_next(&format!("{REL}/{kind}"), target, false);
     }
+    let header = rels.add_next(&format!("{REL}/header"), "header1.xml", false);
+    let footer = rels.add_next(&format!("{REL}/footer"), "footer1.xml", false);
 
     let mut pkg = OpcPackage::default();
     for (name, part) in [
         (CONTENT_TYPES_PART, types.render()),
         ("_rels/.rels", root.render()),
-        ("word/document.xml", document(paper)),
+        ("word/document.xml", document(paper, &header, &footer)),
+        ("word/header1.xml", band("hdr", "Header")),
+        ("word/footer1.xml", band("ftr", "Footer")),
         ("word/_rels/document.xml.rels", rels.render()),
         ("word/styles.xml", styles(paper, &language)),
         ("word/settings.xml", settings(&language)),
@@ -136,11 +144,19 @@ pub fn blank(paper: Option<Paper>, language: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("write the blank document: {e}"))
 }
 
-/// One empty paragraph, in the one section there is.
-fn document(paper: Paper) -> String {
+/// An empty header (`hdr`) or footer (`ftr`), in the style Word sets one in.
+fn band(element: &str, style: &str) -> String {
+    format!(
+        r#"{DECL}<w:{element} xmlns:w="{NS_W}"><w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr></w:p></w:{element}>"#
+    )
+}
+
+/// One empty paragraph, in the one section there is, with the relationships
+/// of its header and footer.
+fn document(paper: Paper, header: &str, footer: &str) -> String {
     let (w, h) = paper.twips();
     format!(
-        r#"{DECL}<w:document xmlns:w="{NS_W}"><w:body><w:p/><w:sectPr><w:pgSz w:w="{w}" w:h="{h}"/><w:pgMar w:top="{MARGIN}" w:right="{MARGIN}" w:bottom="{MARGIN}" w:left="{MARGIN}" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>"#
+        r#"{DECL}<w:document xmlns:w="{NS_W}" xmlns:r="{REL}"><w:body><w:p/><w:sectPr><w:headerReference w:type="default" r:id="{header}"/><w:footerReference w:type="default" r:id="{footer}"/><w:pgSz w:w="{w}" w:h="{h}"/><w:pgMar w:top="{MARGIN}" w:right="{MARGIN}" w:bottom="{MARGIN}" w:left="{MARGIN}" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>"#
     )
 }
 

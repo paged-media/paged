@@ -185,6 +185,7 @@ pub fn native_document(input: &NativeDocIn) -> DocxDocument {
         based_tokens.push((paragraph, st.based_on.clone()));
         styles.push(Style {
             table: None,
+            next: None,
             is_default: id == "Normal",
             style_id: id,
             name: Some(word_name),

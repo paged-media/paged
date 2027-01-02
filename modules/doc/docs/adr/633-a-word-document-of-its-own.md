@@ -54,6 +54,10 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
     page and the number of words.
 11. **A script can have the file a document was opened from.** *Export the original file…* saves it where a
     person says; called as a typed command it answers the bytes and the name.
+12. **A blank document has an empty header and footer.** The writer saves the headers a file has and adds
+    none, so one written in a new document would have been lost.
+13. **After a heading comes the style Word names** (`w:next`): the importer reads it, and Enter at the end of
+    the heading uses it (engine ADR 1018). A style that names none, or itself, goes on.
 
 ## Consequences
 

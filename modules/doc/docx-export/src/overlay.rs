@@ -475,6 +475,7 @@ fn run_token(styles: &mut Vec<LoweredStyle>, r: &RunContentIn) -> Option<String>
         name: format!("docx-edit-{n}"),
         collection: StyleCollection::Character,
         based_on: r.character_style.clone(),
+        next: None,
         props,
     });
     Some(id)
