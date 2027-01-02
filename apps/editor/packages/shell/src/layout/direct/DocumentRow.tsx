@@ -84,7 +84,9 @@ import {
   pagesPhrase,
   usePageSelection,
 } from "../../state/page-selection";
+import { usePageWords } from "../../state/page-words";
 import { PAGED_FILE_PUBLICATION_SETUP } from "../../state/commands/new-document";
+import { SCREEN_PREVIEW_TOGGLE_COMMAND } from "../../state/commands/tool-commands";
 import { useCurrentPage } from "../../state/use-current-page";
 import { useViewedSpread } from "../../state/viewed-spread";
 import { DocumentTabs } from "./DocumentTabs";
@@ -125,6 +127,7 @@ export function DocumentRow({ status }: { status?: string }) {
 function Breadcrumb({ status }: { status?: string }) {
   const strings = useStrings();
   const page = useCurrentPage();
+  const words = usePageWords();
   const { elementSelection, placedGeometry } = useSelection();
   // A document that is what its context edits, or a text one types in, has no
   // place beyond its name.
@@ -158,12 +161,12 @@ function Breadcrumb({ status }: { status?: string }) {
             data-dl-crumb="page"
             data-dl-crumb-pages={holding.join(" ")}
             title={strings.t(PAGE_SELECTION.objectsOn, {
-              pages: pagesPhrase(holding, order),
+              pages: pagesPhrase(holding, order, false, words),
             })}
           >
             <Separator />
             <span className="pg-value">
-              {pagesPhrase(holding, order, true)}
+              {pagesPhrase(holding, order, true, words)}
             </span>
           </li>
         ) : (
@@ -174,12 +177,18 @@ function Breadcrumb({ status }: { status?: string }) {
               <Icon
                 name="ui-eye"
                 size={12}
-                title={strings.t(PAGE_SELECTION.viewed, {
-                  pages: pagesPhrase(viewed.pageIds, order),
-                })}
+                title={
+                  words.noun
+                    ? undefined
+                    : strings.t(PAGE_SELECTION.viewed, {
+                        pages: pagesPhrase(viewed.pageIds, order),
+                      })
+                }
               />
               <span className="pg-value">
-                {strings.t(DL.page, { number: page.index + 1 })}
+                {words.noun
+                  ? pagesPhrase([order[page.index]!], order, true, words)
+                  : strings.t(DL.page, { number: page.index + 1 })}
               </span>
             </li>
           )
@@ -205,7 +214,9 @@ function Breadcrumb({ status }: { status?: string }) {
               size={12}
               title={strings.t(PAGE_SELECTION.selectedShort)}
             />
-            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
+            <span className="pg-value">
+              {pagesPhrase(picked, order, true, words)}
+            </span>
           </li>
         )}
       </ol>
@@ -333,7 +344,10 @@ function ProofChooser() {
       commands.get(m.command!) !== undefined &&
       commands.offered?.(m.command!) !== false,
   );
-  if (items.length === 0) return null;
+  // An application without the proof view itself has no such button: the
+  // other modes are rows of its View menu.
+  if (!items.some((m) => m.command === SCREEN_PREVIEW_TOGGLE_COMMAND))
+    return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

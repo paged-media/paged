@@ -330,6 +330,9 @@ fn edit_anchors() {
 fn artboards() {
     covers!("script:paged.arrangeArtboards");
     covers!("script:paged.resizeArtboard");
+    covers!("script:paged.nameArtboard");
+    covers!("script:paged.addArtboard");
+    covers!("script:paged.orderArtboard");
     let mut m = blank();
     let pid = page_id(&mut m);
     writes(
@@ -357,6 +360,37 @@ fn artboards() {
         &mut m,
         "paged.resizeArtboard('none', [0, 0, 1, 1])",
         "resizeArtboard: no page none",
+    );
+    let name = |name: &str| format!("paged.nameArtboard({pid:?}, {name})");
+    writes(&mut m, &name("'Cover'"), "true");
+    let pages = ok(&mut m, "paged.collection('pages')");
+    assert!(pages.contains("Cover"), "{pages}");
+    writes(&mut m, &name("null"), "true");
+    throws(
+        &mut m,
+        "paged.nameArtboard('none', 'Cover')",
+        "nameArtboard: no page none",
+    );
+    let added = ok(
+        &mut m,
+        "paged.addArtboard({ size: [100, 50], name: 'Back' })",
+    );
+    writes(
+        &mut m,
+        &format!("paged.orderArtboard({added:?}, null)"),
+        "true",
+    );
+    let first = ok(&mut m, "paged.collection('pages')[0].selfId");
+    assert_eq!(first, added);
+    throws(
+        &mut m,
+        "paged.addArtboard({ after: 'none' })",
+        "addArtboard: no page none",
+    );
+    throws(
+        &mut m,
+        "paged.orderArtboard('none', null)",
+        "orderArtboard: no page none",
     );
 }
 

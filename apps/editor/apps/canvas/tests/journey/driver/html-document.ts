@@ -19,17 +19,8 @@
 
 import { unzip, zip } from "@paged-media/helpers";
 import { expect } from "@playwright/test";
-import { PNG } from "pngjs";
 
 import { SoloWindow } from "./solo-window";
-
-interface Canvas {
-  __canvas: {
-    client: {
-      camera: { read(): { scale: number; tx: number; ty: number } };
-    };
-  };
-}
 
 export class HtmlDocument extends SoloWindow {
   readonly html = () =>
@@ -69,40 +60,6 @@ export class HtmlDocument extends SoloWindow {
     const css = await this.css().inputValue();
     await this.tab("HTML").click();
     return { html: await this.html().inputValue(), css };
-  }
-
-  /** The colour the screen shows at a point of the first page (pt). */
-  async shows(x: number, y: number, colour: readonly number[]): Promise<void> {
-    await expect
-      .poll(
-        async () => {
-          const at = await this.page.evaluate(
-            ([x, y]) => {
-              const { client } = (globalThis as unknown as Canvas).__canvas;
-              const camera = client.camera.read();
-              const view = document
-                .querySelector("[data-paged-viewport]")!
-                .getBoundingClientRect();
-              return {
-                x: view.left + x! * camera.scale + camera.tx,
-                y: view.top + y! * camera.scale + camera.ty,
-              };
-            },
-            [x, y] as const,
-          );
-          const shot = await this.page.screenshot({
-            clip: {
-              x: Math.round(at.x),
-              y: Math.round(at.y),
-              width: 1,
-              height: 1,
-            },
-          });
-          return [...PNG.sync.read(shot).data.subarray(0, 3)];
-        },
-        { timeout: 10_000 },
-      )
-      .toEqual([...colour]);
   }
 }
 

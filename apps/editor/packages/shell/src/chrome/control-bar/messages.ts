@@ -100,6 +100,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   ctxOverset: "Overset text",
   ctxCaret: "Insertion point",
   ctxField: "Field",
+  ctxNewObjects: "New objects",
   ctxMode: "{mode} workspace",
   customizeFor: "Customize the bar for",
 });

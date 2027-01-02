@@ -822,11 +822,13 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         Some("fail") => RestrictedFontPolicy::Fail,
         Some(other) => return Err(format!("unknown restricted-font policy: {other}")),
     };
-    let page_range = match (wire.page_from, wire.page_to) {
-        (Some(from), Some(to)) => Some((from as usize, to as usize)),
-        (Some(from), None) => Some((from as usize, from as usize)),
-        (None, Some(to)) => Some((0, to as usize)),
-        (None, None) => None,
+    let pages = match (&wire.pages, wire.page_from, wire.page_to) {
+        (Some(pages), ..) => Some(pages.iter().map(|&i| (i as usize, i as usize)).collect()),
+        (None, None, None) => None,
+        (None, from, to) => {
+            let from = from.unwrap_or(0) as usize;
+            Some(vec![(from, to.map_or(from, |to| to as usize))])
+        }
     };
     let compression = match wire.image_compression.as_deref() {
         None => ImageCompression::Keep,
@@ -885,7 +887,7 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         standard,
         color_policy,
         output_condition: wire.output_condition.clone(),
-        page_range,
+        pages,
         marks: MarkOptions {
             crop_marks: wire.crop_marks,
             registration_marks: wire.registration_marks,

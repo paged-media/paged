@@ -168,8 +168,7 @@ describe("media.paged.publish.exportPdf (unit)", () => {
     // The 1-based range reaches the engine 0-based, the title as given.
     expect(begin.payload.options).toMatchObject({
       standard: "pdf17",
-      pageFrom: 0,
-      pageTo: 1,
+      pages: [0, 1],
       title: "Brochure",
     });
     expect(Array.from(out.bytes)).toEqual([0x25, 0x50, 0x44, 0x46, 0x2d]);
@@ -282,8 +281,7 @@ describe("media.paged.publish.preflight (unit)", () => {
       { kind: "exportPdfBegin" }
     >;
     expect(begin.payload.options).toMatchObject({
-      pageFrom: 0,
-      pageTo: 1,
+      pages: [0, 1],
       tagged: true,
       bookmarks: false,
     });

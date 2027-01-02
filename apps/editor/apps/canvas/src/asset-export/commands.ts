@@ -36,6 +36,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { objectVerbApplies } from "../commands/object";
 import { problemsOf } from "../panels/review/problems-store";
+import { svgLossText } from "./svg-losses";
 import { downloadBytes } from "../document/shell-file-saver";
 import {
   addAssets,
@@ -78,8 +79,6 @@ export const M = defineMessages("app.assetExport", {
   pdfObject:
     "{name}: a PDF exports a page or an artboard; export an object as SVG.",
   failed: "{name}: the export failed ({detail}).",
-  svgNotes:
-    "The SVG writer approximated or left out {count, plural, one {# detail} other {# details}}; File ▸ Export ▸ SVG lists them.",
 });
 
 defineMessages("menu", {
@@ -217,7 +216,7 @@ export function archiveName(paged: Pick<PagedEditor, "document">): string {
   return `${documentTitleOf(null, paged.document.sourceName)}-assets.zip`;
 }
 
-function problemLine(p: AssetProblem): string {
+export function problemLine(p: AssetProblem): string {
   const name = p.fileName;
   switch (p.reason) {
     case "nothingDrawn":
@@ -257,7 +256,7 @@ export async function runAssetExport(
   if (list.length === 0) {
     const message = t(M.nothingToExport);
     report(paged, [{ severity: "info", message }]);
-    return { files: [], problems: [], svgNotes: 0, downloads: 0, message };
+    return { files: [], problems: [], svgLosses: [], downloads: 0, message };
   }
   // Two files under one name: nothing is written until each is unique.
   const clashes = nameClashes(planFiles(list, state.settings));
@@ -273,7 +272,7 @@ export async function runAssetExport(
     return {
       files: [],
       problems: [],
-      svgNotes: 0,
+      svgLosses: [],
       downloads: 0,
       message,
       blocked: true,
@@ -302,14 +301,10 @@ export async function runAssetExport(
       severity: "warning" as const,
       message: problemLine(p),
     })),
-    ...(result.svgNotes > 0
-      ? [
-          {
-            severity: "info" as const,
-            message: t(M.svgNotes, { count: result.svgNotes }),
-          },
-        ]
-      : []),
+    ...result.svgLosses.map(({ fileName, losses }) => ({
+      severity: "warning" as const,
+      message: `${fileName}: ${losses.map(svgLossText).join(" ")}`,
+    })),
     { severity: "info" as const, message },
   ]);
   return { ...result, downloads, message };

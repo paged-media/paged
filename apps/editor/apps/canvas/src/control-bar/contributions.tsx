@@ -43,11 +43,13 @@ import {
   type ControlGroupContribution,
   type ControlGroupRegistry,
   type ControlRegistry,
+  type ToolRegistry,
 } from "@paged-media/shell";
 import {
   BAR_CONTEXT,
   SharedStylePreview,
 } from "@paged-media/shell/control-bar-ui";
+import { RECTANGLE_FRAME_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { useState } from "react";
 
@@ -241,8 +243,11 @@ export function registerSharedStylePreview(
 export function registerHostControls(registries: {
   controls: ControlRegistry;
   controlGroups: ControlGroupRegistry;
+  tools: Pick<ToolRegistry, "get">;
 }): () => void {
-  const objects = objectContextContributions();
+  const objects = objectContextContributions(
+    () => registries.tools.get(RECTANGLE_FRAME_TOOL_ID) !== undefined,
+  );
   const text = textContextContributions();
   const opening = openingContribution();
   const modes = modeContributions();

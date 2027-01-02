@@ -22,7 +22,7 @@
 // selects the board (the Artboard tool's selection); Artboard options
 // rename it, set a size preset and swap its orientation; Rearrange all
 // is one batch (one undo step), previewed on the board map first (Direct
-// Layout 18.04); Export writes one file per board, named after it.
+// Layout 18.04). Export is the dialog's (export-artboards.dom.test.tsx).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -54,6 +54,9 @@ const mount = async () => {
 
 const row = (root: Element, key: string) =>
   root.querySelector<HTMLElement>(`[data-list-row="${key}"]`)!;
+
+const tool = (root: Element, id: string) =>
+  root.querySelector<HTMLButtonElement>(`[data-toolbar-btn="${id}"]`)!;
 
 type Page = {
   selfId: string;
@@ -99,12 +102,8 @@ describe("Artboards panel", () => {
     await h.settle();
     expect(h.mutations(from)).toEqual([
       {
-        op: "setPageMetadata",
-        args: {
-          page: STRUCTURE.page1,
-          key: "x-paged:paged.artboard",
-          value: JSON.stringify({ v: 1, data: { name: "Cover" } }),
-        },
+        op: "nameArtboard",
+        args: { page: STRUCTURE.page1, name: "Cover" },
       },
     ] as never);
     expect(rows(h.root)[0].primary).toBe("Cover");
@@ -156,26 +155,61 @@ describe("Artboards panel", () => {
     expect((await pages(h)).map((p) => p.canvasOriginPt)).toEqual(before);
   });
 
-  test("Export all writes one PNG per board, named after it", async () => {
-    covers("panel:paged.artboards");
+  test("New puts a board after the selected one and shows it; the arrows change the order and move none", async () => {
+    covers("command:paged.artboard.add");
+    covers("command:paged.artboard.moveEarlier");
+    covers("command:paged.artboard.moveLater");
     const h = await mount();
-    const names: string[] = [];
-    const click = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      names.push(this.download);
-    };
-    try {
-      await h.click(
-        h.root.querySelector<HTMLElement>("[data-artboard-export-all]")!,
-      );
+    await h.click(
+      h.root.querySelector<HTMLElement>("[data-artboard-rearrange-apply]")!,
+    );
+    await h.click(row(h.root, STRUCTURE.page1));
+    const from = h.mark();
+    const press = async (id: string) => {
+      await h.click(tool(h.root, id));
       await h.settle();
-    } finally {
-      HTMLAnchorElement.prototype.click = click;
+    };
+    await press("artboard-new");
+    expect(h.mutations(from)).toEqual([
+      { op: "addArtboard", args: { after: STRUCTURE.page1 } },
+    ] as never);
+    const made = (await pages(h)).map((p) => p.selfId)[1]!;
+    expect([STRUCTURE.page1, STRUCTURE.page2]).not.toContain(made);
+    expect(artboardSelectionOf(h.client).get()).toBe(made);
+
+    const places = async () =>
+      Object.fromEntries(
+        (await pages(h)).map((p) => [p.selfId, p.canvasOriginPt]),
+      );
+    const order = async () => (await pages(h)).map((p) => p.selfId);
+    const before = await places();
+    await press("artboard-later");
+    expect(await order()).toEqual([STRUCTURE.page1, STRUCTURE.page2, made]);
+    expect(await places()).toEqual(before);
+    await press("artboard-earlier");
+    await press("artboard-earlier");
+    expect(await order()).toEqual([made, STRUCTURE.page1, STRUCTURE.page2]);
+    expect(await places()).toEqual(before);
+    // The first has nowhere earlier to go.
+    expect(tool(h.root, "artboard-earlier").disabled).toBe(true);
+  });
+
+  test("Duplicate and Delete act on the selected board; the last one stays", async () => {
+    covers("command:paged.artboard.duplicate");
+    covers("command:paged.artboard.delete");
+    const h = await mount();
+    await h.click(row(h.root, STRUCTURE.page2));
+    await h.click(tool(h.root, "artboard-duplicate"));
+    await h.settle();
+    expect(await pages(h)).toHaveLength(3);
+    for (let left = 2; left > 0; left--) {
+      await h.click(row(h.root, (await pages(h))[0]!.selfId));
+      await h.click(tool(h.root, "artboard-delete"));
+      await h.settle();
+      expect(await pages(h)).toHaveLength(left);
     }
-    expect(names).toEqual(["Artboard 1.png", "Artboard 2.png"]);
-    expect(
-      h.root.querySelector("[data-artboard-export-status]")?.textContent,
-    ).toBe("2 file(s) exported");
+    await h.click(row(h.root, (await pages(h))[0]!.selfId));
+    expect(tool(h.root, "artboard-delete").disabled).toBe(true);
   });
 });
 

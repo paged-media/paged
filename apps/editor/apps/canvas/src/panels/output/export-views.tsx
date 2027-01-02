@@ -36,7 +36,8 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { ChoiceGroup, ChoiceRow } from "@paged-media/panel-kit";
 import { KitSelect } from "@paged-media/ui";
-import { artboardNameOf, type PageSummaryLike } from "@paged-media/tools";
+import { artboardNameOf } from "@paged-media/helpers";
+import type { PageSummaryLike } from "@paged-media/tools";
 
 import {
   CockpitBtn,

@@ -127,7 +127,7 @@ fn no_objects(object: &Object) -> HostObjectError {
 }
 
 /// The PDF options a command's arguments give: the engine's own option type,
-/// whose range of pages is written `all`, `3` or `2-5`.
+/// whose pages are written `all`, `3`, `2-5` or `1,4`.
 fn options(mut args: Map<String, Value>) -> Answer<PdfExportOptions> {
     let within = |name: &str, min: f64, max: f64| {
         let n = args.get(name).and_then(Value::as_f64);
@@ -165,8 +165,7 @@ fn options(mut args: Map<String, Value>) -> Answer<PdfExportOptions> {
         None | Some("") => {}
         Some(all) if all.eq_ignore_ascii_case("all") => {}
         Some(range) => {
-            let (from, to) = export::parse_page_range(range).map_err(|e| invalid(e.to_string()))?;
-            (options.page_from, options.page_to) = (Some(from), Some(to));
+            options.pages = Some(export::parse_pages(range).map_err(|e| invalid(e.to_string()))?);
         }
     }
     if options.standard != export::DEFAULT_PDF_STANDARD && options.output_intent.is_none() {

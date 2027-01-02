@@ -45,6 +45,7 @@ import type {
 } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { svgLossText } from "../asset-export/svg-losses";
 import { objectVerbApplies } from "./object";
 import { currentPageTarget } from "./insert";
 import { downloadBytes } from "../document/shell-file-saver";
@@ -279,7 +280,8 @@ async function exportFrom(
   try {
     const { svg, report } = await paged.client.exportSvg(page, ids);
     const name = `${baseName(paged)}${scope === "selection" ? "-selection" : ""}.svg`;
-    for (const line of reportLines(name, report)) say("warning", line);
+    for (const loss of report.losses)
+      say("warning", `${name}: ${svgLossText(loss)}`);
     (deps.save ?? downloadBytes)(
       new TextEncoder().encode(svg),
       name,

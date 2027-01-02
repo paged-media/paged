@@ -24,6 +24,7 @@ import {
   engineAnswers,
   setBeforePdfExport,
 } from "@paged-media/client";
+import { createEditorScope } from "@paged-media/shell";
 
 import { settleForPdf } from "../../../src/app/prepare-document";
 import { createWillSaveRegistry } from "../../../src/plugins/plugin-will-save";
@@ -35,11 +36,13 @@ it("a PDF waits for the modules' open work, and is refused with the reason", asy
     await Promise.resolve();
     order.push("committed");
   });
-  await settleForPdf(modules);
+  await settleForPdf(createEditorScope(), modules);
   expect(order).toEqual(["committed"]);
   image.dispose();
   modules.register("image", () => Promise.reject(new Error("too large")));
-  await expect(settleForPdf(modules)).rejects.toThrow("too large");
+  await expect(settleForPdf(createEditorScope(), modules)).rejects.toThrow(
+    "too large",
+  );
 });
 
 it("a module the engine is still serving is waited for; a hung one is named, a busy engine or not", async () => {

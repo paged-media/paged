@@ -372,7 +372,10 @@ describe("Asset Export run [editor-shell.panels.asset-export]", () => {
     expect(result.problems).toEqual([
       { fileName: "Logo.pdf", reason: "pdfObject" },
     ]);
-    expect(result.svgNotes).toBe(2);
+    expect(result.svgLosses.map((l) => [l.fileName, l.losses.length])).toEqual([
+      ["Logo.svg", 1],
+      ["Cover.svg", 1],
+    ]);
   });
 
   test("an engine that answers a PNG for a JPEG is refused, never mislabelled", async () => {

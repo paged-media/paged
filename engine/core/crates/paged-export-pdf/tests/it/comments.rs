@@ -30,7 +30,7 @@ use paged_model::ReviewState;
 use paged_pdf_annots::ImportedAnchor;
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 
-fn export(comments: Vec<PdfComment>, page_range: Option<(usize, usize)>) -> Vec<u8> {
+fn export(comments: Vec<PdfComment>, pages: Option<Vec<(usize, usize)>>) -> Vec<u8> {
     let sample = paged_gen::samples::toc::build();
     let bytes = paged_gen::write_idml(&sample).unwrap();
     let document = idml_import::import_idml_doc(&bytes).unwrap();
@@ -56,7 +56,7 @@ fn export(comments: Vec<PdfComment>, page_range: Option<(usize, usize)>) -> Vec<
         inks: ExportInkSettings::default(),
         options: ExportOptions {
             comments,
-            page_range,
+            pages,
             ..Default::default()
         },
         doc_bleed: [0.0; 4],
@@ -188,7 +188,7 @@ fn a_review_state_replaces_completed_and_pages_out_of_range_are_left_out() {
     let mut rejected = comment("c1", 2, "No");
     rejected.review_state = Some("Rejected".into());
     let on_skipped_page = comment("c2", 0, "Not exported");
-    let pdf = export(vec![rejected, on_skipped_page], Some((1, 2)));
+    let pdf = export(vec![rejected, on_skipped_page], Some(vec![(1, 2)]));
     let doc = Document::load_mem(&pdf).expect("re-parse");
     // Page index 2 of the document is the second written page.
     let annots = text_annots(&doc, 1);

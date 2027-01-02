@@ -66,7 +66,9 @@ const known = {
 const failures = [];
 const check = (preset, where, kind, id) => {
   if (id === BUNDLES_ENTRY) return;
-  if (!known[kind].some((k) => globMatches(id, k))) {
+  // Either may stand for many: a profile's pattern, and a family of
+  // commands the code registers by a prefix.
+  if (!known[kind].some((k) => globMatches(id, k) || globMatches(k, id))) {
     failures.push(
       `${preset}: ${where} names ${kind} "${id}", which nothing registers`,
     );

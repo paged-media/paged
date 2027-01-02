@@ -31,6 +31,7 @@ import {
   GestureSpine,
   canvasKeyYields,
   documentSessionsOf,
+  setToolWork,
   escapeKeyEvent,
   isEscapeKey,
   reportToolFailure,
@@ -175,6 +176,15 @@ export function useGestureSpine(): {
   );
   const { client } = paged;
   useEffect(() => spine.renew(), [spine, client]);
+  // A save, and whatever takes the document away, has it put in first.
+  useEffect(
+    () =>
+      setToolWork(editorScope, {
+        busy: () => spine.holdsWork(),
+        finish: () => spine.finish(),
+      }),
+    [editorScope, spine],
+  );
 
   // Keyboard → active handler (Enter commits a Pen path). Escape is the
   // arbiter's (below), except the press a dirty context defers to the tool

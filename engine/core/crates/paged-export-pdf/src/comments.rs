@@ -27,7 +27,7 @@ use paged_model::ReviewState;
 use paged_pdf_annots::kept::{read_kept, Kept, KeptAnnot, Value};
 use pdf_writer::{Name, Obj, Pdf, Rect, Ref, Str};
 
-use crate::writer::{FinishedPage, RefAllocator};
+use crate::writer::{place_of, FinishedPage, RefAllocator};
 
 /// A PDF date from an ISO 8601 one (`2026-11-01T10:30:00.250Z`,
 /// `2026-11-01T10:30:00+02:00`, `2026-11-01`): the fields it gives, a time
@@ -96,7 +96,6 @@ pub(crate) fn write_comments(
     refs: &mut RefAllocator,
     comments: &[crate::PdfComment],
     pages: &[FinishedPage],
-    first_page: usize,
     annots_per_page: &mut [Vec<Ref>],
 ) {
     use pdf_writer::types::{AnnotationFlags, AnnotationIcon, AnnotationType};
@@ -106,12 +105,10 @@ pub(crate) fn write_comments(
     // Print off, NoZoom and NoRotate, as a sticky note is shown.
     let flags = || AnnotationFlags::NO_ZOOM | AnnotationFlags::NO_ROTATE;
     for c in comments {
-        let Some(page_idx) = c.page_index.checked_sub(first_page) else {
+        let Some(page_idx) = place_of(pages, c.page_index) else {
             continue;
         };
-        let Some(page) = pages.get(page_idx) else {
-            continue;
-        };
+        let page = &pages[page_idx];
         // The page's own coordinate space starts at the trim box's top-left.
         // (In the page's user unit, engine ADR 1094.)
         let left = page.trim_box.x1 + c.at[0] / page.user_unit;

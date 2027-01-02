@@ -743,6 +743,13 @@ export class PenMachine {
     }
   }
 
+  /** The write of what Enter planned did not happen: the run is open again,
+   *  as it was. */
+  reopen(): PenSnapshot {
+    this.done = this.anchors.length === 0;
+    return this.snapshot(null);
+  }
+
   /** Take the last anchor back. The one a button still holds is not placed
    *  yet, and stays. A picked-up endpoint is the other path's: without an
    *  anchor after it there is nothing left to continue with. */

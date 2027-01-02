@@ -67,6 +67,7 @@ import { buildPathfinderCommands } from "../../../src/commands/pathfinder-comman
 import { buildClipboardCommands } from "../../../src/commands/clipboard-commands";
 import { buildSvgCommands } from "../../../src/commands/svg-commands";
 import { buildAssetExportCommands } from "../../../src/asset-export/commands";
+import { buildArtboardCommands } from "../../../src/commands/artboards";
 import { buildVerbCommands } from "../../../src/commands/verb-commands";
 import { buildTargetCommands } from "../../../src/commands/target-commands";
 import {
@@ -286,6 +287,7 @@ function tableIds(): string[] {
     ...buildClipboardCommands(noop),
     ...buildSvgCommands(noop),
     ...buildAssetExportCommands(),
+    ...buildArtboardCommands(),
     ...buildVerbCommands(),
     CANVAS_CONTEXT_MENU_COMMAND,
     SELECT_BELOW_COMMAND,
@@ -411,6 +413,7 @@ describe("the host command inventory", () => {
       "clipboardCommands",
       "svgCommands",
       "buildAssetExportCommands()",
+      "buildArtboardCommands()",
       "buildVerbCommands()",
       "CANVAS_CONTEXT_MENU_COMMAND",
       "SELECT_BELOW_COMMAND",

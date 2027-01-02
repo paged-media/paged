@@ -35,6 +35,7 @@ import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
+import { runHostCommand } from "../host-command";
 import {
   numberOr,
   payloadOf,
@@ -93,20 +94,6 @@ export async function runPuppetWarp(host: BundleHost, payload: unknown) {
   return null;
 }
 
-/** The editor's command registry, read structurally (see the header). */
-function invokeDoorOf(
-  paged: unknown,
-): ((id: string) => Promise<unknown>) | null {
-  const commands = (
-    paged as { registries?: { commands?: { invoke?: unknown } } } | null
-  )?.registries?.commands;
-  const invoke = commands?.invoke;
-  return typeof invoke === "function"
-    ? (id: string) =>
-        Promise.resolve((invoke as (id: string) => unknown).call(commands, id))
-    : null;
-}
-
 export function contributePuppetWarpCommands(host: BundleHost): Disposable {
   const subs = [
     registerCommand(host, {
@@ -126,20 +113,16 @@ export function contributePuppetWarpCommands(host: BundleHost): Disposable {
       title: M.tool,
       category: "Transform",
       handler: async (paged) => {
-        const invoke = invokeDoorOf(paged) ?? invokeDoorOf(host.editor);
-        if (!invoke) {
+        const activated = await runHostCommand(
+          host,
+          `paged.tool.activate.${PUPPET_WARP_TOOL_ID}`,
+          paged,
+        );
+        if (!activated)
           host.log.info(
             `${PUPPET_WARP_TOOL_COMMAND_ID}: this host cannot switch tools for a plugin — pick Puppet Warp in the Free Transform flyout`,
           );
-          return { activated: false };
-        }
-        try {
-          await invoke(`paged.tool.activate.${PUPPET_WARP_TOOL_ID}`);
-          return { activated: true };
-        } catch (e) {
-          host.log.warn(`${PUPPET_WARP_TOOL_COMMAND_ID}: ${String(e)}`);
-          return { activated: false };
-        }
+        return { activated };
       },
     }),
   ];

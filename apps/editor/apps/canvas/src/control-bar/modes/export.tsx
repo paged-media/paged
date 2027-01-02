@@ -42,7 +42,8 @@ import {
 } from "@paged-media/shell";
 import { modeContext } from "@paged-media/shell/control-bar-ui";
 import { t, useStrings } from "@paged-media/strings";
-import { artboardNameOf, type PageSummaryLike } from "@paged-media/tools";
+import { artboardNameOf } from "@paged-media/helpers";
+import type { PageSummaryLike } from "@paged-media/tools";
 import { useState } from "react";
 
 import {

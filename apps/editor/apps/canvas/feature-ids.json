@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 8,
-    "command": 1129,
+    "command": 1135,
     "keybinding": 320,
     "menu": 762,
     "panel": 142,
@@ -4017,6 +4017,36 @@
     },
     {
       "id": "command:paged.appearance.removeLayer",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.add",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.delete",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.duplicate",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.export",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.moveEarlier",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.artboard.moveLater",
       "kind": "command",
       "owner": "editor"
     },

@@ -54,7 +54,7 @@ import { BarButton, BarReadout, PaintControl } from "./kit";
 import { OB } from "./messages";
 import { barContribution, type BarContribution } from "./types";
 
-const DOCUMENT = [BAR_CONTEXT.document] as const;
+const DOCUMENT = [BAR_CONTEXT.document, BAR_CONTEXT.newObjects] as const;
 const DOC = ["doc"] as const;
 
 export const DEFAULT_PATHS = {

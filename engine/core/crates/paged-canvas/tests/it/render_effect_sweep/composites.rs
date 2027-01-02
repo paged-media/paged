@@ -283,6 +283,31 @@ fn page_cases(c: &mut Vec<Case>) {
             rect: [x, y, 400.0, 500.0],
         })
     }));
+    c.push(inert(
+        "NameArtboard",
+        "layout",
+        "a name is a label of the page, which the renderer never reads",
+        |m| {
+            Mutation::NameArtboard(ops::NameArtboard {
+                page: first_page(m),
+                name: Some("Cover".into()),
+            })
+        },
+    ));
+    c.push(paints("AddArtboard", "layout", |_| {
+        Mutation::AddArtboard(ops::AddArtboard {
+            after: None,
+            size: Some([300.0, 200.0]),
+            at: None,
+            name: None,
+        })
+    }));
+    c.push(paints("OrderArtboard", "layout", |m| {
+        Mutation::OrderArtboard(ops::OrderArtboard {
+            page: m.page_ids().last().expect("a page").clone(),
+            after: None,
+        })
+    }));
 }
 
 fn table_cases(c: &mut Vec<Case>) {

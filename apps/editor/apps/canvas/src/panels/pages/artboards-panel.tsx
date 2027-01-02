@@ -22,11 +22,11 @@
 //
 //   - a row selects its board (the Artboard tool's selection) and takes
 //     the camera there;
-//   - New / Duplicate / Delete, Move earlier / later (the page order,
-//     `movePage`);
-//   - Artboard options for the selected board: its name (page metadata,
-//     `x-paged:paged.artboard`), its size (presets, width / height,
-//     orientation — `resizePage`, the board's top-left staying put);
+//   - New / Duplicate / Delete, Move earlier / later: the verbs of
+//     `commands/artboards.ts` (the order never moves a board);
+//   - Artboard options for the selected board: its name (`nameArtboard`),
+//     its size (presets, width / height, orientation — `resizePage`, the
+//     board's top-left staying put);
 //   - Rearrange all: a grid of N columns with a spacing, previewed on the
 //     board map first (Direct Layout 18.04): the proposed outlines over the
 //     boards as they are, with the artwork shown moving with its board or
@@ -35,7 +35,7 @@
 //     The engine places a page's content relative to its board, so the
 //     artwork always moves with it: "Move artwork with boards" off is a
 //     preview the engine cannot apply, and says so;
-//   - Export per artboard: each board one PNG or PDF file named after it.
+//   - Export artboards…: the dialog that writes the chosen ones.
 //
 // Every write is one undo step.
 
@@ -48,13 +48,14 @@ import {
   PanelToolbar,
   ToolbarBtn,
   useCamera,
-  useCanvasClient,
+  scopeOf,
   useCollection,
+  useDeclaredPageNoun,
   useDocument,
+  usePaged,
 } from "@paged-media/shell";
 import {
   ARTBOARD_PRESETS,
-  artboardFileName,
   artboardSelectionOf,
   artboardsOf,
   renameArtboardMutation,
@@ -72,22 +73,20 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { M as PANEL_TITLES } from "../panel-titles";
 
-import { downloadBytes } from "../../document/shell-file-saver";
+import { openBoardExport } from "../../asset-export/boards-host";
+import {
+  M as ARTBOARDS,
+  runArtboardVerb,
+  type ArtboardVerb,
+} from "../../commands/artboards";
 import { useLookup } from "../../document/use-engine-read";
 import { fitCamera, layoutPages } from "../../ui/layout";
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
-import { runImageExport } from "../output/export-targets";
 
 export const M = defineMessages("app.artboardsPanel", {
   loading: "Loading artboards…",
   empty: "No artboards.",
-  defaultName: "Artboard {n}",
-  newArtboard: "New artboard",
-  duplicate: "Duplicate artboard",
-  delete: "Delete artboard",
   selectFirst: "{action} (select one first)",
-  moveEarlier: "Move artboard earlier",
-  moveLater: "Move artboard later",
   options: "Artboard options",
   name: "Name",
   preset: "Size",
@@ -99,6 +98,8 @@ export const M = defineMessages("app.artboardsPanel", {
   landscape: "Landscape",
   rearrange: "Rearrange all",
   boardSummary: "Page {page} · {size} · {orientation}",
+  /** Where the document's pages are artboards and nothing else. */
+  boardPlace: "{page} of {count} · {size} · {orientation}",
   map: "Artboard map",
   boardOnMap: "{name}, page {page}",
   preview: "Preview",
@@ -111,12 +112,6 @@ export const M = defineMessages("app.artboardsPanel", {
   columns: "Columns",
   spacing: "Spacing",
   rearrangeApply: "Rearrange",
-  export: "Export artboards",
-  format: "Format",
-  exportSelected: "Export selected",
-  exportAll: "Export all",
-  exported: "{n} file(s) exported",
-  exportFailed: "Export failed: {message}",
 });
 
 /** The board list, the selection and the camera helpers the panel uses. */
@@ -126,15 +121,17 @@ function useArtboards() {
   const boards =
     items === null
       ? null
-      : artboardsOf(items, (n) => strings.t(M.defaultName, { n }));
+      : artboardsOf(items, (n) => strings.t(ARTBOARDS.defaultName, { n }));
   return boards;
 }
 
 export function ArtboardsPanel() {
   const strings = useStrings();
-  const client = useCanvasClient();
+  const paged = usePaged();
+  const client = paged.client;
   const boards = useArtboards();
   const unit = useDocumentUnit();
+  const noun = useDeclaredPageNoun();
   const { handle, snapshots } = useDocument();
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
@@ -146,8 +143,6 @@ export function ArtboardsPanel() {
   );
   const [columns, setColumns] = useState(3);
   const [spacingPt, setSpacingPt] = useState(72);
-  const [format, setFormat] = useState<"png" | "pdf">("png");
-  const [status, setStatus] = useState<string | null>(null);
   // The rearrangement under preview: nothing is written until Rearrange.
   const [previewing, setPreviewing] = useState(false);
   const [artworkMoves, setArtworkMoves] = useState(true);
@@ -181,72 +176,19 @@ export function ArtboardsPanel() {
     if (rect) animateCamera(fitCamera(vw, vh, rect));
   };
 
-  const selectCreated = (reply: unknown) => {
-    const r = reply as {
-      kind?: string;
-      payload?: { createdPages?: string[] };
-    } | null;
-    const created =
-      r?.kind === "mutationApplied" && r.payload?.createdPages?.[0];
-    if (created) selection.set(created);
-  };
-
-  const onNew = () =>
-    void write({
-      op: "insertPage",
-      args: {
-        afterPageId: (selected ?? boards[boards.length - 1])?.pageId ?? null,
-        masterId: null,
-      },
-    }).then(selectCreated);
-  const onDuplicate = selected
-    ? () =>
-        void write({
-          op: "duplicatePage",
-          args: { page: selected.pageId },
-        }).then(selectCreated)
-    : undefined;
-  const onDelete = selected
-    ? () => {
-        selection.set(null);
-        void write({ op: "deletePage", args: { pageId: selected.pageId } });
-      }
-    : undefined;
-  const move = (after: Artboard | null) =>
-    selected &&
-    void write({
-      op: "movePage",
-      args: {
-        page: selected.pageId,
-        ...(after ? { after: after.pageId } : {}),
-      },
-    });
-  const onMoveUp =
-    at > 0 ? () => move(at >= 2 ? boards[at - 2] : null) : undefined;
-  const onMoveDown =
-    at >= 0 && at < boards.length - 1 ? () => move(boards[at + 1]) : undefined;
+  const verb = (v: ArtboardVerb) => () => void runArtboardVerb(paged, v);
 
   const resizeTo = (b: Artboard, w: number, h: number) => {
     void write(resizeArtboardMutation(b, { x: b.x, y: b.y, w, h }));
   };
 
-  // The export runs outside the component (editor ADR 229: a `try` with
-  // conditionals keeps the component uncompiled); the outcome comes back.
-  const exportBoards = (list: readonly Artboard[]) => {
-    setStatus(null);
-    void exportArtboards(client, boards, list, format).then(
-      (files) => setStatus(strings.t(M.exported, { n: files })),
-      (err: unknown) =>
-        setStatus(
-          strings.t(M.exportFailed, {
-            message: err instanceof Error ? err.message : String(err),
-          }),
-        ),
-    );
+  const button = (v: ArtboardVerb, enabled: boolean) => {
+    const action = strings.t(ARTBOARDS[v]);
+    return {
+      label: selected ? action : strings.t(M.selectFirst, { action }),
+      onClick: enabled ? verb(v) : undefined,
+    };
   };
-
-  const label = (action: string, enabled: boolean) =>
-    enabled ? action : strings.t(M.selectFirst, { action });
 
   const preset = selected
     ? (ARTBOARD_PRESETS.find(
@@ -263,32 +205,28 @@ export function ArtboardsPanel() {
         <ToolbarBtn
           icon="ui-plus"
           testId="artboard-new"
-          label={strings.t(M.newArtboard)}
-          onClick={onNew}
+          label={strings.t(ARTBOARDS.add)}
+          onClick={verb("add")}
         />
         <ToolbarBtn
           icon="ui-component"
           testId="artboard-duplicate"
-          label={label(strings.t(M.duplicate), Boolean(onDuplicate))}
-          onClick={onDuplicate}
+          {...button("duplicate", selected !== null)}
         />
         <ToolbarBtn
           icon="ui-x"
           testId="artboard-delete"
-          label={label(strings.t(M.delete), Boolean(onDelete))}
-          onClick={onDelete}
+          {...button("delete", selected !== null && boards.length > 1)}
         />
         <ToolbarBtn
           icon="ui-chevron-left"
           testId="artboard-earlier"
-          label={label(strings.t(M.moveEarlier), Boolean(onMoveUp))}
-          onClick={onMoveUp}
+          {...button("earlier", at > 0)}
         />
         <ToolbarBtn
           icon="ui-chevron-right"
           testId="artboard-later"
-          label={label(strings.t(M.moveLater), Boolean(onMoveDown))}
-          onClick={onMoveDown}
+          {...button("later", at >= 0 && at < boards.length - 1)}
         />
       </PanelToolbar>
       {boards.length === 0 ? (
@@ -309,7 +247,9 @@ export function ArtboardsPanel() {
             selectedId={selectedId}
             snapshots={snapshots}
             label={(b) =>
-              strings.t(M.boardOnMap, { name: b.name, page: b.index })
+              noun
+                ? b.name
+                : strings.t(M.boardOnMap, { name: b.name, page: b.index })
             }
             title={strings.t(M.map)}
             onSelect={select}
@@ -320,8 +260,9 @@ export function ArtboardsPanel() {
               key: b.pageId,
               icon: "tool-artboard",
               primary: b.name,
-              secondary: strings.t(M.boardSummary, {
+              secondary: strings.t(noun ? M.boardPlace : M.boardSummary, {
                 page: b.index,
+                count: boards.length,
                 size: formatLengthPair(b.w, b.h, unit),
                 orientation: strings.t(b.w > b.h ? M.landscape : M.portrait),
               }),
@@ -535,54 +476,16 @@ export function ArtboardsPanel() {
           </button>
         </div>
       </section>
-      <section
-        className="flex flex-col gap-2 px-[14px] py-2"
-        data-artboard-export
-        aria-label={strings.t(M.export)}
-      >
-        <div className="pg-panel-heading">{strings.t(M.export)}</div>
-        <label className="pg-field">
-          <span className="pg-field-name">{strings.t(M.format)}</span>
-          <KitSelect
-            aria-label={strings.t(M.format)}
-            data-artboard-export-format
-            value={format}
-            onChange={(e) =>
-              setFormat(e.target.value === "pdf" ? "pdf" : "png")
-            }
-          >
-            <option value="png">PNG</option>
-            <option value="pdf">PDF</option>
-          </KitSelect>
-        </label>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            data-artboard-export-selected
-            disabled={!selected}
-            className="pg-outline-button flex-1"
-            onClick={() => selected && void exportBoards([selected])}
-          >
-            {strings.t(M.exportSelected)}
-          </button>
-          <button
-            type="button"
-            data-artboard-export-all
-            disabled={boards.length === 0}
-            className="pg-outline-button flex-1"
-            onClick={() => void exportBoards(boards)}
-          >
-            {strings.t(M.exportAll)}
-          </button>
-        </div>
-        {status ? (
-          <div
-            className="pg-ui-xs text-muted-foreground"
-            data-artboard-export-status
-          >
-            {status}
-          </div>
-        ) : null}
+      <section className="px-[14px] py-2">
+        <button
+          type="button"
+          data-artboard-export
+          disabled={boards.length === 0}
+          className="pg-outline-button w-full"
+          onClick={() => openBoardExport(scopeOf(paged))}
+        >
+          {strings.t(ARTBOARDS.export)}
+        </button>
       </section>
     </div>
   );
@@ -734,48 +637,6 @@ function ArtboardMap({
       </svg>
     </div>
   );
-}
-
-/** Export `list` of `boards` as PNG (one file each, through the image
- *  export) or PDF (one page each); the number of files written. */
-async function exportArtboards(
-  client: ReturnType<typeof useCanvasClient>,
-  boards: readonly Artboard[],
-  list: readonly Artboard[],
-  format: "png" | "pdf",
-): Promise<number> {
-  if (format === "png") {
-    const r = await runImageExport(client, {
-      pageIds: boards.map((b) => b.pageId),
-      pageSizesPt: boards.map((b): [number, number] => [b.w, b.h]),
-      settings: {
-        format: "png",
-        dpi: 150,
-        quality: 0.92,
-        scope: "range",
-        range: list.map((b) => String(boards.indexOf(b) + 1)).join(","),
-      },
-      pageNames: boards.map((b) => b.name),
-    });
-    return r.files;
-  }
-  const taken = new Set<string>();
-  let files = 0;
-  for (const b of list) {
-    const i = boards.indexOf(b);
-    const { bytes } = await client.exportPdf({
-      pageFrom: i,
-      pageTo: i,
-      title: b.name,
-    });
-    downloadBytes(
-      bytes,
-      artboardFileName(b.name, "pdf", taken),
-      "application/pdf",
-    );
-    files += 1;
-  }
-  return files;
 }
 
 function near(a: number, b: number): boolean {

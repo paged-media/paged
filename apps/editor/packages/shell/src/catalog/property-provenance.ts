@@ -68,10 +68,12 @@ import { useContentSelection } from "../state/content-selection-context";
 import {
   createValueStore,
   documentScoped,
+  useEditorScope,
   useScoped,
   type EditorScope,
   type ValueStore,
 } from "../state/editor-scope";
+import { applicationOf } from "../state/documents/document-kind";
 import { mutateReported } from "../state/mutate-reported";
 import { useSelection } from "../state/selection-context";
 import { useObjectModel } from "./object-model";
@@ -537,6 +539,10 @@ export function usePropertyProvenance(
   const model = useObjectModel();
   const strings = useStrings();
   const door = useSourceReveal();
+  // An application (editor ADR 1265) has no object styles, so an object's
+  // own value is not a departure from one.
+  const application = applicationOf(useEditorScope()) !== null;
+  const styled = scope === "content" || !application;
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
   const addressesJson = enabled ? JSON.stringify(options.addresses) : "[]";
@@ -615,9 +621,12 @@ export function usePropertyProvenance(
       cancelled = true;
     };
   }, [client, readKey, addressesJson, lockJson, path, tick, strings, model]);
-  return answer !== null && answer.key === readKey
-    ? withReveal(answer.provenance, door)
-    : null;
+  if (answer === null || answer.key !== readKey) return null;
+  const { provenance } = answer;
+  return withReveal(
+    provenance && !styled ? { ...provenance, standing: null } : provenance,
+    door,
+  );
 }
 
 /**

@@ -511,6 +511,101 @@ fn artboards_stand_in_a_grid_and_keep_their_items_in_place() {
 }
 
 #[test]
+fn an_artboard_has_a_name_that_goes_where_it_goes() {
+    let mut m = load();
+    let names = |m: &CanvasModel| -> Vec<String> {
+        let read = |p: paged_canvas::channel::PageSummary| {
+            let label = p.plugin_metadata.into_iter().next();
+            label.map_or(String::new(), |l| l.value)
+        };
+        m.pages().into_iter().map(read).collect()
+    };
+    let name = |name: Option<&str>| {
+        Mutation::NameArtboard(NameArtboard {
+            page: PageId("p1".into()),
+            name: name.map(Into::into),
+        })
+    };
+    once(&mut m, name(Some(" Cover ")));
+    let cover = r#"{"data":{"name":"Cover"},"v":1}"#;
+    assert_eq!(names(&m)[0], cover);
+    unchanged(&mut m, name(Some("Cover")));
+    m.apply_mutation(&Mutation::DuplicatePage {
+        page: PageId("p1".into()),
+    })
+    .expect("duplicate");
+    assert_eq!(names(&m)[..2], [cover, cover]);
+    once(&mut m, name(Some("")));
+    assert_eq!(names(&m)[..2], ["", cover]);
+    unchanged(&mut m, name(None));
+}
+
+#[test]
+fn an_artboard_is_added_beside_the_others_and_ordered_without_moving() {
+    let mut m = load();
+    let order = |m: &CanvasModel| -> Vec<String> { m.page_ids().map(|p| p.0.clone()).collect() };
+    let places = |m: &CanvasModel| -> std::collections::BTreeMap<String, (f32, f32)> {
+        m.page_ids()
+            .map(|p| p.0.clone())
+            .zip(m.page_origins_pt())
+            .collect()
+    };
+    let (x, y) = m.page_origins_pt()[0];
+    let b = m.scene().spreads[0].spread.pages[0].bounds;
+    let second = m.page_origins_pt()[1];
+
+    let add = |after: Option<&str>, size, at| {
+        Mutation::AddArtboard(AddArtboard {
+            after: after.map(|p| PageId(p.into())),
+            size,
+            at,
+            name: Some("Übersicht".into()),
+        })
+    };
+    once(&mut m, add(Some("p1"), None, None));
+    let ids = order(&m);
+    assert_eq!([&ids[0], &ids[2]], ["p1", "p2"]);
+    let added = ids[1].clone();
+    assert_eq!(places(&m)[&added], (x + b.width() + 72.0, y));
+    assert_eq!(
+        places(&m)["p2"],
+        second,
+        "the board after it stays where it was"
+    );
+    let label = &m.pages()[1].plugin_metadata[0].value;
+    assert!(label.contains(r"\u00dcbersicht"), "{label}");
+
+    // Where a board stands already, the next one goes past it.
+    once(&mut m, add(Some("p1"), Some([50.0, 60.0]), None));
+    let small = order(&m)[1].clone();
+    assert_eq!(places(&m)[&small], (x + 2.0 * (b.width() + 72.0), y));
+    let page = m.scene().spreads[1].spread.pages[0].bounds;
+    assert_eq!((page.width(), page.height()), (50.0, 60.0));
+    once(&mut m, add(None, None, Some([-900.0, 40.0])));
+    let last = order(&m)[4].clone();
+    assert_eq!(places(&m)[&last], (-900.0, 40.0));
+    assert!(refusal(&mut m, add(Some("none"), None, None)).contains("no page none"));
+    assert!(refusal(&mut m, add(None, Some([0.0, 10.0]), None)).contains("above 0"));
+
+    let before = places(&m);
+    let put = |page: &str, after: Option<&str>| {
+        Mutation::OrderArtboard(OrderArtboard {
+            page: PageId(page.into()),
+            after: after.map(|p| PageId(p.into())),
+        })
+    };
+    once(&mut m, put("p2", None));
+    assert_eq!(order(&m)[..2], ["p2", "p1"]);
+    assert_eq!(places(&m), before);
+    once(&mut m, put("p2", Some(&last)));
+    assert_eq!(order(&m)[4], "p2");
+    assert_eq!(places(&m), before);
+    unchanged(&mut m, put("p2", Some(&last)));
+    unchanged(&mut m, put("p2", Some("p2")));
+    assert!(refusal(&mut m, put("none", None)).contains("no page none"));
+}
+
+#[test]
 fn a_template_field_brings_its_name_and_tag_and_takes_them_away() {
     let mut m = load();
     as_author(&mut m);

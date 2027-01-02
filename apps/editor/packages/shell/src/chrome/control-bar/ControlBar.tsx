@@ -94,7 +94,7 @@ import { BarLocalChanges } from "./LocalChanges";
 import { BarGroupSummary } from "./BarSummary";
 import { BarTarget } from "./BarTarget";
 import { useContextName } from "./context-name";
-import { LAYOUT_CONTEXT, useBarContexts } from "./contexts";
+import { LAYOUT_CONTEXT, useBarContexts, type BarContexts } from "./contexts";
 import { useToolOptionControls } from "./tool-options";
 import { useViewToolControls } from "./view-tool";
 
@@ -567,6 +567,13 @@ function MorePopover({
     </div>
   );
 }
+
+/** What kind of target the chip names: objects are objects in a module's
+ *  document too. */
+const targetContext = (bar: BarContexts): string =>
+  (bar.selectionCount > 0 &&
+    bar.contexts.find((c) => c.startsWith(LAYOUT_CONTEXT))) ||
+  bar.primary;
 
 // ── Customize (07.06) ────────────────────────────────────────────────
 
@@ -1100,7 +1107,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
       className="pg-bar"
     >
       <span ref={startRef} className="pg-bar-start">
-        <BarTarget context={contextName(bar.primary)} />
+        <BarTarget context={contextName(targetContext(bar))} />
         {/* The local overrides whose field is in More, so none goes unseen
             however narrow the bar (09.75); a field on the bar says it
             itself. An application's document has no layout styles to

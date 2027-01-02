@@ -94,13 +94,15 @@ impl ExportFormatExt for ExportFormat {
     }
 }
 
-/// `3` or `1-9`, 1-based and inclusive as a page list is: a command line's
-/// spelling of [`PdfExportOptions::page_from`] and
-/// [`PdfExportOptions::page_to`], which count from 0.
-pub fn parse_page_range(spec: &str) -> Result<(u32, u32)> {
-    let (from, to) = crate::render::page_span(spec.trim())?;
-    let index = |n: usize| u32::try_from(n - 1).map_err(|e| Error::new(ErrorKind::Invalid, e));
-    Ok((index(from)?, index(to)?))
+/// More pages than a document has: a list of them is not read past it.
+const MAX_LISTED_PAGE: usize = 100_000;
+
+/// `3`, `1-9` or `1,4-6`, 1-based and inclusive as every page list is: the
+/// spelling of [`PdfExportOptions::pages`], which counts from 0, on a command
+/// line.
+pub fn parse_pages(spec: &str) -> Result<Vec<u32>> {
+    let pages = crate::render::parse_page_list(spec, MAX_LISTED_PAGE)?;
+    Ok(pages.into_iter().map(|i| i as u32).collect())
 }
 
 /// `TOP,INSIDE,BOTTOM,OUTSIDE` in points: a command line's spelling of
@@ -336,12 +338,12 @@ mod tests {
     }
 
     #[test]
-    fn a_page_range_is_from_dash_to() {
-        // Counted from 1, as every page list is; the engine's range from 0.
-        assert_eq!(parse_page_range("1-10").unwrap(), (0, 9));
-        assert_eq!(parse_page_range(" 3 - 4 ").unwrap(), (2, 3));
-        assert_eq!(parse_page_range("7").unwrap(), (6, 6));
-        let refused = |spec: &str| parse_page_range(spec).unwrap_err().to_string();
+    fn the_pages_of_a_pdf_are_counted_from_one() {
+        assert_eq!(parse_pages("1-3").unwrap(), [0, 1, 2]);
+        assert_eq!(parse_pages(" 3 - 4 ").unwrap(), [2, 3]);
+        assert_eq!(parse_pages("5, 1-2").unwrap(), [4, 0, 1]);
+        let refused = |spec: &str| parse_pages(spec).unwrap_err().to_string();
+        assert_eq!(refused("4000000000"), "pages: page 4000000000 of 100000");
         assert_eq!(refused("0-9"), "pages: \"0-9\": pages count from 1");
         assert_eq!(refused("a-2"), "pages: \"a-2\" is not a page number");
         assert_eq!(refused("3-1"), "pages: \"3-1\" runs backwards");

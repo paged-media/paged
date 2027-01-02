@@ -404,6 +404,45 @@ pub struct ResizeArtboard {
     pub rect: [f32; 4],
 }
 
+/// The payload of `nameArtboard`: the name a person reads; none takes it
+/// away.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct NameArtboard {
+    pub page: PageId,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// The payload of `addArtboard`: an artboard after `after` (the last one when
+/// absent): as large as it, or `size`, and at `at` on the canvas, or else to
+/// the right of it, clear of the others. No other artboard moves.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AddArtboard {
+    pub after: Option<PageId>,
+    pub size: Option<[f32; 2]>,
+    pub at: Option<[f32; 2]>,
+    pub name: Option<String>,
+}
+
+/// The payload of `orderArtboard`: its place in the order the artboards are
+/// counted and exported in: after `after`, or first. No artboard moves on the
+/// canvas.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct OrderArtboard {
+    pub page: PageId,
+    #[serde(default)]
+    pub after: Option<PageId>,
+}
+
 /// The payload of `makeAlternates`: the items as one field's alternates, the
 /// first of them shown.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
