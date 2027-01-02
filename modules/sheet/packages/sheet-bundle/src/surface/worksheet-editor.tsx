@@ -155,6 +155,7 @@ function WorksheetView({
   const [worksheet] = useState(() => ({
     ...makeViewCells(canvas),
     aim: ui.aim,
+    finds: ui.finds,
     focusable: mayFocus ?? (() => false),
   }));
   // A tab being named keeps the keys: the click before the double click asked

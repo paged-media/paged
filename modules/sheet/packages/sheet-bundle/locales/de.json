@@ -146,6 +146,7 @@
   "sheet.saving.objects": "Diagramme, Bilder und Kommentare",
   "sheet.saving.entryRefused": "die Zelle, die Sie gerade bearbeiten, nimmt diese Eingabe nicht an",
   "sheet.saving.nothingOpen": "es ist keine Arbeitsmappe geöffnet",
+  "sheet.saving.takePicture": "Das Bild auf das Blatt legen",
   "sheet.saving.failed": "die Arbeitsmappe konnte in diesem Format nicht geschrieben werden",
   "sheet.files.unreadable": "die Datei ist beschädigt oder keine Tabellenkalkulation",
   "sheet.files.delimited": "Text mit Trennzeichen (CSV/TSV)",

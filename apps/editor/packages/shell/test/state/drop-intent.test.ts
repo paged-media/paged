@@ -287,6 +287,41 @@ describe("an application whose documents are its module's", () => {
     });
   });
 
+  test("a file that goes into the open document is taken, as its module says", () => {
+    const takes = {
+      label: "Put the picture on the sheet",
+      accepts: (f: { name: string | null; type: string }) =>
+        f.type === "image/png",
+    };
+    const extra = (open: boolean) => ({ kind: { ...kind(open), takes } });
+    expect(drop("photo.png", "image/png", true, extra(true))).toEqual({
+      intent: "take",
+      label: "Put the picture on the sheet",
+      reason: null,
+      provisional: false,
+    });
+    // While it is dragged, and where the host withholds Open: nothing opens.
+    expect(drop(null, "image/png", true, extra(true))).toMatchObject({
+      intent: "take",
+      provisional: true,
+    });
+    expect(
+      drop("photo.png", "image/png", true, { ...extra(true), canOpen: false })
+        .intent,
+    ).toBe("take");
+    // Another file, no document to take it, and someone who only reads.
+    expect(drop("plan.xlsx", "", true, extra(true)).intent).toBe(
+      "replace-document",
+    );
+    expect(drop("photo.png", "image/png", false, extra(false)).intent).toBe(
+      "reject",
+    );
+    expect(
+      drop("photo.png", "image/png", true, { ...extra(true), role: "viewer" })
+        .intent,
+    ).toBe("reject");
+  });
+
   test("before the name is known the drop decides; a host that withholds Open closes it", () => {
     expect(drop(null, "image/png").provisional).toBe(true);
     expect(drop("plan.xlsx", "", true, { canOpen: false }).intent).toBe(

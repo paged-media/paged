@@ -30,6 +30,7 @@ import type { DocumentFile } from "@paged-media/plugin-api";
 
 import { defaultCsvOptions, type FormatLosses } from "../src/engine-files";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
+import type { WorksheetUi } from "../src/surface/worksheet-ui";
 import { workbookKind } from "../src/workbook-kind";
 import { fakeBundleHost } from "./fake-host";
 
@@ -51,6 +52,18 @@ const NOTHING: FormatLosses = {
   objects: false,
 };
 
+/** The worksheet on screen, with its cells on show. */
+const SCREEN = {
+  print: () => {},
+  shown: () => ({
+    finding: 0,
+    renaming: null,
+    charting: false,
+    printing: null,
+  }),
+  cellAt: () => null,
+} satisfies Pick<WorksheetUi, "print" | "shown" | "cellAt">;
+
 /** As much of a session as the kind asks. */
 function fakeSession() {
   let revision = 0;
@@ -61,6 +74,7 @@ function fakeSession() {
     losses: NOTHING,
     refuses: false,
     opens: true,
+    chart: false,
     edit: () => void (revision += 1),
     startTyping: () => void (editing = true),
   };
@@ -84,6 +98,11 @@ function fakeSession() {
     importOds: load("ods"),
     newWorkbook: async () => void calls.push("new"),
     closeWorkbook: () => void calls.push("close"),
+    sheets: () => [{ id: 2, kind: fake.chart ? "chartsheet" : "worksheet" }],
+    selectCell: (row: number, col: number) =>
+      void calls.push(`cell ${row},${col}`),
+    addPicture: (bytes: Uint8Array, name: string) =>
+      void calls.push(`picture ${name} ${bytes.length}`),
     editRevision: () => revision,
     cellEditState: () => (editing ? {} : null),
     commitCellEdit() {
@@ -124,13 +143,55 @@ describe("the workbook kind", () => {
     const shown: (string | null)[] = [];
     const kind = workbookKind(
       () => session,
-      () => ({ print: (aim) => void shown.push(aim) }),
+      () => ({ ...SCREEN, print: (aim) => void shown.push(aim) }),
     );
     await kind.print!();
     await kind.open(file("Budget.xlsx"));
     await kind.newDocument(file("Invoice.xltx"));
     await kind.close!();
     expect(shown).toEqual(["print", null, null, null]);
+  });
+
+  it("takes a dropped picture to the cell under the pointer", async () => {
+    const { fake, session } = fakeSession();
+    let printing: "print" | null = null;
+    const { takes } = workbookKind(
+      () => session,
+      () => ({
+        ...SCREEN,
+        shown: () => ({ ...SCREEN.shown(), printing }),
+        cellAt: (x) => (x < 100 ? { row: 7, col: 3 } : null),
+      }),
+    );
+    const png = { name: "logo.png", type: "image/png" };
+    expect(takes!.accepts(png)).toBe(true);
+    // While it is dragged only its type is known.
+    expect(takes!.accepts({ name: null, type: "image/jpeg" })).toBe(true);
+    for (const name of ["Budget.xlsx", "drawing.svg", "photo.webp"])
+      expect(takes!.accepts({ name, type: "" })).toBe(false);
+
+    await takes!.take(file("logo.png", "abc"), { clientX: 8, clientY: 8 });
+    await takes!.take(file("logo.png", "abc"), { clientX: 800, clientY: 8 });
+    expect(fake.calls).toEqual([
+      "cell 7,3",
+      "picture logo 3",
+      "picture logo 3",
+    ]);
+
+    // What is being typed is kept first, or the picture waits.
+    fake.startTyping();
+    fake.refuses = true;
+    await expect(
+      takes!.take(file("logo.png", "abc"), { clientX: 8, clientY: 8 }),
+    ).rejects.toThrow("does not take this entry");
+    expect(fake.calls).toHaveLength(3);
+
+    // A chart's tab and the printed pages have no cells.
+    fake.chart = true;
+    expect(takes!.accepts(png)).toBe(false);
+    fake.chart = false;
+    printing = "print";
+    expect(takes!.accepts(png)).toBe(false);
   });
 
   it("says so when a file does not open", async () => {

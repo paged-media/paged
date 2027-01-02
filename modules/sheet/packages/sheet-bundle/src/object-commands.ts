@@ -21,21 +21,29 @@
 
 import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
+import {
+  pictureFileTypes,
+  pictureFormat,
+  pictureFormatOf,
+} from "@paged-media/plugin-sdk";
 
 import type { ObjectOrder } from "./engine-drawn";
 import { COMMANDS } from "./messages";
 import type { WorkbookSession } from "./session";
 import type { WorksheetUi } from "./surface/worksheet-ui";
 
-const PICTURES = [
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".bmp",
-  ".tif",
-  ".tiff",
-] as const;
+/** The pictures a workbook holds and every program that reads it shows. */
+const PICTURES = ["png", "jpg", "gif", "bmp", "tif"].map(pictureFormat);
+
+/** Is the file, by its name or else its type, a picture for a workbook? */
+export function isWorkbookPicture(name: string | null, type: string): boolean {
+  const format = pictureFormatOf(name ?? "", type);
+  return format !== undefined && PICTURES.includes(format);
+}
+
+/** What a picture from a file is called on the sheet. */
+export const pictureName = (fileName: string) =>
+  fileName.replace(/\.[^.]+$/, "");
 
 type Run = () => void | Promise<void>;
 
@@ -57,11 +65,11 @@ export function objectCommands(
         // The picture is for the workbook it was picked in.
         const stays = documentStays(host);
         const [file] = await host.shell.pickFile({
-          accept: [...PICTURES],
+          accept: pictureFileTypes(PICTURES).extensions,
           multiple: false,
         });
         if (file && stays())
-          session.addPicture(file.bytes, file.name.replace(/\.[^.]+$/, ""));
+          session.addPicture(file.bytes, pictureName(file.name));
       },
       () => host.supports("shell.pickFile@1"),
     ],

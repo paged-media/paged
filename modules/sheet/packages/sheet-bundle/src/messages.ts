@@ -203,6 +203,7 @@ export const SAVING = defineMessages("sheet.saving", {
   entryRefused: "the cell you are editing does not take this entry",
   nothingOpen: "no workbook is open",
   failed: "the workbook could not be written in this format",
+  takePicture: "Put the picture on the sheet",
 });
 
 /** The Sheet properties panel's sections. */

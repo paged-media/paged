@@ -203,6 +203,23 @@ export interface DocumentKindContribution {
    *  another way than `open` (a recovery copy, kept as pages): do what `open`
    *  does once they are there. Only for a document in the editor's engine. */
   adopted?(): Promise<void>;
+  /** Files that go INTO the open document when they are dropped on it: a
+   *  picture on a worksheet. Only for a kind that shows its document itself;
+   *  what is dropped on pages, the host places. */
+  takes?: {
+    /** What the drop does, as it says at the pointer: "Put the picture on
+     *  the sheet". */
+    label: string;
+    /** Can the document, as it is now, take the file? Asked while it is
+     *  dragged too, when it has no name yet (null). `type` is `""` when the
+     *  system gives none. */
+    accepts(file: { name: string | null; type: string }): boolean;
+    /** Put it in, at that point of the window. Rejects with the reason. */
+    take(
+      file: DocumentFile,
+      at: { clientX: number; clientY: number },
+    ): Promise<void>;
+  };
   /** Print…: show how the document comes onto paper, and print it from there
    *  with `host.shell.printPdf`. Resolves when that is on screen. Absent: the
    *  host prints the pages the editor's engine holds. */
