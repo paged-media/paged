@@ -922,5 +922,7 @@
   "data.templateKind.newTitle": "Neue Vorlage",
   "data.templateKind.begin": "Beginnen mit",
   "data.templateKind.unreadable": "Sie ist beschädigt, oder sie ist weder ein Paged-Projekt noch ein IDML-Dokument",
-  "data.studio.notKept": "Die Daten konnten nicht in die Vorlage übernommen werden. Speichern Sie die Vorlage, um es noch einmal zu versuchen."
+  "data.status.dataNotSaved": "Die Daten konnten nicht in das Dokument geschrieben werden: {reason}",
+  "data.status.dataWaits": "Die Daten sind noch nicht im Dokument: Die Datenwerkzeuge sind nicht gestartet.",
+  "data.status.picturesNotSaved": "Die Bilder der Daten konnten nicht in das Dokument geschrieben werden: {reason}"
 }

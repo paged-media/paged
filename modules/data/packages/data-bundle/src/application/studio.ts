@@ -68,8 +68,6 @@ const M = defineMessages("data.studio", {
     "The template has no fields. Add one under Bindings, then generate the pages.",
   noCaret: "Put the caret in a text of the template, or select a text frame.",
   sampleFile: "sample-products.csv",
-  notKept:
-    "The data could not be put into the template. Save the template to try again.",
   saving: "Save the pages",
   exporting: "Export the pages as PDF",
   savedPages:
@@ -313,9 +311,10 @@ export function createStudio(
   // ── the data is the document's ────────────────────────────────────
 
   /** The session writes its data and says in its state whether it could. */
+  const unwritten = () => session.getState().persistence.failed;
   function written(): void {
-    if (session.getState().persistence.status === "pending")
-      throw new Error(t(M.notKept));
+    const failed = unwritten();
+    if (failed) throw new Error(failed);
   }
 
   let keeping: Promise<void> = Promise.resolve();
@@ -470,7 +469,7 @@ export function createStudio(
   async function settle(): Promise<void> {
     if (!state.open) return;
     await session.flushPersist();
-    if (session.getState().persistence.status === "pending") {
+    if (unwritten()) {
       // What was defined before the data's engine was up is written by it.
       await session.refreshData();
       await session.flushPersist();
