@@ -142,7 +142,7 @@ function WorksheetView({
   const areaRef = useRef<HTMLDivElement | null>(null);
   const canvas = useViewCanvas(host, areaRef, session.worksheetPicture);
   const [worksheet] = useState(() => ({
-    Cells: makeViewCells(canvas.draw),
+    Cells: makeViewCells(canvas.draw, canvas.surfaces),
     aim: ui.aim,
     focusable: mayFocus ?? (() => false),
   }));
@@ -474,6 +474,9 @@ function ObjectSelected({ session }: { session: WorkbookSession }) {
   );
 }
 
+/** A button on the sheet's white, in every theme. */
+const onPaper: CSSProperties = { color: "#1a1a1a" };
+
 /** Nothing can be shown: the workbook is whole, and can be taken away. */
 function NoDisplay({
   host,
@@ -549,6 +552,7 @@ function NoDisplay({
           <button
             type="button"
             className="pg-outline-button"
+            style={onPaper}
             onClick={() => {
               const copy = session.saveWorkbook();
               if (copy)
@@ -564,6 +568,7 @@ function NoDisplay({
             <button
               type="button"
               className="pg-outline-button"
+              style={onPaper}
               onClick={() => copy(draft)}
             >
               {t(WORKSHEET.copyEntry)}
@@ -572,6 +577,7 @@ function NoDisplay({
           <button
             type="button"
             className="pg-outline-button"
+            style={onPaper}
             onClick={() => copy(details)}
           >
             {t(WORKSHEET.copyDetails)}

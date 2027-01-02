@@ -41,6 +41,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const built = existsSync(join(HERE, "..", "bin", "sheet_js_bg.wasm"));
 const C = "media.paged.sheet.command";
 
+/** The smallest picture: one black pixel. */
+const PIXEL = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+
 async function application(active = true) {
   const commands = new Map<string, CommandContribution>();
   const keys: KeybindingContribution[] = [];
@@ -52,13 +60,19 @@ async function application(active = true) {
     log: { debug() {}, info() {}, warn() {}, error() {} },
     document: {},
     widgets: FALLBACK_WIDGETS,
-    supports: (f) => f === "shell.documentContext@1",
+    supports: (f) =>
+      f === "shell.documentContext@1" || f === "shell.pickFile@1",
     contribute: {
       command: (c) => (commands.set(c.id, c), off),
       keybinding: (c) => (keys.push(c), off),
       panel: (c) => (panels.push(c), off),
     },
-    shell: { setDocumentContext: (id) => contexts.push(id) > 0 },
+    shell: {
+      setDocumentContext: (id) => contexts.push(id) > 0,
+      pickFile: async () => [
+        { name: "dot.png", mimeType: "image/png", bytes: PIXEL.slice() },
+      ],
+    },
     text: {
       // Half the size a letter.
       measureStrings: async (_family, _style, texts, size) =>
@@ -175,4 +189,72 @@ describe("a workbook's application", () => {
     await run("printWholeSheet");
     expect(areas).toThrow("no print area");
   });
+
+  it.skipIf(!built)(
+    "puts a picture and a chart on the sheet, orders and deletes them",
+    async () => {
+      covers(
+        "command:media.paged.sheet.command.insertChart",
+        "command:media.paged.sheet.command.insertPicture",
+        "command:media.paged.sheet.command.nextObject",
+        "command:media.paged.sheet.command.deleteObject",
+        "command:media.paged.sheet.command.objectToFront",
+        "command:media.paged.sheet.command.objectForward",
+        "command:media.paged.sheet.command.objectBackward",
+        "command:media.paged.sheet.command.objectToBack",
+      );
+      const { session, app, run, refusals } = await application();
+      await session.newWorkbook();
+      const sheet = session.state().activeSheet!;
+      const kinds = () =>
+        session.state().engine!.listObjects!(sheet).map((o) => o.kind);
+      for (const [row, text] of ["3", "5"].entries()) {
+        session.selectCell(row, 0);
+        session.beginCellEdit(text, "enter");
+        session.commitCellEdit();
+      }
+      session.selectCell(0, 0);
+      // Nothing is selected: there is nothing to order or delete.
+      expect(await run("objectToFront")).toBe(false);
+      expect(await run("deleteObject")).toBe(false);
+
+      await run("insertChart");
+      expect(app.ui.shown().charting).toBe(true);
+      const made = session.chartData();
+      if (!made.ok) throw new Error(made.message);
+      expect(made.data.values).toBe("A1:A2");
+      session.addChart({ ...made.data, kind: "bar", title: "" });
+      session.selectCell(4, 0);
+      await run("insertPicture");
+      expect(kinds()).toEqual(["chart", "picture"]);
+      expect(session.selectedObject()).toMatchObject({
+        kind: "picture",
+        name: "dot",
+      });
+
+      await run("objectToBack");
+      expect(kinds()).toEqual(["picture", "chart"]);
+      await run("objectForward");
+      expect(kinds()).toEqual(["chart", "picture"]);
+      await run("objectBackward");
+      expect(kinds()).toEqual(["picture", "chart"]);
+      await run("objectToFront");
+      expect(kinds()).toEqual(["chart", "picture"]);
+      expect(session.selectedObject()?.name).toBe("dot");
+
+      await run("nextObject");
+      expect(session.selectedObject()?.kind).toBe("chart");
+      await run("deleteObject");
+      expect(kinds()).toEqual(["picture"]);
+      // Each was one step.
+      session.undoCellEdit();
+      expect(kinds()).toEqual(["chart", "picture"]);
+      for (let i = 0; i < 4; i += 1) session.undoCellEdit();
+      expect(kinds()).toEqual(["chart", "picture"]);
+      session.undoCellEdit();
+      session.undoCellEdit();
+      expect(kinds()).toEqual([]);
+      expect(refusals).toEqual([]);
+    },
+  );
 });

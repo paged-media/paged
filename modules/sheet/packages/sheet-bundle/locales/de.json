@@ -531,7 +531,7 @@
   "sheet.worksheet.needsGpuHelp": "Dieser Browser bietet es nicht an. Verwenden Sie eine aktuelle Version von Chrome, Edge oder Safari, oder schalten Sie in den Einstellungen die Hardwarebeschleunigung ein. Die Arbeitsmappe ist geöffnet und unverändert.",
   "sheet.worksheet.engineHelp": "Der Teil des Editors, der das Blatt zeichnet, ist stehen geblieben. Versuchen Sie es noch einmal, oder laden Sie die Seite neu. Die Arbeitsmappe ist geöffnet und unverändert.",
   "sheet.worksheet.lost": "Die Anzeige dieses Arbeitsblatts ging verloren.",
-  "sheet.worksheet.lostHelp": "Der Browser hat den Grafikprozessor weggenommen, zum Beispiel nach dem Ruhezustand oder einem Treiber-Update. Ihre Arbeitsmappe und Ihre offene Eingabe sind noch da.",
+  "sheet.worksheet.lostHelp": "Der Browser hat den Grafikprozessor weggenommen, zum Beispiel nach dem Ruhezustand oder einem Treiber-Update, oder die Zellen konnten nicht gezeichnet werden. Ihre Arbeitsmappe und Ihre offene Eingabe sind noch da.",
   "sheet.worksheet.retry": "Erneut versuchen",
   "sheet.worksheet.saveCopy": "Kopie speichern…",
   "sheet.worksheet.copyEntry": "Offene Eingabe kopieren",

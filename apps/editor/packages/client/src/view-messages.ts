@@ -70,8 +70,8 @@ export type FromView =
   | { kind: "shown"; id: number; ok: boolean }
   /** The frame names these pictures, which the engine does not have. */
   | { kind: "pictures"; keys: string[] }
-  /** The device is gone and no other was granted; the surface waits for
-   *  `retry`. */
+  /** The device is gone and no other was granted, or the engine cannot draw
+   *  the frame; the surface waits for `retry`. */
   | { kind: "lost"; why: string }
   /** What a `retry` came to; `ok`: the last frame shows again. */
   | { kind: "retried"; ok: boolean };

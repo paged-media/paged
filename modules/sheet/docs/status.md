@@ -475,6 +475,13 @@ size? }` (no size clears it), each one workbook version and one undo step.
   answers one frame of a scrolled window with the host's marks, as the bytes a view surface draws;
   `scrollGrid` moves a window by points; `getGridScene` takes `scrollX`, `scrollY` and
   `cells: false` for the pointer over such a surface.
+- **What lies on a worksheet** (ADR 546; `src/worksheet-objects.ts`). The surface shows charts,
+  pictures, shapes and groups where their anchors say. In a workbook's own editor one is selected
+  with a click or with Ctrl+Alt+5, moved and sized by its box, its handles and the arrow keys,
+  ordered, and deleted, each one undo step; a chart is made of the selected cells on a card, a
+  picture from a file (PNG, JPEG, GIF, BMP, TIFF). Notes and comments open from their mark.
+  Shadows, glows, reflections and pattern fills of shapes are not drawn. Pictures and shapes are
+  not objects of the scripting model yet; charts are.
 - **Placement and chart delete** (plan G4, ADR 522). Typed `place { source: range | name |
 printArea, ref, chain?, repeatHeaderRows, sizing, box?, view?, print? }` puts an A1 range, a
   defined name or table (the placement keeps the name, as the panel's Place does) or a sheet's

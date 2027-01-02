@@ -146,6 +146,13 @@ export async function serveView(
       return got;
     })());
 
+  /** Nothing shows until a `retry`, and the owner says so. */
+  const giveUp = (why: string) => {
+    if (lost || over) return;
+    lost = true;
+    say({ kind: "lost", why });
+  };
+
   /** Draw the last frame; false when it does not show. */
   const draw = async (): Promise<boolean> => {
     const now = host.engine();
@@ -162,16 +169,16 @@ export async function serveView(
       }
     } catch (err) {
       host.threw(err);
+      // A frame the engine cannot draw: an empty canvas would pass for a
+      // drawn one.
+      giveUp(err instanceof Error ? err.message : String(err));
       return false;
     }
     const why = now.viewLostReason?.();
     // Not lost: a frame the display skipped; the next one shows.
     if (!why) return false;
     if (await recover()) return draw();
-    if (!lost && !over) {
-      lost = true;
-      say({ kind: "lost", why });
-    }
+    giveUp(why);
     return false;
   };
 
@@ -200,7 +207,7 @@ export async function serveView(
             lost = false;
             await draw();
           }
-          say({ kind: "retried", ok: got });
+          say({ kind: "retried", ok: got && !lost });
         });
         return;
       case "loseDevice":

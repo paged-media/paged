@@ -29,6 +29,7 @@ use sheet_core::SheetId;
 
 use crate::error::XlsxError;
 use crate::opc::PartEntry;
+use crate::parts::chart::ParsedChart;
 use crate::parts::pictures::{anchor_of, picture_dml, CellOffset, PictureAnchor, PictureDml};
 use crate::parts::shapes::{self, LineWidths, SheetShape};
 use crate::rels::{
@@ -354,29 +355,26 @@ impl XlsxDocument {
     }
 
     /// Take an item off its sheet, with the parts nothing else in the
-    /// workbook names. A chart has a door of its own
-    /// ([`Self::remove_chart_parts`]), so a group with one in it stays.
-    pub fn remove_drawing_item(&mut self, id: &str) -> Result<(), XlsxError> {
+    /// workbook names; answers the charts that went with it. Each keeps its
+    /// slot, as after [`Self::remove_chart_parts`].
+    pub fn remove_drawing_item(&mut self, id: &str) -> Result<Vec<u32>, XlsxError> {
         let (part, index) = place_of(id)?;
         let bytes = self.part_bytes(part).ok_or_else(|| missing(id))?;
         let (anchors, _) = root_children(&bytes)?;
         let anchor = anchors.get(index).ok_or_else(|| missing(id))?;
         let gone = String::from_utf8_lossy(&bytes[anchor.start..anchor.end]).into_owned();
-        let mut frames = gone.split("graphicData ").skip(1);
-        if frames.any(|f| f.split('>').next().is_some_and(|tag| tag.contains("chart"))) {
-            return Err(XlsxError::Structure(
-                "There is a chart in this group. Ungroup it in Excel first.".into(),
-            ));
-        }
         let out = splice(&bytes, anchor.start, anchor.end, b"");
         let rest = String::from_utf8_lossy(&out).into_owned();
         let part = part.to_string();
         self.set_part_bytes(&part, out);
         let rels_part = rels_part_name(&part);
-        let Some(raw) = self.part_bytes(&rels_part) else {
-            return Ok(());
+        let raw = self.part_bytes(&rels_part).unwrap_or_default();
+        let rels = match raw.is_empty() {
+            true => Vec::new(),
+            false => parse_rels(&raw)?.items,
         };
-        for rel in parse_rels(&raw)?.items {
+        let mut charts = Vec::new();
+        for rel in rels {
             let named = format!("\"{}\"", rel.id);
             if !gone.contains(&named) || rest.contains(&named) {
                 continue;
@@ -390,8 +388,14 @@ impl XlsxDocument {
                 self.container.parts.retain(|p| p.name() != gone);
                 self.remove_override(&gone)?;
             }
+            let chart = |c: &ParsedChart| c.part.as_deref() == Some(target.as_str());
+            if let Some(i) = self.charts.iter().position(chart) {
+                let c = &mut self.charts[i];
+                (c.part, c.drawing, c.rel_id, c.dirty) = (None, None, None, false);
+                charts.push(i as u32);
+            }
         }
-        Ok(())
+        Ok(charts)
     }
 
     /// Move an item among the ones of its drawing; answers its new id.

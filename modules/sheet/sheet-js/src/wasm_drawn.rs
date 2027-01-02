@@ -54,6 +54,51 @@ impl SheetEngine {
         to_js(&found.map_err(map_err)?)
     }
 
+    /// A cell's box `{x, y, w, h}` in points from the sheet's corner; in a
+    /// merged area the area's.
+    pub fn cell_box(&self, sheet: u16, row: u32, col: u32) -> Result<JsValue, JsValue> {
+        to_js(&self.session.cell_box(sheet, row, col).map_err(map_err)?)
+    }
+
+    /// Put an object at `{x, y, w, h}`, in points from the sheet's corner.
+    pub fn set_object_rect(&mut self, sheet: u16, id: &str, to: JsValue) -> Result<(), JsValue> {
+        self.session
+            .set_object_rect(sheet, id, &from_js(to)?)
+            .map_err(map_err)
+    }
+
+    /// Take an object off its sheet.
+    pub fn delete_object(&mut self, sheet: u16, id: &str) -> Result<(), JsValue> {
+        self.session.delete_object(sheet, id).map_err(map_err)
+    }
+
+    /// Move an object among the others (`front`, `forward`, `backward`,
+    /// `back`); answers its new id.
+    pub fn order_object(&mut self, sheet: u16, id: &str, to: &str) -> Result<String, JsValue> {
+        self.session.order_object(sheet, id, to).map_err(map_err)
+    }
+
+    /// Lay a picture at `{x, y, w?, h?}` over the cells; answers its id.
+    pub fn add_picture(
+        &mut self,
+        sheet: u16,
+        bytes: &[u8],
+        at: JsValue,
+        name: Option<String>,
+    ) -> Result<String, JsValue> {
+        let name = name.unwrap_or_default();
+        self.session
+            .add_picture(sheet, bytes, &from_js(at)?, &name)
+            .map_err(map_err)
+    }
+
+    /// What a chart of `range` is made of: `{values, categories, seriesIn,
+    /// names?}`, as `add_chart` takes them. One cell stands for the cells
+    /// around it.
+    pub fn chart_data(&self, sheet: u16, range: &str) -> Result<JsValue, JsValue> {
+        to_js(&self.session.chart_data(sheet, range).map_err(map_err)?)
+    }
+
     /// The bytes of the picture a frame names `key` (`viewPicturesWanted` of
     /// the engine).
     pub fn view_picture(&self, key: &str) -> Result<Vec<u8>, JsValue> {

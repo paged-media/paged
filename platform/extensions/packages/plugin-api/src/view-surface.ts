@@ -44,8 +44,9 @@ export interface ViewSurfaceOptions {
   /** The canvas's size in device pixels. */
   width: number;
   height: number;
-  /** The GPU was lost and the browser grants no other for now: nothing more
-   *  shows until {@link ViewSurface.retry} succeeds. */
+  /** The GPU was lost and the browser grants no other for now, or the engine
+   *  cannot draw a frame: nothing more shows until {@link ViewSurface.retry}
+   *  succeeds. */
   onLost(why: string): void;
   /** The file's bytes of the picture a frame names `key` (PNG, JPEG and the
    *  other formats a page places); null without one. Asked once for each

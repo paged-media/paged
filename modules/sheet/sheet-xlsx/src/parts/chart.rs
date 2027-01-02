@@ -67,7 +67,6 @@
 use std::collections::HashMap;
 
 use crate::error::XlsxError;
-use crate::parts::pictures::CellOffset;
 use compact_str::CompactString;
 use dml_chart::{PlotKind, Series as DmlSeries};
 use paged_ooxml::tree::{El, Ns};
@@ -139,9 +138,8 @@ pub struct ParsedChart {
     pub chartsheet: bool,
     /// The model changed since the part was read (the writer splices it).
     pub dirty: bool,
-    /// The two corners an authored chart goes between; beside its data
-    /// without.
-    pub anchor: Option<(CellOffset, CellOffset)>,
+    /// Its part was made since the last save: the next one makes it anew.
+    pub fresh: bool,
     /// A deleted chart's slot (its part is gone; the index stays taken).
     pub removed: bool,
 }
@@ -159,7 +157,7 @@ impl ParsedChart {
             chart_ex: false,
             chartsheet: false,
             dirty: true,
-            anchor: None,
+            fresh: false,
             removed: false,
         }
     }
@@ -371,7 +369,7 @@ pub fn parse(
         chart_ex: ex,
         chartsheet: false,
         dirty: false,
-        anchor: None,
+        fresh: false,
         removed: false,
     })
 }

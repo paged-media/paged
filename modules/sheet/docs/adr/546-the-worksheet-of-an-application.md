@@ -22,8 +22,8 @@ the document there is no frame. A page was made to have one, and a user who want
    asks for a frame whenever the scene, the marks, the size or the zoom change. Nothing in the worksheet asks for a 2D
    context, and there is no second painter to fall back on: a painter that runs only where the first one fails is one
    nobody sees until it is wrong.
-4. **What cannot be drawn is said.** Without WebGPU, without a graphics device or after the device is lost for good, the
-   panel says which of these it is, and offers Try again, a copy of the workbook as `.xlsx`, the text of the open entry
+4. **What cannot be drawn is said.** Without WebGPU, without a graphics device after the device is lost for good or when
+   the engine cannot draw a frame, the panel says so, and offers Try again, a copy of the workbook as `.xlsx`, the text of the open entry
    and the technical details. The workbook and an open entry stay as they are; the keys do nothing until there is a
    picture again.
 5. **The DOM holds what the DOM is for**: the formula row, the text field while a cell is edited, the accessible grid
