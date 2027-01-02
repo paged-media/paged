@@ -23,7 +23,8 @@ print job could come back without its marks. A page list had three parsers, and
    of the type and flags of `paged export`.
 4. **One page list**, `paged_host::render::parse_page_list`: `3`, `1-3, 5` or `all`, counted from
    1, inclusive, forwards, each page once. A PDF's `--pages` is one part of it. `pageFrom` and
-   `pageTo` stay 0-based indices, as in the message.
+   `pageTo` stay 0-based indices, as in the message. The three are one choice: the pages a
+   caller names, `all` included, replace every page setting of a profile.
 
 ## Consequences
 

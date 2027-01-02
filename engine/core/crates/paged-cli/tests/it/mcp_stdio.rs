@@ -318,7 +318,7 @@ fn a_model_makes_a_document_from_nothing_and_exports_it() {
     let pdf = mcp
         .tool(
             "export_document",
-            json!({ "format": "pdf", "file": "poster-a2", "marks": true }),
+            json!({ "format": "pdf", "file": "poster-a2", "marks": true, "pages": "all" }),
         )
         .unwrap();
     let path = std::path::PathBuf::from(pdf["path"].as_str().unwrap());

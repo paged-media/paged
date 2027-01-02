@@ -76,7 +76,7 @@ pub struct PdfOptions {
     #[arg(long, value_name = "PT")]
     pub marks_offset: Option<f32>,
     /// Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the
-    /// PDF holds in document order.
+    /// PDF holds in document order, or `all`.
     #[arg(long, value_name = "PAGES")]
     pub pages: Option<String>,
     /// The document title written into the PDF, instead of the document's.
@@ -227,7 +227,7 @@ impl PdfOptions {
         // A profile of paged's is the host's to apply; a file is read here,
         // where the person's own paths are.
         let file = self.profile.as_deref().filter(|p| p.ends_with(".json"));
-        let flags = PdfExportOptions {
+        let mut flags = PdfExportOptions {
             profile: self.profile.clone().filter(|_| file.is_none()),
             standard: self.standard.clone(),
             output_intent: self.output_intent.clone(),
@@ -240,11 +240,7 @@ impl PdfOptions {
             marks_offset: self.marks_offset,
             page_from: None,
             page_to: None,
-            pages: self
-                .pages
-                .as_deref()
-                .map(paged_host::export::parse_pages)
-                .transpose()?,
+            pages: None,
             title: self.title.clone(),
             bookmarks: self.bookmarks,
             heading_outline: self.heading_outline,
@@ -279,6 +275,9 @@ impl PdfOptions {
             effect_compression: self.effect_compression.clone(),
             rich_black: self.rich_black.then_some(true),
         };
+        if let Some(pages) = &self.pages {
+            paged_host::export::choose_pages(&mut flags, pages)?;
+        }
         Ok(match file {
             Some(path) => flags.over(&paged_host::profiles::read_pdf_profile(Path::new(path))?),
             None => flags,

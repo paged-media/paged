@@ -898,6 +898,7 @@ fn write_out(
     for (k, (first, last)) in spans.iter().enumerate() {
         let mut options = pdf.clone();
         if w.pages.is_some() || w.separate {
+            options.pages = None;
             options.page_from = Some(first - 1);
             options.page_to = Some(last - 1);
         }

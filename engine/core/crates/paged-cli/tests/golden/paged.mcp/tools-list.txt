@@ -574,7 +574,7 @@ $ paged mcp --library lib
               "type": "string"
             },
             "pages": {
-              "description": "PDF or image: a page or a range, counted from 1, like 3 or 1-9. Default: all in a PDF, the first as an image.",
+              "description": "PDF or image: a page or a range, counted from 1, like 3, 1-9 or all. Default: all in a PDF, the first as an image.",
               "type": "string"
             },
             "profile": {

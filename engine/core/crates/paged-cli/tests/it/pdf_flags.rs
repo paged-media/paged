@@ -68,6 +68,23 @@ fn comments_flag_is_accepted_and_a_document_without_comments_gets_no_notes() {
     assert!(!has(&pdf, "/Subtype /Text"));
 }
 
+#[test]
+fn all_pages_are_the_document_whatever_a_profile_names() {
+    let file = std::env::temp_dir().join(format!("paged-first-page-{}.json", std::process::id()));
+    std::fs::write(&file, r#"{ "pages": [0] }"#).unwrap();
+    let path = file.to_str().unwrap();
+    let whole = export("navigation", &[]);
+    assert_eq!(export("navigation", &["--pages", "all"]), whole);
+    let first = export("navigation", &["--profile", path]);
+    assert_ne!(first, whole);
+    assert_eq!(export("navigation", &["--pages", "1"]), first);
+    assert_eq!(
+        export("navigation", &["--profile", path, "--pages", "all"]),
+        whole
+    );
+    std::fs::remove_file(&file).unwrap();
+}
+
 /// Engine ADR 1531: a profile file is the flags it spells, one of paged's
 /// profiles under them when it names one, and a flag wins over the file.
 #[test]
