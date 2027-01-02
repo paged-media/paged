@@ -17,7 +17,7 @@
  */
 
 //! The wasm doors of a workbook's sheets as a whole (sheet ADR 544): moved
-//! and copied. A forwarding shim like `lib.rs`'s: nothing computes here.
+//! and copied, and what of them is printed. A forwarding shim like `lib.rs`'s: nothing computes here.
 
 use wasm_bindgen::prelude::*;
 
@@ -36,5 +36,13 @@ impl SheetEngine {
     /// number.
     pub fn duplicate_sheet(&mut self, sheet: u16) -> Result<u16, JsValue> {
         self.session.duplicate_sheet(sheet).map_err(map_err)
+    }
+
+    /// Set what of `sheet` is printed: areas on it in printing order; none
+    /// prints the whole sheet again.
+    pub fn set_print_areas(&mut self, sheet: u16, ranges: Vec<String>) -> Result<(), JsValue> {
+        self.session
+            .set_print_areas(sheet, &ranges)
+            .map_err(map_err)
     }
 }

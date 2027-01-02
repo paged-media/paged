@@ -1,5 +1,5 @@
 // The engine doors of a workbook's sheets as a whole (sheet ADR 544): moved
-// and copied. Every method forwards to a sheet-js wasm call (the Rust engine
+// and copied, and what of them is printed. Every method forwards to a sheet-js wasm call (the Rust engine
 // decides everything); the camelCase facade below is spread into
 // `wrapEngine`'s. All methods are optional on the facade so a test fake or an
 // older artifact without them stays a valid engine.
@@ -14,11 +14,16 @@ export interface SheetEngineSheets {
    *  copy's id; deleting the copy takes it back. Throws, naming what it is,
    *  when the sheet holds something that cannot be copied. */
   duplicateSheet?(sheet: number): number;
+  /** Set what of the sheet is printed: areas on it (`"A1:D20"`) in printing
+   *  order; none prints the whole sheet again. Throws, with nothing changed,
+   *  when one is no range or is on another sheet. */
+  setPrintAreas?(sheet: number, ranges: readonly string[]): void;
 }
 
 export interface SheetWasmEngineSheets {
   move_sheet?(from: number, to: number): { changed: CellChange[] };
   duplicate_sheet?(sheet: number): number;
+  set_print_areas?(sheet: number, ranges: string[]): void;
 }
 
 type Need = <K extends keyof SheetWasmEngineSheets>(
@@ -40,6 +45,10 @@ export function wrapSheets(
     duplicateSheet: (sheet) => {
       tick();
       return need("duplicate_sheet")(sheet) as number;
+    },
+    setPrintAreas: (sheet, ranges) => {
+      tick();
+      need("set_print_areas")(sheet, [...ranges]);
     },
   };
 }
