@@ -215,6 +215,7 @@ export interface HarnessOptions
       | "toolSettings"
       | "pages"
       | "shell"
+      | "text"
     > {
   /** D-27 — back `host.text` with the ENGINE's shaper
    *  (`CanvasWorker.measureText`, the one the editor's worker calls)
@@ -253,6 +254,12 @@ export interface HarnessOptions
    *  are true and an importer opens its file standalone. A backend given
    *  here replaces it; `false` wires none, the host without the door. */
   nativeDocument?: NativeDocumentBackend | false;
+  /** The document kind this host is an application of (editor ADR 1266):
+   *  `contribute.documentKind` then answers that kind `active: true`, as
+   *  the editor does in the application's profile, and the bundle registers
+   *  its application's keys, menu rows and commands too. Absent: a host of
+   *  Paged documents, where no kind is active. */
+  application?: string;
 }
 
 export {
@@ -530,6 +537,7 @@ function makeEngineEditor(
   onToolPreviews: (value: readonly ToolPreviewShape[] | null) => void,
   overlayLayers: Map<string, readonly ToolPreviewShape[]>,
   engineShaper = false,
+  application?: string,
 ): {
   editor: PagedEditor;
   fanOut: (reply: WorkerToMain) => void;
@@ -705,10 +713,12 @@ function makeEngineEditor(
       exporters: recordingRegistry<ExporterContribution, "exporter">(
         "exporter",
       ),
-      documentKinds: recordingRegistry<
-        DocumentKindContribution,
-        "documentKind"
-      >("documentKind"),
+      documentKinds: {
+        ...recordingRegistry<DocumentKindContribution, "documentKind">(
+          "documentKind",
+        ),
+        active: (id) => id === application,
+      },
       controlBarGroups: recordingRegistry<
         ControlBarGroupContribution,
         "controlBarGroup"
@@ -854,6 +864,7 @@ export async function createHeadlessHost(
     },
     overlayLayerMap,
     options.engineShaper === true,
+    options.application,
   );
   // Extensions ADR 1103 — the host Selection tools' route to the bundles'
   // handle sets. Wired, so `supports("overlay.handles.hostDrag@1")` is
@@ -1142,6 +1153,7 @@ export async function createHeadlessHost(
       // v70 — page navigation, when the test supplies a backend (absent:
       // `supports("viewport.pages@1")` is false, as before).
       pages: options.pages,
+      text: options.text,
       // Extensions ADR 348 amendment 1 — a test's shell backend (a
       // recorder of `openPanel` with its target); absent, as before.
       ...(options.shell ? { shell: options.shell } : {}),
@@ -1704,6 +1716,11 @@ export function diffManifestContributions(
  * seen), and compares what was registered with what the manifest
  * declares, per category.
  *
+ * A bundle with document kinds is activated once more per kind, on a host
+ * that is the application of it (`HarnessOptions.application`), and what
+ * either activation registered counts; with `options.application` or
+ * `options.host` given it is activated there only.
+ *
  * The bundle activates in `'warn'` mode unless `capabilityMode` says
  * otherwise, so an undeclared registration is reported instead of
  * aborting activation at the first one.
@@ -1716,24 +1733,56 @@ export async function checkManifestConformance(
   options: ManifestConformanceOptions = {},
 ): Promise<ManifestConformanceReport> {
   const { drive, allow = [], host: given, ...harnessOptions } = options;
-  const warnings: string[] = [];
+  const warnings = new Set<string>();
   const quiet: PluginLogger = {
     debug() {},
     info() {},
     warn(message: string) {
-      warnings.push(message);
+      warnings.add(message);
     },
     error(message: string, ...args: unknown[]) {
       console.error(message, ...args);
     },
   };
-  const h =
-    given ??
-    (await createHeadlessHost({
-      ...harnessOptions,
-      console: harnessOptions.console ?? quiet,
-      capabilityMode: harnessOptions.capabilityMode ?? "warn",
-    }));
+  // A bundle that declares a document kind registers more where it is the
+  // application of that kind: it is activated as both, and what it
+  // registered in either counts.
+  const applications =
+    given || harnessOptions.application !== undefined
+      ? [harnessOptions.application]
+      : [undefined, ...(bundle.manifest.contributes?.documentKinds ?? [])];
+  const registered = {} as Record<ContributionCategory, string[]>;
+  for (const cat of CONTRIBUTION_CATEGORIES) registered[cat] = [];
+  for (const application of applications) {
+    const h =
+      given ??
+      (await createHeadlessHost({
+        ...harnessOptions,
+        application,
+        console: harnessOptions.console ?? quiet,
+        capabilityMode: harnessOptions.capabilityMode ?? "warn",
+      }));
+    try {
+      const one = await registeredBy(bundle, h, drive);
+      for (const cat of CONTRIBUTION_CATEGORIES)
+        registered[cat] = [...new Set([...registered[cat], ...one[cat]])];
+    } finally {
+      if (!given) h.dispose();
+    }
+  }
+  return {
+    bundle: bundle.manifest.id,
+    ...diffManifestContributions(bundle.manifest, registered, allow),
+    warnings: [...warnings],
+  };
+}
+
+/** What one activation of `bundle` on `h` registers; it is unloaded after. */
+async function registeredBy(
+  bundle: PagedBundle,
+  h: HeadlessHost,
+  drive: ManifestConformanceOptions["drive"],
+): Promise<RegisteredContributions> {
   const before = new Set(h.contributions);
   let loaded: Disposable | null = null;
   try {
@@ -1755,7 +1804,7 @@ export async function checkManifestConformance(
     const commands = (await h.objects.commands())
       .filter((k) => k.owner === id)
       .map((k) => k.id);
-    const registered: RegisteredContributions = {
+    return {
       tools: ids("tool"),
       // A schema panel registers both a synthesized React panel and its
       // schema; one id either way.
@@ -1777,14 +1826,8 @@ export async function checkManifestConformance(
       objectModelKinds: [...new Set(kinds)],
       objectModelCommands: [...new Set(commands)],
     };
-    return {
-      bundle: id,
-      ...diffManifestContributions(bundle.manifest, registered, allow),
-      warnings,
-    };
   } finally {
     loaded?.dispose();
-    if (!given) h.dispose();
   }
 }
 

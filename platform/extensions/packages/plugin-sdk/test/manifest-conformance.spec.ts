@@ -449,4 +449,48 @@ describe("checkManifestConformance — against the real headless engine", () => 
       h.dispose();
     }
   });
+
+  it("activates a bundle as the application of its document kind too, and counts both", async () => {
+    const kind = `${ID}.documentKind.note`;
+    const activeIn: boolean[] = [];
+    const bundle = defineBundle({
+      manifest: manifest({
+        contributes: {
+          documentKinds: [kind],
+          commands: [`${ID}.command.always`, `${ID}.command.own`],
+        },
+      }),
+      activate(host) {
+        const command = (name: string) =>
+          host.contribute.command({
+            id: `${ID}.command.${name}`,
+            title: name,
+            handler: () => {},
+          });
+        command("always");
+        const { active } = host.contribute.documentKind({
+          id: kind,
+          title: "Note",
+          formats: [
+            { id: "txt", title: "Text", extensions: [".txt"], default: true },
+          ],
+          newDocument: async () => ({ ok: true }),
+          open: async () => ({ ok: true }),
+          serialize: async () => ({ bytes: new Uint8Array(), losses: [] }),
+        } as unknown as Parameters<typeof host.contribute.documentKind>[0]);
+        activeIn.push(active);
+        if (active) command("own");
+        return noop();
+      },
+    });
+    const both = await checkManifestConformance(bundle);
+    expect(activeIn).toEqual([false, true]);
+    expect(both.categories.commands.declaredNotRegistered).toEqual([]);
+    expect(both.ok).toBe(true);
+
+    // A host that is given says itself what it is.
+    const one = await checkManifestConformance(bundle, { application: kind });
+    expect(activeIn).toEqual([false, true, true]);
+    expect(one.ok).toBe(true);
+  });
 });
