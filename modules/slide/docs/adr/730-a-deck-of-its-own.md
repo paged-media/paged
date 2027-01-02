@@ -29,6 +29,10 @@ would have opened as an empty page.
 5. **Typing needs no double-click.** A new deck begins with the caret in its title. Enter or F2 on a
    selected placeholder or text box selects its text, as in PowerPoint; the slide stays where it is
    (`viewport.revealText` with `move: false`, editor ADR 1267).
+6. **The Normal-view keys are PowerPoint's in text too.** PageUp and PageDown change the slide wherever the
+   caret is, and the caret and the selection stay behind: every way to another slide goes through
+   `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected and the object when one is
+   (the host's Duplicate); in a text it does nothing.
 
 ## Consequences
 

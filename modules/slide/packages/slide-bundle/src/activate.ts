@@ -74,6 +74,7 @@ import {
   type Imported,
   type ImportReport,
 } from "./engine.js";
+import { goToSlide } from "./go-to-slide.js";
 import { lossLines, slideLossDiagnostics } from "./losses.js";
 import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import { contributeMenu } from "./menu.js";
@@ -338,8 +339,9 @@ export function activate(host: BundleHost): BundleHandle {
   const step = async (by: -1 | 1): Promise<string | null> => {
     const slide = store?.isDeck() ? store.activeSlide() : null;
     const target = slide ? store!.list()[slide.number - 1 + by] : undefined;
-    if (!target || !host.supports("viewport.pages@1")) return null;
-    return (await host.viewport.goToPage(target.pageId)) ? target.pageId : null;
+    return target && (await goToSlide(host, target.pageId))
+      ? target.pageId
+      : null;
   };
   // The slide show's typed commands are registered with the model, which
   // comes first; they run the show once it is contributed below.

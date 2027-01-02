@@ -126,7 +126,15 @@ function recordingHost(
       },
     }),
     text: { caret: () => caret },
-    selection: { get: () => selected },
+    selection: {
+      get: () => selected,
+      // As a click does: the caret leaves the text.
+      async set(ids: unknown[]) {
+        selected = ids;
+        caret = null;
+        return ids;
+      },
+    },
     document: inertSurface({
       activeId: () => "doc-1",
       collection: async (name: string) =>
@@ -349,12 +357,14 @@ describe("paged.slide palette commands", () => {
     expect(s.keys).toEqual([]);
   });
 
-  it("binds PowerPoint's Normal-view keys scoped to the deck: Cmd/Ctrl+M, Cmd/Ctrl+D with nothing selected, PageUp/PageDown", async () => {
+  it("binds PowerPoint's Normal-view keys scoped to the deck: Cmd/Ctrl+M, Cmd/Ctrl+D for the slide or the selected object, PageUp/PageDown in text too", async () => {
     covers(
       "keybinding:cmd+m→media.paged.slide.command.newSlide",
       "keybinding:ctrl+m→media.paged.slide.command.newSlide",
       "keybinding:cmd+d→media.paged.slide.command.duplicateSlide",
       "keybinding:ctrl+d→media.paged.slide.command.duplicateSlide",
+      "keybinding:cmd+d→paged.edit.duplicate",
+      "keybinding:ctrl+d→paged.edit.duplicate",
       "keybinding:pageup→media.paged.slide.command.previousSlide",
       "keybinding:pagedown→media.paged.slide.command.nextSlide",
       "keybinding:enter→media.paged.slide.command.editText",
@@ -383,41 +393,53 @@ describe("paged.slide palette commands", () => {
     );
     for (const k of scoped) {
       expect(k.scope).toEqual({ editContext: DECK_CONTEXT });
-      expect(s.commands.has(k.command)).toBe(true);
+      if (k.command !== "paged.edit.duplicate")
+        expect(s.commands.has(k.command)).toBe(true);
     }
-    const on = (key: string) => {
-      const k = scoped.find((x) => x.key === key)!;
-      return typeof k.when === "function" ? k.when(null) : true;
+    /** The command a key runs now; of a key with two, at most one. */
+    const runs = (key: string) => {
+      const live = scoped.filter(
+        (k) => k.key === key && (typeof k.when !== "function" || k.when(null)),
+      );
+      expect(live.length, key).toBeLessThan(2);
+      return live[0]?.command ?? null;
     };
+    const on = (key: string) => runs(key) !== null;
     const ofText = ["enter", "f2"];
     for (const k of scoped)
       expect(on(k.key), k.key).toBe(!ofText.includes(k.key));
     // Enter and F2 go into the text of the selected placeholder.
     s.select([{ kind: "textFrame", id: "t1" }]);
     for (const key of ofText) expect(on(key), key).toBe(true);
-    // A selection keeps Cmd+D the host's (duplicate the object).
+    // With nothing selected Cmd+D is the slide's, else the object's.
+    s.select([]);
+    expect(runs("cmd+d")).toBe(CMD.duplicateSlide);
+    expect(runs("ctrl+d")).toBe(CMD.duplicateSlide);
     s.select(["u12"]);
-    expect(on("cmd+d")).toBe(false);
-    expect(on("ctrl+d")).toBe(false);
+    expect(runs("cmd+d")).toBe("paged.edit.duplicate");
+    expect(runs("ctrl+d")).toBe("paged.edit.duplicate");
     expect(on("cmd+m")).toBe(true);
     s.select([]);
-    // A caret keeps PageUp/PageDown and Cmd+D the text's; Ctrl+M is still
-    // New slide, as in PowerPoint.
+    // In a text Cmd+D never copies the slide; PageUp, PageDown and Ctrl+M
+    // are the slides' there too, as in PowerPoint.
     s.setCaret({ story: "u1", offset: 0 });
-    expect(on("pageup")).toBe(false);
-    expect(on("pagedown")).toBe(false);
-    expect(on("cmd+d")).toBe(false);
+    expect(runs("cmd+d")).toBe("paged.edit.duplicate");
+    expect(on("pageup")).toBe(true);
+    expect(on("pagedown")).toBe(true);
     expect(on("ctrl+m")).toBe(true);
     s.setCaret(null);
     // They follow their commands: no previous slide on the first.
     s.state.active = 1;
     expect(on("pageup")).toBe(false);
     expect(on("pagedown")).toBe(true);
-    // PageDown runs Next slide: the viewport goes to slide 2.
-    await s.commands
-      .get(scoped.find((k) => k.key === "pagedown")!.command)!
-      .handler(null);
+    // PageDown runs Next slide: the viewport goes to slide 2, where nothing
+    // is selected and no caret stands.
+    s.setCaret({ story: "u1", offset: 0 });
+    s.select(["u12"]);
+    await s.commands.get(runs("pagedown")!)!.handler(null);
     expect(s.visited).toEqual(["p2"]);
+    expect(s.host.selection.get()).toEqual([]);
+    expect(s.host.text.caret()).toBeNull();
     s.handle.dispose();
     expect(s.keys).toEqual([]);
   });

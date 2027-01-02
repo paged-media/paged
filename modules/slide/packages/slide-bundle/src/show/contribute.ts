@@ -38,6 +38,7 @@ import { customShows } from "../custom-shows.js";
 import { pageMedia, showMediaOf } from "../media.js";
 import { pageShapes } from "../anim/shapes.js";
 import type { ImportReport, SlideEngine } from "../engine.js";
+import { goToSlide } from "../go-to-slide.js";
 import { SHOW } from "../messages.js";
 import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
 import type { DeckModel } from "../model.js";
@@ -434,8 +435,7 @@ export function contributeShow(
       // Back in the editor on the slide the show ended on; after a
       // transition preview, on the slide it previewed.
       const back = opts.previewOf ?? endedOn;
-      if (back && shown.stays() && host.supports("viewport.pages@1"))
-        void host.viewport.goToPage(back);
+      if (back && shown.stays()) void goToSlide(host, back);
       if (ctl.rehearse && timings.size > 0)
         keepTimings(shown, timings).catch((err: unknown) =>
           log(`the timings were not kept (${String(err)})`),

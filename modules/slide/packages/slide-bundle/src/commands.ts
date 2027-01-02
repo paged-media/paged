@@ -42,6 +42,7 @@ import { PPTX_MIME } from "./deck-export.js";
 import { edit } from "./edit.js";
 import { editSelectedText, selectedTextFrame } from "./edit-text.js";
 import type { ImportReport } from "./engine.js";
+import { goToSlide } from "./go-to-slide.js";
 import { COMMANDS } from "./messages.js";
 import type { DeckModel } from "./model.js";
 import { DUPLICATE_SLIDE_COMMAND, NEW_SLIDE_COMMAND } from "./object-model.js";
@@ -67,6 +68,10 @@ export const CMD = {
  *  the Normal-view keys below exist only inside it. */
 export const DECK_CONTEXT = "slideDeck";
 
+/** The host's Duplicate, for the selected objects; its own key there is not
+ *  PowerPoint's. */
+const HOST_DUPLICATE = "paged.edit.duplicate";
+
 /**
  * PowerPoint's Normal-view keys, scoped to the deck (extensions ADR 348,
  * editor ADR 299): inside a deck they outrank the host's binding on the
@@ -77,10 +82,11 @@ export const DECK_CONTEXT = "slideDeck";
  *   wherever the caret is). A browser keeps Cmd+M on macOS (minimise) and
  *   never hands it to the page, so there Ctrl+M is the key that arrives,
  *   as PowerPoint for Windows has it.
- * - Cmd/Ctrl+D: Duplicate slide, only while nothing is selected on the
- *   slide and no caret is active; otherwise the key stays the host's.
- * - PageUp / PageDown: the previous / next slide, while no text caret is
- *   active (in text they move the caret).
+ * - Cmd/Ctrl+D: Duplicate slide while nothing is selected on the slide,
+ *   and the host's Duplicate for a selected object. In a text it does
+ *   nothing.
+ * - PageUp / PageDown: the previous / next slide, in text too; the caret
+ *   stays behind.
  * - Enter and F2: the selected placeholder's or text box's text, as
  *   PowerPoint enters it (slide ADR 730).
  */
@@ -91,6 +97,8 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   noSelection?: true;
   /** Bound only while no text caret is active. */
   noCaret?: true;
+  /** Bound only while an object is selected or a text caret is active. */
+  busy?: true;
 }> = [
   { key: "cmd+m", command: CMD.newSlide },
   { key: "ctrl+m", command: CMD.newSlide },
@@ -106,8 +114,10 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
     noSelection: true,
     noCaret: true,
   },
-  { key: "pageup", command: CMD.previousSlide, noCaret: true },
-  { key: "pagedown", command: CMD.nextSlide, noCaret: true },
+  { key: "cmd+d", command: HOST_DUPLICATE, busy: true },
+  { key: "ctrl+d", command: HOST_DUPLICATE, busy: true },
+  { key: "pageup", command: CMD.previousSlide },
+  { key: "pagedown", command: CMD.nextSlide },
   { key: "enter", command: CMD.editText, noCaret: true },
   { key: "f2", command: CMD.editText, noCaret: true },
 ];
@@ -286,10 +296,6 @@ export function contributeSlideCommands(
       (await of.document.collection<{ selfId: string }>("pages")).map(
         (p) => p.selfId,
       );
-    const goTo = async (pageId: string | null) => {
-      if (pageId && host.supports("viewport.pages@1"))
-        await host.viewport.goToPage(pageId);
-    };
     /** Run a typed command on the active slide and go to the slide it made. */
     const typed = (verb: string, command: string, args: (s: Slide) => object) =>
       guarded(verb, async () => {
@@ -305,7 +311,7 @@ export function contributeSlideCommands(
         } | null;
         if (!stays()) return;
         const made = out?.slide ? parseAddress(out.slide) : null;
-        await goTo(made && "id" in made ? made.id : null);
+        if (made && "id" in made) await goToSlide(host, made.id);
       });
 
     handles.push(
@@ -362,7 +368,7 @@ export function contributeSlideCommands(
           );
           return;
         }
-        await goTo(target.pageId);
+        await goToSlide(host, target.pageId);
       });
     handles.push(
       command({
@@ -418,8 +424,9 @@ export function contributeSlideCommands(
         }
         // The viewport follows the slide to its new place.
         const place = { slide: slide.pageId, path: "index", value: to + 1 };
-        if ((await deps.model.write([place], here)) && stays())
-          await goTo(slide.pageId);
+        const moved = await deps.model.write([place], here);
+        if (moved && stays() && host.supports("viewport.pages@1"))
+          await host.viewport.goToPage(slide.pageId);
       });
     handles.push(
       command({
@@ -484,7 +491,8 @@ export function contributeSlideCommands(
       }
     };
     for (const k of SLIDE_NORMAL_VIEW_KEYS) {
-      const when = whens.get(k.command);
+      const when =
+        k.command === HOST_DUPLICATE ? deckOpen : whens.get(k.command);
       if (!when) continue;
       handles.push(
         host.contribute.keybinding({
@@ -494,6 +502,7 @@ export function contributeSlideCommands(
           when: (state) =>
             (!k.noCaret || !caretActive()) &&
             (!k.noSelection || nothingSelected()) &&
+            (!k.busy || caretActive() || !nothingSelected()) &&
             when(state),
         }),
       );
