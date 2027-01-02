@@ -62,5 +62,5 @@ by number; this is what each is about, as far as the code and
   section masters in the skeleton, named by each story's grow rule.
 - **ADR 034**: footnotes and endnotes. Accepted as built in [ADR 611](611-headers-footers-and-notes-placed.md):
   native notes at their references.
-- **ADR 035**: floating drawings. Position and wrap are carried in the lowering; the
-  picture is placed inline, with a warning.
+- **ADR 035**: floating drawings. Accepted as built in [ADR 614](614-floating-objects-and-content-controls.md): a floating
+  picture is an anchored frame with its position and wrap.

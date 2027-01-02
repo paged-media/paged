@@ -18,6 +18,9 @@ always used:
 | 1300–1399 | `engine/core` (from 2026-11-13, PM-0020) |
 | 1400–1499 | `apps/editor` (once 1200–1299 is full, PM-0025) |
 | 1500–1599 | `engine/core` (once 1300–1399 is full, PM-0025) |
+| 1600–1699 | `engine/core` (once 1500–1599 is full, PM-0027) |
+| 1700–1749 | `modules/sheet` (once 500–549 is full, PM-0027) |
+| 1750–1799 | `modules/image` (once 450–499 is full, PM-0027) |
 
 ## Numbers used twice
 
@@ -62,3 +65,4 @@ keeps its text.
 | [PM-0024](PM-0024-paged-for-macos.md) | Paged for macOS: one universal Electron app with the editor's production build at `app://paged/` (its own `_headers`, no preload) and the native `paged` in `Contents/Helpers`, signed, notarized and attached to each stable release as `Paged-mac-universal.zip`, which also feeds its updates (update.electronjs.org); its scheme, host and bundle id are a stored-data contract |
 | [PM-0025](PM-0025-direct-layout-adr-ranges.md) | The editor's records continue at 1400–1499 once 1200–1299 is full, the engine's at 1500–1599 once 1300–1399 is full (the Direct Layout programme, editor ADR 1247) |
 | [PM-0026](PM-0026-one-host-for-every-surface.md) | One application host (`paged-host`) for every surface: a surface maps names onto it, options have one type, a missing capability is said, and a capability × surface table is checked |
+| [PM-0027](PM-0027-solo-applications-adr-ranges.md) | The engine's records continue at 1600–1699, Sheet's at 1700–1749 and Image's at 1750–1799, each once its range is full |
