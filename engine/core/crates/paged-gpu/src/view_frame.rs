@@ -26,6 +26,7 @@
 
 use std::collections::HashMap;
 
+use paged_compose::sweep::Sweep;
 use paged_compose::{Color, DisplayCommand, DisplayList, Paint, PathData, Transform};
 use vello::{kurbo, peniko, Scene};
 
@@ -35,7 +36,7 @@ use crate::vello_map::{
 };
 
 /// How many frames a text stays after the last one that showed it.
-const KEEP_FRAMES: u32 = 120;
+const KEEP_FRAMES: u32 = 10;
 
 /// One text of a frame.
 pub struct Stamp<'a> {
@@ -55,10 +56,16 @@ struct Kept {
     frame: u32,
 }
 
+/// A text in a colour.
+type Key = (u64, [u32; 4]);
+
 /// The texts a surface keeps encoded between frames.
 #[derive(Default)]
 pub struct Stamps {
-    kept: HashMap<(u64, [u32; 4]), Kept>,
+    kept: HashMap<Key, Kept>,
+    sweep: Sweep<Key>,
+    /// The encodings of texts that went, for the next ones to fill.
+    spare: Vec<Scene>,
     frame: u32,
 }
 
@@ -72,32 +79,39 @@ impl Stamps {
         self.kept.is_empty()
     }
 
-    fn begin(&mut self) {
-        self.frame = self.frame.wrapping_add(1);
-        // Once per period: a sweep walks every text that is kept.
-        if self.frame.is_multiple_of(KEEP_FRAMES) {
-            let now = self.frame;
-            self.kept
-                .retain(|_, k| now.wrapping_sub(k.frame) < KEEP_FRAMES);
-        }
+    /// Ends a frame that placed `placed` texts.
+    fn end(&mut self, placed: usize) {
+        let now = self.frame;
+        self.sweep.turn(placed, |key| {
+            let keep = self
+                .kept
+                .get(key)
+                .is_some_and(|k| now.wrapping_sub(k.frame) < KEEP_FRAMES);
+            if !keep {
+                self.spare.extend(self.kept.remove(key).map(|k| k.scene));
+            }
+            keep
+        });
+        self.spare.truncate(placed);
+        self.frame = now.wrapping_add(1);
     }
 
     fn place(&mut self, scene: &mut Scene, stamp: &Stamp<'_>, to_px: kurbo::Affine) {
         let Color { r, g, b, a } = stamp.color;
-        let kept = self
-            .kept
-            .entry((stamp.id, [r, g, b, a].map(f32::to_bits)))
-            .or_insert_with(|| {
-                let mut scene = Scene::new();
-                scene.fill(
-                    peniko::Fill::NonZero,
-                    kurbo::Affine::IDENTITY,
-                    linear_to_peniko(stamp.color),
-                    None,
-                    &path_to_bez(stamp.shape, &Transform::IDENTITY),
-                );
-                Kept { scene, frame: 0 }
-            });
+        let key = (stamp.id, [r, g, b, a].map(f32::to_bits));
+        let kept = self.kept.entry(key).or_insert_with(|| {
+            self.sweep.added(key);
+            let mut scene = self.spare.pop().unwrap_or_default();
+            scene.reset();
+            scene.fill(
+                peniko::Fill::NonZero,
+                kurbo::Affine::IDENTITY,
+                linear_to_peniko(stamp.color),
+                None,
+                &path_to_bez(stamp.shape, &Transform::IDENTITY),
+            );
+            Kept { scene, frame: 0 }
+        });
         kept.frame = self.frame;
         let (x, y) = stamp.at;
         scene.append(
@@ -116,7 +130,7 @@ pub fn view_frame_scene(
     stamps: &mut Stamps,
     to_px: kurbo::Affine,
 ) -> Scene {
-    stamps.begin();
+    let placed = texts.len();
     let mut scene = Scene::new();
     let mut fills = Fills::default();
     let mut texts = texts.iter().peekable();
@@ -186,6 +200,7 @@ pub fn view_frame_scene(
     for text in texts {
         stamps.place(&mut scene, text, to_px);
     }
+    stamps.end(placed);
     scene
 }
 

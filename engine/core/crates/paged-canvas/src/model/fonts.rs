@@ -519,6 +519,16 @@ impl CanvasModel {
         self.asset_resolver()?.resolve_font_traced(family, style)
     }
 
+    /// Engine ADR 1585 — the stand-in faces this document's text would be
+    /// set in and the session lacks.
+    pub fn stand_ins_wanted(&self) -> Vec<crate::stand_ins::StandInFace> {
+        let asked = self.font_table.keys().iter();
+        crate::stand_ins::wanted(
+            asked.map(|(family, style)| (family.as_str(), style.as_deref())),
+            &self.font_registry,
+        )
+    }
+
     /// The fonts the text is set in whose licence forbids embedding (the
     /// face's OS/2 `fsType`), each family with the styles asked of it.
     pub fn fonts_not_embeddable(&self) -> Vec<(String, Vec<String>)> {
