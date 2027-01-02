@@ -96,21 +96,18 @@ export function savePagedContext(
  *  copy the document's file. */
 export function saveCopyCommands(c: SaveDoorsContext): CommandContribution[] {
   return [
-    ...(applicationOf(c.instance.scope)
-      ? [
-          {
-            id: PAGED_FILE_SAVE_AS,
-            title: t(M.saveAs),
-            category: "File",
-            when: () => !c.instance.actions.save,
-            applicability: commandNeeds("file"),
-            handler: () =>
-              savePagedAs(savePagedContext(c)).catch((err: unknown) =>
-                c.failed(t(M.saveAs), err),
-              ),
-          },
-        ]
-      : []),
+    {
+      id: PAGED_FILE_SAVE_AS,
+      title: t(M.saveAs),
+      category: "File",
+      when: () =>
+        applicationOf(c.instance.scope) !== null && !c.instance.actions.save,
+      applicability: commandNeeds("file"),
+      handler: () =>
+        savePagedAs(savePagedContext(c)).catch((err: unknown) =>
+          c.failed(t(M.saveAs), err),
+        ),
+    },
     {
       id: PAGED_FILE_SAVE_COPY,
       title: t(M.saveCopy),
