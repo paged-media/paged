@@ -339,4 +339,54 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
     const { host } = makeHost({ rendering: [] });
     expect(() => host.contribute.sceneLayer()).toThrow();
   });
+
+  // ── a canvas the engine draws a bundle's frames on (engine ADR 1584) ──
+  it("contribute.viewSurface passes the canvas to the editor and is let go with the bundle", async () => {
+    const fake = makeFakeEditor();
+    const opened: unknown[] = [];
+    let disposed = 0;
+    fake.editor.viewSurfaces = {
+      open: (canvas, options) => {
+        opened.push([canvas, options.width, options.height]);
+        return {
+          opened: Promise.resolve("ready"),
+          draw: async () => true,
+          retry: async () => true,
+          dispose: () => void disposed++,
+        };
+      },
+    };
+    const { host, dispose } = createBundleHost(
+      () => fake.editor,
+      manifest({ rendering: ["viewSurface"] }),
+      {
+        console: silent,
+        storage: mapBacking(),
+        capabilityMode: "enforce",
+      },
+    );
+    expect(host.supports("rendering.viewSurface@1")).toBe(true);
+    const canvas = {} as OffscreenCanvas;
+    const surface = host.contribute.viewSurface(canvas, {
+      width: 800,
+      height: 600,
+      onLost: () => {},
+    });
+    expect(opened).toEqual([[canvas, 800, 600]]);
+    expect(await surface.opened).toBe("ready");
+    dispose();
+    expect(disposed).toBe(1);
+  });
+
+  it("contribute.viewSurface without an engine that draws one says so", async () => {
+    const { host } = makeHost({ rendering: ["viewSurface"] });
+    expect(host.supports("rendering.viewSurface@1")).toBe(false);
+    const options = { width: 1, height: 1, onLost: () => {} };
+    const surface = host.contribute.viewSurface({} as OffscreenCanvas, options);
+    expect(await surface.opened).toBe("engine");
+    const none = makeHost({ rendering: [] }).host;
+    expect(() =>
+      none.contribute.viewSurface({} as OffscreenCanvas, options),
+    ).toThrow();
+  });
 });

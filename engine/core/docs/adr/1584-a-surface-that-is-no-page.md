@@ -29,9 +29,11 @@ module.
 4. **The scene crosses as bytes.** The module's wasm encodes it (`ViewScene::encode`), and the
    engine's decodes it. The format has a version and reads nothing it does not know: a wrong length,
    index or clip is an error, never a partial frame. The two sides ship together.
-5. **One presenter.** `presentView` shows the scene through the surface presenter that shows pages,
-   with the session's faces. It needs no document. It answers `false` when there is no device, as
-   `presentFrame` does, and never draws in another way by itself.
+5. **A presenter of its own.** `initView` gives the surface a canvas and a device beside the pages',
+   so a worksheet and the pages can show at once and neither takes the other's canvas.
+   `presentView` shows the scene with the session's faces. It needs no document. It answers `false`
+   when there is no device, as `presentFrame` does, and never draws in another way by itself. A lost
+   device is asked for again on the same canvas (`recoverView`), as often as the host likes.
 6. **Shaped text is kept between frames** for as long as frames use it: a scrolling grid shapes the
    rows that come in and no others. The presenter keeps the drawn form too: a word in one colour is
    encoded once (`Stamps`) and placed where the frame has it. A frame is so encoded without the page's

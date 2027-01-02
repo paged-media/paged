@@ -108,6 +108,10 @@ mod wasm {
         /// (`presentView`).
         #[cfg(feature = "gpu")]
         view: paged_canvas::view_surface::ViewSurface,
+        /// That surface's presenter, beside the pages' own: both can show at
+        /// once, and losing one's device leaves the other drawing.
+        #[cfg(feature = "gpu")]
+        view_presenter: GpuSlot,
     }
 
     /// The page-scene cache, keyed by page and view (editor ADR 287;
@@ -134,6 +138,39 @@ mod wasm {
     #[cfg(feature = "gpu")]
     type GpuSlot = std::rc::Rc<std::cell::RefCell<Option<paged_gpu::SurfacePresenter>>>;
 
+    /// Bind `canvas` to a device of its own and put the presenter in `slot`.
+    #[cfg(feature = "gpu")]
+    fn open_presenter(
+        slot: GpuSlot,
+        canvas: web_sys::OffscreenCanvas,
+        width: u32,
+        height: u32,
+    ) -> js_sys::Promise {
+        wasm_bindgen_futures::future_to_promise(async move {
+            match paged_gpu::SurfacePresenter::new_offscreen(canvas, width, height).await {
+                Ok(p) => {
+                    *slot.borrow_mut() = Some(p);
+                    Ok(JsValue::TRUE)
+                }
+                Err(e) => {
+                    web_sys::console::warn_1(&format!("no GPU surface: {e}").into());
+                    Ok(JsValue::FALSE)
+                }
+            }
+        })
+    }
+
+    #[cfg(feature = "gpu")]
+    fn destroy_device_of(slot: &GpuSlot) -> bool {
+        match slot.borrow().as_ref() {
+            Some(p) => {
+                p.destroy_device();
+                true
+            }
+            None => false,
+        }
+    }
+
     #[wasm_bindgen]
     impl CanvasWorker {
         #[wasm_bindgen(constructor)]
@@ -148,6 +185,8 @@ mod wasm {
                 pasteboard: paged_compose::Color::rgba(0.831, 0.851, 0.871, 1.0),
                 #[cfg(feature = "gpu")]
                 view: Default::default(),
+                #[cfg(feature = "gpu")]
+                view_presenter: GpuSlot::default(),
             }
         }
 
@@ -756,19 +795,7 @@ mod wasm {
             width: u32,
             height: u32,
         ) -> js_sys::Promise {
-            let slot = self.presenter.clone();
-            wasm_bindgen_futures::future_to_promise(async move {
-                match paged_gpu::SurfacePresenter::new_offscreen(canvas, width, height).await {
-                    Ok(p) => {
-                        *slot.borrow_mut() = Some(p);
-                        Ok(JsValue::TRUE)
-                    }
-                    Err(e) => {
-                        web_sys::console::warn_1(&format!("initGpu: {e}").into());
-                        Ok(JsValue::FALSE)
-                    }
-                }
-            })
+            open_presenter(self.presenter.clone(), canvas, width, height)
         }
 
         /// Resize the GPU surface. Worker calls this from a
@@ -966,15 +993,45 @@ mod wasm {
             }
         }
 
-        /// Show a module's frame (`paged-view-scene` bytes, in points) in the
-        /// bound surface instead of pages. No document is needed: the text
-        /// is set in the session's faces. `zoom` is 1 at 100 % (96 CSS
-        /// pixels an inch). Returns `false` when there is no device to draw
-        /// with, as [`Self::present_frame`] does.
+        /// Give `canvas` to the view surface (`presentView`), which is the
+        /// pages' neighbour and has a device of its own. Sizes are device
+        /// pixels. Resolves `false` when the browser grants no device.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = initView, unchecked_return_type = "Promise<boolean>")]
+        pub fn init_view(
+            &self,
+            canvas: web_sys::OffscreenCanvas,
+            width: u32,
+            height: u32,
+        ) -> js_sys::Promise {
+            open_presenter(self.view_presenter.clone(), canvas, width, height)
+        }
+
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = resizeView)]
+        pub fn resize_view(&mut self, width: u32, height: u32) {
+            if let Some(p) = self.view_presenter.borrow_mut().as_mut() {
+                p.resize(width, height);
+            }
+        }
+
+        /// Let the view surface's canvas and device go.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = closeView)]
+        pub fn close_view(&mut self) {
+            self.view_presenter.take();
+            self.view = Default::default();
+        }
+
+        /// Show a module's frame (`paged-view-scene` bytes, in points) on the
+        /// view surface. No document is needed: the text is set in the
+        /// session's faces. `zoom` is 1 at 100 % (96 CSS pixels an inch).
+        /// Returns `false` when there is no device to draw with, as
+        /// [`Self::present_frame`] does.
         #[cfg(feature = "gpu")]
         #[wasm_bindgen(js_name = presentView)]
         pub fn present_view(&mut self, scene: &[u8], zoom: f32, dpr: f32) -> Result<bool, JsValue> {
-            let mut presenter = self.presenter.borrow_mut();
+            let mut presenter = self.view_presenter.borrow_mut();
             let Some(presenter) = presenter.as_mut().filter(|p| p.lost_reason().is_none()) else {
                 return Ok(false);
             };
@@ -1001,6 +1058,43 @@ mod wasm {
                     Ok(false)
                 }
             }
+        }
+
+        /// [`Self::gpu_lost_reason`] of the view surface.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = viewLostReason)]
+        pub fn view_lost_reason(&self) -> Option<String> {
+            self.view_presenter
+                .borrow()
+                .as_ref()
+                .and_then(|p| p.lost_reason())
+        }
+
+        /// After a loss: a new device on the same canvas. Resolves `false`
+        /// when the browser grants none now; the surface keeps its canvas,
+        /// so it can be asked again.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = recoverView, unchecked_return_type = "Promise<boolean>")]
+        pub fn recover_view(&self) -> js_sys::Promise {
+            let slot = self.view_presenter.clone();
+            wasm_bindgen_futures::future_to_promise(async move {
+                let Some(old) = slot.borrow_mut().take() else {
+                    return Ok(JsValue::FALSE);
+                };
+                let (presenter, drawing) = match old.try_recover().await {
+                    Ok(p) => (p, true),
+                    Err(failed) => (failed.0, false),
+                };
+                *slot.borrow_mut() = Some(presenter);
+                Ok(JsValue::from_bool(drawing))
+            })
+        }
+
+        /// [`Self::simulate_gpu_loss`] of the view surface.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = simulateViewLoss)]
+        pub fn simulate_view_loss(&self) -> bool {
+            destroy_device_of(&self.view_presenter)
         }
 
         /// Whether the GPU can draw: a presenter exists and its device
@@ -1063,13 +1157,7 @@ mod wasm {
         #[cfg(feature = "gpu")]
         #[wasm_bindgen(js_name = simulateGpuLoss)]
         pub fn simulate_gpu_loss(&self) -> bool {
-            match self.presenter.borrow().as_ref() {
-                Some(p) => {
-                    p.destroy_device();
-                    true
-                }
-                None => false,
-            }
+            destroy_device_of(&self.presenter)
         }
 
         /// Sub-phase D — render `page_id` to a PNG via the Vello GPU

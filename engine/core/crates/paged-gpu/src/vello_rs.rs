@@ -565,7 +565,7 @@ pub(crate) fn build_device_scene(list: &DisplayList, dpi: f32) -> Scene {
     )
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(test)]
 pub(crate) fn build_scene_with_transform(list: &DisplayList, page_to_px: kurbo::Affine) -> Scene {
     build_scene_with_transform_filtered(
         list,

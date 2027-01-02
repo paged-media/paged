@@ -1,0 +1,174 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The worker's half of a view surface: it gives the canvas to the engine's
+// GPU, draws each frame a module sends, and keeps the last one to draw it
+// again in a face that arrived or on a new device. A view draws on the GPU or
+// not at all: there is no CPU canvas behind it.
+
+import type {
+  AttachView,
+  FromView,
+  ToView,
+  ViewFrame,
+  ViewRefusal,
+} from "@paged-media/client";
+
+/** The engine's doors a view needs (the `gpu` build's). */
+export interface ViewEngine {
+  initView?(
+    canvas: OffscreenCanvas,
+    width: number,
+    height: number,
+  ): Promise<boolean>;
+  resizeView?(width: number, height: number): void;
+  presentView?(scene: Uint8Array, zoom: number, dpr: number): boolean;
+  viewLostReason?(): string | undefined;
+  recoverView?(): Promise<boolean>;
+  closeView?(): void;
+  simulateViewLoss?(): boolean;
+}
+
+export interface ViewHost {
+  /** The engine; null once it has stopped. */
+  engine(): ViewEngine | null;
+  /** Whether the browser hands out an adapter. */
+  adapter(): Promise<boolean>;
+  /** A call into the engine threw: the worker looks whether it trapped. */
+  threw(err: unknown): void;
+  /** A frame was drawn: it may want faces nobody has asked for. */
+  drawn(): void;
+}
+
+export interface ServedView {
+  /** Draw the last frame again: a face arrived. */
+  redraw(): void;
+  /** Another surface takes the engine's view. */
+  end(): void;
+}
+
+/** Serve one view surface until it is closed. */
+export async function serveView(
+  attach: AttachView,
+  host: ViewHost,
+): Promise<ServedView | null> {
+  const { port } = attach;
+  const say = (message: FromView) => port.postMessage(message);
+  const refuse = (why: ViewRefusal) => {
+    say({ kind: "refused", why });
+    port.close();
+    return null;
+  };
+  const engine = host.engine();
+  if (!engine?.presentView || !engine.initView) return refuse("engine");
+  if (!(await host.adapter())) return refuse("unsupported");
+  let size = [attach.width, attach.height];
+  try {
+    if (!(await engine.initView(attach.canvas, attach.width, attach.height)))
+      return refuse("unsupported");
+  } catch (err) {
+    host.threw(err);
+    return refuse("engine");
+  }
+
+  let last: ViewFrame | null = null;
+  let over = false;
+  let lost = false;
+  let asking: Promise<boolean> | null = null;
+  let noOther = false;
+
+  /** A new device on the same canvas. */
+  const recover = (): Promise<boolean> =>
+    (asking ??= (async () => {
+      let got = false;
+      try {
+        got = (!noOther && (await host.engine()?.recoverView?.())) || false;
+      } catch (err) {
+        host.threw(err);
+      }
+      asking = null;
+      return got;
+    })());
+
+  /** Draw the last frame; false when it does not show. */
+  const draw = async (): Promise<boolean> => {
+    const now = host.engine();
+    if (!last || over || lost || !now) return false;
+    try {
+      if (size[0] !== last.width || size[1] !== last.height) {
+        size = [last.width, last.height];
+        now.resizeView?.(last.width, last.height);
+      }
+      if (now.presentView!(last.scene, last.zoom, last.dpr)) {
+        host.drawn();
+        return true;
+      }
+    } catch (err) {
+      host.threw(err);
+      return false;
+    }
+    const why = now.viewLostReason?.();
+    // Not lost: a frame the display skipped; the next one shows.
+    if (!why) return false;
+    if (await recover()) return draw();
+    if (!lost && !over) {
+      lost = true;
+      say({ kind: "lost", why });
+    }
+    return false;
+  };
+
+  const end = () => {
+    if (over) return;
+    over = true;
+    last = null;
+    port.close();
+  };
+
+  port.onmessage = (event: MessageEvent<ToView>) => {
+    const m = event.data;
+    if (over) return;
+    switch (m.kind) {
+      case "frame":
+        last = m.frame;
+        void draw().then((ok) => say({ kind: "shown", id: m.id, ok }));
+        return;
+      case "retry":
+        noOther = false;
+        void recover().then(async (got) => {
+          if (got) {
+            lost = false;
+            await draw();
+          }
+          say({ kind: "retried", ok: got });
+        });
+        return;
+      case "loseDevice":
+        noOther = m.forGood;
+        host.engine()?.simulateViewLoss?.();
+        void draw();
+        return;
+      case "close":
+        end();
+        host.engine()?.closeView?.();
+    }
+  };
+  say({ kind: "ready" });
+  return { redraw: () => void draw(), end };
+}
