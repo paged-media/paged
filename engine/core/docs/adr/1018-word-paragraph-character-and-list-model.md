@@ -145,3 +145,21 @@ of it exactly.
   kept in the model and `.paged` but not yet re-spelt into its IDML `<Properties><BasedOn>`
   child; tables and footnotes draw no underline kinds or highlight (their emitters never drew
   decorations); highlight and hidden text are lossy in IDML as described.
+
+## Amendment 1 (2027-01-02): what Enter carries on
+
+A paragraph break kept the paragraph's style and dropped the rest. A centred line was followed by
+one on the left, a list item by plain text, bold text by regular.
+
+- **The paragraph after a break is formatted as the one before it**, its own settings included, and
+  so is the text typed in it: the new paragraph holds an empty run with the formatting of the
+  character before the caret. This holds for every insert of a paragraph break: Enter, a script,
+  plain text pasted or sent by a module.
+- **A Next Style starts afresh.** Enter at the end of a paragraph whose style names another gives
+  that style and none of the old paragraph's own settings.
+- **What marks one place stays there**: a break before the paragraph, a drop cap, a list's new
+  count, a link, a comment, a field, a tracked change.
+- Undo takes the paragraph back in one step, as before.
+
+Rules: `crates/paged-canvas/src/mutate/following.rs`; tests:
+`crates/paged-canvas/tests/it/enter_carries_formatting.rs`.
