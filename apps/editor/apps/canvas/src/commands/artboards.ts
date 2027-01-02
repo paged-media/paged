@@ -20,7 +20,8 @@
 // The artboards of a drawing (engine ADR 1011, draw ADR 385): add, duplicate,
 // delete and order them. The Artboards panel's buttons, the menus and the
 // palette run these; where a board lies is the Artboard tool's and the
-// panel's. They act on the board that is selected, else on the one in view.
+// panel's. They act on the board that is selected, else on the one in view;
+// a new one comes after the board selected, else after the last.
 
 import type { Mutation } from "@paged-media/client";
 import {
@@ -49,11 +50,15 @@ export const M = defineMessages("app.artboards", {
   refused: "{action}: {reason}",
 });
 
-export const PAGED_ARTBOARD_ADD = "paged.artboard.add";
-export const PAGED_ARTBOARD_DUPLICATE = "paged.artboard.duplicate";
-export const PAGED_ARTBOARD_DELETE = "paged.artboard.delete";
-export const PAGED_ARTBOARD_EARLIER = "paged.artboard.moveEarlier";
-export const PAGED_ARTBOARD_LATER = "paged.artboard.moveLater";
+/** The command of each verb. */
+export const ARTBOARD_COMMANDS = {
+  add: "paged.artboard.add",
+  duplicate: "paged.artboard.duplicate",
+  delete: "paged.artboard.delete",
+  earlier: "paged.artboard.moveEarlier",
+  later: "paged.artboard.moveLater",
+} as const;
+export type ArtboardVerb = keyof typeof ARTBOARD_COMMANDS;
 export const PAGED_ARTBOARD_EXPORT = "paged.artboard.export";
 
 type State = Pick<PagedEditor, "client" | "document" | "camera">;
@@ -61,26 +66,29 @@ type State = Pick<PagedEditor, "client" | "document" | "camera">;
 const boardsOf = (paged: State): readonly string[] =>
   (paged.document.handle?.pageIds ?? []).map(String);
 
-/** The board the verbs act on: the one selected, else the one in view. */
-export function artboardTarget(paged: State): string | null {
-  const ids = boardsOf(paged);
+function selectedBoard(paged: State): string | null {
   const selected = artboardSelectionOf(paged.client).get();
-  if (selected && ids.includes(selected)) return selected;
-  return currentPageTarget(paged as PagedEditor)?.pageId ?? null;
+  return selected && boardsOf(paged).includes(selected) ? selected : null;
 }
 
-export type ArtboardVerb = "add" | "duplicate" | "delete" | "earlier" | "later";
+/** The board the verbs act on: the one selected, else the one in view. */
+export const artboardTarget = (paged: State): string | null =>
+  selectedBoard(paged) ??
+  currentPageTarget(paged as PagedEditor)?.pageId ??
+  null;
 
-/** What a verb does to `board`, or null when there is nothing to do. */
-function mutationOf(
-  verb: ArtboardVerb,
-  board: string,
-  ids: readonly string[],
-): Mutation | null {
+/** What a verb does, or null when there is nothing to do. */
+function mutationOf(paged: State, verb: ArtboardVerb): Mutation | null {
+  const ids = boardsOf(paged);
+  if (verb === "add")
+    return {
+      op: "addArtboard",
+      args: { after: selectedBoard(paged) ?? ids.at(-1) },
+    };
+  const board = artboardTarget(paged);
+  if (board === null) return null;
   const at = ids.indexOf(board);
   switch (verb) {
-    case "add":
-      return { op: "addArtboard", args: { after: board } };
     case "duplicate":
       return { op: "duplicatePage", args: { page: board } };
     case "delete":
@@ -112,12 +120,11 @@ function report(paged: PagedEditor, message: string | null): void {
 
 /** Run `verb` on the board it acts on: one undo step. A board it makes is
  *  selected and shown. */
-export async function runArtboardVerb(
+async function runArtboardVerb(
   paged: PagedEditor,
   verb: ArtboardVerb,
 ): Promise<boolean> {
-  const board = artboardTarget(paged);
-  const mutation = board && mutationOf(verb, board, boardsOf(paged));
+  const mutation = mutationOf(paged, verb);
   if (!mutation) return false;
   const reply = await paged.client.mutate(mutation);
   const refusal = refusalOf(reply);
@@ -137,8 +144,8 @@ export async function runArtboardVerb(
 }
 
 export function buildArtboardCommands(): CommandContribution[] {
-  const command = (id: string, verb: ArtboardVerb): CommandContribution => ({
-    id,
+  const command = (verb: ArtboardVerb): CommandContribution => ({
+    id: ARTBOARD_COMMANDS[verb],
     get title() {
       return t(M[verb]);
     },
@@ -146,21 +153,18 @@ export function buildArtboardCommands(): CommandContribution[] {
     when: (state) => {
       const paged = state as PagedEditor | null;
       if (!paged?.document?.handle || paged.editContext) return false;
-      const board = artboardTarget(paged);
-      return (
-        board !== null && mutationOf(verb, board, boardsOf(paged)) !== null
-      );
+      return mutationOf(paged, verb) !== null;
     },
     handler: async (paged) => {
       await runArtboardVerb(paged as PagedEditor, verb);
     },
   });
   return [
-    command(PAGED_ARTBOARD_ADD, "add"),
-    command(PAGED_ARTBOARD_DUPLICATE, "duplicate"),
-    command(PAGED_ARTBOARD_DELETE, "delete"),
-    command(PAGED_ARTBOARD_EARLIER, "earlier"),
-    command(PAGED_ARTBOARD_LATER, "later"),
+    command("add"),
+    command("duplicate"),
+    command("delete"),
+    command("earlier"),
+    command("later"),
     {
       id: PAGED_ARTBOARD_EXPORT,
       get title() {
