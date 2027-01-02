@@ -2155,20 +2155,19 @@ export function createBundleHost(
           ...(c.formerPaths !== undefined
             ? { formerPaths: [...c.formerPaths] }
             : {}),
-          // The scope becomes a `when` predicate, which is the host's
-          // existing vocabulary for "does this apply where you are
-          // standing" — the same field the Insert items and the Window
-          // menu already use. A context-scoped entry is simply one whose
-          // predicate asks what context is active.
+          // The scope becomes a `when` predicate, the host's vocabulary
+          // for "does this apply where you are standing". A context-scoped
+          // entry is one whose predicate asks what context is active.
           when: (state: unknown) => {
             const st = state as {
               document?: { handle?: { pageCount?: number } | null } | null;
               editContext?: { type?: string } | null;
               documentContext?: string | null;
             } | null;
+            // A document: of pages, or one a module holds itself.
             if (
-              !st?.document?.handle ||
-              (st.document.handle.pageCount ?? 0) === 0
+              (st?.document?.handle?.pageCount ?? 0) === 0 &&
+              !st?.documentContext
             ) {
               return false;
             }

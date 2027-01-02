@@ -985,6 +985,9 @@ describe("contribute.menu — the menu door", () => {
     h.host.contribute.menu({ path: "Object/Insert thing…", command: cmd });
     const item = h.fake.menus.last() as { when: (s: unknown) => boolean };
     expect(item.when({ document: { handle: { pageCount: 1 } } })).toBe(true);
+    // A document the module holds itself has no pages.
+    expect(item.when({ document: null, documentContext: "sheet" })).toBe(true);
+    expect(item.when({ document: null, documentContext: null })).toBe(false);
     // …and not on an empty editor, which is what keeps a creation verb
     // from offering itself before there is anywhere to create into.
     expect(item.when({ document: { handle: null } })).toBe(false);

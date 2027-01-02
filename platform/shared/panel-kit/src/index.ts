@@ -141,6 +141,7 @@ export {
 } from "./controls";
 export { Switch, SwitchRow, type SwitchProps } from "./switch";
 export { BarButton, BarReadout, BarSegments, BarStepper } from "./bar-parts";
+export { AlignGlyph, BarJoined, BarToggle } from "./bar-toggles";
 export {
   TabList,
   TabPanel,

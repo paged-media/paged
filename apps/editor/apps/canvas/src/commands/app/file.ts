@@ -27,6 +27,7 @@ import {
   placed,
   saveTargetOf,
   scopeOf,
+  PAGED_FILE_OPEN_IDML,
   whenNeeds,
   type EditorScope,
   type PagedEditor,
@@ -43,6 +44,7 @@ import {
   PAGED_FILE_CLOSE,
   PAGED_FILE_OPEN_PDF,
   PAGED_FILE_OPEN_RECENT,
+  PAGED_FILE_SAVE_AS,
   PAGED_FILE_SAVE_AS_IDML,
   PAGED_FILE_SAVE_COPY,
   PAGED_FILE_SAVE_PAGED,
@@ -143,11 +145,31 @@ export function saveLabel(state: unknown): string | null {
   }
 }
 
+/** Is the document an application's own (a workbook)? Its Save as… changes
+ *  the document's file, as the key does in every application. */
+const ofApplication = (state: unknown) =>
+  !!(state as { scope?: EditorScope } | null)?.scope &&
+  kindDocumentOf(scopeOf(state)) !== null;
+
 export const FILE_KEYBINDINGS: KeybindingContribution[] = [
-  // Cmd+S saves; Cmd+Shift+S is Save as, which is Save a copy… here. The
-  // IDML export has no key: an interchange copy is not a save.
+  // Unbound, the browser would open the file over the editor.
+  { key: "cmd+o", command: PAGED_FILE_OPEN_IDML },
+  { key: "ctrl+o", command: PAGED_FILE_OPEN_IDML },
+  // Cmd+S saves; Cmd+Shift+S is Save as, which is Save a copy… in the
+  // general editor. The IDML export has no key: an interchange copy is not
+  // a save.
   { key: "cmd+s", command: PAGED_FILE_SAVE_PAGED },
   { key: "ctrl+s", command: PAGED_FILE_SAVE_PAGED },
   { key: "cmd+shift+s", command: PAGED_FILE_SAVE_COPY },
   { key: "ctrl+shift+s", command: PAGED_FILE_SAVE_COPY },
+  {
+    key: "cmd+shift+s",
+    command: PAGED_FILE_SAVE_AS,
+    when: ofApplication,
+  },
+  {
+    key: "ctrl+shift+s",
+    command: PAGED_FILE_SAVE_AS,
+    when: ofApplication,
+  },
 ];

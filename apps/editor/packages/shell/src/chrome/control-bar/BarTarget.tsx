@@ -343,7 +343,12 @@ function useTextLevels(): Levels | null {
  *  has none stands under what kind of target it is ("Objects" over
  *  "Rectangle"). `context` is that kind, in the bar's words. */
 export function BarTarget({ context }: { context: string }) {
-  return useOptionalCanvasClient() ? (
+  const own = useModuleDocument();
+  const client = useOptionalCanvasClient();
+  // The selection of a document the engine does not hold is its module's,
+  // whose controls say what they act on.
+  if (own) return null;
+  return client ? (
     <FrameTarget context={context} />
   ) : (
     <Target context={context} frame={null} />

@@ -50,6 +50,11 @@ export interface WorksheetUi {
   move(id: number, to: number): void;
   target(): MenuTarget;
   aim(target: MenuTarget): void;
+  /** Hand the keys back to the cells, from the bar or a card. */
+  focusCells(): void;
+  /** The worksheet on screen takes them by `focus`; the returned call says
+   *  that it is gone. */
+  cells(focus: () => void): () => void;
 }
 
 export function worksheetUi(
@@ -58,6 +63,7 @@ export function worksheetUi(
 ): WorksheetUi {
   let shown: Shown = { finding: 0, renaming: null };
   let target: MenuTarget = "cells";
+  let focus: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const say = (patch: Partial<Shown>) => {
     shown = { ...shown, ...patch };
@@ -94,6 +100,13 @@ export function worksheetUi(
     target: () => target,
     aim(at) {
       target = at;
+    },
+    focusCells: () => void requestAnimationFrame(() => focus?.()),
+    cells(take) {
+      focus = take;
+      return () => {
+        if (focus === take) focus = null;
+      };
     },
   };
 }

@@ -18,6 +18,7 @@
 // one history holds every kind of change, and the file says the same when it
 // is read again. Drawn by WebGPU alone, so it runs where there is a device.
 
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 import { pickNext, readFromDisk, saveDialogs, withDisk } from "../driver/disk";
@@ -45,7 +46,7 @@ test.describe("journey · a workbook of its own", () => {
     // 2. A second sheet reads the first.
     await sheet.renameTab("Sheet1", "Inputs");
     await page.getByTestId("sheet-add").click();
-    await sheet.renameTab("Sheet2", "Report");
+    await sheet.renameTab("Sheet1", "Report");
     await sheet.goTo("B2");
     await sheet.enter("=SUM(Inputs!A1:A2)");
     await expect(sheet.cell("B2")).toHaveText("9");
@@ -119,13 +120,11 @@ test.describe("journey · a workbook of its own", () => {
     // 4. Saved again, and the sheet on show as CSV.
     await sheet.chord("s");
     await expect(page.locator("[data-document-chip]")).toHaveText("two sheets");
-    await pickNext(page, "report.csv");
+    const download = page.waitForEvent("download");
     await sheet.menu("File", /CSV/);
-    await expect
-      .poll(async () => {
-        const bytes = await readFromDisk(page, "report.csv");
-        return bytes && new TextDecoder().decode(bytes).split(/\r?\n/)[1];
-      })
-      .toBe(",21");
+    const csv = await download;
+    expect(csv.suggestedFilename()).toBe("two sheets - Report.csv");
+    const text = await readFile(await csv.path(), "utf8");
+    expect(text.split(/\r?\n/)[1]).toBe(",21");
   });
 });

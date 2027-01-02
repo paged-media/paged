@@ -752,8 +752,12 @@ export function SheetFrameSurfaceView({
         margin: 0,
         border: edit ? "1.5px solid #2b6cb0" : "none",
         boxSizing: "border-box",
-        font: font?.css ?? `${EDITOR_FONT_PT}px sans-serif`,
-        lineHeight: lines > 1 ? 1.2 : `${rect[3] - rect[1] - 3}px`,
+        // The line height is the shorthand's: beside it, React would lose it
+        // as the font changes.
+        font: (font?.css ?? `${EDITOR_FONT_PT}px sans-serif`).replace(
+          "px ",
+          lines > 1 ? "px/1.2 " : `px/${rect[3] - rect[1] - 3}px `,
+        ),
         color: "#1a1a1a",
         background: "#ffffff",
         resize: "none",

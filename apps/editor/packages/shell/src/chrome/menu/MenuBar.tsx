@@ -292,7 +292,7 @@ export function MenuBar() {
           focusReturn.close(MENU_SURFACE);
         }}
       >
-        {renderNodes(nodes, ctx, [label])}
+        <OpenRows nodes={nodes} ctx={ctx} label={label} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -464,6 +464,21 @@ function displayLabel(item: MenuLeaf, ctx: RenderCtx): string {
   } catch {
     return staticLabel(item, ctx.strings);
   }
+}
+
+/** The rows of an open menu. They are asked as it opens: what a module
+ *  answers (a workbook is open, a comment is on the cell) changes with no
+ *  change of the editor's own state, so an answer of before is stale. */
+function OpenRows({
+  nodes,
+  ctx,
+  label,
+}: {
+  nodes: MenuNode[];
+  ctx: RenderCtx;
+  label: string;
+}) {
+  return <>{renderNodes(nodes, ctx, [label])}</>;
 }
 
 function renderNodes(

@@ -309,8 +309,10 @@ export function kindDocumentSaved(
     format: saved.format,
     accepted: saved.accepted,
   });
-  if (saved.name !== undefined)
+  if (saved.name !== undefined) {
     documentRecordOf(scope).setSourceName(nameOfFile(saved.name));
+    doc.kind.savedAs?.(saved.name);
+  }
 }
 
 // ── formats ─────────────────────────────────────────────────────────

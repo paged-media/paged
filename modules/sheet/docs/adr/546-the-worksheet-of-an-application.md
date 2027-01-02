@@ -35,7 +35,9 @@ the document there is no frame. A page was made to have one, and a user who want
    not saved in the workbook.
 8. **The window of an application has no frame commands.** Placing, pagination, document styles and the page's print
    outline are not offered (`solo/sheet.ts` in the editor switches them off), and the workbook panel leaves out the
-   sections that need a page.
+   sections that need a page. Its control bar (`bar/format-bar.tsx`) is the look of the selected cells, and sort and
+   filter: each control shows the active cell's value, writes the selection as one step, keeps an open entry first and
+   hands the keys back. What a cell holds is in the formula row, and so not a second time in the bar.
 
 ## Consequences
 

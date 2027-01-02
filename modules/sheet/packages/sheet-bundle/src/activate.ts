@@ -37,7 +37,8 @@ import type {
   ContentWheelEvent,
 } from "@paged-media/plugin-api";
 import { contributeMenu } from "./menu";
-import { contributeSheetBar } from "./bar/sheet-bar";
+import { makeFormatBar } from "./bar/format-bar";
+import { contributeSheetBar, makeSheetBar } from "./bar/sheet-bar";
 import {
   contributePanel,
   contributeSchemaPanel,
@@ -989,7 +990,12 @@ export function activate(host: BundleHost): BundleHandle {
   // so every command in this bundle lived behind Cmd+K and nowhere else.
   const menuSub = contributeMenu(host, ownFiles.active ? application.ui : null);
   // Direct Layout 09.63, 09.64 — the bar of the entered frame's cells.
-  const disposeBar = contributeSheetBar(host, session, GRID_PANEL_ID);
+  const disposeBar = contributeSheetBar(
+    host,
+    ownFiles.active
+      ? makeFormatBar({ session, ui: application.ui, refused })
+      : makeSheetBar(host, session, GRID_PANEL_ID),
+  );
 
   return {
     dispose() {

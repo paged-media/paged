@@ -136,6 +136,11 @@ export const SHEET_APPLICATION: EditorProfile = {
     // Place puts a picture on a page; its key, Ctrl+D, is Fill down.
     "command:paged.insert.placeImage": false,
     "command:paged.tool.*": false,
+    // How a page is shown.
+    "command:paged.view.toggleScreenPreview": false,
+    "command:paged.view.outline": false,
+    "command:paged.view.overprintPreview": false,
+    "command:paged.view.pixelPreview": false,
   },
   storageScope: ".solo.media.paged.sheet.workbook",
   application: {

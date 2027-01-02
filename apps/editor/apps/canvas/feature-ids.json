@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 6,
     "command": 1098,
-    "keybinding": 279,
+    "keybinding": 284,
     "menu": 755,
     "panel": 142,
     "tool": 123
@@ -5986,6 +5986,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:cmd+o→paged.file.openIdml",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+pagedown→paged.view.navigateForward",
       "kind": "keybinding",
       "owner": "editor"
@@ -6079,6 +6084,11 @@
       "id": "keybinding:cmd+shift+m→media.paged.doc.command.word.decreaseIndent",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+shift+s→paged.file.saveAs",
+      "kind": "keybinding",
+      "owner": "editor"
     },
     {
       "id": "keybinding:cmd+shift+s→paged.file.saveCopy",
@@ -6456,6 +6466,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:ctrl+o→paged.file.openIdml",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:ctrl+pagedown→paged.view.navigateForward",
       "kind": "keybinding",
       "owner": "editor"
@@ -6554,6 +6569,11 @@
       "id": "keybinding:ctrl+shift+m→media.paged.doc.command.word.increaseIndent",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+s→paged.file.saveAs",
+      "kind": "keybinding",
+      "owner": "editor"
     },
     {
       "id": "keybinding:ctrl+shift+s→paged.file.saveCopy",
@@ -6884,6 +6904,11 @@
       "id": "keybinding:shift+f10→paged.edit.contextMenu",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:shift+f2→media.paged.sheet.command.newComment",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:shift+f5→media.paged.slide.command.slideShowFromCurrent",

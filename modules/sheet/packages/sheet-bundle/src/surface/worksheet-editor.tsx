@@ -156,6 +156,15 @@ function WorksheetView({
   const { renaming } = useWorksheetUi(ui);
   const shows = canvas.state === "opening" || canvas.state === "ready";
 
+  useEffect(
+    () =>
+      ui.cells(() => {
+        if (ui.shown().renaming === null)
+          editors.get(link)?.focus({ preventScroll: true });
+      }),
+    [ui, link],
+  );
+
   // A display that is back hands the keys back.
   const gone = useRef(false);
   useEffect(() => {

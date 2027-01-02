@@ -160,6 +160,8 @@ export interface DataToolsApi {
   applyFilter(col: number, criterion: FilterCriterion | null): Result;
   /** Turn AutoFilter on over the selection's region, or off (Ctrl+Shift+L). */
   toggleAutofilter(): Result;
+  /** Whether the active sheet has a filter. */
+  isFiltered(): boolean;
   /** Sort the AutoFilter's rows by sheet column `col` (the filter menu). */
   sortFilterColumn(col: number, key: Omit<SortKey, "index">): Result;
   /** What the Sort card offers, or null without a range. */
@@ -649,6 +651,8 @@ export function createDataTools(ctx: DataToolsContext): {
       if (r.ok) card = null;
       return r;
     },
+
+    isFiltered: () => filterState() !== null,
 
     toggleAutofilter() {
       if (filterState()) {

@@ -45,6 +45,7 @@ import {
 } from "@paged-media/slide";
 
 import { APP_KEYBINDINGS } from "../../src/commands/app";
+import { PAGED_FILE_SAVE_AS } from "../../src/commands/app/ids";
 import { INSERT_KEYBINDINGS } from "../../src/commands/insert";
 import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
 import { SELECT_ALL_KEYBINDINGS } from "../../src/commands/select-all";
@@ -159,8 +160,10 @@ describe("every app binding fires its command at the document root", () => {
     expect(plus({ ctrl: true })).toBe("paged.view.zoomIn");
   });
 
-  test("zoom and save", () => {
+  test("zoom, open and save", () => {
     covers(
+      "keybinding:cmd+o→paged.file.openIdml",
+      "keybinding:ctrl+o→paged.file.openIdml",
       "keybinding:cmd+=→paged.view.zoomIn",
       "keybinding:ctrl+=→paged.view.zoomIn",
       "keybinding:cmd+-→paged.view.zoomOut",
@@ -173,6 +176,7 @@ describe("every app binding fires its command at the document root", () => {
     for (const mod of ["cmd", "ctrl"]) {
       expect(fires(`${mod}+=`)).toBe("paged.view.zoomIn");
       expect(fires(`${mod}+-`)).toBe("paged.view.zoomOut");
+      expect(fires(`${mod}+o`)).toBe("paged.file.openIdml");
       expect(fires(`${mod}+s`)).toBe("paged.file.savePaged");
       expect(fires(`${mod}+shift+s`)).toBe("paged.file.saveCopy");
     }
@@ -375,6 +379,11 @@ describe("the tables as a whole", () => {
   test("one key fans out only to one command in these tables", () => {
     const byKey = new Map<string, Set<string>>();
     for (const k of TABLES) {
+      // In an application the key is its Save as…, and there alone.
+      if (k.command === PAGED_FILE_SAVE_AS) {
+        expect((k.when as (state: unknown) => boolean)({})).toBe(false);
+        continue;
+      }
       const s = byKey.get(k.key) ?? new Set<string>();
       s.add(k.command);
       byKey.set(k.key, s);

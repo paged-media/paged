@@ -5642,6 +5642,12 @@ export function createWorkbookSession(
         : { ok: false as const, message: "the newer revision did not arrive" };
     },
 
+    nameWorkbook(name) {
+      state.fileName = name;
+      state.engine?.setDocumentName?.(name);
+      emitter.emit();
+    },
+
     closeWorkbook() {
       loadEpoch += 1;
       unloadWorkbook();

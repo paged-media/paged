@@ -134,6 +134,10 @@ export interface DocumentKindContribution {
   /** The document in `format` (a `DocumentFormat.id`), as it is now. It
    *  changes nothing: writing bytes is not saving them. */
   serialize(format: string): Promise<SerializedDocument>;
+  /** The document has a file of its own from now on, or another one: a first
+   *  save or Save as… wrote it to `name`. What names the document by its
+   *  file (a field, an export's suggested name) follows. */
+  savedAs?(name: string): void;
   /** Let the document go. The host asked about unsaved work already. */
   close?(): Promise<void>;
   /** Grows with every change, an undone one too. Absent: the document is in
