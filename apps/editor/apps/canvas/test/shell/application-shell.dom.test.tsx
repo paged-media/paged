@@ -27,7 +27,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { useLayoutEffect } from "react";
 
 import type { CanvasClient } from "@paged-media/client";
-import type { DocumentKindContribution } from "@paged-media/plugin-api";
+import type {
+  DocumentKindContribution,
+  NewDocumentAnswers,
+} from "@paged-media/plugin-api";
 import {
   applicationStage,
   closeDocument,
@@ -113,6 +116,8 @@ async function mountApplication(
   options: {
     missing?: boolean;
     spec?: Partial<ApplicationSpec>;
+    /** What this book has beside the usual ones. */
+    kind?: Partial<DocumentKindContribution>;
     /** In place of the book: a kind of pages in the engine. */
     pages?: (editor: () => PagedEditor) => DocumentKindContribution;
   } = {},
@@ -128,7 +133,10 @@ async function mountApplication(
   setApplication(scope, spec, { ready: () => ready });
   const live: { editor?: PagedEditor; registries?: ShellRegistries } = {};
   const { book, kind: own } = bookKind();
-  const kind = options.pages?.(() => live.editor!) ?? own;
+  const kind = options.pages?.(() => live.editor!) ?? {
+    ...own,
+    ...options.kind,
+  };
   function Capture() {
     const editor = usePaged();
     const registries = useRegistries();
@@ -406,6 +414,41 @@ describe("an application's shell", () => {
     });
     await settle();
     expect(closed()).toEqual([]);
+  });
+
+  test("a kind that begins with a choice brings its own start, and no document comes before it", async () => {
+    const answered: (NewDocumentAnswers | undefined)[] = [];
+    const app = await mountApplication({
+      kind: {
+        async newDocument(_template, answers) {
+          answered.push(answers);
+        },
+        newForm: () => ({ title: "New book", fields: [] }),
+        start: ({ newDocument, open }) => (
+          <div data-book-start="">
+            <button onClick={() => newDocument({ cover: "red" })}>Red</button>
+            <button onClick={open}>Open</button>
+          </div>
+        ),
+      },
+    });
+    await app.arrive();
+    expect(app.q(START)?.dataset.applicationStart).toBe("choice");
+    expect(app.q("[data-book-start]")).not.toBeNull();
+    expect(app.q("[data-application-start-command]")).toBeNull();
+    expect([answered, kindDocumentOf(app.scope)]).toEqual([[], null]);
+
+    // The answer is given there, so New asks for none.
+    fireEvent.click(app.q("[data-book-start] button")!);
+    await settle();
+    expect(answered).toEqual([{ cover: "red" }]);
+    expect(app.q("[data-book-page]")).not.toBeNull();
+    expect(app.q("[data-book-start]")).toBeNull();
+
+    // Close leads back to it.
+    await act(async () => void (await closeDocument(app.editor())));
+    await settle();
+    expect(app.q("[data-book-start]")).not.toBeNull();
   });
 
   test("a module that did not load leaves a start screen that says so", async () => {

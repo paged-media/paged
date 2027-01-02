@@ -43,6 +43,10 @@ import { runMergeCommand } from "./merge-command";
 import type { RepeatOptions } from "./repeat";
 import { makeWorkspacePanel } from "./panels/workspace-panel";
 import { stepRequests, WORKSPACE_PANEL_ID } from "./workspace";
+import {
+  contributeDataApplication,
+  contributeDataCommands,
+} from "./application";
 import { contributeDataBar } from "./bar/data-bar";
 import type { WorkflowStepId } from "./workflow";
 import { contributeObjectModel } from "./object-model";
@@ -108,7 +112,11 @@ export function activate(host: BundleHost): BundleHandle {
   // its step; the six panel ids are gone (an editor reads a saved layout's
   // or a profile's old id as the workspace, feature-ids' deprecations).
   const steps = stepRequests();
+  // Data ADR 574: where templates are the editor's documents, the panel is
+  // the application's.
+  const application = contributeDataApplication(host, session, todaySerial());
   const showStep = (step: WorkflowStepId, from?: string): void => {
+    if (application) return application.showStep(step);
     steps.request(step, from);
     host.shell.openPanel(WORKSPACE_PANEL_ID);
   };
@@ -120,13 +128,14 @@ export function activate(host: BundleHost): BundleHandle {
       : undefined;
   // Direct Layout 09.65, 09.66 — the Data layout's bar.
   const disposeBar = contributeDataBar(host, session, showStep);
-  contributePanel(host, {
-    id: WORKSPACE_PANEL_ID,
-    title: t(M.workspacePanel),
-    icon: "ui-flow",
-    component: makeWorkspacePanel(host, session, steps),
-    defaultDock: "right",
-  });
+  if (!application)
+    contributePanel(host, {
+      id: WORKSPACE_PANEL_ID,
+      title: t(M.workspacePanel),
+      icon: "ui-flow",
+      component: makeWorkspacePanel(host, session, steps),
+      defaultDock: "right",
+    });
 
   // Extensions ADR 343 — serve the document's data to every other bundle
   // (paged.sheet edits a table, an extension binds its objects). One
@@ -372,6 +381,7 @@ export function activate(host: BundleHost): BundleHandle {
       return { status: "draft", opened: true };
     },
   });
+  contributeDataCommands(host, application?.studio ?? null);
 
   host.log.info(`activated (apiVersion ${manifest.apiVersion})`);
 
@@ -381,6 +391,7 @@ export function activate(host: BundleHost): BundleHandle {
   return {
     dispose() {
       documentOpenedSub.dispose();
+      application?.dispose();
       disposeBar();
       sessions.delete(host);
       session.dispose();

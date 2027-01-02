@@ -280,9 +280,14 @@ describe.skipIf(!RUN_BUDGETS)(
     // session asks which document it opens in (document.activeId) and takes
     // that document's own doors (forDocument); the bar's record preview
     // starts over with each document (document.onDidOpen).
+    // An application of data templates (data ADR 574): +9 — the three doors it
+    // needs (supports()), contribute.documentKind, whose answer says whether
+    // the editor keeps templates, and contribute.command for its five
+    // commands, which decline elsewhere. Its studio watches nothing before a
+    // template opens.
     const W7: Measured = onLabelled(
       {
-        hostCalls: 50,
+        hostCalls: 59,
         hostReads: 4,
         mutates: 0,
         mutationOps: 0,
@@ -296,7 +301,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 49, hostReads: 6 },
+      { hostCalls: 58, hostReads: 6 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();

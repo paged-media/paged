@@ -101,6 +101,7 @@ const WORKSHEET = [
   "**/worksheet*.journey.spec.ts",
   "**/solo-image.journey.spec.ts",
   "**/solo-web.journey.spec.ts",
+  "**/solo-data.journey.spec.ts",
 ];
 
 // The behaviour suite's browser: bundled Chromium, headed only for the

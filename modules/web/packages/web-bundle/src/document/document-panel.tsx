@@ -37,7 +37,7 @@ import type {
   CodeEditorDiagnostic,
   ElementId,
 } from "@paged-media/plugin-api";
-import { trustedHtml } from "@paged-media/helpers";
+import { PT_PER_MM, trustedHtml } from "@paged-media/helpers";
 import {
   space,
   Tab,
@@ -64,6 +64,7 @@ import { resolvePreviewFontFaces } from "../panels/font-resolution";
 import { watchDocumentFonts } from "../panels/font-watch";
 import { useBindings } from "../panels/source-inputs";
 import { mutedNote } from "../panels/source-styles";
+import { inWords } from "../finding-words";
 import { hostHere } from "../open-document";
 import { sheetOf } from "./page-fit";
 import type { SourcePart, WebDocument } from "./web-document";
@@ -116,7 +117,6 @@ export function documentTabs(): DocumentTabs {
 
 /** After a keystroke, before the checks and the preview follow, ms. */
 const PREVIEW_MS = 300;
-const PT_TO_MM = 25.4 / 72;
 /** While no document is open there is nothing to bind. */
 const NO_FRAME = { kind: "rectangle", id: "" } as ElementId;
 
@@ -276,7 +276,7 @@ export function makeDocumentPanel(
     );
   }
 
-  return function DocumentPanel(): ReactElement {
+  function DocumentPanel(): ReactElement {
     const { t } = useStrings();
     const state = useSyncExternalStore(web.subscribe, web.get);
     const tab = useSyncExternalStore(tabs.subscribe, tabs.get);
@@ -298,7 +298,7 @@ export function makeDocumentPanel(
     );
     const problems = [
       ...rendered.diagnostics,
-      ...diagnoseHtml(rendered.html),
+      ...diagnoseHtml(rendered.html).map(inWords),
     ].flatMap(({ severity, message, line, column, length }) =>
       line === undefined ? [] : [{ severity, message, line, column, length }],
     );
@@ -307,7 +307,7 @@ export function makeDocumentPanel(
       (listener) => subscribePublicationResults(host, listener),
       () => publicationResultOf(hostHere(host), frame),
     );
-    const mm = (pt: number) => formatUpTo(pt * PT_TO_MM, 1);
+    const mm = (pt: number) => formatUpTo(pt / PT_PER_MM, 1);
     const [width, height] = sheetOf(css).size;
     const panel = (which: DocumentTab) =>
       ({
@@ -376,5 +376,6 @@ export function makeDocumentPanel(
         </p>
       </div>
     );
-  };
+  }
+  return DocumentPanel;
 }

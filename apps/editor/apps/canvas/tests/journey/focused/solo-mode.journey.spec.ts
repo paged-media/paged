@@ -196,15 +196,17 @@ test.describe("journey · solo mode (paged.draw)", () => {
   // applications differ — draw wants a square artboard, image a landscape
   // canvas, doc a LETTER PAGE (a word processor is page-shaped, and
   // giving it an artboard would be applying a template instead of asking
-  // what the thing is), web/data keep pages because their product IS
-  // pagination, and slide is a 16:9 slide. paged.sheet has no page at all:
+  // what the thing is), web keeps pages because its product IS pagination,
+  // data begins with the choice of a template and so without a page, and
+  // slide is a 16:9 slide. paged.sheet has no page at all:
   // worksheet.journey.spec.ts is its own.
   //
   // Each row asserts the identity that makes that profile itself, plus
   // the two invariants every profile must hold.
   const PROFILES: {
     name: string;
-    sizePt: [number, number];
+    /** Null: it begins with a choice, and has no page before it. */
+    sizePt: [number, number] | null;
     ownPanel: string;
     menusPresent: string[];
     menusAbsent: string[];
@@ -236,11 +238,11 @@ test.describe("journey · solo mode (paged.draw)", () => {
     },
     {
       name: "paged.data",
-      sizePt: [612, 792],
+      sizePt: null,
       ownPanel: "media.paged.data.panel.workspace",
-      // KEEPS Layout AND Data: its headline verb GENERATES pages.
-      menusPresent: ["Data", "File", "Layout"],
-      menusAbsent: ["Draw", "Spreadsheets"],
+      // The pages are made, not laid out (data ADR 574).
+      menusPresent: ["Data", "File", "Insert"],
+      menusAbsent: ["Layout", "Draw", "Spreadsheets"],
     },
     {
       name: "paged.slide",
@@ -258,9 +260,14 @@ test.describe("journey · solo mode (paged.draw)", () => {
     }) => {
       const designer = new Designer(page);
       await designer.open({ search: `?solo=${profile.name}` });
-      await expect
-        .poll(async () => (await probe(page)).pageCount, { timeout: 25_000 })
-        .toBe(1);
+      if (profile.sizePt)
+        await expect
+          .poll(async () => (await probe(page)).pageCount, { timeout: 25_000 })
+          .toBe(1);
+      else
+        await expect(
+          page.locator('[data-application-start="choice"]'),
+        ).toBeVisible({ timeout: 25_000 });
       const p = await probe(page);
 
       // Its OWN document shape — not a shared default.

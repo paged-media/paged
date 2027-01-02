@@ -157,6 +157,7 @@ export type {
   DocumentKindContribution,
   DocumentKindRegistration,
   DocumentKindRegistry,
+  DocumentStartProps,
   NewDocumentAnswers,
   NewDocumentField,
   NewDocumentForm,

@@ -72,6 +72,8 @@ describe("host.documents.withCopy", () => {
       const before = await pageIds(host);
       const opened: string[] = [];
       host.document.onDidOpen((e) => opened.push(e.docId));
+      let heard = 0;
+      host.document.onDidChange(() => (heard += 1));
       const shown = host.document.activeId();
       let kept: BundleHost | null = null;
 
@@ -91,6 +93,8 @@ describe("host.documents.withCopy", () => {
       expect(await pageIds(host)).toEqual(before);
       expect(host.document.activeId()).toBe(shown);
       expect(opened).toEqual([]);
+      // What the copy went through is not said of the document.
+      expect(heard).toBe(0);
       expect((await host.document.undoLog()).undoLen).toBe(0);
       // The copy is gone with the work; what it was written as is not.
       expect(
