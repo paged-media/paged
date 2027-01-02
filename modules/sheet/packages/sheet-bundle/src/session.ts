@@ -4514,23 +4514,6 @@ export function createWorkbookSession(
       return { ok: true as const };
     },
 
-    async documentFontFace(family, style) {
-      if (!host.supports("assets.fonts@1")) return null;
-      try {
-        const face = await host.assets.getFontFace(family, style);
-        return face
-          ? {
-              bytes: face.bytes,
-              family: face.family,
-              ...(face.style ? { style: face.style } : {}),
-            }
-          : null;
-      } catch (err) {
-        host.log.debug(`documentFontFace: ${family} unavailable`, err);
-        return null;
-      }
-    },
-
     setFrameSheet(sheetId) {
       const engine = state.engine;
       if (!engine || !engine.listSheets().some((x) => x.id === sheetId))
@@ -5885,26 +5868,6 @@ export function createWorkbookSession(
       } catch (err) {
         host.log.warn("pictures could not be listed", err);
         return [];
-      }
-    },
-
-    pictureBytes(media) {
-      const e = state.engine;
-      if (!e?.pictureBytes) return null;
-      try {
-        return e.pictureBytes(media);
-      } catch {
-        return null;
-      }
-    },
-
-    adjustPicture(rgba, width, height, ops) {
-      const e = state.engine;
-      if (!e?.adjustPictureRgba) return null;
-      try {
-        return e.adjustPictureRgba(rgba, width, height, ops);
-      } catch {
-        return null;
       }
     },
 

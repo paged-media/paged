@@ -125,6 +125,7 @@ import type {
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
 import { openView, type ViewSurfaceOptions } from "./client-impl/view";
+import { openViewPdf, type ViewPdfOptions } from "./client-impl/view-pdf";
 import {
   GESTURE_WAIT_MS,
   HISTORY_WAIT_MS,
@@ -1963,22 +1964,20 @@ export class CanvasClient {
     );
   }
 
-  /**
-   * Notify the worker of a host canvas resize. Worker re-allocates
-   * the OffscreenCanvas's backing pixel buffer to match.
-   */
+  /** The host canvas has another size. */
   resizeCanvas(dpr: number, cssWidth: number, cssHeight: number): void {
-    this.core.worker.postMessage({
-      kind: "resizeCanvas",
-      dpr,
-      cssWidth,
-      cssHeight,
-    });
+    const size = { dpr, cssWidth, cssHeight };
+    this.core.worker.postMessage({ kind: "resizeCanvas", ...size });
   }
 
   /** A canvas for a module's own frames, beside the pages'. */
   openView(canvas: OffscreenCanvas, options: ViewSurfaceOptions) {
     return openView(this.core.worker, canvas, options);
+  }
+
+  /** A PDF of a module's own pages, given one by one (engine ADR 1586). */
+  openViewPdf(options: ViewPdfOptions = {}) {
+    return openViewPdf(this.core, options);
   }
 
   /** The pasteboard's tone, `#rrggbb` (the editor's `--canvas-surround`):

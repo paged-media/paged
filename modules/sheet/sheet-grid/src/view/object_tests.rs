@@ -99,6 +99,7 @@ fn every_pane_shows_its_part_of_an_object__feat__sheet_grid_surface() {
     // The body starts at row 6, five rows further down the sheet.
     let (w, h) = (g.viewport.x_offsets[1], g.viewport.y_offsets[1]);
     let v = SheetView {
+        page: false,
         origin: (w, 5.0 * h),
         ..view((0.0, 0.0))
     };

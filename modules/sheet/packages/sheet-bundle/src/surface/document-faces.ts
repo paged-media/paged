@@ -27,32 +27,6 @@ import { type FrameSurfaceSession, useSessionView } from "./surface-link";
 /** The size the engine composes text no style sizes at (InDesign's). */
 export const DOCUMENT_DEFAULT_SIZE_PT = 12;
 
-/** The faces a session asked for (family|style → loaded), so each face is
- *  requested once per session. */
-const requestedFaces = new WeakMap<FrameSurfaceSession, Map<string, boolean>>();
-
-/** The CSS face descriptors of a cell style. */
-function faceOfStyle(st: { bold?: boolean; italic?: boolean }): {
-  style: string;
-  weight: string;
-  name: string;
-} {
-  const bold = !!st.bold;
-  const italic = !!st.italic;
-  return {
-    style: italic ? "italic" : "normal",
-    weight: bold ? "700" : "400",
-    name:
-      bold && italic
-        ? "Bold Italic"
-        : bold
-          ? "Bold"
-          : italic
-            ? "Italic"
-            : "Regular",
-  };
-}
-
 /** The swatch a style's fill is read from: its document swatch, else the
  *  swatch that follows its theme slot (engine ADR 1056) — which the page
  *  lowering minted, so a theme change recolours the grid as the table. */
@@ -83,44 +57,6 @@ function swatchIdsOf(scene: GridScene): string[] {
       if (line?.swatch) ids.add(line.swatch);
   }
   return [...ids].sort();
-}
-
-/** `scene` with every referenced document swatch drawn in the colour the
- *  document shows it in now (P7): a swatch edited in the document recolours
- *  the grid, as it recolours the placed table. */
-export function withSwatchColors(
-  scene: GridScene,
-  colors: ReadonlyMap<string, string>,
-): GridScene {
-  if (colors.size === 0) return scene;
-  const pick = (
-    id: string | null | undefined,
-    rgb: string | null | undefined,
-  ) => (id ? colors.get(id) : undefined) ?? rgb ?? null;
-  return {
-    ...scene,
-    styles: scene.styles.map((st) => {
-      const fill = fillSwatchOf(st);
-      const text = textSwatchOf(st);
-      if (!fill && !text && !st.borderLines) return st;
-      const lines = st.borderLines
-        ? Object.fromEntries(
-            Object.entries(st.borderLines).map(([edge, line]) => [
-              edge,
-              line?.swatch
-                ? { ...line, rgb: pick(line.swatch, line.rgb) }
-                : line,
-            ]),
-          )
-        : undefined;
-      return {
-        ...st,
-        fillRgb: fill ? pick(fill, st.fillRgb) : st.fillRgb,
-        textRgb: text ? pick(text, st.textRgb) : st.textRgb,
-        ...(lines ? { borderLines: lines } : {}),
-      };
-    }),
-  };
 }
 
 /** The document's current colours for the swatches `scene` references,
@@ -184,61 +120,4 @@ export function useDocumentTextDefault(
     };
   }, [session]);
   return value;
-}
-
-/** Load the document's faces for the families `scene` names into the
- *  page's font set; answers a counter that moves whenever one arrived, so
- *  the grid repaints in it. */
-export function useDocumentFaces(
-  session: FrameSurfaceSession,
-  scene: GridScene | null,
-  defaultFamily: string | null,
-): number {
-  const [loaded, setLoaded] = useState(0);
-  useEffect(() => {
-    if (!scene || typeof document === "undefined" || !("fonts" in document))
-      return;
-    if (typeof FontFace === "undefined") return;
-    let asked = requestedFaces.get(session);
-    if (!asked) {
-      asked = new Map();
-      requestedFaces.set(session, asked);
-    }
-    let live = true;
-    const wanted = [
-      ...scene.styles,
-      ...(defaultFamily
-        ? [{ fontName: defaultFamily, bold: false, italic: false }]
-        : []),
-    ];
-    for (const st of wanted) {
-      const family = st.fontName ?? defaultFamily;
-      if (!family) continue;
-      const face = faceOfStyle(st);
-      const key = `${family}|${face.name}`;
-      if (asked.has(key)) continue;
-      asked.set(key, false);
-      const memo = asked;
-      void session
-        .documentFontFace(family, face.name)
-        .then(async (got) => {
-          if (!got) return;
-          const ff = new FontFace(family, new Uint8Array(got.bytes), {
-            style: face.style,
-            weight: face.weight,
-          });
-          await ff.load();
-          document.fonts.add(ff);
-          memo.set(key, true);
-          if (live) setLoaded((n) => n + 1);
-        })
-        .catch(() => {
-          // A face the browser cannot load keeps the fallback family.
-        });
-    }
-    return () => {
-      live = false;
-    };
-  }, [session, scene, defaultFamily]);
-  return loaded;
 }

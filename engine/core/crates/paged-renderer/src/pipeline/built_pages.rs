@@ -19,10 +19,57 @@
 //! The pages of a build: finding one, and where they lie on the canvas
 //! (engine ADR 1011).
 
-use paged_compose::DisplayList;
+use paged_compose::{DisplayList, Transform};
 use paged_scene::Document;
 
 use super::{BuiltDocument, BuiltPage, PageId};
+
+impl BuiltPage {
+    /// A page of no document: `list` on a page of this size.
+    pub fn of_list(index: usize, (width_pt, height_pt): (f32, f32), list: DisplayList) -> Self {
+        BuiltPage {
+            id: PageId::synthetic(0, index),
+            width_pt,
+            height_pt,
+            spread_origin: (0.0, 0.0),
+            spread_transform: Transform::IDENTITY,
+            canvas_origin: (0.0, 0.0),
+            joins: Default::default(),
+            list,
+            layout_generation: 0,
+            numbering_generation: 0,
+            stats: Default::default(),
+            story_layout: Vec::new(),
+            footnotes: Vec::new(),
+            diagnostics: Vec::new(),
+            cell_rects: Vec::new(),
+            anchored_boxes: Vec::new(),
+            resource_tiles_needed: Vec::new(),
+            scene_layer_frames: Vec::new(),
+        }
+    }
+}
+
+impl BuiltDocument {
+    /// A build without pages, for an export that is given them one by one.
+    pub fn without_pages() -> Self {
+        BuiltDocument {
+            pages: Vec::new(),
+            stats: Default::default(),
+            breaks: Vec::new(),
+            diagnostics: Default::default(),
+            resource_tiles_needed: Vec::new(),
+            overset: Default::default(),
+            paragraph_starts: Default::default(),
+            structure_names: Vec::new(),
+            structure_roles: Default::default(),
+            grow_passes: 1,
+            fresh_pages: Vec::new(),
+            fitted_bounds: Default::default(),
+            canvas: Default::default(),
+        }
+    }
+}
 
 /// The pages as [`paged_model::canvas_layout`] takes them.
 #[derive(Debug, Clone, Default)]

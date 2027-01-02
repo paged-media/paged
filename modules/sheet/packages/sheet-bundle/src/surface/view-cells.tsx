@@ -24,7 +24,7 @@ import { useLayoutEffect, useSyncExternalStore } from "react";
 import type { ViewMarks } from "../engine-view";
 import { REF_COLORS, formulaRefs } from "./formula-refs";
 import type { CellsProps } from "./surface-link";
-import type { Surfaces } from "./view-canvas";
+import type { ViewCanvas } from "./view-canvas";
 
 /** What is drawn on the cells. */
 export function marksOf({
@@ -73,10 +73,11 @@ export interface DrawnCells {
 
 /** The cells of a worksheet whose canvas the engine draws on: `draw` takes
  *  each frame there, and every new one of `surfaces` gets one. */
-export function makeViewCells(
-  draw: (frame: DrawnCells) => void,
-  surfaces: Surfaces,
-) {
+export function makeViewCells({
+  draw,
+  density,
+  surfaces,
+}: Pick<ViewCanvas, "draw" | "density" | "surfaces">) {
   const ViewCells = (props: CellsProps) => {
     const { session, scene, edit, guide, circles, filter } = props;
     const { widthPt, heightPt, pxPerPt } = props;
@@ -84,7 +85,7 @@ export function makeViewCells(
     useLayoutEffect(() => {
       if (on === 0) return;
       const marks = marksOf({ session, scene, edit, guide, circles, filter });
-      const scale = pxPerPt * (window.devicePixelRatio || 1);
+      const scale = pxPerPt * density();
       const view = session.worksheetView({ widthPt, heightPt, scale }, marks);
       if (view) draw({ view, pxPerPt });
     }, [

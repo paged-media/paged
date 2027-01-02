@@ -365,6 +365,7 @@ is not written yet.
 | [1583](1583-lists-say-what-their-rows-show.md) | The page tree says each item's layer, name, lock, visibility and effects, and the list of stories the text variables each shows: a panel reads the list, not every object | Accepted 2027-01-01 |
 | [1584](1584-a-surface-that-is-no-page.md) | A module draws a surface that is no page (a worksheet's grid) as a view scene: clips, paths, text boxes and pictures in points, as bytes; the engine shapes its text and presents it through the one presenter | Accepted 2027-01-02 |
 | [1585](1585-carlito-and-arimo-stand-in-for-calibri-and-arial.md) | Carlito and Arimo, the free families of the same widths, set text in Calibri and Arial where those are missing: one table in the engine, named as substitutes, fetched when the engine asks | Accepted 2027-01-02 |
+| [1586](1586-a-modules-pages-are-printed-from-their-scenes.md) | A module prints the pages it draws: one view scene a page, written into a PDF with real text as it comes, and the scene's bytes carry a version | Accepted 2027-01-02 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

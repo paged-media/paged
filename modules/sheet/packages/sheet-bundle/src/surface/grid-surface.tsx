@@ -52,7 +52,7 @@ import {
 } from "../../../sheet-host-model/src";
 import { SURFACE } from "../messages";
 import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
-import { CanvasCells } from "./canvas-cells";
+import { FrameCells, frameCanvas } from "./frame-cells";
 import { CellChrome } from "./cell-chrome";
 import { cycleAbsolute, refEndingAt, refInsertable } from "./formula-refs";
 import { boundaryNear, cellRect, trackAt } from "./grid-geometry";
@@ -167,7 +167,6 @@ export function SheetFrameSurfaceView({
   const { t } = useStrings();
   const session = link.session;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const Cells = worksheet?.Cells ?? CanvasCells;
   const standsAlone = worksheet !== undefined;
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const [scene, setScene] = useState<GridScene | null>(null);
@@ -252,12 +251,13 @@ export function SheetFrameSurfaceView({
     axis: "col" | "row";
     at: number;
   } | null>(null);
-  // The engine draws a worksheet's lines on whole pixels, headings too.
-  const scale = standsAlone
-    ? props.pxPerPt * (window.devicePixelRatio || 1)
-    : null;
-  const onPixels = (pt: number) =>
-    scale === null ? pt : Math.round(pt * scale) / scale;
+  // The engine draws the lines on whole pixels, headings too.
+  const screen = window.devicePixelRatio || 1;
+  const density = standsAlone
+    ? screen
+    : frameCanvas(props.widthPt, props.heightPt, props.pxPerPt, screen).dpr;
+  const scale = props.pxPerPt * density;
+  const onPixels = (pt: number) => Math.round(pt * scale) / scale;
   // A heading's edge is as wide to the pointer at every zoom.
   const grab = standsAlone ? 4 / props.pxPerPt : undefined;
   const headW = onPixels(rowHeadingWidthPt(scene?.viewport.firstRow ?? 0));
@@ -785,7 +785,7 @@ export function SheetFrameSurfaceView({
     ? accessibleGridOf(read, gridId, cellsView.active, cellsView.areas)
     : null;
   const lines = edit ? edit.text.split("\n").length : 1;
-  const font = edit && standsAlone ? fontOf(session) : null;
+  const font = edit ? fontOf(session) : null;
   const fontPt = font?.size ?? EDITOR_FONT_PT;
   const editorStyle: CSSProperties = rect
     ? {
@@ -806,8 +806,8 @@ export function SheetFrameSurfaceView({
         // As high as its lines: a panel's fields have a height of their own.
         height: edit ? "auto" : 1,
         opacity: edit ? 1 : 0,
-        // A worksheet's cells begin their text 2.25 points in.
-        padding: standsAlone ? "1px 0.75px" : "1px 3px",
+        // The cells begin their text 2.25 points in.
+        padding: "1px 0.75px",
         margin: 0,
         border: edit ? "1.5px solid #2b6cb0" : "none",
         boxSizing: "border-box",
@@ -835,6 +835,21 @@ export function SheetFrameSurfaceView({
         padding: 0,
         border: "none",
       };
+
+  const shown = {
+    session,
+    headW,
+    headH,
+    widthPt: props.widthPt,
+    heightPt: props.heightPt,
+    pxPerPt: props.pxPerPt,
+    presentation: props.presentation,
+    frameBoxPt: props.frameBoxPt,
+    edit,
+    guide: resizeGhost,
+    circles: data.circles,
+    filter: data.filter,
+  } satisfies Omit<CellsProps, "scene">;
 
   return (
     <div
@@ -893,22 +908,10 @@ export function SheetFrameSurfaceView({
         if (session.wheelInFrame(dx, dy)) e.stopPropagation();
       }}
     >
-      {scene ? (
-        <Cells
-          session={session}
-          scene={scene}
-          headW={headW}
-          headH={headH}
-          widthPt={props.widthPt}
-          heightPt={props.heightPt}
-          pxPerPt={props.pxPerPt}
-          presentation={props.presentation}
-          frameBoxPt={props.frameBoxPt}
-          edit={edit}
-          guide={resizeGhost}
-          circles={data.circles}
-          filter={data.filter}
-        />
+      {scene && worksheet ? (
+        <worksheet.Cells {...shown} scene={scene} />
+      ) : scene ? (
+        <FrameCells {...shown} scene={scene} link={link} />
       ) : null}
       {cells ? (
         <AccessibleGrid
@@ -1011,7 +1014,6 @@ export function SheetFrameSurfaceView({
         listOpen={data.listOpen}
         listIndex={listIndex}
         filter={data.filter}
-        drawn={standsAlone}
         onListOpen={() => setListIndex(0)}
         focusEditor={() => editorRef.current?.focus({ preventScroll: true })}
       />

@@ -20,6 +20,8 @@
 //! (`sheet_grid::frame_window`), the scene of its cells and the frame the
 //! engine draws of it, and a window moved by points.
 
+mod look;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -204,6 +206,9 @@ impl SheetSession {
         marks: &Marks,
     ) -> Result<ViewScene, SessionError> {
         let (mut grid, view) = self.view_of(sheet, window, true)?;
+        if let Some(look) = &window.look {
+            look::dress(&mut grid.styles, look);
+        }
         self.clear_pictured(sheet, &mut grid);
         Ok(self.with_objects(sheet, &view.font, |objects| {
             sheet_grid::view_scene(&grid, &view, marks, objects)
@@ -233,7 +238,7 @@ impl SheetSession {
                 freeze_cols: stored.cols,
             },
             scroll: (0.0, 0.0),
-            cut: true,
+            cut: !window.page,
             cells,
             gridlines: window
                 .gridlines
@@ -244,6 +249,7 @@ impl SheetSession {
         let font = window.font.clone().or_else(|| normal.name.clone());
         let tracks = self.tracks_of(sheet);
         let view = SheetView {
+            page: window.page,
             width_pt: window.width_pt as f32,
             height_pt: window.height_pt as f32,
             scroll: (scroll.0 as f32, scroll.1 as f32),

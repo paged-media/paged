@@ -23,7 +23,12 @@
 
 import { rectOf, type KeyLike, type SelectionModel } from "./grid-nav";
 import type { ResolvedRange, SheetEngine } from "./engine";
-import type { ViewMarks, GridAt, SheetEngineView } from "./engine-view";
+import type {
+  GridAt,
+  PageLook,
+  SheetEngineView,
+  ViewMarks,
+} from "./engine-view";
 import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
 import {
   worksheetObjects,
@@ -42,6 +47,7 @@ export interface Worksheets extends WorksheetObjects {
   worksheetView(
     size: { widthPt: number; heightPt: number; scale: number },
     marks: ViewMarks,
+    page?: PageLook,
   ): Uint8Array | null;
   /** The file's bytes of the picture a view names `key`; null without it. */
   worksheetPicture(key: string): Uint8Array | null;
@@ -163,7 +169,7 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
       };
     },
 
-    worksheetView(size, marks) {
+    worksheetView(size, marks, page) {
       const sheet = deps.sheet();
       const draw = deps.engine()?.getGridView;
       if (!draw || sheet === null || !grid.window) return null;
@@ -171,7 +177,11 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
       try {
         return draw(
           sheet,
-          { ...originOf(grid.window), ...size },
+          {
+            ...originOf(grid.window),
+            ...size,
+            ...(page && { ...page, page: true }),
+          },
           { ...marks, object: mark() },
         );
       } catch (err) {

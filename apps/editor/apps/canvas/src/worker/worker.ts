@@ -42,7 +42,11 @@ import type {
   SnapLine,
   WorkerToMain,
 } from "@paged-media/client";
-import { PROTOCOL_VERSION, type AttachView } from "@paged-media/client";
+import {
+  PROTOCOL_VERSION,
+  type AttachView,
+  type StartViewPdf,
+} from "@paged-media/client";
 import {
   CameraBuffer,
   CAMERA_SAB_BYTES,
@@ -88,9 +92,15 @@ import {
 } from "./bytes-reply";
 import { ENGINE_TRAPPED, isEngineTrap } from "./trap";
 import { standInAsker, type StandInEngine } from "./stand-ins";
+import {
+  serveViewPdf,
+  type ServedViewPdf,
+  type ViewPdfEngine,
+} from "./view-pdf";
 import { serveView, type ServedView, type ViewEngine } from "./view-surface";
 
-interface CanvasWorkerInstance extends StandInEngine, ViewEngine {
+interface CanvasWorkerInstance
+  extends StandInEngine, ViewEngine, ViewPdfEngine {
   protocolVersion: number;
   handleMessage(input: string): string;
   /**
@@ -517,6 +527,7 @@ type IncomingMessage =
     }
   | { kind: "resizeCanvas"; dpr: number; cssWidth: number; cssHeight: number }
   | AttachView
+  | StartViewPdf
   | { kind: "setPasteboard"; color: string }
   | { kind: "renderPageVelloPng"; seq: number; pageId: string; dpi: number }
   | {
@@ -753,6 +764,17 @@ function onScreen(reply: WorkerToMain): boolean {
  *  names (all of them when it names none). A change of a document not on
  *  screen drops its tiles, which are drawn again when it is. */
 let view: ServedView | null = null;
+let viewPdf: ServedViewPdf | null = null;
+/** What the doors of a module's own frames and pages ask of the worker. */
+const viewHost = {
+  engine: () => (engineTrap === null ? worker : null),
+  threw: (err: unknown) => {
+    if (isEngineTrap(err)) {
+      haltEngine(err);
+      postEngineTrap(null);
+    } else console.warn("view surface:", err);
+  },
+};
 const standIns = standInAsker((message) =>
   (self as unknown as DedicatedWorkerGlobalScope).postMessage(message),
 );
@@ -1332,18 +1354,18 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     await initPromise;
     view?.end();
     view = await serveView(data, {
-      engine: () => (engineTrap === null ? worker : null),
+      ...viewHost,
       adapter: () => webgpuAdapterAvailable("a worksheet cannot be shown"),
-      threw: (err) => {
-        if (isEngineTrap(err)) {
-          haltEngine(err);
-          postEngineTrap(null);
-        } else console.warn("view surface:", err);
-      },
       drawn: () => {
         if (worker) standIns.ask(worker);
       },
     });
+    return;
+  }
+  if (data.kind === "startViewPdf") {
+    await initPromise;
+    viewPdf?.end();
+    viewPdf = serveViewPdf(data, viewHost);
     return;
   }
   if (data.kind === "direct") {

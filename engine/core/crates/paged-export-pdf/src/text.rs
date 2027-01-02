@@ -133,7 +133,7 @@ fn utf16_hex(text: &str) -> String {
 /// OS/2 fsType bit 0x0002 = "restricted licence embedding" (the
 /// only combination that forbids embedding outright when no other
 /// permissive bit is set).
-fn fs_type_allows_embedding(face_bytes: &[u8], face_index: u32) -> bool {
+pub fn fs_type_allows_embedding(face_bytes: &[u8], face_index: u32) -> bool {
     let Ok(face) = ttf_parser::Face::parse(face_bytes, face_index) else {
         return false;
     };

@@ -845,7 +845,7 @@ export function activate(host: BundleHost): BundleHandle {
   if (host.supports("editContext.frameSurface@1")) {
     host.contribute.frameSurface({
       contextType: "sheet",
-      ...makeSheetFrameSurface(session, host.widgets),
+      ...makeSheetFrameSurface(session, host),
     });
   }
 

@@ -67,15 +67,11 @@ pub fn window(first_row: u32, first_col: u32) -> ViewWindow {
     ViewWindow {
         first_row,
         first_col,
-        scroll_x: 0.0,
-        scroll_y: 0.0,
         width_pt: 600.0,
         height_pt: 400.0,
-        font: None,
-        size_pt: None,
         headings: Some(false),
         gridlines: Some(false),
-        scale: None,
+        ..ViewWindow::default()
     }
 }
 
@@ -338,6 +334,21 @@ fn a_chart_covers_the_cells_under_it__feat__sheet_grid_surface() {
     assert!(scene.items.iter().any(paper));
     let edge = |i: &ViewItem| matches!(i, ViewItem::Stroke(p, s) if s.width == 0.75 && around(p) == [0.0, 0.0, 288.0, 180.0]);
     assert!(scene.items.iter().any(edge));
+}
+
+/// A chart is a frame of its own there.
+#[test]
+fn a_page_has_only_the_pictures_on_its_cells__feat__sheet_grid_surface() {
+    let s = session_with("");
+    let window = ViewWindow {
+        page: true,
+        ..window(0, 0)
+    };
+    let page = s.get_grid_view(0, &window, &Marks::default()).unwrap();
+    let sheet = frame(&s, 0, 0);
+    assert!(!pictures(&page).is_empty());
+    assert_eq!(pictures(&page), pictures(&sheet));
+    assert!(page.items.len() < sheet.items.len());
 }
 
 #[test]

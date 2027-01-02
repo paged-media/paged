@@ -58,7 +58,7 @@ async function application(active = true) {
   const off = { dispose() {} };
   const host = fakeBundleHost({
     log: { debug() {}, info() {}, warn() {}, error() {} },
-    document: {},
+    document: { onDidOpen: () => off },
     widgets: FALLBACK_WIDGETS,
     supports: (f) =>
       f === "shell.documentContext@1" || f === "shell.pickFile@1",
@@ -205,6 +205,7 @@ describe("a workbook's application", () => {
       );
       const { session, app, run, refusals } = await application();
       await session.newWorkbook();
+      session.showWorksheet(() => {}, { wPt: 600, hPt: 400 });
       const sheet = session.state().activeSheet!;
       const kinds = () =>
         session.state().engine!.listObjects!(sheet).map((o) => o.kind);

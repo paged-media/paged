@@ -106,6 +106,7 @@ mod text_snapshot;
 pub mod undo_label;
 mod unheld_stories;
 pub mod view;
+pub mod view_print;
 pub mod view_surface;
 pub mod xml_edit;
 pub mod xml_view;

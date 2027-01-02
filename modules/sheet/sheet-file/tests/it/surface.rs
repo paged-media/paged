@@ -22,7 +22,7 @@
 
 use paged_view_scene::{Rgba, ViewItem, ViewRect, ViewScene};
 use serde_json::{json, Value};
-use sheet_file::session::{GridAt, GridSceneOptions, SheetSession};
+use sheet_file::session::{DocSwatchArg, GridAt, GridSceneOptions, SheetSession, StylePatchArg};
 use sheet_grid::{Marks, ViewWindow};
 
 use super::wave6_format::package;
@@ -118,6 +118,35 @@ fn a_frame_reaches_to_the_edge_of_the_surface__feat__sheet_grid_surface() {
     let wide = text(&scene, "405").expect("the cut column's text");
     assert!(wide.x < 300.0 && wide.right() > 600.0, "{wide:?}");
     assert!(text(&scene, "406").is_none(), "it is past the edge");
+}
+
+/// The grid over a frame of a page shows what the page does: whole tracks,
+/// and the colours the document's swatches have now.
+#[test]
+fn a_frame_of_a_page_shows_whole_tracks_in_the_documents_look__feat__sheet_grid_surface() {
+    let mut s = book("");
+    let whole = frame(&s, json!({"page": true}));
+    let (cut, first) = (text(&frame(&s, json!({})), "405"), text(&whole, "404"));
+    assert!(first.is_some());
+    assert!(cut.is_some() && text(&whole, "405").is_none());
+
+    let sand = DocSwatchArg {
+        id: "Color/Sand".into(),
+        model: "rgb".into(),
+        fallback_rgb: "#102030".into(),
+    };
+    let style = StylePatchArg {
+        fill_swatch: Some(sand),
+        ..StylePatchArg::default()
+    };
+    s.set_style(0, "D4", style).unwrap();
+    let fills = |scene: &ViewScene, color: Rgba| {
+        let mut items = scene.items.iter();
+        items.any(|i| matches!(i, ViewItem::FillRect(_, c) if *c == color))
+    };
+    let sand = json!({"look": {"swatches": {"Color/Sand": "#DDCCAA"}}});
+    assert!(fills(&frame(&s, json!({})), Rgba::rgb(0x102030)));
+    assert!(fills(&frame(&s, sand), Rgba::rgb(0xDDCCAA)));
 }
 
 #[test]

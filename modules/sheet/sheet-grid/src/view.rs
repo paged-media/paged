@@ -39,14 +39,14 @@ pub use objects::{
     object_at, object_box, ObjectAt, ObjectKind, ObjectMark, SheetObject, SheetObjects, SheetRect,
 };
 
-use crate::GridScene;
+use crate::{DocumentLook, GridScene};
 use headings::COLUMN_HEADING_PT;
 
 const TEXT: Rgba = Rgba::BLACK;
 const SELECTION: Rgba = Rgba::rgb(0x2B6CB0);
 
 /// The part of a sheet a surface shows, as its host asks for it.
-#[derive(serde::Deserialize, Debug, Clone, PartialEq)]
+#[derive(serde::Deserialize, Debug, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewWindow {
     /// The first row and column after the frozen ones, and how far the body
@@ -76,11 +76,20 @@ pub struct ViewWindow {
     /// ones. Without it they are where their sizes put them.
     #[serde(default)]
     pub scale: Option<f64>,
+    /// As a frame of a page shows the cells: whole tracks only, and of what
+    /// lies on them the pictures only.
+    #[serde(default)]
+    pub page: bool,
+    /// How the document the cells lie in shows its styles and swatches.
+    #[serde(default)]
+    pub look: Option<DocumentLook>,
 }
 
 /// How a surface shows a [`GridScene`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SheetView {
+    /// [`ViewWindow::page`].
+    pub page: bool,
     /// The surface's size in points, headings included.
     pub width_pt: f32,
     pub height_pt: f32,

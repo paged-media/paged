@@ -162,7 +162,8 @@ pub(super) fn paint(
     in_cells: bool,
 ) {
     for (i, object) in objects.list.iter().enumerate() {
-        if object.in_cell != in_cells {
+        let on_a_page = object.kind == ObjectKind::Picture;
+        if object.in_cell != in_cells || (view.page && !on_a_page) {
             continue;
         }
         let on = pane.box_of(view, object);

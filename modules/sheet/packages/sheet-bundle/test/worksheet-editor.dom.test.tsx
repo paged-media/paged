@@ -27,8 +27,6 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import type { BundleHost } from "@paged-media/plugin-api";
-import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import { covers } from "@paged-media/test-kit";
 
 import type { GridScene } from "../../sheet-host-model/src";
@@ -36,6 +34,7 @@ import type { WorkbookSession } from "../src/session";
 import { makeWorksheetEditor } from "../src/surface/worksheet-editor";
 import { worksheetUi } from "../src/surface/worksheet-ui";
 import { dataToolsStub } from "./data-tools-stub";
+import { fakeHost, handsOverCanvases, type How } from "./fake-surfaces";
 
 const scene: GridScene = {
   viewport: {
@@ -52,43 +51,6 @@ const scene: GridScene = {
   styles: [],
   gridlines: { h: [], v: [] },
 };
-
-type How = "ready" | "unsupported" | "engine";
-
-/** An engine that answers `how` to each canvas in turn. */
-function fakeHost(...how: How[]) {
-  const surfaces: {
-    frames: { width: number; height: number; zoom: number }[];
-    lose(why: string): void;
-    retries: boolean[];
-    disposed: boolean;
-  }[] = [];
-  const saved: unknown[] = [];
-  const host = {
-    widgets: FALLBACK_WIDGETS,
-    shell: { saveFile: async (f: unknown) => (saved.push(f), true) },
-    contribute: {
-      viewSurface(_: unknown, options: { onLost(why: string): void }) {
-        const made = {
-          frames: [] as { width: number; height: number; zoom: number }[],
-          lose: options.onLost,
-          retries: [true],
-          disposed: false,
-        };
-        surfaces.push(made);
-        return {
-          opened: Promise.resolve(how[surfaces.length - 1] ?? "ready"),
-          draw: async (f: never) => (made.frames.push(f), true),
-          retry: async () => made.retries.shift() ?? false,
-          dispose: () => {
-            made.disposed = true;
-          },
-        };
-      },
-    },
-  } as unknown as BundleHost;
-  return { host, surfaces, saved };
-}
 
 function fakeSession(over: Partial<WorkbookSession> = {}) {
   const listeners = new Set<() => void>();
@@ -176,7 +138,6 @@ async function open(
 
 const box = HTMLElement.prototype.getBoundingClientRect;
 const canvases = HTMLCanvasElement.prototype as {
-  transferControlToOffscreen?: () => unknown;
   getContext: unknown;
 };
 const { getContext } = canvases;
@@ -184,7 +145,7 @@ const context = mock(() => null);
 beforeEach(() => {
   HTMLElement.prototype.getBoundingClientRect = () =>
     new DOMRect(0, 0, 800, 400);
-  canvases.transferControlToOffscreen = () => ({});
+  handsOverCanvases();
   canvases.getContext = context;
   Object.defineProperty(window, "devicePixelRatio", {
     value: 2,

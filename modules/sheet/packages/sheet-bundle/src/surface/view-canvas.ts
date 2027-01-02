@@ -20,7 +20,13 @@
 // at all (sheet ADR 546). Its size is the display's own pixels, so nothing is
 // scaled between the engine's picture and the screen.
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import type { BundleHost, ViewSurface } from "@paged-media/plugin-api";
 
@@ -34,6 +40,8 @@ export interface CanvasSize {
   deviceHeight: number;
   /** Display pixels for each CSS pixel. */
   dpr: number;
+  /** The canvas's box in the units of what holds it. */
+  box: readonly [width: number, height: number];
 }
 
 /** `opening` until the engine has the canvas, then `ready`. `unsupported`:
@@ -51,6 +59,8 @@ export interface ViewCanvas {
   draw(frame: DrawnCells): void;
   /** The surfaces made so far: a new one starts empty. */
   surfaces: Surfaces;
+  /** Display pixels for each CSS pixel, now. */
+  density(): number;
   /** Ask for the GPU again. */
   retry(): void;
 }
@@ -83,16 +93,19 @@ function sizeOf(el: HTMLElement, entry?: ResizeObserverEntry): CanvasSize {
   // The exact size where the browser says it: rounding CSS pixels is off by
   // one on a fractional display scale, and the picture would be resampled.
   const exact = entry?.devicePixelContentBoxSize?.[0];
-  return {
-    width,
-    height,
-    deviceWidth: Math.max(1, exact?.inlineSize ?? Math.round(width * dpr)),
-    deviceHeight: Math.max(1, exact?.blockSize ?? Math.round(height * dpr)),
-    dpr,
-  };
+  const deviceWidth = Math.max(1, exact?.inlineSize ?? Math.round(width * dpr));
+  const deviceHeight = Math.max(
+    1,
+    exact?.blockSize ?? Math.round(height * dpr),
+  );
+  const box = [deviceWidth / dpr, deviceHeight / dpr] as const;
+  return { width, height, deviceWidth, deviceHeight, dpr, box };
 }
 
-function useSize(ref: RefObject<HTMLElement | null>): CanvasSize | null {
+/** The size of a canvas that fills `ref`, as it changes. */
+export function useAreaSize(
+  ref: RefObject<HTMLElement | null>,
+): CanvasSize | null {
   const [size, setSize] = useState<CanvasSize | null>(null);
   useEffect(() => {
     const el = ref.current;
@@ -119,14 +132,16 @@ function useSize(ref: RefObject<HTMLElement | null>): CanvasSize | null {
   return size;
 }
 
-/** A canvas of the engine's inside `ref`, as large as it. */
+/** A canvas of the engine's inside `ref`, `size` large. */
 export function useViewCanvas(
-  host: Pick<BundleHost, "contribute">,
+  viewSurface: BundleHost["contribute"]["viewSurface"],
   ref: RefObject<HTMLElement | null>,
+  size: CanvasSize | null,
   /** The bytes of a picture the frames name. */
   picture: (key: string) => Uint8Array | null,
+  /** Without a GPU, or after its loss, the engine draws without one. */
+  cpu = false,
 ): ViewCanvas {
-  const size = useSize(ref);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<CanvasState>("opening");
   const [why, setWhy] = useState<string | null>(null);
@@ -134,15 +149,21 @@ export function useViewCanvas(
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const shown = useRef<CanvasSize | null>(null);
   const hadGpu = useRef(false);
+  const noGpu = useRef(false);
   const measured = size !== null;
   const [surfaces] = useState(surfaceCount);
+
+  // Before the frame of the new size is drawn.
+  useLayoutEffect(() => {
+    shown.current = size;
+  }, [size]);
 
   // One canvas for each attempt: what was given to the engine once cannot be
   // given again. Later sizes go with the frames.
   useEffect(() => {
     const el = ref.current;
-    if (!el || !measured) return;
-    const at = sizeOf(el);
+    const at = shown.current;
+    if (!el || !measured || !at) return;
     const made = document.createElement("canvas");
     made.setAttribute("aria-hidden", "true");
     made.dataset.testid = "sheet-worksheet-canvas";
@@ -157,24 +178,28 @@ export function useViewCanvas(
     el.prepend(made);
     canvas.current = made;
     let live = true;
-    const opened = host.contribute.viewSurface(
-      made.transferControlToOffscreen(),
-      {
-        width: at.deviceWidth,
-        height: at.deviceHeight,
-        onLost(reason) {
-          if (!live) return;
-          setWhy(reason);
-          setState("lost");
-        },
-        picture,
+    /** What the GPU had draws nothing else: another canvas does. */
+    const withoutGpu = () => {
+      noGpu.current = true;
+      setAttempt((n) => n + 1);
+    };
+    const opened = viewSurface(made.transferControlToOffscreen(), {
+      width: at.deviceWidth,
+      height: at.deviceHeight,
+      cpu: noGpu.current ? "only" : cpu,
+      onLost(reason) {
+        if (!live) return;
+        if (cpu && !noGpu.current) return withoutGpu();
+        setWhy(reason);
+        setState("lost");
       },
-    );
+      picture,
+    });
     surface.current = opened;
-    shown.current = at;
     surfaces.made();
     void opened.opened.then((how) => {
       if (!live) return;
+      if (how === "unsupported" && cpu && !noGpu.current) return withoutGpu();
       // A GPU that was there and is not given again is lost, not missing.
       if (how === "ready") hadGpu.current = true;
       setState(how === "unsupported" && hadGpu.current ? "lost" : how);
@@ -186,21 +211,18 @@ export function useViewCanvas(
       opened.dispose();
       made.remove();
     };
-  }, [host, ref, picture, measured, attempt, surfaces]);
-
-  useEffect(() => {
-    shown.current = size;
-  }, [size]);
+  }, [viewSurface, ref, picture, measured, attempt, surfaces, cpu]);
 
   const [doors] = useState(() => ({
+    density: () => shown.current?.dpr ?? (window.devicePixelRatio || 1),
     draw({ view, pxPerPt }: DrawnCells) {
       const at = shown.current;
       if (!at || !surface.current) return;
       // The canvas keeps its picture until the frame of the new size is
       // there; its box follows at once, so the cells stay under the pointer.
       if (canvas.current) {
-        canvas.current.style.width = `${at.deviceWidth / at.dpr}px`;
-        canvas.current.style.height = `${at.deviceHeight / at.dpr}px`;
+        canvas.current.style.width = `${at.box[0]}px`;
+        canvas.current.style.height = `${at.box[1]}px`;
       }
       void surface.current.draw({
         scene: view,
@@ -218,6 +240,7 @@ export function useViewCanvas(
     state,
     why,
     draw: doors.draw,
+    density: doors.density,
     surfaces,
     retry() {
       setWhy(null);

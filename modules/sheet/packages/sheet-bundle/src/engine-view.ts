@@ -76,7 +76,26 @@ export interface ViewWindow extends GridAt {
    *  and marks then fall on whole ones, and a track keeps its width wherever
    *  the surface is scrolled to. */
   scale?: number;
+  /** As a frame of a page shows the cells: whole tracks only, and of what
+   *  lies on them the pictures only. */
+  page?: boolean;
+  look?: DocumentLook;
 }
+
+/** How the document the cells lie in shows what they name of it: its
+ *  paragraph and character styles, and its swatches (`#RRGGBB`), by id. */
+export interface DocumentLook {
+  styles?: Readonly<
+    Record<
+      string,
+      { family?: string; style?: string; sizePt?: number; color?: string }
+    >
+  >;
+  swatches?: Readonly<Record<string, string>>;
+}
+
+/** A frame's cells take the document's look. */
+export type PageLook = Pick<ViewWindow, "font" | "sizePt" | "look">;
 
 /** The cells from one to another, both included. */
 export interface ViewArea {
