@@ -46,9 +46,6 @@ const fixture = (name: string) =>
     ),
   );
 
-/** The answer that lets the open document go. */
-const WITHOUT = /^(Don\u2019t save|Open without saving)/;
-
 async function started(page: Page): Promise<WordDocument> {
   await withDisk(page);
   const letter = new WordDocument(page);
