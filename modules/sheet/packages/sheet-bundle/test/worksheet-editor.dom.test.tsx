@@ -1,0 +1,352 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The worksheet's screen (sheet ADR 546): it draws on the engine's canvas or
+// says why it cannot, and never draws anything itself.
+
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import type { BundleHost } from "@paged-media/plugin-api";
+import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+
+import type { GridScene } from "../../sheet-host-model/src";
+import type { WorkbookSession } from "../src/session";
+import { makeWorksheetEditor } from "../src/surface/worksheet-editor";
+import { worksheetUi } from "../src/surface/worksheet-ui";
+import { dataToolsStub } from "./data-tools-stub";
+
+const scene: GridScene = {
+  viewport: {
+    firstRow: 0,
+    firstCol: 0,
+    rows: 2,
+    cols: 2,
+    xOffsets: [0, 48, 96],
+    yOffsets: [0, 15, 30],
+    rowIndices: [0, 1],
+    colIndices: [0, 1],
+  },
+  cells: [],
+  styles: [],
+  gridlines: { h: [], v: [] },
+};
+
+type How = "ready" | "unsupported" | "engine";
+
+/** An engine that answers `how` to each canvas in turn. */
+function fakeHost(...how: How[]) {
+  const surfaces: {
+    frames: { width: number; height: number; zoom: number }[];
+    lose(why: string): void;
+    retries: boolean[];
+    disposed: boolean;
+  }[] = [];
+  const saved: unknown[] = [];
+  const host = {
+    widgets: FALLBACK_WIDGETS,
+    shell: { saveFile: async (f: unknown) => (saved.push(f), true) },
+    contribute: {
+      viewSurface(_: unknown, options: { onLost(why: string): void }) {
+        const made = {
+          frames: [] as { width: number; height: number; zoom: number }[],
+          lose: options.onLost,
+          retries: [true],
+          disposed: false,
+        };
+        surfaces.push(made);
+        return {
+          opened: Promise.resolve(how[surfaces.length - 1] ?? "ready"),
+          draw: async (f: never) => (made.frames.push(f), true),
+          retry: async () => made.retries.shift() ?? false,
+          dispose: () => {
+            made.disposed = true;
+          },
+        };
+      },
+    },
+  } as unknown as BundleHost;
+  return { host, surfaces, saved };
+}
+
+function fakeSession(over: Partial<WorkbookSession> = {}) {
+  const listeners = new Set<() => void>();
+  const went: string[] = [];
+  const shown = { sheet: 0, text: null as string | null };
+  const changed = () => {
+    for (const l of listeners) l();
+  };
+  const session = {
+    ...dataToolsStub(),
+    onDidChange: (l: () => void) => {
+      listeners.add(l);
+      return { dispose: () => listeners.delete(l) };
+    },
+    state: () => ({ activeSheet: shown.sheet, gridSelection: null }),
+    sheets: () => [
+      { id: 0, name: "Costs", rows: 2, cols: 2 },
+      { id: 1, name: "Secret", rows: 2, cols: 2, state: "hidden" },
+      { id: 2, name: "Prices", rows: 2, cols: 2 },
+    ],
+    activeCell: () => ({ row: 0, col: 0 }),
+    selectionAreas: () => [],
+    cellInputAt: () => "12",
+    handleGridKey: () => false,
+    cellEditState: () =>
+      shown.text === null
+        ? null
+        : { sheet: 0, row: 0, col: 0, text: shown.text, mode: "enter" },
+    isCellEditing: () => shown.text !== null,
+    commitCellEdit: () => ((shown.text = null), changed(), true),
+    pasteSpecialOpen: () => false,
+    styleAtTarget: () => null,
+    grabAt: () => null,
+    saveXlsx: () => new Uint8Array([7]),
+    selectCell: (row: number, col: number) => went.push(`select ${row},${col}`),
+    extendSelection: () => {},
+    setFrameSheet: (id: number) => ((shown.sheet = id), changed(), true),
+    renameSheet: (id: number, name: string) => {
+      went.push(`rename ${id} ${name}`);
+      return name === "taken"
+        ? { ok: false, message: "a sheet has that name" }
+        : { ok: true };
+    },
+    addSheet: () => (went.push("add"), { ok: true }),
+    moveSheet: (id: number, to: number) => (
+      went.push(`move ${id} ${to}`),
+      { ok: true }
+    ),
+    goToAddress: (a: string) => (went.push(`go ${a}`), a !== "nowhere"),
+    showWorksheet: (sink: (s: GridScene) => void) => (sink(scene), () => {}),
+    worksheetView: () => new Uint8Array([1, 2]),
+    ...over,
+  } as unknown as WorkbookSession;
+  return { session, went, shown, changed };
+}
+
+/** The screen, 800 by 400 CSS pixels of cells on a display of two pixels. */
+async function open(
+  how: How[] = ["ready"],
+  { mayFocus = true, session = fakeSession() } = {},
+) {
+  const engine = fakeHost(...how);
+  const refused: string[] = [];
+  const ui = worksheetUi(session.session, (what, why) =>
+    refused.push(`${what}: ${why}`),
+  );
+  const Editor = makeWorksheetEditor({
+    host: engine.host,
+    session: session.session,
+    ui,
+  });
+  await act(async () => {
+    render(
+      <Editor
+        paged={null}
+        api={{ id: "worksheet", mayTakeFocus: () => mayFocus }}
+      />,
+    );
+  });
+  return { ...engine, ...session, ui, refused };
+}
+
+const box = HTMLElement.prototype.getBoundingClientRect;
+const canvases = HTMLCanvasElement.prototype as {
+  transferControlToOffscreen?: () => unknown;
+  getContext: unknown;
+};
+const { getContext } = canvases;
+const context = mock(() => null);
+beforeEach(() => {
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    new DOMRect(0, 0, 800, 400);
+  canvases.transferControlToOffscreen = () => ({});
+  canvases.getContext = context;
+  Object.defineProperty(window, "devicePixelRatio", {
+    value: 2,
+    configurable: true,
+  });
+});
+afterEach(() => {
+  cleanup();
+  HTMLElement.prototype.getBoundingClientRect = box;
+  canvases.getContext = getContext;
+  // Nothing in this screen draws by itself.
+  expect(context).not.toHaveBeenCalled();
+  Object.defineProperty(window, "devicePixelRatio", {
+    value: 1,
+    configurable: true,
+  });
+});
+
+const state = () =>
+  screen.getByTestId("sheet-worksheet").dataset.worksheetState;
+const cell = () => screen.getByTestId("sheet-cell-editor");
+
+describe("the worksheet's screen", () => {
+  test("hands the engine frames of the display's own pixels", async () => {
+    const { surfaces, ui } = await open();
+    expect(state()).toBe("ready");
+    expect(surfaces).toHaveLength(1);
+    expect(surfaces[0]!.frames.at(-1)).toMatchObject({
+      width: 1600,
+      height: 800,
+      zoom: 1,
+      dpr: 2,
+    });
+    await act(async () => ui.zoom.step(1));
+    expect(surfaces[0]!.frames.at(-1)).toMatchObject({
+      width: 1600,
+      zoom: 1.25,
+    });
+    expect(surfaces).toHaveLength(1);
+  });
+
+  test("the cells have the keys from the start, where the host allows it", async () => {
+    await open();
+    expect(document.activeElement).toBe(cell());
+    cleanup();
+    await open(["ready"], { mayFocus: false });
+    expect(document.activeElement).not.toBe(cell());
+  });
+
+  test("without WebGPU it says so, and Retry asks again", async () => {
+    const { surfaces, saved } = await open(["unsupported", "ready"]);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Sheet needs WebGPU to display this workbook.",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save a copy…" }));
+    });
+    expect(saved).toEqual([
+      { suggestedName: "Recovered workbook.xlsx", bytes: new Uint8Array([7]) },
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(surfaces).toHaveLength(2);
+    expect(surfaces[0]!.disposed).toBe(true);
+    expect(state()).toBe("ready");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.activeElement).toBe(cell());
+  });
+
+  test("a lost display stops the keys and keeps what is being typed", async () => {
+    const s = fakeSession();
+    const { surfaces } = await open(["ready"], { session: s });
+    s.shown.text = "half an ent";
+    await act(async () => {
+      s.changed();
+      surfaces[0]!.lose("sleep");
+    });
+    expect(state()).toBe("lost");
+    expect(cell().closest("[inert]")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy the open entry" }),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    // The same canvas: the engine draws its last frame on the new device.
+    expect(surfaces).toHaveLength(1);
+    expect(state()).toBe("ready");
+    expect(s.shown.text).toBe("half an ent");
+    expect(document.activeElement).toBe(cell());
+  });
+
+  test("the address goes where it names, or says that it names nothing", async () => {
+    const { went } = await open();
+    const address = screen.getByTestId<HTMLInputElement>("sheet-address");
+    expect(address.value).toBe("A1");
+    address.focus();
+    fireEvent.input(address, { target: { value: "nowhere" } });
+    fireEvent.keyDown(address, { key: "Enter" });
+    expect(address.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(address);
+    fireEvent.input(address, { target: { value: "C5" } });
+    fireEvent.keyDown(address, { key: "Enter" });
+    expect(went).toEqual(["go nowhere", "go C5"]);
+    expect(document.activeElement).toBe(cell());
+  });
+});
+
+describe("the tabs of the workbook", () => {
+  const tabs = () => screen.getAllByRole("tab").map((x) => x.textContent);
+
+  test("show the sheets that are not hidden; an arrow goes along them", async () => {
+    const { shown } = await open();
+    expect(tabs()).toEqual(["Costs", "Prices"]);
+    const first = screen.getByRole("tab", { name: "Costs" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(shown.sheet).toBe(2);
+    expect(document.activeElement).toBe(
+      screen.getByRole("tab", { name: "Prices" }),
+    );
+  });
+
+  test("a double-click names a sheet; a name it refuses stays open", async () => {
+    const { went, refused } = await open();
+    fireEvent.doubleClick(screen.getByRole("tab", { name: "Costs" }));
+    const field = screen.getByTestId<HTMLInputElement>("sheet-tab-name");
+    expect(document.activeElement).toBe(field);
+    field.value = "taken";
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(refused).toEqual(["renameSheet: a sheet has that name"]);
+    expect(screen.queryByTestId("sheet-tab-name")).toBe(field);
+    field.value = "Budget";
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(went).toEqual(["rename 0 taken", "rename 0 Budget"]);
+    expect(screen.queryByTestId("sheet-tab-name")).toBeNull();
+  });
+
+  test("a sheet is left only when its open entry is taken", async () => {
+    const s = fakeSession({ commitCellEdit: () => false });
+    const { shown } = await open(["ready"], { session: s });
+    s.shown.text = "=1+";
+    await act(async () => s.changed());
+    fireEvent.click(screen.getByRole("tab", { name: "Prices" }));
+    expect(shown.sheet).toBe(0);
+  });
+
+  test("a right-click says what its menu is for", async () => {
+    const { ui, went, shown } = await open();
+    const grid = screen.getByTestId("sheet-frame-surface");
+    const at = (clientX: number, clientY: number) =>
+      fireEvent.pointerDown(grid, { button: 2, clientX, clientY });
+    at(200, 200);
+    expect(ui.target()).toBe("cells");
+    at(60, 5);
+    expect(ui.target()).toBe("columns");
+    expect(went).toEqual(["select 0,0"]);
+    at(5, 50);
+    expect(ui.target()).toBe("rows");
+    fireEvent.pointerDown(screen.getByRole("tab", { name: "Prices" }), {
+      button: 2,
+    });
+    expect(ui.target()).toBe("tab");
+    expect(shown.sheet).toBe(2);
+    fireEvent.keyDown(cell(), { key: "F10", shiftKey: true });
+    expect(ui.target()).toBe("cells");
+  });
+});

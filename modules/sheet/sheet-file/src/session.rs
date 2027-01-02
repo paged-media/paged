@@ -65,6 +65,7 @@ pub mod shapes;
 mod sheets;
 pub mod sort;
 pub mod tables;
+pub mod thread_edit;
 pub mod validation;
 mod view;
 pub mod whatif;

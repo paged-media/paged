@@ -170,6 +170,10 @@ export interface ApplicationSpec {
   /** The menu bar, in order. What it does not name is not on the bar.
    *  Absent: the editor's own menus, as the `menubar` region keeps them. */
   readonly menus?: readonly ApplicationMenu[];
+  /** The commands of the header's Export button: the first is the button
+   *  itself, the others its menu. None: no button. Absent: the PDF export,
+   *  and the exports registered for the File menu. */
+  readonly exports?: readonly string[];
   /** When the editor is the page: keep the local library. Default false. */
   readonly library?: boolean;
   /** When the editor is the page: keep a recovery journal (ADR 1204).

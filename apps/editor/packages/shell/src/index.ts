@@ -1122,18 +1122,9 @@ export {
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
 export { standInFace } from "./state/stand-in-fonts";
-export {
-  allowImportReplace,
-  currentImportName,
-  importReplaceAllowed,
-  importsForKind,
-  setPendingImportSource,
-  takePendingImportSource,
-} from "./state/import-source";
 
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
-export { ApplicationStart } from "./cockpit/ApplicationStart";
 
 // ── Direct Layout workspace (editor ADR 1251) ──────────────────
 export {

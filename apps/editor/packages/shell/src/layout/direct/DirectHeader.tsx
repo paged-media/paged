@@ -55,6 +55,7 @@ import { Icon } from "../../icons";
 import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout } from "../../state/compact";
+import { applicationOf } from "../../state/documents/document-kind";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -243,41 +244,44 @@ function WorkspaceSelector() {
 }
 
 /** Export: the face runs the PDF export; the menu lists the File menu's
- *  other exports (export-rows.ts). */
+ *  other exports (export-rows.ts). An application names its own. */
 function ExportSplitButton() {
   const strings = useStrings();
   const registries = useRegistries();
   const commands = useRegistryView(registries.commands);
   const menus = useRegistryView(registries.menus);
   const paged = useOptionalPaged();
-  const primary = commands.get(PRIMARY_EXPORT);
+  const named = applicationOf(useEditorScope())?.exports;
+  const face = named ? (named[0] ?? "") : PRIMARY_EXPORT;
+  const primary = commands.get(face);
   const applies = (id: string) =>
     entryApplies(undefined, id, commands, () => paged);
-  const verdict = entryApplicability(
-    undefined,
-    PRIMARY_EXPORT,
-    commands,
-    () => paged,
-  );
+  const verdict = entryApplicability(undefined, face, commands, () => paged);
   const here = verdict.state === "here";
   const why = here ? undefined : verdict.reason;
   const whyId = whyIdOf("export", useId());
-  const more = exportRows(menus.list()).filter(
-    (m) =>
-      commands.get(m.command!) !== undefined &&
-      commands.offered?.(m.command!) !== false,
+  const rows = named
+    ? named.slice(1).map((command) => ({ command, label: null }))
+    : exportRows(menus.list()).map((m) => ({
+        command: m.command!,
+        label: menuLabel(strings, m.path.split("/").pop() ?? m.path),
+      }));
+  const more = rows.filter(
+    ({ command }) =>
+      commands.get(command) !== undefined &&
+      commands.offered?.(command) !== false,
   );
   if (!primary && more.length === 0) return null;
   return (
     <div data-dl-export role="group" style={splitStyle}>
-      {primary && commands.offered?.(PRIMARY_EXPORT) !== false && (
+      {primary && commands.offered?.(face) !== false && (
         <button
           type="button"
           data-dl-export-primary
           aria-disabled={here ? undefined : true}
           aria-describedby={why ? whyId : undefined}
           onClick={() => {
-            if (here) void commands.invoke(PRIMARY_EXPORT);
+            if (here) void commands.invoke(face);
           }}
           aria-label={primary.title}
           title={why ? `${primary.title}: ${why}` : primary.title}
@@ -298,14 +302,14 @@ function ExportSplitButton() {
             <Icon name="ui-chevron-down" size={13} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={4}>
-            {more.map((m) => (
+            {more.map(({ command, label }) => (
               <DropdownMenuItem
-                key={m.path}
-                data-dl-export-item={m.command}
-                disabled={!applies(m.command!)}
-                onSelect={() => void commands.invoke(m.command!)}
+                key={command}
+                data-dl-export-item={command}
+                disabled={!applies(command)}
+                onSelect={() => void commands.invoke(command)}
               >
-                {menuLabel(strings, m.path.split("/").pop() ?? m.path)}
+                {label ?? commands.get(command)!.title}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

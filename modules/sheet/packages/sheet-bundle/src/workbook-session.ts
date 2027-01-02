@@ -30,6 +30,7 @@ import type {
   GridScene,
   GridSelection,
 } from "../../sheet-host-model/src";
+import type { CellComments } from "./cell-comments";
 import type { EditMode, OpenEdit } from "./cell-edit";
 import type { AnchorGeometry } from "./comments-model";
 import type { DataToolsApi } from "./data-tools";
@@ -135,6 +136,9 @@ export interface WorkbookSession
   startCellComment(
     text: string,
   ): Promise<{ ok: true; threadId: string } | { ok: false; reason: string }>;
+  /** The active cell's comments, where the workbook is a document of its
+   *  own; null where the document has them. */
+  readonly cellComments: CellComments | null;
   /** Set which sheet is active (and default its range to the used
    *  extent). */
   setActiveSheet(id: number): void;

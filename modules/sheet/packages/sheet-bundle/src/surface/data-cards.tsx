@@ -34,13 +34,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentType,
   type CSSProperties,
-  type ReactNode,
 } from "react";
 
 import { useStrings } from "@paged-media/strings";
-import type { NumericFieldProps } from "@paged-media/plugin-api";
 
 import type { WorkbookSession } from "../session";
 import type {
@@ -51,6 +48,16 @@ import type {
   ValidationRuleInfo,
 } from "../engine-w2";
 import { CARDS } from "../messages";
+import {
+  Buttons,
+  Card,
+  column,
+  field,
+  group,
+  muted,
+  type CardChrome,
+} from "./card";
+import { ThreadCard } from "./thread-card";
 import { parseA1Range, type DataToolsApi } from "../data-tools";
 import { a1OfRange } from "../../../sheet-host-model/src";
 
@@ -58,104 +65,13 @@ import { a1OfRange } from "../../../sheet-host-model/src";
 export type DataCardSession = DataToolsApi &
   Pick<
     WorkbookSession,
-    "activeCell" | "onDidChange" | "undoCellEdit" | "state" | "startCellComment"
+    | "activeCell"
+    | "onDidChange"
+    | "undoCellEdit"
+    | "state"
+    | "startCellComment"
+    | "cellComments"
   >;
-
-interface CardChrome {
-  style: CSSProperties;
-  button: CSSProperties;
-  /** Hand the keys back to the grid. */
-  done: () => void;
-  /** The host's numeric field (editor ADR 1216). */
-  NumericField: ComponentType<NumericFieldProps>;
-}
-
-const group: CSSProperties = {
-  display: "flex",
-  gap: 8,
-  alignItems: "center",
-  flexWrap: "wrap",
-};
-const column: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-};
-const field: CSSProperties = {
-  font: "12px var(--font-sans, sans-serif)",
-  padding: "2px 6px",
-  border: "1px solid var(--pg-border, #c9c9c4)",
-  borderRadius: 4,
-  background: "var(--pg-bg, #ffffff)",
-  color: "var(--pg-fg, #1a1a1a)",
-};
-const muted: CSSProperties = { color: "var(--pg-muted-fg, #5b5b57)" };
-
-/** The frame every card shares: under the bar, Esc cancels, Enter
- *  submits (outside multi-line fields). */
-function Card({
-  label,
-  testId,
-  chrome,
-  onCancel,
-  onSubmit,
-  minWidth = 320,
-  role = "dialog",
-  children,
-}: {
-  label: string;
-  testId: string;
-  chrome: CardChrome;
-  onCancel: () => void;
-  onSubmit?: () => void;
-  minWidth?: number;
-  role?: "dialog" | "alertdialog";
-  children: ReactNode;
-}) {
-  return (
-    <div
-      data-testid={testId}
-      role={role}
-      aria-label={label}
-      style={{
-        ...chrome.style,
-        position: "absolute",
-        top: "calc(100% + 4px)",
-        left: 0,
-        minWidth,
-        maxWidth: 520,
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: 8,
-        padding: 10,
-        zIndex: 3,
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          onCancel();
-        } else if (
-          e.key === "Enter" &&
-          onSubmit &&
-          !(e.target instanceof HTMLTextAreaElement) &&
-          !(e.target instanceof HTMLButtonElement)
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-          onSubmit();
-        }
-      }}
-    >
-      <strong>{label}</strong>
-      {children}
-    </div>
-  );
-}
-
-function Buttons({ children }: { children: ReactNode }) {
-  return <div style={{ ...group, justifyContent: "flex-end" }}>{children}</div>;
-}
 
 // ── the entry alert ───────────────────────────────────────────────────
 
@@ -1834,6 +1750,14 @@ export function DataCards({
     case "goalSeek":
       return <GoalSeekCard session={session} chrome={chrome} />;
     case "comment":
-      return <CommentCard session={session} chrome={chrome} />;
+      return session.cellComments ? (
+        <ThreadCard
+          session={session}
+          comments={session.cellComments}
+          chrome={chrome}
+        />
+      ) : (
+        <CommentCard session={session} chrome={chrome} />
+      );
   }
 }

@@ -156,6 +156,8 @@ for (const name of Object.keys(PRESETS)) {
   }
   const kind = profile.application?.documentKind;
   if (kind) check(name, "application.documentKind", "documentKind", kind);
+  for (const id of profile.application?.exports ?? [])
+    check(name, "application.exports", "command", id);
   console.log(
     `  ✓ ${name.padEnd(12)} ${profile.chain.join(" → ") || "(base)"}`,
   );

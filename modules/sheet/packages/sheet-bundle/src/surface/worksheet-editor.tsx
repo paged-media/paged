@@ -283,7 +283,9 @@ function FormulaRow({
           ...box,
           width: 92,
           textAlign: "center",
-          ...(refused ? { borderColor: "var(--pg-danger, #b42318)" } : null),
+          ...(refused
+            ? { border: "1px solid var(--pg-danger, #b42318)" }
+            : null),
         }}
         onFocus={(e) => e.currentTarget.select()}
         onInput={() => setRefused(false)}

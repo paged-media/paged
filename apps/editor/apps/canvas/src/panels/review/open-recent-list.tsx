@@ -33,6 +33,7 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import {
   ModalDialog,
   ModalDialogTitle,
+  documentKindOf,
   operationFeedbackOf,
   PAGED_FILE_OPEN_IDML,
   pickDocumentFile,
@@ -147,13 +148,14 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
   });
   useEffect(() => {
     let live = true;
-    void recentDocuments(scope, identity).then((r) => {
+    const kind = documentKindOf({ scope, registries });
+    void recentDocuments(scope, identity, kind).then((r) => {
       if (live) setRows(r);
     });
     return () => {
       live = false;
     };
-  }, [scope, identity]);
+  }, [scope, registries, identity]);
 
   const needle = query.trim().toLocaleLowerCase(strings.locale);
   const shown = (rows ?? []).filter(

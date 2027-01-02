@@ -1,0 +1,44 @@
+# ADR 546 — The worksheet of an application is the sheet itself, drawn by the engine
+
+- **Status:** Accepted 2027-01-02. Builds on ADRs 510, 544 and 545, editor ADR 1265 and engine ADR 1584.
+- **Scope:** `packages/sheet-bundle/src/{application,worksheet,grid-viewport,workbook-kind,grid-commands,menu}.ts`,
+  `packages/sheet-bundle/src/surface/`.
+
+## Context
+
+The sheet's grid was made for a frame on a page: it takes the frame's size, keeps its place in the frame's metadata,
+shows whole rows and columns, and draws with a 2D canvas that only has to agree with the page. Where the workbook is
+the document there is no frame. A page was made to have one, and a user who wanted a table saw a blank sheet of paper.
+
+## Decision
+
+1. **One grid, two things it can show.** `grid-viewport.ts` holds the window, the area and the scene. A frame and a
+   worksheet are its two targets; `worksheet.ts` is the second. Selection, keys, entry, AutoFilter, fill, tracing and
+   the accessible grid are the same code for both, and a worksheet adds no second set of them.
+2. **The window of a worksheet scrolls by points** and shows the tracks its edge cuts. A cell that is gone to is shown
+   whole with the least scrolling. Every sheet keeps its place and its selection for as long as the workbook is open,
+   and they follow the sheet when sheets move. They are not written to the file.
+3. **Only the engine draws it.** `view-canvas.ts` hands the canvas to the engine (`host.contribute.viewSurface`) and
+   asks for a frame whenever the scene, the marks, the size or the zoom change. Nothing in the worksheet asks for a 2D
+   context, and there is no second painter to fall back on: a painter that runs only where the first one fails is one
+   nobody sees until it is wrong.
+4. **What cannot be drawn is said.** Without WebGPU, without a graphics device or after the device is lost for good, the
+   panel says which of these it is, and offers Try again, a copy of the workbook as `.xlsx`, the text of the open entry
+   and the technical details. The workbook and an open entry stay as they are; the keys do nothing until there is a
+   picture again.
+5. **The DOM holds what the DOM is for**: the formula row, the text field while a cell is edited, the accessible grid
+   (read again when scrolling rests), the tabs, and targets for the pointer that are not visible.
+6. **Commands act on the worksheet as they do on a frame.** What a command would change waits for the open entry: a
+   valid one is committed first, an invalid one stays open and the command does nothing. A refusal is a notice, because
+   no panel is open to show it.
+7. **Zoom is the view's**, 10 to 400 per cent, 100 per cent being 4/3 of a CSS pixel to the point, as in Excel. It is
+   not saved in the workbook.
+8. **The window of an application has no frame commands.** Placing, pagination, document styles and the page's print
+   outline are not offered (`solo/sheet.ts` in the editor switches them off), and the workbook panel leaves out the
+   sections that need a page.
+
+## Consequences
+
+- A browser without WebGPU has no worksheet. It still opens, saves and exports the workbook.
+- The frame and full-screen sheets keep their 2D painter until they use the engine's frames too; then it is removed.
+- A change to the grid's behaviour is made once and is tested for both targets.

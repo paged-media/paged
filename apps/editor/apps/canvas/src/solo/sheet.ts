@@ -59,8 +59,8 @@ const M = defineMessages("app.soloSheet", {
 });
 
 const SHEET = "media.paged.sheet.command";
-const sheet = (...names: string[]): Rows =>
-  names.map((name) => `${SHEET}.${name}`);
+const ids = (...names: string[]) => names.map((name) => `${SHEET}.${name}`);
+const sheet = (...names: string[]): Rows => ids(...names);
 const named = (name: string, label: string) => ({
   command: `${SHEET}.${name}`,
   label,
@@ -144,6 +144,7 @@ export const SHEET_APPLICATION: EditorProfile = {
     library: true,
     recovery: true,
     docks: "closed",
+    exports: ids("exportCsv"),
     menus: [
       fileMenu({
         make: "New workbook",

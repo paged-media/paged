@@ -170,6 +170,7 @@ import {
   type SnapshotBase,
 } from "./snapshot-review";
 import { isReadOnlySource, storedLink } from "./source-relationship";
+import { cellComments, noteStepAt } from "./cell-comments";
 import { openEditOf, type OpenEdit } from "./cell-edit";
 import {
   createRefreshSteps,
@@ -1016,30 +1017,9 @@ export function createWorkbookSession(
   ): SessionResult {
     const sheet = state.activeSheet;
     if (sheet === null) return { ok: false, message: "no sheet is active" };
-    const noteAt = (e: SheetEngine) =>
-      e
-        .listComments()
-        .find((c) => c.sheet === sheet && c.row === row && c.col === col) ??
-      null;
-    const put = (
-      e: SheetEngine,
-      n: { author: string; text: string } | null,
-    ) => {
-      if (n) e.setNote!(sheet, row, col, n.author, n.text);
-      else e.deleteNote!(sheet, row, col);
-    };
+    const at = { sheet, row, col };
     return journalFormat(
-      (e) => {
-        if (!e.setNote || !e.deleteNote) return null;
-        const before = noteAt(e);
-        return () => {
-          const after = noteAt(e);
-          return {
-            undo: (x) => put(x, before),
-            redo: (x) => put(x, after),
-          };
-        };
-      },
+      (e) => noteStepAt(e, at),
       (e) => {
         if (!e.setNote) throw new Error("engine wasm predates the note doors");
         apply(e, sheet);
@@ -1322,6 +1302,14 @@ export function createWorkbookSession(
   }
 
   /** The active cell (where typing lands), or null with no selection. */
+  /** The active cell with its sheet. */
+  function atCell() {
+    const at = activeOf();
+    return at && state.activeSheet !== null
+      ? { sheet: state.activeSheet, row: at.row, col: at.col }
+      : null;
+  }
+
   function activeOf(): Cell | null {
     return currentModel()?.active ?? null;
   }
@@ -2431,24 +2419,24 @@ export function createWorkbookSession(
 
   // Sheet ADR 528 / engine ADR 1055 — the workbook's threaded comments and the
   // document's comment threads, kept in step (comments-model.ts).
-  // A detached workbook's threads are not the document's.
-  const sheetComments: SheetComments = detached
-    ? {
-        sync: async () => {},
-        startThread: async () => ({
-          ok: false,
-          reason: "this workbook is not the document's",
-        }),
-        reset() {},
-        dispose() {},
-      }
-    : createSheetComments({
+  // A workbook of its own has its comments itself (cell-comments.ts).
+  const ownComments = detached
+    ? cellComments({
         host,
         engine: () => state.engine,
-        ownWrite,
-        edited: schedulePersist,
-        run: held.run,
-      });
+        at: () => atCell(),
+        change: (run) => structureVerb(run),
+      })
+    : null;
+  const sheetComments: SheetComments =
+    ownComments ??
+    createSheetComments({
+      host,
+      engine: () => state.engine,
+      ownWrite,
+      edited: schedulePersist,
+      run: held.run,
+    });
 
   // ── Sheet ADR 524 — document styles for Excel named styles ────────────
 
@@ -6516,14 +6504,13 @@ export function createWorkbookSession(
       return state.engine ? state.engine.saveXlsx() : null;
     },
 
+    cellComments: ownComments?.cell ?? null,
+
     async startCellComment(text) {
-      const at = activeOf();
-      if (!at || state.activeSheet === null || !state.engine)
-        return { ok: false, reason: "no active cell" };
+      const at = atCell();
+      if (!at || !state.engine) return { ok: false, reason: "no active cell" };
       return sheetComments.startThread({
-        sheet: state.activeSheet,
-        row: at.row,
-        col: at.col,
+        ...at,
         text,
         prefer: lastLoweredTable?.frameId,
       });

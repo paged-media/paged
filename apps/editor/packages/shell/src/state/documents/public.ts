@@ -119,3 +119,12 @@ export {
   type ImportedFile,
 } from "../import-hooks";
 export { documentRecordOf, type DocumentRecord } from "../document-context";
+export {
+  allowImportReplace,
+  currentImportName,
+  importReplaceAllowed,
+  importsForKind,
+  setPendingImportSource,
+  takePendingImportSource,
+} from "../import-source";
+export { ApplicationStart } from "../../cockpit/ApplicationStart";
