@@ -9,7 +9,7 @@
       "read": "broad",
       "write": "scoped"
     },
-    "rendering": ["hitTest", "sceneLayer", "viewSurface"],
+    "rendering": ["hitTest", "viewSurface"],
     "network": false,
     "assets": ["fonts"],
     "dataProviders": {

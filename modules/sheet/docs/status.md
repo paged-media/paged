@@ -205,8 +205,8 @@ each published canary added is under [Releases](#releases).
   binding written before reads as locked at its range. Entering a frame opens its bound sheet at
   that cell. `get_frame_window` decides which rows and columns a frame shows, for the live grid
   and the page alike. On a host with frame surfaces (extensions ADR 334) the entered frame shows
-  a grid drawn on the main thread over the frame, with row and column headings inside it,
-  instead of the scene layer; pointer, wheel and keys go straight to it. The page table does not
+  a grid over the frame, with row and column headings inside it, its cells drawn by the engine
+  (ADR 546); pointer, wheel and keys go straight to it. The page table does not
   follow the scrolled window yet: it still shows the placed range.
 - **The live grid looks like the page (ADR 510).** `get_grid_scene` builds on `frame_window`:
   the frozen rows and columns stay pinned while the body scrolls, hidden and filtered rows are
@@ -218,7 +218,7 @@ each published canary added is under [Releases](#releases).
   key and style on both surfaces (pinned by a property test over random sheets). Merged areas
   come as rects with the anchor's text and style, split at the frozen band, with the gridlines
   inside them left out; text cells name the empty neighbours they may overflow into. The
-  painter (`paintGridScene`) and the SVG/scene-layer views draw all of it. Hidden columns are skipped
+  view painter (`get_grid_view`, `sheet-grid`) draws all of it. Hidden columns are skipped
   like hidden rows.
 - **The page side of the window (ADR 510 amendment).** `get_frame_page` (TS `getFramePage`)
   lowers the window a frame shows into the page table: `frame_window` for the frame's spec, then
@@ -371,8 +371,7 @@ each published canary added is under [Releases](#releases).
   equation, fitted as LINEST fits), error bars, logarithmic, reversed and date axes, axis
   crossings, gridlines, legend positions and the chart style's theme colours follow Excel.
   Colour and text roles carry document swatch and style references, which the page uses.
-  Sparklines (line, column, win/loss) are read and drawn in the grid (the frame surface and the
-  scene layer), not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
+  Sparklines (line, column, win/loss) are read and drawn in the grid, not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
   its chart is listed, drawn and written back like any chart); 172 of 172 corpus charts
   render with their real kind. Charts are written back into the xlsx: an edited chart is
   spliced into its part, an authored one generated (with its drawing anchor, relationships and,

@@ -30,6 +30,7 @@ import {
   useEditContextStack,
   useOptionalTableSelection,
   type Arrival,
+  moduleDocumentOf,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { problemsOf } from "../../panels/review/problems-store";
@@ -158,7 +159,10 @@ export function CanvasAppIntegration() {
     currentSelection: () => contentSelectionRef.current,
     setSelection: setContentSelection,
     // useTextEditing calls these through the latest render's context.
-    undoOwnedByContext: () => !!editContextStack?.activeContribution?.onUndo,
+    // An application's own document has its own keys (`KindHistoryKeys`).
+    undoOwnedByContext: () =>
+      !!editContextStack?.activeContribution?.onUndo ||
+      moduleDocumentOf(instance.scope) !== null,
     // ED-1 — Escape out of the text is InDesign's: the frame that held
     // the caret becomes the selection and the Selection tool is in hand,
     // so the next key is a shortcut again rather than more text.

@@ -302,9 +302,33 @@ async function chartProbe(
 /** A grid cell, by the text it shows in the Grid panel. */
 const gridCell = (page: Page, text: string) =>
   page
-    .locator("[data-grid-svg-root] text")
-    .filter({ hasText: new RegExp(`^${text.replace(".", "\\.")}$`) })
+    .locator("[data-grid-cells]")
+    .getByRole("gridcell", { name: text, exact: true })
     .first();
+
+/** Travel to a grid cell and click it. The cells are drawn, so where one is
+ *  comes from the edges of the columns and rows that show. */
+async function pressCell(k: Kit, text: string): Promise<void> {
+  const at = await gridCell(k.page, text).evaluate((cell) => {
+    const cells = cell.closest<HTMLElement>("[data-grid-cells]")!;
+    const [x, y] = cells.dataset
+      .gridEdges!.split(";")
+      .map((edges) => edges.split(",").map(Number));
+    const row = cell.closest('[role="row"]')!;
+    const col = [...row.querySelectorAll('[role="gridcell"]')].indexOf(cell);
+    const rows = [...cells.querySelectorAll('[role="row"]')].filter((r) =>
+      r.querySelector('[role="gridcell"]'),
+    );
+    const box = cells.getBoundingClientRect();
+    const middle = (edges: number[], i: number) =>
+      (edges[i]! + edges[i + 1]!) / 2;
+    return {
+      x: box.left + middle(x!, col),
+      y: box.top + middle(y!, rows.indexOf(row)),
+    };
+  });
+  await k.pointer.click(at, { targetWidth: 15 });
+}
 
 /** Type into a control-bar or formula field the way a person does: click
  *  it, select what is there, type the new value, press Enter. */
@@ -387,11 +411,11 @@ film("sheet", async (k) => {
   await k.scene("pick", async () => {
     k.unfocus();
     await press(k, page.getByText("Grid panel", { exact: true }).first());
-    await expect(page.locator("[data-grid-svg-root]")).toBeVisible({
+    await expect(page.locator("[data-grid-cells]")).toBeVisible({
       timeout: 10_000,
     });
     await k.hold(400);
-    await press(k, gridCell(page, "3.50"));
+    await pressCell(k, "3.50");
     await expect(page.locator("[data-formula-cellref]").first()).toHaveText(
       "C2",
     );
@@ -407,8 +431,8 @@ film("sheet", async (k) => {
     // Read off the grid panel and the frame's binding: the document check
     // (an IDML export) would stall the editor on camera, so it runs once,
     // at the end.
-    await expect(gridCell(page, "168.00")).toBeVisible({ timeout: 10_000 });
-    await expect(gridCell(page, "560.00")).toBeVisible();
+    await expect(gridCell(page, "168.00")).toBeAttached({ timeout: 10_000 });
+    await expect(gridCell(page, "560.00")).toBeAttached();
     await expect
       .poll(() => placedTableHash(page), { timeout: 15_000, intervals: [250] })
       .not.toBe(before);
@@ -423,7 +447,7 @@ film("sheet", async (k) => {
   // ── The total is a formula: SUM over the amounts. ──
   await k.scene("formula", async () => {
     k.unfocus();
-    await press(k, gridCell(page, "560.00"));
+    await pressCell(k, "560.00");
     await expect(page.locator("[data-formula-cellref]").first()).toHaveText(
       "D7",
     );

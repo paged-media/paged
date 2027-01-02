@@ -38,7 +38,9 @@
 
 #[test]
 fn no_exported_worker_method_is_async() {
-    let offenders = async_fns_taking_self(include_str!("../../src/lib.rs"));
+    let mut offenders = async_fns_taking_self("lib.rs", include_str!("../../src/lib.rs"));
+    let views = include_str!("../../src/view_canvas.rs");
+    offenders.extend(async_fns_taking_self("view_canvas.rs", views));
     assert!(
         offenders.is_empty(),
         "an async method on the wasm shell holds the worker's borrow across \
@@ -49,9 +51,9 @@ fn no_exported_worker_method_is_async() {
 }
 
 /// Every `async fn` in `src` whose signature takes `self`, as
-/// `src/lib.rs:<line>: <first line>`. Comment lines are skipped; a signature
+/// `src/<file>:<line>: <first line>`. Comment lines are skipped; a signature
 /// runs from `async fn` to the `{` (or `;`) that ends it.
-fn async_fns_taking_self(src: &str) -> Vec<String> {
+fn async_fns_taking_self(file: &str, src: &str) -> Vec<String> {
     let lines: Vec<&str> = src.lines().collect();
     let mut offenders = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -67,7 +69,7 @@ fn async_fns_taking_self(src: &str) -> Vec<String> {
             }
         }
         if signature.contains("self") {
-            offenders.push(format!("src/lib.rs:{}: {}", i + 1, code));
+            offenders.push(format!("src/{file}:{}: {code}", i + 1));
         }
     }
     offenders

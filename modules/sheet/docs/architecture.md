@@ -57,8 +57,8 @@ formula dialect and locales ([ADR 509](adr/509-excel-first-dialect.md)); charts
 
 **`packages/sheet-host-model`** — private, no host calls, no React, no wasm. It holds
 hand-written TypeScript copies of the three Rust IRs (`lowered.ts`, `grid.ts`, `chart.ts`)
-and what the editor does with them without the engine: `grid.ts` (a scene layer, an SVG string,
-and cell hit-testing), `binding.ts` (reading the frame's metadata envelope), `cell-style.ts` and
+and what the editor does with them without the engine: `grid.ts` (where the cells of a window are:
+hit-testing, the selection's and the cell editor's rectangles), `binding.ts` (reading the frame's metadata envelope), `cell-style.ts` and
 `completions.ts`. What a range or a chart writes on a page is Rust
 ([ADR 537](adr/537-a-workbooks-page-is-written-by-rust.md)).
 
@@ -103,14 +103,14 @@ interfaces are kept in step with the Rust structs by hand, and
                                                         |
         +-------------------+---------------------------+----------------------+
         v                   v                           v                      v
-  get_range_lowered    get_grid_scene            get_chart_geometry        save_xlsx
-  (LoweredContent)     (GridScene)               (ChartGeometry)           (bytes)
+  get_range_lowered    get_grid_view             get_chart_geometry        save_xlsx
+  (LoweredContent)     (view scene, bytes)       (ChartGeometry)           (bytes)
         |                   |                           |                      |
-  page doors (Rust)    grid.ts                  page doors (Rust)      exporter
+  page doors (Rust)    viewSurface.frame        page doors (Rust)      exporter
         |                   |                           |
-  document.mutate      sceneLayer.submit           document.mutate
-  (text frame +        (in-frame grid) or          (paths + label frames)
-   native table)       SVG in the Grid panel
+  document.mutate      a canvas the engine         document.mutate
+  (text frame +        draws: worksheet, frame,    (paths + label frames)
+   native table)       Grid panel
 ```
 
 That is the editor's path. The application host takes the same one without the bundle and the wasm:
@@ -147,11 +147,11 @@ of the same name (`src/relink.ts`, `SheetSession::former`;
 [ADR 543](adr/543-what-is-placed-stays-with-its-workbook.md)).
 
 **Edit in place.** The frame is recognised as the object type `sheetFrame` by its metadata.
-A double-click enters the `sheet` edit context; the session asks the engine for a
-`GridScene` sized to the frame, translates it with `gridSceneToSceneLayer` and submits it
-to the frame through the host's scene-layer surface. Pointer events arrive in frame-content
-coordinates and are hit-tested against the last scene; printable keys fill a text buffer
-that is drawn by submitting the layer again; Enter writes the buffer with `set_cell`. While
+A double-click enters the `sheet` edit context, and the host mounts the grid's surface over
+the frame (`contribute.frameSurface`). The sheet's engine writes the window's cells as a view
+scene (`get_grid_view`) and the engine draws it on the surface's canvas
+([ADR 546](adr/546-the-worksheet-of-an-application.md)); pointer events are hit-tested against the
+window's `GridScene`; printable keys open a text field over the cell; Enter writes it with `set_cell`. While
 the context is active, undo and redo run on a journal of cell inputs kept in the session.
 
 **Charts and colours.** Chart parts of the workbook are parsed on load, and a chart can be
@@ -196,7 +196,7 @@ preserved but never interpreted, [ADR 504](adr/504-publishing-first-scope.md).
   metadata on the frame, under the key `x-paged:media.paged.sheet`. A lowered chart carries
   the same envelope with the range `chart:<index>`.
 - **Everything else is session state** and is gone when the bundle is disposed: the engine
-  and its model, the edit journal, the grid selection, the scene layer.
+  and its model, the edit journal, the grid selection and window.
 
 ## Host doors
 
@@ -205,7 +205,7 @@ preserved but never interpreted, [ADR 504](adr/504-publishing-first-scope.md).
 | `contributePanel`, `host.contribute.command`, `host.contribute.menu`       | three panels (Workbook, Grid, Datasets), twelve commands, twelve menu entries                                                  |
 | `host.contribute.objectType`, `host.contribute.editContext`                | the `sheetFrame` type and the `sheet` context, which declares no canvas tools and one panel                                    |
 | `host.contribute.importer`, `host.contribute.exporter`                     | `.xlsx` in and out of the session                                                                                              |
-| `host.contribute.sceneLayer()`                                             | the in-frame grid                                                                                                              |
+| `host.contribute.viewSurface`, `host.contribute.frameSurface`              | the cells of the worksheet, an entered frame and the Grid panel; the surface over an entered frame                             |
 | `host.contribute.bindingProvider`                                          | the host's Swatches, Character and Paragraph panels read workbook values while the `sheet` context is active                   |
 | `host.document.mutate`                                                     | every write: frames, tables, cell text, paths, swatches, cell styles, metadata                                                 |
 | `host.document.collection`, `meta`, `elementGeometry`, `elementProperties` | stories, swatches and pages; the active page; frame size; a table cell's properties                                            |
@@ -218,7 +218,7 @@ preserved but never interpreted, [ADR 504](adr/504-publishing-first-scope.md).
 | `host.document.frameChain`, `hitTest`, `onDidChange`                       | only the paginated chain lowering in `src/lower.ts`, which the bundle exports but does not call (see [`status.md`](status.md)) |
 
 The manifest declares `document` (read `broad`, write `scoped`), `rendering` (`hitTest`,
-`sceneLayer`), `network: false`, `dataProviders` (consume `dataset`), `clipboard` (`full`),
+`viewSurface`), `network: false`, `dataProviders` (consume `dataset`), `clipboard` (`full`),
 `storage` (blob, 32 MiB quota) and one wasm module.
 
 ## Build and test

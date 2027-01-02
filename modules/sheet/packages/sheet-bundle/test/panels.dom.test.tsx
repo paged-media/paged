@@ -272,9 +272,9 @@ describe.skipIf(!ENGINE_BUILT)(
       await openBook(env);
       const root = mount(env, GRID);
       await settle(env);
-      const svg = q(root, "[data-grid-svg-root]");
+      const cells = q(root, "[data-grid-cells]");
       for (const t of ["name", "Apples", "Pears", "Figs", "12"])
-        expect(svg.textContent).toContain(t);
+        expect(cells.textContent).toContain(t);
       // The formula bar is disabled until a cell is selected.
       const bar = q(root, "[data-formula-input]") as HTMLInputElement;
       expect(bar.disabled).toBe(true);
@@ -300,7 +300,7 @@ describe.skipIf(!ENGINE_BUILT)(
       });
       await settle(env);
       expect(await cell(env, "A3")).toBe("Plums");
-      expect(svg.textContent).toContain("Plums");
+      expect(cells.textContent).toContain("Plums");
     });
 
     it("Grid: Replace all rewrites every match", async () => {

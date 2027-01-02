@@ -155,13 +155,12 @@ export interface WorkbookSession
     ranges: readonly string[],
     opts?: PlaceOptions,
   ): Promise<string[] | null>;
-  /** C-1 / S-02 — render the active sheet's grid INSIDE a frame as a live
-   *  vector layer (`host.contribute.sceneLayer()`): gridlines + cell fills
-   *  + cell values, clipped to the frame's content box by core. `frameId`
-   *  targets a specific frame (e.g. the one a sheet edit-context entered
-   *  on); omitted ⇒ the last-lowered frame. Returns false when there is no
-   *  target frame, no scene channel (`supports("rendering.sceneLayer@1")`),
-   *  or no engine. The layer is EPHEMERAL (re-submitted; not doc content). */
+  /** The frame a range was placed in last, or that was entered last. */
+  placedFrame(): string | null;
+  /** C-1 / S-02 — the grid of the sheet a frame shows, where the frame's
+   *  view begins and as large as the frame: what the surface mounted over it
+   *  draws, and what a pointer hits. Omitted ⇒ the frame of
+   *  {@link placedFrame}. False without a target frame or a workbook. */
   showGridInFrame(frameId?: string): Promise<boolean>;
   /** K-1 — select the cell under a FRAME-CONTENT-space point (the editor
    *  inverted the frame transform before delivering it) and re-render the

@@ -331,6 +331,18 @@ describe("an object of the sheet", () => {
     expect(w.objects.key({ key: "Escape" })).toBe(false);
   });
 
+  test("Ctrl+Alt+5 takes the first one from the cells, and then the next", () => {
+    const w = open();
+    const press = { key: "5", ctrlKey: true, altKey: true };
+    expect(w.objects.key(press)).toBe(true);
+    expect(w.selected()).toBe("chart:0");
+    expect(w.objects.key({ ...press, key: "∞" })).toBe(true);
+    expect(w.selected()).not.toBe("chart:0");
+    expect(w.objects.key({ key: "5" })).toBe(true);
+    w.objects.selectObject(null);
+    expect(w.objects.key({ key: "5" })).toBe(false);
+  });
+
   test("another cell, another sheet or its deletion deselects it", () => {
     const w = open();
     w.objects.selectObject("chart:0");

@@ -34,7 +34,7 @@ import { FieldTextarea } from "@paged-media/panel-kit";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import {
-  DEFAULT_HEADING_STYLE,
+  COL_HEADING_HEIGHT_PT,
   applyCompletion,
   colAt,
   completionTokenAt,
@@ -171,6 +171,9 @@ export function SheetFrameSurfaceView({
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const [scene, setScene] = useState<GridScene | null>(null);
   const edit = useSessionView(session, () => session.cellEditState());
+  const font = useSessionView(session, () =>
+    session.cellEditState() ? fontOf(session) : null,
+  );
   // The accessible grid's state: the active cell, the selected areas and
   // the sheet's name (accessible-grid.tsx).
   const gridId = useId();
@@ -261,7 +264,7 @@ export function SheetFrameSurfaceView({
   // A heading's edge is as wide to the pointer at every zoom.
   const grab = standsAlone ? 4 / props.pxPerPt : undefined;
   const headW = onPixels(rowHeadingWidthPt(scene?.viewport.firstRow ?? 0));
-  const headH = onPixels(DEFAULT_HEADING_STYLE.colHeightPt);
+  const headH = onPixels(COL_HEADING_HEIGHT_PT);
 
   useEffect(() => {
     const area = { wPt: props.widthPt - headW, hPt: props.heightPt - headH };
@@ -778,14 +781,13 @@ export function SheetFrameSurfaceView({
 
   // ── layout ──────────────────────────────────────────────────────────
 
-  const active = edit ?? session.activeCell();
+  const active = edit ?? cellsView.active;
   const rect = scene && active ? cellRect(scene, active.row, active.col) : null;
   const read = standsAlone ? rested : scene;
   const cells = read
     ? accessibleGridOf(read, gridId, cellsView.active, cellsView.areas)
     : null;
   const lines = edit ? edit.text.split("\n").length : 1;
-  const font = edit ? fontOf(session) : null;
   const fontPt = font?.size ?? EDITOR_FONT_PT;
   const editorStyle: CSSProperties = rect
     ? {
@@ -933,6 +935,8 @@ export function SheetFrameSurfaceView({
       <FieldTextarea
         ref={editorRef}
         data-testid="sheet-cell-editor"
+        // Focus comes back here when a menu or a dialog closes.
+        data-document-field={standsAlone ? "" : undefined}
         aria-label={
           edit
             ? t(SURFACE.cellAt, { address: a1OfCell(edit.row, edit.col) })

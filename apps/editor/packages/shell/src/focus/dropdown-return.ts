@@ -45,7 +45,10 @@ export function handDropdownsBack(root: HTMLElement): () => void {
     // choice) still came from the canvas.
     if (select && select === opened && selectOf(doc.activeElement) === select)
       return;
-    opened = select && isCanvasSurface(doc.activeElement) ? select : null;
+    const from = doc.activeElement;
+    const working =
+      isCanvasSurface(from) || from?.matches("[data-document-field]");
+    opened = select && working ? select : null;
   };
   const onKeyDown = (e: Event) => {
     if (opened && selectOf(e.target) === opened) opened = null;

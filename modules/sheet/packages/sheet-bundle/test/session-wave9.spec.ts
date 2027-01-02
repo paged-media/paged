@@ -42,7 +42,6 @@ import {
   openHost,
   settle,
   sheetHost,
-  withSceneChannel,
   withoutTables,
 } from "./perf/workload";
 
@@ -88,7 +87,7 @@ describe.skipIf(!ENGINE_BUILT)("wave 9 — placed-table refresh", () => {
   beforeEach(async () => {
     h = await openHost();
     await h.load(blankPageIdml());
-    host = withSceneChannel(sheetHost(h)).host;
+    host = sheetHost(h);
   });
   afterEach(() => {
     s?.dispose();
@@ -146,7 +145,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      raw = withSceneChannel(sheetHost(h)).host;
+      raw = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();
@@ -278,7 +277,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       for (const x of sessions.splice(0)) x.dispose();
@@ -684,7 +683,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();
@@ -745,9 +744,7 @@ describe.skipIf(!ENGINE_BUILT)(
 
     /** A blank workbook with a 3×2 block. */
     async function block(): Promise<WorkbookSession> {
-      const session = createWorkbookSession(
-        withSceneChannel(sheetHost(h)).host,
-      );
+      const session = createWorkbookSession(sheetHost(h));
       s = session;
       await session.newWorkbook();
       const cells = [
@@ -859,7 +856,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      raw = withSceneChannel(sheetHost(h)).host;
+      raw = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();

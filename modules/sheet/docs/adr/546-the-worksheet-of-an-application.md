@@ -47,5 +47,9 @@ the document there is no frame. A page was made to have one, and a user who want
 ## Consequences
 
 - A browser without WebGPU has no worksheet. It still opens, saves and exports the workbook.
-- The frame and full-screen sheets keep their 2D painter until they use the engine's frames too; then it is removed.
+- An entered frame, its full screen, the Grid panel and the workbook another module edits (Slide's chart data) use the
+  same frames, with the page's look. Where there is no graphics device the engine draws them on the CPU: these surfaces
+  are a part of a publication, which must be editable in every browser, and it is the same painter.
+- The 2D canvas painter, the SVG of the Grid panel and the scene layer of ADR 505 are gone. "Show grid in frame" enters
+  the frame placed last.
 - A change to the grid's behaviour is made once and is tested for both targets.

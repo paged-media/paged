@@ -16,22 +16,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// sheet.scene-layer.in-frame (K-1): the session renders the windowed
-// GridScene INTO a frame via host.contribute.sceneLayer() (C-1), and a
-// FRAME-CONTENT-space pointer selects the cell it falls in + re-renders the
-// grid with the selection chrome. No DOM, no wasm: a fake engine returns a
-// fixed GridScene and a fake host captures every scene-layer submit so we
-// can assert what core would compose.
+// sheet.scene-layer.in-frame (K-1): a frame's grid is composed for the
+// surface over it, and a FRAME-CONTENT-space pointer selects the cell it
+// falls in and shows the grid again with its selection. No DOM, no wasm: a
+// fake engine returns a fixed GridScene and a stand-in surface keeps every
+// scene it is handed.
 
 import { stubFrameWindow } from "./frame-window-stub";
 import { placementDoors } from "./page-door";
+import { shownGrid } from "./shown-grid";
 import { describe, expect, it } from "bun:test";
 
-import type {
-  BundleHost,
-  ElementId,
-  SceneLayer,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { GridScene } from "@paged-media/sheet-host-model";
 
 import { createWorkbookSession, type SheetEngine } from "../src";
@@ -124,40 +120,11 @@ function fakeEngine() {
   return { engine, setSelCalls, setCellCalls };
 }
 
-/** The rendered text of `(row, col)` in the last submitted scene layer's
- *  text items, or undefined. The grid lowers each cell's text at its
- *  leading edge; we read the buffer back by matching the value. */
-function textsOf(submit: { layer: SceneLayer }): string[] {
-  return submit.layer.items
-    .filter(
-      (i): i is Extract<SceneLayer["items"][number], { kind: "text" }> =>
-        i.kind === "text",
-    )
-    .map((i) => i.text);
-}
-
-/** A host that wires the scene-layer channel + a frame geometry read, and
- *  CAPTURES every `submit(elementId, layer)`. */
-function fakeHost() {
-  const submits: Array<{ elementId: string; layer: SceneLayer }> = [];
-  let cleared: string | null = null;
-  const host = fakeBundleHost({
+/** A host with a frame geometry read. */
+function fakeHost(): BundleHost {
+  return fakeBundleHost({
     log: { debug() {}, info() {}, warn() {}, error() {} },
-    supports: (f: string) => f === "rendering.sceneLayer@1",
-    contribute: {
-      sceneLayer: () => ({
-        async submit(elementId: string, layer: SceneLayer) {
-          submits.push({ elementId, layer });
-          return { fontFallbacks: [] };
-        },
-        async clear(elementId: string) {
-          cleared = elementId;
-        },
-        async submitImage() {},
-        async submitImageTiles() {},
-        dispose() {},
-      }),
-    },
+    supports: () => false,
     document: {
       onDidChange: () => ({ dispose() {} }),
       onDidOpen: () => ({ dispose() {} }),
@@ -167,34 +134,31 @@ function fakeHost() {
       ],
     },
   });
-  return { host, submits, cleared: () => cleared };
 }
 
-/** Let the coalesced in-frame submit land (Wave 2: submits are batched
+/** Let the coalesced draw land (Wave 2: draws are batched
  *  per animation frame — a microtask turn where there is no rAF). */
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
 /** A booted+loaded session over the fakes (bypassing the wasm boot). */
-function bootedSession(host: BundleHost, engine: SheetEngine) {
-  const session = createWorkbookSession(host);
+function bootedSession(engine: SheetEngine) {
+  const session = createWorkbookSession(fakeHost());
   const st = session.state();
   st.engine = engine;
   st.activeSheet = 0;
   st.fileName = "demo.xlsx";
   st.selectedRange = "A1:B2";
-  return session;
+  return { session, shown: shownGrid(session, { wPt: 80, hPt: 40 }) };
 }
 
 describe("sheet_scene_layer_in_frame: K-1 click-to-select", () => {
   it("renders the grid in-frame, then selects the cell under a content point", async () => {
     const { engine, setSelCalls } = fakeEngine();
-    const { host, submits } = fakeHost();
-    const session = bootedSession(host, engine);
+    const { session, shown } = bootedSession(engine);
 
-    const shown = await session.showGridInFrame("frame-1");
-    expect(shown).toBe(true);
-    expect(submits).toHaveLength(1);
-    expect(submits[0].elementId).toBe("frame-1");
+    expect(await session.showGridInFrame("frame-1")).toBe(true);
+    expect(session.placedFrame()).toBe("frame-1");
+    expect(shown.scenes).toHaveLength(1);
     // Entering selects the view's top-left cell (Excel always has an
     // active cell), so the first render already carries a selection.
     expect(session.state().gridSelection).toEqual({
@@ -210,34 +174,29 @@ describe("sheet_scene_layer_in_frame: K-1 click-to-select", () => {
     await nextFrame();
     // The cell was selected (engine told + session state).
     expect(setSelCalls).toContainEqual([0, 0, 1, 1, 1]);
-    // A re-render was submitted (now WITH the selection wash + stroke, and
-    // the Wave 5 fill-handle knob at the selection's bottom-right corner).
-    expect(submits).toHaveLength(2);
-    const last = submits[1].layer.items.slice(-3);
-    expect(last.map((i) => i.kind)).toEqual([
-      "fillPath",
-      "strokePath",
-      "fillPath",
-    ]);
+    // Shown again, now with that selection.
+    expect(shown.scenes).toHaveLength(2);
+    expect(shown.scenes[1]!.selection).toMatchObject({
+      anchorRow: 0,
+      anchorCol: 1,
+    });
   });
 
-  it("returns false (no extra submit) for a point outside the windowed cells", async () => {
+  it("returns false (not shown again) for a point outside the windowed cells", async () => {
     const { engine } = fakeEngine();
-    const { host, submits } = fakeHost();
-    const session = bootedSession(host, engine);
+    const { session, shown } = bootedSession(engine);
 
     await session.showGridInFrame("frame-1");
-    expect(submits).toHaveLength(1);
+    expect(shown.scenes).toHaveLength(1);
 
     const hit = session.selectCellInFrame(999, 999);
     expect(hit).toBe(false);
-    expect(submits).toHaveLength(1); // no re-render
+    expect(shown.scenes).toHaveLength(1); // no re-render
   });
 
   it("returns false before any in-frame grid is shown (nothing to hit)", () => {
     const { engine } = fakeEngine();
-    const { host } = fakeHost();
-    const session = bootedSession(host, engine);
+    const { session } = bootedSession(engine);
     expect(session.selectCellInFrame(10, 10)).toBe(false);
   });
 });
@@ -245,47 +204,46 @@ describe("sheet_scene_layer_in_frame: K-1 click-to-select", () => {
 describe("sheet_scene_layer_in_frame: K-1 cell editor", () => {
   async function shownSession() {
     const { engine, setCellCalls } = fakeEngine();
-    const { host, submits } = fakeHost();
-    const session = bootedSession(host, engine);
+    const { session, shown } = bootedSession(engine);
     await session.showGridInFrame("frame-1");
     // Select B1 (col1/row0) — the edit target.
     session.selectCellInFrame(50, 10);
     await nextFrame();
-    return { session, submits, setCellCalls };
+    return { session, shown, setCellCalls };
   }
 
   it("a printable key begins a replace-mode edit on the selected cell", async () => {
-    const { session, submits } = await shownSession();
-    const before = submits.length;
+    const { session, shown } = await shownSession();
+    const before = shown.scenes.length;
     expect(session.typeCellChar("7")).toBe(true);
     expect(session.isCellEditing()).toBe(true);
     await nextFrame();
     // Re-rendered with the buffer "7" overlaid on B1 (replacing "100").
-    expect(submits).toHaveLength(before + 1);
-    const texts = textsOf(submits[submits.length - 1]);
+    expect(shown.scenes).toHaveLength(before + 1);
+    const texts = shown.texts();
     expect(texts).toContain("7");
     expect(texts).not.toContain("100");
   });
 
   it("appends subsequent chars to the open buffer", async () => {
-    const { session, submits } = await shownSession();
+    const { session, shown } = await shownSession();
     session.typeCellChar("4");
     session.typeCellChar("2");
     await nextFrame();
-    // ONE submit for the two keystrokes (same frame), showing both.
-    expect(textsOf(submits[submits.length - 1])).toContain("42");
+    // ONE draw for the two keystrokes (same frame), showing both.
+    expect(shown.texts()).toContain("42");
   });
 
   it("Backspace opens from the cell value then drops the last char", async () => {
-    const { session, submits } = await shownSession();
+    const { session, shown } = await shownSession();
     // Not yet editing → opens from B1's value "100", drops to "10".
     expect(session.backspaceCellEdit()).toBe(true);
     await nextFrame();
-    expect(textsOf(submits[submits.length - 1])).toContain("10");
+    expect(shown.texts()).toContain("10");
   });
 
   it("commit writes the buffer through the engine + clears the edit", async () => {
-    const { session, submits, setCellCalls } = await shownSession();
+    const { session, shown, setCellCalls } = await shownSession();
     session.typeCellChar("9");
     expect(session.commitCellEdit()).toBe(true);
     // engine.setCell(sheet0, row0, col1, "9").
@@ -293,7 +251,7 @@ describe("sheet_scene_layer_in_frame: K-1 cell editor", () => {
     expect(session.isCellEditing()).toBe(false);
     await nextFrame();
     // The committed engine value re-renders (fake getGridScene → "100").
-    expect(textsOf(submits[submits.length - 1])).toContain("100");
+    expect(shown.texts()).toContain("100");
   });
 
   it("cancel drops the buffer with no engine write", async () => {
@@ -315,8 +273,7 @@ describe("sheet_scene_layer_in_frame: K-1 cell editor", () => {
 
   it("entering selects the view's top-left cell, so typing edits it at once", async () => {
     const { engine } = fakeEngine();
-    const { host } = fakeHost();
-    const session = bootedSession(host, engine);
+    const { session } = bootedSession(engine);
     await session.showGridInFrame("frame-1"); // entered with no click point
     expect(session.activeCell()).toEqual({ row: 0, col: 0 });
     expect(session.typeCellChar("x")).toBe(true);
