@@ -164,6 +164,7 @@
   "draw.createOutlines.overset": "ein Teil passt nicht in seinen Rahmen",
   "draw.createOutlines.thread": "er läuft in Rahmen weiter, die nicht ausgewählt sind",
   "draw.createOutlines.skipped": "{count, plural, one {# Buchstabe hat eine Kontur oder einen Verlauf} other {# Buchstaben haben eine Kontur oder einen Verlauf}}",
+  "draw.curvature.doing": "den Pfad zeichnen",
   "draw.cut.knife": "Messer entlang einer Linienfolge",
   "draw.cut.scissors": "Ausgewählten Pfad an einem Punkt schneiden",
   "draw.cut.shapeBuilder": "Formerstellung entlang eines Pfads",
