@@ -355,6 +355,7 @@ impl SheetSession {
             .doc
             .chart_theme
             .unwrap_or(sheet_chart::colors::OFFICE_THEME);
+        let tracks = self.tracks_of(sheet);
         Ok(self
             .doc
             .shapes_of(sheet)
@@ -368,7 +369,7 @@ impl SheetSession {
                     dx,
                     dy,
                     ..
-                } = place_anchor(model, sheet, &s.anchor);
+                } = place_anchor(model, sheet, &tracks, &s.anchor);
                 // A turned shape states its own size: its anchor is the box
                 // the turned shape fills.
                 let (w, h) = match s.ext {

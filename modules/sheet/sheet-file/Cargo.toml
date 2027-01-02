@@ -34,6 +34,8 @@ dml-geom = { path = "../../../platform/shared/dml-geom" }
 paged-preset-geom = { path = "../../../engine/core/crates/paged-preset-geom" }
 sheet-lower = { path = "../sheet-lower" }
 sheet-grid = { path = "../sheet-grid" }
+# The frame of a worksheet as the engine draws it (engine ADR 1584).
+paged-view-scene = { path = "../../../engine/core/crates/paged-view-scene" }
 # The M2 charts track (spec §8.4): sheet-js resolves a parsed chart's series
 # RangeRefs to PlotData and calls the pure `sheet_chart::generate` to produce
 # the geometry IR that crosses the wasm door (the lowering / grid view consume

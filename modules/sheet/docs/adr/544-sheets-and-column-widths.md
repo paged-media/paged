@@ -1,8 +1,8 @@
-# ADR 544 — Sheets are moved and copied in the file; column widths are Excel's
+# ADR 544 — Sheets are moved and copied in the file; column widths are Excel's; a worksheet is a surface
 
 - **Status:** Accepted 2027-01-02. Extends ADRs 510, 513 and 517.
 - **Scope:** `sheet-xlsx/src/{sheet_package,sheet_refs,structure}.rs`, `sheet-file/src/session/{sheets,open,placed}.rs`,
-  `sheet-file/src/session/fit.rs`, `sheet-core/src/width.rs`.
+  `sheet-file/src/session/{fit,view}.rs`, `sheet-core/src/width.rs`, `sheet-grid/src/{tracks,view}.rs`.
 
 ## Context
 
@@ -12,6 +12,9 @@ to remember it. Deleting a sheet was refused as soon as the workbook had a chart
 
 A column was 5.25 pt wide for each character its workbook stores, and 44.26 pt when the workbook says nothing. In Excel
 that column is 64 px, 48 pt: the stored width has the cell's padding in it, and a column is a whole number of pixels.
+
+A workbook that is opened by itself has no frame and no page to show in. Its worksheet fills the editor and scrolls by
+the pixel, over a million rows, in less time than a frame has.
 
 ## Decision
 
@@ -49,6 +52,19 @@ that column is 64 px, 48 pt: the stored width has the cell's padding in it, and 
    conditional formats and their icons; a merge over several of the fitted tracks does not; a wrapped or justified text
    has the lines the cell's present width gives it, any other text is one line; a row is at least as high as the font of
    its empty cells asks.
+9. **A worksheet on a surface of its own is one view scene a frame** (engine ADR 1584): `get_grid_view` takes the window
+   and the marks and answers the bytes the engine draws. The window is a first row and column after the frozen ones, how
+   far the surface is scrolled into them, and the surface's size. It shows the tracks the surface's edge cuts; a frame
+   on a page (ADR 510) still shows whole ones only.
+10. **Marks are the host's.** The selection, the references of the formula being typed, the drag targets, the circles,
+    the filter buttons and the page outlines come with each frame and are no state of the workbook. The selection
+    recorded for a sheet frame (`set_grid_selection`) is not read.
+11. **The pointer asks the same window.** `get_grid_scene` takes the scroll too and answers the boxes of what shows, the
+    first track after the frozen ones cut by it. Without `cells` it lowers none, for a pointer that moves while the
+    surface scrolls.
+12. **Where tracks start is kept as runs of one size** (`sheet_grid::Tracks`), until the next engine write. A window, a
+    scroll by points (`scroll_grid`) and the place of a picture are searches in it, so none of them walks the sheet,
+    however many rows have their own height or are filtered out.
 
 ## Consequences
 
@@ -68,3 +84,5 @@ that column is 64 px, 48 pt: the stored width has the cell's padding in it, and 
 - `sheet-file/tests/it/widths.rs`, `paged-host/tests/it/earlier_widths.rs` and `test/headless/native-document.headless.test.ts`:
   three documents written before the rule (`test/fixtures/earlier-*.paged`), recognised, left alone, and refreshed in
   place after an edit.
+- `sheet-file/tests/it/surface.rs` and the tests of `sheet-grid/src/{tracks,view}.rs`: the window, the marks and the
+  scroll of a surface.

@@ -7548,6 +7548,7 @@ dependencies = [
  "paged-ooxml",
  "paged-pixel",
  "paged-preset-geom",
+ "paged-view-scene",
  "paged-wire",
  "serde",
  "serde_json",
