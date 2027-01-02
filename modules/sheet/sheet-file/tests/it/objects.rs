@@ -67,15 +67,11 @@ pub fn window(first_row: u32, first_col: u32) -> ViewWindow {
     ViewWindow {
         first_row,
         first_col,
-        scroll_x: 0.0,
-        scroll_y: 0.0,
         width_pt: 600.0,
         height_pt: 400.0,
-        font: None,
-        size_pt: None,
         headings: Some(false),
         gridlines: Some(false),
-        scale: None,
+        ..ViewWindow::default()
     }
 }
 

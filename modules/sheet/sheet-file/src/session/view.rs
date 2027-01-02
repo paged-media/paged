@@ -204,6 +204,9 @@ impl SheetSession {
         marks: &Marks,
     ) -> Result<ViewScene, SessionError> {
         let (mut grid, view) = self.view_of(sheet, window, true)?;
+        if let Some(look) = &window.look {
+            super::look::dress(&mut grid.styles, look);
+        }
         self.clear_pictured(sheet, &mut grid);
         Ok(self.with_objects(sheet, &view.font, |objects| {
             sheet_grid::view_scene(&grid, &view, marks, objects)
@@ -229,11 +232,11 @@ impl SheetSession {
                 // the view moves the scene by the scroll itself.
                 width_pt: window.width_pt + scroll.0,
                 height_pt: window.height_pt + scroll.1,
-                freeze_rows: stored.rows,
-                freeze_cols: stored.cols,
+                freeze_rows: window.freeze_rows.unwrap_or(stored.rows),
+                freeze_cols: window.freeze_cols.unwrap_or(stored.cols),
             },
             scroll: (0.0, 0.0),
-            cut: true,
+            cut: window.cut.unwrap_or(true),
             cells,
             gridlines: window
                 .gridlines

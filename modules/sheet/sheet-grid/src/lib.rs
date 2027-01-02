@@ -53,9 +53,11 @@
 //! style/rule wire shape (see the crate's Cargo.toml note). `sheet-lower`
 //! is pure IR, so this does not cross the §4 SDK-isolation rule.
 
+mod look;
 mod tracks;
 mod view;
 
+pub use look::{DocumentLook, StyleLook};
 pub use tracks::{SheetTracks, Tracks};
 pub use view::{
     object_at, object_box, row_heading_width_pt, view_scene, Area, CellAt, FilterButton, Guide,

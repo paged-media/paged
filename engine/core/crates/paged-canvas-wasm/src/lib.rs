@@ -1063,6 +1063,25 @@ mod wasm {
             }
         }
 
+        /// [`Self::present_view`] where there is no GPU: the frame as
+        /// `width` x `height` device pixels, opaque RGBA.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = paintView)]
+        pub fn paint_view(
+            &mut self,
+            scene: &[u8],
+            width: u32,
+            height: u32,
+            zoom: f32,
+            dpr: f32,
+        ) -> Result<wasm_bindgen::Clamped<Vec<u8>>, JsValue> {
+            let scale = 96.0 / 72.0 * zoom * dpr;
+            self.view
+                .raster(scene, self.core.view_fonts(), (width, height), scale)
+                .map(wasm_bindgen::Clamped)
+                .map_err(|e| JsValue::from_str(&e.to_string()))
+        }
+
         /// Give the view surface a picture, as its file has it, under the key
         /// its scenes name it with. Returns `false` when the engine cannot
         /// read it; it is then not asked for again. It is kept until it is
