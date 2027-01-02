@@ -23,9 +23,10 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 
+import { slidePanels } from "../../src/panels";
 import type { Prompt } from "../../src/prompts";
 import { parseState } from "../../src/slides-model";
-import { drive, openDeck, settle, type DeckHarness } from "./harness";
+import { drive, mount, openDeck, settle, type DeckHarness } from "./harness";
 
 let d: DeckHarness;
 
@@ -133,6 +134,57 @@ describe("the bar of an application of decks", () => {
     panel.unmount();
     await settle();
     expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("the panels of an application of decks", () => {
+  it("New slide adds one after the slide in view and goes to it; its menu names the layout", async () => {
+    const view = mount(d.panel("media.paged.slide.panel.slides"));
+    const before = await d.pageIds();
+    const bar = await waitFor(() => {
+      const el = view.container.querySelector<HTMLElement>("[data-new-slide]");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    // One button and its menu: the slide's own layout is in the Slide panel.
+    expect(bar.querySelectorAll("button, select")).toHaveLength(2);
+    await drive(() => fireEvent.click(bar.querySelector("button")!));
+    await waitFor(async () =>
+      expect((await d.pageIds()).length).toBe(before.length + 1),
+    );
+    const after = await d.pageIds();
+    const added = after.find((p) => !before.includes(p))!;
+    expect(after.indexOf(added)).toBe(1);
+    await waitFor(() => expect(d.wentTo.at(-1)).toBe(added));
+
+    await drive(() =>
+      fireEvent.click(
+        bar.querySelector<HTMLElement>("[data-new-slide-layouts]")!,
+      ),
+    );
+    const choices = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ];
+    expect(choices.length).toBeGreaterThan(0);
+    expect(choices.every((c) => c.textContent!.trim() !== "")).toBe(true);
+    await drive(() => fireEvent.click(choices[0]!));
+    await waitFor(async () =>
+      expect((await d.pageIds()).length).toBe(before.length + 2),
+    );
+  });
+
+  it("the Slide panel leaves the number to the thumbnails, and names Reset slide", () => {
+    const sections = (application: boolean) =>
+      slidePanels(application)
+        .find((p) => p.id === "media.paged.slide.panel.slide")!
+        .sections.map((s) => s.id);
+    expect(sections(false)).toContain("position");
+    expect(sections(true)).not.toContain("position");
+    const text = JSON.stringify(
+      d.schemaPanel("media.paged.slide.panel.slide").schema,
+    );
+    expect(text).toContain("Reset slide");
+    expect(text).not.toContain('"index"');
   });
 });
 

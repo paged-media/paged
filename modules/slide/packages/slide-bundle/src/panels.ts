@@ -126,23 +126,58 @@ const noDeck = (text: string = PANEL_TEXT.openDeckSlides) =>
 const noSlide = () =>
   missing("no-slide", SLIDE_BIND.noSlide, PANEL_TEXT.selectSlide);
 
-function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
+const position = (
+  rows: Map<string, PanelSchemaPropertyRow>,
+): PanelSchema["sections"][number] => ({
+  id: "position",
+  title: t(PANEL_TEXT.position),
+  visible: ON_SLIDE,
+  rows: [
+    textRow({ bind: SLIDE_BIND.positionText }),
+    row(rows, "index", { readOnly: true, label: t(PANEL_TEXT.position) }),
+    commandRow({
+      command: MOVE_SLIDE_TO_COMMAND,
+      label: t(PANEL_TEXT.move),
+      payloadBind: SLIDE_BIND.move,
+      input: {
+        label: t(PANEL_TEXT.moveTo),
+        field: "position",
+        min: 1,
+        max: { bind: SLIDE_BIND.count },
+        initial: { bind: SLIDE_BIND.position },
+        rangeMessage: t(PANEL_TEXT.moveRange),
+      },
+    }),
+  ],
+});
+
+/** The slide's settings. In an application of decks the thumbnails beside it
+ *  have its number and Move to… themselves (slide ADR 730). */
+function slidePanel(
+  list: PanelFieldList,
+  application: boolean,
+): PanelSchema["sections"] {
   const rows = rowsOf(list);
   return [
     noDeck(),
     noSlide(),
     {
       id: "layout",
+      ...(application ? {} : { title: t(PANEL_TEXT.layout) }),
       visible: ON_SLIDE,
       rows: [
         row(rows, "layout", {
           style: "thumbnails",
           choices: { bind: SLIDE_BIND.layouts },
         }),
-        commandRow({
-          command: MASTER_CMD.resetSlide,
-          label: t(MASTERS.resetSlide),
-        }),
+        ...(application
+          ? [
+              commandRow({
+                command: MASTER_CMD.resetSlide,
+                label: t(MASTERS.resetSlide),
+              }),
+            ]
+          : []),
       ],
     },
     {
@@ -154,27 +189,7 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
         textRow(t(PANEL_TEXT.hiddenExplained)),
       ],
     },
-    {
-      id: "position",
-      title: t(PANEL_TEXT.position),
-      visible: ON_SLIDE,
-      rows: [
-        textRow({ bind: SLIDE_BIND.positionText }),
-        commandRow({
-          command: MOVE_SLIDE_TO_COMMAND,
-          label: t(PANEL_TEXT.move),
-          payloadBind: SLIDE_BIND.move,
-          input: {
-            label: t(PANEL_TEXT.moveTo),
-            field: "position",
-            min: 1,
-            max: { bind: SLIDE_BIND.count },
-            initial: { bind: SLIDE_BIND.position },
-            rangeMessage: t(PANEL_TEXT.moveRange),
-          },
-        }),
-      ],
-    },
+    ...(application ? [] : [position(rows)]),
   ];
 }
 
@@ -322,7 +337,7 @@ function deckPanel(list: PanelFieldList): PanelSchema["sections"] {
 
 const ARRANGED: Record<
   string,
-  (list: PanelFieldList) => PanelSchema["sections"]
+  (list: PanelFieldList, application: boolean) => PanelSchema["sections"]
 > = {
   "media.paged.slide.panel.slide": slidePanel,
   "media.paged.slide.panel.transition": transitionPanel,
@@ -330,10 +345,10 @@ const ARRANGED: Record<
   "media.paged.slide.panel.deck": deckPanel,
 };
 
-function panelOf(list: PanelFieldList): PanelSchema {
+function panelOf(list: PanelFieldList, application: boolean): PanelSchema {
   const arranged = ARRANGED[list.panel];
   const sections: PanelSchema["sections"] = arranged
-    ? arranged(list)
+    ? arranged(list, application)
     : [
         noDeck(),
         noSlide(),
@@ -364,5 +379,5 @@ function panelOf(list: PanelFieldList): PanelSchema {
 
 /** One schema panel per field list, in declaration order, titled in the
  *  editor's language when they are registered. */
-export const slidePanels = (): readonly PanelSchema[] =>
-  SLIDE_PANEL_FIELDS.map(panelOf);
+export const slidePanels = (application = false): readonly PanelSchema[] =>
+  SLIDE_PANEL_FIELDS.map((list) => panelOf(list, application));

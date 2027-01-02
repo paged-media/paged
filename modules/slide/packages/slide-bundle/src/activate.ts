@@ -808,7 +808,7 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: SLIDES_PANEL_ID,
           title: t(SLIDES.title),
-          component: makeSlidesPanel(host, s, deck),
+          component: makeSlidesPanel(host, s, deck, kind.active),
           defaultDock: "left",
           rail,
           // Three stacked slides.
@@ -939,7 +939,7 @@ export function activate(host: BundleHost): BundleHandle {
       store ? () => store?.isDeck() ?? false : undefined,
     );
     disposers.push(() => commands.dispose());
-    for (const schema of slidePanels()) {
+    for (const schema of slidePanels(kind.active)) {
       if (store && schema.id === NOTES_PANEL_ID) continue;
       const d = host.contribute.schemaPanel({
         id: schema.id,
