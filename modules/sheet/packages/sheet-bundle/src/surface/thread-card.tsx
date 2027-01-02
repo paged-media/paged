@@ -22,6 +22,7 @@
 
 import { useState, type CSSProperties } from "react";
 
+import { FieldTextarea } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { CellComments } from "../cell-comments";
@@ -93,7 +94,7 @@ function Said({
       {text === null ? (
         <span style={words}>{comment.text}</span>
       ) : (
-        <textarea
+        <FieldTextarea
           data-testid="sheet-thread-reword"
           autoFocus
           value={text}
@@ -208,7 +209,7 @@ export function ThreadCard({
         <span style={muted}>{t(CARDS.threadResolved)}</span>
       ) : (
         <>
-          <textarea
+          <FieldTextarea
             data-testid="sheet-comment-text"
             autoFocus
             value={text}

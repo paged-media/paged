@@ -19,14 +19,14 @@
 
 import { expect, type Page } from "@playwright/test";
 
+import { cellOfA1 } from "@paged-media/sheet-host-model/a1";
+
 const KEY = process.platform === "darwin" ? "Meta" : "Control";
 
 /** "B2" as the grid's row and column index, its headings counted first. */
 function place(a1: string): { row: number; col: number } {
-  const [, letters, digits] = /^([A-Z]+)(\d+)$/.exec(a1)!;
-  let col = 0;
-  for (const c of letters!) col = col * 26 + c.charCodeAt(0) - 64;
-  return { row: Number(digits) + 1, col: col + 1 };
+  const { row, col } = cellOfA1(a1)!;
+  return { row: row + 2, col: col + 2 };
 }
 
 export class Worksheet {

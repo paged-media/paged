@@ -301,18 +301,17 @@ export function connectEditor(
         case "paged:action": {
           const answer = () => {
             switch (msg.action) {
-              case "save":
+              case "save": {
+                const { bytes, name, jobId, revision, document, format } = msg;
                 return actions.save?.({
-                  bytes: msg.bytes ?? new Uint8Array(),
-                  name: msg.name ?? "document.paged",
-                  ...(msg.jobId !== undefined ? { jobId: msg.jobId } : {}),
-                  ...(msg.revision !== undefined
-                    ? { revision: msg.revision }
-                    : {}),
-                  ...(msg.document !== undefined
-                    ? { document: msg.document }
-                    : {}),
+                  bytes: bytes ?? new Uint8Array(),
+                  name: name ?? "document.paged",
+                  ...(jobId !== undefined ? { jobId } : {}),
+                  ...(revision !== undefined ? { revision } : {}),
+                  ...(document !== undefined ? { document } : {}),
+                  ...(format !== undefined ? { format } : {}),
                 });
+              }
               case "submit":
                 return actions.submit?.(msg.request);
               case "submitStatus":

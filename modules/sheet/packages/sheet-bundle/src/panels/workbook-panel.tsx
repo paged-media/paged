@@ -229,10 +229,10 @@ export function makeWorkbookPanel(
     // Direct Layout 31.01 — the groups, the search, and a section a command
     // asked for ("Sort range…" shows Prepare).
     const [group, setGroup] = useState<WorkbookGroup>(() =>
-      initialGroup(session),
+      initialGroup(session, alone),
     );
     const [query, setQuery] = useState("");
-    useRevealRequests(session, setGroup, setQuery);
+    useRevealRequests(session, setGroup, setQuery, alone);
 
     // A replacement workbook is read before anything of the open one is
     // let go (the session keeps it, its placements and their header rows
@@ -439,7 +439,7 @@ export function makeWorkbookPanel(
     const hasRange = !!st.selectedRange;
 
     return (
-      <SectionFilter value={{ group, query }}>
+      <SectionFilter value={{ group, query, alone }}>
         <div data-sheet-panel="workbook" className="pg-panel-body">
           <div style={{ ...kicker, marginTop: 0 }}>{t(M.kicker)}</div>
           {/* S-11 RESOLVED: the host file picker is the primary path; the
@@ -562,7 +562,7 @@ export function makeWorkbookPanel(
               <span style={{ fontFamily: font.mono }}>{st.fileName}</span>.
             </p>
           )}
-          <SourceLine state={st} />
+          {alone ? null : <SourceLine state={st} />}
           {st.former > 0 && (
             <p data-sheet-former style={{ ...note, marginTop: 0 }}>
               {t(M.former, { count: st.former })}{" "}
@@ -762,6 +762,7 @@ export function makeWorkbookPanel(
                 onGroup={setGroup}
                 query={query}
                 onQuery={setQuery}
+                alone={alone}
               />
 
               <Section id="structure" title={t(M.structureSection)}>
@@ -1130,7 +1131,7 @@ export function makeWorkbookPanel(
 
               {/* CHART STYLE (sheet ADR 525) — the charts' roles bound to the
                *  document's swatches, styles and colour groups. */}
-              {st.engine ? (
+              {st.engine && !alone ? (
                 <Section id="chartStyle" title={t(CHART_STYLE.title)}>
                   <ChartStyleSection
                     host={host}
@@ -1317,32 +1318,36 @@ export function makeWorkbookPanel(
                 );
               })()}
 
-              <p
-                data-sheet-find-pointer
-                style={{ ...note, marginTop: space[2] }}
-              >
-                {t(M.findPointer)}{" "}
-                <button
-                  type="button"
-                  data-sheet-open-grid
-                  onClick={() => {
-                    host.shell.openPanel(GRID_PANEL_ID);
-                    session.requestFind();
-                  }}
-                  style={linkButton}
+              {alone ? null : (
+                <p
+                  data-sheet-find-pointer
+                  style={{ ...note, marginTop: space[2] }}
                 >
-                  {t(M.gridPanel)}
-                </button>
-                .
-              </p>
+                  {t(M.findPointer)}{" "}
+                  <button
+                    type="button"
+                    data-sheet-open-grid
+                    onClick={() => {
+                      host.shell.openPanel(GRID_PANEL_ID);
+                      session.requestFind();
+                    }}
+                    style={linkButton}
+                  >
+                    {t(M.gridPanel)}
+                  </button>
+                  .
+                </p>
+              )}
             </>
           )}
 
           {/* S-08 / .paged container: be honest about where the workbook lives —
            *  inside the .paged document (travels with the file). */}
-          <p data-sheet-honesty style={{ ...note, marginTop: space[2] }}>
-            {t(M.savedInDocument)}
-          </p>
+          {alone ? null : (
+            <p data-sheet-honesty style={{ ...note, marginTop: space[2] }}>
+              {t(M.savedInDocument)}
+            </p>
+          )}
         </div>
       </SectionFilter>
     );

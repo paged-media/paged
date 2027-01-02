@@ -34,6 +34,7 @@
 
 import type { TemplateFieldProblem } from "@paged-media/client";
 
+import type { HostActions } from "../app/instance";
 import type { EditorConfig, EditorEvent, EditorHandle } from "./create-editor";
 import {
   diagnostic,
@@ -152,22 +153,19 @@ export type FrameToHost =
   /** The editor's set-up, sent once as it becomes ready (the brief's
    *  14.11): what the host checks before a customer starts. */
   | { type: "paged:report"; report: IntegrationReport }
-  | {
+  | ({
       type: "paged:action";
       id: number;
       action: HostActionName;
-      bytes?: Uint8Array;
-      name?: string;
-      /** `save`: the job and revision the bytes hold. */
-      jobId?: string;
-      revision?: number;
-      /** `save`: the document, in an editor that holds several. */
-      document?: string;
       /** `submit`: the request. */
       request?: SubmitRequest;
       /** `submitStatus`: the request asked about. */
       requestId?: string;
-    };
+      /** `save`: the file, all that `HostActions.save` is told of it. */
+    } & Partial<SavedFile>);
+
+/** The file a host is asked to save. */
+export type SavedFile = Parameters<NonNullable<HostActions["save"]>>[0];
 
 /** The ArrayBuffers in `value`, to transfer rather than copy: the sender's
  *  arrays over them are empty afterwards, so only for a value the sender
@@ -282,6 +280,14 @@ const FRAME_TO_HOST: Record<FrameToHost["type"], Shape> = {
     name: optional(isString),
     jobId: optional(isString),
     revision: optional((v) => typeof v === "number"),
+    document: optional(isString),
+    format: optional(
+      (v) =>
+        isObject(v) &&
+        isString(v.id) &&
+        isString(v.extension) &&
+        isString(v.mimeType),
+    ),
     request: optional(
       (v) =>
         isObject(v) &&

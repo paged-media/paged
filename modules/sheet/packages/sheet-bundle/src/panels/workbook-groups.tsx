@@ -47,8 +47,14 @@ const SECTIONS = [
   { id: "chartStyle", group: "style", title: CHART_STYLE.title },
 ] as const;
 
-export function groupOf(section: string): WorkbookGroup | null {
-  return SECTIONS.find((s) => s.id === section)?.group ?? null;
+/** What gives a page its look: no section of an application of workbooks. */
+const OF_A_PAGE: readonly string[] = ["cell-style", "doc-styles", "chartStyle"];
+
+/** The group of a section. In an application of workbooks (`alone`) nothing is
+ *  placed, and the charts are prepared. */
+export function groupOf(section: string, alone = false): WorkbookGroup | null {
+  const group = SECTIONS.find((s) => s.id === section)?.group ?? null;
+  return alone && group === "place" ? "prepare" : group;
 }
 
 /** Whether a section shows: with a search, every section whose title holds
@@ -58,8 +64,9 @@ export function sectionShown(
   title: string,
   group: WorkbookGroup,
   query: string,
+  alone = false,
 ): boolean {
-  const own = groupOf(section);
+  const own = groupOf(section, alone);
   if (own === null) return true;
   const needle = query.trim().toLowerCase();
   if (needle) return title.toLowerCase().includes(needle);
@@ -70,11 +77,12 @@ export function sectionShown(
 export const SectionFilter = createContext<{
   group: WorkbookGroup;
   query: string;
+  alone?: boolean;
 } | null>(null);
 
 export function useSectionShown(section: string, title: string): boolean {
   const f = useContext(SectionFilter);
-  return f ? sectionShown(section, title, f.group, f.query) : true;
+  return f ? sectionShown(section, title, f.group, f.query, f.alone) : true;
 }
 
 // A request to show a section, per session: the command may run before the
@@ -99,12 +107,12 @@ export function revealWorkbookSection(session: object, section: string): void {
   for (const l of r.listeners) l(section);
 }
 
-/** The group a waiting request names (taken), or Place. */
-export function initialGroup(session: object): WorkbookGroup {
+/** The group a waiting request names (taken), or the first one. */
+export function initialGroup(session: object, alone = false): WorkbookGroup {
   const r = revealOf(session);
   const section = r.pending;
   r.pending = null;
-  return (section && groupOf(section)) || "place";
+  return (section && groupOf(section, alone)) || (alone ? "prepare" : "place");
 }
 
 /** Follow the requests while the panel is mounted: show the section's
@@ -113,11 +121,12 @@ export function useRevealRequests(
   session: object,
   setGroup: (group: WorkbookGroup) => void,
   setQuery: (query: string) => void,
+  alone = false,
 ): void {
   useEffect(() => {
     const r = revealOf(session);
     const l = (section: string) => {
-      const g = groupOf(section);
+      const g = groupOf(section, alone);
       if (!g) return;
       setQuery("");
       setGroup(g);
@@ -126,22 +135,25 @@ export function useRevealRequests(
     return () => {
       r.listeners.delete(l);
     };
-  }, [session, setGroup, setQuery]);
+  }, [session, setGroup, setQuery, alone]);
 }
 
-/** The three groups and the search over every section title. */
+/** The groups and the search over every section title. */
 export function GroupBar(props: {
   group: WorkbookGroup;
   onGroup: (group: WorkbookGroup) => void;
   query: string;
   onQuery: (query: string) => void;
+  alone?: boolean;
 }): ReactElement {
   const { t } = useStrings();
   const needle = props.query.trim();
   const none =
     needle !== "" &&
-    !SECTIONS.some((s) =>
-      t(s.title).toLowerCase().includes(needle.toLowerCase()),
+    !SECTIONS.some(
+      (s) =>
+        !(props.alone && OF_A_PAGE.includes(s.id)) &&
+        t(s.title).toLowerCase().includes(needle.toLowerCase()),
     );
   return (
     <div
@@ -154,7 +166,7 @@ export function GroupBar(props: {
       }}
     >
       <TabList label={t(PLACE.groups)}>
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => !props.alone || g !== "place").map((g) => (
           <Tab
             key={g}
             selected={props.group === g && needle === ""}

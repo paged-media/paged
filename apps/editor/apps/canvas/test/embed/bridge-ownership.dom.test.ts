@@ -171,8 +171,22 @@ describe("iframe bridge: whose bytes", () => {
     await r.served;
     const save = r.made[0]!.actions!.save!;
     const bytes = Uint8Array.from(BYTES);
-    await save({ bytes, name: "card.paged" });
-    expect(got).toEqual([{ bytes: BYTES, name: "card.paged" }]);
+    const file = {
+      bytes,
+      name: "figures",
+      jobId: "job-1",
+      revision: 4,
+      document: "doc-2",
+      format: {
+        id: "xlsx",
+        extension: ".xlsx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      },
+    };
+    await save(file);
+    // All that a host in the same page is told of the file.
+    expect(got).toEqual([{ ...file, bytes: BYTES }]);
     expect(bytes.byteLength).toBe(BYTES.length);
     expect([...bytes]).toEqual(BYTES);
     handle.dispose();
