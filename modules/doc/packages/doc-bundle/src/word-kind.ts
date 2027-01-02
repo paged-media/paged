@@ -41,8 +41,9 @@ export const EXPORT_ORIGINAL_COMMAND = "media.paged.doc.command.exportOriginal";
 /** What the kind asks of the bundle it belongs to. */
 export interface WordFiles {
   /** Put a file on screen as the document. Rejects with the reason, and the
-   *  open document stays. */
-  open(name: string, bytes: Uint8Array): Promise<FileReport>;
+   *  open document stays. Of a `blank` one nothing is reported: it is
+   *  nobody's file. */
+  open(name: string, bytes: Uint8Array, blank: boolean): Promise<FileReport>;
   /** The document on screen as a Word file, with its edits. Rejects when it
    *  cannot be written: it never answers the file as it was opened. */
   write(): Promise<WordFile>;
@@ -115,7 +116,7 @@ function wordKind(
   files: WordFiles,
 ): DocumentKindContribution {
   async function show(file: DocumentFile, blank = false): Promise<void> {
-    const { macros } = await files.open(file.name, file.bytes);
+    const { macros } = await files.open(file.name, file.bytes, blank);
     Object.assign(open.current, { macros, blank });
   }
   return {

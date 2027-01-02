@@ -24,6 +24,11 @@
 import { describe, expect, test } from "bun:test";
 
 import type { LossEntry } from "@paged-media/plugin-api";
+import {
+  createEditorScope,
+  operationFeedbackOf,
+  setApplication,
+} from "@paged-media/shell";
 
 import {
   areaOf,
@@ -35,7 +40,11 @@ import {
   summaryLine,
   type CompatReport,
 } from "../../../src/panels/review/compatibility-report";
-import { reportsFromProblems } from "../../../src/panels/review/compatibility-report-store";
+import {
+  compatReportsOf,
+  recordCompatReport,
+  reportsFromProblems,
+} from "../../../src/panels/review/compatibility-report-store";
 
 const FONT: LossEntry = {
   code: "pptx.font.embedded",
@@ -128,6 +137,38 @@ describe("the summary after an import (strategy §6.4)", () => {
     expect(roundTripRisk("idml")).toContain("InDesign");
     expect(roundTripRisk("pdf")).toContain("never edits the original");
     expect(roundTripRisk("dxf")).toContain("DXF");
+  });
+});
+
+describe("an application opens its own files (editor ADR 1267)", () => {
+  /** What an editor says when a file came in with `losses`. */
+  const said = (losses: LossEntry[], own: boolean) => {
+    const scope = createEditorScope();
+    if (own) setApplication(scope, { id: "deck", documentKind: "test.deck" });
+    const titles: unknown[] = [];
+    operationFeedbackOf(scope).report = (r) =>
+      void titles.push(r.title) as never;
+    recordCompatReport(scope, {
+      id: "paged.document|import",
+      direction: "import",
+      format: "pptx",
+      name: "deck.pptx",
+      losses,
+      source: "paged.document",
+      missingFonts: ["Gill Sans"],
+    });
+    expect(compatReportsOf(scope)).toHaveLength(1);
+    return titles;
+  };
+
+  test("what was only noted is in the report and says nothing; what was left out is said, as opened", () => {
+    expect(said([NOTE, CONVERTED], true)).toEqual([]);
+    expect(said([NOTE, EFFECT], true)).toEqual([
+      "Opened deck.pptx · 1 missing font · 1 unsupported effect · 1 note",
+    ]);
+    expect(said([NOTE], false)).toEqual([
+      "Imported deck.pptx · 1 missing font · 1 note",
+    ]);
   });
 });
 

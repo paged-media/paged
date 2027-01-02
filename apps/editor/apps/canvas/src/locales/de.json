@@ -4417,6 +4417,7 @@
   "app.compatibilityReport.explainInfo": "Wissenswert; sichtbar hat sich nichts geändert.",
   "app.compatibilityReport.imported": "Importiert",
   "app.compatibilityReport.importedName": "{name} importiert",
+  "app.compatibilityReport.openedName": "{name} geöffnet",
   "app.compatibilityReport.exported": "Exportiert",
   "app.compatibilityReport.exportedName": "{name} exportiert",
   "app.compatibilityReport.exactly": "nichts wurde weggelassen",
