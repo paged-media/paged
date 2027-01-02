@@ -171,6 +171,11 @@ impl Tracks {
         }
     }
 
+    /// Where the last track ends.
+    pub fn end(&self) -> f64 {
+        self.start(self.last) + self.size(self.last)
+    }
+
     /// The size of track `i`, 0 for a hidden one.
     pub fn size(&self, i: u32) -> f64 {
         match self.run_before(i) {

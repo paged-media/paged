@@ -41,6 +41,15 @@
       - "sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"
       - "sheet-file/tests/it/objects.rs::a_surface_shows_the_charts_and_pictures_of_its_part__feat__sheet_grid_surface"
 
+- id: sheet.objects.edit
+  title: What lies on a sheet is changed — charts, pictures, shapes and groups moved, sized, deleted and ordered, a picture and a chart laid on a sheet, and the ranges a chart of a selection is made of
+  status: implemented
+  provenance: ["sheet ADR 547", "sheet-file/src/session/drawn/edit.rs", "sheet-file/src/session/charts/data.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/objects.rs::an_object_goes_elsewhere_and_stays_fixed_as_it_was__feat__sheet_objects_edit"
+      - "sheet-file/tests/it/objects.rs::a_selection_is_split_into_series_as_in_excel__feat__sheet_objects_edit"
+
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet
   status: implemented

@@ -18,14 +18,16 @@
 
 //! What lies on a sheet, as a surface shows it (sheet ADR 544): charts,
 //! pictures, shapes and groups drawn where their anchors say, found by a
-//! point, and drawn again only when they look different.
+//! point, and changed there.
 
 #![allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
 
 use paged_view_scene::{PathSeg, Rgba, ShapeFill, ViewItem, ViewPicture, ViewRect, ViewScene};
+use sheet_file::session::drawn::{ChartOptions, PictureAt};
 use sheet_file::session::outline::Axis;
-use sheet_file::session::SheetSession;
-use sheet_grid::{Marks, ObjectKind, ViewWindow};
+use sheet_file::session::protect::ProtectOptions;
+use sheet_file::session::{SheetSession, StructuralEdit};
+use sheet_grid::{Marks, ObjectKind, SheetRect, ViewWindow};
 
 use crate::w2_annotations::{fixture, in_cell_workbook, part, rezip, PNG_1X1};
 
@@ -416,4 +418,541 @@ fn nothing_shows_of_an_object_between_hidden_rows__feat__sheet_grid_surface() {
     assert!(pictures(&frame(&s, 0, 0)).is_empty());
     let list = s.list_objects(0).unwrap();
     assert_eq!((list[0].name.as_str(), list[0].h), ("Picture 1", 0.0));
+}
+
+// ---- changes to what lies on a sheet ----
+
+/// The workbook saved and opened again.
+fn reopened(s: &mut SheetSession) -> (Vec<u8>, SheetSession) {
+    let bytes = s.save_xlsx().unwrap();
+    let again = SheetSession::load_xlsx(&bytes).unwrap();
+    (bytes, again)
+}
+
+/// Kind, name and box of everything on sheet 0, to a tenth of a point.
+fn listed(s: &SheetSession) -> Vec<(ObjectKind, String, [f64; 4])> {
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    let objects = s.list_objects(0).unwrap().into_iter();
+    objects
+        .map(|o| (o.kind, o.name, [o.x, o.y, o.w, o.h].map(round)))
+        .collect()
+}
+
+fn rect(x: f64, y: f64, w: f64, h: f64) -> SheetRect {
+    SheetRect { x, y, w, h }
+}
+
+#[test]
+fn an_object_goes_elsewhere_and_stays_fixed_as_it_was__feat__sheet_objects_edit() {
+    let absolute = format!(
+        r#"<xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="1270000" cy="635000"/>{}<xdr:clientData/></xdr:absoluteAnchor>"#,
+        shape("Free", r#" rot="5400000""#, "rect", RED, "")
+    );
+    let one = anchored(0, 0, 1_270_000, 635_000, &shape("One", "", "rect", RED, ""));
+    let mut s = session_with(&[one, absolute].concat());
+    let ids: Vec<String> = s
+        .list_objects(0)
+        .unwrap()
+        .into_iter()
+        .map(|o| o.id)
+        .collect();
+    for (i, id) in ids.iter().enumerate() {
+        let at = i as f64 * 10.0;
+        s.set_object_rect(0, id, &rect(100.0 + at, 50.0, 60.0, 40.0))
+            .unwrap();
+    }
+    let boxes: Vec<[f64; 4]> = listed(&s).into_iter().map(|o| o.2).collect();
+    let want = [0.0, 10.0, 20.0, 30.0].map(|at| [100.0 + at, 50.0, 60.0, 40.0]);
+    assert_eq!(boxes, want);
+    let (bytes, again) = reopened(&mut s);
+    assert_eq!(listed(&again), listed(&s));
+    let drawing = part(&bytes, DRAWING).unwrap();
+    // C4 and 4 points into it, in the file's own kind of anchor.
+    assert!(drawing.contains(r#"<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>2</xdr:col><xdr:colOff>50800</xdr:colOff><xdr:row>3</xdr:row><xdr:rowOff>63500</xdr:rowOff></xdr:from>"#), "{drawing}");
+    assert_eq!(drawing.matches("<xdr:oneCellAnchor>").count(), 1);
+    assert!(
+        drawing.contains(r#"<xdr:pos x="1651000" y="635000"/><xdr:ext cx="762000" cy="508000"/>"#)
+    );
+    // What is turned by a quarter says its upright size about that middle.
+    assert!(
+        drawing.contains(r#"<a:off x="1778000" y="508000"/><a:ext cx="508000" cy="762000"/>"#),
+        "{drawing}"
+    );
+    // The rows move an object between them as before.
+    s.set_row_height(0, 0, 0, Some(25.0)).unwrap();
+    assert_eq!(listed(&s)[0].2[1], 60.0);
+}
+
+#[test]
+fn an_object_stays_on_the_sheet_and_keeps_a_size__feat__sheet_objects_edit() {
+    let line = r#"<xdr:cxnSp macro=""><xdr:nvCxnSpPr><xdr:cNvPr id="6" name="Line"/><xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom></xdr:spPr></xdr:cxnSp>"#;
+    let mut s = session_with(&anchored(0, 0, 1_270_000, 0, line));
+    s.set_object_rect(0, "chart:0", &rect(-20.0, -5.0, 0.0, 30.0))
+        .unwrap();
+    s.set_object_rect(0, "xl/drawings/drawing1.xml#2", &rect(0.0, 9.0, 80.0, 0.0))
+        .unwrap();
+    let boxes: Vec<[f64; 4]> = listed(&s).into_iter().map(|o| o.2).collect();
+    assert_eq!(boxes[1..], [[0.0, 0.0, 0.8, 30.0], [0.0, 9.0, 80.0, 0.0]]);
+    for (bad, says) in [
+        (rect(0.0, 0.0, -1.0, 5.0), "not negative"),
+        (rect(f64::NAN, 0.0, 1.0, 5.0), "a number"),
+    ] {
+        let e = s.set_object_rect(0, "chart:0", &bad).unwrap_err();
+        assert!(e.to_string().contains(says), "{e}");
+    }
+    let e = s
+        .set_object_rect(0, "chart:9", &rect(0.0, 0.0, 1.0, 1.0))
+        .unwrap_err();
+    assert!(e.to_string().contains("no object"), "{e}");
+}
+
+#[test]
+fn a_deleted_object_leaves_with_what_only_it_used__feat__sheet_objects_edit() {
+    let twin = r#"<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="8" name="Twin"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/></xdr:blipFill><xdr:spPr/></xdr:pic>"#;
+    let mut s = session_with(&anchored(0, 0, 1_270_000, 635_000, twin));
+    s.delete_object(0, "xl/drawings/drawing1.xml#0").unwrap();
+    let (bytes, again) = reopened(&mut s);
+    // The twin shows the same file.
+    assert!(rezip_names(&bytes).contains(&"xl/media/image1.png".to_string()));
+    assert_eq!(
+        listed(&again)
+            .iter()
+            .map(|o| o.1.as_str())
+            .collect::<Vec<_>>(),
+        ["Chart 1", "Twin"]
+    );
+    s.delete_object(0, "xl/drawings/drawing1.xml#1").unwrap();
+    assert!(s.metadata().dirty);
+    let (bytes, again) = reopened(&mut s);
+    let names = rezip_names(&bytes);
+    assert!(
+        !names.iter().any(|n| n.starts_with("xl/media/")),
+        "{names:?}"
+    );
+    assert!(names.contains(&"xl/charts/chart1.xml".to_string()));
+    assert_eq!(listed(&again).len(), 1);
+    // The chart leaves its number empty.
+    s.delete_object(0, "chart:0").unwrap();
+    assert_eq!(s.chart_tombstones(), [0]);
+    assert!(s.list_objects(0).unwrap().is_empty() && s.list_charts().is_empty());
+    let (bytes, again) = reopened(&mut s);
+    assert!(!rezip_names(&bytes)
+        .iter()
+        .any(|n| n.starts_with("xl/charts/")));
+    assert!(listed(&again).is_empty());
+}
+
+fn rezip_names(bytes: &[u8]) -> Vec<String> {
+    let z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    z.file_names().map(|n| n.unwrap().into_owned()).collect()
+}
+
+#[test]
+fn a_group_leaves_with_the_chart_in_it__feat__sheet_objects_edit() {
+    let bytes = workbook_with("");
+    let drawing = part(&bytes, DRAWING).unwrap();
+    let from = drawing.find("<xdr:graphicFrame").unwrap();
+    let to = drawing.find("</xdr:graphicFrame>").unwrap() + "</xdr:graphicFrame>".len();
+    let group = format!(
+        r#"<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="7" name="Pair"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="635000"/><a:chOff x="0" y="0"/><a:chExt cx="254000" cy="127000"/></a:xfrm></xdr:grpSpPr>{}{}</xdr:grpSp>"#,
+        &drawing[from..to],
+        shape("Box", "", "rect", RED, "")
+    );
+    let drawing = [&drawing[..from], &group, &drawing[to..]].concat();
+    let bytes = rezip(&bytes, &[(DRAWING, drawing.into_bytes())]);
+    let mut s = SheetSession::load_xlsx(&bytes).unwrap();
+    let list = s.list_objects(0).unwrap();
+    assert_eq!(
+        (list[1].kind, list[1].can_delete),
+        (ObjectKind::Group, true)
+    );
+    s.delete_object(0, &list[1].id.clone()).unwrap();
+    assert!(s.list_charts().is_empty());
+    let (bytes, again) = reopened(&mut s);
+    assert!(!rezip_names(&bytes)
+        .iter()
+        .any(|n| n.starts_with("xl/charts/")));
+    assert_eq!(listed(&again).len(), 1);
+}
+
+#[test]
+fn a_picture_is_laid_on_a_sheet__feat__sheet_objects_edit() {
+    let at = |x, y, w, h| PictureAt { x, y, w, h };
+    let mut s = SheetSession::new();
+    let png = fixture_picture();
+    let (w, h) = paged_ooxml::media::pixel_size(&png).unwrap();
+    let id = s
+        .add_picture(0, &png, &at(60.0, 20.0, None, None), "")
+        .unwrap();
+    s.add_picture(0, &png, &at(0.0, 0.0, Some(90.0), Some(30.0)), "A & B")
+        .unwrap();
+    s.add_picture(0, &png, &at(0.0, 0.0, Some(10.0), None), "")
+        .unwrap();
+    let natural = [60.0, 20.0, f64::from(w) * 0.75, f64::from(h) * 0.75];
+    let high = (100.0 * f64::from(h) / f64::from(w)).round() / 10.0;
+    let want = [
+        ("Picture 1", natural),
+        ("A & B", [0.0, 0.0, 90.0, 30.0]),
+        ("Picture 3", [0.0, 0.0, 10.0, high]),
+    ];
+    let list = listed(&s);
+    for (got, (name, place)) in list.iter().zip(want) {
+        assert_eq!((got.0, got.1.as_str()), (ObjectKind::Picture, name));
+        let near = |(a, b): (&f64, f64)| (a - b).abs() < 0.11;
+        assert!(got.2.iter().zip(place).all(near), "{got:?} {place:?}");
+    }
+    // One file for the three, and its name leads to it.
+    let (bytes, again) = reopened(&mut s);
+    let media = rezip_names(&bytes)
+        .into_iter()
+        .filter(|n| n.starts_with("xl/media/"));
+    assert_eq!(media.collect::<Vec<_>>(), ["xl/media/image1.png"]);
+    assert_eq!(listed(&again), list);
+    let scene = frame(&again, 0, 0);
+    assert_eq!(pictures(&scene).len(), 3);
+    assert_eq!(again.view_picture(&pictures(&scene)[0].key).unwrap(), png);
+    assert!(id.ends_with("#0"));
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#;
+    let e = s
+        .add_picture(0, svg, &at(0.0, 0.0, None, None), "")
+        .unwrap_err();
+    assert!(e.to_string().contains("PNG"), "{e}");
+}
+
+fn fixture_picture() -> Vec<u8> {
+    let s = SheetSession::load_xlsx(&fixture("16-structure.xlsx")).unwrap();
+    s.picture_bytes("xl/media/image1.png").unwrap()
+}
+
+#[test]
+fn a_chart_is_made_where_the_host_wants_it__feat__sheet_objects_edit() {
+    let mut s = SheetSession::new();
+    for (row, v) in ["10", "20", "30"].into_iter().enumerate() {
+        s.set_cell(0, row as u32, 0, v).unwrap();
+    }
+    let at = rect(200.0, 30.0, 180.0, 120.0);
+    let add = |s: &mut SheetSession, rect| {
+        let options = ChartOptions { rect, names: None };
+        s.add_chart_at(0, "A1:A3", "", "column", "", "", &options)
+    };
+    assert!(add(&mut s, Some(rect(0.0, 0.0, -1.0, 0.0))).is_err());
+    assert!(s.list_charts().is_empty());
+    assert_eq!(add(&mut s, Some(at)).unwrap(), 0);
+    // Without a place it is beside its data, until it is moved.
+    assert_eq!(add(&mut s, None).unwrap(), 1);
+    assert_eq!(listed(&s)[1].2, [96.0, 0.0, 384.0, 225.0]);
+    s.set_object_rect(0, "chart:1", &rect(10.0, 10.0, 50.0, 50.0))
+        .unwrap();
+    let places = |s: &SheetSession| listed(s).into_iter().map(|o| o.2).collect::<Vec<_>>();
+    let want = [[200.0, 30.0, 180.0, 120.0], [10.0, 10.0, 50.0, 50.0]];
+    assert_eq!(places(&s), want);
+    // A row above it moves it down, and the file has the data of the save.
+    s.structural_edit(0, StructuralEdit::InsertRows, 1, 1)
+        .unwrap();
+    s.set_cell(0, 0, 0, "77").unwrap();
+    let (bytes, again) = reopened(&mut s);
+    assert_eq!(places(&again)[0], [200.0, 45.0, 180.0, 120.0]);
+    assert_eq!(again.list_charts().len(), 2);
+    let chart = part(&bytes, "xl/charts/chart1.xml").unwrap();
+    assert!(chart.contains("<c:v>77</c:v>"), "{chart}");
+    // Another kind may need another sort of part; its place stays.
+    let waterfall = || serde_json::from_value(serde_json::json!({ "kind": "waterfall" })).unwrap();
+    for (s, was) in [
+        (&mut s, "saved"),
+        (&mut SheetSession::load_xlsx(&bytes).unwrap(), "read"),
+    ] {
+        s.update_chart(0, waterfall()).unwrap();
+        let (bytes, again) = reopened(s);
+        assert_eq!(places(&again), places(s), "{was}");
+        assert_eq!(again.list_charts()[0].kind, "waterfall", "{was}");
+        let names = rezip_names(&bytes);
+        assert!(
+            names.contains(&"xl/charts/chartEx1.xml".to_string()),
+            "{was}"
+        );
+        assert!(
+            !names.contains(&"xl/charts/chart1.xml".to_string()),
+            "{was}"
+        );
+    }
+    // One made and deleted before a save never gets into the file.
+    let gone = add(&mut s, Some(at)).unwrap();
+    s.delete_object(0, &format!("chart:{gone}")).unwrap();
+    let (bytes, _) = reopened(&mut s);
+    assert!(part(&bytes, "xl/charts/chart3.xml").is_none());
+}
+
+#[test]
+fn an_object_moves_among_the_others__feat__sheet_objects_edit() {
+    let boxed = |name: &str| anchored(0, 0, 1_270_000, 635_000, &shape(name, "", "rect", RED, ""));
+    let mut s = session_with(&[boxed("A"), boxed("B")].concat());
+    let order = |s: &SheetSession| listed(s).into_iter().map(|o| o.1).collect::<Vec<_>>();
+    assert_eq!(order(&s), ["Picture 1", "Chart 1", "A", "B"]);
+    let id = s
+        .order_object(0, "xl/drawings/drawing1.xml#2", "back")
+        .unwrap();
+    assert_eq!(id, "xl/drawings/drawing1.xml#0");
+    assert_eq!(order(&s), ["A", "Picture 1", "Chart 1", "B"]);
+    assert_eq!(s.order_object(0, "chart:0", "front").unwrap(), "chart:0");
+    assert_eq!(order(&s), ["A", "Picture 1", "B", "Chart 1"]);
+    let id = s.order_object(0, &id, "forward").unwrap();
+    assert_eq!(
+        s.order_object(0, &id, "forward").unwrap(),
+        "xl/drawings/drawing1.xml#2"
+    );
+    assert_eq!(
+        s.order_object(0, "xl/drawings/drawing1.xml#1", "backward")
+            .unwrap(),
+        "xl/drawings/drawing1.xml#0"
+    );
+    let want = ["B", "Picture 1", "A", "Chart 1"];
+    assert_eq!(order(&s), want);
+    assert_eq!(order(&reopened(&mut s).1), want);
+    let e = s.order_object(0, "chart:0", "up").unwrap_err();
+    assert!(e.to_string().contains("forward"), "{e}");
+}
+
+#[test]
+fn a_protected_sheet_and_a_cells_picture_refuse__feat__sheet_objects_edit() {
+    let mut s = SheetSession::load_xlsx(&in_cell_workbook()).unwrap();
+    let to = rect(0.0, 0.0, 10.0, 10.0);
+    for e in [
+        s.set_object_rect(0, "cell:B3", &to),
+        s.delete_object(0, "cell:B3"),
+        s.order_object(0, "cell:B3", "front").map(drop),
+    ] {
+        assert!(e.unwrap_err().to_string().contains("placed in its cell"));
+    }
+    let free = anchored(
+        0,
+        0,
+        1_270_000,
+        635_000,
+        &shape("Free", "", "rect", RED, ""),
+    );
+    let free = free.replace(
+        "<xdr:clientData/>",
+        r#"<xdr:clientData fLocksWithSheet="0"/>"#,
+    );
+    let mut s = session_with(&free);
+    let locks = ProtectOptions {
+        objects: Some(true),
+        ..Default::default()
+    };
+    s.protect_sheet(0, locks).unwrap();
+    let list = s.list_objects(0).unwrap();
+    assert!(!list[0].can_move && list[0].why.as_ref().unwrap().contains("protected"));
+    assert!(s.set_object_rect(0, "chart:0", &to).is_err());
+    assert!(s.delete_object(0, "chart:0").is_err());
+    let png = fixture_picture();
+    let at = PictureAt {
+        x: 0.0,
+        y: 0.0,
+        w: None,
+        h: None,
+    };
+    assert!(s.add_picture(0, &png, &at, "").is_err());
+    assert!(s
+        .add_chart_at(0, "A1:A3", "", "column", "", "", &ChartOptions::default())
+        .is_err());
+    // One that is not locked may be changed all the same.
+    s.set_object_rect(0, &list[2].id, &to).unwrap();
+    s.delete_object(0, &list[2].id).unwrap();
+}
+
+#[test]
+fn a_cells_box_is_in_the_points_objects_are_in__feat__sheet_objects_edit() {
+    let mut s = SheetSession::new();
+    s.merge(0, "B2:C3").unwrap();
+    s.set_hidden(0, Axis::Cols, 4, 4, true).unwrap();
+    let at = |row, col| s.cell_box(0, row, col).unwrap();
+    assert_eq!(at(0, 0), rect(0.0, 0.0, 48.0, 15.0));
+    assert_eq!(at(1, 1), rect(48.0, 15.0, 96.0, 30.0));
+    assert_eq!(at(2, 2), at(1, 1));
+    assert_eq!(at(0, 4), rect(192.0, 0.0, 0.0, 15.0));
+    assert_eq!(at(0, 5).x, 192.0);
+    assert!(s.cell_box(0, 1_048_576, 0).is_err() && s.cell_box(3, 0, 0).is_err());
+}
+
+// ---- what a chart is made of ----
+
+/// A sheet with these cells from A1 on, and what a chart of `range` is made
+/// of: its values, its labels, the direction and the names.
+fn data_of(rows: &[&[&str]], range: &str) -> Result<[String; 4], String> {
+    let mut s = SheetSession::new();
+    for (r, cells) in rows.iter().enumerate() {
+        for (c, text) in cells.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
+            s.set_cell(0, r as u32, c as u32, text).unwrap();
+        }
+    }
+    let d = s.chart_data(0, range).map_err(|e| e.to_string())?;
+    let names = d.names.unwrap_or_default();
+    Ok([d.values, d.categories, d.series_in.to_string(), names])
+}
+
+/// What Excel for Mac 16 makes of the same cells.
+#[test]
+fn a_selection_is_split_into_series_as_in_excel__feat__sheet_objects_edit() {
+    let all = |rows: &[&[&str]]| data_of(rows, "A1:Z99").unwrap();
+    let numbers: &[&str] = &["A", "1", "2", "3"];
+    for (rows, want) in [
+        (
+            vec![
+                &["", "Jan", "Feb"][..],
+                &["A", "1", "2"],
+                &["B", "3", "4"],
+                &["C", "5", "6"],
+            ],
+            ["B2:C4", "A2:A4", "columns", "B1:C1"],
+        ),
+        (
+            vec![&["N", "x", "y", "z"], numbers, numbers, numbers],
+            ["B2:D4", "B1:D1", "rows", "A2:A4"],
+        ),
+        (
+            vec![&["", "x", "y", "z"], numbers, numbers],
+            ["B2:D3", "B1:D1", "rows", "A2:A3"],
+        ),
+        (
+            vec![&["x", "y"], &["1", "2"], &["3", "4"]],
+            ["A2:B3", "A1:B1", "rows", ""],
+        ),
+        (
+            vec![&["A", "1"], &["B", "3"]],
+            ["B1:B2", "A1:A2", "columns", ""],
+        ),
+        // Years are names over an empty corner only.
+        (
+            vec![&["", "2025"], &["A", "1"], &["B", "3"]],
+            ["B2:B3", "A2:A3", "columns", "B1"],
+        ),
+        (
+            vec![&["N", "2025"], &["A", "1"], &["B", "3"]],
+            ["B1:B3", "A1:A3", "columns", ""],
+        ),
+        (
+            vec![&["", "5"], &["1", "5"], &["2", "6"]],
+            ["B2:B3", "A2:A3", "columns", "B1"],
+        ),
+        (
+            vec![&["Day", "v"], &["2026-01-01", "5"], &["2026-01-02", "6"]],
+            ["B2:B3", "A2:A3", "columns", "B1"],
+        ),
+        (
+            vec![&["N", "2026-01-01", "2026-01-02"], &["A", "5", "6"]],
+            ["B2:C2", "B1:C1", "rows", "A2"],
+        ),
+        (
+            vec![
+                &["T", "From", "Days"],
+                &["A", "2026-01-01", "5"],
+                &["B", "2026-01-02", "6"],
+            ],
+            ["C2:C3", "A2:B3", "columns", "C1"],
+        ),
+        (vec![&["Sales", "5", "6", "7"]], ["B1:D1", "", "rows", "A1"]),
+        (
+            vec![&["Sales"], &["5"], &["6"]],
+            ["A2:A3", "", "columns", "A1"],
+        ),
+        (vec![&["1", "2"], &["3", "4"]], ["A1:B2", "", "rows", ""]),
+        (vec![&["5"]], ["A1", "", "rows", ""]),
+        (
+            vec![
+                &["N", "v", "w"],
+                &["A", "1", ""],
+                &["B", "", "5"],
+                &["C", "3", "6"],
+            ],
+            ["B2:C4", "A2:A4", "columns", "B1:C1"],
+        ),
+        (
+            vec![
+                &["N", "2025", ""],
+                &["", "q1", "q2"],
+                &["A", "1", "2"],
+                &["B", "2", "3"],
+                &["C", "2", "3"],
+            ],
+            ["B3:C5", "A3:A5", "columns", "B2:C2"],
+        ),
+        // A stray text among the values, where Excel goes astray.
+        (
+            vec![&["N", "v"], &["A", "1"], &["B", "n/a"], &["C", "3"]],
+            ["B2:B4", "A2:A4", "columns", "B1"],
+        ),
+        (
+            vec![&["N", "v"], &["A", "1"], &["B", "2"], &["", "3"]],
+            ["B2:B4", "A2:A4", "columns", "B1"],
+        ),
+    ] {
+        assert_eq!(all(&rows), want.map(str::to_string), "{rows:?}");
+    }
+}
+
+#[test]
+fn one_cell_stands_for_the_cells_around_it__feat__sheet_objects_edit() {
+    let rows: &[&[&str]] = &[
+        &["Title"],
+        &[],
+        &["", "", "x", "y"],
+        &["", "A", "1", "2"],
+        &["", "B", "3", "4"],
+        &["", "C", "", "6"],
+        &[],
+        &["", "other", "9"],
+    ];
+    let want = ["C4:D6", "B4:B6", "columns", "C3:D3"].map(str::to_string);
+    for one in ["D5", "B6", "C6", "B3"] {
+        assert_eq!(data_of(rows, one).unwrap(), want, "{one}");
+    }
+    assert_eq!(data_of(rows, "B3:D7").unwrap(), want);
+    for bad in ["A1", "F20", "A1:A2"] {
+        let e = data_of(rows, bad).unwrap_err();
+        assert!(e.contains("no numbers"), "{bad}: {e}");
+    }
+}
+
+#[test]
+fn a_charts_series_follow_the_cells_that_name_them__feat__sheet_objects_edit() {
+    let mut s = SheetSession::new();
+    for (r, row) in [
+        ["", "Jan", "Feb"],
+        ["A", "1", "2"],
+        ["B", "3", "4"],
+        ["C", "5", "6"],
+    ]
+    .iter()
+    .enumerate()
+    {
+        for (c, text) in row.iter().enumerate() {
+            s.set_cell(0, r as u32, c as u32, text).unwrap();
+        }
+    }
+    let d = s.chart_data(0, "B2").unwrap();
+    let options = ChartOptions {
+        rect: Some(rect(0.0, 100.0, 300.0, 200.0)),
+        names: d.names.clone(),
+    };
+    let bad = ChartOptions {
+        names: Some("B1:D1".into()),
+        ..options.clone()
+    };
+    let add = |s: &mut SheetSession, o| {
+        s.add_chart_at(0, &d.values, &d.categories, "column", "", d.series_in, o)
+    };
+    assert!(add(&mut s, &bad)
+        .unwrap_err()
+        .to_string()
+        .contains("3 names for 2 series"));
+    add(&mut s, &options).unwrap();
+    assert!(says(&frame(&s, 0, 0), "Feb"));
+    s.set_cell(0, 0, 2, "March").unwrap();
+    let scene = frame(&s, 4, 0);
+    assert!(says(&scene, "March") && !says(&scene, "Feb"));
+    let (bytes, again) = reopened(&mut s);
+    assert!(part(&bytes, "xl/charts/chart1.xml")
+        .unwrap()
+        .contains("<c:tx><c:strRef><c:f>Sheet1!$C$1</c:f>"));
+    assert!(says(&frame(&again, 4, 0), "March"));
 }

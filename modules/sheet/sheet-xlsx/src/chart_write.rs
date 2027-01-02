@@ -60,7 +60,7 @@ use crate::parts::drawing::{corner, next_item_number};
 use crate::parts::pictures::CellOffset;
 use crate::preserve::{Anchor, CapturedSubtree};
 use crate::rels::{parse_rels, part_dir, rels_part_name, resolve_target, REL_DRAWING};
-use crate::splice::{render_tag, root_children, splice};
+use crate::splice::{children_of, render_tag, root_children, splice, Span};
 use crate::XlsxDocument;
 
 const CT_CHART: &str = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
@@ -110,10 +110,38 @@ impl XlsxDocument {
                 continue;
             }
             let c = &self.charts[i];
-            if c.part.is_none() {
+            let kind = c.model.kind();
+            let another = c.chart_ex != kind.is_chart_ex() && kind != ChartKind::Unsupported;
+            match c.part.clone() {
+                None => self.generate_chart(i, model, &tomb)?,
+                Some(_) if c.dirty && another => self.replace_chart(i, model, &tomb)?,
+                Some(part) if c.fresh => {
+                    if let Some(bytes) = self.chart_bytes(i, model, &tomb) {
+                        self.set_part_bytes(&part, bytes);
+                    }
+                    let c = &mut self.charts[i];
+                    (c.dirty, c.fresh) = (false, false);
+                }
+                Some(_) if c.dirty => self.splice_chart(i, model, &tomb)?,
+                Some(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Put the charts that are in no drawing yet into theirs. The next save
+    /// writes them again, with the values their cells have then.
+    pub fn place_charts(
+        &mut self,
+        model: &SheetModel,
+        removed: &BTreeSet<u32>,
+    ) -> Result<(), XlsxError> {
+        let tomb: Vec<u32> = removed.iter().copied().collect();
+        for i in 0..self.charts.len() {
+            if self.charts[i].part.is_none() && !removed.contains(&(i as u32)) {
                 self.generate_chart(i, model, &tomb)?;
-            } else if c.dirty {
-                self.splice_chart(i, model, &tomb)?;
+                let c = &mut self.charts[i];
+                (c.dirty, c.fresh) = (true, true);
             }
         }
         Ok(())
@@ -262,6 +290,26 @@ impl XlsxDocument {
         Ok(())
     }
 
+    /// An authored chart as a part; nothing for a kind no file has.
+    fn chart_bytes(&self, i: usize, model: &SheetModel, tomb: &[u32]) -> Option<Vec<u8>> {
+        let chart = &self.charts[i];
+        // Drawn colours with the workbook default applied; the extension
+        // keeps the chart's own references (ADR 525).
+        let shown = sheet_chart::style::effective(&chart.model, &self.chart_style);
+        let own_ext = Some(ext_of(&chart.model, i as u32, tomb));
+        if chart.model.kind().is_chart_ex() {
+            let mut out = chart_ex_out(&shown, model, i as u32, tomb)?;
+            out.ext = own_ext;
+            Some(w::generate_ex(&out).into_bytes())
+        } else if chart.model.kind() == ChartKind::Unsupported {
+            None
+        } else {
+            let mut out = chart_out(&shown, model, i as u32, tomb);
+            out.ext = own_ext;
+            Some(w::generate(&out).into_bytes())
+        }
+    }
+
     /// Generate an authored chart's part, anchor and relationships.
     fn generate_chart(
         &mut self,
@@ -269,27 +317,63 @@ impl XlsxDocument {
         model: &SheetModel,
         tomb: &[u32],
     ) -> Result<(), XlsxError> {
-        let chart = self.charts[i].clone();
-        let ex = chart.model.kind().is_chart_ex();
-        // Drawn colours with the workbook default applied; the extension
-        // keeps the chart's own references (ADR 525).
-        let shown = sheet_chart::style::effective(&chart.model, &self.chart_style);
-        let own_ext = Some(ext_of(&chart.model, i as u32, tomb));
-        let bytes = if ex {
-            match chart_ex_out(&shown, model, i as u32, tomb) {
-                Some(mut out) => {
-                    out.ext = own_ext;
-                    w::generate_ex(&out).into_bytes()
-                }
-                None => return Ok(()),
-            }
-        } else if chart.model.kind() == ChartKind::Unsupported {
+        let Some(bytes) = self.chart_bytes(i, model, tomb) else {
             return Ok(());
-        } else {
-            let mut out = chart_out(&shown, model, i as u32, tomb);
-            out.ext = own_ext;
-            w::generate(&out).into_bytes()
         };
+        let (drawing, frame) = self.add_chart_part(i, bytes)?;
+        let (from, to) = self.charts[i].corners();
+        let raw = self.part_bytes(&drawing).unwrap_or_default();
+        let anchor = format!(
+            r#"<xdr:twoCellAnchor xmlns:xdr="{NS_XDR}" xmlns:a="{}" editAs="oneCell">{}{}{frame}<xdr:clientData/></xdr:twoCellAnchor>"#,
+            w::NS_A,
+            corner("xdr:from", &from),
+            corner("xdr:to", &to),
+        );
+        let (_, close) = root_children(&raw)?;
+        self.set_part_bytes(&drawing, splice(&raw, close, close, anchor.as_bytes()));
+        Ok(())
+    }
+
+    /// Give a chart whose kind another sort of part holds (Office 2016's
+    /// kinds have their own) such a part, where the old one was.
+    fn replace_chart(
+        &mut self,
+        i: usize,
+        model: &SheetModel,
+        tomb: &[u32],
+    ) -> Result<(), XlsxError> {
+        let old = self.charts[i].clone();
+        let (Some(part), Some(drawing), Some(rel_id)) = (old.part, old.drawing, old.rel_id) else {
+            return Ok(());
+        };
+        let Some(bytes) = self.chart_bytes(i, model, tomb) else {
+            return Ok(());
+        };
+        let (_, frame) = self.add_chart_part(i, bytes)?;
+        let raw = self.part_bytes(&drawing).unwrap_or_default();
+        let (anchors, _) = root_children(&raw)?;
+        let named = |a: &&Span| crate::structure::names_chart(&raw[a.start..a.end], &rel_id);
+        if let Some(anchor) = anchors.iter().find(named) {
+            let (kids, _) = children_of(&raw, anchor)?;
+            let holds = |k: &&Span| matches!(k.local.as_str(), "graphicFrame" | "AlternateContent");
+            if let Some(k) = kids.iter().find(holds) {
+                // Another program's drawing may call its namespaces
+                // something else.
+                let name = frame.find(' ').unwrap_or_default();
+                let ns = format!(r#" xmlns:xdr="{NS_XDR}" xmlns:a="{}""#, w::NS_A);
+                let frame = [&frame[..name], &ns, &frame[name..]].concat();
+                let out = splice(&raw, k.start, k.end, frame.as_bytes());
+                self.set_part_bytes(&drawing, out);
+            }
+        }
+        self.drop_chart_part(&drawing, &rel_id, &part)
+    }
+
+    /// Put a chart's part and its relationships into the package; answers
+    /// its drawing (the one it is in, its sheet's first, or a new one) and
+    /// the frame that shows it there.
+    fn add_chart_part(&mut self, i: usize, bytes: Vec<u8>) -> Result<(String, String), XlsxError> {
+        let ex = self.charts[i].model.kind().is_chart_ex();
         // The part.
         let stem = if ex { "chartEx" } else { "chart" };
         let mut n = 1;
@@ -331,19 +415,22 @@ impl XlsxDocument {
             self.add_rel(&crels, w::RT_CHART_STYLE, &relative(&dir, &style))?;
             self.add_rel(&crels, w::RT_CHART_COLORS, &relative(&dir, &colors))?;
         }
-        // The drawing (the host's first, or a new one).
-        let drawing = self.drawing_of(chart.host_sheet)?;
+        let drawing = match self.charts[i].drawing.clone() {
+            Some(drawing) => drawing,
+            None => self.drawing_of(self.charts[i].host_sheet)?,
+        };
         let drels = rels_part_name(&drawing);
         let target = relative(part_dir(&drawing), &part);
         let rid = self.add_rel(&drels, if ex { RT_CHART_EX } else { RT_CHART }, &target)?;
-        let anchor = chart.corners();
-        self.add_anchor(&drawing, &rid, anchor, ex, n)?;
+        let id = next_item_number(&self.part_bytes(&drawing).unwrap_or_default());
+        let frame = frame_of(&rid, ex, n, id);
         let c = &mut self.charts[i];
         c.part = Some(part);
-        c.drawing = Some(drawing);
+        c.drawing = Some(drawing.clone());
+        c.rel_id = Some(rid);
         c.chart_ex = ex;
-        c.dirty = false;
-        Ok(())
+        (c.dirty, c.fresh) = (false, false);
+        Ok((drawing, frame))
     }
 
     /// The host sheet's drawing part, created (with its relationship and the
@@ -466,55 +553,35 @@ impl XlsxDocument {
         }
         Ok(id)
     }
+}
 
-    /// Append a two-cell anchor holding the chart to a drawing part.
-    fn add_anchor(
-        &mut self,
-        drawing: &str,
-        rid: &str,
-        (from, to): (CellOffset, CellOffset),
-        ex: bool,
-        n: usize,
-    ) -> Result<(), XlsxError> {
-        let raw = self
-            .part_bytes(drawing)
-            .ok_or_else(|| XlsxError::Structure(format!("missing {drawing}")))?;
-        let id = next_item_number(&raw);
-        let frame = |inner: &str| {
-            format!(
-                r#"<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="{id}" name="Chart {n}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>{inner}</a:graphic></xdr:graphicFrame>"#
-            )
-        };
-        let body = if ex {
-            let inner = format!(
-                r#"<a:graphicData uri="{}"><cx:chart xmlns:cx="{}" xmlns:r="{}" r:id="{rid}"/></a:graphicData>"#,
-                w::NS_CX,
-                w::NS_CX,
-                w::NS_R
-            );
-            format!(
-                r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" Requires="cx1">{}</mc:Choice><mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="{}" name="Chart {n}"/><xdr:cNvSpPr><a:spLocks noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4572000" cy="2743200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1100"/><a:t>This chart is not available in your version of Excel.</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent>"#,
-                frame(&inner),
-                id + 1
-            )
-        } else {
-            frame(&format!(
-                r#"<a:graphicData uri="{}"><c:chart xmlns:c="{}" xmlns:r="{}" r:id="{rid}"/></a:graphicData>"#,
-                w::NS_C,
-                w::NS_C,
-                w::NS_R
-            ))
-        };
-        let anchor = format!(
-            r#"<xdr:twoCellAnchor xmlns:xdr="{NS_XDR}" xmlns:a="{}" editAs="oneCell">{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>"#,
-            w::NS_A,
-            corner("xdr:from", &from),
-            corner("xdr:to", &to),
+/// The frame that shows the chart part of relationship `rid` in a drawing,
+/// as item `id`.
+fn frame_of(rid: &str, ex: bool, n: usize, id: u32) -> String {
+    let frame = |inner: &str| {
+        format!(
+            r#"<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="{id}" name="Chart {n}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>{inner}</a:graphic></xdr:graphicFrame>"#
+        )
+    };
+    if ex {
+        let inner = format!(
+            r#"<a:graphicData uri="{}"><cx:chart xmlns:cx="{}" xmlns:r="{}" r:id="{rid}"/></a:graphicData>"#,
+            w::NS_CX,
+            w::NS_CX,
+            w::NS_R
         );
-        let (_, close) = root_children(&raw)?;
-        let out = splice(&raw, close, close, anchor.as_bytes());
-        self.set_part_bytes(drawing, out);
-        Ok(())
+        format!(
+            r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" Requires="cx1">{}</mc:Choice><mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="{}" name="Chart {n}"/><xdr:cNvSpPr><a:spLocks noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4572000" cy="2743200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1100"/><a:t>This chart is not available in your version of Excel.</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent>"#,
+            frame(&inner),
+            id + 1
+        )
+    } else {
+        frame(&format!(
+            r#"<a:graphicData uri="{}"><c:chart xmlns:c="{}" xmlns:r="{}" r:id="{rid}"/></a:graphicData>"#,
+            w::NS_C,
+            w::NS_C,
+            w::NS_R
+        ))
     }
 }
 
@@ -536,7 +603,7 @@ pub(crate) fn relative(base_dir: &str, part: &str) -> String {
 impl ParsedChart {
     /// The corners of a chart that is not in a drawing yet.
     pub fn corners(&self) -> (CellOffset, CellOffset) {
-        self.anchor.unwrap_or_else(|| default_anchor(&self.model))
+        default_anchor(&self.model)
     }
 }
 

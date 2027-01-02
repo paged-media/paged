@@ -684,17 +684,8 @@ impl XlsxDocument {
                 self.set_part_bytes(&drawing_part, out);
             }
         }
-        // 2. The relationship.
-        let dr_rels = rels_part_name(&drawing_part);
-        self.remove_rel(&dr_rels, &rel_id)?;
-        // 3. The chart part and what only it reached, unless another
-        //    relationship still names it.
-        if !self.part_is_targeted(&chart_part)? {
-            for part in self.parts_only_reached_from(&chart_part)? {
-                self.container.parts.retain(|p| p.name() != part);
-                self.remove_override(&part)?;
-            }
-        }
+        // 2. The relationship and the parts.
+        self.drop_chart_part(&drawing_part, &rel_id, &chart_part)?;
         if let Some(c) = self.charts.get_mut(index) {
             c.part = None;
             c.drawing = None;
@@ -703,6 +694,25 @@ impl XlsxDocument {
         }
         self.container.dirty = true;
         Ok(true)
+    }
+
+    /// Take the relationship of a drawing to a chart out, with the chart's
+    /// part and what only it reached, unless another relationship still
+    /// names it.
+    pub(crate) fn drop_chart_part(
+        &mut self,
+        drawing: &str,
+        rel_id: &str,
+        chart: &str,
+    ) -> Result<(), XlsxError> {
+        self.remove_rel(&rels_part_name(drawing), rel_id)?;
+        if !self.part_is_targeted(chart)? {
+            for part in self.parts_only_reached_from(chart)? {
+                self.container.parts.retain(|p| p.name() != part);
+                self.remove_override(&part)?;
+            }
+        }
+        Ok(())
     }
 
     /// Whether any `.rels` part of the package resolves to `part`.
@@ -731,7 +741,7 @@ impl XlsxDocument {
 
 /// Whether the XML fragment holds a `<…:chart>` element whose `…:id`
 /// attribute is `rel_id` (a drawing anchor's chart reference).
-fn names_chart(xml: &[u8], rel_id: &str) -> bool {
+pub(crate) fn names_chart(xml: &[u8], rel_id: &str) -> bool {
     use quick_xml::events::Event;
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();

@@ -26,10 +26,13 @@
 //! size did.
 
 mod chart;
+mod edit;
 mod paint;
 mod shape;
 #[cfg(test)]
 mod tests;
+
+pub use edit::{ChartOptions, PictureAt};
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -41,7 +44,7 @@ use sheet_chart::model::ChartModel;
 use sheet_chart::style::ChartStyle;
 use sheet_core::SheetId;
 use sheet_grid::{
-    GridScene, ObjectAt, ObjectKind, SheetObject, SheetObjects, SheetTracks, ViewWindow,
+    GridScene, ObjectAt, ObjectKind, SheetObject, SheetObjects, SheetRect, SheetTracks, ViewWindow,
 };
 use sheet_xlsx::parts::drawing::{Content, DrawingItem};
 use sheet_xlsx::parts::pictures::{CellOffset, PictureAnchor, SheetPicture};
@@ -150,6 +153,13 @@ pub struct ObjectInfo {
     /// Why something of the three cannot be done.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+}
+
+/// What may be done to an object, and why not more.
+struct Allowed {
+    place: bool,
+    delete: bool,
+    why: Option<String>,
 }
 
 /// The name the surface is given a picture under: its media part, and a mark
@@ -276,18 +286,35 @@ impl SheetSession {
         out
     }
 
-    /// The box of a cell, or of the merged area it starts.
+    /// The box of a cell, or of the merged area it is in.
     fn cell_rect(&self, sheet: SheetId, tracks: &SheetTracks, row: u32, col: u32) -> [f64; 4] {
         let sheet = self.engine().model().sheet(sheet);
         let merges = sheet.into_iter().flat_map(|s| &s.merges);
-        let area = merges
-            .map(|m| m.normalized())
-            .find(|m| (m.start.row, m.start.col) == (row, col));
-        let end = area.map_or((row, col), |m| (m.end.row, m.end.col));
-        let (x, y) = (tracks.cols.start(col), tracks.rows.start(row));
-        let right = tracks.cols.start(end.1 + 1);
-        let bottom = tracks.rows.start(end.0 + 1);
+        let area = merges.map(|m| m.normalized()).find(|m| {
+            (m.start.row..=m.end.row).contains(&row) && (m.start.col..=m.end.col).contains(&col)
+        });
+        let (from, to) = area.map_or(((row, col), (row, col)), |m| {
+            ((m.start.row, m.start.col), (m.end.row, m.end.col))
+        });
+        let (x, y) = (tracks.cols.start(from.1), tracks.rows.start(from.0));
+        let right = tracks.cols.start(to.1) + tracks.cols.size(to.1);
+        let bottom = tracks.rows.start(to.0) + tracks.rows.size(to.0);
         [x, y, right - x, bottom - y]
+    }
+
+    /// The box of a cell in points from the sheet's corner; a cell of a
+    /// merged area has the area's.
+    pub fn cell_box(&self, sheet: u16, row: u32, col: u32) -> Result<SheetRect, SessionError> {
+        self.check_sheet(sheet)?;
+        if row >= 1_048_576 || col >= 16_384 {
+            return Err(SessionError(format!(
+                "There is no cell in row {} and column {} of a sheet.",
+                u64::from(row) + 1,
+                u64::from(col) + 1
+            )));
+        }
+        let [x, y, w, h] = self.cell_rect(sheet, &self.tracks_of(sheet), row, col);
+        Ok(SheetRect { x, y, w, h })
     }
 
     /// The drawing of an object, from the corner of its box.
@@ -486,19 +513,12 @@ impl SheetSession {
     /// done to it.
     pub fn list_objects(&self, sheet: u16) -> Result<Vec<ObjectInfo>, SessionError> {
         self.check_sheet(sheet)?;
-        let guard = self.guard_allow(sheet, Allow::EditObjects);
         let lying = self.lying_on(sheet);
         Ok(lying
             .objects
             .iter()
             .map(|o| {
-                let refused = guard.as_ref().err().filter(|_| o.locked);
-                let in_cell = matches!(o.what, What::InCell(_));
-                let (can_place, can_delete, why) = match (refused, in_cell) {
-                    (Some(e), _) => (false, false, Some(e.to_string())),
-                    (None, true) => (false, false, Some(IN_CELL.to_string())),
-                    (None, false) => (true, o.why_kept().is_none(), o.why_kept()),
-                };
+                let may = self.allowed(sheet, o);
                 let [x, y, w, h] = o.rect;
                 ObjectInfo {
                     id: o.id.clone(),
@@ -509,14 +529,48 @@ impl SheetSession {
                     w,
                     h,
                     hidden: o.hidden,
-                    in_cell,
-                    can_move: can_place,
-                    can_size: can_place,
-                    can_delete,
-                    why,
+                    in_cell: matches!(o.what, What::InCell(_)),
+                    can_move: may.place,
+                    can_size: may.place,
+                    can_delete: may.delete,
+                    why: may.why,
                 }
             })
             .collect())
+    }
+
+    fn allowed(&self, sheet: u16, object: &Object) -> Allowed {
+        let none = |why: String| Allowed {
+            place: false,
+            delete: false,
+            why: Some(why),
+        };
+        let guard = self.guard_allow(sheet, Allow::EditObjects);
+        if let Some(e) = guard.err().filter(|_| object.locked) {
+            return none(e.to_string());
+        }
+        let item = match &object.what {
+            What::InCell(_) => return none(IN_CELL.to_string()),
+            What::Authored(_) => None,
+            What::Item(item) => Some(&item.item.content),
+        };
+        let why = item.and_then(filter_in).map(|what| {
+            format!("A {what} belongs to its table or pivot table. Delete it in Excel.")
+        });
+        Allowed {
+            place: true,
+            delete: why.is_none(),
+            why,
+        }
+    }
+}
+
+/// The slicer or timeline an item is or holds.
+fn filter_in(content: &Content) -> Option<&'static str> {
+    match content {
+        Content::Other(what @ ("slicer" | "timeline")) => Some(what),
+        Content::Group(items) => items.iter().find_map(|i| filter_in(&i.content)),
+        _ => None,
     }
 }
 
@@ -528,28 +582,16 @@ fn chart_id(index: u32) -> String {
 }
 
 impl Object {
-    /// Why it cannot be deleted, for what it is.
-    fn why_kept(&self) -> Option<String> {
-        let What::Item(item) = &self.what else {
-            return None;
-        };
-        match &item.item.content {
-            Content::Other(what @ ("slicer" | "timeline")) => Some(format!(
-                "A {what} belongs to its table or pivot table. Delete it in Excel."
-            )),
-            _ => None,
-        }
+    /// A line, which has no height or no width when it is level or upright.
+    fn is_line(&self) -> bool {
+        matches!(&self.what, What::Item(item)
+            if matches!(&item.item.content, Content::Shape(s) if s.is_line()))
     }
 
     fn shown(&self) -> Option<SheetObject> {
         let [x, y, w, h] = self.rect;
-        let (turned, line) = match &self.what {
-            What::Item(item) => {
-                let line = matches!(&item.item.content, Content::Shape(s) if s.is_line());
-                (item.item.xfrm.rot % 21_600_000 != 0, line)
-            }
-            _ => (false, false),
-        };
+        let turned = matches!(&self.what, What::Item(item) if item.item.xfrm.rot % 21_600_000 != 0);
+        let line = self.is_line();
         // Hidden rows and columns leave nothing of an object between them.
         let empty = (w <= 0.0 || h <= 0.0) && !(line && (w > 0.0 || h > 0.0));
         if self.hidden || empty {

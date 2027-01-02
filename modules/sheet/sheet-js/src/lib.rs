@@ -583,7 +583,10 @@ mod wasm {
         /// values COLUMN, `"rows"` one per ROW — the same cells read the
         /// other way round, never a rewrite of the user's data. Returns
         /// the new chart index — the same handle the geometry/lowering
-        /// lanes take. The chart is written into the xlsx on save.
+        /// lanes take. The chart is written into the xlsx on save. `more`
+        /// is `{rect?: {x, y, w, h}, names?}`: where it goes (beside its
+        /// data without), and the cells that name its series.
+        #[allow(clippy::too_many_arguments)]
         pub fn add_chart(
             &mut self,
             sheet: u16,
@@ -592,9 +595,12 @@ mod wasm {
             kind: &str,
             title: &str,
             series_in: &str,
+            more: JsValue,
         ) -> Result<u32, JsValue> {
+            let more: Option<sheet_file::session::drawn::ChartOptions> = from_js(more)?;
+            let more = more.unwrap_or_default();
             self.session
-                .add_chart(sheet, values, categories, kind, title, series_in)
+                .add_chart_at(sheet, values, categories, kind, title, series_in, &more)
                 .map_err(map_err)
         }
 
