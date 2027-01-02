@@ -272,10 +272,7 @@ export function PublicationNotes({
 }): ReactElement | null {
   const notes = printNotes(css);
   const scripted = diagnostics.some(
-    (d) =>
-      d.source === "html" &&
-      (/<script>|JavaScript/i.test(d.message) ||
-        /event-handler/.test(d.message)),
+    ({ code }) => code === "script" || code === "eventHandler",
   );
   if (notes.length === 0 && !scripted) return null;
   return (

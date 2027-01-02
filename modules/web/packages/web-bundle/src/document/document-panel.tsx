@@ -64,6 +64,7 @@ import { resolvePreviewFontFaces } from "../panels/font-resolution";
 import { watchDocumentFonts } from "../panels/font-watch";
 import { useBindings } from "../panels/source-inputs";
 import { mutedNote } from "../panels/source-styles";
+import { inWords } from "../finding-words";
 import { hostHere } from "../open-document";
 import { sheetOf } from "./page-fit";
 import type { SourcePart, WebDocument } from "./web-document";
@@ -297,7 +298,7 @@ export function makeDocumentPanel(
     );
     const problems = [
       ...rendered.diagnostics,
-      ...diagnoseHtml(rendered.html),
+      ...diagnoseHtml(rendered.html).map(inWords),
     ].flatMap(({ severity, message, line, column, length }) =>
       line === undefined ? [] : [{ severity, message, line, column, length }],
     );
