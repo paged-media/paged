@@ -207,6 +207,10 @@ export interface DocumentKindContribution {
   /** Put the edit in progress (a cell being typed) into the document.
    *  Rejects with the reason when it cannot go in; then nothing is saved. */
   finishEdit(): Promise<void>;
+  /** Is an edit in progress that the document does not hold yet? Asked when
+   *  the page is about to be left, which cannot wait for `finishEdit`.
+   *  Absent: never; what an edit context holds the host knows. */
+  unfinished?(): boolean;
   /** The document in `format` (a `DocumentFormat.id`), as it is now. It
    *  changes nothing: writing bytes is not saving them. */
   serialize(format: string): Promise<SerializedDocument>;

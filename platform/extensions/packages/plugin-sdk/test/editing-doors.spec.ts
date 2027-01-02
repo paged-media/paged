@@ -351,6 +351,56 @@ describe("host.text selection doors (C4)", () => {
     ]);
   });
 
+  it("what a caret holds for the next text reads first and is not written", async () => {
+    const fake = makeFakeEditor();
+    fake.onSend("requestStoryContent", () => ({
+      kind: "storyContentResult",
+      payload: {
+        content: {
+          selfId: "u1",
+          paragraphs: [{ runs: [{ text: "One two" }] }],
+        },
+      },
+    }));
+    fake.onSend("requestGet", () => ({
+      kind: "propertyValue",
+      payload: { value: { type: "text", value: "Regular" }, error: null },
+    }));
+    const bold = {
+      path: "characterFontStyle" as const,
+      value: { type: "text" as const, value: "Bold" },
+    };
+    const centred = {
+      path: "paragraphJustification" as const,
+      value: { type: "text" as const, value: "CenterAlign" },
+    };
+    let held: (typeof bold)[] = [];
+    const { host } = createBundleHost(() => fake.editor, MANIFEST, {
+      console: silent,
+      textSelection: {
+        read: () => ({ storyId: "u1", start: 3, end: 3 }),
+        subscribe: () => () => {},
+        held: () => held,
+        hold: async (writes) => {
+          held = writes.filter((w) => w.path === bold.path) as (typeof bold)[];
+          return writes.filter((w) => w.path !== bold.path);
+        },
+      },
+    });
+    expect(await host.text.format([bold])).toEqual({ applied: true });
+    expect(fake.mutations).toEqual([]);
+    expect(await host.text.properties(["characterFontStyle"])).toEqual({
+      characterFontStyle: { value: "Bold" },
+    });
+    await host.text.format([bold, centred]);
+    expect(fake.mutations).toEqual([
+      {
+        op: "formatText",
+        args: { storyId: "u1", start: 3, end: 3, writes: [centred] },
+      },
+    ]);
+  });
+
   it("formats the selection in one operation, in its own offsets", async () => {
     const { fake, host } = textHost({ storyId: "u1", start: 8, end: 13 });
     const writes: Parameters<typeof host.text.format>[0] = [

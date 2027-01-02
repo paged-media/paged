@@ -45,7 +45,11 @@ import {
   documentRecordOf,
   documentSessionOf,
   documentSessionsOf,
+  kindDocumentOf,
+  kindRecoveryCopy,
+  moduleDocumentOf,
   onDocumentNames,
+  onModuleRevision,
   openDocumentFile,
   MULTIPLE_DOCUMENTS_FEATURE,
   type DocumentSession,
@@ -57,6 +61,7 @@ import { formStore, type FormState } from "../panels/data/template/form-state";
 import { bytesOf } from "./config";
 import type { Opened } from "./job";
 import { editorError, invalidConfig, notPermitted } from "./errors";
+import { revisionIn } from "./revision";
 
 /** One open document of an editor that holds several. */
 export interface OpenDocument {
@@ -114,6 +119,11 @@ export function listening() {
 const fileOf = (file: DocumentFile) =>
   new File([file.bytes.slice()], file.name ?? "document.paged");
 
+/** The id of the document `session` holds: the engine's, or that of a
+ *  document its application keeps itself (editor ADR 1266). */
+const documentIdIn = ({ scope }: DocumentSession): string | null =>
+  kindDocumentOf(scope)?.key ?? documentRecordOf(scope).handle()?.docId ?? null;
+
 export function createHostDocuments(
   paged: PagedEditor,
   strings: Strings,
@@ -121,9 +131,7 @@ export function createHostDocuments(
   const sessions = documentSessionsOf(paged.scope);
   /** A tab that is still opening its first document is not one yet. */
   const opened = () =>
-    sessions
-      .snapshot()
-      .open.filter((s) => documentRecordOf(s.scope).handle() !== null);
+    sessions.snapshot().open.filter((s) => documentIdIn(s) !== null);
   const list = (): readonly OpenDocument[] => {
     const names = documentNames(paged.scope, strings);
     const { active } = sessions.snapshot();
@@ -191,6 +199,13 @@ export interface JobDocument {
   readonly client: CanvasClient;
   /** Is `id` its document? */
   is(id: string): boolean;
+  /** Its id, null while there is none; and the number of its latest change,
+   *  an application's own document's as much as the engine's. */
+  docId(): string | null;
+  revision(): number;
+  /** A file of an application's document as it is now, to put it back from;
+   *  null when there is none, or it cannot be written. */
+  keep(): Promise<{ bytes: Uint8Array; name: string } | null>;
   pages(): readonly string[];
   /** Put a file in its place; a job whose document the customer closed
    *  opens as a new one. Resolves to whether the file opened, and what
@@ -200,19 +215,31 @@ export interface JobDocument {
   form(): FormState;
   /** Hear what its form shows change. */
   watchForm(listener: () => void): () => void;
-  /** Hear the changes of the job's document, whichever that is. */
-  watch(listener: (change: DocumentChange) => void): () => void;
+  /** Hear the changes of the job's document, whichever that is. What
+   *  changed is the engine's to say. */
+  watch(listener: (change?: DocumentChange) => void): () => void;
   dispose(): void;
 }
 
+const both = (a: () => void, b: () => void) => () => {
+  a();
+  b();
+};
+
 export function createJobDocument(paged: PagedEditor): JobDocument {
   const sessions = documentSessionsOf(paged.scope);
-  const listeners = new Set<(change: DocumentChange) => void>();
+  const listeners = new Set<(change?: DocumentChange) => void>();
   let at = sessions.snapshot().active;
   const listen = () =>
-    onDocumentChange(at.client, (change) => {
-      for (const l of [...listeners]) l(change);
-    });
+    both(
+      onDocumentChange(at.client, (change) => {
+        if (moduleDocumentOf(at.scope)) return;
+        for (const l of [...listeners]) l(change);
+      }),
+      onModuleRevision(at.scope, () => {
+        for (const l of [...listeners]) l();
+      }),
+    );
   const formListeners = new Set<() => void>();
   const listenToForm = () =>
     formStore(at.scope).subscribe(() => {
@@ -233,6 +260,17 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
       return at.client;
     },
     is: (id) => at.key === id,
+    docId: () => kindDocumentOf(at.scope)?.key ?? at.client.openDocument,
+    revision: () => revisionIn(at),
+    async keep() {
+      const doc = kindDocumentOf(at.scope);
+      if (!doc) return null;
+      const file = await kindRecoveryCopy(doc).catch(() => null);
+      if (!file) return null;
+      const { bytes, extension } = file;
+      const title = doc.name?.replace(/\.[^.]+$/, "") ?? "document";
+      return { bytes, name: `${title}${extension}` };
+    },
     pages: () => documentRecordOf(at.scope).handle()?.pageIds ?? [],
     form: () => formStore(at.scope).get(),
     watchForm(listener) {

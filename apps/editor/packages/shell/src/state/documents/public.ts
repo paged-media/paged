@@ -65,12 +65,16 @@ export {
   historyKindOf,
   holdsItsDocument,
   keepsKindFiles,
+  acceptKindLosses,
+  textIsDocument,
   kindDocumentDirty,
   kindDocumentOf,
   kindDocumentSaved,
+  kindRecoveryCopy,
   moduleDocumentOf,
   onKindDocument,
   onKindHistory,
+  onModuleRevision,
   openFormats,
   openKindDocument,
   saveFormats,
@@ -80,6 +84,7 @@ export {
   type ApplicationSetup,
   type KindDocument,
 } from "./document-kind";
+export { documentInPlace, savingDocument } from "./running-save";
 export {
   finishKindEdit,
   openInApplication,

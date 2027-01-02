@@ -26,7 +26,6 @@ import type { ElementGeometryItem, WorkerToMain } from "@paged-media/client";
 
 import {
   angleOf,
-  countWords,
   rangeText,
   storyTotals,
   rgbHex,
@@ -167,11 +166,6 @@ describe("page sampler", () => {
 });
 
 describe("text statistics", () => {
-  test("counts word-like segments, not punctuation", () => {
-    expect(countWords("")).toBe(0);
-    expect(countWords("Hello, world — it's 2026!")).toBe(4);
-    expect(countWords("  ")).toBe(0);
-  });
   test("counts stories and content ranges", () => {
     const story = {
       paragraphs: [

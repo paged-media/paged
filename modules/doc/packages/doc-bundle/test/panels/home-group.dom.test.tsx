@@ -47,6 +47,7 @@ function store(snap: Partial<WordSnapshot>): WordStore {
     fonts: [],
     swatches: [],
     page: null,
+    words: null,
     ...snap,
   };
   return {
@@ -55,14 +56,19 @@ function store(snap: Partial<WordSnapshot>): WordStore {
     refreshFormat: async () => {},
     refreshDocument: async () => {},
     refreshPage: async () => {},
+    refreshWords: async () => {},
     refreshShowHidden: async () => {},
     requestStyleBoxFocus: () => {},
   };
 }
 
 /** The whole strip: its groups one after the other, as a long bar has them. */
-function makeHome(store: WordStore, actions: HomeGroupActions) {
-  const groups = makeHomeGroups(store, actions);
+function makeHome(
+  store: WordStore,
+  actions: HomeGroupActions,
+  application = false,
+) {
+  const groups = makeHomeGroups(store, actions, application);
   return function Home(props: { editContext: string }) {
     return groups.map(({ key, Group }) => <Group key={key} {...props} />);
   };
@@ -158,6 +164,80 @@ describe("the Word Home group (doc ADR 608)", () => {
       container.querySelector<HTMLButtonElement>('[data-word-button="bold"]')!
         .disabled,
     ).toBe(true);
+  });
+});
+
+describe("the bar of an application of Word files (doc ADR 633)", () => {
+  const actions: HomeGroupActions = {
+    run() {},
+    applyParagraphStyle() {},
+    setFontFamily() {},
+    setFontSize() {},
+    setTextColor() {},
+    setHighlight() {},
+    setShading() {},
+  };
+  const text = (select: HTMLSelectElement) =>
+    [...select.options].map((o) => o.textContent);
+
+  it("has the standard colours and fonts, and nothing a saved file loses", () => {
+    const picked: string[] = [];
+    const Home = makeHome(
+      store({
+        fonts: ["Georgia"],
+        format: {
+          characterFontFamily: "Calibri",
+          characterFontSize: 11,
+          characterLeading: 14.49,
+          characterFillColor: "Color/Black",
+        },
+        swatches: [
+          { selfId: "Swatch/None", name: "$ID/None" },
+          { selfId: "Color/Black", name: "Black" },
+          { selfId: "Color/Paper", name: "Paper" },
+          { selfId: "Color/docx-0563C1", name: "docx 0563C1" },
+        ],
+      }),
+      { ...actions, setTextColor: (id) => picked.push(id) },
+      true,
+    );
+    const { container } = render(<Home editContext="wordDocument" />);
+    const q = <E extends Element>(selector: string) =>
+      container.querySelector<E>(selector);
+    const color = q<HTMLSelectElement>("[data-word-color]")!;
+    expect(
+      color.closest("[data-word-home]")?.getAttribute("data-word-home"),
+    ).toBe("emphasis");
+    expect(text(color)).toEqual([
+      "Black",
+      "White",
+      "Dark red",
+      "Red",
+      "Orange",
+      "Yellow",
+      "Light green",
+      "Green",
+      "Light blue",
+      "Blue",
+      "Dark blue",
+      "Purple",
+      "#0563C1",
+    ]);
+    expect(color.value).toBe("Color/Black");
+    fireEvent.change(color, { target: { value: "Color/docx-FF0000" } });
+    expect(picked).toEqual(["Color/docx-FF0000"]);
+    expect(text(q<HTMLSelectElement>("[data-word-font]")!)).toEqual([
+      "Arial",
+      "Calibri",
+      "Calibri Light",
+      "Georgia",
+    ]);
+    // A new document's lines are neither single nor one and a half.
+    expect(container.textContent).toContain("1.1");
+    for (const gone of ["highlight", "doubleUnderline", "hidden", "showHidden"])
+      expect(q(`[data-word-button="${gone}"]`)).toBeNull();
+    expect(q("[data-word-highlight]")).toBeNull();
+    expect(q("[data-word-multilevel]")).toBeNull();
   });
 });
 

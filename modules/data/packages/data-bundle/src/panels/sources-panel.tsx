@@ -423,7 +423,8 @@ export function makeSourcesPanel(
           className="pg-panel-note"
           data-data-persistence={snapshot.persistence.status}
         >
-          {t(PERSISTENCE_NOTE[snapshot.persistence.status])}
+          {snapshot.persistence.failed ??
+            t(PERSISTENCE_NOTE[snapshot.persistence.status])}
         </p>
       </div>
     );

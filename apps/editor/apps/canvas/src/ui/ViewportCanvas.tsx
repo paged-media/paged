@@ -51,7 +51,6 @@ import {
   inOpeningView,
   noteOpeningView,
   takeFirstFit,
-  useCompactLayout,
   useEditorScope,
   type MarqueeRectPageLocal,
   type SelectionState,
@@ -59,6 +58,7 @@ import {
   useEscapeArbiter,
   useCursorController,
   ownerOfTool,
+  pressHit,
   textPlaceOf,
   useInteractionCoordinator,
 } from "@paged-media/shell";
@@ -75,7 +75,8 @@ import type {
   GestureType,
   PageId,
 } from "@paged-media/client";
-import { openingCamera, layoutPages, zoomAt, type PageRect } from "./layout";
+import { useOpeningCamera } from "./use-opening-camera";
+import { layoutPages, zoomAt, type PageRect } from "./layout";
 import { pointerModifiersOf } from "./pointer-modifiers";
 import { routePress } from "./press-route";
 import { sceneItemKeys } from "./gesture-intent";
@@ -253,7 +254,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     [props.pageSizesPt, props.pageOriginsPt],
   );
 
-  const compact = useCompactLayout() !== null;
+  const { opening, fromTop } = useOpeningCamera(rects);
 
   // Mount: transfer the canvas. Cleanup: nothing — once an
   // OffscreenCanvas is transferred, the worker owns it for its
@@ -265,7 +266,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // effect below.
   const fitOnAttach = useEffectEvent((width: number, height: number) => {
     if (rects.length > 0 && width > 10 && height > 10) {
-      props.onCameraChange(openingCamera(width, height, rects, compact));
+      props.onCameraChange(opening(width, height));
     }
   });
   useEffect(() => {
@@ -296,13 +297,13 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // effect): the canvas shown again anchors from the size it left at.
   const anchorSizeRef = useRef<readonly [number, number]>([0, 0]);
   const showOpeningView = (width: number, height: number) => {
-    props.onCameraChange(openingCamera(width, height, rects, compact));
+    props.onCameraChange(opening(width, height));
     noteOpeningView(scope);
   };
   const onResized = useEffectEvent(
     (from: readonly [number, number], to: readonly [number, number]) => {
       // A phone's form takes its height as the document opens: fitted again.
-      if (compact && rects.length > 0 && inOpeningView(scope))
+      if (fromTop && rects.length > 0 && inOpeningView(scope))
         showOpeningView(to[0], to[1]);
       else props.onViewportResize?.(from, to);
     },
@@ -355,9 +356,9 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     const { width, height } = wrapperRef.current.getBoundingClientRect();
     if (width < 10 || height < 10) return;
     if (!takeFirstFit(scope, props.docId)) return;
-    props.onCameraChange(openingCamera(width, height, rects, compact));
+    props.onCameraChange(opening(width, height));
     noteOpeningView(scope);
-  }, [scope, rects, compact, props]);
+  }, [scope, rects, opening, props]);
 
   /** Where a mouse or pointer event is in the document, pt. */
   const docAt = (
@@ -1608,20 +1609,20 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
           docX - pageRect.x,
           docY - pageRect.y,
         ];
-        const filter = isText ? "text" : "any";
         // IC3 — the click's answer applies only if no newer press, document
         // or context came first (UXI-T57, UXI-T59).
         const token = interactions.token("hit-test");
         // A promise chain, not a try: the compiler does not lower
         // conditionals inside a try (ADR 229).
         const resolveHit = async () => {
-          const reply = await props.client.send({
-            kind: "hitTest",
-            payload: { pageId, docPoint, filter },
-          });
-          if (!stillCurrent(token)) return;
-          if (reply.kind !== "hitResult") return;
-          const hit = reply.payload;
+          const hit = await pressHit(
+            props.client,
+            scope,
+            pageId,
+            docPoint,
+            isText ? "text" : "any",
+          );
+          if (!hit || !stillCurrent(token)) return;
           // C-4 — owned-content interception: a Type-tool click on
           // a metadata-claimed frame (a lowered sheet table, a web
           // frame) enters the OWNING plugin's modal context instead

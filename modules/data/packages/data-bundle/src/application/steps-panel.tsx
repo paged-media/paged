@@ -118,7 +118,7 @@ const M = defineMessages("data.stepsPanel", {
   making: "Making the pages…",
   made: "{pages, plural, one {# page} other {# pages}} from {records, plural, one {# record} other {# records}}",
   madeOnce: "{pages, plural, one {# page} other {# pages}}",
-  stale: "The template or its data changed. Generate the pages again.",
+  stale: "The pages are the ones from before. Generate them again.",
   tooLong:
     "{count, plural, one {In # record} other {In # records}} text does not fit its frame:",
   look: "Look at record {n}",

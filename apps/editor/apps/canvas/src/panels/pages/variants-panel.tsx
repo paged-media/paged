@@ -356,7 +356,6 @@ function Variants({
                 setNaming(false);
                 void createVariant(paged, name).then((made) => {
                   if (made) choose(made.ref);
-                  refresh();
                 });
               }}
             />

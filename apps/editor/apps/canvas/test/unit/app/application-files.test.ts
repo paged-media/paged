@@ -498,6 +498,32 @@ describe("saving", () => {
     expect(app.dirty()).toBe(true);
   });
 
+  test("a host's file in another format gets a name, and no file here", async () => {
+    const app = application();
+    const picked = diskFile("a.book");
+    const picker = globalThis as { showSaveFilePicker?: unknown };
+    picker.showSaveFilePicker = async () => picked.handle;
+    const got: string[] = [];
+    const hostSave: SavePagedContext["hostSave"] = (file) =>
+      void got.push(`${file.name} ${file.format?.id}`);
+    try {
+      await app.open(fileOf("a.txt", "A"));
+      app.book.type("one");
+      const saving = savePagedFile(app.save({ hostSave }));
+      await answerNext(app, "other-format");
+      await answerNext(app, {
+        format: app.kind.formats[0],
+        fileName: "a.book",
+      });
+      await saving;
+    } finally {
+      delete picker.showSaveFilePicker;
+    }
+    expect(got).toEqual(["a book"]);
+    expect(picked.text).toBeNull();
+    expect(app.dirty()).toBe(false);
+  });
+
   test("a host that asked for the files gets the file, its format and its revision", async () => {
     const app = application();
     await app.open(fileOf("a.book", "A"));
@@ -532,6 +558,107 @@ describe("saving", () => {
     );
     await expect(refused).rejects.toThrow("offline");
     expect(app.dirty()).toBe(true);
+  });
+});
+
+describe("a save that takes its time", () => {
+  /** Writing the document takes until `go` is called. */
+  function slowly(app: App) {
+    let go = () => {};
+    const waits = new Promise<void>((r) => (go = r));
+    const { serialize } = app.kind;
+    app.kind.serialize = async (format) => {
+      const written = await serialize(format);
+      await waits;
+      return written;
+    };
+    return go;
+  }
+
+  async function edited(name = "a.book") {
+    const app = application();
+    const a = diskFile(name);
+    const b = diskFile("b.book");
+    await app.open(fileOf(name, "A", a.handle));
+    app.book.type("A, edited");
+    return {
+      app,
+      a,
+      b,
+      openB: (r = {}) => app.open(fileOf("b.book", "B", b.handle), r),
+    };
+  }
+
+  test("New and Open wait for it, and ask about nothing it stored", async () => {
+    const { app, a, b, openB } = await edited();
+    const go = slowly(app);
+    const saving = savePagedFile(app.save());
+    const opening = openB();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(kindDocumentOf(app.scope)?.name).toBe("a.book");
+    go();
+    await saving;
+    expect(await opening).toBe("opened");
+    expect(a.text).toBe("book:A, edited");
+    expect(b.text).toBeNull();
+    expect(confirmed).toEqual([]);
+    expect(kindDocumentOf(app.scope)?.name).toBe("b.book");
+  });
+
+  test("a document a host loads meanwhile gets neither its text nor its state", async () => {
+    for (const held of ["while it is written", "at the question"]) {
+      const { app, a, b, openB } = await edited(
+        held === "at the question" ? "a.txt" : "a.book",
+      );
+      const go = held === "at the question" ? () => {} : slowly(app);
+      const saving = savePagedFile(app.save());
+      await new Promise((r) => setTimeout(r, 5));
+      await openB({ agreed: true });
+      app.book.type("B, edited");
+      go();
+      if (held === "at the question") await answerNext(app, "write");
+      await saving;
+      expect(a.text).toBeNull();
+      expect(b.text).toBeNull();
+      expect(app.dirty()).toBe(true);
+      expect(app.said).toEqual([
+        "another document was opened before it was written",
+      ]);
+    }
+  });
+
+  test("a file chosen for it is not the next document's", async () => {
+    const { app, b, openB } = await edited();
+    let landed: Promise<unknown> = Promise.resolve();
+    const chosen = diskFile("c.book", () => {
+      landed = openB({ agreed: true });
+    });
+    const picker = globalThis as { showSaveFilePicker?: unknown };
+    picker.showSaveFilePicker = async () => chosen.handle;
+    try {
+      await savePagedAs(app.save());
+      await landed;
+    } finally {
+      delete picker.showSaveFilePicker;
+    }
+    expect(chosen.text).toBe("book:A, edited");
+    expect(getOpenFileHandle(app.scope)).toBe(b.handle);
+    expect(kindDocumentOf(app.scope)?.name).toBe("b.book");
+  });
+
+  test("a second save of the file waits for the first", async () => {
+    const { app, a } = await edited();
+    const go = slowly(app);
+    const first = savePagedFile(app.save());
+    await new Promise((r) => setTimeout(r, 5));
+    app.book.type("A, edited twice");
+    const second = savePagedFile(app.save());
+    go();
+    await first;
+    expect(a.text).toBe("book:A, edited");
+    await second;
+    expect(a.text).toBe("book:A, edited twice");
+    expect(app.dirty()).toBe(false);
   });
 });
 

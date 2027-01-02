@@ -69,6 +69,7 @@ export {
 } from "./pdf-profile.ts";
 export { clipboardRows, clipboardText, delimitedRows } from "./delimited.ts";
 export { pageSpan, parsePageList } from "./pages.ts";
+export { countWords } from "./words.ts";
 export {
   PT_PER_MM,
   PT_PER_PX,

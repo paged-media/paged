@@ -103,6 +103,11 @@ export function libraryVersion(scope: EditorScope): number {
   return scope.get(LIBRARY).version;
 }
 
+/** What is in the library changed beside the open document (a layout
+ *  variant was made): whoever lists it reads it again. */
+export const libraryChanged = (scope: EditorScope): void =>
+  changed(scope.get(LIBRARY));
+
 export function currentLibraryDocument(
   scope: EditorScope,
 ): DocumentEntry | null {

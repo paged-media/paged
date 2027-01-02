@@ -39,6 +39,7 @@ import type { SnapSettings } from "@paged-media/client";
 import { useBindingProviderHost } from "../catalog/binding-providers";
 import type { ShellWorkspaceView } from "../catalog/binding-providers";
 import { useCanvasClient } from "./canvas-client-context";
+import { keepsKindFiles } from "./documents/document-kind";
 import { isProofMode } from "./editing-aids";
 import { useEditorScope, type EditorScope } from "./editor-scope";
 import { PLATE_VIEW } from "./plate-view";
@@ -117,13 +118,18 @@ export function ViewSettingsSync() {
     () => viewModeOf(scope),
     () => "preview" as const,
   );
-  const proof = isProofMode(useOptionalScreenMode()?.screenMode);
+  const proofing = isProofMode(useOptionalScreenMode()?.screenMode);
+  // A Word file or a presentation is read and written as it prints: the
+  // marks of a publication in production (the pink behind a text whose font
+  // is missing) would stand behind every word of one. What is missing is
+  // said in Activity and errors.
+  const proof = proofing || keepsKindFiles(scope);
   const showNonprinting = useSyncExternalStore(
     (l) => subscribeViewToggles(scope, l),
     () => getViewToggle(scope, "nonprinting"),
     () => true,
   );
-  const hideNonprinting = proof || !showNonprinting;
+  const hideNonprinting = proofing || !showNonprinting;
   const plateStore = scope.get(PLATE_VIEW);
   const plateView = useSyncExternalStore(
     plateStore.subscribe,

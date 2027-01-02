@@ -96,19 +96,36 @@ export function fitCamera(
 const PHONE_MARGIN_PX = 20;
 const PHONE_WHOLE_MIN = 0.4;
 
+/** A text's pages: the margin beside them, and the size of paper on a screen
+ *  of 96 pixels to the inch. */
+const TEXT_MARGIN_PX = 24;
+const TEXT_SCALE = 96 / 72;
+
 /**
  * The camera a document opens with: its first spread whole. On a phone the
  * form and the bars leave the canvas little height, and a tall page shown
  * whole there is a stamp nobody can read or tap: it opens as wide as the
- * screen instead, from its top.
+ * screen instead, from its top. One that is read and written from top to
+ * bottom (`text`) opens at the top too, as large as it is on paper where the
+ * window is wide enough.
  */
 export function openingCamera(
   viewportWidthPx: number,
   viewportHeightPx: number,
   rects: ReadonlyArray<PageRect>,
-  phone: boolean,
+  { phone = false, text = false }: { phone?: boolean; text?: boolean } = {},
 ): Camera {
   const rect = openingView(rects);
+  if (text && !phone && rect.w > 0) {
+    const room = (viewportWidthPx - 2 * TEXT_MARGIN_PX) / rect.w;
+    const scale = clampScale(Math.min(room, TEXT_SCALE));
+    return {
+      scale,
+      tx: viewportWidthPx / 2 - scale * (rect.x + rect.w / 2),
+      ty: TEXT_MARGIN_PX - scale * rect.y,
+      rotation: 0,
+    };
+  }
   if (!phone) return fitCamera(viewportWidthPx, viewportHeightPx, rect);
   const whole = fitCamera(
     viewportWidthPx,

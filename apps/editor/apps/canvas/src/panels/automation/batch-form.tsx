@@ -164,7 +164,7 @@ export function appBatchDeps(
     deliver:
       options.deliver ??
       ((name, bytes, format) => downloadBytes(bytes, name, MIME[format])),
-    afterFile: () => client.markSaved(),
+    afterFile: () => client.markSaved(client.editMark),
   };
 }
 

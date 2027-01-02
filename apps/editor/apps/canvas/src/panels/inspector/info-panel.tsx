@@ -61,11 +61,11 @@ import {
   useLiveGeometry,
 } from "@paged-media/shell";
 import type { PageId } from "@paged-media/client";
+import { countWords } from "@paged-media/helpers";
 import { DOCUMENT_UNITS, formatLength, useDocumentUnit } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import {
-  countWords,
   rangeText,
   rgbHex,
   samplePixel,

@@ -64,6 +64,19 @@ describe("the caret's keys are InDesign's", () => {
     expect(caretMoveOf(key("toString"))).toBeNull();
   });
 
+  test("a word processor on a Mac: Option is words, Cmd the line's ends", () => {
+    const to = (k: string, mods: Partial<KeyboardEvent>) =>
+      caretMoveOf(key(k, mods), true)?.to;
+    expect(to("ArrowLeft", { altKey: true })).toBe("previousWord");
+    expect(to("ArrowRight", { altKey: true })).toBe("nextWord");
+    expect(to("ArrowUp", { altKey: true })).toBe("previousParagraph");
+    expect(to("ArrowLeft", { metaKey: true })).toBe("lineStart");
+    expect(to("ArrowRight", { metaKey: true })).toBe("lineEnd");
+    expect(to("ArrowDown", { metaKey: true })).toBe("nextParagraph");
+    expect(to("Home", { metaKey: true })).toBe("storyStart");
+    expect(to("ArrowLeft", {})).toBe("previousCharacter");
+  });
+
   test("Backspace and Delete take a character, with Cmd, Ctrl or Option a word", () => {
     expect(deletionOf(key("Backspace"))).toBe("previousCharacter");
     expect(deletionOf(key("Delete"))).toBe("nextCharacter");
