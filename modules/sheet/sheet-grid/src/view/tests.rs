@@ -75,6 +75,8 @@ fn view(scroll: (f32, f32)) -> SheetView {
         headings: true,
         font: "Carlito".to_string(),
         size_pt: 11.0,
+        scale: None,
+        origin: (0.0, 0.0),
     }
 }
 
@@ -258,4 +260,57 @@ fn every_mark_of_the_host_is_drawn_where_its_cells_are() {
         Some(ViewItem::Stroke(p, _)) if p[..] == [PathSeg::Move(120.0, 0.0), PathSeg::Line(120.0, 200.0)]
     ));
     assert_eq!(ViewScene::decode(&scene.encode()), Ok(scene));
+}
+
+/// Every edge a frame draws, in device pixels at `scale`, but the surface's
+/// own.
+fn edges(scene: &ViewScene, scale: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    for item in &scene.items {
+        match item {
+            ViewItem::PushClip(r) => out.extend([r.x, r.y]),
+            ViewItem::Stroke(p, _) => out.extend(p.iter().flat_map(|s| match *s {
+                PathSeg::Move(x, y) | PathSeg::Line(x, y) => vec![x, y],
+                _ => vec![],
+            })),
+            ViewItem::FillRect(r, HEADING_ACTIVE) => {
+                out.extend([r.x, r.y, r.right(), r.bottom()]);
+            }
+            _ => {}
+        }
+    }
+    out.retain(|v| *v != scene.width && *v != scene.height);
+    out.iter().map(|v| f64::from(*v) * scale).collect()
+}
+
+#[test]
+fn edges_fall_on_whole_pixels_and_a_track_keeps_its_width() {
+    for scale in [4.0 / 3.0, 5.0 / 3.0, 8.0 / 3.0, 1.1 * 4.0 / 3.0, 0.9] {
+        let widths: Vec<Vec<i64>> = [0.0, 3.3, 7.1]
+            .iter()
+            .map(|by| {
+                let mut v = view((*by, by / 2.0));
+                v.scale = Some(scale);
+                // Row 6 is the first after the frozen one: five rows above it.
+                v.origin = (48.0, 75.0);
+                let scene = view_scene(&grid(5, (1, 1)), &v, &selected(select(6, 2, 2, 2)));
+                let drawn = edges(&scene, scale);
+                assert!(!drawn.is_empty());
+                let off = drawn.iter().map(|e| (e - e.round()).abs());
+                let worst = off.fold(0.0, f64::max);
+                assert!(worst < 1e-3, "{worst} of a pixel at {scale}, {by}");
+                let text = |t: &str| f64::from(at(&scene, t).unwrap().x) * scale;
+                let px = |a: &str, b: &str| (text(b) - text(a)).round() as i64;
+                vec![px("1501", "1502"), px("1502", "1503"), px("1503", "1504")]
+            })
+            .collect();
+        assert!(widths.iter().all(|w| *w == widths[0]), "{widths:?}");
+    }
+}
+
+#[test]
+fn without_a_scale_edges_are_where_their_sizes_put_them() {
+    let scene = view_scene(&grid(0, (0, 0)), &view((0.3, 0.0)), &Marks::default());
+    let first = at(&scene, "1000").unwrap();
+    assert!((first.x - (26.0 - 0.3 + PAD_PT)).abs() < 1e-4);
 }

@@ -26,7 +26,7 @@ use sheet_chart::Primitive;
 use sheet_core::Align;
 use sheet_lower::{BorderLine, LoweredStyle};
 
-use super::{color, offset, polygon, polyline, CellAt, Pane, SheetView, TEXT};
+use super::{color, polygon, polyline, CellAt, Pane, SheetView, TEXT};
 use crate::GridScene;
 
 /// The space between a cell's edge and its text.
@@ -54,11 +54,11 @@ pub(super) fn paint(
     out: &mut ViewScene,
     grid: &GridScene,
     view: &SheetView,
-    pane: &Pane,
+    pane: &Pane<'_>,
     hidden: Option<CellAt>,
 ) {
     let cells = cells(grid, pane);
-    let at = |x: f64, y: f64| (x as f32 + pane.dx, y as f32 + pane.dy);
+    let at = |x: f64, y: f64| (pane.x.place(x), pane.y.place(y));
 
     for c in &cells {
         if let Some(fill) = c.style.and_then(|s| color(s.fill_rgb.as_deref())) {
@@ -85,13 +85,17 @@ pub(super) fn paint(
     }
 
     let mut rules = Vec::new();
-    for r in &grid.gridlines.h {
-        let (x0, y) = at(r.from, r.at);
-        rules.extend([PathSeg::Move(x0, y), PathSeg::Line(at(r.to, 0.0).0, y)]);
+    for r in grid.gridlines.h.iter().filter(|r| pane.y.reaches(r.at)) {
+        if let Some((from, to)) = pane.x.part(r.from, r.to) {
+            let y = pane.y.place(r.at);
+            rules.extend([PathSeg::Move(from, y), PathSeg::Line(to, y)]);
+        }
     }
-    for r in &grid.gridlines.v {
-        let (x, y0) = at(r.at, r.from);
-        rules.extend([PathSeg::Move(x, y0), PathSeg::Line(x, at(0.0, r.to).1)]);
+    for r in grid.gridlines.v.iter().filter(|r| pane.x.reaches(r.at)) {
+        if let Some((from, to)) = pane.y.part(r.from, r.to) {
+            let x = pane.x.place(r.at);
+            rules.extend([PathSeg::Move(x, from), PathSeg::Line(x, to)]);
+        }
     }
     if !rules.is_empty() {
         out.items
@@ -131,36 +135,32 @@ pub(super) fn paint(
 }
 
 /// The cells and merged areas of a pane, where the surface shows them.
-fn cells<'a>(grid: &'a GridScene, pane: &Pane) -> Vec<Cell<'a>> {
+fn cells<'a>(grid: &'a GridScene, pane: &Pane<'_>) -> Vec<Cell<'a>> {
     let vp = &grid.viewport;
     let style = |key: u32| match grid.styles.get(key as usize) {
         Some(s) if s.key == key => Some(s),
         _ => grid.styles.iter().find(|s| s.key == key),
     };
-    let in_pane = |r: usize, c: usize| {
-        (r < vp.frozen_rows as usize) == pane.frozen_rows
-            && (c < vp.frozen_cols as usize) == pane.frozen_cols
-    };
     let plain = grid.cells.iter().filter_map(|c| {
         let r = vp.row_indices.binary_search(&c.row).ok()?;
         let k = vp.col_indices.binary_search(&c.col).ok()?;
-        if !in_pane(r, k) {
+        if !pane.y.holds(r) || !pane.x.holds(k) {
             return None;
         }
-        let (x0, x1) = (offset(&vp.x_offsets, k), offset(&vp.x_offsets, k + 1));
-        let (y0, y1) = (offset(&vp.y_offsets, r), offset(&vp.y_offsets, r + 1));
+        let (x0, x1) = (pane.x.edge(k), pane.x.edge(k + 1));
+        let (y0, y1) = (pane.y.edge(r), pane.y.edge(r + 1));
         let spill = c
             .overflow_to
             .and_then(|to| vp.col_indices.binary_search(&to).ok())
-            .map(|i| (offset(&vp.x_offsets, i), offset(&vp.x_offsets, i + 1)));
+            .map(|i| (pane.x.edge(i), pane.x.edge(i + 1)));
         let (ink0, ink1) = spill.map_or((x0, x1), |(a, b)| (a.min(x0), b.max(x1)));
         Some(Cell {
             at: CellAt {
                 row: c.row,
                 col: c.col,
             },
-            rect: ViewRect::new(x0 + pane.dx, y0 + pane.dy, x1 - x0, y1 - y0),
-            ink: (ink0 + pane.dx, ink1 + pane.dx),
+            rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
+            ink: (ink0, ink1),
             style: style(c.style_key),
             text: &c.text,
             runs: c.runs.as_deref().unwrap_or_default(),
@@ -169,14 +169,15 @@ fn cells<'a>(grid: &'a GridScene, pane: &Pane) -> Vec<Cell<'a>> {
             wrap: c.wrap,
         })
     });
-    let split_x = offset(&vp.x_offsets, vp.frozen_cols as usize);
-    let split_y = offset(&vp.y_offsets, vp.frozen_rows as usize);
+    let split_x = vp.x_offsets[vp.frozen_cols as usize];
+    let split_y = vp.y_offsets[vp.frozen_rows as usize];
     let merged = grid.merges.iter().filter_map(|m| {
-        let (x, y) = (m.x as f32, m.y as f32);
-        if (y < split_y) != pane.frozen_rows || (x < split_x) != pane.frozen_cols {
+        if (m.y < split_y) != pane.frozen_rows || (m.x < split_x) != pane.frozen_cols {
             return None;
         }
-        let rect = ViewRect::new(x + pane.dx, y + pane.dy, m.w as f32, m.h as f32);
+        let (x0, x1) = (pane.x.place(m.x), pane.x.place(m.x + m.w));
+        let (y0, y1) = (pane.y.place(m.y), pane.y.place(m.y + m.h));
+        let rect = ViewRect::new(x0, y0, x1 - x0, y1 - y0);
         Some(Cell {
             at: CellAt {
                 row: m.row,

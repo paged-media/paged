@@ -38,6 +38,9 @@ export interface GridSceneOptions {
   /** `false` leaves the cells out: the scene holds the window, the boxes of
    *  the merged areas, the frozen split and the links. */
   cells?: boolean;
+  /** `true` lists the last row and column too when the box cuts them, in
+   *  their full size: the tracks `getGridView` draws. */
+  cut?: boolean;
 }
 
 /** Where a scrolled window of a sheet starts: its first row and column after
@@ -62,6 +65,10 @@ export interface ViewWindow extends GridAt {
   headings?: boolean;
   /** Absent: as the sheet's own view says. */
   gridlines?: boolean;
+  /** Device pixels a point. The edges of tracks, headings, gridlines, borders
+   *  and marks then fall on whole ones, and a track keeps its width wherever
+   *  the surface is scrolled to. */
+  scale?: number;
 }
 
 /** The cells from one to another, both included. */
@@ -117,6 +124,9 @@ export interface SheetEngineView {
    *  frozen ones nor past the last; the scroll it says is always inside the
    *  first track it shows. */
   scrollGrid?(sheet: number, at: GridAt, dx: number, dy: number): GridAt;
+  /** The width for `setColWidth` of a column `pt` points wide: a heading's
+   *  edge that was dragged. */
+  colWidthOfPt?(pt: number): number;
 }
 
 export interface SheetWasmEngineView {
@@ -126,6 +136,7 @@ export interface SheetWasmEngineView {
     marks?: ViewMarks,
   ): Uint8Array;
   scroll_grid?(sheet: number, at: GridAt, dx: number, dy: number): GridAt;
+  col_width_of_pt?(pt: number): number;
 }
 
 type Need = <K extends keyof SheetWasmEngineView>(
@@ -140,5 +151,6 @@ export function wrapView(need: Need): Required<SheetEngineView> {
       need("get_grid_view")(sheet, window, marks) as Uint8Array,
     scrollGrid: (sheet, at, dx, dy) =>
       need("scroll_grid")(sheet, at, dx, dy) as GridAt,
+    colWidthOfPt: (pt) => need("col_width_of_pt")(pt) as number,
   };
 }

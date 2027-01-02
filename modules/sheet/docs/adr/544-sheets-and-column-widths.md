@@ -60,11 +60,15 @@ the pixel, over a million rows, in less time than a frame has.
     the filter buttons and the page outlines come with each frame and are no state of the workbook. The selection
     recorded for a sheet frame (`set_grid_selection`) is not read.
 11. **The pointer asks the same window.** `get_grid_scene` takes the scroll too and answers the boxes of what shows, the
-    first track after the frozen ones cut by it. Without `cells` it lowers none, for a pointer that moves while the
-    surface scrolls.
+    first track after the frozen ones cut by it, and with `cut` the same last tracks the surface draws. Without `cells` it
+    lowers none, for a pointer that moves while the surface scrolls.
 12. **Where tracks start is kept as runs of one size** (`sheet_grid::Tracks`), until the next engine write. A window, a
     scroll by points (`scroll_grid`) and the place of a picture are searches in it, so none of them walks the sheet,
     however many rows have their own height or are filtered out.
+13. **Edges fall on whole device pixels** when the host says how many a point has (`scale`). The presenter rounds each line
+    and each rectangle by itself, so a fill and the line beside it could part by a pixel. The view rounds where the tracks'
+    edges are, once, from the sheet's corner: what shares an edge shares the pixel, and a column keeps its width while the
+    surface scrolls. A pointer's boxes stay unrounded and are at most a pixel off.
 
 ## Consequences
 

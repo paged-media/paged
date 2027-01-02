@@ -469,8 +469,8 @@ mod wasm {
         /// One frame of a worksheet that is its own surface: the bytes of a
         /// view scene (`paged-view-scene`) the engine shapes and presents.
         /// `window` is `{firstRow, firstCol, scrollX, scrollY, widthPt,
-        /// heightPt, font?, sizePt?, headings?, gridlines?}`, `marks` what is
-        /// marked on the cells (`sheet_grid::Marks`).
+        /// heightPt, font?, sizePt?, headings?, gridlines?, scale?}`, `marks`
+        /// what is marked on the cells (`sheet_grid::Marks`).
         pub fn get_grid_view(
             &self,
             sheet: u16,

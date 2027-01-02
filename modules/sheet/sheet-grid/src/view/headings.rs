@@ -23,7 +23,7 @@ use paged_view_scene::{
     ViewRect, ViewScene,
 };
 
-use super::{offset, Marks, Pane, SheetView};
+use super::{Marks, Pane, SheetView};
 use crate::GridScene;
 
 const HEADING_PT: f32 = 8.5;
@@ -47,9 +47,8 @@ pub(super) fn paint(
     grid: &GridScene,
     view: &SheetView,
     marks: &Marks,
-    left: f32,
-    top: f32,
-    panes: &[Pane],
+    (left, top): (f32, f32),
+    panes: &[Pane<'_>],
 ) {
     let vp = &grid.viewport;
     let band_x = ViewRect::new(0.0, 0.0, view.width_pt, top);
@@ -98,12 +97,10 @@ pub(super) fn paint(
         if pane.clip.y == top {
             let clip = ViewRect::new(pane.clip.x, 0.0, pane.clip.w, top);
             out.items.push(ViewItem::PushClip(clip));
-            for (i, col) in vp.col_indices.iter().enumerate() {
-                if (i < vp.frozen_cols as usize) != pane.frozen_cols {
-                    continue;
-                }
-                let (x0, x1) = (offset(&vp.x_offsets, i), offset(&vp.x_offsets, i + 1));
-                let rect = ViewRect::new(x0 + pane.dx, 0.0, x1 - x0, top);
+            for i in pane.x.tracks() {
+                let col = &vp.col_indices[i];
+                let (x0, x1) = (pane.x.edge(i), pane.x.edge(i + 1));
+                let rect = ViewRect::new(x0, 0.0, x1 - x0, top);
                 let active = marks.selected().any(|a| (a.left..=a.right).contains(col));
                 heading(
                     out,
@@ -117,12 +114,10 @@ pub(super) fn paint(
         if pane.clip.x == left {
             let clip = ViewRect::new(0.0, pane.clip.y, left, pane.clip.h);
             out.items.push(ViewItem::PushClip(clip));
-            for (i, row) in vp.row_indices.iter().enumerate() {
-                if (i < vp.frozen_rows as usize) != pane.frozen_rows {
-                    continue;
-                }
-                let (y0, y1) = (offset(&vp.y_offsets, i), offset(&vp.y_offsets, i + 1));
-                let rect = ViewRect::new(0.0, y0 + pane.dy, left, y1 - y0);
+            for i in pane.y.tracks() {
+                let row = &vp.row_indices[i];
+                let (y0, y1) = (pane.y.edge(i), pane.y.edge(i + 1));
+                let rect = ViewRect::new(0.0, y0, left, y1 - y0);
                 let active = marks.selected().any(|a| (a.top..=a.bottom).contains(row));
                 heading(out, rect, active, (row + 1).to_string());
             }

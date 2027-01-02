@@ -67,6 +67,10 @@ pub struct ViewWindow {
     /// As the sheet's own view says when absent.
     #[serde(default)]
     pub gridlines: Option<bool>,
+    /// Device pixels a point: the edges of tracks and headings fall on whole
+    /// ones. Without it they are where their sizes put them.
+    #[serde(default)]
+    pub scale: Option<f64>,
 }
 
 /// How a surface shows a [`GridScene`].
@@ -82,19 +86,83 @@ pub struct SheetView {
     /// the headings.
     pub font: String,
     pub size_pt: f32,
+    /// Device pixels a point, when edges fall on whole ones.
+    pub scale: Option<f64>,
+    /// Where the first body column and row start in the sheet: a track is as
+    /// many pixels wide wherever the surface is scrolled to.
+    pub origin: (f64, f64),
+}
+
+impl SheetView {
+    /// `pt` on a whole device pixel.
+    fn whole(&self, pt: f64) -> f64 {
+        match self.scale {
+            Some(s) if s.is_finite() && s > 0.0 => (pt * s).round() / s,
+            _ => pt,
+        }
+    }
 }
 
 /// A part of the grid that scrolls as one: the body, or one of the bands a
 /// frozen split pins.
-struct Pane {
+struct Pane<'a> {
     clip: ViewRect,
-    dx: f32,
-    dy: f32,
+    x: Edges<'a>,
+    y: Edges<'a>,
     frozen_rows: bool,
     frozen_cols: bool,
 }
 
-impl Pane {
+/// Where the edges of a pane's tracks are on the surface, on one axis.
+struct Edges<'a> {
+    /// The scene's offsets of the same edges.
+    offsets: &'a [f64],
+    /// The pane's first track among those the scene shows.
+    first: usize,
+    at: Vec<f32>,
+}
+
+impl Edges<'_> {
+    /// The leading edge of the scene's track `i`, the trailing one of the
+    /// track before it.
+    fn edge(&self, i: usize) -> f32 {
+        let i = i.saturating_sub(self.first).min(self.at.len() - 1);
+        self.at[i]
+    }
+
+    /// Whether the scene's track `i` is the pane's.
+    fn holds(&self, i: usize) -> bool {
+        (self.first..self.first + self.at.len() - 1).contains(&i)
+    }
+
+    /// The pane's tracks.
+    fn tracks(&self) -> std::ops::Range<usize> {
+        self.first..self.first + self.at.len() - 1
+    }
+
+    /// Whether a place of the scene is between the pane's first and last edge.
+    fn reaches(&self, v: f64) -> bool {
+        let (first, last) = (self.offsets[0], self.offsets[self.offsets.len() - 1]);
+        v > first - 1e-6 && v < last + 1e-6
+    }
+
+    /// The part of a line from `from` to `to` that is over the pane's tracks.
+    fn part(&self, from: f64, to: f64) -> Option<(f32, f32)> {
+        let (first, last) = (self.offsets[0], self.offsets[self.offsets.len() - 1]);
+        let (from, to) = (from.max(first), to.min(last));
+        (from < to).then(|| (self.place(from), self.place(to)))
+    }
+
+    /// A place of the scene on the surface.
+    fn place(&self, v: f64) -> f32 {
+        // A sum of sizes may miss the edge it means by rounding.
+        let after = self.offsets.partition_point(|o| *o <= v + 1e-6);
+        let i = after.saturating_sub(1);
+        self.at[i] + (v - self.offsets[i]) as f32
+    }
+}
+
+impl Pane<'_> {
     fn shows(&self, r: &ViewRect) -> bool {
         r.x < self.clip.right()
             && r.right() > self.clip.x
@@ -108,8 +176,8 @@ pub fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScen
     let mut out = ViewScene::new(view.width_pt, view.height_pt, Rgba::WHITE);
     let (left, top) = match view.headings {
         true => (
-            row_heading_width_pt(grid.viewport.first_row),
-            COLUMN_HEADING_PT,
+            view.whole(f64::from(row_heading_width_pt(grid.viewport.first_row))),
+            view.whole(f64::from(COLUMN_HEADING_PT)),
         ),
         false => (0.0, 0.0),
     };
@@ -121,7 +189,8 @@ pub fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScen
         out.items.push(ViewItem::PopClip);
     }
     if view.headings {
-        headings::paint(&mut out, grid, view, marks, left, top, &panes);
+        let corner = (left as f32, top as f32);
+        headings::paint(&mut out, grid, view, marks, corner, &panes);
     }
     if let Some(guide) = marks.guide {
         marks::paint_guide(&mut out, guide);
@@ -129,21 +198,33 @@ pub fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScen
     out
 }
 
-fn panes(grid: &GridScene, view: &SheetView, left: f32, top: f32) -> Vec<Pane> {
+fn panes<'a>(grid: &'a GridScene, view: &SheetView, left: f64, top: f64) -> Vec<Pane<'a>> {
     let vp = &grid.viewport;
-    let split_x = left + offset(&vp.x_offsets, vp.frozen_cols as usize);
-    let split_y = top + offset(&vp.y_offsets, vp.frozen_rows as usize);
+    let cols = (vp.frozen_cols as usize, view.origin.0, view.scroll.0);
+    let rows = (vp.frozen_rows as usize, view.origin.1, view.scroll.1);
+    let axis = |frozen, offsets, at, (split, origin, scroll)| {
+        edges(view, frozen, offsets, at, split, origin, f64::from(scroll))
+    };
+    let split_x = axis(true, &vp.x_offsets, left, cols).edge(cols.0);
+    let split_y = axis(true, &vp.y_offsets, top, rows).edge(rows.0);
+    let (left_edge, top_edge) = (left as f32, top as f32);
     let (right, bottom) = (view.width_pt, view.height_pt);
     let mut out = Vec::new();
-    for (frozen_rows, y0, y1) in [(false, split_y, bottom), (true, top, split_y.min(bottom))] {
-        for (frozen_cols, x0, x1) in [(false, split_x, right), (true, left, split_x.min(right))] {
+    for (frozen_rows, y0, y1) in [
+        (false, split_y, bottom),
+        (true, top_edge, split_y.min(bottom)),
+    ] {
+        for (frozen_cols, x0, x1) in [
+            (false, split_x, right),
+            (true, left_edge, split_x.min(right)),
+        ] {
             if x1 <= x0 || y1 <= y0 {
                 continue;
             }
             out.push(Pane {
                 clip: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
-                dx: left - if frozen_cols { 0.0 } else { view.scroll.0 },
-                dy: top - if frozen_rows { 0.0 } else { view.scroll.1 },
+                x: axis(frozen_cols, &vp.x_offsets, left, cols),
+                y: axis(frozen_rows, &vp.y_offsets, top, rows),
                 frozen_rows,
                 frozen_cols,
             });
@@ -152,8 +233,38 @@ fn panes(grid: &GridScene, view: &SheetView, left: f32, top: f32) -> Vec<Pane> {
     out
 }
 
-fn offset(offsets: &[f64], i: usize) -> f32 {
-    offsets.get(i).or(offsets.last()).copied().unwrap_or(0.0) as f32
+/// The edges of the frozen tracks, which are the first `split` of the
+/// scene's, or of the ones after them, scrolled by `scroll`. `at` is where
+/// the cells start on the surface, `origin` where the body's first track
+/// starts in the sheet.
+fn edges<'a>(
+    view: &SheetView,
+    frozen: bool,
+    offsets: &'a [f64],
+    at: f64,
+    split: usize,
+    origin: f64,
+    scroll: f64,
+) -> Edges<'a> {
+    let split = split.min(offsets.len() - 1);
+    let seam = offsets[split];
+    let on = |v: f64| v as f32;
+    if frozen {
+        let offsets = &offsets[..=split];
+        return Edges {
+            offsets,
+            first: 0,
+            at: offsets.iter().map(|o| on(at + view.whole(*o))).collect(),
+        };
+    }
+    let from = at + view.whole(seam) - view.whole(origin + scroll);
+    let offsets = &offsets[split..];
+    let edge = |o: &f64| on(from + view.whole(origin + (o - seam)));
+    Edges {
+        offsets,
+        first: split,
+        at: offsets.iter().map(edge).collect(),
+    }
 }
 
 fn polyline(points: &[(f32, f32)]) -> Vec<PathSeg> {

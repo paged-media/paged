@@ -69,6 +69,11 @@ impl SheetEngine {
         self.session.fit_col_width(text_pt)
     }
 
+    /// The width to store (`set_col_width`) for a column `pt` wide.
+    pub fn col_width_of_pt(&self, pt: f64) -> f64 {
+        self.session.col_width_of_pt(pt)
+    }
+
     /// Answer with the column widths pages were written with before sheet ADR
     /// 544 while `on`: to recognise what a document recorded of a placed
     /// table, and for nothing else.
