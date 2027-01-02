@@ -28,13 +28,12 @@
 use std::collections::BTreeSet;
 
 use sheet_calc::Engine;
-use sheet_core::ast::{Expr, LitValue};
 use sheet_core::names::{NameDef, NameScope, NameTable, NameTarget};
-use sheet_core::{CellError, DateSystem, SheetId, SheetModel};
+use sheet_core::{DateSystem, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_lower::ViewOptions;
 use sheet_parser::{print, Edit};
-use sheet_xlsx::structure::{quote_sheet, rewrite_sheet_refs};
+use sheet_xlsx::sheet_refs::{edit_refs, SheetEdit};
 
 use crate::page::binding::{chart_index, Binding, Former};
 
@@ -141,112 +140,6 @@ fn validate_sheet_name(name: &str) -> Result<(), SessionError> {
         return Err(SessionError("\"History\" is a reserved sheet name".into()));
     }
     Ok(())
-}
-
-/// [`drop_sheet_refs`] over every expression. Each one must be rewritten, so this does not
-/// stop at the first that reports a replaced reference.
-fn drop_sheet_refs_all<'a>(exprs: impl Iterator<Item = &'a mut Expr>, gone: SheetId) -> bool {
-    let mut replaced = false;
-    for e in exprs {
-        replaced |= drop_sheet_refs(e, gone);
-    }
-    replaced
-}
-
-/// Rewrite the sheet ids an expression references after sheet `gone` is
-/// deleted: references INTO it become `#REF!`, later sheets shift down.
-/// Returns whether a reference to the deleted sheet was replaced.
-fn drop_sheet_refs(e: &mut Expr, gone: SheetId) -> bool {
-    match e {
-        Expr::Ref(r) => {
-            if r.sheet == gone {
-                *e = Expr::Lit(LitValue::Error(CellError::Ref));
-                return true;
-            }
-            if r.sheet > gone {
-                r.sheet -= 1;
-            }
-            false
-        }
-        Expr::Range(r) => {
-            if r.start.sheet == gone || r.end.sheet == gone {
-                *e = Expr::Lit(LitValue::Error(CellError::Ref));
-                return true;
-            }
-            if r.start.sheet > gone {
-                r.start.sheet -= 1;
-            }
-            if r.end.sheet > gone {
-                r.end.sheet -= 1;
-            }
-            false
-        }
-        Expr::Unary(_, a) | Expr::SpillRef(a) => drop_sheet_refs(a, gone),
-        Expr::Binary(_, a, b) => {
-            let x = drop_sheet_refs(a, gone);
-            drop_sheet_refs(b, gone) || x
-        }
-        Expr::Func(_, args) => drop_sheet_refs_all(args.iter_mut(), gone),
-        Expr::Array(rows) => drop_sheet_refs_all(rows.iter_mut().flatten(), gone),
-        Expr::Call(callee, args) => {
-            let x = drop_sheet_refs(callee, gone);
-            drop_sheet_refs_all(args.iter_mut(), gone) || x
-        }
-        // A 3D span loses the deleted sheet: an end moves inward, an empty
-        // span is `#REF!` (Excel's rule for deleting a sheet of a 3D reference).
-        Expr::Ref3D(r) => match shrink_span(r.sheets, gone) {
-            Some(sheets) => {
-                r.sheets = sheets;
-                r.cell.sheet = sheets.first;
-                false
-            }
-            None => {
-                *e = Expr::Lit(LitValue::Error(CellError::Ref));
-                true
-            }
-        },
-        Expr::Range3D(r) => match shrink_span(r.sheets, gone) {
-            Some(sheets) => {
-                r.sheets = sheets;
-                r.range.start.sheet = sheets.first;
-                r.range.end.sheet = sheets.first;
-                false
-            }
-            None => {
-                *e = Expr::Lit(LitValue::Error(CellError::Ref));
-                true
-            }
-        },
-        Expr::UnknownFunc(_, args) => drop_sheet_refs_all(args.iter_mut(), gone),
-        Expr::Lit(_)
-        | Expr::Name(_)
-        | Expr::StructuredRef(_)
-        | Expr::Local(_)
-        | Expr::Missing
-        | Expr::UnknownName(_) => false,
-    }
-}
-
-/// A 3D sheet span after sheet `gone` is deleted (later ids shift down one),
-/// or `None` when it held only that sheet.
-fn shrink_span(
-    span: sheet_core::ast::SheetSpan,
-    gone: SheetId,
-) -> Option<sheet_core::ast::SheetSpan> {
-    if span.first == gone && span.last == gone {
-        return None;
-    }
-    let first = if span.first > gone {
-        span.first - 1
-    } else {
-        span.first
-    };
-    let last = if span.last >= gone {
-        span.last - 1
-    } else {
-        span.last
-    };
-    Some(sheet_core::ast::SheetSpan { first, last })
 }
 
 impl SheetSession {
@@ -629,8 +522,8 @@ impl SheetSession {
     }
 
     /// RENAME a worksheet. Formulas reference sheets by id, so their values
-    /// are unaffected; their stored TEXT (and defined names) is re-printed
-    /// with the new name on save.
+    /// are unaffected; what is stored as TEXT (formulas, defined names, chart
+    /// series, rules, links) names the sheet by its new name from now on.
     pub fn rename_sheet(&mut self, sheet: u16, name: &str) -> Result<(), SessionError> {
         self.guard_structure()?;
         self.validate_sheet(sheet)?;
@@ -646,17 +539,22 @@ impl SheetSession {
                 return Err(SessionError(format!("a sheet named {name:?} exists")));
             }
         }
-        self.doc
+        let changed = self
+            .doc
             .rename_sheet_part(sheet, &old, name)
             .map_err(|e| SessionError(e.to_string()))?;
-        let quoted = quote_sheet(name);
+        self.extra_dirty.extend(changed);
+        let edit = SheetEdit::Rename {
+            old: &old,
+            new: name,
+        };
         self.with_model(false, |m| {
             m.sheets[sheet as usize].name = name.into();
             m.names = rebuild_names(&m.names, |scope, target| match target {
-                NameTarget::Formula(text) => (
-                    Some(scope),
-                    NameTarget::Formula(rewrite_sheet_refs(text, &old, &quoted).0.into()),
-                ),
+                NameTarget::Formula(text) => match edit_refs(text, &edit) {
+                    Some(new) => (Some(scope), NameTarget::Formula(new.into())),
+                    None => (Some(scope), target.clone()),
+                },
                 other => (Some(scope), other.clone()),
             });
         });
@@ -665,10 +563,7 @@ impl SheetSession {
             .doc
             .formula_texts
             .iter()
-            .filter_map(|(k, t)| {
-                let (new, changed) = rewrite_sheet_refs(t, &old, &quoted);
-                changed.then_some((*k, new))
-            })
+            .filter_map(|(k, t)| Some((*k, edit_refs(t, &edit)?)))
             .collect();
         for (key, text) in touched {
             self.retext_formula(key, text);
@@ -695,139 +590,6 @@ impl SheetSession {
             self.doc.formula_texts.insert(key, text);
             self.extra_dirty.insert(s);
         }
-    }
-
-    /// DELETE a worksheet. References to it in other sheets' formulas and in
-    /// defined names become `#REF!` (Excel's behaviour); later sheets shift
-    /// down one id. Refused when it is the last sheet, or when the workbook
-    /// carries charts (their series ranges are not re-pointed yet).
-    pub fn delete_sheet(&mut self, sheet: u16) -> Result<SetCellResult, SessionError> {
-        self.guard_structure()?;
-        self.validate_sheet(sheet)?;
-        if self.engine().model().sheets.len() <= 1 {
-            return Err(SessionError(
-                "a workbook must keep at least one sheet".into(),
-            ));
-        }
-        if self.live_chart_count() > 0 {
-            return Err(SessionError(
-                "this workbook has charts; deleting a sheet would leave their ranges \
-                 pointing at the wrong sheet (not supported yet)"
-                    .into(),
-            ));
-        }
-        let name = self.engine().model().sheets[sheet as usize]
-            .name
-            .to_string();
-        self.doc
-            .remove_sheet_part(sheet, &name)
-            .map_err(|e| SessionError(e.to_string()))?;
-
-        let gone = sheet;
-        let refd: Vec<(SheetId, u32, u32)> = self.with_model(false, |m| {
-            // Formulas: #REF! into the deleted sheet, shift later ids.
-            let mut cells: Vec<((SheetId, u32, u32), sheet_core::ast::Formula)> = Vec::new();
-            for (si, ws) in m.sheets.iter().enumerate() {
-                if si as SheetId == gone {
-                    continue;
-                }
-                for (&(r, c), cell) in ws.iter_cells() {
-                    if let Some(f) = cell.formula.and_then(|fid| m.formula(fid)) {
-                        cells.push(((si as SheetId, r, c), f.clone()));
-                    }
-                }
-            }
-            let mut refd = Vec::new();
-            let mut rewritten = Vec::new();
-            for ((s, r, c), mut f) in cells {
-                let hit = drop_sheet_refs(&mut f.root, gone);
-                let s2 = if s > gone { s - 1 } else { s };
-                if hit {
-                    refd.push((s2, r, c));
-                }
-                rewritten.push(((s, r, c), f));
-            }
-            for ((s, r, c), f) in rewritten {
-                let fid = m.intern_formula(f);
-                if let Some(cell) = m.sheet_mut(s).and_then(|ws| ws.cells.get_mut(&(r, c))) {
-                    cell.formula = Some(fid);
-                }
-            }
-            m.sheets.remove(gone as usize);
-            for ws in &mut m.sheets {
-                for t in &mut ws.tables {
-                    if t.range.start.sheet > gone {
-                        t.range.start.sheet -= 1;
-                    }
-                    if t.range.end.sheet > gone {
-                        t.range.end.sheet -= 1;
-                    }
-                }
-            }
-            m.names = rebuild_names(&m.names, |scope, target| {
-                let scope = match scope {
-                    NameScope::Sheet(k) if k == gone => None,
-                    NameScope::Sheet(k) if k > gone => Some(NameScope::Sheet(k - 1)),
-                    other => Some(other),
-                };
-                let target = match target {
-                    NameTarget::Formula(text) => {
-                        NameTarget::Formula(rewrite_sheet_refs(text, &name, "#REF").0.into())
-                    }
-                    NameTarget::Range(r) => {
-                        let mut r = *r;
-                        if r.start.sheet > gone {
-                            r.start.sheet -= 1;
-                        }
-                        if r.end.sheet > gone {
-                            r.end.sheet -= 1;
-                        }
-                        NameTarget::Range(r)
-                    }
-                };
-                (scope, target)
-            });
-            refd
-        });
-        // Re-key the pending edit set; formulas that now hold #REF! re-print.
-        let edited = std::mem::take(&mut self.edited);
-        for (s, r, c) in edited {
-            if s < gone {
-                self.edited.insert((s, r, c));
-            } else if s > gone {
-                self.edited.insert((s - 1, r, c));
-            }
-        }
-        let extra = std::mem::take(&mut self.extra_dirty);
-        self.extra_dirty = extra
-            .into_iter()
-            .filter(|&s| s != gone)
-            .map(|s| if s > gone { s - 1 } else { s })
-            .collect();
-        for key in refd {
-            self.edited.insert(key);
-        }
-        // Unparsed formula texts naming the deleted sheet.
-        let touched: Vec<((SheetId, u32, u32), String)> = self
-            .doc
-            .formula_texts
-            .iter()
-            .filter_map(|(k, t)| {
-                let (new, changed) = rewrite_sheet_refs(t, &name, "#REF");
-                changed.then_some((*k, new))
-            })
-            .collect();
-        for (key, text) in touched {
-            self.retext_formula(key, text);
-        }
-        match self.selection.take() {
-            Some((s, _)) if s == gone => {}
-            Some((s, g)) if s > gone => self.selection = Some((s - 1, g)),
-            other => self.selection = other,
-        }
-        self.structure_changed = true;
-        let result = self.engine_mut().recalc_all();
-        Ok(self.changes_of(&result))
     }
 
     // ── 6. rows and columns ──────────────────────────────────────────────

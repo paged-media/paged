@@ -28,7 +28,7 @@
 //! name table) is the consumer's job (`sheet-js` owns the engine and the
 //! model); these methods keep the PACKAGE in step with it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use sheet_core::calc_settings::CalcSettings;
 use sheet_core::SheetId;
@@ -38,6 +38,7 @@ use crate::opc::{ModeledKind, PartEntry, CONTENT_TYPES_PART};
 use crate::preserve::CapturedSubtrees;
 use crate::rels::{parse_rels, part_dir, rels_part_name, resolve_target};
 use crate::sheet_doc::SheetBinding;
+use crate::sheet_refs::{edit_refs, edit_xml, SheetEdit};
 use crate::splice::{
     attr_local, attrs_of, children_of, prefix_of, render_tag, replace_start_tag, root_children,
     set_attr, splice, Span,
@@ -202,97 +203,31 @@ fn ident_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '.'
 }
 
+/// Whether Excel reads `name` as an address: a cell (`Q1`) or its R1C1 form
+/// (`R`, `C`, `RC`, `R1C1`).
+fn reads_as_address(name: &str) -> bool {
+    let digits = |s: &str| s.bytes().all(|c| c.is_ascii_digit());
+    let upper = name.to_ascii_uppercase();
+    let r1c1 = match upper.strip_prefix('R') {
+        Some(rest) => rest
+            .split_once('C')
+            .map_or(digits(rest), |(r, c)| digits(r) && digits(c)),
+        None => upper.strip_prefix('C').is_some_and(digits),
+    };
+    r1c1 || sheet_core::parse_a1(name).is_some()
+}
+
 /// Quote a sheet name for a formula when it needs it (`'Q1 Sales'!`).
 pub fn quote_sheet(name: &str) -> String {
     let plain = !name.is_empty()
         && name.chars().all(ident_char)
-        && !name.chars().next().is_some_and(|c| c.is_ascii_digit());
+        && !name.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && !reads_as_address(name);
     if plain {
         name.to_string()
     } else {
         format!("'{}'", name.replace('\'', "''"))
     }
-}
-
-/// Rewrite every `Sheet!` / `'Sheet name'!` prefix naming `old` (case-
-/// insensitive, Excel sheet-name semantics) in formula TEXT to `replacement`
-/// (already quoted as needed, WITHOUT the `!`). String literals are skipped.
-/// Returns the text and whether anything changed.
-pub fn rewrite_sheet_refs(text: &str, old: &str, replacement: &str) -> (String, bool) {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    let mut changed = false;
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '"' {
-            // String literal ("" escapes a quote).
-            out.push(c);
-            i += 1;
-            while i < chars.len() {
-                out.push(chars[i]);
-                if chars[i] == '"' {
-                    if i + 1 < chars.len() && chars[i + 1] == '"' {
-                        out.push('"');
-                        i += 2;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-        if c == '\'' {
-            // Quoted sheet name: '…' ('' escapes a quote), then `!`.
-            let mut j = i + 1;
-            let mut name = String::new();
-            while j < chars.len() {
-                if chars[j] == '\'' {
-                    if j + 1 < chars.len() && chars[j + 1] == '\'' {
-                        name.push('\'');
-                        j += 2;
-                        continue;
-                    }
-                    break;
-                }
-                name.push(chars[j]);
-                j += 1;
-            }
-            if j + 1 < chars.len() && chars[j + 1] == '!' && sheet_core::casefold::eq(&name, old) {
-                out.push_str(replacement);
-                out.push('!');
-                changed = true;
-                i = j + 2;
-                continue;
-            }
-            let end = (j + 1).min(chars.len());
-            out.extend(&chars[i..end]);
-            i = end;
-            continue;
-        }
-        if ident_char(c) && (i == 0 || !ident_char(chars[i - 1])) {
-            let mut j = i;
-            while j < chars.len() && ident_char(chars[j]) {
-                j += 1;
-            }
-            let run: String = chars[i..j].iter().collect();
-            if j < chars.len() && chars[j] == '!' && sheet_core::casefold::eq(&run, old) {
-                out.push_str(replacement);
-                out.push('!');
-                changed = true;
-                i = j + 1;
-                continue;
-            }
-            out.push_str(&run);
-            i = j;
-            continue;
-        }
-        out.push(c);
-        i += 1;
-    }
-    (out, changed)
 }
 
 impl XlsxDocument {
@@ -314,7 +249,7 @@ impl XlsxDocument {
 
     /// The `<sheet>` element spans of `workbook.xml`, in tab order, plus the
     /// `<sheets>` span itself.
-    fn sheet_spans(&self, wb: &[u8]) -> Result<(Span, Vec<Span>, usize), XlsxError> {
+    pub(crate) fn sheet_spans(&self, wb: &[u8]) -> Result<(Span, Vec<Span>, usize), XlsxError> {
         let (kids, _) = root_children(wb)?;
         let sheets = kids
             .into_iter()
@@ -333,7 +268,7 @@ impl XlsxDocument {
 
     /// Apply `f` to every `<definedName>` element of the workbook part:
     /// `f(attrs, text) -> Some((attrs, text))` rewrites it, `None` drops it.
-    fn edit_defined_names(
+    pub(crate) fn edit_defined_names(
         &mut self,
         mut f: impl FnMut(&mut Vec<(String, String)>, &str) -> Option<String>,
     ) -> Result<(), XlsxError> {
@@ -554,13 +489,17 @@ impl XlsxDocument {
     }
 
     /// RENAME the `<sheet>` row of model sheet `sheet_id` from `old` to `new`,
-    /// and rewrite every defined name's text that names the sheet.
+    /// and every reference to the sheet the package holds as text: defined
+    /// names, chart series, conditional formats, validations, links, tables,
+    /// shapes and form controls. (The cells' formulas are the consumer's.)
+    /// Returns the sheets whose own part changed, to be written on the next
+    /// save.
     pub fn rename_sheet_part(
         &mut self,
         sheet_id: SheetId,
         old: &str,
         new: &str,
-    ) -> Result<(), XlsxError> {
+    ) -> Result<BTreeSet<SheetId>, XlsxError> {
         let wb = self.workbook_bytes()?;
         let (_, items, _) = self.sheet_spans(&wb)?;
         let span = items
@@ -569,136 +508,53 @@ impl XlsxDocument {
         let mut a = attrs_of(&wb, span)?;
         set_attr(&mut a, "name", Some(new.to_string()));
         let out = replace_start_tag(&wb, span, &render_tag(&span.qname, &a, span.empty));
+
+        // Everything that can fail comes before the first change.
+        let edit = SheetEdit::Rename { old, new };
+        let worksheets: BTreeSet<&str> =
+            self.bindings.iter().map(|b| b.part_name.as_str()).collect();
+        let mut parts = Vec::new();
+        for name in self.parts_naming_sheets() {
+            if worksheets.contains(name.as_str()) {
+                continue;
+            }
+            if let Some(raw) = self.part_bytes(&name) {
+                // A part that is not XML after all stays as it is.
+                if let Ok(Some(bytes)) = edit_xml(&raw, &edit) {
+                    parts.push((name, bytes));
+                }
+            }
+        }
+        let mut children = Vec::new();
+        for (bi, b) in self.bindings.iter().enumerate() {
+            for (ci, c) in b.captured.items.iter().enumerate() {
+                if let Some(bytes) = edit_xml(&c.bytes, &edit)? {
+                    children.push((bi, ci, bytes));
+                }
+            }
+        }
+
         let wb_part = self.workbook_part.clone();
         self.set_part_bytes(&wb_part, out);
-
-        let quoted = quote_sheet(new);
-        self.edit_defined_names(|_, text| Some(rewrite_sheet_refs(text, old, &quoted).0))?;
-        Ok(())
-    }
-
-    /// DELETE model sheet `sheet_id` (named `name`) from the package: its
-    /// `<sheet>` row, workbook relationship, worksheet part, the parts only it
-    /// referenced (recursively — its comments, drawing, chart, table parts),
-    /// their content-type overrides; sheet-local defined names are dropped,
-    /// later sheets' `localSheetId` renumbered, references to the sheet in
-    /// defined names become `#REF!`, and `activeTab`/`firstSheet` stay in
-    /// range. Bindings and every per-sheet side table shift down by one.
-    pub fn remove_sheet_part(&mut self, sheet_id: SheetId, name: &str) -> Result<(), XlsxError> {
-        let idx = sheet_id as usize;
-        let wb = self.workbook_bytes()?;
-        let (_, items, _) = self.sheet_spans(&wb)?;
-        if items.len() <= 1 {
-            return Err(XlsxError::Structure(
-                "a workbook must keep at least one sheet".into(),
-            ));
+        self.edit_defined_names(|_, text| {
+            Some(edit_refs(text, &edit).unwrap_or_else(|| text.to_string()))
+        })?;
+        for (name, bytes) in parts {
+            self.set_part_bytes(&name, bytes);
         }
-        let span = items
-            .get(idx)
-            .ok_or_else(|| XlsxError::Structure(format!("no <sheet> row {sheet_id}")))?
-            .clone();
-        let rid = attr_local(&attrs_of(&wb, &span)?, "id").unwrap_or_default();
-        let remaining = items.len() - 1;
-
-        // 1. The <sheet> row, then activeTab / firstSheet.
-        let mut out = splice(&wb, span.start, span.end, b"");
-        let (kids, _) = root_children(&out)?;
-        if let Some(bv) = kids.iter().find(|k| k.local == "bookViews") {
-            let (views, _) = children_of(&out, bv)?;
-            for v in views.iter().rev() {
-                let mut a = attrs_of(&out, v)?;
-                let mut touched = false;
-                for key in ["activeTab", "firstSheet"] {
-                    if let Some(n) = attr_local(&a, key).and_then(|s| s.parse::<usize>().ok()) {
-                        let shifted = if n > idx || (n == idx && n >= remaining) {
-                            n.saturating_sub(1)
-                        } else {
-                            n
-                        };
-                        if shifted != n {
-                            set_attr(&mut a, key, Some(shifted.to_string()));
-                            touched = true;
-                        }
-                    }
-                }
-                if touched {
-                    out = replace_start_tag(&out, v, &render_tag(&v.qname, &a, v.empty));
-                }
-            }
+        self.edit_link_targets(&edit)?;
+        let mut changed = BTreeSet::new();
+        for (bi, ci, bytes) in children {
+            changed.insert(self.bindings[bi].sheet_id);
+            self.bindings[bi].captured.items[ci].bytes = bytes;
         }
-        let wb_part = self.workbook_part.clone();
-        self.set_part_bytes(&wb_part, out);
-
-        // 2. Defined names: drop the deleted sheet's locals, renumber later
-        //    locals, #REF! the references.
-        let mut drop_err: Option<XlsxError> = None;
-        self.edit_defined_names(|a, text| {
-            if let Some(n) = attr_local(a, "localSheetId").and_then(|s| s.parse::<usize>().ok()) {
-                if n == idx {
-                    return None;
-                }
-                if n > idx {
-                    set_attr(a, "localSheetId", Some((n - 1).to_string()));
-                }
-            }
-            Some(rewrite_sheet_refs(text, name, "#REF").0)
-        })
-        .unwrap_or_else(|e| drop_err = Some(e));
-        if let Some(e) = drop_err {
-            return Err(e);
-        }
-
-        // 3. The relationship + the worksheet part and what only it reached.
-        let rels_part = self.wb_rels_part.clone();
-        self.remove_rel(&rels_part, &rid)?;
-        let ws_part = self
-            .bindings
-            .iter()
-            .find(|b| b.sheet_id == sheet_id)
-            .map(|b| b.part_name.clone())
-            .ok_or_else(|| XlsxError::Structure(format!("sheet {sheet_id} has no part")))?;
-        for part in self.parts_only_reached_from(&ws_part)? {
-            self.container.parts.retain(|p| p.name() != part);
-            self.remove_override(&part)?;
-        }
-
-        // 4. Bindings + per-sheet side tables shift down.
-        self.bindings.retain(|b| b.sheet_id != sheet_id);
-        for b in &mut self.bindings {
-            if b.sheet_id > sheet_id {
-                b.sheet_id -= 1;
-            }
-        }
-        fn shift<V>(m: &mut BTreeMap<SheetId, V>, gone: SheetId) {
-            let old = std::mem::take(m);
-            for (k, v) in old {
-                if k < gone {
-                    m.insert(k, v);
-                } else if k > gone {
-                    m.insert(k - 1, v);
-                }
-            }
-        }
-        shift(&mut self.conditional_formats, sheet_id);
-        shift(&mut self.freeze_panes, sheet_id);
-        shift(&mut self.data_validations, sheet_id);
-        shift(&mut self.comments, sheet_id);
-        shift(&mut self.data_tables, sheet_id);
-        let ft = std::mem::take(&mut self.formula_texts);
-        for ((s, r, c), t) in ft {
-            if s < sheet_id {
-                self.formula_texts.insert((s, r, c), t);
-            } else if s > sheet_id {
-                self.formula_texts.insert((s - 1, r, c), t);
-            }
-        }
-        self.container.dirty = true;
-        Ok(())
+        self.refresh_derived(&changed);
+        Ok(changed)
     }
 
     /// `root` plus its `.rels` plus every part reachable from it through
     /// relationships that NO part outside that set also references.
-    fn parts_only_reached_from(&self, root: &str) -> Result<Vec<String>, XlsxError> {
+    pub(crate) fn parts_only_reached_from(&self, root: &str) -> Result<Vec<String>, XlsxError> {
         // Every (owner part → resolved target) edge in the package.
         let mut edges: Vec<(String, String)> = Vec::new();
         for p in &self.container.parts {
@@ -906,18 +762,13 @@ mod tests {
     }
 
     #[test]
-    fn sheet_refs_rewrite_quoted_unquoted_and_skip_strings() {
-        let (t, ch) = rewrite_sheet_refs(
-            "Data!A1+'Data'!B2+\"Data!x\"+MyData!C3",
-            "data",
-            "'New Data'",
-        );
-        assert!(ch);
-        assert_eq!(t, "'New Data'!A1+'New Data'!B2+\"Data!x\"+MyData!C3");
-        let (t, _) = rewrite_sheet_refs("SUM('Q1 Sales'!A1:A3)", "Q1 Sales", "#REF");
-        assert_eq!(t, "SUM(#REF!A1:A3)");
-        assert_eq!(quote_sheet("Plain_1"), "Plain_1");
+    fn a_sheet_name_is_quoted_when_excel_reads_something_else() {
+        for plain in ["Plain_1", "Sheet1", "Übersicht", "Rate", "Cash"] {
+            assert_eq!(quote_sheet(plain), plain);
+        }
         assert_eq!(quote_sheet("It's"), "'It''s'");
-        assert_eq!(quote_sheet("1st"), "'1st'");
+        for quoted in ["1st", "Q1", "FY24", "R", "rc", "R1C1", "c3"] {
+            assert_eq!(quote_sheet(quoted), format!("'{quoted}'"));
+        }
     }
 }

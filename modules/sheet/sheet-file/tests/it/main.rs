@@ -11,6 +11,7 @@ mod page_drawn;
 mod page_edits;
 mod page_support;
 mod page_table;
+mod sheets;
 mod w2_annotations;
 mod w2_cf_authoring;
 mod w2_visual;
