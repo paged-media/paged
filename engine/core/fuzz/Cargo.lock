@@ -3221,6 +3221,9 @@ dependencies = [
 [[package]]
 name = "paged-view-scene"
 version = "0.0.0"
+dependencies = [
+ "paged-geom",
+]
 
 [[package]]
 name = "paged-warp"
