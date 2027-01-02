@@ -35,9 +35,11 @@ import {
   PANEL_RENAMES,
 } from "../../cockpit/cockpit-persistence";
 import { scopedChromeKey } from "../../state/chrome-storage-scope";
+import { applicationOf } from "../../state/documents/document-kind";
 import { scoped, type EditorScope } from "../../state/editor-scope";
 import { editorStorage } from "../../state/storage";
 import {
+  dockCollapseId,
   renamePanels,
   resolveLayout,
   serializeLayout,
@@ -72,10 +74,18 @@ export function loadLayout(
     }),
     panelsOf,
   );
+  // An application may start with the document alone.
+  const alone = read.raw === null && applicationOf(scope)?.docks === "closed";
+  const layout: LayoutV2 = alone
+    ? {
+        ...resolved.layout,
+        collapsed: [dockCollapseId("left"), dockCollapseId("right")],
+      }
+    : resolved.layout;
   // A retired panel's saved tab opens its replacement (deprecated ids).
   return {
     ...resolved,
-    layout: renamePanels(resolved.layout, scope.get(PANEL_RENAMES)),
+    layout: renamePanels(layout, scope.get(PANEL_RENAMES)),
     failed: read.failed,
   };
 }

@@ -32,6 +32,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { SOLO_PROFILES, type SoloProfile } from "../solo/profiles";
+import { SHEET_APPLICATION } from "../solo/sheet";
 
 const M = defineMessages("app.profilesPresets", {
   fillIn: "Fill in",
@@ -319,6 +320,8 @@ function buildPresets(): Record<string, EditorProfile> {
     "embed-anonymous": oneDocument(EMBED_ANONYMOUS),
     "template-constrained": oneDocument(TEMPLATE_CONSTRAINED),
   };
+  // The sheet as a program of its own, until it takes `solo:sheet`'s place.
+  presets["solo:sheet-next"] = oneDocument(SHEET_APPLICATION);
   for (const [name, profile] of Object.entries(SOLO_PROFILES)) {
     presets[soloPresetId(name)] = oneDocument(soloPreset(profile));
   }

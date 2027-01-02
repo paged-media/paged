@@ -200,6 +200,9 @@ function Section(props: {
 export function makeWorkbookPanel(
   host: BundleHost,
   session: WorkbookSession,
+  /** The workbook is the document of an application (sheet ADR 546): its
+   *  files are the File menu's, and there is no page to place it on. */
+  alone = false,
 ): () => ReactElement {
   // A declaration, so the React Compiler sees the component (it cannot
   // see `return function WorkbookPanel()`, editor ADR 229).
@@ -375,7 +378,9 @@ export function makeWorkbookPanel(
         chartTitle.trim(),
         chartSeriesIn,
       );
-      setChartMsg(res.ok ? t(M.chartCreated) : res.message);
+      setChartMsg(
+        res.ok ? t(alone ? M.chartCreatedAlone : M.chartCreated) : res.message,
+      );
     };
 
     // Function browser (editor-ui-coverage M): filter + copy-to-clipboard.
@@ -440,47 +445,49 @@ export function makeWorkbookPanel(
           {/* S-11 RESOLVED: the host file picker is the primary path; the
            *  panel's own `<input>` is the honest fallback when no picker is
            *  wired (headless / a host that predates the door). */}
-          <div className="pg-row">
-            {pickerSupported ? (
+          {!alone && (
+            <div className="pg-row">
+              {pickerSupported ? (
+                <button
+                  data-sheet-pick
+                  type="button"
+                  onClick={() => void onPick()}
+                  className="pg-outline-button pg-primary-button"
+                >
+                  {t(M.open)}
+                </button>
+              ) : (
+                <input
+                  ref={fileRef}
+                  data-sheet-file
+                  type="file"
+                  accept={SPREADSHEET_EXTENSIONS}
+                  aria-label={t(M.openAria)}
+                  onChange={onFile}
+                  style={{ ...body, maxWidth: "100%" }}
+                />
+              )}
               <button
-                data-sheet-pick
+                data-sheet-new
                 type="button"
-                onClick={() => void onPick()}
-                className="pg-outline-button pg-primary-button"
+                data-armed={armed === "new" ? "" : undefined}
+                title={sheets.length > 0 ? t(M.replacesWorkbook) : undefined}
+                onClick={() => {
+                  const run = () => void session.newWorkbook();
+                  if (sheets.length > 0)
+                    confirm("new", run, {
+                      question: t(M.replacesWorkbook),
+                      action: t(M.confirmReplace),
+                    });
+                  else run();
+                }}
+                className="pg-outline-button"
               >
-                {t(M.open)}
+                {t(M.newWorkbook)}
               </button>
-            ) : (
-              <input
-                ref={fileRef}
-                data-sheet-file
-                type="file"
-                accept={SPREADSHEET_EXTENSIONS}
-                aria-label={t(M.openAria)}
-                onChange={onFile}
-                style={{ ...body, maxWidth: "100%" }}
-              />
-            )}
-            <button
-              data-sheet-new
-              type="button"
-              data-armed={armed === "new" ? "" : undefined}
-              title={sheets.length > 0 ? t(M.replacesWorkbook) : undefined}
-              onClick={() => {
-                const run = () => void session.newWorkbook();
-                if (sheets.length > 0)
-                  confirm("new", run, {
-                    question: t(M.replacesWorkbook),
-                    action: t(M.confirmReplace),
-                  });
-                else run();
-              }}
-              className="pg-outline-button"
-            >
-              {t(M.newWorkbook)}
-            </button>
-            {dialogFor("new")}
-          </div>
+              {dialogFor("new")}
+            </div>
+          )}
 
           {importFailed && (
             <div
@@ -549,7 +556,7 @@ export function makeWorkbookPanel(
             </p>
           )}
 
-          {st.fileName && (
+          {st.fileName && !alone && (
             <p style={{ ...body, margin: `0 0 ${space[1]}` }}>
               {t(M.imported)}{" "}
               <span style={{ fontFamily: font.mono }}>{st.fileName}</span>.
@@ -668,85 +675,87 @@ export function makeWorkbookPanel(
 
               <div style={{ height: space[2] }} />
 
-              <Section id="place" title={t(M.placeSection)} open>
-                <label
-                  style={{
-                    ...body,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                  }}
-                >
-                  {t(M.range)}
-                  <input
-                    data-sheet-range
-                    type="text"
-                    value={st.selectedRange ?? ""}
-                    onChange={(e) => session.setRange(e.target.value)}
-                    placeholder="A1:D20"
-                    className="pg-input font-mono"
-                    style={{ minWidth: 0 }}
-                  />
-                </label>
-                <div className="pg-row">
-                  <button
-                    type="button"
-                    data-sheet-lower
-                    onClick={onPlace}
-                    disabled={!hasRange}
-                    title={hasRange ? t(M.placeTitle) : t(M.rangeFirst)}
-                    className="pg-outline-button pg-primary-button"
-                  >
-                    {t(M.place)}
-                  </button>
-                </div>
-                <div className="pg-row">
-                  <button
-                    type="button"
-                    data-sheet-paginate
-                    onClick={() => void onPaginate()}
-                    disabled={!hasRange}
-                    className="pg-outline-button"
-                    title={hasRange ? t(M.chainFirst) : t(M.rangeFirst)}
-                  >
-                    {t(M.paginate)}
-                  </button>
+              {!alone && (
+                <Section id="place" title={t(M.placeSection)} open>
                   <label
                     style={{
                       ...body,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
                     }}
-                    title={t(M.headerRowsTitle)}
                   >
-                    {t(M.headerRows)}
-                    <span
-                      data-sheet-paginate-header-rows
-                      style={{ display: "inline-flex" }}
-                    >
-                      <NumericField
-                        value={headerRows}
-                        min={0}
-                        step={1}
-                        precision={0}
-                        ariaLabel={t(M.headerRows)}
-                        onCommit={(v) => setHeaderRows(Math.round(v))}
-                      />
-                    </span>
+                    {t(M.range)}
+                    <input
+                      data-sheet-range
+                      type="text"
+                      value={st.selectedRange ?? ""}
+                      onChange={(e) => session.setRange(e.target.value)}
+                      placeholder="A1:D20"
+                      className="pg-input font-mono"
+                      style={{ minWidth: 0 }}
+                    />
                   </label>
-                </div>
-                {placeMsg && (
-                  <div
-                    data-sheet-place-msg
-                    role="status"
-                    style={{ ...body, marginTop: 4 }}
-                  >
-                    {placeMsg}
+                  <div className="pg-row">
+                    <button
+                      type="button"
+                      data-sheet-lower
+                      onClick={onPlace}
+                      disabled={!hasRange}
+                      title={hasRange ? t(M.placeTitle) : t(M.rangeFirst)}
+                      className="pg-outline-button pg-primary-button"
+                    >
+                      {t(M.place)}
+                    </button>
                   </div>
-                )}
-                <PlacementLines host={host} chains={live.placedChains()} />
-              </Section>
+                  <div className="pg-row">
+                    <button
+                      type="button"
+                      data-sheet-paginate
+                      onClick={() => void onPaginate()}
+                      disabled={!hasRange}
+                      className="pg-outline-button"
+                      title={hasRange ? t(M.chainFirst) : t(M.rangeFirst)}
+                    >
+                      {t(M.paginate)}
+                    </button>
+                    <label
+                      style={{
+                        ...body,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                      title={t(M.headerRowsTitle)}
+                    >
+                      {t(M.headerRows)}
+                      <span
+                        data-sheet-paginate-header-rows
+                        style={{ display: "inline-flex" }}
+                      >
+                        <NumericField
+                          value={headerRows}
+                          min={0}
+                          step={1}
+                          precision={0}
+                          ariaLabel={t(M.headerRows)}
+                          onCommit={(v) => setHeaderRows(Math.round(v))}
+                        />
+                      </span>
+                    </label>
+                  </div>
+                  {placeMsg && (
+                    <div
+                      data-sheet-place-msg
+                      role="status"
+                      style={{ ...body, marginTop: 4 }}
+                    >
+                      {placeMsg}
+                    </div>
+                  )}
+                  <PlacementLines host={host} chains={live.placedChains()} />
+                </Section>
+              )}
 
               <GroupBar
                 group={group}
@@ -933,46 +942,50 @@ export function makeWorkbookPanel(
               {/* New cell style from the selected cell (S-04): the style is
                *  minted + populated from the cell's appearance and applied
                *  back to the cell (the message reports whether the apply took). */}
-              <Section id="cell-style" title={t(M.stylesSection)}>
-                <input
-                  data-sheet-cellstyle-name
-                  type="text"
-                  value={styleName}
-                  onChange={(e) => setStyleName(e.target.value)}
-                  placeholder={t(M.styleName)}
-                  aria-label={t(M.styleName)}
-                  className="pg-input font-mono"
-                  style={{ minWidth: 0 }}
-                />
-                <div className="pg-row">
-                  <button
-                    type="button"
-                    data-sheet-cellstyle-new
-                    onClick={() => void onNewCellStyle()}
-                    className="pg-outline-button"
-                  >
-                    {t(M.newStyle)}
-                  </button>
-                </div>
-                {styleMsg && (
-                  <p
-                    data-sheet-cellstyle-msg
-                    style={{ ...body, margin: `${space[1]} 0 0` }}
-                  >
-                    {styleMsg}
+              {!alone && (
+                <Section id="cell-style" title={t(M.stylesSection)}>
+                  <input
+                    data-sheet-cellstyle-name
+                    type="text"
+                    value={styleName}
+                    onChange={(e) => setStyleName(e.target.value)}
+                    placeholder={t(M.styleName)}
+                    aria-label={t(M.styleName)}
+                    className="pg-input font-mono"
+                    style={{ minWidth: 0 }}
+                  />
+                  <div className="pg-row">
+                    <button
+                      type="button"
+                      data-sheet-cellstyle-new
+                      onClick={() => void onNewCellStyle()}
+                      className="pg-outline-button"
+                    >
+                      {t(M.newStyle)}
+                    </button>
+                  </div>
+                  {styleMsg && (
+                    <p
+                      data-sheet-cellstyle-msg
+                      style={{ ...body, margin: `${space[1]} 0 0` }}
+                    >
+                      {styleMsg}
+                    </p>
+                  )}
+                  <p data-sheet-cellstyle-note className="pg-panel-note">
+                    {t(M.styleNote)}
                   </p>
-                )}
-                <p data-sheet-cellstyle-note className="pg-panel-note">
-                  {t(M.styleNote)}
-                </p>
-              </Section>
+                </Section>
+              )}
 
               {/* Sheet ADR 524 — the document's styles for the workbook's
                *  Excel named styles: the switch, the mapping table, "Create
                *  document styles from workbook" and the missing references. */}
-              <Section id="doc-styles" title={t(DOC_STYLES.section)}>
-                <DocStylesSection session={live} />
-              </Section>
+              {!alone && (
+                <Section id="doc-styles" title={t(DOC_STYLES.section)}>
+                  <DocStylesSection session={live} />
+                </Section>
+              )}
 
               {/* CHART AUTHORING — the chart engine was import-only. Authored
                *  charts render + place through the SAME generator as parsed
@@ -1098,14 +1111,16 @@ export function makeWorkbookPanel(
                               {t(M.chartSeries, { count: c.seriesCount })}
                             </span>
                           </span>
-                          <button
-                            type="button"
-                            data-sheet-chart-lower={c.index}
-                            onClick={() => void session.lowerChart(c.index)}
-                            className="pg-outline-button"
-                          >
-                            {t(M.place)}
-                          </button>
+                          {!alone && (
+                            <button
+                              type="button"
+                              data-sheet-chart-lower={c.index}
+                              onClick={() => void session.lowerChart(c.index)}
+                              className="pg-outline-button"
+                            >
+                              {t(M.place)}
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>

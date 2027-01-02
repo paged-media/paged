@@ -205,7 +205,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: PANEL_ID,
     title: t(PANELS.workbook),
     icon: "panel-canvas",
-    component: makeWorkbookPanel(host, session),
+    component: makeWorkbookPanel(host, session, ownFiles.active),
     defaultDock: "right",
   });
 
