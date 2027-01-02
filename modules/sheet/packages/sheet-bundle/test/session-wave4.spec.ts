@@ -535,8 +535,11 @@ describe.skipIf(!built)("CSV / TSV import [sheet.import.csv]", () => {
     // Saved as a workbook, it takes the workbook's extension.
     expect(session.saveWorkbook()!.fileName).toBe("umsatz.xlsx");
     expect(e.listSheets()[0].name).toBe("umsatz");
-    expect(e.getCellInput(0, 1, 1)).toBe("1234.5");
+    expect(e.getCellInput(0, 1, 1)).toBe("1234,5");
     expect(e.getCellDisplay(0, 1, 2)).toBe("04.10.2026");
+    // A thousand to a German reader: the file leaves it open.
+    await session.importCsv("Umsatz;1.234\n", "umsatz.csv");
+    expect(session.state().engine!.getCellInput(0, 0, 1)).toBe("1234");
     session.dispose();
   });
 

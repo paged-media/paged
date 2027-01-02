@@ -102,6 +102,40 @@ fn a_cell_reads_its_value_its_input_and_its_text() {
 }
 
 #[test]
+fn a_value_is_the_same_in_every_language_and_an_input_is_the_workbooks() {
+    let german = "a;b\n1,5;31.12.2026\n";
+    let mut s = SheetSession::load_csv(german, None, "de-DE", "Sheet1", 0.0).expect("read");
+    let set = |id: &str, path: &str, value: Value| {
+        let kind = if id.contains(':') { "range" } else { "cell" };
+        json!({"op": "set", "kind": kind, "id": format!("Sheet1!{id}"), "path": path,
+            "value": value})
+    };
+    let a2 = |s: &SheetSession, path: &str| at(s, "cell", "Sheet1!A2", path);
+    assert_eq!(
+        (a2(&s, "value"), a2(&s, "input")),
+        (json!("1.5"), json!("1,5"))
+    );
+    for (path, written, value) in [
+        ("value", json!(2.5), "2.5"),
+        ("value", json!("1.234"), "1.234"),
+        ("input", json!(2.5), "2.5"),
+        ("input", json!("1,234"), "1.234"),
+        ("input", json!("1.234"), "1234"),
+    ] {
+        done(&mut s, &[set("A2", path, written)]);
+        assert_eq!(a2(&s, "value"), value);
+    }
+    // What was read, written back.
+    done(&mut s, &[set("A2:B2", "values", json!([["1.5", 46387]]))]);
+    for path in ["values", "inputs"] {
+        let was = at(&s, "range", "Sheet1!A2:B2", path);
+        done(&mut s, &[set("A2:B2", path, was)]);
+        let now = at(&s, "range", "Sheet1!A2:B2", "values");
+        assert_eq!(now, json!([["1.5", "46387"]]), "{path}");
+    }
+}
+
+#[test]
 fn a_range_reads_its_rows_and_says_where_its_cells_differ() {
     let mut s = book();
     assert_eq!(

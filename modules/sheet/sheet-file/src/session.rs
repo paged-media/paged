@@ -39,6 +39,7 @@ use std::collections::BTreeSet;
 
 use sheet_calc::{Engine, EngineConfig};
 use sheet_core::{parse_a1, CellRef, CellValue, DateSystem, SheetId, SheetModel};
+use sheet_format::entry::{entry_text, EntryCtx};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_lower::{lower_range, lower_range_styled, CellRange, FrameBox, Page, ViewOptions};
 use sheet_parser::{print, print_ooxml, ParseCtx, SheetNames};
@@ -50,7 +51,7 @@ mod chart_style;
 pub mod charts;
 pub mod csv;
 pub mod csv_file;
-mod csv_locale;
+pub mod csv_locale;
 mod docstyles;
 pub mod drawn;
 pub mod files;
@@ -373,6 +374,8 @@ pub struct Metadata {
     pub unparsed_formulas: u32,
     /// Whether unsaved edits are pending (any `set_cell` since load/save).
     pub dirty: bool,
+    /// The decimal sign of the numbers typed into it.
+    pub decimal: &'static str,
 }
 
 /// Lower options forwarded verbatim from the TS `LowerOptions` (serde defaults
@@ -914,6 +917,7 @@ impl SheetSession {
 
         // Record the entered cell as edited (for save re-printing).
         self.edited.insert((sheet, row, col));
+        self.csv_entered([((sheet, row, col), input)]);
         // A header cell renames its table column (sheet ADR 517).
         self.table_sync_headers(&[(sheet, row, col)])?;
         // Data tables follow the inputs they read (sheet ADR 517).
@@ -1026,7 +1030,7 @@ impl SheetSession {
                 let at = (c.sheet, c.row, c.col);
                 let prev = match pending.get(&at) {
                     Some(p) => (*p).to_string(),
-                    None => cell_input_text(engine.model(), c.sheet, c.row, c.col),
+                    None => self.get_cell_input(c.sheet, c.row, c.col),
                 };
                 pending.insert(at, c.input.as_str());
                 prev
@@ -1054,6 +1058,7 @@ impl SheetSession {
             res.changed.extend(more.changed);
         }
         self.edited.extend(written.iter().copied());
+        self.csv_entered(inputs.iter().map(|c| ((c.sheet, c.row, c.col), &*c.input)));
         let header_check: Vec<(u16, u32, u32)> = written.iter().copied().collect();
         self.table_sync_headers(&header_check)?;
         let table_cells = self.data_tables_after_write()?;
@@ -1123,16 +1128,20 @@ impl SheetSession {
         cell_display(model, sheet, row, col, &mut cache, &ctx)
     }
 
-    /// The cell's re-enterable INPUT text (ADR-012 — the in-session undo
-    /// journal's faithful inverse): a formula cell re-prints as
-    /// `"=" + print(AST)` (exactly what `set_cell` accepts back); a value
-    /// cell re-prints its literal (number / text / TRUE / FALSE; an error
-    /// its `#…!` code); an empty or out-of-range cell `""`. The DISPLAY
-    /// string is NOT a valid inverse — re-entering a formula's display
-    /// would bake the computed value over the formula.
+    /// The cell's input: the text that entered again changes nothing (the
+    /// undo journal's inverse, ADR 012). A formula is `"=" + print(AST)`; a
+    /// value is its literal as it is typed in the workbook's language (`1,5`
+    /// in a German one, so who needs the number reads the value); an empty
+    /// or out-of-range cell is `""`. What a cell shows is no such text: a
+    /// formula's would put the computed value in the formula's place.
+    ///
+    /// A number longer than a cell holds, in the sheet of a CSV file, is the
+    /// text it has there.
     pub fn get_cell_input(&self, sheet: u16, row: u32, col: u32) -> String {
         let model = self.engine().model();
-        cell_input_text(model, sheet, row, col)
+        let long = self.csv.as_ref();
+        long.and_then(|csv| csv.long_input((sheet, row, col), model))
+            .unwrap_or_else(|| cell_input_text(model, sheet, row, col))
     }
 
     /// Sort the rows of `range` on `sheet` by `key_col` (0-based, RELATIVE to
@@ -1293,7 +1302,7 @@ impl SheetSession {
             coords.sort_unstable(); // deterministic row-major hit order
             for (row, col) in coords {
                 let hay = if opts.in_formulas {
-                    cell_input_text(model, sid, row, col)
+                    self.get_cell_input(sid, row, col)
                 } else {
                     cell_display(model, sid, row, col, &mut cache, &ctx)
                 };
@@ -1382,7 +1391,7 @@ impl SheetSession {
                     if is_formula && !opts.in_formulas {
                         continue;
                     }
-                    let prev = cell_input_text(model, sid, row, col);
+                    let prev = self.get_cell_input(sid, row, col);
                     if prev.is_empty() {
                         continue;
                     }
@@ -1447,6 +1456,7 @@ impl SheetSession {
                 Ok(input) => {
                     batch.push((cand.sheet, cand.row, cand.col, input));
                     self.edited.insert((cand.sheet, cand.row, cand.col));
+                    self.csv_entered([((cand.sheet, cand.row, cand.col), &*cand.next)]);
                     result.occurrences += cand.occurrences;
                     changed_set.insert((cand.sheet, cand.row, cand.col));
                     result.edits.push(CellEdit {
@@ -2105,6 +2115,7 @@ impl SheetSession {
                 || self.doc.charts.iter().any(|c| c.dirty)
                 || self.structure_changed,
             unparsed_formulas: self.unparsed_formulas,
+            decimal: sheet_format::locale::locale_data(model.calc.locale).decimal,
         }
     }
 
@@ -2152,12 +2163,7 @@ fn cell_display(
     }
 }
 
-/// A cell's re-enterable INPUT text (ADR-012 — the in-session undo journal's
-/// faithful inverse): a formula cell re-prints as `"=" + print(AST)` (exactly
-/// what `set_cell` accepts back); a value cell re-prints its literal (number /
-/// text / TRUE / FALSE; an error its `#…!` code); an empty or out-of-range
-/// cell `""`. The DISPLAY string is NOT a valid inverse — re-entering a
-/// formula's display would bake the computed value over the formula.
+/// A cell's input text ([`SheetSession::get_cell_input`]) from its model.
 fn cell_input_text(model: &SheetModel, sheet: SheetId, row: u32, col: u32) -> String {
     let Some(ws) = model.sheet(sheet) else {
         return String::new();
@@ -2171,25 +2177,13 @@ fn cell_input_text(model: &SheetModel, sheet: SheetId, row: u32, col: u32) -> St
             return format!("={}", print(formula, sheet, &names));
         }
     }
-    match &cell.value {
-        CellValue::Empty => String::new(),
-        // Shortest round-trip float text — `Engine::enter` parses it
-        // back to the same f64.
-        CellValue::Number(n) => n.to_string(),
-        // A text that would re-type as something else (`45%`, `1/2`, `TRUE`,
-        // `=x`) carries Excel's leading `'` (ruling sheet.edit.typed-entry).
-        CellValue::Text(t) => {
-            let ctx =
-                sheet_format::entry::EntryCtx::new(model.calc.locale, model.calc.date_system, 0.0);
-            if sheet_format::entry::needs_quote(t, &ctx) {
-                format!("'{t}")
-            } else {
-                t.to_string()
-            }
-        }
-        CellValue::Bool(b) => (if *b { "TRUE" } else { "FALSE" }).to_string(),
-        CellValue::Error(e) => e.as_str().to_string(),
-    }
+    value_input_text(&cell.value, model)
+}
+
+/// The input that types `value` into a cell of `model`.
+fn value_input_text(value: &CellValue, model: &SheetModel) -> String {
+    let calc = &model.calc;
+    entry_text(value, &EntryCtx::new(calc.locale, calc.date_system, 0.0))
 }
 
 // ───────────────────────────────────── bulk-edit helpers (sort / find)

@@ -526,6 +526,16 @@ describe.skipIf(!built)("copy / paste [sheet.edit.clipboard]", () => {
     expect(s.pasteSpecialOpen()).toBe(false);
   });
 
+  it("paste special computes in the workbook's language", async () => {
+    const { s } = await open([]);
+    await s.importCsv("1,5\t2,25\n", "zahlen.tsv");
+    s.selectCell(0, 0);
+    await s.copySelection();
+    s.selectCell(0, 1);
+    await s.pasteAtSelection({ operation: "add" });
+    expect(input(s, 0, 1)).toBe("3,75");
+  });
+
   it("Ctrl+Shift+V opens paste special", async () => {
     const { s } = await open([[0, 0, "1"]]);
     s.selectCell(0, 0);

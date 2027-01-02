@@ -204,7 +204,7 @@ impl SheetSession {
             return Err(SessionError("the target must be a number".into()));
         }
         self.guard_cells([(changing_sheet, changing_row, changing_col)])?;
-        let prev_input = cell_input_text(model, changing_sheet, changing_row, changing_col);
+        let prev_input = self.get_cell_input(changing_sheet, changing_row, changing_col);
         let x_start = match chg.map(|c| &c.value) {
             Some(CellValue::Number(n)) => *n,
             _ => 0.0,
@@ -302,7 +302,9 @@ impl SheetSession {
         let found = best.is_some_and(|(_, f)| f.abs() <= MAX_CHANGE);
         // Leave the found value as an entry (or the old input back).
         let final_input = match (found, best) {
-            (true, Some((x, _))) => format!("{x}"),
+            (true, Some((x, _))) => {
+                sheet_format::entry::number_text(x, self.engine().model().calc.locale)
+            }
             _ => prev_input.clone(),
         };
         self.set_cells(&[CellInput {

@@ -47,12 +47,17 @@ the recorded ones (the module documentation lists them). Choices beyond the reco
   `dd/mm/yyyy`), and their currency is `#,##0.00 "€";[Red]-#,##0.00 "€"`.
 - **Digits past the fifteenth significant one are truncated**, as Excel does. A number cell
   re-entered from its shortest text (undo) therefore keeps 15 significant digits.
-- **The CSV import keeps four of its own rules:** a leading `=` stays text; a
+- **A number's input is written with the decimal sign of the workbook's language** (amended
+  2027-01-02), since it is read in that language: `1,5` in a German workbook. Undo, sort, fill,
+  replace and copy enter what they read, and writing back an input that was read changes nothing.
+  An input is therefore text. Who needs a number reads the cell's value, which the object model
+  writes with a point in every language, and takes written that way too.
+- **The CSV import keeps four of its own rules:** a leading `=` or `'` stays text; a
   group-separated number imports in General (its existing behaviour and regression tests); a date
   written `2027-01-31` keeps that form, in every language (amended 2027-01-02); and the language
-  is the one the file shows, not the interface's ([ADR 521](521-files-and-formula-dialect.md)).
-  Everything else a CSV field implies — currency, time, fraction, quote prefix, error
-  literals — follows typed entry.
+  is the one the file shows, the interface's only for what it leaves open
+  ([ADR 521](521-files-and-formula-dialect.md)). Everything else a CSV field implies (currency,
+  time, fraction, error literals) follows typed entry.
 - **Recorded disagreements** (`oracle/excel/entry-divergences.tsv`): `#GETTING_DATA` stays
   text (the model has no such error; Excel saves it as `#N/A`), and fr-FR currency is a
   trailing `€` as Microsoft documents it, where the recording took the position from the

@@ -151,7 +151,7 @@ fn a_changed_cell_is_written_as_it_is_shown__feat__sheet_export_csv() {
     // With the decimal sign and the dates of the file's language.
     let mut german = open(b"Lampe;1,50;31.12.2026\nTisch;2,5;1.1.2027\n");
     german.set_cell(0, 0, 1, "3,75").unwrap();
-    assert_eq!(german.get_cell_input(0, 0, 1), "3.75");
+    assert_eq!(german.get_cell_input(0, 0, 1), "3,75");
     german.set_cell(0, 1, 2, "2.1.2027").unwrap();
     assert_eq!(
         text(&german),
@@ -160,6 +160,89 @@ fn a_changed_cell_is_written_as_it_is_shown__feat__sheet_export_csv() {
     // A cell beyond the file's lines and fields widens them.
     s.set_cell(0, 3, 2, "x").unwrap();
     assert_eq!(text(&s), "id,price,\n00123,1.500,\n00124,3,\n,,x\n");
+}
+
+#[test]
+fn a_long_number_keeps_its_digits__feat__sheet_export_csv() {
+    let mut s = open(b"id,n\n12345678901234567,1\n007,2\n");
+    // As many digits as a cell holds, whatever it shows of them.
+    s.set_cell(0, 1, 1, "4006381333948").unwrap();
+    s.set_cell(0, 2, 1, "16.3738191234567").unwrap();
+    assert_eq!(s.get_cell_display(0, 1, 1), "4.00638E+12");
+    assert_eq!(
+        text(&s),
+        "id,n\n12345678901234567,4006381333948\n007,16.3738191234567\n"
+    );
+    s.set_cell(0, 2, 1, "=1/3").unwrap();
+    assert!(text(&s).ends_with("007,0.333333333333333\n"));
+
+    // More of them are text, which the cell is entered with and gives back.
+    let mut s = open(b"id,n\n12345678901234567,1\n007,2\n");
+    let was = s.get_cell_input(0, 1, 0);
+    assert_eq!(was, "12345678901234567");
+    s.set_cell(0, 1, 0, "12345678901234568").unwrap();
+    s.set_cell(0, 2, 1, "0.12345678901234567").unwrap();
+    let changed = "id,n\n12345678901234568,1\n007,0.12345678901234567\n";
+    assert_eq!(text(&s), changed);
+    assert_eq!(s.get_cell_input(0, 1, 0), "12345678901234568");
+    // Sorted, in another number format, and read again.
+    let sorted = s.sort_range(0, "A2:B3", 0, true, false).unwrap();
+    assert!(text(&s).ends_with("\n007,0.12345678901234567\n12345678901234568,1\n"));
+    s.move_texts(&sorted.texts.unwrap(), true);
+    for e in &sorted.edits {
+        s.set_cell(0, e.row, e.col, &e.prev_input).unwrap();
+    }
+    let format = |code: &str| StylePatchArg {
+        num_fmt: Some(code.into()),
+        ..StylePatchArg::default()
+    };
+    s.set_style(0, "A2", format("0.00")).unwrap();
+    assert_eq!(text(&s), changed);
+    s.set_style(0, "A2", format("General")).unwrap();
+    let mut again = SheetSession::load_xlsx(&s.save_xlsx().unwrap()).unwrap();
+    again
+        .set_delimited_source(&s.delimited_source().unwrap())
+        .unwrap();
+    assert_eq!(text(&again), changed);
+    // Undone, the file is the one it was.
+    s.set_cell(0, 2, 1, "2").unwrap();
+    s.set_cell(0, 1, 0, &was).unwrap();
+    assert_eq!(text(&s), "id,n\n12345678901234567,1\n007,2\n");
+    // Another number is another, and a replaced one too.
+    s.set_cell(0, 1, 0, "12345678901234500").unwrap();
+    assert!(text(&s).contains("\n12345678901234500,1\n"));
+}
+
+#[test]
+fn a_number_is_entered_again_as_the_workbook_writes_it__feat__sheet_import_csv() {
+    let mut s = open(b"a;n\nx;1,5\ny;1234,5\nz;1,234\n");
+    let file = text(&s);
+    for (row, input) in [(1, "1,5"), (2, "1234,5"), (3, "1,234")] {
+        let was = s.get_cell_input(0, row, 1);
+        assert_eq!(was, input);
+        s.set_cell(0, row, 1, "7").unwrap();
+        s.set_cell(0, row, 1, &was).unwrap();
+        assert_eq!(s.get_cell_input(0, row, 1), input);
+    }
+    assert_eq!(text(&s), file);
+    // So do a sort and a fill, which enter what they read.
+    s.sort_range(0, "A1:B4", 1, true, true).unwrap();
+    assert_eq!(text(&s), "a;n\nz;1,234\nx;1,5\ny;1234,5\n");
+    let mut s = open(b"x;1,5\ny;2\n");
+    s.fill_range(0, "B1:B2", "B1:B4", true).unwrap();
+    assert_eq!(text(&s), "x;1,5\ny;2\n;2,5\n;3\n");
+}
+
+#[test]
+fn an_apostrophe_is_text__feat__sheet_import_csv() {
+    let mut s = open(b"city,n\n's-Hertogenbosch,'1\n");
+    assert_eq!(s.get_cell_display(0, 1, 0), "'s-Hertogenbosch");
+    assert_eq!(s.get_cell_display(0, 1, 1), "'1");
+    let was = s.get_cell_input(0, 1, 0);
+    s.set_cell(0, 1, 0, &format!("{was} (NL)")).unwrap();
+    assert_eq!(text(&s), "city,n\n's-Hertogenbosch (NL),'1\n");
+    s.set_cell(0, 1, 0, &was).unwrap();
+    assert_eq!(text(&s), "city,n\n's-Hertogenbosch,'1\n");
 }
 
 #[test]
@@ -184,12 +267,27 @@ fn texts_follow_their_rows_and_columns__feat__sheet_export_csv() {
         text(&s),
         "n,id,when\n1,001,1/1/2026\n2,02,x\n3,003,2026-01-03\n"
     );
+    let (styles, texts) = (sorted.styles.unwrap(), sorted.texts.unwrap());
+    let undo = |s: &mut SheetSession| {
+        s.set_style_ids(0, &styles.range, &styles.before).unwrap();
+        s.move_texts(&texts, true);
+        for e in &sorted.edits {
+            s.set_cell(0, e.row, e.col, &e.prev_input).unwrap();
+        }
+    };
+    undo(&mut s);
+    assert_eq!(save(&s), file);
+    // Done again and undone again.
+    s.set_style_ids(0, &styles.range, &styles.after).unwrap();
+    s.move_texts(&texts, false);
     for e in &sorted.edits {
-        s.set_cell(0, e.row, e.col, &e.prev_input).unwrap();
+        s.set_cell(0, e.row, e.col, &e.next_input).unwrap();
     }
-    let styles = sorted.styles.unwrap();
-    s.set_style_ids(0, &styles.range, &styles.before).unwrap();
-    s.move_texts(&sorted.texts.unwrap(), true);
+    assert_eq!(
+        text(&s),
+        "n,id,when\n1,001,1/1/2026\n2,02,x\n3,003,2026-01-03\n"
+    );
+    undo(&mut s);
     assert_eq!(save(&s), file);
 
     // The sheet may be moved, and the workbook read again in between.
@@ -267,7 +365,24 @@ fn a_file_says_how_its_numbers_and_dates_are_read__feat__sheet_import_csv() {
     // Semicolons with decimal commas show otherwise.
     let s = open(b"x;1,5;31.12.2026\n");
     assert_eq!(shown(&s, 0), "x 1.5 31.12.2026");
-    assert_eq!(s.get_cell_input(0, 0, 1), "1.5");
+    assert_eq!(s.get_cell_input(0, 0, 1), "1,5");
+    // One comma among points does not, and a 15 is no month.
+    let s = open(b"12.50;9.99;1,5\n03/04/2026;15/04/2026;15/04/2026 09:30\n");
+    assert_eq!(s.get_cell_input(0, 0, 0), "12.5");
+    assert_eq!(s.get_cell_input(0, 0, 1), "9.99");
+    assert_eq!(shown(&s, 1), "03/04/2026 15/04/2026 15/04/2026 9:30");
+    assert_eq!(s.get_cell_input(0, 1, 0), "46115");
+    // What it does not show is read as its reader writes it.
+    let mut german = CsvReadOptions {
+        reader: Some("de-DE"),
+        ..CsvReadOptions::default()
+    };
+    let turnover = b"Umsatz;1.234\n";
+    let s = SheetSession::load_delimited(turnover, &german).unwrap();
+    assert_eq!(s.get_cell_input(0, 0, 1), "1234");
+    german.reader = Some("en-US");
+    let s = SheetSession::load_delimited(turnover, &german).unwrap();
+    assert_eq!(s.get_cell_input(0, 0, 1), "1.234");
     // Who says the language has it.
     let told = CsvReadOptions {
         locale: Some("de-AT"),

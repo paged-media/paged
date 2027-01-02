@@ -95,6 +95,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { CanvasClient, ContentSelection } from "@paged-media/client";
 import {
+  TEXT_TURNS,
   canvasKeyYields,
   canvasSurfaceOf,
   focusCanvasViewport,
@@ -141,7 +142,6 @@ import {
   pasteAt,
   wholeStorySelection,
 } from "./text-editing/text-edits";
-import { TEXT_TURNS } from "./text-editing/text-turns";
 import { createTypingRuns } from "./text-editing/typing-runs";
 import {
   createTypingCoalescer,
@@ -309,15 +309,11 @@ export function useTextEditing(ctx: TextEditingContext) {
         }
       });
     };
-    // A key belongs to the document it was pressed in: one still waiting
-    // when another document comes on screen (ADR 1250) is let go, never
-    // typed into that one.
     const enqueue = (task: Task) => {
-      const pressedIn = latest().client;
       after(async () => {
         const sel = current();
         const client = latest().client;
-        if (!sel || !client || client !== pressedIn) return;
+        if (!sel || !client) return;
         await task(sel, typed(client));
       });
     };

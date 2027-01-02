@@ -18,26 +18,40 @@
  */
 
 // The order of what is pressed in a text (editor ADR 1262). A key waits for
-// the ones before it, and so does a command on the caret's formatting: Cmd+B
-// reads the caret the last key left, and the next key is typed in what it
-// chose, however fast they come.
+// the ones before it, and so do a command on the caret's formatting and a
+// press that puts the caret: Cmd+B reads the caret the last key left, and the
+// next key is typed in what it chose, however fast they come.
 
-import { scoped } from "@paged-media/shell";
+import { documentRecordOf } from "./document-context";
+import { documentScopeOf, scoped, type EditorScope } from "./editor-scope";
 
-export function createTextTurns() {
+export function createTextTurns(scope: EditorScope) {
   let last: Promise<unknown> = Promise.resolve();
+  /** The document on screen: an open one's scope, and what is open in it. */
+  const onScreen = () => {
+    const document = documentScopeOf(scope);
+    return { document, id: documentRecordOf(document).handle()?.docId };
+  };
   const turns = {
     /** Sends what is typed and still waits here (the text editor's). */
     flush: null as (() => void) | null,
     /** Do `work` after everything asked for before, and before everything
-     *  asked for after. It must not take a turn itself and wait for it. */
-    take<T>(work: () => T | Promise<T>): Promise<T> {
-      const done = last.then(work);
+     *  asked for after. It must not take a turn itself and wait for it. What
+     *  was pressed in a document is for that one (ADR 1250): when another is
+     *  on screen by then, it is not done, and the answer is undefined. */
+    take<T>(work: () => T | Promise<T>): Promise<T | undefined> {
+      const pressed = onScreen();
+      const done = last.then(() => {
+        const now = onScreen();
+        return now.document === pressed.document && now.id === pressed.id
+          ? work()
+          : undefined;
+      });
       last = done.catch(() => {});
       return done;
     },
     /** A turn that asks the engine about the text: it has all of it. */
-    takeWithText<T>(work: () => T | Promise<T>): Promise<T> {
+    takeWithText<T>(work: () => T | Promise<T>): Promise<T | undefined> {
       return turns.take(() => {
         turns.flush?.();
         return work();

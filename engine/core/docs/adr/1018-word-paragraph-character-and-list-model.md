@@ -159,6 +159,10 @@ one on the left, a list item by plain text, bold text by regular.
   that style and none of the old paragraph's own settings.
 - **What marks one place stays there**: a break before the paragraph, a drop cap, a list's new
   count, a link, a comment, a field, a tracked change.
+- **A line left empty keeps the formatting too**: Enter twice, or at a line's start, and what is typed
+  in the empty line later looks like its neighbours.
+- **A link's look ends with the link.** After a link the text before it counts; on a line that is all
+  link the character style goes and the rest stays.
 - Undo takes the paragraph back in one step, as before.
 
 Rules: `crates/paged-canvas/src/mutate/following.rs`; tests:

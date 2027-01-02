@@ -111,6 +111,26 @@ describe.skipIf(!built)(
       expect(await saved()).toBe(text);
       await kind.redo!();
       expect(await saved()).toBe("id\tno\n0010\t1\n05\t2.50\n007\t3");
+      await kind.undo!();
+      expect(await saved()).toBe(text);
+    });
+
+    it("keeps every digit of a number longer than a cell holds", async () => {
+      const text = "no;n\n12345678901234567;1\n";
+      const { session, kind } = await opened("Lines.csv", utf8(text));
+      const saved = async () =>
+        new TextDecoder().decode((await kind.serialize("csv")).bytes);
+      expect(session.cellInputAt(1, 0)).toBe("12345678901234567");
+      expect(session.editCell(0, 1, 0, "12345678901234568")).toBe(true);
+      expect(session.editCell(0, 1, 1, "4006381333948")).toBe(true);
+      const changed = "no;n\n12345678901234568;4006381333948\n";
+      expect(await saved()).toBe(changed);
+      await kind.undo!();
+      await kind.undo!();
+      expect(await saved()).toBe(text);
+      await kind.redo!();
+      await kind.redo!();
+      expect(await saved()).toBe(changed);
     });
 
     it("keeps the fields through a step that changes the whole workbook", async () => {
@@ -173,11 +193,15 @@ describe.skipIf(!built)(
         await expect(kind.serialize(format)).rejects.toThrow("has stopped");
       expect(kind.revision!()).toBe(revision);
 
-      // The copy that was made before is whole.
+      // The copy that was made before is whole. This engine cannot read it
+      // and does not call it damaged; the next one opens it.
       expect(copy).toEqual(kept);
-      await kind.open(file("Lines.xlsx", copy));
-      expect(session.cellInputAt(1, 0)).toBe("5");
-      expect((await kind.serialize("xlsx")).bytes).toEqual(kept);
+      await expect(kind.open(file("Lines.xlsx", copy))).rejects.toThrow(
+        "has stopped",
+      );
+      const next = await opened("Lines.xlsx", copy);
+      expect(next.session.cellInputAt(1, 0)).toBe("5");
+      expect((await next.kind.serialize("xlsx")).bytes).toEqual(kept);
     });
   },
 );

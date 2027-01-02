@@ -475,7 +475,6 @@ impl SheetSession {
                     "the row below the range must be empty to add a header row".into(),
                 ));
             }
-            let model = self.engine().model();
             let mut moves = Vec::new();
             for r in (r0..=r1).rev() {
                 for c in c0..=c1 {
@@ -483,7 +482,7 @@ impl SheetSession {
                         sheet,
                         row: r + 1,
                         col: c,
-                        input: cell_input_text(model, sheet, r, c),
+                        input: self.get_cell_input(sheet, r, c),
                     });
                 }
             }

@@ -200,6 +200,13 @@ impl Module for Doc {
                 word_file(doc, named["frame"].as_str())
             }
             "saveAsDocx" => word_file(doc, None),
+            "exportOriginal" => {
+                let paged = crate::export::export_paged(doc).map_err(failed)?;
+                let (bytes, name) = doc_file::original(&paged)
+                    .map_err(failed)?
+                    .ok_or_else(|| failed("this document was not opened from a file"))?;
+                Ok(named_file(&bytes, name.as_deref()))
+            }
             name => {
                 let data = file(args.get("bytes"))?;
                 let mut held = Held {
@@ -221,6 +228,9 @@ impl Module for Doc {
 /// Word file.
 fn word_file(doc: &mut DocSession, of: Option<&str>) -> Answer<Value> {
     let out = crate::files::word(doc, None, of).map_err(failed)?;
-    let name = out.file_name.as_deref().unwrap_or("document.docx");
-    Ok(json!({ "bytes": STANDARD.encode(out.bytes), "fileName": name }))
+    Ok(named_file(&out.bytes, out.file_name.as_deref()))
+}
+
+fn named_file(bytes: &[u8], name: Option<&str>) -> Value {
+    json!({ "bytes": STANDARD.encode(bytes), "fileName": name.unwrap_or("document.docx") })
 }

@@ -7,6 +7,7 @@ mod csv_files;
 mod dataset_snapshot;
 mod doc_style_map;
 mod fit;
+mod input_language;
 mod object_places;
 mod objects;
 mod page_binding;
