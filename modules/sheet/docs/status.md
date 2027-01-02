@@ -217,9 +217,14 @@ each published canary added is under [Releases](#releases).
   and conditional formatting (dxf rules, colour scales, data bars) — so a cell has the same style
   key and style on both surfaces (pinned by a property test over random sheets). Merged areas
   come as rects with the anchor's text and style, split at the frozen band, with the gridlines
-  inside them left out; text cells name the empty neighbours they may overflow into. The
+  inside them left out. The
   view painter (`get_grid_view`, `sheet-grid`) draws all of it. Hidden columns are skipped
   like hidden rows.
+- **Text reaches as far as in Excel** (ADR 544, `sheet-grid/src/reach.rs`). On a worksheet, in a frame's
+  grid and in print, text runs over the empty cells to the right, to the left or both ways, as it is
+  aligned; centre across selection, fill, justify and distributed alignment are drawn as Excel does,
+  across the width and the height. A table on a page has the justified paragraphs and the shared-out
+  lines; its texts stay in their cells.
 - **The page side of the window (ADR 510 amendment).** `get_frame_page` (TS `getFramePage`)
   lowers the window a frame shows into the page table: `frame_window` for the frame's spec, then
   `lower_tracks` over its rows and columns (`get_tracks_page` / `getTracksPage` takes explicit

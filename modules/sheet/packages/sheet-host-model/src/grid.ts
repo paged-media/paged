@@ -97,12 +97,8 @@ export interface GridCell {
   styleKey?: number;
   /** The text wraps inside the cell (from the style). */
   wrap?: boolean;
-  /** `"top"` / `"center"` / `"bottom"`; absent = bottom. */
+  /** `"top"`, `"center"`, `"justify"`, `"distributed"` or `"bottom"`; absent = bottom. */
   vAlign?: string;
-  /** For a left/right-aligned, non-wrapping text cell: the farthest sheet
-   *  column its text may spill into (empty neighbours, within the window
-   *  and the pane). The painter clips the text there. */
-  overflowTo?: number;
   /** The number format's repeat-fill character; `text` then holds a TAB
    *  where it stands (see `LoweredCell.fill`). */
   fill?: string;

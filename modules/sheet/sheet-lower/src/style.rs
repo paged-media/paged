@@ -73,8 +73,8 @@ pub struct VisualAttrs {
     pub border_left: bool,
     /// Underlined text (Wave 6, additive).
     pub underline: bool,
-    /// Vertical alignment inside the cell: `"top"`, `"center"` or
-    /// `"bottom"`; `None` = the document default (bottom).
+    /// Vertical alignment inside the cell: `"top"`, `"center"`, `"justify"`,
+    /// `"distributed"` or `"bottom"`; `None` = the document default (bottom).
     pub v_align: Option<String>,
     /// Wrap text inside the cell.
     pub wrap: bool,
@@ -456,7 +456,8 @@ pub fn resolve_visual(
     a.v_align = match al.vertical {
         VAlign::Top => Some("top".into()),
         VAlign::Center => Some("center".into()),
-        _ => None,
+        VAlign::Justify | VAlign::Distributed => Some(al.vertical.as_xlsx().into()),
+        VAlign::Bottom => None,
     };
     a.wrap = al.wrap;
     a.h_align = match al.horizontal {

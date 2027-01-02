@@ -174,6 +174,16 @@ fn alignment_is_the_paragraphs() {
         props(&ops("center")),
         [("paragraphJustification", &json!("CenterAlign"))]
     );
+    // What the workbook justifies, the paragraph is.
+    for (h_align, words, want) in [
+        ("justify", "a b", "LeftJustified"),
+        ("distributed", "a b", "FullyJustified"),
+        ("distributed", "a", "CenterAlign"),
+    ] {
+        let c = cell(json!({"hAlign": h_align}), json!({"text": words}));
+        let ops = json_of(&paragraph_ops(&c, &T, None));
+        assert_eq!(props(&ops), [("paragraphJustification", &json!(want))]);
+    }
 }
 
 #[test]

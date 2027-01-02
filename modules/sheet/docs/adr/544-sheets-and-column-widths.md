@@ -81,6 +81,16 @@ the pixel, over a million rows, in less time than a frame has.
     - A merged area's text stands in the whole area, so it stays where it is as the area leaves the window. Text of a cell
       scrolled away on the left still reaches in.
     - The 17 patterns are Excel's bitmaps, 8 by 4 pixels at 96 to the inch, counted from the sheet's corner.
+    - A text goes on over the empty cells beside it, to the sides its alignment leaves free: to the right, to the left, or
+      both ways when it is centred. Each side ends at the next cell with a value, a formula that answers `""` included, at a
+      merged area, and at the sheet's edge. The line between two cells is left out where a text goes over it.
+    - Centre across selection sets a value over its cell and the empty cells after it with the same alignment, with no line
+      between them. Cells before it count for nothing. A text goes on past them, a number does not.
+    - Fill repeats a value over the same kind of cells, as often as it fits whole.
+    - Justified and distributed text breaks into lines without being told to wrap. Justified lines are as wide as the cell
+      but for the last one of a paragraph and the last one that shows; distributed ones all are, a single word is in the
+      middle, and an indent is on both sides. The same two across the height share out the lines from the top to the bottom.
+      Lines that would begin below the cell are left out.
 15. **What lies on a sheet is drawn in every pane that shows a part of it**: charts, pictures, shapes and groups, the
     lowest first, over the cells, and the pictures in cells under the marks. Each is a view scene of its own, made when a
     frame first shows it and placed in the frames after it. The list of them is read from the drawing part until a part
@@ -107,6 +117,10 @@ the pixel, over a million rows, in less time than a frame has.
   widths with the first refresh after an edit, all of them at once.
 - A fitted column is 1 px wider than Excel's, which leaves 7 px beside the text where the grid needs 3 pt on each side.
 - The text of a shape is aligned as its first paragraph is, and a pattern that fills a shape is one mixed colour.
+- On a page a table has what its cells can say: justified and distributed paragraphs, and lines shared out over the height.
+  A text that goes over the cells beside it, one across a selection and a fill stay in their own cell there. A table that
+  was placed with cells justified over their height reads as changed once.
+- Turned text is never justified or repeated. Upright text that is distributed has its lines shared out over the width.
 - A default font that is not in the table may make columns a pixel or more per character too narrow or too wide.
 
 ## Evidence
@@ -118,5 +132,7 @@ the pixel, over a million rows, in less time than a frame has.
   place after an edit.
 - `sheet-file/tests/it/surface.rs` and the tests of `sheet-grid/src/{tracks,view}.rs`: the window, the marks and the
   scroll of a surface.
+- `sheet-grid/src/view/reach_tests.rs`, `paged-renderer/src/view_scene/line_tests.rs`: how far a text goes and how its lines
+  fill a cell. 90 cells were compared with the PDF Excel writes of them.
 - `sheet-file/tests/it/objects.rs`, the tests of `sheet-file/src/session/drawn/` and
   `sheet-grid/src/view/object_tests.rs`: what lies on a sheet, its panes, its handles and the point that finds it.

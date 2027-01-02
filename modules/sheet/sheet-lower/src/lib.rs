@@ -278,8 +278,8 @@ pub struct LoweredStyle {
     /// Underlined text (Wave 6; omitted on the wire when false).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub underline: bool,
-    /// Vertical alignment (`"top"` / `"center"` / `"bottom"`); omitted when
-    /// the default.
+    /// Vertical alignment (`"top"` / `"center"` / `"justify"` /
+    /// `"distributed"` / `"bottom"`); omitted when the default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v_align: Option<String>,
     /// Wrap text inside the cell (omitted when false).

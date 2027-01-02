@@ -499,6 +499,21 @@ fn a_text_goes_on_over_the_next_page__feat__sheet_print_page_view() {
     );
     let (x, start, _) = of(&two);
     assert!(x < start && (start - 54.0).abs() < 0.01, "{x} {start}");
+
+    // One that ends on the second page begins on the first.
+    let mut s = BOOK.open();
+    let right = serde_json::from_str(r#"{"hAlign": "right"}"#).unwrap();
+    s.set_cell(0, 300, 9, &"to the left ".repeat(8)).unwrap();
+    s.set_style(0, "J301", right).unwrap();
+    let with: Vec<_> = (0..pages(&s).len() as u32)
+        .filter(|i| {
+            let scene = view(&s, *i);
+            let all = texts(&scene);
+            all.iter().any(|t| said(t).starts_with("to the left"))
+        })
+        .map(|i| pages(&s)[i as usize].cols)
+        .collect();
+    assert_eq!(with, [(0, 8), (9, 13)]);
 }
 
 /// The straight lines of a colour, as their ends.

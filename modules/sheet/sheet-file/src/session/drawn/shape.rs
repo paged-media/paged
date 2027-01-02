@@ -244,6 +244,8 @@ fn text_box(
         h_align: match align {
             Some("ctr") => HAlign::Center,
             Some("r") => HAlign::Right,
+            Some("just") => HAlign::Justified,
+            Some("dist") => HAlign::Distributed,
             _ => HAlign::Left,
         },
         v_align: match text.anchor.as_deref() {
