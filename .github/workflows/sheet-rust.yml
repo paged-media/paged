@@ -225,3 +225,9 @@ jobs:
       - name: build + budget gate (120 MB app-wide)
         working-directory: modules/sheet
         run: bash scripts/build-wasm.sh
+      - name: keep the wasm
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sheet-wasm
+          path: modules/sheet/packages/sheet-bundle/bin
+          retention-days: 1
