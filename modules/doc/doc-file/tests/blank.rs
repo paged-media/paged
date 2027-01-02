@@ -74,6 +74,9 @@ fn a_blank_document_opens_without_a_loss_on_the_paper_asked_for__feat__plugin_do
         assert!(((b.right - b.left) - w).abs() < 0.1, "{b:?}");
         assert!(((b.bottom - b.top) - h).abs() < 0.1, "{b:?}");
         assert_eq!(WordDocument::all(&doc)[0].frame, opened.report.frame);
+        // A header and a footer to write in.
+        let master = pages[0].applied_master.as_deref();
+        assert!(master.is_some_and(|m| m != "n"), "{master:?}");
     }
 }
 
@@ -112,6 +115,22 @@ fn a_blank_document_has_word_s_styles_by_word_s_names() {
     assert_eq!(defaults.font.as_deref(), Some("Calibri"));
     assert_eq!(defaults.size_half_pts, Some(22));
     assert_eq!(defaults.lang.latin.as_deref(), Some("en-US"));
+}
+
+/// Enter after a heading goes on in the text's own style, as Word has it.
+#[test]
+fn after_a_heading_comes_normal_text() {
+    let docx = doc_file::blank(None, "en-US").unwrap();
+    let opened = doc_file::open(&docx, "a.docx", "a").unwrap();
+    let doc = read_document(&opened.paged).unwrap();
+    let next = |id: &str| {
+        let id = format!("ParagraphStyle/docx-{id}");
+        doc.styles.paragraph_styles[&id].next_style.clone()
+    };
+    for id in ["Heading1", "Title"] {
+        assert_eq!(next(id).as_deref(), Some("ParagraphStyle/docx-Normal"));
+    }
+    assert_eq!(next("Normal"), None);
 }
 
 #[test]

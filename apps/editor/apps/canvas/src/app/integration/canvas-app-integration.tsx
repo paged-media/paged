@@ -178,6 +178,7 @@ export function CanvasAppIntegration() {
       !at.cell &&
       !registries.subContexts.current(),
     holdTypingStyle: setTypingStyle,
+    enterEndsList: () => textIsDocument(instance.scope),
     macCaretKeys: () =>
       caretKeysAreSystem(instance.scope) && prettyKey("cmd+x").startsWith("⌘"),
     onLeaveText: (left) => {

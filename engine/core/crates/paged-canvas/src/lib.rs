@@ -51,6 +51,7 @@
 pub mod batch_handles;
 pub mod blank;
 pub mod camera;
+mod caret_run;
 pub mod caret_step;
 pub mod channel;
 mod comment_export;

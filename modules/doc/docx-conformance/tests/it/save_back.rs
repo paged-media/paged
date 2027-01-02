@@ -187,6 +187,7 @@ fn diff_drives_save_back_end_to_end() {
         name: "color only".into(),
         collection: StyleCollection::Character,
         based_on: None,
+        next: None,
         props: vec![StyleProp {
             path: "characterFillColor".into(),
             value: PropValue::ColorRef(red_swatch),

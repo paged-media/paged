@@ -25,8 +25,8 @@
 
 use docx_core::{
     BorderEdge, Borders, CellLook, ChartDrawing, DiagramDrawing, Float, FloatPosition, FloatWrap,
-    HeightRule, Language, Paragraph, PictureLook, PreferredWidth, Shape, ShapeGeometry, TableLook,
-    TableStyleProps, TextBox, Theme, WidthKind, WordArt,
+    HeightRule, Language, Paragraph, PictureLook, PreferredWidth, Shape, ShapeGeometry, StyleKind,
+    TableLook, TableStyleProps, TextBox, Theme, WidthKind, WordArt,
 };
 use paged_ooxml::ooxmlsdk::schemas::schemas_microsoft_com_office_word as w10;
 use paged_ooxml::ooxmlsdk::schemas::schemas_microsoft_com_vml as vml;
@@ -880,8 +880,16 @@ pub(crate) fn row_rules(p: Option<&wml::TableRowProperties>) -> (HeightRule, boo
 }
 
 /// A table style's table-level properties (`w:tblPr`, the whole-table
-/// `w:tcPr`); conditional regions are flagged, not read.
-pub(crate) fn table_style_props(s: &wml::Style, theme: Option<&Theme>) -> Option<TableStyleProps> {
+/// `w:tcPr`); conditional regions are flagged, not read. `None` for a style
+/// of another kind.
+pub(crate) fn table_style_props(
+    s: &wml::Style,
+    kind: StyleKind,
+    theme: Option<&Theme>,
+) -> Option<TableStyleProps> {
+    if kind != StyleKind::Table {
+        return None;
+    }
     let tp = s.style_table_properties.as_deref();
     let cp = s.style_table_cell_properties.as_deref();
     let props = TableStyleProps {

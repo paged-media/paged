@@ -2418,6 +2418,7 @@
   "app.main.initialising": "Editor wird gestartet …",
   "app.main.openPdf": "PDF öffnen",
   "app.main.saveAsIdml": "IDML-Kopie exportieren",
+  "app.main.saveFailed": "Das Dokument konnte nicht gespeichert werden: {message}. Es bleibt geöffnet, und Ihre Änderungen sind erhalten.",
   "app.main.savePaged": "Speichern (.paged)",
   "app.savePaged.pagedDocument": "Paged-Dokument",
   "app.objectCommands.arrange": "Anordnen",

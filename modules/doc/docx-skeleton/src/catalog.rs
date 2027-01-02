@@ -180,6 +180,7 @@ pub fn apply_catalog(
                     self_id: style.id.clone(),
                     name: Some(style.name.clone()),
                     based_on,
+                    next_style: style.next.clone(),
                     ..ParagraphStyleDef::default()
                 };
                 for p in &style.props {

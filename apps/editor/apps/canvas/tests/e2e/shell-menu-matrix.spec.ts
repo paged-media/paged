@@ -714,6 +714,8 @@ test.describe("the host menu bar", () => {
         "menu:Type/Paragraph formatting/Align center",
         "menu:Type/Paragraph formatting/Align right",
         "menu:Type/Paragraph formatting/Justify",
+        "menu:Type/Paragraph formatting/Bullets",
+        "menu:Type/Paragraph formatting/Numbering",
         "menu:Type/Paragraph formatting/Increase indent",
         "menu:Type/Paragraph formatting/Decrease indent",
         "menu:Type/Paragraph formatting/Line spacing 1",

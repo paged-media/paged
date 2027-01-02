@@ -126,6 +126,7 @@ import {
 import { textInputSurface } from "./TextInputSurface";
 import { caretMoveOf, deletionOf } from "./text-editing/caret-keys";
 import { caretInNextCell, inCell } from "./text-editing/cell-step";
+import { endEmptyListItem } from "./text-editing/empty-list-item";
 import {
   TEXT_CLIPBOARD,
   textClipHtml,
@@ -172,6 +173,8 @@ export interface TextEditingContext {
   staysInText?: (at: ContentSelection) => boolean;
   /** Keep formatting for the text typed next. */
   holdTypingStyle?: (style: TypingStyle) => void;
+  /** Enter in an empty list item ends the list (a word processor's). */
+  enterEndsList?: () => boolean;
   /** The caret moves with the Mac's keys, not InDesign's. */
   macCaretKeys?: () => boolean;
 }
@@ -457,7 +460,9 @@ export function useTextEditing(ctx: TextEditingContext) {
         e.preventDefault();
         e.stopPropagation();
         const text = e.shiftKey ? FORCED_LINE_BREAK : "\n";
-        enqueue((sel, c) => {
+        enqueue(async (sel, c) => {
+          const ends = text === "\n" && latest().enterEndsList?.();
+          if (ends && (await endEmptyListItem(c, sel))) return;
           // What was chosen for the next text is for the next line's.
           const held = heldTypingStyle(rawClient(c), sel);
           insertAt(c, sel, text, setTypedSel, runs);

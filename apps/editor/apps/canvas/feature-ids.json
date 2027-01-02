@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 7,
     "command": 1129,
-    "keybinding": 318,
+    "keybinding": 320,
     "menu": 762,
     "panel": 142,
     "tool": 123
@@ -6386,6 +6386,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+x→media.paged.sheet.command.cutSelection",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+x→paged.edit.cut",
       "kind": "keybinding",
       "owner": "editor"
@@ -6944,6 +6949,11 @@
       "id": "keybinding:ctrl+v→paged.edit.paste",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+x→media.paged.sheet.command.cutSelection",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+x→paged.edit.cut",

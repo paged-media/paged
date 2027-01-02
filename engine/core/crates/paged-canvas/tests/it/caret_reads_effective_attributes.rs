@@ -29,6 +29,7 @@
 use std::io::{Cursor, Write};
 
 use paged_canvas::channel::Mutation;
+use paged_canvas::provenance::{ProvenanceItem, ProvenanceQuery};
 use paged_canvas::{CanvasModel, CanvasOptions, ReadError};
 use paged_mutate::Value;
 use paged_wire::Address;
@@ -265,4 +266,61 @@ fn the_snapshot_reports_what_the_range_itself_sets() {
         Some(Value::Length(Some(14.0))),
         "a local size is the range's own"
     );
+}
+
+/// "Heading" (`Head`), a blank line in `Head`, one in `Body`, then "Text" in
+/// `Body`: both blank lines stand at offset 7.
+const BLANK_LINES: &str = r#"<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/Head"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]" PointSize="20"><Content>Heading</Content><Br/></CharacterStyleRange></ParagraphStyleRange><ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/Head"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"><Br/></CharacterStyleRange></ParagraphStyleRange><ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/Body"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"><Br/></CharacterStyleRange></ParagraphStyleRange><ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/Body"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"><Content>Text</Content></CharacterStyleRange></ParagraphStyleRange>"#;
+
+#[test]
+fn a_caret_in_an_empty_paragraph_reads_what_typing_there_is_set_in() {
+    let m = load(BLANK_LINES);
+    let at = |paragraph: u32, path: &str| {
+        m.read_property(&format!("storyRange:st1@7..7#{paragraph}"), path)
+    };
+    assert_eq!(at(0, "characterFontSize"), pt(20.0), "the heading's end");
+    assert_eq!(at(1, "characterFontSize"), pt(30.0), "its style's size");
+    assert_eq!(
+        at(1, "characterFontFamily"),
+        Ok(Value::Text("Inter".into()))
+    );
+    assert_eq!(at(2, "characterFontSize"), pt(8.5), "the other style's");
+    assert_eq!(at(3, "characterFontSize"), pt(8.5), "the next text's start");
+
+    // What explains the value names the same paragraph and the same source.
+    let facts = |paragraph: u32| {
+        let report = m.provenance(&ProvenanceQuery {
+            items: vec![ProvenanceItem {
+                address: format!("storyRange:st1@7..7#{paragraph}"),
+                paths: vec!["characterFontSize".into()],
+            }],
+        });
+        let item = report.items.into_iter().next().expect("one answer");
+        assert!(item.found, "{item:?}");
+        (item.styles[0].chain[0].name.clone(), item.facts[0].clone())
+    };
+    let (style, size) = facts(1);
+    assert_eq!((style.as_str(), size.value), ("Head", 30.0.into()));
+    for paragraph in [2, 3] {
+        let (style, size) = facts(paragraph);
+        assert_eq!((style.as_str(), size.value), ("Body", 8.5.into()));
+    }
+}
+
+#[test]
+fn a_caret_in_an_empty_story_reads_what_typing_there_is_set_in() {
+    let mut m = load("");
+    let read = |m: &CanvasModel| {
+        ["characterFontSize", "characterFontFamily"].map(|path| get(m, 0, 0, path))
+    };
+    let empty = read(&m);
+    assert!(empty.iter().all(Result::is_ok), "{empty:?}");
+    m.apply_mutation(&Mutation::InsertText {
+        story_id: "st1".into(),
+        offset: 0,
+        text: "a".into(),
+        cell: None,
+    })
+    .expect("insert");
+    assert_eq!(read(&m), empty);
 }

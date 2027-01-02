@@ -44,6 +44,8 @@
 
 use crate::selection::TextCellAddr;
 pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
+use following::following;
+mod following;
 mod put_paragraphs;
 mod text_offsets;
 use paged_model::CharacterRun;
@@ -403,6 +405,14 @@ fn apply_insert_text(
     // on the footnote and tracked-change paths. Normalised before anything
     // measures the text, so the inverse covers exactly what went in.
     let text = &*normalize_paragraph_breaks(text);
+    // Engine ADR 1018 — Enter at a paragraph's end gives the new
+    // paragraph its style's Next Style, as InDesign and Word do. Only for
+    // a lone paragraph break (the Return key), never for pasted text.
+    let next_style = if text == "\n" {
+        next_style_at(doc, story_id, cell, offset)
+    } else {
+        None
+    };
     let paragraphs = find_paragraphs_mut(doc, story_id, cell)?;
     let len = paragraphs_byte_len(paragraphs);
     if offset > len {
@@ -450,14 +460,11 @@ fn apply_insert_text(
     //
     // The implementation walks segments and splits as needed,
     // chaining the resulting locate() to the next insertion point.
-    // Engine ADR 1018 — Enter at a paragraph's end gives the new
-    // paragraph its style's Next Style, as InDesign and Word do. Only for
-    // a lone paragraph break (the Return key), never for pasted text.
-    let enter_at_end = (text == "\n")
-        .then(|| paragraph_end_at(paragraphs, offset))
-        .flatten();
     let typed_at = content_offset_to_char(paragraphs, offset);
-    insert_segments(paragraphs, offset, text);
+    match next_style {
+        Some(style) => split_paragraph_at(paragraphs, offset, Some(style)),
+        None => insert_segments(paragraphs, offset, text),
+    }
     // Engine ADR 1040 — typed text is nobody's insertion or deletion until
     // the tracked lane records it as one: it does not inherit the change
     // of the run it was typed into.
@@ -466,9 +473,6 @@ fn apply_insert_text(
         typed_at,
         typed_at + text.chars().filter(|c| *c != '\n').count() as u32,
     );
-    if let Some(pi) = enter_at_end {
-        apply_next_style(doc, story_id, cell, pi);
-    }
     Ok(AppliedText {
         story_id: story_id.into(),
         inverse: TextOp::DeleteRange {
@@ -505,30 +509,20 @@ fn paragraph_end_at(paragraphs: &[paged_model::Paragraph], offset: u32) -> Optio
     }
 }
 
-/// Give paragraph `pi + 1` (just made by Enter at the end of `pi`) the
-/// Next Style of `pi`'s paragraph style, when that names a style the
-/// document has. Undo needs nothing more: the inverse delete joins the
-/// two paragraphs and the joined one keeps `pi`'s attributes.
-fn apply_next_style(doc: &mut Document, story_id: &str, cell: &Option<TextCellAddr>, pi: usize) {
-    let Ok(paragraphs) = find_paragraphs_mut(doc, story_id, cell) else {
-        return;
-    };
-    let Some(current) = paragraphs.get(pi).and_then(|p| p.paragraph_style.clone()) else {
-        return;
-    };
+/// The style of the paragraph that Enter at `offset` starts, when that is
+/// the end of one whose style names another the document has.
+fn next_style_at(
+    doc: &mut Document,
+    story_id: &str,
+    cell: &Option<TextCellAddr>,
+    offset: u32,
+) -> Option<String> {
+    let paragraphs = find_paragraphs_mut(doc, story_id, cell).ok()?;
+    let ended = paragraphs.get(paragraph_end_at(paragraphs, offset)?)?;
+    let current = ended.paragraph_style.clone()?;
     let styles = &doc.styles.paragraph_styles;
-    let Some(next) = styles
-        .get(&current)
-        .and_then(|d| d.next_style.clone())
-        .filter(|n| *n != current && styles.contains_key(n))
-    else {
-        return;
-    };
-    if let Ok(paragraphs) = find_paragraphs_mut(doc, story_id, cell) {
-        if let Some(p) = paragraphs.get_mut(pi + 1) {
-            p.paragraph_style = Some(next);
-        }
-    }
+    let next = styles.get(&current)?.next_style.clone()?;
+    (next != current && styles.contains_key(&next)).then_some(next)
 }
 
 /// `text` with every paragraph return spelled `\n`: `\r\n`, `\r` and
@@ -556,7 +550,7 @@ fn insert_segments(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32, te
     // (creating a new paragraph), then insert the segment at the head of
     // the new paragraph.
     for seg in &segments[1..] {
-        split_paragraph_at(paragraphs, next_offset);
+        split_paragraph_at(paragraphs, next_offset, None);
         // The split inserts a paragraph break at next_offset; the new
         // paragraph starts at next_offset + 1 (per the story-offset
         // contract: synthetic \n between paragraphs consumes 1 byte of
@@ -761,13 +755,14 @@ fn insert_beside_field(
 }
 
 /// Split a paragraph at `offset`. The bytes at/after `offset` move
-/// into a new paragraph inserted immediately after the original.
-/// Inherits the original paragraph's style attributes (the only
-/// thing IDML's paragraph carries that's level-affecting — runs keep
-/// their own character styles intact).
-fn split_paragraph_at(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32) {
-    let target = locate(paragraphs, offset);
-    let (paragraph_idx, run_idx, byte_in_run) = match target {
+/// into a new paragraph inserted immediately after the original, formatted
+/// as [`following`] says.
+fn split_paragraph_at(
+    paragraphs: &mut Vec<paged_model::Paragraph>,
+    offset: u32,
+    next_style: Option<String>,
+) {
+    let (paragraph_idx, run_idx, byte_in_run) = match locate(paragraphs, offset) {
         Locate::InRun {
             paragraph_idx,
             run_idx,
@@ -777,12 +772,13 @@ fn split_paragraph_at(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32)
             // Split at the end of the paragraph — the new paragraph
             // is empty.
             let para = &mut paragraphs[paragraph_idx];
+            let (format, run) = following(para, para.runs.last(), next_style);
             // Engine ADR 1040 — the paragraph's mark ends the new
             // paragraph; the split paragraph ends with a new one.
             let new_para = paged_model::Paragraph {
-                paragraph_style: para.paragraph_style.clone(),
+                runs: run.into_iter().collect(),
                 mark_revision: para.mark_revision.take(),
-                ..Default::default()
+                ..format
             };
             paragraphs.insert(paragraph_idx + 1, new_para);
             return;
@@ -793,6 +789,7 @@ fn split_paragraph_at(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32)
         }
     };
     let para = &mut paragraphs[paragraph_idx];
+    let (format, run) = following(para, para.runs.get(run_idx), next_style);
     // Objects anchored at or after the split point move with their text.
     let before: usize = para.runs[..run_idx].iter().map(|r| r.text.len()).sum();
     let split_char = para.char_offset_of_byte(before + byte_in_run);
@@ -816,10 +813,11 @@ fn split_paragraph_at(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32)
     if para.runs.last().map(|r| r.text.is_empty()).unwrap_or(false) {
         para.runs.pop();
     }
-    let style = para.paragraph_style.clone();
+    if tail_runs.iter().all(|r| r.text.is_empty()) {
+        tail_runs = run.into_iter().collect();
+    }
     let (table, table_anchor) = moved_table.unzip();
     let new_para = paged_model::Paragraph {
-        paragraph_style: style,
         runs: tail_runs,
         anchored_frames: moved_frames,
         anchored_frame_offsets: moved_offsets,
@@ -831,7 +829,7 @@ fn split_paragraph_at(paragraphs: &mut Vec<paged_model::Paragraph>, offset: u32)
         // Engine ADR 1040 — the paragraph's mark ends the tail.
         mark_revision: para.mark_revision.take(),
         equations: moved_equations,
-        ..Default::default()
+        ..format
     };
     paragraphs.insert(paragraph_idx + 1, new_para);
 }

@@ -3164,12 +3164,11 @@ fn map_style(s: &wml::Style, theme: Option<&Theme>) -> Option<Style> {
         name: s.style_name.as_ref().map(|n| n.val.clone()),
         kind,
         based_on: s.based_on.as_ref().map(|b| b.val.clone()),
+        next: s.next_paragraph_style.as_ref().map(|n| n.val.clone()),
         is_default: s.default.is_some() && on(&s.default),
         para,
         run,
-        table: (kind == StyleKind::Table)
-            .then(|| objects::table_style_props(s, theme))
-            .flatten(),
+        table: objects::table_style_props(s, kind, theme),
     })
 }
 

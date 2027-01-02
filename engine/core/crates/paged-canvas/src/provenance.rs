@@ -248,8 +248,8 @@ impl CanvasModel {
             }
         };
         let mut facts: Vec<PropertyFact> = Vec::new();
-        let mut text = |story: &str, start: u32, end: u32, out: &mut PropertyProvenance| {
-            let Some(t) = self.range_facts(story, start, end) else {
+        let mut text = |story: &str, start, end, paragraph, out: &mut PropertyProvenance| {
+            let Some(t) = self.range_facts(story, start, end, paragraph) else {
                 return false;
             };
             out.styles.push(t.paragraph_style.clone());
@@ -268,12 +268,12 @@ impl CanvasModel {
                         start,
                         end,
                         cell: None,
-                        ..
+                        paragraph,
                     },
-            } => text(story_id, *start, *end, &mut out),
+            } => text(story_id, *start, *end, *paragraph, &mut out),
             VirtualTarget::Story { story_id } => {
                 let len = self.story_chars(story_id);
-                text(story_id, 0, len, &mut out)
+                text(story_id, 0, len, None, &mut out)
             }
             VirtualTarget::Element { element_id }
                 if !matches!(
@@ -296,7 +296,7 @@ impl CanvasModel {
                                 .and_then(|f| f.parent_story.clone())
                             {
                                 let offset = self.frame_first_offset(&story_id, frame_id);
-                                if let Some(t) = self.range_facts(&story_id, offset, offset) {
+                                if let Some(t) = self.range_facts(&story_id, offset, offset, None) {
                                     out.styles.push(t.paragraph_style);
                                     out.styles.extend(t.character_style);
                                     all.extend(t.properties);

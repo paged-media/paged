@@ -39,6 +39,10 @@ Two things a person does to text had a second implementation outside the engine.
 5. **A caret reads one character, by one rule**: the one before it, and at a paragraph's start the
    one after. The engine read the previous paragraph's last character there, so the editor and
    plugin-sdk had corrected the address before asking.
+   A paragraph without text has no such character: the caret reads its empty run, or its style, and
+   in a story with no paragraph yet what the first one will be set in. It read "mixed" before, so a
+   new document showed no font. One rule, `paged-canvas/src/caret_run.rs`, serves the values and the
+   facts that explain them.
 
 ## Consequences
 

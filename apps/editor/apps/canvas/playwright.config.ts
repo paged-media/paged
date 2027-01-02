@@ -96,9 +96,10 @@ const LEAN_DROP = LEAN_CI ? ["e2e/extensive-corpus.spec.ts"] : [];
 const HEADLESS = "headless/**";
 
 // The journeys that read the GPU's drawing from the screen: the worksheet, and
-// a picture and an HTML document of their own. A project for them.
+// a picture, a Word file and an HTML document of their own. A project for them.
 const WORKSHEET = [
   "**/worksheet*.journey.spec.ts",
+  "**/solo-doc.journey.spec.ts",
   "**/solo-image.journey.spec.ts",
   "**/solo-web.journey.spec.ts",
   "**/solo-data.journey.spec.ts",

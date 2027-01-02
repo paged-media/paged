@@ -26,6 +26,8 @@ export const M = defineMessages("app.main", {
   saveAsIdml: "Export IDML copy",
   savePaged: "Save (.paged)",
   fileFailed: "{what} failed — {message}",
+  saveFailed:
+    "The document could not be saved: {message}. It is still open, and your changes are kept.",
   askClaude: "Ask Claude",
   defaultFontUnavailable:
     "The default font is unavailable — text in documents with missing " +

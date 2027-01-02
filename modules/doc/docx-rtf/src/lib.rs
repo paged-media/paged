@@ -1444,6 +1444,7 @@ impl<'a> Reader<'a> {
             };
             styles.push(Style {
                 table: None,
+                next: None,
                 style_id: id,
                 name: Some(name),
                 kind: def.kind.unwrap_or_default(),
