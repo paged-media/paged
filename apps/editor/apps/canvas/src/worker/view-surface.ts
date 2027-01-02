@@ -39,6 +39,9 @@ export interface ViewEngine {
   ): Promise<boolean>;
   resizeView?(width: number, height: number): void;
   presentView?(scene: Uint8Array, zoom: number, dpr: number): boolean;
+  viewPicturesWanted?(): string[];
+  setViewPicture?(key: string, bytes: Uint8Array): boolean;
+  forgetViewPicture?(key?: string): void;
   viewLostReason?(): string | undefined;
   recoverView?(): Promise<boolean>;
   closeView?(): void;
@@ -62,6 +65,10 @@ export interface ServedView {
   /** Another surface takes the engine's view. */
   end(): void;
 }
+
+/** The most the files of a view's pictures take, in bytes. Beyond it all go,
+ *  and the next frame asks again for those it shows. */
+const PICTURES = 256 * 1024 * 1024;
 
 /** Serve one view surface until it is closed. */
 export async function serveView(
@@ -92,6 +99,39 @@ export async function serveView(
   let lost = false;
   let asking: Promise<boolean> | null = null;
   let noOther = false;
+  /** The pictures asked for and not answered, and those there are not. */
+  const asked = new Set<string>();
+  const missing = new Set<string>();
+  let held = 0;
+
+  /** Ask for the pictures the last frame lacks, each once. */
+  const askPictures = (now: ViewEngine) => {
+    const keys = (now.viewPicturesWanted?.() ?? []).filter(
+      (key) => !asked.has(key) && !missing.has(key),
+    );
+    if (keys.length === 0) return;
+    for (const key of keys) asked.add(key);
+    say({ kind: "pictures", keys });
+  };
+
+  const takePicture = (key: string, bytes: Uint8Array | null) => {
+    asked.delete(key);
+    const now = host.engine();
+    if (!now) return;
+    try {
+      if (bytes && held > 0 && held + bytes.length > PICTURES) {
+        now.forgetViewPicture?.();
+        held = 0;
+      }
+      if (bytes && now.setViewPicture?.(key, bytes)) held += bytes.length;
+      else missing.add(key);
+    } catch (err) {
+      host.threw(err);
+      missing.add(key);
+    }
+    // One frame with all of them, not one for each.
+    if (asked.size === 0) void draw();
+  };
 
   /** A new device on the same canvas. */
   const recover = (): Promise<boolean> =>
@@ -117,6 +157,7 @@ export async function serveView(
       }
       if (now.presentView!(last.scene, last.zoom, last.dpr)) {
         host.drawn();
+        askPictures(now);
         return true;
       }
     } catch (err) {
@@ -148,6 +189,9 @@ export async function serveView(
       case "frame":
         last = m.frame;
         void draw().then((ok) => say({ kind: "shown", id: m.id, ok }));
+        return;
+      case "picture":
+        takePicture(m.key, m.bytes);
         return;
       case "retry":
         noOther = false;

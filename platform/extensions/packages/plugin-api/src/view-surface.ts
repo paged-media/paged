@@ -47,6 +47,11 @@ export interface ViewSurfaceOptions {
   /** The GPU was lost and the browser grants no other for now: nothing more
    *  shows until {@link ViewSurface.retry} succeeds. */
   onLost(why: string): void;
+  /** The file's bytes of the picture a frame names `key` (PNG, JPEG and the
+   *  other formats a page places); null without one. Asked once for each
+   *  picture that shows, and again when the engine has let it go. The bytes
+   *  are handed over: the array is empty afterwards. */
+  picture?(key: string): Uint8Array | null;
 }
 
 /** One frame of a {@link ViewSurface}. */

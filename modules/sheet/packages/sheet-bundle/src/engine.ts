@@ -57,6 +57,7 @@ import {
   type SheetEngineSheets,
   type SheetWasmEngineSheets,
 } from "./engine-sheets";
+import type { SheetEngineCharts, SheetRect } from "./engine-drawn";
 import {
   wrapView,
   type GridSceneOptions,
@@ -618,25 +619,6 @@ export interface SheetEngine
   /** Enumerate the workbook's charts (M2 charts track, spec §8.4). Parsed
    *  from the XLSX chart parts on load; empty for a chartless workbook. */
   listCharts(): ChartInfo[];
-  /** The chart-kind tags `addChart` accepts, in panel order. READ from the
-   *  engine, never hard-coded in TS: all chart semantics (including which
-   *  kinds exist) live in Rust, so the UI cannot offer a kind the engine
-   *  refuses. */
-  chartKinds(): string[];
-  /** AUTHOR a chart over live data. `kind` ∈ [`chartKinds`]; `seriesIn` is
-   *  the transpose control — `"columns"` (the default) reads one series per
-   *  values COLUMN, `"rows"` one per ROW, re-reading the SAME cells the other
-   *  way round (never a rewrite of the user's data). Returns the new chart
-   *  index (same handle the geometry/lowering lanes take). Publishing-first:
-   *  the chart is written into the xlsx on save. */
-  addChart(
-    sheet: number,
-    values: string,
-    categories: string,
-    kind: string,
-    title: string,
-    seriesIn?: string,
-  ): number;
   /** Enumerate the worksheets with a FROZEN PANE (spec §8.1). Read-only
    *  derived state parsed from the workbook's `<sheetViews><pane>` on load
    *  (the view round-trips byte-identical); empty when none are frozen. */
@@ -1401,6 +1383,7 @@ export interface SheetWasmEngine
     kind: string,
     title: string,
     series_in: string,
+    more?: { rect?: SheetRect; names?: string },
   ): number;
   list_freeze_panes(): FreezeInfo[];
   list_data_validations(): DataValidationInfo[];
@@ -1670,8 +1653,16 @@ export function wrapEngine(
     chartKinds: () => wasm.chart_kinds(),
     // An omitted `seriesIn` is the engine's own default ("" => columns), so
     // the older 5-argument call keeps its exact meaning.
-    addChart: (sheet, values, categories, kind, title, seriesIn) =>
-      wasm.add_chart(sheet, values, categories, kind, title, seriesIn ?? ""),
+    addChart: (sheet, values, categories, kind, title, seriesIn, more) =>
+      wasm.add_chart(
+        sheet,
+        values,
+        categories,
+        kind,
+        title,
+        seriesIn ?? "",
+        more,
+      ),
     listFreezePanes: () => wasm.list_freeze_panes(),
     listDataValidations: () => wasm.list_data_validations(),
     listComments: () => wasm.list_comments(),

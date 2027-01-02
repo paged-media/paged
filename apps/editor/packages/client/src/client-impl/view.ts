@@ -35,6 +35,9 @@ export interface ViewSurfaceOptions {
   height: number;
   /** The device is gone and the browser grants no other for now. */
   onLost(why: string): void;
+  /** The file's bytes of the picture a frame names `key`, which are handed
+   *  over; null without one. */
+  picture?(key: string): Uint8Array | null;
 }
 
 export interface ClientViewSurface {
@@ -48,6 +51,16 @@ export interface ClientViewSurface {
   /** Test hook: take the device away. */
   loseDevice(forGood: boolean): void;
   dispose(): void;
+}
+
+/** A picture that cannot be had is one the frame shows without. */
+function pictureOf(options: ViewSurfaceOptions, key: string) {
+  try {
+    return options.picture?.(key) ?? null;
+  } catch (err) {
+    console.warn(`view surface: no picture "${key}"`, err);
+    return null;
+  }
 }
 
 interface Waiting {
@@ -101,6 +114,12 @@ export function openView(
         under.done(m.ok);
         under = null;
         send();
+        return;
+      case "pictures":
+        for (const key of m.keys) {
+          const bytes = pictureOf(options, key);
+          say({ kind: "picture", key, bytes }, bytes ? [bytes.buffer] : []);
+        }
         return;
       case "lost":
         options.onLost(m.why);

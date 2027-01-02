@@ -109,7 +109,7 @@ import {
 import { keepShownContents, recallShownContent } from "./shown-content";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
-import { NOTICES } from "./messages";
+import { noticeBoard } from "./notices";
 import {
   blockOf,
   fittedWindow,
@@ -252,7 +252,6 @@ import {
   styleEntryText,
   usedRangeA1,
   type PasteOptions,
-  type SessionNotice,
 } from "./session-helpers";
 
 export function createWorkbookSession(
@@ -541,6 +540,7 @@ export function createWorkbookSession(
   });
   /** Draw the grid as it is now (one draw per animation frame). */
   const submitInFrameGrid = () => grid.draw();
+  const notices = noticeBoard();
   const worksheet = worksheetTarget({
     grid,
     engine: () => state.engine,
@@ -560,6 +560,12 @@ export function createWorkbookSession(
       api.setFrameSheet(sheet);
       applyModel(model);
     },
+    change(make) {
+      const r = structureVerb(make);
+      if (!r.ok) notices.post(r.message, "error");
+      return r.ok;
+    },
+    marked: () => emitter.emit({ kind: "selection" }),
     failed: (what, err) => host.log.error(`${what} failed`, err),
   });
   emitter.on((change) => {
@@ -3561,7 +3567,7 @@ export function createWorkbookSession(
     extraAreas = [];
     pasteSpecialCard = false;
     enteredContinuation = null;
-    lastNotice = null;
+    notices.clear();
     saved = null;
     chartSlotsTracked = false;
     hadFilterViews = false;
@@ -5729,10 +5735,7 @@ export function createWorkbookSession(
         );
       },
     }),
-    showWorksheet: worksheet.showWorksheet,
-    worksheetView: worksheet.worksheetView,
-    worksheetCells: worksheet.worksheetCells,
-    goToAddress: worksheet.goToAddress,
+    ...worksheet.doors,
     ...sheetTabs({
       change: structureVerb,
       renamed: sheetRenamed,
@@ -6255,6 +6258,7 @@ export function createWorkbookSession(
     act: runGridAction,
 
     handleGridKey(e, keep) {
+      if (!cellEdit && worksheet.key(e)) return true;
       const mode = cellEdit && !keep ? cellEditMode : null;
       return runGridAction(gridKeyAction(e, mode));
     },
@@ -6570,56 +6574,18 @@ export function createWorkbookSession(
       state.engine = null;
       held.dispose();
       emitter.clear();
-      noticeListeners.clear();
+      notices.dispose();
     },
-    notice() {
-      return lastNotice;
-    },
-    onNotice(listener) {
-      noticeListeners.add(listener);
-      return { dispose: () => void noticeListeners.delete(listener) };
-    },
+    notice: notices.last,
+    onNotice: notices.on,
   };
 
-  // Copy and paste keep their {ok} answers for the callers; the wrapper
-  // also posts each answer as the grid notice (internal callers go through
-  // `api`, so the keys and the commands post too).
-  let lastNotice: SessionNotice | null = null;
-  const noticeListeners = new Set<(n: SessionNotice) => void>();
-  const postNotice = (text: string, tone: SessionNotice["tone"]) => {
-    lastNotice = { text, tone, seq: (lastNotice?.seq ?? 0) + 1 };
-    for (const l of [...noticeListeners]) l(lastNotice);
-  };
-  const copyImpl = api.copySelection;
-  const pasteImpl = api.pasteAtSelection;
-  api.copySelection = async () => {
-    const r = await copyImpl.call(api);
-    if (r.ok)
-      postNotice(
-        t(NOTICES.copied, {
-          rows: r.rows,
-          cols: r.cols,
-          cells: r.rows * r.cols,
-        }),
-        "ok",
-      );
-    else postNotice(t(NOTICES.cantCopy, { reason: r.message }), "error");
-    return r;
-  };
-  api.pasteAtSelection = async (options?: PasteOptions) => {
-    const r = await pasteImpl.call(api, options);
-    if (r.ok)
-      postNotice(
-        t(NOTICES.pasted, {
-          rows: r.rows,
-          cols: r.cols,
-          cells: r.rows * r.cols,
-        }),
-        "ok",
-      );
-    else postNotice(t(NOTICES.cantPaste, { reason: r.message }), "error");
-    return r;
-  };
+  // Copy and paste keep their {ok} answers for the callers; each answer is a
+  // notice too (internal callers go through `api`, so the keys and the
+  // commands post too).
+  const { copySelection, pasteAtSelection } = api;
+  api.copySelection = notices.told(copySelection.bind(api), "copied");
+  api.pasteAtSelection = notices.told(pasteAtSelection.bind(api), "pasted");
 
   held.work(api, [
     ...REPLACES,

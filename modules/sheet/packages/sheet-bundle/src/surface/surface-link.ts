@@ -28,6 +28,7 @@ import type {
 import type { GridScene } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
 import type { DataToolsApi } from "../data-tools";
+import type { WorksheetObjects } from "../worksheet-objects";
 
 /** The operations the surface needs from the session. */
 export type FrameSurfaceSession = Pick<
@@ -81,6 +82,7 @@ export type FrameSurfaceSession = Pick<
   | "showWorksheet"
   | "worksheetView"
   | "worksheetCells"
+  | keyof WorksheetObjects
   | "autoFit"
   | "sizeTracks"
   | keyof DataToolsApi

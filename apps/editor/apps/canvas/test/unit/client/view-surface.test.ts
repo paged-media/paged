@@ -58,7 +58,11 @@ function fakeEngine(adapters: { granted: boolean }) {
 
 function open(
   engine: ViewEngine | null,
-  options: { adapter?: boolean; onLost?: (why: string) => void } = {},
+  options: {
+    adapter?: boolean;
+    onLost?: (why: string) => void;
+    picture?: (key: string) => Uint8Array | null;
+  } = {},
 ) {
   let served: Promise<ServedView | null> = Promise.resolve(null);
   const threw: unknown[] = [];
@@ -78,7 +82,7 @@ function open(
   const surface = openView.call(
     { core: { worker } } as never,
     {} as OffscreenCanvas,
-    { width: 800, height: 600, onLost: options.onLost ?? (() => {}) },
+    { width: 800, height: 600, onLost: () => {}, ...options },
   );
   return { surface, threw, served: () => served, drawn: () => drawn };
 }
@@ -120,6 +124,35 @@ test("a face that arrives draws the last frame again", async () => {
   await surface.draw(frame(7));
   (await served())!.redraw();
   expect(engine.shown).toEqual([7, 7]);
+  surface.dispose();
+});
+
+test("the pictures a frame lacks are asked for once, and it shows again with them", async () => {
+  const engine = fakeEngine({ granted: true });
+  const given = new Map<string, number>();
+  engine.setViewPicture = (key, bytes) => {
+    given.set(key, bytes.length);
+    return key !== "no picture";
+  };
+  engine.viewPicturesWanted = () =>
+    ["logo", "gone", "broken", "no picture"].filter((k) => !given.has(k));
+  const asked: string[] = [];
+  const { surface, drawn } = open(engine, {
+    picture(key) {
+      asked.push(key);
+      if (key === "broken") throw new Error("the workbook is gone");
+      return key === "gone" ? null : new Uint8Array(9);
+    },
+  });
+  await surface.draw(frame(1));
+  for (let i = 0; drawn() < 2 && i < 50; i += 1)
+    await new Promise((r) => setTimeout(r, 2));
+  expect(asked).toEqual(["logo", "gone", "broken", "no picture"]);
+  expect([...given]).toEqual([
+    ["logo", 9],
+    ["no picture", 9],
+  ]);
+  expect(engine.shown).toEqual([1, 1]);
   surface.dispose();
 });
 

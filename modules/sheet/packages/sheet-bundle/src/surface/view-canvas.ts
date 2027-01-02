@@ -99,6 +99,8 @@ function useSize(ref: RefObject<HTMLElement | null>): CanvasSize | null {
 export function useViewCanvas(
   host: Pick<BundleHost, "contribute">,
   ref: RefObject<HTMLElement | null>,
+  /** The bytes of a picture the frames name. */
+  picture: (key: string) => Uint8Array | null,
 ): ViewCanvas {
   const size = useSize(ref);
   const [attempt, setAttempt] = useState(0);
@@ -140,6 +142,7 @@ export function useViewCanvas(
           setWhy(reason);
           setState("lost");
         },
+        picture,
       },
     );
     surface.current = opened;
@@ -156,7 +159,7 @@ export function useViewCanvas(
       opened.dispose();
       made.remove();
     };
-  }, [host, ref, measured, attempt]);
+  }, [host, ref, picture, measured, attempt]);
 
   useEffect(() => {
     shown.current = size;

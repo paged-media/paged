@@ -25,13 +25,15 @@ import type { SessionResult, WorkbookSession } from "../session";
 import { sheetZoom, type SheetZoom } from "./sheet-zoom";
 
 /** What a context menu is opened on. */
-export type MenuTarget = "cells" | "rows" | "columns" | "tab";
+export type MenuTarget = "cells" | "rows" | "columns" | "object" | "tab";
 
 interface Shown {
   /** Counts the asks for the find card; 0 while it is closed. */
   finding: number;
   /** The sheet whose tab asks for a name. */
   renaming: number | null;
+  /** The card for a new chart is open. */
+  charting: boolean;
 }
 
 export interface WorksheetUi {
@@ -40,6 +42,8 @@ export interface WorksheetUi {
   subscribe(listener: () => void): () => void;
   find(): void;
   closeFind(): void;
+  /** Open or close the card for a new chart. */
+  chart(open: boolean): void;
   /** Put a sheet on show. */
   show(id: number): void;
   add(): void;
@@ -61,7 +65,7 @@ export function worksheetUi(
   session: WorkbookSession,
   refused: (what: string, message: string) => void,
 ): WorksheetUi {
-  let shown: Shown = { finding: 0, renaming: null };
+  let shown: Shown = { finding: 0, renaming: null, charting: false };
   let target: MenuTarget = "cells";
   let focus: (() => void) | null = null;
   const listeners = new Set<() => void>();
@@ -86,6 +90,11 @@ export function worksheetUi(
     },
     find: () => say({ finding: shown.finding + 1 }),
     closeFind: () => say({ finding: 0 }),
+    chart: (open) =>
+      void settled("insertChart", () => {
+        say({ charting: open });
+        return { ok: true };
+      }),
     show: (id) =>
       void settled("show", () => {
         session.setFrameSheet(id);
