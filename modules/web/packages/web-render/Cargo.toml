@@ -115,6 +115,10 @@ name = "page_breaks"
 required-features = ["blitz"]
 
 [[test]]
+name = "pages_needed"
+required-features = ["blitz"]
+
+[[test]]
 name = "faces_resources"
 required-features = ["blitz"]
 

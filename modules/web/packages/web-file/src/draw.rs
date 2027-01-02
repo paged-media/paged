@@ -314,25 +314,47 @@ impl Inputs {
                 ..Drawn::default()
             };
         }
-        let engine = std::thread::Builder::new()
-            .name("web frames".into())
-            .stack_size(STACK)
-            .spawn(move || self.lay_out());
-        let mut out = match engine.map(std::thread::JoinHandle::join) {
-            Ok(Ok(drawn)) => drawn,
-            _ => Drawn::default(),
-        };
+        let mut out = self.on_engine(Inputs::lay_out).unwrap_or_default();
         out.problems.splice(0..0, problems);
         out
     }
 
+    /// How many frames as large as its first one the first source takes.
+    pub fn pages_needed(self) -> usize {
+        let count = |inputs: Inputs| {
+            let flow = inputs
+                .pages
+                .first()
+                .and_then(|p| p.flows.first().map(|f| (p, f)));
+            let (page, flow) = flow?;
+            let (_, size) = flow.frames.first()?;
+            Some(flow::pages_needed(&page.html, *size, flow.root.as_deref()))
+        };
+        self.on_engine(count).flatten().unwrap_or(1)
+    }
+
+    /// Run `work` on a layout engine that has the faces and the files; `None`
+    /// where the engine fails.
+    fn on_engine<T: Send + 'static>(
+        self,
+        work: impl FnOnce(Inputs) -> T + Send + 'static,
+    ) -> Option<T> {
+        let engine = std::thread::Builder::new()
+            .name("web frames".into())
+            .stack_size(STACK)
+            .spawn(move || {
+                for face in &self.faces {
+                    fonts::register_font(&face.bytes, Some(&face.family));
+                }
+                for (url, bytes) in &self.resources {
+                    resources::register_resource(url, bytes);
+                }
+                work(self)
+            });
+        engine.ok()?.join().ok()
+    }
+
     fn lay_out(self) -> Drawn {
-        for face in &self.faces {
-            fonts::register_font(&face.bytes, Some(&face.family));
-        }
-        for (url, bytes) in &self.resources {
-            resources::register_resource(url, bytes);
-        }
         let mut out = Drawn::default();
         for page in &self.pages {
             // The engine is young: one page it fails on costs that page.

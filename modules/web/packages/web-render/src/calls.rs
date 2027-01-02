@@ -27,12 +27,13 @@ use serde::Serialize;
 use crate::bake;
 use crate::css_vars;
 use crate::flow_syntax;
-use crate::import_html::source_from_html;
+use crate::import_html::{html_file, source_from_html};
 use crate::inputs;
 use crate::json::{object, string, Json};
 use crate::lint;
 use crate::objects;
 use crate::sanitize::{refused_attribute, sanitize_html, scan_tag_attributes, TagAttribute};
+use crate::sheet::Sheet;
 use crate::source::{
     compose_document, content_hash, document_envelope, has_no_legacy_part,
     normalize_document_values, normalize_flow, normalize_overflow, normalize_vars,
@@ -107,6 +108,19 @@ pub fn answer(call: &str, args: &str) -> Result<String, String> {
         "importHtml" => {
             let (source, removed) = source_from_html(text(0));
             object([("source", source.to_json()), ("removed", of(&removed)?)])
+        }
+        "exportHtml" => string(html_file(text(0), text(1), text(2))),
+        "sheet" => {
+            let sheet = Sheet::of(text(0));
+            let points = |v: &[f32]| {
+                let v = v.iter().map(|v| Json::Num(f64::from(*v)));
+                Json::Arr(v.collect())
+            };
+            object([
+                ("size", points(&sheet.size)),
+                ("margin", Json::Num(f64::from(sheet.margin))),
+                ("frame", points(&sheet.frame())),
+            ])
         }
         "flows" => of(&flow_syntax::named_flows(text(0), text(1)))?,
         "flowSelector" => flow_syntax::flow_selector(text(0), text(1)).map_or(Json::Null, string),
@@ -350,6 +364,11 @@ mod tests {
             r#""javascript""#,
         );
         says("boundNames", r#"["{{doc.title}}",""]"#, r#"["doc.title"]"#);
+        says(
+            "sheet",
+            r#"["@page { size: 2in 4in }"]"#,
+            r#"{"size":[144,288],"margin":36,"frame":[36,36,252,108]}"#,
+        );
         says("flowSelector", r#"["p{flow-into:a}","b"]"#, "null");
         assert!(answer("nope", "[]").is_err());
         assert!(answer("hash", "{}").is_err());
