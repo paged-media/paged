@@ -48,11 +48,12 @@ import {
   PanelToolbar,
   ToolbarBtn,
   useCamera,
-  scopeOf,
   useCollection,
   useDeclaredPageNoun,
   useDocument,
   usePaged,
+  useRegistries,
+  useRegistryView,
 } from "@paged-media/shell";
 import {
   ARTBOARD_PRESETS,
@@ -73,10 +74,10 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { M as PANEL_TITLES } from "../panel-titles";
 
-import { openBoardExport } from "../../asset-export/boards-host";
 import {
   M as ARTBOARDS,
-  runArtboardVerb,
+  ARTBOARD_COMMANDS,
+  PAGED_ARTBOARD_EXPORT,
   type ArtboardVerb,
 } from "../../commands/artboards";
 import { useLookup } from "../../document/use-engine-read";
@@ -132,6 +133,10 @@ export function ArtboardsPanel() {
   const boards = useArtboards();
   const unit = useDocumentUnit();
   const noun = useDeclaredPageNoun();
+  // What a menu entry does, a button does: a host that withholds the command
+  // withholds both.
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
   const { handle, snapshots } = useDocument();
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
@@ -176,7 +181,11 @@ export function ArtboardsPanel() {
     if (rect) animateCamera(fitCamera(vw, vh, rect));
   };
 
-  const verb = (v: ArtboardVerb) => () => void runArtboardVerb(paged, v);
+  const offered = (id: string) =>
+    commands.get(id) !== undefined && (commands.offered?.(id) ?? true);
+  const run = (id: string) => () => void registries.commands.invoke(id);
+  const verb = (v: ArtboardVerb) =>
+    offered(ARTBOARD_COMMANDS[v]) ? run(ARTBOARD_COMMANDS[v]) : undefined;
 
   const resizeTo = (b: Artboard, w: number, h: number) => {
     void write(resizeArtboardMutation(b, { x: b.x, y: b.y, w, h }));
@@ -476,17 +485,19 @@ export function ArtboardsPanel() {
           </button>
         </div>
       </section>
-      <section className="px-[14px] py-2">
-        <button
-          type="button"
-          data-artboard-export
-          disabled={boards.length === 0}
-          className="pg-outline-button w-full"
-          onClick={() => openBoardExport(scopeOf(paged))}
-        >
-          {strings.t(ARTBOARDS.export)}
-        </button>
-      </section>
+      {offered(PAGED_ARTBOARD_EXPORT) ? (
+        <section className="px-[14px] py-2">
+          <button
+            type="button"
+            data-artboard-export
+            disabled={boards.length === 0}
+            className="pg-outline-button w-full"
+            onClick={run(PAGED_ARTBOARD_EXPORT)}
+          >
+            {strings.t(ARTBOARDS.export)}
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 }

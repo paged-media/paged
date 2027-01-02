@@ -348,6 +348,19 @@ describe("Artboard tool: move or resize, shown before the press", () => {
     expect(settingsOf(fake).get(ARTBOARD_TOOL_ID).board).toBe("—");
   });
 
+  it("the artboard selected in one document is none in the next, whose ids are the same", () => {
+    const client = { openDocument: "first" };
+    const selection = artboardSelectionOf(client);
+    selection.set("p3");
+    expect(selection.get()).toBe("p3");
+    client.openDocument = "second";
+    expect(selection.get()).toBeNull();
+    let heard = 0;
+    selection.subscribe(() => (heard += 1));
+    selection.set("p3");
+    expect([selection.get(), heard]).toEqual(["p3", 1]);
+  });
+
   it("the options: the Board readout and Snap to boards, on by default", () => {
     const spec = BUILT_IN_TOOLS.find(
       (t) => t.id === ARTBOARD_TOOL_ID,

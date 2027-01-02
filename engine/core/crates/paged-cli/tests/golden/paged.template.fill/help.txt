@@ -48,8 +48,8 @@ Options:
       --marks-offset <PT>
           The marks' distance from the trim, in points (default 6)
 
-      --pages <FROM-TO>
-          A page or a range by number, e.g. `3` or `1-9` (counted from 1)
+      --pages <PAGES>
+          Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`
 
       --title <TEXT>
           The document title written into the PDF, instead of the document's

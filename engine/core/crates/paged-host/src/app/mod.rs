@@ -822,6 +822,7 @@ impl DocumentHost for App {
             } => {
                 let mut pdf = settings.options();
                 if let PageRange::Span { first, last } = pages {
+                    pdf.pages = None;
                     pdf.page_from = Some(*first);
                     pdf.page_to = Some(*last);
                 }

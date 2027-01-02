@@ -27,9 +27,19 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { artboardSelectionOf } from "@paged-media/tools";
-import { pageSpan } from "@paged-media/shell";
+import {
+  pageSpan,
+  scopeOf,
+  setToolWork,
+  type ShellRegistries,
+} from "@paged-media/shell";
 import { fireEvent } from "@testing-library/react";
 
+import {
+  buildArtboardCommands,
+  PAGED_ARTBOARD_EXPORT,
+} from "../../src/commands/artboards";
+import { permissionDenials } from "../../src/embed/permissions";
 import { ArtboardsPanel } from "../../src/panels/pages/artboards-panel";
 import { PagesArtboardsPanel } from "../../src/panels/pages/module/panels";
 import { pagesScene } from "./support/pages-module";
@@ -43,9 +53,15 @@ import {
 
 afterEach(unmountAll);
 
+const withCommands = (registries: ShellRegistries) => {
+  for (const command of buildArtboardCommands())
+    registries.commands.register(command);
+};
+
 const mount = async () => {
   const h = await mountPanel(ArtboardsPanel, {
     id: "paged.artboards",
+    registries: withCommands,
     document: structureIdml(),
   });
   routeShellEvents(h);
@@ -194,6 +210,38 @@ describe("Artboards panel", () => {
     expect(tool(h.root, "artboard-earlier").disabled).toBe(true);
   });
 
+  test("New with no board selected comes last, whichever is in view", async () => {
+    covers("command:paged.artboard.add");
+    const h = await mount();
+    const from = h.mark();
+    await h.click(tool(h.root, "artboard-new"));
+    await h.settle();
+    expect(h.mutations(from)).toEqual([
+      { op: "addArtboard", args: { after: STRUCTURE.page2 } },
+    ] as never);
+  });
+
+  test("Export is the command: a path still being drawn goes in first, and a host that withholds export has no button", async () => {
+    covers("command:paged.artboard.export");
+    const h = await mount();
+    const button = () =>
+      h.root.querySelector<HTMLButtonElement>("[data-artboard-export]");
+    let drawing = true;
+    const done = setToolWork(scopeOf(h.paged), {
+      busy: () => drawing,
+      finish: async () => void (drawing = false),
+    });
+    await h.click(button()!);
+    await h.settle();
+    expect(drawing).toBe(false);
+    done();
+
+    const { denials } = permissionDenials({ export: false });
+    await h.act(async () => h.registries.features.deny?.(denials));
+    expect(h.registries.commands.offered?.(PAGED_ARTBOARD_EXPORT)).toBe(false);
+    expect(button()).toBeNull();
+  });
+
   test("Duplicate and Delete act on the selected board; the last one stays", async () => {
     covers("command:paged.artboard.duplicate");
     covers("command:paged.artboard.delete");
@@ -213,11 +261,34 @@ describe("Artboards panel", () => {
   });
 });
 
+const withPagesPanel = (registries: ShellRegistries) =>
+  void registries.panels.register({
+    id: "paged.pages",
+    title: "Pages",
+    component: () => null,
+  });
+
+test("where the editor has no Pages panel, the artboards stand alone", async () => {
+  const mounted = (pages: boolean) =>
+    mountPanel(PagesArtboardsPanel, {
+      id: "paged.artboards",
+      scene: pagesScene(2),
+      ...(pages && { registries: withPagesPanel }),
+    });
+  const alone = await mounted(false);
+  expect(rows(alone.root)).toHaveLength(2);
+  expect(alone.root.querySelector("[data-pages-view]")).toBeNull();
+  await unmountAll();
+  const beside = await mounted(true);
+  expect(beside.root.querySelector("[data-pages-view]")).not.toBeNull();
+});
+
 describe("Pages → Artboards: the map and the rearrange preview (18.04)", () => {
   test("DL-18.04 — two columns with a wide insert, previewed; artwork toggled, then Cancel: coordinates, page order and export ranges are the original's", async () => {
     covers("panel:paged.artboards");
     const h = (await mountPanel(PagesArtboardsPanel, {
       id: "paged.artboards",
+      registries: withPagesPanel,
       scene: pagesScene(4, async (all, mutate) => {
         // Page 3 is a wide insert; page 2 holds a frame.
         await mutate({

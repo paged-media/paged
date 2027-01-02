@@ -163,9 +163,8 @@ fn options(mut args: Map<String, Value>) -> Answer<PdfExportOptions> {
         serde_json::from_value(Value::Object(args)).map_err(|e| invalid(e.to_string()))?;
     match pages.as_ref().and_then(Value::as_str).map(str::trim) {
         None | Some("") => {}
-        Some(all) if all.eq_ignore_ascii_case("all") => {}
         Some(range) => {
-            options.pages = Some(export::parse_pages(range).map_err(|e| invalid(e.to_string()))?);
+            export::choose_pages(&mut options, range).map_err(|e| invalid(e.to_string()))?;
         }
     }
     if options.standard != export::DEFAULT_PDF_STANDARD && options.output_intent.is_none() {

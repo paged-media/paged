@@ -353,6 +353,16 @@ impl Default for PdfExportOptions {
 }
 
 impl PdfExportOptions {
+    /// From the first page to whichever is the last: every page, also over a
+    /// profile that names some.
+    const EVERY_PAGE: (Option<u32>, Option<u32>) = (Some(0), Some(u32::MAX));
+
+    /// Export every page, whatever the profile says.
+    pub fn choose_every_page(&mut self) {
+        self.pages = None;
+        (self.page_from, self.page_to) = Self::EVERY_PAGE;
+    }
+
     /// These options over the profile `base`: every field of `self` that is
     /// not at its default replaces the profile's. The result names no
     /// profile.
@@ -365,6 +375,10 @@ impl PdfExportOptions {
                 base.clone()
             }
         }
+        // Three fields of one choice: one of them given, none of the
+        // profile's counts.
+        let chosen = self.pages.is_some() || self.page_from.is_some() || self.page_to.is_some();
+        let pages = if chosen { self } else { base };
         PdfExportOptions {
             profile: None,
             standard: pick(&self.standard, &d.standard, &base.standard),
@@ -384,9 +398,9 @@ impl PdfExportOptions {
             color_bars: pick(&self.color_bars, &d.color_bars, &base.color_bars),
             page_info: pick(&self.page_info, &d.page_info, &base.page_info),
             marks_offset: pick(&self.marks_offset, &d.marks_offset, &base.marks_offset),
-            page_from: pick(&self.page_from, &d.page_from, &base.page_from),
-            page_to: pick(&self.page_to, &d.page_to, &base.page_to),
-            pages: pick(&self.pages, &d.pages, &base.pages),
+            page_from: pages.page_from,
+            page_to: pages.page_to,
+            pages: pages.pages.clone(),
             title: pick(&self.title, &d.title, &base.title),
             bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
             heading_outline: pick(
@@ -477,12 +491,16 @@ impl PdfExportOptions {
 
     /// The wire options these settings send (a profile resolved first).
     pub fn wire_options(&self) -> ExportPdfWireOptions {
+        let (page_from, page_to) = match (self.page_from, self.page_to) {
+            Self::EVERY_PAGE => (None, None),
+            some => some,
+        };
         ExportPdfWireOptions {
             standard: Some(self.standard.clone()),
             output_intent_profile: self.output_intent.clone(),
             output_condition: self.output_condition.clone(),
-            page_from: self.page_from,
-            page_to: self.page_to,
+            page_from,
+            page_to,
             pages: self.pages.clone(),
             crop_marks: self.marks || self.crop_marks,
             registration_marks: self.marks || self.registration_marks,

@@ -302,7 +302,7 @@ pub fn catalog() -> Vec<Tool> {
                 json!({
                     "format": { "type": "string", "enum": ["pdf", "idml", "paged", "pptx", "potx", "ppsx", "docx", "docm", "xlsx", "xlsm", "csv", "tsv", "png", "jpeg", "webp", "tiff", "gif", "bmp", "tga", "jxl", "svg"] },
                     "file": file("The file's name without extension. Default: the document's name"),
-                    "pages": { "type": "string", "description": "PDF or image: a page or a range, counted from 1, like 3 or 1-9. Default: all in a PDF, the first as an image." },
+                    "pages": { "type": "string", "description": "PDF or image: a page or a range, counted from 1, like 3, 1-9 or all. Default: all in a PDF, the first as an image." },
                     "dpi": { "type": "number", "description": "Image only: the resolution. Default: 144." },
                     "profile": { "type": "string", "description": "PDF only: an export profile the other options start from." },
                     "standard": { "type": "string", "enum": ["pdf17", "pdfx4", "pdfx1a", "pdfx3"], "description": "PDF only. Default: pdf17. Every PDF/X level needs an output intent." },

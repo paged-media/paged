@@ -23,9 +23,10 @@
 // (a section starts from its page's row), `paged.master-pages` at the
 // Masters and `paged.master-options` at a master's Definition.
 
-import { lazyPart } from "@paged-media/shell";
+import { lazyPart, useRegistries, useRegistryView } from "@paged-media/shell";
 import { Suspense } from "react";
 
+import { ArtboardsPanel } from "../../lazy-panels";
 import { PagesModule } from "./PagesModule";
 
 // The Masters tab sits behind the Pages tab in the default dock: it loads
@@ -38,8 +39,19 @@ export function PagesPanel() {
   return <PagesModule initialView="thumbnails" />;
 }
 
+/** Where the editor has no Pages panel the artboards are all there is: no
+ *  view of pages to turn to. */
 export function PagesArtboardsPanel() {
-  return <PagesModule initialView="artboards" />;
+  const panels = useRegistryView(useRegistries().panels);
+  return panels.get("paged.pages") ? (
+    <PagesModule initialView="artboards" />
+  ) : (
+    <div className="pg-panel">
+      <Suspense fallback={<div data-panel-loading="" aria-busy="true" />}>
+        <ArtboardsPanel />
+      </Suspense>
+    </div>
+  );
 }
 
 export function PagesVariantsPanel() {

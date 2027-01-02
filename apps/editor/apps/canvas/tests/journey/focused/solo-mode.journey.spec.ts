@@ -107,32 +107,41 @@ test.describe("journey · solo mode (paged.draw)", () => {
     const p = await probe(page);
 
     // ── 1. THE BOOT ARTBOARD ──
-    expect(p.pageSize, "one page, square, artboard-sized").toEqual([
-      2000, 2000,
+    expect(p.pageSize!.map(Math.round), "one A4 board, landscape").toEqual([
+      842, 595,
     ]);
 
-    // ── 2. DRAW'S MENU IS PRESENT *AND LIVE* ──
-    expect(p.topLevels, "draw's own top-level menu").toContain("Draw");
+    // ── 2. ITS OWN MENUS, AND THEY ARE LIVE ──
+    const bar = page.locator('nav[aria-label="Main menu"]');
+    await expect(bar.getByRole("menuitem")).toHaveText([
+      "File",
+      "Edit",
+      "Object",
+      "Path",
+      "Type",
+      "Select",
+      "Effect",
+      "View",
+      "Window",
+      "Help",
+    ]);
     expect(p.drawMenuItems).toBeGreaterThan(50);
-    await page
-      .locator('nav[aria-label="Main menu"]')
-      .getByRole("menuitem", { name: "Draw", exact: true })
-      .click();
-    const items = page.getByRole("menu").getByRole("menuitem");
-    await expect(items.first()).toBeVisible();
     // ENABLED, not merely rendered. A greyed menu is what a missing boot
     // document produces, and it looks identical to a working one in a
     // count-only assertion.
-    await expect(items.first()).toBeEnabled();
+    await bar.getByRole("menuitem", { name: "Object", exact: true }).click();
+    const boards = page.getByRole("menuitem", { name: "Artboards" });
+    await expect(boards).toBeEnabled();
+    await boards.click();
+    await expect(
+      page.getByRole("menuitem", { name: /^(Add|New) artboard/ }),
+    ).toBeEnabled();
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
-    // ── 3. THE DTP MENUS ARE GONE ──
-    for (const gone of ["Layout", "Type", "Data"]) {
+    // ── 3. NOTHING OF A PUBLICATION ──
+    for (const gone of ["Layout", "Data"])
       expect(p.topLevels, `${gone} menu is absent in solo`).not.toContain(gone);
-    }
-    for (const kept of ["File", "Edit", "View"]) {
-      expect(p.topLevels, `${kept} survives`).toContain(kept);
-    }
 
     // ── 4. YOU CAN ACTUALLY DRAW ──
     // The host owns every geometry-creating tool; draw's 19 are all

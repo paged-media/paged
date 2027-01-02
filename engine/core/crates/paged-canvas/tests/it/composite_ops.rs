@@ -522,21 +522,21 @@ fn an_artboard_has_a_name_that_goes_where_it_goes() {
     };
     let name = |name: Option<&str>| {
         Mutation::NameArtboard(NameArtboard {
-            page: PageId("p1".into()),
+            page: PageId("p2".into()),
             name: name.map(Into::into),
         })
     };
     once(&mut m, name(Some(" Cover ")));
     let cover = r#"{"data":{"name":"Cover"},"v":1}"#;
-    assert_eq!(names(&m)[0], cover);
+    assert_eq!(names(&m)[1], cover);
     unchanged(&mut m, name(Some("Cover")));
     m.apply_mutation(&Mutation::DuplicatePage {
-        page: PageId("p1".into()),
+        page: PageId("p2".into()),
     })
     .expect("duplicate");
-    assert_eq!(names(&m)[..2], [cover, cover]);
+    assert_eq!(names(&m)[1..3], [cover, cover]);
     once(&mut m, name(Some("")));
-    assert_eq!(names(&m)[..2], ["", cover]);
+    assert_eq!(names(&m)[1..3], ["", cover]);
     unchanged(&mut m, name(None));
 }
 

@@ -97,12 +97,17 @@ impl ExportFormatExt for ExportFormat {
 /// More pages than a document has: a list of them is not read past it.
 const MAX_LISTED_PAGE: usize = 100_000;
 
-/// `3`, `1-9` or `1,4-6`, 1-based and inclusive as every page list is: the
-/// spelling of [`PdfExportOptions::pages`], which counts from 0, on a command
-/// line.
-pub fn parse_pages(spec: &str) -> Result<Vec<u32>> {
+/// Set the pages `spec` names, `3`, `1-9`, `1,4-6` or `all`, 1-based and
+/// inclusive as every page list is: the spelling on a command line of
+/// [`PdfExportOptions::pages`], which counts from 0.
+pub fn choose_pages(pdf: &mut PdfExportOptions, spec: &str) -> Result<()> {
+    if spec.trim().eq_ignore_ascii_case("all") {
+        pdf.choose_every_page();
+        return Ok(());
+    }
     let pages = crate::render::parse_page_list(spec, MAX_LISTED_PAGE)?;
-    Ok(pages.into_iter().map(|i| i as u32).collect())
+    pdf.pages = Some(pages.into_iter().map(|i| i as u32).collect());
+    Ok(())
 }
 
 /// `TOP,INSIDE,BOTTOM,OUTSIDE` in points: a command line's spelling of
@@ -337,15 +342,46 @@ mod tests {
         );
     }
 
+    fn chosen(spec: &str) -> Result<PdfExportOptions> {
+        let mut pdf = PdfExportOptions::default();
+        choose_pages(&mut pdf, spec).map(|()| pdf)
+    }
+
     #[test]
     fn the_pages_of_a_pdf_are_counted_from_one() {
-        assert_eq!(parse_pages("1-3").unwrap(), [0, 1, 2]);
-        assert_eq!(parse_pages(" 3 - 4 ").unwrap(), [2, 3]);
-        assert_eq!(parse_pages("5, 1-2").unwrap(), [4, 0, 1]);
-        let refused = |spec: &str| parse_pages(spec).unwrap_err().to_string();
+        let pages = |spec: &str| chosen(spec).unwrap().pages.unwrap();
+        assert_eq!(pages("1-3"), [0, 1, 2]);
+        assert_eq!(pages(" 3 - 4 "), [2, 3]);
+        assert_eq!(pages("5, 1-2"), [4, 0, 1]);
+        let refused = |spec: &str| chosen(spec).unwrap_err().to_string();
         assert_eq!(refused("4000000000"), "pages: page 4000000000 of 100000");
         assert_eq!(refused("0-9"), "pages: \"0-9\": pages count from 1");
         assert_eq!(refused("a-2"), "pages: \"a-2\" is not a page number");
         assert_eq!(refused("3-1"), "pages: \"3-1\" runs backwards");
+    }
+
+    /// A profile that names pages: the caller's choice replaces it whole.
+    #[test]
+    fn the_callers_pages_win_over_a_profiles() {
+        let list = PdfExportOptions {
+            pages: Some(vec![4]),
+            ..Default::default()
+        };
+        let range = PdfExportOptions {
+            page_from: Some(6),
+            page_to: Some(8),
+            ..Default::default()
+        };
+        let wire = |own: &PdfExportOptions, base: &PdfExportOptions| {
+            let wire = own.over(base).wire_options();
+            (wire.pages, wire.page_from, wire.page_to)
+        };
+        assert_eq!(wire(&range, &list), (None, Some(6), Some(8)));
+        assert_eq!(wire(&list, &range), (Some(vec![4]), None, None));
+        for profile in [&list, &range, &PdfExportOptions::default()] {
+            assert_eq!(wire(&chosen("all").unwrap(), profile), (None, None, None));
+        }
+        let none = PdfExportOptions::default();
+        assert_eq!(wire(&none, &list), (Some(vec![4]), None, None));
     }
 }

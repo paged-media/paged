@@ -174,11 +174,11 @@ describe("Export artboards [draw.app.exportArtboards]", () => {
       const made = (await mutate({
         op: "insertFrame",
         args: { pageId: ids[0], bounds: [10, 10, 60, 60] },
-      })) as { payload: { createdId: unknown } };
+      })) as { createdId: unknown };
       await mutate({
         op: "setElementProperty",
         args: {
-          elementId: made.payload.createdId,
+          elementId: made.createdId,
           path: "frameFeatherEnabled",
           value: { type: "bool", value: true },
         },

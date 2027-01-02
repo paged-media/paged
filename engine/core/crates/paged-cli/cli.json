@@ -889,7 +889,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -898,7 +898,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -1827,7 +1827,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -1836,7 +1836,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -2723,7 +2723,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -2732,7 +2732,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -3841,7 +3841,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -3850,7 +3850,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -11826,7 +11826,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -11835,7 +11835,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -12624,7 +12624,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -12633,7 +12633,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -13450,7 +13450,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -13459,7 +13459,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -14559,6 +14559,9 @@
             "editAnchors",
             "arrangeArtboards",
             "resizeArtboard",
+            "nameArtboard",
+            "addArtboard",
+            "orderArtboard",
             "setTemplateField",
             "makeAlternates",
             "cutPathAt",
@@ -14856,7 +14859,7 @@
         },
         {
           "defaults": [],
-          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+          "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -14865,7 +14868,7 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "FROM-TO"
+            "PAGES"
           ]
         },
         {
@@ -15946,7 +15949,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -15955,7 +15958,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -17094,7 +17097,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -17103,7 +17106,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -18380,7 +18383,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -18389,7 +18392,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -19402,7 +19405,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -19411,7 +19414,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -20326,7 +20329,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -20335,7 +20338,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -21306,7 +21309,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -21315,7 +21318,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -24539,7 +24542,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -24548,7 +24551,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -25623,7 +25626,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -25632,7 +25635,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -26665,7 +26668,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -26674,7 +26677,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -27463,7 +27466,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -27472,7 +27475,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -28567,7 +28570,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -28576,7 +28579,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
@@ -29379,7 +29382,7 @@
             },
             {
               "defaults": [],
-              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
+              "help": "Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the PDF holds in document order, or `all`",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -29388,7 +29391,7 @@
               "short": null,
               "takesValues": true,
               "valueNames": [
-                "FROM-TO"
+                "PAGES"
               ]
             },
             {
