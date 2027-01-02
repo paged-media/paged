@@ -40,7 +40,7 @@ import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { PERSIST_DEBOUNCE_MS } from "../src/session";
-import type { FrameSurfaceSession } from "../src/surface/sheet-frame-surface";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { P, unitEnv, type SheetEnv } from "./conformance/env";
 import {
   C,

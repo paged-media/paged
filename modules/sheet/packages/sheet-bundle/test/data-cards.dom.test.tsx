@@ -29,10 +29,8 @@ import type {
   SortSpec,
   ValidationRuleArg,
 } from "../src/engine-w2";
-import {
-  makeSheetFrameSurface,
-  type FrameSurfaceSession,
-} from "../src/surface/sheet-frame-surface";
+import { makeSheetFrameSurface } from "../src/surface/sheet-frame-surface";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { dataToolsStub } from "./data-tools-stub";
 
 afterEach(cleanup);
