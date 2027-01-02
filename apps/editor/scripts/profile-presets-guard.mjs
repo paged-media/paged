@@ -78,6 +78,18 @@ const named = (region) =>
       })
     : [];
 
+/** The command of a panel, `paged.panel.show.<panel id>`. */
+const SHOW_PANEL = "paged.panel.show.";
+/** Is `id` a panel of `profile`: one it names, one its slots hold, or one
+ *  of its bundles'? */
+const hasPanel = (profile, id) =>
+  profile.panels.includes(id) ||
+  profile.modes.some?.((m) =>
+    [m.slots?.left, m.slots?.inspector, ...(m.slots?.tabs ?? [])].includes(id),
+  ) ||
+  (profile.bundles !== "all" &&
+    profile.bundles.some((b) => id.startsWith(`${b}.`)));
+
 let presets = 0;
 for (const name of Object.keys(PRESETS)) {
   presets++;
@@ -120,7 +132,16 @@ for (const name of Object.keys(PRESETS)) {
   const menus = profile.application?.menus;
   if (menus) {
     const rows = commandsOfTable(menus);
-    for (const id of rows) check(name, "application.menus", "command", id);
+    for (const id of rows) {
+      // A row that shows a panel: one this application has.
+      const panel = id.startsWith(SHOW_PANEL) && id.slice(SHOW_PANEL.length);
+      if (!panel) check(name, "application.menus", "command", id);
+      else if (profile.panels !== "all" && !hasPanel(profile, panel))
+        failures.push(
+          `${name}: application.menus shows panel "${panel}", which this preset does not have`,
+        );
+      else check(name, "application.menus", "panel", panel);
+    }
     const twice = rows.filter((id, i) => rows.indexOf(id) !== i);
     for (const id of twice)
       failures.push(`${name}: application.menus names "${id}" twice`);

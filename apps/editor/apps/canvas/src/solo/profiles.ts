@@ -47,6 +47,9 @@ import { CONTEXT_SHARED_TOOL_IDS } from "@paged-media/shell";
 import type { ApplicationSpec, ModeCockpitSlots } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
+
 /** Each solo app's one-line blurb (the workspace chooser's). */
 const M = defineMessages("app.soloProfiles", {
   drawBlurb: "Paths, shapes, appearance",
@@ -354,73 +357,44 @@ const SHEET_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.doc — a word processor.
+ * paged.doc — a word processor for Word files (`doc.ts`; editor ADR 1265).
  *
- * THE ONE PROFILE WHOSE DOCUMENT IS A PAGE, deliberately. draw wants an
- * artboard and image wants a canvas, but a word processor is page-shaped
- * — Letter, with margins, paginated. Giving it an artboard would be
- * applying a template instead of asking what the application is.
- *
- * It is also the only profile that KEEPS the `Type` menu and the whole
- * text-style surface: character, paragraph, both style panels, tabs,
- * bullets, glyphs, fonts. That is the plugin the campaign plan called
- * "the EASIEST", and the reason holds — a DOCX lowers to real text
- * frames and real stories, so the verbs a word processor needs are the
- * HOST's, and solo doc is mostly a matter of taking DTP things AWAY.
- *
- * SHIPPING CAVEAT: `@paged-media/doc` has never been published (its
- * workflow fails ENEEDAUTH), so the editor consumes it through a `link:`
- * into a sibling checkout. This profile therefore works on a developer
- * machine and NOT from a fresh clone. That is a packaging fact, not a
- * design one, and it is why the solo journey spec does not assert doc.
+ * Its document is a Word file, which its module makes, opens and saves; the
+ * size below is the page it has before that one is there. The panels are
+ * the ones whose settings a Word file holds: characters, paragraphs, their
+ * styles and lists, and the picture adjustments its pictures keep. The
+ * Type tool is the only one: a word processor is typed in, and what is
+ * drawn on the page has no place in the file (doc ADR 633).
  */
 const DOC_PROFILE: SoloProfile = {
   bundleId: "media.paged.doc",
   title: "paged.doc",
   documentSizePt: [612, 792],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
+  panelIds: withShared(SHARED_HOST_PANELS, [
     "paged.properties",
     "paged.character",
     "paged.paragraph",
     "paged.character-styles",
     "paged.paragraph-styles",
-    "paged.stories",
-    "paged.tabs",
     "paged.bullets-numbering",
     "paged.glyphs",
     "paged.fonts",
-    "paged.text-frame-options",
     "paged.swatches",
-    "paged.color",
-    "paged.effects",
-    "paged.transparency",
-    "paged.appearance",
-    "paged.picture-adjustments",
-    "paged.info",
     "paged.problems",
-    "paged.actions",
     "paged.keyboard-shortcuts",
   ]),
-  toolIds: withShared(SHARED_HOST_TOOLS, [
-    "paged.tool.type",
-    "paged.tool.rectangle",
-  ]),
-  // `Type` STAYS — it is the point of a word processor. `Layout` and
-  // `Data` go: pagination is automatic here, not composed by hand.
+  toolIds: ["paged.tool.type"],
+  // The bar is the application's own (`doc.ts`).
   menuTopLevels: ["File", "Edit", "View", "Type", "Object", "Window", "Help"],
   slots: {
     left: "media.paged.doc.panel.outline",
-    tabs: [
-      "paged.character",
-      "paged.paragraph",
-      "paged.paragraph-styles",
-      "paged.properties",
-    ],
+    tabs: ["paged.character", "paged.paragraph", "paged.paragraph-styles"],
   },
   get blurb() {
     return t(M.docBlurb);
   },
-  paletteSuggestions: ["media.paged.doc.command.placeDoc"],
+  application: DOC_APPLICATION,
+  paletteSuggestions: DOC_SUGGESTIONS,
 };
 
 /**
@@ -557,13 +531,8 @@ const DATA_PROFILE: SoloProfile = {
  * panel's `defaultDock: "bottom"` is a wish the host does not honour yet.
  * ADR 307 records the gap.
  *
- * MENUS. PowerPoint's bar is File, Home, Insert, Design, Transitions,
- * Animations, Slide Show, Review, View; a menu-bar app has File, Edit,
- * View, Insert, Format, Arrange, Slide, Window, Help. The host has no
- * Insert or Format menu: its inserts live under Object (Insert text
- * frame, rectangle, …) and its text formatting under Type, so those two
- * stand in for Insert and Format. The `Slide` menu is the bundle's own and
- * arrives with it.
+ * Its menus are its own (`slide.ts`; editor ADR 1265), and its document is
+ * a PowerPoint file, which its module makes, opens and saves.
  *
  * Text is the most common thing on a slide, so the text panels stay (as
  * in doc); the page-layout surfaces (pages, masters, spreads, preflight,
@@ -581,7 +550,6 @@ const SLIDE_PROFILE: SoloProfile = {
     "paged.character",
     "paged.paragraph",
     "paged.bullets-numbering",
-    "paged.fonts",
     "paged.swatches",
     "paged.color",
     "paged.stroke",
@@ -589,10 +557,7 @@ const SLIDE_PROFILE: SoloProfile = {
     "paged.transparency",
     "paged.appearance",
     "paged.picture-adjustments",
-    "paged.layers",
-    "paged.info",
     "paged.problems",
-    "paged.actions",
     "paged.keyboard-shortcuts",
   ]),
   // PowerPoint's Insert ▸ Text Box and Shapes: the host's type tool and its
@@ -619,11 +584,8 @@ const SLIDE_PROFILE: SoloProfile = {
   get blurb() {
     return t(M.slideBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.slide.command.newSlide",
-    "media.paged.slide.command.addComment",
-    "media.paged.slide.command.exportPptx",
-  ],
+  application: SLIDE_APPLICATION,
+  paletteSuggestions: SLIDE_SUGGESTIONS,
 };
 
 /** Every profile, keyed by the `?solo=` value a user types. The key is

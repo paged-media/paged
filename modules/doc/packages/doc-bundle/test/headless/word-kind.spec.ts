@@ -17,15 +17,21 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import type { DocumentKindContribution } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  CommandContribution,
+  DocumentKindContribution,
+} from "@paged-media/plugin-api";
 import {
   createHeadlessHost,
   type HeadlessHost,
   silentConsole as silent,
 } from "@paged-media/plugin-sdk";
+import { covers } from "@paged-media/test-kit";
 
 import { docBundle } from "../../src";
 import { WORD_COMMAND, type WordCommandName } from "../../src/word/commands";
+import { EXPORT_ORIGINAL_COMMAND } from "../../src/word-kind";
 import {
   docxPresent,
   ENGINE_ANCHOR,
@@ -55,10 +61,32 @@ describe.skipIf(!docxPresent)(
         console: silent,
       });
       hosts.push(h);
-      h.loadBundle(docBundle);
+      h.loadBundle({ manifest: docBundle.manifest, activate });
       await h.newBlank(300, 300);
       kind = h.documentKindsContributed()[0]!;
     });
+
+    /** The files the bundle gave to the person. */
+    const given: Array<{ suggestedName: string; bytes: Uint8Array }> = [];
+    /** The bundle in an editor that can take a file. */
+    function activate(host: BundleHost) {
+      const editor = Object.create(host, {
+        supports: {
+          value: (f: string) => f === "shell.saveFile@1" || host.supports(f),
+        },
+        shell: {
+          value: Object.create(host.shell, {
+            saveFile: {
+              async value(file: { suggestedName: string; bytes: Uint8Array }) {
+                given.push(file);
+                return true;
+              },
+            },
+          }),
+        },
+      });
+      return docBundle.activate(editor);
+    }
     afterAll(() => {
       for (const host of hosts) host.dispose();
     });
@@ -145,6 +173,19 @@ describe.skipIf(!docxPresent)(
       });
       expect((await pages()).length).toBeGreaterThan(1);
       expect((await texts()).length).toBe(81);
+    });
+
+    it("the file a document came from is given as it was, edits or not", async () => {
+      covers("command:media.paged.doc.command.exportOriginal");
+      const file = fixture("template-letter.docx");
+      await open("Given.docx", file);
+      await type(0, "Edited ");
+      const command = h.contributions.find(
+        (c) => c.kind === "command" && c.id === EXPORT_ORIGINAL_COMMAND,
+      )!.value as CommandContribution;
+      given.length = 0;
+      await command.handler(null);
+      expect(given).toEqual([{ suggestedName: "Given.docx", bytes: file }]);
     });
 
     it("a damaged file leaves the document on screen", async () => {

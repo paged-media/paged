@@ -155,7 +155,7 @@ describe("the deck kind", () => {
   });
 
   it("exports the file as it was opened, under its own name", async () => {
-    covers(`command:${EXPORT_ORIGINAL_COMMAND}`);
+    covers("command:media.paged.slide.command.exportOriginal");
     const { fake, kind, commands } = setUp(ALL);
     const run = commands.get(EXPORT_ORIGINAL_COMMAND)!;
     await kind.open(file("Talk.pptx"));

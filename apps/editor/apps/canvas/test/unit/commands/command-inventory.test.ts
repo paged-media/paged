@@ -84,7 +84,11 @@ import { buildBatchCommands } from "../../../src/panels/automation/batch-dialog"
 import { SELECT_ALL_COMMAND } from "../../../src/commands/select-all";
 import { FIND_COMMANDS } from "../../../src/find/find-commands";
 import { hostCommands } from "../../../src/app/instance";
-import { AI_ASK_COMMAND } from "@paged-media/shell";
+import {
+  AI_ASK_COMMAND,
+  createEditorScope,
+  setApplication,
+} from "@paged-media/shell";
 
 const EDITOR = fileURLToPath(new URL("../../../../../", import.meta.url));
 const at = (...p: string[]) => join(EDITOR, ...p);
@@ -107,6 +111,13 @@ const SOURCES = [
   ...walk(at("packages"), (n) => n === "test"),
   ...walk(at("apps/canvas/src"), () => false),
 ];
+
+/** An editor that is one program: Save as… is registered there. */
+function anApplication() {
+  const scope = createEditorScope();
+  setApplication(scope, { id: "test" });
+  return scope;
+}
 
 const noop = new Proxy({}, { get: () => () => {} }) as never;
 
@@ -301,7 +312,9 @@ function tableIds(): string[] {
     ...buildPrintCommands({ sourceName: () => null }),
     ...buildPackageCommands(),
     ...buildPublicationSetupCommands(),
-    ...saveCopyCommands({ instance: { actions: {} } } as never),
+    ...saveCopyCommands({
+      instance: { actions: {}, scope: anApplication() },
+    } as never),
     ...buildReflectCommands({
       objects: { batch: noop as never },
       selectionOf: () => [],

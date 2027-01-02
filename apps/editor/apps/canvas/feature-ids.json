@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1084,
-    "keybinding": 259,
+    "command": 1087,
+    "keybinding": 261,
     "menu": 747,
     "panel": 141,
     "tool": 123
@@ -217,6 +217,11 @@
     },
     {
       "id": "command:media.paged.doc.command.exportDocx",
+      "kind": "command",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "command:media.paged.doc.command.exportOriginal",
       "kind": "command",
       "owner": "media.paged.doc"
     },
@@ -3386,7 +3391,17 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "command:media.paged.slide.command.editText",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "command:media.paged.slide.command.export",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "command:media.paged.slide.command.exportOriginal",
       "kind": "command",
       "owner": "media.paged.slide"
     },
@@ -6476,7 +6491,17 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:enter→media.paged.slide.command.editText",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "keybinding:escape→media.paged.slide.command.formatPainterOff",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:f2→media.paged.slide.command.editText",
       "kind": "keybinding",
       "owner": "media.paged.slide"
     },

@@ -359,6 +359,7 @@ describe("paged.slide palette commands", () => {
       "keybinding:pagedown→media.paged.slide.command.nextSlide",
       "keybinding:enter→media.paged.slide.command.editText",
       "keybinding:f2→media.paged.slide.command.editText",
+      "command:media.paged.slide.command.editText",
     );
     // Without the deck context none is bound.
     const noContext = setup({

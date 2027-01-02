@@ -982,7 +982,7 @@
     Outputs  (when)  {paged.panel.show.paged.outputs, order 80, group Panels}
     Preflight  (when)  {paged.panel.show.paged.preflight, order 80, group Panels}
     Publication contract  (when)  {paged.panel.show.paged.publication-contract, order 80, group Panels}
-    Review  (when)  {paged.panel.show.paged.review-inspector, order 80, group Panels}
+    Überprüfen  (when)  {paged.panel.show.paged.review-inspector, order 80, group Panels}
     Separations  (when)  {paged.panel.show.paged.separations, order 80, group Panels}
   > Diagnose  {order 90, group Panels}
     Aktivität und Fehler  (when)  {paged.panel.show.paged.problems, order 90, group Panels}

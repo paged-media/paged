@@ -180,7 +180,7 @@ describe("the Word document kind", () => {
   });
 
   it("exports the file as it was opened, which a new document has not", async () => {
-    covers(`command:${EXPORT_ORIGINAL_COMMAND}`);
+    covers("command:media.paged.doc.command.exportOriginal");
     const { fake, kind, commands } = setUp();
     const run = commands.get(EXPORT_ORIGINAL_COMMAND)!;
     await kind.open(file("Report.docx"));

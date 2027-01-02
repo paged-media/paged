@@ -36,6 +36,7 @@ import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 import { covers } from "@paged-media/test-kit";
 
 import { CMD } from "../../src/commands";
+import { EXPORT_ORIGINAL_COMMAND } from "../../src/deck-kind";
 import { slideEngine } from "../../src/engine";
 import slideBundle from "../../src/index";
 import { NEW_SLIDE_COMMAND } from "../../src/object-model";
@@ -81,12 +82,27 @@ describe("a deck as the document of an application", () => {
     kind = h.documentKindsContributed()[0]!;
   });
 
-  /** The bundle in an editor that can show a text: the range becomes the
-   *  selection, and the view stays. */
+  /** The files the bundle gave to the person. */
+  const given: Array<{ suggestedName: string; bytes: Uint8Array }> = [];
+
+  /** The bundle in an editor that can show a text (the range becomes the
+   *  selection, and the view stays) and take a file. */
   function activate(host: BundleHost) {
     const editor = Object.create(host, {
       supports: {
-        value: (f: string) => f === "viewport.revealText@2" || host.supports(f),
+        value: (f: string) =>
+          ["viewport.revealText@2", "shell.saveFile@1"].includes(f) ||
+          host.supports(f),
+      },
+      shell: {
+        value: Object.create(host.shell, {
+          saveFile: {
+            async value(file: { suggestedName: string; bytes: Uint8Array }) {
+              given.push(file);
+              return true;
+            },
+          },
+        }),
       },
       viewport: {
         value: Object.create(host.viewport, {
@@ -160,7 +176,7 @@ describe("a deck as the document of an application", () => {
   });
 
   it("Enter on a selected text frame goes into its text", async () => {
-    covers(`command:${CMD.editText}`);
+    covers("command:media.paged.slide.command.editText");
     await open("text.pptx", deck("text"));
     const command = h.contributions.find(
       (c) => c.kind === "command" && c.id === CMD.editText,
@@ -180,6 +196,19 @@ describe("a deck as the document of an application", () => {
     const at = h.host.text.selection();
     expect(at?.storyId).toBe(story.selfId);
     expect(at!.end).toBeGreaterThan(at!.start);
+  });
+
+  it("the file a deck came from is given as it was, edits or not", async () => {
+    covers("command:media.paged.slide.command.exportOriginal");
+    const file = deck("text");
+    await open("text.pptx", file);
+    await h.objects.invoke(NEW_SLIDE_COMMAND, {});
+    const command = h.contributions.find(
+      (c) => c.kind === "command" && c.id === EXPORT_ORIGINAL_COMMAND,
+    )!.value as CommandContribution;
+    given.length = 0;
+    await command.handler(null);
+    expect(given).toEqual([{ suggestedName: "text.pptx", bytes: file }]);
   });
 
   it("a damaged file leaves the deck on screen", async () => {

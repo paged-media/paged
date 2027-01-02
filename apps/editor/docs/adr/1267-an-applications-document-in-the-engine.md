@@ -1,6 +1,7 @@
 # ADR 1267 — An application's document in the engine
 
-- **Status:** Accepted 2027-01-02. Amends [ADR 1266](1266-a-document-kind-owns-the-files.md).
+- **Status:** Accepted 2027-01-02. Amends [ADR 1266](1266-a-document-kind-owns-the-files.md)
+  and ADR 311 (shared tools and panels).
 - **Scope:** `platform/extensions/packages/plugin-api` (`host-files.ts`, `viewport.revealText`),
   `packages/shell/src/state/{documents/document-kind,commands/application-files,recovery,import-source}.ts`,
   `apps/canvas/src/panels/canvas/empty-canvas.tsx`, `apps/canvas/src/document/session-continuity.ts`.
@@ -41,6 +42,12 @@ was written down and not used. With the Word and the deck kind it is, and these 
 7. **The start screen in the centre is the application's** for these too.
 8. **`viewport.revealText` can leave the view where it is** (`move: false`, `viewport.revealText@2`). Going
    into the text of a selected placeholder selects it; the slide does not move.
+9. **The application offers what its file can hold.** The Doc application has the Type tool and none to
+   draw with, and no effects, transparency or appearance panel: what they make has no place in the Word
+   file (doc ADR 633). This amends ADR 311, which gave every focused editor the shared tools and panels;
+   the picker, Picture adjustments and History stay in all of them. Each application's menus are in
+   `apps/canvas/src/solo/{doc,slide}.ts`. The preset guard checks that a row that shows a panel names one
+   the preset has.
 
 ## Consequences
 
