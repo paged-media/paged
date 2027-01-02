@@ -403,6 +403,440 @@
           }
         },
         {
+          "id": "media.paged.sheet.command.setPageSetup",
+          "title": "Change the page setup",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "setup": {
+                "kind": "struct",
+                "fields": {
+                  "paper": {
+                    "kind": "struct",
+                    "fields": {
+                      "width": {
+                        "kind": "length",
+                        "optional": true
+                      },
+                      "height": {
+                        "kind": "length",
+                        "optional": true
+                      }
+                    },
+                    "open": true,
+                    "optional": true
+                  },
+                  "orientation": {
+                    "kind": "enum",
+                    "members": ["portrait", "landscape"],
+                    "optional": true
+                  },
+                  "margins": {
+                    "kind": "struct",
+                    "fields": {
+                      "left": {
+                        "kind": "length"
+                      },
+                      "right": {
+                        "kind": "length"
+                      },
+                      "top": {
+                        "kind": "length"
+                      },
+                      "bottom": {
+                        "kind": "length"
+                      },
+                      "header": {
+                        "kind": "length"
+                      },
+                      "footer": {
+                        "kind": "length"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "scale": {
+                    "kind": "number",
+                    "integer": true,
+                    "unit": "percent",
+                    "optional": true
+                  },
+                  "titles": {
+                    "kind": "struct",
+                    "fields": {},
+                    "open": true,
+                    "optional": true
+                  },
+                  "areas": {
+                    "kind": "list",
+                    "of": {
+                      "kind": "text"
+                    },
+                    "optional": true
+                  },
+                  "gridlines": {
+                    "kind": "bool",
+                    "optional": true
+                  },
+                  "headings": {
+                    "kind": "bool",
+                    "optional": true
+                  },
+                  "centered": {
+                    "kind": "struct",
+                    "fields": {
+                      "h": {
+                        "kind": "bool"
+                      },
+                      "v": {
+                        "kind": "bool"
+                      }
+                    },
+                    "optional": true
+                  },
+                  "order": {
+                    "kind": "enum",
+                    "members": ["downThenOver", "overThenDown"],
+                    "optional": true
+                  },
+                  "errors": {
+                    "kind": "enum",
+                    "members": ["displayed", "blank", "dash", "NA"],
+                    "optional": true
+                  },
+                  "header": {
+                    "kind": "struct",
+                    "fields": {
+                      "left": {
+                        "kind": "text",
+                        "optional": true
+                      },
+                      "center": {
+                        "kind": "text",
+                        "optional": true
+                      },
+                      "right": {
+                        "kind": "text",
+                        "optional": true
+                      }
+                    },
+                    "optional": true
+                  },
+                  "footer": {
+                    "kind": "struct",
+                    "fields": {
+                      "left": {
+                        "kind": "text",
+                        "optional": true
+                      },
+                      "center": {
+                        "kind": "text",
+                        "optional": true
+                      },
+                      "right": {
+                        "kind": "text",
+                        "optional": true
+                      }
+                    },
+                    "optional": true
+                  },
+                  "scaleWithSheet": {
+                    "kind": "bool",
+                    "optional": true
+                  },
+                  "alignWithMargins": {
+                    "kind": "bool",
+                    "optional": true
+                  },
+                  "breaks": {
+                    "kind": "struct",
+                    "fields": {
+                      "rows": {
+                        "kind": "list",
+                        "of": {
+                          "kind": "number",
+                          "integer": true
+                        },
+                        "optional": true
+                      },
+                      "cols": {
+                        "kind": "list",
+                        "of": {
+                          "kind": "number",
+                          "integer": true
+                        },
+                        "optional": true
+                      }
+                    },
+                    "optional": true
+                  }
+                },
+                "open": true
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.pageSetup",
+          "title": "Read the page setup",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              }
+            }
+          },
+          "result": {
+            "kind": "struct",
+            "fields": {
+              "paper": {
+                "kind": "struct",
+                "fields": {
+                  "width": {
+                    "kind": "length",
+                    "optional": true
+                  },
+                  "height": {
+                    "kind": "length",
+                    "optional": true
+                  }
+                },
+                "open": true,
+                "optional": true
+              },
+              "orientation": {
+                "kind": "enum",
+                "members": ["portrait", "landscape"],
+                "optional": true
+              },
+              "margins": {
+                "kind": "struct",
+                "fields": {
+                  "left": {
+                    "kind": "length"
+                  },
+                  "right": {
+                    "kind": "length"
+                  },
+                  "top": {
+                    "kind": "length"
+                  },
+                  "bottom": {
+                    "kind": "length"
+                  },
+                  "header": {
+                    "kind": "length"
+                  },
+                  "footer": {
+                    "kind": "length"
+                  }
+                },
+                "optional": true
+              },
+              "scale": {
+                "kind": "number",
+                "integer": true,
+                "unit": "percent",
+                "optional": true
+              },
+              "titles": {
+                "kind": "struct",
+                "fields": {},
+                "open": true,
+                "optional": true
+              },
+              "areas": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              },
+              "gridlines": {
+                "kind": "bool",
+                "optional": true
+              },
+              "headings": {
+                "kind": "bool",
+                "optional": true
+              },
+              "centered": {
+                "kind": "struct",
+                "fields": {
+                  "h": {
+                    "kind": "bool"
+                  },
+                  "v": {
+                    "kind": "bool"
+                  }
+                },
+                "optional": true
+              },
+              "order": {
+                "kind": "enum",
+                "members": ["downThenOver", "overThenDown"],
+                "optional": true
+              },
+              "errors": {
+                "kind": "enum",
+                "members": ["displayed", "blank", "dash", "NA"],
+                "optional": true
+              },
+              "header": {
+                "kind": "struct",
+                "fields": {
+                  "left": {
+                    "kind": "text",
+                    "optional": true
+                  },
+                  "center": {
+                    "kind": "text",
+                    "optional": true
+                  },
+                  "right": {
+                    "kind": "text",
+                    "optional": true
+                  }
+                },
+                "optional": true
+              },
+              "footer": {
+                "kind": "struct",
+                "fields": {
+                  "left": {
+                    "kind": "text",
+                    "optional": true
+                  },
+                  "center": {
+                    "kind": "text",
+                    "optional": true
+                  },
+                  "right": {
+                    "kind": "text",
+                    "optional": true
+                  }
+                },
+                "optional": true
+              },
+              "scaleWithSheet": {
+                "kind": "bool",
+                "optional": true
+              },
+              "alignWithMargins": {
+                "kind": "bool",
+                "optional": true
+              },
+              "breaks": {
+                "kind": "struct",
+                "fields": {
+                  "rows": {
+                    "kind": "list",
+                    "of": {
+                      "kind": "number",
+                      "integer": true
+                    },
+                    "optional": true
+                  },
+                  "cols": {
+                    "kind": "list",
+                    "of": {
+                      "kind": "number",
+                      "integer": true
+                    },
+                    "optional": true
+                  }
+                },
+                "optional": true
+              }
+            },
+            "open": true
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.printPages",
+          "title": "List the printed pages",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text",
+                "optional": true
+              },
+              "ranges": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              }
+            }
+          },
+          "result": {
+            "kind": "list",
+            "of": {
+              "kind": "struct",
+              "fields": {
+                "sheet": {
+                  "kind": "text"
+                },
+                "number": {
+                  "kind": "number",
+                  "integer": true
+                },
+                "chart": {
+                  "kind": "bool",
+                  "optional": true
+                },
+                "rows": {
+                  "kind": "list",
+                  "of": {
+                    "kind": "number",
+                    "integer": true
+                  }
+                },
+                "cols": {
+                  "kind": "list",
+                  "of": {
+                    "kind": "number",
+                    "integer": true
+                  }
+                },
+                "titleRows": {
+                  "kind": "list",
+                  "of": {
+                    "kind": "number",
+                    "integer": true
+                  },
+                  "optional": true
+                },
+                "titleCols": {
+                  "kind": "list",
+                  "of": {
+                    "kind": "number",
+                    "integer": true
+                  },
+                  "optional": true
+                },
+                "width": {
+                  "kind": "length"
+                },
+                "height": {
+                  "kind": "length"
+                },
+                "scale": {
+                  "kind": "number",
+                  "integer": true,
+                  "unit": "percent"
+                }
+              }
+            }
+          }
+        },
+        {
           "id": "media.paged.sheet.command.insertRows",
           "title": "Insert rows",
           "args": {

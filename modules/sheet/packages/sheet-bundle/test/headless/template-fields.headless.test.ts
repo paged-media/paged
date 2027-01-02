@@ -489,4 +489,32 @@ describe.skipIf(!ENGINE_BUILT)("paged.sheet layout commands (plan G4)", () => {
     await env.settle();
     expect(await printed()).toMatchObject({ frames: [expect.any(String)] });
   });
+
+  it("setPageSetup — one undo step; pageSetup and printPages read", async () => {
+    covers(
+      "command:media.paged.sheet.command.setPageSetup",
+      "command:media.paged.sheet.command.pageSetup",
+      "command:media.paged.sheet.command.printPages",
+    );
+    await openBook(env);
+    const sheet = "book";
+    const run = (name: string, args: unknown) =>
+      env.objects.invoke(`${C}.${name}` as never, args);
+    const before = await run("pageSetup", { sheet });
+    await run("setPageSetup", {
+      sheet,
+      setup: { orientation: "landscape", margins: null },
+    }).then(
+      () => expect.unreachable(),
+      (e) => expect(String(e)).toMatch(/margins may not be null/),
+    );
+    await run("setPageSetup", { sheet, setup: { orientation: "landscape" } });
+    expect(await run("pageSetup", { sheet })).toMatchObject({
+      orientation: "landscape",
+    });
+    expect(await run("printPages", {})).toMatchObject([{ sheet, number: 1 }]);
+    await env.undo();
+    await env.settle();
+    expect(await run("pageSetup", { sheet })).toEqual(before);
+  });
 });

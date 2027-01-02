@@ -470,6 +470,17 @@ size? }` (no size clears it), each one workbook version and one undo step.
   `moveSheet { sheet, to }` (`to`: the place among the tabs, the first one 0),
   `setPrintArea { sheet, ranges }` and `clearPrintArea { sheet }`, in the same way; a sheet is
   deleted as an object.
+- **Printing commands** (ADR 548). `pageSetup { sheet }` answers how a sheet is printed: `paper`
+  (`id`, `name`, `width`, `height`), `orientation`, `margins`, `scale` or `fit { wide, tall }`,
+  `titles { rows, cols }`, `areas`, `gridlines`, `headings`, `centered { h, v }`, `order`,
+  `firstPage`, `errors`, `header` and `footer` (`left`, `center`, `right`, in Excel's codes),
+  `evenPages`, `firstPageText`, `scaleWithSheet`, `alignWithMargins` and `breaks { rows, cols }`;
+  lengths are in points. `setPageSetup { sheet, setup }` changes the ones `setup` has, in one
+  undo step; null takes `fit`, `firstPage`, `evenPages` and `firstPageText` away, and what
+  `pageSetup` answered can be set as it is. `printPages { sheet?, ranges? }` lists the pages of a
+  print (every sheet that is not hidden, one sheet, or ranges of it), each with its `sheet`, its
+  `number`, the `rows` and `cols` it shows (first and last, zero-based), the titles it repeats
+  and the size of its paper; no page is drawn for it.
 - **A worksheet's own surface** (ADR 544, engine ADR 1584; `src/engine-view.ts`). `getGridView`
   answers one frame of a scrolled window with the host's marks, as the bytes a view surface draws;
   `scrollGrid` moves a window by points; `getGridScene` takes `scrollX`, `scrollY` and

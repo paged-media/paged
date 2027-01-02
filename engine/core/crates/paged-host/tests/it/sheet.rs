@@ -309,6 +309,38 @@ try { await run("place", printed); } catch (e) { console.log(e.message); }
     assert!(out[1].contains("has no print area"), "{out:?}");
 }
 
+/// Sheet ADR 548.
+#[test]
+fn a_page_setup_is_read_changed_and_divides_the_sheet() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+await run("importCsv", { text: "a,b\n" + "1,2\n".repeat(99), name: "list.csv" });
+const sheet = "list";
+const before = await run("pageSetup", { sheet });
+console.log(before.orientation, before.paper.name, before.fit);
+console.log((await run("printPages")).length);
+await run("setPageSetup", { sheet, setup: { orientation: "landscape", fit: { wide: 1, tall: 1 } } });
+console.log(JSON.stringify((await run("printPages")).map((p) => [p.sheet, p.number, p.rows])));
+await run("setPageSetup", { sheet, setup: before });
+console.log(JSON.stringify(await run("pageSetup", { sheet })) === JSON.stringify(before));
+for (const setup of [{ scale: 5 }, { scael: 50 }, { orientation: "up" }])
+  try { await run("setPageSetup", { sheet, setup }); } catch (e) { console.log(e.message); }
+"#,
+    );
+    assert!(out[0].starts_with("portrait "), "{out:?}");
+    assert!(out[0].ends_with(" null"), "{out:?}");
+    assert!(out[1].parse::<u32>().unwrap() > 1, "{out:?}");
+    assert_eq!(out[2], r#"[["list",1,[0,99]]]"#);
+    assert_eq!(out[3], "true");
+    assert!(out[4].contains("10"), "{out:?}");
+    assert!(out[5].contains("unknown field `scael`"), "{out:?}");
+    assert!(out[6].contains("one of portrait | landscape"), "{out:?}");
+}
+
 #[test]
 fn text_becomes_a_workbook_and_its_ranges_frames() {
     let mut app = app();

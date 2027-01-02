@@ -345,6 +345,29 @@ export const CHAINS: Record<string, Chain> = {
       });
       await m.run("sheet.command.setPrintArea", { sheet, ranges: [] });
       await m.run("sheet.command.clearPrintArea", { sheet });
+      await m.run("sheet.command.setPageSetup", {
+        sheet,
+        setup: {
+          paper: { name: "A5" },
+          orientation: "landscape",
+          fit: { wide: 1, tall: 0 },
+          titles: { rows: "1:1" },
+          footer: { center: "&P/&N" },
+          firstPage: 7,
+        },
+      });
+      await m.run("sheet.command.setPageSetup", {
+        sheet,
+        setup: { fit: null },
+      });
+      await m.run("sheet.command.setPageSetup", {
+        sheet,
+        setup: { scale: 1000 },
+      });
+      await m.run("sheet.command.pageSetup", { sheet });
+      await m.run("sheet.command.pageSetup", { sheet: "nowhere" });
+      await m.run("sheet.command.printPages", {});
+      await m.run("sheet.command.printPages", { sheet, ranges: ["A1:B3"] });
     },
   },
   "sheet: ranges and charts on the page": {
