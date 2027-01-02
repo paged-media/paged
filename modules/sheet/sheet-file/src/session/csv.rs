@@ -31,8 +31,8 @@
 //! `m/d/yyyy`, de `dd.mm.yyyy`, fr/es/it `dd/mm/yyyy`). A full numeric date
 //! renders in that pattern and an ISO date as one, every other implied format
 //! is the one typing gives; `TRUE`/`FALSE` booleans; error literals;
-//! everything else text. A leading `=` stays TEXT (a CSV is data, not
-//! formulas — no formula injection through an import).
+//! everything else text. A leading `=` or `'` is part of the text: a CSV is
+//! data, without formulas and without the signs typing knows.
 
 use paged_fmt::delimited;
 use paged_fmt::text_file::TextFile;
@@ -44,39 +44,16 @@ use sheet_format::locale::locale_data;
 use sheet_xlsx::minimal;
 
 use super::csv_file::CsvReadOptions;
+use super::csv_locale::FieldLanguage;
 use super::{SessionError, SheetSession};
 
 /// The style index of each typed cell kind in the generated `cellXfs`.
 const XF_DATE: u32 = 1;
 const XF_PERCENT: u32 = 2;
 const XF_PERCENT_2: u32 = 3;
-/// The first xf of what a CSV needs beyond the fixed ones (implied formats,
-/// the quote prefix) — appended only when used, so a CSV without them keeps
-/// its exact styles part.
+/// The first xf of the implied formats a CSV needs beyond the fixed ones,
+/// appended only when used, so a CSV without them keeps its exact styles part.
 const XF_FIRST_EXTRA: u32 = 4;
-
-/// One appended xf: an implied number format, or Excel's quote prefix.
-#[derive(Clone, Copy, PartialEq)]
-enum ExtraXf {
-    Format(&'static str),
-    Quote,
-}
-
-/// Map a BCP-47-ish host language tag to the display locale (`de-AT` → de).
-pub fn locale_from_tag(tag: &str) -> Locale {
-    let lang = tag
-        .split(['-', '_'])
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    match lang.as_str() {
-        "de" => Locale::DeDe,
-        "fr" => Locale::FrFr,
-        "es" => Locale::EsEs,
-        "it" => Locale::ItIt,
-        _ => Locale::EnUs,
-    }
-}
 
 /// One typed field.
 #[derive(Debug, Clone, PartialEq)]
@@ -92,29 +69,28 @@ pub enum Typed {
     Bool(bool),
     Error(CellError),
     Text(String),
-    /// Text a leading `'` forced (the cell carries the quote prefix).
-    Quoted(String),
 }
 
 /// Type one field for `locale`: the typed-entry parser every cell entry
 /// uses (`sheet_format::entry`, ruling `sheet.edit.typed-entry` — Excel types
 /// an opened CSV the way it types a cell), over the field trimmed of
-/// surrounding whitespace. A leading `=` stays TEXT (a CSV is data, not
-/// formulas), and an ISO date is shown as one. A date typed without a year
-/// lands in the year of `now_serial`.
-pub fn type_field(s: &str, locale: Locale, sys: DateSystem) -> Typed {
-    type_field_at(s, locale, sys, 0.0)
+/// surrounding whitespace. A leading `=` or `'` is TEXT (a CSV is data), and
+/// an ISO date is shown as one. A date typed without a year lands in the year
+/// of `now_serial`.
+pub fn type_field(s: &str, language: impl Into<FieldLanguage>, sys: DateSystem) -> Typed {
+    type_field_at(s, language.into(), sys, 0.0)
 }
 
 /// [`type_field`] with the session clock.
-pub fn type_field_at(s: &str, locale: Locale, sys: DateSystem, now_serial: f64) -> Typed {
+pub fn type_field_at(s: &str, language: FieldLanguage, sys: DateSystem, now_serial: f64) -> Typed {
     let t = s.trim();
     if t.is_empty() {
         return Typed::Empty;
     }
-    if t.starts_with('=') {
+    if t.starts_with(['=', '\'']) {
         return Typed::Text(s.to_string());
     }
+    let locale = language.of_field(t);
     let e = parse_entry(t, &EntryCtx::new(locale, sys, now_serial));
     if let (CellValue::Number(n), Some(code)) = (&e.value, iso_format(t)) {
         return Typed::Formatted(*n, code);
@@ -123,7 +99,6 @@ pub fn type_field_at(s: &str, locale: Locale, sys: DateSystem, now_serial: f64) 
         (CellValue::Empty, _) => Typed::Empty,
         (CellValue::Bool(b), _) => Typed::Bool(b),
         (CellValue::Error(err), _) => Typed::Error(err),
-        (CellValue::Text(t), _) if e.quote_prefix => Typed::Quoted(t.to_string()),
         (CellValue::Text(_), _) => Typed::Text(s.to_string()),
         // A group-separated number imports in General, as the CSV import
         // always has (a data column keeps its plain numbers); typing it into
@@ -157,38 +132,51 @@ fn iso_format(t: &str) -> Option<&'static str> {
     }
 }
 
-/// The locale's short-date pattern, its `.` separators escaped as literals,
-/// tagged with the locale's LCID so the workbook's display locale follows the
-/// import (sheet-xlsx reads `[$-LCID]`, ruling
+/// The short-date pattern of the dates, its `.` separators escaped as
+/// literals, tagged with the LCID of the numbers' language so the workbook's
+/// display locale follows the import (sheet-xlsx reads `[$-LCID]`, ruling
 /// `sheet.format.locale.locale-from-workbook`).
-fn date_code(locale: Locale) -> String {
-    let lcid = match locale {
+fn date_code(language: FieldLanguage) -> String {
+    let lcid = match language.numbers {
         Locale::EnUs => "",
         Locale::DeDe => "[$-407]",
         Locale::FrFr => "[$-40C]",
         Locale::EsEs => "[$-C0A]",
         Locale::ItIt => "[$-410]",
     };
-    let pattern = locale_data(locale).short_date.replace('.', "\\.");
+    let pattern = locale_data(language.dates).short_date.replace('.', "\\.");
     format!("{lcid}{pattern}")
 }
 
 impl Typed {
+    /// What the cell holds.
+    pub(super) fn value(&self) -> CellValue {
+        match self {
+            Typed::Empty => CellValue::Empty,
+            Typed::Number(n) | Typed::Date(n) | Typed::Percent(n, _) | Typed::Formatted(n, _) => {
+                CellValue::Number(*n)
+            }
+            Typed::Bool(b) => CellValue::Bool(*b),
+            Typed::Error(e) => CellValue::Error(*e),
+            Typed::Text(t) => CellValue::Text(t.as_str().into()),
+        }
+    }
+
     /// Whether `cell` holds this, in the number format it gets on import.
-    pub(super) fn is_in(&self, cell: &Cell, locale: Locale, model: &SheetModel) -> bool {
+    pub(super) fn is_in(&self, cell: &Cell, language: FieldLanguage, model: &SheetModel) -> bool {
         let number = |n: f64, code: &str| {
             cell.value == CellValue::Number(n) && model.styles.num_fmt_of(cell.style) == code
         };
         match self {
             Typed::Empty => cell.value == CellValue::Empty,
             Typed::Number(n) => number(*n, "General"),
-            Typed::Date(n) => number(*n, &date_code(locale)),
+            Typed::Date(n) => number(*n, &date_code(language)),
             Typed::Percent(n, false) => number(*n, "0%"),
             Typed::Percent(n, true) => number(*n, "0.00%"),
             Typed::Formatted(n, code) => number(*n, code),
             Typed::Bool(b) => cell.value == CellValue::Bool(*b),
             Typed::Error(e) => cell.value == CellValue::Error(*e),
-            Typed::Text(t) | Typed::Quoted(t) => {
+            Typed::Text(t) => {
                 matches!(&cell.value, CellValue::Text(held) if same_text(held, t))
             }
         }
@@ -197,7 +185,7 @@ impl Typed {
 
 /// Whether a cell holds a field's text: XML, which the text went through, has
 /// one line end and no control characters.
-fn same_text(held: &str, field: &str) -> bool {
+pub(super) fn same_text(held: &str, field: &str) -> bool {
     fn plain(s: &str) -> impl Iterator<Item = char> + '_ {
         let mut after_cr = false;
         s.chars().filter_map(move |c| {
@@ -214,14 +202,14 @@ fn same_text(held: &str, field: &str) -> bool {
 
 /// Build the XLSX package for delimited `text`.
 pub fn csv_to_xlsx(text: &str, delim: Option<char>, locale: Locale, sheet_name: &str) -> Vec<u8> {
-    csv_to_xlsx_at(text, delim, locale, sheet_name, 0.0)
+    csv_to_xlsx_at(text, delim, locale.into(), sheet_name, 0.0)
 }
 
 /// [`csv_to_xlsx`] with the session clock (a date without a year).
 pub fn csv_to_xlsx_at(
     text: &str,
     delim: Option<char>,
-    locale: Locale,
+    language: FieldLanguage,
     sheet_name: &str,
     now_serial: f64,
 ) -> Vec<u8> {
@@ -229,14 +217,13 @@ pub fn csv_to_xlsx_at(
     let sys = DateSystem::Date1900;
 
     // Implied formats beyond the fixed date/percent ones: each distinct code
-    // gets a custom numFmt and an xf, appended after the fixed four (and the
-    // quote-prefix xf).
-    let mut extra: Vec<ExtraXf> = Vec::new();
-    let mut xf_of = |x: ExtraXf| -> u32 {
-        let i = match extra.iter().position(|e| *e == x) {
+    // gets a custom numFmt and an xf, appended after the fixed four.
+    let mut extra: Vec<&'static str> = Vec::new();
+    let mut xf_of = |code: &'static str| -> u32 {
+        let i = match extra.iter().position(|e| *e == code) {
             Some(i) => i,
             None => {
-                extra.push(x);
+                extra.push(code);
                 extra.len() - 1
             }
         };
@@ -247,7 +234,7 @@ pub fn csv_to_xlsx_at(
         let mut cells = String::new();
         for (c, field) in rec.iter().enumerate() {
             let a1 = minimal::a1(r as u32, c as u32);
-            match type_field_at(field, locale, sys, now_serial) {
+            match type_field_at(field, language, sys, now_serial) {
                 Typed::Empty => {}
                 Typed::Number(n) => cells.push_str(&format!(r#"<c r="{a1}"><v>{n}</v></c>"#)),
                 Typed::Date(n) => {
@@ -258,7 +245,7 @@ pub fn csv_to_xlsx_at(
                     cells.push_str(&format!(r#"<c r="{a1}" s="{xf}"><v>{n}</v></c>"#));
                 }
                 Typed::Formatted(n, code) => {
-                    let xf = xf_of(ExtraXf::Format(code));
+                    let xf = xf_of(code);
                     cells.push_str(&format!(r#"<c r="{a1}" s="{xf}"><v>{n}</v></c>"#));
                 }
                 Typed::Bool(b) => {
@@ -269,10 +256,6 @@ pub fn csv_to_xlsx_at(
                     esc(e.as_str())
                 )),
                 Typed::Text(t) => cells.push_str(&minimal::inline_str_cell(&a1, None, &t)),
-                Typed::Quoted(t) => {
-                    let xf = xf_of(ExtraXf::Quote);
-                    cells.push_str(&minimal::inline_str_cell(&a1, Some(xf), &t));
-                }
             }
         }
         if !cells.is_empty() {
@@ -280,27 +263,16 @@ pub fn csv_to_xlsx_at(
         }
     }
 
-    let date_code = esc(&date_code(locale));
+    let date_code = esc(&date_code(language));
     let mut num_fmts = format!(r#"<numFmt numFmtId="164" formatCode="{date_code}"/>"#);
     let mut extra_xfs = String::new();
-    let mut num_fmt_count = 1;
-    for x in &extra {
-        match x {
-            ExtraXf::Format(code) => {
-                let id = 164 + num_fmt_count;
-                num_fmt_count += 1;
-                num_fmts.push_str(&format!(
-                    r#"<numFmt numFmtId="{id}" formatCode="{}"/>"#,
-                    esc(code)
-                ));
-                extra_xfs.push_str(&format!(
-                    r#"<xf numFmtId="{id}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#
-                ));
-            }
-            ExtraXf::Quote => extra_xfs.push_str(
-                r#"<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1"/>"#,
-            ),
-        }
+    let num_fmt_count = 1 + extra.len();
+    for (id, code) in (165..).zip(&extra) {
+        let code = esc(code);
+        num_fmts.push_str(&format!(r#"<numFmt numFmtId="{id}" formatCode="{code}"/>"#));
+        extra_xfs.push_str(&format!(
+            r#"<xf numFmtId="{id}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#
+        ));
     }
     let xf_count = XF_FIRST_EXTRA as usize + extra.len();
     let styles = format!(
@@ -341,6 +313,7 @@ impl SheetSession {
                 locale: (!locale_tag.is_empty()).then_some(locale_tag),
                 sheet_name,
                 now_serial,
+                ..CsvReadOptions::default()
             },
         )
     }
@@ -368,6 +341,7 @@ mod tests {
         assert_eq!(type_field("2026-10-04", de, sys), iso);
         assert_eq!(type_field("12,5%", de, sys), Typed::Percent(0.125, true));
         assert_eq!(type_field("=1+1", de, sys), Typed::Text("=1+1".into()));
+        assert_eq!(type_field("'s", de, sys), Typed::Text("'s".into()));
         assert!(same_text("a\nb\nc", "a\r\nb\rc\u{1}") && !same_text("a b", "a\nb"));
         assert_eq!(type_field("true", de, sys), Typed::Bool(true));
         assert_eq!(

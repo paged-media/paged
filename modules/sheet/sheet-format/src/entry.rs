@@ -343,6 +343,25 @@ pub fn needs_quote(text: &str, ctx: &EntryCtx) -> bool {
     e.hint.is_some() || !matches!(&e.value, CellValue::Text(t) if t.as_str() == text)
 }
 
+/// A number as it is typed in `locale`, in its shortest round-trip form.
+pub fn number_text(n: f64, locale: Locale) -> String {
+    n.to_string().replace('.', locale_data(locale).decimal)
+}
+
+/// The text that types `value`, in the language [`parse_entry`] reads with
+/// `ctx`. A text that would be read as something else (`45%`, `1/2`, `TRUE`,
+/// `=x`) has Excel's leading `'` (ruling `sheet.edit.typed-entry`).
+pub fn entry_text(value: &CellValue, ctx: &EntryCtx) -> String {
+    match value {
+        CellValue::Empty => String::new(),
+        CellValue::Number(n) => number_text(*n, ctx.locale),
+        CellValue::Text(t) if needs_quote(t, ctx) => format!("'{t}"),
+        CellValue::Text(t) => t.to_string(),
+        CellValue::Bool(b) => (if *b { "TRUE" } else { "FALSE" }).to_string(),
+        CellValue::Error(e) => e.as_str().to_string(),
+    }
+}
+
 /// Parse `raw` for a cell whose current number format is `current`: a Text
 /// (`@`) cell keeps the text verbatim, every other cell is [`parse_entry`].
 pub fn parse_entry_for_format(raw: &str, current: &str, ctx: &EntryCtx) -> Entry {
@@ -1063,5 +1082,35 @@ mod tests {
         assert_eq!(e.value, CellValue::Text("1/2".into()));
         assert!(needs_quote("45%", &en()));
         assert!(!needs_quote("abc", &en()));
+    }
+
+    #[test]
+    fn what_types_a_value_is_read_back_as_it() {
+        use Locale::*;
+        assert_eq!(number_text(1.5, EnUs), "1.5");
+        assert_eq!(number_text(1.234, DeDe), "1,234");
+        for locale in [EnUs, DeDe, FrFr, EsEs, ItIt] {
+            let ctx = EntryCtx::new(locale, DateSystem::Date1900, 0.0);
+            let numbers = [
+                1.5,
+                -1.234,
+                1234.5,
+                0.000_012,
+                4_006_381_333_948.0,
+                46_000.25,
+            ];
+            let values = numbers.map(CellValue::Number).into_iter().chain([
+                CellValue::Text("1.5".into()),
+                CellValue::Text("1,5".into()),
+                CellValue::Text("'s".into()),
+                CellValue::Bool(true),
+                CellValue::Error(CellError::Na),
+                CellValue::Empty,
+            ]);
+            for value in values {
+                let text = entry_text(&value, &ctx);
+                assert_eq!(parse_entry(&text, &ctx).value, value, "{text} {locale:?}");
+            }
+        }
     }
 }

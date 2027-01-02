@@ -189,7 +189,12 @@ import {
   createSheetComments,
   type SheetComments,
 } from "./comments-model";
-import { defaultCsvOptions, sheetAsCsv } from "./engine-files";
+import {
+  defaultCsvOptions,
+  interfaceLanguage,
+  readDelimited,
+  sheetAsCsv,
+} from "./engine-files";
 import {
   advance,
   collapsed,
@@ -238,7 +243,6 @@ export type { WorkbookSession } from "./workbook-session";
 export {
   cellToString,
   columnLabel,
-  combinePaste,
   regionsOf,
   selectionRangeA1,
   usedRangeA1,
@@ -284,8 +288,7 @@ export function createWorkbookSession(
   // the host language); every journal, clipboard and object-model read
   // stays canonical. The language follows the host's until set; each new
   // engine is told once.
-  let formulaLang =
-    (typeof navigator !== "undefined" && navigator.language) || "en";
+  let formulaLang = interfaceLanguage();
   /** The dialect learned for one engine and workbook load: `canonical`
    *  (A1, English) needs no engine call to translate. */
   let dialectSeen: {
@@ -4760,6 +4763,7 @@ export function createWorkbookSession(
           : null;
       const what = options.what ?? "all";
       const op = options.operation ?? "none";
+      const decimal = engine.decimalSign?.();
       const useInputs = own !== null && what !== "values";
       const transpose = (g: string[][]) => {
         const w = maxOf(g.map((r) => r.length));
@@ -4842,7 +4846,7 @@ export function createWorkbookSession(
               let input: string | null = next;
               if (op !== "none") {
                 const dst = engine.getCellInput(sheet, top + r, left + c);
-                input = combinePaste(dst, next, op);
+                input = combinePaste(dst, next, op, decimal);
                 if (input === null) return;
               }
               targets.push({
@@ -5594,12 +5598,8 @@ export function createWorkbookSession(
     async importCsv(file, name) {
       const engine = await bootFresh("importCsv");
       if (!engine) return false;
-      const base = name.replace(/\.[^.]*$/, "");
-      const tab = /\.(tsv|tab)$/i.test(name) ? "\t" : "";
       try {
-        // The file itself says its encoding and the language of its numbers.
-        if (typeof file === "string") engine.loadCsv!(file, tab, "", base);
-        else engine.loadDelimited!(file, tab, "", base);
+        readDelimited(engine, file, name);
       } catch (err) {
         host.log.error("CSV import failed", err);
         engine.dispose();

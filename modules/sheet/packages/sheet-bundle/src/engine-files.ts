@@ -79,6 +79,8 @@ export interface SheetEngineFiles {
   hasMacros?(): boolean;
   /** Whether something changed since the workbook was read or saved. */
   isEdited?(): boolean;
+  /** The decimal sign of a cell's input. */
+  decimalSign?(): string;
   /** The workbook as `kind`; as `.xlsx` a macro workbook leaves its VBA
    *  project out (the open workbook keeps it). */
   saveAs?(kind: WorkbookKind): Uint8Array;
@@ -89,12 +91,14 @@ export interface SheetEngineFiles {
   loadOds?(bytes: Uint8Array): void;
   /** Replace the workbook with a CSV or TSV file. `separator` empty: the one
    *  its text shows; `localeTag` empty: the language of numbers and dates
-   *  that the file shows. */
+   *  that the file shows; `readerTag`: the one of who opens it, for what the
+   *  file does not show. */
   loadDelimited?(
     bytes: Uint8Array,
     separator: string,
     localeTag: string,
     sheetName: string,
+    readerTag: string,
   ): void;
   /** The sheet as such a file: in the form of the one the workbook was read
    *  from, with the text of every field nobody changed; else as an export
@@ -124,7 +128,7 @@ export interface SheetEngineFiles {
 export interface SheetWasmEngineFiles {
   workbook_kind?(): string;
   has_macros?(): boolean;
-  metadata?(): { dirty: boolean };
+  metadata?(): { dirty: boolean; decimal: string };
   save_as?(ext: string): Uint8Array;
   losses_as?(ext: string, sheet: number): FormatLosses;
   load_ods?(bytes: Uint8Array): void;
@@ -133,6 +137,7 @@ export interface SheetWasmEngineFiles {
     separator: string,
     localeTag: string,
     sheetName: string,
+    readerTag: string,
   ): void;
   save_delimited?(ext: string, sheet: number, separator: string): Uint8Array;
   delimited_source?(): string | undefined;
@@ -176,6 +181,7 @@ export function wrapFiles(
     workbookKind: read<WorkbookKind>("workbook_kind"),
     hasMacros: read<boolean>("has_macros"),
     isEdited: () => read<{ dirty: boolean }>("metadata")().dirty,
+    decimalSign: () => read<{ decimal: string }>("metadata")().decimal,
     saveAs: read<Uint8Array>("save_as"),
     lossesAs: read<FormatLosses>("losses_as"),
     loadOds: write("load_ods"),
@@ -199,6 +205,24 @@ export function wrapFiles(
   };
 }
 
+/** The language of the interface. */
+export const interfaceLanguage = (): string =>
+  (typeof navigator !== "undefined" && navigator.language) || "en";
+
+/** Read a CSV or TSV file as the engine's workbook. The file says its encoding
+ *  and the language of its numbers; what it leaves open is read in the
+ *  interface's. */
+export function readDelimited(
+  engine: SheetEngineFiles,
+  file: string | Uint8Array,
+  name: string,
+): void {
+  const bytes = typeof file === "string" ? csvBytes(file) : file;
+  const tab = /\.(tsv|tab)$/i.test(name) ? "\t" : "";
+  const sheet = name.replace(/\.[^.]*$/, "");
+  engine.loadDelimited!(bytes, tab, "", sheet, interfaceLanguage());
+}
+
 /** UTF-8 bytes of CSV text (the BOM, when asked, is part of the text). */
 export function csvBytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -208,8 +232,7 @@ export function csvBytes(text: string): Uint8Array {
  *  (so Excel reads the encoding), and the list separator of the host
  *  language — `;` where `,` is the decimal sign, as Excel's own CSV save. */
 export function defaultCsvOptions(
-  lang: string = (typeof navigator !== "undefined" && navigator.language) ||
-    "en",
+  lang: string = interfaceLanguage(),
 ): CsvExportOptions {
   const decimalComma = /^(de|fr|es|it|nl|pt|da|fi|sv|nb|pl|cs|ru)\b/i.test(
     lang,

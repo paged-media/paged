@@ -72,14 +72,25 @@ one fixed form; saving keeps the file's own.
   nineteen digits is not the text its value would be written as. The session keeps the text of
   each such field beside the cell and writes it while the cell still holds the value that text
   reads as. Any other cell is written as it is shown, with the decimal sign and the dates of the
-  file's language. The texts go along with inserted and deleted rows and columns, with sorts and
+  file's language, and a number in General with all of its fifteen digits, of which a cell shows
+  eleven characters. The texts go along with inserted and deleted rows and columns, with sorts and
   with undo; a cell that is moved or pasted is a changed one.
-- *What a field reads as follows the file,* never the language of the interface: a decimal point,
-  unless the fields are parted by semicolons and hold decimal commas (or hold more of them than
-  points under another separator). `1.5` is therefore a number on every machine.
+- *A number of more than fifteen digits is its text.* A cell cuts the digits after the fifteenth,
+  so two such numbers can be one value. The cell's input is therefore the text, an entry keeps the
+  text it was typed as, and an entry, not a comparison of values, says that a field was changed.
+- *What a field reads as follows the file:* the decimal sign most of its numbers show (in a tie
+  the comma where semicolons part the fields), and the day first as soon as more dates have a
+  first part above 12 than a second one. `1.5` in a file of such numbers is a number on every
+  machine. What a file leaves open, `1.234` or `03/04/2026` alone, is read in the language of the
+  interface, and in en-US where there is none.
+- *An apostrophe before a text is part of it* (`'s-Hertogenbosch`), as `=` is: both are signs of
+  typing, and a file is not typed.
 - *A character the encoding cannot hold* makes the file UTF-8 with a mark, and the person is asked
   first, as for the other losses: formulas to values, formats, further sheets. Bytes that were no
   text in the encoding are named too.
+- *Known limit:* a file with decimal points and the day first (`1.5`, `15/04/2026`) is read and
+  shown that way, but the workbook's language is en-US, so a date typed into it later is read with
+  the month first. The engine has no British locale.
 - *Known limit:* a recovery copy of a CSV with such losses is an `.xlsx`. It holds the values, not
   the fields' texts, so after a crash `00123` may come back as 123.
 

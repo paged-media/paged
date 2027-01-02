@@ -940,7 +940,7 @@ impl SheetSession {
                 ));
             }
             if (r, c) != (top, left) {
-                let input = super::cell_input_text(engine.model(), sheet, r, c);
+                let input = self.get_cell_input(sheet, r, c);
                 if !input.is_empty() {
                     to_clear.push((r, c, input));
                 }

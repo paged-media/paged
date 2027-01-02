@@ -513,7 +513,7 @@ fn csv_import_types_by_locale_and_saves__feat__sheet_import_csv() {
     let text = "Region;Umsatz;Datum;Anteil\r\nNord;1.234,50;04.10.2026;12,5%\r\n\"S\u{fc}d; West\";99;2026-01-31;7%\r\n";
     let mut s = SheetSession::load_csv(text, None, "de-DE", "Umsatz", 0.0).unwrap();
     assert_eq!(s.list_sheets()[0].name, "Umsatz");
-    assert_eq!(s.get_cell_input(0, 1, 1), "1234.5");
+    assert_eq!(s.get_cell_input(0, 1, 1), "1234,5");
     assert_eq!(s.get_cell_input(0, 1, 2), "46299");
     assert_eq!(s.get_cell_display(0, 1, 2), "04.10.2026");
     assert_eq!(s.get_cell_input(0, 1, 3), "0.125");
