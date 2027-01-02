@@ -37,6 +37,46 @@ export interface ViewSurfaceDoors {
     canvas: OffscreenCanvas,
     options: ViewSurfaceOptions,
   ): ViewSurface;
+
+  /**
+   * Begin a PDF whose pages are the bundle's own view scenes, written by the
+   * engine as it draws them on a {@link ViewSurface}: text as text, in sRGB.
+   * No GPU is needed.
+   *
+   * Capability-gated as `viewSurface` is. Probe
+   * `supports("rendering.viewPdf@1")`; without it every call is refused. The
+   * engine writes one at a time: another ends the first.
+   */
+  viewPdf(options?: ViewPdfOptions): ViewPdfWriter;
+}
+
+/** What {@link ViewSurfaceDoors.viewPdf} needs to start. */
+export interface ViewPdfOptions {
+  /** What a reader shows for the file. */
+  title?: string;
+  /** As {@link ViewSurfaceOptions.picture}. */
+  picture?(key: string): Uint8Array | null;
+}
+
+/** A PDF being written. Disposing it before its end cancels it. */
+export interface ViewPdfWriter extends Disposable {
+  /** Write a page: a view scene as large as the paper, in points. Its bytes
+   *  are handed over. Settles with the number of pages once it is in the
+   *  file: make the next one then, so that one is held at a time. */
+  add(scene: Uint8Array): Promise<number>;
+  /** The file. Nothing can be added any more. */
+  finish(): Promise<ViewPdfFile>;
+}
+
+/** A finished {@link ViewPdfWriter}. */
+export interface ViewPdfFile {
+  bytes: Uint8Array;
+  pages: number;
+  /** The faces that are not here, by name: their text is set in another. */
+  missingFaces: string[];
+  /** The faces a file may not embed: their text is drawn, and cannot be
+   *  searched. */
+  outlinedFaces: string[];
 }
 
 /** What {@link ViewSurfaceDoors.viewSurface} needs to start. */

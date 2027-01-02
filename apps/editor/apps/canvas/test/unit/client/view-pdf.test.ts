@@ -137,7 +137,7 @@ test("a print ends when it is cancelled, replaced, or the engine is gone", async
   const engine = fakeEngine();
   const cancelled = open(engine);
   await cancelled.print.add(page(1));
-  cancelled.print.cancel();
+  cancelled.print.dispose();
   await expect(cancelled.print.finish()).rejects.toThrow("cancelled");
   for (let i = 0; !engine.pages.includes("cancelled") && i < 50; i += 1)
     await new Promise((r) => setTimeout(r, 2));

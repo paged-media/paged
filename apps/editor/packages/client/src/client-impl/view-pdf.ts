@@ -43,8 +43,8 @@ export interface ClientViewPdf {
   add(scene: Uint8Array): Promise<number>;
   /** The file. Nothing can be added any more. */
   finish(): Promise<ViewPdf>;
-  /** Without an end. What is under way is refused. */
-  cancel(): void;
+  /** Without an end, unless it has one. What is under way is refused. */
+  dispose(): void;
 }
 
 export function openViewPdf(
@@ -127,7 +127,7 @@ export function openViewPdf(
       end(new Error("the PDF is finished"));
       return m.pdf;
     },
-    cancel() {
+    dispose() {
       if (over) return;
       say({ kind: "cancel" });
       end(new Error("the PDF was cancelled"));

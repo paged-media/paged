@@ -58,11 +58,13 @@ import {
 
 import type {
   CanvasClient,
+  ClientViewPdf,
   ClientViewSurface,
   Mutation,
   ProviderTileWire,
   ResourceTilesNeededWire,
   SceneLayer,
+  ViewPdfOptions,
   ViewSurfaceOptions,
 } from "@paged-media/client";
 
@@ -158,6 +160,8 @@ export interface PagedEditor {
       canvas: OffscreenCanvas,
       options: ViewSurfaceOptions,
     ): ClientViewSurface;
+    /** A PDF of such frames (`host.contribute.viewPdf`). */
+    pdf(options: ViewPdfOptions): ClientViewPdf;
   };
 
   /**

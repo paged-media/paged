@@ -65,6 +65,7 @@ export function engineDoorsOf(client: CanvasClient): EngineDoors {
     },
     viewSurfaces: {
       open: (canvas, options) => client.openView(canvas, options),
+      pdf: (options) => client.openViewPdf(options),
     },
     parts: {
       write: (path, bytes, caller) =>
