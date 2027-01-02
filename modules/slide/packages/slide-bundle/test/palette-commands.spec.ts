@@ -58,6 +58,7 @@ import { DESIGN_CMD, DESIGN_MENU } from "../src/design";
 import { MASTER_CMD, MASTER_MENU } from "../src/masters-commands";
 import { MOVE_SLIDE_TO_COMMAND, SHOW_FONTS_COMMAND } from "../src/panels";
 import { SHAPES_PANEL_ID } from "../src/shapes";
+import { EXPORT_ORIGINAL_COMMAND } from "../src/deck-kind";
 import {
   DUPLICATE_SLIDE_COMMAND,
   NEW_SLIDE_COMMAND,
@@ -93,7 +94,7 @@ function recordingHost(
   const menus: MenuContribution[] = [];
   const keys: KeybindingContribution[] = [];
   let caret: unknown = null;
-  let selected: string[] = [];
+  let selected: unknown[] = [];
   const logs: string[] = [];
   const mutations: MutationInput[] = [];
   const invoked: Array<{ command: string; args: unknown }> = [];
@@ -171,7 +172,7 @@ function recordingHost(
     setCaret(c: unknown) {
       caret = c;
     },
-    select(ids: string[]) {
+    select(ids: unknown[]) {
       selected = ids;
     },
     logs,
@@ -273,6 +274,10 @@ describe("paged.slide palette commands", () => {
       // The panels' commands are the panels' (test/panels.spec.ts).
       MOVE_SLIDE_TO_COMMAND,
       SHOW_FONTS_COMMAND,
+      // The document kind's (test/deck-kind.spec.ts), and a key's own, for
+      // a host that can show a text.
+      EXPORT_ORIGINAL_COMMAND,
+      CMD.editText,
     ]);
     const verbs = MANIFEST.contributes.commands.filter((c) => !show.has(c));
     expect([...s.commands.keys()].sort()).toEqual([...verbs].sort());
@@ -352,6 +357,8 @@ describe("paged.slide palette commands", () => {
       "keybinding:ctrl+d→media.paged.slide.command.duplicateSlide",
       "keybinding:pageup→media.paged.slide.command.previousSlide",
       "keybinding:pagedown→media.paged.slide.command.nextSlide",
+      "keybinding:enter→media.paged.slide.command.editText",
+      "keybinding:f2→media.paged.slide.command.editText",
     );
     // Without the deck context none is bound.
     const noContext = setup({
@@ -363,7 +370,11 @@ describe("paged.slide palette commands", () => {
       slides: 3,
       active: 2,
       scopedKeys: true,
-      features: [...ALL, "contribute.keybinding.scope@1"],
+      features: [
+        ...ALL,
+        "contribute.keybinding.scope@1",
+        "viewport.revealText@2",
+      ],
     });
     const scoped = s.keys.filter((k) => k.scope);
     expect(scoped.map((k) => `${k.key}→${k.command}`)).toEqual(
@@ -377,7 +388,12 @@ describe("paged.slide palette commands", () => {
       const k = scoped.find((x) => x.key === key)!;
       return typeof k.when === "function" ? k.when(null) : true;
     };
-    for (const k of scoped) expect(on(k.key), k.key).toBe(true);
+    const ofText = ["enter", "f2"];
+    for (const k of scoped)
+      expect(on(k.key), k.key).toBe(!ofText.includes(k.key));
+    // Enter and F2 go into the text of the selected placeholder.
+    s.select([{ kind: "textFrame", id: "t1" }]);
+    for (const key of ofText) expect(on(key), key).toBe(true);
     // A selection keeps Cmd+D the host's (duplicate the object).
     s.select(["u12"]);
     expect(on("cmd+d")).toBe(false);
@@ -497,7 +513,7 @@ describe("paged.slide palette commands", () => {
 
     // Not a deck: only Open is offered.
     s.state.deck = false;
-    for (const id of Object.values(CMD))
+    for (const id of Object.values(CMD).filter((id) => s.commands.has(id)))
       expect(s.when(id), id).toBe(id === CMD.importPptx);
   });
 
@@ -636,8 +652,8 @@ describe("paged.slide palette commands", () => {
     } as unknown as BundleHost);
     // Every declared command but the Slide Master view, which needs the
     // views door this host does not have, and the panels' two, which need
-    // the object model.
-    expect(r.commands.size).toBe(MANIFEST.contributes.commands.length - 3);
+    // the object model, and going into a text, which needs it shown.
+    expect(r.commands.size).toBe(MANIFEST.contributes.commands.length - 4);
     expect(r.menus.length).toBe(
       MENU_ENTRIES.length +
         SHOW_MENU.length +

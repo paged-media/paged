@@ -161,8 +161,13 @@ Read from the code on 2026-10-30.
   reply to, resolve and delete comments. Export writes a
   slide's comments back as one modern comment part when they changed (legacy ones converted),
   extends `ppt/authors.xml`, and keeps the bytes of every slide whose comments did not change.
-- **The slide profile and Normal-view keys** (editor ADR 307). `?solo=paged.slide` opens the
-  editor as a presentation program: the Slides rail on the left, the slide at the deck's size,
+- **A deck of its own** (ADR 730). The Slide application (`?solo=paged.slide`) begins with a blank
+  title slide and the caret in its title, and opens and saves PowerPoint files: `.pptx` and `.potx`,
+  and `.ppsx`, which saves as `.pptx`. A template opens as a new presentation. Enter or F2 goes into
+  the text of the selected placeholder. A save that fails says why and leaves the deck unsaved. Empty
+  title, subtitle and text placeholders are kept as frames; no prompt is drawn in them.
+- **The slide profile and Normal-view keys** (editor ADR 307). The application is a presentation
+  program: the Slides rail on the left, the slide at the deck's size,
   Slide, Transition, Placeholder, Deck, Comments and Notes in the right dock. A deck holds the
   `slideDeck` document context, and PowerPoint's keys are scoped to it: Cmd/Ctrl+M new slide,
   Cmd/Ctrl+D duplicate slide while nothing is selected, PageUp and PageDown the previous and

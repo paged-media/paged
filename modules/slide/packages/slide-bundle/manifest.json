@@ -46,6 +46,8 @@
       "media.paged.slide.command.previousSlide",
       "media.paged.slide.command.nextSlide",
       "media.paged.slide.command.addComment",
+      "media.paged.slide.command.editText",
+      "media.paged.slide.command.exportOriginal",
       "media.paged.slide.command.slideShowFromBeginning",
       "media.paged.slide.command.slideShowFromCurrent",
       "media.paged.slide.command.presenterView",
@@ -74,6 +76,7 @@
       "media.paged.slide.command.resetSlide"
     ],
     "importers": ["media.paged.slide.importer.pptx"],
+    "documentKinds": ["media.paged.slide.documentKind.deck"],
     "exporters": [
       "media.paged.slide.exporter.pptx",
       "media.paged.slide.exporter.potx"

@@ -38,7 +38,9 @@ import { documentStays, hostHere } from "@paged-media/helpers";
 import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
+import { PPTX_MIME } from "./deck-export.js";
 import { edit } from "./edit.js";
+import { editSelectedText, selectedTextFrame } from "./edit-text.js";
 import type { ImportReport } from "./engine.js";
 import { COMMANDS } from "./messages.js";
 import type { DeckModel } from "./model.js";
@@ -58,6 +60,7 @@ export const CMD = {
   nextSlide: `${COMMAND_PREFIX}.nextSlide`,
   addComment: `${COMMAND_PREFIX}.addComment`,
   insertShapes: `${COMMAND_PREFIX}.insertShapes`,
+  editText: `${COMMAND_PREFIX}.editText`,
 } as const;
 
 /** The edit context a deck holds as its document context (editor ADR 307):
@@ -78,6 +81,8 @@ export const DECK_CONTEXT = "slideDeck";
  *   slide and no caret is active; otherwise the key stays the host's.
  * - PageUp / PageDown: the previous / next slide, while no text caret is
  *   active (in text they move the caret).
+ * - Enter and F2: the selected placeholder's or text box's text, as
+ *   PowerPoint enters it (slide ADR 730).
  */
 export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   key: string;
@@ -103,6 +108,8 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   },
   { key: "pageup", command: CMD.previousSlide, noCaret: true },
   { key: "pagedown", command: CMD.nextSlide, noCaret: true },
+  { key: "enter", command: CMD.editText, noCaret: true },
+  { key: "f2", command: CMD.editText, noCaret: true },
 ];
 
 /**
@@ -133,8 +140,6 @@ export const SLIDE_KEYBINDINGS = [
 /** The palette category (an identity, labelled through the shell). */
 const CATEGORY = "Slide";
 
-const PPTX_MIME =
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 /** What Open a PowerPoint deck asks the picker for: the importer's types. */
 export const PPTX_ACCEPT = [".pptx", ".ppsx", ".potx", PPTX_MIME];
 
@@ -241,6 +246,20 @@ export function contributeSlideCommands(
       }),
     }),
   );
+
+  if (store && host.supports("viewport.revealText@2"))
+    handles.push(
+      command({
+        id: CMD.editText,
+        title: t(COMMANDS.editText),
+        category: CATEGORY,
+        when: () => deckOpen() && selectedTextFrame(host) !== null,
+        handler: guarded("editText", async () => {
+          if (!(await editSelectedText(host)))
+            log("editText", "no placeholder or text box is selected");
+        }),
+      }),
+    );
 
   if (store) {
     const active = (): Slide | null =>
