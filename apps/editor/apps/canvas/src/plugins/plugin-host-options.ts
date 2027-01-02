@@ -70,8 +70,14 @@ import {
   defineTranslations,
 } from "@paged-media/strings";
 
-import type { PagedEditor } from "@paged-media/shell";
+import {
+  heldTypingStyle,
+  type PagedEditor,
+  type TypingStyle,
+} from "@paged-media/shell";
 
+import { holdForNext } from "../commands/text-format-commands";
+import { rawClient } from "../ui/typing-coalescer";
 import { editorPublication } from "../contract/sign-off-state";
 import { createHostConsole, journal } from "../document/journal-sink";
 import { createEditorAssetSource } from "./plugin-asset-source";
@@ -110,6 +116,8 @@ export interface EditorHandleForHost {
     };
     /** Extensions ADR 348 — every content-selection change. */
     subscribeSelection?: (listener: () => void) => () => void;
+    /** What the caret holds for the text typed next (editor ADR 1262). */
+    setTypingStyle?: (style: TypingStyle | null) => void;
   };
   /** Extensions ADR 348 — the document context the shell holds. */
   registries?: {
@@ -280,6 +288,23 @@ export function createEditorHostOptions(
       // set is not: subscribing through the current one reaches it.
       const off = getEditor()?.contentSelection.subscribeSelection?.(listener);
       return off ?? (() => {});
+    },
+    // What a caret holds for the text typed next (editor ADR 1262): the same
+    // for a module's bar as for the editor's own.
+    held: () => {
+      const client = getEditor()?.client;
+      const sel = textSelection.read();
+      const held = client && sel && heldTypingStyle(rawClient(client), sel);
+      return held ? (held.formats ?? []) : [];
+    },
+    hold: async (writes) => {
+      const editor = getEditor();
+      const hold = editor?.contentSelection.setTypingStyle;
+      if (!editor?.client || !hold) return writes;
+      return holdForNext(
+        { client: editor.client, getSelection: textSelection.read, hold },
+        writes,
+      );
     },
   };
   // Extensions ADR 348: the shell's document context (the content type the
