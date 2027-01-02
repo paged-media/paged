@@ -525,7 +525,7 @@ fn atoms(runs: &[TextRun]) -> Vec<Atom<'_>> {
     out
 }
 
-fn style_name(weight: u16, italic: bool) -> &'static str {
+pub fn style_name(weight: u16, italic: bool) -> &'static str {
     match (weight, italic) {
         (..=350, false) => "Light",
         (..=350, true) => "Light Italic",
@@ -545,14 +545,16 @@ fn face_bytes(
     misses: &mut ViewMisses,
 ) -> FaceBytes {
     let style = style_name(face.weight, face.italic);
-    let own = fonts
-        .resolve_font_traced(&face.family, Some(style))
-        .filter(|f| !f.substituted)
-        .map(|f| crate::font_collection::face_of_collection(f.bytes, &face.family, Some(style)));
-    if own.is_none() && !misses.faces.contains(face) {
+    let face_of = |family: &str| {
+        let found = fonts.resolve_font_traced(family, Some(style))?;
+        (!found.substituted)
+            .then(|| crate::font_collection::face_of_collection(found.bytes, family, Some(style)))
+    };
+    let found = face_of(&face.family).or_else(|| face_of(crate::stand_in::stand_in(&face.family)?));
+    if found.is_none() && !misses.faces.contains(face) {
         misses.faces.push(face.clone());
     }
-    let bytes = own.unwrap_or_else(|| fallback.clone());
+    let bytes = found.unwrap_or_else(|| fallback.clone());
     let wght = f32::from(face.weight.clamp(1, 1000));
     FaceBytes {
         id: font_id(&bytes) ^ wght.to_bits(),

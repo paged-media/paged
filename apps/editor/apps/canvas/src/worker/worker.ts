@@ -87,8 +87,9 @@ import {
   velloPngReply,
 } from "./bytes-reply";
 import { ENGINE_TRAPPED, isEngineTrap } from "./trap";
+import { standInAsker, type StandInEngine } from "./stand-ins";
 
-interface CanvasWorkerInstance {
+interface CanvasWorkerInstance extends StandInEngine {
   protocolVersion: number;
   handleMessage(input: string): string;
   /**
@@ -749,8 +750,14 @@ function onScreen(reply: WorkerToMain): boolean {
  *  a fresh document re-lays the renderer; a change repaints the pages it
  *  names (all of them when it names none). A change of a document not on
  *  screen drops its tiles, which are drawn again when it is. */
+const standIns = standInAsker((message) =>
+  (self as unknown as DedicatedWorkerGlobalScope).postMessage(message),
+);
+
 function applyReplyEffects(reply: WorkerToMain): void {
   const switched = syncActiveDocument();
+  if (reply.kind === "fontRegistryCleared") standIns.forget();
+  if (worker) standIns.ask(worker);
   if (!onScreen(reply)) {
     offScreenEffects(reply, reply.doc!);
     return;

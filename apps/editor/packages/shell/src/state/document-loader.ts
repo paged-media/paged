@@ -539,9 +539,14 @@ export async function createBlankDocument(
  * `CanvasClient`'s `defaultFontProvider` — one default-font door for
  * shell loads and bare client loads alike.
  */
-export async function fetchDefaultFont(): Promise<Uint8Array | undefined> {
+export function fetchDefaultFont(): Promise<Uint8Array | undefined> {
+  return fetchFont(defaultFontUrls.roman);
+}
+
+/** A font file the editor serves; undefined when it could not be had. */
+export async function fetchFont(url: string): Promise<Uint8Array | undefined> {
   try {
-    const fontResp = await fetch(defaultFontUrls.roman);
+    const fontResp = await fetch(url);
     if (fontResp.ok) {
       const bytes = new Uint8Array(await fontResp.arrayBuffer());
       // A static host answers a missing file with its SPA index.html and a
@@ -560,15 +565,25 @@ export async function fetchDefaultFont(): Promise<Uint8Array | undefined> {
  * embedding build that ships them elsewhere (the `@paged-media/editor`
  * package, beside its modules) says so once, before the first load.
  */
-let defaultFontUrls = {
+let defaultFontUrls: FontUrls = {
   roman: "/fonts/Inter.ttf",
   italic: "/fonts/Inter-Italic.ttf",
 };
 
-export function setDefaultFontUrls(urls: {
+export interface FontUrls {
   roman: string;
   italic: string;
-}): void {
+  /** The stand-ins (`stand-in-fonts.ts`) by file name; a file it does not
+   *  name is beside the roman. */
+  standIns?: Readonly<Record<string, string>>;
+}
+
+/** Where the editor serves the stand-in file `name`. */
+export const fontUrl = (name: string): string =>
+  defaultFontUrls.standIns?.[name] ??
+  defaultFontUrls.roman.replace(/[^/]*$/, name);
+
+export function setDefaultFontUrls(urls: FontUrls): void {
   defaultFontUrls = { ...urls };
   defaultItalic = null;
 }
@@ -587,16 +602,7 @@ let defaultItalic: Promise<Uint8Array | undefined> | null = null;
 export async function fetchDefaultFontFaces(): Promise<
   Array<{ family: string; style: string; bytes: Uint8Array }>
 > {
-  defaultItalic ??= (async () => {
-    try {
-      const resp = await fetch(defaultFontUrls.italic);
-      if (!resp.ok) return undefined;
-      const bytes = new Uint8Array(await resp.arrayBuffer());
-      return isFontFile(bytes) ? bytes : undefined;
-    } catch {
-      return undefined;
-    }
-  })();
+  defaultItalic ??= fetchFont(defaultFontUrls.italic);
   const italic = await defaultItalic;
   // A failed fetch is not cached: the next load tries again.
   if (!italic) defaultItalic = null;

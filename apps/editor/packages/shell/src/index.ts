@@ -1121,6 +1121,7 @@ export {
   type DocumentLoadLosses,
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
+export { standInFace } from "./state/stand-in-fonts";
 export {
   allowImportReplace,
   currentImportName,

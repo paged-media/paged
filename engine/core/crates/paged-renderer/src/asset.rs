@@ -210,48 +210,56 @@ impl BytesResolver {
     }
 }
 
-impl AssetResolver for BytesResolver {
-    fn resolve_font(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
+impl BytesResolver {
+    /// A face of `family` itself, registered or the host's.
+    fn own_face(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
         self.fonts
             .get(&font_key(family, style))
-            .cloned()
             // A weighted italic: the family's italic face.
-            .or_else(|| self.italic_face(family, style).cloned())
+            .or_else(|| self.italic_face(family, style))
             // Fall through to the bare-family entry when the styled
             // variant isn't registered.
-            .or_else(|| self.fonts.get(family).cloned())
-            // …then to the host's font sources (engine ADR 1330)…
+            .or_else(|| self.fonts.get(family))
+            .cloned()
+            // …then to the host's font sources (engine ADR 1330).
             .or_else(|| self.sourced(family, style))
-            // …then to the document-wide default font.
-            .or_else(|| self.default_font.clone())
+    }
+
+    /// A face of the family that stands in for `family` (engine ADR 1585).
+    fn stand_in_face(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
+        self.own_face(crate::stand_in::stand_in(family)?, style)
+    }
+}
+
+impl AssetResolver for BytesResolver {
+    fn resolve_font(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
+        self.resolve_font_traced(family, style).map(|f| f.bytes)
     }
 
     fn resolve_font_traced(&self, family: &str, style: Option<&str>) -> Option<ResolvedFont> {
         // Styled or bare-family registration is the asked-for face;
         // the `default_font` catch-all is a substitution unless it is
         // the asked-for face itself: of the family, with the style.
-        if let Some(b) = self
-            .fonts
-            .get(&font_key(family, style))
-            .or_else(|| self.italic_face(family, style))
-            .or_else(|| self.fonts.get(family))
-        {
-            return Some(ResolvedFont {
-                bytes: b.clone(),
-                substituted: false,
-            });
-        }
         // A face of the family from the host's sources is the family, as
         // a registered bare-family face is.
-        if let Some(bytes) = self.sourced(family, style) {
+        if let Some(bytes) = self.own_face(family, style) {
             return Some(ResolvedFont {
                 bytes,
                 substituted: false,
             });
         }
-        self.default_font.clone().map(|bytes| ResolvedFont {
-            substituted: !face_supplies(&bytes, family, style),
-            bytes,
+        let default = self.default_font.as_ref();
+        if default.is_none_or(|d| !face_is_family(d, family)) {
+            if let Some(bytes) = self.stand_in_face(family, style) {
+                return Some(ResolvedFont {
+                    bytes,
+                    substituted: true,
+                });
+            }
+        }
+        default.map(|bytes| ResolvedFont {
+            substituted: !face_supplies(bytes, family, style),
+            bytes: bytes.clone(),
         })
     }
 
@@ -636,6 +644,34 @@ mod tests {
         assert_eq!(&rf.bytes[..], b"DEFAULT");
         assert!(rf.substituted, "catch-all default font = substitution");
         assert!(r.resolve_font_traced("Nope", Some("Bold")).is_some());
+    }
+
+    #[test]
+    fn a_stand_in_serves_its_family_before_the_default_and_is_named_one() {
+        let mut r = BytesResolver::new().with_default_font(b"DEFAULT".to_vec());
+        let set_in = |r: &BytesResolver, family: &str, style| {
+            let f = r.resolve_font_traced(family, style).unwrap();
+            (f.bytes, f.substituted)
+        };
+        assert_eq!(
+            set_in(&r, "Calibri", None),
+            (Bytes::from_static(b"DEFAULT"), true)
+        );
+        r.add_font("Carlito", None, b"STAND-IN".to_vec());
+        r.add_font("Carlito", Some("Bold"), b"STAND-IN-B".to_vec());
+        assert_eq!(
+            set_in(&r, "Calibri", None),
+            (Bytes::from_static(b"STAND-IN"), true)
+        );
+        assert_eq!(
+            set_in(&r, "Calibri", Some("Bold")),
+            (Bytes::from_static(b"STAND-IN-B"), true)
+        );
+        r.add_font("Calibri", None, b"OWN".to_vec());
+        assert_eq!(
+            set_in(&r, "Calibri", None),
+            (Bytes::from_static(b"OWN"), false)
+        );
     }
 
     #[test]
