@@ -25,7 +25,7 @@
 
 use crate::{
     Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, StrokeStyle, TextBox,
-    TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewRect, ViewScene,
+    TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture, ViewRect, ViewScene,
 };
 
 const MAGIC: &[u8; 4] = b"PVS1";
@@ -226,14 +226,17 @@ impl Writer {
                     self.text(&run.text);
                 }
             }
-            ViewItem::Image { key, dest, src } => {
+            ViewItem::Image(p) => {
                 self.u8(tag::IMAGE);
-                self.text(key);
-                self.rect(*dest);
-                self.u8(u8::from(src.is_some()));
-                if let Some(src) = src {
-                    self.rect(*src);
+                self.text(&p.key);
+                self.rect(p.dest);
+                self.u8(u8::from(p.src.is_some()));
+                if let Some(src) = p.src {
+                    self.rect(src);
                 }
+                self.u8(u8::from(p.contain));
+                self.f32(p.opacity);
+                self.text(&p.filters);
             }
         }
     }
@@ -432,7 +435,12 @@ impl<'a> Reader<'a> {
                 rect: self.rect()?,
                 ink: self.rect()?,
                 h_align: self.one_of(&[HAlign::Left, HAlign::Center, HAlign::Right])?,
-                v_align: self.one_of(&[VAlign::Top, VAlign::Middle, VAlign::Bottom])?,
+                v_align: self.one_of(&[
+                    VAlign::Top,
+                    VAlign::Middle,
+                    VAlign::Bottom,
+                    VAlign::Baseline,
+                ])?,
                 wrap: self.flag()?,
                 too_wide: self.too_wide()?,
                 turn: self.f32()?,
@@ -448,14 +456,17 @@ impl<'a> Reader<'a> {
                     (0..n).map(|_| self.run(faces)).collect::<Read<_>>()?
                 },
             }),
-            tag::IMAGE => ViewItem::Image {
+            tag::IMAGE => ViewItem::Image(ViewPicture {
                 key: self.text()?,
                 dest: self.rect()?,
                 src: match self.flag()? {
                     true => Some(self.rect()?),
                     false => None,
                 },
-            },
+                contain: self.flag()?,
+                opacity: self.f32()?,
+                filters: self.text()?,
+            }),
             _ => return Err(ViewSceneError::Invalid(at)),
         })
     }
@@ -583,6 +594,7 @@ mod tests {
             }),
             ViewItem::Text(TextBox {
                 too_wide: TooWide::Shrink,
+                v_align: VAlign::Baseline,
                 ..Default::default()
             }),
             ViewItem::FillGradient(
@@ -614,11 +626,14 @@ mod tests {
                     stops: vec![(0.0, Rgba::WHITE), (1.0, Rgba::BLACK)],
                 },
             ),
-            ViewItem::Image {
-                key: "xl/media/image1.png".to_string(),
-                dest: rect,
-                src: Some(ViewRect::new(0.0, 0.0, 10.0, 10.0)),
-            },
+            ViewItem::Image(ViewPicture::new("xl/media/image1.png", rect)),
+            ViewItem::Image(ViewPicture {
+                src: Some(ViewRect::new(0.25, 0.0, 0.5, 1.0)),
+                contain: true,
+                opacity: 0.5,
+                filters: r#"[{"op":"invert"}]"#.to_string(),
+                ..ViewPicture::new("image2", rect)
+            }),
             ViewItem::PopClip,
         ];
         s

@@ -1,7 +1,7 @@
 # ADR 1584 — A module draws a surface that is no page as a view scene
 
 - **Status:** Accepted 2027-01-02.
-- **Scope:** the crate `paged-view-scene`, `view_scene.rs` of `paged-renderer`, `view_surface.rs` of
+- **Scope:** the crate `paged-view-scene`, `view_scene.rs` and `view_pictures.rs` of `paged-renderer`, `view_surface.rs` of
   `paged-canvas`, `view_frame.rs` and `surface.rs` of `paged-gpu`, `presentView` of
   `paged-canvas-wasm`. Its first producer is `sheet-grid`.
 
@@ -45,7 +45,15 @@ module.
    letters, and encoding each of them again took most of a frame's time.
 7. **What a frame lacks is named.** A face or a picture that is not there is reported
    (`ViewMisses`), and its text is set in the first face.
-8. **`measureText` needs no document either.** Without one it measures in the session's faces, as
+8. **Pictures are given once, by key.** A scene names a picture, says which part of it fills which box,
+   whether it keeps its proportions, how opaque it is and which filters it goes through (the stack a
+   page's picture has, as JSON). The host gives the surface the file's bytes (`setViewPicture`) when a
+   frame asked for them (`viewPicturesWanted`), and lets them go (`forgetViewPicture`). One the engine
+   cannot read is not asked for again. Pixels are read and filtered by the code a page uses, so no 2D
+   canvas takes part.
+9. **A drawing is placed, not drawn again.** `ViewScene::place` puts one scene into another. A chart is
+   described once in a box of its own, and each frame places it where the sheet has it.
+9. **`measureText` needs no document either.** Without one it measures in the session's faces, as
    `presentView` sets them, so a module can size a column to its texts.
 
 ## Consequences
@@ -54,4 +62,5 @@ module.
 - The display list is the engine's, so the same scene can be drawn on the CPU and compared with the
   GPU's.
 - The engine's wasm grew by 36 KB and the sheet module's by 23 KB.
-- Pictures are part of the format. The surface is given none yet, so each is reported as missing.
+- The key is the module's: when it gives other bytes under a key it used before, the host has to give
+  them again. `sheet-grid` has the content's hash in its keys.

@@ -56,7 +56,7 @@ pub(super) fn is_eps(bytes: &[u8]) -> bool {
 /// colours convert with (the frame's `ImageRenderingIntent` or the
 /// document's Color Settings, [`super::images::image_rendering`]); on
 /// wasm32 it rides on the lazy image to the raster-time decode.
-pub(super) fn decode_image_bytes(
+pub(crate) fn decode_image_bytes(
     bytes: &[u8],
     rendering: paged_color::cms::Rendering,
 ) -> Option<paged_compose::DecodedImage> {

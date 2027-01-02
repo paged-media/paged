@@ -27,7 +27,7 @@ pub use paged_image_adjust::apply_rgba8;
 /// when the build names no display density, else the density's share of
 /// them, `px_per_pt · pt_per_px`, rounded UP to a power of two (1, ½, ¼ …)
 /// so that zooming does not evaluate the stack again for every step.
-pub(super) fn display_scale(px_per_pt: Option<f32>, pt_per_px: f32) -> f32 {
+pub(crate) fn display_scale(px_per_pt: Option<f32>, pt_per_px: f32) -> f32 {
     let Some(density) = px_per_pt else {
         return 1.0;
     };
@@ -53,7 +53,7 @@ pub(super) fn cache_key(picture: &str, ops: &[RasterOp], scale: f32) -> String {
 /// size with the Lanczos-3 of paged-resample, run through `ops`. Kept
 /// RGBA-only (no `encoded` bytes), so every consumer draws and embeds the
 /// adjusted pixels; the source's ICC profile stays with them.
-pub(super) fn adjust_decoded(
+pub(crate) fn adjust_decoded(
     src: &paged_compose::DecodedImage,
     ops: &[RasterOp],
     scale: f32,
