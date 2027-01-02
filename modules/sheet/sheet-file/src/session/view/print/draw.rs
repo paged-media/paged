@@ -22,7 +22,8 @@
 use paged_view_scene::{
     HAlign, Rgba, TextBox, TextRun, Underline, VAlign, ViewItem, ViewRect, ViewScene,
 };
-use sheet_core::CellValue;
+use sheet_core::{CellValue, DateSystem, Locale};
+use sheet_format::{compile, format_value, locale_data, FormatCtx};
 use sheet_grid::{GridScene, SceneSpec, SheetView, Strip, Strips, Tracks};
 use sheet_xlsx::parts::page_setup::{ErrorsAs, HeadFoot};
 use sheet_xlsx::parts::theme::apply_tint;
@@ -51,6 +52,26 @@ pub struct PageViewOptions {
 }
 
 impl SheetSession {
+    /// What the headers and footers say for a host that knows no reader: the
+    /// workbook's file name, and the moment `unix_ms` (UTC) as the workbook's
+    /// language writes it.
+    pub fn page_view_options(&self, file: &str, unix_ms: f64) -> PageViewOptions {
+        let locale = self.engine().model().calc.locale;
+        let ctx = FormatCtx::new(DateSystem::Date1900, locale);
+        let now = CellValue::Number(SheetSession::serial_at(unix_ms));
+        let shown =
+            |code| compile(code).map_or_else(|_| String::new(), |f| format_value(&now, &f, &ctx));
+        PageViewOptions {
+            file: file.to_string(),
+            date: shown(locale_data(locale).short_date),
+            time: shown(match locale {
+                Locale::EnUs => "h:mm AM/PM",
+                _ => "hh:mm",
+            }),
+            ..PageViewOptions::default()
+        }
+    }
+
     /// Page `index` of the print of `scope`, as large as its paper, in
     /// points.
     pub fn page_view(

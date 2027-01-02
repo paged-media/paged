@@ -341,6 +341,155 @@ for (const setup of [{ scale: 5 }, { scael: 50 }, { orientation: "up" }])
     assert!(out[6].contains("one of portrait | landscape"), "{out:?}");
 }
 
+/// A red square, as a file.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/// Sheet ADR 544: every change is one step, which one undo takes back.
+#[test]
+fn what_lies_on_a_sheet_is_put_moved_ordered_and_deleted_by_name() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let out = log(
+        &mut app,
+        doc,
+        &r#"
+await run("importCsv", { text: "city,sum\nGraz,3\nWien,5\n", name: "list.csv" });
+const sheet = "list";
+const on = async () => (await run("listObjects", { sheet })).map((o) => [o.id, o.kind, o.name, o.box, o.order]);
+const step = async (name, args) => {
+  const before = JSON.stringify(await on());
+  let answer = await run(name, { sheet, ...args });
+  const after = JSON.stringify(await on());
+  paged.undo();
+  const undone = JSON.stringify(await on()) === before;
+  paged.redo();
+  console.log(JSON.stringify(answer), undone, JSON.stringify(await on()) === after, after !== before);
+  return answer;
+};
+const box = { x: 200, y: 20, width: 240, height: 160 };
+const chart = await step("addChart", { values: "B2:B3", categories: "A2:A3", kind: "column", title: "Sums", box });
+const dot = await step("addPicture", { bytes: "PNG", name: "Dot", cell: "B2", width: 12 });
+await step("setObjectBox", { object: dot, x: 210, y: 30, width: 50, height: 40 });
+const back = await step("orderObject", { object: dot, to: "back" });
+console.log(JSON.stringify((await on()).map(([id, kind, , box]) => [id === back || id === chart, kind, Math.round(box.width)])));
+await step("deleteObject", { object: back });
+await step("deleteObject", { object: chart });
+console.log((await on()).length);
+for (const [name, args] of [
+  ["addChart", { values: "B2:B3", kind: "cone" }],
+  ["addPicture", { bytes: "AAAA", cell: "A1" }],
+  ["orderObject", { object: "chart:0", to: "up" }],
+  ["deleteObject", { object: "chart:0" }],
+])
+  try { await run(name, { sheet, ...args }); } catch (e) { console.log(e.message); }
+"#
+        .replace("PNG", PNG),
+    );
+    assert_eq!(out[0], r#""chart:0" true true true"#, "{out:?}");
+    for line in [1, 2, 3, 5, 6] {
+        assert!(out[line].ends_with(" true true true"), "{out:?}");
+    }
+    assert_eq!(out[4], r#"[[true,"picture",50],[true,"chart",240]]"#);
+    // No page shows a copy of the chart.
+    assert!(out[6].starts_with("0 "), "{out:?}");
+    assert_eq!(out[7], "0");
+    assert!(out[8].contains("one of"), "{out:?}");
+    assert!(out[9].contains("picture"), "{out:?}");
+    assert!(out[10].contains("front"), "{out:?}");
+    assert!(out[11].contains("chart:0"), "{out:?}");
+}
+
+#[test]
+fn a_chart_deleted_as_an_object_takes_its_placed_copies_along() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("09-chart.xlsx"));
+    let charts = |app: &mut App| {
+        let of = bound(app, doc);
+        of.iter().filter(|b| b.range == "chart:0").count()
+    };
+    log(
+        &mut app,
+        doc,
+        r#"await run("lowerChartToFrame", { chart: 0 });"#,
+    );
+    let placed = charts(&mut app);
+    assert!(placed > 0);
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+for (const sheet of await all("sheet")) {
+  const name = decodeURIComponent(sheet.replace(S + "sheet/", ""));
+  const found = await run("listObjects", { sheet: name });
+  if (found.some((o) => o.id === "chart:0"))
+    console.log(await run("deleteObject", { sheet: name, object: "chart:0" }));
+}
+"#,
+    );
+    assert_eq!(out, [placed.to_string()]);
+    assert_eq!(charts(&mut app), 0);
+    log(&mut app, doc, "paged.undo();");
+    assert_eq!(charts(&mut app), placed, "one step took them away");
+}
+
+/// Engine ADR 1586: the pages `printPages` lists, in the engine's own PDF.
+#[test]
+fn the_printed_pages_are_a_pdf_with_their_text() {
+    use base64::Engine as _;
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let out = log(
+        &mut app,
+        doc,
+        &r#"
+await run("importCsv", { text: "city,sum\n" + "Graz,3\n".repeat(99), name: "Städte.csv" });
+const sheet = "Städte";
+const args = { sheet, bytes: "PNG", cell: "D2", width: 40, height: 40 };
+await run("addPicture", args);
+await run("setPageSetup", { sheet, setup: { footer: { center: "&F, &P of &N" } } });
+const pages = (await run("printPages")).length;
+const book = await run("exportPdf");
+console.log(pages > 1 && book.pages === pages, book.fileName, JSON.stringify(book.missingFaces));
+console.log(book.bytes);
+const part = await run("exportPdf", { sheet, ranges: ["A1:B2"], title: "Two rows" });
+console.log(part.pages);
+console.log(part.bytes);
+for (const args of [{ sheet: "nowhere" }, { ranges: ["A1:B2"] }])
+  try { await run("exportPdf", args); } catch (e) { console.log(e.message); }
+await run("newWorkbook");
+try { await run("exportPdf"); } catch (e) { console.log(e.message); }
+"#
+        .replace("PNG", PNG),
+    );
+    assert!(out[0].starts_with("true Städte.pdf "), "{}", out[0]);
+    let file = |line: &str| {
+        let bytes = base64::engine::general_purpose::STANDARD.decode(line);
+        lopdf::Document::load_mem(&bytes.unwrap()).expect("a PDF")
+    };
+    let text = |pdf: &lopdf::Document, page| {
+        let text = pdf.extract_text(&[page]).expect("its text");
+        text.split_whitespace().collect::<String>()
+    };
+    let book = file(&out[1]);
+    let pages = book.get_pages().len();
+    let first = text(&book, 1);
+    assert!(first.contains("citysumGraz3"), "{first}");
+    let foot = format!("Städte.csv,1of{pages}");
+    assert!(first.contains(&foot), "{first}");
+    let pictures = book.objects.values().filter_map(|o| o.as_stream().ok());
+    let is = |s: &&lopdf::Stream| {
+        let of = s.dict.get(b"Subtype").and_then(|t| t.as_name());
+        matches!(of, Ok(b"Image"))
+    };
+    assert!(pictures.filter(is).count() > 0, "the picture is in it");
+    assert_eq!(out[2], "1");
+    let part = text(&file(&out[3]), 1);
+    assert_eq!(part.matches("Graz").count(), 1, "{part}");
+    assert!(out[4].contains("nowhere"), "{}", out[4]);
+    assert!(out[5].contains("say which"), "{}", out[5]);
+    assert!(out[6].contains("nothing to print"), "{}", out[6]);
+}
+
 #[test]
 fn text_becomes_a_workbook_and_its_ranges_frames() {
     let mut app = app();

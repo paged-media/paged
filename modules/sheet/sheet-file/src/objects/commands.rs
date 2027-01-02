@@ -25,8 +25,8 @@ use serde_json::{json, Map, Value};
 
 use super::write::{Pending, Renumbered};
 use super::{
-    a1, cell_id, chart, count, escape_id, failed, flag, invalid, resolve, sheet_id, sheet_name,
-    split_sheet, text_of, Answer, Written,
+    a1, cell_id, chart, count, drawn, escape_id, failed, flag, invalid, resolve, sheet_id,
+    sheet_name, split_sheet, text_of, Answer, Written,
 };
 use crate::session::files::CsvExportOptions;
 use crate::session::print::{PageSetupPatch, PrintPage, PrintScope};
@@ -45,11 +45,14 @@ type Args = Map<String, Value>;
 
 /// The commands [`command`] runs.
 const COMMANDS: &[&str] = &[
+    "addChart",
+    "addPicture",
     "addSheet",
     "clearCells",
     "clearPrintArea",
     "deleteChart",
     "deleteColumns",
+    "deleteObject",
     "deleteRows",
     "duplicateSheet",
     "exportCsv",
@@ -59,12 +62,15 @@ const COMMANDS: &[&str] = &[
     "findReplace",
     "insertColumns",
     "insertRows",
+    "listObjects",
     "mergeCells",
     "moveSheet",
+    "orderObject",
     "pageSetup",
     "printPages",
     "setBorders",
     "setColumnWidth",
+    "setObjectBox",
     "setPageSetup",
     "setPrintArea",
     "setRowHeight",
@@ -82,7 +88,8 @@ pub fn is_command(name: &str) -> bool {
 /// defaults filled in. The active sheet, where the host has one, is the one a
 /// command without a sheet means.
 ///
-/// `deleteChart` answers null: how many placed copies went is the host's.
+/// `deleteChart` and `deleteObject` answer null: how many placed copies went
+/// is the host's.
 pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16>) -> Answer<Ran> {
     let mut p = Pending::default();
     let value = match name {
@@ -93,6 +100,7 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
             return Ok(read(json!(setup)));
         }
         "printPages" => return pages(s, args).map(read),
+        "listObjects" => return drawn::list(s, sheet_of(s, args)?).map(read),
         "addSheet" => {
             let made = s.add_sheet(text_of(args, "name").unwrap_or_default())?;
             let id = escape_id(&sheet_name(s, made)?);
@@ -196,6 +204,11 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
             p.done.deleted_charts.push(index);
             Value::Null
         }
+        "addChart" => drawn::add_chart(s, sheet_of(s, args)?, args)?,
+        "addPicture" => drawn::add_picture(s, sheet_of(s, args)?, args)?,
+        "setObjectBox" => drawn::set_box(s, sheet_of(s, args)?, args)?,
+        "orderObject" => drawn::order(s, sheet_of(s, args)?, args)?,
+        "deleteObject" => drawn::delete(s, sheet_of(s, args)?, args, &mut p)?,
         "toggleR1C1" => {
             let now = s.formula_display();
             let r1c1 = args.get("r1c1").and_then(Value::as_bool);
@@ -287,12 +300,18 @@ fn setup(args: &Args) -> Answer<PageSetupPatch> {
 }
 
 /// The pages of a print, each with its sheet's name.
-fn pages(s: &SheetSession, args: &Args) -> Answer<Value> {
+/// What the arguments of `printPages` and `exportPdf` print: the whole
+/// workbook, its sheet `sheet`, or the `ranges` of it.
+pub fn print_scope(s: &SheetSession, args: &Args) -> Answer<PrintScope> {
     let sheet = text_of(args, "sheet").map(|name| named(s, name));
-    let scope = PrintScope {
+    Ok(PrintScope {
         sheet: sheet.transpose()?,
         ranges: ranges(args)?,
-    };
+    })
+}
+
+fn pages(s: &SheetSession, args: &Args) -> Answer<Value> {
+    let scope = print_scope(s, args)?;
     let page = |p: &PrintPage| {
         let mut page = json!(p);
         page["sheet"] = json!(sheet_name(s, p.sheet)?);

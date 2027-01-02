@@ -143,6 +143,7 @@ import {
 } from "./doors-data-actions.js";
 import { createMlRegistry, type MlBackend } from "./doors-ml.js";
 import { pictureReads } from "./doors-pictures.js";
+import { viewPdfWriter } from "./harness-view-pdf.js";
 import {
   createCommentAnchorRegistry,
   type CommentAnchorBackend,
@@ -814,7 +815,7 @@ function makeEngineEditor(
     };
   }
 
-  Object.assign(editor, pictureReads(worker));
+  Object.assign(editor, pictureReads(worker), viewPdfWriter(worker));
 
   return { editor, fanOut, loads, dispatch, addressed };
 }

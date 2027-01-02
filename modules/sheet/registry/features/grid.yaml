@@ -59,6 +59,7 @@
     rust:
       - "sheet-file/tests/it/objects.rs::an_object_goes_elsewhere_and_stays_fixed_as_it_was__feat__sheet_objects_edit"
       - "sheet-file/tests/it/objects.rs::a_selection_is_split_into_series_as_in_excel__feat__sheet_objects_edit"
+      - "sheet-file/src/objects/tests.rs::commands_lay_charts_and_pictures_on_a_sheet__feat__sheet_objects_edit"
 
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet

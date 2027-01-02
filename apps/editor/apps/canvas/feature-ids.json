@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1113,
+    "command": 1118,
     "keybinding": 287,
     "menu": 760,
     "panel": 142,
@@ -3011,6 +3011,16 @@
       "owner": "media.paged.publish"
     },
     {
+      "id": "command:media.paged.sheet.command.addChart",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.addPicture",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.addSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3191,6 +3201,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.listObjects",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.lowerChartToFrame",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3271,6 +3286,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.orderObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.pageSetup",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3342,6 +3362,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.setColumnWidth",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setObjectBox",
       "kind": "command",
       "owner": "media.paged.sheet"
     },

@@ -841,6 +841,308 @@
           }
         },
         {
+          "id": "media.paged.sheet.command.addChart",
+          "title": "Put a chart on a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "values": {
+                "kind": "text"
+              },
+              "categories": {
+                "kind": "text",
+                "optional": true
+              },
+              "names": {
+                "kind": "text",
+                "optional": true
+              },
+              "kind": {
+                "kind": "enum",
+                "members": [
+                  "column",
+                  "stackedColumn",
+                  "percentStackedColumn",
+                  "bar",
+                  "stackedBar",
+                  "percentStackedBar",
+                  "line",
+                  "stackedLine",
+                  "percentStackedLine",
+                  "area",
+                  "stackedArea",
+                  "percentStackedArea",
+                  "scatter",
+                  "bubble",
+                  "pie",
+                  "donut",
+                  "pieOfPie",
+                  "barOfPie",
+                  "radar",
+                  "filledRadar",
+                  "stock",
+                  "surface",
+                  "waterfall",
+                  "funnel",
+                  "treemap",
+                  "sunburst",
+                  "histogram",
+                  "pareto",
+                  "boxWhisker"
+                ]
+              },
+              "title": {
+                "kind": "text",
+                "optional": true
+              },
+              "seriesIn": {
+                "kind": "enum",
+                "members": ["columns", "rows"],
+                "optional": true
+              },
+              "box": {
+                "kind": "struct",
+                "fields": {
+                  "x": {
+                    "kind": "length"
+                  },
+                  "y": {
+                    "kind": "length"
+                  },
+                  "width": {
+                    "kind": "length"
+                  },
+                  "height": {
+                    "kind": "length"
+                  }
+                },
+                "optional": true
+              }
+            }
+          },
+          "result": {
+            "kind": "text"
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.addPicture",
+          "title": "Put a picture on a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "bytes": {
+                "kind": "bytes",
+                "mime": ["image/png", "image/jpeg"]
+              },
+              "name": {
+                "kind": "text",
+                "optional": true
+              },
+              "cell": {
+                "kind": "text",
+                "default": "A1"
+              },
+              "width": {
+                "kind": "length",
+                "optional": true
+              },
+              "height": {
+                "kind": "length",
+                "optional": true
+              }
+            }
+          },
+          "result": {
+            "kind": "text"
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.listObjects",
+          "title": "List what lies on a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              }
+            }
+          },
+          "result": {
+            "kind": "list",
+            "of": {
+              "kind": "struct",
+              "fields": {
+                "id": {
+                  "kind": "text"
+                },
+                "kind": {
+                  "kind": "text"
+                },
+                "name": {
+                  "kind": "text"
+                },
+                "box": {
+                  "kind": "struct",
+                  "fields": {
+                    "x": {
+                      "kind": "length"
+                    },
+                    "y": {
+                      "kind": "length"
+                    },
+                    "width": {
+                      "kind": "length"
+                    },
+                    "height": {
+                      "kind": "length"
+                    }
+                  }
+                },
+                "order": {
+                  "kind": "number",
+                  "integer": true
+                },
+                "hidden": {
+                  "kind": "bool"
+                },
+                "inCell": {
+                  "kind": "bool"
+                },
+                "canPlace": {
+                  "kind": "bool"
+                },
+                "canDelete": {
+                  "kind": "bool"
+                },
+                "why": {
+                  "kind": "text",
+                  "optional": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.setObjectBox",
+          "title": "Move and resize an object of a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "object": {
+                "kind": "text"
+              },
+              "x": {
+                "kind": "length"
+              },
+              "y": {
+                "kind": "length"
+              },
+              "width": {
+                "kind": "length"
+              },
+              "height": {
+                "kind": "length"
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.orderObject",
+          "title": "Change the order of an object of a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "object": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "enum",
+                "members": ["front", "forward", "backward", "back"]
+              }
+            }
+          },
+          "result": {
+            "kind": "text"
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.deleteObject",
+          "title": "Delete an object of a sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "object": {
+                "kind": "text"
+              }
+            }
+          },
+          "result": {
+            "kind": "number",
+            "integer": true
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.exportPdf",
+          "title": "Export the printed pages as a PDF",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text",
+                "optional": true
+              },
+              "ranges": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              },
+              "title": {
+                "kind": "text",
+                "optional": true
+              }
+            }
+          },
+          "result": {
+            "kind": "struct",
+            "fields": {
+              "bytes": {
+                "kind": "bytes",
+                "mime": ["application/pdf"]
+              },
+              "fileName": {
+                "kind": "text"
+              },
+              "pages": {
+                "kind": "number",
+                "integer": true
+              },
+              "missingFaces": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                }
+              }
+            }
+          }
+        },
+        {
           "id": "media.paged.sheet.command.insertRows",
           "title": "Insert rows",
           "args": {

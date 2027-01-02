@@ -23,13 +23,18 @@
 
 mod fields;
 
+use std::path::Path;
 use std::sync::LazyLock;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+use paged_canvas::channel::HostObjectError;
+use paged_canvas::view_print::ViewPrint;
 use paged_sniff::office::DocumentFile;
 use paged_wire::Address;
 use serde_json::{json, Map, Value};
 use sheet_file::objects::{self, Held};
-use sheet_file::session::SheetSession;
+use sheet_file::session::{SessionError, SheetSession};
 
 use super::fields::{address as item_address, FieldKind};
 use super::manifest::Manifest;
@@ -142,7 +147,7 @@ fn change(doc: &mut DocSession, name: &str, args: &Map<String, Value>) -> Answer
         "addSheet" | "duplicateSheet" => {
             json!(address("sheet", value.as_str().unwrap_or_default()))
         }
-        "deleteChart" => json!(done.copies),
+        "deleteChart" | "deleteObject" => json!(done.copies),
         _ => value,
     })
 }
@@ -156,6 +161,46 @@ fn ask(doc: &mut DocSession, name: &str, args: &Map<String, Value>) -> Answer<Va
         Ok(ran.value)
     })?;
     answer.ok_or_else(|| failed(NO_WORKBOOK_OPEN))
+}
+
+/// The printed pages in a PDF: the scenes the editor prints, one after
+/// another, in the engine's own file.
+fn export_pdf(doc: &mut DocSession, args: &Map<String, Value>) -> Answer<Value> {
+    let answer = workbook::read_live(doc, |doc, live| {
+        let book = live.book().name;
+        let stem = Path::new(&book).file_stem();
+        let stem = stem.map_or("Book1".into(), |s| s.to_string_lossy());
+        let title = text_of(args, "title");
+        let title = if title.is_empty() { &*stem } else { title };
+        let session = live.session();
+        let scope = objects::print_scope(session, args).map_err(refusal)?;
+        let pages = session.print_pages(&scope).map_err(refused_print)?.len();
+        if pages == 0 {
+            return Err(failed("There is nothing to print."));
+        }
+        let look = session.page_view_options(&book, workbook::clock_ms());
+        let model = doc.model().map_err(failed)?;
+        let mut print = ViewPrint::begin(Some(title.to_string())).map_err(failed)?;
+        for index in 0..u32::try_from(pages).unwrap_or(u32::MAX) {
+            let page = session.page_view(&scope, index, &look);
+            let mut picture = |key: &str| session.view_picture(key).ok();
+            print
+                .add_beside(page.map_err(refused_print)?, model, &mut picture)
+                .map_err(failed)?;
+        }
+        let pdf = print.finish().map_err(failed)?;
+        Ok(json!({
+            "bytes": STANDARD.encode(&pdf.bytes),
+            "fileName": format!("{stem}.pdf"),
+            "pages": pdf.pages,
+            "missingFaces": pdf.missing,
+        }))
+    })?;
+    answer.ok_or_else(|| failed(NO_WORKBOOK_OPEN))
+}
+
+fn refused_print(e: SessionError) -> HostObjectError {
+    refusal(e.into())
 }
 
 impl Module for Sheet {
@@ -278,7 +323,8 @@ impl Module for Sheet {
                     .filter_map(Value::as_str);
                 Ok(ids.map(|id| address("cell", id)).collect())
             }
-            "exportCsv" | "pageSetup" | "printPages" => ask(doc, name, &args),
+            "exportCsv" | "listObjects" | "pageSetup" | "printPages" => ask(doc, name, &args),
+            "exportPdf" => export_pdf(doc, &args),
             _ if objects::is_command(name) => change(doc, name, &args),
             other => Err(failed(format!("{other} has no native implementation"))),
         }

@@ -240,7 +240,8 @@ vendored from `@paged-media/canvas-wasm` and `@paged-media/introspect-wasm` 0.73
   sum for the whole app is checked in the editor.
 - **The headless host** wires no scene-layer or tile channel, and no shell, consent,
   worker, native-document, journal, widget, diagnostics, module, page-navigation, text-reveal
-  or caret backend. The engine text shaper is opt-in (`engineShaper`). Gestures replay through the gesture test kit's DSL against
+  or caret backend. It draws on no canvas, and writes a bundle's own pages into a PDF
+  (`contribute.viewPdf`). The engine text shaper is opt-in (`engineShaper`). Gestures replay through the gesture test kit's DSL against
   `host.editor` (0.2.73-canary.0); the headless host itself drives no pointer.
 - **Two packages are not on npm, by decision.** `@paged-media/ai` and `@paged-media/cli` are
   private workspace packages (PM-0008); `release.yml` publishes only `plugin-api` and
