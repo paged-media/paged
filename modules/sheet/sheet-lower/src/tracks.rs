@@ -25,9 +25,9 @@
 //! scene is built on the same window, so the page table and the grid show
 //! the same cells with the same sizes and styles:
 //!
-//! - **Sizes** are the sheet's own: column widths in character units times
-//!   [`crate::CHAR_TO_PT`], row heights in pt ([`col_width_pt`] /
-//!   [`row_height_pt`], which `sheet-grid` uses too). Nothing is measured.
+//! - **Sizes** are the sheet's own: column widths by the one rule of
+//!   `sheet_core::width`, row heights in pt ([`row_height_pt`]), which
+//!   `sheet-grid` uses too. Nothing is measured.
 //! - **Indices** are SHEET indices: `LoweredRow::index`, `LoweredCol::index`,
 //!   `LoweredCell::col`, the merges' `row`/`col` and the data bars'
 //!   `row`/`col`. A refresh after a scroll aligns tracks by them. The printed
@@ -50,7 +50,7 @@ use crate::style::{NoStyles, VisualStyleSource};
 use crate::{
     bar_rect, lower_cell_cf, lower_cell_display, place_icon, BorderLines, CellStyler, DataBarRect,
     LoweredCell, LoweredCol, LoweredContent, LoweredRow, LoweredStyle, MergeSpan, Rule, RuleSet,
-    CHAR_TO_PT, DEFAULT_COL_CHARS, DEFAULT_ROW_PT,
+    DEFAULT_ROW_PT,
 };
 use sheet_core::{Align, SheetId, SheetModel, Worksheet};
 use sheet_format::{FormatCache, FormatCtx};
@@ -77,27 +77,21 @@ pub struct TrackOptions {
     pub frozen_cols: u32,
 }
 
-/// Column width in pt: the sheet's width in character units (or the xlsx
-/// default) times [`CHAR_TO_PT`]. The grid scene and the page use this one
-/// rule, so a column is equally wide on both surfaces.
-pub fn col_width_pt(ws: Option<&Worksheet>, col: u32) -> f64 {
-    ws.and_then(|w| w.col_widths.get(&col).copied())
-        .unwrap_or(DEFAULT_COL_CHARS)
-        * CHAR_TO_PT
-}
-
 /// Row height in pt: the sheet's height (already pt) or the default.
 pub fn row_height_pt(ws: Option<&Worksheet>, row: u32) -> f64 {
     ws.and_then(|w| w.row_heights.get(&row).copied())
         .unwrap_or(DEFAULT_ROW_PT)
 }
 
+/// A digit of the printed headings: 7 px.
+const HEADING_DIGIT_PT: f64 = 5.25;
+
 /// The width of the printed heading column when the largest row number it
 /// shows is `max_row_number` (1-based): room for its digits plus a margin,
 /// never narrower than three digits.
 pub fn heading_col_width_pt(max_row_number: u32) -> f64 {
     let digits = max_row_number.max(1).to_string().len().max(3);
-    6.0 + digits as f64 * CHAR_TO_PT
+    6.0 + digits as f64 * HEADING_DIGIT_PT
 }
 
 /// The style of the printed heading cells: boxed on every edge, no fill
@@ -205,7 +199,7 @@ pub fn lower_tracks_cf(
     // The heading track (if printed) leads each axis: display index 0.
     let hd = usize::from(opts.print_headings);
     let heights: Vec<f64> = rows.iter().map(|&r| row_height_pt(ws, r)).collect();
-    let widths: Vec<f64> = cols.iter().map(|&c| col_width_pt(ws, c)).collect();
+    let widths: Vec<f64> = cols.iter().map(|&c| model.col_width_pt(sheet, c)).collect();
     let heading_w = heading_col_width_pt(rows.iter().map(|r| r + 1).max().unwrap_or(1));
     let heading_h = DEFAULT_ROW_PT;
 
@@ -552,7 +546,7 @@ mod tests {
         assert!(lc.rules.h.is_empty() && lc.rules.v.is_empty());
         assert_eq!(lc.header_rows, 0);
         // Widths are the sheet's own pt sizes, never measured.
-        assert!((lc.cols[0].width_pt - DEFAULT_COL_CHARS * CHAR_TO_PT).abs() < 1e-9);
+        assert!((lc.cols[0].width_pt - 48.0).abs() < 1e-9);
     }
 
     #[test]

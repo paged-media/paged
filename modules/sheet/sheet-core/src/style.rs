@@ -57,6 +57,9 @@ pub struct CellStyle {
 pub struct StyleTable {
     styles: Interner<CellStyle>,
     num_fmts: Vec<CompactString>,
+    /// The widest digit of the workbook's default font in px at 96 dpi, the
+    /// unit of its column widths (see [`crate::width`]; sheet ADR 544).
+    pub digit_px: u32,
 }
 
 impl StyleTable {
@@ -69,6 +72,7 @@ impl StyleTable {
         StyleTable {
             styles,
             num_fmts: vec![CompactString::new("General")],
+            digit_px: crate::width::DEFAULT_DIGIT_PX,
         }
     }
 

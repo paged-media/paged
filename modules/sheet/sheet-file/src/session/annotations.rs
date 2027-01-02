@@ -36,7 +36,7 @@
 //!   viewport.
 
 use sheet_core::condfmt::CfRange;
-use sheet_core::Worksheet;
+use sheet_core::{SheetId, SheetModel, Worksheet};
 use sheet_xlsx::links::HyperlinkSpec;
 use sheet_xlsx::parts::pictures::{PictureAnchor, EMU_PER_PT};
 
@@ -152,11 +152,12 @@ pub(crate) struct Placed {
     pub in_cell: bool,
 }
 
-/// [`Placed`] for `anchor` on sheet `ws` (hidden tracks take no room).
-pub(crate) fn place_anchor(ws: Option<&Worksheet>, anchor: &PictureAnchor) -> Placed {
+/// [`Placed`] for `anchor` on `sheet` (hidden tracks take no room).
+pub(crate) fn place_anchor(model: &SheetModel, sheet: SheetId, anchor: &PictureAnchor) -> Placed {
+    let ws = model.sheet(sheet);
     let at = |o: &sheet_xlsx::parts::pictures::CellOffset| {
         (
-            sheet_x(ws, o.col) + o.col_off as f64 / EMU_PER_PT,
+            sheet_x(model, sheet, o.col) + o.col_off as f64 / EMU_PER_PT,
             sheet_y(ws, o.row) + o.row_off as f64 / EMU_PER_PT,
         )
     };
@@ -197,9 +198,9 @@ pub(crate) fn place_anchor(ws: Option<&Worksheet>, anchor: &PictureAnchor) -> Pl
             false,
         ),
         PictureAnchor::InCell { row, col } => {
-            let x0 = sheet_x(ws, col);
+            let x0 = sheet_x(model, sheet, col);
             let y0 = sheet_y(ws, row);
-            let w = sheet_lower::tracks::col_width_pt(ws, col);
+            let w = model.col_width_pt(sheet, col);
             let h = sheet_lower::tracks::row_height_pt(ws, row);
             (x0, y0, w, h, row, col, true)
         }
@@ -218,10 +219,11 @@ pub(crate) fn place_anchor(ws: Option<&Worksheet>, anchor: &PictureAnchor) -> Pl
 }
 
 /// The sheet x of a column's left edge (hidden columns take no room).
-pub(crate) fn sheet_x(ws: Option<&Worksheet>, col: u32) -> f64 {
+pub(crate) fn sheet_x(model: &SheetModel, sheet: SheetId, col: u32) -> f64 {
+    let ws = model.sheet(sheet);
     (0..col)
         .filter(|&c| !ws.is_some_and(|w| w.col_hidden(c)))
-        .map(|c| sheet_lower::tracks::col_width_pt(ws, c))
+        .map(|c| model.col_width_pt(sheet, c))
         .sum()
 }
 
@@ -564,7 +566,7 @@ impl SheetSession {
     /// The pictures of a sheet, placed in sheet points.
     pub fn list_pictures(&self, sheet: u16) -> Result<Vec<PictureInfo>, SessionError> {
         self.validate_sheet(sheet)?;
-        let ws = self.engine().model().sheets.get(sheet as usize);
+        let model = self.engine().model();
         Ok(self
             .doc
             .pictures_of(sheet)
@@ -580,7 +582,7 @@ impl SheetSession {
                     dx,
                     dy,
                     in_cell,
-                } = place_anchor(ws, &p.anchor);
+                } = place_anchor(model, sheet, &p.anchor);
                 let (look, placement) = match p.dml.as_deref() {
                     Some(d) => sheet_chart::native::picture_placed(
                         &self
@@ -698,7 +700,8 @@ impl SheetSession {
         if pictures.is_empty() || vp.col_indices.is_empty() || vp.row_indices.is_empty() {
             return;
         }
-        let ws = self.engine().model().sheets.get(sheet as usize);
+        let model = self.engine().model();
+        let ws = model.sheet(sheet);
         // The scrolled pane starts at its first shown track; the frozen one
         // at the sheet's origin.
         let fc = vp.frozen_cols as usize;
@@ -706,7 +709,7 @@ impl SheetSession {
         let scroll_x0 = vp
             .col_indices
             .get(fc)
-            .map(|&c| (vp.x_offsets[fc], sheet_x(ws, c)));
+            .map(|&c| (vp.x_offsets[fc], sheet_x(model, sheet, c)));
         let scroll_y0 = vp
             .row_indices
             .get(fr)

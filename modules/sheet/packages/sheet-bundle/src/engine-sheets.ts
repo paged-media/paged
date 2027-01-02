@@ -1,8 +1,9 @@
 // The engine doors of a workbook's sheets as a whole (sheet ADR 544): moved
-// and copied, and what of them is printed. Every method forwards to a sheet-js wasm call (the Rust engine
-// decides everything); the camelCase facade below is spread into
-// `wrapEngine`'s. All methods are optional on the facade so a test fake or an
-// older artifact without them stays a valid engine.
+// and copied, what of them is printed, and how wide their columns are. Every
+// method forwards to a sheet-js wasm call (the Rust engine decides
+// everything); the camelCase facade below is spread into `wrapEngine`'s. All
+// methods are optional on the facade so a test fake or an older artifact
+// without them stays a valid engine.
 import type { CellChange } from "./engine";
 
 export interface SheetEngineSheets {
@@ -18,12 +19,17 @@ export interface SheetEngineSheets {
    *  order; none prints the whole sheet again. Throws, with nothing changed,
    *  when one is no range or is on another sheet. */
   setPrintAreas?(sheet: number, ranges: readonly string[]): void;
+  /** What `ask` answers with the column widths pages were written with
+   *  before sheet ADR 544: to recognise what a document recorded of a placed
+   *  table. `ask` must not wait for anything. */
+  withEarlierWidths?<T>(ask: () => T): T;
 }
 
 export interface SheetWasmEngineSheets {
   move_sheet?(from: number, to: number): { changed: CellChange[] };
   duplicate_sheet?(sheet: number): number;
   set_print_areas?(sheet: number, ranges: string[]): void;
+  earlier_widths?(on: boolean): void;
 }
 
 type Need = <K extends keyof SheetWasmEngineSheets>(
@@ -49,6 +55,14 @@ export function wrapSheets(
     setPrintAreas: (sheet, ranges) => {
       tick();
       need("set_print_areas")(sheet, [...ranges]);
+    },
+    withEarlierWidths: (ask) => {
+      need("earlier_widths")(true);
+      try {
+        return ask();
+      } finally {
+        need("earlier_widths")(false);
+      }
     },
   };
 }

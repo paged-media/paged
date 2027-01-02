@@ -105,8 +105,8 @@ fn sheet_grid_freeze_render() {
     let fz = scene.freeze.expect("the scene renders the frozen band");
     assert_eq!(fz.rows, 2);
     assert_eq!(fz.cols, 1);
-    // 1 default col (44.2575 pt) + 2 default rows (30 pt) frozen.
-    assert!((fz.frozen_width_pt - 44.2575).abs() < 1e-9);
+    // 1 default col (48 pt) + 2 default rows (30 pt) frozen.
+    assert!((fz.frozen_width_pt - 48.0).abs() < 1e-9);
     assert!((fz.frozen_height_pt - 30.0).abs() < 1e-9);
 
     // No-freeze workbook → the scene carries no frozen band.

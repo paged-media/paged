@@ -17,8 +17,10 @@
  */
 
 //! The wasm doors of a workbook's sheets as a whole (sheet ADR 544): moved
-//! and copied, and what of them is printed. A forwarding shim like `lib.rs`'s: nothing computes here.
+//! and copied, what of them is printed, and how wide their columns are. A
+//! forwarding shim like `lib.rs`'s: nothing computes here.
 
+use sheet_core::width::WidthRule;
 use wasm_bindgen::prelude::*;
 
 use crate::wasm::{map_err, to_js, SheetEngine};
@@ -44,5 +46,16 @@ impl SheetEngine {
         self.session
             .set_print_areas(sheet, &ranges)
             .map_err(map_err)
+    }
+
+    /// Answer with the column widths pages were written with before sheet ADR
+    /// 544 while `on`: to recognise what a document recorded of a placed
+    /// table, and for nothing else.
+    pub fn earlier_widths(&mut self, on: bool) {
+        self.session.set_width_rule(if on {
+            WidthRule::Earlier
+        } else {
+            WidthRule::Excel
+        });
     }
 }

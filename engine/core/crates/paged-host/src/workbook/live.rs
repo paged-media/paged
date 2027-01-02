@@ -122,7 +122,7 @@ pub(crate) fn write<T>(
         Some(hash) => hash.clone(),
         None => save(&mut live)?.hash,
     };
-    let page = refresh::Page::read(doc.model().map_err(failed)?, &live.book.session);
+    let page = refresh::Page::read(doc.model().map_err(failed)?, &mut live.book.session);
     let (value, written) = match change(&mut live.book.session) {
         Ok(done) => done,
         Err(refusal) => {

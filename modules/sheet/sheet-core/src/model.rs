@@ -56,6 +56,9 @@ pub struct SheetModel {
     /// gives `""`, as in Excel. W3 versioned amendment (sheet ADR 516);
     /// never written to the file.
     pub document_name: Option<CompactString>,
+    /// Which rule [`col_width_pt`](Self::col_width_pt) follows (sheet ADR
+    /// 544); never written to the file.
+    pub width_rule: crate::width::WidthRule,
 }
 
 /// The first [`SheetId`] of [`SheetModel::external_sheets`].
@@ -79,6 +82,7 @@ impl SheetModel {
             preserved: PreservedParts::default(),
             external_sheets: Vec::new(),
             document_name: None,
+            width_rule: Default::default(),
         }
     }
 
@@ -165,8 +169,15 @@ pub struct Worksheet {
     pub name: CompactString,
     /// Sparse cells keyed by `(row, col)` (row-major iteration order).
     pub cells: BTreeMap<(u32, u32), Cell>,
-    /// Column widths in characters (XLSX convention).
+    /// Column widths as the workbook stores them: characters of its default
+    /// font, padding included (see [`crate::width`]).
     pub col_widths: BTreeMap<u32, f64>,
+    /// The stored width of a column without one (`<sheetFormatPr
+    /// defaultColWidth>`; sheet ADR 544, additive).
+    pub default_col_width: Option<f64>,
+    /// The characters such a column shows when the sheet gives no width for
+    /// it (`baseColWidth`).
+    pub base_col_width: Option<u32>,
     /// Row heights in points.
     pub row_heights: BTreeMap<u32, f64>,
     pub merges: Vec<RangeRef>,

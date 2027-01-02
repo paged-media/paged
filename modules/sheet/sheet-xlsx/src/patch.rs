@@ -68,10 +68,6 @@ pub(crate) struct PatchInput<'a> {
     pub shared: &'a [CompactString],
 }
 
-/// Excel's stored default column width for the default font (Calibri 11:
-/// 8.43 characters plus padding).
-const DEFAULT_COL_WIDTH: f64 = 9.140625;
-
 /// How an original `<f>` stores its formula.
 #[derive(Clone, Debug, PartialEq)]
 enum FKind {
@@ -977,16 +973,7 @@ pub(crate) fn patch_worksheet(input: &PatchInput<'_>) -> Result<Option<Vec<u8>>,
                 rec.meta.custom_width = true;
             }
         }
-        let default_width = input
-            .binding
-            .captured
-            .items
-            .iter()
-            .find(|c| captured_local(&c.bytes) == "sheetFormatPr")
-            .and_then(|c| crate::xtree::XNode::parse(&c.bytes).ok())
-            .and_then(|n| n.attr("defaultColWidth"))
-            .and_then(|w| w.parse::<f64>().ok())
-            .unwrap_or(DEFAULT_COL_WIDTH);
+        let default_width = input.model.default_col_width(input.binding.sheet_id);
         let new = render_cols(&prefix, &want, default_width).unwrap_or_default();
         match cols_span {
             Some(s) => edits.push((s.start, s.end, new.into_bytes())),

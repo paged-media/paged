@@ -25,6 +25,7 @@ mod data;
 mod data_merge;
 mod decks;
 mod draw_commands;
+mod earlier_widths;
 mod files;
 mod font_soak;
 mod fonts;

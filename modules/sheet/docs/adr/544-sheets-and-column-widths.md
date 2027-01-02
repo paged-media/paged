@@ -1,13 +1,17 @@
-# ADR 544 — Sheets are moved and copied in the file
+# ADR 544 — Sheets are moved and copied in the file; column widths are Excel's
 
-- **Status:** Accepted 2027-01-02. Extends ADRs 513 and 517.
-- **Scope:** `sheet-xlsx/src/{sheet_package,sheet_refs,structure}.rs`, `sheet-file/src/session/{sheets,open}.rs`.
+- **Status:** Accepted 2027-01-02. Extends ADRs 510, 513 and 517.
+- **Scope:** `sheet-xlsx/src/{sheet_package,sheet_refs,structure}.rs`, `sheet-file/src/session/{sheets,open,placed}.rs`,
+  `sheet-core/src/width.rs`.
 
 ## Context
 
 In a session a sheet's number is its tab, and cells, formulas, names, tables, filters, comments and charts are all kept
 by that number. Moving or copying a sheet would have to renumber each of these tables, and whoever adds one would have
 to remember it. Deleting a sheet was refused as soon as the workbook had a chart.
+
+A column was 5.25 pt wide for each character its workbook stores, and 44.26 pt when the workbook says nothing. In Excel
+that column is 64 px, 48 pt: the stored width has the cell's padding in it, and a column is a whole number of pixels.
 
 ## Decision
 
@@ -24,6 +28,21 @@ to remember it. Deleting a sheet was refused as soon as the workbook had a chart
    deleted, hands over to the next sheet inside.
 4. **What cannot be copied is refused by name**: a slicer, a timeline, a data connection, content of an unknown kind, and
    any sheet of a macro workbook, whose code belongs to its sheet. A sheet a slicer filters is not deleted either.
+5. **One rule turns a stored width into points** (`sheet_core::width`, ECMA-376 Part 1 §18.3.1.13): with the widest digit
+   `d` of the font of `Normal` in pixels, `trunc((256 w + trunc(128 / d)) / 256 * d)` px, 0.75 pt each. The grid, the
+   pages, the anchors of pictures and `CELL("width")` all ask it. `d` comes from a table of the fonts workbooks use as
+   their default, read from the fonts' own device widths; any other font counts as Calibri 11, 7 px.
+6. **A column nobody sized** has the sheet's `defaultColWidth`, else `baseColWidth` characters (8 when absent) and
+   5 px, up to the next multiple of 8 px. Both are read into the model (`Worksheet::{default_col_width,
+   base_col_width}`, `StyleTable::digit_px`) and stay in the file as they are.
+7. **What is on a page keeps its widths until the workbook changes.** A placed table records the hash of the content it
+   was written with, widths included, so the new rule alone would make every table look out of date. The comparison
+   therefore asks twice: with the present rule, and, where that is not what was recorded, with the one pages were
+   written with before (`WidthRule::Earlier`). When the second answer has the recorded hash, only the rule has changed:
+   the table is current and nothing is written. When neither has it, the workbook has changed, and the refresh writes
+   the new widths into the table where it stands; so does a relink. The editor (`asRecorded` in `lower.ts`, for tables,
+   windows and chains) and the native host (`SheetSession::as_shown`) ask the same way, and nothing else may ask under
+   the earlier rule.
 
 ## Consequences
 
@@ -31,8 +50,14 @@ to remember it. Deleting a sheet was refused as soon as the workbook had a chart
   passed the other end: it stays short, as in Excel. A host that needs it back keeps a stored version.
 - Each of the three costs a save and a load of the workbook.
 - A workbook that calculates only on demand is calculated by these three.
+- A document placed before the rule costs a second lowering of each table when it is opened. Its tables change their
+  widths with the first refresh after an edit, all of them at once.
+- A default font that is not in the table may make columns a pixel or more per character too narrow or too wide.
 
 ## Evidence
 
 - `sheet-xlsx/src/sheet_package_tests.rs` and `sheet_refs_tests.rs`: the package and the reference text.
 - `sheet-file/tests/it/sheets.rs`: real packages edited, saved and reopened.
+- `sheet-file/tests/it/widths.rs`, `paged-host/tests/it/earlier_widths.rs` and `test/headless/native-document.headless.test.ts`:
+  three documents written before the rule (`test/fixtures/earlier-*.paged`), recognised, left alone, and refreshed in
+  place after an edit.

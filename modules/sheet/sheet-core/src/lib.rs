@@ -52,6 +52,7 @@ pub mod style;
 pub mod table;
 pub mod value;
 pub mod visual;
+pub mod width;
 
 // ---- Crate-root re-exports of the key public types (spec §5). ----
 
