@@ -30,6 +30,7 @@ import {
   loadBundle,
   mapBacking,
   silentConsole as silent,
+  type NotifySink,
 } from "@paged-media/plugin-sdk";
 import {
   commitsSince,
@@ -59,7 +60,7 @@ const SQUARE = {
   itemTransform: null,
 };
 
-function drawHarness(options: FakeEditorOptions = {}) {
+function drawHarness(options: FakeEditorOptions = {}, notifySink?: NotifySink) {
   const fake = createFakeEditor({
     selection: [PATH],
     hitTest: () => PATH,
@@ -79,6 +80,7 @@ function drawHarness(options: FakeEditorOptions = {}) {
   loadBundle(() => fake.editor, drawBundle, {
     console: silent,
     storage: mapBacking(),
+    ...(notifySink && { notifySink }),
   });
   return { fake, g: gestures(fake) };
 }
@@ -184,6 +186,36 @@ describe("paged.draw tools through the gesture DSL", () => {
     await g.tool("curvature").click([400, 100]).click([450, 200]).settle();
     const mark = fake.mark();
     await g.tool("addAnchor").settle();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
+  });
+
+  it("Curvature: a path that is refused when the tool is put down is said and leaves no preview @level:gesture", async () => {
+    const told: { action: string; reason?: string }[] = [];
+    const { fake, g } = drawHarness(
+      { refuse: () => "the layer is locked" },
+      { notify: (_bundle, n) => void told.push(n) },
+    );
+    await g.tool("curvature").click([400, 100]).click([450, 200]).settle();
+    expect(fake.currentPreview()).not.toBeNull();
+    await g.tool("addAnchor").settle();
+    expect(fake.currentPreview()).toBeNull();
+    expect(told).toMatchObject([{ action: "draw the path" }]);
+  });
+
+  it("Curvature: a save leaves a first point where it is @level:gesture", async () => {
+    const { fake, g } = drawHarness();
+    const curvature = fake
+      .tools()
+      .find((t) => t.id === "media.paged.draw.tool.curvature")!.gesture!();
+    await g
+      .tool(() => curvature)
+      .click([400, 100])
+      .settle();
+    const mark = fake.mark();
+    await curvature.finish!();
+    expect(commitsSince(fake, mark).applied).toHaveLength(0);
+    await g.click([450, 200]).settle();
+    await curvature.finish!();
     expect(commitsSince(fake, mark).applied).toHaveLength(1);
   });
 
