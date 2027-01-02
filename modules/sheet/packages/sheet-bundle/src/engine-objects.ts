@@ -60,6 +60,7 @@ export type SheetRenumbered =
 export interface SheetWritten {
   /** The cells it changed by name; empty for a write with another reach. */
   touched: TouchedCells[];
+  /** Each with the id its sheet had before the write. */
   renamed: { sheet: number; was: string }[];
   /** The workbook's name, where the write gave it one. */
   name: string | null;

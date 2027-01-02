@@ -92,7 +92,7 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
         }
         "duplicateSheet" => {
             let made = s.duplicate_sheet(sheet_of(s, args)?)?;
-            p.done.renumbered.push(Renumbered::Inserted { sheet: made });
+            p.renumber(Renumbered::Inserted { sheet: made });
             let id = escape_id(&sheet_name(s, made)?);
             p.done.created.push(id.clone());
             json!(id)
@@ -102,7 +102,7 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
             let to = tab(s, args)?;
             s.move_sheet(from, to)?;
             if from != to {
-                p.done.renumbered.push(Renumbered::Moved { from, to });
+                p.renumber(Renumbered::Moved { from, to });
             }
             Value::Null
         }

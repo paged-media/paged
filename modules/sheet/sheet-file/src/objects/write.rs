@@ -22,6 +22,9 @@
 //! and carried out in order afterwards. An operation that fails while it is
 //! carried out leaves the workbook half written, and the refusal says so: the
 //! host goes back to the bytes it held before.
+//!
+//! A sheet's number is its place among the tabs, so a step keeps the one its
+//! sheet had when it was planned and looks up the one it has now.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -84,6 +87,7 @@ impl From<&ResolvedRange> for Region {
 /// A sheet a write gave another name.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Renamed {
+    /// Its number before the write.
     pub sheet: u16,
     /// The name it had.
     pub was: String,
@@ -153,16 +157,57 @@ impl Written {
 #[derive(Default)]
 pub(super) struct Pending {
     cells: Vec<CellInput>,
+    /// The sheets by the number the steps were planned with.
+    names: Vec<String>,
     pub done: Written,
 }
 
 impl Pending {
+    /// For steps planned for the workbook as it is.
+    pub fn over(s: &SheetSession) -> Pending {
+        Pending {
+            names: s.list_sheets().into_iter().map(|x| x.name).collect(),
+            ..Pending::default()
+        }
+    }
+
     pub fn flush(&mut self, s: &mut SheetSession) -> Answer<()> {
         let cells = std::mem::take(&mut self.cells);
         if !cells.is_empty() {
             s.set_cells(&cells)?;
         }
         Ok(())
+    }
+
+    /// The number the sheet planned as `id` has now.
+    fn now(&self, id: u16) -> Answer<u16> {
+        self.done.sheet_now(id).ok_or_else(|| {
+            let name = self.names.get(usize::from(id)).map_or("", String::as_str);
+            failed(format!(
+                "the sheet \"{name}\" is deleted earlier in the same write"
+            ))
+        })
+    }
+
+    /// Where a name lives that is one sheet's own, or the workbook's.
+    fn scope(&self, scope: Option<u16>) -> Answer<Option<u16>> {
+        scope.map(|id| self.now(id)).transpose()
+    }
+
+    /// The cells planned as `r`, on the sheet where they are now.
+    fn here(&self, r: ResolvedRange) -> Answer<ResolvedRange> {
+        let sheet = self.now(r.sheet)?;
+        Ok(ResolvedRange { sheet, ..r })
+    }
+
+    /// Sheets have other numbers from here on.
+    pub fn renumber(&mut self, by: Renumbered) {
+        self.done.touched.retain_mut(|r| {
+            let now = by.now(r.sheet);
+            r.sheet = now.unwrap_or(r.sheet);
+            now.is_some()
+        });
+        self.done.renumbered.push(by);
     }
 
     pub fn touch(&mut self, r: &ResolvedRange) {
@@ -189,12 +234,16 @@ impl Pending {
     }
 }
 
-type Step<'a> = Box<dyn FnOnce(&mut SheetSession, &mut Pending) -> Answer<()> + 'a>;
+pub(super) type Step<'a> = Box<dyn FnOnce(&mut SheetSession, &mut Pending) -> Answer<()> + 'a>;
 
 /// Carry out `ops` in order.
 pub fn write(s: &mut SheetSession, ops: &[Op], refs: &StyleRefs) -> Answer<Written> {
-    let steps = ops
-        .iter()
+    let steps = plan(s, ops, refs)?;
+    carry_out(s, steps, Pending::over(s))
+}
+
+pub(super) fn plan<'a>(s: &SheetSession, ops: &'a [Op], refs: &StyleRefs) -> Answer<Vec<Step<'a>>> {
+    ops.iter()
         .map(|op| match op {
             Op::Set {
                 kind,
@@ -205,8 +254,14 @@ pub fn write(s: &mut SheetSession, ops: &[Op], refs: &StyleRefs) -> Answer<Writt
             Op::Create { kind, props } => create(s, kind, props, refs),
             Op::Delete { kind, id } => delete(s, kind, &unescape_id(id)),
         })
-        .collect::<Answer<Vec<Step<'_>>>>()?;
-    let mut p = Pending::default();
+        .collect()
+}
+
+pub(super) fn carry_out(
+    s: &mut SheetSession,
+    steps: Vec<Step<'_>>,
+    mut p: Pending,
+) -> Answer<Written> {
     let run = || {
         steps.into_iter().try_for_each(|step| step(s, &mut p))?;
         p.flush(s)
@@ -252,6 +307,7 @@ fn set_style<'a>(r: ResolvedRange, key: &str, path: &str, v: &Value) -> Answer<S
     let patch: StylePatchArg = argument(path, json!({ key: v }))?;
     Ok(Box::new(move |s, p| {
         p.flush(s)?;
+        let r = p.here(r)?;
         s.set_style(r.sheet, &r.range, patch)?;
         p.touch(&r);
         Ok(())
@@ -282,6 +338,7 @@ fn set<'a>(
                 _ => return Err(read_only(kind, path)),
             };
             Ok(Box::new(move |_, p| {
+                let r = p.here(r)?;
                 p.cell(r.sheet, r.top, r.left, input);
                 p.touch(&r);
                 Ok(())
@@ -326,7 +383,7 @@ fn set_sheet<'a>(sheet: u16, id: &str, path: &str, v: &Value) -> Answer<Step<'a>
         let (was, name) = (id.to_string(), text(v));
         return Ok(Box::new(move |s, p| {
             p.flush(s)?;
-            s.rename_sheet(sheet, &name)?;
+            s.rename_sheet(p.now(sheet)?, &name)?;
             p.done.renamed.push(Renamed { sheet, was });
             Ok(())
         }));
@@ -340,7 +397,8 @@ fn set_sheet<'a>(sheet: u16, id: &str, path: &str, v: &Value) -> Answer<Step<'a>
         .filter(|n| (0.0..=f64::from(sheet_core::MAX_ROW) + 1.0).contains(n))
         .ok_or_else(|| failed(format!("{path} must be a number of 0 or more, not {v}")))?
         as u32;
-    Ok(Box::new(move |s, _| {
+    Ok(Box::new(move |s, p| {
+        let sheet = p.now(sheet)?;
         let now = s.get_layout(sheet)?;
         let (r, c) = if rows {
             (n, now.freeze_cols)
@@ -376,6 +434,7 @@ fn set_range<'a>(r: ResolvedRange, id: &str, path: &str, v: &Value) -> Answer<St
                 );
             }
             Ok(Box::new(move |_, p| {
+                let r = p.here(r)?;
                 for (row, inputs) in (r.top..).zip(inputs) {
                     for (col, input) in (r.left..).zip(inputs) {
                         p.cell(r.sheet, row, col, input);
@@ -388,6 +447,7 @@ fn set_range<'a>(r: ResolvedRange, id: &str, path: &str, v: &Value) -> Answer<St
         "formula" => {
             let f = formula(v)?;
             Ok(Box::new(move |s, p| {
+                let r = p.here(r)?;
                 if f.is_empty() {
                     p.clear(&r);
                     return Ok(());
@@ -427,6 +487,7 @@ fn set_name<'a>(s: &SheetSession, id: &str, path: &str, v: &Value) -> Answer<Ste
     let moved = !casefold::eq(&to, &was) || to_scope != scope;
     Ok(Box::new(move |s, p| {
         p.flush(s)?;
+        let (scope, to_scope) = (p.scope(scope)?, p.scope(to_scope)?);
         s.define_name(to_scope.unwrap_or(0), &to, &refers_to, to_scope)?;
         if moved {
             s.delete_name(scope.unwrap_or(0), &was, scope)?;
@@ -518,6 +579,7 @@ fn create<'a>(
             let scope = given("scope").map(|n| sheet_id(s, n)).transpose()?;
             Ok(Box::new(move |s, p| {
                 p.flush(s)?;
+                let scope = p.scope(scope)?;
                 s.define_name(scope.unwrap_or(0), name, refers_to, scope)?;
                 p.done.created.push(name_id(s, name, scope)?);
                 Ok(())
@@ -531,6 +593,7 @@ fn create<'a>(
             let (style, name) = (given("style"), given("name"));
             Ok(Box::new(move |s, p| {
                 p.flush(s)?;
+                let sheet = p.scope(sheet)?;
                 let t = s.create_table(sheet.unwrap_or(0), range, headers, style, name)?;
                 let r = s.resolve_range_a1(t.sheet, &t.range)?;
                 p.touch(&r);
@@ -554,8 +617,8 @@ fn create_chart<'a>(
     let first = first.ok_or_else(|| failed("a chart needs at least one series"))?;
     let values = first["values"].as_str().unwrap_or_default();
     let sheet = match split_sheet(values) {
-        Some((name, _)) => sheet_id(s, &name)?,
-        None => 0,
+        Some((name, _)) => Some(sheet_id(s, &name)?),
+        None => None,
     };
     // `add_chart` reads plain A1 on its sheet; the series as they are given
     // (on any sheet) follow with the other properties.
@@ -570,6 +633,7 @@ fn create_chart<'a>(
     let title = text_of(props, "title").unwrap_or_default();
     Ok(Box::new(move |s, p| {
         p.flush(s)?;
+        let sheet = p.scope(sheet)?.unwrap_or(0);
         let index = s.add_chart(sheet, plain(values), plain(categories), kind, title, "")?;
         for patch in patches {
             s.update_chart(index, patch)?;
@@ -585,15 +649,17 @@ fn delete<'a>(s: &SheetSession, kind: &str, id: &str) -> Answer<Step<'a>> {
             let sheet = sheet_id(s, id)?;
             Ok(Box::new(move |s, p| {
                 p.flush(s)?;
+                let sheet = p.now(sheet)?;
                 s.delete_sheet(sheet)?;
-                p.done.renumbered.push(Renumbered::Deleted { sheet });
+                p.renumber(Renumbered::Deleted { sheet });
                 Ok(())
             }))
         }
         "namedRange" => {
             let n = name(s, id)?;
-            Ok(Box::new(move |s, _| {
-                Ok(s.delete_name(n.scope.unwrap_or(0), &n.name, n.scope)?)
+            Ok(Box::new(move |s, p| {
+                let scope = p.scope(n.scope)?;
+                Ok(s.delete_name(scope.unwrap_or(0), &n.name, scope)?)
             }))
         }
         "chart" => {
@@ -610,7 +676,7 @@ fn delete<'a>(s: &SheetSession, kind: &str, id: &str) -> Answer<Step<'a>> {
                 _ => resolve(s, id)?,
             };
             Ok(Box::new(move |_, p| {
-                p.clear(&r);
+                p.clear(&p.here(r)?);
                 Ok(())
             }))
         }

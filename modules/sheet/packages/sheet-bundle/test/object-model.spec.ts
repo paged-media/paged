@@ -628,6 +628,46 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(await until(pageB2, "after the undo")).toBe("after the undo");
     });
 
+    it("a batch that deletes two sheets deletes those two; a write to one of them refuses it whole", async () => {
+      await h.objects.batch(
+        ["B", "C", "D"].map((name) => ({
+          op: "create" as const,
+          kind: `${P}/sheet`,
+          props: { name },
+        })) as never,
+      );
+      const four = ["Sheet1", "B", "C", "D"];
+      const gone = (name: string) =>
+        ({ op: "delete", address: `${P}/sheet/${name}` }) as never;
+      const write = (sheet: string) =>
+        ({
+          op: "set",
+          address: `${P}/cell/${sheet}!A1`,
+          path: "value",
+          value: `on ${sheet}`,
+        }) as never;
+      const refused = await h.objects.batch([
+        write("C"),
+        gone("B"),
+        write("B"),
+      ]);
+      expect(refused.applied).toBe(false);
+      expect(refused.reason).toContain(
+        'the sheet "B" is deleted earlier in the same write',
+      );
+      expect(await sheetNames()).toEqual(four);
+      const c1 = async () =>
+        val(await h.objects.get(`${P}/cell/C!A1`, "value"));
+      expect(await c1()).toBe("");
+
+      const r = await h.objects.batch([gone("Sheet1"), gone("B"), write("C")]);
+      expect(r).toMatchObject({ applied: true, undoSteps: 1 });
+      expect(await sheetNames()).toEqual(["C", "D"]);
+      expect(await c1()).toBe("on C");
+      await host.document.undo();
+      expect(await until(sheetNames, four)).toEqual(four);
+    });
+
     it("sheets are copied and moved, each one step; placed tables, the grid and the undo follow", async () => {
       const run = (name: string, args: Record<string, unknown>) =>
         h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);

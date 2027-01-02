@@ -18,6 +18,7 @@
 
 use serde_json::{json, Value};
 
+use super::write::{carry_out, plan, Pending};
 use super::*;
 
 /// A workbook with a small price list: A1:C4, prices as numbers, the total
@@ -427,6 +428,143 @@ fn commands_set_and_clear_what_a_sheet_prints__feat__sheet_workbook_print_areas(
     for _ in 0..2 {
         run(&mut s, "clearPrintArea", json!({"sheet": "Sheet1"})).unwrap();
         assert!(printed(&s).is_err());
+    }
+}
+
+#[test]
+fn a_step_reaches_its_sheet_after_one_before_it_went() {
+    let mut s = four();
+    let gone = |n: &str| json!({"op": "delete", "kind": "sheet", "id": n});
+    let wrote = done(
+        &mut s,
+        &[
+            json!({"op": "set", "kind": "cell", "id": "C!B1", "path": "value", "value": "early"}),
+            gone("A"),
+            gone("B"),
+            json!({"op": "set", "kind": "cell", "id": "C!B2", "path": "value", "value": "late"}),
+        ],
+    );
+    assert_eq!(list(&s, "sheet", None, None).unwrap(), ["C", "D"]);
+    assert_eq!(
+        at(&s, "range", "C!A1:B2", "values"),
+        json!([["on C", "early"], ["", "late"]])
+    );
+    // What it touched is where it is now.
+    assert_eq!(
+        wrote.touched.iter().map(|r| r.sheet).collect::<Vec<_>>(),
+        [0, 0]
+    );
+    assert_eq!(
+        [0, 1, 2, 3].map(|id| wrote.sheet_now(id)),
+        [None, None, Some(0), Some(1)]
+    );
+}
+
+#[test]
+fn every_step_follows_every_change_of_the_sheets_numbers() {
+    type Change = (fn(&mut SheetSession), Renumbered, [&'static str; 4]);
+    let changes: [Change; 4] = [
+        (
+            |s| drop(s.move_sheet(0, 2).unwrap()),
+            Renumbered::Moved { from: 0, to: 2 },
+            ["Bee", "See", "A", "D"],
+        ),
+        (
+            |s| drop(s.move_sheet(3, 0).unwrap()),
+            Renumbered::Moved { from: 3, to: 0 },
+            ["D", "A", "Bee", "See"],
+        ),
+        (
+            |s| assert_eq!(s.duplicate_sheet(0).unwrap(), 1),
+            Renumbered::Inserted { sheet: 1 },
+            ["A", "A%20(2)", "Bee", "See"],
+        ),
+        (
+            |s| drop(s.delete_sheet(0).unwrap()),
+            Renumbered::Deleted { sheet: 0 },
+            ["Bee", "See", "D", ""],
+        ),
+    ];
+    for (change, by, sheets) in changes {
+        let mut s = four();
+        done(
+            &mut s,
+            &[json!({"op": "create", "kind": "namedRange",
+                "props": {"name": "mine", "refersTo": "C!$A$1", "scope": "C"}})],
+        );
+        let set = |kind: &str, id: &str, path: &str, value: Value| json!({"op": "set", "kind": kind, "id": id, "path": path, "value": value});
+        let of = ops(&[
+            set("cell", "C!A2", "value", json!("2")),
+            set("range", "C!B1:B2", "values", json!([["3"], ["4"]])),
+            set("range", "C!C1:C2", "formula", json!("=B1*2")),
+            set("cell", "C!A1", "bold", json!(true)),
+            set("sheet", "C", "freezeRows", json!(1)),
+            set("namedRange", "C!mine", "refersTo", json!("C!$A$2")),
+            json!({"op": "create", "kind": "table", "props": {"sheet": "C", "range": "E1:F3"}}),
+            json!({"op": "create", "kind": "chart", "props": {"series": [{"values": "C!B1:B2"}]}}),
+            json!({"op": "create", "kind": "namedRange",
+                "props": {"name": "other", "refersTo": "C!$B$1", "scope": "C"}}),
+            json!({"op": "delete", "kind": "cell", "id": "B!A1"}),
+            set("sheet", "B", "name", json!("Bee")),
+            set("sheet", "C", "name", json!("See")),
+        ]);
+        let refs = StyleRefs::default();
+        let steps = plan(&s, &of, &refs).unwrap();
+        let mut p = Pending::over(&s);
+        change(&mut s);
+        p.renumber(by);
+        carry_out(&mut s, steps, p).unwrap();
+
+        let names = list(&s, "sheet", None, None).unwrap();
+        assert_eq!(
+            names[..sheets.iter().filter(|n| !n.is_empty()).count()],
+            sheets
+                .iter()
+                .filter(|n| !n.is_empty())
+                .copied()
+                .collect::<Vec<_>>(),
+            "{by:?}"
+        );
+        assert_eq!(
+            at(&s, "range", "See!A1:C2", "values"),
+            json!([["on C", "3", "6"], ["2", "4", "8"]]),
+            "{by:?}"
+        );
+        assert_eq!(at(&s, "cell", "See!A1", "bold"), true);
+        assert_eq!(at(&s, "sheet", "See", "freezeRows"), 1);
+        assert_eq!(at(&s, "namedRange", "See!mine", "refersTo"), "See!$A$2");
+        assert_eq!(at(&s, "namedRange", "See!other", "refersTo"), "See!$B$1");
+        let table = list(&s, "table", None, None).unwrap().remove(0);
+        assert_eq!(at(&s, "table", &table, "sheet"), "See");
+        assert_eq!(at(&s, "chart", "0", "sheet"), "See");
+        assert_eq!(at(&s, "cell", "Bee!A1", "value"), "");
+        if names.iter().any(|n| n == "A") {
+            assert_eq!(at(&s, "cell", "A!A1", "value"), "on A");
+        }
+    }
+}
+
+#[test]
+fn a_step_on_a_sheet_deleted_before_it_refuses_the_write() {
+    let gone = json!({"op": "delete", "kind": "sheet", "id": "B"});
+    for late in [
+        json!({"op": "set", "kind": "cell", "id": "B!A1", "path": "value", "value": "x"}),
+        json!({"op": "set", "kind": "sheet", "id": "B", "path": "name", "value": "Bee"}),
+        json!({"op": "delete", "kind": "range", "id": "B!A1:B2"}),
+        gone.clone(),
+    ] {
+        let mut s = four();
+        let write = write(&mut s, &ops(&[gone.clone(), late]), &StyleRefs::default());
+        let refusal = write.unwrap_err();
+        assert_eq!(
+            refusal.reason,
+            "the sheet \"B\" is deleted earlier in the same write"
+        );
+        assert!(
+            refusal.half_done,
+            "the host goes back to the workbook before"
+        );
+        assert_eq!(at(&s, "cell", "C!A1", "value"), "on C");
     }
 }
 

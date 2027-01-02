@@ -234,6 +234,33 @@ console.log((await all("sheet")).join(" "));
     assert_eq!(bound(&mut app, doc)[0].sheet, "Result");
 }
 
+#[test]
+fn a_batch_deletes_the_sheets_it_names_or_nothing() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("06-multisheet-1904.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+const names = async () => (await all("sheet")).join(" ").replaceAll(S + "sheet/", "");
+const gone = (name) => ({ op: "delete", address: S + "sheet/" + name });
+const write = (at) => ({ op: "set", address: S + "cell/" + at, path: "value", value: "new" });
+await run("addSheet", { name: "Last" });
+const r = JSON.parse(await paged.batch([write("Notes!A9"), gone("Data"), write("Data!A1")]));
+console.log(JSON.stringify(r));
+console.log(await names(), await value("cell/Notes!A9", "value") === "");
+await paged.batch([gone("Summary"), gone("Data"), write("Notes!A9")]);
+console.log(await names(), await value("cell/Notes!A9", "value"));
+"#,
+    );
+    assert!(
+        out[0].contains("is deleted earlier in the same write"),
+        "{out:?}"
+    );
+    assert_eq!(out[1], "Summary Data Notes Last true");
+    assert_eq!(out[2], "Notes Last new");
+}
+
 /// Sheet ADR 544.
 #[test]
 fn a_sheet_is_copied_and_moved_and_its_table_goes_with_it() {
