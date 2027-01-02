@@ -24,6 +24,7 @@
 import type { DocumentKindContribution } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
+import type { ToolId } from "../../registries/tool";
 import { REPLACE } from "../messages";
 import {
   askingForDocument,
@@ -152,7 +153,9 @@ async function open(
       yields: request.yields,
       recovered: request.recovered,
     });
-    return shown ? "opened" : "yielded";
+    if (!shown) return "yielded";
+    await startTyping(editor, kind);
+    return "opened";
   } catch (err) {
     if (isReplaceDeclined(err)) return "kept";
     console.error(err);
@@ -165,4 +168,20 @@ async function open(
     sinks.setStatus(`open failed: ${file?.name ?? kind.title}`);
     return "failed";
   }
+}
+
+/** Stand the caret where the document begins, with its context's first tool
+ *  where that one is entered by tool: the next key goes into the text. */
+async function startTyping(
+  { registries, contentSelection, tool }: PagedEditor,
+  kind: DocumentKindContribution,
+): Promise<void> {
+  const at = await kind.startAt?.().catch(() => null);
+  if (!at) return;
+  const type = registries.documentContext.get()?.type;
+  const context = type && registries.editContexts.get(type);
+  const first =
+    context && context.entryMode === "tool" ? context.toolIds?.[0] : undefined;
+  if (first) tool.setBaseTool(first as ToolId);
+  contentSelection.setContentSelection(at);
 }

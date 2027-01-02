@@ -1,0 +1,43 @@
+# ADR 730 — A deck of its own
+
+- **Status:** Accepted 2027-01-02.
+- **Scope:** `slide-file` (`blank`), `slide-resolve`, `slide-native`, `slide-js`, `packages/slide-bundle`
+  (`deck-kind.ts`, `edit-text.ts`, `deck-export.ts`). On editor ADRs 1265, 1266 and 1267 (an application
+  owns its kind of file) and ADR 728 (`slide-file` is the one door). Amends ADR 712 (empty placeholders).
+
+## Context
+
+The Slide application opened on a blank publishing page, and Save wrote `.paged`. A presentation program
+begins with a title slide and saves that presentation. There was no blank deck to begin with, and a
+placeholder nobody had typed into was left out of the slide when a deck was opened: a blank title slide
+would have opened as an empty page.
+
+## Decision
+
+1. **A blank deck is made in Rust.** `slide_file::blank(language)` writes a `.pptx`: 13.333 by 7.5 inches,
+   one theme, one master, the eleven layouts a presenter knows with their placeholders, and one title
+   slide. It opens through the same path as any file.
+2. **An empty placeholder that takes text is a text frame** on its slide: title, subtitle and body. It
+   keeps the look and the bullet its text will have. Empty placeholders for pictures, tables and charts
+   are still left out.
+3. **The bundle offers a document kind, `media.paged.slide.documentKind.deck`.** Its documents are pages in
+   the editor's engine, so it says nothing of revisions or undo. It opens `.pptx`, `.ppsx` and `.potx`,
+   and saves `.pptx` and `.potx`. A template makes an untitled presentation; a show saves as `.pptx`.
+   `.pptm` is not among them: its macros could not be kept.
+4. **A save that fails is a failure.** The kind rejects with the reason, the deck stays unsaved, and the
+   file it came from is its own command, *Export the original file…*.
+5. **Typing needs no double-click.** A new deck begins with the caret in its title. Enter or F2 on a
+   selected placeholder or text box selects its text, as in PowerPoint; the slide stays where it is
+   (`viewport.revealText` with `move: false`, editor ADR 1267).
+
+## Consequences
+
+- A deck opened in the full editor shows its empty text placeholders too, as frames without text.
+- No prompt ("Click to add title") is drawn in an empty placeholder. Its frame shows when it is selected.
+
+## Evidence
+
+- `slide-file/tests/blank.rs`: the blank deck opens without a loss, has its layouts, and keeps what is
+  typed into its title.
+- `test/deck-kind.spec.ts`, `test/headless/deck-kind.spec.ts`: new, type, save, open again; a slide added,
+  a template, a show, a damaged file, a save that fails, Enter into a text.

@@ -18,20 +18,20 @@
 
 // The bar above a sheet: its name box, the formula and the cell's styles.
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { FieldSelect } from "@paged-media/panel-kit";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 
-import { a1OfRange } from "../../../sheet-host-model/src";
 import { onExpandRequest } from "../bar/expand-request";
 import { SURFACE } from "../messages";
 import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
-import { formulaShown } from "./formula-shown";
+import { entryOf, FormulaField } from "./formula-row";
 import { PasteSpecialCard } from "./paste-special-card";
 import {
+  filterHeaderText,
   type FrameSurfaceSession,
   useSessionView,
   type SurfaceLink,
@@ -45,28 +45,10 @@ export function SheetBarView({
   const session = link.session;
   const focusGrid = () => editors.get(link)?.focus({ preventScroll: true });
   const view = useSessionView(session, () => {
-    const edit = session.cellEditState();
-    const active = session.activeCell();
     const st = session.state();
     const sel = st.gridSelection;
     return {
-      edit,
-      active,
-      input: edit
-        ? edit.text
-        : active
-          ? formulaShown(session, active.row, active.col)
-          : "",
-      name: sel
-        ? a1OfRange(
-            sel.anchorRow,
-            sel.anchorCol,
-            sel.anchorRow + sel.rows - 1,
-            sel.anchorCol + sel.cols - 1,
-          )
-        : active
-          ? a1OfRange(active.row, active.col)
-          : "",
+      ...entryOf(session),
       sheet: session.sheets().find((s) => s.id === st.activeSheet)?.name ?? "",
       sheetId: st.activeSheet,
       sheetList: session.sheets().map((x) => ({
@@ -96,12 +78,6 @@ export function SheetBarView({
     };
   });
   const { t } = useStrings();
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    const el = inputRef.current;
-    if (el && document.activeElement !== el && el.value !== view.input)
-      el.value = view.input;
-  }, [view.input]);
   // The control bar's Expand grid (Direct Layout 09.63) asks for this ⤢.
   const present = props.requestPresentation;
   useEffect(
@@ -210,60 +186,12 @@ export function SheetBarView({
         >
           {view.name}
         </span>
-        {view.edit ? (
-          <>
-            <button
-              type="button"
-              aria-label={t(SURFACE.cancelEdit)}
-              style={button}
-              onClick={() => {
-                session.cancelCellEdit();
-                focusGrid();
-              }}
-            >
-              ✕
-            </button>
-            <button
-              type="button"
-              aria-label={t(SURFACE.commitEdit)}
-              style={button}
-              onClick={() => {
-                session.commitCellEdit();
-                focusGrid();
-              }}
-            >
-              ✓
-            </button>
-          </>
-        ) : null}
-        <span
-          style={{ color: "var(--pg-muted-fg, #5b5b57)", fontStyle: "italic" }}
-        >
-          fx
-        </span>
-        <input
-          ref={inputRef}
-          data-testid="sheet-bar-formula"
-          aria-label={t(SURFACE.formula)}
-          spellCheck={false}
-          defaultValue={view.input}
-          style={{ ...box, flex: 1, minWidth: 180 }}
-          onFocus={() => {
-            if (!session.cellEditState()) session.beginCellEdit(null, "edit");
-          }}
-          onInput={(e) => session.setCellEditText(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              session.setCellEditText(e.currentTarget.value);
-              session.handleGridKey({ key: "Enter", shiftKey: e.shiftKey });
-              focusGrid();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              session.cancelCellEdit();
-              focusGrid();
-            }
-          }}
+        <FormulaField
+          session={session}
+          entry={view}
+          box={box}
+          button={button}
+          focusGrid={focusGrid}
         />
         <DocumentStylePickers
           session={session}
@@ -367,14 +295,6 @@ export function SheetBarView({
       ) : null}
     </div>
   );
-}
-
-/** The header text of the column the filter menu is open on. */
-function filterHeaderText(session: FrameSurfaceSession): string {
-  const card = session.dataCard();
-  const fb = session.filterButtons();
-  if (card?.kind !== "filter" || !fb) return "";
-  return session.cellInputAt(fb.row, card.col);
 }
 
 // ── document styles on the bar: paragraph style, fill and text swatch ──

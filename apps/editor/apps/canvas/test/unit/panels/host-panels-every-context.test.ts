@@ -120,8 +120,13 @@ describe("the shared host panels and Free Transform in every edit context [edito
     for (const profile of Object.values(SOLO_PROFILES)) {
       for (const id of PANELS)
         expect(profile.panelIds, profile.bundleId).toContain(id);
-      for (const id of SHARED_TOOLS)
-        expect(profile.toolIds, profile.bundleId).toContain(id);
+      // A word processor is typed in; what is drawn has no place in its
+      // file (editor ADR 1267).
+      if (profile.bundleId === "media.paged.doc")
+        expect(profile.toolIds).toEqual(["paged.tool.type"]);
+      else
+        for (const id of SHARED_TOOLS)
+          expect(profile.toolIds, profile.bundleId).toContain(id);
       expect(new Set(profile.panelIds).size, profile.bundleId).toBe(
         profile.panelIds.length,
       );

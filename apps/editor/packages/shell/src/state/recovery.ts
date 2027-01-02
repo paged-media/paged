@@ -52,9 +52,12 @@ import { t } from "@paged-media/strings";
 import { loadDocumentFile } from "./document-loader";
 import { openInApplication } from "./commands/application-files";
 import {
+  adoptKindDocument,
   applicationOf,
+  kindDocumentOf,
   kindRecoveryCopy,
   moduleDocumentOf,
+  whenDocumentKind,
 } from "./documents/document-kind";
 import { confirmOpen, openDocumentIn } from "./documents/open-target";
 import { documentIdOf } from "./documents/sessions";
@@ -404,9 +407,17 @@ function describeOpenDocument(
 
 const inApplication = (scope: EditorScope, extension?: string) => {
   const id = applicationOf(scope)?.id;
-  return id === undefined
-    ? {}
-    : { application: { id, ...(extension ? { extension } : {}) } };
+  if (id === undefined) return {};
+  // A document of the application's kind that the engine holds is kept as
+  // its pages.
+  const format = extension ? undefined : kindDocumentOf(scope)?.format.id;
+  return {
+    application: {
+      id,
+      ...(extension ? { extension } : {}),
+      ...(format ? { format } : {}),
+    },
+  };
 };
 
 /** Is `checkpoint` this editor's to offer? An application has its own
@@ -764,6 +775,11 @@ export async function restoreCheckpoint(
     );
     return false;
   }
+  // The application's own document, kept as its pages: its first save
+  // writes the application's file.
+  const format = checkpoint.document.application?.format;
+  const kind = format ? await whenDocumentKind(editor).catch(() => null) : null;
+  if (format && kind) adoptKindDocument(scope, kind, format);
   await untilOpened(scope, checkpoint.at);
   const { draft } = checkpoint;
   if (draft) {

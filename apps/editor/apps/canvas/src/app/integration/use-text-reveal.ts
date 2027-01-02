@@ -49,9 +49,10 @@ export function useTextReveal({
 }): void {
   // `host.viewport.revealText`: the camera onto where the range is laid
   // out (its first line, at the current zoom or a readable one), then —
-  // unless the plugin asked not to — the range as the text selection.
+  // unless the plugin asked not to — the range as the text selection. Asked
+  // not to move, the view stays as it is.
   useEffect(() => {
-    pages.setTextReveal(async (range, select) => {
+    pages.setTextReveal(async (range, select, move) => {
       if (!handle) return false;
       const sel = {
         storyId: range.storyId,
@@ -85,6 +86,10 @@ export function useTextReveal({
         return false; // unknown story, or a range the engine refuses
       }
       if (!at) return false; // not laid out (overset)
+      if (!move) {
+        if (select) setContentSelection(sel);
+        return true;
+      }
       const index = handle.pageIds.indexOf(at.pageId);
       const [vw, vh] = viewportSize;
       // Keep the user's zoom unless it is too small to read text at.

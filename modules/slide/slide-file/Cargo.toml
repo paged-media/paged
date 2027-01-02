@@ -27,4 +27,6 @@ slide-resolve.workspace = true
 slide-sheet.workspace = true
 
 [dev-dependencies]
+# What the shared package check hashes its parts with (tests/blank.rs).
+paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }
 paged-test-resources.workspace = true

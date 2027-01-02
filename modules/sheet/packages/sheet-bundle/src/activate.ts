@@ -68,6 +68,7 @@ import { subscribeProviderInvalidation } from "./binding-provider/invalidation";
 import { makeTextBindingProvider } from "./binding-provider/text-provider";
 import { createWorkbookSession } from "./session";
 import { contributeObjectModel } from "./object-model";
+import { contributeApplication, refusals } from "./application";
 import { contributeGridCommands } from "./grid-commands";
 import { contributeLayoutCommands } from "./layout-commands";
 import { contributeSheetTemplateFields } from "./template-fields";
@@ -132,9 +133,19 @@ export function activate(host: BundleHost): BundleHandle {
   const ownFiles = contributeWorkbookKind(host, () => session);
   const session = createWorkbookSession(host, {
     detached: ownFiles.active,
-    // Cmd+F on the grid: the find field lives in the grid panel.
-    onFindRequest: () => host.shell.openPanel(GRID_PANEL_ID),
+    // Cmd+F on the grid: a worksheet has its own find card, a sheet on a page
+    // the grid panel's.
+    onFindRequest: () => {
+      if (ownFiles.active) application.ui.find();
+      else host.shell.openPanel(GRID_PANEL_ID);
+    },
   });
+  const refused = refusals(host, ownFiles.active);
+  const showFind = () => {
+    if (ownFiles.active) return application.ui.find();
+    host.shell.openPanel(GRID_PANEL_ID);
+    session.requestFind();
+  };
   /** See the note above `activate`: a workbook must be open for the
    *  clipboard verbs to have anything to act on. */
   // A booted engine is not an open workbook: after a failed import the
@@ -194,7 +205,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: PANEL_ID,
     title: t(PANELS.workbook),
     icon: "panel-canvas",
-    component: makeWorkbookPanel(host, session),
+    component: makeWorkbookPanel(host, session, ownFiles.active),
     defaultDock: "right",
   });
 
@@ -372,10 +383,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.findReplace",
     title: t(COMMANDS.findReplace),
     category: "Sheet",
-    handler: () => {
-      host.shell.openPanel(GRID_PANEL_ID);
-      session.requestFind();
-    },
+    handler: showFind,
   });
   // S-15 — open the datasets panel to source a sheet from a governed
   // dataset (the consumer flow: discover → pick → seed). The actual
@@ -398,7 +406,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: async () => {
       const r = await session.copySelection();
-      if (!r.ok) host.log.warn(`copySelection: ${r.message}`);
+      if (!r.ok) refused("copySelection", r.message);
     },
   });
   // K-6 / S-14 — PASTE the system clipboard into the grid at the selection
@@ -419,7 +427,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: async () => {
       const r = await session.pasteAtSelection();
-      if (!r.ok) host.log.warn(`pasteAtSelection: ${r.message}`);
+      if (!r.ok) refused("pasteSelection", r.message);
     },
   });
   // S-04 — the palette entry for the panel's style-from-cell affordance
@@ -455,7 +463,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: async () => {
       const r = await session.paginateSelection();
-      if (!r.ok) host.log.warn(`paginateToChain: ${r.message}`);
+      if (!r.ok) refused("paginateToChain", r.message);
     },
   });
   // Wave 4 — a blank workbook to type into, without importing a file.
@@ -485,7 +493,7 @@ export function activate(host: BundleHost): BundleHandle {
       when: workbookIsOpen,
       handler: () => {
         const r = session.structuralEdit(kind);
-        if (!r.ok) host.log.warn(`${suffix}: ${r.message}`);
+        if (!r.ok) refused(suffix, r.message);
       },
     });
   }
@@ -496,7 +504,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.addSheet();
-      if (!r.ok) host.log.warn(`addSheet: ${r.message}`);
+      if (!r.ok) refused("addSheet", r.message);
     },
   });
 
@@ -510,7 +518,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.fillDown();
-      if (!r.ok) host.log.warn(`fillDown: ${r.message}`);
+      if (!r.ok) refused("fillDown", r.message);
     },
   });
   host.contribute.command({
@@ -520,7 +528,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.fillRight();
-      if (!r.ok) host.log.warn(`fillRight: ${r.message}`);
+      if (!r.ok) refused("fillRight", r.message);
     },
   });
   host.contribute.command({
@@ -530,7 +538,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.clearSelection();
-      if (!r.ok) host.log.warn(`clearCells: ${r.message}`);
+      if (!r.ok) refused("clearCells", r.message);
     },
   });
   host.contribute.command({
@@ -538,10 +546,7 @@ export function activate(host: BundleHost): BundleHandle {
     title: t(COMMANDS.findInSheet),
     category: "Sheet",
     when: workbookIsOpen,
-    handler: () => {
-      host.shell.openPanel(GRID_PANEL_ID);
-      session.requestFind();
-    },
+    handler: showFind,
   });
   host.contribute.command({
     id: "media.paged.sheet.command.findNext",
@@ -599,7 +604,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.toggleAutofilter();
-      if (!r.ok) host.log.warn(`toggleFilter: ${r.message}`);
+      if (!r.ok) refused("toggleFilter", r.message);
     },
   });
   host.contribute.command({
@@ -609,7 +614,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.hideSelection(true);
-      if (!r.ok) host.log.warn(`hideSelection: ${r.message}`);
+      if (!r.ok) refused("hideSelection", r.message);
     },
   });
   host.contribute.command({
@@ -619,7 +624,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.hideSelection(false);
-      if (!r.ok) host.log.warn(`unhideSelection: ${r.message}`);
+      if (!r.ok) refused("unhideSelection", r.message);
     },
   });
   host.contribute.command({
@@ -629,7 +634,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.groupSelection(true);
-      if (!r.ok) host.log.warn(`groupSelection: ${r.message}`);
+      if (!r.ok) refused("groupSelection", r.message);
     },
   });
   host.contribute.command({
@@ -639,7 +644,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => {
       const r = session.groupSelection(false);
-      if (!r.ok) host.log.warn(`ungroupSelection: ${r.message}`);
+      if (!r.ok) refused("ungroupSelection", r.message);
     },
   });
   host.contribute.command({
@@ -658,7 +663,17 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => void session.openDataCard({ kind: "comment" }),
   });
-  const gridCommands = contributeGridCommands(host, session, workbookIsOpen);
+  const application = contributeApplication(host, session, {
+    active: ownFiles.active,
+    workbookIsOpen,
+    refused,
+  });
+  const gridCommands = contributeGridCommands(
+    host,
+    session,
+    workbookIsOpen,
+    refused,
+  );
   // Where a comment thread's cell address points on the page (the host pins
   // the thread there instead of at the frame's top-left).
   const commentAnchorSub = host.supports("contribute.commentAnchor@1")
@@ -970,7 +985,7 @@ export function activate(host: BundleHost): BundleHandle {
 
   // F1 — the menu bar. Before plugin-api 0.2.33 there was no menu door,
   // so every command in this bundle lived behind Cmd+K and nowhere else.
-  const menuSub = contributeMenu(host);
+  const menuSub = contributeMenu(host, ownFiles.active ? application.ui : null);
   // Direct Layout 09.63, 09.64 — the bar of the entered frame's cells.
   const disposeBar = contributeSheetBar(host, session, GRID_PANEL_ID);
 
@@ -990,6 +1005,7 @@ export function activate(host: BundleHost): BundleHandle {
       templateFields.dispose();
       layoutCommands.dispose();
       gridCommands.dispose();
+      application.dispose();
       objectModel.dispose();
       for (const d of workbookEditorDisposers) d();
       session.dispose();

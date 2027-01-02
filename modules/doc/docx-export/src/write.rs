@@ -52,6 +52,8 @@ use docx_core::{
 use paged_ooxml::opc::write_zip;
 use quick_xml::escape::escape;
 
+use crate::numbering::{abstract_num, word_format, Level};
+
 /// The main part's content type of a Word document (`.docx`).
 pub const DOCUMENT_MAIN: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
@@ -489,53 +491,17 @@ impl Writer {
         s.push_str(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#);
         let _ = write!(s, r#"<w:numbering xmlns:w="{NS_W}">"#);
         for (k, (_, levels)) in self.lists.iter().enumerate() {
-            let bullet = levels.values().next().map(|m| m.kind) == Some(ListKind::Bullet);
-            let _ = write!(
-                s,
-                r#"<w:abstractNum w:abstractNumId="{k}"><w:multiLevelType w:val="hybridMultilevel"/>"#
-            );
-            for ilvl in 0u8..9 {
-                let indent = 720 * (i32::from(ilvl) + 1);
-                let _ = write!(s, r#"<w:lvl w:ilvl="{ilvl}"><w:start w:val="1"/>"#);
-                let (fmt, text, font) = match levels.get(&ilvl) {
-                    Some(m) => level_format(m, ilvl),
-                    None if bullet => ("bullet", "\u{2022}".to_string(), None),
-                    None => ("decimal", format!("%{}.", ilvl + 1), None),
-                };
-                let _ = write!(
-                    s,
-                    r#"<w:numFmt w:val="{fmt}"/><w:lvlText w:val="{}"/><w:lvlJc w:val="left"/>"#,
-                    escape(text.as_str())
-                );
-                let m = levels.get(&ilvl);
-                let left = m.and_then(|m| m.left_indent).unwrap_or(indent);
-                let ind = match (
-                    m.and_then(|m| m.hanging_indent),
-                    m.and_then(|m| m.first_line_indent),
-                ) {
-                    (Some(h), _) => format!(r#"w:left="{left}" w:hanging="{h}""#),
-                    (None, Some(f)) => format!(r#"w:left="{left}" w:firstLine="{f}""#),
-                    (None, None) => format!(r#"w:left="{left}" w:hanging="360""#),
-                };
-                let _ = write!(s, "<w:pPr><w:ind {ind}/></w:pPr>");
-                let size = m.and_then(|m| m.marker_half_pts);
-                if font.is_some() || size.is_some() {
-                    s.push_str("<w:rPr>");
-                    if let Some(f) = font {
-                        let f = escape(f.as_str());
-                        let _ = write!(
-                            s,
-                            r#"<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:hint="default"/>"#
-                        );
-                    }
-                    if let Some(sz) = size {
-                        let _ = write!(s, r#"<w:sz w:val="{sz}"/>"#);
-                    }
-                    s.push_str("</w:rPr>");
-                }
-                s.push_str("</w:lvl>");
-            }
-            s.push_str("</w:abstractNum>");
+            let kind = levels
+                .values()
+                .next()
+                .map_or(ListKind::Numbered, |m| m.kind);
+            let levels: Vec<Level> = (0u8..9)
+                .map(|ilvl| match levels.get(&ilvl) {
+                    Some(m) => level_of(m, ilvl),
+                    None => Level::word(kind, ilvl),
+                })
+                .collect();
+            abstract_num(&mut s, k as i64, &levels);
         }
         for (k, (num_id, _)) in self.lists.iter().enumerate() {
             let _ = write!(
@@ -548,8 +514,26 @@ impl Writer {
     }
 }
 
+/// The level `m` says.
+fn level_of(m: &ListMarker, ilvl: u8) -> Level {
+    let word = Level::word(m.kind, ilvl);
+    let (format, text, font) = level_format(m, ilvl);
+    Level {
+        format: format.to_string(),
+        text,
+        font,
+        half_points: m.marker_half_pts,
+        left: m.left_indent.unwrap_or(word.left),
+        first: match (m.hanging_indent, m.first_line_indent) {
+            (Some(hanging), _) => -hanging,
+            (None, first) => first.unwrap_or(word.first),
+        },
+        ..word
+    }
+}
+
 /// A level's `w:numFmt`, `w:lvlText` and marker face.
-fn level_format(m: &ListMarker, ilvl: u8) -> (&'static str, String, Option<String>) {
+fn level_format(m: &ListMarker, ilvl: u8) -> (&str, String, Option<String>) {
     match m.kind {
         ListKind::Bullet => {
             let glyph = m.bullet_char.clone().unwrap_or_else(|| "\u{2022}".into());
@@ -568,19 +552,7 @@ fn level_format(m: &ListMarker, ilvl: u8) -> (&'static str, String, Option<Strin
             ("bullet", glyph, font)
         }
         ListKind::Numbered => {
-            let head = m
-                .number_format
-                .as_deref()
-                .and_then(|f| f.split(',').next())
-                .unwrap_or("1")
-                .trim();
-            let fmt = match head {
-                "I" => "upperRoman",
-                "i" => "lowerRoman",
-                "A" => "upperLetter",
-                "a" => "lowerLetter",
-                _ => "decimal",
-            };
+            let fmt = word_format(m.number_format.as_deref().unwrap_or("1"));
             (fmt, format!("%{}.", ilvl + 1), m.marker_font.clone())
         }
     }

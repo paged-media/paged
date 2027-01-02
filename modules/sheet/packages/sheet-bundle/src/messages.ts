@@ -36,6 +36,7 @@ export const PANELS = defineMessages("sheet.panel", {
   grid: "Grid",
   datasets: "Datasets",
   properties: "Sheet properties",
+  worksheet: "Worksheet",
 });
 
 /** Command titles (palette). */
@@ -92,6 +93,14 @@ export const COMMANDS = defineMessages("sheet.command", {
   moveSheetRight: "Move sheet right",
   deleteSheet: "Delete sheet",
   calculateNow: "Calculate now",
+  renameSheet: "Rename sheet",
+  fitColumns: "AutoFit column width",
+  fitRows: "AutoFit row height",
+  printSelection: "Print only the selection",
+  printWholeSheet: "Print the whole sheet",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoom100: "Zoom to 100 %",
   defaultStyleName: "Cell style",
 });
 
@@ -125,6 +134,23 @@ defineMessages("menu", {
   // The Direct Layout routes (editor ADR 1248): the Spreadsheets directory
   // and Insert ▸ Documents and embeds ▸ Spreadsheet…. The former segments
   // above stay: search reads a moved row's old path through them.
+  // The right-click rows.
+  "Clear contents": "Clear contents",
+  "Paste special…": "Paste special…",
+  "Sort…": "Sort…",
+  "Format cells…": "Format cells…",
+  "Data validation…": "Data validation…",
+  "Circle invalid data": "Circle invalid data",
+  Filter: "Filter",
+  Unhide: "Unhide",
+  "Goal Seek…": "Goal Seek…",
+  "AutoFit column width": "AutoFit column width",
+  "AutoFit row height": "AutoFit row height",
+  "Rename sheet": "Rename sheet",
+  "Duplicate sheet": "Duplicate sheet",
+  "Move sheet left": "Move sheet left",
+  "Move sheet right": "Move sheet right",
+  "Delete sheet": "Delete sheet",
   Spreadsheets: "Spreadsheets",
   "Documents and embeds": "Documents and embeds",
   "Spreadsheet…": "Spreadsheet…",
@@ -228,6 +254,7 @@ export const FIELD = defineMessages("sheet.field", {
 
 /** Copy and paste answers (the grid's status line). */
 export const NOTICES = defineMessages("sheet.notice", {
+  sheet: "Sheet",
   copied:
     "Copied {rows} × {cols}: {cells, plural, one {# cell} other {# cells}}.",
   pasted:
@@ -323,6 +350,7 @@ export const WORKBOOK = defineMessages("sheet.workbook", {
   valuesFirst: "Enter a values range (for example B2:C8) first.",
   chartCreated:
     "Chart created. Place it on the page from the list below; it is saved into the .xlsx with the workbook.",
+  chartCreatedAlone: "Chart created.",
   noClipboard: "Copying isn't available here; type {name}( in a cell.",
   fnCopied: "{name}() copied; paste it into a cell.",
   fnCopyFailed: "Couldn't copy {name}: {error}.",
@@ -355,7 +383,7 @@ export const WORKBOOK = defineMessages("sheet.workbook", {
   sheetRenamed: "Sheet renamed.",
   rename: "Rename",
   oneSheetNeeded: "A workbook needs at least one sheet",
-  deleteSheetTitle: "Delete this sheet; this can't be undone",
+  deleteSheetTitle: "Delete this sheet",
   sheetDeleted: "Sheet deleted.",
   deleteSheet: "Delete sheet",
   placeSection: "Place on page",
@@ -371,12 +399,12 @@ export const WORKBOOK = defineMessages("sheet.workbook", {
   structureNote: "Acts on the rows or columns selected in the grid.",
   rowsInserted: "Rows inserted.",
   insertRows: "Insert rows",
-  deleteRowsTitle: "Delete the selected rows; this can't be undone",
+  deleteRowsTitle: "Delete the selected rows",
   rowsDeleted: "Rows deleted.",
   deleteRows: "Delete rows",
   colsInserted: "Columns inserted.",
   insertCols: "Insert columns",
-  deleteColsTitle: "Delete the selected columns; this can't be undone",
+  deleteColsTitle: "Delete the selected columns",
   colsDeleted: "Columns deleted.",
   deleteCols: "Delete columns",
   formatSection: "Format and layout",
@@ -717,6 +745,45 @@ export const SURFACE = defineMessages("sheet.surface", {
   wholeScreenTitle: "Use the whole screen (the browser's full screen)",
   backToPage: "Back to page",
   backToPageTitle: "Back to the frame on the page (Esc)",
+});
+
+/** The strip under a sheet: the sheets, the totals and the zoom. */
+export const FOOTER = defineMessages("sheet.footer", {
+  sheets: "Sheets",
+  addSheet: "Add sheet",
+  sheetName: "Sheet name",
+  chartSheet: "A chart sheet cannot be shown in a frame",
+  ready: "Ready",
+  enter: "Enter",
+  edit: "Edit",
+  totals: "Average {average} · Count {count} · Sum {sum}",
+  count: "Count {count}",
+  zoom: "Zoom",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  percent: "{percent} %",
+});
+
+/** The worksheet of an application of workbooks. */
+export const WORKSHEET = defineMessages("sheet.worksheet", {
+  address: "Address",
+  addressHint: "The active cell. Type a cell, a range or a name to go there.",
+  noSuchCell: "This workbook has no such cell, range or name.",
+  find: "Find and replace",
+  close: "Close",
+  needsGpu: "Sheet needs WebGPU to display this workbook.",
+  needsGpuHelp:
+    "This browser does not offer it. Use a current version of Chrome, Edge or Safari, or switch on hardware acceleration in its settings. The workbook is open and unchanged.",
+  engineHelp:
+    "The part of the editor that draws the sheet has stopped. Try again, or reload the page. The workbook is open and unchanged.",
+  lost: "The display of this worksheet was lost.",
+  lostHelp:
+    "The browser took the graphics processor away, as after sleep or a driver update. Your workbook and what you were typing are still here.",
+  retry: "Try again",
+  saveCopy: "Save a copy…",
+  copyName: "Recovered workbook.xlsx",
+  copyEntry: "Copy the open entry",
+  copyDetails: "Copy technical details",
 });
 
 /** The cards under the sheet bar: the entry alert, Data validation, Filter,

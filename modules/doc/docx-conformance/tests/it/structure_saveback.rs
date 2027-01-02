@@ -121,6 +121,7 @@ fn notes(base: &LoweredDoc, endnote: bool) -> Vec<NoteTextIn> {
 fn unedited(base: &LoweredDoc) -> StructureIn {
     StructureIn {
         places: None,
+        formats: Default::default(),
         headers: headers(base),
         footnotes: notes(base, false),
         endnotes: notes(base, true),

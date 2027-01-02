@@ -22,19 +22,26 @@
 
 import type { BundleHost, Diagnostic } from "@paged-media/plugin-api";
 
+import { t } from "@paged-media/strings";
+
 import type { ExportedDeck } from "./engine.js";
 import { slideLossDiagnostics } from "./losses.js";
+import { DECK } from "./messages.js";
 
-/** The document as `.paged` bytes for the exporter, or null when the host
- *  cannot serialize it. */
+const OOXML = "application/vnd.openxmlformats-officedocument.presentationml";
+export const PPTX_MIME = `${OOXML}.presentation`;
+export const PPSX_MIME = `${OOXML}.slideshow`;
+export const POTX_MIME = `${OOXML}.template`;
+
+/** The document as `.paged` bytes for the exporter, or why there are none. */
 export async function documentBytes(
   host: BundleHost,
-): Promise<Uint8Array | null> {
-  if (!host.supports("documents.exportPaged@1")) return null;
+): Promise<Uint8Array | string> {
+  if (!host.supports("documents.exportPaged@1")) return t(DECK.cannotWrite);
   try {
     return await host.documents.exportPaged();
-  } catch {
-    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
   }
 }
 

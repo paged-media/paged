@@ -128,6 +128,14 @@ mod wasm {
         }
     }
 
+    /// The `.docx` a new document starts from ([`doc_file::blank()`]), in
+    /// `language`, on `paper` (`a4`, `letter`) or the paper of its region.
+    #[wasm_bindgen(js_name = blankDocument)]
+    pub fn blank_document(language: &str, paper: Option<String>) -> Result<Vec<u8>, JsValue> {
+        let paper = paper.map(|p| serde_json::from_value(p.into()));
+        doc_file::blank(paper.transpose().map_err(js)?, language).map_err(js)
+    }
+
     /// The faces of the Word package a document keeps, for one saved before
     /// it carried them itself (engine ADR 1535).
     #[wasm_bindgen(js_name = embeddedFonts)]

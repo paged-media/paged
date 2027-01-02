@@ -37,6 +37,7 @@ import {
   documentSessionsOf,
   editorScopeOf,
   getLibrary,
+  keepsKindFiles,
   libraryVersion,
   openFile,
   openLibraryDocument,
@@ -158,20 +159,23 @@ export function useRememberLastDocument(): void {
   );
   const documents = useDocumentSessions(scope);
   const docId = paged.document.handle?.docId ?? null;
+  const ofKind = keepsKindFiles(scope);
   useEffect(() => {
+    if (ofKind) return;
     const open = libraryDocumentsOpen(scope);
     if (open) writeLastDocuments(scope, open);
-  }, [scope, version, documents]);
+  }, [scope, version, documents, ofKind]);
   // A document that closed (File ▸ Close) is not reopened at the next
   // start; one replaced by another is remembered as the other above.
   useEffect(() => {
+    if (ofKind) return;
     const opened = scope.get(OPENED);
     if (docId !== null) {
       opened.once = true;
       return;
     }
     if (opened.once) writeLastDocuments(scope, null);
-  }, [scope, docId]);
+  }, [scope, docId, ofKind]);
 }
 
 const OPENED = scoped("sessionOpenedOnce", () => ({ once: false }));
@@ -205,11 +209,13 @@ const REOPEN = scoped("sessionReopen", () => ({ tried: false }));
  * others behind it, each in its tab's place. What the recovery journal
  * offers comes first: an editor of one document reopens nothing while it
  * offers something, one of several reopens the documents it does not offer.
- * Resolves whether one opened.
+ * Resolves whether one opened. An application with files of its own starts
+ * with a new document (editor ADR 1266): what it had open is under Open
+ * recent, and it neither reads nor changes what the editor remembers.
  */
 export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
   const scope = editorScopeOf(paged.scope);
-  if (paged.document.handle) return false;
+  if (paged.document.handle || keepsKindFiles(scope)) return false;
   // A load that has begun is a document on its way: the handle is set only
   // when it lands. Reopening over it would take the newest load's place
   // and the file the user opened at the start would never show.

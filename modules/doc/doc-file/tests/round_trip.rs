@@ -440,7 +440,7 @@ impl Edit {
 }
 
 /// What the save says of a paragraph it cannot write as it is.
-const SAID: [&str; 9] = [
+const SAID: [&str; 10] = [
     "the removed paragraph stays",
     "the table is no longer in the document",
     "a paragraph added next to the page break in a Word paragraph is written as a line of it",
@@ -450,6 +450,7 @@ const SAID: [&str; 9] = [
     "is inside a content control",
     "reaches text inside a tracked change or a content control",
     "the table was moved",
+    "not written into the Word file: drop cap",
 ];
 
 /// The text of the document's body, its paragraphs in lines, and of its notes.

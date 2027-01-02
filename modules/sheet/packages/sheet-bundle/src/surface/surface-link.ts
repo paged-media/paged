@@ -136,3 +136,16 @@ export interface SurfaceLink {
 
 /** Each surface's text field, by link (so the bar can focus it). */
 export const editors = new WeakMap<SurfaceLink, HTMLTextAreaElement>();
+
+/** Ctrl and a click is the other button there. */
+export const IS_MAC =
+  typeof navigator !== "undefined" &&
+  /Mac|iP(hone|ad)/.test(navigator.platform);
+
+/** The header text of the column the filter menu is open on. */
+export function filterHeaderText(session: FrameSurfaceSession): string {
+  const card = session.dataCard();
+  const fb = session.filterButtons();
+  if (card?.kind !== "filter" || !fb) return "";
+  return session.cellInputAt(fb.row, card.col);
+}

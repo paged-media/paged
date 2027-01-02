@@ -349,6 +349,8 @@ export interface SlideWasmModule extends WasmBindgenGlue {
   ): Uint8Array;
   PdfWriter: new (options: string) => WasmPdfWriter;
   LiveCharts: new (pptx: Uint8Array) => LiveCharts;
+  /** The `.pptx` a new presentation starts from, in `language`. */
+  blankDeck(language: string): Uint8Array;
   importPptx(bytes: Uint8Array, name: string): WasmImported;
   live(request: string): string;
   readThemes(bytes: Uint8Array): string;
@@ -388,6 +390,12 @@ export class SlideEngine {
   /** The wasm module itself (the output writers, engine.ts). */
   module(): SlideWasmModule {
     return this.mod;
+  }
+
+  /** A presentation of one empty title slide, its text in `language` (a BCP
+   *  47 tag; anything else is American English), as the bytes of a `.pptx`. */
+  blankDeck(language: string): Uint8Array {
+    return this.mod.blankDeck(language);
   }
 
   /** Read a `.pptx` into a whole `.paged` document. Throws with the

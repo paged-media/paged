@@ -84,6 +84,9 @@ pub struct StructureIn {
     /// read-back paragraphs.
     #[serde(default)]
     pub places: Option<crate::lineup::PlacesIn>,
+    /// Doc ADR 633: the formatting the paragraphs have of their own.
+    #[serde(skip)]
+    pub formats: crate::para_format::Formats,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

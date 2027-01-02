@@ -42,6 +42,7 @@ export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
     showWorksheet: () => () => {},
     worksheetView: () => null,
     worksheetCells: () => null,
+    goToAddress: () => false,
     ...over,
   };
 }

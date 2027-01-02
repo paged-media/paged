@@ -72,6 +72,15 @@ describe.skipIf(!built)("a worksheet's own surface", () => {
     expect(scene.cells).toEqual([]);
     expect(scene.viewport.rowIndices?.slice(0, 3)).toEqual([0, 2, 3]);
     expect(scene.viewport.yOffsets.slice(0, 3)).toEqual([0, 15, 25]);
+    const cut = e.getGridScene(0, at.firstRow, at.firstCol, 300, 200, {
+      ...at,
+      cut: true,
+    });
+    expect(cut.viewport.cols).toBe(scene.viewport.cols + 1);
+
+    e.setColWidth!(0, 0, 0, e.colWidthOfPt!(90));
+    const wide = e.getGridScene(0, 0, 0, 300, 200, { cells: false });
+    expect(wide.viewport.xOffsets[1]).toBe(90);
     e.dispose();
   });
 });

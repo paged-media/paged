@@ -329,6 +329,12 @@ pub fn render_ppr(props: &ParaProps, pstyle: Option<&str>) -> Vec<u8> {
     s.into_bytes()
 }
 
+/// Where a child of `w:pPr` stands among the others.
+pub(crate) fn ppr_rank(name: &str) -> usize {
+    let at = PPR_ORDER.iter().position(|o| *o == name);
+    at.unwrap_or(PPR_ORDER.len())
+}
+
 /// `CT_PPr` child order (ECMA-376 §17.3.1.26): the merged `<w:pPr>` writes its
 /// children in this order. A name not listed sorts after the known ones.
 const PPR_ORDER: &[&str] = &[
@@ -404,9 +410,9 @@ fn local(name: &[u8]) -> &str {
 
 /// The top-level children of a `<w:pPr>…</w:pPr>` fragment: (local name,
 /// the child's exact bytes, its attributes as (qualified name, raw value)).
-type PprChild = (String, Vec<u8>, Vec<(String, String)>);
+pub(crate) type PprChild = (String, Vec<u8>, Vec<(String, String)>);
 
-fn ppr_children(frag: &[u8]) -> Option<Vec<PprChild>> {
+pub(crate) fn ppr_children(frag: &[u8]) -> Option<Vec<PprChild>> {
     use quick_xml::events::Event;
     let mut r = quick_xml::Reader::from_reader(frag);
     let mut out = Vec::new();
@@ -532,13 +538,7 @@ pub fn merge_ppr_keeping(original: Option<&[u8]>, new: &[u8], keep: &[&str]) -> 
             }
         }
     }
-    let rank = |n: &str| {
-        PPR_ORDER
-            .iter()
-            .position(|o| *o == n)
-            .unwrap_or(PPR_ORDER.len())
-    };
-    kids.sort_by_key(|(n, _)| rank(n));
+    kids.sort_by_key(|(n, _)| ppr_rank(n));
     let mut out = b"<w:pPr>".to_vec();
     for (_, b) in kids {
         out.extend_from_slice(&b);

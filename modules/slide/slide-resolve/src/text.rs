@@ -26,7 +26,7 @@
 //! style's font reference, then its own `a:rPr`.
 
 use pptx_core::{
-    Bullet as PBullet, BulletColor, BulletSize, FontSet, ListStyle, Paragraph, ParagraphProps,
+    Bullet as PBullet, BulletColor, BulletSize, FontSet, ListStyle, Paragraph, ParagraphProps, Run,
     RunKind, RunProps, Spacing, TextBody, EMU_PER_PT,
 };
 
@@ -297,6 +297,23 @@ pub fn paragraph(p: &Paragraph, ctx: &TextCtx) -> Para {
 /// Every paragraph of a body.
 pub fn body(tb: &TextBody, ctx: &TextCtx) -> Vec<Para> {
     tb.paragraphs.iter().map(|p| paragraph(p, ctx)).collect()
+}
+
+/// The body of a placeholder nobody has typed in yet: each paragraph holds
+/// one run of no text, so what is typed there has the look and the bullet
+/// the placeholder gives it.
+pub fn untyped(tb: &TextBody, ctx: &TextCtx) -> Vec<Para> {
+    let mut tb = tb.clone();
+    if tb.paragraphs.is_empty() {
+        tb.paragraphs.push(Paragraph::default());
+    }
+    for p in &mut tb.paragraphs {
+        p.runs.push(Run {
+            props: p.end_props.clone().unwrap_or_default(),
+            kind: RunKind::Text(String::new()),
+        });
+    }
+    body(&tb, ctx)
 }
 
 /// The text of a body as plain lines (speaker notes).

@@ -81,6 +81,8 @@ export const OUTLINE = defineMessages("doc.outline", {
   selectFrame: "Select frame",
   outline: "Outline",
   noHeadings: "This document has no headings.",
+  headingsHow:
+    "This document has no headings yet. Give a paragraph a Heading style, and it is listed here.",
   goTo: "Go to “{text}”",
   notOnPage:
     "“{text}” isn't on the page — the heading was edited, or it is in overset text.",
@@ -138,6 +140,27 @@ export const FILES = defineMessages("doc.files", {
   unreadable: "the file is damaged or is not a Word document",
   newFromTemplate:
     "A new document from the template {template}. You are not editing the template: saving writes a new Word document ({name}).",
+});
+
+/** Doc ADR 633 — the Word file as an application's document. */
+export const KIND = defineMessages("doc.wordKind", {
+  title: "Word document",
+  blankName: "Untitled.docx",
+  docx: "Word document",
+  docm: "Word document with macros",
+  dotx: "Word template",
+  dotm: "Word template with macros",
+  rtf: "Rich text",
+  odt: "OpenDocument text",
+  ott: "OpenDocument text template",
+  changesLost:
+    "{count, plural, one {# change that could not be written into the Word file. Activity and errors names it.} other {# changes that could not be written into the Word file. Activity and errors names them.}}",
+  hasMacros:
+    "This document has macros. Save it as a Word document with macros (.docm).",
+  noMacros: "This document has no macros. Save it as a Word document (.docx).",
+  exportOriginal: "Export the original file…",
+  exportingOriginal: "export the original file",
+  noOriginal: "This document was not opened from a Word file.",
 });
 
 export const MENU = defineMessages("menu", {

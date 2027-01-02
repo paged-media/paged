@@ -3,10 +3,10 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1087,
-    "keybinding": 259,
-    "menu": 747,
-    "panel": 141,
+    "command": 1098,
+    "keybinding": 279,
+    "menu": 755,
+    "panel": 142,
     "tool": 123
   },
   "features": [
@@ -217,6 +217,11 @@
     },
     {
       "id": "command:media.paged.doc.command.exportDocx",
+      "kind": "command",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "command:media.paged.doc.command.exportOriginal",
       "kind": "command",
       "owner": "media.paged.doc"
     },
@@ -3096,6 +3101,16 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.fitColumns",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.fitRows",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.formatCells",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3226,12 +3241,27 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.printSelection",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.printWholeSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.publishDataset",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
       "id": "command:media.paged.sheet.command.relink",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.renameSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3331,6 +3361,21 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.zoom100",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.zoomIn",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.zoomOut",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.slide.addAnimation",
       "kind": "command",
       "owner": "media.paged.slide"
@@ -3401,7 +3446,17 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "command:media.paged.slide.command.editText",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "command:media.paged.slide.command.export",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "command:media.paged.slide.command.exportOriginal",
       "kind": "command",
       "owner": "media.paged.slide"
     },
@@ -5636,9 +5691,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd++→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+,→paged.settings.open",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+-→media.paged.sheet.command.zoomOut",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+-→paged.view.zoomOut",
@@ -5656,9 +5721,19 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+0→media.paged.sheet.command.zoom100",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+0→paged.view.fitPage",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+1→media.paged.sheet.command.formatCells",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+1→paged.view.zoom100",
@@ -5669,6 +5744,11 @@
       "id": "keybinding:cmd+=→media.paged.doc.command.word.subscript",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+=→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+=→paged.view.zoomIn",
@@ -5781,6 +5861,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+b→media.paged.sheet.command.toggleBold",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+b→paged.text.bold",
       "kind": "keybinding",
       "owner": "editor"
@@ -5836,6 +5921,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+g→media.paged.sheet.command.findNext",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+g→paged.edit.goTo",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -5854,6 +5944,11 @@
       "id": "keybinding:cmd+i→media.paged.doc.command.word.italic",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+i→media.paged.sheet.command.toggleItalic",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+i→paged.text.italic",
@@ -6021,6 +6116,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+u→media.paged.sheet.command.toggleUnderline",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+u→paged.text.underline",
       "kind": "keybinding",
       "owner": "editor"
@@ -6061,9 +6161,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl++→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+,→paged.settings.open",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+-→media.paged.sheet.command.zoomOut",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+-→paged.view.zoomOut",
@@ -6081,9 +6191,19 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+0→media.paged.sheet.command.zoom100",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+0→paged.view.fitPage",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+1→media.paged.sheet.command.formatCells",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+1→paged.view.zoom100",
@@ -6094,6 +6214,11 @@
       "id": "keybinding:ctrl+=→media.paged.doc.command.word.subscript",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+=→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+=→paged.view.zoomIn",
@@ -6201,6 +6326,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+b→media.paged.sheet.command.toggleBold",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+b→paged.text.bold",
       "kind": "keybinding",
       "owner": "editor"
@@ -6256,6 +6386,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+g→media.paged.sheet.command.findNext",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+g→paged.edit.goTo",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -6274,6 +6409,11 @@
       "id": "keybinding:ctrl+i→media.paged.doc.command.word.italic",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+i→media.paged.sheet.command.toggleItalic",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+i→paged.text.italic",
@@ -6451,6 +6591,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+u→media.paged.sheet.command.toggleUnderline",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+u→paged.text.underline",
       "kind": "keybinding",
       "owner": "editor"
@@ -6491,7 +6636,17 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:enter→media.paged.slide.command.editText",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "keybinding:escape→media.paged.slide.command.formatPainterOff",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:f2→media.paged.slide.command.editText",
       "kind": "keybinding",
       "owner": "media.paged.slide"
     },
@@ -6771,6 +6926,21 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Context/Add sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/AutoFit column width",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/AutoFit row height",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/Circle invalid data",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6802,6 +6972,16 @@
     },
     {
       "id": "menu:Context/Delete rows",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Delete sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Duplicate sheet",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
@@ -6841,6 +7021,16 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "menu:Context/Move sheet left",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Move sheet right",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/New comment…",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6852,6 +7042,11 @@
     },
     {
       "id": "menu:Context/Paste special…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Rename sheet",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
@@ -10657,6 +10852,11 @@
     },
     {
       "id": "panel:media.paged.sheet.panel.workbook",
+      "kind": "panel",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "panel:media.paged.sheet.panel.worksheet",
       "kind": "panel",
       "owner": "media.paged.sheet"
     },

@@ -27,6 +27,7 @@ import {
   summarize,
   headingOccurrence,
   headingRangeIn,
+  liveHeadings,
   paragraphRange,
 } from "../src/panels/outline-model.js";
 
@@ -273,5 +274,41 @@ describe("heading navigation", () => {
     expect(headingOccurrence(entries as never, 0)).toBe(0);
     expect(headingOccurrence(entries as never, 3)).toBe(1);
     expect(headingOccurrence(entries as never, 1)).toBe(0);
+  });
+});
+
+describe("the headings of a document that is being written", () => {
+  const styles = [
+    { selfId: "h1", name: "heading 1" },
+    { selfId: "h2", name: "heading 2" },
+    { selfId: "direct", name: null, basedOn: "h2" },
+    { selfId: "normal", name: "Normal" },
+  ];
+  const content = (...paragraphs: Array<[string, string]>) => ({
+    paragraphs: paragraphs.map(([paragraphStyle, text]) => ({
+      paragraphStyle,
+      runs: text === "" ? [] : [{ text }],
+    })),
+  });
+
+  it("reads them from the text, with the place of each", () => {
+    const first = content(
+      ["h1", "One"],
+      ["normal", "Text"],
+      ["direct", "Two"],
+      ["h2", " "],
+    );
+    const found = liveHeadings(
+      [
+        { storyId: "a", content: first as never },
+        { storyId: "b", content: content(["h1", "Three"]) as never },
+      ],
+      styles,
+    );
+    expect(found).toEqual([
+      { level: 1, text: "One", storyId: "a", start: 0, end: 3 },
+      { level: 2, text: "Two", storyId: "a", start: 9, end: 12 },
+      { level: 1, text: "Three", storyId: "b", start: 0, end: 5 },
+    ]);
   });
 });

@@ -218,8 +218,19 @@ const EXPECTED: Record<
   heading3: (w, s) => expect([w, s]).toEqual([[], []]),
   normal: (_w, s) =>
     expect(s).toEqual([["paragraph", "ParagraphStyle/docx-Normal"]]),
+  // With Word's indents, as the text has none.
   bullets: (w) =>
-    expect(w[0]![0]!.value).toEqual({ type: "text", value: "BulletList" }),
+    expect(w[0]).toEqual([
+      {
+        path: "paragraphListType",
+        value: { type: "text", value: "BulletList" },
+      },
+      { path: "paragraphLeftIndent", value: { type: "length", value: 36 } },
+      {
+        path: "paragraphFirstLineIndent",
+        value: { type: "length", value: -18 },
+      },
+    ]),
   numbering: (w) =>
     expect(w[0]![0]!.value).toEqual({ type: "text", value: "NumberedList" }),
   listLevelDown: (w, _s, r) => {

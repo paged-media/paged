@@ -43,6 +43,7 @@ on 2026-10-02 from the code as it stood, for decisions made earlier; their statu
 | [630](630-story-view-and-story-map.md) | Story view: the same story as continuous text in a module view, written through the engine (no second text model); Story Map: every story's thread by page, overset and unplaced stories first, a click goes to the frame; next overset story | Accepted 2026-11-14 |
 | [631](631-a-word-file-is-a-whole-document.md) | A Word file as a whole Paged document, and back: one Rust door (`doc-file`) for every surface, every document built natively, paragraphs lined up before a save (completes 625) | Accepted 2026-12-30 |
 | [632](632-a-word-document-is-edited-without-an-editor.md) | A Word document's objects and commands are the Rust crate `doc-model`, asked by the bundle and by `paged`; breaks, page setup and section headers are engine operations (amends 605, 611, 612, 613, 616) | Accepted 2026-12-30 |
+| [633](633-a-word-document-of-its-own.md) | A Word document of its own: a blank document made in Rust, a document kind for the Doc application, paragraph formatting and lists saved into the Word file, a failed save that says so | Accepted 2027-01-02 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

@@ -34,7 +34,8 @@ import {
   rowHeadingWidthPt,
   type GridScene,
 } from "../../sheet-host-model/src";
-import { FOOTER_PT, stepZoom } from "../src/surface/full-screen-sheet";
+import { FOOTER_PT } from "../src/surface/full-screen-sheet";
+import { stepZoom } from "../src/surface/sheet-zoom";
 import { makeSheetFrameSurface } from "../src/surface/sheet-frame-surface";
 import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { withSwatchColors } from "../src/surface/document-faces";

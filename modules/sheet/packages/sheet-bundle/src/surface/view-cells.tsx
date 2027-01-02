@@ -73,12 +73,13 @@ export interface DrawnCells {
 /** The cells of a worksheet whose canvas the engine draws on: `draw` takes
  *  each frame there. */
 export function makeViewCells(draw: (frame: DrawnCells) => void) {
-  return function ViewCells(props: CellsProps) {
+  const ViewCells = (props: CellsProps) => {
     const { session, scene, edit, guide, circles, filter } = props;
     const { widthPt, heightPt, pxPerPt } = props;
     useLayoutEffect(() => {
       const marks = marksOf({ session, scene, edit, guide, circles, filter });
-      const view = session.worksheetView({ widthPt, heightPt }, marks);
+      const scale = pxPerPt * (window.devicePixelRatio || 1);
+      const view = session.worksheetView({ widthPt, heightPt, scale }, marks);
       if (view) draw({ view, pxPerPt });
     }, [
       session,
@@ -93,4 +94,5 @@ export function makeViewCells(draw: (frame: DrawnCells) => void) {
     ]);
     return null;
   };
+  return ViewCells;
 }

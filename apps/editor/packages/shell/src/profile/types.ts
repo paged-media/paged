@@ -175,6 +175,10 @@ export interface ApplicationSpec {
   /** When the editor is the page: keep a recovery journal (ADR 1204).
    *  Default false. */
   readonly recovery?: boolean;
+  /** `closed`: the side docks are closed the first time the application
+   *  starts, and open with the panel a command or the Window menu shows.
+   *  Absent: they show the mode's panels. */
+  readonly docks?: "closed";
 }
 
 /** An editor profile as a host or a preset writes it. */

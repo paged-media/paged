@@ -28,6 +28,7 @@ import {
   loadDocumentFile,
   onEachDocument,
   openDocumentIn,
+  importsForKind,
   takePendingImportSource,
   usePaged,
   useRegistries,
@@ -230,13 +231,14 @@ export function PluginBundles() {
       // import. Single-shot take: only an importer that actually opens
       // consumes it.
       const sourceFileName = takePendingImportSource(scope) ?? name;
+      const ofKind = importsForKind(scope);
       const opened = await openDocumentIn(
         editor,
         (target) =>
           loadDocumentFile(
             target.client,
             new File([ownBytes(bytes)], sourceFileName),
-            target.callbacks(SILENT),
+            target.callbacks(SILENT, { remember: !ofKind }),
           ),
         // The importer goes on building the document through doors that
         // address the one on screen: this one, from here.

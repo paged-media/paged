@@ -35,7 +35,11 @@ type GoTo = (
   fit: "page" | "width",
 ) => boolean | Promise<boolean>;
 
-type Reveal = (range: TextRange, select: boolean) => Promise<boolean>;
+type Reveal = (
+  range: TextRange,
+  select: boolean,
+  move: boolean,
+) => Promise<boolean>;
 
 /** One editor's page and text doors. */
 export interface PageDoors {
@@ -54,7 +58,11 @@ export interface PageDoors {
   };
   /** The backend every plugin host gets (plugin-sdk `TextRevealBackend`). */
   readonly text: {
-    revealText(range: TextRange, select: boolean): Promise<boolean> | boolean;
+    revealText(
+      range: TextRange,
+      select: boolean,
+      move?: boolean,
+    ): Promise<boolean> | boolean;
   };
 }
 
@@ -92,7 +100,8 @@ export function createPageDoors(): PageDoors {
       },
     },
     text: {
-      revealText: (range, select) => (reveal ? reveal(range, select) : false),
+      revealText: (range, select, move = true) =>
+        reveal ? reveal(range, select, move) : false,
     },
   };
 }

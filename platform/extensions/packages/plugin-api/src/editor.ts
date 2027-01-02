@@ -390,6 +390,11 @@ export interface ToolContribution {
 
 export interface PanelApi {
   id: string;
+  /** Whether the panel may take the keyboard as it opens: the editor is the
+   *  page, or the focus is in the editor already. An embedded editor leaves
+   *  it with its host's page until it is used. Absent: an older host, whose
+   *  panels wait to be focused. */
+  mayTakeFocus?(): boolean;
 }
 
 export interface PanelProps {

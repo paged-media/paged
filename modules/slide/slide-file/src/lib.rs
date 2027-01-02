@@ -22,15 +22,18 @@
 //! container: the native slides, the source deck they came from, the import
 //! report, the charts' workbooks, the review comments and the embedded faces
 //! the document may use. [`export`] writes a deck from such a container and
-//! nothing else, whoever edited it. The editor calls both through the wasm
-//! surface (`slide-js`), every headless surface through `paged-host`.
+//! nothing else, whoever edited it. [`blank()`] makes the deck a new
+//! presentation starts from. The editor calls them through the wasm surface
+//! (`slide-js`), every headless surface through `paged-host`.
 
+mod blank;
 pub mod comments;
 mod export;
 mod open;
 pub mod parts;
 mod report;
 
+pub use blank::blank;
 pub use export::{export, is_deck, plan, Exported, NOT_FROM_A_DECK};
 pub use open::{deck_faces, embedded_faces, open, Face, Opened};
 pub use pptx_export::presentation::Format;
