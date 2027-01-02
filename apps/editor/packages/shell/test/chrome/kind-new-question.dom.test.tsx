@@ -24,6 +24,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import type { NewDocumentForm } from "@paged-media/plugin-api";
+import { createDocumentUnitStore, DocumentUnitProvider } from "@paged-media/ui";
 
 import { KindSaveDialog } from "../../src/chrome/file-dialogs/KindSaveDialog";
 import {
@@ -74,27 +75,26 @@ const FORM: NewDocumentForm = {
     Number(width) * Number(height) > 5000
       ? { problem: "Too large." }
       : { note: `${Number(width) * Number(height)} pixels` },
-  // Nothing behind a picture that has no paper is wider than it is high.
-  changed: (answers, field) =>
-    field === "paper" && answers.paper === "none"
-      ? { ...answers, width: answers.height! }
-      : answers,
 };
 
-function setUp() {
+function setUp(form = FORM) {
   const scope = createEditorScope();
+  const units = createDocumentUnitStore(null);
   const view = render(
     <EditorScopeProvider scope={scope}>
-      <KindSaveDialog />
+      <DocumentUnitProvider store={units}>
+        <KindSaveDialog />
+      </DocumentUnitProvider>
     </EditorScopeProvider>,
   );
   const ask = () => {
     let asked!: Promise<unknown>;
-    act(() => void (asked = askKindNew(scope, { kindId: "k", form: FORM })));
+    act(() => void (asked = askKindNew(scope, { kindId: "k", form })));
     return asked;
   };
   const type = (label: string, value: string) => {
     const field = view.getByLabelText(label);
+    act(() => field.focus());
     fireEvent.change(field, { target: { value } });
     fireEvent.blur(field);
   };
@@ -121,15 +121,49 @@ describe("New in an application", () => {
     const { ask, press, type, view } = setUp();
     const asked = ask();
     type("Paper", "none");
-    expect((view.getByLabelText("Width") as HTMLInputElement).value).toBe(
-      "10 px",
-    );
+    type("Width", "30");
     await press("Small");
     expect(
       view.getByRole("button", { name: "Small" }).getAttribute("aria-pressed"),
     ).toBe("true");
     await press("Create");
     expect(await asked).toEqual({ width: 20, height: 10, paper: "none" });
+  });
+
+  test("asks for lengths in the unit chosen, and answers in points", async () => {
+    const { ask, press, type, view } = setUp({
+      title: "New drawing",
+      fields: [
+        {
+          kind: "length",
+          id: "width",
+          label: "Width",
+          value: 72,
+          min: 1,
+          max: 720,
+        },
+        { kind: "unit", id: "unit", label: "Units" },
+      ],
+    });
+    const shown = () =>
+      (view.getByLabelText("Width") as HTMLInputElement).value;
+    const asked = ask();
+    type("Units", "in");
+    expect(shown()).toBe("1 in");
+    type("Width", "12");
+    expect(view.getByTestId("kind-new-problem").textContent).toBe(
+      "Width: between 0.014 in and 10 in.",
+    );
+    type("Width", "2");
+    await press("Create");
+    expect(await asked).toEqual({ width: 144, unit: "in" });
+    // The next drawing begins with the unit the editor has now.
+    const again = ask();
+    expect((view.getByLabelText("Units") as HTMLSelectElement).value).toBe(
+      "in",
+    );
+    await press("Cancel");
+    expect(await again).toBeNull();
   });
 
   test("makes nothing while a field or the whole is out of range", async () => {

@@ -197,7 +197,9 @@ describe("New", () => {
   const form = newPictureForm();
 
   it("begins with the values it makes a picture from", () => {
-    const own = Object.fromEntries(form.fields.map((f) => [f.id, f.value]));
+    const own = Object.fromEntries(
+      form.fields.map((f) => [f.id, "value" in f ? f.value : null]),
+    );
     expect(newPictureOf(own)).toEqual(newPictureOf());
   });
 

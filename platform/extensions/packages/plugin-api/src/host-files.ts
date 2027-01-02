@@ -127,6 +127,24 @@ export type NewDocumentField =
       label: string;
       value: string;
       options: readonly { value: string; label: string }[];
+    }
+  | {
+      /** A length, in points: asked for in the editor's unit, or in the one
+       *  the form's `unit` field says. */
+      kind: "length";
+      id: string;
+      label: string;
+      value: number;
+      min: number;
+      max: number;
+    }
+  | {
+      /** The unit lengths are shown in, of those the editor has. It begins
+       *  with the editor's, which becomes the chosen one with the document;
+       *  the answer is its short name, `"mm"`. */
+      kind: "unit";
+      id: string;
+      label: string;
     };
 
 /** What New asks before it makes a document (editor ADR 1268). */
@@ -140,13 +158,6 @@ export interface NewDocumentForm {
     label: string;
     answers: NewDocumentAnswers;
   }[];
-  /** The person changed `field`: the answers that follow from it (lengths in
-   *  another unit). Absent: only that one changes. */
-  changed?(
-    answers: NewDocumentAnswers,
-    field: string,
-    before: NewDocumentAnswers,
-  ): NewDocumentAnswers;
   /** What the answers make, in a line below the fields, and why it cannot
    *  be made, which holds Create back. */
   check?(answers: NewDocumentAnswers): { problem?: string; note?: string };
