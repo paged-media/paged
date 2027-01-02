@@ -63,6 +63,9 @@ export interface ChainLowerResult {
    *  written, or they show texts typed over the workbook's (sheet ADR 542):
    *  the next pass reads them first. */
   unverified?: boolean;
+  /** Whether an earlier session wrote the tables and none since: the widths
+   *  they show may be those of the earlier rule (sheet ADR 544). */
+  reopened?: boolean;
 }
 
 export interface ChainOptions {
@@ -124,10 +127,21 @@ export async function paginatePass(
   range: Range,
   storyId: string,
   chain: ChainFrame[],
-  last: Pick<ChainLowerResult, "tables" | "recordKey" | "unverified"> | null,
+  last: Pick<
+    ChainLowerResult,
+    "tables" | "recordKey" | "unverified" | "reopened"
+  > | null,
   opts: ChainOptions = {},
 ): Promise<ChainLowerResult | null> {
-  const pages = paginated(engine, sheet, range, chain, opts);
+  const ask = () => paginated(engine, sheet, range, chain, opts);
+  const showsStill = (pages: readonly Page[]) =>
+    pages.length === last?.tables.length &&
+    pages.every((p, i) => {
+      const shown = last.tables[i]!.shown?.content;
+      return !!shown && contentHash(shown) === contentHash(p.content);
+    });
+  const pages = last?.reopened ? asRecorded(engine, ask, showsStill) : ask();
+  const reopened = last?.reopened === true && showsStill(pages);
   const { known, metrics } = await readFor(
     host,
     engine,
@@ -173,6 +187,7 @@ export async function paginatePass(
     })),
     ...(recordKey ? { recordKey } : {}),
     ...(outcome.kept.length > 0 ? { unverified: true } : {}),
+    ...(reopened ? { reopened } : {}),
   });
   const ids = owned.map((t) => t.tableId);
   if (recorded) {
@@ -302,5 +317,5 @@ export async function adoptChain(
     sheetName,
     (hash) => contents.get(hash),
   );
-  return { storyId, chain, pages, tables, ...known };
+  return { storyId, chain, pages, tables, reopened: true, ...known };
 }

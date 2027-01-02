@@ -78,7 +78,13 @@ export function contributeApplication(
     workbookIsOpen,
     refused,
   }: { active: boolean; workbookIsOpen: () => boolean; refused: Refused },
-): { ui: WorksheetUi; dispose(): void } {
+): {
+  ui: WorksheetUi;
+  /** Its keys and its menus, once the `sheet` context they belong to is
+   *  registered. */
+  begin(): void;
+  dispose(): void;
+} {
   const ui = worksheetUi(session, refused);
   contributePanel(host, {
     id: WORKSHEET_PANEL_ID,
@@ -108,7 +114,8 @@ export function contributeApplication(
   command("renameSheet", () => ui.askName(session.state().activeSheet));
 
   const subs: { dispose(): void }[] = [];
-  if (active) {
+  const begin = () => {
+    if (!active) return;
     // What the cells do not take from the keyboard, a paste above all, has no
     // panel here that would say so.
     subs.push(
@@ -141,9 +148,10 @@ export function contributeApplication(
       subs.push(session.onDidChange(sync));
       sync();
     }
-  }
+  };
   return {
     ui,
+    begin,
     dispose() {
       for (const s of subs) s.dispose();
     },

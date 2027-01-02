@@ -35,7 +35,7 @@
 use crate::cfdraw::{BarDraw, CellCf, CellCfSource, IconDraw, VisualDelta};
 use crate::condfmt::{self, CfRange, SheetCondFmt};
 use crate::style::{StyleKeyless, VisualAttrs, VisualStyleSource};
-use crate::LoweredStyle;
+use crate::{LoweredRun, LoweredStyle};
 use sheet_core::{Cell, CellValue, StyleId, Worksheet};
 use sheet_format::FormatColor;
 use std::collections::HashMap;
@@ -230,17 +230,16 @@ impl<'a, S: VisualStyleSource> CellStyler<'a, S> {
         key
     }
 
-    /// The formatted runs of a rich-text cell (W2.2): `(text, style_key)`
-    /// per run, keys in the same table, or `None` for plain text. A cell a
+    /// The formatted runs of a rich-text cell (W2.2), their style keys in
+    /// the same table, or `None` for plain text. A cell a
     /// conditional format paints shows plain text in the painted style.
     pub fn runs(
         &mut self,
         sheet: sheet_core::SheetId,
-        row: u32,
-        col: u32,
+        (row, col): (u32, u32),
         cell: &Cell,
         text: &str,
-    ) -> Option<Vec<(String, u32)>> {
+    ) -> Option<Vec<LoweredRun>> {
         if !matches!(cell.value, CellValue::Text(_)) {
             return None;
         }
@@ -254,9 +253,9 @@ impl<'a, S: VisualStyleSource> CellStyler<'a, S> {
         }
         Some(
             runs.into_iter()
-                .map(|(t, a)| {
-                    let k = self.intern(a);
-                    (t, k)
+                .map(|(text, attrs)| LoweredRun {
+                    text,
+                    style_key: self.intern(attrs),
                 })
                 .collect(),
         )

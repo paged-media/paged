@@ -144,8 +144,13 @@ pub enum TooWide {
     /// It shows as far as the box's `ink` reaches.
     #[default]
     Clip,
-    /// The box is filled with `#`, as a number that does not fit.
+    /// It may take the whole of `ink`. When that is not enough, `#` fill it.
     Hashes,
+    /// As [`Self::Hashes`], but the number at these bytes of the first run
+    /// first gives up decimals and then takes an exponent.
+    Number { start: u32, end: u32 },
+    /// It is set smaller, until it fits.
+    Shrink,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -156,7 +161,8 @@ pub enum Underline {
     Double,
 }
 
-/// A piece of text in one face, size and colour.
+/// A piece of text in one face, size and colour. One without text makes its
+/// line as high as its face.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextRun {
     /// Index into [`ViewScene::faces`].
@@ -173,7 +179,7 @@ pub struct TextRun {
 
 /// Text set in a box. Lines break at `\n`, and at the box's width when
 /// `wrap` is set.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct TextBox {
     /// Where the text is aligned.
     pub rect: ViewRect,
@@ -184,7 +190,48 @@ pub struct TextBox {
     pub v_align: VAlign,
     pub wrap: bool,
     pub too_wide: TooWide,
+    /// Degrees the text is turned counter-clockwise, -90 to 90. At 90 either
+    /// way the box it takes up is aligned in `rect`. At any other angle the
+    /// sides of `rect` lean with the text, from its bottom corners, and the
+    /// text is aligned between them, as a spreadsheet slants a heading.
+    pub turn: f32,
+    /// What a TAB in a text of one run stands for: this character, as often
+    /// as it takes to fill the box. What follows ends at the right edge.
+    pub fill: Option<char>,
     pub runs: Vec<TextRun>,
+}
+
+/// Where a gradient's colours lie.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GradientShape {
+    Linear {
+        from: (f32, f32),
+        to: (f32, f32),
+    },
+    /// From the centre outwards.
+    Radial {
+        center: (f32, f32),
+        radius: f32,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gradient {
+    pub shape: GradientShape,
+    /// Each colour and where it stands, 0 to 1; at least two.
+    pub stops: Vec<(f32, Rgba)>,
+}
+
+/// Marks that repeat in both directions. Nothing is drawn between them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    /// The tile that repeats, in view units; above 0.
+    pub size: (f32, f32),
+    /// Where a tile starts.
+    pub origin: (f32, f32),
+    /// What a tile shows, from its corner, filled by the non-zero rule.
+    pub marks: Vec<PathSeg>,
+    pub color: Rgba,
 }
 
 /// One drawable, in paint order.
@@ -197,6 +244,8 @@ pub enum ViewItem {
     FillRect(ViewRect, Rgba),
     /// Filled by the non-zero rule.
     FillPath(Vec<PathSeg>, Rgba),
+    FillGradient(Vec<PathSeg>, Gradient),
+    FillPattern(Vec<PathSeg>, Pattern),
     Stroke(Vec<PathSeg>, StrokeStyle),
     Text(TextBox),
     /// A picture the surface was given under `key`, drawn into `dest`;

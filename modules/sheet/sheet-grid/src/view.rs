@@ -28,6 +28,7 @@
 mod cells;
 mod headings;
 mod marks;
+mod patterns;
 
 use paged_view_scene::{PathSeg, Rgba, ViewItem, ViewRect, ViewScene};
 
@@ -120,9 +121,16 @@ struct Edges<'a> {
     /// The pane's first track among those the scene shows.
     first: usize,
     at: Vec<f32>,
+    /// Where the sheet's own first edge is, or would be.
+    sheet: f64,
 }
 
 impl Edges<'_> {
+    /// An edge `v` points from the sheet's own first one.
+    fn on_sheet(&self, view: &SheetView, v: f64) -> f32 {
+        (self.sheet + view.whole(v)) as f32
+    }
+
     /// The leading edge of the scene's track `i`, the trailing one of the
     /// track before it.
     fn edge(&self, i: usize) -> f32 {
@@ -185,6 +193,7 @@ pub fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScen
     for pane in &panes {
         out.items.push(ViewItem::PushClip(pane.clip));
         cells::paint(&mut out, grid, view, pane, marks.editing);
+        cells::comments(&mut out, grid, view, pane);
         marks::paint(&mut out, grid, pane, marks);
         out.items.push(ViewItem::PopClip);
     }
@@ -255,6 +264,7 @@ fn edges<'a>(
             offsets,
             first: 0,
             at: offsets.iter().map(|o| on(at + view.whole(*o))).collect(),
+            sheet: at,
         };
     }
     let from = at + view.whole(seam) - view.whole(origin + scroll);
@@ -264,6 +274,7 @@ fn edges<'a>(
         offsets,
         first: split,
         at: offsets.iter().map(edge).collect(),
+        sheet: from,
     }
 }
 
@@ -276,6 +287,16 @@ fn polyline(points: &[(f32, f32)]) -> Vec<PathSeg> {
             _ => PathSeg::Line(p.0, p.1),
         })
         .collect()
+}
+
+fn rect_path(r: ViewRect) -> [PathSeg; 5] {
+    [
+        PathSeg::Move(r.x, r.y),
+        PathSeg::Line(r.right(), r.y),
+        PathSeg::Line(r.right(), r.bottom()),
+        PathSeg::Line(r.x, r.bottom()),
+        PathSeg::Close,
+    ]
 }
 
 fn polygon(points: &[(f32, f32)]) -> Vec<PathSeg> {
@@ -299,5 +320,7 @@ fn color(hex: Option<&str>) -> Option<Rgba> {
     u32::from_str_radix(digits, 16).ok().map(Rgba::rgb)
 }
 
+#[cfg(test)]
+mod cell_tests;
 #[cfg(test)]
 mod tests;

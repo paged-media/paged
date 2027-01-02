@@ -144,7 +144,12 @@ function WorksheetView({
     aim: ui.aim,
     focusable: mayFocus ?? (() => false),
   }));
-  const focusGrid = () => editors.get(link)?.focus({ preventScroll: true });
+  // A tab being named keeps the keys: the click before the double click asked
+  // for them too.
+  const focusGrid = () => {
+    if (ui.shown().renaming === null)
+      editors.get(link)?.focus({ preventScroll: true });
+  };
   const pxPerPt = PX_PER_PT * useZoom(ui.zoom);
   useWheelZoom(areaRef, ui.zoom);
   const { size } = canvas;

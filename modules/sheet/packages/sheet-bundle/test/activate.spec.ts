@@ -181,6 +181,7 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.panel.grid",
       "media.paged.sheet.panel.datasets",
       "media.paged.sheet.panel.properties",
+      "media.paged.sheet.panel.worksheet",
     ]);
     expect(fake.panels[0].title).toBe("Workbook");
     expect(fake.panels[0].defaultDock).toBe("right");
@@ -234,12 +235,20 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.command.ungroupSelection",
       "media.paged.sheet.command.goalSeek",
       "media.paged.sheet.command.newComment",
+      "media.paged.sheet.command.zoomIn",
+      "media.paged.sheet.command.zoomOut",
+      "media.paged.sheet.command.zoom100",
+      "media.paged.sheet.command.renameSheet",
       "media.paged.sheet.command.toggleBold",
       "media.paged.sheet.command.toggleItalic",
       "media.paged.sheet.command.toggleUnderline",
       "media.paged.sheet.command.mergeSelection",
       "media.paged.sheet.command.unmergeSelection",
       "media.paged.sheet.command.toggleFreeze",
+      "media.paged.sheet.command.fitColumns",
+      "media.paged.sheet.command.fitRows",
+      "media.paged.sheet.command.printSelection",
+      "media.paged.sheet.command.printWholeSheet",
       "media.paged.sheet.command.nextSheet",
       "media.paged.sheet.command.previousSheet",
       "media.paged.sheet.command.duplicateSheet",

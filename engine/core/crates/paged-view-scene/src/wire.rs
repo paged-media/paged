@@ -24,8 +24,8 @@
 //! that are not finite, and refuses clips that do not pair up.
 
 use crate::{
-    HAlign, LineCap, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign,
-    ViewFace, ViewItem, ViewRect, ViewScene,
+    Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, StrokeStyle, TextBox,
+    TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewRect, ViewScene,
 };
 
 const MAGIC: &[u8; 4] = b"PVS1";
@@ -74,11 +74,21 @@ mod tag {
     pub const STROKE: u8 = 5;
     pub const TEXT: u8 = 6;
     pub const IMAGE: u8 = 7;
+    pub const FILL_GRADIENT: u8 = 8;
+    pub const FILL_PATTERN: u8 = 9;
 
     pub const MOVE: u8 = 0;
     pub const LINE: u8 = 1;
     pub const CUBIC: u8 = 2;
     pub const CLOSE: u8 = 3;
+
+    pub const CLIP: u8 = 0;
+    pub const HASHES: u8 = 1;
+    pub const NUMBER: u8 = 2;
+    pub const SHRINK: u8 = 3;
+
+    pub const LINEAR: u8 = 0;
+    pub const RADIAL: u8 = 1;
 }
 
 struct Writer(Vec<u8>);
@@ -147,6 +157,35 @@ impl Writer {
                 self.path(path);
                 self.rgba(*color);
             }
+            ViewItem::FillGradient(path, gradient) => {
+                self.u8(tag::FILL_GRADIENT);
+                self.path(path);
+                let (tag, points) = match gradient.shape {
+                    GradientShape::Linear { from, to } => {
+                        (tag::LINEAR, [from.0, from.1, to.0, to.1])
+                    }
+                    GradientShape::Radial { center, radius } => {
+                        (tag::RADIAL, [center.0, center.1, radius, 0.0])
+                    }
+                };
+                self.u8(tag);
+                points.iter().for_each(|v| self.f32(*v));
+                self.u32(gradient.stops.len() as u32);
+                for (at, color) in &gradient.stops {
+                    self.f32(*at);
+                    self.rgba(*color);
+                }
+            }
+            ViewItem::FillPattern(path, pattern) => {
+                self.u8(tag::FILL_PATTERN);
+                self.path(path);
+                let (size, origin) = (pattern.size, pattern.origin);
+                for v in [size.0, size.1, origin.0, origin.1] {
+                    self.f32(v);
+                }
+                self.path(&pattern.marks);
+                self.rgba(pattern.color);
+            }
             ViewItem::Stroke(path, style) => {
                 self.u8(tag::STROKE);
                 self.path(path);
@@ -164,7 +203,18 @@ impl Writer {
                 self.u8(t.h_align as u8);
                 self.u8(t.v_align as u8);
                 self.u8(u8::from(t.wrap));
-                self.u8(t.too_wide as u8);
+                match t.too_wide {
+                    TooWide::Clip => self.u8(tag::CLIP),
+                    TooWide::Hashes => self.u8(tag::HASHES),
+                    TooWide::Number { start, end } => {
+                        self.u8(tag::NUMBER);
+                        self.u32(start);
+                        self.u32(end);
+                    }
+                    TooWide::Shrink => self.u8(tag::SHRINK),
+                }
+                self.f32(t.turn);
+                self.u32(t.fill.map_or(0, u32::from));
                 self.u16(t.runs.len().min(u16::MAX as usize) as u16);
                 for run in t.runs.iter().take(u16::MAX as usize) {
                     self.u16(run.face);
@@ -287,6 +337,54 @@ impl<'a> Reader<'a> {
         }
         Ok(out)
     }
+    fn gradient(&mut self) -> Read<Gradient> {
+        let at = self.at;
+        let tag = self.u8()?;
+        let [a, b, c, d] = [self.f32()?, self.f32()?, self.f32()?, self.f32()?];
+        let shape = match tag {
+            tag::LINEAR => GradientShape::Linear {
+                from: (a, b),
+                to: (c, d),
+            },
+            tag::RADIAL => GradientShape::Radial {
+                center: (a, b),
+                radius: c,
+            },
+            _ => return Err(ViewSceneError::Invalid(at)),
+        };
+        let n = self.count(8)?;
+        let stops = (0..n).map(|_| Ok((self.f32()?, self.rgba()?)));
+        Ok(Gradient {
+            shape,
+            stops: stops.collect::<Read<_>>()?,
+        })
+    }
+    fn pattern(&mut self) -> Read<Pattern> {
+        let at = self.at;
+        let size = (self.f32()?, self.f32()?);
+        if size.0 <= 0.0 || size.1 <= 0.0 {
+            return Err(ViewSceneError::Invalid(at));
+        }
+        Ok(Pattern {
+            size,
+            origin: (self.f32()?, self.f32()?),
+            marks: self.path()?,
+            color: self.rgba()?,
+        })
+    }
+    fn too_wide(&mut self) -> Read<TooWide> {
+        let at = self.at;
+        Ok(match self.u8()? {
+            tag::CLIP => TooWide::Clip,
+            tag::HASHES => TooWide::Hashes,
+            tag::NUMBER => TooWide::Number {
+                start: self.u32()?,
+                end: self.u32()?,
+            },
+            tag::SHRINK => TooWide::Shrink,
+            _ => return Err(ViewSceneError::Invalid(at)),
+        })
+    }
     fn stroke(&mut self) -> Read<StrokeStyle> {
         let width = self.f32()?;
         let color = self.rgba()?;
@@ -327,6 +425,8 @@ impl<'a> Reader<'a> {
             tag::POP_CLIP => ViewItem::PopClip,
             tag::FILL_RECT => ViewItem::FillRect(self.rect()?, self.rgba()?),
             tag::FILL_PATH => ViewItem::FillPath(self.path()?, self.rgba()?),
+            tag::FILL_GRADIENT => ViewItem::FillGradient(self.path()?, self.gradient()?),
+            tag::FILL_PATTERN => ViewItem::FillPattern(self.path()?, self.pattern()?),
             tag::STROKE => ViewItem::Stroke(self.path()?, self.stroke()?),
             tag::TEXT => ViewItem::Text(TextBox {
                 rect: self.rect()?,
@@ -334,7 +434,15 @@ impl<'a> Reader<'a> {
                 h_align: self.one_of(&[HAlign::Left, HAlign::Center, HAlign::Right])?,
                 v_align: self.one_of(&[VAlign::Top, VAlign::Middle, VAlign::Bottom])?,
                 wrap: self.flag()?,
-                too_wide: self.one_of(&[TooWide::Clip, TooWide::Hashes])?,
+                too_wide: self.too_wide()?,
+                turn: self.f32()?,
+                fill: {
+                    let at = self.at;
+                    match self.u32()? {
+                        0 => None,
+                        c => Some(char::from_u32(c).ok_or(ViewSceneError::Invalid(at))?),
+                    }
+                },
                 runs: {
                     let n = self.u16()? as usize;
                     (0..n).map(|_| self.run(faces)).collect::<Read<_>>()?
@@ -454,7 +562,7 @@ mod tests {
             ViewItem::FillRect(rect, Rgba::rgb(0xD9E1F2).with_alpha(128)),
             ViewItem::FillPath(path.clone(), Rgba::rgb(0x217346)),
             ViewItem::Stroke(
-                path,
+                path.clone(),
                 StrokeStyle {
                     width: 0.75,
                     color: Rgba::BLACK,
@@ -468,9 +576,44 @@ mod tests {
                 h_align: HAlign::Right,
                 v_align: VAlign::Middle,
                 wrap: true,
-                too_wide: TooWide::Hashes,
+                too_wide: TooWide::Number { start: 9, end: 13 },
+                turn: -45.0,
+                fill: Some('€'),
                 runs: vec![run(body, "Umsätze 2027 €"), run(bold, "")],
             }),
+            ViewItem::Text(TextBox {
+                too_wide: TooWide::Shrink,
+                ..Default::default()
+            }),
+            ViewItem::FillGradient(
+                path.clone(),
+                Gradient {
+                    shape: GradientShape::Linear {
+                        from: (0.0, 1.0),
+                        to: (4.0, 2.0),
+                    },
+                    stops: vec![(0.0, Rgba::BLACK), (0.5, Rgba::WHITE), (1.0, Rgba::BLACK)],
+                },
+            ),
+            ViewItem::FillPattern(
+                path.clone(),
+                Pattern {
+                    size: (6.0, 3.0),
+                    origin: (1.5, -2.0),
+                    marks: path.clone(),
+                    color: Rgba::BLACK,
+                },
+            ),
+            ViewItem::FillGradient(
+                path,
+                Gradient {
+                    shape: GradientShape::Radial {
+                        center: (2.0, 1.0),
+                        radius: 3.0,
+                    },
+                    stops: vec![(0.0, Rgba::WHITE), (1.0, Rgba::BLACK)],
+                },
+            ),
             ViewItem::Image {
                 key: "xl/media/image1.png".to_string(),
                 dest: rect,

@@ -114,10 +114,6 @@ mod tests {
         ViewItem::Text(TextBox {
             rect,
             ink: rect,
-            h_align: Default::default(),
-            v_align: Default::default(),
-            wrap: false,
-            too_wide: Default::default(),
             runs: vec![TextRun {
                 face,
                 size: 11.0,
@@ -127,6 +123,7 @@ mod tests {
                 rise: 0.0,
                 text: "Sum".into(),
             }],
+            ..Default::default()
         })
     }
 

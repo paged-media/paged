@@ -848,6 +848,8 @@ export function activate(host: BundleHost): BundleHandle {
     });
   }
 
+  application.begin();
+
   // ADR 023 phase D — paged.sheet answers the HOST's Swatches panel
   // while the `sheet` context is active: the WORKBOOK PALETTE (the
   // document swatches this workbook's charts + data bars mint) instead

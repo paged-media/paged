@@ -3031,7 +3031,7 @@ fn build_overprint_batch_scene(
 }
 
 /// A resolved paint as the brush `Scene::fill` / `Scene::stroke` take.
-fn brush_of(b: &PaintBrush) -> vello::peniko::Brush {
+pub(crate) fn brush_of(b: &PaintBrush) -> vello::peniko::Brush {
     match b {
         PaintBrush::Solid(c) => vello::peniko::Brush::Solid(*c),
         PaintBrush::Gradient(g) => vello::peniko::Brush::Gradient(g.clone()),
