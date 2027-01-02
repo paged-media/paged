@@ -964,11 +964,27 @@ impl ExportSession {
         self.page_indices.len() - self.next
     }
 
+    /// Write a page that is not among `input.doc.pages`, after the ones that
+    /// are written: a caller that makes its pages one at a time holds one.
+    /// The session of such an export starts without pages.
+    pub fn add_page(
+        &mut self,
+        input: &ExportInput<'_>,
+        page: &paged_renderer::BuiltPage,
+    ) -> Result<(), ExportError> {
+        if self.pages_remaining() > 0 {
+            return Err(ExportError::SessionState(
+                "pages remaining; export them first",
+            ));
+        }
+        self.page_indices.push(self.next);
+        self.write_page(input, page, self.next)
+    }
+
     pub fn export_next_page(&mut self, input: &ExportInput<'_>) -> Result<(), ExportError> {
         let Some(&page_index) = self.page_indices.get(self.next) else {
             return Err(ExportError::SessionState("no pages remaining"));
         };
-        let page = &input.doc.pages[page_index];
         #[cfg(not(target_arch = "wasm32"))]
         picture::prepare_ahead(
             &mut self.state,
@@ -977,6 +993,15 @@ impl ExportSession {
                 .map(|i| &input.doc.pages[*i].list),
             &input.options.images,
         );
+        self.write_page(input, &input.doc.pages[page_index], page_index)
+    }
+
+    fn write_page(
+        &mut self,
+        input: &ExportInput<'_>,
+        page: &paged_renderer::BuiltPage,
+        page_index: usize,
+    ) -> Result<(), ExportError> {
         // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
         // where the document says so.
         let list = paged_compose::overprint_black(&page.list);

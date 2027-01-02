@@ -54,6 +54,24 @@ pub struct ViewSurface {
     stand_ins_wanted: Vec<StandInFace>,
 }
 
+/// The stand-ins `scene` would use and `fonts` does not have.
+pub(crate) fn stand_ins_of(scene: &ViewScene, fonts: &[FontEntry]) -> Vec<StandInFace> {
+    let asked = scene
+        .faces
+        .iter()
+        .map(|f| (f.family.as_str(), Some(style_name(f.weight, f.italic))));
+    wanted(asked, fonts)
+}
+
+/// Answers with `fonts`, the last of a family and style.
+pub(crate) fn resolver_of(fonts: &[FontEntry]) -> BytesResolver {
+    let mut resolver = BytesResolver::new();
+    for entry in fonts {
+        resolver.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
+    }
+    resolver
+}
+
 impl ViewSurface {
     /// The frame `bytes` describe, its text set in `fonts` (the last of a
     /// family and style wins) and in the first of them what they lack.
@@ -63,17 +81,8 @@ impl ViewSurface {
         fonts: &[FontEntry],
     ) -> Result<ViewFrame, ViewSceneError> {
         let scene = ViewScene::decode(bytes)?;
-        self.stand_ins_wanted = wanted(
-            scene
-                .faces
-                .iter()
-                .map(|f| (f.family.as_str(), Some(style_name(f.weight, f.italic)))),
-            fonts,
-        );
-        let mut resolver = BytesResolver::new();
-        for entry in fonts {
-            resolver.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
-        }
+        self.stand_ins_wanted = stand_ins_of(&scene, fonts);
+        let resolver = resolver_of(fonts);
         let fallback = fonts.first().map(|f| f.bytes.clone()).unwrap_or_default();
         let ViewPaint {
             list,

@@ -89,6 +89,8 @@ mod wasm {
         /// per-kind message handling lives on this; the wasm shell only
         /// adds the GPU presenter + scene cache below.
         core: WorkerCore,
+        /// The PDF of a module's pages that is under way (`beginViewPdf`).
+        view_pdf: Option<paged_canvas::view_print::ViewPrint>,
         /// The WebGPU presenter, shared with the `initGpu` future that
         /// creates it. Every method that touches it borrows it only for
         /// its own synchronous body; see [`GpuSlot`].
@@ -177,6 +179,7 @@ mod wasm {
         pub fn new() -> Self {
             Self {
                 core: WorkerCore::new(),
+                view_pdf: None,
                 #[cfg(feature = "gpu")]
                 presenter: GpuSlot::default(),
                 #[cfg(feature = "gpu")]
@@ -273,6 +276,100 @@ mod wasm {
                 .into_iter()
                 .flat_map(|f| [f.family.to_string(), f.style.unwrap_or_default()])
                 .collect()
+        }
+
+        /// Start a PDF of pages that are no document's (engine ADR 1586):
+        /// `addViewPdfPage` for each, then `finishViewPdf`. One that was
+        /// under way is dropped. `title` is what a reader shows for the file.
+        #[wasm_bindgen(js_name = beginViewPdf)]
+        pub fn begin_view_pdf(&mut self, title: Option<String>) -> Result<(), JsValue> {
+            let print = paged_canvas::view_print::ViewPrint::begin(title);
+            self.view_pdf = Some(print.map_err(|e| JsValue::from_str(&e))?);
+            Ok(())
+        }
+
+        /// Write a page: a module's frame (`paged-view-scene` bytes, in
+        /// points) as large as the paper. Returns `false`, and writes no
+        /// page, when it shows pictures or is set in stand-ins that are not
+        /// here; the host sends it again when it has given them, or
+        /// `anyway`.
+        #[wasm_bindgen(js_name = addViewPdfPage)]
+        pub fn add_view_pdf_page(&mut self, scene: &[u8], anyway: bool) -> Result<bool, JsValue> {
+            let Some(print) = self.view_pdf.as_mut() else {
+                return Err(JsValue::from_str("no PDF is under way"));
+            };
+            print
+                .add(scene, self.core.view_fonts(), anyway)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// The keys of the pictures the last page lacks.
+        #[wasm_bindgen(js_name = viewPdfPicturesWanted)]
+        pub fn view_pdf_pictures_wanted(&self) -> Vec<String> {
+            let print = self.view_pdf.as_ref();
+            print.map_or_else(Vec::new, |p| p.pictures_wanted().to_vec())
+        }
+
+        /// The stand-in faces the last page lacks, as `standInsWanted` names
+        /// them.
+        #[wasm_bindgen(js_name = viewPdfStandInsWanted)]
+        pub fn view_pdf_stand_ins_wanted(&self) -> Vec<String> {
+            let faces = self.view_pdf.iter().flat_map(|p| p.stand_ins_wanted());
+            faces
+                .flat_map(|f| [f.family.to_string(), f.style.clone().unwrap_or_default()])
+                .collect()
+        }
+
+        /// Give the PDF a picture, as its file has it, under the key its
+        /// pages name it with. Returns `false` when the engine cannot read
+        /// it.
+        #[wasm_bindgen(js_name = setViewPdfPicture)]
+        pub fn set_view_pdf_picture(&mut self, key: &str, bytes: &[u8]) -> bool {
+            self.view_pdf
+                .as_mut()
+                .is_some_and(|p| p.set_picture(key, bytes))
+        }
+
+        /// Let the pictures go; the next page names the ones it shows again.
+        #[wasm_bindgen(js_name = forgetViewPdfPictures)]
+        pub fn forget_view_pdf_pictures(&mut self) {
+            if let Some(print) = self.view_pdf.as_mut() {
+                print.forget_pictures();
+            }
+        }
+
+        /// The file, as `{ bytes, pages, missingFaces, outlinedFaces }`:
+        /// `bytes` a `Uint8Array`, and the faces that are not here (their
+        /// text is set in another) and those that may not be embedded (their
+        /// text is drawn), by name.
+        #[wasm_bindgen(js_name = finishViewPdf)]
+        pub fn finish_view_pdf(&mut self) -> Result<js_sys::Object, JsValue> {
+            let Some(print) = self.view_pdf.take() else {
+                return Err(JsValue::from_str("no PDF is under way"));
+            };
+            let pdf = print.finish().map_err(|e| JsValue::from_str(&e))?;
+            let names = |faces: &[String]| -> js_sys::Array {
+                faces.iter().map(|f| JsValue::from_str(f)).collect()
+            };
+            let out = js_sys::Object::new();
+            for (key, value) in [
+                (
+                    "bytes",
+                    js_sys::Uint8Array::from(pdf.bytes.as_slice()).into(),
+                ),
+                ("pages", JsValue::from_f64(pdf.pages as f64)),
+                ("missingFaces", names(&pdf.missing).into()),
+                ("outlinedFaces", names(&pdf.outlined).into()),
+            ] {
+                js_sys::Reflect::set(&out, &key.into(), &value)?;
+            }
+            Ok(out)
+        }
+
+        /// Drop the PDF that is under way.
+        #[wasm_bindgen(js_name = cancelViewPdf)]
+        pub fn cancel_view_pdf(&mut self) {
+            self.view_pdf = None;
         }
 
         /// v93 (editor ADR 1250, decision 5) — `RegisterFont` with the face

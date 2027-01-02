@@ -34,7 +34,7 @@ mod hit;
 mod place;
 mod wire;
 
-pub use wire::ViewSceneError;
+pub use wire::{ViewSceneError, VERSION};
 
 /// An 8-bit sRGB colour with straight alpha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

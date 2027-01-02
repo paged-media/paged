@@ -24,16 +24,23 @@ use crate::{Gradient, GradientShape, PathSeg, ShapeFill, ViewItem, ViewRect, Vie
 impl ViewScene {
     /// Draw `drawing` with its corner at `(x, y)`. Its size and background
     /// are not looked at.
-    pub fn place(&mut self, drawing: &ViewScene, (x, y): (f32, f32)) {
+    pub fn place(&mut self, drawing: &ViewScene, at: (f32, f32)) {
+        self.place_scaled(drawing, at, 1.0);
+    }
+
+    /// [`Self::place`] with all of `drawing` `scale` times as large, its text
+    /// and its lines too.
+    pub fn place_scaled(&mut self, drawing: &ViewScene, (x, y): (f32, f32), scale: f32) {
         let faces: Vec<u16> = drawing
             .faces
             .iter()
             .map(|f| self.face(&f.family, f.weight, f.italic))
             .collect();
+        let to = Placed { x, y, scale };
         self.items.reserve(drawing.items.len());
         for item in &drawing.items {
             let mut item = item.clone();
-            item.shift(x, y);
+            to.item(&mut item);
             if let ViewItem::Text(text) = &mut item {
                 for run in &mut text.runs {
                     run.face = faces.get(run.face as usize).copied().unwrap_or(0);
@@ -44,55 +51,95 @@ impl ViewScene {
     }
 }
 
-impl ViewItem {
-    fn shift(&mut self, x: f32, y: f32) {
-        let rect = |r: &mut ViewRect| (r.x, r.y) = (r.x + x, r.y + y);
-        let point = |p: &mut (f32, f32)| *p = (p.0 + x, p.1 + y);
-        let path = |path: &mut [PathSeg]| {
-            for seg in path {
-                match seg {
-                    PathSeg::Move(px, py) | PathSeg::Line(px, py) => {
-                        (*px, *py) = (*px + x, *py + y);
+/// Where a drawing goes: made `scale` times as large, then moved.
+struct Placed {
+    x: f32,
+    y: f32,
+    scale: f32,
+}
+
+impl Placed {
+    fn point(&self, (x, y): &mut (f32, f32)) {
+        (*x, *y) = (*x * self.scale + self.x, *y * self.scale + self.y);
+    }
+
+    fn rect(&self, r: &mut ViewRect) {
+        let k = self.scale;
+        *r = ViewRect::new(r.x * k + self.x, r.y * k + self.y, r.w * k, r.h * k);
+    }
+
+    fn path(&self, path: &mut [PathSeg]) {
+        let at = |x: &mut f32, y: &mut f32| {
+            (*x, *y) = (*x * self.scale + self.x, *y * self.scale + self.y);
+        };
+        for seg in path {
+            match seg {
+                PathSeg::Move(x, y) | PathSeg::Line(x, y) => at(x, y),
+                PathSeg::Cubic(c) => {
+                    for [x, y] in c.as_chunks_mut::<2>().0 {
+                        at(x, y);
                     }
-                    PathSeg::Cubic(c) => {
-                        for [px, py] in c.as_chunks_mut::<2>().0 {
-                            (*px, *py) = (*px + x, *py + y);
-                        }
-                    }
-                    PathSeg::Close => {}
                 }
+                PathSeg::Close => {}
             }
-        };
-        let gradient = |gradient: &mut Gradient| match &mut gradient.shape {
+        }
+    }
+
+    fn gradient(&self, gradient: &mut Gradient) {
+        match &mut gradient.shape {
             GradientShape::Linear { from, to } => {
-                point(from);
-                point(to);
+                self.point(from);
+                self.point(to);
             }
-            GradientShape::Radial { center, .. } => point(center),
-        };
-        match self {
-            ViewItem::PushClip(r) | ViewItem::FillRect(r, _) => rect(r),
+            GradientShape::Radial { center, radius } => {
+                self.point(center);
+                *radius *= self.scale;
+            }
+        }
+    }
+
+    fn item(&self, item: &mut ViewItem) {
+        let k = self.scale;
+        match item {
+            ViewItem::PushClip(r) | ViewItem::FillRect(r, _) => self.rect(r),
             ViewItem::PopClip => {}
-            ViewItem::FillPath(p, _) | ViewItem::Stroke(p, _) => path(p),
+            ViewItem::FillPath(p, _) => self.path(p),
+            ViewItem::Stroke(p, style) => {
+                self.path(p);
+                style.width *= k;
+                style.dash.iter_mut().for_each(|d| *d *= k);
+            }
             ViewItem::FillGradient(p, g) => {
-                path(p);
-                gradient(g);
+                self.path(p);
+                self.gradient(g);
             }
             ViewItem::FillShape(p, fill) => {
-                path(p);
+                self.path(p);
                 if let ShapeFill::Gradient(g) = fill {
-                    gradient(g);
+                    self.gradient(g);
                 }
             }
             ViewItem::FillPattern(p, pattern) => {
-                path(p);
-                point(&mut pattern.origin);
+                self.path(p);
+                self.point(&mut pattern.origin);
+                pattern.size = (pattern.size.0 * k, pattern.size.1 * k);
+                // A tile's marks are from its own corner.
+                let tile = Placed {
+                    x: 0.0,
+                    y: 0.0,
+                    scale: k,
+                };
+                tile.path(&mut pattern.marks);
             }
             ViewItem::Text(text) => {
-                rect(&mut text.rect);
-                rect(&mut text.ink);
+                self.rect(&mut text.rect);
+                self.rect(&mut text.ink);
+                for run in &mut text.runs {
+                    run.size *= k;
+                    run.rise *= k;
+                }
             }
-            ViewItem::Image(picture) => rect(&mut picture.dest),
+            ViewItem::Image(picture) => self.rect(&mut picture.dest),
         }
     }
 }
@@ -100,7 +147,7 @@ impl ViewItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Gradient, Rgba, TextBox, TextRun, Underline, ViewPicture};
+    use crate::{Gradient, Pattern, Rgba, StrokeStyle, TextBox, TextRun, Underline, ViewPicture};
 
     #[test]
     fn a_placed_scene_has_every_item_moved_and_its_own_faces() {
@@ -170,5 +217,62 @@ mod tests {
             ViewItem::Image(ViewPicture::new("a", moved))
         );
         assert_eq!(sheet.items[4], chart.items[0]);
+    }
+
+    #[test]
+    fn a_scene_placed_smaller_has_everything_smaller() {
+        let mut page = ViewScene::new(40.0, 20.0, Rgba::WHITE);
+        let face = page.face("Inter", 400, false);
+        let rect = ViewRect::new(10.0, 20.0, 30.0, 40.0);
+        let path = vec![PathSeg::Move(2.0, 4.0), PathSeg::Close];
+        page.items = vec![
+            ViewItem::Stroke(
+                path.clone(),
+                StrokeStyle {
+                    dash: vec![4.0, 2.0],
+                    ..StrokeStyle::solid(1.0, Rgba::BLACK)
+                },
+            ),
+            ViewItem::FillPattern(
+                path.clone(),
+                Pattern {
+                    size: (6.0, 4.0),
+                    origin: (2.0, 2.0),
+                    marks: path,
+                    color: Rgba::BLACK,
+                },
+            ),
+            ViewItem::Text(TextBox {
+                rect,
+                ink: rect,
+                runs: vec![TextRun {
+                    face,
+                    size: 10.0,
+                    color: Rgba::BLACK,
+                    underline: Underline::None,
+                    strikethrough: false,
+                    rise: 3.0,
+                    text: "x".into(),
+                }],
+                ..Default::default()
+            }),
+        ];
+        let mut out = ViewScene::new(400.0, 200.0, Rgba::WHITE);
+        out.place_scaled(&page, (100.0, 50.0), 0.5);
+        let ViewItem::Stroke(line, style) = &out.items[0] else {
+            panic!("a line");
+        };
+        assert_eq!(line[0], PathSeg::Move(101.0, 52.0));
+        assert_eq!((style.width, &style.dash[..]), (0.5, &[2.0, 1.0][..]));
+        let ViewItem::FillPattern(_, pattern) = &out.items[1] else {
+            panic!("a pattern");
+        };
+        assert_eq!((pattern.size, pattern.origin), ((3.0, 2.0), (101.0, 51.0)));
+        assert_eq!(pattern.marks[0], PathSeg::Move(1.0, 2.0));
+        let ViewItem::Text(text) = &out.items[2] else {
+            panic!("a text");
+        };
+        assert_eq!(text.rect, ViewRect::new(105.0, 60.0, 15.0, 20.0));
+        assert_eq!((text.runs[0].size, text.runs[0].rise), (5.0, 1.5));
     }
 }

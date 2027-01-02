@@ -55,6 +55,7 @@ export {
 
 export type { PackageContents, PackageReport } from "./client-impl/api";
 export type { ClientViewSurface, ViewSurfaceOptions } from "./client-impl/view";
+export type { ClientViewPdf, ViewPdfOptions } from "./client-impl/view-pdf";
 export type {
   GestureGeometryNotice,
   GesturePush,
