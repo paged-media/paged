@@ -216,6 +216,8 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
         focus: { row: at.bottom, col: at.right },
         active: from,
       });
+      // It may be the cell that was active under a chosen object.
+      objects.selectObject(null);
       return true;
     },
   };

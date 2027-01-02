@@ -77,11 +77,15 @@ export function canTakeFocus(
   return true;
 }
 
-/** The canvas element focus falls back to in the editor whose root is
- *  `root`: the text input while a caret is live, else the viewport. */
+/** The element focus falls back to in the editor whose root is `root`: the
+ *  field of a module's document on show, which marks it
+ *  `data-document-field` (editor ADR 1266); else the canvas's: the text input
+ *  while a caret is live, or the viewport. */
 export function canvasFocusTarget(
   root: HTMLElement | null,
 ): HTMLElement | null {
+  const own = queryEditor<HTMLElement>(root, "[data-document-field]");
+  if (canTakeFocus(own)) return own;
   const text = queryEditor<HTMLElement>(
     root,
     `textarea[${CANVAS_SURFACE_ATTR}="text"][data-caret-active="true"]`,
