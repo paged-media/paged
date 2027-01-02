@@ -21,14 +21,13 @@
 // move with snapping, Alt-drag duplicate, resize with the content staying,
 // nudge, delete; one undo step per gesture.
 
+import { ARTBOARD_LABEL, artboardNameOf } from "@paged-media/helpers";
 import { describe, expect, it } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
 import {
-  ARTBOARD_META_KEY,
   artboardFileName,
-  artboardNameOf,
   artboardsOf,
   renameArtboardMutation,
   snapMove,
@@ -62,7 +61,7 @@ const SUMMARIES = [
     boundsPt: [0, 0, 300, 400],
     pluginMetadata: [
       {
-        key: ARTBOARD_META_KEY,
+        key: ARTBOARD_LABEL,
         value: JSON.stringify({ v: 1, data: { name: "Banner" } }),
       },
     ],
@@ -256,19 +255,15 @@ describe("artboard geometry", () => {
       [0, 0],
       [0, 816],
     ]);
-    expect(artboardNameOf({ selfId: "x", sizePt: [1, 1] })).toBeNull();
+    expect(artboardNameOf({})).toBeNull();
   });
 
-  it("names a board through its page metadata", () => {
+  it("names a board, and takes its name away", () => {
     expect(renameArtboardMutation("p", "  Cover ")).toEqual({
-      op: "setPageMetadata",
-      args: {
-        page: "p",
-        key: ARTBOARD_META_KEY,
-        value: JSON.stringify({ v: 1, data: { name: "Cover" } }),
-      },
+      op: "nameArtboard",
+      args: { page: "p", name: "Cover" },
     });
-    expect(renameArtboardMutation("p", "").args.value).toBeNull();
+    expect(renameArtboardMutation("p", " ").args.name).toBeNull();
   });
 
   it("snaps a move to another board's edge within the tolerance only", () => {

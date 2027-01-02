@@ -73,6 +73,13 @@ was written down and not used. With the Word and the deck kind it is, and these 
     Nonprinting items have their own switch and still show.
 15. **A module's bar formats at a caret as the editor's own does.** What is chosen between words is held for
     the text typed next (ADR 1262), and the module's controls read it back (`TextSelectionBackend.hold`).
+16. **Where the text is the document, Enter in an empty list item ends the list**, its hanging indent
+    included, as a word processor does. In the page editor Enter stays InDesign's.
+17. **There the page is the one the caret is on**, while the caret is in the window: the status bar says the
+    page one writes on. Scrolled away from the caret it is the page in view, as elsewhere.
+18. **A save that fails is said in a notice**, in every editor (`app/file-failure.ts`). It stays until it is
+    closed or the document is saved. Before, only the save status changed and Activity and errors kept the
+    reason, which an application has no count for.
 
 ## Consequences
 

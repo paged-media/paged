@@ -18,7 +18,7 @@
 
 //! A delimited file's bytes as text.
 
-use paged_fmt::charset::windows_1252;
+use paged_fmt::text_file::{self, Encoding};
 
 /// The text of a CSV or TSV file, and how it was read.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -38,55 +38,31 @@ pub struct Decoded {
 /// spreadsheet's CSV export writes on most systems, and `note` says so. A
 /// UTF-16 file with a broken pair keeps U+FFFD there, and `note` counts them.
 pub fn decode(bytes: &[u8]) -> Decoded {
-    let utf16 = |rest: &[u8], encoding, unit: fn([u8; 2]) -> u16| {
-        let units = rest.chunks(2).map(|c| match c {
-            [a, b] => unit([*a, *b]),
-            // Half a unit: unreadable, as a broken pair is.
-            _ => 0xD800,
-        });
-        let mut replaced = 0;
-        let text = char::decode_utf16(units)
-            .map(|c| {
-                c.unwrap_or_else(|_| {
-                    replaced += 1;
-                    char::REPLACEMENT_CHARACTER
-                })
-            })
-            .collect();
-        Decoded {
-            text,
-            encoding,
-            note: (replaced > 0).then(|| {
-                let s = if replaced == 1 { "" } else { "s" };
-                format!(
-                    "the file is not valid UTF-16: {replaced} character{s} could not be read \
-                     and show as \u{fffd}"
-                )
-            }),
+    let file = text_file::decode(bytes);
+    let note = match (file.encoding, file.unreadable) {
+        (Encoding::Windows1252, _) => Some(
+            "the file is not UTF-8 and has no byte-order mark: it was read as \
+             Windows-1252 — save it as UTF-8 if characters are wrong"
+                .into(),
+        ),
+        (_, 0) => None,
+        (_, n) => {
+            let s = if n == 1 { "" } else { "s" };
+            Some(format!(
+                "the file is not valid UTF-16: {n} character{s} could not be read \
+                 and show as \u{fffd}"
+            ))
         }
     };
-    match bytes {
-        [0xff, 0xfe, rest @ ..] => utf16(rest, "utf-16le", u16::from_le_bytes),
-        [0xfe, 0xff, rest @ ..] => utf16(rest, "utf-16be", u16::from_be_bytes),
-        _ => {
-            let bare = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-            match std::str::from_utf8(bare) {
-                Ok(text) => Decoded {
-                    text: text.to_string(),
-                    encoding: "utf-8",
-                    note: None,
-                },
-                Err(_) => Decoded {
-                    text: bytes.iter().map(|b| windows_1252(*b)).collect(),
-                    encoding: "windows-1252",
-                    note: Some(
-                        "the file is not UTF-8 and has no byte-order mark: it was read as \
-                         Windows-1252 — save it as UTF-8 if characters are wrong"
-                            .into(),
-                    ),
-                },
-            }
-        }
+    Decoded {
+        text: file.text,
+        encoding: match file.encoding {
+            Encoding::Utf8 => "utf-8",
+            Encoding::Utf16Le => "utf-16le",
+            Encoding::Utf16Be => "utf-16be",
+            Encoding::Windows1252 => "windows-1252",
+        },
+        note,
     }
 }
 

@@ -228,10 +228,17 @@ fn the_eight_indesign_recordings_merge_alike_and_undo_restores_the_template() {
         assert!(
             template.spec.frames.iter().any(|f| matches!(
                 &f.content,
-                data_lower::merge::MergeFrameContent::Text { text: t } if *t == text
+                data_lower::merge::MergeFrameContent::Text { text: t, .. } if *t == text
             )),
             "{id}: template text {:?}",
             template.spec.frames
+        );
+        // InDesign's templates have one look each: nothing is set on a
+        // stretch of a merged text.
+        assert!(
+            template.frames.iter().all(|f| f.varying.is_empty()),
+            "{id}: {:?}",
+            template.frames
         );
 
         let merged = &rec["merged"];

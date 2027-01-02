@@ -102,7 +102,7 @@
           ]
         },
         {
-          "description": "Engine ADR 1517 (rides v93) — put a text copy's formatting\n(`TextExported.formatting`) on the same text, just inserted at\n`offset`: a paste is one batch of both. A paragraph whose end the copy\nholds takes its attributes too. Styles the document does not have are\nleft out. Refused when the text at `offset` is not the copied one.",
+          "description": "A text copy's formatting (`TextExported.formatting`) on the same text,\njust inserted at `offset`: a paste is one batch of both. Styles the\ndocument lacks are left out; refused where the text is another.",
           "type": "object",
           "properties": {
             "op": {
@@ -148,7 +148,7 @@
           ]
         },
         {
-          "description": "W0.5 — apply a named paragraph/character style to a story\nrange. `scope` picks the level; `style` is the style ref\n(`ParagraphStyle/<id>` or `CharacterStyle/<id>`). Routes to\n`Operation::ApplyStyle`.",
+          "description": "A paragraph or character style (`style`, its id) on a story range.",
           "type": "object",
           "properties": {
             "op": {
@@ -8460,6 +8460,57 @@
             },
             "args": {
               "$ref": "#/$defs/ResizeArtboard"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "The name of an artboard.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "nameArtboard"
+            },
+            "args": {
+              "$ref": "#/$defs/NameArtboard"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "An artboard more.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "addArtboard"
+            },
+            "args": {
+              "$ref": "#/$defs/AddArtboard"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "An artboard's place in their order.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "orderArtboard"
+            },
+            "args": {
+              "$ref": "#/$defs/OrderArtboard"
             }
           },
           "required": [
@@ -18348,6 +18399,98 @@
       "required": [
         "page",
         "rect"
+      ]
+    },
+    "NameArtboard": {
+      "description": "The payload of `nameArtboard`: the name a person reads; none takes it\naway.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "AddArtboard": {
+      "description": "The payload of `addArtboard`: an artboard after `after` (the last one when\nabsent): as large as it, or `size`, and at `at` on the canvas, or else to\nthe right of it, clear of the others. No other artboard moves.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "at": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "OrderArtboard": {
+      "description": "The payload of `orderArtboard`: its place in the order the artboards are\ncounted and exported in: after `after`, or first. No artboard moves on the\ncanvas.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page"
       ]
     },
     "SetTemplateField": {

@@ -179,4 +179,42 @@ describe("sheet_grid_session_undo_journal: ADR-012 Tier 1", () => {
     expect(session.canUndoCellEdit()).toBe(false);
     expect(session.undoCellEdit()).toBe(false);
   });
+
+  // The saved file holds the workbook as it was before the undo: cells that
+  // went back and a mark that says "saved" would lose them at the close.
+  it("an undo that fails half way marks the workbook edited", () => {
+    const { session, cells, key } = booted();
+    const engine = session.state().engine!;
+    session.editCell(0, 0, 0, "1");
+    session.editCell(0, 1, 0, "2");
+    session.setGridSelection(0, 0, 2, 1);
+    expect(session.clearSelection().ok).toBe(true);
+    const saved = session.editRevision();
+    const write = engine.setCell;
+    // Undo writes A2 first, then A1, which the engine refuses.
+    engine.setCell = (sheet, row, col, input) => {
+      if (row === 0) throw new Error("refused");
+      return write(sheet, row, col, input);
+    };
+    expect(session.undoCellEdit()).toBe(false);
+    expect(cells.get(key(0, 1, 0))).toBe("2");
+    expect(session.editRevision()).toBeGreaterThan(saved);
+
+    // The step is still the next one: it goes back whole once it can.
+    engine.setCell = write;
+    expect(session.undoCellEdit()).toBe(true);
+    expect(cells.get(key(0, 0, 0))).toBe("1");
+    expect(session.canRedoCellEdit()).toBe(true);
+  });
+
+  it("an undo that writes nothing leaves the workbook as saved", () => {
+    const { session } = booted();
+    session.editCell(0, 0, 0, "1");
+    const saved = session.editRevision();
+    session.state().engine!.setCell = () => {
+      throw new Error("refused");
+    };
+    expect(session.undoCellEdit()).toBe(false);
+    expect(session.editRevision()).toBe(saved);
+  });
 });

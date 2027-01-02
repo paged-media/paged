@@ -534,6 +534,18 @@
       "why": "the anchors and handles one drag moved"
     },
     {
+      "file": "modules/data/packages/data-bundle/src/application/copy.ts",
+      "in": "forgetData",
+      "kind": "ui",
+      "why": "takes the module's own notes out of the copy the pages leave as, one write"
+    },
+    {
+      "file": "modules/data/packages/data-bundle/src/application/sample-templates.ts",
+      "in": "makeTemplate",
+      "kind": "ui",
+      "why": "draws a sample template into the new document, one undo step"
+    },
+    {
       "file": "modules/data/packages/data-bundle/src/doc-label.ts",
       "in": "labelRider",
       "kind": "door",
@@ -558,6 +570,12 @@
       "why": "the bindings' labels, one per element, as the session holds them"
     },
     {
+      "file": "modules/data/packages/data-bundle/src/session.ts",
+      "in": "createSession",
+      "kind": "door",
+      "why": "an empty write for the session's label to go with, so that new data is one undo step"
+    },
+    {
       "file": "modules/doc/packages/doc-bundle/src/story/story-model.ts",
       "in": "paragraphWrite",
       "kind": "ui",
@@ -574,6 +592,12 @@
       "in": "docTemplateFields",
       "kind": "ui",
       "why": "a form's value on each use of its merge field, through the form's own doors, which ask the template's policy"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/colors.ts",
+      "in": "setTextColor",
+      "kind": "ui",
+      "why": "a standard colour's swatch and the selected text in it, one undo step"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",
@@ -838,6 +862,24 @@
       "in": "applyBake",
       "kind": "door",
       "why": "sends the batch the one bake planner wrote (web-render, which paged.bakeWebFrame runs too)"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/document/flattened-copy.ts",
+      "in": "flattenedCopy",
+      "kind": "ui",
+      "why": "takes the baked frames out of the copy that is saved, one write"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/document/page-fit.ts",
+      "in": "fitPages",
+      "kind": "ui",
+      "why": "the pages a source takes, in the undo step of the edit; web-render says how many, their size and the frame"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/document/web-kind.ts",
+      "in": "webKind",
+      "kind": "door",
+      "why": "sends the frame web-render's insertWebFrame asked for into the new document"
     },
     {
       "file": "modules/web/packages/web-bundle/src/insert.ts",

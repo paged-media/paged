@@ -90,9 +90,20 @@ fn apply_making(mutation: &Mutation) -> JsResult<JsValue> {
     }
 }
 
+/// Apply `mutation` and answer the id of the page it made.
+pub(super) fn apply_making_page(mutation: &Mutation) -> JsResult<JsValue> {
+    use paged_canvas::channel::WorkerError;
+    match with_model(|m| m.apply_mutation(mutation)) {
+        Ok(made) => Ok(made.created_pages.first().map_or(JsValue::null(), |page| {
+            JsValue::from(js_string!(page.0.clone()))
+        })),
+        Err(WorkerError::NotImplemented { what }) => Err(refuse(what)),
+        Err(_) => Ok(JsValue::null()),
+    }
+}
+
 /// `paged.insertSlide({ after?, layout? }?)`: the new slide's page id.
 fn insert_slide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    use paged_canvas::channel::WorkerError;
     #[derive(Default, serde::Deserialize)]
     #[serde(default, deny_unknown_fields)]
     struct Options {
@@ -104,13 +115,7 @@ fn insert_slide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
         after_page_id: options.after.map(PageId),
         layout: options.layout,
     });
-    match with_model(|m| m.apply_mutation(&insert)) {
-        Ok(made) => Ok(made.created_pages.first().map_or(JsValue::null(), |page| {
-            JsValue::from(js_string!(page.0.clone()))
-        })),
-        Err(WorkerError::NotImplemented { what }) => Err(refuse(what)),
-        Err(_) => Ok(JsValue::null()),
-    }
+    apply_making_page(&insert)
 }
 
 /// `paged.deleteSlides(slides)`.

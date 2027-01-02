@@ -20,7 +20,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useInsertionEffect,
   useRef,
   type PropsWithChildren,
@@ -414,15 +413,6 @@ function PagedEditorBinder({
   const documentContext =
     useRegistryView(registries.documentContext).get()?.type ?? null;
   const kindDocument = useKindDocumentKey();
-  // A loaded document is a new document: whatever content type the last
-  // one was, this one is not it until its plugin says so again.
-  useEffect(() => {
-    const store = registries.documentContext;
-    return client.subscribe((msg) => {
-      if ((msg as { kind?: string }).kind === "documentLoaded") store.clear();
-    });
-  }, [client, registries]);
-
   const editor: PagedEditor = {
     client,
     document,

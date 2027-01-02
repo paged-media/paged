@@ -31,16 +31,23 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { snapBypassHeld } from "@paged-media/helpers";
+import { refusalReason } from "@paged-media/panel-kit";
 import {
   CurvatureMachine,
   createSnapper,
   curvaturePreview,
+  type CurvatureCommit,
   type CurvatureSnapshot,
 } from "@paged-media/vector-tools";
 
+import { defineMessages, t } from "@paged-media/strings";
+
 import { graphicPaintFor, withGraphicPaint } from "./graphic-default";
 import { insertPathMutationFor } from "./insert-path";
+import { sayRefused } from "../commands/drawing";
 import { hostHere } from "../open-document";
+
+const M = defineMessages("draw.curvature", { doing: "draw the path" });
 
 /** Screen-space radius for close-the-path / corner-toggle clicks. */
 const CLICK_TOLERANCE_PX = 8;
@@ -48,39 +55,56 @@ const CLICK_TOLERANCE_PX = 8;
 export function createCurvatureHandler(host: BundleHost): GestureHandler {
   let machine: CurvatureMachine | null = null;
   let pageId: string | null = null;
+  /** How many points the run in progress has. */
+  let points = 0;
 
   const reset = () => {
     machine = null;
     pageId = null;
+    points = 0;
     host.overlay.setToolPreview(null);
   };
+
+  /** Rejects with the reason when the path was not written. */
+  const write = async (c: CurvatureCommit, page: string): Promise<void> => {
+    const here = hostHere(host);
+    const paint = await graphicPaintFor(here).catch(() => null);
+    const outcome = await here.document.mutate(
+      withGraphicPaint(insertPathMutationFor(page, c.anchors, c.open), paint),
+    );
+    if (!outcome.applied) throw new Error(refusalReason(outcome.error));
+    if (outcome.createdId)
+      await here.selection.set([outcome.createdId]).catch(() => {});
+  };
+
+  const say = (err: unknown) =>
+    sayRefused(
+      host,
+      "curvature",
+      t(M.doing),
+      err instanceof Error ? err.message : String(err),
+    );
 
   const commit = (snapshot: CurvatureSnapshot) => {
     const c = snapshot.commit;
     const page = pageId;
     reset();
     if (!c || !page) return;
-    const here = hostHere(host);
-    void graphicPaintFor(here)
-      .catch(() => null)
-      .then((paint) =>
-        here.document.mutate(
-          withGraphicPaint(
-            insertPathMutationFor(page, c.anchors, c.open),
-            paint,
-          ),
-        ),
-      )
-      .then(async (outcome) => {
-        if (!outcome.applied) {
-          host.log.warn(
-            `curvature insertPath rejected by engine: ${JSON.stringify(outcome.error)}`,
-          );
-          return;
-        }
-        if (outcome.createdId) await here.selection.set([outcome.createdId]);
-      })
-      .catch((err) => host.log.warn(`curvature commit failed: ${err}`));
+    void write(c, page).catch(say);
+  };
+
+  /** Put the run in progress into the document; it goes on when the write
+   *  does not happen. One point is no path yet and stays. */
+  const finish = async () => {
+    if (!machine || !pageId || points < 2) return;
+    const { commit: path } = machine.handle({ type: "key", key: "Enter" });
+    try {
+      if (path) await write(path, pageId);
+    } catch (err) {
+      sync(machine.reopen());
+      throw err;
+    }
+    reset();
   };
 
   const sync = (snapshot: CurvatureSnapshot) => {
@@ -92,6 +116,7 @@ export function createCurvatureHandler(host: BundleHost): GestureHandler {
       reset();
       return;
     }
+    points = snapshot.anchors.length;
     host.overlay.setToolPreview(
       pageId ? curvaturePreview(snapshot, pageId, { dashed: true }) : null,
     );
@@ -132,8 +157,9 @@ export function createCurvatureHandler(host: BundleHost): GestureHandler {
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
-      // A real tool switch cancels the in-flight run (pen convention).
-      reset();
+      // Another tool finishes the path, as it does the Pen's. Nobody can
+      // go on with one that is refused: it is said, and gone.
+      enqueue(() => finish().catch(say).finally(reset));
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
@@ -181,5 +207,10 @@ export function createCurvatureHandler(host: BundleHost): GestureHandler {
         if (machine) sync(machine.handle({ type: "key", key }));
       });
     },
+    busy: () => machine !== null,
+    finish: () =>
+      new Promise<void>((done, failed) =>
+        enqueue(() => finish().then(done, failed)),
+      ),
   };
 }

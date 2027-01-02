@@ -68,6 +68,7 @@ import type {
   PagedEditor,
   ToolPreviewShape,
 } from "@paged-media/shell";
+import { refusedMutationReport } from "@paged-media/shell";
 import { PEN_TOOL } from "../messages";
 import type { ElementId, PathAnchorsResult } from "@paged-media/client";
 import { changesTheDocument } from "@paged-media/client";
@@ -453,14 +454,21 @@ export function createPenHandler(): GestureHandler {
 
   // ---- the wire -------------------------------------------------------------
 
-  const send = async (plan: PenPlan, pageId: string): Promise<void> => {
-    if (!paged) return;
+  /** Why it was not written ("": nobody says), or null. */
+  const send = async (
+    plan: PenPlan,
+    pageId: string,
+  ): Promise<string | null> => {
+    if (!paged) return null;
     const mutation = penPlanMutation(plan, pageId);
+    const why = (error: unknown, refused: boolean) =>
+      refusedMutationReport(mutation, error, refused).reason ?? "";
     if (plan.kind === "insertPath") {
       // A new element: it wears the graphic default, and the created
       // path is selected (the post-insert flow every drawing tool shares).
-      await mutateGraphicAndSelect(paged, mutation, "insertPath");
-      return;
+      const made = await mutateGraphicAndSelect(paged, mutation, "insertPath");
+      if (made?.kind === "mutationFailed") return why(made.payload.error, true);
+      return made ? null : why(null, false);
     }
     const label = `pen ${plan.kind}`;
     let reply;
@@ -469,7 +477,7 @@ export function createPenHandler(): GestureHandler {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn(`${label} failed:`, err);
-      return;
+      return why(err, false);
     }
     if (reply.kind === "mutationFailed") {
       // eslint-disable-next-line no-console
@@ -477,13 +485,13 @@ export function createPenHandler(): GestureHandler {
         `${label} rejected by engine:`,
         JSON.stringify((reply as { payload?: unknown }).payload),
       );
-      return;
+      return why(reply.payload.error, true);
     }
     // An edit to an existing path leaves THAT path selected — the
     // continued one, the one a run was attached to, the survivor of a
     // join — with its chrome on the new geometry.
     const edited = plan.ops[0]?.elementId;
-    if (!edited) return;
+    if (!edited) return null;
     try {
       const ids = await paged.client.setElementSelection([edited], "replace");
       paged.selection.setElementSelection(ids);
@@ -493,6 +501,7 @@ export function createPenHandler(): GestureHandler {
     } catch {
       /* selection is chrome — its absence never blocks the edit */
     }
+    return null;
   };
 
   /** After an event that can end a gesture: send what it planned, then
@@ -510,6 +519,22 @@ export function createPenHandler(): GestureHandler {
     // nothing in progress: the next press anchors its own page.
     if (snap.anchors.length === 0) page = null;
     repaint();
+  };
+
+  /** Put the run in progress into the document; it goes on when the write
+   *  does not happen. One point is no path yet and stays. */
+  const finish = async () => {
+    if (!page || !machine || (snapshot?.anchors.length ?? 0) < 2) return;
+    const { plan } = feed({ type: "key", key: "Enter" });
+    const reason = plan && (await send(plan, page.pageId));
+    if (reason !== null) {
+      snapshot = machine.reopen();
+      repaint();
+      throw new Error(reason);
+    }
+    reset();
+    paintHint();
+    publish();
   };
 
   // ---- the events, in order ---------------------------------------------------
@@ -673,6 +698,10 @@ export function createPenHandler(): GestureHandler {
       // A path under construction: Escape cancels its open run.
       return page !== null && machine !== null;
     },
+    finish: () =>
+      new Promise<void>((done, failed) =>
+        enqueue(() => finish().then(done, failed)),
+      ),
     hints(state) {
       const anchors = page && snapshot?.active ? snapshot.anchors.length : 0;
       return penGuide(state.phase, anchors);

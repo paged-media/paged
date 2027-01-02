@@ -18,9 +18,40 @@
  */
 
 import { useEffect } from "react";
-import { CanvasClient, type Camera } from "@paged-media/client";
+import {
+  CanvasClient,
+  docToViewport,
+  type Camera,
+  type CaretGeometry,
+} from "@paged-media/client";
+import {
+  textIsDocument,
+  useContentSelection,
+  useEditorScope,
+} from "@paged-media/shell";
+
 import { pageTargetFor } from "../../commands/insert";
+import { layoutPages } from "../../ui/layout";
 import type { CameraContext, DocumentState, PagesService } from "./types";
+
+/** The caret's page while the caret is in the window, else null. */
+export function pageOfVisibleCaret(
+  caret: Pick<CaretGeometry, "pageId" | "xPt" | "topPt"> | null,
+  handle: DocumentState["handle"],
+  camera: Camera,
+  [width, height]: readonly [number, number],
+): string | null {
+  const index = caret && handle ? handle.pageIds.indexOf(caret.pageId) : -1;
+  if (!caret || !handle || index < 0) return null;
+  const page = layoutPages(handle.pageSizesPt, handle.pageOriginsPt)[index]!;
+  const [x, y] = docToViewport(
+    camera,
+    page.x + caret.xPt,
+    page.y + caret.topPt,
+  );
+  const inside = x >= 0 && x <= width && y >= 0 && y <= height;
+  return inside ? caret.pageId : null;
+}
 
 export function useActivePage({
   client,
@@ -51,10 +82,18 @@ export function useActivePage({
   // centre, then the containing page, then the nearest — so the host's
   // own insert verbs and a plugin's insert now agree about "here",
   // which is the property that was actually missing.
+  // Where the text is the document (editor ADR 1267), one is on the page one
+  // writes on, though the page before it fills more of the window.
+  const { caret } = useContentSelection();
+  const text = textIsDocument(useEditorScope());
+  const writing = text
+    ? pageOfVisibleCaret(caret, handle, camera, viewportSize)
+    : null;
   useEffect(() => {
     const target = pageTargetFor({ handle, camera, viewportSize });
-    client.setActivePage(target?.pageId ?? null);
+    const page = writing ?? target?.pageId ?? null;
+    client.setActivePage(page);
     // v70 — the same page, for `host.viewport.activePage` and its event.
-    pages.publishActivePage(target?.pageId ?? null);
-  }, [client, handle, camera, viewportSize, pages]);
+    pages.publishActivePage(page);
+  }, [client, handle, camera, viewportSize, pages, writing]);
 }

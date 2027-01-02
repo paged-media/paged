@@ -17,12 +17,13 @@
  */
 
 //! The wasm doors of files and dialect (sheet ADR 521): the package kind and
-//! saving as another kind, the OpenDocument import, the CSV export and the
-//! formula display dialect. A forwarding shim like `lib.rs`'s.
+//! saving as another kind, the OpenDocument import, delimited text files as
+//! the files they are, the CSV export and the formula display dialect. A forwarding shim like `lib.rs`'s.
 
 use wasm_bindgen::prelude::*;
 
 use crate::wasm::{map_err, to_js, SheetEngine};
+use sheet_file::session::csv_file::CsvReadOptions;
 use sheet_file::session::files::CsvExportOptions;
 use sheet_file::session::SheetSession;
 
@@ -47,9 +48,10 @@ impl SheetEngine {
         self.session.save_as(ext).map_err(map_err)
     }
 
-    /// `{macros, sheets, formulas, formatting, objects}`: what a file of the
-    /// format `ext` (`"xlsx"`, `"csv"`, …) leaves out of the workbook, of
-    /// `sheet` where the format holds one.
+    /// `{macros, sheets, formulas, formatting, objects}`, and `text` with the
+    /// loss entries of a CSV file's own encoding where there are any: what a
+    /// file of the format `ext` (`"xlsx"`, `"csv"`, …) leaves out of the
+    /// workbook, of `sheet` where the format holds one.
     pub fn losses_as(&self, ext: &str, sheet: u16) -> Result<JsValue, JsValue> {
         to_js(&self.session.losses_as(ext, sheet).map_err(map_err)?)
     }
@@ -60,6 +62,59 @@ impl SheetEngine {
     pub fn load_ods(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         let now = self.session.now_serial();
         self.session = SheetSession::load_ods(bytes, now).map_err(map_err)?;
+        Ok(())
+    }
+
+    /// Read the bytes of a CSV or TSV file as a fresh workbook of one sheet
+    /// (replaces the current one). `separator` empty = the one its text
+    /// shows; `locale_tag` (`"de-DE"`) is the language of its numbers and
+    /// dates, empty = the one the file shows; `sheet_name` names the sheet.
+    pub fn load_delimited(
+        &mut self,
+        bytes: &[u8],
+        separator: &str,
+        locale_tag: &str,
+        sheet_name: &str,
+    ) -> Result<(), JsValue> {
+        let opts = CsvReadOptions {
+            separator: separator.chars().next(),
+            locale: (!locale_tag.is_empty()).then_some(locale_tag),
+            sheet_name,
+            now_serial: self.session.now_serial(),
+        };
+        self.session = SheetSession::load_delimited(bytes, &opts).map_err(map_err)?;
+        Ok(())
+    }
+
+    /// `sheet` as a CSV or TSV file (`ext`): in the form of the one the
+    /// workbook was read from, else as an export with `separator`.
+    pub fn save_delimited(
+        &self,
+        ext: &str,
+        sheet: u16,
+        separator: &str,
+    ) -> Result<Vec<u8>, JsValue> {
+        self.session
+            .save_delimited(ext, sheet, separator)
+            .map_err(map_err)
+    }
+
+    /// The form of the CSV or TSV file the workbook was read from, as text
+    /// for `set_delimited_source` once the workbook is read again.
+    pub fn delimited_source(&self) -> Option<String> {
+        self.session.delimited_source()
+    }
+
+    pub fn set_delimited_source(&mut self, source: &str) -> Result<(), JsValue> {
+        self.session.set_delimited_source(source).map_err(map_err)
+    }
+
+    /// Carry the file's texts along with lines that moved (a sort's
+    /// `texts`), `back` to undo it.
+    pub fn move_texts(&mut self, moves: JsValue, back: bool) -> Result<(), JsValue> {
+        let moves = serde_wasm_bindgen::from_value(moves);
+        let moves = moves.map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.session.move_texts(&moves, back);
         Ok(())
     }
 

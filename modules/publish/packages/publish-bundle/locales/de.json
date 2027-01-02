@@ -12,7 +12,7 @@
   "publish.commands.marksOffsetRange": "Der Versatz der Druckmarken liegt zwischen 0 und 72 pt",
   "publish.commands.openIdml": "IDML öffnen",
   "publish.commands.pagesNotAscending": "Seiten „{pages}“ ist kein aufsteigender Bereich ab Seite 1",
-  "publish.commands.pagesNotRange": "Seiten „{pages}“ ist weder „Alle“, eine Seitenzahl noch ein Bereich „a-b“",
+  "publish.commands.pagesNotRange": "Seiten „{pages}“ ist weder „all“, eine Seitenzahl, ein Bereich „a-b“ noch eine Liste davon",
   "publish.commands.pdfx4Profile": "{standard} braucht ein Ausgabe-Intent-Profil (den Namen eines registrierten Profils)",
   "publish.commands.preflight": "Preflight",
   "publish.commands.savePaged": "Als .paged speichern",

@@ -97,8 +97,8 @@ mod wasm {
 
         /// Import delimited text (CSV/TSV) as a fresh one-sheet workbook
         /// (replaces the current one). `delimiter` empty = sniff; the
-        /// `locale_tag` (host language, `"de-DE"`) reads numbers and dates;
-        /// `sheet_name` names the sheet. Typing is Rust's (`core::csv`).
+        /// `locale_tag` (`"de-DE"`) reads numbers and dates, empty = the
+        /// language the text shows; `sheet_name` names the sheet. Typing is Rust's (`core::csv`).
         pub fn load_csv(
             &mut self,
             text: &str,

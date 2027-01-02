@@ -360,6 +360,9 @@ pub struct LoweredStyle {
     pub collection: StyleCollection,
     /// Another style's full token, or `None`.
     pub based_on: Option<String>,
+    /// The full token of the style the next paragraph is typed in (`w:next`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
     pub props: Vec<StyleProp>,
 }
 

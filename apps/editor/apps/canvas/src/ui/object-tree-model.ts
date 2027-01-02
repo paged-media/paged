@@ -35,9 +35,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { artboardNameOf } from "@paged-media/helpers";
 import {
+  capitalise,
   useCanvasClient,
   useCollection,
+  useDeclaredPageNoun,
   useDocument,
 } from "@paged-media/shell";
 import type {
@@ -200,6 +203,9 @@ export interface RowContext {
   files: ReadonlyMap<string, string | null>;
   /** A page's folio (its name), by its 1-based number. */
   folios: ReadonlyMap<number, string>;
+  /** What the document calls a page, by the same number, where that is not
+   *  "page" and its folio: an artboard by its own name, or by its noun. */
+  boards: ReadonlyMap<number, string>;
   /** A story's opening words, by its id. */
   excerpts: ReadonlyMap<string, string>;
 }
@@ -256,13 +262,14 @@ export function stateOwners(
  *  hold, each with its owner (selection is `aria-selected`). */
 export function itemSuffix(
   facts: RowFacts | undefined,
-  ctx: Pick<RowContext, "layers" | "folios">,
+  ctx: Pick<RowContext, "layers" | "folios" | "boards">,
   strings: Pick<Strings, "t">,
 ): string {
   const parts: string[] = [];
   if (facts?.page)
     parts.push(
-      strings.t(M.onPage, { n: ctx.folios.get(facts.page) ?? facts.page }),
+      ctx.boards.get(facts.page) ??
+        strings.t(M.onPage, { n: ctx.folios.get(facts.page) ?? facts.page }),
     );
   const owners = stateOwners(facts, ctx);
   const layer = owners.layer ?? "";
@@ -282,12 +289,20 @@ export function useRowContext(
   const layers = useCollection<LayerSummary>("layers") ?? [];
   const links = useCollection<LinkSummary>("links") ?? [];
   const pages = useCollection<PageSummary>("pages") ?? [];
+  const noun = useDeclaredPageNoun();
+  const boards = new Map<number, string>();
+  for (const p of pages) {
+    const called = noun && `${capitalise(noun.one)} ${p.name || p.index}`;
+    const name = artboardNameOf(p) ?? called;
+    if (name) boards.set(p.index, name);
+  }
   return {
     layers: new Map(layers.map((l) => [l.selfId, l])),
     files: new Map(links.map((l) => [l.hostSelfId, linkedFileOf(l.uri)])),
     folios: new Map(
       pages.filter((p) => p.name).map((p) => [p.index, p.name as string]),
     ),
+    boards,
     excerpts,
   };
 }

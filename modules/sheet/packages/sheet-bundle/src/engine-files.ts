@@ -24,6 +24,8 @@
 // into `wrapEngine`'s. All methods are optional on the facade so a test fake
 // or an older artifact without them stays a valid engine.
 
+import type { LossEntry } from "@paged-media/plugin-api";
+
 /** The CSV export options; every field is optional. */
 export interface CsvExportOptions {
   /** `","` (default), `";"` or `"\t"`. */
@@ -47,6 +49,9 @@ export interface FormulaDisplay {
 /** The package kinds a workbook saves as. */
 export type WorkbookKind = "xlsx" | "xlsm" | "xltx" | "xltm";
 
+/** What a workbook saves as: a package, or one of its sheets as text. */
+export type SavedFormat = WorkbookKind | "csv" | "tsv";
+
 /** What a file of a format leaves out of the open workbook. */
 export interface FormatLosses {
   /** The VBA project. */
@@ -58,7 +63,14 @@ export interface FormatLosses {
   formatting: boolean;
   /** Charts, pictures, shapes, notes and comments. */
   objects: boolean;
+  /** What becomes of the text of the CSV file it was read from:
+   *  `csv.encoding`, the characters its encoding does not have as the items
+   *  (the file becomes UTF-8), and `csv.unreadable`, counted. */
+  text?: LossEntry[];
 }
+
+/** The texts of a CSV file that a sort carried along with its lines. */
+export type TextMoves = Readonly<Record<string, unknown>>;
 
 export interface SheetEngineFiles {
   /** The kind of the open workbook (a template opens as a workbook). */
@@ -75,6 +87,29 @@ export interface SheetEngineFiles {
   lossesAs?(ext: string, sheet: number): FormatLosses;
   /** Replace the workbook with an OpenDocument spreadsheet. */
   loadOds?(bytes: Uint8Array): void;
+  /** Replace the workbook with a CSV or TSV file. `separator` empty: the one
+   *  its text shows; `localeTag` empty: the language of numbers and dates
+   *  that the file shows. */
+  loadDelimited?(
+    bytes: Uint8Array,
+    separator: string,
+    localeTag: string,
+    sheetName: string,
+  ): void;
+  /** The sheet as such a file: in the form of the one the workbook was read
+   *  from, with the text of every field nobody changed; else as an export
+   *  with `separator`. */
+  saveDelimited?(
+    ext: "csv" | "tsv",
+    sheet: number,
+    separator: string,
+  ): Uint8Array;
+  /** The form of the file the workbook was read from, for
+   *  `setDelimitedSource` once the workbook is read again. */
+  delimitedSource?(): string | undefined;
+  setDelimitedSource?(source: string): void;
+  /** Carry the file's texts along with lines that moved; `back` undoes it. */
+  moveTexts?(moves: TextMoves, back: boolean): void;
   /** The sheet (or `opts.range`) as CSV text. */
   exportCsv?(sheet: number, opts?: CsvExportOptions): string;
   formulaDisplay?(): FormulaDisplay;
@@ -93,6 +128,16 @@ export interface SheetWasmEngineFiles {
   save_as?(ext: string): Uint8Array;
   losses_as?(ext: string, sheet: number): FormatLosses;
   load_ods?(bytes: Uint8Array): void;
+  load_delimited?(
+    bytes: Uint8Array,
+    separator: string,
+    localeTag: string,
+    sheetName: string,
+  ): void;
+  save_delimited?(ext: string, sheet: number, separator: string): Uint8Array;
+  delimited_source?(): string | undefined;
+  set_delimited_source?(source: string): void;
+  move_texts?(moves: TextMoves, back: boolean): void;
   export_csv?(
     sheet: number,
     delimiter: string,
@@ -121,16 +166,24 @@ export function wrapFiles(
     <R>(k: keyof SheetWasmEngineFiles) =>
     (...a: unknown[]) =>
       need(k)(...a) as R;
+  const write =
+    (k: keyof SheetWasmEngineFiles) =>
+    (...a: unknown[]) => {
+      tick();
+      need(k)(...a);
+    };
   return {
     workbookKind: read<WorkbookKind>("workbook_kind"),
     hasMacros: read<boolean>("has_macros"),
     isEdited: () => read<{ dirty: boolean }>("metadata")().dirty,
     saveAs: read<Uint8Array>("save_as"),
     lossesAs: read<FormatLosses>("losses_as"),
-    loadOds: (bytes) => {
-      tick();
-      need("load_ods")(bytes);
-    },
+    loadOds: write("load_ods"),
+    loadDelimited: write("load_delimited"),
+    saveDelimited: read<Uint8Array>("save_delimited"),
+    delimitedSource: read<string | undefined>("delimited_source"),
+    setDelimitedSource: read<void>("set_delimited_source"),
+    moveTexts: read<void>("move_texts"),
     exportCsv: (sheet, opts) =>
       need("export_csv")(
         sheet,

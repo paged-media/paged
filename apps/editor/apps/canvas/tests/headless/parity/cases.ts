@@ -1094,6 +1094,22 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.resizeArtboard(${q(a.page)}, ${q(a.rect)})`,
   },
   {
+    op: "nameArtboard",
+    args: { page: P.page2, name: "Cover" },
+    boa: (a) => `paged.nameArtboard(${q(a.page)}, ${q(a.name)})`,
+  },
+  {
+    op: "addArtboard",
+    args: { after: P.page, size: [300, 200], name: "Back" },
+    boa: (a) =>
+      `paged.addArtboard({ after: ${q(a.after)}, size: ${q(a.size)}, name: ${q(a.name)} })`,
+  },
+  {
+    op: "orderArtboard",
+    args: { page: P.page2 },
+    boa: (a) => `paged.orderArtboard(${q(a.page)}, null)`,
+  },
+  {
     op: "setTemplateField",
     role: "author",
     args: {

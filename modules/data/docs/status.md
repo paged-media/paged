@@ -507,8 +507,13 @@ query, expr }` (an expression property binding, which `apply` writes with the se
     hyperlink (every Data Merge placeholder is one), and a duplicated page shares its frames'
     stories. Story-level formatting is copied, and so is the frame's own formatting (object
     style, fill, stroke, inset, text frame options, corners, effects: every frame property
-    the template sets except its place, threading, layer and lock); formatting that varies
-    inside the template story is not.
+    the template sets except its place, threading, layer and lock). Formatting that varies
+    inside the template story stays with the text it stands on, and a field's value takes the
+    look of its placeholder (engine ADR 1350, amendment of 2027-01-02). A text with several
+    looks is overset only where the layout says so: the host's measure by words knows one font.
+    What a whole text sets alike is taken over from a list (`COPIED_TEXT_PATHS`: styles, font,
+    style, size, leading, tracking, color, justification, spacing and indents), so an
+    underline or tab stops over the whole of a text are not, unless a style sets them.
   - Consuming the template deletes its frames with their stories (`deleteFrame { withStory }`,
     engine ADR 200, amended 2026-11-18), the placeholders' hyperlinks with them; an update
     (a re-merge, a record flow, a table) deletes what it wrote the same way. The merged

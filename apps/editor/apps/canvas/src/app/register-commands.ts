@@ -147,6 +147,7 @@ import {
 } from "../commands/pathfinder-commands";
 import { buildSvgCommands } from "../commands/svg-commands";
 import { buildAssetExportCommands } from "../asset-export/commands";
+import { buildArtboardCommands } from "../commands/artboards";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
@@ -187,6 +188,7 @@ import {
   SELECT_ALL_KEYBINDINGS,
 } from "../commands/select-all";
 import type { EditorInstance } from "./instance";
+import { reportFileFailure } from "./file-failure";
 import { M } from "./main-messages";
 import type {
   CameraContext,
@@ -196,30 +198,6 @@ import type {
   NavigateCamera,
   Registries,
 } from "./integration/types";
-
-/** File-command failures the user must see. Save and export both end in
- *  a browser download, so "nothing happened" looks like "it went to your
- *  Downloads folder", and there is no autosave behind either: a
- *  console.error alone is invisible to the person who just lost the save.
- *  Routes to the Problems channel the insert refusals use, and keeps the
- *  console line for a developer reading a trace. */
-const FILE_DIAGNOSTIC_SOURCE = "paged.file";
-function reportFileFailure(
-  problemsSink: ProblemsStore,
-  what: string,
-  err: unknown,
-): void {
-  const message = err instanceof Error ? err.message : String(err);
-  problemsSink.publish(FILE_DIAGNOSTIC_SOURCE, "file", [
-    {
-      severity: "error",
-      message: t(M.fileFailed, { what, message }),
-      source: "file",
-    },
-  ]);
-  // eslint-disable-next-line no-console
-  console.error(`${what} failed:`, err);
-}
 
 /** What the canvas app's commands read, as CanvasAppIntegration holds it:
  *  the editor, the document, the camera's tween and, live when a command
@@ -281,7 +259,7 @@ export function registerCanvasCommands({
     instance,
     client,
     sourceName,
-    failed: (what, err) => reportFileFailure(problemsSink, what, err),
+    failed: (what, err) => reportFileFailure(scope, what, err),
   };
   const commands = buildAppCommands({
     undo: () => {
@@ -337,7 +315,7 @@ export function registerCanvasCommands({
         )
         .catch((err: unknown) => {
           if (!isReplaceDeclined(err))
-            reportFileFailure(problemsSink, t(M.openPdf), err);
+            reportFileFailure(scope, t(M.openPdf), err);
         })
         .finally(() => setPendingImportSource(scope, null));
     },
@@ -362,7 +340,7 @@ export function registerCanvasCommands({
           working: workingFileOf(saveTargetOf(scope)),
         });
       } catch (err) {
-        reportFileFailure(problemsSink, t(M.saveAsIdml), err);
+        reportFileFailure(scope, t(M.saveAsIdml), err);
       }
     },
     // Save (.paged) — the native container. Same download shape as
@@ -375,10 +353,7 @@ export function registerCanvasCommands({
     savePaged: async () => {
       if (!kindDocumentOf(scope) && !handle?.pageCount) return;
       await savePagedFile(savePagedContext(saveDoors)).catch((err: unknown) => {
-        // A failed save that reaches only the devtools console is a
-        // failed save the user believes succeeded — and with no
-        // autosave behind it, believing wrongly is how work is lost.
-        reportFileFailure(problemsSink, t(M.savePaged), err);
+        reportFileFailure(scope, t(M.savePaged), err);
       });
     },
     zoomIn: () => {
@@ -975,6 +950,7 @@ export function registerCanvasCommands({
     ...svgCommands,
     // Editor ADR 288 — Asset Export.
     ...buildAssetExportCommands(),
+    ...buildArtboardCommands(),
     // Editor ADR 1242 — the verbs every object answers.
     ...buildVerbCommands(),
     CANVAS_CONTEXT_MENU_COMMAND,

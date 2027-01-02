@@ -718,6 +718,9 @@ impl SheetSession {
         self.with_model(false, |m| m.names = new_names);
         let result = self.engine_mut().apply_edit(&edit);
         self.extra_dirty.extend(dirty);
+        if let Some(source) = &mut self.csv {
+            source.shift(sheet, &edit);
+        }
 
         // The edited sheet's stored formula texts are positional: drop them
         // all and re-print every formula cell there (and re-encode the sheet,

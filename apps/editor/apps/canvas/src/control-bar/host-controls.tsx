@@ -29,6 +29,7 @@ import {
   useActiveStyleReview,
   type ControlGroupRegistry,
   type ControlRegistry,
+  type ToolRegistry,
 } from "@paged-media/shell";
 
 const load = () => import("./contributions");
@@ -61,6 +62,7 @@ export function HostControls({
   registries: {
     controls: ControlRegistry;
     controlGroups: ControlGroupRegistry;
+    tools: Pick<ToolRegistry, "get">;
   };
 }) {
   useEffect(

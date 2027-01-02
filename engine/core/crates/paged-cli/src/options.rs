@@ -126,7 +126,7 @@ pub struct DocumentOptions {
     pub no_pdf_comments: bool,
 
     /// The language the numbers and dates of a CSV file are read in, e.g.
-    /// `de-DE` (default `en-US`).
+    /// `de-DE` (default: the one the file shows).
     #[arg(long = "csv-locale", value_name = "LANG")]
     pub csv_locale: Option<String>,
 }

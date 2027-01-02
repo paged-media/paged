@@ -27,7 +27,7 @@ use paged_export_pdf::{
 };
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 
-fn export(bookmarks: Vec<PdfBookmark>, page_range: Option<(usize, usize)>) -> Vec<u8> {
+fn export(bookmarks: Vec<PdfBookmark>, pages: Option<Vec<(usize, usize)>>) -> Vec<u8> {
     let sample = paged_gen::samples::toc::build();
     let bytes = paged_gen::write_idml(&sample).unwrap();
     let document = idml_import::import_idml_doc(&bytes).unwrap();
@@ -53,7 +53,7 @@ fn export(bookmarks: Vec<PdfBookmark>, page_range: Option<(usize, usize)>) -> Ve
         inks: ExportInkSettings::default(),
         options: ExportOptions {
             bookmarks,
-            page_range,
+            pages,
             ..Default::default()
         },
         doc_bleed: [0.0; 4],
@@ -173,7 +173,7 @@ fn no_bookmarks_write_no_outline() {
 
 /// A bookmark whose page is not exported goes, with the ones under it.
 #[test]
-fn a_page_range_keeps_its_own_bookmarks() {
+fn a_file_of_some_pages_keeps_their_bookmarks() {
     let pdf = export(
         vec![
             mark("Getting Started", 0, 0),
@@ -181,7 +181,7 @@ fn a_page_range_keeps_its_own_bookmarks() {
             mark("Going Further", 0, 1),
             mark("Aside", 1, 1),
         ],
-        Some((1, 2)),
+        Some(vec![(2, 2), (1, 1)]),
     );
     let fit = "Fit".to_string();
     assert_eq!(

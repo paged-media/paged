@@ -25,6 +25,8 @@
 
 import { useLayoutEffect } from "react";
 
+import type { CanvasClient } from "@paged-media/client";
+
 import type { ShellRegistries } from "../registries-context";
 import { documentScoped, type EditorScope } from "../editor-scope";
 import { documentSessionsOf } from "./sessions";
@@ -42,7 +44,25 @@ export function useRegistriesPerDocument(
   // the document is on top of what it was.
   useLayoutEffect(() => {
     const { views, documentContext } = registries;
-    return documentSessionsOf(scope).switched.subscribe(({ from, to }) => {
+    const sessions = documentSessionsOf(scope);
+    // A document loaded in the place of another is not what that one was,
+    // until its bundle says so again. Heard before the bundles hear of it,
+    // or what they say at once would be taken back.
+    let client: CanvasClient | null = null;
+    let offLoads = () => {};
+    const follow = () => {
+      const next = sessions.snapshot().active.client;
+      if (next === client) return;
+      offLoads();
+      client = next;
+      offLoads =
+        next?.subscribe((msg) => {
+          if (msg.kind === "documentLoaded") documentContext.clear();
+        }) ?? (() => {});
+    };
+    follow();
+    const offSessions = sessions.subscribe(follow);
+    const offSwitches = sessions.switched.subscribe(({ from, to }) => {
       const left = from.scope.get(SHOWN);
       left.view = views.active();
       left.context = documentContext.get();
@@ -51,5 +71,10 @@ export function useRegistriesPerDocument(
       if (context) documentContext.set(context.pluginId, context.type);
       else documentContext.clear();
     });
+    return () => {
+      offSwitches();
+      offSessions();
+      offLoads();
+    };
   }, [scope, registries]);
 }

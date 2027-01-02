@@ -57,6 +57,8 @@ import type {
 } from "@paged-media/plugin-api";
 
 import {
+  LIST_HANGING,
+  LIST_INDENT,
   TEXT_VERBS,
   runTextVerb,
   type TextDoor,
@@ -328,11 +330,6 @@ async function applyNamedStyle(
   }
   return host.text.applyStyle("paragraph", style.selfId);
 }
-
-/** Word's list indents, in points: half an inch per level, the marker a
- *  quarter inch before the text. */
-const LIST_INDENT = 36;
-const LIST_HANGING = -18;
 
 /** The list of the selected paragraphs, with its indents and its level. */
 async function listOf(host: BundleHost) {

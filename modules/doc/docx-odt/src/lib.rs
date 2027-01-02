@@ -1083,6 +1083,7 @@ impl Odt<'_> {
                 .unwrap_or_else(|| name.replace("_20_", " "));
             styles.push(Style {
                 table: None,
+                next: None,
                 is_default: id == "Normal",
                 style_id: id,
                 name: Some(word_name(&display)),

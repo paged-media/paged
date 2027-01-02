@@ -18,12 +18,13 @@
 
 // The one step before anything takes the document's bytes or takes it off
 // the screen (editor ADR 1259): File ▸ Save, Save a copy, an embedding
-// host's save and a switch to another tab. The modules put what they still
-// hold into the document; when one cannot, the person decides. Nothing is
+// host's save and a switch to another tab. The tool in hand and the modules
+// put what they still hold into the document; when one cannot, the person decides. Nothing is
 // saved without that work in silence.
 
 import {
   askUnprepared,
+  finishToolWork,
   type EditorScope,
   type PreparePurpose,
 } from "@paged-media/shell";
@@ -34,6 +35,7 @@ import type { WillSaveEvent } from "../plugins/plugin-will-save";
 const M = defineMessages("app.prepareDocument", {
   notPrepared: "Some work is not in the document yet: {reason}",
   slow: "it took too long",
+  toolKept: "the path being drawn is not in the document yet",
 });
 
 export interface Preparer {
@@ -56,6 +58,7 @@ export async function prepareDocument(
   modules: Preparer,
   purpose: PreparePurpose,
 ): Promise<Prepared> {
+  if (!(await finishToolWork(scope))) return "keep";
   for (;;) {
     const outcome = await modules.run({
       format: "paged",
@@ -74,10 +77,14 @@ export async function prepareDocument(
   }
 }
 
-/** Put the modules' open work into the document before a PDF is drawn from
- *  it. Throws, with the reason, when some of it cannot go in: the PDF
+/** Put the open work of the tool and the modules into the document before a
+ *  PDF is drawn from it. Throws, with the reason, when some of it cannot go in: the PDF
  *  would lack it, or hold it in the wrong inks. */
-export async function settleForPdf(modules: Preparer): Promise<void> {
+export async function settleForPdf(
+  scope: EditorScope,
+  modules: Preparer,
+): Promise<void> {
+  if (!(await finishToolWork(scope))) throw new Error(t(M.toolKept));
   const { failed, timedOut, reasons } = await modules.run({ format: "paged" });
   const missing = [...failed, ...timedOut];
   if (missing.length === 0) return;

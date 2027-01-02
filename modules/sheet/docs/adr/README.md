@@ -24,7 +24,7 @@ it stood, for decisions made earlier; their status says so.
 | [508](508-content-addressed-swatches.md) | Workbook colours become swatches at content-addressed ids | Accepted, recorded retroactively 2026-10-02 |
 | [509](509-excel-first-dialect.md) | Excel-first formula dialect; locales are data | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-22) |
 | [510](510-excel-inside-the-frame.md) | Excel inside the frame: a sheet frame is a window onto the sheet | Accepted 2026-10-22; amends 505 |
-| [511](511-typed-entry-is-excels.md) | A typed cell entry is stored the way Excel stores it | Accepted 2026-10-22 |
+| [511](511-typed-entry-is-excels.md) | A typed cell entry is stored the way Excel stores it | Accepted 2026-10-22; amended 2027-01-02 |
 | [512](512-range-accelerators.md) | Range accelerators: per-recalc column snapshots, anchored prefixes, exact-match indexes | Accepted 2026-10-22 |
 | [513](513-calc-model-amendment.md) | The calculation model: the W1.0 amendment of the frozen types, spill of any array, `@`, 3D references, named LAMBDA, short-circuit, 15 digits, manual calculation | Accepted 2026-10-22; amends 502, 509 |
 | [514](514-circular-references.md) | Circular references: a cycle member keeps its last value | Accepted 2026-10-22; supersedes 502's `#REF!` |
@@ -34,7 +34,7 @@ it stood, for decisions made earlier; their status says so.
 | [518](518-cell-visual-model-and-colour-references.md) | The cell visual model: colour and text-style references, one resolver | Accepted 2026-10-23; amends the frozen style types, extends 503, 508 |
 | [519](519-charts-excel-parity.md) | Charts as Excel draws them: plots, every kind, style roles, written back | Accepted 2026-10-23; amends 016, 503 |
 | [520](520-document-styles-in-the-frame.md) | The document's styles inside the sheet frame: host panels assign them, the grid draws them | Accepted 2026-10-23 |
-| [521](521-files-and-formula-dialect.md) | Files and the formula dialect: macro workbooks, templates, ODS read, CSV export, R1C1 and localized function names | Accepted 2026-10-23; amends 509 |
+| [521](521-files-and-formula-dialect.md) | Files and the formula dialect: macro workbooks, templates, ODS read, CSV export, R1C1 and localized function names | Accepted 2026-10-23; amended 2027-01-02; amends 509 |
 | [522](522-placement-views-print-areas-and-chart-delete.md) | Placement kinds: a frame's view and sizing, print areas of several ranges, a deleted chart leaves the file | Accepted 2026-10-23; extends 510, 503 |
 | [523](523-conditional-formatting-evaluated-in-the-engine.md) | Conditional formatting: one model, evaluated in the calc engine, drawn the same on both surfaces | Accepted 2026-10-23; amends the frozen types |
 | [524](524-excel-named-styles-map-to-document-styles.md) | Excel named styles map to the document's styles: the switch, the mapping table, one fold in the engine | Accepted 2026-10-23 |
@@ -51,7 +51,7 @@ it stood, for decisions made earlier; their status says so.
 | [535](535-a-dataset-snapshot-keeps-its-source-and-base-with-the-workbook.md) | A dataset snapshot keeps its source and its comparison base with the workbook (`dataset.json`), and an update is compared typed in the engine (`snapshot_base`, `diff_snapshot`) | Accepted 2026-12-18; extends 506 |
 | [536](536-a-table-longer-than-its-page-continues-on-pages-the-engine-adds.md) | A table longer than its page continues on pages the engine adds (engine ADR 026), instead of running off the page | Accepted 2026-12-28; amends 510 |
 | [537](537-a-workbooks-page-is-written-by-rust.md) | What a workbook writes on a page is worked out in Rust (`sheet-file`), for every surface | Accepted 2026-12-30; amends 016, 505, 508, 518, 522, 526, 527, 529, 530, 531, 536 |
-| [538](538-a-workbook-opens-is-placed-and-written-on-every-surface.md) | A workbook opens, is placed and is written on every surface | Accepted 2026-12-30 |
+| [538](538-a-workbook-opens-is-placed-and-written-on-every-surface.md) | A workbook opens, is placed and is written on every surface | Accepted 2026-12-30; amended 2027-01-02 |
 | [539](539-the-workbooks-objects-and-commands-are-rust.md) | The workbook's objects and commands are Rust | Accepted 2026-12-30 |
 | [540](540-what-is-drawn-with-a-table-carries-its-mark.md) | What is drawn with a table carries its mark | Accepted 2026-12-30 |
 | [541](541-a-formula-cell-has-one-value.md) | A formula cell has one value, on the page and in data | Accepted 2026-12-30 |

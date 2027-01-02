@@ -108,12 +108,6 @@ export interface GestureHandler extends Api.GestureHandler {
   /** Keyboard while the tool is active (e.g. Enter commits a pen path). */
   onKey?(e: KeyboardEvent): void;
 
-  /** Does the handler hold something uncommitted that Escape cancels when
-   *  no drag is under way (a Pen path between two clicks)? The Escape
-   *  arbiter's transient tier asks (editor ADR 1207, §12.1 case 4). A
-   *  shell-side member: a contract handler without it is never busy. */
-  busy?(): boolean;
-
   /** Can this handler's drag be suspended mid-press and resumed with
    *  nothing lost (D-09, editor ADR 1201)? Asked when a press begins. A
    *  handler that answers true lets a held Space give the Hand at once: it
@@ -121,7 +115,7 @@ export interface GestureHandler extends Api.GestureHandler {
    *  hears none of the moves the Hand pans with, and has the drag back,
    *  the same press, when Space is let go. The press's release and cancel
    *  still reach it while it is suspended. Absent or false: the Hand waits
-   *  until the drag settles. A shell-side member, as `busy` is. */
+   *  until the drag settles. A shell-side member. */
   suspendsLosslessly?(): boolean;
 
   /** State-dependent cursor (Pen near an anchor differs from Pen on
@@ -134,7 +128,7 @@ export interface GestureHandler extends Api.GestureHandler {
    *  cursor contract (editor ADR 1227), over the hover. For a handler whose
    *  state changes during the press (the Pen pulls a handle once the drag
    *  passes the threshold). Absent ⇒ the press keeps the cursor it started
-   *  with. A shell-side member, as `busy` is. */
+   *  with. A shell-side member. */
   pressCursor?(e: CanvasPointerEvent): CursorSpec | undefined;
 
   /** Draw the in-progress gesture on the overlay (rubber-band, handles). */

@@ -233,6 +233,15 @@ export interface GestureHandler {
    * shows `modifierHints` as before.
    */
   hints?(state: GestureHintState): readonly GestureHint[];
+  /** Does the handler hold something no document has yet while no button is
+   *  down (a path between two clicks)? Escape then reaches `onKey` as its
+   *  cancel, and the person is asked before the window closes. Absent: never. */
+  busy?(): boolean;
+  /** Put what the handler holds into the document, as Enter would. The host
+   *  calls it before the document is saved, closed or replaced. Rejects with
+   *  the reason and goes on holding it when it cannot go in. What is too
+   *  little to be an object (one point) may stay held. */
+  finish?(): Promise<void>;
 }
 
 /** The phase of a gesture a {@link GestureHandler.hints} answer is for:

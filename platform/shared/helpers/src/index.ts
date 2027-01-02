@@ -32,6 +32,7 @@ export {
   type CompileResult,
   type RuleOp,
 } from "./bind-expr.ts";
+export { ARTBOARD_LABEL, artboardNameOf } from "./artboards.ts";
 export { closestName } from "./closest.ts";
 export {
   crc32,
@@ -212,7 +213,10 @@ export {
   LEADING_STEP_PT,
   LINE_SPACINGS,
   TEXT_SIZES,
+  LIST_HANGING,
+  LIST_INDENT,
   TEXT_VERBS,
+  listOff,
   TRACKING_STEP,
   alignmentOf,
   isBold,

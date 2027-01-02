@@ -377,6 +377,7 @@ impl SheetSession {
             circular: res.circular,
             edits,
             styles,
+            texts: None,
         })
     }
 

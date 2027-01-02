@@ -47,8 +47,8 @@ or a refresh that filled it would destroy what the person came to keep.
   its own to fill a template.
 - How many records stand on a page, their spacing and whether empty lines close up are chosen for each
   session and not kept with the template.
-- A merge gives every text frame one look (`status.md`, Limits). The samples therefore use one frame for each
-  style.
+- A merge keeps the looks inside a text of the template (engine ADR 1350, amendment of 2027-01-02). The samples
+  still use one frame for each style, so that each part of a card can be moved on its own.
 - Bindings to data from the network are fetched again for a copy only where the person has already allowed
   the origin.
 

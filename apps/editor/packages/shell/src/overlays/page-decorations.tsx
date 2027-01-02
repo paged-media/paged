@@ -33,7 +33,8 @@ import { useDocument } from "../state/document-context";
 import { getViewToggle, subscribeViewToggles } from "../state/view-toggles";
 import { useCamera } from "../state/camera-context";
 import { useEditorScope } from "../state/editor-scope";
-import { capitalise, useDeclaredPageNoun } from "../state/page-noun";
+import { capitalise } from "../state/page-noun";
+import { usePageWords } from "../state/page-words";
 import { zoomTier } from "../state/semantic-zoom";
 import { proofBox, type PageBleed } from "./proof-surface";
 
@@ -42,6 +43,8 @@ const M = defineMessages("shell.pageDecorations", {
   /** Under the noun the document declares for its pages (extensions ADR
    *  1111): "Slide 3". */
   captionNamed: "{noun} {n}",
+  /** A page that is an artboard with a name of its own. */
+  captionBoard: "Page {n}, {name}",
 });
 
 /** A caption's baseline under its page, CSS px: its 11 px type hangs from
@@ -160,7 +163,7 @@ export function bleedCorners(
 function PageDecorationsRender(props: OverlayProps) {
   const { resolution } = useDocument();
   const scope = useEditorScope();
-  const noun = useDeclaredPageNoun();
+  const { noun, nameOf } = usePageWords();
   const showAnchors = useSyncExternalStore(
     (l) => subscribeViewToggles(scope, l),
     () => getViewToggle(scope, "headingAnchors"),
@@ -208,9 +211,12 @@ function PageDecorationsRender(props: OverlayProps) {
         anchor: "start" as const,
       },
     }[place];
+    const name = nameOf(`${pageId}`);
     const words = noun
-      ? t(M.captionNamed, { noun: capitalise(noun.one), n: i + 1 })
-      : t(M.caption, { n: i + 1 });
+      ? (name ?? t(M.captionNamed, { noun: capitalise(noun.one), n: i + 1 }))
+      : name
+        ? t(M.captionBoard, { n: i + 1, name })
+        : t(M.caption, { n: i + 1 });
     // On an upright view: a turned page has its margins elsewhere.
     const { scale, tx, rotation } = props.camera;
     const text =

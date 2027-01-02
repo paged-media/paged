@@ -117,6 +117,10 @@ impl SheetSession {
                 Some(v)
             })
             .collect();
+        next.csv = self.csv.take();
+        if let Some(source) = &mut next.csv {
+            source.follow(&now);
+        }
         next.keep_chart_numbers(self);
         // The mapping's table is the file's; only which of its styles the
         // document has is not.

@@ -29,7 +29,17 @@ import type {
 } from "@paged-media/plugin-api";
 import { Segment, Segments } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { KitSelect, NumberInput } from "@paged-media/ui";
+import {
+  DOCUMENT_UNITS,
+  formatLength,
+  isLengthUnit,
+  KitSelect,
+  LengthInput,
+  NumberInput,
+  useDocumentUnitStore,
+  type DocumentUnitStore,
+  type LengthUnit,
+} from "@paged-media/ui";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -64,25 +74,35 @@ const LAST = scoped(
 function firstAnswers(
   form: NewDocumentForm,
   last: NewDocumentAnswers | undefined,
+  unit: LengthUnit,
 ): NewDocumentAnswers {
   return Object.fromEntries(
     form.fields.map((field) => {
+      if (field.kind === "unit") return [field.id, unit];
       const before = last?.[field.id];
       const fits =
-        field.kind === "number"
-          ? typeof before === "number"
-          : field.options.some((o) => o.value === before);
+        field.kind === "choice"
+          ? field.options.some((o) => o.value === before)
+          : typeof before === "number";
       return [field.id, fits ? before! : field.value];
     }),
   );
 }
 
-/** Is a number field's answer one it takes? */
-const inRange = (
-  field: NewDocumentField & { kind: "number" },
-  value: number | string | undefined,
-): boolean =>
-  typeof value === "number" && value >= field.min && value <= field.max;
+type Measured = NewDocumentField & { kind: "number" | "length" };
+
+/** A field whose answer is not between its least and its most. */
+const isOutside =
+  (answers: NewDocumentAnswers) =>
+  (field: NewDocumentField): field is Measured => {
+    if (field.kind !== "number" && field.kind !== "length") return false;
+    const value = answers[field.id];
+    return !(
+      typeof value === "number" &&
+      value >= field.min &&
+      value <= field.max
+    );
+  };
 
 export function KindNewQuestion({
   request,
@@ -93,54 +113,77 @@ export function KindNewQuestion({
 }) {
   const strings = useStrings();
   const last = useScoped(LAST);
+  const units: DocumentUnitStore = useDocumentUnitStore();
   const { form, kindId } = request;
   const [answers, setAnswers] = useState(() =>
-    firstAnswers(form, last.get(kindId)),
+    firstAnswers(form, last.get(kindId), units.get()),
   );
-  const outside = form.fields.find(
-    (f): f is NewDocumentField & { kind: "number" } =>
-      f.kind === "number" && !inRange(f, answers[f.id]),
-  );
-  const said = outside ? {} : (form.check?.(answers) ?? {});
-  const problem = outside
-    ? strings.t(outside.unit ? M.betweenUnit : M.between, {
-        label: outside.label,
-        min: outside.min,
-        max: outside.max,
-        unit: outside.unit ?? "",
-      })
-    : said.problem;
+  const asked = form.fields.find((f) => f.kind === "unit");
+  const said = asked && answers[asked.id];
+  const unit = isLengthUnit(said) ? said : units.get();
+
+  const between = (field: Measured) => {
+    const { label, min, max } = field;
+    if (field.kind === "length")
+      return strings.t(M.between, {
+        label,
+        min: formatLength(min, unit),
+        max: formatLength(max, unit),
+      });
+    return strings.t(field.unit ? M.betweenUnit : M.between, {
+      label,
+      min,
+      max,
+      unit: field.unit ?? "",
+    });
+  };
+  const outside = form.fields.find(isOutside(answers));
+  const checked = outside ? {} : (form.check?.(answers) ?? {});
+  const problem = outside ? between(outside) : checked.problem;
 
   const set = (field: string, value: number | string) =>
-    setAnswers((before) => {
-      const next = { ...before, [field]: value };
-      return form.changed?.(next, field, before) ?? next;
-    });
+    setAnswers((before) => ({ ...before, [field]: value }));
   const isPreset = (preset: NewDocumentAnswers) =>
     Object.entries(preset).every(([field, v]) => answers[field] === v);
 
-  const control = (field: NewDocumentField) =>
-    field.kind === "number" ? (
-      // No min / max: the field would refuse a typed value outside them
-      // before the form sees it, and the form says the range itself.
-      <NumberInput
-        value={Number(answers[field.id])}
-        precision={field.decimals ?? 0}
-        suffix={field.unit}
-        onChange={(n) => set(field.id, n)}
-      />
-    ) : (
+  const control = (field: NewDocumentField) => {
+    // No min / max: the field would refuse a typed value outside them
+    // before the form sees it, and the form says the range itself.
+    if (field.kind === "number")
+      return (
+        <NumberInput
+          value={Number(answers[field.id])}
+          precision={field.decimals ?? 0}
+          suffix={field.unit}
+          onChange={(n) => set(field.id, n)}
+        />
+      );
+    if (field.kind === "length")
+      return (
+        <LengthInput
+          aria-label={field.label}
+          valuePt={Number(answers[field.id])}
+          defaultUnit={unit}
+          onChangePt={(pt) => set(field.id, pt)}
+        />
+      );
+    const options =
+      field.kind === "unit"
+        ? DOCUMENT_UNITS.map(([value, name]) => [value, strings.t(name)])
+        : field.options.map((o) => [o.value, o.label]);
+    return (
       <KitSelect
         value={String(answers[field.id])}
         onChange={(e) => set(field.id, e.target.value)}
       >
-        {field.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+        {options.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
           </option>
         ))}
       </KitSelect>
     );
+  };
 
   return (
     <Dialog open onOpenChange={(open) => !open && answer(null)}>
@@ -156,13 +199,14 @@ export function KindNewQuestion({
             e.preventDefault();
             if (problem) return;
             last.set(kindId, answers);
+            if (asked) units.set(unit);
             answer(answers);
           }}
         >
           <DialogHeader>
             <DialogTitle>{form.title}</DialogTitle>
             <DialogDescription data-testid="kind-new-note">
-              {said.note ?? " "}
+              {checked.note ?? " "}
             </DialogDescription>
           </DialogHeader>
           {form.presets && form.presets.length > 0 ? (

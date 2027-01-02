@@ -20,7 +20,7 @@
 // The freehand and point-placing tools (Pen, Pencil) and the Type tool's
 // drag, driven through the gesture DSL against the editor-shaped fake.
 
-import { describe, expect, it, test } from "bun:test";
+import { describe, expect, it, spyOn, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
 import { createEditorScope, setApplication } from "@paged-media/shell";
@@ -93,6 +93,45 @@ describe("Pen tool", () => {
     await g.key("Enter").settle();
     expect(leaves(fake).filter((m) => m.op === "insertPath")).toHaveLength(1);
     expect(ops(fake)).not.toContain("removeElement");
+  });
+
+  it("a save takes the path in progress in; one whose write breaks off is drawn on and goes in with the next @level:gesture", async () => {
+    let breaks = true;
+    const { fake, g } = harness({
+      refuse: () => (breaks ? "the layer is locked" : null),
+    });
+    const pen = createPenHandler();
+    await g
+      .tool(() => pen)
+      .click(A)
+      .click(B)
+      .settle();
+    expect(pen.busy!()).toBe(true);
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    await expect(pen.finish!()).rejects.toThrow();
+    warn.mockRestore();
+    expect(pen.busy!()).toBe(true);
+    expect(lastPreview(fake)).toMatchObject({
+      anchors: [{ anchor: A }, { anchor: B }],
+    });
+    breaks = false;
+    const mark = fake.mark();
+    await g.click(C).settle();
+    await pen.finish!();
+    expectOneCommit(fake, mark);
+    expect(insertedAnchors(fake)!.anchors.map((a) => a.anchor)).toEqual([
+      A,
+      B,
+      C,
+    ]);
+    expect(pen.busy!()).toBe(false);
+    expect(lastPreview(fake)).toBeNull();
+    // One point is no path: it stays, and nothing is written.
+    const after = fake.mark();
+    await g.click(A).settle();
+    await pen.finish!();
+    expectNoCommit(fake, after, "one point");
+    expect(pen.busy!()).toBe(true);
   });
 
   it("a click on the first anchor closes the path @level:gesture", async () => {

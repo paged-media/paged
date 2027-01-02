@@ -94,6 +94,7 @@ import { InsertTableDialog } from "../commands/insert/table-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
+import { ExportArtboardsHost } from "../asset-export/boards-host";
 import { DeletePagesConfirmation } from "../commands/insert/delete-pages-confirm";
 import { PackageDialog } from "./package/package-command";
 import { PublicationSetupDialog } from "./publication-setup/publication-setup-command";
@@ -368,7 +369,7 @@ export function CanvasAppRoot() {
       // Another open document's work went in when it left the screen.
       const shown = documentSessionsOf(instance.scope).snapshot().active;
       if (asked.openDocument === shown.client?.openDocument)
-        await settleForPdf(instance.services.willSave);
+        await settleForPdf(instance.scope, instance.services.willSave);
     });
     clientStore.set(c);
     instance.onClient?.(c);
@@ -480,6 +481,7 @@ export function CanvasAppRoot() {
       <CreateGuidesDialog />
       {/* The brief's 08.06 — Layout ▸ Delete pages… */}
       <DeletePagesConfirmation />
+      <ExportArtboardsHost />
       <PackageDialog />
       <PublicationSetupDialog />
       <ApplyStyleChangesDialog />

@@ -1149,6 +1149,27 @@
       "summary": "Give a page a place and a size on the canvas; what is on it stays where it is."
     },
     {
+      "name": "paged.nameArtboard",
+      "params": "(pageId, name | null)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Name an artboard: what the Artboards panel, its caption and its exported files are called. null takes the name away."
+    },
+    {
+      "name": "paged.addArtboard",
+      "params": "({ after?, size?, at?, name? }?)",
+      "returns": "string (page selfId) | null",
+      "kind": "write",
+      "summary": "Add an artboard after one (the last by default), as large as it or [width, height], at [x, y] on the canvas or else to the right of it, clear of the others."
+    },
+    {
+      "name": "paged.orderArtboard",
+      "params": "(pageId, after | null)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give an artboard its place in the order they are counted and exported in: after another, or first. No artboard moves on the canvas."
+    },
+    {
       "name": "paged.setTemplateField",
       "params": "(itemId, policy | null)",
       "returns": "bool",
@@ -3666,6 +3687,9 @@
     "editAnchors",
     "arrangeArtboards",
     "resizeArtboard",
+    "nameArtboard",
+    "addArtboard",
+    "orderArtboard",
     "setTemplateField",
     "makeAlternates",
     "cutPathAt",

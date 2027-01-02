@@ -91,7 +91,7 @@ pub struct OpenOptions {
     /// file) only.
     pub pdf: PdfOpenOptions,
     /// The language the numbers and dates of a CSV file are read in when it
-    /// opens as a document (`de-DE`). Absent, `en-US`.
+    /// opens as a document (`de-DE`). Absent, the one the file shows.
     pub csv_locale: Option<String>,
     /// When set, the only folders a document's links are read from (engine
     /// ADR 1366): a link found anywhere else is missing. A server's host
@@ -216,6 +216,9 @@ pub struct PdfExportOptions {
     pub page_from: Option<u32>,
     /// The last page to export, 0-based and inclusive.
     pub page_to: Option<u32>,
+    /// The pages to export, 0-based, in the place of a first and a last one;
+    /// the PDF holds them in document order.
+    pub pages: Option<Vec<u32>>,
     /// The document title written into the PDF; `None`: the document's.
     pub title: Option<String>,
     /// The document's bookmarks as the PDF outline.
@@ -315,6 +318,7 @@ impl Default for PdfExportOptions {
             marks_offset: None,
             page_from: None,
             page_to: None,
+            pages: None,
             title: None,
             bookmarks: false,
             heading_outline: false,
@@ -382,6 +386,7 @@ impl PdfExportOptions {
             marks_offset: pick(&self.marks_offset, &d.marks_offset, &base.marks_offset),
             page_from: pick(&self.page_from, &d.page_from, &base.page_from),
             page_to: pick(&self.page_to, &d.page_to, &base.page_to),
+            pages: pick(&self.pages, &d.pages, &base.pages),
             title: pick(&self.title, &d.title, &base.title),
             bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
             heading_outline: pick(
@@ -478,6 +483,7 @@ impl PdfExportOptions {
             output_condition: self.output_condition.clone(),
             page_from: self.page_from,
             page_to: self.page_to,
+            pages: self.pages.clone(),
             crop_marks: self.marks || self.crop_marks,
             registration_marks: self.marks || self.registration_marks,
             color_bars: self.marks || self.color_bars,
@@ -1033,7 +1039,7 @@ pub struct PlaceOptions {
     /// The sheet's gridlines between them.
     pub gridlines: bool,
     /// The language the numbers and dates of a CSV file are read in (`de-DE`).
-    /// Absent, `en-US`.
+    /// Absent, the one the file shows.
     pub csv_locale: Option<String>,
 }
 

@@ -61,6 +61,7 @@ import { interactionCoordinatorOf } from "../../interaction/coordinator";
 import { showDocumentCamera } from "../camera-context";
 import { documentRecordOf } from "../document-context";
 import { commitTypedField } from "../editor-dom";
+import { finishToolWork } from "../tool-work";
 import { editorRootOf } from "../editor-root";
 import {
   createDocumentScope,
@@ -200,6 +201,8 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
    *  has said so itself: it does not keep the user where they are. False
    *  when one of them stays. */
   const leave = async (reason: LeaveReason): Promise<boolean> => {
+    // First: a listener starts the tool over, and what it holds would go.
+    if (reason === "switch" && !(await finishToolWork(editor))) return false;
     const left = await Promise.allSettled(
       [...leaving].map(async (l) => l(reason)),
     );

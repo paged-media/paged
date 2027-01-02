@@ -187,3 +187,24 @@ query result they are (`keys`, `revision`; both optional, an old caller's label 
 Each merged frame's label then carries `key` and `revision` beside the record's position, so the
 frame is found by its record after the source's rows move: see data
 [ADR 572](../../../../modules/data/docs/adr/572-the-records-in-use-are-one-snapshot.md).
+
+## Amendment (2027-01-02): a merged text keeps the looks of its template
+
+A merged text took over only the formatting its whole template text agrees on: a bold field beside
+small text came out in neither look. Now the template also names what varies inside it
+(`TemplateFrame::varying`: a property, its value and the stretch of the template text it stands on),
+the plan follows the places where the looks change into every merged text (`MergeFrameContent::Text`'s
+`cuts`, `MergedFrame::cuts`), and the writer sets each property on the stretch its text became.
+
+- A value takes the look of its placeholder, its own line breaks included; an empty value takes
+  nothing with it, and the text beside it keeps its look. The paragraph formatting of a line left
+  empty stays with that line; a line taken out (Remove Blank Lines) takes its own away.
+- Styles are set before the overrides, the whole text's before a stretch's.
+- Everything a stretch of text sets is taken over (styles, character and paragraph formatting), except
+  a content control, which is no formatting. What the whole text agrees on is still the list it was,
+  so a template with one look, as InDesign's eight recorded ones are, writes the batch it wrote before.
+- A text with several looks is not measured by the words of one font: the layout says what is overset.
+- Tests: `paged-data-lower` (`a_cut_of_the_template_is_found_in_the_merged_text`), `paged-merge`
+  (`a_text_with_one_look_is_formatted_as_a_whole_in_the_order_it_was_read`,
+  `a_fresh_text_sets_nothing_of_its_own`, the recordings), `paged-host`
+  (`a_merged_text_keeps_the_looks_of_its_template`).

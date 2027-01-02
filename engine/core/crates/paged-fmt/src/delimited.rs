@@ -25,6 +25,8 @@
 //! The TypeScript side is `delimitedRows` of `platform/shared/helpers`; both
 //! read the cases of its `test/delimited.json`.
 
+use std::borrow::Cow;
+
 /// One record. A line with nothing on it is a record without fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Record {
@@ -53,50 +55,139 @@ impl Record {
     }
 }
 
-/// The records of a text, in order.
+/// One line of a text as the text has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line<'a> {
+    /// Its fields, quotes and all; none for a line with nothing on it.
+    pub fields: Vec<&'a str>,
+    /// What ends it: `"\r\n"`, `"\n"`, `"\r"`, or nothing at the text's end.
+    pub end: &'a str,
+}
+
+/// The lines of a text, in order.
 #[derive(Debug, Clone)]
-pub struct Records<'a> {
+pub struct Lines<'a> {
     rest: &'a str,
     separator: char,
     unclosed: bool,
 }
 
-/// The records of `text`, whose fields `separator` parts. A byte-order mark
-/// at its start is no part of the first field.
-pub fn records(text: &str, separator: char) -> Records<'_> {
-    Records {
+/// The lines of `text`, whose fields `separator` parts. A byte-order mark at
+/// its start is no part of the first field.
+pub fn lines(text: &str, separator: char) -> Lines<'_> {
+    Lines {
         rest: text.strip_prefix('\u{feff}').unwrap_or(text),
         separator,
         unclosed: false,
     }
 }
 
-impl Records<'_> {
-    /// Whether the last record read opened a quoted field that never closes:
+/// Where the quote that closes a field stands in `inner`, what follows its
+/// opening quote. Two quotes are one of the text.
+fn closing(inner: &str) -> Option<usize> {
+    let mut at = 0;
+    loop {
+        at += inner[at..].find('"')?;
+        if !inner[at + 1..].starts_with('"') {
+            return Some(at);
+        }
+        at += 2;
+    }
+}
+
+/// What a field holds: [`Line::fields`] without its quotes.
+pub fn unquoted(field: &str) -> Cow<'_, str> {
+    let Some(inner) = field.strip_prefix('"') else {
+        return field.into();
+    };
+    let (quoted, after) = match closing(inner) {
+        Some(end) => (&inner[..end], &inner[end + 1..]),
+        None => (inner, ""),
+    };
+    if after.is_empty() && !quoted.contains('"') {
+        return quoted.into();
+    }
+    (quoted.replace("\"\"", "\"") + after).into()
+}
+
+impl<'a> Lines<'a> {
+    /// Whether the last line read opened a quoted field that never closes:
     /// the field is then the rest of the text.
     pub fn unclosed(&self) -> bool {
         self.unclosed
     }
 
-    /// The quoted part of a field whose opening quote was read.
-    fn quoted(&mut self, into: &mut String) {
-        loop {
-            let Some(i) = self.rest.find('"') else {
-                into.push_str(self.rest);
-                self.rest = "";
-                self.unclosed = true;
-                return;
-            };
-            into.push_str(&self.rest[..i]);
-            self.rest = &self.rest[i + 1..];
-            match self.rest.strip_prefix('"') {
-                Some(rest) => {
-                    into.push('"');
-                    self.rest = rest;
+    /// Read the next line's fields and answer its end.
+    fn read(&mut self, fields: &mut Vec<&'a str>) -> Option<&'a str> {
+        fields.clear();
+        if self.rest.is_empty() {
+            return None;
+        }
+        let ends = |c: char| c == '\r' || c == '\n';
+        if !self.rest.starts_with(ends) {
+            loop {
+                let quoted = match self.rest.strip_prefix('"').map(closing) {
+                    None => 0,
+                    Some(Some(end)) => end + 2,
+                    Some(None) => {
+                        self.unclosed = true;
+                        self.rest.len()
+                    }
+                };
+                let stop = |c: char| c == self.separator || ends(c);
+                let end = self.rest[quoted..].find(stop);
+                let (field, rest) = self
+                    .rest
+                    .split_at(end.map_or(self.rest.len(), |i| quoted + i));
+                fields.push(field);
+                self.rest = rest;
+                match rest.strip_prefix(self.separator) {
+                    Some(rest) => self.rest = rest,
+                    None => break,
                 }
-                None => return,
             }
         }
+        let end = if self.rest.starts_with("\r\n") {
+            2
+        } else {
+            usize::from(self.rest.starts_with(ends))
+        };
+        let (end, rest) = self.rest.split_at(end);
+        self.rest = rest;
+        Some(end)
+    }
+}
+
+impl<'a> Iterator for Lines<'a> {
+    type Item = Line<'a>;
+
+    fn next(&mut self) -> Option<Line<'a>> {
+        let mut fields = Vec::new();
+        let end = self.read(&mut fields)?;
+        Some(Line { fields, end })
+    }
+}
+
+/// The records of a text, in order.
+#[derive(Debug, Clone)]
+pub struct Records<'a> {
+    lines: Lines<'a>,
+    fields: Vec<&'a str>,
+}
+
+/// The records of `text`, whose fields `separator` parts. A byte-order mark
+/// at its start is no part of the first field.
+pub fn records(text: &str, separator: char) -> Records<'_> {
+    Records {
+        lines: lines(text, separator),
+        fields: Vec::new(),
+    }
+}
+
+impl Records<'_> {
+    /// [`Lines::unclosed`], of the last record read.
+    pub fn unclosed(&self) -> bool {
+        self.lines.unclosed
     }
 }
 
@@ -104,45 +195,34 @@ impl Iterator for Records<'_> {
     type Item = Record;
 
     fn next(&mut self) -> Option<Record> {
-        if self.rest.is_empty() {
-            return None;
-        }
+        self.lines.read(&mut self.fields)?;
         let mut record = Record::default();
-        let ends = |c: char| c == '\r' || c == '\n';
-        if !self.rest.starts_with(ends) {
-            loop {
-                if let Some(rest) = self.rest.strip_prefix('"') {
-                    self.rest = rest;
-                    self.quoted(&mut record.text);
-                }
-                let stop = |c: char| c == self.separator || ends(c);
-                let end = self.rest.find(stop).unwrap_or(self.rest.len());
-                record.text.push_str(&self.rest[..end]);
-                record.ends.push(record.text.len());
-                self.rest = &self.rest[end..];
-                match self.rest.strip_prefix(self.separator) {
-                    Some(rest) => self.rest = rest,
-                    None => break,
-                }
-            }
+        for field in &self.fields {
+            record.text.push_str(&unquoted(field));
+            record.ends.push(record.text.len());
         }
-        let ended = self.rest.strip_prefix("\r\n");
-        let ended = ended.or_else(|| self.rest.strip_prefix(ends));
-        self.rest = ended.unwrap_or(self.rest);
         Some(record)
     }
 }
 
 /// The separator of a text that does not say: of `,`, `;`, tab and `|`, the
 /// one that parts its first lines into the same number of fields, the most
-/// fields winning. Where the lines differ in length, the one the first line
-/// has most of among those that half of the lines have; else the comma.
+/// fields winning; commas that all stand between digits are decimal ones
+/// where another sign parts the lines. Where the lines differ in length (a
+/// title stands above the table), the one the first line has most of, or the
+/// longest line, among those that half of the lines have; else the comma.
 pub fn separator(text: &str) -> char {
+    let decimal = text.lines().take(20).all(|line| {
+        let signs = line.as_bytes();
+        let digit = |i: usize| signs.get(i).is_some_and(u8::is_ascii_digit);
+        let mut commas = (0..signs.len()).filter(|&i| signs[i] == b',');
+        commas.all(|i| i > 0 && digit(i - 1) && digit(i + 1))
+    });
     let sample = |separator| {
         let lines = records(text, separator).filter(|r| !r.is_empty());
         lines.take(20).map(|r| r.len()).collect::<Vec<_>>()
     };
-    let (mut even, mut most) = ((',', 1), (',', 1));
+    let (mut even, mut most) = ((',', 1), (',', (1, 1)));
     for candidate in [',', ';', '\t', '|'] {
         let fields = sample(candidate);
         let Some(&first) = fields.first() else {
@@ -153,12 +233,14 @@ pub fn separator(text: &str) -> char {
         // few lines, all but one).
         let agree = fields.iter().filter(|&&n| n == first).count();
         let agrees = agree * 5 >= fields.len() * 4 || agree + 1 >= fields.len();
-        if first > even.1 && agrees {
+        let better = first > even.1 || (first > 1 && even.0 == ',' && decimal);
+        if better && agrees {
             even = (candidate, first);
         }
         let parted = fields.iter().filter(|&&n| n > 1).count();
-        if first > most.1 && parted * 2 >= fields.len() {
-            most = (candidate, first);
+        let wide = (first, fields.iter().copied().max().unwrap_or(first));
+        if wide > most.1 && parted * 2 >= fields.len() {
+            most = (candidate, wide);
         }
     }
     if even.1 > 1 {

@@ -31,7 +31,9 @@ each published canary added is under [Releases](#releases).
   ranges, merges, number formats, bold/italic/underline, font colours, fills, alignment; not
   widths, borders, conditional formats or charts. The active sheet (or a range) exports as CSV:
   RFC 4180 quoting, formatted or raw values, `,` `;` or tab, UTF-8 with an optional BOM
-  ("Export sheet as CSV…", the CSV exporter, the typed `exportCsv`). Formulas show and take
+  ("Export sheet as CSV…", the CSV exporter, the typed `exportCsv`). A CSV or TSV that was opened
+  is saved as the file it is: its encoding, separator, line ends and quotes, and the text of every
+  field nobody changed (ADR 521). Formulas show and take
   R1C1 references when the workbook is in R1C1 mode (kept in `<calcPr refMode>`, toggled by "R1C1
   reference style") and German function names, `;` separators and `,` decimals when the host
   language is German (`SUMME`, `WENN`, `SVERWEIS`, `Z1S1`); stored formulas stay A1 and English.

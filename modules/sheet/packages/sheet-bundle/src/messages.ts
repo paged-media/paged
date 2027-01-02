@@ -203,6 +203,12 @@ export const SAVING = defineMessages("sheet.saving", {
   entryRefused: "the cell you are editing does not take this entry",
   nothingOpen: "no workbook is open",
   failed: "the workbook could not be written in this format",
+  stopped:
+    "The worksheet's engine has stopped. Reload the page: your work comes back from the last recovery copy.",
+  encoding:
+    "Windows-1252, which has no {characters}: the file is written in UTF-8",
+  unreadable:
+    "{count, plural, one {# character} other {# characters}} that could not be read",
   takePicture: "Put the picture on the sheet",
 });
 

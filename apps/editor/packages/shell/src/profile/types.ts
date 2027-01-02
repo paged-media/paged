@@ -192,6 +192,10 @@ export interface ApplicationSpec {
    *  Its own arrangement: what the docks open with in place of the
    *  editor's (editor ADR 1268). Absent: they show the mode's panels. */
   readonly docks?: "closed" | ApplicationDocks;
+  /** With nothing selected the control bar says what the next object is
+   *  painted with, and changes it: an application one draws in. Default
+   *  false. */
+  readonly newObjects?: boolean;
   /** `document`: what one types in is the document, as in a word processor.
    *  The caret is never given up (by Escape, by a click beside the text),
    *  a drag with the Type tool draws no frame, and a document opens at a

@@ -26,15 +26,11 @@ import type {
   DocumentFile,
   DocumentFormat,
   DocumentKindContribution,
+  LossEntry,
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
-import {
-  csvBytes,
-  defaultCsvOptions,
-  type FormatLosses,
-  type WorkbookKind,
-} from "./engine-files";
+import type { FormatLosses, SavedFormat } from "./engine-files";
 import {
   ODS_EXTENSIONS,
   ODS_MIMES,
@@ -118,7 +114,19 @@ function lossLines(l: FormatLosses): string[] {
     l.formulas > 0 && t(SAVING.formulas, { count: l.formulas }),
     l.formatting && t(SAVING.formatting),
     l.objects && t(SAVING.objects),
+    ...(l.text ?? []).map(textLoss),
   ].filter((line): line is string => !!line);
+}
+
+/** How many characters are named before the rest is only hinted at. */
+const NAMED = 12;
+
+function textLoss({ code, count, items = [] }: LossEntry): string {
+  if (code !== "csv.encoding") return t(SAVING.unreadable, { count });
+  const more = items.length > NAMED ? " …" : "";
+  return t(SAVING.encoding, {
+    characters: items.slice(0, NAMED).join(" ") + more,
+  });
 }
 
 /** The kind over `session` and the worksheet's `screen`, which the module
@@ -146,11 +154,13 @@ export function workbookKind(
     const named = format.extensions.some((e) => name.toLowerCase().endsWith(e))
       ? name
       : `${name}${format.extensions[0]}`;
+    // A copy of its own: the host may hand its buffer on, which empties it.
+    const bytes = file.bytes.slice();
     await openWorkbook(session(), file.bytes, named);
     screen()?.print(null);
     opened = {
       format: format.id,
-      bytes: file.bytes,
+      bytes,
       revision: session().editRevision(),
     };
   }
@@ -187,33 +197,34 @@ export function workbookKind(
       if (!session().commitCellEdit()) throw new Error(t(SAVING.entryRefused));
     },
 
+    unfinished() {
+      const edit = session().cellEditState();
+      if (!edit) return false;
+      // A cell that was opened and not changed is none.
+      const here = edit.sheet === session().state().activeSheet;
+      return !here || edit.text !== session().cellInputAt(edit.row, edit.col);
+    },
+
     async serialize(format) {
       const { engine, sheet } = open();
-      const losses = lossLines(
-        engine.lossesAs?.(format, sheet) ?? {
-          macros: false,
-          sheets: [],
-          formulas: 0,
-          formatting: false,
-          objects: false,
-        },
-      );
-      if (format === "csv" || format === "tsv") {
-        if (!engine.exportCsv) throw new Error(t(SAVING.failed));
-        const text = engine.exportCsv(sheet, {
-          ...defaultCsvOptions(),
-          ...(format === "tsv" ? { delimiter: "\t" } : {}),
-        });
-        return { bytes: csvBytes(text), losses };
-      }
       if (
         opened?.format === format &&
         opened.revision === session().editRevision()
       )
-        return { bytes: opened.bytes, losses };
-      const saved = session().saveWorkbookAs(format as WorkbookKind);
-      if (!saved) throw new Error(t(SAVING.failed));
-      return { bytes: saved.bytes, losses };
+        return { bytes: opened.bytes.slice(), losses: [] };
+      let losses: FormatLosses | undefined;
+      let saved: { bytes: Uint8Array } | null = null;
+      try {
+        losses = engine.lossesAs?.(format, sheet);
+        saved = session().saveWorkbookAs(format as SavedFormat);
+      } catch {
+        // Said below, as the session says what it caught itself.
+      }
+      if (!saved?.bytes.length)
+        throw new Error(
+          t(engine.hasStopped?.() ? SAVING.stopped : SAVING.failed),
+        );
+      return { bytes: saved.bytes, losses: losses ? lossLines(losses) : [] };
     },
 
     savedAs: (name) => session().nameWorkbook(name),

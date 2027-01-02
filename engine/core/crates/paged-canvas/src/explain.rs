@@ -915,7 +915,10 @@ impl CanvasModel {
                 start: to_char(selection.start),
                 end: to_char(selection.end),
                 cell: selection.cell.clone(),
-                paragraph: None,
+                // Blank lines in a row share a character offset.
+                paragraph: (selection.start == selection.end).then(|| {
+                    crate::mutate::locate_para_local(paragraphs, selection.start).0 as u32
+                }),
             },
             aspect,
         )
@@ -958,7 +961,7 @@ impl CanvasModel {
                 start,
                 end,
                 cell,
-                ..
+                paragraph,
             } => {
                 if cell.is_some() {
                     out.unknown.push(UnknownFact {
@@ -969,7 +972,7 @@ impl CanvasModel {
                     });
                     return out;
                 }
-                let Some(text) = self.text_facts(story_id, *start, *end) else {
+                let Some(text) = self.text_facts(story_id, *start, *end, *paragraph) else {
                     return out;
                 };
                 out.found = true;
@@ -1012,7 +1015,7 @@ impl CanvasModel {
                         .and_then(|f| f.parent_story.clone())
                     {
                         let offset = self.frame_first_offset(&story_id, frame_id);
-                        out.text = self.text_facts(&story_id, offset, offset);
+                        out.text = self.text_facts(&story_id, offset, offset, None);
                         if full {
                             out.flow = self.flow_facts(&story_id, Some(frame_id));
                             if overset_lines {
@@ -1080,7 +1083,13 @@ impl CanvasModel {
     /// The facts of the character at `start` (a caret reads the character
     /// before it, as the inspector does), and whether `start..end` mixes
     /// runs or paragraphs.
-    fn text_facts(&self, story_id: &str, start: u32, end: u32) -> Option<TextFacts> {
+    fn text_facts(
+        &self,
+        story_id: &str,
+        start: u32,
+        end: u32,
+        paragraph: Option<u32>,
+    ) -> Option<TextFacts> {
         let story = &self
             .scene
             .stories
@@ -1088,13 +1097,13 @@ impl CanvasModel {
             .find(|s| s.self_id == story_id)?
             .story;
         let paragraphs = &story.paragraphs;
-        if paragraphs.is_empty() {
-            return None;
-        }
-        let at = if start == end {
-            start.saturating_sub(1)
-        } else {
-            start
+        let caret = (start == end)
+            .then(|| crate::caret_run::caret_runs(paragraphs, start, paragraph))
+            .and_then(|runs| runs.into_iter().next());
+        let at = match &caret {
+            Some(c) => c.offset,
+            None if start == end => start.saturating_sub(1),
+            None => start,
         };
         // Find the paragraph and the run holding character `at`.
         let mut offset = 0u32;
@@ -1116,14 +1125,19 @@ impl CanvasModel {
                 offset += n;
             }
         }
-        // Past the end (an empty story, a caret at its end): the last run.
-        let (pi, ri) = found.or_else(|| {
-            let pi = paragraphs.len() - 1;
-            let ri = paragraphs[pi].runs.len().checked_sub(1)?;
-            Some((pi, ri))
-        })?;
+        // Past the end: the last run.
+        let (pi, run) = match &caret {
+            Some(c) => (c.paragraph, c.run.as_ref()),
+            None => {
+                let (pi, ri) = found.or_else(|| {
+                    let pi = paragraphs.len().checked_sub(1)?;
+                    let ri = paragraphs[pi].runs.len().checked_sub(1)?;
+                    Some((pi, ri))
+                })?;
+                (pi, &paragraphs[pi].runs[ri])
+            }
+        };
         let para = &paragraphs[pi];
-        let run = para.runs.get(ri)?;
         let styles = &self.scene.styles;
 
         let ps_id = paged_scene::applied_paragraph_style(para);
@@ -1846,8 +1860,15 @@ impl CanvasModel {
     /// Engine ADR 1389 — the explained facts of story `story_id`'s
     /// characters `start..end`: [`TextFacts`], with the facts of each run
     /// when the range mixes them.
-    pub(crate) fn range_facts(&self, story_id: &str, start: u32, end: u32) -> Option<TextFacts> {
-        self.text_facts(story_id, start, end)
+    /// A caret that names its `paragraph` is explained in that one.
+    pub(crate) fn range_facts(
+        &self,
+        story_id: &str,
+        start: u32,
+        end: u32,
+        paragraph: Option<u32>,
+    ) -> Option<TextFacts> {
+        self.text_facts(story_id, start, end, paragraph)
     }
 
     fn page_index_of(&self, page: &crate::PageId) -> Option<u32> {

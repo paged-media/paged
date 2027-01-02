@@ -26,8 +26,13 @@
 //          put on the canvas; one undo.
 //   AB-03  the Artboards panel names a board and exports each board as a
 //          file named after it.
+//   AB-04  its buttons add, duplicate, reorder and delete boards; another
+//          place in the order moves none on the canvas.
+
+import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+import { unzip } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
 
 import { openCanvas } from "../fidelity/canvas-driver";
@@ -146,7 +151,7 @@ test("AB-02 — a corner handle resizes the board, the content staying put; one 
 test("AB-03 — the Artboards panel renames a board and exports one file per board, named after it @feat:layout-model.artboards @level:happy", async ({
   page,
 }) => {
-  covers("panel:paged.artboards");
+  covers("panel:paged.artboards", "command:paged.artboard.export");
   await openCanvas(page);
   await loadViaReactPath(page, "geometry");
   const { pageIds } = await handle(page);
@@ -161,24 +166,56 @@ test("AB-03 — the Artboards panel renames a board and exports one file per boa
     "Cover",
   );
 
-  // Record the files the export hands the browser (a burst of real
-  // downloads is throttled by the browser itself).
-  await page.evaluate(() => {
-    const names: string[] = [];
-    (globalThis as unknown as { __downloads: string[] }).__downloads = names;
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      if (this.download) names.push(this.download);
-    };
-  });
-  await panel.locator("[data-artboard-export-all]").click();
-  await expect(panel.locator("[data-artboard-export-status]")).toContainText(
-    `${pageIds.length} `,
-    { timeout: 60_000 },
+  await panel.locator("[data-artboard-export]").click();
+  const dialog = page.locator("[data-export-artboards]");
+  await dialog.locator('[data-export-format="png"]').click();
+  const downloaded = page.waitForEvent("download", { timeout: 60_000 });
+  await dialog.locator("[data-export-run]").click();
+  const files = await unzip(readFileSync(await (await downloaded).path()));
+  expect(files.map(([file]) => file)).toEqual(
+    pageIds.map((_, i) => (i === 0 ? "Cover.png" : `Artboard ${i + 1}.png`)),
   );
-  const downloads = await page.evaluate(
-    () => (globalThis as unknown as { __downloads: string[] }).__downloads,
+});
+
+test("AB-04 — the panel's buttons add, duplicate, reorder and delete boards; none moves with the order @feat:layout-model.artboards @level:happy", async ({
+  page,
+}) => {
+  covers(
+    "command:paged.artboard.add",
+    "command:paged.artboard.duplicate",
+    "command:paged.artboard.moveEarlier",
+    "command:paged.artboard.moveLater",
+    "command:paged.artboard.delete",
   );
-  expect(downloads).toHaveLength(pageIds.length);
-  expect(downloads[0]).toBe("Cover.png");
-  expect(downloads[1]).toBe("Artboard 2.png");
+  await openCanvas(page);
+  await loadViaReactPath(page, "geometry");
+  const places = async () => {
+    const { pageIds, pageOriginsPt } = await handle(page);
+    return Object.fromEntries(pageIds.map((id, i) => [id, pageOriginsPt![i]]));
+  };
+  const order = async () => (await handle(page)).pageIds;
+  const before = await order();
+  await openPanel(page, "paged.artboards");
+  const panel = page.locator('[data-artboards-panel="ready"]');
+  const press = (verb: string) =>
+    panel.locator(`[data-toolbar-btn="artboard-${verb}"]`).click();
+
+  await press("new");
+  await expect.poll(order).toHaveLength(before.length + 1);
+  const added = (await order()).at(-1)!;
+  await panel.locator(`[data-list-row="${added}"]`).click();
+  const placed = await places();
+  await press("earlier");
+  await expect.poll(async () => (await order()).at(-2)).toBe(added);
+  expect(await places()).toEqual(placed);
+  await press("later");
+  await expect.poll(async () => (await order()).at(-1)).toBe(added);
+
+  await press("duplicate");
+  await expect.poll(order).toHaveLength(before.length + 2);
+  await panel.locator(`[data-list-row="${added}"]`).click();
+  await press("delete");
+  await expect.poll(order).not.toContain(added);
+  await undo(page);
+  await expect.poll(order).toContain(added);
 });

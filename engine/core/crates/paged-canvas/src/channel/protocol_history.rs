@@ -1145,3 +1145,8 @@
 //     history. Reply `UndoApplied` or `MutationFailed { NotAmendable }`. Additive.
 //   - `StartHistory`: the document as it is now is how it was made; every step is dropped.
 //     Reply `UndoLog`, empty. Additive.
+// v93 — artboards, and the pages of a PDF (draw ADR 385), riding the v93 bump:
+//   - Mutations `nameArtboard`, `addArtboard` and `orderArtboard`: one undo step each, or
+//     none when nothing changes. Additive.
+//   - `ExportPdfWireOptions.pages`: the pages by index, in the place of `pageFrom` and
+//     `pageTo`. Additive.

@@ -39,9 +39,11 @@ import {
   getOpenFileHandle,
   kindDocumentOf,
   openInApplication,
+  operationFeedbackOf,
   pendWriteBackHandle,
   saveStateOf,
   setApplication,
+  setToolWork,
   writeCheckpoint,
   type PagedEditor,
   type WritableFileHandle,
@@ -284,6 +286,38 @@ describe("a document of the application in the engine", () => {
     expect(disk.text).toBe("docx:one");
     expect(saveStateOf(app.scope).get().dirty).toBe(true);
     contexts();
+  });
+
+  test("a path being drawn goes in first; one that cannot keeps the save, the document and the path", async () => {
+    const app = application();
+    const disk = diskFile("a.docx");
+    await app.open(fileOf("a.docx", "A", disk.handle));
+    let path: string | null = "a path";
+    let breaks = true;
+    setToolWork(app.scope, {
+      busy: () => path !== null,
+      finish: async () => {
+        if (breaks) throw new Error("The engine did not answer.");
+        app.engine.type(path!);
+        path = null;
+      },
+    });
+    await app.save();
+    expect(disk.text).toBeNull();
+    expect(await app.create()).toBe("kept");
+    expect(app.engine.text).toBe("A");
+    expect(path).toBe("a path");
+    const said = operationFeedbackOf(app.scope).snapshot().log;
+    expect(said).toHaveLength(2);
+    expect(said[0]).toMatchObject({
+      outcome: "recoverable-failure",
+      reason:
+        "The engine did not answer. It is still being drawn: try again, or discard it with Esc",
+    });
+    breaks = false;
+    await app.save();
+    expect(disk.text).toBe("docx:a path");
+    expect(app.dirty()).toBe(false);
   });
 
   test("without the work a module could not finish it is saved as a copy", async () => {

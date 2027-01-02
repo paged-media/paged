@@ -24,6 +24,7 @@ import { createStrings } from "@paged-media/strings";
 
 import { paintName } from "../../../../../packages/shell/src/color/paint-name";
 import {
+  itemSuffix,
   linkedFileOf,
   itemWords,
   type RowContext,
@@ -59,6 +60,7 @@ describe("the object rows' pictures", () => {
       layers: new Map(),
       files: new Map([["u1", linkedFileOf(uri)]]),
       folios: new Map(),
+      boards: new Map(),
       excerpts: new Map(),
     };
     return itemWords(
@@ -76,4 +78,15 @@ describe("the object rows' pictures", () => {
       detail: "Embedded picture",
     });
   });
+});
+
+test("a row says the page it is on; one of an artboard, the artboard's name", () => {
+  const suffix = (boards: RowContext["boards"]) =>
+    itemSuffix(
+      { locked: false, hidden: false, name: null, page: 2 },
+      { layers: new Map(), folios: new Map([[2, "ii"]]), boards },
+      createStrings(),
+    );
+  expect(suffix(new Map())).toBe(", page ii");
+  expect(suffix(new Map([[2, "Logo"]]))).toBe(", Logo");
 });

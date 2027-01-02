@@ -156,6 +156,13 @@ export class CurvatureMachine {
     });
   }
 
+  /** The write of what Enter planned did not happen: the run is open again,
+   *  as it was. */
+  reopen(): CurvatureSnapshot {
+    this.done = this.points.length === 0;
+    return this.snapshot(null);
+  }
+
   private snapshot(commit: CurvatureCommit | null): CurvatureSnapshot {
     const anchors = smoothAnchorsThrough(this.points, this.corners, false);
     const closePreview =

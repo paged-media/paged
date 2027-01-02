@@ -75,6 +75,9 @@ function fakeSession() {
     refuses: false,
     opens: true,
     chart: false,
+    saves: null as Uint8Array | null,
+    stopped: false,
+    typed: "123",
     edit: () => void (revision += 1),
     startTyping: () => void (editing = true),
   };
@@ -87,8 +90,7 @@ function fakeSession() {
     state: () => ({
       engine: {
         lossesAs: () => fake.losses,
-        exportCsv: (sheet: number, o: { delimiter: string }) =>
-          `${sheet}${o.delimiter}x`,
+        hasStopped: () => fake.stopped,
       },
       activeSheet: 2,
       bootError: null,
@@ -104,7 +106,9 @@ function fakeSession() {
     addPicture: (bytes: Uint8Array, name: string) =>
       void calls.push(`picture ${name} ${bytes.length}`),
     editRevision: () => revision,
-    cellEditState: () => (editing ? {} : null),
+    cellEditState: () =>
+      editing ? { sheet: 2, row: 0, col: 0, text: fake.typed } : null,
+    cellInputAt: () => "12",
     commitCellEdit() {
       if (fake.refuses) return false;
       editing = false;
@@ -112,7 +116,7 @@ function fakeSession() {
       return true;
     },
     saveWorkbookAs: (kind: string) => ({
-      bytes: new TextEncoder().encode(`${kind} r${revision}`),
+      bytes: fake.saves ?? new TextEncoder().encode(`${kind} r${revision}`),
       fileName: "x",
     }),
   };
@@ -216,9 +220,46 @@ describe("the workbook kind", () => {
     expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("xlsx r2");
   });
 
-  it("writes the sheet on show as text", async () => {
+  it("keeps its own copy of the file when a host takes the bytes", async () => {
     const { kind } = fakeSession();
-    expect(textOf((await kind.serialize("tsv")).bytes)).toBe("2\tx");
+    await kind.open(file("Budget.xlsx", "as it came"));
+    const { bytes } = await kind.serialize("xlsx");
+    // Handed to a worker, the buffer is empty here.
+    structuredClone(bytes, { transfer: [bytes.buffer as ArrayBuffer] });
+    expect(bytes.length).toBe(0);
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("as it came");
+
+    // And so is the one the host opened it from.
+    const mine = file("Budget.xlsx", "as it came");
+    await kind.open(mine);
+    mine.bytes.fill(0);
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("as it came");
+  });
+
+  it("writes no empty file", async () => {
+    const { fake, kind } = fakeSession();
+    fake.saves = new Uint8Array();
+    await expect(kind.serialize("xlsx")).rejects.toThrow(
+      "could not be written",
+    );
+  });
+
+  it("writes a CSV file nobody changed as it came", async () => {
+    const { fake, kind } = fakeSession();
+    fake.losses = { ...NOTHING, formatting: true };
+    await kind.open(file("Lines.csv", "00123;x"));
+    const { bytes, losses } = await kind.serialize("csv");
+    expect(textOf(bytes)).toBe("00123;x");
+    expect(losses).toEqual([]);
+    fake.edit();
+    expect(textOf((await kind.serialize("csv")).bytes)).toBe("csv r2");
+  });
+
+  it("says what to do when the engine has stopped", async () => {
+    const { fake, kind } = fakeSession();
+    fake.saves = new Uint8Array();
+    fake.stopped = true;
+    await expect(kind.serialize("xlsx")).rejects.toThrow("Reload the page");
   });
 
   it("names what a format leaves out", async () => {
@@ -238,6 +279,36 @@ describe("the workbook kind", () => {
       "Formatting",
       "Charts, pictures and comments",
     ]);
+    fake.losses = {
+      ...NOTHING,
+      text: [
+        {
+          code: "csv.encoding",
+          count: 2,
+          severity: "approximated",
+          items: ["Ω", "ж"],
+        },
+        { code: "csv.unreadable", count: 2, severity: "dropped" },
+      ],
+    };
+    expect((await kind.serialize("csv")).losses).toEqual([
+      "Windows-1252, which has no Ω ж: the file is written in UTF-8",
+      "2 characters that could not be read",
+    ]);
+  });
+
+  it("says when a cell holds typing that is not in the workbook", async () => {
+    const { fake, kind } = fakeSession();
+    expect(kind.unfinished!()).toBe(false);
+    fake.startTyping();
+    expect(kind.unfinished!()).toBe(true);
+    // Opened with F2, and nothing typed.
+    fake.typed = "12";
+    expect(kind.unfinished!()).toBe(false);
+    fake.typed = "";
+    expect(kind.unfinished!()).toBe(true);
+    await kind.finishEdit();
+    expect(kind.unfinished!()).toBe(false);
   });
 
   it("puts the cell being typed in first, and says when it cannot", async () => {

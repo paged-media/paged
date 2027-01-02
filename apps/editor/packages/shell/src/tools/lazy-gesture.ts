@@ -161,6 +161,10 @@ function standIn(loading: Promise<GestureFactory>): GestureHandler {
     pressCursor: (e) => real?.pressCursor?.(e),
     renderOverlay: (ctx) => real?.renderOverlay?.(ctx),
     busy: () => (real ? real.busy?.() === true : pressed),
+    finish: async () => {
+      await ready;
+      await real?.finish?.();
+    },
     suspendsLosslessly: () => real?.suspendsLosslessly?.() === true,
     hints: (state) => real?.hints?.(state) ?? [],
     get modifierHints() {

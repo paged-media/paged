@@ -253,6 +253,21 @@ export class GestureSpine {
     return this.run(this.current, (h) => h.busy?.()) === true;
   }
 
+  private held(): Mounted[] {
+    return [...this.suspended, ...(this.current ? [this.current] : [])];
+  }
+
+  /** Does any handler, in hand or suspended, hold what no document has? */
+  holdsWork(): boolean {
+    return this.held().some((t) => this.run(t, (h) => h.busy?.()) === true);
+  }
+
+  /** Put that into the document (`GestureHandler.finish`). Rejects with the
+   *  reason of the one that could not. */
+  async finish(): Promise<void> {
+    for (const tool of this.held()) await this.run(tool, (h) => h.finish?.());
+  }
+
   /** Does the handler in hand declare that its drag suspends losslessly
    *  (D-09; `GestureHandler.suspendsLosslessly`)? */
   suspendsLosslessly(): boolean {

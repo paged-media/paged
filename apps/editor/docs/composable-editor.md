@@ -292,7 +292,12 @@ Matchers are an exact id, a glob (`paged.object.*`), `first` or `last`, or an in
 
 The six solo profiles become presets: `solo:draw`, `solo:image`, `solo:sheet`, `solo:doc`,
 `solo:web` and `solo:data`. `?solo=<name>` keeps working as the URL spelling of `extends:
-"solo:<name>"`, so ADR 213's journeys stay green. New presets:
+"solo:<name>"`, so ADR 213's journeys stay green.
+
+Since [ADR 1265](adr/1265-a-profile-names-an-application.md) a solo preset is an application of its
+own, and there is a seventh, `solo:slide`. Its profile names an `application`: the kind of document
+it works on ([ADR 1266](adr/1266-a-document-kind-owns-the-files.md)), its menu table, its first
+panels and its start. New presets:
 
 | Preset                 | Bundles                                                   | Regions                                                                                | Role default |
 | ---------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------ |

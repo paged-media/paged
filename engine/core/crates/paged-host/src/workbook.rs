@@ -35,10 +35,12 @@ use std::path::Path;
 
 use paged_canvas::channel::PROTOCOL_VERSION;
 use paged_canvas::{CanvasModel, CanvasOptions};
+use paged_fmt::text_file;
 use paged_sniff::office::{document_file, DocumentFile};
 use sheet_file::objects::version;
 use sheet_file::page::binding::Print;
 use sheet_file::page::shapes::{item_id, preset_write, PresetWrite, Stamp};
+use sheet_file::session::csv_file::CsvReadOptions;
 use sheet_file::session::files::CsvExportOptions;
 use sheet_file::session::{SessionError, SheetInfo, SheetSession};
 
@@ -53,9 +55,6 @@ pub(crate) use commands::{
 pub(crate) use live::{mutate, read as read_live, refusal, write as write_live, NO_WORKBOOK_OPEN};
 pub(crate) use place::Placed;
 pub(crate) use threads::{opened, settle as settle_threads};
-
-/// The language a CSV file's numbers and dates are read in unless told.
-const CSV_LOCALE: &str = "en-US";
 
 /// The page a workbook opens on, US Letter in points: the editor's for a file
 /// that brings no page of its own.
@@ -102,7 +101,7 @@ fn invalid(e: SessionError) -> Error {
 pub(crate) fn is_workbook(bytes: &[u8], name: &str) -> bool {
     match document_file(bytes) {
         Some(DocumentFile::Workbook | DocumentFile::OpenWorkbook) => true,
-        None => delimiter(name).is_some() && !bytes.contains(&0),
+        None => delimiter(name).is_some() && text_file::is_text(bytes),
         _ => false,
     }
 }
@@ -142,7 +141,8 @@ pub(crate) fn clock_ms() -> f64 {
 
 impl Workbook {
     /// Read the spreadsheet `bytes`, the file `name`, for the document
-    /// `model`; a CSV's numbers and dates in the language `locale`.
+    /// `model`; a CSV's numbers and dates in the language `locale`, absent
+    /// the one the file shows.
     fn read(
         model: &CanvasModel,
         bytes: &[u8],
@@ -161,12 +161,14 @@ impl Workbook {
             Some(DocumentFile::OpenWorkbook) => {
                 SheetSession::load_ods(bytes, now).map(|s| (s, None))
             }
-            _ => SheetSession::load_csv(
-                &String::from_utf8_lossy(bytes),
-                delimiter(name).flatten(),
-                locale.unwrap_or(CSV_LOCALE),
-                &path.file_stem().unwrap_or_default().to_string_lossy(),
-                now,
+            _ => SheetSession::load_delimited(
+                bytes,
+                &CsvReadOptions {
+                    separator: delimiter(name).flatten(),
+                    locale,
+                    sheet_name: &path.file_stem().unwrap_or_default().to_string_lossy(),
+                    now_serial: now,
+                },
             )
             .map(|s| (s, None)),
         };

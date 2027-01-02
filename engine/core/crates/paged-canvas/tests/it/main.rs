@@ -63,6 +63,7 @@ mod element_lock_wire;
 mod emit_cache_undo;
 mod empty_paragraph_leading;
 mod endnote_ops;
+mod enter_carries_formatting;
 mod envelope;
 mod export_bookmarks;
 mod export_idml;

@@ -1541,6 +1541,7 @@ impl Lowering {
             name: "docx defaults".into(),
             collection: StyleCollection::Paragraph,
             based_on: None,
+            next: None,
             props,
         });
         self.default_base = Some(id);
@@ -1682,7 +1683,8 @@ impl Lowering {
                     // to: Word's auto/atLeast depend on the style's own
                     // (possibly inherited) font and size, which a child
                     // style can change without touching the spacing.
-                    let id = format!("{PARA_PREFIX}{}", sanitize(&s.style_id));
+                    let id = para_style_token(&s.style_id);
+                    let next = s.next.as_deref().map(para_style_token);
                     if let Some(pt) = self.style_pitch(&s.style_id) {
                         props.push(len("characterLeading", pt));
                         self.style_leading.insert(id.clone(), pt);
@@ -1695,14 +1697,11 @@ impl Lowering {
                         props.push(text(PDF_EXPORT_TAG, &format!("H{level}")));
                     }
                     self.record_style(LoweredStyle {
+                        next: next.filter(|n| *n != id),
                         id,
                         name: s.name.clone().unwrap_or_else(|| s.style_id.clone()),
                         collection: StyleCollection::Paragraph,
-                        based_on: self.para_base(
-                            s.based_on
-                                .as_ref()
-                                .map(|b| format!("{PARA_PREFIX}{}", sanitize(b))),
-                        ),
+                        based_on: self.para_base(s.based_on.as_deref().map(para_style_token)),
                         props,
                     });
                 }
@@ -1716,13 +1715,11 @@ impl Lowering {
                         .or(self.word_defaults.run.size_half_pts);
                     let props = self.run_props(&s.run, size);
                     self.record_style(LoweredStyle {
-                        id: format!("{CHAR_PREFIX}{}", sanitize(&s.style_id)),
+                        id: char_style_token(&s.style_id),
                         name: s.name.clone().unwrap_or_else(|| s.style_id.clone()),
                         collection: StyleCollection::Character,
-                        based_on: s
-                            .based_on
-                            .as_ref()
-                            .map(|b| format!("{CHAR_PREFIX}{}", sanitize(b))),
+                        based_on: s.based_on.as_deref().map(char_style_token),
+                        next: None,
                         props,
                     });
                 }
@@ -2242,10 +2239,7 @@ impl Lowering {
                 }),
                 mark_change: p.review.mark.as_ref().map(|c| lowered_change(c, true)),
                 props_change: p.review.props.as_ref().map(|c| {
-                    let explicit = c
-                        .old_style_id
-                        .as_ref()
-                        .map(|id| format!("{PARA_PREFIX}{}", sanitize(id)));
+                    let explicit = c.old_style_id.as_deref().map(para_style_token);
                     let base = self.para_base(explicit);
                     let props = self.para_props(&c.old_props);
                     ir::LoweredPropsChange {
@@ -2669,6 +2663,7 @@ impl Lowering {
             name: format!("docx direct format {n}"),
             collection,
             based_on,
+            next: None,
             props,
         });
         self.synth_cache.insert(sig, id.clone());
@@ -3842,6 +3837,7 @@ mod tests {
             name: Some("heading 1".into()),
             kind: StyleKind::Paragraph,
             based_on: Some("Normal".into()),
+            next: None,
             is_default: false,
             para: ParaProps {
                 justification: Some(Justification::Center),

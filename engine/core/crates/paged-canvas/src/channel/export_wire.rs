@@ -75,6 +75,10 @@ pub struct ExportPdfWireOptions {
     pub page_from: Option<u32>,
     #[serde(default)]
     pub page_to: Option<u32>,
+    /// The pages by their 0-based indices, in the place of the range: the
+    /// file holds them in document order.
+    #[serde(default)]
+    pub pages: Option<Vec<u32>>,
     #[serde(default)]
     pub crop_marks: bool,
     #[serde(default)]

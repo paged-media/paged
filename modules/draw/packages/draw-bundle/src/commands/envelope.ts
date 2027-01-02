@@ -37,6 +37,7 @@ import {
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
+import { runHostCommand } from "../host-command";
 import { batchMutationFor } from "./batch-handles";
 import { chosen, draw, failed, fromMenu, type ArgsOf } from "./drawing";
 import { readEditablePath, tableOfRead } from "./path-rewrite";
@@ -259,36 +260,6 @@ export async function readEnvelopeTargets(
   return out;
 }
 
-/** The editor's command registry, read structurally (puppet-warp.ts). */
-function invokeDoorOf(
-  paged: unknown,
-): ((id: string) => Promise<unknown>) | null {
-  const commands = (
-    paged as { registries?: { commands?: { invoke?: unknown } } } | null
-  )?.registries?.commands;
-  const invoke = commands?.invoke;
-  return typeof invoke === "function"
-    ? (id: string) =>
-        Promise.resolve((invoke as (id: string) => unknown).call(commands, id))
-    : null;
-}
-
-async function runDoor(
-  host: BundleHost,
-  paged: unknown,
-  id: string,
-): Promise<boolean> {
-  const invoke = invokeDoorOf(paged) ?? invokeDoorOf(host.editor);
-  if (!invoke) return false;
-  try {
-    await invoke(id);
-    return true;
-  } catch (e) {
-    host.log.warn(`${id}: ${String(e)}`);
-    return false;
-  }
-}
-
 /** Those of `ids` that have an envelope. */
 async function enveloped(
   host: BundleHost,
@@ -407,10 +378,10 @@ export function contributeEnvelopeCommands(host: BundleHost): Disposable {
         const bent = await enveloped(here, here.selection.get());
         if (bent.length === 0) failed("the selection has no envelope");
         await here.selection.set(bent);
-        const switched = await runDoor(
+        const switched = await runHostCommand(
           host,
-          paged,
           `paged.tool.activate.${DIRECT_SELECT_TOOL_ID}`,
+          paged,
         );
         if (!switched)
           host.log.info(
@@ -433,10 +404,10 @@ export function contributeEnvelopeCommands(host: BundleHost): Disposable {
       title: M.meshTool,
       category: "Object",
       handler: async (paged) => {
-        const switched = await runDoor(
+        const switched = await runHostCommand(
           host,
-          paged,
           `paged.tool.activate.${ENVELOPE_MESH_TOOL_ID}`,
+          paged,
         );
         if (!switched)
           host.log.info(

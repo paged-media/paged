@@ -14,11 +14,19 @@ canary added is under [Releases](#releases).
 
 ## Shipped
 
+- **The drawing application** (`?solo=paged.draw`, the profile `solo:draw`;
+  [ADR 385](adr/385-a-drawing-is-a-document.md)). It starts on a white artboard with the rectangle
+  tool. New asks for the size, the unit and the number of artboards. Open takes Paged drawings
+  (`.paged`), SVG, DXF, PDF and Illustrator files that hold a PDF; Save writes `.paged`. File ▸
+  Export artboards writes the ones chosen, in their order, as SVG, PNG or PDF. A publication with
+  facing pages or threaded text is refused and the open drawing stays. Not opened: EPS,
+  Illustrator files without a PDF, CDR.
 - **Anchor editing.** Add, Delete and Convert anchor tools on polygons, rectangles, text
   frames and graphic lines. A double-click on one of these enters the `vectorGraphic` edit
   context; on a host with the binding-provider door, the host's Layers panel then lists the
   entered object and its siblings.
-- **Drawing tools.** Curvature inserts a path. (The Pencil is the host's `paged.tool.pencil`,
+- **Drawing tools.** Curvature inserts a path; another tool, a save or a close finishes the one in
+  progress, as it does the Pen's. (The Pencil is the host's `paged.tool.pencil`,
   a shim over this repo's `PencilMachine`, ADR 359.) Paintbrush sweeps a calligraphic
   outline, Blob Brush unites the sweep with a selected element of the same fill, Eraser
   subtracts one from the selected paths; with their `result: live` option the Paintbrush and

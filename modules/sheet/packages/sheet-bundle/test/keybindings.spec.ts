@@ -97,6 +97,21 @@ const effect = {
       ["Apples", "12"],
     ]);
   },
+  /** The cells move with the paste that follows. */
+  async cut(env: SheetEnv, b: KeybindingContribution) {
+    selectCell(env, 1, 0);
+    await run(env, b);
+    expect(await cell(env, "A2")).toBe("Apples");
+    selectCell(env, 4, 0);
+    await env
+      .command("media.paged.sheet.command.pasteSelection")
+      .handler(env.host.editor);
+    await env.settle();
+    expect([await cell(env, "A2"), await cell(env, "A5")]).toEqual([
+      "",
+      "Apples",
+    ]);
+  },
   async paste(env: SheetEnv, b: KeybindingContribution) {
     env.clipboard.payload = { tabular: { rows: [["Limes", "4"]] } };
     selectCell(env, 3, 0);
@@ -140,10 +155,12 @@ describe.skipIf(!ENGINE_BUILT)(
       env.dispose();
     });
 
-    it("exactly the ten grid keys are bound, all gated on the grid", () => {
+    it("exactly the twelve grid keys are bound, all gated on the grid", () => {
       expect(env.keybindings().map((k) => `${k.key} ${k.command}`)).toEqual([
         "cmd+c media.paged.sheet.command.copySelection",
         "ctrl+c media.paged.sheet.command.copySelection",
+        "cmd+x media.paged.sheet.command.cutSelection",
+        "ctrl+x media.paged.sheet.command.cutSelection",
         "cmd+v media.paged.sheet.command.pasteSelection",
         "ctrl+v media.paged.sheet.command.pasteSelection",
         "cmd+d media.paged.sheet.command.fillDown",
@@ -174,6 +191,26 @@ describe.skipIf(!ENGINE_BUILT)(
         "media.paged.sheet.command.copySelection",
       );
       await effect.copy(env, b);
+    });
+
+    it("cmd+x → cutSelection: live only inside an entered sheet frame, and it does what cutSelection does", async () => {
+      covers("keybinding:cmd+x→media.paged.sheet.command.cutSelection");
+      const b = await bound(
+        env,
+        "cmd+x",
+        "media.paged.sheet.command.cutSelection",
+      );
+      await effect.cut(env, b);
+    });
+
+    it("ctrl+x → cutSelection: live only inside an entered sheet frame, and it does what cutSelection does", async () => {
+      covers("keybinding:ctrl+x→media.paged.sheet.command.cutSelection");
+      const b = await bound(
+        env,
+        "ctrl+x",
+        "media.paged.sheet.command.cutSelection",
+      );
+      await effect.cut(env, b);
     });
 
     it("cmd+v → pasteSelection: live only inside an entered sheet frame, and it does what pasteSelection does", async () => {

@@ -84,6 +84,7 @@ import {
   tableOfBinding,
   type LoweredTableInfo,
 } from "./lower";
+import { carryOut } from "./carry-out";
 import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
 import {
   knownIds,
@@ -153,6 +154,7 @@ import { printing } from "./printing";
 import { sheetBeside, sheetTabs, type Renumbering } from "./sheet-tabs";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
 import {
+  carriedStep,
   placedStep,
   restyleStep,
   wholeChange,
@@ -187,7 +189,7 @@ import {
   createSheetComments,
   type SheetComments,
 } from "./comments-model";
-import { sheetAsCsv } from "./engine-files";
+import { defaultCsvOptions, sheetAsCsv } from "./engine-files";
 import {
   advance,
   collapsed,
@@ -829,69 +831,24 @@ export function createWorkbookSession(
 
   /** Un/re-apply ONE journal step (a batched group whole) through one
    *  batch write when the engine has the door. False when exhausted or the
-   *  write fails. Emits + re-renders. */
+   *  write fails. Emits + re-renders. A step that fails half way has changed
+   *  the workbook all the same: it is marked edited, and the journal stays
+   *  before the step. */
   function stepJournal(dir: "undo" | "redo"): boolean {
     const engine = state.engine;
-    if (!engine) return false;
-    const undo = dir === "undo";
-    const next = journal.next(dir);
-    if (!next) return false;
-    const { entries } = next;
-    // Format steps run in journal order (reversed for undo), before the
-    // cell writes on undo (a merge's anchor must be unmerged before its
-    // cleared cells get their inputs back) and after them on redo. A typed
-    // entry's restyle (`undoAfterCells`) undoes after the writes too.
-    const steps = entries.filter((e) => e.fmt);
-    const runSteps = (late = false): boolean => {
-      for (const e of steps) {
-        if (undo && (e.fmt!.undoAfterCells ?? false) !== late) continue;
-        try {
-          if (undo) e.fmt!.undo(engine);
-          else e.fmt!.redo(engine);
-        } catch (err) {
-          host.log.error(`${dir}: format step failed`, err);
-          return false;
-        }
-      }
-      return true;
-    };
-    if (undo && !runSteps()) return false;
-    const cells = entries.filter((e) => !e.fmt);
-    const writes = cells.map((e) => ({
-      sheet: e.sheet,
-      row: e.row,
-      col: e.col,
-      input: undo ? e.prev : e.next,
-    }));
-    let done = writes.length === 0;
-    if (!done && engine.setCells && writes.length > 1) {
-      try {
-        engine.setCells(writes);
-        done = true;
-      } catch (err) {
-        host.log.debug(`${dir}: batch write refused — per cell`, err);
-      }
-    }
-    if (!done) {
-      for (const w of writes) {
-        try {
-          writeOneCell(engine, w.sheet, w.row, w.col, w.input);
-        } catch (err) {
-          host.log.error(`${dir}: engine write failed`, err);
-          return false;
-        }
-      }
-    }
-    if (!runSteps(true)) return false;
-    next.done();
+    const next = engine && journal.next(dir);
+    if (!engine || !next) return false;
+    const carried = carryOut(engine, next.entries, dir, writeOneCell, host.log);
+    if (carried === "nothing") return false;
+    if (carried === "all") next.done();
     markEdited();
     emitter.emit(
-      steps.length > 0
+      next.entries.some((e) => e.fmt)
         ? undefined
-        : { kind: "cells", regions: regionsOf(entries) },
+        : { kind: "cells", regions: regionsOf(next.entries) },
     );
     void submitInFrameGrid();
-    return true;
+    return carried === "all";
   }
 
   /** Journal a BULK op's per-cell rewrites (the engine's `edits` lane —
@@ -1423,15 +1380,7 @@ export function createWorkbookSession(
     }
     // The formats the fill carried (the engine reports the style ids it
     // swapped) are part of the same step: one Cmd-Z undoes the whole fill.
-    const swap = res.styles;
-    const fmt: FormatStep | null =
-      swap && engine.setStyleIds
-        ? {
-            undo: (e) => e.setStyleIds!(sheet, swap.range, swap.before),
-            redo: (e) => e.setStyleIds!(sheet, swap.range, swap.after),
-          }
-        : null;
-    journalBatch(res.edits, fmt);
+    journalBatch(res.edits, carriedStep(sheet, res));
     emitter.emit({ kind: "cells", regions: regionsOf(res.edits) });
     applyModel(modelOfRect(select));
     return { ok: true };
@@ -5033,7 +4982,8 @@ export function createWorkbookSession(
           ascending,
           hasHeader,
         );
-        journalBatch(res.edits); // one grouped ADR-012 undo step
+        // One grouped ADR-012 undo step.
+        journalBatch(res.edits, carriedStep(state.activeSheet, res));
         emitter.emit({ kind: "cells", regions: regionsOf(res.edits) });
         void submitInFrameGrid();
         return { ok: true };
@@ -5448,8 +5398,17 @@ export function createWorkbookSession(
       const e = state.engine;
       if (!e) return null;
       try {
-        const own = e.workbookKind?.() === kind ? unedited() : null;
-        const bytes = own ?? (e.saveAs ? e.saveAs(kind) : e.saveXlsx());
+        let bytes: Uint8Array;
+        if (kind === "csv" || kind === "tsv")
+          bytes = e.saveDelimited!(
+            kind,
+            state.activeSheet ?? 0,
+            defaultCsvOptions().delimiter!,
+          );
+        else {
+          const own = e.workbookKind?.() === kind ? unedited() : null;
+          bytes = own ?? (e.saveAs ? e.saveAs(kind) : e.saveXlsx());
+        }
         return { bytes, fileName: `${baseName()}.${kind}` };
       } catch (err) {
         host.log.error(`saveWorkbookAs(${kind}) failed`, err);
@@ -5632,16 +5591,15 @@ export function createWorkbookSession(
       return true;
     },
 
-    async importCsv(text, name) {
+    async importCsv(file, name) {
       const engine = await bootFresh("importCsv");
       if (!engine) return false;
       const base = name.replace(/\.[^.]*$/, "");
-      const delimiter = /\.tsv$/i.test(name) ? "\t" : "";
-      const locale =
-        (typeof navigator !== "undefined" && navigator.language) || "en-US";
+      const tab = /\.(tsv|tab)$/i.test(name) ? "\t" : "";
       try {
-        if (!engine.loadCsv) throw new Error("engine wasm predates load_csv");
-        engine.loadCsv(text, delimiter, locale, base);
+        // The file itself says its encoding and the language of its numbers.
+        if (typeof file === "string") engine.loadCsv!(file, tab, "", base);
+        else engine.loadDelimited!(file, tab, "", base);
       } catch (err) {
         host.log.error("CSV import failed", err);
         engine.dispose();

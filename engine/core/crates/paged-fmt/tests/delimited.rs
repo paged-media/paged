@@ -19,7 +19,7 @@
 //! Delimited text: the cases the TypeScript reader is held to as well, the
 //! `csv` crate over texts nobody thought of, and the separator.
 
-use paged_fmt::delimited::{records, separator};
+use paged_fmt::delimited::{lines, records, separator, unquoted};
 
 fn rows(text: &str, separator: char) -> Vec<Vec<String>> {
     let rows = records(text, separator);
@@ -85,7 +85,37 @@ fn the_separator_is_the_one_that_parts_the_lines_evenly() {
         // have it too.
         ("a;b;c\n1;2\n3;4\n5;6\n7;8\n", ';'),
         ("Weight | kg\n1\n2\n3\n", ','),
+        // Commas that are decimal signs, and the same between words.
+        ("Lamp;1,5\nDesk;2,5\n", ';'),
+        ("1,5;2,5\n3,5;4,5\n", ';'),
+        ("1,5\n2,5\n", ','),
+        ("a;b,c\nd;e,f\n", ','),
+        // A title above the table.
+        ("Report 2026\n\nname;no\na;1\nb;2\n", ';'),
     ] {
         assert_eq!(separator(text), expected, "{text:?}");
     }
+}
+
+/// The lines are the text: nothing of it is missing, and each field holds
+/// what the record says.
+#[test]
+fn lines_are_the_text_as_it_stands() {
+    let text = "a;\"b;\"\"c\"\"\"x; d \r\n\r\n\"two\r\nlines\";\n;;\r\"open;\"\"";
+    let lines: Vec<_> = lines(text, ';').collect();
+    let whole: String = lines.iter().map(|l| l.fields.join(";") + l.end).collect();
+    assert_eq!(whole, text);
+    let ends: Vec<_> = lines.iter().map(|l| l.end).collect();
+    assert_eq!(ends, ["\r\n", "\r\n", "\n", "\r", ""]);
+    assert_eq!(lines[0].fields, ["a", "\"b;\"\"c\"\"\"x", " d "]);
+    let held: Vec<Vec<_>> = lines
+        .iter()
+        .map(|l| l.fields.iter().map(|f| unquoted(f).into_owned()).collect())
+        .collect();
+    let records: Vec<Vec<String>> = records(text, ';')
+        .map(|r| r.iter().map(str::to_string).collect())
+        .collect();
+    assert_eq!(held, records);
+    assert_eq!(held[0][1], "b;\"c\"x");
+    assert_eq!(held[4], ["open;\""]);
 }

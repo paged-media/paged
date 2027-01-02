@@ -397,6 +397,12 @@ impl CanvasModel {
                 paged_model::cell_paragraphs_in(&story.paragraphs, &c.table_id, c.col, c.row)?
             }
         };
+        // A caret in a text with no paragraph reads the one typing makes.
+        let blank = [paged_model::Paragraph::default()];
+        let paragraphs = match paragraphs {
+            [] if start == end => &blank,
+            _ => paragraphs,
+        };
 
         // Collect per-run + per-paragraph values for each path the
         // apply layer covers today. Character paths walk per-run;
@@ -482,40 +488,11 @@ impl CanvasModel {
         let mut rule_belows: Vec<paged_model::ParagraphRule> = Vec::new();
         let mut tab_lists: Vec<Vec<paged_model::TabStop>> = Vec::new();
 
-        // A caret (start == end) reads what a write at it would change:
-        // the paragraph the mutation layer's caret rule names, and the
-        // character before it (the first one at a paragraph's start), as
-        // InDesign shows the insertion point's attributes.
-        // A caret that names its paragraph reads that one (engine ADR 1098,
-        // amendment).
-        let named = paragraph
-            .filter(|&p| start == end && (p as usize) < paragraphs.len())
-            .map(|p| p as usize);
-        let spans: Vec<(u32, u32)> = paragraphs
-            .iter()
-            .scan(0u32, |at, p| {
-                let start = *at;
-                let count = |r: &paged_model::CharacterRun| r.text.chars().count() as u32;
-                *at += p.runs.iter().map(count).sum::<u32>();
-                Some((start, *at))
-            })
-            .collect();
-        let caret_paras: Option<Vec<usize>> = (start == end).then(|| match named {
-            Some(p) => vec![p],
-            None => paged_mutate::apply::caret_paragraphs(paragraphs, &spans, start),
-        });
-        let (char_start, char_end) = match &caret_paras {
-            None => (start, end),
-            // The first character of a paragraph the caret begins.
-            Some(targets)
-                if targets
-                    .iter()
-                    .any(|&p| spans[p].0 == start && spans[p].1 > start) =>
-            {
-                (start, start + 1)
-            }
-            Some(_) => (start.saturating_sub(1), start.max(1)),
-        };
+        // A caret (start == end) reads what a write at it would change and
+        // what typing there would be set in, as InDesign shows the
+        // insertion point's attributes.
+        let caret =
+            (start == end).then(|| crate::caret_run::caret_runs(paragraphs, start, paragraph));
 
         let mut char_offset: u32 = 0;
         for (para_idx, para) in paragraphs.iter().enumerate() {
@@ -530,8 +507,11 @@ impl CanvasModel {
             // Paragraph intersects iff (para_end > start AND
             // para_start < end). Collect paragraph-level values for
             // every intersecting paragraph.
-            let in_range = match &caret_paras {
-                Some(targets) => targets.contains(&para_idx),
+            let at_caret = caret
+                .as_deref()
+                .and_then(|c| c.iter().find(|c| c.paragraph == para_idx));
+            let in_range = match &caret {
+                Some(_) => at_caret.is_some(),
                 None => para_end > start && para_start < end,
             };
             if in_range {
@@ -588,14 +568,16 @@ impl CanvasModel {
             }
 
             // Character-level walk: per run inside the paragraph.
+            let mut read: Vec<&paged_model::CharacterRun> = Vec::new();
             for run in &para.runs {
-                let run_len = run.text.chars().count() as u32;
                 let run_start = char_offset;
-                let run_end = char_offset + run_len;
-                char_offset = run_end;
-                if run_end <= char_start || run_start >= char_end {
-                    continue;
+                char_offset += run.text.chars().count() as u32;
+                if caret.is_none() && char_offset > start && run_start < end {
+                    read.push(run);
                 }
+            }
+            read.extend(at_caret.map(|c| c.run.as_ref()));
+            for run in read {
                 // ADR 206 — a read takes the run's own attribute over its
                 // character style, nested style and paragraph style chain
                 // (the cascade the composer sets it with); the snapshot

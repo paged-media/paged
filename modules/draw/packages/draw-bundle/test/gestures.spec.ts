@@ -30,6 +30,7 @@ import {
   loadBundle,
   mapBacking,
   silentConsole as silent,
+  type NotifySink,
 } from "@paged-media/plugin-sdk";
 import {
   commitsSince,
@@ -59,7 +60,7 @@ const SQUARE = {
   itemTransform: null,
 };
 
-function drawHarness(options: FakeEditorOptions = {}) {
+function drawHarness(options: FakeEditorOptions = {}, notifySink?: NotifySink) {
   const fake = createFakeEditor({
     selection: [PATH],
     hitTest: () => PATH,
@@ -79,6 +80,7 @@ function drawHarness(options: FakeEditorOptions = {}) {
   loadBundle(() => fake.editor, drawBundle, {
     console: silent,
     storage: mapBacking(),
+    ...(notifySink && { notifySink }),
   });
   return { fake, g: gestures(fake) };
 }
@@ -153,6 +155,68 @@ describe("paged.draw tools through the gesture DSL", () => {
       await g.tool("deleteAnchor").click([310, 310]).settle();
       expect(sent()).toHaveLength(n);
     }
+  });
+
+  it("Curvature: a save takes the path in progress in; one that is refused is drawn on and goes in with the next @level:gesture", async () => {
+    let refuses = true;
+    const { fake, g } = drawHarness({
+      refuse: () => (refuses ? "the layer is locked" : null),
+    });
+    const curvature = fake
+      .tools()
+      .find((t) => t.id === "media.paged.draw.tool.curvature")!.gesture!();
+    await g
+      .tool(() => curvature)
+      .click([400, 100])
+      .click([450, 200])
+      .settle();
+    expect(curvature.busy!()).toBe(true);
+    await expect(curvature.finish!()).rejects.toThrow();
+    expect(curvature.busy!()).toBe(true);
+    refuses = false;
+    await g.click([500, 100]).settle();
+    const mark = fake.mark();
+    await curvature.finish!();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
+    expect(curvature.busy!()).toBe(false);
+  });
+
+  it("Curvature: another tool finishes the path in progress, as it does the Pen's @level:gesture", async () => {
+    const { fake, g } = drawHarness();
+    await g.tool("curvature").click([400, 100]).click([450, 200]).settle();
+    const mark = fake.mark();
+    await g.tool("addAnchor").settle();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
+  });
+
+  it("Curvature: a path that is refused when the tool is put down is said and leaves no preview @level:gesture", async () => {
+    const told: { action: string; reason?: string }[] = [];
+    const { fake, g } = drawHarness(
+      { refuse: () => "the layer is locked" },
+      { notify: (_bundle, n) => void told.push(n) },
+    );
+    await g.tool("curvature").click([400, 100]).click([450, 200]).settle();
+    expect(fake.currentPreview()).not.toBeNull();
+    await g.tool("addAnchor").settle();
+    expect(fake.currentPreview()).toBeNull();
+    expect(told).toMatchObject([{ action: "draw the path" }]);
+  });
+
+  it("Curvature: a save leaves a first point where it is @level:gesture", async () => {
+    const { fake, g } = drawHarness();
+    const curvature = fake
+      .tools()
+      .find((t) => t.id === "media.paged.draw.tool.curvature")!.gesture!();
+    await g
+      .tool(() => curvature)
+      .click([400, 100])
+      .settle();
+    const mark = fake.mark();
+    await curvature.finish!();
+    expect(commitsSince(fake, mark).applied).toHaveLength(0);
+    await g.click([450, 200]).settle();
+    await curvature.finish!();
+    expect(commitsSince(fake, mark).applied).toHaveLength(1);
   });
 
   const warn = console.warn;

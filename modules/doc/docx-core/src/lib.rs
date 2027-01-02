@@ -1130,6 +1130,10 @@ pub struct Style {
     pub kind: StyleKind,
     /// `w:basedOn/@w:val`.
     pub based_on: Option<String>,
+    /// `w:next/@w:val`: the style of the paragraph Enter starts after one in
+    /// this style. None: this one again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
     /// `@w:default="1"`: the default style of its type. A paragraph that
     /// names no style is in the default paragraph style (Word's Normal).
     #[serde(default)]

@@ -723,7 +723,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("output-intent", &["outputIntent"]),
             ("output-condition", &["outputCondition"]),
             ("marks", &["marks"]),
-            ("pages", &["pageFrom", "pageTo"]),
+            ("pages", &["pageFrom", "pageTo", "pages"]),
             ("title", &["title"]),
             ("bookmarks", &["bookmarks"]),
             ("heading-outline", &["headingOutline"]),

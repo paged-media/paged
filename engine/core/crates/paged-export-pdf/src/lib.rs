@@ -321,8 +321,10 @@ pub struct ExportOptions {
     /// "Coated FOGRA39"). Required for PDF/X-4 (with profile bytes
     /// in [`ExportProfiles::output_intent`]).
     pub output_condition: Option<String>,
-    /// 0-based page indices to export; `None` = all pages.
-    pub page_range: Option<(usize, usize)>,
+    /// The pages to export, as spans of 0-based indices (first and last);
+    /// the file holds them in document order and once each. `None` = all
+    /// pages.
+    pub pages: Option<Vec<(usize, usize)>>,
     pub marks: MarkOptions,
     pub bleed: BleedOptions,
     pub images: ImageOptions,
@@ -485,7 +487,7 @@ impl Default for ExportOptions {
             standard: PdfStandard::default(),
             color_policy: ExportColorPolicy::default(),
             output_condition: None,
-            page_range: None,
+            pages: None,
             marks: MarkOptions::default(),
             bleed: BleedOptions::default(),
             images: ImageOptions::default(),
@@ -800,6 +802,8 @@ pub enum ExportError {
     FontNotEmbeddable { font_id: u32 },
     #[error("page index {0} out of range")]
     PageOutOfRange(usize),
+    #[error("no page chosen to export")]
+    NoPages,
     #[error("font subsetting failed: {0}")]
     Subset(String),
     #[error("export session in wrong state: {0}")]
@@ -920,12 +924,19 @@ impl ExportSession {
             });
         }
         let total = input.doc.pages.len();
-        let page_indices: Vec<usize> = match input.options.page_range {
-            Some((from, to)) => {
-                if from >= total || to >= total || from > to {
-                    return Err(ExportError::PageOutOfRange(to.max(from)));
+        let page_indices: Vec<usize> = match &input.options.pages {
+            Some(spans) => {
+                let mut chosen = std::collections::BTreeSet::new();
+                for &(from, to) in spans {
+                    if to >= total || from > to {
+                        return Err(ExportError::PageOutOfRange(to.max(from)));
+                    }
+                    chosen.extend(from..=to);
                 }
-                (from..=to).collect()
+                if chosen.is_empty() {
+                    return Err(ExportError::NoPages);
+                }
+                chosen.into_iter().collect()
             }
             None => (0..total).collect(),
         };

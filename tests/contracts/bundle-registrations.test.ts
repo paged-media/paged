@@ -101,6 +101,14 @@ const CHECKS: Record<string, BundleCheck> = {
         feature: OBJECT_MODEL,
         gates: "the object model, and with it panel.properties (activate.ts)",
       },
+      {
+        feature: "document.createNative@1",
+        gates: "documentKind.drawing and its status items",
+      },
+      {
+        feature: "documents.exportPaged@1",
+        gates: "documentKind.drawing and its status items",
+      },
     ],
   },
   "media.paged.web": {

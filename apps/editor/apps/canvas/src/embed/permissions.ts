@@ -49,6 +49,7 @@ export const PERMISSIONS = {
     "command:paged.file.saveAsIdml",
     "command:paged.file.assetExport",
     "command:paged.assetExport.*",
+    "command:paged.artboard.export",
     "command:paged.verb.export",
     "command:paged.library.exportAse",
     "command:media.paged.*.export*",

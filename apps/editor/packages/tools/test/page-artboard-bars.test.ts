@@ -31,7 +31,7 @@ import type { ElementGeometryItem } from "@paged-media/client";
 import type { ToolSettings } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
-import { ARTBOARD_META_KEY } from "../src/artboards/model";
+import { ARTBOARD_LABEL } from "@paged-media/helpers";
 import { artboardSelectionOf } from "../src/artboards/selection";
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";
 import {
@@ -240,7 +240,7 @@ const BOARD_SUMMARIES = [
     boundsPt: [0, 0, 300, 400],
     pluginMetadata: [
       {
-        key: ARTBOARD_META_KEY,
+        key: ARTBOARD_LABEL,
         value: JSON.stringify({ v: 1, data: { name: "Banner" } }),
       },
     ],

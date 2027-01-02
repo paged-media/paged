@@ -21,6 +21,7 @@
 //! export, and the display dialect of formulas (R1C1, localized names).
 
 use serde::Serialize;
+use sheet_chart::native::LossEntry;
 use sheet_core::{CellStyle, CellValue};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_parser::dialect::{self, Dialect, FormulaLang, RefStyle};
@@ -81,6 +82,10 @@ pub struct FormatLosses {
     pub formatting: bool,
     /// Charts, pictures, shapes, notes and comments.
     pub objects: bool,
+    /// What becomes of the text of the CSV file it was read from
+    /// (`csv.encoding`, `csv.unreadable`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub text: Vec<LossEntry>,
 }
 
 /// One CSV field, quoted when RFC 4180 needs it.
@@ -173,6 +178,7 @@ impl SheetSession {
             formulas: ws.cells.values().filter(|c| c.formula.is_some()).count() as u32,
             formatting: !ws.merges.is_empty() || ws.cells.values().any(|c| !plain(c.style)),
             objects: self.has_objects(sheet),
+            text: self.text_losses(ext, sheet),
         })
     }
 

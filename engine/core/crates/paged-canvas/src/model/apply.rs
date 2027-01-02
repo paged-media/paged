@@ -1208,6 +1208,7 @@ impl CanvasModel {
                     Mutation::InsertPage { .. }
                         | Mutation::DuplicatePage { .. }
                         | Mutation::InsertSlide { .. }
+                        | Mutation::AddArtboard { .. }
                 );
             match self.apply_mutation(child) {
                 Ok(outcome) => {

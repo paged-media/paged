@@ -44,7 +44,7 @@ import {
   EXPORT_RESULT_TYPE,
   IMPORT_IDML_COMMAND,
   type ExportResult,
-  parsePageRange,
+  parsePages,
   pdfWireOptions,
   type PdfExportArgs,
   PREFLIGHT_COMMAND,
@@ -217,13 +217,14 @@ describe("[plugin-publish.typed-commands] import and export as typed commands", 
 });
 
 describe("[plugin-publish.typed-commands] page ranges", () => {
-  it("maps 1-based ranges onto the engine's 0-based inclusive ones", () => {
-    expect(parsePageRange("")).toEqual({ pageFrom: null, pageTo: null });
-    expect(parsePageRange("all")).toEqual({ pageFrom: null, pageTo: null });
-    expect(parsePageRange("3")).toEqual({ pageFrom: 2, pageTo: 2 });
-    expect(parsePageRange("2 - 5")).toEqual({ pageFrom: 1, pageTo: 4 });
-    expect(() => parsePageRange("0")).toThrow(/invalidValue/);
-    expect(() => parsePageRange("a-b")).toThrow(/invalidValue/);
+  it("reads pages counted from 1 as the engine's indices", () => {
+    expect(parsePages("")).toBeNull();
+    expect(parsePages("all")).toBeNull();
+    expect(parsePages("3")).toEqual([2]);
+    expect(parsePages("2 - 5")).toEqual([1, 2, 3, 4]);
+    expect(parsePages("1, 3-4")).toEqual([0, 2, 3]);
+    for (const bad of ["0", "a-b", ",", "1,5-2", "4000000000"])
+      expect(() => parsePages(bad)).toThrow(/invalidValue/);
   });
 });
 
@@ -252,8 +253,7 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
       standard: "pdf17",
       outputIntentProfile: null,
       outputCondition: null,
-      pageFrom: null,
-      pageTo: null,
+      pages: null,
       marksOffsetPt: null,
       bleedOverridePt: null,
       downsamplePpi: null,

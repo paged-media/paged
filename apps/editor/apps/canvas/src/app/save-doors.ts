@@ -62,7 +62,7 @@ export interface SaveDoorsContext {
   instance: EditorInstance;
   client: CanvasClient;
   sourceName: string | null | undefined;
-  /** Says a save failed (the Problems channel). */
+  /** Says a save failed. */
   failed: (what: string, err: unknown) => void;
 }
 

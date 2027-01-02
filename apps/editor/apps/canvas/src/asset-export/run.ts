@@ -29,14 +29,15 @@
 // files go out as one ZIP through the shared writer, else one download
 // each, through the app's one download door.
 
-import { artboardNameOf } from "@paged-media/tools";
 import type {
   CanvasClient,
   ElementGeometryItem,
   ElementId,
   SceneTreeNode,
+  SvgReport,
+  SvgTextMode,
 } from "@paged-media/client";
-import { zip } from "@paged-media/helpers";
+import { artboardNameOf, zip } from "@paged-media/helpers";
 import { regionAround } from "@paged-media/plugin-sdk";
 import { itemKey } from "@paged-media/shell";
 
@@ -59,17 +60,10 @@ export interface PageRow {
   pluginMetadata?: ReadonlyArray<{ key: string; value: string }> | null;
 }
 
-/** An artboard's own name, or null for a page that is not a named
- *  artboard — the artboards tool's reading (`artboardNameOf`, engine ADR
- *  1011), trimmed for a file name. */
-export function artboardName(page: PageRow): string | null {
-  const name = artboardNameOf({
-    selfId: page.selfId,
-    sizePt: [],
-    pluginMetadata: page.pluginMetadata,
-  });
-  return name ? name.trim() : null;
-}
+/** An artboard's own name, trimmed for a file name; null for a page that is
+ *  not a named artboard. */
+export const artboardName = (page: PageRow): string | null =>
+  artboardNameOf(page)?.trim() ?? null;
 
 /** The names the collector gives what has none of its own. */
 export interface AssetNames {
@@ -189,8 +183,8 @@ export interface AssetProblem {
 export interface AssetExportResult {
   files: AssetFile[];
   problems: AssetProblem[];
-  /** Notes of what the SVG writer approximated or left out. */
-  svgNotes: number;
+  /** What the SVG files do not hold as it was drawn. */
+  svgLosses: { fileName: string; losses: SvgReport["losses"] }[];
 }
 
 export interface AssetRunDeps {
@@ -200,6 +194,8 @@ export interface AssetRunDeps {
   >;
   /** The document's page order (a page's PDF is its index). */
   pageIds: readonly string[];
+  /** Letters in an SVG: their outlines (the default) or text. */
+  svgText?: SvgTextMode;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -272,7 +268,7 @@ export async function exportAssets(
   const plan = planFiles(assets, state.settings);
   const files: AssetFile[] = [];
   const problems: AssetProblem[] = [];
-  let svgNotes = 0;
+  const svgLosses: AssetExportResult["svgLosses"] = [];
   deps.onProgress?.(0, plan.length);
   for (const [i, file] of plan.entries()) {
     const { asset, setting, fileName } = file;
@@ -289,8 +285,10 @@ export async function exportAssets(
         const { svg, report } = await deps.client.exportSvg(
           asset.pageId,
           asset.elementIds,
+          deps.svgText ? { text: deps.svgText } : {},
         );
-        svgNotes += report.losses.length;
+        if (report.losses.length > 0)
+          svgLosses.push({ fileName, losses: report.losses });
         files.push({
           fileName,
           bytes: new TextEncoder().encode(svg),
@@ -319,7 +317,7 @@ export async function exportAssets(
     }
     deps.onProgress?.(i + 1, plan.length);
   }
-  return { files, problems, svgNotes };
+  return { files, problems, svgLosses };
 }
 
 /** Hand the files over: several as one ZIP (`zipped`), else one download

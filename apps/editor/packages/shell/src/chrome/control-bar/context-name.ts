@@ -51,6 +51,7 @@ const NAMES: Record<(typeof BAR_CONTEXT)[keyof typeof BAR_CONTEXT], Message> = {
   [BAR_CONTEXT.caret]: M.ctxCaret,
   [BAR_CONTEXT.thread]: M.ctxThread,
   [BAR_CONTEXT.field]: M.ctxField,
+  [BAR_CONTEXT.newObjects]: M.ctxNewObjects,
 };
 
 const isNamed = (context: string): context is keyof typeof NAMES =>

@@ -151,11 +151,12 @@ const spreadKey = (i: number): string => `spread:${i}`;
 /** The scene tree as the object tree shows it: one node per spread, its
  *  page items front first, a group's members (and a container's pasted-in
  *  content) under it, front first. `pageCount` tells single-page spreads
- *  (named after their page) from wider ones. */
+ *  (named after their page, as `boards` calls it) from wider ones. */
 export function buildObjectTree(
   roots: ReadonlyArray<SceneTreeNode>,
   pageCount: number,
   strings: Pick<Strings, "t">,
+  boards: RowContext["boards"] = NO_CONTEXT.boards,
 ): ObjectTreeNode[] {
   const toNode = (n: SceneTreeNode): ObjectTreeNode | null => {
     if (!n.id) return null;
@@ -188,7 +189,7 @@ export function buildObjectTree(
       id: null,
       kind: "Spread",
       label: onePagePerSpread
-        ? strings.t(M.page, { name })
+        ? (boards.get(i + 1) ?? strings.t(M.page, { name }))
         : strings.t(M.spread, { n: i + 1, name }),
       children: items,
     };
@@ -286,6 +287,7 @@ const NO_CONTEXT: RowContext = {
   layers: new Map(),
   files: new Map(),
   folios: new Map(),
+  boards: new Map(),
   excerpts: new Map(),
 };
 
@@ -445,7 +447,7 @@ export function A11yObjectTree() {
   const ctx = useRowContext(excerpts);
 
   const nodes = scene
-    ? buildObjectTree(scene.roots, handle?.pageCount ?? 0, strings)
+    ? buildObjectTree(scene.roots, handle?.pageCount ?? 0, strings, ctx.boards)
     : [];
   // The filter finds an item by its kind, its name and its words (the drawn
   // rows' words: what is read).

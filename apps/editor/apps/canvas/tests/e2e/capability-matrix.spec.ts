@@ -4410,6 +4410,30 @@ const COMPOSITE_PROBES: Probe[] = [
     }),
   },
   {
+    op: "nameArtboard",
+    build: async ({ fx }) => ({
+      op: "nameArtboard",
+      args: { page: fx.pages[0].pageId, name: "Cover" },
+    }),
+  },
+  {
+    op: "addArtboard",
+    build: async ({ fx }) => ({
+      op: "addArtboard",
+      args: { after: fx.pages[0].pageId, size: [300, 200], name: "Back" },
+    }),
+  },
+  {
+    op: "orderArtboard",
+    build: async ({ fx }) =>
+      fx.pageCount > 1
+        ? {
+            op: "orderArtboard",
+            args: { page: fx.pages[fx.pageCount - 1].pageId, after: null },
+          }
+        : null,
+  },
+  {
     // A scratch page of another size, so there is something to arrange.
     op: "arrangeArtboards",
     build: async ({ page, fx }) => {

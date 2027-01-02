@@ -149,6 +149,7 @@ const M = defineMessages("app.compatibilityReport", {
   explainInfo: "Worth knowing; nothing visible changed.",
   imported: "Imported",
   importedName: "Imported {name}",
+  opened: "Opened",
   openedName: "Opened {name}",
   exported: "Exported",
   exportedName: "Exported {name}",
@@ -288,16 +289,13 @@ export function summaryLine(
   t: T = translate,
   own = false,
 ): string {
-  const head =
-    report.direction === "import"
-      ? own && report.name
-        ? t(M.openedName, { name: report.name })
-        : report.name
-          ? t(M.importedName, { name: report.name })
-          : t(M.imported)
-      : report.name
-        ? t(M.exportedName, { name: report.name })
-        : t(M.exported);
+  const [bare, named] =
+    report.direction !== "import"
+      ? [M.exported, M.exportedName]
+      : own
+        ? [M.opened, M.openedName]
+        : [M.imported, M.importedName];
+  const head = report.name ? t(named, { name: report.name }) : t(bare);
   const s = summarizeLosses(report.losses);
   const parts: string[] = [];
   if (report.missingLinks?.length)

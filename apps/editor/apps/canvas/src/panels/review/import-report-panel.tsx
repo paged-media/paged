@@ -34,6 +34,7 @@ import { useState } from "react";
 
 import {
   useDocumentMeta,
+  keepsKindFiles,
   useEditorScope,
   usePaged,
   useRegistries,
@@ -129,6 +130,8 @@ function ReportCard({ report }: { report: CompatReport }) {
   const paged = usePaged();
   const registries = useRegistries();
   const [missing, setMissing] = useState(false);
+  // An application opens its own files (editor ADR 1267).
+  const opened = report.direction === "import" && keepsKindFiles(scope);
   const t = (key: string, params?: Readonly<Record<string, string | number>>) =>
     strings.t(key, params);
   const reveal = (ids: readonly string[]) => {
@@ -148,7 +151,9 @@ function ReportCard({ report }: { report: CompatReport }) {
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: space[2] }}>
         <span style={kicker}>
-          {strings.t(report.direction === "import" ? M.import : M.export)} ·{" "}
+          {opened
+            ? ""
+            : `${strings.t(report.direction === "import" ? M.import : M.export)} · `}
           {report.format.toUpperCase()}
         </span>
         <span style={{ flex: 1 }} />
@@ -162,7 +167,7 @@ function ReportCard({ report }: { report: CompatReport }) {
         </button>
       </div>
       <div data-import-report-summary style={{ fontWeight: 600 }}>
-        {summaryLine(report, t)}
+        {summaryLine(report, t, opened)}
       </div>
       <p data-import-report-risk style={{ ...mutedStyle, margin: 0 }}>
         <strong style={{ color: "var(--pg-fg)" }}>

@@ -35,12 +35,8 @@
 // HONEST outputs (web / social / package) carry the "soon" pill and
 // stay disabled until the multi-format publishing pipeline lands.
 
-import {
-  artboardFileName,
-  artboardNameOf,
-  type PageSummaryLike,
-} from "@paged-media/tools";
-import { pageSize, parsePageList } from "@paged-media/helpers";
+import { artboardFileName, type PageSummaryLike } from "@paged-media/tools";
+import { artboardNameOf, pageSize, parsePageList } from "@paged-media/helpers";
 import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
