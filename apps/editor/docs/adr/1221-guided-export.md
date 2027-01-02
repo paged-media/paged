@@ -1,6 +1,7 @@
 # ADR 1221 — Guided export
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Print… works since ADR 1266 (2027-01-02), which amends
+  decision 9.
 - **Scope:** `packages/shell/src/chrome/ExportPdfDialog.tsx` (the guided flow, presets, the
   result), `packages/shell/src/lib/export-readiness.ts` (new: the readiness check and the
   preview facts, pure), `packages/ui/src/inputs/KitCheckbox.tsx` (new: the kit checkbox),

@@ -481,6 +481,10 @@ size? }` (no size clears it), each one workbook version and one undo step.
   picture from a file (PNG, JPEG, GIF, BMP, TIFF). Notes and comments open from their mark.
   Shadows, glows, reflections and pattern fills of shapes are not drawn. Pictures and shapes are
   not objects of the scripting model yet; charts are.
+- **Printing** (ADR 548, ADR 546; `src/printing.ts`). `pageSetup`, `setPageSetup`, `paperSizes`,
+  `printPages` and `pageView` of the engine; in a workbook's own editor Print… shows the pages
+  with their settings, prints them or writes them as a PDF. A PDF of a sheet has no links,
+  bookmarks or tags, and its colours are sRGB. Chart sheets open, print and are kept.
 - **Placement and chart delete** (plan G4, ADR 522). Typed `place { source: range | name |
 printArea, ref, chain?, repeatHeaderRows, sizing, box?, view?, print? }` puts an A1 range, a
   defined name or table (the placement keeps the name, as the panel's Place does) or a sheet's
