@@ -36,9 +36,9 @@
 //!
 //! ## T0 rulings (each documented at its use site)
 //!
-//! - **Column width** (spec §8.2): model `col_widths` are xlsx character
-//!   units; `width_pt = chars * `[`CHAR_TO_PT`]. Absent => the xlsx default
-//!   [`DEFAULT_COL_CHARS`] (8.43 ch => 44.2575 pt).
+//! - **Column width** (sheet ADR 544): the model's `col_widths` are the
+//!   widths the workbook stores; `sheet_core::width` turns them into points
+//!   as Excel does (a column nobody sized is 64 px = 48 pt for Calibri 11).
 //! - **Row height** (spec §8.2): model `row_heights` are already points;
 //!   absent => [`DEFAULT_ROW_PT`] (15.0 pt).
 //! - **Cell text** (spec §8.3): "the lowered text *is* the formatted
@@ -117,21 +117,11 @@ pub use condfmt::{
     CfBlock, CfOperator, CfRule, CfRuleKind, ColorScale, DataBar, ScaleStop, SheetCondFmt,
 };
 pub use tracks::{
-    col_width_pt, heading_col_width_pt, lower_tracks, lower_tracks_cf, lower_tracks_styled,
-    row_height_pt, TrackOptions, HEADING_INDEX,
+    heading_col_width_pt, lower_tracks, lower_tracks_cf, lower_tracks_styled, row_height_pt,
+    TrackOptions, HEADING_INDEX,
 };
 
 // ---- T0 geometry rulings (spec §8.2). ----
-
-/// xlsx character-unit -> point conversion for column widths (T0 ruling,
-/// spec §8.2). One xlsx "character" ~= 7 px at 96 dpi; in points
-/// `7 px * 72/96 = 5.25 pt`.
-pub const CHAR_TO_PT: f64 = 5.25;
-
-/// The xlsx default column width in characters (`<sheetFormatPr
-/// defaultColWidth>` absent => Excel's 8.43). Used when a column has no
-/// explicit width — `8.43 * 5.25 = 44.2575 pt`.
-pub const DEFAULT_COL_CHARS: f64 = 8.43;
 
 /// The default row height in points (Excel's 15 pt for the default font).
 /// Model `row_heights` are already points, so this is a direct fallback.
@@ -647,10 +637,7 @@ pub fn lower_range_cf(
         if ws.is_some_and(|w| w.col_hidden(c)) {
             continue;
         }
-        let chars = ws
-            .and_then(|w| w.col_widths.get(&c).copied())
-            .unwrap_or(DEFAULT_COL_CHARS);
-        let width_pt = chars * CHAR_TO_PT;
+        let width_pt = model.col_width_pt(sheet, c);
         cols.push(LoweredCol {
             index: c - left,
             width_pt,
@@ -1057,8 +1044,8 @@ mod tests {
         );
         assert_eq!(lc.cols.len(), 2);
         assert_eq!(lc.rows.len(), 2);
-        // Default col width 8.43 ch * 5.25 = 44.2575 pt.
-        assert!((lc.cols[0].width_pt - 44.2575).abs() < 1e-9);
+        // A default column is 64 px wide.
+        assert!((lc.cols[0].width_pt - 48.0).abs() < 1e-9);
         assert_eq!(lc.cols[1].index, 1);
         // Default row height 15 pt.
         assert!((lc.rows[0].height_pt - 15.0).abs() < 1e-9);
@@ -1306,8 +1293,8 @@ mod tests {
         // First h-rule at y=0, last at total height (2 * 15 = 30).
         assert_eq!(lc.rules.h[0].at, 0.0);
         assert!((lc.rules.h[2].at - 30.0).abs() < 1e-9);
-        // h-rules span the full width (2 * 44.2575).
-        let w = 2.0 * 44.2575;
+        // h-rules span the full width (2 * 48 pt).
+        let w = 2.0 * 48.0;
         assert!((lc.rules.h[0].to - w).abs() < 1e-9);
         // v-rules span the full height.
         assert!((lc.rules.v[0].to - 30.0).abs() < 1e-9);

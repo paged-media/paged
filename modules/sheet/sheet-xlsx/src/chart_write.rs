@@ -116,6 +116,32 @@ impl XlsxDocument {
         Ok(())
     }
 
+    /// Record in every chart's part the index it has now and the slots that
+    /// are empty, so a reload finds each chart where it is, whatever order
+    /// the sheets and drawings are in. Nothing else of a part changes; one
+    /// that cannot be edited keeps what it has.
+    pub fn record_chart_indexes(&mut self, removed: &BTreeSet<u32>) {
+        let removed: Vec<u32> = removed.iter().copied().collect();
+        for i in 0..self.charts.len() {
+            let Some(part) = self.charts[i].part.clone() else {
+                continue;
+            };
+            let Some(orig) = self.part_bytes(&part) else {
+                continue;
+            };
+            let Ok(mut root) = paged_ooxml::tree::parse(&orig) else {
+                continue;
+            };
+            if !root.is(Ns::Cx, "chartSpace") {
+                w::ensure_prefixes(&mut root);
+            }
+            let ext = ext_of(&self.charts[i].model, i as u32, &removed);
+            if w::put_ext(&mut root, Some(&ext), PAGED_EXT_URI).is_ok() {
+                self.set_part_bytes(&part, w::serialise(&orig, &root));
+            }
+        }
+    }
+
     fn remove_chart_part(&mut self, i: usize) -> Result<(), XlsxError> {
         let (Some(part), Some(drawing)) =
             (self.charts[i].part.clone(), self.charts[i].drawing.clone())

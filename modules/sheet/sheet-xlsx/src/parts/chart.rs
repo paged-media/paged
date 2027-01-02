@@ -1057,6 +1057,10 @@ pub fn parse_f_ref(
         return parse_f_ref(&target, host_sheet, resolver);
     }
     let (sheet_part, range_part) = split_sheet_ref(s);
+    if sheet_part.as_deref() == Some("#REF") {
+        // The sheet is gone (`#REF!`, `#REF!$A$1`).
+        return None;
+    }
     let sheet = sheet_part
         .and_then(|name| resolver.resolve(&name))
         .unwrap_or(host_sheet);

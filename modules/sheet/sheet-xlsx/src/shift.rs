@@ -960,7 +960,7 @@ impl XlsxDocument {
 
     /// Re-derive the read-only models of `sheets` from their (shifted)
     /// captures and parts.
-    fn refresh_derived(&mut self, sheets: &BTreeSet<SheetId>) {
+    pub(crate) fn refresh_derived(&mut self, sheets: &BTreeSet<SheetId>) {
         for b in self
             .bindings
             .iter()
@@ -976,6 +976,15 @@ impl XlsxDocument {
                 _ => {
                     self.conditional_formats.remove(&sid);
                 }
+            }
+            let full = crate::parts::cf_model::parse_sheet(
+                b.captured.after().map(|c| c.bytes.as_slice()),
+                &self.dxf_models,
+            );
+            if full.is_empty() {
+                self.cf_models.remove(&sid);
+            } else {
+                self.cf_models.insert(sid, full);
             }
             match crate::parts::data_validation::parse_all(
                 b.captured.after().map(|c| c.bytes.as_slice()),

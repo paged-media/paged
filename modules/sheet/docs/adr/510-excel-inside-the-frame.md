@@ -48,9 +48,8 @@ leaves, the window that fits the frame is written into the page as a native tabl
 
 - The page lowering moves to `frame_window` with `sizing: "window"` frames; until then new
   frames are placed with `sizing: "fit"`.
-- Column widths in character units need Excel's max-digit-width rule measured with the
-  document's default face to match Excel exactly; until then the 5.25 pt per character constant
-  stays.
+- Column widths in character units need Excel's max-digit-width rule with the workbook's
+  default font to match Excel exactly (done in ADR 544).
 - Frozen rows on the page become table header rows, which needs a lowering over
   non-contiguous tracks.
 - Later work replaces the scene-layer grid with a host frame surface; the window model above
@@ -71,7 +70,7 @@ that looks as the grid did.
   columns it is given, in display order: frozen tracks first, gaps allowed. A frame's page is
   `sheet_grid::frame_page` = `frame_window` + `lower_tracks` (wasm `get_frame_page`,
   `get_tracks_page`; TS `getFramePage`, `getTracksPage`). Widths and heights are the sheet's own
-  pt sizes (`sheet_lower::col_width_pt` / `row_height_pt`, which the grid uses too); text
+  pt sizes (`SheetModel::col_width_pt` / `sheet_lower::row_height_pt`, which the grid uses too); text
   measurement stays only for `sizing: "fit"` frames.
 - **Sheet indices on the page.** A frame page's rows, columns, cells, merges and data bars carry
   sheet indices (a range lowering keeps its range-relative ones). The printed heading row and

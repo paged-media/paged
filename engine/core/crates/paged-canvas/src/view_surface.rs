@@ -25,11 +25,12 @@
 
 use paged_compose::{Color, DisplayList};
 pub use paged_renderer::view_scene::PlacedText;
-use paged_renderer::view_scene::{ViewMisses, ViewPaint, ViewPainter};
+use paged_renderer::view_scene::{style_name, ViewMisses, ViewPaint, ViewPainter};
 use paged_renderer::{AssetResolver, BytesResolver};
 use paged_view_scene::{ViewScene, ViewSceneError};
 
 use crate::model::FontEntry;
+use crate::stand_ins::{wanted, StandInFace};
 
 /// One frame, ready to draw: its list is in view units, with its text beside
 /// it, which a surface keeps from frame to frame.
@@ -45,6 +46,8 @@ pub struct ViewFrame {
 #[derive(Default)]
 pub struct ViewSurface {
     painter: ViewPainter,
+    /// The stand-in faces the last frame would use and does not have.
+    stand_ins_wanted: Vec<StandInFace>,
 }
 
 impl ViewSurface {
@@ -56,6 +59,13 @@ impl ViewSurface {
         fonts: &[FontEntry],
     ) -> Result<ViewFrame, ViewSceneError> {
         let scene = ViewScene::decode(bytes)?;
+        self.stand_ins_wanted = wanted(
+            scene
+                .faces
+                .iter()
+                .map(|f| (f.family.as_str(), Some(style_name(f.weight, f.italic)))),
+            fonts,
+        );
         let mut resolver = BytesResolver::new();
         for entry in fonts {
             resolver.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
@@ -77,6 +87,11 @@ impl ViewSurface {
             background: Color::from_srgb8(r, g, b),
             misses,
         })
+    }
+
+    /// The stand-in faces the last frame would use and does not have.
+    pub fn stand_ins_wanted(&self) -> &[StandInFace] {
+        &self.stand_ins_wanted
     }
 }
 
@@ -144,6 +159,15 @@ mod tests {
         assert_eq!(frame.misses.faces.len(), 1);
         assert_eq!(frame.misses.faces[0].family, "Calibri");
         assert!(frame.texts[0].text.outline().is_some());
+        // Its stand-in is asked for, and with it the face is not missing.
+        assert_eq!(surface.stand_ins_wanted()[0].family, "Carlito");
+        let carlito = FontEntry {
+            family: "Carlito".into(),
+            ..inter()
+        };
+        let frame = surface.frame(&scene.encode(), &[inter(), carlito]);
+        assert_eq!(frame.expect("a frame").misses, ViewMisses::default());
+        assert!(surface.stand_ins_wanted().is_empty());
     }
 
     #[test]

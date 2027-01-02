@@ -221,11 +221,39 @@ export function placementWindow(
   };
 }
 
+/** What `ask` answers; or what it answers with the earlier column widths,
+ *  when that is what the document recorded and the present answer is not
+ *  (sheet ADR 544). Nothing but the width rule has changed then: a placed
+ *  table keeps its widths until the workbook changes. */
+export function asRecorded<T>(
+  engine: SheetEngine,
+  ask: () => T,
+  recorded: (answer: T) => boolean,
+): T {
+  const now = ask();
+  if (recorded(now) || !engine.withEarlierWidths) return now;
+  const earlier = engine.withEarlierWidths(ask);
+  return recorded(earlier) ? earlier : now;
+}
+
 /** What the table of an earlier session shows now, `hash` being the content
- *  it was written with. A window that shows as many rows as were recorded, and
- *  not all that its frames would hold, had given some up (`windowTrimPt`):
- *  the binding says which rows it has, not that. */
+ *  it was written with. */
 export function contentAsRecorded<T extends ShownInfo>(
+  engine: SheetEngine,
+  info: T,
+  hash: string,
+): { info: T; content: LoweredContent } {
+  return asRecorded(
+    engine,
+    () => untrimmed(engine, info, hash),
+    ({ content }) => contentHash(content) === hash,
+  );
+}
+
+/** A window that shows as many rows as were recorded, and not all that its
+ *  frames would hold, had given some up (`windowTrimPt`): the binding says
+ *  which rows it has, not that. */
+function untrimmed<T extends ShownInfo>(
   engine: SheetEngine,
   info: T,
   hash: string,

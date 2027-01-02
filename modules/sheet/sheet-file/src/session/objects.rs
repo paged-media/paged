@@ -644,16 +644,11 @@ impl SheetSession {
         }
         Ok(())
     }
-
-    /// How many charts are not deleted.
-    pub(crate) fn live_chart_count(&self) -> usize {
-        self.doc.charts.len() - self.removed_charts.len()
-    }
 }
 
 /// The stand-in for a chart a save dropped from the file: an empty chart on
 /// the first sheet, never listed or drawn (its slot is deleted).
-fn tombstone_chart() -> sheet_xlsx::XlsxChart {
+pub(super) fn tombstone_chart() -> sheet_xlsx::XlsxChart {
     let mut c = sheet_xlsx::XlsxChart::authored(0, sheet_chart::ChartModel::default());
     c.dirty = false;
     c.from_file = true;

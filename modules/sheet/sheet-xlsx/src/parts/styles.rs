@@ -361,6 +361,13 @@ pub fn parse_with_context(
         doc_available: available.cloned(),
         ..VisualStyles::default()
     };
+    // Column widths count the digits of the font of `Normal`.
+    let normal = visual.named.iter().find(|n| n.builtin_id == Some(0));
+    let font = normal.map_or(&default_font, |n| &n.visual.font.font);
+    styles.digit_px = match (&font.name, font.size) {
+        (Some(name), Some(size)) => sheet_core::width::digit_px(name, size),
+        _ => sheet_core::width::DEFAULT_DIGIT_PX,
+    };
     // Each named style's own resolved look (what a cell inherits from it),
     // for the document-style mapping (sheet ADR 524). `Normal` by builtin id
     // or by name.
@@ -581,6 +588,23 @@ mod tests {
         // locale/currency ids have no canonical code in T0
         assert_eq!(builtin_num_fmt(5), None);
         assert_eq!(builtin_num_fmt(164), None);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn widths_count_the_digits_of_normals_font__feat__sheet_grid_col_width() {
+        let digit = |styles: &str| {
+            let xml = format!(
+                r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Arial"/></font></fonts><cellStyleXfs count="1"><xf fontId="1"/></cellStyleXfs><cellXfs count="1"><xf fontId="0"/></cellXfs>{styles}</styleSheet>"#
+            );
+            let mut table = StyleTable::new();
+            parse(xml.as_bytes(), &mut table).unwrap();
+            table.digit_px
+        };
+        let normal = r#"<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>"#;
+        assert_eq!(digit(normal), 8);
+        // Without a word on Normal, the workbook's first font.
+        assert_eq!(digit(""), 7);
     }
 
     #[test]

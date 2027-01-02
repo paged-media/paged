@@ -163,14 +163,32 @@ export interface CanvasClientOptions {
    * refuses, leaves the load as it is.
    */
   defaultFontFaces?: () => Promise<readonly DefaultFontFace[]>;
+  /**
+   * A face of a family that stands in for one the document names and the
+   * session lacks (engine ADR 1585): the engine asks by `family` and `style`
+   * ("" is the regular) the first time text would be set in it, and the face
+   * is registered for the session. Null: the host does not ship it.
+   */
+  standInFace?: (
+    family: string,
+    style: string,
+  ) => Promise<DefaultFontFace | null>;
 }
 
-/** One face of the default family, for {@link CanvasClientOptions.defaultFontFaces}. */
+/** One face the host ships, for {@link CanvasClientOptions.defaultFontFaces}
+ *  and {@link CanvasClientOptions.standInFace}. */
 export interface DefaultFontFace {
   family: string;
   /** The style name the document's runs ask for (`"Italic"`). */
   style: string | null;
   bytes: Uint8Array;
+}
+
+/** From the worker: the stand-in faces the engine lacks, each named once
+ *  ({@link CanvasClientOptions.standInFace}). */
+export interface StandInsWanted {
+  kind: "standInsWanted";
+  faces: Array<{ family: string; style: string }>;
 }
 
 /**

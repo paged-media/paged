@@ -30,7 +30,7 @@ import type {
 import { contentHash } from "../../sheet-host-model/src";
 
 import type { SheetEngine } from "./engine";
-import { applyBatch, readFor, sheetNameOf } from "./lower";
+import { applyBatch, asRecorded, readFor, sheetNameOf } from "./lower";
 import type { ChainArg } from "./page-doors";
 import {
   resolveChain,
@@ -277,8 +277,16 @@ export async function adoptChain(
   if (chain.length === 0) return null;
   const repeatedHeaderRows = record.repeatHeaderRows;
   let pages: Page[] = [];
+  const recorded = (pages: readonly Page[]) => {
+    const hashes = new Set(pages.map((p) => contentHash(p.content)));
+    return record.tables.every((t) => hashes.has(t.hash));
+  };
   try {
-    pages = paginated(engine, sheet, range, chain, { repeatedHeaderRows });
+    pages = asRecorded(
+      engine,
+      () => paginated(engine, sheet, range, chain, { repeatedHeaderRows }),
+      recorded,
+    );
   } catch (err) {
     host.log.debug("chain: the range could not be laid out", err);
   }

@@ -40,6 +40,7 @@ import {
 
 import type { SheetEngine } from "./engine";
 import {
+  asRecorded,
   placementWindow,
   type LoweredTableInfo,
   type TableOnPage,
@@ -47,6 +48,7 @@ import {
 import type { OwnWrites } from "./own-writes";
 import { tableNow } from "./page-reads";
 import type { NamedStep, RefreshSteps } from "./refresh-step";
+import type { Renumbering } from "./sheet-tabs";
 
 type Box = { widthPt: number; heightPt: number };
 
@@ -78,12 +80,12 @@ export class Placements extends Map<string, LoweredTableInfo> {
     return this.#kept.get(hash);
   }
 
-  /** Sheet `id` is gone, and the ids after it moved up. */
-  sheetDeleted(id: number): void {
+  /** The sheets have other ids; a placement of one that is gone goes. */
+  renumber(to: Renumbering): void {
     for (const [frameId, info] of [...this]) {
-      if (info.sheet === id) this.delete(frameId);
-      else if (info.sheet > id)
-        this.set(frameId, { ...info, sheet: info.sheet - 1 });
+      const sheet = to(info.sheet);
+      if (sheet === null) this.delete(frameId);
+      else if (sheet !== info.sheet) this.set(frameId, { ...info, sheet });
     }
   }
 }
@@ -478,8 +480,10 @@ export function followDocumentChanges(
     if (moved) deps.rewindowed(frameId, box);
     let current = false;
     try {
-      const win = placementWindow(engine, next);
-      current = !!shown && !!win && contentHash(win.content) === rec.hash;
+      const shows = (win: ReturnType<typeof placementWindow>) =>
+        !!win && contentHash(win.content) === rec.hash;
+      const ask = () => placementWindow(engine, next);
+      current = !!shown && shows(asRecorded(engine, ask, shows));
     } catch {
       // Unknown: the next refresh lowers the window afresh.
     }

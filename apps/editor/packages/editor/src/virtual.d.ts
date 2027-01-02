@@ -45,6 +45,7 @@ declare module "virtual:paged-editor/runtime" {
   export function setDefaultFontUrls(urls: {
     roman: string;
     italic: string;
+    standIns?: Readonly<Record<string, string>>;
   }): void;
 }
 
@@ -72,7 +73,11 @@ declare module "virtual:paged-editor/presets" {
 
 /** The default faces the package ships (dist/fonts/). */
 declare module "virtual:paged-editor/fonts" {
-  const fonts: { roman: string; italic: string };
+  const fonts: {
+    roman: string;
+    italic: string;
+    standIns: Readonly<Record<string, string>>;
+  };
   export default fonts;
 }
 

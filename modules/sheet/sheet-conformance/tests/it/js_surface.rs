@@ -703,7 +703,7 @@ fn sheet_js_get_grid_scene_windows_populated_sheet() {
     s.set_cell(0, 500_000, 0, "999")
         .expect("far cell, out of window");
 
-    // A small viewport: 44.2575pt cols, 15pt rows. ~3 cols × ~3 rows.
+    // A small viewport: 48 pt columns, 15pt rows. ~3 cols × ~3 rows.
     let scene = s
         .get_grid_scene(0, 0, 0, 140.0, 50.0, GridSceneOptions::default())
         .expect("grid scene over Sheet1");

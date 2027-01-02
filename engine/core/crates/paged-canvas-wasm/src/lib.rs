@@ -217,6 +217,25 @@ mod wasm {
             self.core.active_document().map(str::to_string)
         }
 
+        /// Engine ADR 1585 — the stand-in faces the open document and the
+        /// view surface would use and do not have: family and style by
+        /// turns, an empty style for the regular. A host that ships them
+        /// registers them.
+        #[wasm_bindgen(js_name = standInsWanted)]
+        pub fn stand_ins_wanted(&self) -> Vec<String> {
+            #[allow(unused_mut)]
+            let mut faces = match &self.core.model {
+                Some(model) => model.stand_ins_wanted(),
+                None => Vec::new(),
+            };
+            #[cfg(feature = "gpu")]
+            faces.extend_from_slice(self.view.stand_ins_wanted());
+            faces
+                .into_iter()
+                .flat_map(|f| [f.family.to_string(), f.style.unwrap_or_default()])
+                .collect()
+        }
+
         /// v93 (editor ADR 1250, decision 5) — `RegisterFont` with the face
         /// as bytes, without the JSON envelope's peak (about 30 times the
         /// face's size). `scope` is `"document"` (absent) or `"sceneLayer"`;

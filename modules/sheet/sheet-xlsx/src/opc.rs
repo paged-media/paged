@@ -165,17 +165,23 @@ impl OpcContainer {
         let content_types = content_types
             .ok_or_else(|| XlsxError::Structure(format!("missing {CONTENT_TYPES_PART}")))?;
 
-        // First occurrence wins, matching the scan it replaces.
-        let mut index = HashMap::with_capacity(parts.len());
-        for (i, p) in parts.iter().enumerate() {
-            index.entry(p.name().to_owned()).or_insert(i);
-        }
-        Ok(OpcContainer {
+        let mut container = OpcContainer {
             parts,
             content_types,
             dirty: false,
-            index,
-        })
+            index: HashMap::new(),
+        };
+        container.reindex();
+        Ok(container)
+    }
+
+    /// Rebuild the lookup after `parts` changed shape.
+    pub(crate) fn reindex(&mut self) {
+        // First occurrence wins, matching the scan it replaces.
+        self.index = HashMap::with_capacity(self.parts.len());
+        for (i, p) in self.parts.iter().enumerate() {
+            self.index.entry(p.name().to_owned()).or_insert(i);
+        }
     }
 
     /// The index of the part named `name`: the map's answer when it still

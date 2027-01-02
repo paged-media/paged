@@ -248,6 +248,8 @@ export type GridKeyAction =
   | { kind: "dropdown" }
   /** Alt+Shift+Right / Alt+Shift+Left: group / ungroup the selection. */
   | { kind: "group"; on: boolean }
+  /** Ctrl+PageDown / Ctrl+PageUp: the next / previous sheet. */
+  | { kind: "sheet"; dir: 1 | -1 }
   /** Alt+PageDown / Alt+PageUp: a screen to the right / left. */
   | { kind: "pageAcross"; dir: 1 | -1; extend: boolean }
   | { kind: "none" };
@@ -327,6 +329,10 @@ export function gridKeyAction(
         return { kind: "find" };
       case "home":
         return editing ? { kind: "none" } : { kind: "home", origin: true };
+      case "pagedown":
+        return editing ? { kind: "none" } : { kind: "sheet", dir: 1 };
+      case "pageup":
+        return editing ? { kind: "none" } : { kind: "sheet", dir: -1 };
       default:
         return { kind: "none" };
     }

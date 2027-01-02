@@ -304,7 +304,7 @@ fn size(b: &Bounds) -> (f64, f64) {
 impl Table {
     fn read(
         model: &CanvasModel,
-        s: &SheetSession,
+        s: &mut SheetSession,
         frame: &str,
         binding: Binding,
         sheet: u16,
@@ -315,9 +315,16 @@ impl Table {
         let mut shown = kept.map(|content| (content, record.widths.clone()));
         let boxes = window_boxes(model, frame, &here, shown.as_ref());
         if shown.is_none() {
-            let now = content_of(s, sheet, &binding, &boxes, 0.0).ok();
-            let now = now.map(|(content, _)| content);
-            let now = now.filter(|content| content.hash() == record.hash);
+            let recorded =
+                |now: &Option<PageContent>| now.as_ref().is_some_and(|c| c.hash() == record.hash);
+            let now = s.as_shown(
+                |s| {
+                    let now = content_of(s, sheet, &binding, &boxes, 0.0).ok();
+                    now.map(|(content, _)| content)
+                },
+                recorded,
+            );
+            let now = Some(now).filter(recorded).flatten();
             shown = now.map(|content| (content, record.widths));
         }
         Some(Table {
@@ -507,16 +514,22 @@ fn apply(doc: &mut DocSession, batch: Batch) -> Result<Vec<paged_canvas::channel
 impl Chain {
     fn read(
         model: &CanvasModel,
-        s: &SheetSession,
+        s: &mut SheetSession,
         head: &str,
         binding: Binding,
         sheet: u16,
     ) -> Option<Chain> {
         let record = binding.chain.as_ref()?;
         let story = at(model, &text_frame(head))?.story?;
-        let pages = Self::pages(model, s, &story, &binding, sheet).unwrap_or_default();
-        let current = pages.len() == record.tables.len()
-            && (record.tables.iter().zip(&pages)).all(|(t, page)| t.hash == page.hash());
+        let recorded = |pages: &Vec<PageContent>| {
+            pages.len() == record.tables.len()
+                && (record.tables.iter().zip(pages)).all(|(t, page)| t.hash == page.hash())
+        };
+        let pages = s.as_shown(
+            |s| Self::pages(model, s, &story, &binding, sheet).unwrap_or_default(),
+            recorded,
+        );
+        let current = recorded(&pages);
         let mut pages = pages.into_iter();
         let tables = record.tables.iter().map(|t| {
             let shown = pages.next().filter(|_| current);
@@ -718,16 +731,16 @@ fn id_after(mut sheet: u16, deleted: &[u16]) -> Option<u16> {
 
 impl Page {
     /// What the pages show of the workbook `s`, before it changes.
-    pub fn read(model: &CanvasModel, s: &SheetSession) -> Page {
-        Self::of(model, s, |_, binding| s.is_shown_by(binding))
+    pub fn read(model: &CanvasModel, s: &mut SheetSession) -> Page {
+        Self::of(model, s, |s, _, binding| s.is_shown_by(binding))
     }
 
     /// What the pages show and `ours` takes, by its sheet's name or its
     /// chart's number in the workbook `s`.
     pub fn of(
         model: &CanvasModel,
-        s: &SheetSession,
-        ours: impl Fn(&Stamped, &Binding) -> bool,
+        s: &mut SheetSession,
+        ours: impl Fn(&SheetSession, &Stamped, &Binding) -> bool,
     ) -> Page {
         let sheets = s.list_sheets();
         let mut page = Page {
@@ -738,7 +751,7 @@ impl Page {
         let mut groups: Vec<ElementId> = Vec::new();
         for found in place::found(model) {
             let StampedItem { element, value } = &found.item;
-            let Some(binding) = Binding::parse(value).filter(|b| ours(&found, b)) else {
+            let Some(binding) = Binding::parse(value).filter(|b| ours(s, &found, b)) else {
                 continue;
             };
             if chart_index(&binding).is_some() {

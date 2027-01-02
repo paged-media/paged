@@ -391,6 +391,17 @@ fn delete_sheet_refs_become_ref_error__feat__sheet_workbook_sheets() {
 
 // ── 6. rows and columns ──────────────────────────────────────────────────
 
+/// A conditional format follows an inserted row at once: the rule list and
+/// what a cell shows read the new range before any save.
+#[test]
+fn a_conditional_format_follows_an_inserted_row__feat__sheet_calc_rewrite_structural_door() {
+    let mut s = SheetSession::load_xlsx(&fixture("16-structure.xlsx")).unwrap();
+    assert_eq!(s.cf_rules(0).unwrap()[0].ranges, ["B2:B5"]);
+    s.structural_edit(0, StructuralEdit::InsertRows, 0, 1)
+        .unwrap();
+    assert_eq!(s.cf_rules(0).unwrap()[0].ranges, ["B3:B6"]);
+}
+
 /// Insert a row inside a SUM's range: values shift, references widen, a
 /// cross-sheet reference follows, and the saved package reloads to the same
 /// workbook.

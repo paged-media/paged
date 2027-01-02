@@ -250,9 +250,10 @@ fn deleting_a_sheet_shrinks_a_3d_span__feat__sheet_calc_model() {
     assert_eq!(s.get_cell_input(0, 0, 1), "=SUM(Jan:Mar!A1)");
     assert_eq!(s.get_cell_display(0, 0, 1), "5");
     assert_eq!(s.get_cell_input(0, 1, 1), "=SUM(#REF!)");
-    // An end goes: the span moves inward.
+    // An end goes: the span moves inward, and one sheet is no span, as Excel
+    // writes it.
     s.delete_sheet(2).unwrap();
-    assert_eq!(s.get_cell_input(0, 0, 1), "=SUM(Jan:Jan!A1)");
+    assert_eq!(s.get_cell_input(0, 0, 1), "=SUM(Jan!A1)");
     assert_eq!(s.get_cell_display(0, 0, 1), "1");
 }
 

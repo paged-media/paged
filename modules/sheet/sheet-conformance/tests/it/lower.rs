@@ -106,7 +106,7 @@ fn sheet_lower_range_single_frame() {
     assert_eq!(lc.cols[0].index, 0);
     assert_eq!(lc.cols[1].index, 1);
     assert!((lc.cols[0].width_pt - 63.0).abs() < 1e-9); // explicit 12 ch
-    assert!((lc.cols[1].width_pt - 44.2575).abs() < 1e-9); // default 8.43 ch
+    assert!((lc.cols[1].width_pt - 48.0).abs() < 1e-9); // default 8.43 ch
     assert!((lc.rows[0].height_pt - 20.0).abs() < 1e-9); // explicit
     assert!((lc.rows[1].height_pt - 15.0).abs() < 1e-9); // default
 
@@ -223,7 +223,7 @@ fn sheet_lower_rules_grid() {
     assert_eq!(lc.rules.h.len(), 4);
     assert_eq!(lc.rules.v.len(), 3);
 
-    let total_w = 2.0 * 44.2575;
+    let total_w = 2.0 * 48.0;
     let total_h = 3.0 * 15.0;
 
     // h-rules: at = cumulative y (0,15,30,45), spanning the full width.
@@ -234,10 +234,7 @@ fn sheet_lower_rules_grid() {
     }
     // v-rules: at = cumulative x, spanning the full height.
     for (i, rule) in lc.rules.v.iter().enumerate() {
-        assert!(
-            (rule.at - (i as f64 * 44.2575)).abs() < 1e-9,
-            "v-rule {i} at"
-        );
+        assert!((rule.at - (i as f64 * 48.0)).abs() < 1e-9, "v-rule {i} at");
         assert_eq!(rule.from, 0.0);
         assert!((rule.to - total_h).abs() < 1e-9);
     }

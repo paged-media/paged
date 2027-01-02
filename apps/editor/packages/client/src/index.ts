@@ -41,6 +41,7 @@ export {
   type PdfExportResult,
   type UndoGroupResult,
   type DefaultFontFace,
+  type StandInsWanted,
   type HostObjectAnswerWire,
   type HostObjectCallWire,
   type HostObjectsAnswerer,

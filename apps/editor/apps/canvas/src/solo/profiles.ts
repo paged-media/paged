@@ -44,7 +44,7 @@
 // than in the UI.
 
 import { CONTEXT_SHARED_TOOL_IDS } from "@paged-media/shell";
-import type { ModeCockpitSlots } from "@paged-media/shell";
+import type { ApplicationSpec, ModeCockpitSlots } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 /** Each solo app's one-line blurb (the workspace chooser's). */
@@ -117,6 +117,9 @@ export interface SoloProfile {
   /** Feature switches (`EditorProfile.features`): what the editor offers
    *  elsewhere and this application does not. */
   features?: Readonly<Record<string, boolean>>;
+  /** The program it is (editor ADR 1265): whose files it keeps, and its
+   *  menus. Absent: the publishing editor's menus and `.paged` files. */
+  application?: ApplicationSpec;
 }
 
 /**

@@ -480,7 +480,7 @@ pub fn frame_window(model: &SheetModel, sheet: SheetId, spec: &FrameWindowSpec) 
         if col_hidden(c) {
             continue;
         }
-        let w = col_width_pt(ws, c);
+        let w = model.col_width_pt(sheet, c);
         cols.push(c);
         col_widths_pt.push(w);
         x += w;
@@ -491,7 +491,7 @@ pub fn frame_window(model: &SheetModel, sheet: SheetId, spec: &FrameWindowSpec) 
     let mut c = spec.left_col.max(freeze_cols);
     while c <= sheet_core::MAX_COL {
         if !col_hidden(c) {
-            let w = col_width_pt(ws, c);
+            let w = model.col_width_pt(sheet, c);
             if body_cols > 0 && x + w > spec.width_pt {
                 if x < spec.width_pt {
                     partial_col = Some(c);
@@ -1144,12 +1144,6 @@ fn push_broken_rule(
     if from < len {
         out.push(Rule { at, from, to: len });
     }
-}
-
-/// Column width in pt — the page lowering's own rule
-/// ([`sheet_lower::col_width_pt`]), so a column matches on both surfaces.
-fn col_width_pt(ws: Option<&sheet_core::Worksheet>, col: u32) -> f64 {
-    sheet_lower::col_width_pt(ws, col)
 }
 
 /// Row height in pt — the page lowering's own rule.

@@ -150,6 +150,7 @@ export {
   type JournalDrain,
   type CanvasClientOptions,
   type DefaultFontFace,
+  type StandInsWanted,
   GestureInProgressError,
   gestureInProgressOf,
   TYPING_SETTLE_MS,
@@ -1163,12 +1164,15 @@ export class CanvasClient {
     return exportsImpl.packagePlan(this, query);
   }
 
-  /** Put the modules' open work into the document, as a PDF export does
+  /** Put the modules' open work into the document, and its text in the
+   *  faces on their way (`standInFace`), as a PDF export does
    *  before it begins (editor ADR 1259); rejects with the reason it cannot.
    *  Await it before judging whether an earlier PDF is still current;
    *  undefined when there is nothing to wait for. */
   settleForPdf(): Promise<void> | undefined {
-    return this.core.shared.beforePdfExport?.(this);
+    const { shared } = this.core;
+    const settle = () => shared.beforePdfExport?.(this);
+    return shared.standIns ? shared.standIns.then(settle) : settle();
   }
 
   /**

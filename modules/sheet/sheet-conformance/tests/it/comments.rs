@@ -125,7 +125,7 @@ fn sheet_grid_comments_indicator() {
         .find(|m| (m.row, m.col) == (0, 0))
         .unwrap();
     // Marker at A1's top-right corner: x = col 0 right edge, y = row 0 top.
-    assert!((a1.x - 44.2575).abs() < 1e-9);
+    assert!((a1.x - 48.0).abs() < 1e-9);
     assert!((a1.y - 0.0).abs() < 1e-9);
     assert!(scene.comments.iter().any(|m| (m.row, m.col) == (2, 2)));
 

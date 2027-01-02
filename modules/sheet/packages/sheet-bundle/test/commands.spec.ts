@@ -36,6 +36,7 @@ import {
 import { covers } from "@paged-media/test-kit";
 
 import { unitEnv, type SheetEnv } from "./conformance/env";
+import * as G from "./conformance/grid-commands";
 import * as S from "./conformance/scenarios";
 import { ENGINE_BUILT, WASM } from "./perf/workload";
 
@@ -245,6 +246,71 @@ describe.skipIf(!ENGINE_BUILT)(
     it("goalSeek — gated; opens the Goal Seek card; its OK solves the changing cell in one journal step", async () => {
       covers("command:media.paged.sheet.command.goalSeek");
       await S.goalSeek(env);
+    });
+
+    it("toggleBold — makes the selected cells bold", async () => {
+      covers("command:media.paged.sheet.command.toggleBold");
+      await G.gridCommand(env, "toggleBold");
+    });
+
+    it("toggleItalic — makes the selected cells italic", async () => {
+      covers("command:media.paged.sheet.command.toggleItalic");
+      await G.gridCommand(env, "toggleItalic");
+    });
+
+    it("toggleUnderline — underlines the selected cells", async () => {
+      covers("command:media.paged.sheet.command.toggleUnderline");
+      await G.gridCommand(env, "toggleUnderline");
+    });
+
+    it("mergeSelection — makes one cell of the selection", async () => {
+      covers("command:media.paged.sheet.command.mergeSelection");
+      await G.gridCommand(env, "mergeSelection");
+    });
+
+    it("unmergeSelection — parts a merged cell again", async () => {
+      covers("command:media.paged.sheet.command.unmergeSelection");
+      await G.gridCommand(env, "unmergeSelection");
+    });
+
+    it("toggleFreeze — freezes what is above and left of the active cell", async () => {
+      covers("command:media.paged.sheet.command.toggleFreeze");
+      await G.gridCommand(env, "toggleFreeze");
+    });
+
+    it("nextSheet — shows the next sheet, and stays on the last", async () => {
+      covers("command:media.paged.sheet.command.nextSheet");
+      await G.gridCommand(env, "nextSheet");
+    });
+
+    it("previousSheet — shows the previous sheet, and stays on the first", async () => {
+      covers("command:media.paged.sheet.command.previousSheet");
+      await G.gridCommand(env, "previousSheet");
+    });
+
+    it("calculateNow — calculates a workbook that waits to be asked", async () => {
+      covers("command:media.paged.sheet.command.calculateNow");
+      await G.gridCommand(env, "calculateNow");
+    });
+
+    it("duplicateSheet — copies the sheet on show and shows the copy", async () => {
+      covers("command:media.paged.sheet.command.duplicateSheet");
+      await G.gridCommand(env, "duplicateSheet");
+    });
+
+    it("moveSheetLeft — puts the sheet on show before the one on its left", async () => {
+      covers("command:media.paged.sheet.command.moveSheetLeft");
+      await G.gridCommand(env, "moveSheetLeft");
+    });
+
+    it("moveSheetRight — puts the sheet on show after the one on its right", async () => {
+      covers("command:media.paged.sheet.command.moveSheetRight");
+      await G.gridCommand(env, "moveSheetRight");
+    });
+
+    it("deleteSheet — deletes the sheet on show; the only one stays", async () => {
+      covers("command:media.paged.sheet.command.deleteSheet");
+      await G.deleteSheet(env);
     });
   },
 );

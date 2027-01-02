@@ -17,6 +17,14 @@
     rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_windowing"]
     vitest: ["packages/sheet-host-model/test/grid.spec.ts"]
 
+- id: sheet.grid.col-width
+  title: Column widths follow Excel's rule in whole pixels of the default font's widest digit, with the sheet's own default width; what was placed before the rule is recognised by its recorded hash
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-core/src/width.rs", "ECMA-376 Part 1 §18.3.1.13"]
+  tests:
+    rust: ["sheet-file/tests/it/widths.rs::a_table_placed_before_the_rule_is_recognised__feat__sheet_grid_col_width"]
+    vitest: ["packages/sheet-bundle/test/headless/native-document.headless.test.ts"]
+
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet
   status: implemented

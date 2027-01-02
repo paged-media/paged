@@ -30,6 +30,7 @@ pub mod import_losses;
 pub mod open_build;
 pub mod pipeline;
 pub mod resource_provider;
+pub mod stand_in;
 pub mod view_scene;
 
 mod module;
