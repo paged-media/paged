@@ -252,6 +252,8 @@ describe("the worksheet's screen", () => {
     expect(surfaces).toHaveLength(2);
     expect(surfaces[0]!.disposed).toBe(true);
     expect(state()).toBe("ready");
+    // The new one starts empty: it is drawn on without a change of the cells.
+    expect(surfaces[1]!.frames.length).toBeGreaterThan(0);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.activeElement).toBe(cell());
   });
@@ -277,6 +279,18 @@ describe("the worksheet's screen", () => {
     expect(state()).toBe("ready");
     expect(s.shown.text).toBe("half an ent");
     expect(document.activeElement).toBe(cell());
+  });
+
+  test("a display that cannot be given back is followed by a new one, with the cells", async () => {
+    const { surfaces } = await open(["ready", "ready"]);
+    surfaces[0]!.retries = [false];
+    await act(async () => surfaces[0]!.lose("no scene"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(surfaces).toHaveLength(2);
+    expect(surfaces[1]!.frames.length).toBeGreaterThan(0);
+    expect(state()).toBe("ready");
   });
 
   test("the address goes where it names, or says that it names nothing", async () => {

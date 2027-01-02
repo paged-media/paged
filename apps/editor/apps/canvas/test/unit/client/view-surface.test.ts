@@ -193,12 +193,19 @@ test("it says why there is no surface", async () => {
   expect(await open(null).surface.opened).toBe("engine");
 });
 
-test("a scene the engine cannot read is reported and the next one shows", async () => {
+test("a frame the engine cannot draw is said, and a retry shows the newest one", async () => {
   const engine = fakeEngine({ granted: true });
-  const { surface, threw } = open(engine);
+  const lost: string[] = [];
+  const { surface, threw } = open(engine, { onLost: (why) => lost.push(why) });
   expect(await surface.draw(frame(255))).toBe(false);
   expect(threw).toHaveLength(1);
-  expect(await surface.draw(frame(1))).toBe(true);
+  expect(lost).toEqual(["no scene"]);
+  // The same frame again: still not there, and said again.
+  expect(await surface.retry()).toBe(false);
+  expect(lost).toEqual(["no scene", "no scene"]);
+  expect(await surface.draw(frame(1))).toBe(false);
+  expect(await surface.retry()).toBe(true);
+  expect(engine.shown).toEqual([1]);
   surface.dispose();
   expect(await surface.draw(frame(2))).toBe(false);
 });

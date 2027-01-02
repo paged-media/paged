@@ -49,8 +49,32 @@ export interface ViewCanvas {
   why: string | null;
   /** Show a frame of the whole canvas. */
   draw(frame: DrawnCells): void;
+  /** The surfaces made so far: a new one starts empty. */
+  surfaces: Surfaces;
   /** Ask for the GPU again. */
   retry(): void;
+}
+
+/** Counts the surfaces that were opened, each of which wants a frame. */
+export interface Surfaces {
+  count(): number;
+  subscribe(listener: () => void): () => void;
+}
+
+function surfaceCount(): Surfaces & { made(): void } {
+  let count = 0;
+  const listeners = new Set<() => void>();
+  return {
+    count: () => count,
+    made() {
+      count += 1;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 function sizeOf(el: HTMLElement, entry?: ResizeObserverEntry): CanvasSize {
@@ -111,6 +135,7 @@ export function useViewCanvas(
   const shown = useRef<CanvasSize | null>(null);
   const hadGpu = useRef(false);
   const measured = size !== null;
+  const [surfaces] = useState(surfaceCount);
 
   // One canvas for each attempt: what was given to the engine once cannot be
   // given again. Later sizes go with the frames.
@@ -146,6 +171,8 @@ export function useViewCanvas(
       },
     );
     surface.current = opened;
+    shown.current = at;
+    surfaces.made();
     void opened.opened.then((how) => {
       if (!live) return;
       // A GPU that was there and is not given again is lost, not missing.
@@ -159,7 +186,7 @@ export function useViewCanvas(
       opened.dispose();
       made.remove();
     };
-  }, [host, ref, picture, measured, attempt]);
+  }, [host, ref, picture, measured, attempt, surfaces]);
 
   useEffect(() => {
     shown.current = size;
@@ -191,6 +218,7 @@ export function useViewCanvas(
     state,
     why,
     draw: doors.draw,
+    surfaces,
     retry() {
       setWhy(null);
       if (state !== "lost" || !surface.current) {

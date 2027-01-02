@@ -814,7 +814,7 @@ export const WORKSHEET = defineMessages("sheet.worksheet", {
     "The part of the editor that draws the sheet has stopped. Try again, or reload the page. The workbook is open and unchanged.",
   lost: "The display of this worksheet was lost.",
   lostHelp:
-    "The browser took the graphics processor away, as after sleep or a driver update. Your workbook and what you were typing are still here.",
+    "The browser took the graphics processor away, as after sleep or a driver update, or the cells could not be drawn. Your workbook and what you were typing are still here.",
   retry: "Try again",
   saveCopy: "Save a copy…",
   copyEntry: "Copy the open entry",
