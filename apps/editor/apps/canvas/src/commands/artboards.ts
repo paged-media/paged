@@ -165,6 +165,7 @@ export function buildArtboardCommands(): CommandContribution[] {
       get title() {
         return t(M.export);
       },
+      keywords: "pdf svg png",
       category: "File",
       when: (state) =>
         ((state as PagedEditor | null)?.document?.handle?.pageCount ?? 0) > 0,

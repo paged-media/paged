@@ -36,6 +36,8 @@ import {
 defineMessages("menu", {
   "New drawing…": "New drawing…",
   "Place picture…": "Place picture…",
+  "Place SVG…": "Place SVG…",
+  "Export artboards as PDF, SVG, PNG…": "Export artboards as PDF, SVG, PNG…",
   "Export selection as SVG…": "Export selection as SVG…",
   Object: "Object",
   Path: "Path",
@@ -112,10 +114,10 @@ export const DRAW_APPLICATION: ApplicationSpec = {
       make: "New drawing…",
       place: [
         named("paged.insert.placeImage", "Place picture…"),
-        "paged.file.importSvg",
+        named("paged.file.importSvg", "Place SVG…"),
       ],
       deliver: [
-        "paged.artboard.export",
+        named("paged.artboard.export", "Export artboards as PDF, SVG, PNG…"),
         named("paged.file.exportSvgSelection", "Export selection as SVG…"),
         "paged.file.print",
       ],

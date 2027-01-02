@@ -6977,6 +6977,8 @@
   "menu.New picture…": "Neues Bild …",
   "menu.New drawing…": "Neue Zeichnung …",
   "menu.Place picture…": "Bild platzieren …",
+  "menu.Place SVG…": "SVG platzieren …",
+  "menu.Export artboards as PDF, SVG, PNG…": "Zeichenflächen als PDF, SVG, PNG exportieren …",
   "menu.Export selection as SVG…": "Auswahl als SVG exportieren …",
   "menu.Effect": "Effekt",
   "menu.Artboards": "Zeichenflächen",
