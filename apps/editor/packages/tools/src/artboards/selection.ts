@@ -20,7 +20,8 @@
 // Engine ADR 1011 — which artboard is selected, per editor. The Artboard
 // tool writes it (a click selects a board) and the Artboards panel reads
 // and writes it (a row is the board), so they agree without a round trip.
-// Keyed by the editor's client: one per editor, gone with it.
+// Keyed by the editor's client: one per editor, gone with it. It names an
+// artboard of the document it was made in; the next one has the same ids.
 
 type Listener = () => void;
 
@@ -32,14 +33,20 @@ export interface ArtboardSelection {
 
 const stores = new WeakMap<object, ArtboardSelection>();
 
-function createSelection(): ArtboardSelection {
-  let current: string | null = null;
+function createSelection(client: {
+  /** The engine's id of the open document, another for each load. */
+  readonly openDocument?: string | null;
+}): ArtboardSelection {
+  let selected: string | null = null;
+  let document = client.openDocument;
+  const get = () => (document === client.openDocument ? selected : null);
   const listeners = new Set<Listener>();
   return {
-    get: () => current,
+    get,
     set(pageId) {
-      if (pageId === current) return;
-      current = pageId;
+      if (pageId === get()) return;
+      selected = pageId;
+      document = client.openDocument;
       for (const l of [...listeners]) l();
     },
     subscribe(listener) {
@@ -55,7 +62,7 @@ function createSelection(): ArtboardSelection {
 export function artboardSelectionOf(client: object): ArtboardSelection {
   let s = stores.get(client);
   if (!s) {
-    s = createSelection();
+    s = createSelection(client);
     stores.set(client, s);
   }
   return s;

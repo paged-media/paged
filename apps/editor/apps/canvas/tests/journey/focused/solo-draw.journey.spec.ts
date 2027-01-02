@@ -147,8 +147,7 @@ test.describe("journey · a drawing of its own", () => {
         { name: null, size: [200, 100], at: [544, 0] },
       ]);
     await expect(drawing.foot()).toHaveText("Artboard 1 of 3");
-    await drawing.menu("View", "Fit all artboards");
-    await drawing.still();
+    await drawing.fitAll();
 
     // Black without an outline, one on each; the second runs over the edge.
     await page.getByRole("button", { name: "Swap", exact: true }).click();
@@ -164,11 +163,13 @@ test.describe("journey · a drawing of its own", () => {
     await expect(drawing.caption(3)).toHaveText("Flap");
 
     // Moved on the canvas: its artwork goes along, its turn does not change.
+    await drawing.fitAll();
     await page.keyboard.press("Shift+O");
     await drawing.drag([544 + 60, 50], [544 + 60, 250]);
     await expect.poll(() => drawing.order()).toEqual(["Front", "Back", "Flap"]);
     const moved = (await drawing.boards())[2]!.at;
     expect(moved[1]).toBeGreaterThan(150);
+    await drawing.fitAll();
     await shape(drawing, moved[0] + 150, moved[1] + 50, true);
 
     // Another turn: no artboard moves.
@@ -186,13 +187,13 @@ test.describe("journey · a drawing of its own", () => {
     await pickNext(page, "folder.paged");
     await drawing.chord("s");
     await expect(drawing.saved()).toHaveText("Saved");
-    await drawing.make({ width: "50", height: "50" });
+    await drawing.make({ width: "50", height: "50", boards: "1" });
     await expect.poll(() => drawing.order()).toEqual([null]);
     await pickNext(page, "folder.paged");
     await drawing.chord("o");
     await expect(drawing.name()).toHaveText("folder");
     await expect.poll(() => drawing.boards()).toEqual(boards);
-    await drawing.still();
+    await drawing.fitAll();
     await shape(drawing, moved[0] + 150, moved[1] + 50, true);
     await shape(drawing, 50, 50, true);
 

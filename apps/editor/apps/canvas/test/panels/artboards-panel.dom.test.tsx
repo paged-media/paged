@@ -27,7 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { artboardSelectionOf } from "@paged-media/tools";
-import { pageSpan } from "@paged-media/shell";
+import { pageSpan, type ShellRegistries } from "@paged-media/shell";
 import { fireEvent } from "@testing-library/react";
 
 import { ArtboardsPanel } from "../../src/panels/pages/artboards-panel";
@@ -213,11 +213,34 @@ describe("Artboards panel", () => {
   });
 });
 
+const withPagesPanel = (registries: ShellRegistries) =>
+  void registries.panels.register({
+    id: "paged.pages",
+    title: "Pages",
+    component: () => null,
+  });
+
+test("where the editor has no Pages panel, the artboards stand alone", async () => {
+  const mounted = (pages: boolean) =>
+    mountPanel(PagesArtboardsPanel, {
+      id: "paged.artboards",
+      scene: pagesScene(2),
+      ...(pages && { registries: withPagesPanel }),
+    });
+  const alone = await mounted(false);
+  expect(rows(alone.root)).toHaveLength(2);
+  expect(alone.root.querySelector("[data-pages-view]")).toBeNull();
+  await unmountAll();
+  const beside = await mounted(true);
+  expect(beside.root.querySelector("[data-pages-view]")).not.toBeNull();
+});
+
 describe("Pages → Artboards: the map and the rearrange preview (18.04)", () => {
   test("DL-18.04 — two columns with a wide insert, previewed; artwork toggled, then Cancel: coordinates, page order and export ranges are the original's", async () => {
     covers("panel:paged.artboards");
     const h = (await mountPanel(PagesArtboardsPanel, {
       id: "paged.artboards",
+      registries: withPagesPanel,
       scene: pagesScene(4, async (all, mutate) => {
         // Page 3 is a wide insert; page 2 holds a frame.
         await mutate({

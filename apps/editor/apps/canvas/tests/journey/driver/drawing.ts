@@ -100,6 +100,11 @@ export class Drawing extends SoloWindow {
     await this.still();
   }
 
+  async fitAll(): Promise<void> {
+    await this.menu("View", /^Fit all artboards/);
+    await this.still();
+  }
+
   /** Choose an artboard by its place in the order, in the panel. */
   async pick(board: number): Promise<void> {
     await this.page.getByRole("tab", { name: "Artboards" }).click();
