@@ -238,6 +238,58 @@ fn the_first_notes_of_a_deck_bring_its_notes_master() {
 }
 
 #[test]
+fn a_changed_transition_is_written_and_read_back() {
+    let bytes = fixture("motion");
+    let mut plan = as_is(&bytes);
+    let mut say = |slide: usize, t: serde_json::Value| {
+        plan.slides[slide].transition = Some(serde_json::from_value(t).unwrap());
+    };
+    say(0, serde_json::json!({}));
+    // As the deck has it, the advance not said.
+    say(
+        1,
+        serde_json::json!({ "kind": "push", "speed": "slow", "durationMs": 1000 }),
+    );
+    say(
+        2,
+        serde_json::json!({ "kind": "wipe", "dir": "l", "speed": "slow", "durationMs": 1500 }),
+    );
+    say(
+        4,
+        serde_json::json!({
+            "kind": "doors", "dir": "l", "durationMs": 1400,
+            "advanceOnClick": false, "advanceAfterMs": 3000,
+        }),
+    );
+    let out = export(&bytes, &plan).unwrap();
+    assert!(out.not_exported.is_empty(), "{:?}", out.not_exported);
+    let back = pptx_import::import_pptx(&out.bytes).unwrap();
+    assert_eq!(back.slides[0].transition, None);
+    let of = |i: usize| back.slides[i].transition.clone().unwrap();
+    let wipe = of(2);
+    assert_eq!(wipe.kind.as_deref(), Some("wipe"));
+    assert_eq!(wipe.dir.as_deref(), Some("l"));
+    assert_eq!(wipe.duration_ms, Some(1500));
+    // A direction doors do not have gives way to PowerPoint's own.
+    let doors = of(4);
+    assert_eq!(doors.kind.as_deref(), Some("doors"));
+    assert_eq!(doors.dir.as_deref(), Some("vert"));
+    assert_eq!(doors.duration_ms, Some(1400));
+    assert_eq!(
+        (doors.advance_on_click, doors.advance_after_ms),
+        (false, Some(3000))
+    );
+    assert_eq!(
+        back.slides[4].timing,
+        pptx_import::import_pptx(&bytes).unwrap().slides[4].timing
+    );
+
+    let (before, after) = (parts(&bytes), parts(&out.bytes));
+    let same = |i: usize| before[&back.slides[i].part] == after[&back.slides[i].part];
+    assert!(same(1) && same(3) && !same(4));
+}
+
+#[test]
 #[ignore = "corpus: pptx"]
 fn notes_with_markup_characters_and_lines_round_trip() {
     let Some(bytes) = corpus("creative-agency-profile-powerpoint") else {

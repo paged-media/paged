@@ -185,6 +185,35 @@ describe("a deck as the document of an application", () => {
     expect(await made()).toEqual(three);
   });
 
+  it("the notes and the transition of a slide made here are in the saved file", async () => {
+    await kind.newDocument();
+    const { slide } = (await h.objects.invoke(NEW_SLIDE_COMMAND, {})) as {
+      slide: string;
+    };
+    for (const [path, value] of [
+      ["notes", "Pause here."],
+      ["transitionKind", "push"],
+      ["transitionDirection", "u"],
+      ["transitionDuration", 1200],
+      ["advanceAfter", 4000],
+    ] as const)
+      expect(await h.objects.set(slide, path, value)).toMatchObject({
+        applied: true,
+      });
+    const { bytes, losses } = await kind.serialize("pptx");
+    expect(losses).toEqual([]);
+    await open("Notes.pptx", bytes);
+    const [first, second] = await slides();
+    expect(first!.state.notes).toBeUndefined();
+    expect(first!.state.transition).toBeUndefined();
+    expect(second!.state.notes).toBe("Pause here.");
+    expect(second!.state.transition).toMatchObject({
+      kind: "push",
+      dir: "u",
+      durationMs: 1200,
+    });
+  });
+
   it("Enter on a selected text frame goes into its text", async () => {
     covers("command:media.paged.slide.command.editText");
     await open("text.pptx", deck("text"));

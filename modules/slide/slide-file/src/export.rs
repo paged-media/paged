@@ -103,6 +103,7 @@ pub fn plan(doc: &Document, parts: &BlobParts) -> ExportPlan {
                 timing: state
                     .get("timing")
                     .and_then(|t| serde_json::from_value(t.clone()).ok()),
+                transition: transition(&state),
                 page_id: Some(id),
             });
         }
@@ -116,6 +117,18 @@ pub fn plan(doc: &Document, parts: &BlobParts) -> ExportPlan {
         charts: charts(parts),
         rasters: BTreeMap::new(),
         slides,
+    }
+}
+
+/// The transition a state says, none when it says nothing of one. `None`
+/// for a page without a slide's state.
+fn transition(state: &Value) -> Option<pptx_export::transition::Plan> {
+    match state.get("transition") {
+        Some(t) => serde_json::from_value(t.clone()).ok(),
+        None => {
+            let is_state = ["part", "layout"].iter().any(|k| state.get(k).is_some());
+            is_state.then(Default::default)
+        }
     }
 }
 

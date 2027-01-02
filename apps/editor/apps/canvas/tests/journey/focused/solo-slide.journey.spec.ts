@@ -88,7 +88,8 @@ test.describe("journey · a presentation of its own", () => {
     // 1. A title slide that says what goes where, and nothing else.
     await expect(deck.saved()).toHaveText("Not saved yet");
     await expect(deck.notices()).toHaveCount(0);
-    await expect(deck.prompts()).toHaveText([
+    const onFirst = await deck.prompts(1);
+    await expect(onFirst).toHaveText([
       "Click to add title",
       "Click to add subtitle",
     ]);
@@ -97,7 +98,7 @@ test.describe("journey · a presentation of its own", () => {
 
     // 2. No click before the first key: the prompt goes, the thumbnail follows.
     await deck.type("Annual report");
-    await expect(deck.prompts()).toHaveText(["Click to add subtitle"]);
+    await expect(onFirst).toHaveText(["Click to add subtitle"]);
     await expect
       .poll(async () => (await deck.texts(1)).title)
       .toBe("Annual report");
@@ -107,20 +108,22 @@ test.describe("journey · a presentation of its own", () => {
     await page.keyboard.press("Control+m");
     await expect(deck.status("position")).toHaveText("Slide 2 of 2");
     await expect.poll(() => deck.caret()).toBeNull();
-    await expect(deck.prompts()).toHaveText([
+    const onSecond = await deck.prompts(2);
+    await expect(onSecond).toHaveText([
       "Click to add title",
       "Click to add text",
     ]);
-    await deck.prompts().first().locator("[data-slide-prompt-press]").click();
+    await onSecond.first().locator("[data-slide-prompt-press]").click();
     await deck.type("Three reasons");
-    await deck.prompts().locator("[data-slide-prompt-press]").click();
+    await expect(onSecond).toHaveText(["Click to add text"]);
+    await onSecond.locator("[data-slide-prompt-press]").click();
     await deck.type("Growth");
     await page.keyboard.press("Enter");
     await deck.type("Margin");
     await expect
       .poll(() => deck.texts(2))
       .toEqual({ title: "Three reasons", body: "Growth\nMargin" });
-    await expect(deck.prompts()).toHaveCount(0);
+    await expect(onSecond).toHaveCount(0);
 
     // 4. A transition from the bar, notes beside the slide, a comment.
     await deck.nothingSelected();
@@ -181,7 +184,7 @@ test.describe("journey · a presentation of its own", () => {
     await expect(deck.name()).toHaveText("report");
     await expect.poll(() => deck.caret()).toBeNull();
     expect((await deck.texts(1)).title).toBe("Annual report");
-    await expect(deck.prompts()).toHaveText(["Click to add subtitle"]);
+    await expect(await deck.prompts(1)).toHaveText(["Click to add subtitle"]);
     expect(await deck.texts(2)).toEqual({
       title: "Three reasons",
       body: "Growth\nMargin",
@@ -257,6 +260,9 @@ test.describe("journey · a presentation of its own", () => {
     const [title] = (await deck.caret())!;
     await deck.type("one two three");
     await expect.poll(() => deck.caret()).toEqual([title, 13, 13]);
+    const words = async () =>
+      (await deck.runs(title)).map(([text]) => text).join("");
+    await expect.poll(words).toBe("one two three");
     const runs = await deck.runs(title);
     const word = MAC ? "Alt" : "Control";
     await page.keyboard.press(`${word}+ArrowLeft`);

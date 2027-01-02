@@ -57,3 +57,13 @@ Notes written in a deck without a notes master, which a new presentation and man
 programs are, were not in the file, and Save said so. The export makes the master as PowerPoint does
 (`notes.rs`): the notes page's six placeholders on the deck's notes size, and a theme part of its
 own. It is made only when a slide gains notes and the deck has none.
+
+## Amendment (2027-01-02): transitions written
+
+A transition that was set or changed here was not in the file, and nothing said so. Now
+`transition.rs` writes it where it differs from the deck's: an effect ECMA-376 knows as
+`p:transition`, a later one or a duration in an `mc:AlternateContent` with a fallback, as PowerPoint
+does. The effect's other attributes and its sound stay the deck's while the effect is the same. A
+direction the effect does not take is left out, and PowerPoint's ribbon names (*Shape*, *Uncover*,
+*Clock*, *Cube*, *Box*) become the effects they are in the file (`circle`, `pull`, `wheel`, `prism`),
+by which names a deck opened again shows them.

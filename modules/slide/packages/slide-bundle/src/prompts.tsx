@@ -289,7 +289,11 @@ export function promptsOverlay(
           const rect = pageRects.get(page);
           const own = live.on(page);
           return rect && own.length > 0 ? (
-            <g key={page} transform={`translate(${rect.x} ${rect.y})`}>
+            <g
+              key={page}
+              data-slide-prompts-of={page}
+              transform={`translate(${rect.x} ${rect.y})`}
+            >
               {own.map(draw)}
             </g>
           ) : null;

@@ -64,6 +64,7 @@ pub mod smartart;
 pub mod text;
 pub mod theme;
 pub mod timing;
+pub mod transition;
 pub mod xml;
 
 use notes::{new_notes_xml, set_notes_body, REL_NOTES_MASTER};
@@ -110,6 +111,10 @@ pub struct SlidePlan {
     /// deck's shapes as the deck did keeps its bytes.
     #[serde(default)]
     pub timing: Option<pptx_core::anim::Timing>,
+    /// The transition into the slide as the document holds it (`None`: as
+    /// the deck had it; an empty one: none).
+    #[serde(default)]
+    pub transition: Option<transition::Plan>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -610,6 +615,10 @@ pub fn export_held(
                     let deck = orig.timings.get(part).cloned().flatten();
                     let t = t.without_document_names();
                     deck.as_ref() == Some(&t) || (deck.is_none() && t.nodes.is_empty())
+                })
+                && s.transition.as_ref().is_none_or(|t| {
+                    let deck = ir.slides.iter().find(|x| x.part == *part);
+                    t.is(deck.and_then(|x| x.transition.as_ref()))
                 })
         });
     let pres_orig = text(&pkg, &orig.presentation)?;
@@ -1178,6 +1187,21 @@ pub fn export_held(
             };
             if changed {
                 slide_xml = timing::splice(&slide_xml, resolved.as_ref());
+            }
+        }
+        let deck_transition = if new {
+            None
+        } else {
+            let slide = ir.slides.iter().find(|x| x.part == src);
+            slide.and_then(|x| x.transition.as_ref())
+        };
+        if let Some(want) = s.transition.as_ref().filter(|t| !t.is(deck_transition)) {
+            match want.write(&slide_xml, deck_transition) {
+                Ok(x) => slide_xml = x,
+                Err(e) => not_exported.dropped(
+                    "pptx.export.transition",
+                    &format!("slide {}: {e}; it is written as the deck had it", n + 1),
+                ),
             }
         }
         // Video and audio (slide ADR 718): what the slide's timing says

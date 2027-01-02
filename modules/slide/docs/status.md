@@ -410,9 +410,7 @@ placed by `GradientFillStart`; both ship in canvas-wasm 0.70.0.
   edits to a plain colour swatch (its new colour does not mark its shapes edited; a theme
   slot's swatch is written into the theme part, ADR 713), a picture frame's
   reshaped outline, placeholders other than text ones on a slide made in the editor. Each is
-  reported in the export's diagnostics, and the shape is written as the deck had it. A notes
-  master for a deck that has none. Transitions, masters and layouts are still copied, not
-  regenerated (later waves of ADR 711).
+  reported in the export's diagnostics, and the shape is written as the deck had it.
 - Ink saved as annotations. Adding or deleting a motion path's points; a locked path is not
   kept in place when its shape moves. Animation approximations: ADR 714, Consequences.
 - Live charts (ADR 715): a chart inside a PowerPoint group is drawn and its data exported, but

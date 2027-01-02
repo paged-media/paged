@@ -83,6 +83,7 @@ fn plan_of(doc: &Document) -> ExportPlan {
                     layout: st["layout"].as_str().map(str::to_string),
                     comments: None,
                     timing: None,
+                    transition: None,
                 })
             })
             .collect(),

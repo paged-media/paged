@@ -108,6 +108,7 @@ fn a_deck_nobody_edited_is_written_as_it_was() {
         "charts.pptx",
         "comments.pptx",
         "animations.pptx",
+        "motion.pptx",
         "fonts.pptx",
     ] {
         let bytes = fixture(name);

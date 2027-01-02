@@ -18,7 +18,7 @@
 // Solo Slide as a person meets it: the slide, its prompts, the thumbnails
 // beside it and the show, and what the deck's model holds.
 
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 
 import { SoloWindow } from "./solo-window";
 
@@ -58,7 +58,6 @@ export class Presentation extends SoloWindow {
   readonly status = (item: "position" | "notes" | "zoom") =>
     this.page.locator(`[data-deck-status=${item}]`);
   readonly thumbs = () => this.page.locator("[data-slide-thumb]");
-  readonly prompts = () => this.page.locator("[data-slide-prompt]");
   readonly notices = () => this.page.locator("[data-feedback-headline]");
   readonly notes = () => this.page.locator("[data-notes-text]");
   readonly format = (verb: string) =>
@@ -133,6 +132,17 @@ export class Presentation extends SoloWindow {
         p.runs.map((r): [string, string] => [r.text, r.fontStyle ?? "Regular"]),
       );
     }, story);
+  }
+
+  /** What the empty placeholders of the slide `at` (from 1) ask for. A
+   *  neighbour that is in view asks too. */
+  async prompts(at: number): Promise<Locator> {
+    const page = await this.thumbs()
+      .nth(at - 1)
+      .getAttribute("data-slide-thumb");
+    return this.page.locator(
+      `[data-slide-prompts-of="${page}"] [data-slide-prompt]`,
+    );
   }
 
   /** The picture of the slide `at` (from 1) in the list beside it. */
