@@ -28,7 +28,9 @@ module.
    glyph positions. So text on such a surface is shaped as text on a page is. What depends on a width
    is the scene's wish and the engine's work: a number that gives up decimals, then takes an exponent,
    then is `#` (`TooWide::Number`), text set smaller until it fits, a character repeated up to the
-   box's end, and text turned in its box.
+   box's end, text turned in its box, a text repeated as often as it fits (`HAlign::Repeated`), and lines
+   as wide as their box or shared out over its height (`Justified`, `Distributed`). Where text goes over
+   ruled lines (`ViewItem::Rules`), the engine leaves out the part of a line the letters would cross.
 3. **Coordinates are points from the surface's corner.** The presenter applies zoom and device pixels,
    so a scene is the same at every zoom.
 4. **The scene crosses as bytes.** The module's wasm encodes it (`ViewScene::encode`), and the

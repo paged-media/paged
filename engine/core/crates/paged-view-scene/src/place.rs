@@ -104,7 +104,7 @@ impl Placed {
             ViewItem::PushClip(r) | ViewItem::FillRect(r, _) => self.rect(r),
             ViewItem::PopClip => {}
             ViewItem::FillPath(p, _) => self.path(p),
-            ViewItem::Stroke(p, style) => {
+            ViewItem::Stroke(p, style) | ViewItem::Rules(p, style) => {
                 self.path(p);
                 style.width *= k;
                 style.dash.iter_mut().for_each(|d| *d *= k);

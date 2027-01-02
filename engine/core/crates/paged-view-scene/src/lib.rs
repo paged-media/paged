@@ -130,6 +130,14 @@ pub enum HAlign {
     Left,
     Center,
     Right,
+    /// Every line is as wide as the box, the room shared out between its
+    /// words, but a paragraph's last one and the last one that shows, which
+    /// are on the left.
+    Justified,
+    /// Every line is as wide as the box; one word is in the middle.
+    Distributed,
+    /// One line from the left, said again as often as it fits whole.
+    Repeated,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -140,6 +148,11 @@ pub enum VAlign {
     Bottom,
     /// The first line stands on the box's top edge: its letters are above it.
     Baseline,
+    /// The lines are shared out from the top edge to the bottom one; a single
+    /// one is at the top.
+    Justified,
+    /// The same, a single one in the middle.
+    Distributed,
 }
 
 /// What a line wider than its box does.
@@ -182,7 +195,7 @@ pub struct TextRun {
 }
 
 /// Text set in a box. Lines break at `\n`, and at the box's width when
-/// `wrap` is set.
+/// `wrap` is set; then those that would begin below the box are left out.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TextBox {
     /// Where the text is aligned.
@@ -300,6 +313,10 @@ pub enum ViewItem {
     /// Filled by the even-odd rule: a contour inside another is a hole.
     FillShape(Vec<PathSeg>, ShapeFill),
     Stroke(Vec<PathSeg>, StrokeStyle),
+    /// Straight lines text goes over: an upright one is left out where it
+    /// would cross the text of the next text boxes, up to the first item
+    /// after them, as high as the `ink` of each.
+    Rules(Vec<PathSeg>, StrokeStyle),
     Text(TextBox),
     Image(ViewPicture),
 }

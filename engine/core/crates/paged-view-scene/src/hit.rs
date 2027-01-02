@@ -35,7 +35,9 @@ impl ViewScene {
             | ViewItem::FillGradient(path, _)
             | ViewItem::FillPattern(path, _)
             | ViewItem::FillShape(path, _) => fills(path, (x, y)),
-            ViewItem::Stroke(path, style) => strokes(path, (x, y), near + style.width / 2.0),
+            ViewItem::Stroke(path, style) | ViewItem::Rules(path, style) => {
+                strokes(path, (x, y), near + style.width / 2.0)
+            }
             ViewItem::Text(text) => holds(text.rect, text.spin, (x, y), 0.0),
             ViewItem::Image(picture) => holds(picture.dest, picture.spin, (x, y), near),
         })
