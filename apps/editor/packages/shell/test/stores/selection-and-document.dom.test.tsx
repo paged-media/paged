@@ -45,6 +45,10 @@ import {
   useOptionalDocument,
 } from "../../src/state/document-context";
 import {
+  createEditorScope,
+  EditorScopeProvider,
+} from "../../src/state/editor-scope";
+import {
   SelectionProvider,
   useSelection,
 } from "../../src/state/selection-context";
@@ -337,6 +341,44 @@ describe("content selection", () => {
     await act(async () => c.carets[0].resolve({ x: 5 }));
     expect(result.current.contentSelection).toBeNull();
     expect(result.current.caret).toBeNull();
+  });
+
+  test("a document that replaces another has no caret until one is put in it", async () => {
+    const c = contentClient();
+    const scope = createEditorScope();
+    const { result } = renderHook(
+      () => ({ doc: useDocument(), text: useContentSelection() }),
+      {
+        wrapper: ({ children }: PropsWithChildren) => (
+          <EditorScopeProvider scope={scope}>
+            <CanvasClientProvider client={c.client}>
+              <DocumentProvider>
+                <ContentSelectionProvider>{children}</ContentSelectionProvider>
+              </DocumentProvider>
+            </CanvasClientProvider>
+          </EditorScopeProvider>
+        ),
+      },
+    );
+    const open = (docId: string) =>
+      result.current.doc.setHandle({ docId } as DocumentHandle);
+    const { contentSelectionRef } = result.current.text;
+    act(() => open("first"));
+    act(() => result.current.text.setContentSelection(SEL(2, 6)));
+    // An edit of the same document (its handle is a new one) keeps it.
+    act(() => open("first"));
+    expect(contentSelectionRef.current).toEqual(SEL(2, 6));
+    act(() => {
+      open("second");
+      // At once: the next key's command reads it before a render.
+      expect(contentSelectionRef.current).toBeNull();
+    });
+    expect(result.current.text.contentSelection).toBeNull();
+    expect(result.current.text.selectionRects).toEqual([]);
+    expect(c.sent.at(-1)).toBeNull();
+    // What is put there then, stays.
+    act(() => result.current.text.setContentSelection(SEL(0, 0)));
+    expect(contentSelectionRef.current).toEqual(SEL(0, 0));
   });
 
   // Editor ADR 1232 amendment (F-56): the caret a typed key advanced is
