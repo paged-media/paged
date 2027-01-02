@@ -66,6 +66,7 @@ interface DocWasmModule extends WasmBindgenGlue {
     free(): void;
   };
   ModelCall: new () => ModelCall;
+  blankDocument(language: string, paper?: string): Uint8Array;
   embeddedFonts(docx: Uint8Array): {
     readonly faces: string;
     readonly data: Uint8Array;
@@ -179,6 +180,13 @@ export async function writeWord(
   } finally {
     out.free();
   }
+}
+
+/** A new Word document's file (doc ADR 633): an empty paragraph and Word's
+ *  styles, in `language` (a BCP 47 tag) and on the paper its region uses. */
+export async function blankWord(language: string): Promise<Uint8Array> {
+  const mod = await loadModule();
+  return mod.blankDocument(language);
 }
 
 /** A question to the Word documents' model (model.ts). */

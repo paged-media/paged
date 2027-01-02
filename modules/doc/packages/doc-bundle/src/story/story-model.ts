@@ -31,7 +31,7 @@ import type { Mutation } from "@paged-media/plugin-api";
 /** What the Story view reads of a story (the engine's `StoryContent`). */
 export interface StoryParagraphs {
   paragraphs: ReadonlyArray<{
-    paragraphStyle?: string;
+    paragraphStyle?: string | null;
     runs: ReadonlyArray<{ text: string }>;
   }>;
 }

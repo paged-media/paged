@@ -4,6 +4,17 @@
 > live, tested state of every capability is the capability record,
 > [docs.paged.media/state](https://docs.paged.media/state/).
 
+## A Word document of its own (2027-01-02, ADR 633)
+
+- **The Doc application** (`?solo=paged.doc`) begins in a blank Word document, types at once, and opens and
+  saves Word files: `.docx`, and `.docm` for a document with macros. Templates open as new documents;
+  rich text and OpenDocument save as `.docx`.
+- **Paragraph formatting is saved:** alignment, indents, spacing, line spacing, bullets, numbering, list
+  levels, shading and borders. What was not changed stays byte for byte.
+- **Said to be lost in a save:** links, pictures and tables put in on the canvas, and paragraph formatting
+  set in a table's cell.
+- **Not shown when a file is opened:** a paragraph's own shading and borders. They stay in the file.
+
 ## Word documents edited on every surface (2026-12-30, ADR 632)
 
 - **One model.** `doc-model` answers the document, block, run and merge field objects and the commands
@@ -24,8 +35,7 @@
   read-back are deleted. What the model has no place for is left out and reported (`docx.*`).
 - **Paragraphs typed or removed find their place.** They are written beside or taken out of the
   neighbours they have in the document; before, the text after them moved into other paragraphs.
-- **Not written back:** direct paragraph formatting and hyperlinks made on the canvas, in the ways
-  listed further down; a table or a section deleted in Paged keeps its Word text, and the save says so.
+- **Not written back:** links, pictures and tables made on the canvas; a table or a section deleted in Paged keeps its Word text, and the save says so.
 - **Not placed with an inserted document:** headers, footers, endnotes and further pages.
 
 ## Written files checked; wrappers in every place (2026-11-28)

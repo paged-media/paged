@@ -27,6 +27,7 @@
 // engine's already-computed lowering; derivations live in outline-model.ts
 // (pure, unit-tested). No DOCX semantics here (CLAUDE.md hard rule).
 
+import type { Diagnostic } from "@paged-media/doc-host-model";
 import type { DockEdge, PanelProps } from "@paged-media/plugin-api";
 import { StickyBar } from "@paged-media/panel-kit";
 import { lossDiagnosticSeverity } from "@paged-media/plugin-sdk";
@@ -94,20 +95,20 @@ const h4: React.CSSProperties = {
   fontWeight: 600,
   color: muted,
 };
-const rowStyle: React.CSSProperties = {
+export const rowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 6,
   padding: "1px 0",
   minWidth: 0,
 };
-const ellipsis: React.CSSProperties = {
+export const ellipsis: React.CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
   minWidth: 0,
 };
-const note: React.CSSProperties = {
+export const note: React.CSSProperties = {
   color: muted,
   fontSize: "var(--dock-text, 14px)",
   margin: 0,
@@ -229,6 +230,61 @@ function CappedList<T>({
   );
 }
 
+/** Import details — what the lowering could not carry (ADR-007), behind
+ *  their count; a long one opens by keyboard. */
+export function ImportDetails({
+  diagnostics,
+}: {
+  diagnostics: readonly Diagnostic[];
+}) {
+  const { t } = useStrings();
+  const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set());
+  return (
+    <details style={section} data-doc-diagnostics>
+      <summary style={h4}>
+        {t(OUTLINE.importDetails, { count: diagnostics.length })}
+      </summary>
+      {diagnostics.length === 0 ? (
+        <p style={note}>{t(OUTLINE.allCarried)}</p>
+      ) : (
+        <CappedList
+          items={diagnostics}
+          noun={OUTLINE.showAllDiagnostics}
+          cap={DIAGNOSTICS_CAP}
+          render={(d, i) => (
+            <div key={i} data-doc-diagnostic={d.severity} style={dotRow}>
+              <SeverityDot severity={lossDiagnosticSeverity(d.severity)} />
+              <button
+                type="button"
+                aria-expanded={open.has(i)}
+                data-doc-diagnostic-toggle={i}
+                onClick={() => {
+                  const next = new Set(open);
+                  if (next.has(i)) next.delete(i);
+                  else next.add(i);
+                  setOpen(next);
+                }}
+                style={{
+                  ...(open.has(i) ? null : clamp3),
+                  textAlign: "left",
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  color: "inherit",
+                  font: "inherit",
+                  cursor: "pointer",
+                }}
+              >
+                {d.message}
+              </button>
+            </div>
+          )}
+        />
+      )}
+    </details>
+  );
+}
+
 const header: React.CSSProperties = {
   background: "var(--pg-panel, var(--pg-bg, #ffffff))",
   paddingBottom: 6,
@@ -252,7 +308,6 @@ export function makeOutlinePanel(
       index: number;
       folio: string | null;
     } | null>(null);
-    const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set());
 
     if (!doc) {
       return (
@@ -534,50 +589,7 @@ export function makeOutlinePanel(
           )}
         </details>
 
-        {/* Import details — what the lowering could not carry (ADR-007),
-            behind their count; a long one opens by keyboard. */}
-        <details style={section} data-doc-diagnostics>
-          <summary style={h4}>
-            {t(OUTLINE.importDetails, { count: diagnostics.length })}
-          </summary>
-          {diagnostics.length === 0 ? (
-            <p style={note}>{t(OUTLINE.allCarried)}</p>
-          ) : (
-            <CappedList
-              items={diagnostics}
-              noun={OUTLINE.showAllDiagnostics}
-              cap={DIAGNOSTICS_CAP}
-              render={(d, i) => (
-                <div key={i} data-doc-diagnostic={d.severity} style={dotRow}>
-                  <SeverityDot severity={lossDiagnosticSeverity(d.severity)} />
-                  <button
-                    type="button"
-                    aria-expanded={open.has(i)}
-                    data-doc-diagnostic-toggle={i}
-                    onClick={() => {
-                      const next = new Set(open);
-                      if (next.has(i)) next.delete(i);
-                      else next.add(i);
-                      setOpen(next);
-                    }}
-                    style={{
-                      ...(open.has(i) ? null : clamp3),
-                      textAlign: "left",
-                      background: "transparent",
-                      border: "none",
-                      padding: 0,
-                      color: "inherit",
-                      font: "inherit",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {d.message}
-                  </button>
-                </div>
-              )}
-            />
-          )}
-        </details>
+        <ImportDetails diagnostics={diagnostics} />
       </div>
     );
   };
