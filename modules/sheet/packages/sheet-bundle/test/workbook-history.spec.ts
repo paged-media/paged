@@ -30,7 +30,12 @@ import type { FormatStep } from "../src/document-memory";
 import { editJournal } from "../src/edit-journal";
 import { contributeObjectModel } from "../src/object-model";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
-import { movedSheet, withoutSheet } from "../src/sheet-tabs";
+import {
+  betweenVersions,
+  movedSheet,
+  renumbering,
+  withoutSheet,
+} from "../src/sheet-tabs";
 import { fakeBundleHost } from "./fake-host";
 import { ENGINE_BUILT, openHost, sheetHost } from "./perf/workload";
 
@@ -103,6 +108,30 @@ describe("the sheets' ids after a change", () => {
     expect(of(movedSheet(0, 2))).toEqual([2, 0, 1, 3]);
     expect(of(movedSheet(3, 1))).toEqual([0, 2, 3, 1]);
     expect(of(withoutSheet(1))).toEqual([0, null, 1, 2]);
+  });
+
+  it("follows what the engine says a write did", () => {
+    const after = (r: Parameters<typeof renumbering>[0]) => of(renumbering(r));
+    expect(after({ change: "moved", from: 0, to: 2 })).toEqual([2, 0, 1, 3]);
+    expect(after({ change: "deleted", sheet: 1 })).toEqual([0, null, 1, 2]);
+    expect(after({ change: "inserted", sheet: 1 })).toEqual([0, 2, 3, 4]);
+  });
+
+  it("follows the sheets from one version to another by their names", () => {
+    const four = ["A", "B", "C", "D"];
+    const to = (now: string[]) => {
+      const renumber = betweenVersions(four, now);
+      return renumber && of(renumber);
+    };
+    expect(to([...four])).toBeNull();
+    expect(to(["B", "C", "A", "D"])).toEqual([2, 0, 1, 3]);
+    expect(to(["new", "A", "B", "C", "D"])).toEqual([1, 2, 3, 4]);
+    expect(to(["A", "C", "D"])).toEqual([0, null, 1, 2]);
+    // Renamed, alone and after a move.
+    expect(to(["A", "B", "See", "D"])).toEqual([0, 1, 2, 3]);
+    expect(to(["See", "A", "B", "D"])).toEqual([1, 2, 0, 3]);
+    // One of the two new names was C: nothing says which.
+    expect(to(["A", "B", "See", "Sea", "D"])).toEqual([0, 1, null, 4]);
   });
 });
 
@@ -318,6 +347,66 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(s.undoCellEdit()).toBe(true);
       expect(input(1)).toBe("=A1*2");
       expect(s.editRevision()).toBeGreaterThanOrEqual(revision);
+      om.dispose();
+      s.dispose();
+      h.dispose();
+    });
+
+    it("the commands that copy, move and print a sheet are one step each", async () => {
+      const h = await openHost();
+      const host = sheetHost(h);
+      const s = createWorkbookSession(host, { detached: true });
+      const om = contributeObjectModel(host, s);
+      await s.newWorkbook();
+      const run = (name: string, args: Record<string, unknown>) =>
+        h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);
+      const names = () => s.sheets().map((x) => x.name);
+      const printed = () =>
+        s.state().engine!.printAreas!(0).map((area) => area.range);
+      s.addSheet("Two");
+      s.editCell(1, 0, 0, "on Two");
+      // "Two" is on show, and stays so wherever it stands.
+      expect(s.state().activeSheet).toBe(1);
+
+      expect(await run("duplicateSheet", { sheet: "Sheet1" })).toBe(
+        `${P}/sheet/Sheet1%20(2)`,
+      );
+      expect(names()).toEqual(["Sheet1", "Sheet1 (2)", "Two"]);
+      expect(s.state().activeSheet).toBe(2);
+      await run("moveSheet", { sheet: "Two", to: 0 });
+      expect(names()).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
+      expect(s.state().activeSheet).toBe(0);
+      await run("setPrintArea", { sheet: "Two", ranges: ["A1:B2", "D1:D9"] });
+      expect(printed()).toEqual(["A1:B2", "D1:D9"]);
+      await run("clearPrintArea", { sheet: "Two" });
+      expect(printed()).toEqual([]);
+
+      s.undoCellEdit();
+      expect(printed()).toEqual(["A1:B2", "D1:D9"]);
+      s.undoCellEdit();
+      expect(printed()).toEqual([]);
+      expect(names()).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
+      s.undoCellEdit();
+      expect(names()).toEqual(["Sheet1", "Sheet1 (2)", "Two"]);
+      expect(s.state().activeSheet).toBe(2);
+      s.undoCellEdit();
+      expect(names()).toEqual(["Sheet1", "Two"]);
+      expect(s.state().activeSheet).toBe(1);
+      expect(s.state().engine!.getCellInput(1, 0, 0)).toBe("on Two");
+      for (let i = 0; i < 4; i++) expect(s.redoCellEdit()).toBe(true);
+      expect(names()).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
+      expect(printed()).toEqual([]);
+
+      // One that is refused is no step.
+      await expect(run("moveSheet", { sheet: "Two", to: 3 })).rejects.toThrow(
+        /the last of 3 sheets is 2/,
+      );
+      await expect(run("duplicateSheet", { sheet: "Nope" })).rejects.toThrow(
+        /no sheet named "Nope"/,
+      );
+      expect(names()).toEqual(["Two", "Sheet1", "Sheet1 (2)"]);
+      s.undoCellEdit();
+      expect(printed()).toEqual(["A1:B2", "D1:D9"]);
       om.dispose();
       s.dispose();
       h.dispose();

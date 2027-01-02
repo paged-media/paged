@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1084,
+    "command": 1087,
     "keybinding": 259,
     "menu": 747,
     "panel": 141,
@@ -3021,6 +3021,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.clearPrintArea",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.copySelection",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3161,6 +3166,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.moveSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.moveSheetLeft",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3232,6 +3242,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.setColumnWidth",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setPrintArea",
       "kind": "command",
       "owner": "media.paged.sheet"
     },

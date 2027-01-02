@@ -139,7 +139,9 @@ fn change(doc: &mut DocSession, name: &str, args: &Map<String, Value>) -> Answer
         Ok((ran.value, ran.written.unwrap_or_default()))
     })?;
     Ok(match name {
-        "addSheet" => json!(address("sheet", value.as_str().unwrap_or_default())),
+        "addSheet" | "duplicateSheet" => {
+            json!(address("sheet", value.as_str().unwrap_or_default()))
+        }
         "deleteChart" => json!(done.copies),
         _ => value,
     })

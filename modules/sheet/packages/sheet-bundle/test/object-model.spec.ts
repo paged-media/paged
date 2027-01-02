@@ -603,6 +603,102 @@ describe.skipIf(!ENGINE_BUILT)(
       ]);
     });
 
+    it("a placed table keeps its sheet when one before it is deleted, and when that is undone and redone", async () => {
+      await h.objects.batch([
+        { op: "create", kind: `${P}/sheet`, props: { name: "Data" } },
+      ]);
+      const write = (value: string) =>
+        h.objects.set(`${P}/cell/Data!B2`, "value", value);
+      await write("first");
+      const frame = await place("Data!A1:B2");
+      await h.objects.batch([{ op: "delete", address: `${P}/sheet/Sheet1` }]);
+      expect(await until(sheetNames, ["Data"])).toEqual(["Data"]);
+      await settle();
+      await host.document.undo();
+      const both = ["Sheet1", "Data"];
+      expect(await until(sheetNames, both)).toEqual(both);
+      await settle();
+      await write("after the undo");
+      expect(await until(pageB2, "after the undo")).toBe("after the undo");
+      expect(await boundSheet(frame)).toBe("Data");
+
+      await host.document.undo();
+      expect(await until(pageB2, "first")).toBe("first");
+      await host.document.redo();
+      expect(await until(pageB2, "after the undo")).toBe("after the undo");
+    });
+
+    it("sheets are copied and moved, each one step; placed tables, the grid and the undo follow", async () => {
+      const run = (name: string, args: Record<string, unknown>) =>
+        h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);
+      const write = (sheet: string, value: string) =>
+        h.objects.set(`${P}/cell/${sheet}!B2` as never, "value", value);
+      await h.objects.batch([
+        { op: "create", kind: `${P}/sheet`, props: { name: "Data" } },
+      ]);
+      const frame = await place();
+      s.setActiveSheet(0);
+      s.editCell(0, 4, 4, "typed");
+      expect(s.canUndoCellEdit()).toBe(true);
+
+      expect(await run("duplicateSheet", { sheet: "Sheet1" })).toBe(
+        `${P}/sheet/Sheet1%20(2)`,
+      );
+      expect(await sheetNames()).toEqual(["Sheet1", "Sheet1 (2)", "Data"]);
+      // The grid's journal names cells by sheet: it starts afresh.
+      expect(s.canUndoCellEdit()).toBe(false);
+      await run("moveSheet", { sheet: "Sheet1", to: 2 });
+      const moved = ["Sheet1 (2)", "Data", "Sheet1"];
+      expect(await sheetNames()).toEqual(moved);
+      expect(s.state().activeSheet).toBe(2);
+      await write("Sheet1%20(2)", "the copy's");
+      await write("Sheet1", "after the move");
+      expect(await until(pageB2, "after the move")).toBe("after the move");
+      expect(await boundSheet(frame)).toBe("Sheet1");
+
+      // However many steps the page's refreshes took.
+      const go = async (dir: "undo" | "redo", want: string[]) => {
+        for (let i = 0; i < 8; i++) {
+          if (Bun.deepEquals(await sheetNames(), want)) break;
+          await host.document[dir]();
+          await settle();
+        }
+        expect(await sheetNames()).toEqual(want);
+      };
+      await go("undo", ["Sheet1", "Sheet1 (2)", "Data"]);
+      expect(s.state().activeSheet).toBe(0);
+      expect(await until(pageB2, "5")).toBe("5");
+      await go("undo", ["Sheet1", "Data"]);
+      await go("redo", moved);
+      expect(s.state().activeSheet).toBe(2);
+      await write("Sheet1", "after the redo");
+      expect(await until(pageB2, "after the redo")).toBe("after the redo");
+    });
+
+    it("a print area is set and cleared, each one step", async () => {
+      const run = (name: string, args: Record<string, unknown>) =>
+        h.objects.invoke(`media.paged.sheet.command.${name}`, args as never);
+      const placed = () =>
+        run("place", { source: "printArea", ref: "Sheet1" }) as Promise<{
+          frames: string[];
+        }>;
+      const ranges = ["A1:B2", "C1:C3"];
+      await run("setPrintArea", { sheet: "Sheet1", ranges });
+      expect((await placed()).frames).toHaveLength(2);
+      const version = async () =>
+        val(await h.objects.get(`${P}/workbook/main`, "version"));
+      const set = await version();
+      await run("clearPrintArea", { sheet: "Sheet1" });
+      await expect(placed()).rejects.toThrow(/has no print area/);
+      await host.document.undo();
+      expect(await until(version, set)).toBe(set);
+      await settle();
+      expect((await placed()).frames).toHaveLength(2);
+      await expect(
+        run("setPrintArea", { sheet: "Sheet1", ranges: [] }),
+      ).rejects.toThrow(/ranges names no range/);
+    });
+
     it("named ranges: create, read, retarget, delete", async () => {
       await place();
       const c = await h.objects.batch([

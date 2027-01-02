@@ -175,7 +175,6 @@ import { editJournal } from "./edit-journal";
 import {
   sheetBeside,
   sheetTabs,
-  withoutSheet,
   type Renumbering,
   type SheetTabs,
 } from "./sheet-tabs";
@@ -4379,7 +4378,7 @@ export function createWorkbookSession(
       return taken;
     },
     sheetRenamed,
-    sheetDeleted: (id) => sheetsRenumbered(withoutSheet(id)),
+    sheetsRenumbered,
     rediscoverCharts() {
       const found = relocate ? rediscoverPlacements() : rediscoverCharts();
       relocate = false;

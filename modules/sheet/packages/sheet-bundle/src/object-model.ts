@@ -92,6 +92,7 @@ import {
 } from "./lower-chart";
 import { publishRanges, type PublishedRange } from "./published-ranges";
 import type { ObjectBridge, WorkbookSession } from "./session";
+import { betweenVersions, renumbering } from "./sheet-tabs";
 import { commitVersion, readVersion, versionParts } from "./version-commit";
 import { trackVersions } from "./version-track";
 
@@ -305,7 +306,7 @@ export function contributeObjectModel(
   /** What the session keeps by a sheet's id or name follows the write. */
   function followed(done: SheetWritten): void {
     for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
-    for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
+    for (const r of done.renumbered) bridge.sheetsRenumbered(renumbering(r));
     if (done.name !== null) bridge.setName(done.name);
   }
 
@@ -472,14 +473,35 @@ export function contributeObjectModel(
     return true;
   }
 
-  async function loadVersion(hash: string | null): Promise<boolean> {
+  /** Put the version an undo or a redo went to into the engine. Its sheets
+   *  may stand in another order, or be others: what the session keeps by a
+   *  sheet's id follows. */
+  function loadMoved(v: SheetVersion): boolean {
+    const engine = engineOrThrow();
+    const names = () => engine.listSheets().map((x) => x.name);
+    const [was, book] = [names(), engine.workbook?.()];
+    const active = session.state().activeSheet;
+    if (!load(v)) return false;
+    const to = betweenVersions(was, names());
+    if (!to || engine.workbook?.() !== book) return true;
+    bridge.sheetsRenumbered(to);
+    const shown = active === null ? null : to(active);
+    if (shown !== null && shown !== session.state().activeSheet)
+      session.setActiveSheet(shown);
+    return true;
+  }
+
+  async function loadVersion(
+    hash: string | null,
+    put: (v: SheetVersion) => boolean = load,
+  ): Promise<boolean> {
     if (!hash) return false;
     const v = await readVersion(host, hash).catch(() => null);
     if (!v) {
       host.log.warn(`object model: workbook version ${hash} is not stored`);
       return false;
     }
-    if (!load(v)) return false;
+    if (!put(v)) return false;
     versions.loaded(hash);
     return true;
   }
@@ -505,7 +527,8 @@ export function contributeObjectModel(
         versions.sync();
         if (!bridge.engine()) return;
         const h = await labelHash();
-        if (h !== undefined) await loadVersion(versions.toLoad(h, force));
+        if (h !== undefined)
+          await loadVersion(versions.toLoad(h, force), loadMoved);
       })
       // Plan G4 — art the undo or redo brought back (a deleted chart's
       // copies) is tracked again, and art it took away no longer is.
@@ -696,8 +719,10 @@ export function contributeObjectModel(
       "unpublishDataset",
       async ({ name }: { name: string }) => published.withdraw(name).length > 0,
     ),
-    command("addSheet", async (args: { name?: string }) =>
-      addressOf("sheet", String(await commandWrite("addSheet", args))),
+    ...["addSheet", "duplicateSheet"].map((name) =>
+      command(name, async (args) =>
+        addressOf("sheet", String(await commandWrite(name, args))),
+      ),
     ),
     ...[
       "insertRows",
@@ -714,6 +739,9 @@ export function contributeObjectModel(
       "setBorders",
       "setColumnWidth",
       "setRowHeight",
+      "moveSheet",
+      "setPrintArea",
+      "clearPrintArea",
     ].map(ofEngine),
     command("findInSheet", async (args) =>
       ((await reading("findInSheet", args)) as string[]).map((id) =>

@@ -317,6 +317,119 @@ fn commands_change_the_sheet_and_say_which_cells() {
     assert!(is_command("addSheet") && !is_command("place"));
 }
 
+/// The sheets A to D, a word on each, and a print area on B.
+fn four() -> SheetSession {
+    let mut s = SheetSession::new();
+    let mut of = vec![
+        json!({"op": "set", "kind": "sheet", "id": "Sheet1", "path": "name",
+        "value": "A"}),
+    ];
+    of.extend(
+        ["B", "C", "D"].map(|n| json!({"op": "create", "kind": "sheet", "props": {"name": n}})),
+    );
+    done(&mut s, &of);
+    for n in ["A", "B", "C", "D"] {
+        let cell = json!({"op": "set", "kind": "cell", "id": format!("{n}!A1"), "path": "value",
+            "value": format!("on {n}")});
+        done(&mut s, &[cell]);
+    }
+    s
+}
+
+#[test]
+fn a_command_moves_a_sheet_and_says_what_number_each_has__feat__sheet_workbook_move() {
+    let mut s = four();
+    let ran = run(&mut s, "moveSheet", json!({"sheet": "a", "to": 2})).unwrap();
+    assert_eq!(ran.value, Value::Null);
+    assert_eq!(list(&s, "sheet", None, None).unwrap(), ["B", "C", "A", "D"]);
+    assert_eq!(at(&s, "sheet", "A", "index"), 2);
+    assert_eq!(at(&s, "cell", "A!A1", "value"), "on A");
+    let now = |w: &Written| [0, 1, 2, 3].map(|id| w.sheet_now(id));
+    assert_eq!(
+        now(&ran.written.unwrap()),
+        [Some(2), Some(0), Some(1), Some(3)]
+    );
+
+    let back = run(&mut s, "moveSheet", json!({"sheet": "A", "to": 0})).unwrap();
+    assert_eq!(
+        now(&back.written.unwrap()),
+        [Some(1), Some(2), Some(0), Some(3)]
+    );
+    let stays = run(&mut s, "moveSheet", json!({"sheet": "B", "to": 1})).unwrap();
+    assert_eq!(stays.written.unwrap(), Written::default());
+    assert_eq!(list(&s, "sheet", None, None).unwrap(), ["A", "B", "C", "D"]);
+
+    let mut why = |args: Value| run(&mut s, "moveSheet", args).unwrap_err().to_string();
+    assert_eq!(
+        why(json!({"sheet": "A", "to": 4})),
+        "invalidValue: to 4: the last of 4 sheets is 3"
+    );
+    assert_eq!(
+        why(json!({"sheet": "A", "to": 70000})),
+        "invalidValue: to 70000: the last of 4 sheets is 3"
+    );
+    assert!(why(json!({"sheet": "Z", "to": 0})).contains("no sheet named \"Z\""));
+}
+
+#[test]
+fn a_command_copies_a_sheet_and_names_the_copy__feat__sheet_workbook_duplicate() {
+    let mut s = four();
+    let ran = run(&mut s, "duplicateSheet", json!({"sheet": "B"})).unwrap();
+    assert_eq!(ran.value, "B%20(2)");
+    let written = ran.written.unwrap();
+    assert_eq!(written.created, ["B%20(2)"]);
+    assert_eq!(
+        [0, 1, 2, 3].map(|id| written.sheet_now(id)),
+        [Some(0), Some(1), Some(3), Some(4)]
+    );
+    assert_eq!(at(&s, "cell", "B (2)!A1", "value"), "on B");
+    let gone = done(
+        &mut s,
+        &[json!({"op": "delete", "kind": "sheet", "id": "B%20(2)"})],
+    );
+    assert_eq!(
+        [0, 1, 2, 3].map(|id| gone.sheet_now(id)),
+        [Some(0), Some(1), None, Some(2)]
+    );
+    assert_eq!(list(&s, "sheet", None, None).unwrap(), ["A", "B", "C", "D"]);
+}
+
+#[test]
+fn commands_set_and_clear_what_a_sheet_prints__feat__sheet_workbook_print_areas() {
+    let mut s = book();
+    let printed = |s: &SheetSession| {
+        let ask = json!({"ref": "Sheet1", "source": "printArea"});
+        place(s, &serde_json::from_value(ask).unwrap()).map(|p| p.ranges)
+    };
+    let args = json!({"sheet": "Sheet1", "ranges": ["A1:B4", "Sheet1!C1:C4"]});
+    let ran = run(&mut s, "setPrintArea", args).unwrap();
+    assert_eq!(ran.value, Value::Null);
+    assert_eq!(printed(&s).unwrap(), ["A1:B4", "C1:C4"]);
+    run(
+        &mut s,
+        "setPrintArea",
+        json!({"sheet": "Sheet1", "ranges": ["A1:A2"]}),
+    )
+    .unwrap();
+    assert_eq!(printed(&s).unwrap(), ["A1:A2"]);
+
+    for (ranges, why) in [
+        (json!([]), "ranges names no range"),
+        (json!([3]), "ranges: 3 is not a range"),
+        (json!(["nowhere!A1"]), "nowhere"),
+    ] {
+        let args = json!({"sheet": "Sheet1", "ranges": ranges});
+        let refusal = run(&mut s, "setPrintArea", args).unwrap_err();
+        assert!(refusal.reason.contains(why), "{refusal}");
+    }
+    assert_eq!(printed(&s).unwrap(), ["A1:A2"], "a refusal changes nothing");
+
+    for _ in 0..2 {
+        run(&mut s, "clearPrintArea", json!({"sheet": "Sheet1"})).unwrap();
+        assert!(printed(&s).is_err());
+    }
+}
+
 #[test]
 fn a_placement_is_checked_before_anything_is_placed() {
     let mut s = book();

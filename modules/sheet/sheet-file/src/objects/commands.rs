@@ -23,7 +23,7 @@
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
-use super::write::Pending;
+use super::write::{Pending, Renumbered};
 use super::{
     a1, cell_id, chart, count, escape_id, failed, flag, invalid, resolve, sheet_id, sheet_name,
     split_sheet, text_of, Answer, Written,
@@ -46,9 +46,11 @@ type Args = Map<String, Value>;
 const COMMANDS: &[&str] = &[
     "addSheet",
     "clearCells",
+    "clearPrintArea",
     "deleteChart",
     "deleteColumns",
     "deleteRows",
+    "duplicateSheet",
     "exportCsv",
     "fillDown",
     "fillRight",
@@ -57,8 +59,10 @@ const COMMANDS: &[&str] = &[
     "insertColumns",
     "insertRows",
     "mergeCells",
+    "moveSheet",
     "setBorders",
     "setColumnWidth",
+    "setPrintArea",
     "setRowHeight",
     "sortRange",
     "toggleR1C1",
@@ -85,6 +89,31 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
             let id = escape_id(&sheet_name(s, made)?);
             p.done.created.push(id.clone());
             json!(id)
+        }
+        "duplicateSheet" => {
+            let made = s.duplicate_sheet(sheet_of(s, args)?)?;
+            p.done.renumbered.push(Renumbered::Inserted { sheet: made });
+            let id = escape_id(&sheet_name(s, made)?);
+            p.done.created.push(id.clone());
+            json!(id)
+        }
+        "moveSheet" => {
+            let from = sheet_of(s, args)?;
+            let to = tab(s, args)?;
+            s.move_sheet(from, to)?;
+            if from != to {
+                p.done.renumbered.push(Renumbered::Moved { from, to });
+            }
+            Value::Null
+        }
+        "setPrintArea" => {
+            let sheet = sheet_of(s, args)?;
+            s.set_print_areas(sheet, &areas(args)?)?;
+            Value::Null
+        }
+        "clearPrintArea" => {
+            s.set_print_areas(sheet_of(s, args)?, &[])?;
+            Value::Null
         }
         "insertRows" => edit(s, args, StructuralEdit::InsertRows)?,
         "deleteRows" => edit(s, args, StructuralEdit::DeleteRows)?,
@@ -198,8 +227,41 @@ pub(super) fn named(s: &SheetSession, name: &str) -> Answer<u16> {
     sheet_id(s, name).map_err(|e| invalid(e.reason))
 }
 
+/// The sheet the argument `sheet` names.
+fn sheet_of(s: &SheetSession, args: &Args) -> Answer<u16> {
+    named(s, text_of(args, "sheet").unwrap_or_default())
+}
+
+/// The place among the tabs the argument `to` names, the first one 0.
+fn tab(s: &SheetSession, args: &Args) -> Answer<u16> {
+    let to = count(args, "to")?.ok_or_else(|| invalid("to is missing"))?;
+    let sheets = s.list_sheets().len();
+    u16::try_from(to)
+        .ok()
+        .filter(|&to| usize::from(to) < sheets)
+        .ok_or_else(|| {
+            invalid(format!(
+                "to {to}: the last of {sheets} sheets is {}",
+                sheets - 1
+            ))
+        })
+}
+
+/// The ranges a print area is set to.
+fn areas(args: &Args) -> Answer<Vec<String>> {
+    let ranges = args.get("ranges").and_then(Value::as_array);
+    let Some(ranges) = ranges.filter(|ranges| !ranges.is_empty()) else {
+        return Err(invalid("ranges names no range; clearPrintArea clears one"));
+    };
+    let range = |r: &Value| match r {
+        Value::String(r) => Ok(r.clone()),
+        r => Err(invalid(format!("ranges: {r} is not a range"))),
+    };
+    ranges.iter().map(range).collect()
+}
+
 fn edit(s: &mut SheetSession, args: &Args, kind: StructuralEdit) -> Answer<Value> {
-    let sheet = named(s, text_of(args, "sheet").unwrap_or_default())?;
+    let sheet = sheet_of(s, args)?;
     let at = count(args, "at")?.unwrap_or(0);
     let n = count(args, "count")?.unwrap_or(1);
     s.structural_edit(sheet, kind, at, n)?;
@@ -300,7 +362,7 @@ fn size(s: &mut SheetSession, args: &Args, columns: bool) -> Answer<()> {
     if size.is_some_and(|size| size <= 0.0) {
         return Err(invalid(format!("a {what} size must be above 0")));
     }
-    let sheet = named(s, text_of(args, "sheet").unwrap_or_default())?;
+    let sheet = sheet_of(s, args)?;
     if columns {
         s.set_col_width(sheet, first, last, size)?;
     } else {

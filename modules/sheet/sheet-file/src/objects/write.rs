@@ -89,6 +89,39 @@ pub struct Renamed {
     pub was: String,
 }
 
+/// A change after which sheets have other numbers: a sheet's number is its
+/// place among the tabs.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(tag = "change", rename_all = "camelCase")]
+pub enum Renumbered {
+    Deleted {
+        sheet: u16,
+    },
+    /// A new sheet stands at `sheet`.
+    Inserted {
+        sheet: u16,
+    },
+    Moved {
+        from: u16,
+        to: u16,
+    },
+}
+
+impl Renumbered {
+    /// The number sheet `id` has afterwards; none when it is gone.
+    fn now(self, id: u16) -> Option<u16> {
+        Some(match self {
+            Self::Deleted { sheet } if id == sheet => return None,
+            Self::Deleted { sheet } => id - u16::from(id > sheet),
+            Self::Inserted { sheet } => id + u16::from(id >= sheet),
+            Self::Moved { from, to } if id == from => to,
+            Self::Moved { from, to } if from < id && id <= to => id - 1,
+            Self::Moved { from, to } if to <= id && id < from => id + 1,
+            Self::Moved { .. } => id,
+        })
+    }
+}
+
 /// What a write did, for what the host keeps besides the workbook.
 #[derive(Serialize, Debug, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -101,10 +134,18 @@ pub struct Written {
     pub name: Option<String>,
     /// The charts that are gone: what is placed of them goes too.
     pub deleted_charts: Vec<u32>,
-    /// The sheets that are gone.
-    pub deleted_sheets: Vec<u16>,
+    /// What gave sheets other numbers, in its order.
+    pub renumbered: Vec<Renumbered>,
     /// The id of what each `create` made, in their order.
     pub created: Vec<String>,
+}
+
+impl Written {
+    /// The number the sheet `id` of the workbook before the write has after
+    /// it; none when it is gone.
+    pub fn sheet_now(&self, id: u16) -> Option<u16> {
+        self.renumbered.iter().try_fold(id, |id, r| r.now(id))
+    }
 }
 
 /// The cells written since the last operation that reads them: a grid of
@@ -545,7 +586,7 @@ fn delete<'a>(s: &SheetSession, kind: &str, id: &str) -> Answer<Step<'a>> {
             Ok(Box::new(move |s, p| {
                 p.flush(s)?;
                 s.delete_sheet(sheet)?;
-                p.done.deleted_sheets.push(sheet);
+                p.done.renumbered.push(Renumbered::Deleted { sheet });
                 Ok(())
             }))
         }

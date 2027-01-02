@@ -717,18 +717,6 @@ impl Chart {
     }
 }
 
-/// The id a sheet has once the sheets `deleted` are gone, one after the other.
-fn id_after(mut sheet: u16, deleted: &[u16]) -> Option<u16> {
-    for &gone in deleted {
-        match sheet.cmp(&gone) {
-            std::cmp::Ordering::Equal => return None,
-            std::cmp::Ordering::Greater => sheet -= 1,
-            std::cmp::Ordering::Less => {}
-        }
-    }
-    Some(sheet)
-}
-
 impl Page {
     /// What the pages show of the workbook `s`, before it changes.
     pub fn read(model: &CanvasModel, s: &mut SheetSession) -> Page {
@@ -798,7 +786,7 @@ impl Page {
     pub fn refresh(self, doc: &mut DocSession, s: &SheetSession, written: &Written) -> Result<()> {
         let sheets = s.list_sheets();
         let name_of = |sheet: u16| {
-            let sheet = id_after(sheet, &written.deleted_sheets)?;
+            let sheet = written.sheet_now(sheet)?;
             let info = sheets.iter().find(|x| x.id == sheet)?;
             Some((sheet, info.name.as_str()))
         };

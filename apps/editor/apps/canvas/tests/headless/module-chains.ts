@@ -334,6 +334,17 @@ export const CHAINS: Record<string, Chain> = {
       await m.run("sheet.command.addSheet", { name: "Größen" });
       await m.run("sheet.command.addSheet", { name: "Größen" });
       await m.list("sheet/sheet");
+      await m.run("sheet.command.duplicateSheet", { sheet });
+      await m.run("sheet.command.duplicateSheet", { sheet: "Größe" });
+      await m.run("sheet.command.moveSheet", { sheet: "Größen", to: 0 });
+      await m.run("sheet.command.moveSheet", { sheet: "Größen", to: 99 });
+      await m.list("sheet/sheet");
+      await m.run("sheet.command.setPrintArea", {
+        sheet,
+        ranges: ["A1:B3", "C1:C3"],
+      });
+      await m.run("sheet.command.setPrintArea", { sheet, ranges: [] });
+      await m.run("sheet.command.clearPrintArea", { sheet });
     },
   },
   "sheet: ranges and charts on the page": {

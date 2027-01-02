@@ -467,6 +467,10 @@ each published canary added is under [Releases](#releases).
   `mergeCells`, `unmergeCells`, `setBorders { range, edges: all | outline | top | right |
 bottom | left, style, color? }`, `setColumnWidth` and `setRowHeight { sheet, first, last?,
 size? }` (no size clears it), each one workbook version and one undo step.
+- **Sheet commands** (ADR 544). Typed `duplicateSheet { sheet }` (answers the copy),
+  `moveSheet { sheet, to }` (`to`: the place among the tabs, the first one 0),
+  `setPrintArea { sheet, ranges }` and `clearPrintArea { sheet }`, in the same way; a sheet is
+  deleted as an object.
 - **Placement and chart delete** (plan G4, ADR 522). Typed `place { source: range | name |
 printArea, ref, chain?, repeatHeaderRows, sizing, box?, view?, print? }` puts an A1 range, a
   defined name or table (the placement keeps the name, as the panel's Place does) or a sheet's
