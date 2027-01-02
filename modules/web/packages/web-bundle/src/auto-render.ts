@@ -87,6 +87,9 @@ export type ReconcileReason = "open" | "change" | "undo";
 export interface AutoRenderer {
   /** Run a pass now (after any pass in flight). */
   reconcile(reason: ReconcileReason): Promise<void>;
+  /** Draw every web frame of the document on screen anew, whatever it
+   *  changed. */
+  redraw(): Promise<void>;
   /** Resolves once no pass is scheduled or running. */
   idle(): Promise<void>;
   /** The labels of every web frame the last pass found, by frame id. */
@@ -416,6 +419,10 @@ export function startAutoRender(
 
   const renderer: AutoRenderer = {
     reconcile: (reason) => run(reason),
+    redraw() {
+      docs.current.key.clear();
+      return run("open");
+    },
     async idle() {
       for (;;) {
         if (timer) {

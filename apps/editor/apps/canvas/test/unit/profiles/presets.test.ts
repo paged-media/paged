@@ -53,10 +53,15 @@ describe("solo presets", () => {
         ...(solo.alsoBundles ?? []),
       ]);
       expect(profile.panels).toEqual([...solo.panelIds]);
-      expect(profile.regions["tool-rail"]).toEqual({
-        kind: "list",
-        items: [...ALWAYS_IN_PALETTE, ...solo.toolIds, BUNDLES_ENTRY],
-      });
+      // An application without tools has no rail (ADR 1270).
+      expect(profile.regions["tool-rail"]).toEqual(
+        solo.regions?.["tool-rail"] === null
+          ? null
+          : {
+              kind: "list",
+              items: [...ALWAYS_IN_PALETTE, ...solo.toolIds, BUNDLES_ENTRY],
+            },
+      );
       expect(profile.regions.menubar).toEqual({
         kind: "list",
         items: [...solo.menuTopLevels, BUNDLES_ENTRY],

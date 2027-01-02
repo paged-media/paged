@@ -131,6 +131,14 @@ describe("what a workflow mode's workspace opens with", () => {
       ["right.application.1", ["paged.layers"]],
     ]);
     expect(activeOf(ws, "right.application.0")).toBe("a");
+    expect(ws.docks.right.width).toBeNull();
+    const wide = modeWorkspace({
+      docks: { left: [["a"]], width: { left: 520 } },
+    });
+    expect([wide.docks.left.width, wide.docks.right.width]).toEqual([
+      520,
+      null,
+    ]);
     // A panel opens on the side it asks for, in a dock without groups too.
     const opened = openTab(ws, "paged.info", "left");
     expect(tabsOf(opened, "left")).toEqual([["left.opened", ["paged.info"]]]);

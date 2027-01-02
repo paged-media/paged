@@ -192,6 +192,9 @@ export interface ApplicationSpec {
 export interface ApplicationDocks {
   readonly left?: readonly (readonly string[])[];
   readonly right?: readonly (readonly string[])[];
+  /** How wide a dock opens (CSS px), until the person sizes it. Absent: as
+   *  the editor's. */
+  readonly width?: { readonly left?: number; readonly right?: number };
 }
 
 /** An editor profile as a host or a preset writes it. */

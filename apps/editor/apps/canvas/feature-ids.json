@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1113,
+    "command": 1117,
     "keybinding": 287,
     "menu": 760,
     "panel": 142,
@@ -3841,6 +3841,16 @@
       "owner": "media.paged.web"
     },
     {
+      "id": "command:media.paged.web.command.browserPreview",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "command:media.paged.web.command.exportHtml",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
       "id": "command:media.paged.web.command.importHtml",
       "kind": "command",
       "owner": "media.paged.web"
@@ -3861,12 +3871,22 @@
       "owner": "media.paged.web"
     },
     {
+      "id": "command:media.paged.web.command.redrawPages",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
       "id": "command:media.paged.web.command.renderWebFlow",
       "kind": "command",
       "owner": "media.paged.web"
     },
     {
       "id": "command:media.paged.web.command.renderWebFrame",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "command:media.paged.web.command.saveFlattenedCopy",
       "kind": "command",
       "owner": "media.paged.web"
     },

@@ -292,14 +292,28 @@ function readDocks(
   const side = (of: unknown) =>
     of === undefined || (Array.isArray(of) && of.every(isStringArray));
   if (value === undefined || value === "closed") return value;
-  if (isRecord(value) && side(value.left) && side(value.right)) {
-    const { left, right } = value as ApplicationDocks;
-    return { ...(left ? { left } : {}), ...(right ? { right } : {}) };
+  const px = (of: unknown) =>
+    of === undefined ||
+    (typeof of === "number" && Number.isFinite(of) && of > 0);
+  const wide = (of: unknown) =>
+    of === undefined || (isRecord(of) && px(of.left) && px(of.right));
+  if (
+    isRecord(value) &&
+    side(value.left) &&
+    side(value.right) &&
+    wide(value.width)
+  ) {
+    const { left, right, width } = value as ApplicationDocks;
+    return {
+      ...(left ? { left } : {}),
+      ...(right ? { right } : {}),
+      ...(width ? { width } : {}),
+    };
   }
   problems.push({
     path: "application.docks",
     message:
-      'expected "closed" or the groups of panels by side, { left, right }; ignored',
+      'expected "closed" or the groups of panels by side, { left, right, width }; ignored',
   });
   return undefined;
 }

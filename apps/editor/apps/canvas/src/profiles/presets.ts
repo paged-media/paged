@@ -81,7 +81,9 @@ export function soloPreset(profile: SoloProfile): EditorProfile {
       menubar: { items: [...profile.menuTopLevels, BUNDLES_ENTRY] },
       // One mode: the switcher, and the zoom control it holds, are not rendered.
       "mode-bar": null,
+      ...profile.regions,
     },
+    ...(profile.canvas ? { canvas: profile.canvas } : {}),
     ...(profile.features ? { features: profile.features } : {}),
     ...(profile.application ? { application: profile.application } : {}),
     documentSizePt: profile.documentSizePt,

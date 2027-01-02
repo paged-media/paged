@@ -36,6 +36,12 @@
       "media.paged.sheet.command.zoom100": "The size on the screen; a file holds none of it.",
       "media.paged.sheet.command.zoomIn": "The size on the screen; a file holds none of it.",
       "media.paged.sheet.command.zoomOut": "The size on the screen; a file holds none of it."
+    },
+    "media.paged.web": {
+      "media.paged.web.command.browserPreview": "What the panel shows.",
+      "media.paged.web.command.exportHtml": "The frame's properties html and css.",
+      "media.paged.web.command.redrawPages": "renderWebFlow, with the frame",
+      "media.paged.web.command.saveFlattenedCopy": "bakeWebFrame, with the frame, in a copy of the file"
     }
   },
   "plugins": {

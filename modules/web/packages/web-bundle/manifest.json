@@ -7,7 +7,11 @@
   "capabilities": {
     "document": {
       "read": "broad",
-      "write": "scoped"
+      "write": "scoped",
+      "openNative": true
+    },
+    "documents": {
+      "export": true
     },
     "rendering": ["sceneLayer", "overlay"],
     "editContext": ["webFrame"],
@@ -45,7 +49,11 @@
       "media.paged.web.command.unthreadWebFlow",
       "media.paged.web.command.threadWebFlowNamed",
       "media.paged.web.command.bakeWebFrame",
-      "media.paged.web.command.openWebSource"
+      "media.paged.web.command.openWebSource",
+      "media.paged.web.command.redrawPages",
+      "media.paged.web.command.browserPreview",
+      "media.paged.web.command.exportHtml",
+      "media.paged.web.command.saveFlattenedCopy"
     ],
     "editContexts": [
       {
@@ -68,6 +76,7 @@
       }
     ],
     "importers": ["media.paged.web.importer.html"],
+    "documentKinds": ["media.paged.web.documentKind.page"],
     "objectModel": {
       "kinds": [
         {

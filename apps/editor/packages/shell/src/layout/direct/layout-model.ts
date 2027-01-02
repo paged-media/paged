@@ -143,7 +143,7 @@ export interface ModePanels {
 /** The arrangement an application opens with (editor ADR 1268). */
 function applicationWorkspace(docks: ApplicationDocks): WorkspaceLayout {
   const dock = (side: DockSide): LayoutDock => ({
-    width: null,
+    width: docks.width?.[side] ?? null,
     groups: (docks[side] ?? [])
       .filter((tabs) => tabs.length > 0)
       .map((tabs, i) => ({
