@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1098,
+    "command": 1105,
     "keybinding": 284,
-    "menu": 755,
+    "menu": 760,
     "panel": 142,
     "tool": 123
   },
@@ -3056,6 +3056,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.deleteObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.deleteRows",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3151,7 +3156,17 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.insertChart",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.insertColumns",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.insertPicture",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3207,6 +3222,26 @@
     },
     {
       "id": "command:media.paged.sheet.command.nextSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectBackward",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectForward",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectToBack",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectToFront",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -6966,6 +7001,16 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "menu:Context/Bring forward",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Bring to front",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/Circle invalid data",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6987,6 +7032,11 @@
     },
     {
       "id": "menu:Context/Data validation…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Delete",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
@@ -7072,6 +7122,16 @@
     },
     {
       "id": "menu:Context/Rename sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Send backward",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Send to back",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },

@@ -26,6 +26,7 @@ import { contributePanel } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { COMMANDS, NOTICES, PANELS } from "./messages";
+import { objectCommands } from "./object-commands";
 import type { SessionResult, WorkbookSession } from "./session";
 import { makeWorksheetEditor } from "./surface/worksheet-editor";
 import { worksheetUi, type WorksheetUi } from "./surface/worksheet-ui";
@@ -95,7 +96,7 @@ export function contributeApplication(
   });
   const command = (
     id: keyof typeof COMMANDS & string,
-    run: () => SessionResult | void | Promise<SessionResult>,
+    run: () => SessionResult | void | Promise<SessionResult | void>,
     when = () => active && workbookIsOpen(),
   ) =>
     host.contribute.command({
@@ -112,6 +113,8 @@ export function contributeApplication(
   command("zoomOut", () => ui.zoom.step(-1));
   command("zoom100", () => ui.zoom.set(1));
   command("renameSheet", () => ui.askName(session.state().activeSheet));
+  for (const [id, run, offered] of objectCommands(host, session, ui))
+    command(id, run, () => active && workbookIsOpen() && (offered?.() ?? true));
 
   const subs: { dispose(): void }[] = [];
   const begin = () => {
@@ -133,6 +136,12 @@ export function contributeApplication(
     host.contribute.keybinding({
       key: "shift+f2",
       command: `${C}.newComment`,
+      scope: { editContext: "sheet" },
+    });
+    // Excel's key for the first object of a sheet; Tab goes on from there.
+    host.contribute.keybinding({
+      key: "ctrl+alt+5",
+      command: `${C}.nextObject`,
       scope: { editContext: "sheet" },
     });
     // The workbook is the document: its menus, bar, keys and the panels that

@@ -93,6 +93,7 @@ function open() {
       drawn.push(args);
       return new Uint8Array([1]);
     },
+    addChart: () => 0,
     resolveRange(from: number, text: string) {
       if (text === "Prices!B3:C4")
         return {
@@ -138,6 +139,8 @@ function open() {
       target.follow();
     },
     cells: sceneOf,
+    change: () => false,
+    marked: () => {},
     failed: (what, err) => {
       throw new Error(`${what}: ${String(err)}`);
     },
@@ -178,7 +181,7 @@ describe("a worksheet's window", () => {
   test("opens at A1, with A1 selected", () => {
     const w = open();
     const scenes: GridScene[] = [];
-    w.target.showWorksheet((s) => scenes.push(s), AREA);
+    w.target.doors.showWorksheet((s) => scenes.push(s), AREA);
     expect(w.target.shown).toBe(true);
     expect(w.at()).toEqual(START);
     expect(w.active()).toEqual({ row: 0, col: 0 });
@@ -186,7 +189,7 @@ describe("a worksheet's window", () => {
 
   test("scrolls by points, and not before the first cell", async () => {
     const w = open();
-    w.target.showWorksheet(() => {}, AREA);
+    w.target.doors.showWorksheet(() => {}, AREA);
     await drawnNow();
     expect(w.grid.wheel(0, 33)).toBe(true);
     expect(w.at()).toEqual({ ...START, firstRow: 1, scrollY: 13 });
@@ -200,7 +203,7 @@ describe("a worksheet's window", () => {
 
   test("moves as little as shows a cell whole", async () => {
     const w = open();
-    w.target.showWorksheet(() => {}, AREA);
+    w.target.doors.showWorksheet(() => {}, AREA);
     await drawnNow();
     // Row 5 is cut by the bottom edge (80 to 100 of 90 pt): one row down
     // leaves it whole and the first row uncut.
@@ -220,7 +223,7 @@ describe("a worksheet's window", () => {
 
   test("each sheet keeps its place and its selection", async () => {
     const w = open();
-    w.target.showWorksheet(() => {}, AREA);
+    w.target.doors.showWorksheet(() => {}, AREA);
     await drawnNow();
     w.grid.wheel(0, 50);
     w.select(4, 1);
@@ -235,7 +238,7 @@ describe("a worksheet's window", () => {
 
   test("a place goes with a sheet that moves; another workbook forgets it", async () => {
     const w = open();
-    w.target.showWorksheet(() => {}, AREA);
+    w.target.doors.showWorksheet(() => {}, AREA);
     await drawnNow();
     w.select(40, 1);
     const left = w.at();
@@ -250,28 +253,28 @@ describe("a worksheet's window", () => {
 
   test("an address goes to its sheet and selects what it names", () => {
     const w = open();
-    w.target.showWorksheet(() => {}, AREA);
-    expect(w.target.goToAddress("$C$5")).toBe(true);
+    w.target.doors.showWorksheet(() => {}, AREA);
+    expect(w.target.doors.goToAddress("$C$5")).toBe(true);
     expect(w.active()).toEqual({ row: 4, col: 2 });
-    expect(w.target.goToAddress("Prices!$B$3:$C$4")).toBe(true);
+    expect(w.target.doors.goToAddress("Prices!$B$3:$C$4")).toBe(true);
     expect(w.active()).toEqual({ row: 2, col: 1 });
-    expect(w.target.goToAddress("nowhere")).toBe(false);
-    expect(w.target.goToAddress("  ")).toBe(false);
+    expect(w.target.doors.goToAddress("nowhere")).toBe(false);
+    expect(w.target.doors.goToAddress("  ")).toBe(false);
     expect(w.active()).toEqual({ row: 2, col: 1 });
   });
 
   test("the frame is asked for where the window is", () => {
     const w = open();
     const size = { widthPt: 240, heightPt: 110, scale: 2 };
-    expect(w.target.worksheetView(size, {})).toBeNull();
-    w.target.showWorksheet(() => {}, AREA);
-    expect(w.target.worksheetView(size, {})).toEqual(new Uint8Array([1]));
-    expect(w.drawn).toEqual([[0, { ...START, ...size }, {}]]);
+    expect(w.target.doors.worksheetView(size, {})).toBeNull();
+    w.target.doors.showWorksheet(() => {}, AREA);
+    expect(w.target.doors.worksheetView(size, {})).toEqual(new Uint8Array([1]));
+    expect(w.drawn).toEqual([[0, { ...START, ...size }, { object: null }]]);
   });
 
   test("closing the workbook closes the window", () => {
     const w = open();
-    const hide = w.target.showWorksheet(() => {}, AREA);
+    const hide = w.target.doors.showWorksheet(() => {}, AREA);
     w.show(null);
     expect(w.grid.window).toBeNull();
     hide();

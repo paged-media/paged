@@ -556,6 +556,24 @@ describe("recovery", () => {
     expect(recoveryOffers(third.scope).list()).toHaveLength(1);
   });
 
+  test("a copy that is slow to come back never takes a file opened meanwhile", async () => {
+    const fs = memoryFs();
+    const first = await started(fs);
+    await first.open(fileOf("plan.txt", "P", diskFile("plan.txt").handle));
+    first.book.type("P, edited");
+    await first.keep();
+    await first.crash();
+    const next = await started(fs);
+    await next.create({ yields: true });
+    const offer = recoveryOffers(next.scope).current()!;
+    const late = restoreCheckpoint(next.editor, offer, next.sinks);
+    await next.open(fileOf("b.book", "B", diskFile("b.book").handle));
+    await late;
+    expect(next.book.text).toBe("B");
+    expect(kindDocumentOf(next.scope)?.name).toBe("b.book");
+    expect(next.dirty()).toBe(false);
+  });
+
   test("another application is not offered it, and a save ends it", async () => {
     const fs = memoryFs();
     const first = await started(fs);

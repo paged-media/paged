@@ -36,8 +36,10 @@ import type {
 } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 
+import type { SheetObjectKind } from "../engine-drawn";
 import { WORKSHEET } from "../messages";
 import type { WorkbookSession } from "../session";
+import { ChartCard } from "./chart-card";
 import { DataCards } from "./data-cards";
 import { FindReplace } from "./find-replace";
 import { entryOf, FormulaField } from "./formula-row";
@@ -138,9 +140,9 @@ function WorksheetView({
   mayFocus: (() => boolean) | undefined;
 }) {
   const areaRef = useRef<HTMLDivElement | null>(null);
-  const canvas = useViewCanvas(host, areaRef);
+  const canvas = useViewCanvas(host, areaRef, session.worksheetPicture);
   const [worksheet] = useState(() => ({
-    Cells: makeViewCells(canvas.draw),
+    Cells: makeViewCells(canvas.draw, canvas.surfaces),
     aim: ui.aim,
     focusable: mayFocus ?? (() => false),
   }));
@@ -232,6 +234,7 @@ function WorksheetView({
             />
           </div>
         ) : null}
+        <ObjectSelected session={session} />
         <Cards session={session} ui={ui} link={link} focusGrid={focusGrid} />
         {shows ? null : (
           <NoDisplay
@@ -345,7 +348,7 @@ function Cards({
   focusGrid: () => void;
 }) {
   const { t } = useStrings();
-  const { finding } = useWorksheetUi(ui);
+  const { finding, charting } = useWorksheetUi(ui);
   const view = useSessionView(session, () => ({
     card: session.dataCard(),
     alert: session.entryAlert(),
@@ -383,6 +386,18 @@ function Cards({
           style={card}
           button={button}
           done={done}
+        />
+      ) : null}
+      {charting ? (
+        <ChartCard
+          session={session}
+          chrome={{
+            style: card,
+            button,
+            done,
+            NumericField: link.NumericField,
+          }}
+          close={() => ui.chart(false)}
         />
       ) : null}
       {finding > 0 ? (
@@ -425,6 +440,42 @@ function Cards({
     </div>
   );
 }
+
+const SELECTED: Record<SheetObjectKind, string> = {
+  chart: WORKSHEET.chartSelected,
+  picture: WORKSHEET.pictureSelected,
+  shape: WORKSHEET.shapeSelected,
+  group: WORKSHEET.groupSelected,
+  other: WORKSHEET.otherSelected,
+};
+
+/** The selected object, for who does not see its handles. */
+function ObjectSelected({ session }: { session: WorkbookSession }) {
+  const { t } = useStrings();
+  const object = useSessionView(session, () => {
+    const now = session.selectedObject();
+    return now && { kind: now.kind, name: now.name };
+  });
+  return (
+    <div
+      role="status"
+      data-testid="sheet-object-selected"
+      style={{
+        position: "absolute",
+        width: 1,
+        height: 1,
+        overflow: "clip",
+        clipPath: "inset(50%)",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {object ? t(SELECTED[object.kind], { name: object.name }) : ""}
+    </div>
+  );
+}
+
+/** A button on the sheet's white, in every theme. */
+const onPaper: CSSProperties = { color: "#1a1a1a" };
 
 /** Nothing can be shown: the workbook is whole, and can be taken away. */
 function NoDisplay({
@@ -501,6 +552,7 @@ function NoDisplay({
           <button
             type="button"
             className="pg-outline-button"
+            style={onPaper}
             onClick={() => {
               const copy = session.saveWorkbook();
               if (copy)
@@ -516,6 +568,7 @@ function NoDisplay({
             <button
               type="button"
               className="pg-outline-button"
+              style={onPaper}
               onClick={() => copy(draft)}
             >
               {t(WORKSHEET.copyEntry)}
@@ -524,6 +577,7 @@ function NoDisplay({
           <button
             type="button"
             className="pg-outline-button"
+            style={onPaper}
             onClick={() => copy(details)}
           >
             {t(WORKSHEET.copyDetails)}

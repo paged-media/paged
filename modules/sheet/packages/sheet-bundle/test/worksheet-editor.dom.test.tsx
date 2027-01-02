@@ -252,6 +252,8 @@ describe("the worksheet's screen", () => {
     expect(surfaces).toHaveLength(2);
     expect(surfaces[0]!.disposed).toBe(true);
     expect(state()).toBe("ready");
+    // The new one starts empty: it is drawn on without a change of the cells.
+    expect(surfaces[1]!.frames.length).toBeGreaterThan(0);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.activeElement).toBe(cell());
   });
@@ -277,6 +279,18 @@ describe("the worksheet's screen", () => {
     expect(state()).toBe("ready");
     expect(s.shown.text).toBe("half an ent");
     expect(document.activeElement).toBe(cell());
+  });
+
+  test("a display that cannot be given back is followed by a new one, with the cells", async () => {
+    const { surfaces } = await open(["ready", "ready"]);
+    surfaces[0]!.retries = [false];
+    await act(async () => surfaces[0]!.lose("no scene"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(surfaces).toHaveLength(2);
+    expect(surfaces[1]!.frames.length).toBeGreaterThan(0);
+    expect(state()).toBe("ready");
   });
 
   test("the address goes where it names, or says that it names nothing", async () => {
@@ -353,5 +367,161 @@ describe("the tabs of the workbook", () => {
     expect(shown.sheet).toBe(2);
     fireEvent.keyDown(cell(), { key: "F10", shiftKey: true });
     expect(ui.target()).toBe("cells");
+  });
+
+  test("the pointer over the headings says what a press would do", async () => {
+    await open();
+    const grid = screen.getByTestId("sheet-frame-surface");
+    const over = (clientX: number, clientY: number) => {
+      fireEvent.pointerMove(grid, { clientX, clientY });
+      return grid.style.cursor;
+    };
+    const [left, top] = grid.getAttribute("data-heading-pt")!.split(",");
+    const edge = ((Number(left) + 48) * 4) / 3;
+    expect(over(edge + 3, 5)).toBe("col-resize");
+    expect(over(edge - 20, 5)).toBe("default");
+    expect(over(5, ((Number(top) + 15) * 4) / 3)).toBe("row-resize");
+    expect(over(200, 200)).toBe("cell");
+  });
+
+  test("a press on an object is the object's, and its keys too", async () => {
+    const did: string[] = [];
+    let chosen: string | null = null;
+    const s = fakeSession({
+      // A chart lies over the left half, 300 points wide.
+      objectCursor: (x) => (x < 300 ? "move" : null),
+      objectDown: (x, y) => (
+        (chosen = "chart:0"),
+        did.push(`down ${Math.round(x)},${Math.round(y)}`),
+        true
+      ),
+      objectMove: (x, _, keep) =>
+        void did.push(`move ${Math.round(x)} ${keep}`),
+      objectUp: (cancel) => void did.push(cancel ? "off" : "up"),
+      selectObject: (id) => void did.push(`select ${id}`),
+      selectedObject: () =>
+        chosen === null
+          ? null
+          : ({ id: chosen, kind: "chart", name: "Costs" } as never),
+      handleGridKey: (e) => (did.push(`key ${e.key}`), true),
+      pointerDownInFrame: () => (did.push("cells"), true),
+    });
+    const { ui } = await open(["ready"], { session: s });
+    const grid = screen.getByTestId("sheet-frame-surface");
+    const spoken = () =>
+      screen.getByTestId("sheet-object-selected").textContent;
+    fireEvent.pointerMove(grid, { clientX: 200, clientY: 200 });
+    expect(grid.style.cursor).toBe("move");
+    expect(spoken()).toBe("");
+    fireEvent.pointerDown(grid, { button: 0, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(grid, { clientX: 240, clientY: 200, shiftKey: true });
+    fireEvent.pointerUp(grid, { clientX: 240, clientY: 200 });
+    expect(did).toEqual(["down 150,150", "move 180 true", "up"]);
+    await act(async () => s.changed());
+    expect(spoken()).toBe("Chart Costs selected");
+
+    // What is typed is not for the cell under it.
+    did.length = 0;
+    const typed = fireEvent.keyDown(cell(), { key: "a" });
+    expect(typed).toBe(false);
+    expect(did).toEqual(["key a"]);
+
+    did.length = 0;
+    fireEvent.pointerDown(grid, { button: 2, clientX: 200, clientY: 200 });
+    expect(ui.target()).toBe("object");
+    expect(did).toEqual(["down 150,150", "off"]);
+
+    did.length = 0;
+    chosen = null;
+    fireEvent.pointerDown(grid, { button: 0, clientX: 600, clientY: 200 });
+    expect(did).toEqual(["select null", "cells"]);
+  });
+
+  test("a click on a comment's mark opens the comment", async () => {
+    const cards: unknown[] = [];
+    const s = fakeSession({
+      pointerDownInFrame: () => true,
+      pointerUpInFrame: () => true,
+      openDataCard: (card) => (cards.push(card), true),
+      cellComments: {
+        thread: () => null,
+        note: () => ({ author: "Ada", text: "Net" }),
+      } as never,
+    });
+    await open(["ready"], { session: s });
+    const grid = screen.getByTestId("sheet-frame-surface");
+    const [left, top] = grid
+      .getAttribute("data-heading-pt")!
+      .split(",")
+      .map(Number) as [number, number];
+    const click = (xPt: number, yPt: number) => {
+      const at = {
+        clientX: ((left + xPt) * 4) / 3,
+        clientY: ((top + yPt) * 4) / 3,
+      };
+      fireEvent.pointerDown(grid, { button: 0, ...at });
+      fireEvent.pointerUp(grid, at);
+    };
+    click(20, 7);
+    expect(cards).toEqual([]);
+    click(46, 2);
+    expect(cards).toEqual([{ kind: "comment" }]);
+  });
+
+  test("a chart is made of what the selection says, or of what is typed", async () => {
+    covers("command:media.paged.sheet.command.insertChart");
+    const made: unknown[] = [];
+    const s = fakeSession({
+      chartKinds: () => ["column", "line"],
+      chartData: () => ({
+        ok: true,
+        data: {
+          values: "B2:C4",
+          categories: "A2:A4",
+          names: "B1:C1",
+          seriesIn: "columns",
+        },
+      }),
+      addChart: (chart) => (made.push(chart), true),
+    });
+    const { ui } = await open(["ready"], { session: s });
+    const change = (id: string, value: string) =>
+      fireEvent.change(screen.getByTestId(`sheet-chart-${id}`), {
+        target: { value },
+      });
+    act(() => ui.chart(true));
+    change("kind", "line");
+    change("title", " Costs ");
+    fireEvent.click(screen.getByTestId("sheet-chart-insert"));
+    expect(screen.queryByTestId("sheet-chart-card")).toBeNull();
+    // The names belong to the cells that were found.
+    act(() => ui.chart(true));
+    change("values", "E2:E9");
+    change("labels", "");
+    fireEvent.keyDown(screen.getByTestId("sheet-chart-values"), {
+      key: "Enter",
+    });
+    expect(made).toEqual([
+      {
+        kind: "line",
+        title: "Costs",
+        values: "B2:C4",
+        categories: "A2:A4",
+        names: "B1:C1",
+        seriesIn: "columns",
+      },
+      {
+        kind: "column",
+        title: "",
+        values: "E2:E9",
+        categories: "",
+        seriesIn: "columns",
+      },
+    ]);
+    act(() => ui.chart(true));
+    fireEvent.keyDown(screen.getByTestId("sheet-chart-title"), {
+      key: "Escape",
+    });
+    expect(screen.queryByTestId("sheet-chart-card")).toBeNull();
   });
 });

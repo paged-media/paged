@@ -171,6 +171,7 @@ export const SHEET_APPLICATION: EditorProfile = {
         [
           named("findReplace", "Find and replace…"),
           named("findNext", "Find next"),
+          ...sheet("nextObject"),
         ],
         SETTINGS,
       ),
@@ -183,6 +184,7 @@ export const SHEET_APPLICATION: EditorProfile = {
       menu(
         "Insert",
         sheet("insertRows", "insertColumns", "addSheet"),
+        sheet("insertChart", "insertPicture"),
         sheet("newComment"),
       ),
       menu(
@@ -196,6 +198,17 @@ export const SHEET_APPLICATION: EditorProfile = {
         sheet("mergeSelection", "unmergeSelection"),
         sheet("fitColumns", "fitRows"),
         sheet("hideSelection", "unhideSelection"),
+        [
+          {
+            menu: "Arrange",
+            rows: sheet(
+              "objectToFront",
+              "objectForward",
+              "objectBackward",
+              "objectToBack",
+            ),
+          },
+        ],
         sheet("deleteRows", "deleteColumns"),
       ),
       menu(

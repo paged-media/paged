@@ -49,8 +49,32 @@ export interface ViewCanvas {
   why: string | null;
   /** Show a frame of the whole canvas. */
   draw(frame: DrawnCells): void;
+  /** The surfaces made so far: a new one starts empty. */
+  surfaces: Surfaces;
   /** Ask for the GPU again. */
   retry(): void;
+}
+
+/** Counts the surfaces that were opened, each of which wants a frame. */
+export interface Surfaces {
+  count(): number;
+  subscribe(listener: () => void): () => void;
+}
+
+function surfaceCount(): Surfaces & { made(): void } {
+  let count = 0;
+  const listeners = new Set<() => void>();
+  return {
+    count: () => count,
+    made() {
+      count += 1;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 function sizeOf(el: HTMLElement, entry?: ResizeObserverEntry): CanvasSize {
@@ -99,6 +123,8 @@ function useSize(ref: RefObject<HTMLElement | null>): CanvasSize | null {
 export function useViewCanvas(
   host: Pick<BundleHost, "contribute">,
   ref: RefObject<HTMLElement | null>,
+  /** The bytes of a picture the frames name. */
+  picture: (key: string) => Uint8Array | null,
 ): ViewCanvas {
   const size = useSize(ref);
   const [attempt, setAttempt] = useState(0);
@@ -109,6 +135,7 @@ export function useViewCanvas(
   const shown = useRef<CanvasSize | null>(null);
   const hadGpu = useRef(false);
   const measured = size !== null;
+  const [surfaces] = useState(surfaceCount);
 
   // One canvas for each attempt: what was given to the engine once cannot be
   // given again. Later sizes go with the frames.
@@ -140,9 +167,12 @@ export function useViewCanvas(
           setWhy(reason);
           setState("lost");
         },
+        picture,
       },
     );
     surface.current = opened;
+    shown.current = at;
+    surfaces.made();
     void opened.opened.then((how) => {
       if (!live) return;
       // A GPU that was there and is not given again is lost, not missing.
@@ -156,7 +186,7 @@ export function useViewCanvas(
       opened.dispose();
       made.remove();
     };
-  }, [host, ref, measured, attempt]);
+  }, [host, ref, picture, measured, attempt, surfaces]);
 
   useEffect(() => {
     shown.current = size;
@@ -188,6 +218,7 @@ export function useViewCanvas(
     state,
     why,
     draw: doors.draw,
+    surfaces,
     retry() {
       setWhy(null);
       if (state !== "lost" || !surface.current) {

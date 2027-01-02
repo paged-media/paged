@@ -99,7 +99,11 @@ export const openInApplication = (
   sinks: OpenSinks,
 ): Promise<KindOutcome> =>
   keepsKindFiles(editor.scope)
-    ? askingForDocument(editor.scope, () => open(editor, request, sinks))
+    ? askingForDocument(
+        editor.scope,
+        () => open(editor, request, sinks),
+        !request.yields && !request.recovered,
+      )
     : Promise.resolve("paged");
 
 interface OpenRequest {
