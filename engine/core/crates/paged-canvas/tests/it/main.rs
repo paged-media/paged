@@ -28,6 +28,7 @@ mod c69_text_outlines;
 mod c83_gradient_axis_read;
 mod caret_names_its_paragraph;
 mod caret_reads_effective_attributes;
+mod caret_stands_where_text_will;
 mod cell_direct_properties;
 mod cell_style_undo;
 mod cell_text;
