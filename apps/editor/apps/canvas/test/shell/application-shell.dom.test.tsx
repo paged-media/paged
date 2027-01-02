@@ -136,6 +136,11 @@ describe("an application's shell", () => {
     expect(app.q(START)).toBeNull();
     expect(app.q("[data-loading-stage]")?.dataset.loadingStage).toBe("ready");
     expect(saveStateOf(app.scope).get().document?.origin.kind).toBe("blank");
+    // Its module hears that it keeps the files here.
+    expect(app.registries.documentKinds.active(BOOK_KIND)).toBe(true);
+    expect(app.registries.documentKinds.active("media.paged.other")).toBe(
+      false,
+    );
     // No blank Letter page was made behind it.
     expect(app.editor().document.handle).toBeNull();
   });

@@ -71,3 +71,74 @@ impl ViewSurface {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use paged_view_scene::{Rgba, TextBox, TextRun, Underline, ViewItem, ViewRect};
+
+    fn inter() -> FontEntry {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/fonts/Inter.ttf");
+        FontEntry {
+            family: "Inter".into(),
+            style: None,
+            bytes: std::fs::read(path).expect("the repository's Inter").into(),
+        }
+    }
+
+    fn text(face: u16) -> ViewItem {
+        let rect = ViewRect::new(2.0, 2.0, 60.0, 15.0);
+        ViewItem::Text(TextBox {
+            rect,
+            ink: rect,
+            h_align: Default::default(),
+            v_align: Default::default(),
+            wrap: false,
+            too_wide: Default::default(),
+            runs: vec![TextRun {
+                face,
+                size: 11.0,
+                color: Rgba::BLACK,
+                underline: Underline::None,
+                strikethrough: false,
+                rise: 0.0,
+                text: "Sum".into(),
+            }],
+        })
+    }
+
+    #[test]
+    fn a_frame_is_drawn_without_a_document() {
+        let mut scene = ViewScene::new(200.0, 100.0, Rgba::rgb(0xF0F0F0));
+        let face = scene.face("Inter", 400, false);
+        scene.items.push(ViewItem::FillRect(
+            ViewRect::new(0.0, 0.0, 64.0, 15.0),
+            Rgba::WHITE,
+        ));
+        scene.items.push(text(face));
+        let frame = ViewSurface::default()
+            .frame(&scene.encode(), &[inter()])
+            .expect("a frame");
+        assert_eq!(frame.misses, ViewMisses::default());
+        assert_eq!(frame.background, Color::from_srgb8(0xF0, 0xF0, 0xF0));
+        // The cell, then its three letters.
+        assert!(frame.list.commands.len() >= 4);
+    }
+
+    #[test]
+    fn a_face_that_is_not_here_is_named_and_its_text_still_shows() {
+        let mut scene = ViewScene::new(200.0, 100.0, Rgba::WHITE);
+        let face = scene.face("Calibri", 400, false);
+        scene.items.push(text(face));
+        let mut surface = ViewSurface::default();
+        let frame = surface.frame(&scene.encode(), &[inter()]).expect("a frame");
+        assert_eq!(frame.misses.faces.len(), 1);
+        assert_eq!(frame.misses.faces[0].family, "Calibri");
+        assert!(!frame.list.commands.is_empty());
+    }
+
+    #[test]
+    fn bytes_that_are_no_scene_are_an_error() {
+        assert!(ViewSurface::default().frame(b"a page", &[inter()]).is_err());
+    }
+}

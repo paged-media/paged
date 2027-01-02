@@ -435,6 +435,9 @@ describe("contribution recording + dispose honesty", () => {
     expect(host.supports("contribute.documentKind@1")).toBe(true);
     const registered = host.contribute.documentKind(kind);
     expect(live!.documentKindsContributed()).toEqual([kind]);
+    // The harness is no application: the module's documents stay in the
+    // Paged document.
+    expect(registered.active).toBe(false);
     registered.dispose();
     expect(live!.documentKindsContributed()).toEqual([]);
   });

@@ -53,7 +53,9 @@ export interface FileDoors {
    * in `contributes.documentKinds[]`. Probe
    * `supports("contribute.documentKind@1")`.
    */
-  documentKind(contribution: DocumentKindContribution): Disposable;
+  documentKind(
+    contribution: DocumentKindContribution,
+  ): DocumentKindRegistration;
 }
 
 // --------------------------------------------------------- document kinds
@@ -137,4 +139,19 @@ export interface DocumentKindContribution {
 /** The registry an application's document kind is found in. */
 export interface DocumentKindRegistry {
   register(contribution: DocumentKindContribution): Disposable;
+  /** Does this editor keep the files of the kind `id`? Absent: it keeps
+   *  Paged documents. */
+  active?(id: string): boolean;
+}
+
+/** What registering a kind answers. */
+export interface DocumentKindRegistration extends Disposable {
+  /**
+   * This editor is the kind's application and keeps its files: New, Open
+   * and Save come to the kind, and a document of it lives nowhere else. The
+   * module restores and stores nothing by itself. False in the full editor,
+   * and where a host keeps `.paged` files. It does not change while the
+   * editor lives.
+   */
+  readonly active: boolean;
 }

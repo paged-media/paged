@@ -201,12 +201,16 @@ export function createExporterRegistry(): ExporterRegistry {
 /** The document kinds the modules bring (editor ADR 1266), by id. */
 export interface DocumentKindRegistry extends Api.DocumentKindRegistry {
   register(contribution: Api.DocumentKindContribution): Disposable;
+  active(id: string): boolean;
   get(id: string): Api.DocumentKindContribution | undefined;
   list(): Api.DocumentKindContribution[];
   onChange(handler: () => void): Disposable;
 }
 
-export function createDocumentKindRegistry(): DocumentKindRegistry {
+export function createDocumentKindRegistry(
+  /** The kind whose files the editor keeps, read at each call. */
+  kept: () => string | null = () => null,
+): DocumentKindRegistry {
   const byId = new Map<string, Api.DocumentKindContribution>();
   const listeners = new Set<() => void>();
   const emit = () => {
@@ -227,6 +231,7 @@ export function createDocumentKindRegistry(): DocumentKindRegistry {
         },
       };
     },
+    active: (id) => kept() === id,
     get: (id) => byId.get(id),
     list: () => Array.from(byId.values()),
     onChange(handler) {

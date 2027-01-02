@@ -20,6 +20,7 @@
 import { escapeArbiterOf } from "../interaction/escape-arbiter";
 import { createFeatureStore, type FeatureStore } from "./features";
 import { editorRootOf, ownsEvent } from "./editor-root";
+import { applicationOf, keepsKindFiles } from "./documents/document-kind";
 import { useEditorScope, useOwnEditorScope } from "./editor-scope";
 import { useRegistriesPerDocument } from "./documents/registry-state";
 import {
@@ -166,6 +167,9 @@ export function createShellRegistries(
      *  (`RegistriesProvider` builds it in a state initializer and attaches
      *  from its mount effect). Absent: they listen from the start. */
     listen?: boolean;
+    /** The document kind whose files this editor keeps (editor ADR 1266);
+     *  absent: Paged documents. */
+    documentKind?: () => string | null;
   } = {},
 ): ShellRegistries {
   const features = createFeatureStore(getEditor);
@@ -198,7 +202,7 @@ export function createShellRegistries(
     objectTypes: createObjectTypeRegistry(),
     importers: createImporterRegistry(),
     exporters: createExporterRegistry(),
-    documentKinds: createDocumentKindRegistry(),
+    documentKinds: createDocumentKindRegistry(options.documentKind),
     frameSurfaces: createFrameSurfaceRegistry(),
     presentations: createPresentationRegistry(),
     views: createViewRegistry(),
@@ -233,6 +237,10 @@ export function RegistriesProvider({
     createShellRegistries(getEditor, {
       // The keybindings answer the keys of this editor's root only.
       ownsKey: (event) => ownsEvent(editorRootOf(scope), event),
+      documentKind: () =>
+        keepsKindFiles(scope)
+          ? (applicationOf(scope)?.documentKind ?? null)
+          : null,
       listen: false,
     }),
   );

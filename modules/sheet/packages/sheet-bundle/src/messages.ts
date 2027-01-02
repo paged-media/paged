@@ -131,7 +131,27 @@ export const FILES = defineMessages("sheet.files", {
   xlsm: "Macro-enabled workbook (.xlsm)",
   ods: "OpenDocument spreadsheet (.ods)",
   csv: "Active sheet as CSV (.csv)",
+  tsv: "Active sheet as tab-separated text (.tsv)",
+  template: "Workbook template (.xltx)",
+  macroTemplate: "Macro-enabled template (.xltm)",
   unreadable: "the file is damaged or is not a spreadsheet",
+});
+
+/** Saving a workbook as a file of its own: what a format leaves out, and why
+ *  nothing could be written. */
+export const SAVING = defineMessages("sheet.saving", {
+  workbook: "Workbook",
+  macros: "Macros",
+  sheets:
+    "{count, plural, one {The other sheet} other {The other # sheets}}: {names}",
+  formulas:
+    "{count, plural, one {# formula, saved as its value} other {# formulas, saved as their values}" +
+    "}",
+  formatting: "Formatting",
+  objects: "Charts, pictures and comments",
+  entryRefused: "the cell you are editing does not take this entry",
+  nothingOpen: "no workbook is open",
+  failed: "the workbook could not be written in this format",
 });
 
 /** The Sheet properties panel's sections. */

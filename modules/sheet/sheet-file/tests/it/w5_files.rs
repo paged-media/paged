@@ -26,7 +26,7 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
-use sheet_file::session::files::CsvExportOptions;
+use sheet_file::session::files::{CsvExportOptions, FormatLosses};
 use sheet_file::session::SheetSession;
 
 const CT_XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
@@ -140,6 +140,33 @@ fn xlsm_saved_as_xlsx_leaves_the_vba_project_out__feat__sheet_xlsx_roundtrip() {
     // The open workbook still has its macros.
     assert!(s.has_macros());
     assert!(parts(&s.save_as("xlsm").unwrap()).contains_key("xl/vbaProject.bin"));
+}
+
+#[test]
+fn a_format_names_what_it_leaves_out__feat__sheet_export_csv() {
+    let mut s = SheetSession::load_xlsx(&package(CT_XLSM, true)).unwrap();
+    assert!(s.losses_as("xlsx", 0).unwrap().macros);
+    assert_eq!(s.losses_as("xlsm", 0).unwrap(), FormatLosses::default());
+    s.set_cell(0, 1, 0, "=B1+1").unwrap();
+    let csv = s.losses_as("csv", 0).unwrap();
+    assert!(csv.macros);
+    // The one the package brings, and this.
+    assert_eq!(csv.formulas, 2);
+    assert!(s.losses_as("pdf", 0).is_err());
+    assert!(s.losses_as("csv", 99).is_err());
+}
+
+#[test]
+fn plain_values_lose_nothing_as_csv__feat__sheet_export_csv() {
+    let mut s = SheetSession::new();
+    s.set_cell(0, 0, 0, "Region").unwrap();
+    s.set_cell(0, 1, 0, "12.5").unwrap();
+    assert_eq!(s.losses_as("csv", 0).unwrap(), FormatLosses::default());
+    // Another sheet counts once it holds something.
+    let other = s.add_sheet("Notes").unwrap();
+    assert!(s.losses_as("csv", 0).unwrap().sheets.is_empty());
+    s.set_cell(other, 0, 0, "x").unwrap();
+    assert_eq!(s.losses_as("csv", 0).unwrap().sheets, ["Notes"]);
 }
 
 #[test]

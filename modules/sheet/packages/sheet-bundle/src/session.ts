@@ -782,6 +782,8 @@ export interface WorkbookSession extends DataToolsApi {
   /** Let what the pages show of a workbook the document had before (`items`,
    *  or all of it) show this one (sheet ADR 543). One undo step. */
   relinkPlacements(items?: readonly string[]): Promise<Relinked>;
+  /** Let the workbook go; none is open after it. */
+  closeWorkbook(): void;
   /** Replace the workbook with a new blank one (one sheet, "Book1"). */
   newWorkbook(): Promise<void>;
   /** Import delimited text (CSV/TSV) as a one-sheet workbook. The host
@@ -4121,6 +4123,21 @@ export function createWorkbookSession(
     );
   }
 
+  /** An engine for a workbook that is no .xlsx file; null (said in
+   *  `bootError`) when none starts. */
+  async function bootFresh(what: string): Promise<SheetEngine | null> {
+    try {
+      const engine = await bootEmptyEngine();
+      state.bootError = null;
+      return engine;
+    } catch (err) {
+      state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
+      host.log.warn(`${what}: engine boot failed`, err);
+      emitter.emit();
+      return null;
+    }
+  }
+
   /** Make `engine` the session's workbook (a blank or CSV one): the old
    *  one is freed, placements and journal forgotten, persisted as an edit. */
   function adoptWorkbook(engine: SheetEngine, name: string): void {
@@ -6539,33 +6556,23 @@ export function createWorkbookSession(
         : { ok: false as const, message: "the newer revision did not arrive" };
     },
 
+    closeWorkbook() {
+      loadEpoch += 1;
+      unloadWorkbook();
+      emitter.emit();
+    },
+
     async newWorkbook() {
-      let engine: SheetEngine;
-      try {
-        engine = await bootEmptyEngine();
-        state.bootError = null;
-      } catch (err) {
-        state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
-        host.log.warn("newWorkbook: engine boot failed", err);
-        emitter.emit();
-        return;
-      }
+      const engine = await bootFresh("newWorkbook");
+      if (!engine) return;
       await former.replaces(engine);
       adoptWorkbook(engine, "Book1.xlsx");
       await adoptWithDocStyles();
     },
 
     async importOds(bytes, name) {
-      let engine: SheetEngine;
-      try {
-        engine = await bootEmptyEngine();
-        state.bootError = null;
-      } catch (err) {
-        state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
-        host.log.warn("importOds: engine boot failed", err);
-        emitter.emit();
-        return false;
-      }
+      const engine = await bootFresh("importOds");
+      if (!engine) return false;
       try {
         if (!engine.loadOds) throw new Error("engine wasm predates load_ods");
         engine.loadOds(bytes);
@@ -6580,16 +6587,8 @@ export function createWorkbookSession(
     },
 
     async importCsv(text, name) {
-      let engine: SheetEngine;
-      try {
-        engine = await bootEmptyEngine();
-        state.bootError = null;
-      } catch (err) {
-        state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
-        host.log.warn("importCsv: engine boot failed", err);
-        emitter.emit();
-        return false;
-      }
+      const engine = await bootFresh("importCsv");
+      if (!engine) return false;
       const base = name.replace(/\.[^.]*$/, "");
       const delimiter = /\.tsv$/i.test(name) ? "\t" : "";
       const locale =

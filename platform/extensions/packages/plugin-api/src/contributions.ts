@@ -155,6 +155,7 @@ export type {
   DocumentFile,
   DocumentFormat,
   DocumentKindContribution,
+  DocumentKindRegistration,
   DocumentKindRegistry,
   SerializedDocument,
 } from "./host-files.js";

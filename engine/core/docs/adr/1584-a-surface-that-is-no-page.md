@@ -1,0 +1,45 @@
+# ADR 1584 — A module draws a surface that is no page as a view scene
+
+- **Status:** Accepted 2027-01-02.
+- **Scope:** the crate `paged-view-scene`, `view_scene.rs` of `paged-renderer`, `view_surface.rs` of
+  `paged-canvas`, `presentView` of `paged-canvas-wasm`. Its first producer is `sheet-grid`.
+
+## Context
+
+A worksheet that fills the editor is not a page. It scrolls in panes, it has no size on paper, and
+it shows while no document is open. Its cells were drawn by a second renderer in the browser: a 2D
+canvas with the browser's own text. That painter measured and broke lines differently from the
+engine, lacked what the engine has (comment markers, double borders), and had to be kept in step
+with the table the same cells become on a page.
+
+The engine must not learn what a workbook is. Its wasm has a budget, and the workbook stays in its
+module.
+
+## Decision
+
+1. **A module describes one frame, the engine draws it.** `ViewScene` holds a size, a background, the
+   faces its text names and a list of items in paint order: clips, filled and stroked paths,
+   rectangles, text boxes and pictures. It says nothing of cells, rows or sheets.
+2. **The scene says what, the engine measures.** A text box carries its rectangle, how far its ink may
+   reach, its alignment, whether it wraps, what a line too wide does, and its runs. It never carries
+   glyph positions. So text on such a surface is shaped as text on a page is.
+3. **Coordinates are points from the surface's corner.** The presenter applies zoom and device pixels,
+   so a scene is the same at every zoom.
+4. **The scene crosses as bytes.** The module's wasm encodes it (`ViewScene::encode`), and the
+   engine's decodes it. The format has a version and reads nothing it does not know: a wrong length,
+   index or clip is an error, never a partial frame. The two sides ship together.
+5. **One presenter.** `presentView` shows the scene through the surface presenter that shows pages,
+   with the session's faces. It needs no document. It answers `false` when there is no device, as
+   `presentFrame` does, and never draws in another way by itself.
+6. **Shaped text is kept between frames** for as long as frames use it: a scrolling grid shapes the
+   rows that come in and no others.
+7. **What a frame lacks is named.** A face or a picture that is not there is reported
+   (`ViewMisses`), and its text is set in the first face.
+
+## Consequences
+
+- Another module can draw a surface of its own without a renderer of its own.
+- The display list is the engine's, so the same scene can be drawn on the CPU and compared with the
+  GPU's.
+- The engine's wasm grew by 36 KB and the sheet module's by 23 KB.
+- Pictures are part of the format. The surface is given none yet, so each is reported as missing.

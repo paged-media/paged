@@ -1,0 +1,224 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The workbook as a document of its own (editor ADR 1266): what New, Open,
+// Save, Undo and Close do to the session, over a small fake of it; and the
+// same through the real engine, where its wasm is built.
+
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "bun:test";
+
+import type { DocumentFile } from "@paged-media/plugin-api";
+
+import type { FormatLosses } from "../src/engine-files";
+import { createWorkbookSession, type WorkbookSession } from "../src/session";
+import { workbookKind } from "../src/workbook-kind";
+import { fakeBundleHost } from "./fake-host";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const built = existsSync(join(HERE, "..", "bin", "sheet_js_bg.wasm"));
+
+const file = (name: string, text = "", mimeType = ""): DocumentFile => ({
+  name,
+  bytes: new TextEncoder().encode(text),
+  mimeType,
+});
+const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+const NOTHING: FormatLosses = {
+  macros: false,
+  sheets: [],
+  formulas: 0,
+  formatting: false,
+  objects: false,
+};
+
+/** As much of a session as the kind asks. */
+function fakeSession() {
+  let revision = 0;
+  let editing = false;
+  const calls: string[] = [];
+  const fake = {
+    calls,
+    losses: NOTHING,
+    refuses: false,
+    opens: true,
+    edit: () => void (revision += 1),
+    startTyping: () => void (editing = true),
+  };
+  const load = (what: string) => async (_: unknown, name: string) => {
+    calls.push(`${what} ${name}`);
+    revision += 1;
+    return fake.opens;
+  };
+  const session = {
+    state: () => ({
+      engine: {
+        lossesAs: () => fake.losses,
+        exportCsv: (sheet: number, o: { delimiter: string }) =>
+          `${sheet}${o.delimiter}x`,
+      },
+      activeSheet: 2,
+      bootError: null,
+    }),
+    import: load("xlsx"),
+    importCsv: load("csv"),
+    importOds: load("ods"),
+    newWorkbook: async () => void calls.push("new"),
+    closeWorkbook: () => void calls.push("close"),
+    editRevision: () => revision,
+    cellEditState: () => (editing ? {} : null),
+    commitCellEdit() {
+      if (fake.refuses) return false;
+      editing = false;
+      revision += 1;
+      return true;
+    },
+    saveWorkbookAs: (kind: string) => ({
+      bytes: new TextEncoder().encode(`${kind} r${revision}`),
+      fileName: "x",
+    }),
+  };
+  return {
+    fake,
+    kind: workbookKind(() => session as unknown as WorkbookSession),
+  };
+}
+
+describe("the workbook kind", () => {
+  it("reads the sort of file from its name, or from its type", async () => {
+    const { fake, kind } = fakeSession();
+    await kind.open(file("Budget.XLSX"));
+    await kind.open(file("Lines.tsv"));
+    await kind.open(file("Old.ods"));
+    await kind.open(file("download", "a,b", "text/csv"));
+    expect(fake.calls).toEqual([
+      "xlsx Budget.XLSX",
+      "csv Lines.tsv",
+      "ods Old.ods",
+      "csv download.csv",
+    ]);
+    await expect(kind.open(file("photo.png"))).rejects.toThrow(
+      "not a spreadsheet",
+    );
+  });
+
+  it("says so when a file does not open", async () => {
+    const { fake, kind } = fakeSession();
+    fake.opens = false;
+    await expect(kind.open(file("Broken.xlsx"))).rejects.toThrow("damaged");
+  });
+
+  it("makes an untitled workbook from a template", async () => {
+    const { fake, kind } = fakeSession();
+    await kind.newDocument(file("Invoice.xltx"));
+    expect(fake.calls).toEqual(["xlsx Book1.xltx"]);
+    expect(kind.formats.find((f) => f.id === "xltx")?.save).toBe(false);
+  });
+
+  it("writes a file nobody changed as it came", async () => {
+    const { fake, kind } = fakeSession();
+    await kind.open(file("Budget.xlsx", "as it came"));
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("as it came");
+    expect(textOf((await kind.serialize("xlsm")).bytes)).toBe("xlsm r1");
+    fake.edit();
+    expect(textOf((await kind.serialize("xlsx")).bytes)).toBe("xlsx r2");
+  });
+
+  it("writes the sheet on show as text", async () => {
+    const { kind } = fakeSession();
+    expect(textOf((await kind.serialize("tsv")).bytes)).toBe("2\tx");
+  });
+
+  it("names what a format leaves out", async () => {
+    const { fake, kind } = fakeSession();
+    expect((await kind.serialize("csv")).losses).toEqual([]);
+    fake.losses = {
+      macros: true,
+      sheets: ["Q2", "Notes"],
+      formulas: 1,
+      formatting: true,
+      objects: true,
+    };
+    expect((await kind.serialize("csv")).losses).toEqual([
+      "Macros",
+      "The other 2 sheets: Q2, Notes",
+      "1 formula, saved as its value",
+      "Formatting",
+      "Charts, pictures and comments",
+    ]);
+  });
+
+  it("puts the cell being typed in first, and says when it cannot", async () => {
+    const { fake, kind } = fakeSession();
+    await kind.finishEdit();
+    expect(kind.revision!()).toBe(0);
+    fake.startTyping();
+    fake.refuses = true;
+    await expect(kind.finishEdit()).rejects.toThrow("does not take this entry");
+    fake.refuses = false;
+    await kind.finishEdit();
+    expect(kind.revision!()).toBe(1);
+  });
+});
+
+describe.skipIf(!built)(
+  `the workbook kind over the engine${built ? "" : " (unavailable: the sheet wasm)"}`,
+  () => {
+    it("opens, edits, undoes, saves and closes a workbook of no document", async () => {
+      const written: string[] = [];
+      const session = createWorkbookSession(
+        fakeBundleHost({
+          supports: (f: string) => f === "storage.blob@1",
+          blob: {
+            read: async () => null,
+            write: async (key: string) => void written.push(key),
+          } as never,
+        }),
+        { detached: true },
+      );
+      const kind = workbookKind(() => session);
+      await kind.newDocument();
+      const fresh = kind.revision!();
+      expect(session.editCell(0, 0, 0, "=1+2")).toBe(true);
+      expect(kind.revision!()).toBeGreaterThan(fresh);
+      expect(kind.history!().undo).not.toBeNull();
+      expect((await kind.serialize("csv")).losses).toEqual([
+        "1 formula, saved as its value",
+      ]);
+      expect(textOf((await kind.serialize("csv")).bytes)).toContain("3");
+      const xlsx = (await kind.serialize("xlsx")).bytes;
+      await kind.undo!();
+      expect(kind.history!()).toEqual({ undo: null, redo: {} });
+      // Reopened, and a damaged file leaves it open.
+      await kind.open({ name: "Three.xlsx", bytes: xlsx, mimeType: "" });
+      expect((await kind.serialize("xlsx")).bytes).toEqual(xlsx);
+      await expect(kind.open(file("Broken.xlsx", "no"))).rejects.toThrow();
+      expect((await kind.serialize("xlsx")).bytes).toEqual(xlsx);
+      expect(session.state().fileName).toBe("Three.xlsx");
+      await kind.close!();
+      expect(session.state().engine).toBeNull();
+      await expect(kind.serialize("xlsx")).rejects.toThrow("no workbook");
+      expect(written).toEqual([]);
+      session.dispose();
+    });
+  },
+);

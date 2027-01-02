@@ -88,6 +88,7 @@
       "media.paged.sheet.importer.csv",
       "media.paged.sheet.importer.ods"
     ],
+    "documentKinds": ["media.paged.sheet.documentKind.workbook"],
     "exporters": [
       "media.paged.sheet.exporter.xlsx",
       "media.paged.sheet.exporter.xlsm",

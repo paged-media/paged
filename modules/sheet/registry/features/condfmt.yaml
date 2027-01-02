@@ -65,7 +65,7 @@
     rust:
       - "sheet-conformance/tests/it/condfmt.rs::sheet_lower_condfmt_databar"
       - "sheet-lower/src/condfmt.rs::sheet_lower_condfmt_databar_geometry"
-      - "sheet-grid/src/lib.rs::sheet_grid_scene_databars"
+      - "sheet-grid/src/tests.rs::sheet_grid_scene_databars"
       - "sheet-file/tests/it/page_drawn.rs::bars_and_icons_are_drawn_in_their_cells"
 
 - id: sheet.lower.condfmt.iconset

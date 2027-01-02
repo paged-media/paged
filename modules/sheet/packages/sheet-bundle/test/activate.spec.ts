@@ -30,6 +30,7 @@ import type {
   Disposable,
   EditContextContribution,
   ExporterContribution,
+  DocumentKindContribution,
   ImporterContribution,
   ObjectTypeContribution,
   PanelContribution,
@@ -46,7 +47,9 @@ import { fakeBundleHost } from "./fake-host";
  *  contribute.panel / contribute.command, log, and shell.openPanel. Each
  *  registration returns a Disposable the fake tracks so we can assert
  *  teardown. */
-function fakeHost() {
+function fakeHost(application?: "application" | "editor") {
+  const kinds: DocumentKindContribution[] = [];
+  const restored: string[] = [];
   const panels: Array<PanelContribution | SchemaPanelContribution> = [];
   const commands: CommandContribution[] = [];
   const importers: ImporterContribution[] = [];
@@ -71,9 +74,15 @@ function fakeHost() {
       onDidChange: () => ({ dispose() {} }),
       onDidOpen: () => ({ dispose() {} }),
     },
+    blob: {
+      read: async (key: string) => (restored.push(key), null),
+      write: async () => {},
+    } as never,
     // The IO contribution doors are wired; the host file picker is NOT,
     // so importXlsx exercises the panel-fallback path (S-11 fallback).
     supports: (f: string) =>
+      (!!application &&
+        (f === "contribute.documentKind@1" || f === "storage.blob@1")) ||
       f === "contribute.importer@1" ||
       f === "contribute.exporter@1" ||
       f === "contribute.objectType@1" ||
@@ -100,6 +109,10 @@ function fakeHost() {
       commentAnchor(c: CommentAnchorContribution): Disposable {
         anchors.push(c);
         return track();
+      },
+      documentKind(c: DocumentKindContribution) {
+        kinds.push(c);
+        return { ...track(), active: application === "application" };
       },
       importer(c: ImporterContribution): Disposable {
         importers.push(c);
@@ -139,6 +152,8 @@ function fakeHost() {
   });
   return {
     host,
+    kinds,
+    restored,
     panels,
     commands,
     importers,
@@ -149,6 +164,12 @@ function fakeHost() {
     openedPanels,
     disposedCount: () => disposed,
   };
+}
+
+/** Whether a command registered by the bundle can run now. */
+function offered(fake: ReturnType<typeof fakeHost>, id: string): boolean {
+  const when = fake.commands.find((c) => c.id.endsWith(id))?.when;
+  return typeof when === "function" ? when({} as never) : true;
 }
 
 describe("sheet_plugin_bundle_activate", () => {
@@ -322,6 +343,29 @@ describe("sheet_plugin_bundle_activate", () => {
     expect(fake.exporters.map((e) => e.id)).toEqual(
       sheetBundle.manifest.contributes?.exporters,
     );
+  });
+
+  it("offers the workbook as a document of its own", () => {
+    const fake = fakeHost("editor");
+    sheetBundle.activate(fake.host);
+    expect(fake.kinds.map((k) => k.id)).toEqual(
+      sheetBundle.manifest.contributes?.documentKinds,
+    );
+    expect(offered(fake, ".importXlsx")).toBe(true);
+    expect(offered(fake, ".newWorkbook")).toBe(true);
+  });
+
+  it("restores nothing, and leaves New and Open to the editor, in an application of workbooks", async () => {
+    const full = fakeHost("editor");
+    sheetBundle.activate(full.host);
+    const own = fakeHost("application");
+    sheetBundle.activate(own.host);
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(full.restored.length).toBeGreaterThan(0);
+    expect(own.restored).toEqual([]);
+    expect(offered(own, ".importXlsx")).toBe(false);
+    expect(offered(own, ".newWorkbook")).toBe(false);
   });
 
   it("registers the sheetFrame objectType + sheet editContext (K-1 entry)", () => {

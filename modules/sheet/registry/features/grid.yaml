@@ -14,7 +14,7 @@
   status: implemented
   provenance: ["spec §8.1", "sheet-grid/src/lib.rs::grid_scene"]
   tests:
-    rust: ["sheet-grid/src/lib.rs::sheet_grid_scene_windowing"]
+    rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_windowing"]
     vitest: ["packages/sheet-host-model/test/grid.spec.ts"]
 
 - id: sheet.grid.virtualization
@@ -22,21 +22,21 @@
   status: implemented
   provenance: ["spec §8.1 virtualization"]
   tests:
-    rust: ["sheet-grid/src/lib.rs::sheet_grid_scene_windowing"]
+    rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_windowing"]
 
 - id: sheet.grid.formatted-parity
   title: Grid cell text equals the page-lowering formatted value for the same cell (one render path)
   status: implemented
   provenance: ["spec §8.3 — the lowered/grid text IS the formatted value"]
   tests:
-    rust: ["sheet-grid/src/lib.rs::sheet_grid_scene_formatted_text"]
+    rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_formatted_text"]
 
 - id: sheet.grid.selection
   title: Selection rectangle carried on the scene (anchor + span), painted by the panel
   status: implemented
   provenance: ["spec §8.1 — the panel supplies selection"]
   tests:
-    rust: ["sheet-grid/src/lib.rs::sheet_grid_scene_selection"]
+    rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_selection"]
     vitest: ["packages/sheet-host-model/test/grid.spec.ts"]
 
 - id: sheet.grid.panel-edit-contract

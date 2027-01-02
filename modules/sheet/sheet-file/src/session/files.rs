@@ -21,7 +21,7 @@
 //! export, and the display dialect of formulas (R1C1, localized names).
 
 use serde::Serialize;
-use sheet_core::CellValue;
+use sheet_core::{CellStyle, CellValue};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_parser::dialect::{self, Dialect, FormulaLang, RefStyle};
 use sheet_xlsx::kind::WorkbookKind;
@@ -65,6 +65,22 @@ pub struct FormulaDisplay {
     pub r1c1: bool,
     /// The function-name language (`"en"`, `"de"`).
     pub lang: String,
+}
+
+/// What a file of a format leaves out of the open workbook.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormatLosses {
+    /// The VBA project.
+    pub macros: bool,
+    /// The other sheets that hold something, by name.
+    pub sheets: Vec<String>,
+    /// How many formulas become the values they show.
+    pub formulas: u32,
+    /// Fonts, fills, borders, alignment, merged cells.
+    pub formatting: bool,
+    /// Charts, pictures, shapes, notes and comments.
+    pub objects: bool,
 }
 
 /// One CSV field, quoted when RFC 4180 needs it.
@@ -122,6 +138,56 @@ impl SheetSession {
         copy.set_kind(kind)
             .map_err(|e| SessionError(e.to_string()))?;
         copy.save().map_err(|e| SessionError(e.to_string()))
+    }
+
+    /// What saving as `ext` leaves out: a package kind without macros the
+    /// VBA project, delimited text (`"csv"`, `"tsv"`) everything but what the
+    /// cells of `sheet` show.
+    pub fn losses_as(&self, ext: &str, sheet: u16) -> Result<FormatLosses, SessionError> {
+        if let Some(kind) = WorkbookKind::from_extension(ext) {
+            return Ok(FormatLosses {
+                macros: self.has_macros() && !kind.has_macros(),
+                ..Default::default()
+            });
+        }
+        if !matches!(ext, "csv" | "tsv") {
+            return Err(SessionError(format!("unknown file format {ext:?}")));
+        }
+        self.validate_sheet(sheet)?;
+        let model = self.engine().model();
+        let ws = &model.sheets[sheet as usize];
+        let plain = |id| {
+            let style = model.styles.style(id);
+            let default = CellStyle {
+                num_fmt: style.num_fmt,
+                ..Default::default()
+            };
+            *style == default
+        };
+        Ok(FormatLosses {
+            macros: self.has_macros(),
+            sheets: (0..model.sheets.len() as u16)
+                .filter(|&id| id != sheet && self.holds_something(id))
+                .map(|id| model.sheets[id as usize].name.to_string())
+                .collect(),
+            formulas: ws.cells.values().filter(|c| c.formula.is_some()).count() as u32,
+            formatting: !ws.merges.is_empty() || ws.cells.values().any(|c| !plain(c.style)),
+            objects: self.has_objects(sheet),
+        })
+    }
+
+    fn holds_something(&self, sheet: u16) -> bool {
+        let ws = &self.engine().model().sheets[sheet as usize];
+        let filled = |c: &sheet_core::Cell| !matches!(c.value, CellValue::Empty);
+        ws.cells.values().any(filled) || self.has_objects(sheet)
+    }
+
+    /// Whether anything lies on the sheet beside its cells.
+    fn has_objects(&self, sheet: u16) -> bool {
+        self.list_charts().iter().any(|c| c.host_sheet == sheet)
+            || self.list_pictures(sheet).is_ok_and(|p| !p.is_empty())
+            || self.list_shapes(sheet).is_ok_and(|s| !s.is_empty())
+            || self.list_threads(sheet).is_ok_and(|t| !t.is_empty())
     }
 
     /// Import an OpenDocument spreadsheet (`.ods`, `.ots`) as a fresh

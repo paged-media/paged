@@ -47,6 +47,19 @@ export interface FormulaDisplay {
 /** The package kinds a workbook saves as. */
 export type WorkbookKind = "xlsx" | "xlsm" | "xltx" | "xltm";
 
+/** What a file of a format leaves out of the open workbook. */
+export interface FormatLosses {
+  /** The VBA project. */
+  macros: boolean;
+  /** The other sheets that hold something, by name. */
+  sheets: string[];
+  /** How many formulas become the values they show. */
+  formulas: number;
+  formatting: boolean;
+  /** Charts, pictures, shapes, notes and comments. */
+  objects: boolean;
+}
+
 export interface SheetEngineFiles {
   /** The kind of the open workbook (a template opens as a workbook). */
   workbookKind?(): WorkbookKind;
@@ -57,6 +70,9 @@ export interface SheetEngineFiles {
   /** The workbook as `kind`; as `.xlsx` a macro workbook leaves its VBA
    *  project out (the open workbook keeps it). */
   saveAs?(kind: WorkbookKind): Uint8Array;
+  /** What the format `ext` (`"xlsx"`, `"csv"`, …) leaves out; `sheet` is
+   *  the one a format of one sheet holds. */
+  lossesAs?(ext: string, sheet: number): FormatLosses;
   /** Replace the workbook with an OpenDocument spreadsheet. */
   loadOds?(bytes: Uint8Array): void;
   /** The sheet (or `opts.range`) as CSV text. */
@@ -75,6 +91,7 @@ export interface SheetWasmEngineFiles {
   has_macros?(): boolean;
   metadata?(): { dirty: boolean };
   save_as?(ext: string): Uint8Array;
+  losses_as?(ext: string, sheet: number): FormatLosses;
   load_ods?(bytes: Uint8Array): void;
   export_csv?(
     sheet: number,
@@ -109,6 +126,7 @@ export function wrapFiles(
     hasMacros: read<boolean>("has_macros"),
     isEdited: () => read<{ dirty: boolean }>("metadata")().dirty,
     saveAs: read<Uint8Array>("save_as"),
+    lossesAs: read<FormatLosses>("losses_as"),
     loadOds: (bytes) => {
       tick();
       need("load_ods")(bytes);

@@ -63,20 +63,6 @@ export function ApplicationStart() {
         </p>
       </div>
     );
-  const offers = (id: string) => commands.offered?.(id) ?? true;
-  const button = (id: string, label: string, primary: boolean) =>
-    offers(id) && (
-      <button
-        type="button"
-        data-application-start-command={id}
-        className={
-          primary ? "pg-outline-button pg-primary-button" : "pg-outline-button"
-        }
-        onClick={() => void commands.invoke(id)}
-      >
-        {label}
-      </button>
-    );
   return (
     <div style={wrapStyle} data-application-start="none">
       <div style={bodyStyle}>
@@ -84,10 +70,10 @@ export function ApplicationStart() {
         {kind ? (
           <>
             <div style={actionsStyle}>
-              {button(NEW, strings.t(M.newDocument), true)}
-              {button(OPEN, strings.t(M.open), false)}
+              <StartButton id={NEW} label={strings.t(M.newDocument)} primary />
+              <StartButton id={OPEN} label={strings.t(M.open)} />
             </div>
-            {offers(OPEN) && (
+            {(commands.offered?.(OPEN) ?? true) && (
               <p style={quietStyle} data-application-start-formats>
                 {strings.t(M.formats, { formats: openExtensions(kind) })}
               </p>
@@ -100,6 +86,32 @@ export function ApplicationStart() {
         )}
       </div>
     </div>
+  );
+}
+
+/** A command of the start screen, where the editor offers it. */
+function StartButton({
+  id,
+  label,
+  primary = false,
+}: {
+  id: string;
+  label: string;
+  primary?: boolean;
+}) {
+  const commands = useRegistryView(useRegistries().commands);
+  if (commands.offered?.(id) === false) return null;
+  return (
+    <button
+      type="button"
+      data-application-start-command={id}
+      className={
+        primary ? "pg-outline-button pg-primary-button" : "pg-outline-button"
+      }
+      onClick={() => void commands.invoke(id)}
+    >
+      {label}
+    </button>
   );
 }
 

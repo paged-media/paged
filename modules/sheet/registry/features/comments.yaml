@@ -28,4 +28,4 @@
   tests:
     rust:
       - "sheet-conformance/tests/it/comments.rs::sheet_grid_comments_indicator"
-      - "sheet-grid/src/lib.rs::sheet_grid_scene_comment_markers"
+      - "sheet-grid/src/tests.rs::sheet_grid_scene_comment_markers"

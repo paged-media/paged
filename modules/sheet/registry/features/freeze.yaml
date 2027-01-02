@@ -33,4 +33,4 @@
   tests:
     rust:
       - "sheet-conformance/tests/it/freeze.rs::sheet_grid_freeze_render"
-      - "sheet-grid/src/lib.rs::sheet_grid_scene_freeze"
+      - "sheet-grid/src/tests.rs::sheet_grid_scene_freeze"

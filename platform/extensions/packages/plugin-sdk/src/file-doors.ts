@@ -72,6 +72,12 @@ export function createFileDoors(host: FileDoorHost): FileDoors {
         ? host.add(reg.register(c))
         : host.registersNothing(`contribute.${name}`, without);
     };
+  const documentKind = door(
+    "documentKind",
+    "documentKinds",
+    () => host.registries().documentKinds,
+    "the host keeps Paged documents only",
+  );
   return {
     importer: door(
       "importer",
@@ -85,11 +91,12 @@ export function createFileDoors(host: FileDoorHost): FileDoors {
       () => host.registries().exporters,
       "the host exports no files through plugins",
     ),
-    documentKind: door(
-      "documentKind",
-      "documentKinds",
-      () => host.registries().documentKinds,
-      "the host keeps Paged documents only",
-    ),
+    documentKind: (kind) => {
+      const registered = documentKind(kind);
+      return {
+        active: host.registries().documentKinds?.active?.(kind.id) ?? false,
+        dispose: () => registered.dispose(),
+      };
+    },
   };
 }

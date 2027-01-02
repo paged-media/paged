@@ -74,6 +74,7 @@ import { makeWorkbookPanel } from "./panels/workbook-panel";
 import { revealWorkbookSection } from "./panels/workbook-groups";
 import { makeGridPanel } from "./panels/grid-panel";
 import { contributeWorkbookEditor } from "./workbook-editor";
+import { contributeWorkbookKind } from "./workbook-kind";
 import { makeSheetFrameSurface } from "./surface/sheet-frame-surface";
 import { makeDatasetsPanel } from "./panels/datasets-panel";
 import {
@@ -124,7 +125,12 @@ function frameIdOf(id: unknown): string | null {
  * at registration.
  */
 export function activate(host: BundleHost): BundleHandle {
+  // An application of workbooks keeps its workbook as a file (editor ADR
+  // 1266): the session is then no Paged document's, and the browser stores
+  // and restores nothing of it.
+  const ownFiles = contributeWorkbookKind(host, () => session);
   const session = createWorkbookSession(host, {
+    detached: ownFiles.active,
     // Cmd+F on the grid: the find field lives in the grid panel.
     onFindRequest: () => host.shell.openPanel(GRID_PANEL_ID),
   });
@@ -172,15 +178,16 @@ export function activate(host: BundleHost): BundleHandle {
     objectModel,
   );
   const layoutCommands = contributeLayoutCommands(here, session);
-  void session.restore().then(() => objectModel.reconcile());
+  if (!ownFiles.active)
+    void session.restore().then(() => objectModel.reconcile());
   // The workbook belongs to the DOCUMENT, and activation runs at app boot —
   // before any document is open. Every later open (File ▸ Open, File ▸ New,
   // a reopened .paged) restores that document's own workbook from its
   // container part. Every host reports each open through
   // `document.onDidOpen`.
-  const documentOpenedSub = host.document.onDidOpen(
-    (opened) => void session.documentOpened(opened),
-  );
+  const documentOpenedSub = host.document.onDidOpen((opened) => {
+    if (!ownFiles.active) void session.documentOpened(opened);
+  });
 
   contributePanel(host, {
     id: PANEL_ID,
@@ -229,6 +236,8 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.importXlsx",
     title: t(COMMANDS.importXlsx),
     category: "Sheet",
+    // File ▸ Open there, which asks about unsaved work.
+    when: () => !ownFiles.active,
     // S-11: the command now opens the HOST file picker (and falls back to
     // the panel's own input when no picker is wired). It returns the import,
     // so whoever runs the command (a script, the palette, a test) can wait
@@ -453,6 +462,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.newWorkbook",
     title: t(COMMANDS.newWorkbook),
     category: "Sheet",
+    when: () => !ownFiles.active,
     handler: async () => {
       await session.newWorkbook();
       host.shell.openPanel(PANEL_ID);
