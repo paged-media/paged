@@ -28,6 +28,16 @@ use slide_resolve::model::*;
 
 use crate::{matrix, Builder, FrameRef, Outline, SpreadBuilder, NO_OBJECT_STYLE};
 
+/// Has nobody typed in this text yet? An empty placeholder's run of no text
+/// stays: it is the look of what is typed there (slide-resolve,
+/// `text::untyped`).
+pub(crate) fn untyped(paras: &[Para]) -> bool {
+    paras
+        .iter()
+        .flat_map(|p| &p.runs)
+        .all(|r| r.text.is_empty() && !r.line_break && r.math.is_none() && r.field.is_none())
+}
+
 impl Builder<'_> {
     /// Write `it` as an empty graphic frame when it is an empty picture
     /// placeholder of a slide (`key` is its shape key there); false, and

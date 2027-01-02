@@ -20,7 +20,7 @@
 //! save-back compares it with the Word paragraphs they were (doc ADR 633,
 //! `docx_export::para_format`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use docx_core::{Justification as WordJustification, ListKind};
 use docx_export::numbering::{word_format, Level};
@@ -62,7 +62,55 @@ pub fn of(doc: &Document, p: &Paragraph, shown: &Colors) -> ParaFormat {
             .iter()
             .map(|f| f.self_id.clone().unwrap_or_default())
             .collect(),
+        other: other(p),
     }
+}
+
+/// The settings of `p` and of its text that the save does not write.
+fn other(p: &Paragraph) -> BTreeMap<&'static str, BTreeSet<String>> {
+    let mut out: BTreeMap<_, BTreeSet<String>> = BTreeMap::new();
+    let mut met = |name: &'static str, set: bool, value: &dyn std::fmt::Debug| {
+        if set {
+            out.entry(name).or_default().insert(format!("{value:?}"));
+        }
+    };
+    met("tab stops", !p.tab_list.is_empty(), &p.tab_list);
+    let drop_cap = (p.drop_cap_lines, p.drop_cap_characters);
+    met("drop cap", drop_cap.0 > 1 && drop_cap.1 > 0, &drop_cap);
+    met("hyphenation", p.hyphenation.is_some(), &p.hyphenation);
+    // Not where the paragraph starts: that is how its page break is read.
+    let keep = (
+        p.keep_with_next,
+        p.keep_lines_together,
+        p.keep_all_lines_together,
+    );
+    let keeps = keep.0.is_some() || keep.1.is_some() || keep.2.is_some();
+    met("lines kept together", keeps, &keep);
+    for r in p.runs.iter().filter(|r| !r.text.is_empty()) {
+        let d = &r.decorations;
+        met("highlight", d.highlight_color.is_some(), &d.highlight_color);
+        met("hidden text", d.hidden.is_some(), &d.hidden);
+        let line = (&d.underline_kind, &d.underline_color);
+        met(
+            "underline style",
+            line.0.is_some() || line.1.is_some(),
+            &line,
+        );
+        let double = &d.double_strikethrough;
+        met("double strikethrough", double.is_some(), double);
+        let scale = (r.horizontal_scale, r.vertical_scale, r.skew);
+        let scaled = scale.0.is_some() || scale.1.is_some() || scale.2.is_some();
+        met("character scale", scaled, &scale);
+        met("no break", r.no_break.is_some(), &r.no_break);
+        let outline = (&r.stroke_color, r.stroke_weight);
+        met("text outline", outline.0.is_some(), &outline);
+        met(
+            "language",
+            r.applied_language.is_some(),
+            &r.applied_language,
+        );
+    }
+    out
 }
 
 /// The binding side is the left one on a right-hand page, where a document

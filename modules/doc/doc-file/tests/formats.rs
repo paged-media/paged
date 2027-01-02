@@ -395,6 +395,12 @@ fn what_cannot_be_written_is_said__feat__plugin_doc_save_back() {
             p.anchored_frame_offsets.push(0);
         });
         assert!(picture.contains("a picture"), "{picture}");
+        let other = with(at, |p| {
+            p.drop_cap_lines = 3;
+            p.drop_cap_characters = 1;
+            p.runs[0].decorations.highlight_color = Some("Color/Red".into());
+        });
+        assert!(other.ends_with("drop cap, highlight"), "{other}");
     }
     let table = with(1, |p| {
         p.runs.clear();

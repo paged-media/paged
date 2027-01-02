@@ -57,6 +57,9 @@ pub struct ParaFormat {
     pub links: BTreeSet<String>,
     /// The pictures and shapes in it, by their frames.
     pub objects: BTreeSet<String>,
+    /// What else it or its text has and no save writes, by name, with the
+    /// values met.
+    pub other: BTreeMap<&'static str, BTreeSet<String>>,
 }
 
 /// The line spacing its runs carry.
@@ -256,6 +259,18 @@ pub fn changes(
         if links > 0 {
             out.left_out.push(format!(
                 "{links} link(s) made on the canvas are written into the Word file as text"
+            ));
+        }
+        let unwritten: Vec<&str> = now
+            .other
+            .iter()
+            .filter(|(name, values)| was.other.get(*name).is_none_or(|w| !values.is_subset(w)))
+            .map(|(name, _)| *name)
+            .collect();
+        if !unwritten.is_empty() {
+            out.left_out.push(format!(
+                "set on the canvas and not written into the Word file: {}",
+                unwritten.join(", ")
             ));
         }
         // One in an added paragraph is told of where that is lined up.

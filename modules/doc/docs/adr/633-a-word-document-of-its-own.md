@@ -38,8 +38,10 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
    lists with the same code (`docx-export/src/numbering.rs`).
 7. **Bullets and Numbering indent as Word's do**, half an inch a level with the marker a quarter inch
    before the text, where the text has no indent of its own. Tab and Shift+Tab move the indent along.
-8. **What cannot be written is said.** Links, pictures and tables put in on the canvas, and paragraph
-   formatting set in a table's cell, are counted among the losses of the save.
+8. **What cannot be written is said.** Links, pictures and tables put in on the canvas, paragraph
+   formatting set in a table's cell, and the settings the writer does not know (tab stops, drop caps,
+   hyphenation, lines kept together, highlighting, hidden text, underline styles, character scale and
+   the like) are counted among the losses of the save, and named in Activity and errors.
 9. **The outline of the application lists the headings as they are now**, read from the text after each
    edit. What the other outline says (which frame holds the file, what an export writes) has no meaning
    where the file is the document.
@@ -50,7 +52,8 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
 - A save builds the as-opened document once more to compare with. It did so already for a deleted section.
 - Shading and borders set in Paged are in the file, and Word shows them. The importer still does not show
   a paragraph's `w:shd` and `w:pBdr`, so Paged does not show them again after the file is opened anew.
-- The application has no Insert ▸ Table, Picture or Link until the writer has them.
+- The application's menus leave out what the writer leaves out: Insert ▸ Table, Picture and Link, Text
+  highlight color, Hidden text, Double underline. A row comes with its writer.
 
 ## Evidence
 

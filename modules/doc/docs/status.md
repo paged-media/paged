@@ -11,8 +11,9 @@
   rich text and OpenDocument save as `.docx`.
 - **Paragraph formatting is saved:** alignment, indents, spacing, line spacing, bullets, numbering, list
   levels, shading and borders. What was not changed stays byte for byte.
-- **Said to be lost in a save:** links, pictures and tables put in on the canvas, and paragraph formatting
-  set in a table's cell.
+- **Said to be lost in a save:** links, pictures and tables put in on the canvas, paragraph formatting set
+  in a table's cell, and the settings the writer does not know: tab stops, drop caps, hyphenation, lines
+  kept together, highlighting, hidden text, underline styles, character scale.
 - **Not shown when a file is opened:** a paragraph's own shading and borders. They stay in the file.
 
 ## Word documents edited on every surface (2026-12-30, ADR 632)
