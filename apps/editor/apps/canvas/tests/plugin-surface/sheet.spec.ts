@@ -251,6 +251,24 @@ interface CanvasGlobal {
   };
 }
 
+/** What only a worksheet on screen can answer. */
+const WORKSHEET_COMMANDS = [
+  "deleteObject",
+  "exportPdf",
+  "insertChart",
+  "insertPicture",
+  "nextObject",
+  "objectBackward",
+  "objectForward",
+  "objectToBack",
+  "objectToFront",
+  "pageSetup",
+  "renameSheet",
+  "zoom100",
+  "zoomIn",
+  "zoomOut",
+].map((name) => `media.paged.sheet.command.${name}`);
+
 /** Load the geometry fixture through the REACT path (the header file
  *  input) so ViewportCanvas mounts — the double-click entry lives in its
  *  handler, and the menu bar / tool rail only exist in the real UI. */
@@ -594,12 +612,15 @@ test.describe("plugin surface · paged.sheet", () => {
     // workbookIsOpen`) DECLINE — the ADR-024 gate, working. Everything
     // else ran: `newWorkbook` needs no workbook and OPENS one, so the
     // gated commands listed after it find a workbook and run.
+    // The worksheet's own commands belong to Sheet as an application, which
+    // has a worksheet to act on (application.ts); here they decline. The
+    // worksheet journeys run them.
     const declined = ids.filter((id) => !result.started.includes(id));
     const afterNew = ids.slice(ids.indexOf(NEW_WORKBOOK));
     expect(
-      declined.filter((id) => afterNew.includes(id)),
-      "every command after newWorkbook runs",
-    ).toEqual([]);
+      declined.filter((id) => afterNew.includes(id)).sort(),
+      "every command after newWorkbook runs, but the worksheet's own",
+    ).toEqual(WORKSHEET_COMMANDS);
     expect(declined).toEqual(
       expect.arrayContaining([
         "media.paged.sheet.command.copySelection",
