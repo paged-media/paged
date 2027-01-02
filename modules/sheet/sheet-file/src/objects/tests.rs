@@ -453,6 +453,77 @@ fn commands_set_and_clear_what_a_sheet_prints__feat__sheet_workbook_print_areas(
 }
 
 #[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
+fn commands_read_and_change_a_page_setup__feat__sheet_print_setup() {
+    let mut s = book();
+    let read = |s: &mut SheetSession| {
+        let ran = run(s, "pageSetup", json!({"sheet": "Sheet1"})).unwrap();
+        assert_eq!(ran.written, None, "it only reads");
+        ran.value
+    };
+    let before = read(&mut s);
+    assert_eq!(before["orientation"], "portrait");
+    let change = |setup: Value| json!({"sheet": "Sheet1", "setup": setup});
+
+    let setup = json!({"orientation": "landscape", "titles": {"rows": "1:1"}, "firstPage": 3});
+    let ran = run(&mut s, "setPageSetup", change(setup)).unwrap();
+    assert_eq!(ran.value, Value::Null);
+    let now = read(&mut s);
+    assert_eq!(
+        (&now["orientation"], &now["titles"], &now["firstPage"]),
+        (
+            &json!("landscape"),
+            &json!({"rows": "1:1", "cols": null}),
+            &json!(3)
+        )
+    );
+    assert_eq!(now["margins"], before["margins"], "the rest stays");
+
+    for (setup, why) in [
+        (json!({"scale": 5}), "10"),
+        (json!({"scael": 50}), "unknown field `scael`"),
+        (json!({"paper": {"nmae": "A4"}}), "unknown field `nmae`"),
+        (json!({"areas": ["nowhere!A1"]}), "nowhere"),
+        (json!(7), "setup"),
+    ] {
+        let refusal = run(&mut s, "setPageSetup", change(setup)).unwrap_err();
+        assert!(refusal.reason.contains(why), "{refusal}");
+    }
+    assert_eq!(read(&mut s), now, "a refusal changes nothing");
+    // What it reads, it sets.
+    run(&mut s, "setPageSetup", change(before.clone())).unwrap();
+    assert_eq!(read(&mut s), before);
+}
+
+#[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
+fn a_command_lists_the_pages_of_a_print__feat__sheet_print_pages() {
+    let mut s = four();
+    let mut pages = |args: Value| run(&mut s, "printPages", args).map(|ran| ran.value);
+    let all = pages(json!({})).unwrap();
+    let names: Vec<&Value> = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| &p["sheet"])
+        .collect();
+    assert_eq!(names, ["A", "B", "C", "D"]);
+    let one = pages(json!({"sheet": "B", "ranges": ["C3:D4"]})).unwrap();
+    assert_eq!(one.as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&one[0]["sheet"], &one[0]["rows"], &one[0]["cols"]),
+        (&json!("B"), &json!([2, 3]), &json!([2, 3]))
+    );
+    for (args, why) in [
+        (json!({"sheet": "E"}), "E"),
+        (json!({"ranges": ["A1"]}), "say which"),
+        (json!({"sheet": "A", "ranges": [1]}), "1 is not a range"),
+    ] {
+        assert!(pages(args).unwrap_err().reason.contains(why));
+    }
+}
+
+#[test]
 fn a_step_reaches_its_sheet_after_one_before_it_went() {
     let mut s = four();
     let gone = |n: &str| json!({"op": "delete", "kind": "sheet", "id": n});

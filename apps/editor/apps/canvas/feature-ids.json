@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1110,
+    "command": 1112,
     "keybinding": 287,
     "menu": 760,
     "panel": 142,
@@ -3296,6 +3296,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.printPages",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.printSelection",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3332,6 +3337,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.setColumnWidth",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setPageSetup",
       "kind": "command",
       "owner": "media.paged.sheet"
     },

@@ -278,7 +278,7 @@ impl Module for Sheet {
                     .filter_map(Value::as_str);
                 Ok(ids.map(|id| address("cell", id)).collect())
             }
-            "exportCsv" => ask(doc, name, &args),
+            "exportCsv" | "pageSetup" | "printPages" => ask(doc, name, &args),
             _ if objects::is_command(name) => change(doc, name, &args),
             other => Err(failed(format!("{other} has no native implementation"))),
         }

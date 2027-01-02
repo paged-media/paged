@@ -41,11 +41,18 @@ pub fn is_plain(sides: [f64; 4]) -> bool {
     sides.iter().all(|v| *v >= 0.0) && sides.iter().any(|v| *v != 0.0) && l + r < 1.0 && t + b < 1.0
 }
 
+/// The part of the image the crop leaves: x, y, width and height, as
+/// fractions of the image.
+pub fn left_over(sides: [f64; 4]) -> [f64; 4] {
+    let [l, t, r, b] = sides;
+    [l, t, 1.0 - l - r, 1.0 - t - b]
+}
+
 /// The size the whole image is shown at in a `w` × `h` frame cropped by
 /// `sides` (a crop that leaves nothing is held to a millionth).
 pub fn display_size(sides: [f64; 4], (w, h): (f64, f64)) -> (f64, f64) {
-    let [l, t, r, b] = sides;
-    (w / (1.0 - l - r).max(1e-6), h / (1.0 - t - b).max(1e-6))
+    let [_, _, across, down] = left_over(sides);
+    (w / across.max(1e-6), h / down.max(1e-6))
 }
 
 /// The image's placement in its `w` × `h` frame for `pixels` source

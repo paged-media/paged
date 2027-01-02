@@ -742,13 +742,16 @@ export function contributeObjectModel(
       "moveSheet",
       "setPrintArea",
       "clearPrintArea",
+      "setPageSetup",
     ].map(ofEngine),
     command("findInSheet", async (args) =>
       ((await reading("findInSheet", args)) as string[]).map((id) =>
         addressOf("cell", id),
       ),
     ),
-    command("exportCsv", (args) => reading("exportCsv", args)),
+    ...["exportCsv", "pageSetup", "printPages"].map((name) =>
+      command(name, (args) => reading(name, args)),
+    ),
     // Sheet ADR 510 — the grid's own: cut its selection, open the cell
     // format panel, open paste special on the sheet bar.
     onScreen("cutSelection", () => session.cutSelection()),

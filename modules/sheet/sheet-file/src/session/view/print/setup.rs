@@ -20,6 +20,7 @@
 //! header and footer in their three sections, and with the print area and the
 //! titles, which the workbook keeps as names.
 
+use paged_fmt::units::PT_PER_MM;
 use sheet_core::{col_to_a1, CellRef, RangeRef, MAX_COL, MAX_ROW};
 use sheet_xlsx::parts::page_setup::{ErrorsAs, HeadFoot, Margins, PageSetup, SCALE};
 
@@ -38,7 +39,7 @@ const MOST_FIT: u32 = 32_767;
 
 /// A paper, upright, in points.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Paper {
     /// Excel's number for it; `null` for a size of its own.
     pub id: Option<u32>,
@@ -64,6 +65,7 @@ pub enum PageOrder {
 /// The margins in points; the header and the footer are inside the top and
 /// the bottom one.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct MarginsPt {
     pub left: f64,
     pub right: f64,
@@ -75,6 +77,7 @@ pub struct MarginsPt {
 
 /// The most pages across and down; 0 is any number.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Fit {
     pub wide: u32,
     pub tall: u32,
@@ -82,7 +85,7 @@ pub struct Fit {
 
 /// What every page repeats: rows as `1:2`, columns as `A:B`.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Titles {
     pub rows: Option<String>,
     pub cols: Option<String>,
@@ -90,6 +93,7 @@ pub struct Titles {
 
 /// In the middle between the margins, across and down.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Centered {
     pub h: bool,
     pub v: bool,
@@ -97,7 +101,7 @@ pub struct Centered {
 
 /// The sections of a header or footer, in Excel's codes.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Sections {
     pub left: String,
     pub center: String,
@@ -105,7 +109,7 @@ pub struct Sections {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct HeadFootText {
     pub header: Sections,
     pub footer: Sections,
@@ -113,7 +117,7 @@ pub struct HeadFootText {
 
 /// The rows and columns that start a page, zero-based.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Breaks {
     pub rows: Vec<u32>,
     pub cols: Vec<u32>,
@@ -165,7 +169,7 @@ where
 /// What is to change; the rest stays. A whole [`PageSetupInfo`] is one that
 /// sets everything.
 #[derive(serde::Deserialize, Debug, Clone, Default)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct PageSetupPatch {
     pub paper: Option<Paper>,
     pub orientation: Option<Orientation>,
@@ -349,7 +353,7 @@ fn set_texts(old: &mut Option<HeadFoot>, new: &Option<HeadFootText>) -> Result<(
 fn set_paper(setup: &mut PageSetup, paper: &Paper) -> Result<(), SessionError> {
     let size = paper.width.zip(paper.height);
     // A tenth of a millimetre is finer than any paper is cut.
-    let tenths = |pt: f64| (pt / papers::PT_PER_MM * 10.0).round() / 10.0;
+    let tenths = |pt: f64| (pt / PT_PER_MM * 10.0).round() / 10.0;
     let mm = size.map(|(w, h)| (tenths(w), tenths(h)));
     let known = match (&paper.id, &paper.name) {
         (Some(id), _) => Some(*id),

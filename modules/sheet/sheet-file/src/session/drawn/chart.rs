@@ -20,6 +20,7 @@
 
 use dml_geom::place::IDENTITY;
 use dml_native::native::NativeFx;
+use paged_geom::arc_cubics;
 use paged_preset_geom::model::ContourFill;
 use paged_view_scene::{
     HAlign, LineCap, PathSeg, Rgba, ShapeFill, StrokeStyle, TextBox, TextRun, Underline, VAlign,
@@ -231,18 +232,12 @@ fn wedge(c: (f64, f64), r: f64, inner: f64, from: f64, to: f64) -> Vec<PathSeg> 
 
 /// Curves along a circle, each a quarter of it at most.
 fn arc(out: &mut Vec<PathSeg>, c: (f64, f64), r: f64, from: f64, to: f64) {
-    let n = ((to - from).abs() / 90.0).ceil().max(1.0);
-    let step = ((to - from) / n).to_radians();
-    let k = 4.0 / 3.0 * (step / 4.0).tan() * r;
-    for i in 0..n as u32 {
-        let a = from.to_radians() + step * f64::from(i);
-        let b = a + step;
-        let on = |t: f64| (c.0 + r * t.sin(), c.1 - r * t.cos());
-        // Ahead on a circle that is gone round clockwise.
-        let ahead = |t: f64| (k * t.cos(), k * t.sin());
-        let (p, q, d, e) = (on(a), on(b), ahead(a), ahead(b));
+    // From 12 o'clock, and on to 3 o'clock.
+    let (up, right) = ((0.0, -r), (r, 0.0));
+    let sweep = (to - from).to_radians();
+    for [a, b, end] in arc_cubics(c, up, right, from.to_radians(), sweep) {
         out.push(PathSeg::Cubic(
-            [p.0 + d.0, p.1 + d.1, q.0 - e.0, q.1 - e.1, q.0, q.1].map(|v| v as f32),
+            [a.0, a.1, b.0, b.1, end.0, end.1].map(|v| v as f32),
         ));
     }
 }

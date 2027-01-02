@@ -22,6 +22,7 @@
 
 #![allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
 
+use paged_ooxml::content_types::ContentTypes;
 use paged_view_scene::{HAlign, PathSeg, Rgba, TextBox, VAlign, ViewItem, ViewScene};
 use sheet_file::session::print::{
     papers, PageSetupPatch, PageViewOptions, PrintPage, PrintScope, Sections,
@@ -499,6 +500,21 @@ fn a_text_goes_on_over_the_next_page__feat__sheet_print_page_view() {
     );
     let (x, start, _) = of(&two);
     assert!(x < start && (start - 54.0).abs() < 0.01, "{x} {start}");
+
+    // One that ends on the second page begins on the first.
+    let mut s = BOOK.open();
+    let right = serde_json::from_str(r#"{"hAlign": "right"}"#).unwrap();
+    s.set_cell(0, 300, 9, &"to the left ".repeat(8)).unwrap();
+    s.set_style(0, "J301", right).unwrap();
+    let with: Vec<_> = (0..pages(&s).len() as u32)
+        .filter(|i| {
+            let scene = view(&s, *i);
+            let all = texts(&scene);
+            all.iter().any(|t| said(t).starts_with("to the left"))
+        })
+        .map(|i| pages(&s)[i as usize].cols)
+        .collect();
+    assert_eq!(with, [(0, 8), (9, 13)]);
 }
 
 /// The straight lines of a colour, as their ends.
@@ -830,10 +846,16 @@ fn chart_tab(more: &str) -> Vec<u8> {
     let tab = rel("rId99", "chartsheet", "chartsheets/sheet1.xml") + "</Relationships>";
     let of_workbook = part(&bytes, RELS).unwrap();
     let of_workbook = of_workbook.replace("</Relationships>", &tab);
-    let types = part(&bytes, "[Content_Types].xml").unwrap().replace(
-        "</Types>",
-        r#"<Override PartName="/xl/chartsheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"/><Override PartName="/xl/drawings/drawing9.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart9.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>"#,
-    );
+    let types = part(&bytes, "[Content_Types].xml").unwrap();
+    let mut types = ContentTypes::parse(types.as_bytes()).unwrap();
+    for (name, kind) in [
+        ("/xl/chartsheets/sheet1.xml", "spreadsheetml.chartsheet"),
+        ("/xl/drawings/drawing9.xml", "drawing"),
+        ("/xl/charts/chart9.xml", "drawingml.chart"),
+    ] {
+        let kind = format!("application/vnd.openxmlformats-officedocument.{kind}+xml");
+        types.add_override(name, &kind);
+    }
     let sheet = format!(
         r#"<chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" {root}><sheetViews><sheetView workbookViewId="0" zoomToFit="1"/></sheetViews>{more}<drawing r:id="rId1"/></chartsheet>"#
     );
@@ -846,7 +868,7 @@ fn chart_tab(more: &str) -> Vec<u8> {
         &[
             (WORKBOOK, workbook.into_bytes()),
             (RELS, of_workbook.into_bytes()),
-            ("[Content_Types].xml", types.into_bytes()),
+            ("[Content_Types].xml", types.render().into_bytes()),
             (TAB, sheet.into_bytes()),
             (
                 "xl/chartsheets/_rels/sheet1.xml.rels",

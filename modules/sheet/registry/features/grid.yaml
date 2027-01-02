@@ -41,6 +41,16 @@
       - "sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"
       - "sheet-file/tests/it/objects.rs::a_surface_shows_the_charts_and_pictures_of_its_part__feat__sheet_grid_surface"
 
+- id: sheet.grid.text-reach
+  title: How far a cell's text goes — over the empty cells on the sides its alignment leaves free, centred across a selection, repeated as a fill, and justified or distributed over the cell's width and height
+  status: implemented
+  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/reach.rs", "sheet-grid/src/view/cells.rs"]
+  tests:
+    rust:
+      - "sheet-grid/src/view/reach_tests.rs::a_text_goes_on_to_the_sides_its_alignment_leaves__feat__sheet_grid_text_reach"
+      - "sheet-grid/src/view/reach_tests.rs::a_value_is_centred_across_the_empty_cells_after_it__feat__sheet_grid_text_reach"
+      - "sheet-grid/src/view/reach_tests.rs::a_text_is_filled_justified_and_distributed__feat__sheet_grid_text_reach"
+
 - id: sheet.objects.edit
   title: What lies on a sheet is changed — charts, pictures, shapes and groups moved, sized, deleted and ordered, a picture and a chart laid on a sheet, and the ranges a chart of a selection is made of
   status: implemented

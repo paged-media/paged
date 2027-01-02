@@ -100,8 +100,8 @@ export interface LoweredStyle {
   borderLeft: boolean;
   /** Wave 6 (additive; omitted on the wire when default): underlined text. */
   underline?: boolean;
-  /** Vertical alignment in the cell: `"top"` / `"center"` (absent = the
-   *  sheet default, bottom). */
+  /** Vertical alignment in the cell: `"top"`, `"center"`, `"justify"` or
+   *  `"distributed"` (absent = the sheet default, bottom). */
   vAlign?: string | null;
   /** Wrap text inside the cell. */
   wrap?: boolean;

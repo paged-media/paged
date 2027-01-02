@@ -155,7 +155,7 @@ fn the_sheet_says_whether_its_gridlines_show__feat__sheet_grid_surface() {
     let lines = |s: &SheetSession, more: Value| {
         let scene = frame(s, more);
         let mut items = scene.items.iter();
-        items.any(|i| matches!(i, ViewItem::Stroke(_, s) if s.color == grid))
+        items.any(|i| matches!(i, ViewItem::Rules(_, s) if s.color == grid))
     };
     let (with, without) = (book(""), book(r#" showGridLines="0""#));
     assert!(lines(&with, json!({})) && !lines(&without, json!({})));

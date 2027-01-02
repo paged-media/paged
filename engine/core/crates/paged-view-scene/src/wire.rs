@@ -32,7 +32,7 @@ use crate::{
 
 const MAGIC: &[u8; 4] = b"PVSC";
 /// The version of the bytes: one more with every change to what is written.
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 /// How the first version, which said no number, started.
 const FIRST: &[u8; 4] = b"PVS1";
 /// The most on and off lengths a dash has (the engine's own limit).
@@ -90,6 +90,7 @@ mod tag {
     pub const FILL_GRADIENT: u8 = 8;
     pub const FILL_PATTERN: u8 = 9;
     pub const FILL_SHAPE: u8 = 10;
+    pub const RULES: u8 = 11;
 
     pub const MOVE: u8 = 0;
     pub const LINE: u8 = 1;
@@ -210,8 +211,11 @@ impl Writer {
                 self.path(&pattern.marks);
                 self.rgba(pattern.color);
             }
-            ViewItem::Stroke(path, style) => {
-                self.u8(tag::STROKE);
+            ViewItem::Stroke(path, style) | ViewItem::Rules(path, style) => {
+                self.u8(match item {
+                    ViewItem::Rules(..) => tag::RULES,
+                    _ => tag::STROKE,
+                });
                 self.path(path);
                 self.f32(style.width);
                 self.rgba(style.color);
@@ -467,15 +471,25 @@ impl<'a> Reader<'a> {
                 ViewItem::FillShape(path, fill)
             }
             tag::STROKE => ViewItem::Stroke(self.path()?, self.stroke()?),
+            tag::RULES => ViewItem::Rules(self.path()?, self.stroke()?),
             tag::TEXT => ViewItem::Text(TextBox {
                 rect: self.rect()?,
                 ink: self.rect()?,
-                h_align: self.one_of(&[HAlign::Left, HAlign::Center, HAlign::Right])?,
+                h_align: self.one_of(&[
+                    HAlign::Left,
+                    HAlign::Center,
+                    HAlign::Right,
+                    HAlign::Justified,
+                    HAlign::Distributed,
+                    HAlign::Repeated,
+                ])?,
                 v_align: self.one_of(&[
                     VAlign::Top,
                     VAlign::Middle,
                     VAlign::Bottom,
                     VAlign::Baseline,
+                    VAlign::Justified,
+                    VAlign::Distributed,
                 ])?,
                 wrap: self.flag()?,
                 too_wide: self.too_wide()?,
@@ -635,9 +649,15 @@ mod tests {
                 fill: Some('€'),
                 runs: vec![run(body, "Umsätze 2027 €"), run(bold, "")],
             }),
+            ViewItem::Rules(path.clone(), StrokeStyle::solid(0.5, Rgba::BLACK)),
             ViewItem::Text(TextBox {
                 too_wide: TooWide::Shrink,
                 v_align: VAlign::Baseline,
+                ..Default::default()
+            }),
+            ViewItem::Text(TextBox {
+                h_align: HAlign::Repeated,
+                v_align: VAlign::Distributed,
                 ..Default::default()
             }),
             ViewItem::FillGradient(
@@ -706,12 +726,10 @@ mod tests {
     #[test]
     fn the_bytes_of_a_version_stay() {
         let bytes = every_item().encode();
-        let sum = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
-            (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
-        });
+        let sum = paged_pixel::fnv1a_64(&bytes);
         assert_eq!(
             (VERSION, bytes.len(), sum),
-            (2, 950, 11_550_241_616_117_233_907)
+            (3, 1060, 3_464_619_734_037_888_725)
         );
     }
 
@@ -722,7 +740,7 @@ mod tests {
         later[4] = 9;
         let e = ViewScene::decode(&later).unwrap_err();
         assert_eq!(e, ViewSceneError::OtherVersion(9));
-        assert!(e.to_string().contains("format 9") && e.to_string().contains("format 2"));
+        assert!(e.to_string().contains("format 9") && e.to_string().contains("format 3"));
         let first = [FIRST.as_slice(), &bytes[6..]].concat();
         let e = ViewScene::decode(&first).unwrap_err();
         assert_eq!(e, ViewSceneError::OtherVersion(1));

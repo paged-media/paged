@@ -42,9 +42,15 @@ use paged_compose::{
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
     Gradient, GradientShape, HAlign, LineCap as ViewCap, PathSeg, Pattern, Rgba, ShapeFill,
-    StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture,
-    ViewRect, ViewScene,
+    StrokeStyle, TextBox, TextRun, TooWide, Underline, ViewFace, ViewItem, ViewPicture, ViewRect,
+    ViewScene,
 };
+
+mod lines;
+mod rules;
+
+use lines::{apart, cut, draw_lines, measured, top_of, Line, Piece};
+use rules::Rules;
 
 use crate::pipeline::font_id;
 use crate::view_number::fit_number;
@@ -198,27 +204,6 @@ struct Face<'a> {
     gap: f32,
 }
 
-/// A piece of a line: one run's text from `x`, the line's left edge being 0.
-struct Piece<'s> {
-    run: &'s TextRun,
-    shaped: Rc<Shaped>,
-    x: f32,
-}
-
-#[derive(Default)]
-struct Line<'s> {
-    pieces: Vec<Piece<'s>>,
-    width: f32,
-    ascent: f32,
-    descent: f32,
-}
-
-impl Line<'_> {
-    fn height(&self) -> f32 {
-        self.ascent + self.descent
-    }
-}
-
 impl ViewPainter {
     pub fn new() -> Self {
         Self::default()
@@ -293,8 +278,14 @@ impl ViewPainter {
             .map(|f| face_bytes(f, fonts, fallback, &mut misses))
             .collect();
         let faces: Vec<Option<Face<'_>>> = bytes.iter().map(open_face).collect();
+        let mut rules: Option<Rules<'_>> = None;
         for item in &scene.items {
             let list = &mut out.list;
+            if !matches!(item, ViewItem::Text(_)) {
+                if let Some(rules) = rules.take_if(|r| r.texts) {
+                    rules.finish(list);
+                }
+            }
             match item {
                 ViewItem::PushClip(r) => push_clip(list, *r),
                 ViewItem::PopClip => list.push(DisplayCommand::PopClip(Transform::IDENTITY)),
@@ -321,7 +312,16 @@ impl ViewPainter {
                     fill_with(list, path, paint);
                 }
                 ViewItem::Stroke(path, style) => stroke(list, path, style),
-                ViewItem::Text(text) => self.text(&mut out, text, &faces),
+                ViewItem::Rules(path, style) => {
+                    stroke(list, path, style);
+                    rules = Some(Rules::of(path, list));
+                }
+                ViewItem::Text(text) => {
+                    let over = self.text(&mut out, text, &faces);
+                    if let Some(rules) = &mut rules {
+                        rules.add(over);
+                    }
+                }
                 ViewItem::Image(picture) => match image(picture) {
                     Some(image) => draw_image(list, image, picture),
                     None => {
@@ -331,6 +331,9 @@ impl ViewPainter {
                     }
                 },
             }
+        }
+        if let Some(rules) = rules {
+            rules.finish(&mut out.list);
         }
         drop(faces);
         self.drop_unused();
@@ -460,7 +463,12 @@ impl ViewPainter {
         shaped
     }
 
-    fn text(&mut self, out: &mut Out, text: &TextBox, faces: &[Option<Face<'_>>]) {
+    fn text(
+        &mut self,
+        out: &mut Out,
+        text: &TextBox,
+        faces: &[Option<Face<'_>>],
+    ) -> Option<ViewRect> {
         if text.spin != 0.0 {
             let flat = TextBox {
                 spin: 0.0,
@@ -469,7 +477,8 @@ impl ViewPainter {
             };
             let from = out.len();
             self.text(out, &flat, faces);
-            return out.turn(from, &about_middle(text.rect, text.spin), text.spin);
+            out.turn(from, &about_middle(text.rect, text.spin), text.spin);
+            return None;
         }
         let length = room(text);
         let (mut lines, mut width) = measured(self.lines(text, length, faces));
@@ -480,34 +489,43 @@ impl ViewPainter {
                 (lines, width) = measured(self.lines(&given, length, faces));
             }
         }
-        let height: f32 = lines.iter().map(Line::height).sum();
         let (rect, ink) = (text.rect, text.ink);
+        if text.wrap && text.turn == 0.0 {
+            cut(&mut lines, ink.h);
+        }
+        let height: f32 = lines.iter().map(Line::height).sum();
         if text.turn != 0.0 {
-            return self.turned(out, text, &lines, (width, height), faces);
+            self.turned(out, text, &lines, (width, height), faces);
+            return None;
         }
         let ascent = lines.first().map_or(0.0, |l| l.ascent);
-        let top = top_of(text, height, ascent);
+        let top = top_of(text, height, ascent, lines.len());
         // A number that takes its box's margins is in the middle of them.
         let over = width > rect.w && text.too_wide != TooWide::Clip;
-        let left = |line: f32| match text.h_align {
-            _ if over => ink.x + (ink.w - line) / 2.0,
-            HAlign::Left => rect.x,
-            HAlign::Center => rect.x + (rect.w - line) / 2.0,
-            HAlign::Right => rect.right() - line,
+        let stand = |line: &Line<'_>| match over {
+            true => line.stand(HAlign::Center, ink.x, ink.w),
+            false => line.stand(text.h_align, rect.x, rect.w),
         };
+        let (mut from, mut to) = (f32::INFINITY, f32::NEG_INFINITY);
+        for line in &lines {
+            let at = stand(line);
+            (from, to) = (from.min(at.x), to.max(line.end(at)));
+        }
         // A clip costs the presenter a layer, so only text that leaves its
         // box gets one.
-        let clipped = top < ink.y
-            || top + height > ink.bottom()
-            || left(width) < ink.x
-            || left(width) + width > ink.right();
+        let clipped =
+            top < ink.y || top + height > ink.bottom() || from < ink.x || to > ink.right();
         if clipped {
             push_clip(&mut out.list, ink);
         }
-        draw_lines(out, &lines, faces, top, left);
+        let apart = apart(text, height, lines.len());
+        draw_lines(out, &lines, faces, (top, apart), stand);
         if clipped {
             out.list.push(DisplayCommand::PopClip(Transform::IDENTITY));
         }
+        let (from, to) = (from.max(ink.x), to.min(ink.right()));
+        let leaves = from < rect.x || to > rect.right();
+        leaves.then(|| ViewRect::new(from, ink.y, to - from, ink.h))
     }
 
     /// Lines turned as one block, which then stands where the box aligns it.
@@ -521,13 +539,25 @@ impl ViewPainter {
     ) {
         let (rect, ink) = (text.rect, text.ink);
         let (sin, cos) = text.turn.to_radians().sin_cos();
+        // Upright lines are shared out over the box's width.
+        let gaps = lines.len().saturating_sub(1) as f32;
+        let apart = match text.h_align {
+            HAlign::Distributed if cos < 1e-3 && gaps > 0.0 => ((rect.w - height) / gaps).max(0.0),
+            _ => 0.0,
+        };
+        let height = height + apart * gaps;
         let w = width * cos.abs() + height * sin.abs();
         let h = width * sin.abs() + height * cos.abs();
-        let y = top_of(text, h, 0.0);
-        let aligned = |w: f32| match text.h_align {
-            HAlign::Left => rect.x,
+        let y = top_of(text, h, 0.0, 1);
+        let align = match text.h_align {
+            HAlign::Justified | HAlign::Repeated => HAlign::Left,
+            HAlign::Distributed => HAlign::Center,
+            named => named,
+        };
+        let aligned = |w: f32| match align {
             HAlign::Center => rect.x + (rect.w - w) / 2.0,
             HAlign::Right => rect.right() - w,
+            _ => rect.x,
         };
         let x = if cos < 1e-3 {
             aligned(w)
@@ -546,12 +576,12 @@ impl ViewPainter {
             push_clip(&mut out.list, ink);
         }
         let from = out.len();
-        draw_lines(out, lines, faces, -height / 2.0, |line| {
-            match text.h_align {
-                HAlign::Left => -width / 2.0,
-                HAlign::Center => -line / 2.0,
-                HAlign::Right => width / 2.0 - line,
-            }
+        draw_lines(out, lines, faces, (-height / 2.0, apart), |line| {
+            let align = match text.h_align {
+                HAlign::Distributed => HAlign::Left,
+                _ => align,
+            };
+            line.stand(align, -width / 2.0, width)
         });
         let turn = Transform::translate(x + w / 2.0, y + h / 2.0)
             .compose(&Transform::rotate_deg(-text.turn));
@@ -619,234 +649,18 @@ impl ViewPainter {
             ..first.clone()
         }))
     }
-
-    /// The box's text as lines, broken at `length` when it wraps.
-    fn lines<'s>(
-        &mut self,
-        text: &'s TextBox,
-        length: f32,
-        faces: &[Option<Face<'_>>],
-    ) -> Vec<Line<'s>> {
-        let mut lines = vec![Line::default()];
-        if let (Some(fill), [run]) = (text.fill, text.runs.as_slice()) {
-            if let Some((head, tail)) = run.text.split_once('\t') {
-                self.filled(&mut lines, run, [head, tail], fill, text.rect.w, faces);
-                return lines;
-            }
-        }
-        for atom in atoms(&text.runs) {
-            let Atom::Text(parts) = atom else {
-                // An empty line is as high as the run that ends it.
-                if let Atom::Break(run) = atom {
-                    self.place(&mut lines, run, "", faces);
-                }
-                lines.push(Line::default());
-                continue;
-            };
-            if text.wrap {
-                let width: f32 = parts
-                    .iter()
-                    .filter_map(|(run, s)| {
-                        let face = faces.get(run.face as usize)?.as_ref()?;
-                        // The spaces a line ends with may hang over its box.
-                        Some(self.shape(face, run.size, s.trim_end()).width)
-                    })
-                    .sum();
-                let line = lines.last().map_or(0.0, |l| l.width);
-                if line > 0.0 && line + width > length {
-                    lines.push(Line::default());
-                }
-                if width > length {
-                    self.break_anywhere(&mut lines, &parts, length, faces);
-                    continue;
-                }
-            }
-            for (run, s) in parts {
-                self.place(&mut lines, run, s, faces);
-            }
-        }
-        lines
-    }
-
-    /// One line with `head` at its start, `tail` at its end and `fill` as
-    /// often as there is room for between them.
-    fn filled<'s>(
-        &mut self,
-        lines: &mut [Line<'s>],
-        run: &'s TextRun,
-        [head, tail]: [&str; 2],
-        fill: char,
-        length: f32,
-        faces: &[Option<Face<'_>>],
-    ) {
-        let Some(face) = faces.get(run.face as usize).and_then(Option::as_ref) else {
-            return;
-        };
-        self.place(lines, run, head, faces);
-        let end = length - self.shape(face, run.size, tail).width;
-        let between = end - lines.last().map_or(0.0, |l| l.width);
-        // Blanks are as good as no text.
-        if fill != ' ' && between > 0.0 {
-            let one = self.shape(face, run.size, fill.encode_utf8(&mut [0; 4]));
-            if one.width > 0.0 {
-                let n = (between / one.width) as usize;
-                let many = fill.to_string().repeat(n.min(1024));
-                self.place(lines, run, &many, faces);
-            }
-        }
-        if let Some(line) = lines.last_mut() {
-            line.width = line.width.max(end);
-        }
-        self.place(lines, run, tail, faces);
-    }
-
-    /// Put a word wider than the box on lines, breaking between characters.
-    fn break_anywhere<'s>(
-        &mut self,
-        lines: &mut Vec<Line<'s>>,
-        parts: &[(&'s TextRun, &'s str)],
-        width: f32,
-        faces: &[Option<Face<'_>>],
-    ) {
-        for (run, s) in parts {
-            let Some(face) = faces.get(run.face as usize).and_then(Option::as_ref) else {
-                continue;
-            };
-            let mut start = 0;
-            let mut at = lines.last().map_or(0.0, |l| l.width);
-            for (i, ch) in s.char_indices() {
-                let w = self.shape(face, run.size, &s[i..i + ch.len_utf8()]).width;
-                if at > 0.0 && at + w > width {
-                    self.place(lines, run, &s[start..i], faces);
-                    lines.push(Line::default());
-                    (start, at) = (i, 0.0);
-                }
-                at += w;
-            }
-            self.place(lines, run, &s[start..], faces);
-        }
-    }
-
-    /// Add a run's text to the last line.
-    fn place<'s>(
-        &mut self,
-        lines: &mut [Line<'s>],
-        run: &'s TextRun,
-        text: &str,
-        faces: &[Option<Face<'_>>],
-    ) {
-        let (Some(line), Some(face)) = (
-            lines.last_mut(),
-            faces.get(run.face as usize).and_then(Option::as_ref),
-        ) else {
-            return;
-        };
-        let gap = face.gap / 2.0;
-        line.ascent = line.ascent.max((face.ascent + gap) * run.size + run.rise);
-        line.descent = line.descent.max((face.descent + gap) * run.size - run.rise);
-        if text.is_empty() {
-            return;
-        }
-        let shaped = self.shape(face, run.size, text);
-        let x = line.width;
-        line.width += shaped.width;
-        line.pieces.push(Piece { run, shaped, x });
-    }
 }
 
 /// How long a line of `text` may be.
 fn room(text: &TextBox) -> f32 {
     let rect = match text.too_wide {
-        TooWide::Hashes | TooWide::Number { .. } => text.ink,
-        TooWide::Clip | TooWide::Shrink => text.rect,
+        TooWide::Hashes | TooWide::Number { .. } if text.h_align != HAlign::Repeated => text.ink,
+        _ => text.rect,
     };
     if text.turn == 0.0 {
         return rect.w;
     }
     rect.h / text.turn.to_radians().sin().abs().max(1e-3)
-}
-
-/// Lines with the width of the widest.
-fn measured(lines: Vec<Line<'_>>) -> (Vec<Line<'_>>, f32) {
-    let width = lines.iter().map(|l| l.width).fold(0.0, f32::max);
-    (lines, width)
-}
-
-/// Where a block `height` high starts in the box.
-fn top_of(text: &TextBox, height: f32, ascent: f32) -> f32 {
-    let rect = text.rect;
-    match text.v_align {
-        VAlign::Baseline => rect.y - ascent,
-        VAlign::Top => rect.y,
-        VAlign::Middle => rect.y + (rect.h - height) / 2.0,
-        VAlign::Bottom => rect.bottom() - height,
-    }
-}
-
-/// Draw lines from `top` down, each from where `left` puts its width.
-fn draw_lines(
-    out: &mut Out,
-    lines: &[Line<'_>],
-    faces: &[Option<Face<'_>>],
-    mut top: f32,
-    left: impl Fn(f32) -> f32,
-) {
-    for line in lines {
-        let (x, baseline) = (left(line.width), top + line.ascent);
-        for piece in &line.pieces {
-            if let Some(face) = faces.get(piece.run.face as usize).and_then(Option::as_ref) {
-                draw_piece(out, piece, face, x + piece.x, baseline);
-            }
-        }
-        top += line.height();
-    }
-}
-
-/// What a line breaks between: a word with the spaces after it, or a line
-/// break the text itself has.
-enum Atom<'s> {
-    Text(Vec<(&'s TextRun, &'s str)>),
-    Break(&'s TextRun),
-}
-
-/// The runs' text as atoms. A word that changes face halfway is one atom.
-fn atoms(runs: &[TextRun]) -> Vec<Atom<'_>> {
-    let mut out = Vec::new();
-    let mut word: Vec<(&TextRun, &str)> = Vec::new();
-    let mut ended = false;
-    for run in runs {
-        let text = run.text.as_str();
-        let mut start = 0;
-        let cut = |word: &mut Vec<_>, from: usize, to: usize| {
-            if from < to {
-                word.push((run, &text[from..to]));
-            }
-        };
-        for (i, ch) in text.char_indices() {
-            if ch == '\n' {
-                cut(&mut word, start, i);
-                if !word.is_empty() {
-                    out.push(Atom::Text(std::mem::take(&mut word)));
-                }
-                out.push(Atom::Break(run));
-                (start, ended) = (i + 1, false);
-            } else if ch == ' ' {
-                ended = true;
-            } else if ended {
-                cut(&mut word, start, i);
-                out.push(Atom::Text(std::mem::take(&mut word)));
-                (start, ended) = (i, false);
-            }
-        }
-        cut(&mut word, start, text.len());
-        if text.is_empty() {
-            word.push((run, text));
-        }
-    }
-    if !word.is_empty() {
-        out.push(Atom::Text(word));
-    }
-    out
 }
 
 pub fn style_name(weight: u16, italic: bool) -> &'static str {
@@ -1198,11 +1012,15 @@ fn placement(dest: ViewRect, picture: &ViewPicture) -> Transform {
 }
 
 #[cfg(test)]
+mod line_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::{BytesResolver, BUNDLED_FONT};
+    use paged_view_scene::VAlign;
 
-    fn scene(rect: ViewRect, text: &str) -> (ViewScene, TextBox) {
+    pub(super) fn scene(rect: ViewRect, text: &str) -> (ViewScene, TextBox) {
         let mut s = ViewScene::new(400.0, 300.0, Rgba::WHITE);
         let face = s.face("Inter", 400, false);
         let text = TextBox {
@@ -1225,14 +1043,14 @@ mod tests {
         (s, text)
     }
 
-    fn fonts() -> (BytesResolver, Bytes) {
+    pub(super) fn fonts() -> (BytesResolver, Bytes) {
         let inter = Bytes::from_static(BUNDLED_FONT);
         let mut r = BytesResolver::new();
         r.add_font("Inter", None, inter.clone());
         (r, inter)
     }
 
-    fn painted(s: &mut ViewScene, text: TextBox) -> DisplayList {
+    pub(super) fn painted(s: &mut ViewScene, text: TextBox) -> DisplayList {
         let (r, inter) = fonts();
         s.items = vec![ViewItem::Text(text)];
         let (list, misses) = ViewPainter::new().paint(s, &r, &inter, &|_| None);
@@ -1241,7 +1059,7 @@ mod tests {
     }
 
     /// Where the glyphs sit: each one's origin.
-    fn origins(list: &DisplayList) -> Vec<(f32, f32)> {
+    pub(super) fn origins(list: &DisplayList) -> Vec<(f32, f32)> {
         list.commands
             .iter()
             .filter_map(|c| match c {
@@ -1253,7 +1071,7 @@ mod tests {
             .collect()
     }
 
-    fn rows(list: &DisplayList) -> Vec<i32> {
+    pub(super) fn rows(list: &DisplayList) -> Vec<i32> {
         let mut ys: Vec<i32> = origins(list).iter().map(|o| (o.1 * 10.0) as i32).collect();
         ys.dedup();
         ys

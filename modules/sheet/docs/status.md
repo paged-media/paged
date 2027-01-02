@@ -217,9 +217,14 @@ each published canary added is under [Releases](#releases).
   and conditional formatting (dxf rules, colour scales, data bars) — so a cell has the same style
   key and style on both surfaces (pinned by a property test over random sheets). Merged areas
   come as rects with the anchor's text and style, split at the frozen band, with the gridlines
-  inside them left out; text cells name the empty neighbours they may overflow into. The
+  inside them left out. The
   view painter (`get_grid_view`, `sheet-grid`) draws all of it. Hidden columns are skipped
   like hidden rows.
+- **Text reaches as far as in Excel** (ADR 544, `sheet-grid/src/reach.rs`). On a worksheet, in a frame's
+  grid and in print, text runs over the empty cells to the right, to the left or both ways, as it is
+  aligned; centre across selection, fill, justify and distributed alignment are drawn as Excel does,
+  across the width and the height. A table on a page has the justified paragraphs and the shared-out
+  lines; its texts stay in their cells.
 - **The page side of the window (ADR 510 amendment).** `get_frame_page` (TS `getFramePage`)
   lowers the window a frame shows into the page table: `frame_window` for the frame's spec, then
   `lower_tracks` over its rows and columns (`get_tracks_page` / `getTracksPage` takes explicit
@@ -470,6 +475,17 @@ size? }` (no size clears it), each one workbook version and one undo step.
   `moveSheet { sheet, to }` (`to`: the place among the tabs, the first one 0),
   `setPrintArea { sheet, ranges }` and `clearPrintArea { sheet }`, in the same way; a sheet is
   deleted as an object.
+- **Printing commands** (ADR 548). `pageSetup { sheet }` answers how a sheet is printed: `paper`
+  (`id`, `name`, `width`, `height`), `orientation`, `margins`, `scale` or `fit { wide, tall }`,
+  `titles { rows, cols }`, `areas`, `gridlines`, `headings`, `centered { h, v }`, `order`,
+  `firstPage`, `errors`, `header` and `footer` (`left`, `center`, `right`, in Excel's codes),
+  `evenPages`, `firstPageText`, `scaleWithSheet`, `alignWithMargins` and `breaks { rows, cols }`;
+  lengths are in points. `setPageSetup { sheet, setup }` changes the ones `setup` has, in one
+  undo step; null takes `fit`, `firstPage`, `evenPages` and `firstPageText` away, and what
+  `pageSetup` answered can be set as it is. `printPages { sheet?, ranges? }` lists the pages of a
+  print (every sheet that is not hidden, one sheet, or ranges of it), each with its `sheet`, its
+  `number`, the `rows` and `cols` it shows (first and last, zero-based), the titles it repeats
+  and the size of its paper; no page is drawn for it.
 - **A worksheet's own surface** (ADR 544, engine ADR 1584; `src/engine-view.ts`). `getGridView`
   answers one frame of a scrolled window with the host's marks, as the bytes a view surface draws;
   `scrollGrid` moves a window by points; `getGridScene` takes `scrollX`, `scrollY` and

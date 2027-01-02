@@ -21,6 +21,7 @@
 //! outlines, a drag's guide. The host says what is marked and where in the
 //! sheet; nothing here is state of the workbook.
 
+use paged_geom::KAPPA_F32;
 use paged_view_scene::{LineCap, PathSeg, Rgba, StrokeStyle, ViewItem, ViewRect, ViewScene};
 use serde::Deserialize;
 
@@ -314,11 +315,9 @@ fn around(rect: ViewRect, hole: Option<ViewRect>) -> Vec<ViewRect> {
 }
 
 fn ellipse(r: ViewRect) -> Vec<PathSeg> {
-    // A quarter of a circle as one curve.
-    const K: f32 = 0.552_284_8;
     let (rx, ry) = (r.w / 2.0, r.h / 2.0);
     let (cx, cy) = (r.x + rx, r.y + ry);
-    let (kx, ky) = (rx * K, ry * K);
+    let (kx, ky) = (rx * KAPPA_F32, ry * KAPPA_F32);
     vec![
         PathSeg::Move(cx + rx, cy),
         PathSeg::Cubic([cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry]),

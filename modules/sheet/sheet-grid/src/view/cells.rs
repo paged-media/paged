@@ -23,11 +23,11 @@ use paged_view_scene::{
     TextRun, TooWide, Underline, VAlign, ViewItem, ViewRect, ViewScene,
 };
 use sheet_chart::Primitive;
-use sheet_core::Align;
+use sheet_core::{visual::ROTATION_STACKED, Align};
 use sheet_lower::{BorderLine, FillGradient, LoweredRun, LoweredStyle, Narrow};
 
 use super::{color, patterns, polygon, polyline, rect_path, CellAt, Pane, SheetView, TEXT};
-use crate::GridScene;
+use crate::{GridScene, Reach};
 
 /// The space between a cell's edge and its text.
 pub(super) const PAD_PT: f32 = 2.25;
@@ -46,6 +46,9 @@ const DOUBLE_PT: f64 = 0.75;
 struct Cell<'a> {
     at: CellAt,
     rect: ViewRect,
+    /// The sides its text is set between: wider apart than the cell's own
+    /// when it is set across several.
+    across: (f32, f32),
     /// How far the text may reach to both sides.
     ink: (f32, f32),
     style: Option<&'a LoweredStyle>,
@@ -77,6 +80,19 @@ impl Cell<'_> {
             turn if turn == 0.0 || !self.general => self.align,
             turn if turn == 90.0 || (turn < 0.0 && turn > -90.0) => Align::Right,
             _ => Align::Left,
+        }
+    }
+
+    fn h_align(&self) -> HAlign {
+        let named = self.style.and_then(|s| s.h_align.as_deref());
+        match (named, self.align()) {
+            (Some("distributed"), _) => HAlign::Distributed,
+            (Some("justify" | "fill"), _) if self.turn() != 0.0 => HAlign::Left,
+            (Some("justify"), _) => HAlign::Justified,
+            (Some("fill"), _) => HAlign::Repeated,
+            (_, Align::General | Align::Left) => HAlign::Left,
+            (_, Align::Center) => HAlign::Center,
+            (_, Align::Right) => HAlign::Right,
         }
     }
 }
@@ -116,17 +132,18 @@ pub(super) fn paint(
         }
     }
 
-    let rules = rules(grid, view, pane, &cells);
+    let beside = spilled(grid, view, pane);
+    let rules = rules(grid, view, pane, beside.iter().chain(&cells));
     if !rules.is_empty() {
         let color = if view.print { TEXT } else { GRID };
         out.items
-            .push(ViewItem::Stroke(rules, StrokeStyle::solid(0.5, color)));
+            .push(ViewItem::Rules(rules, StrokeStyle::solid(0.5, color)));
     }
 
     for c in &cells {
         borders(out, c, view);
     }
-    for c in spilled(grid, view, pane).iter().chain(&cells) {
+    for c in beside.iter().chain(&cells) {
         if !c.text.is_empty() && hidden != Some(c.at) {
             let text = cell_text(out, grid, view, pane, c);
             out.items.push(ViewItem::Text(text));
@@ -197,16 +214,26 @@ impl Gaps {
 }
 
 /// The grid lines: at the edges of the tracks, and none around a cell with a
-/// fill, as Excel shows and prints them. Cells over a page frame have them at
-/// every edge, as the frame does.
-fn rules(grid: &GridScene, view: &SheetView, pane: &Pane<'_>, cells: &[Cell<'_>]) -> Vec<PathSeg> {
+/// fill nor between those a value is set across, as Excel shows and prints
+/// them. Cells over a page frame have them at every edge, as the frame does.
+fn rules<'a>(
+    grid: &GridScene,
+    view: &SheetView,
+    pane: &Pane<'_>,
+    cells: impl Iterator<Item = &'a Cell<'a>>,
+) -> Vec<PathSeg> {
     let lines = &grid.gridlines;
     if lines.h.is_empty() && lines.v.is_empty() {
         return Vec::new();
     }
     let (xs, ys) = (&pane.x.at, &pane.y.at);
     let (mut across, mut down) = (Gaps::new(ys), Gaps::new(xs));
-    for c in cells.iter().filter(|_| !view.page) {
+    for c in cells.filter(|_| !view.page) {
+        let (from, to) = c.across;
+        if from < c.rect.x || to > c.rect.right() {
+            let inner = xs.iter().filter(|x| from < **x && **x < to);
+            inner.for_each(|x| down.add(xs, *x, c.rect.y, c.rect.bottom()));
+        }
         if c.style.is_some_and(|s| s.fill_rgb.is_some()) {
             let r = c.rect;
             across.add(ys, r.y, r.x, r.right());
@@ -270,16 +297,24 @@ fn style_of(grid: &GridScene, key: u32) -> Option<&LoweredStyle> {
     }
 }
 
-/// Cells before the body whose text reaches into it.
+/// Where the sides of a cell's text are on the surface: those it is set
+/// between and those it may reach. `own` are the cell's.
+fn sides(
+    reach: &Reach,
+    own: (f32, f32),
+    view: &SheetView,
+    pane: &Pane<'_>,
+) -> ((f32, f32), (f32, f32)) {
+    let on = |[from, to]: [f64; 2]| (pane.x.on_sheet(view, from), pane.x.on_sheet(view, to));
+    (reach.across.map_or(own, on), reach.ink.map_or(own, on))
+}
+
+/// The cells beside a pane whose text reaches into it.
 fn spilled<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell<'a>> {
-    if pane.frozen_cols {
-        return Vec::new();
-    }
     let vp = &grid.viewport;
     let cell = |s: &'a crate::GridSpill| {
         let (c, row) = (&s.cell, vp.row_indices.binary_search(&s.cell.row).ok()?);
-        let last = vp.col_indices.binary_search(&c.overflow_to?).ok()?;
-        if !pane.y.holds(row) {
+        if s.frozen != pane.frozen_cols || !pane.y.holds(row) {
             return None;
         }
         let (x0, x1) = (
@@ -287,31 +322,36 @@ fn spilled<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Ce
             pane.x.on_sheet(view, s.right),
         );
         let (y0, y1) = (pane.y.edge(row), pane.y.edge(row + 1));
+        let (across, ink) = sides(&c.reach, (x0, x1), view, pane);
         Some(Cell {
             at: CellAt {
                 row: c.row,
                 col: c.col,
             },
             rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
-            ink: (x0, pane.x.edge(last + 1)),
+            across,
+            ink,
             style: style_of(grid, c.style_key),
             text: &c.text,
             runs: c.runs.as_deref().unwrap_or_default(),
             align: c.align,
             v_align: c.v_align.as_deref(),
-            wrap: false,
-            fill: None,
-            narrow: Narrow::Text,
-            general: false,
+            wrap: c.wrap,
+            fill: fill_of(&c.fill),
+            narrow: c.narrow,
+            general: c.general,
         })
     };
     grid.spilled.iter().filter_map(cell).collect()
 }
 
+fn fill_of(fill: &Option<String>) -> Option<char> {
+    fill.as_deref().and_then(|f| f.chars().next())
+}
+
 /// The cells and merged areas of a pane, where the surface shows them.
 fn cells<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell<'a>> {
     let vp = &grid.viewport;
-    let fill = |fill: &Option<String>| fill.as_deref().and_then(|f| f.chars().next());
     let plain = grid.cells.iter().filter_map(|c| {
         let r = vp.row_indices.binary_search(&c.row).ok()?;
         let k = vp.col_indices.binary_search(&c.col).ok()?;
@@ -320,25 +360,22 @@ fn cells<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell
         }
         let (x0, x1) = (pane.x.edge(k), pane.x.edge(k + 1));
         let (y0, y1) = (pane.y.edge(r), pane.y.edge(r + 1));
-        let spill = c
-            .overflow_to
-            .and_then(|to| vp.col_indices.binary_search(&to).ok())
-            .map(|i| (pane.x.edge(i), pane.x.edge(i + 1)));
-        let (ink0, ink1) = spill.map_or((x0, x1), |(a, b)| (a.min(x0), b.max(x1)));
+        let (across, ink) = sides(&c.reach, (x0, x1), view, pane);
         Some(Cell {
             at: CellAt {
                 row: c.row,
                 col: c.col,
             },
             rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
-            ink: (ink0, ink1),
+            across,
+            ink,
             style: style_of(grid, c.style_key),
             text: &c.text,
             runs: c.runs.as_deref().unwrap_or_default(),
             align: c.align,
             v_align: c.v_align.as_deref(),
             wrap: c.wrap,
-            fill: fill(&c.fill),
+            fill: fill_of(&c.fill),
             narrow: c.narrow,
             general: c.general,
         })
@@ -360,6 +397,7 @@ fn cells<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell
                 col: m.col,
             },
             rect,
+            across: (rect.x, rect.right()),
             ink: (rect.x, rect.right()),
             style: style_of(grid, m.style_key),
             text: &m.text,
@@ -367,7 +405,7 @@ fn cells<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell
             align: m.align,
             v_align: m.v_align.as_deref(),
             wrap: m.wrap,
-            fill: fill(&m.fill),
+            fill: fill_of(&m.fill),
             narrow: m.narrow,
             general: m.general,
         })
@@ -587,17 +625,18 @@ fn cell_text(
     c: &Cell<'_>,
 ) -> TextBox {
     let indent = c.style.and_then(|s| s.indent_pt).unwrap_or(0.0) as f32;
-    let (align, turn) = (c.align(), c.turn());
+    let (align, turn) = (c.h_align(), c.turn());
     let (lead, trail) = match align {
-        Align::Right => (0.0, indent),
-        Align::Center => (0.0, 0.0),
-        Align::General | Align::Left => (indent, 0.0),
+        HAlign::Right => (0.0, indent),
+        HAlign::Center => (0.0, 0.0),
+        HAlign::Distributed => (indent, indent),
+        HAlign::Left | HAlign::Justified | HAlign::Repeated => (indent, 0.0),
     };
-    let r = c.rect;
+    let (r, (from, to)) = (c.rect, c.across);
     let mut rect = ViewRect::new(
-        r.x + PAD_PT + lead,
+        from + PAD_PT + lead,
         r.y,
-        (r.w - 2.0 * PAD_PT - lead - trail).max(1.0),
+        (to - from - 2.0 * PAD_PT - lead - trail).max(1.0),
         r.h,
     );
     let mut ink = ViewRect::new(c.ink.0, r.y, c.ink.1 - c.ink.0, r.h);
@@ -620,11 +659,19 @@ fn cell_text(
             end: end as u32,
         },
     };
+    // A value that is no text stays on one line, and so does a text that does
+    // not wrap, without its line breaks. Letters under each other have them.
+    let wrap = c.wrap && c.narrow == Narrow::Text;
+    let stacked = c.style.and_then(|s| s.rotation) == Some(ROTATION_STACKED);
+    let line = |text: &str| match wrap || stacked {
+        true => text.to_string(),
+        false => text.replace(['\r', '\n'], ""),
+    };
     let mut runs = match c.runs {
-        [] => vec![run(out, view, c.style, c.text)],
+        [] => vec![run(out, view, c.style, line(c.text))],
         runs => runs
             .iter()
-            .map(|r| run(out, view, style_of(grid, r.style_key), &r.text))
+            .map(|r| run(out, view, style_of(grid, r.style_key), line(&r.text)))
             .collect(),
     };
     if runs.iter().all(|r| r.rise != 0.0) {
@@ -633,23 +680,20 @@ fn cell_text(
             vert_align: None,
             ..c.style.cloned().unwrap_or_else(LoweredStyle::default_key0)
         };
-        runs.push(run(out, view, Some(&line), ""));
+        runs.push(run(out, view, Some(&line), String::new()));
     }
     TextBox {
         rect,
         ink,
-        h_align: match align {
-            Align::General | Align::Left => HAlign::Left,
-            Align::Center => HAlign::Center,
-            Align::Right => HAlign::Right,
-        },
+        h_align: align,
         v_align: match c.v_align {
             Some("top") => VAlign::Top,
             Some("center") => VAlign::Middle,
+            Some("justify") => VAlign::Justified,
+            Some("distributed") => VAlign::Distributed,
             _ => VAlign::Bottom,
         },
-        // A value that is no text stays on one line.
-        wrap: c.wrap && c.narrow == Narrow::Text,
+        wrap,
         too_wide,
         turn,
         spin: 0.0,
@@ -659,7 +703,12 @@ fn cell_text(
 }
 
 /// `text` as `style` sets it.
-fn run(out: &mut ViewScene, view: &SheetView, style: Option<&LoweredStyle>, text: &str) -> TextRun {
+fn run(
+    out: &mut ViewScene,
+    view: &SheetView,
+    style: Option<&LoweredStyle>,
+    text: String,
+) -> TextRun {
     let family = style.and_then(|s| s.font_name.as_deref());
     let bold = style.is_some_and(|s| s.bold);
     let size = style.and_then(|s| s.font_size_pt);
@@ -688,7 +737,7 @@ fn run(out: &mut ViewScene, view: &SheetView, style: Option<&LoweredStyle>, text
         },
         strikethrough: style.is_some_and(|s| s.strike),
         rise: size * rise,
-        text: text.to_string(),
+        text,
     }
 }
 

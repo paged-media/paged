@@ -700,10 +700,7 @@ impl SheetPackage {
         }
         let mut out = Vec::new();
         // Seeded by the copy's name: the same copy gets the same ids.
-        let seed = new.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        });
-        let mut gen = GuidGen::new(seed);
+        let mut gen = GuidGen::new(paged_pixel::fnv1a_64(new.as_bytes()));
         for rel in rels.all_of_type("/threadedComment") {
             let Some(bytes) = self
                 .doc
