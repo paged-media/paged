@@ -4733,6 +4733,10 @@ pub(super) struct StoryEmitter<'a> {
     /// justification, which distributes the per-frame slack as
     /// extra inter-paragraph space.
     pub(super) paragraph_cmd_ranges: Vec<Vec<(usize, usize)>>,
+    /// Per chain frame, its lines: where each one is in its page's
+    /// `story_layout`, and the entry of `paragraph_cmd_ranges` it belongs
+    /// to. The frame's vertical justification moves them with their glyphs.
+    pub(super) frame_lines: Vec<Vec<(usize, usize)>>,
     /// Counter for `NumberedList` paragraphs in this story. The
     /// renderer treats the count as a sticky story-level value
     /// across paragraphs of different kinds; the implicit-reset
@@ -5108,6 +5112,7 @@ impl<'a> StoryEmitter<'a> {
             frame_max_descent_64: vec![0; len],
             reserved_footnote_64: vec![0; len],
             paragraph_cmd_ranges: vec![Vec::new(); len],
+            frame_lines: vec![Vec::new(); len],
             numbered_counter: 0,
             prev_was_numbered: false,
             list_levels: Default::default(),
@@ -5570,23 +5575,59 @@ impl<'a> StoryEmitter<'a> {
         }
     }
 
+    /// The line about to be pushed onto `page` is the current frame's.
+    /// A blank one has no glyphs: it stays with the paragraph before it.
+    fn note_line(&mut self, pages: &[BuiltPage], page: usize, blank: bool) {
+        let f = self.frame_idx;
+        let paragraph = self.paragraph_cmd_ranges[f]
+            .len()
+            .saturating_sub(usize::from(blank));
+        self.frame_lines[f].push((pages[page].story_layout.len(), paragraph));
+    }
+
+    /// The last baseline (1/64 pt) of frame `i` when all its lines are
+    /// blank; `None` with a table, which vertical justification leaves.
+    fn blank_baseline_64(&self, i: usize, page: &BuiltPage) -> Option<i32> {
+        let frame = self.chain[i];
+        let (_, sy) = frame_spread_top_left(frame.bounds, frame.item_transform);
+        let top = sy - page.spread_origin.1;
+        let has_table = page.story_layout.iter().any(|l| {
+            l.cell.is_some() && l.story_id == self.current_story_id && l.frame_id == frame.self_id
+        });
+        if has_table {
+            return None;
+        }
+        self.frame_lines[i]
+            .iter()
+            .filter_map(|&(at, _)| page.story_layout.get(at))
+            .map(|l| {
+                ((l.baseline_y_pt - top) * paged_text::shape::ADVANCE_PRECISION).round() as i32
+            })
+            .max()
+    }
+
     pub(super) fn apply_vertical_justification(&self, pages: &mut [BuiltPage]) {
         for (i, frame) in self.chain.iter().enumerate() {
-            let Some((start, end)) = self.frame_cmd_ranges[i] else {
-                continue;
-            };
             let Some(vj) = frame.vertical_justification else {
                 continue;
             };
             if vj == paged_model::VerticalJustification::Top {
                 continue;
             }
+            let page = self.chain_pages[i];
+            let (start, end, last_baseline_64) = match self.frame_cmd_ranges[i] {
+                Some((start, end)) => (start, end, self.frame_max_baseline_64[i]),
+                None => match self.blank_baseline_64(i, &pages[page]) {
+                    Some(baseline) => (0, 0, baseline),
+                    None => continue,
+                },
+            };
             // The text area ends the bottom inset above the frame's edge
             // (a stroke's share included, see `text_area_frame`).
             let frame_height_64 = ((frame.bounds.height() - inset_bottom(frame))
                 * paged_text::shape::ADVANCE_PRECISION)
                 .round() as i32;
-            let used_64 = self.frame_max_baseline_64[i] + self.frame_max_em_bottom_64[i];
+            let used_64 = last_baseline_64 + self.frame_max_em_bottom_64[i];
             // W1.7 — the footnote pool reserves the bottom of the
             // frame, so vertical justification must distribute slack
             // against the reduced text area. Without this, Center /
@@ -5610,7 +5651,13 @@ impl<'a> StoryEmitter<'a> {
                 if gap_64 == 0 {
                     continue;
                 }
-                let list = &mut pages[self.chain_pages[i]].list;
+                for &(at, paragraph) in &self.frame_lines[i] {
+                    if let Some(line) = pages[page].story_layout.get_mut(at) {
+                        line.baseline_y_pt += (gap_64 * paragraph as i32) as f32
+                            / paged_text::shape::ADVANCE_PRECISION;
+                    }
+                }
+                let list = &mut pages[page].list;
                 for (idx, &(seg_start, seg_end)) in segments.iter().enumerate() {
                     let dy_64 = gap_64 * idx as i32;
                     if dy_64 == 0 {
@@ -5634,13 +5681,17 @@ impl<'a> StoryEmitter<'a> {
                 continue;
             }
             let dy_pt = dy_64 as f32 / paged_text::shape::ADVANCE_PRECISION;
+            // A line's record is upright, before the frame's turn.
+            for &(at, _) in &self.frame_lines[i] {
+                if let Some(line) = pages[page].story_layout.get_mut(at) {
+                    line.baseline_y_pt += dy_pt;
+                }
+            }
             let (sx, sy) = frame_down(frame, dy_pt);
-            pages[self.chain_pages[i]]
-                .list
-                .map_transforms(start..end, |t| {
-                    t.0[4] += sx;
-                    t.0[5] += sy;
-                });
+            pages[page].list.map_transforms(start..end, |t| {
+                t.0[4] += sx;
+                t.0[5] += sy;
+            });
         }
     }
 
@@ -6889,7 +6940,8 @@ fn emit_paragraph_lines(
         }
         // The blank line is a line: the caret can stand on it, a click
         // on it lands in it, and a selection across it shows it. Its one
-        // cluster is a zero-width stop at the line's left edge.
+        // cluster is a zero-width stop where its first character will be
+        // set (engine ADR 1588).
         if em.segment.opens_paragraph {
             if let Some(&target_page) = em.chain_pages.get(em.frame_idx) {
                 let frame = em.chain[em.frame_idx];
@@ -6899,12 +6951,17 @@ fn emit_paragraph_lines(
                 let x_pt = sx - ox
                     + frame_insets[1]
                     + em.column_x_shift_pt
-                    + resolved_paragraph.left_indent.unwrap_or(0.0);
+                    + super::metrics::blank_line_x(
+                        &resolved_paragraph,
+                        em.region_measure_pt(em.frame_idx),
+                        pages[target_page].binding_edge(),
+                    );
                 let line_h_pt = line_height_64 as f32 / paged_text::shape::ADVANCE_PRECISION;
                 let baseline_pt_local =
                     (em.y_cursor - line_height_64) as f32 / paged_text::shape::ADVANCE_PRECISION;
                 let byte = em.segment.byte_base;
                 let host_page_id = pages[target_page].id.clone();
+                em.note_line(pages, target_page, true);
                 pages[target_page].story_layout.push(LineLayout {
                     story_id: em.current_story_id.clone(),
                     page_id: host_page_id,
@@ -9233,6 +9290,7 @@ fn emit_paragraph_lines(
                 c.byte = seg.byte_base + model_byte(c.byte);
             }
             em.segment.lines = em.segment.lines.max(current_line_idx as u32 + 1);
+            em.note_line(pages, target_page, false);
             pages[target_page].story_layout.push(LineLayout {
                 story_id: em.current_story_id.clone(),
                 page_id: host_page_id,

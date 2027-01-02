@@ -23,17 +23,17 @@
 // data…" on every field). The bundle declares fields, never widgets.
 //
 // Address forms:
-//   · slide       — "selection" scoped to the kind: the slide the selected
-//                   item sits on (`<item> > slide`);
-//   · placeholder — "selection" scoped to the kind: the selected frame, when
-//                   it is a placeholder (`<item> > placeholder`);
+//   · slide       — published by `panel-bindings.ts`: the slide the selected
+//                   item sits on, else the one shown;
+//   · placeholder — published likewise: the selected frame, else the one the
+//                   caret is in, when it is a placeholder;
 //   · deck        — the selector `plugin:media.paged.slide/deck` (one per
 //                   document, doc-hosted).
 //
 // Direct Layout 28.03–28.06 (schema v1.3, editor ADR 1248): each panel is
-// arranged for its task. Slide: the position read-only, with Move to
-// position (a command, refused outside 1 to the slide count), the layout
-// as named pictures, the hide explained. Transition: Effect and Advance
+// arranged for its task. Slide: the layout as named pictures, the hide
+// explained, and the position read-only, with Move to position (a command,
+// refused outside 1 to the slide count). Transition: Effect and Advance
 // apart, the direction as arrows, durations in seconds to the millisecond,
 // and an automatic advance that is off ("Never"), not 0 s. Placeholder:
 // its role and source layout first, the text editor only for a placeholder
@@ -61,6 +61,7 @@ import {
 import { SLIDE_PANEL_FIELDS, type PanelFieldList } from "./panel-fields.js";
 
 const DECK = "plugin:media.paged.slide/deck";
+const SLIDE = "plugin:media.paged.slide/slide";
 
 export { MOVE_SLIDE_TO_COMMAND, SHOW_FONTS_COMMAND };
 /** The host's picture commands, on the selected picture. */
@@ -78,7 +79,8 @@ const TITLES: Record<string, string> = {
 
 /** The address a list's rows edit. */
 export function addressFor(kind: string): PropertyFieldAddress {
-  return kind === DECK ? DECK : "selection";
+  if (kind === DECK) return DECK;
+  return { bind: kind === SLIDE ? SLIDE_BIND.slide : SLIDE_BIND.placeholder };
 }
 
 /** The list's property rows by path. */
@@ -129,6 +131,26 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
     noDeck(),
     noSlide(),
     {
+      id: "layout",
+      title: t(PANEL_TEXT.layout),
+      visible: ON_SLIDE,
+      rows: [
+        row(rows, "layout", {
+          style: "thumbnails",
+          choices: { bind: SLIDE_BIND.layouts },
+        }),
+      ],
+    },
+    {
+      id: "visibility",
+      title: t(PANEL_TEXT.visibility),
+      visible: ON_SLIDE,
+      rows: [
+        row(rows, "hidden", { label: t(PANEL_TEXT.hideSlide) }),
+        textRow(t(PANEL_TEXT.hiddenExplained)),
+      ],
+    },
+    {
       id: "position",
       title: t(PANEL_TEXT.position),
       visible: ON_SLIDE,
@@ -148,26 +170,6 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
             rangeMessage: t(PANEL_TEXT.moveRange),
           },
         }),
-      ],
-    },
-    {
-      id: "layout",
-      title: t(PANEL_TEXT.layout),
-      visible: ON_SLIDE,
-      rows: [
-        row(rows, "layout", {
-          style: "thumbnails",
-          choices: { bind: SLIDE_BIND.layouts },
-        }),
-      ],
-    },
-    {
-      id: "visibility",
-      title: t(PANEL_TEXT.visibility),
-      visible: ON_SLIDE,
-      rows: [
-        row(rows, "hidden", { label: t(PANEL_TEXT.hideSlide) }),
-        textRow(t(PANEL_TEXT.hiddenExplained)),
       ],
     },
   ];

@@ -580,9 +580,17 @@ describe("the application a profile names (ADR 1265)", () => {
     expect(text("frame")).toBeUndefined();
   });
 
-  test("brings its exports and the arrangement of its docks", () => {
+  test("brings its exports, its buttons and the arrangement of its docks", () => {
     const docks = { right: [["a", "b"], ["c"]] };
     const read = (application: unknown) => validateProfile({ application });
+    const actions = [{ command: "x", label: "Present" }];
+    expect(read({ id: "mine", actions }).profile.application).toEqual({
+      id: "mine",
+      actions,
+    });
+    expect(
+      read({ id: "mine", actions: ["x"] }).problems.map((p) => p.path),
+    ).toEqual(["application.actions"]);
     expect(
       read({ id: "mine", exports: ["x"], docks }).profile.application,
     ).toEqual({ id: "mine", exports: ["x"], docks });

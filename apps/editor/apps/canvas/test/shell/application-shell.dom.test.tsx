@@ -436,6 +436,27 @@ describe("an application's shell", () => {
     expect(ran).toEqual(["test.csv"]);
   });
 
+  test("its own buttons stand before Export, under the name it gives them", async () => {
+    const app = await mountApplication({
+      spec: { actions: [{ command: "test.show", label: "Present" }] },
+    });
+    let ran = 0;
+    await act(async () => {
+      app.registries.commands.register({
+        id: "test.show",
+        title: "Show from the current slide",
+        category: "Test",
+        handler: () => void ran++,
+      });
+    });
+    await app.arrive();
+    const button = app.q('header [data-region-command="test.show"]')!;
+    expect(button.textContent).toBe("Present");
+    expect(button.title).toBe("Show from the current slide");
+    fireEvent.click(button);
+    expect(ran).toBe(1);
+  });
+
   test("one that names no export has no Export button", async () => {
     const app = await mountApplication({ spec: { exports: [] } });
     await app.arrive();

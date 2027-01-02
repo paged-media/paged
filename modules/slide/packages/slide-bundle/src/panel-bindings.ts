@@ -19,19 +19,20 @@
 // What the slide panels say beyond a property's own value (Direct Layout
 // 28.03–28.06, schema v1.3), published as bindings the panels read:
 //
-//   · the selected slide, its position and the deck's slide count — the
-//     Slide panel's read-only position and its Move to position command
-//     (1 to the count, refused outside it);
-//   · the deck's layouts as named choices, each with the placeholders it
-//     holds — the Layout thumbnails;
-//   · the selected placeholder's role, its source layout and what it holds
-//     (text, a picture) — the Placeholder panel leads with them and shows
-//     the text editor only for a placeholder that holds text;
+//   · the slide — the one the selected objects sit on, else the one shown,
+//     as in PowerPoint — its position and the deck's slide count: the Slide
+//     panel's read-only position and its Move to position command (1 to the
+//     count, refused outside it);
+//   · the deck's layouts as named choices — the Layout thumbnails;
+//   · the placeholder — the selected one, else the one the caret is in —
+//     its role, its source layout and what it holds (text, a picture): the
+//     Placeholder panel leads with them and shows the text editor only for
+//     a placeholder that holds text;
 //   · the deck's name, exact size and aspect ratio — the Deck overview,
 //     which a selection never changes.
 //
-// Lookups over `host.objects`, re-read when the selection or the model
-// changes (coalesced, the latest read wins). No React.
+// Lookups over `host.objects`, re-read when the selection, the slide shown
+// or the model changes (coalesced, the latest read wins). No React.
 
 import type {
   Address,
@@ -40,12 +41,23 @@ import type {
   ElementId,
   ObjectValue,
 } from "@paged-media/plugin-api";
-import { fromElementId } from "@paged-media/plugin-sdk";
+import {
+  fromElementId,
+  parseAddress,
+  toElementId,
+} from "@paged-media/plugin-sdk";
 import { t, formatFixed } from "@paged-media/strings";
 
+import { MASTER_TYPED } from "./masters-commands.js";
 import { PANEL_TEXT } from "./messages.js";
+import { slideAddress } from "./object-model.js";
 
 const P = "plugin:media.paged.slide";
+
+/** What the command that lists the layouts answers, as far as read here. */
+interface ListedLayouts {
+  layouts: readonly { kind: string; layout: Address; name: string }[];
+}
 
 /** Move the selected slide to a 1-based position (payload `{ slide,
  *  position }`). */
@@ -57,11 +69,12 @@ export const SLIDE_BIND = {
   /** Whether a deck is open: the Deck panel's gate (outside a deck it says
    *  nothing). */
   deck: "slide.panel.deck",
-  /** The selected slide's address: the Slide and Transition panels' gate. */
+  /** The slide's address: the Slide and Transition panels' target and
+   *  gate. */
   slide: "slide.panel.slide",
-  /** What is missing, one at most: no deck open; a deck without one
-   *  selected slide; a deck without a selected placeholder. Each gates the
-   *  row that says what to do. */
+  /** What is missing, one at most: no deck open; a deck without one slide;
+   *  a deck without a placeholder. Each gates the row that says what to
+   *  do. */
   noDeck: "slide.panel.noDeck",
   noSlide: "slide.panel.noSlide",
   noPlaceholder: "slide.panel.noPlaceholder",
@@ -75,7 +88,7 @@ export const SLIDE_BIND = {
   count: "slide.panel.count",
   /** The layouts as `SchemaChoice`s. */
   layouts: "slide.panel.layouts",
-  /** Whether a placeholder is selected: the Placeholder panel's gate. */
+  /** The placeholder's address: the Placeholder panel's target and gate. */
   placeholder: "slide.panel.placeholder",
   /** The selected placeholder: whether it holds text, a picture. */
   placeholderText: "slide.panel.placeholderText",
@@ -162,6 +175,30 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
   const query = (selector: string) =>
     objects.query(selector).catch(() => [] as Address[]);
 
+  const shownSlide = (): Address | null => {
+    const page = host.supports("viewport.pages@1")
+      ? host.viewport.activePage()
+      : null;
+    return page ? slideAddress(page) : null;
+  };
+  const caretStory = (): string | null =>
+    (host.supports("text.selection@1") && host.text.selection()?.storyId) ||
+    null;
+  /** The placeholder on `slide` the caret is in. */
+  const placeholderOfCaret = async (slide: Address): Promise<Address[]> => {
+    const story = caretStory();
+    if (!story) return [];
+    for (const ph of await query(`${slide} > ${P}/placeholder`)) {
+      const target = parseAddress(String(await get(ph, "target")));
+      const frame = target && toElementId(target);
+      const [geometry] = frame
+        ? await host.document.elementGeometry([frame]).catch(() => [])
+        : [];
+      if (geometry?.storyId === story) return [ph];
+    }
+    return [];
+  };
+
   const read = async (ids?: readonly ElementId[]) => {
     const mine = ++generation;
     if (ids) lastIds = ids;
@@ -186,22 +223,26 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     }
     out.set(SLIDE_BIND.count, typeof count === "number" ? count : null);
 
-    // The layouts, each with the placeholders it holds.
-    const layouts = await query(`${P}/layout`);
+    // The layouts, in the deck's order; the slide masters they are based on
+    // are of the same kind of object and no slide's layout.
+    const listed = deck
+      ? ((await objects
+          .invoke(MASTER_TYPED.layouts, {})
+          .catch(() => null)) as ListedLayouts | null)
+      : null;
     out.set(
       SLIDE_BIND.layouts,
-      await Promise.all(
-        layouts.map(async (address) => ({
-          value: address,
-          label: String((await get(address, "name")) ?? address),
-        })),
-      ),
+      (listed?.layouts ?? [])
+        .filter((l) => l.kind === "layout")
+        .map((l) => ({ value: l.layout, label: l.name })),
     );
 
-    // The selected slide (one: the slide every selected item sits on).
+    // The slide every selected object sits on, else the one shown.
     const slides = new Set<Address>();
     for (const a of selection)
       for (const s of await query(`${a} > ${P}/slide`)) slides.add(s);
+    const shown = slides.size === 0 && deck ? shownSlide() : null;
+    if (shown && (await get(shown, "index")) !== null) slides.add(shown);
     const slide = slides.size === 1 ? [...slides][0]! : null;
     const position = slide ? await get(slide, "index") : null;
     out.set(SLIDE_BIND.slide, slide);
@@ -218,13 +259,14 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
         : "",
     );
 
-    // The selected placeholder.
     const [ph] =
       selection.length === 1
         ? await query(`${selection[0]} > ${P}/placeholder`)
-        : [];
+        : selection.length === 0 && slide
+          ? await placeholderOfCaret(slide)
+          : [];
     const type = ph ? ((await get(ph, "type")) as string | null) : null;
-    out.set(SLIDE_BIND.placeholder, ph !== undefined);
+    out.set(SLIDE_BIND.placeholder, ph ?? null);
     out.set(SLIDE_BIND.noPlaceholder, deck !== undefined && ph === undefined);
     out.set(SLIDE_BIND.placeholderText, !!ph && TEXT_TYPES.has(type ?? ""));
     out.set(SLIDE_BIND.placeholderPicture, !!ph && type === "pic");
@@ -254,6 +296,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     }
   };
 
+  let story = caretStory();
   let pending: ReturnType<typeof setTimeout> | null = null;
   const schedule = (ids?: readonly ElementId[]) => {
     if (ids) lastIds = ids;
@@ -270,6 +313,18 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
       ? [host.selection.onDidChange((ids) => schedule(ids))]
       : []),
     objects.onDidChange(() => schedule()),
+    ...(host.supports("viewport.pages@1")
+      ? [host.viewport.onDidChangeActivePage(() => schedule())]
+      : []),
+    ...(host.supports("text.selection@1")
+      ? [
+          // A caret moves with every key: only another text is news.
+          host.text.onDidChangeSelection(() => {
+            if (caretStory() !== story) schedule();
+            story = caretStory();
+          }),
+        ]
+      : []),
     // Another document: its own selection, not the last one heard.
     host.document.onDidOpen(() => {
       lastIds = null;

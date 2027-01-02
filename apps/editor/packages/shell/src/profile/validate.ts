@@ -35,6 +35,7 @@ import {
   type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,
+  type NamedCommand,
   type ProfileMode,
   type ProfileProblem,
   type RegionEdit,
@@ -236,6 +237,14 @@ function readSelection(
   return undefined;
 }
 
+function isNamedCommand(value: unknown): value is NamedCommand {
+  return (
+    isRecord(value) &&
+    typeof value.command === "string" &&
+    typeof value.label === "string"
+  );
+}
+
 function readMenuRows(
   values: readonly unknown[],
   path: string,
@@ -247,11 +256,7 @@ function readMenuRows(
     if (typeof value === "string" && value) out.push(value);
     else if (isRecord(value) && value.kind === "separator")
       out.push({ kind: "separator" });
-    else if (
-      isRecord(value) &&
-      typeof value.command === "string" &&
-      typeof value.label === "string"
-    )
+    else if (isNamedCommand(value))
       out.push({ command: value.command, label: value.label });
     else {
       const menu = readMenu(value, at, problems);
@@ -346,6 +351,16 @@ function readApplication(
     problems.push({
       path: `${path}.exports`,
       message: "expected a list of commands; ignored",
+    });
+  if (Array.isArray(value.actions) && value.actions.every(isNamedCommand))
+    spec.actions = value.actions.map(({ command, label }) => ({
+      command,
+      label,
+    }));
+  else if (value.actions !== undefined)
+    problems.push({
+      path: `${path}.actions`,
+      message: "expected a list of { command, label }; ignored",
     });
   if (Array.isArray(value.menus)) {
     spec.menus = value.menus.flatMap(

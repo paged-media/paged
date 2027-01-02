@@ -41,6 +41,8 @@ and the frame are only where the engine keeps the picture. What an application o
    it opened. Where it cannot, the pages stay.
 6. **An application says which panels its docks open with** (`ApplicationSpec.docks`: `"closed"`, or the
    groups of panel ids of each side). What a person moved afterwards is theirs, as in every workspace.
+   Likewise `exports` are the rows of the header's Export button, and `actions` are buttons of their own
+   before it, each a command under the name it has there: a presentation's *Present*.
 7. **A document the engine took and the module cannot go on with is closed.** What is on screen is then
    neither the old document nor the new one. The editor says that none is open, and shows the
    application's start screen. An editor never reports such a file as open.
