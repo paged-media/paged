@@ -110,7 +110,7 @@ fn subtotal_code(f: &str) -> Option<u32> {
     })
 }
 
-fn a1_range(r: (u32, u32, u32, u32)) -> String {
+pub(super) fn a1_range(r: (u32, u32, u32, u32)) -> String {
     format!("{}:{}", a1_of(r.0, r.1), a1_of(r.2, r.3))
 }
 
