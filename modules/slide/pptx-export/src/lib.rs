@@ -54,6 +54,7 @@ mod kept;
 pub mod masters;
 pub mod media;
 pub mod native;
+mod notes;
 pub mod outline;
 mod owned;
 pub mod presentation;
@@ -65,13 +66,12 @@ pub mod theme;
 pub mod timing;
 pub mod xml;
 
+use notes::{new_notes_xml, set_notes_body, REL_NOTES_MASTER};
 use slide::relative;
 
 const REL_SLIDE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide";
 const REL_NOTES: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
-const REL_NOTES_MASTER: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster";
 const CT_SLIDE: &str = "application/vnd.openxmlformats-officedocument.presentationml.slide+xml";
 const CT_NOTES: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
@@ -309,74 +309,6 @@ fn set_hidden(slide_xml: &str, hidden: bool) -> String {
         cleaned
     };
     format!("{}{}{}", &slide_xml[..start], tag, &slide_xml[end..])
-}
-
-/// Notes as DrawingML paragraphs: one per line.
-fn notes_paragraphs(notes: &str) -> String {
-    notes
-        .split('\n')
-        .map(|line| {
-            if line.is_empty() {
-                r#"<a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p>"#.to_string()
-            } else {
-                format!(
-                    r#"<a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>{}</a:t></a:r></a:p>"#,
-                    escape(line)
-                )
-            }
-        })
-        .collect()
-}
-
-/// Replace the paragraphs of the notes slide's body placeholder.
-fn set_notes_body(notes_xml: &str, notes: &str) -> Option<String> {
-    // The body placeholder: the `p:sp` whose `p:ph` has type="body".
-    let mut at = 0;
-    while let Some(i) = notes_xml[at..]
-        .find("<p:sp>")
-        .or_else(|| notes_xml[at..].find("<p:sp "))
-    {
-        let sp_start = at + i;
-        let sp_end = sp_start + notes_xml[sp_start..].find("</p:sp>")? + "</p:sp>".len();
-        let sp = &notes_xml[sp_start..sp_end];
-        if sp.contains(r#"<p:ph type="body""#) {
-            let body_start = sp.find("<p:txBody>")?;
-            let body_end = sp.find("</p:txBody>")?;
-            let body = &sp[body_start..body_end];
-            // Keep bodyPr and lstStyle, replace the paragraphs.
-            let first_p = body
-                .find("<a:p>")
-                .or_else(|| body.find("<a:p/>"))
-                .unwrap_or(body.len());
-            let head = &body[..first_p];
-            let new_sp = format!(
-                "{}{}{}{}",
-                &sp[..body_start],
-                head,
-                notes_paragraphs(notes),
-                &sp[body_end..]
-            );
-            return Some(format!(
-                "{}{}{}",
-                &notes_xml[..sp_start],
-                new_sp,
-                &notes_xml[sp_end..]
-            ));
-        }
-        at = sp_end;
-    }
-    None
-}
-
-/// A notes slide for a slide that had none: the slide image and the body,
-/// from the notes master's placeholders.
-fn new_notes_xml(notes: &str) -> String {
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{}</p:txBody></p:sp></p:spTree></p:cNvSpPr></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>"#,
-        notes_paragraphs(notes)
-    )
-    .replace("</p:spTree></p:cNvSpPr></p:cSld>", "</p:spTree></p:cSld>")
 }
 
 /// The number in a part name: `ppt/slides/slide12.xml` → 12.
@@ -703,7 +635,7 @@ pub fn export_held(
 
     let pres_dir = part_dir(&orig.presentation).to_string();
     let mut prels = rels(&pkg, &orig.presentation);
-    let notes_master = prels
+    let mut notes_master = prels
         .items
         .iter()
         .find(|r| r.rel_type == REL_NOTES_MASTER)
@@ -752,6 +684,8 @@ pub fn export_held(
     let mut targets: Vec<Target> = Vec::new();
     let mut used: BTreeSet<&str> = BTreeSet::new();
     let mut added_types: Vec<(String, &str)> = Vec::new();
+    // The notes master a deck gets with its first notes.
+    let mut made_notes_master: Option<notes::Master> = None;
     for s in &slides {
         let src = s.source_part.as_str();
         let found = orig.slides.iter().find(|(p, _, _)| p == src);
@@ -1040,6 +974,11 @@ pub fn export_held(
         };
         let src_dir = part_dir(src).to_string();
         let notes_rel = srels.items.iter().position(|r| r.rel_type == REL_NOTES);
+        if notes_master.is_none() && want.is_some() && (new || notes_rel.is_none()) {
+            let sizes = (ir.slide_size, ir.notes_size);
+            made_notes_master = notes::Master::make(&pkg, &pres_dir, &pres_orig, &prels, sizes);
+            notes_master = made_notes_master.as_ref().map(|m| m.part.clone());
+        }
         match notes_rel {
             Some(i) if !new => {
                 let notes_src = resolve_target(&src_dir, &srels.items[i].target);
@@ -1264,6 +1203,12 @@ pub fn export_held(
     });
     added_types.retain(|(p, ct)| *ct != CT_SLIDE || written_parts.contains(p.as_str()));
 
+    if let Some(m) = &mut made_notes_master {
+        prels.items.push(m.rel.clone());
+        added_types.extend(std::mem::take(&mut m.types));
+        out_parts.append(&mut m.parts);
+    }
+
     // Slides the document no longer has, and their notes.
     let mut removed: BTreeSet<String> = BTreeSet::new();
     for (part, _, rid) in &orig.slides {
@@ -1331,7 +1276,7 @@ pub fn export_held(
 
     // The authors the new comments name: added to the deck's authors list,
     // or a new one.
-    let mut prels_changed = false;
+    let mut prels_changed = made_notes_master.is_some();
     if !comment_authors.is_empty() {
         let existing = prels
             .items
@@ -1407,7 +1352,7 @@ pub fn export_held(
             .iter()
             .zip(&orig.slides)
             .all(|((p, id, rid, _), (op, oid, orid))| p == op && id == oid && rid == orid);
-    let mut pres = pres_orig.clone();
+    let mut pres = made_notes_master.map_or_else(|| pres_orig.clone(), |m| m.presentation);
     let list: String = written
         .iter()
         .map(|(_, id, rid, _)| format!(r#"<p:sldId id="{id}" r:id="{rid}"/>"#))

@@ -50,3 +50,10 @@ paragraph keeps the XML of every property that was not changed (`kept.rs`): its 
 properties of the run it is in, and a paragraph begun with Enter those of the one before. Only a
 changed property is written anew. A shape whose text was edited keeps its place to the EMU, a
 turned one too.
+
+## Amendment (2027-01-02): a deck gets its notes master with its first notes
+
+Notes written in a deck without a notes master, which a new presentation and many decks of other
+programs are, were not in the file, and Save said so. The export makes the master as PowerPoint does
+(`notes.rs`): the notes page's six placeholders on the deck's notes size, and a theme part of its
+own. It is made only when a slide gains notes and the deck has none.

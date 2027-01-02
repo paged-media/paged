@@ -167,13 +167,74 @@ fn notes_are_rewritten_where_a_deck_has_them_and_created_where_it_does_not() {
 }
 
 #[test]
-fn notes_on_a_deck_without_a_notes_master_are_reported_not_lost_silently() {
+fn the_first_notes_of_a_deck_bring_its_notes_master() {
     let bytes = fixture("placeholders");
     let mut plan = as_is(&bytes);
-    plan.slides[0].notes = Some("Opening & <welcome>".into());
+    let before = parts(&bytes);
+    assert!(!before.keys().any(|p| p.contains("notesMaster")));
+    plan.slides[0].notes = Some("Opening & <welcome>\n\nthird line".into());
     let out = export(&bytes, &plan).unwrap();
-    assert_eq!(out.diagnostics.len(), 1, "{:?}", out.diagnostics);
-    assert!(out.diagnostics[0].message.contains("notes master"));
+    assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+    let back = pptx_import::import_pptx(&out.bytes).unwrap();
+    assert_eq!(notes_of(&back.slides[0]), plan.slides[0].notes);
+
+    // One master with a theme of its own; what is not about it is as it was.
+    let after = parts(&out.bytes);
+    let added: Vec<&str> = after
+        .keys()
+        .filter(|p| !before.contains_key(*p))
+        .map(String::as_str)
+        .collect();
+    let themes = before.keys().filter(|p| p.contains("/theme/theme")).count();
+    let theme = format!("ppt/theme/theme{}.xml", themes + 1);
+    assert_eq!(
+        added,
+        [
+            "ppt/notesMasters/_rels/notesMaster1.xml.rels",
+            "ppt/notesMasters/notesMaster1.xml",
+            "ppt/notesSlides/_rels/notesSlide1.xml.rels",
+            "ppt/notesSlides/notesSlide1.xml",
+            theme.as_str(),
+        ]
+    );
+    let text = |part: &str| String::from_utf8(after[part].clone()).unwrap();
+    let types = text("[Content_Types].xml");
+    for part in [added[1], added[3], added[4]] {
+        assert_eq!(types.matches(&format!("\"/{part}\"")).count(), 1, "{part}");
+    }
+    let pres = text("ppt/presentation.xml");
+    let named = pres.find("<p:notesMasterId r:id=").unwrap();
+    assert!(pres.find("</p:sldMasterIdLst>").unwrap() < named);
+    assert!(named < pres.find("<p:sldIdLst>").unwrap());
+    let changed: Vec<&str> = before
+        .iter()
+        .filter(|(p, b)| after[*p] != **b)
+        .map(|(p, _)| p.as_str())
+        .collect();
+    let slide = back.slides[0].part.rsplit('/').next().unwrap();
+    let slide = format!("ppt/slides/_rels/{slide}.rels");
+    assert_eq!(
+        changed,
+        [
+            "[Content_Types].xml",
+            "ppt/_rels/presentation.xml.rels",
+            "ppt/presentation.xml",
+            slide.as_str(),
+        ]
+    );
+
+    // The next notes take the master that is there.
+    let mut plan = as_is(&out.bytes);
+    let other = plan.slides.iter().position(|s| s.notes.is_none());
+    let at = other.unwrap_or_default();
+    plan.slides[at].notes = Some("More".into());
+    let again = export(&out.bytes, &plan).unwrap();
+    assert!(again.diagnostics.is_empty(), "{:?}", again.diagnostics);
+    let masters = parts(&again.bytes);
+    let masters = masters.keys().filter(|p| p.contains("/notesMaster1.xml"));
+    assert_eq!(masters.count(), 2);
+    let back = pptx_import::import_pptx(&again.bytes).unwrap();
+    assert_eq!(notes_of(&back.slides[at]).as_deref(), Some("More"));
 }
 
 #[test]

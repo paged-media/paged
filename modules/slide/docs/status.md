@@ -205,7 +205,8 @@ Read from the code on 2026-10-30.
   serialization):
   - **Slides:** in page order. A duplicated slide gets a slide part of its own. A deleted slide
     is dropped with its relationships and notes. Hidden flags and speaker notes are written; a
-    notes slide is created from the notes master when a slide gains notes. Sections stay
+    notes slide is created from the notes master when a slide gains notes, and the notes
+    master with the deck's first notes. Sections stay
     contiguous.
   - **Byte identity per slide:** a slide the document did not change keeps its part, its
     relationships and its notes byte for byte, and an unedited document exports the original
