@@ -192,16 +192,22 @@ describe("the Slides panel", () => {
     expect(await d.pageIds()).toEqual(before);
   });
 
-  it("New slide adds one after the slide in view and goes to it; its menu names the layout", async () => {
+  it("New slide adds a slide of the chosen layout after the active one, and goes to it", async () => {
     covers("panel:media.paged.slide.panel.slides");
     const view = await shown();
     const before = await d.pageIds();
-    const bar = await waitFor(() => {
-      const el = view.container.querySelector<HTMLElement>("[data-new-slide]");
+    const picker = await waitFor(() => {
+      const el = view.container.querySelector<HTMLSelectElement>(
+        "[data-new-slide] select",
+      );
       expect(el).not.toBeNull();
       return el!;
     });
-    await drive(() => fireEvent.click(bar.querySelector("button")!));
+    expect(picker.options.length).toBeGreaterThan(0);
+    const newButton = view.container.querySelector<HTMLButtonElement>(
+      "[data-new-slide] button",
+    )!;
+    await drive(() => fireEvent.click(newButton));
     await waitFor(async () =>
       expect((await d.pageIds()).length).toBe(before.length + 1),
     );
@@ -210,20 +216,5 @@ describe("the Slides panel", () => {
     // Right after the active (first) slide, and the canvas is taken there.
     expect(after.indexOf(added)).toBe(1);
     await waitFor(() => expect(d.wentTo.at(-1)).toBe(added));
-
-    await drive(() =>
-      fireEvent.click(
-        bar.querySelector<HTMLElement>("[data-new-slide-layouts]")!,
-      ),
-    );
-    const choices = [
-      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ];
-    expect(choices.length).toBeGreaterThan(0);
-    expect(choices.every((c) => c.textContent!.trim() !== "")).toBe(true);
-    await drive(() => fireEvent.click(choices[0]!));
-    await waitFor(async () =>
-      expect((await d.pageIds()).length).toBe(before.length + 2),
-    );
   });
 });

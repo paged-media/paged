@@ -276,10 +276,7 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
         .map((r) => `${kind}.${r.path}`),
     );
     expect(writable.length).toBeGreaterThan(0);
-    // The slide's place is set by its own command row, Move to position.
-    expect(writable.filter((w) => !declared.has(w))).toEqual([
-      "plugin:media.paged.slide/slide.index",
-    ]);
+    expect(writable.filter((w) => !declared.has(w))).toEqual([]);
   });
 
   it("the manifest declares every panel", () => {

@@ -160,6 +160,21 @@ describe("a viewer is canvas-only and quiet", () => {
     }
   });
 
+  test("a profile takes the hints and the wells off a full rail", async () => {
+    const { editor } = await mount({
+      profile: {
+        features: {
+          "chrome:modifier-hints": false,
+          "chrome:fill-stroke": false,
+        },
+      },
+    });
+    const root = editor.root();
+    expect(railTools(root)).toContain(SELECT_TOOL_ID);
+    expect(root.querySelector(HINTS)).toBeNull();
+    expect(root.querySelector(WELLS)).toBeNull();
+  });
+
   test("the full editor is unchanged: Selection in hand, its hints and the wells", async () => {
     const { editor } = await mount({});
     expect(editor.state.paged.tool.effectiveTool).toBe(SELECT_TOOL_ID);

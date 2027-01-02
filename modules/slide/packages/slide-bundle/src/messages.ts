@@ -406,6 +406,13 @@ defineMessages("menu", {
   "Export presentation…": "Export presentation…",
   "Save as presentation template…": "Save as presentation template…",
   "Slide media": "Slide media",
+  "Pictures…": "Pictures…",
+  "Icons…": "Icons…",
+  "Format Painter": "Format Painter",
+  "Copy formatting": "Copy formatting",
+  "Paste formatting": "Paste formatting",
+  "SmartArt text pane": "SmartArt text pane",
+  "Reset slide": "Reset slide",
 });
 
 /** The palette category of this bundle's commands (an identity, labelled

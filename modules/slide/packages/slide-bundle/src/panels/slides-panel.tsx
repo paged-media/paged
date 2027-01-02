@@ -34,21 +34,15 @@ import { subscribeOf, useLive, useNearViewport } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { color, MenuButton } from "@paged-media/panel-kit";
+import { color } from "@paged-media/panel-kit";
 
 import { edit } from "../edit.js";
 import { goToSlide } from "../go-to-slide.js";
-import { MASTERS, SLIDES } from "../messages.js";
-import { pageOfSlide, type DeckModel } from "../model.js";
+import { SLIDES } from "../messages.js";
+import type { DeckModel } from "../model.js";
 import type { Slide, SlidesStore } from "../slides-model.js";
+import { makeNewSlide } from "./new-slide.js";
 import { MovePicker } from "./slide-move.js";
-
-/** A slide master or a layout, as the `layouts` command lists them. */
-interface Layout {
-  layout: string;
-  name: string;
-  kind: "master" | "layout";
-}
 
 const list: React.CSSProperties = {
   display: "flex",
@@ -107,6 +101,8 @@ export function makeSlidesPanel(
   host: BundleHost,
   store: SlidesStore,
   model: DeckModel,
+  /** In an application of decks. */
+  application = false,
 ): React.ComponentType<PanelProps> {
   const logged = (done: Promise<unknown>) =>
     void done.catch((e: unknown) => host.log.warn(`paged.slide: ${String(e)}`));
@@ -151,66 +147,7 @@ export function makeSlidesPanel(
     );
   };
 
-  /** New slide, above the list: after the slide in view, in the layout that
-   *  follows its own, or in one chosen from the menu beside it. */
-  const NewSlide: React.FC<{ slides: readonly Slide[] }> = ({ slides }) => {
-    const { t } = useStrings();
-    const [layouts, setLayouts] = React.useState<Layout[]>([]);
-    const [busy, setBusy] = React.useState(false);
-    const key = slides
-      .map((s) => `${s.pageId}:${s.state.layout ?? ""}`)
-      .join(",");
-    // The layouts are read again when the slides or their layouts change,
-    // not when the list is handed again with the same ones.
-    React.useEffect(() => {
-      let live = true;
-      void model
-        .run<{ layouts: Layout[] }>("layouts", {}, host)
-        .then((read) => {
-          if (live) setLayouts(read.layouts.filter((l) => l.kind === "layout"));
-        })
-        .catch(() => {}); // no deck
-      return () => {
-        live = false;
-      };
-    }, [key]);
-    if (layouts.length === 0) return null;
-    const make = async (layout?: string) => {
-      const stays = documentStays(host);
-      const after = store.activePage() ?? undefined;
-      setBusy(true);
-      const made = await model.attempt<{ slide?: string }>("newSlide", {
-        after,
-        ...(layout ? { layout } : {}),
-      });
-      setBusy(false);
-      if (made?.slide && stays()) void goToSlide(host, pageOfSlide(made.slide));
-    };
-    return (
-      <div style={{ display: "flex", gap: 6 }} data-new-slide>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void make()}
-          style={{ flex: 1 }}
-        >
-          {t(SLIDES.newSlide)}
-        </button>
-        <MenuButton
-          label={t(MASTERS.newSlideFrom)}
-          triggerData={{ "data-new-slide-layouts": "" }}
-          items={layouts.map((l) => ({
-            id: l.layout,
-            label: l.name,
-            disabled: busy,
-            onSelect: () => void make(l.layout),
-          }))}
-        >
-          ▾
-        </MenuButton>
-      </div>
-    );
-  };
+  const NewSlide = makeNewSlide(host, store, model, application);
 
   const Component: React.FC<PanelProps> = () => {
     // The store as a render value (react-live, editor ADR 229): a new view

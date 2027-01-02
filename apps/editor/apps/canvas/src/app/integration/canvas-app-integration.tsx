@@ -127,7 +127,10 @@ export function CanvasAppIntegration() {
   const selection = useSelection();
   const currentSelection = useEffectEvent(() => selection);
   // `paged.text.*` reads the LIVE content selection the same way.
-  const currentContentSelection = useEffectEvent(() => contentSelection);
+  // The caret the last key left, which a render may not have seen yet.
+  const currentContentSelection = useEffectEvent(
+    () => contentSelectionRef.current,
+  );
   // Direct Layout MN-3 — the table commands read the LIVE cell selection.
   const tableSelection = useOptionalTableSelection();
   const currentTableSelection = useEffectEvent(() => tableSelection);

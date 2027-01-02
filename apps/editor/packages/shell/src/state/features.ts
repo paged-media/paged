@@ -60,6 +60,8 @@ export const CHROME_FEATURES = [
   "thumbnails",
   // The strip of a tool's keys over the canvas.
   "modifier-hints",
+  // The fill and stroke wells at the foot of the tool rail.
+  "fill-stroke",
   "context-menu",
   // The rail's All tools (the inventory and Customize) and its Settings
   // button: off in the presets that fill in or look at a document (editor

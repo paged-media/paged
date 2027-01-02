@@ -101,6 +101,7 @@ const WORKSHEET = [
   "**/worksheet*.journey.spec.ts",
   "**/solo-doc.journey.spec.ts",
   "**/solo-image.journey.spec.ts",
+  "**/solo-slide.journey.spec.ts",
   "**/solo-web.journey.spec.ts",
   "**/solo-data.journey.spec.ts",
 ];

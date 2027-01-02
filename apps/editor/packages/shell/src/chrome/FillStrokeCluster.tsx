@@ -143,7 +143,7 @@ export function useRailFillStrokeShown(): boolean {
   // Who may fill a template's fields or look at it paints nothing.
   const role = useSessionRole();
   const paints = role !== "filler" && role !== "viewer";
-  return makes && paints;
+  return makes && paints && features.allows("chrome", "fill-stroke");
 }
 
 /** `compact` (the Direct Layout rail, the brief's §03): the two wells

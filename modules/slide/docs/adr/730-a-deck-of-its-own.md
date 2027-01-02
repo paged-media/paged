@@ -46,8 +46,10 @@ would have opened as an empty page.
    and placeholder, else about the slide on screen and the placeholder the caret is in. The Slide panel
    begins with the layouts, as pictures under their full names, which no longer list the slide master. All
    of it in the full editor too.
-9. **A slide has one place for its layout.** *New slide* stands above the thumbnails, with a menu of the
-   layouts beside it; the layout of a slide that is there, and *Reset slide*, are in the Slide panel.
+9. **In the application a slide has one place for its layout.** *New slide* stands above the thumbnails,
+   with a menu of the layouts beside it; the layout of a slide that is there, and *Reset slide*, are in the
+   Slide panel, which leaves the slide's number and *Move to…* to the thumbnails. The full editor keeps the
+   layout list with *Change layout* in the Slides panel and the Position section in the Slide panel.
 
 ## Consequences
 

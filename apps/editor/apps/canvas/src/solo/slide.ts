@@ -41,6 +41,7 @@ defineMessages("menu", {
   "Picture…": "Picture…",
   "Shape…": "Shape…",
   "Icon…": "Icon…",
+  "Fit slide": "Fit slide",
   "Video…": "Video…",
   "Audio…": "Audio…",
   "Rotate or flip": "Rotate or flip",
@@ -68,6 +69,8 @@ const named = (command: string, label: string) => ({ command, label });
 export const SLIDE_FEATURES: Readonly<Record<string, boolean>> = {
   "chrome:all-tools": false,
   "chrome:modifier-hints": false,
+  // A selected shape has Fill and Line on the bar.
+  "chrome:fill-stroke": false,
   // The slide's name is under its thumbnail.
   "overlay:paged.page-decorations": false,
   "tool:paged.tool.directSelect": false,
@@ -118,7 +121,9 @@ export const SLIDE_APPLICATION: ApplicationSpec = {
     menu(
       "View",
       slide("slideSorter", "slideMaster"),
-      ZOOM,
+      ZOOM.map((row) =>
+        row === "paged.view.fitPage" ? named(row, "Fit slide") : row,
+      ),
       [
         "paged.view.toggleGuides",
         "paged.view.showGrid",
