@@ -1665,9 +1665,10 @@ export interface PagedEditor {
     ): Promise<Array<{ advance: number; ascender: number; descender: number }>>;
   };
   /** The canvases the engine draws a bundle's own frames on
-   *  (`host.contribute.viewSurface`). Absent when the host has none. */
+   *  (`host.contribute.viewSurface`). Absent when the host has none; without
+   *  `open`, as in a headless host, it only prints them. */
   viewSurfaces?: {
-    open(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
+    open?(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
     /** A PDF of such frames (`host.contribute.viewPdf`). */
     pdf?(options: ViewPdfOptions): ViewPdfWriter;
   };

@@ -1446,6 +1446,8 @@
   },
   "media.paged.sheet": {
     "commands": {
+      "media.paged.sheet.command.addChart": "everywhere",
+      "media.paged.sheet.command.addPicture": "everywhere",
       "media.paged.sheet.command.addSheet": "everywhere",
       "media.paged.sheet.command.circleInvalid": {
         "editorOnly": "it marks cells in the grid on screen"
@@ -1460,9 +1462,11 @@
       },
       "media.paged.sheet.command.deleteChart": "everywhere",
       "media.paged.sheet.command.deleteColumns": "everywhere",
+      "media.paged.sheet.command.deleteObject": "everywhere",
       "media.paged.sheet.command.deleteRows": "everywhere",
       "media.paged.sheet.command.duplicateSheet": "everywhere",
       "media.paged.sheet.command.exportCsv": "everywhere",
+      "media.paged.sheet.command.exportPdf": "everywhere",
       "media.paged.sheet.command.fillDown": "everywhere",
       "media.paged.sheet.command.fillRight": "everywhere",
       "media.paged.sheet.command.findInSheet": "everywhere",
@@ -1484,6 +1488,7 @@
       "media.paged.sheet.command.importXlsx": "everywhere",
       "media.paged.sheet.command.insertColumns": "everywhere",
       "media.paged.sheet.command.insertRows": "everywhere",
+      "media.paged.sheet.command.listObjects": "everywhere",
       "media.paged.sheet.command.lowerChartToFrame": "everywhere",
       "media.paged.sheet.command.lowerToFrame": "everywhere",
       "media.paged.sheet.command.mergeCells": "everywhere",
@@ -1492,6 +1497,7 @@
         "editorOnly": "it opens a card of the grid"
       },
       "media.paged.sheet.command.newWorkbook": "everywhere",
+      "media.paged.sheet.command.orderObject": "everywhere",
       "media.paged.sheet.command.pageSetup": "everywhere",
       "media.paged.sheet.command.pasteSpecial": {
         "editorOnly": "it opens a card of the grid"
@@ -1504,6 +1510,7 @@
       "media.paged.sheet.command.relink": "everywhere",
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
+      "media.paged.sheet.command.setObjectBox": "everywhere",
       "media.paged.sheet.command.setPageSetup": "everywhere",
       "media.paged.sheet.command.setPrintArea": "everywhere",
       "media.paged.sheet.command.setRowHeight": "everywhere",

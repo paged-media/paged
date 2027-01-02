@@ -742,3 +742,114 @@ fn a_version_brings_back_what_its_file_does_not_hold() {
     assert_eq!(at(&s, "chart", "0", "title"), "Old");
     assert!(version::restore(&mut s, "{").is_err());
 }
+
+/// What `listObjects` says of Sheet1.
+fn lying(s: &mut SheetSession) -> Vec<Value> {
+    let ran = run(s, "listObjects", json!({"sheet": "Sheet1"})).unwrap();
+    assert_eq!(ran.written, None, "it only reads");
+    serde_json::from_value(ran.value).unwrap()
+}
+
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+#[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
+fn commands_lay_charts_and_pictures_on_a_sheet__feat__sheet_objects_edit() {
+    let mut s = book();
+    assert!(lying(&mut s).is_empty());
+    let on = |more: Value| {
+        let mut args = json!({"sheet": "Sheet1"});
+        let all = args.as_object_mut().unwrap();
+        all.extend(more.as_object().unwrap().clone());
+        args
+    };
+    let at = json!({"x": 200, "y": 30, "width": 240, "height": 150});
+    let chart = on(
+        json!({"values": "B2:B4", "categories": "A2:A4", "names": "B1",
+        "kind": "bar", "title": "Prices", "box": at}),
+    );
+    let chart = run(&mut s, "addChart", chart).unwrap().value;
+    assert_eq!(chart, "chart:0");
+    let picture = on(json!({"bytes": PNG, "cell": "B3", "name": "Dot", "width": 20}));
+    let picture = run(&mut s, "addPicture", picture).unwrap().value;
+    let found = lying(&mut s);
+    assert_eq!(found.len(), 2);
+    assert_eq!(
+        (&found[0]["id"], &found[0]["kind"], &found[0]["order"]),
+        (&chart, &json!("chart"), &json!(0))
+    );
+    let side = |o: &Value, key: &str| o["box"][key].as_f64().unwrap();
+    for (key, want) in [
+        ("x", 200.0),
+        ("y", 30.0),
+        ("width", 240.0),
+        ("height", 150.0),
+    ] {
+        assert!((side(&found[0], key) - want).abs() < 0.01, "{key}");
+    }
+    assert_eq!(
+        (&found[1]["id"], &found[1]["name"], &found[1]["kind"]),
+        (&picture, &json!("Dot"), &json!("picture"))
+    );
+    let corner = s.cell_box(0, 2, 1).unwrap();
+    assert!((side(&found[1], "x") - corner.x).abs() < 0.01);
+    assert!((side(&found[1], "height") - 20.0).abs() < 0.01);
+
+    // Moved, and one behind the other.
+    let to = on(json!({"object": picture, "x": 10, "y": 12, "width": 30, "height": 40}));
+    assert_eq!(run(&mut s, "setObjectBox", to).unwrap().value, Value::Null);
+    assert!((side(&lying(&mut s)[1], "height") - 40.0).abs() < 0.01);
+    let back = on(json!({"object": picture, "to": "back"}));
+    let picture = run(&mut s, "orderObject", back).unwrap().value;
+    assert_eq!(lying(&mut s)[0]["id"], picture);
+
+    for (name, args, why) in [
+        (
+            "addChart",
+            json!({"values": "B2:B4", "kind": "pyramid"}),
+            "pyramid",
+        ),
+        (
+            "addChart",
+            json!({"values": "B2:B4", "kind": "bar", "box": {"x": 1}}),
+            "y is missing",
+        ),
+        (
+            "addPicture",
+            json!({"bytes": "%", "cell": "A1"}),
+            "not base64",
+        ),
+        (
+            "addPicture",
+            json!({"bytes": "AAAA", "cell": "A1", "width": 9, "height": 9}),
+            "picture",
+        ),
+        (
+            "addPicture",
+            json!({"bytes": PNG, "cell": "nowhere"}),
+            "nowhere",
+        ),
+        (
+            "orderObject",
+            json!({"object": chart, "to": "up"}),
+            "front, forward",
+        ),
+        (
+            "setObjectBox",
+            json!({"object": "chart:7", "x": 0, "y": 0, "width": 9, "height": 9}),
+            "chart:7",
+        ),
+        ("deleteObject", json!({"object": "chart:7"}), "chart:7"),
+    ] {
+        let refusal = run(&mut s, name, on(args)).unwrap_err();
+        assert!(refusal.reason.contains(why), "{name}: {refusal}");
+    }
+    assert_eq!(lying(&mut s).len(), 2, "a refusal changes nothing");
+
+    let gone = run(&mut s, "deleteObject", on(json!({"object": chart}))).unwrap();
+    assert_eq!(gone.written.unwrap().deleted_charts, [0]);
+    let last = lying(&mut s)[0]["id"].clone();
+    let gone = run(&mut s, "deleteObject", on(json!({"object": last})));
+    assert!(gone.unwrap().written.unwrap().deleted_charts.is_empty());
+    assert!(lying(&mut s).is_empty());
+}

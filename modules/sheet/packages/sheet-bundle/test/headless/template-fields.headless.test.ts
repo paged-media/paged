@@ -517,4 +517,65 @@ describe.skipIf(!ENGINE_BUILT)("paged.sheet layout commands (plan G4)", () => {
     await env.settle();
     expect(await run("pageSetup", { sheet })).toEqual(before);
   });
+
+  it("a chart and a picture laid, ordered and deleted — one undo step each", async () => {
+    covers(
+      "command:media.paged.sheet.command.addChart",
+      "command:media.paged.sheet.command.addPicture",
+      "command:media.paged.sheet.command.setObjectBox",
+      "command:media.paged.sheet.command.orderObject",
+      "command:media.paged.sheet.command.deleteObject",
+      "command:media.paged.sheet.command.listObjects",
+    );
+    await openBook(env);
+    const sheet = "book";
+    const run = (name: string, args: object) =>
+      env.objects.invoke(`${C}.${name}` as never, { sheet, ...args });
+    const on = () => run("listObjects", {});
+    const step = async (name: string, args: object) => {
+      const before = await on();
+      const answer = await run(name, args);
+      const after = await on();
+      expect(after).not.toEqual(before);
+      await env.undo();
+      await env.settle();
+      expect(await on()).toEqual(before);
+      expect(await run(name, args)).toEqual(answer);
+      expect(await on()).toEqual(after);
+      return answer;
+    };
+    const chart = await step("addChart", {
+      values: "B2:B3",
+      categories: "A2:A3",
+      kind: "column",
+    });
+    const dot = await step("addPicture", {
+      bytes:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      cell: "D2",
+      width: 20,
+      height: 20,
+    });
+    await step("setObjectBox", {
+      object: dot,
+      x: 5,
+      y: 6,
+      width: 30,
+      height: 40,
+    });
+    const back = await step("orderObject", { object: dot, to: "back" });
+    expect(await step("deleteObject", { object: back })).toBe(0);
+    expect(await step("deleteObject", { object: chart })).toBe(0);
+  });
+
+  it("exportPdf — the printed pages, written by the engine", async () => {
+    covers("command:media.paged.sheet.command.exportPdf");
+    await openBook(env);
+    const pdf = (await env.objects.invoke(`${C}.exportPdf` as never, {
+      sheet: "book",
+      ranges: ["A1:B2"],
+    })) as { bytes: Uint8Array; fileName: string; pages: number };
+    expect(pdf).toMatchObject({ fileName: "book.pdf", pages: 1 });
+    expect(Buffer.from(pdf.bytes.subarray(0, 5)).toString()).toBe("%PDF-");
+  });
 });

@@ -5277,6 +5277,7 @@ dependencies = [
  "draw-dxf",
  "idml-import",
  "image-engine",
+ "lopdf",
  "paged-action",
  "paged-canvas",
  "paged-canvas-wasm",

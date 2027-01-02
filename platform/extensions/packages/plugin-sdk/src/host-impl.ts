@@ -5883,7 +5883,7 @@ export function createBundleHost(
     // D-27 — a batch is one round trip; the door fans out without this.
     featureSet.add("text.measureStrings@1");
   }
-  if (getEditor().viewSurfaces) featureSet.add("rendering.viewSurface@1");
+  if (getEditor().viewSurfaces?.open) featureSet.add("rendering.viewSurface@1");
   if (getEditor().viewSurfaces?.pdf) featureSet.add("rendering.viewPdf@1");
   if (getEditor().sceneLayers) {
     // C-1 — a real scene channel: the in-frame layer will render. The

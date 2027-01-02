@@ -33,10 +33,10 @@ use paged_export_pdf::{
 };
 use paged_renderer::view_pictures::ViewPictures;
 use paged_renderer::view_scene::{style_name, ViewPainter};
-use paged_renderer::{BuiltDocument, BuiltPage};
+use paged_renderer::{AssetResolver, BuiltDocument, BuiltPage};
 use paged_view_scene::{Rgba, ViewFace, ViewItem, ViewRect, ViewScene};
 
-use crate::model::FontEntry;
+use crate::model::{CanvasModel, FontEntry};
 use crate::stand_ins::StandInFace;
 use crate::view_surface::{resolver_of, stand_ins_of};
 
@@ -102,6 +102,7 @@ pub struct ViewPrint {
     outlined: Vec<String>,
     pictures_wanted: Vec<String>,
     stand_ins_wanted: Vec<StandInFace>,
+    fallback: Option<Bytes>,
 }
 
 /// What a person calls a face: `Calibri`, `Calibri Bold`.
@@ -139,7 +140,13 @@ impl ViewPrint {
             outlined: Vec::new(),
             pictures_wanted: Vec::new(),
             stand_ins_wanted: Vec::new(),
+            fallback: None,
         })
+    }
+
+    /// The face [`Self::add`] sets text in where it is given none at all.
+    pub fn fall_back_on(&mut self, face: Option<Bytes>) {
+        self.fallback = face;
     }
 
     /// Write the page `bytes` describe, in points. `false`, and no page, when
@@ -147,32 +154,69 @@ impl ViewPrint {
     /// are not here ([`Self::pictures_wanted`], [`Self::stand_ins_wanted`]):
     /// the host sends it again when it has them, or `anyway`.
     pub fn add(&mut self, bytes: &[u8], fonts: &[FontEntry], anyway: bool) -> Result<bool, String> {
-        let mut scene = ViewScene::decode(bytes).map_err(|e| e.to_string())?;
+        let scene = ViewScene::decode(bytes).map_err(|e| e.to_string())?;
         self.stand_ins_wanted = stand_ins_of(&scene, fonts);
-        self.pictures_wanted.clear();
-        for item in &scene.items {
-            if let ViewItem::Image(p) = item {
-                if !self.pictures.has(&p.key) && !self.pictures_wanted.contains(&p.key) {
-                    self.pictures_wanted.push(p.key.clone());
-                }
-            }
-        }
+        self.pictures_wanted = self.lacking(&scene);
         let lacks = !self.stand_ins_wanted.is_empty() || !self.pictures_wanted.is_empty();
         if lacks && !anyway {
             return Ok(false);
         }
+        let first = fonts.first().map(|f| f.bytes.clone());
+        let fallback = first.or_else(|| self.fallback.clone()).unwrap_or_default();
+        self.write(scene, &resolver_of(fonts), &fallback)?;
+        Ok(true)
+    }
+
+    /// Write the page `scene` for a host that has all it can show at hand:
+    /// its text in the faces `doc` is set in, the host's own font sources
+    /// among them, and its pictures from `picture`, which answers the file of
+    /// the one a key names.
+    pub fn add_beside(
+        &mut self,
+        scene: ViewScene,
+        doc: &CanvasModel,
+        picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+    ) -> Result<(), String> {
+        for key in self.lacking(&scene) {
+            if let Some(bytes) = picture(&key) {
+                self.pictures.set(&key, &bytes);
+            }
+        }
+        let fonts = doc.asset_resolver().unwrap_or_default();
+        let fallback = doc.default_font_bytes().cloned().unwrap_or_default();
+        self.write(scene, &fonts, &fallback)
+    }
+
+    /// The pictures `scene` shows and the print was not given, each once.
+    fn lacking(&self, scene: &ViewScene) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for item in &scene.items {
+            if let ViewItem::Image(p) = item {
+                if !self.pictures.has(&p.key) && !out.contains(&p.key) {
+                    out.push(p.key.clone());
+                }
+            }
+        }
+        out
+    }
+
+    fn write(
+        &mut self,
+        mut scene: ViewScene,
+        fonts: &dyn AssetResolver,
+        fallback: &Bytes,
+    ) -> Result<(), String> {
         let size = (scene.width, scene.height);
         if scene.background != Rgba::WHITE {
             let all = ViewRect::new(0.0, 0.0, size.0, size.1);
             let paper = ViewItem::FillRect(all, scene.background);
             scene.items.insert(0, paper);
         }
-        let fallback = fonts.first().map(|f| f.bytes.clone()).unwrap_or_default();
-        let painted =
-            self.painter
-                .paint_for_file(&scene, &resolver_of(fonts), &fallback, &|picture| {
-                    self.pictures.image(picture)
-                });
+        let painted = self
+            .painter
+            .paint_for_file(&scene, fonts, fallback, &|picture| {
+                self.pictures.image(picture)
+            });
         for face in &painted.misses.faces {
             let name = name_of(face);
             if !self.missing.contains(&name) {
@@ -189,8 +233,7 @@ impl ViewPrint {
         let page = BuiltPage::of_list(self.session.pages_done(), size, painted.list);
         self.session
             .add_page(&self.setting.input(), &page)
-            .map_err(|e| e.to_string())?;
-        Ok(true)
+            .map_err(|e| e.to_string())
     }
 
     /// Give the print a picture, as its file has it, under the key its pages
@@ -329,8 +372,10 @@ mod tests {
             ..inter()
         };
         assert_eq!(print.add(&bytes, &[inter(), carlito], false), Ok(true));
-        // Without the stand-in the text shows in the first face.
-        assert_eq!(print.add(&bytes, &[inter()], true), Ok(true));
+        // Without the stand-in the text shows in the first face, and without
+        // any face in the one to fall back on.
+        print.fall_back_on(Some(inter().bytes));
+        assert_eq!(print.add(&bytes, &[], true), Ok(true));
         print.forget_pictures();
         assert_eq!(print.add(&bytes, &[inter()], true), Ok(true));
         let pdf = print.finish().expect("a file");

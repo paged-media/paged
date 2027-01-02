@@ -370,6 +370,66 @@ export const CHAINS: Record<string, Chain> = {
       await m.run("sheet.command.printPages", { sheet, ranges: ["A1:B3"] });
     },
   },
+  "sheet: what lies on a sheet, and its pages as a PDF": {
+    on: `${BOOKS}/09-chart.xlsx`,
+    files: { red: "modules/data/conformance/indesign-merge/images/red.png" },
+    run: async (m) => {
+      const [first] = await m.list("sheet/sheet");
+      const sheet = decodeURIComponent(first!.split("/").pop()!);
+      const chart = {
+        sheet,
+        values: "B2:B4",
+        categories: "A2:A4",
+        names: "B1",
+        kind: "line",
+        title: "Größer",
+      };
+      const line = await m.run("sheet.command.addChart", {
+        ...chart,
+        box: { x: 30, y: 300, width: 240, height: 150 },
+      });
+      await m.run("sheet.command.addChart", chart);
+      await m.run("sheet.command.addChart", { ...chart, kind: "cone" });
+      const red = await m.run("sheet.command.addPicture", {
+        sheet,
+        bytes: m.file("red"),
+        name: "Red",
+        cell: "D20",
+        width: 40,
+      });
+      await m.run("sheet.command.addPicture", {
+        sheet,
+        bytes: "AAAA",
+        cell: "A1",
+      });
+      await m.run("sheet.command.setObjectBox", {
+        sheet,
+        object: red,
+        x: 50,
+        y: 310,
+        width: 60,
+        height: 60,
+      });
+      await m.run("sheet.command.orderObject", {
+        sheet,
+        object: line,
+        to: "front",
+      });
+      await m.run("sheet.command.listObjects", { sheet });
+      await m.run("sheet.command.exportPdf", {});
+      await m.run("sheet.command.exportPdf", {
+        sheet,
+        ranges: ["A1:B3"],
+        title: "Two rows",
+      });
+      await m.run("sheet.command.exportPdf", { sheet: "nowhere" });
+      await m.run("sheet.command.exportPdf", { ranges: ["A1:B3"] });
+      await m.run("sheet.command.lowerChartToFrame", { chart: 0 });
+      await m.run("sheet.command.deleteObject", { sheet, object: "chart:0" });
+      await m.run("sheet.command.deleteObject", { sheet, object: "chart:0" });
+      await m.run("sheet.command.listObjects", { sheet });
+    },
+  },
   "sheet: ranges and charts on the page": {
     on: `${BOOKS}/16-structure.xlsx`,
     files: { formulas: `${BOOKS}/02-formulas.xlsx` },

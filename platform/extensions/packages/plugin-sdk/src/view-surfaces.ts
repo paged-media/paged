@@ -64,7 +64,7 @@ export function createViewSurfaces(
         "contribute.viewSurface",
         'capabilities.rendering must include "viewSurface"',
       );
-      const surface = editor().viewSurfaces?.open(canvas, options) ?? none;
+      const surface = editor().viewSurfaces?.open?.(canvas, options) ?? none;
       store.add(surface);
       return surface;
     },

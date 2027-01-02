@@ -235,7 +235,10 @@ mod wasm {
         #[wasm_bindgen(js_name = beginViewPdf)]
         pub fn begin_view_pdf(&mut self, title: Option<String>) -> Result<(), JsValue> {
             let print = paged_canvas::view_print::ViewPrint::begin(title);
-            self.view_pdf = Some(print.map_err(|e| JsValue::from_str(&e))?);
+            let mut print = print.map_err(|e| JsValue::from_str(&e))?;
+            let own = self.core.model.as_ref();
+            print.fall_back_on(own.and_then(|m| m.default_font_bytes()).cloned());
+            self.view_pdf = Some(print);
             Ok(())
         }
 

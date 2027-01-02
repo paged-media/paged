@@ -36,6 +36,7 @@
 //! refresh of what is placed on the pages.
 
 mod commands;
+mod drawn;
 mod place;
 mod styles;
 #[cfg(test)]
@@ -51,7 +52,7 @@ use crate::session::ResolvedRange;
 use crate::session::{ChartSpec, RawValue};
 use crate::session::{SessionError, SheetSession};
 
-pub use commands::{command, is_command, Ran};
+pub use commands::{command, is_command, print_scope, Ran};
 pub use place::{place, Ask, Place, Sizing, View};
 pub use styles::{needs, Needs, StyleRefs};
 pub use write::{write, Op, Region, Renumbered, Written};
