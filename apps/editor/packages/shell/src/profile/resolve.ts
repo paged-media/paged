@@ -69,6 +69,7 @@ export function baseProfile(): ResolvedProfile {
     features: {},
     role: "editor",
     compact: null,
+    application: null,
   };
 }
 
@@ -115,6 +116,8 @@ function applyLayer(
     features: { ...into.features, ...layer.features },
     role: layer.role ?? into.role,
     compact: layer.compact === undefined ? into.compact : layer.compact,
+    application:
+      layer.application === undefined ? into.application : layer.application,
   };
 }
 

@@ -36,6 +36,7 @@ import {
 
 import { railOffersTool } from "../profile/region-filter";
 import type {
+  ApplicationMenu,
   CanvasFurniture,
   CompactLayout,
   RegionId,
@@ -56,6 +57,9 @@ export interface ChromeRegions {
   /** The layout below the compact breakpoint; null for a desktop editor
    *  (editor ADR 294). `useCompactLayout` says whether it applies now. */
   readonly compact: CompactLayout | null;
+  /** The application's own menu bar (editor ADR 1265); null for the
+   *  general editor's menus. */
+  readonly menus: readonly ApplicationMenu[] | null;
 }
 
 const EVERYTHING: ResolvedRegion = { kind: "all", exclude: [], append: [] };
@@ -69,6 +73,7 @@ const DEFAULT_REGIONS: ChromeRegions = {
   offersTool: () => true,
   canvas: { titleBar: true, rulers: true, thumbnails: true, preview: false },
   compact: null,
+  menus: null,
 };
 
 const ChromeRegionsContext = createContext<ChromeRegions>(DEFAULT_REGIONS);
@@ -81,8 +86,9 @@ export function chromeRegionsOf(
   canvas: Partial<CanvasFurniture> | undefined,
   compact: CompactLayout | null = null,
   hostToolIds?: ReadonlySet<string>,
+  menus: readonly ApplicationMenu[] | null = null,
 ): ChromeRegions {
-  if (!regions && !canvas && !compact) return DEFAULT_REGIONS;
+  if (!regions && !canvas && !compact && !menus) return DEFAULT_REGIONS;
   const region = (id: RegionId) =>
     regions ? regions[id] : DEFAULT_REGIONS.region(id);
   return {
@@ -92,6 +98,7 @@ export function chromeRegionsOf(
       railOffersTool(region("tool-rail"), toolId, hostToolIds),
     canvas: { ...DEFAULT_REGIONS.canvas, ...canvas },
     compact,
+    menus,
   };
 }
 
@@ -123,6 +130,7 @@ function withOverride(base: ChromeRegions, o: ChromeOverride): ChromeRegions {
       preview: base.canvas.preview,
     },
     compact: base.compact,
+    menus: base.menus,
   };
 }
 

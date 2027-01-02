@@ -29,6 +29,9 @@ import { isRecord, isStringArray } from "../lib/stored-settings";
 import { FEATURE_KINDS } from "../state/features";
 import {
   REGION_IDS,
+  type ApplicationMenu,
+  type ApplicationMenuRow,
+  type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,
   type ProfileMode,
@@ -69,6 +72,7 @@ const PROFILE_KEYS = new Set([
   "features",
   "role",
   "compact",
+  "application",
 ]);
 
 const ROLES: ReadonlySet<string> = new Set([
@@ -231,6 +235,88 @@ function readSelection(
   return undefined;
 }
 
+function readMenuRows(
+  values: readonly unknown[],
+  path: string,
+  problems: ProfileProblem[],
+): ApplicationMenuRow[] {
+  const out: ApplicationMenuRow[] = [];
+  values.forEach((value, i) => {
+    const at = `${path}[${i}]`;
+    if (typeof value === "string" && value) out.push(value);
+    else if (isRecord(value) && value.kind === "separator")
+      out.push({ kind: "separator" });
+    else if (
+      isRecord(value) &&
+      typeof value.command === "string" &&
+      typeof value.label === "string"
+    )
+      out.push({ command: value.command, label: value.label });
+    else {
+      const menu = readMenu(value, at, problems);
+      if (menu) out.push(menu);
+    }
+  });
+  return out;
+}
+
+function readMenu(
+  value: unknown,
+  path: string,
+  problems: ProfileProblem[],
+): ApplicationMenu | null {
+  if (
+    !isRecord(value) ||
+    typeof value.menu !== "string" ||
+    !value.menu ||
+    !Array.isArray(value.rows)
+  ) {
+    problems.push({
+      path,
+      message:
+        "a menu row is a command, a separator or { menu, rows }; dropped",
+    });
+    return null;
+  }
+  return {
+    menu: value.menu,
+    rows: readMenuRows(value.rows, `${path}.rows`, problems),
+  };
+}
+
+function readApplication(
+  value: unknown,
+  problems: ProfileProblem[],
+): ApplicationSpec | null | undefined {
+  const path = "application";
+  if (value === null) return null;
+  if (!isRecord(value) || typeof value.id !== "string" || !value.id) {
+    problems.push({
+      path,
+      message: "an application is null or has an id; ignored",
+    });
+    return undefined;
+  }
+  const spec: { -readonly [K in keyof ApplicationSpec]: ApplicationSpec[K] } = {
+    id: value.id,
+  };
+  if (typeof value.documentKind === "string")
+    spec.documentKind = value.documentKind;
+  if (typeof value.library === "boolean") spec.library = value.library;
+  if (typeof value.recovery === "boolean") spec.recovery = value.recovery;
+  if (Array.isArray(value.menus)) {
+    spec.menus = value.menus.flatMap(
+      (m, i) => readMenu(m, `${path}.menus[${i}]`, problems) ?? [],
+    );
+  } else if (value.menus !== undefined) {
+    problems.push({
+      path: `${path}.menus`,
+      message: "expected a list of menus; ignored",
+    });
+  }
+  return spec;
+}
+
 /** Reads a profile from unknown data, keeping what has the right shape. */
 export function validateProfile(input: unknown): {
   profile: EditorProfile;
@@ -266,6 +352,11 @@ export function validateProfile(input: unknown): {
   if (input.panels !== undefined) {
     const panels = readSelection(input.panels, "panels", problems);
     if (panels !== undefined) out.panels = panels;
+  }
+
+  if (input.application !== undefined) {
+    const application = readApplication(input.application, problems);
+    if (application !== undefined) out.application = application;
   }
 
   if (input.modes !== undefined) {

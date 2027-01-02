@@ -299,3 +299,11 @@ Evidence: `apps/canvas/test/unit/profiles/presets.test.ts`,
 `apps/canvas/test/unit/app/save-paged.test.ts`,
 `apps/canvas/test/embed/nothing-open.dom.test.tsx` and
 `packages/editor/e2e/host-page.spec.mjs`.
+
+## Amendment — 2027-01-02: `application`
+
+A profile gains one field, `application` ([ADR 1265](1265-a-profile-names-an-application.md)): the
+document kind, the menu table and the defaults of an editor that is one program. It resolves as the
+other fields do. Two gaps in what the preset guard read are closed with it: a mode's centre slot
+(`slots.canvas: "panel:<id>"`) is checked against the inventory as the docks' slots are, and search
+lists only the menu routes the profile's menu bar has.

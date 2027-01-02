@@ -1269,6 +1269,14 @@ export {
   type MenuNode,
   type MenuSubmenu,
 } from "./chrome/menu/tree";
+export {
+  commandsOfTable,
+  resolveMenus,
+  useResolvedMenus,
+  type MenuPlace,
+  type MenuSources,
+  type ResolvedMenus,
+} from "./chrome/menu/resolve";
 export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────

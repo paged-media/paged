@@ -40,12 +40,8 @@ import { AI_ASK_COMMAND } from "../ai/editor-ai";
 import { aiUnavailableText, useAiAvailability } from "../ai/availability";
 import { acceleratorLookup, prettyKey } from "./menu/accelerators";
 import { useMenuReveal, useMenuRevealAvailable } from "./menu/reveal";
-import {
-  buildMenuTree,
-  CORE_MENUS,
-  indexMenuLeaves,
-  type MenuLeafPlace,
-} from "./menu/tree";
+import { useResolvedMenus } from "./menu/resolve";
+import { indexMenuLeaves, type MenuLeafPlace } from "./menu/tree";
 import { PoweredByClaude } from "../ai/powered-by-claude";
 import { Icon } from "../icons";
 import { paletteScore } from "./palette-score";
@@ -66,8 +62,6 @@ import {
   type EditorScope,
 } from "../state/editor-scope";
 import { useRegistryView } from "../state/live";
-import { useChromeRegions } from "../state/chrome-regions";
-import { filterByRegion } from "../profile/region-filter";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
 import { useOptionalPaged } from "../state/paged-editor";
 import type { PagedEditor } from "../state/paged-editor";
@@ -171,6 +165,9 @@ function applicableCommands(
   }
   return { here, why };
 }
+
+/** Search reads the menus that are on the bar wherever the user is. */
+const NOWHERE: readonly string[] = [];
 
 /** One page as the palette's "Go to page" reads it. */
 interface PaletteRow {
@@ -404,7 +401,6 @@ export function CommandPalette() {
   const menus = useRegistryView(registries.menus);
   const features = useRegistryView(registries.features);
   const providers = useRegistryView(registries.searchProviders);
-  const chrome = useChromeRegions();
   const menuReveal = useMenuReveal();
   const canReveal = useMenuRevealAvailable();
 
@@ -525,28 +521,13 @@ export function CommandPalette() {
   const byId = new Map(all.map((c) => [c.id, c] as const));
   const whyById = new Map(why.map(({ cmd }) => [cmd.id, cmd] as const));
 
-  // Where each command sits in the menus the host offers (Direct Layout
-  // MN-2): the bar's own model, its core menus (a plug-in's menu is under
-  // Plugins there), as the profile's menu bar keeps them. A route through
-  // a menu this editor does not show is not one a reader can follow.
-  const placeOf = open
-    ? indexMenuLeaves(
-        filterByRegion(
-          chrome.region("menubar"),
-          buildMenuTree(
-            menus
-              .list()
-              .filter(
-                (m) =>
-                  features.allows("menu", m.path) &&
-                  commands.offered?.(m.command) !== false,
-              ),
-          ).filter(([top]) => CORE_MENUS.includes(top)),
-          ([top]) => top,
-          () => false,
-        ),
-      )
-    : new Map<string, MenuLeafPlace>();
+  // Where each command sits in the menus this editor shows (Direct Layout
+  // MN-2): the bar's own answer, its core menus (a module's menu is under
+  // Plugins there). A route through a menu that is not on the bar is not
+  // one a reader can follow.
+  const placeOf: ReadonlyMap<string, MenuLeafPlace> = indexMenuLeaves(
+    useResolvedMenus(NOWHERE, open).core,
+  );
   // The words a command is also found by: its routes' own aliases and
   // former addresses, and what the providers add (old menu paths in
   // English and German, MN-2).

@@ -41,10 +41,9 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useRegistries } from "../../state/registries-context";
 import { useRegistryView } from "../../state/live";
-import { useOptionalPaged } from "../../state/paged-editor";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
+import { useOptionalPaged } from "../../state/paged-editor";
 import { useSelectionEditContext } from "../../state/use-selection-object-type";
-import { useWorkflowMode } from "../../state/workflow-mode-context";
 import { entryApplicability, entryApplies } from "../../registries/types";
 import type { RouteChecked } from "../../registries/menu";
 import type { CommandApplicability } from "../applicability";
@@ -52,8 +51,6 @@ import { Icon, hasIcon } from "../../icons";
 import { useRovingFocus } from "../../focus/roving-focus";
 import { useStillPointer } from "./still-pointer";
 import { useFocusReturn } from "../../focus/focus-return";
-import { filterByRegion } from "../../profile/region-filter";
-import { useChromeRegions } from "../../state/chrome-regions";
 import { MENU_BAR, menuLabel } from "../messages";
 import {
   queryEditor,
@@ -64,24 +61,16 @@ import { acceleratorLookup, prettyKey } from "./accelerators";
 import { fitMenus, useMenuBarFit } from "./more";
 import { useMenuReveal, type MenuRevealRequest } from "./reveal";
 import { WhyNote, whyIdOf } from "./why";
-import {
-  buildMenuTree,
-  commandNamespaceIs,
-  CORE_MENUS,
-  findMenuLeaf,
-  someLeaf,
-  type MenuLeaf,
-  type MenuNode,
-} from "./tree";
+import { useResolvedMenus } from "./resolve";
+import { findMenuLeaf, type MenuLeaf, type MenuNode } from "./tree";
 
 /** The menu bar's name with the focus-return service. */
 const MENU_SURFACE = "menuBar";
 
 /**
- * Top-level menu bar. Reads from `MenuRegistry`, builds the menu model
- * (`buildMenuTree`, tree.ts: the bar's information architecture) and
- * renders each top-level menu as a shadcn `DropdownMenu`. Items dispatch
- * through the command registry.
+ * Top-level menu bar. Renders each menu this editor shows
+ * (`useResolvedMenus`, resolve.ts) as a shadcn `DropdownMenu`. Items
+ * dispatch through the command registry.
  */
 export function MenuBar() {
   const keys = useEditorKeys();
@@ -90,23 +79,16 @@ export function MenuBar() {
   const fit = useMenuBarFit(barEl, root);
   const strings = useStrings();
   const registries = useRegistries();
-  const chrome = useChromeRegions();
   // Every registry this bar reads during render, as a view that changes
   // with its contents (state/live.ts, ADR 229): bundles register menus,
   // panels, tools and bindings after the bar first renders.
-  const menus = useRegistryView(registries.menus);
   const keybindings = useRegistryView(registries.keybindings);
   const panels = useRegistryView(registries.panels);
   const tools = useRegistryView(registries.tools);
-  const editContexts = useRegistryView(registries.editContexts);
-  const modes = useRegistryView(registries.modes);
   // A view too: an entry greys while its command is unregistered or its
   // command's `when` is false (ADR 249), so the bar re-renders when a
   // bundle registers one.
   const commands = useRegistryView(registries.commands);
-  const activeContext = useOptionalEditContextStack()?.active ?? null;
-  const selectionContext = useSelectionEditContext();
-  const { mode } = useWorkflowMode();
   // ADR 024 — the menus reflect WHERE THE USER IS: `useOptionalPaged`
   // supplies the state `when` is evaluated against AND the re-render on
   // a selection or context change. Optional so a standalone mount
@@ -177,83 +159,17 @@ export function MenuBar() {
     items: "[data-menu-trigger]",
   });
 
-  // An entry the editor does not offer (a feature on the menu path or on
-  // its command, docs/composable-editor.md §6) is not on the bar at all.
-  const features = useRegistryView(registries.features);
-  const tree = buildMenuTree(
-    menus
-      .list()
-      .filter(
-        (m) =>
-          features.allows("menu", m.path) &&
-          commands.offered?.(m.command) !== false,
-      ),
-  );
-  if (tree.length === 0) return null;
+  // Which rows, where: the answer search reads too (./resolve.ts).
+  const entered = useOptionalEditContextStack()?.active;
+  const selected = useSelectionEditContext();
+  const { core: always, context: here } = useResolvedMenus([
+    entered?.type,
+    selected?.type,
+  ]);
+  if (always.length + here.length === 0) return null;
 
-  const applies = (leaf: MenuLeaf) =>
-    !leaf.disabled &&
-    leaf.kind !== "label" &&
-    entryApplies(
-      leaf.when,
-      leaf.command,
-      commands,
-      () => paged,
-      leaf.applicability,
-    );
-
-  // WHEN A CONTEXT MENU SHOWS. A plugin's items cannot say it: the SDK
-  // gates every one of them on "a document is open", so with a document
-  // loaded all five plugin menus applied at once and nothing was
-  // contextual. What does say it is the plugin's FRAME: its edit context
-  // (`metadataKey` = `x-paged:<namespace>`). A menu whose commands share
-  // a framed namespace shows while that frame is entered, or while the
-  // selection is something the frame claims (what a double-click would
-  // enter). A plugin with no frame keeps "an item applies". A mode can
-  // keep a menu on the bar (Data layout keeps Data).
-  const framed = new Set<string>();
-  const nsOfContext = (type: string | undefined | null) => {
-    const key = type ? editContexts.get(type)?.metadataKey : undefined;
-    return key?.startsWith("x-paged:") ? key.slice("x-paged:".length) : null;
-  };
-  for (const ec of editContexts.list()) {
-    const ns = nsOfContext(ec.type);
-    if (ns) framed.add(ns);
-  }
-  const here = new Set(
-    [
-      nsOfContext(activeContext?.type),
-      nsOfContext(selectionContext?.type),
-    ].filter((n): n is string => n !== null),
-  );
-  const keptByMode = modes.get(mode)?.menus ?? [];
-  const showContextMenu = (label: string, nodes: MenuNode[]) => {
-    if (keptByMode.includes(label) || keptByMode.includes("*")) return true;
-    if (!someLeaf(nodes, applies)) return false;
-    const own = [...framed].filter((ns) =>
-      someLeaf(nodes, (l) => commandNamespaceIs(l.command, ns)),
-    );
-    return own.length === 0 || own.some((ns) => here.has(ns));
-  };
-  const offered = tree.filter(
-    ([label, nodes]) =>
-      CORE_MENUS.includes(label) || showContextMenu(label, nodes),
-  );
-  // The editor profile's menu bar (docs/composable-editor.md §5.2): which
-  // top-level menus it keeps and in which order. The bundles' own menus
-  // are the contextual ones.
-  const kept = filterByRegion(
-    chrome.region("menubar"),
-    offered,
-    ([label]) => label,
-    ([label]) => !CORE_MENUS.includes(label),
-  );
   // A narrow editor nests whole menus under More or Menu (./more.ts).
-  const { core, context } = fitMenus(
-    kept.filter(([label]) => CORE_MENUS.includes(label)),
-    kept.filter(([label]) => !CORE_MENUS.includes(label)),
-    fit,
-  );
+  const { core, context } = fitMenus(always, here, fit);
 
   const ctx: RenderCtx = {
     subOpen: (key) => openSubs.has(key),

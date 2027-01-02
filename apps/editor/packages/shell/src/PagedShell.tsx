@@ -61,6 +61,7 @@ import type { ToolContribution } from "./registries/tool";
 import type { ToolSettings } from "./tools/tool-options";
 import type {
   CanvasFurniture,
+  ApplicationSpec,
   CompactLayout,
   RegionId,
   ResolvedRegion,
@@ -221,6 +222,9 @@ export interface PagedShellProps {
   /** The profile's layout below the compact breakpoint (editor ADR 294).
    *  Omitted = a desktop editor at every width. */
   compactLayout?: CompactLayout | null;
+  /** The program this editor is (editor ADR 1265). Omitted = the general
+   *  editor. */
+  application?: ApplicationSpec | null;
   /** The profile's feature switches, set once when the shell mounts
    *  (docs/composable-editor.md §6). Later changes go through
    *  `useRegistries().features`. */
@@ -268,6 +272,7 @@ export function PagedShell({
   regions,
   canvasFurniture,
   compactLayout,
+  application,
   features,
   sessionPolicy,
   onSessionRoleChange,
@@ -283,6 +288,7 @@ export function PagedShell({
     // The host's own tools: every other one came from a bundle, which is
     // what the rail's `@bundles` entry offers.
     new Set((tools ?? []).map((t) => t.id)),
+    application?.menus ?? null,
   );
   const [ownScope] = useState(createEditorScope);
   return (

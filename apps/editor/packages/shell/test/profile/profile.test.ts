@@ -514,3 +514,61 @@ describe("what the tool rail offers", () => {
     expect(railOffersTool(rail, "paged.draw.brush")).toBe(false);
   });
 });
+
+describe("the application a profile names (ADR 1265)", () => {
+  const presets = {
+    sheet: {
+      application: {
+        id: "sheet",
+        documentKind: "media.paged.sheet.workbook",
+        recovery: true,
+        menus: [{ menu: "File", rows: ["paged.file.new"] }],
+      },
+    },
+  };
+
+  test("is the preset's, until a layer sets or removes it", () => {
+    const of = (profile: EditorProfile) =>
+      resolveProfile(profile, presets).profile.application;
+    expect(of({})).toBeNull();
+    expect(of({ extends: "sheet" })?.id).toBe("sheet");
+    expect(of({ extends: "sheet", application: null })).toBeNull();
+    expect(of({ extends: "sheet", application: { id: "mine" } })).toEqual({
+      id: "mine",
+    });
+  });
+
+  test("is read from a host's data row by row", () => {
+    const { profile, problems } = validateProfile({
+      application: {
+        id: "mine",
+        menus: [
+          {
+            menu: "File",
+            rows: [
+              "a",
+              3,
+              { kind: "separator" },
+              { menu: "More", rows: ["b"] },
+            ],
+          },
+          { rows: [] },
+        ],
+      },
+    });
+    expect(profile.application).toEqual({
+      id: "mine",
+      menus: [
+        {
+          menu: "File",
+          rows: ["a", { kind: "separator" }, { menu: "More", rows: ["b"] }],
+        },
+      ],
+    });
+    expect(problems.map((p) => p.path)).toEqual([
+      "application.menus[0].rows[1]",
+      "application.menus[1]",
+    ]);
+    expect(validateProfile({ application: {} }).profile).toEqual({});
+  });
+});

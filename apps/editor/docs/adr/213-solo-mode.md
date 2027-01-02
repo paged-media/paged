@@ -121,3 +121,13 @@ are read by it, and without it the importer could only refuse. It also takes the
 finished with: Artboards and the Artboard tool, the Mesh tool, Character and Paragraph, Asset export, Export
 center, Outputs, Preflight and Separations. Pages, masters, stories and styles stay out. The journey
 `draw-artboards.journey.spec.ts` runs one job of three artboards in the preset and in the full editor.
+
+## Amendment (2027-01-02): an application owns its first screen and its files
+
+Solo is still the same app and the same build, but no longer only a filter. A preset may name an
+application ([ADR 1265](1265-a-profile-names-an-application.md)): its own menu table, its own first
+screen, and a document kind ([ADR 1266](1266-a-document-kind-owns-the-files.md)) that answers New,
+Open, Save and Undo. `solo:sheet` is the first whose document is no page. The conclusion above that
+a one-page document is an artboard holds for drawing; it was never true of a workbook.
+
+File ▸ New now makes a document of the profile's size, which the Evidence above notes it did not.

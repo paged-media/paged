@@ -138,6 +138,45 @@ export type CompactLayout = "form-first" | "field-sheet";
 /** Which plugin bundles an editor activates. */
 export type BundleSelection = "all" | readonly string[];
 
+/**
+ * One row of an application's menu: a command by its id, a divider, or a
+ * submenu. The row's words, tick, key and state are the command's own
+ * (its registered menu row's, else its title); `label` renames it here.
+ */
+export type ApplicationMenuRow =
+  | string
+  | { readonly kind: "separator" }
+  | { readonly command: string; readonly label: string }
+  | ApplicationMenu;
+
+/** A menu of an application's bar, or a submenu in one. */
+export interface ApplicationMenu {
+  /** The menu's name, English; shown translated (`menuLabel`). */
+  readonly menu: string;
+  readonly rows: readonly ApplicationMenuRow[];
+}
+
+/**
+ * What makes an editor ONE program (editor ADR 1265): whose files it
+ * keeps, what its menus are, and what it does by itself when it is the
+ * page.
+ */
+export interface ApplicationSpec {
+  /** A stable name: `sheet`. */
+  readonly id: string;
+  /** The document kind that answers New, Open, Save and Undo (ADR 1266),
+   *  by its contribution id. Absent: a Paged document. */
+  readonly documentKind?: string;
+  /** The menu bar, in order. What it does not name is not on the bar.
+   *  Absent: the editor's own menus, as the `menubar` region keeps them. */
+  readonly menus?: readonly ApplicationMenu[];
+  /** When the editor is the page: keep the local library. Default false. */
+  readonly library?: boolean;
+  /** When the editor is the page: keep a recovery journal (ADR 1204).
+   *  Default false. */
+  readonly recovery?: boolean;
+}
+
 /** An editor profile as a host or a preset writes it. */
 export interface EditorProfile {
   /** The preset this profile starts from. */
@@ -169,6 +208,9 @@ export interface EditorProfile {
   /** The layout below the compact breakpoint (editor ADR 294). Absent
    *  inherits the preset's; `null` keeps the desktop layout. */
   readonly compact?: CompactLayout | null;
+  /** The program this editor is (editor ADR 1265). Absent inherits the
+   *  preset's; `null` makes it the general editor again. */
+  readonly application?: ApplicationSpec | null;
 }
 
 /**
@@ -201,6 +243,7 @@ export interface ResolvedProfile {
   readonly features: Readonly<Record<string, boolean>>;
   readonly role: Role;
   readonly compact: CompactLayout | null;
+  readonly application: ApplicationSpec | null;
 }
 
 /** Something about a profile that was ignored, with where it was. */

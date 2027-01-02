@@ -185,6 +185,8 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1262](1262-text-is-edited-as-in-indesign.md) | Text is edited as in InDesign: its keys for words, paragraphs and the story, undo by the word, the caret that follows the history, one clipboard for text, table cells like any text, and shortcuts that work from a field | Accepted 2026-12-29 (amends 1232, 234 and 236) |
 | [1263](1263-the-editor-speaks-the-users-words.md) | The editor speaks the user's words: a colour, a property, a choice and an object type have one translated name each, the engine's own language stays behind Details, equal rows are one row with a count | Accepted 2026-12-29 (amends 254, 1205 and 1221) |
 | [1264](1264-the-live-checks-are-the-engines.md) | The live checks are the engine's: the layout check is `paged preflight`, constraints are its lookup and its repair, the assistant's checks its `design` profile, a coarse picture its answer (applies PM-0026, amends 1233, 1241 and 1258) | Accepted 2026-12-29 |
+| [1265](1265-a-profile-names-an-application.md) | A profile names an application: its menu table, its document kind and its defaults; one resolver says which menu rows an editor shows, for the bar, search and the hints | Accepted 2027-01-02 (amends 213 and 274) |
+| [1266](1266-a-document-kind-owns-the-files.md) | A document kind owns the files: a module answers New, Open, Save, Undo and the revision for a document that is no page; saved means the destination confirmed that revision | Accepted 2027-01-02 (amends 1203) |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and
