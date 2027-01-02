@@ -12,6 +12,7 @@
       - "sheet-file/tests/it/print.rs::a_page_setup_is_read_changed_and_kept__feat__sheet_print_setup"
       - "sheet-file/tests/it/print.rs::what_a_page_setup_does_not_know_stays__feat__sheet_print_setup"
       - "sheet-file/tests/it/print.rs::a_page_setup_that_cannot_be_is_refused__feat__sheet_print_setup"
+      - "sheet-file/tests/it/print.rs::a_chart_tab_keeps_its_page_setup__feat__sheet_print_setup"
 
 - id: sheet.print.pages
   title: A sheet, some areas or a workbook is divided into pages where Excel divides it
@@ -38,3 +39,13 @@
       - "sheet-file/tests/it/print.rs::headings_and_grid_lines_are_printed__feat__sheet_print_page_view"
       - "sheet-file/tests/it/print.rs::a_header_and_a_footer_say_what_their_codes_mean__feat__sheet_print_page_view"
       - "sheet-file/tests/it/print.rs::errors_and_objects_print_as_the_sheet_says__feat__sheet_print_page_view"
+
+- id: sheet.print.chart-tab
+  title: A chartsheet prints as one page and shows that page on its surface
+  ruling: "The chart fills what the margins leave. Landscape when the tab has no page setup. Nothing of cells is shown, marked or set."
+  status: implemented
+  provenance: ["ECMA-376 §18.3.1.12 (chartsheet)", "Excel for Mac 16, the pages of its PDFs", "sheet ADR 548"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/print.rs::a_chart_tab_is_one_page_with_its_chart__feat__sheet_print_chart_tab"
+      - "sheet-file/tests/it/print.rs::a_surface_shows_a_chart_tab_as_its_page__feat__sheet_print_chart_tab"

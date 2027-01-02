@@ -71,7 +71,10 @@ impl SheetSession {
         };
         let p = &run.sheets[of];
         let mut out = ViewScene::new(page.width as f32, page.height as f32, Rgba::WHITE);
-        self.draw_cells(&mut out, p, page, run.headings[of], options);
+        match page.chart {
+            true => out.place(&self.chart_page(p.sheet, &self.normal_font()), (0.0, 0.0)),
+            false => self.draw_cells(&mut out, p, page, run.headings[of], options),
+        }
         let text = match (&p.setup.first, &p.setup.even) {
             (Some(own), _) if first => own,
             (_, Some(own)) if page.number % 2 == 0 => own,
@@ -329,7 +332,7 @@ impl SheetSession {
         }
     }
 
-    pub(super) fn normal_font(&self) -> String {
+    pub(in crate::session) fn normal_font(&self) -> String {
         let normal = self.doc.visual_styles.default_font();
         normal.name.clone().unwrap_or_else(|| "Calibri".to_string())
     }
