@@ -340,7 +340,7 @@ function SheetTabs({
             onPointerMove={(e) => {
               const d = drag.current;
               if (!d) return;
-              d.moving ||= Math.abs(e.clientX - d.x) > DRAG_PX;
+              if (Math.abs(e.clientX - d.x) > DRAG_PX) d.moving = true;
               if (d.moving) setDrop(placeAt(e.clientX));
             }}
             onPointerUp={(e) => {

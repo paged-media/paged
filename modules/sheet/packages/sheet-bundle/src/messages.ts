@@ -36,6 +36,7 @@ export const PANELS = defineMessages("sheet.panel", {
   grid: "Grid",
   datasets: "Datasets",
   properties: "Sheet properties",
+  worksheet: "Worksheet",
 });
 
 /** Command titles (palette). */
@@ -92,6 +93,14 @@ export const COMMANDS = defineMessages("sheet.command", {
   moveSheetRight: "Move sheet right",
   deleteSheet: "Delete sheet",
   calculateNow: "Calculate now",
+  renameSheet: "Rename sheet",
+  fitColumns: "AutoFit column width",
+  fitRows: "AutoFit row height",
+  printSelection: "Print only the selection",
+  printWholeSheet: "Print the whole sheet",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoom100: "Zoom to 100 %",
   defaultStyleName: "Cell style",
 });
 
@@ -125,6 +134,23 @@ defineMessages("menu", {
   // The Direct Layout routes (editor ADR 1248): the Spreadsheets directory
   // and Insert ▸ Documents and embeds ▸ Spreadsheet…. The former segments
   // above stay: search reads a moved row's old path through them.
+  // The right-click rows.
+  "Clear contents": "Clear contents",
+  "Paste special…": "Paste special…",
+  "Sort…": "Sort…",
+  "Format cells…": "Format cells…",
+  "Data validation…": "Data validation…",
+  "Circle invalid data": "Circle invalid data",
+  Filter: "Filter",
+  Unhide: "Unhide",
+  "Goal Seek…": "Goal Seek…",
+  "AutoFit column width": "AutoFit column width",
+  "AutoFit row height": "AutoFit row height",
+  "Rename sheet": "Rename sheet",
+  "Duplicate sheet": "Duplicate sheet",
+  "Move sheet left": "Move sheet left",
+  "Move sheet right": "Move sheet right",
+  "Delete sheet": "Delete sheet",
   Spreadsheets: "Spreadsheets",
   "Documents and embeds": "Documents and embeds",
   "Spreadsheet…": "Spreadsheet…",
@@ -228,6 +254,7 @@ export const FIELD = defineMessages("sheet.field", {
 
 /** Copy and paste answers (the grid's status line). */
 export const NOTICES = defineMessages("sheet.notice", {
+  sheet: "Sheet",
   copied:
     "Copied {rows} × {cols}: {cells, plural, one {# cell} other {# cells}}.",
   pasted:

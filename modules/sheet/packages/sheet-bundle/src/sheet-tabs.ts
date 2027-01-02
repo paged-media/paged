@@ -37,6 +37,8 @@ export interface SheetTabs {
   duplicateSheet(id: number): SessionResult;
   /** Put the worksheet `id` at position `to` of the tabs. */
   moveSheet(id: number, to: number): SessionResult;
+  /** Print only `ranges` of a sheet, in that order; none prints all of it. */
+  setPrintAreas(id: number, ranges: readonly string[]): SessionResult;
 }
 
 /** What each sheet's id is after a change; null: the sheet is gone. */
@@ -120,6 +122,15 @@ const door = <K extends keyof SheetEngine>(
   return f;
 };
 
+/** What is printed of a sheet, or nothing when it all is. */
+function printedOf(e: SheetEngine, id: number): readonly string[] {
+  try {
+    return e.printAreas?.(id).map((a) => a.range) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function sheetTabs(deps: SheetTabsDeps): SheetTabs {
   const { change } = deps;
 
@@ -173,6 +184,17 @@ export function sheetTabs(deps: SheetTabsDeps): SheetTabs {
         change((e) => void door(e, "moveSheet")(id, to)),
         () => deps.renumber(movedSheet(id, to)),
       );
+    },
+
+    setPrintAreas(id, ranges) {
+      let was: readonly string[] = [];
+      const print = (areas: readonly string[]) => (e: SheetEngine) =>
+        door(e, "setPrintAreas")(id, areas);
+      const set = (e: SheetEngine) => {
+        was = printedOf(e, id);
+        print(ranges)(e);
+      };
+      return change(set, { undo: (e) => print(was)(e), redo: set });
     },
   };
 }

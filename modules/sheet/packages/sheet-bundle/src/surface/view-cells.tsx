@@ -73,7 +73,7 @@ export interface DrawnCells {
 /** The cells of a worksheet whose canvas the engine draws on: `draw` takes
  *  each frame there. */
 export function makeViewCells(draw: (frame: DrawnCells) => void) {
-  return function ViewCells(props: CellsProps) {
+  const ViewCells = (props: CellsProps) => {
     const { session, scene, edit, guide, circles, filter } = props;
     const { widthPt, heightPt, pxPerPt } = props;
     useLayoutEffect(() => {
@@ -94,4 +94,5 @@ export function makeViewCells(draw: (frame: DrawnCells) => void) {
     ]);
     return null;
   };
+  return ViewCells;
 }

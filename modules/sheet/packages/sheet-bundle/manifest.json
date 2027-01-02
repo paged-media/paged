@@ -9,7 +9,7 @@
       "read": "broad",
       "write": "scoped"
     },
-    "rendering": ["hitTest", "sceneLayer"],
+    "rendering": ["hitTest", "sceneLayer", "viewSurface"],
     "network": false,
     "assets": ["fonts"],
     "dataProviders": {
@@ -40,7 +40,8 @@
       "media.paged.sheet.panel.workbook",
       "media.paged.sheet.panel.grid",
       "media.paged.sheet.panel.datasets",
-      "media.paged.sheet.panel.properties"
+      "media.paged.sheet.panel.properties",
+      "media.paged.sheet.panel.worksheet"
     ],
     "commands": [
       "media.paged.sheet.command.importXlsx",
@@ -94,7 +95,15 @@
       "media.paged.sheet.command.moveSheetLeft",
       "media.paged.sheet.command.moveSheetRight",
       "media.paged.sheet.command.deleteSheet",
-      "media.paged.sheet.command.calculateNow"
+      "media.paged.sheet.command.calculateNow",
+      "media.paged.sheet.command.fitColumns",
+      "media.paged.sheet.command.fitRows",
+      "media.paged.sheet.command.printSelection",
+      "media.paged.sheet.command.printWholeSheet",
+      "media.paged.sheet.command.zoomIn",
+      "media.paged.sheet.command.zoomOut",
+      "media.paged.sheet.command.zoom100",
+      "media.paged.sheet.command.renameSheet"
     ],
     "importers": [
       "media.paged.sheet.importer.xlsx",
