@@ -82,10 +82,10 @@ const rowPaths = (root: HTMLElement) =>
   );
 
 describe("the slide property panels", () => {
-  it("Slide shows index, layout and hidden of the selected item's slide; hiding is one undo step", async () => {
+  it("Slide shows layout, hidden and index of the selected item's slide; hiding is one undo step", async () => {
     covers("panel:media.paged.slide.panel.slide");
     const view = mountSchema(d, "media.paged.slide.panel.slide");
-    expect(rowPaths(view.container)).toEqual(["index", "layout", "hidden"]);
+    expect(rowPaths(view.container)).toEqual(["layout", "hidden", "index"]);
     const second = d.slides[1]!;
     await selectOnSlide(second);
     const index = await fieldOf(view.container, "index");

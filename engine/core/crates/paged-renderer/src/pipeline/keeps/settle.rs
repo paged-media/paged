@@ -83,6 +83,7 @@ struct Start {
     max_descent_64: i32,
     max_em_bottom_64: i32,
     paragraph_ranges: usize,
+    lines: usize,
     placed_height_64: Option<i64>,
     /// The page of the current frame, or every page for a story whose
     /// anchored objects may land on another one.
@@ -162,6 +163,7 @@ impl Settler {
             max_descent_64: em.frame_max_descent_64[f],
             max_em_bottom_64: em.frame_max_em_bottom_64[f],
             paragraph_ranges: em.paragraph_cmd_ranges[f].len(),
+            lines: em.frame_lines[f].len(),
             placed_height_64: em.placed_height_64.get(&f).copied(),
             pages: if self.all_pages {
                 pages.iter().map(snapshot_page).enumerate().collect()
@@ -253,12 +255,14 @@ impl Start {
             em.frame_max_descent_64[i] = 0;
             em.frame_max_em_bottom_64[i] = 0;
             em.paragraph_cmd_ranges[i].clear();
+            em.frame_lines[i].clear();
         }
         em.frame_cmd_ranges[f] = self.cmd_range;
         em.frame_max_baseline_64[f] = self.max_baseline_64;
         em.frame_max_descent_64[f] = self.max_descent_64;
         em.frame_max_em_bottom_64[f] = self.max_em_bottom_64;
         em.paragraph_cmd_ranges[f].truncate(self.paragraph_ranges);
+        em.frame_lines[f].truncate(self.lines);
         em.placed_height_64.retain(|&i, _| i < f);
         if let Some(h) = self.placed_height_64 {
             em.placed_height_64.insert(f, h);

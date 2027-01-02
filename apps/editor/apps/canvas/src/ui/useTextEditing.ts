@@ -98,6 +98,7 @@ import {
   canvasKeyYields,
   canvasSurfaceOf,
   focusCanvasViewport,
+  heldTypingStyle,
   insideKeyOwningContainer,
   isCanvasSurface,
   isEscapeKey,
@@ -108,6 +109,7 @@ import {
   SELECT_TOOL_ID,
   TEXT_TOOL_ID,
   ZOOM_TOOL_ID,
+  type TypingStyle,
   useOptionalTool,
   useEditorKeys,
   useEditorRoot,
@@ -138,9 +140,11 @@ import {
   pasteAt,
   wholeStorySelection,
 } from "./text-editing/text-edits";
+import { TEXT_TURNS } from "./text-editing/text-turns";
 import { createTypingRuns } from "./text-editing/typing-runs";
 import {
   createTypingCoalescer,
+  rawClient,
   type TypingCoalescer,
 } from "./typing-coalescer";
 
@@ -166,6 +170,8 @@ export interface TextEditingContext {
   /** Is there nothing around this text to leave it for? Escape is then not
    *  the text's. */
   staysInText?: (at: ContentSelection) => boolean;
+  /** Keep formatting for the text typed next. */
+  holdTypingStyle?: (style: TypingStyle) => void;
   /** The caret moves with the Mac's keys, not InDesign's. */
   macCaretKeys?: () => boolean;
 }
@@ -232,7 +238,6 @@ export function useTextEditing(ctx: TextEditingContext) {
     leavingRef.current = false;
     if (!ctx.selection?.cell) storyCaretRef.current = ctx.selection;
   }, [ctx.selection]);
-  const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   // A deliberate switch to a tool that does not edit text ends the text
   // selection (a spring-loaded hold, a "suspend", keeps it: the caret is
@@ -290,8 +295,10 @@ export function useTextEditing(ctx: TextEditingContext) {
       }
       return selRef.current;
     };
+    const turns = scope.get(TEXT_TURNS);
+    turns.flush = () => typing?.coalescer.flush();
     const after = (work: () => unknown) => {
-      queueRef.current = queueRef.current.then(async () => {
+      void turns.take(async () => {
         try {
           await work();
         } catch {
@@ -450,7 +457,14 @@ export function useTextEditing(ctx: TextEditingContext) {
         e.preventDefault();
         e.stopPropagation();
         const text = e.shiftKey ? FORCED_LINE_BREAK : "\n";
-        enqueue((sel, c) => insertAt(c, sel, text, setTypedSel, runs));
+        enqueue((sel, c) => {
+          // What was chosen for the next text is for the next line's.
+          const held = heldTypingStyle(rawClient(c), sel);
+          insertAt(c, sel, text, setTypedSel, runs);
+          const at = selRef.current;
+          if (held && at)
+            latest().holdTypingStyle?.({ ...held, offset: at.start });
+        });
         return;
       }
 
@@ -664,6 +678,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       clipboard.verbs = null;
       // Nothing typed is left behind.
       typing?.coalescer.flush();
+      turns.flush = null;
     };
   }, [keys, root, scope, keybindings, escapeArbiter]);
 

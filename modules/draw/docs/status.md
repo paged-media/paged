@@ -19,8 +19,8 @@ canary added is under [Releases](#releases).
   tool. New asks for the size, the unit and the number of artboards. Open takes Paged drawings
   (`.paged`), SVG, DXF, PDF and Illustrator files that hold a PDF; Save writes `.paged`. File ▸
   Export artboards writes the ones chosen, in their order, as SVG, PNG or PDF. A publication with
-  facing pages or threaded text is refused and the open drawing stays. Not opened: EPS (File ▸ Import
-  takes it in), Illustrator files without a PDF, CDR.
+  facing pages or threaded text is refused and the open drawing stays. Not opened: EPS,
+  Illustrator files without a PDF, CDR.
 - **Anchor editing.** Add, Delete and Convert anchor tools on polygons, rectangles, text
   frames and graphic lines. A double-click on one of these enters the `vectorGraphic` edit
   context; on a host with the binding-provider door, the host's Layers panel then lists the

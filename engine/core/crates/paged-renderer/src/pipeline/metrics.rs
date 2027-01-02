@@ -205,6 +205,25 @@ pub fn map_justification(
     }
 }
 
+/// Where in its column a paragraph without text starts: where its first
+/// character will be set, by its alignment and its indents.
+pub(super) fn blank_line_x(
+    paragraph: &paged_scene::ResolvedParagraphAttrs,
+    measure_pt: Option<f32>,
+    binding: BindingEdge,
+) -> f32 {
+    let from = paragraph.left_indent.unwrap_or(0.0) + paragraph.first_line_indent.unwrap_or(0.0);
+    let Some(measure) = measure_pt else {
+        return from;
+    };
+    let room = (measure - paragraph.right_indent.unwrap_or(0.0) - from).max(0.0);
+    match map_justification(paragraph.justification, binding).1 {
+        paged_text::Alignment::Center => from + room / 2.0,
+        paged_text::Alignment::Right => from + room,
+        _ => from,
+    }
+}
+
 /// How far (1/64 pt) InDesign lets a line run past its measure before the
 /// Paragraph Composer breaks it, at `size` pt. Asked of InDesign 20.0.1
 /// (`tooling/oracle/indesign/fit-tolerance-probe.json`, bisected at 6 to 48

@@ -418,7 +418,7 @@ const SCHEMA_PANELS = [
 /** The property rows each schema panel shows, in order (the bundle's
  *  `SLIDE_PANEL_FIELDS`, restated). */
 const PANEL_FIELDS: Record<(typeof SCHEMA_PANELS)[number], string[]> = {
-  [SLIDE_PANEL]: ["index", "layout", "hidden"],
+  [SLIDE_PANEL]: ["layout", "hidden", "index"],
   [TRANSITION_PANEL]: [
     "transitionKind",
     "transitionDirection",

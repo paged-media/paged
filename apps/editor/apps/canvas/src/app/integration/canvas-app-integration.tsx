@@ -75,8 +75,12 @@ export function CanvasAppIntegration() {
   const { camera, setCamera, viewportSize, peekViewportSize, navigation } =
     useCamera();
   const { handle, sourceName } = useDocument();
-  const { contentSelection, setContentSelection, contentSelectionRef } =
-    useContentSelection();
+  const {
+    contentSelection,
+    setContentSelection,
+    contentSelectionRef,
+    setTypingStyle,
+  } = useContentSelection();
   const registries = useRegistries();
   const { pages } = instance.services;
   const scope = useEditorScope();
@@ -172,6 +176,7 @@ export function CanvasAppIntegration() {
       textIsDocument(instance.scope) &&
       !at.cell &&
       !registries.subContexts.current(),
+    holdTypingStyle: setTypingStyle,
     macCaretKeys: () =>
       textIsDocument(instance.scope) && prettyKey("cmd+x").startsWith("⌘"),
     onLeaveText: (left) => {

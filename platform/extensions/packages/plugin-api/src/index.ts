@@ -165,6 +165,7 @@ export type {
   ExitEditContextOptions,
 } from "./context-exit.js";
 
+export type * from "./host-text.js";
 export type * from "./view-surface.js";
 export type {
   BundleHost,
@@ -217,20 +218,6 @@ export type {
   RenderStoryParagraph,
   RenderStoryRun,
   RenderStoryOptions,
-  TextSurface,
-  TextMetrics,
-  TextCaret,
-  TextSelection,
-  TextPropertyRead,
-  TextPropertyWrite,
-  TextFormatResult,
-  // Extensions ADR 348 amendment 1 — find and replace on host.text.
-  TextFindMode,
-  TextFindSpec,
-  TextFindHit,
-  TextFindResult,
-  TextReplaceSpec,
-  TextReplaceResult,
   FrameChainLink,
   // B-22 (protocol v57) — the planar-region read door's result shapes.
   PlanarFace,

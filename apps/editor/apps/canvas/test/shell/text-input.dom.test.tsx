@@ -31,6 +31,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { buildTextFormatCommands } from "../../src/commands/text-format-commands";
 import { caretScreenBox } from "../../src/ui/TextInputSurface";
 import {
   composition,
@@ -353,6 +354,56 @@ describe("text entry with a caret in a story", () => {
     await t.storyIs(`\t\u2028${before}`);
     await t.dispatch(t.surface(), keydown({ key: "Enter" }));
     await t.storyIs(`\t\u2028\n${before}`);
+  });
+
+  test("Cmd+B between keys takes its place among them, however fast they come", async () => {
+    const t = await mount();
+    await t.caretAt(0);
+    const { commands } = t.probe.registries;
+    const deps = {
+      client: t.client,
+      getSelection: () => t.probe.selection(),
+    };
+    for (const command of buildTextFormatCommands(
+      deps,
+      (said) => expect(said).toBe(""),
+      () => {},
+    ))
+      commands.register(command);
+    const input = (data: string) =>
+      t.surface().dispatchEvent(typed("insertText", data));
+    const bold = () => void commands.invoke("paged.text.bold");
+    // All of it in one turn of the event loop.
+    await act(async () => {
+      for (const c of "a ") input(c);
+      bold();
+      for (const c of "B ") input(c);
+      bold();
+      bold();
+      bold();
+      for (const c of "c ") input(c);
+      bold();
+      t.surface().dispatchEvent(keydown({ key: "Enter" }));
+      for (const c of "D") input(c);
+    });
+    await t.settle();
+    const reply = await t.client.send({
+      kind: "requestStoryContent",
+      payload: { storyId: t.scene.storyId },
+    });
+    const paragraphs =
+      (reply.kind === "storyContentResult" &&
+        reply.payload.content?.paragraphs) ||
+      [];
+    const runs = paragraphs
+      .slice(0, 2)
+      .map((p) => p.runs.map((r) => [r.text, r.fontStyle === "Bold"]));
+    expect(runs[0]).toEqual([
+      ["a ", false],
+      ["B ", true],
+      ["c ", false],
+    ]);
+    expect(runs[1]![0]).toEqual(["D", true]);
   });
 
   test("a key pressed before the render that follows a selection set from outside acts on that selection", async () => {

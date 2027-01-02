@@ -248,3 +248,15 @@ refused its first stroke in the status line, far from the rail.
   its tools behave as before.
 - A host without the field offers the tool and the bundle's own refusal answers, so no flag is needed
   (plugin-sdk and plugin-api 0.74.3-canary.238).
+
+## Amendment 10 (2027-01-02): a command among the keys
+
+Word's Cmd+B in paged.doc read the caret, then wrote, while the keys typed after it went straight in:
+at a quick typist's speed the wrong word was bold, or none.
+
+- **`host.text.inTurn(task)`** does `task` after the keys pressed before the call and before those
+  pressed after it. The editor's own text commands use the same order (editor ADR 1262, decision 7).
+  A task asks nobody anything and takes no second turn: typing waits for it.
+- Probe `supports("text.inTurn@1")`; without it the task runs at once.
+- Between words `host.text.format` holds its values for the text typed next and `properties` reads
+  them back, where the host can hold them (plugin-sdk and plugin-api 0.74.3-canary.240).
