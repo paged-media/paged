@@ -63,6 +63,8 @@ pub mod preserve;
 mod protect_doc;
 pub mod rels;
 pub mod sheet_doc;
+pub mod sheet_package;
+pub mod sheet_refs;
 pub mod sheet_view;
 mod shift;
 pub mod splice;
@@ -298,7 +300,12 @@ impl XlsxDocument {
     /// everything else is preserved opaquely. Errors only on content that is
     /// not a usable SpreadsheetML package at all (never on *unknown* content).
     pub fn open(bytes: &[u8]) -> Result<XlsxDocument, XlsxError> {
-        let mut container = OpcContainer::read(bytes)?;
+        Self::from_container(OpcContainer::read(bytes)?)
+    }
+
+    /// [`open`](Self::open) for a package already unpacked.
+    pub(crate) fn from_container(mut container: OpcContainer) -> Result<XlsxDocument, XlsxError> {
+        container.reindex();
 
         // 1. Root rels -> the officeDocument (workbook) part.
         let root_rels_bytes = container

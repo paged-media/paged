@@ -1,0 +1,42 @@
+# sheet.workbook.* — the sheets of a workbook and what belongs to the workbook
+# as a whole. Sheets are moved, copied and deleted in the workbook's package
+# (sheet ADR 544). Schema: id/title/status/provenance/tests.
+
+- id: sheet.workbook.sheets
+  title: Sheets are added and renamed; formulas, names, charts, rules, links and pivot caches follow the name
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-xlsx/src/sheet_refs.rs", "sheet-xlsx/src/structure.rs::rename_sheet_part"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/wave4_features.rs::add_and_rename_sheet_round_trip"
+      - "sheet-file/tests/it/sheets.rs::a_rename_reaches_charts_rules_and_links"
+      - "sheet-xlsx/src/sheet_refs_tests.rs::a_rename_follows_every_spelling_and_nothing_else"
+
+- id: sheet.workbook.move
+  title: A sheet moves to another tab with everything on it; names, charts, filters and references follow, a span of sheets as in Excel
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-xlsx/src/sheet_package.rs::move_sheet", "sheet-file/src/session/sheets.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/sheets.rs::a_moved_sheet_takes_everything_with_it"
+      - "sheet-file/tests/it/sheets.rs::a_move_is_taken_back_by_a_move"
+      - "sheet-xlsx/src/sheet_package_tests.rs::a_move_renumbers_what_the_workbook_counts"
+
+- id: sheet.workbook.duplicate
+  title: A sheet is copied as in Excel, with tables and charts of its own; what cannot be copied is refused by name
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-xlsx/src/sheet_package.rs::duplicate_sheet", "sheet-file/src/session/sheets.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/sheets.rs::a_copy_has_everything_the_sheet_has"
+      - "sheet-file/tests/it/sheets.rs::a_copy_is_taken_back_by_its_deletion"
+      - "sheet-file/tests/it/sheets.rs::a_sheet_that_cannot_be_copied_whole_is_refused"
+
+- id: sheet.workbook.delete
+  title: A sheet is deleted with its charts and parts; what referred to it reads #REF!, chart series included
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-xlsx/src/sheet_package.rs::delete_sheet", "sheet-file/src/session/sheets.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/sheets.rs::a_deleted_sheet_takes_its_charts_and_leaves_ref_errors"
+      - "sheet-file/tests/it/sheets.rs::a_deleted_sheet_leaves_no_parts_behind"

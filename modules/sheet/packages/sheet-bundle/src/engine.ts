@@ -53,6 +53,11 @@ import {
   type SheetWasmEngineW2,
 } from "./engine-w2";
 import {
+  wrapSheets,
+  type SheetEngineSheets,
+  type SheetWasmEngineSheets,
+} from "./engine-sheets";
+import {
   wrapSnapshot,
   type SheetEngineSnapshot,
   type SheetWasmEngineSnapshot,
@@ -453,6 +458,7 @@ export interface SheetEngine
   extends
     SheetEngineW2,
     SheetEngineFiles,
+    SheetEngineSheets,
     SheetEngineDocStyles,
     Partial<SheetEngineObjects>,
     SheetEngineSnapshot {
@@ -1316,6 +1322,7 @@ export interface SheetWasmEngine
   extends
     SheetWasmEngineW2,
     SheetWasmEngineFiles,
+    SheetWasmEngineSheets,
     SheetWasmEngineDocStyles,
     SheetWasmEngineObjects,
     SheetWasmEngineSnapshot {
@@ -1879,6 +1886,8 @@ export function wrapEngine(
     ...wrapW2(need as Parameters<typeof wrapW2>[0], tick),
     // Sheet ADR 521 — files and dialect (src/engine-files.ts).
     ...wrapFiles(need as Parameters<typeof wrapFiles>[0], tick),
+    // Sheet ADR 544 — sheets moved and copied (src/engine-sheets.ts).
+    ...wrapSheets(need as Parameters<typeof wrapSheets>[0], tick),
     // Sheet ADR 524 — the document-style mapping (src/engine-docstyles.ts).
     ...wrapDocStyles(need as Parameters<typeof wrapDocStyles>[0]),
     // Sheet ADR 539 — the object model (src/engine-objects.ts).
