@@ -138,6 +138,12 @@ export function contributeApplication(
       command: `${C}.newComment`,
       scope: { editContext: "sheet" },
     });
+    // Excel's key for the first object of a sheet; Tab goes on from there.
+    host.contribute.keybinding({
+      key: "ctrl+alt+5",
+      command: `${C}.nextObject`,
+      scope: { editContext: "sheet" },
+    });
     // The workbook is the document: its menus, bar, keys and the panels that
     // answer for its cells apply wherever the focus is.
     let held = false;

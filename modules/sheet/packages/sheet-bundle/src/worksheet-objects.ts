@@ -38,6 +38,9 @@ export interface WorksheetObjects {
   selectedObject(): SheetObjectInfo | null;
   /** Select an object of the sheet on show, or none. */
   selectObject(id: string | null): void;
+  /** Select the one after the selected object, or the one before it; the
+   *  first when none is selected. */
+  nextObject(dir: 1 | -1): void;
   /** What a chart of the selected cells shows, or why there is none. */
   chartData(): { ok: true; data: ChartData } | { ok: false; message: string };
   /** Put a chart, or a picture, at the active cell and select it. */
@@ -191,6 +194,14 @@ export function worksheetObjects(
       if (id === null && !chosen) return;
       choose(id === null ? null : (list().find((o) => o.id === id) ?? null));
       deps.changed();
+    },
+
+    nextObject(dir) {
+      const all = list().filter((o) => !o.inCell && !o.hidden);
+      const now = selected();
+      const at = all.findIndex((o) => o.id === now?.id);
+      const to = now ? at + dir + all.length : dir === 1 ? 0 : all.length - 1;
+      target.selectObject(all[to % all.length]?.id ?? null);
     },
 
     chartData() {
@@ -365,10 +376,7 @@ export function worksheetObjects(
         return true;
       }
       if (e.key === "Tab") {
-        const all = list().filter((o) => !o.inCell && !o.hidden);
-        const at = all.findIndex((o) => o.id === object.id);
-        const step = e.shiftKey ? all.length - 1 : 1;
-        target.selectObject(all[(at + step) % all.length]?.id ?? null);
+        target.nextObject(e.shiftKey ? -1 : 1);
         return true;
       }
       // What is typed is for a cell, and none is being worked in.

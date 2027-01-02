@@ -210,14 +210,17 @@ export function SheetBarView({
             }}
           >
             {view.stats.numbers > 0
-              ? `Sum ${view.stats.sumDisplay} · Average ${view.stats.averageDisplay} · `
-              : ""}
-            Count {view.stats.count}
+              ? t(SURFACE.stats, {
+                  sum: view.stats.sumDisplay,
+                  average: view.stats.averageDisplay,
+                  count: view.stats.count,
+                })
+              : t(SURFACE.count, { count: view.stats.count })}
           </span>
         ) : null}
         <FieldSelect
           data-testid="sheet-bar-sheet"
-          aria-label="Sheet"
+          aria-label={t(SURFACE.sheet)}
           value={view.sheetId ?? ""}
           style={{ ...box, whiteSpace: "nowrap" }}
           onChange={(e) => {
@@ -236,13 +239,9 @@ export function SheetBarView({
           <button
             type="button"
             data-testid="sheet-bar-lock"
-            aria-label="Lock view"
+            aria-label={t(SURFACE.lockView)}
             aria-pressed={view.lock}
-            title={
-              view.lock
-                ? "View locked: leaving the frame keeps this window"
-                : "Lock view: keep the page on this window when you leave"
-            }
+            title={t(view.lock ? SURFACE.viewLocked : SURFACE.lockViewHint)}
             style={{
               ...button,
               ...(view.lock
@@ -259,8 +258,8 @@ export function SheetBarView({
         ) : null}
         <button
           type="button"
-          aria-label="Full screen"
-          title="Full screen"
+          aria-label={t(SURFACE.fullScreen)}
+          title={t(SURFACE.fullScreen)}
           style={button}
           onClick={() => {
             props.requestPresentation(
@@ -340,6 +339,7 @@ function DocumentStylePickers({
   card: CSSProperties;
   done: () => void;
 }) {
+  const { t } = useStrings();
   const choices = useStyleChoices(session);
   const [open, setOpen] = useState<"fill" | "text" | null>(null);
   const colorOf = (id: string | null) =>
@@ -365,8 +365,8 @@ function DocumentStylePickers({
     <span style={{ position: "relative", display: "inline-flex", gap: 4 }}>
       <FieldSelect
         data-testid="sheet-bar-style"
-        aria-label="Paragraph style"
-        title="Paragraph style (document)"
+        aria-label={t(SURFACE.paragraphStyle)}
+        title={t(SURFACE.paragraphStyleHint)}
         value={current.para}
         style={{ ...box, maxWidth: 140 }}
         onChange={(e) => {
@@ -374,7 +374,7 @@ function DocumentStylePickers({
           done();
         }}
       >
-        <option value="">No paragraph style</option>
+        <option value="">{t(SURFACE.noParagraphStyle)}</option>
         {choices.paragraphStyles.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
@@ -384,8 +384,8 @@ function DocumentStylePickers({
       <button
         type="button"
         data-testid="sheet-bar-fill"
-        aria-label="Cell fill"
-        title="Cell fill (document swatch)"
+        aria-label={t(SURFACE.cellFill)}
+        title={t(SURFACE.cellFillHint)}
         aria-expanded={open === "fill"}
         style={button}
         onClick={() => setOpen(open === "fill" ? null : "fill")}
@@ -395,8 +395,8 @@ function DocumentStylePickers({
       <button
         type="button"
         data-testid="sheet-bar-text-color"
-        aria-label="Text color"
-        title="Text color (document swatch)"
+        aria-label={t(SURFACE.textColor)}
+        title={t(SURFACE.textColorHint)}
         aria-expanded={open === "text"}
         style={button}
         onClick={() => setOpen(open === "text" ? null : "text")}
@@ -407,7 +407,7 @@ function DocumentStylePickers({
         <div
           data-testid="sheet-swatch-picker"
           role="listbox"
-          aria-label={open === "fill" ? "Cell fill" : "Text color"}
+          aria-label={t(open === "fill" ? SURFACE.cellFill : SURFACE.textColor)}
           style={{
             ...card,
             position: "absolute",
@@ -434,7 +434,7 @@ function DocumentStylePickers({
             aria-selected={
               (open === "fill" ? current.fill : current.text) === null
             }
-            title="None"
+            title={t(SURFACE.noSwatch)}
             data-swatch=""
             style={{ ...button, padding: 2 }}
             onClick={() => pick(null)}

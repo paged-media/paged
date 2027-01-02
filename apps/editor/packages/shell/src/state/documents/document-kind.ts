@@ -201,6 +201,7 @@ const DOCUMENT = documentScoped("kindDocument", () => ({
   opened: 0,
   /** Requests at work, and whether the first was answered. */
   busy: 0,
+  asked: 0,
   started: false,
 }));
 
@@ -253,12 +254,20 @@ export function useApplicationStage(): ApplicationStage {
   return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
 }
 
-/** Run a request for a document, which is what the stage says meanwhile. */
+/** Counts the documents the person asked for: what was asked for before the
+ *  last one must not take its place. */
+export const documentsAsked = (scope: EditorScope): number =>
+  scope.get(DOCUMENT).asked;
+
+/** Run a request for a document, which is what the stage says meanwhile.
+ *  `own`: the person asked for it, now. */
 export async function askingForDocument<T>(
   scope: EditorScope,
   request: () => Promise<T>,
+  own = true,
 ): Promise<T> {
   const state = scope.get(DOCUMENT);
+  if (own) state.asked += 1;
   state.busy += 1;
   state.changed.emit();
   try {

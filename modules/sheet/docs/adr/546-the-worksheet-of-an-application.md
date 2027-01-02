@@ -38,6 +38,11 @@ the document there is no frame. A page was made to have one, and a user who want
    sections that need a page. Its control bar (`bar/format-bar.tsx`) is the look of the selected cells, and sort and
    filter: each control shows the active cell's value, writes the selection as one step, keeps an open entry first and
    hands the keys back. What a cell holds is in the formula row, and so not a second time in the bar.
+9. **What lies on the cells is taken hold of on the same surface.** `worksheet-objects.ts` keeps the selected chart,
+   picture or shape and the drag; the engine says what is at a point and draws the handles as marks of the frame. The
+   object stays selected until a cell, another sheet or Esc is chosen, and while it is, the keys are its own. One
+   finished drag is one undo step. An object that only its own application edits, such as a slicer, can be selected and
+   nothing more. The selected object is named in a status region, because its handles are only pixels.
 
 ## Consequences
 

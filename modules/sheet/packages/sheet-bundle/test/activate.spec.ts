@@ -241,6 +241,7 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.command.renameSheet",
       "media.paged.sheet.command.insertChart",
       "media.paged.sheet.command.insertPicture",
+      "media.paged.sheet.command.nextObject",
       "media.paged.sheet.command.deleteObject",
       "media.paged.sheet.command.objectToFront",
       "media.paged.sheet.command.objectForward",

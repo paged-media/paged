@@ -54,6 +54,7 @@ import { openInApplication } from "./commands/application-files";
 import {
   adoptKindDocument,
   applicationOf,
+  documentsAsked,
   kindDocumentOf,
   kindRecoveryCopy,
   moduleDocumentOf,
@@ -720,7 +721,10 @@ export async function restoreCheckpoint(
     }))
   )
     return false;
+  const asked = documentsAsked(editor.scope);
   const bytes = await attachment.journal.read(checkpoint).catch(() => null);
+  // A document asked for since is the one to show; the copy stays on offer.
+  if (documentsAsked(editor.scope) !== asked) return false;
   if (!bytes) {
     sinks.pushWarning(
       t(RECOVERY.unreadable, { name: checkpoint.document.name }),

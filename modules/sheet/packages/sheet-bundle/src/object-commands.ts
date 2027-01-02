@@ -65,6 +65,7 @@ export function objectCommands(
       },
       () => host.supports("shell.pickFile@1"),
     ],
+    ["nextObject", () => session.nextObject(1)],
     ["deleteObject", () => void session.deleteObject(), chosen],
     ["objectToFront", order("front"), chosen],
     ["objectForward", order("forward"), chosen],

@@ -60,13 +60,20 @@ export function rangeRect(
   ];
 }
 
-/** Which track boundary (index into offsets, ≥ 1) lies within GRAB_PT of
- *  `at`, or -1. */
-export function boundaryNear(offsets: readonly number[], at: number): number {
+/** Which track boundary (index into offsets, ≥ 1) lies within `grab` of
+ *  `at`, or -1: the nearest one, and the later of two that are one. */
+export function boundaryNear(
+  offsets: readonly number[],
+  at: number,
+  grab = GRAB_PT,
+): number {
+  let near = -1;
+  let least = grab;
   for (let i = 1; i < offsets.length; i++) {
-    if (Math.abs(offsets[i]! - at) <= GRAB_PT) return i;
+    const away = Math.abs(offsets[i]! - at);
+    if (away <= least) [near, least] = [i, away];
   }
-  return -1;
+  return near;
 }
 
 /** The track index under `at` along `offsets`, or -1. */

@@ -316,6 +316,19 @@ fn calc_pr_toggle_writes_back__feat__sheet_calc_iterative() {
 
 // ── 5. worksheets ────────────────────────────────────────────────────────
 
+/// A new sheet's number counts the sheets, renamed ones too, and passes over
+/// a name that is taken.
+#[test]
+fn a_new_sheet_is_numbered_as_excel_does__feat__sheet_workbook_sheets() {
+    let mut s = SheetSession::new();
+    s.rename_sheet(0, "Costs").unwrap();
+    s.add_sheet("").unwrap();
+    s.add_sheet("Sheet4").unwrap();
+    s.add_sheet("").unwrap();
+    let names: Vec<String> = s.list_sheets().into_iter().map(|i| i.name).collect();
+    assert_eq!(names, ["Costs", "Sheet2", "Sheet4", "Sheet5"]);
+}
+
 /// Add → write → rename (formulas follow) → save → reload.
 #[test]
 fn add_and_rename_sheet_round_trip__feat__sheet_workbook_sheets() {

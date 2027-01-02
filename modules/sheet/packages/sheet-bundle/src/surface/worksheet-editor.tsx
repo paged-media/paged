@@ -36,6 +36,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 
+import type { SheetObjectKind } from "../engine-drawn";
 import { WORKSHEET } from "../messages";
 import type { WorkbookSession } from "../session";
 import { ChartCard } from "./chart-card";
@@ -233,6 +234,7 @@ function WorksheetView({
             />
           </div>
         ) : null}
+        <ObjectSelected session={session} />
         <Cards session={session} ui={ui} link={link} focusGrid={focusGrid} />
         {shows ? null : (
           <NoDisplay
@@ -435,6 +437,39 @@ function Cards({
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const SELECTED: Record<SheetObjectKind, string> = {
+  chart: WORKSHEET.chartSelected,
+  picture: WORKSHEET.pictureSelected,
+  shape: WORKSHEET.shapeSelected,
+  group: WORKSHEET.groupSelected,
+  other: WORKSHEET.otherSelected,
+};
+
+/** The selected object, for who does not see its handles. */
+function ObjectSelected({ session }: { session: WorkbookSession }) {
+  const { t } = useStrings();
+  const object = useSessionView(session, () => {
+    const now = session.selectedObject();
+    return now && { kind: now.kind, name: now.name };
+  });
+  return (
+    <div
+      role="status"
+      data-testid="sheet-object-selected"
+      style={{
+        position: "absolute",
+        width: 1,
+        height: 1,
+        overflow: "clip",
+        clipPath: "inset(50%)",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {object ? t(SELECTED[object.kind], { name: object.name }) : ""}
     </div>
   );
 }

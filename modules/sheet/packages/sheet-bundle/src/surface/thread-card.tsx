@@ -144,6 +144,7 @@ export function ThreadCard({
 }) {
   const { t } = useStrings();
   const thread = comments.thread();
+  const note = comments.note();
   const [text, setText] = useState("");
   const [name, setName] = useState(comments.author);
   const [error, setError] = useState<string | null>(null);
@@ -170,6 +171,14 @@ export function ThreadCard({
       onCancel={close}
       onSubmit={say}
     >
+      {note ? (
+        <div data-testid="sheet-note" style={said}>
+          <strong>{note.author || t(CARDS.note)}</strong>
+          <span style={{ ...words, maxHeight: 160, overflowY: "auto" }}>
+            {note.text}
+          </span>
+        </div>
+      ) : null}
       {thread ? (
         <ul
           style={{

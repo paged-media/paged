@@ -73,7 +73,8 @@ describe("sheet properties panel (property rows)", () => {
     const rows = propertyRowsOf(SHEET_PROPERTIES_PANEL).map(
       (r) => `${r.field.kind!.slice(PREFIX.length)}.${r.field.path}`,
     );
-    expect(rows.sort()).toEqual(
+    // A chart's twice: the one selected on the sheet, and the one in the list.
+    expect([...new Set(rows)].sort()).toEqual(
       SHEET_PANEL_FIELDS.map((f) => `${f.kind}.${f.path}`).sort(),
     );
     // Tables are edited from the panel too (ADR 517).
@@ -150,11 +151,13 @@ describe("sheet properties panel (property rows)", () => {
       rows: number;
       cols: number;
     } | null = { anchorRow: 1, anchorCol: 2, rows: 1, cols: 1 };
+    let object: { id: string; name: string } | null = null;
     const listeners: Array<(c: { kind: string }) => void> = [];
     const session = {
       state: () => ({ activeSheet: 7, gridSelection: grid }),
       activeCell: () => active,
       sheets: () => [{ id: 7, name: "Sheet1", rows: 3, cols: 3 }],
+      selectedObject: () => object,
       onDidChange: (l: (c: { kind: string }) => void) => (
         listeners.push(l),
         { dispose() {} }
@@ -183,6 +186,19 @@ describe("sheet properties panel (property rows)", () => {
     grid = { anchorRow: 0, anchorCol: 0, rows: 3, cols: 2 };
     for (const l of listeners) l({ kind: "selection" });
     expect(values.get(BIND.range)).toBe(`${PREFIX}range/Sheet1!A1:B3`);
+    // A chart selected on the sheet is what the rows edit; a picture has none,
+    // and the cells under either are left alone.
+    object = { id: "chart:2", name: "Costs" };
+    for (const l of listeners) l({ kind: "selection" });
+    expect(values.get(BIND.chosenChart)).toBe(`${PREFIX}chart/2`);
+    expect(values.has(BIND.range) || values.has(BIND.cell)).toBe(false);
+    expect(values.get(BIND.title)).toBe("Sheet1");
+    expect(values.get(BIND.headerDetail)).toBe("Costs");
+    object = { id: "xl/drawings/drawing1.xml#3", name: "Logo" };
+    for (const l of listeners) l({ kind: "selection" });
+    expect(values.has(BIND.chosenChart)).toBe(false);
+    expect(values.get(BIND.headerDetail)).toBe("Logo");
+    object = null;
     grid = null;
     active = { row: 0, col: 0 };
     for (const l of listeners) l({ kind: "selection" });

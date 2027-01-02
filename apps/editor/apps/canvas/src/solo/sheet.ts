@@ -171,6 +171,7 @@ export const SHEET_APPLICATION: EditorProfile = {
         [
           named("findReplace", "Find and replace…"),
           named("findNext", "Find next"),
+          ...sheet("nextObject"),
         ],
         SETTINGS,
       ),

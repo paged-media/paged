@@ -20,8 +20,11 @@
 
 import type { CSSProperties } from "react";
 
+import { useStrings } from "@paged-media/strings";
+
 import type { GridScene } from "../../../sheet-host-model/src";
 import { cellRect } from "./grid-geometry";
+import { SURFACE } from "../messages";
 import { type FrameSurfaceSession, EDITOR_FONT_PT } from "./surface-link";
 
 /** A small funnel / arrow, drawn in the button's own pt box. */
@@ -70,6 +73,7 @@ export function CellChrome({
   onListOpen: () => void;
   focusEditor: () => void;
 }) {
+  const { t } = useStrings();
   if (!scene) return null;
   const stop = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -112,7 +116,7 @@ export function CellChrome({
             type="button"
             data-testid="sheet-filter-button"
             data-col={col}
-            aria-label={filtered ? "Filtered: change the filter" : "Filter"}
+            aria-label={t(filtered ? SURFACE.filtered : SURFACE.filter)}
             tabIndex={-1}
             style={{
               ...btn,
@@ -135,7 +139,7 @@ export function CellChrome({
         <button
           type="button"
           data-testid="sheet-list-button"
-          aria-label="Choose from list"
+          aria-label={t(SURFACE.chooseFromList)}
           aria-expanded={listOpen}
           tabIndex={-1}
           style={{
