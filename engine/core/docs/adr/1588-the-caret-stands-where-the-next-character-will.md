@@ -17,10 +17,13 @@ the frame, for text as well as for an empty frame.
 
 ## Decision
 
-1. **A blank line starts where its first character will be set**: between the left indent plus the
-   first-line indent and the right indent, at the left, in the middle or at the right by the
-   paragraph's alignment. A justified one follows its last line's alignment, and the ones toward or
-   away from the spine follow the page's side.
+1. **A blank line's caret stands where its first character will be set**: between the left indent
+   plus the first-line indent and the right indent, at the left, in the middle or at the right by
+   the paragraph's alignment. A justified one follows its last line's alignment, and the ones toward
+   or away from the spine follow the page's side. The place is the line record's own `caret_x_pt`,
+   read by the caret, a selection and the hidden characters. The record's cluster stays at the left
+   indent, because layout reads it: an object anchored in an empty paragraph and the width of an
+   auto-sized frame do not change.
 2. **Vertical justification moves the lines with their glyphs.** The caret, the selection, a hit and
    whatever else reads the lines are then where the text is. Lines spread over the frame take their
    records along, a blank line with the paragraph before it.

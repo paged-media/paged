@@ -23,6 +23,7 @@ use paged_canvas::{
     caret_geometry, selection_geometry, CanvasModel, CanvasOptions, CaretGeometry,
     ContentSelection, ElementId, Mutation, PageId,
 };
+use paged_mutate::operation::AnchoredLayoutSpec;
 use paged_mutate::{PropertyPath as P, Value as V};
 
 const LEFT: f32 = 36.0;
@@ -126,14 +127,59 @@ impl Frame {
         }
     }
 
-    fn stand(&mut self, justification: &str) {
+    fn set(&mut self, element_id: ElementId, path: P, value: &str) {
         self.model
             .apply_mutation(&Mutation::SetElementProperty {
-                element_id: ElementId::TextFrame(self.frame.clone()),
-                path: P::TextFrameVerticalJustification,
-                value: V::Text(justification.into()),
+                element_id,
+                path,
+                value: V::Text(value.into()),
             })
-            .expect("vertical justification");
+            .expect("property");
+    }
+
+    fn stand(&mut self, justification: &str) {
+        let frame = ElementId::TextFrame(self.frame.clone());
+        self.set(frame, P::TextFrameVerticalJustification, justification);
+    }
+
+    /// An object behind the text, its left edge at its anchor at the start
+    /// of the first paragraph.
+    fn object(&mut self) -> String {
+        let out = self
+            .model
+            .apply_mutation(&Mutation::InsertAnchoredFrame {
+                story_id: self.story.clone(),
+                offset: 0,
+                width: 40.0,
+                height: 20.0,
+                image_uri: None,
+                paragraph: Some(0),
+                kind: None,
+                layout: Some(AnchoredLayoutSpec {
+                    behind_text: true,
+                    ..Default::default()
+                }),
+                cell: None,
+            })
+            .expect("object");
+        let Some(ElementId::Rectangle(id)) = out.created_id else {
+            panic!("expected the object's id, got {:?}", out.created_id);
+        };
+        let object = ElementId::Rectangle(id.clone());
+        for (path, value) in [
+            (P::AnchoredPosition, "Anchored"),
+            (P::AnchorPoint, "TopLeftAnchor"),
+            (P::AnchoredHorizontalReference, "AnchorLocation"),
+        ] {
+            self.set(object.clone(), path, value);
+        }
+        id
+    }
+
+    fn object_x(&self, id: &str) -> f32 {
+        let page = &self.model.built().pages[0];
+        let drawn = page.anchored_boxes.iter().find(|b| b.self_id == id);
+        drawn.expect("the object is drawn").rect[0]
     }
 
     fn caret(&self, offset: u32) -> CaretGeometry {
@@ -215,6 +261,13 @@ fn a_blank_line_between_centred_lines_is_centred() {
         );
     }
     near(f.caret(4).x_pt, (LEFT + RIGHT) / 2.0, "the blank line");
+    let page = f.model.built().pages[0].id.clone();
+    let marks = f.model.hidden_characters(&[page]);
+    near(
+        marks[0].lines[1].marks[0].x,
+        (LEFT + RIGHT) / 2.0,
+        "its paragraph mark",
+    );
 }
 
 #[test]
@@ -253,4 +306,43 @@ fn a_selection_covers_the_text_where_the_frame_puts_it() {
     let rects = selection_geometry(f.model.built(), &all);
     assert_eq!(rects.len(), 1);
     near(rects[0].top_pt, f.caret(0).top_pt, "the selected line");
+}
+
+#[test]
+fn an_object_in_an_empty_paragraph_stays_where_its_anchor_was() {
+    let mut f = Frame::new("");
+    let id = f.object();
+    near(f.object_x(&id), LEFT, "no alignment");
+    for justification in ["CenterAlign", "RightAlign"] {
+        f.align(justification);
+        near(f.object_x(&id), LEFT, justification);
+    }
+    f.indent();
+    near(f.object_x(&id), LEFT + 30.0, "the left indent alone");
+    near(
+        f.caret(0).x_pt,
+        RIGHT - 20.0,
+        "the caret goes with the text",
+    );
+}
+
+#[test]
+fn a_frame_as_wide_as_its_text_does_not_grow_with_an_empty_lines_caret() {
+    let mut f = Frame::new("Hi\n");
+    let frame = ElementId::TextFrame(f.frame.clone());
+    f.set(frame, P::TextFrameAutoSizing, "HeightAndWidth");
+    // The frame closes in on its middle: its text's left edge says its width.
+    let left = f.caret(0).x_pt;
+    assert!(left > LEFT + 100.0, "the frame fits its text: {left}");
+    f.paragraph(3, 1, P::ParagraphFirstLineIndent, V::Length(Some(60.0)));
+    near(f.caret(0).x_pt, left, "a first-line indent");
+    for justification in ["CenterAlign", "RightAlign"] {
+        f.paragraph(
+            3,
+            1,
+            P::ParagraphJustification,
+            V::Text(justification.into()),
+        );
+        near(f.caret(0).x_pt, left, justification);
+    }
 }

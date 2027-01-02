@@ -242,9 +242,10 @@ impl CanvasModel {
         let end_x = {
             let first = line.clusters.iter().min_by_key(|c| c.byte);
             let last = line.clusters.iter().max_by_key(|c| c.byte);
-            match (first, last) {
-                (Some(f), Some(l)) if l.x_pt < f.x_pt => l.x_pt,
-                (_, Some(l)) => l.x_pt + l.advance_pt,
+            match (line.caret_x_pt, first, last) {
+                (Some(x), ..) => x,
+                (_, Some(f), Some(l)) if l.x_pt < f.x_pt => l.x_pt,
+                (_, _, Some(l)) => l.x_pt + l.advance_pt,
                 _ => return None,
             }
         };
