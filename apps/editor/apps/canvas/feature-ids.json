@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1128,
-    "keybinding": 316,
+    "command": 1133,
+    "keybinding": 318,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -96,6 +96,16 @@
       "owner": "media.paged.data"
     },
     {
+      "id": "command:media.paged.data.command.exportPagesPdf",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.generatePages",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
       "id": "command:media.paged.data.command.importData",
       "kind": "command",
       "owner": "media.paged.data"
@@ -121,7 +131,22 @@
       "owner": "media.paged.data"
     },
     {
+      "id": "command:media.paged.data.command.replaceData",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
       "id": "command:media.paged.data.command.resolveBindings",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.savePages",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.showTemplate",
       "kind": "command",
       "owner": "media.paged.data"
     },
@@ -6081,6 +6106,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:cmd+d→paged.edit.duplicate",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "keybinding:cmd+d→paged.insert.placeImage",
       "kind": "keybinding",
       "owner": "editor"
@@ -6622,6 +6652,11 @@
     },
     {
       "id": "keybinding:ctrl+d→media.paged.slide.command.duplicateSlide",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:ctrl+d→paged.edit.duplicate",
       "kind": "keybinding",
       "owner": "media.paged.slide"
     },

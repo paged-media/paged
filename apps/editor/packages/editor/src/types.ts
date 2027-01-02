@@ -791,7 +791,10 @@ export interface EditorHandle {
   /** Start a blank one-page document of this size, in points, in place of
    *  the open one. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
-  /** The open document as `.paged` bytes. */
+  /** The open document as `.paged` bytes; in an application with files of its
+   *  own (`files: "application"`), its file in the format it has. Rejects with
+   *  an `AbortError` when the customer, asked about what cannot be in it,
+   *  goes on editing. */
   save(): Promise<Uint8Array>;
   /** The open document as a PDF. */
   exportPdf(options?: ExportPdfWireOptions): Promise<Uint8Array>;

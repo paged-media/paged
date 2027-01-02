@@ -319,5 +319,13 @@
   "web.documentKind.noSource": "die Datei enthält keinen HTML-Quelltext",
   "web.documentKind.notEntered": "der Quelltext konnte nicht zum Bearbeiten geöffnet werden",
   "web.documentKind.opening": "HTML-Seite öffnen",
-  "web.documentKind.sanitized": "Skripte und andere ausführbare Teile wurden entfernt: {removed}. Eine Seite führt sie hier nie aus."
+  "web.documentKind.sanitized": "Skripte und andere ausführbare Teile wurden entfernt: {removed}. Eine Seite führt sie hier nie aus.",
+  "web.finding.empty": "Leerer Webrahmen",
+  "web.finding.script": "JavaScript der Seite wird in einem Webrahmen nie ausgeführt (Plattformregel) – entfernen Sie <script>",
+  "web.finding.eventHandler": "Das Ereignisattribut an <{tag}> wird nicht beachtet (kein JavaScript der Seite)",
+  "web.finding.neverClosed": "<{tag}> wird nie geschlossen",
+  "web.finding.noOpenTag": "Zu </{tag}> fehlt das öffnende Tag",
+  "web.finding.flowInto": "CSS-Regionen: „{selector}“ fließt in „{flow}“ durch die Rahmenkette",
+  "web.finding.namedFlows": "Mehrere benannte Textflüsse ({flows}). Verketten Sie Rahmen mit einem davon über die Auswahl im Bedienfeld des Webrahmens",
+  "web.finding.flowFrom": "flow-from „{flow}“ an „{selector}“: Regionen im HTML werden nicht verwendet, der Text fließt in die Rahmenkette"
 }

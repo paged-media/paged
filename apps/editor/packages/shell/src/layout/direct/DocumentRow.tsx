@@ -75,7 +75,10 @@ import { useScreenMode } from "../../state/screen-mode-context";
 import { setViewToggle, viewModeOf } from "../../state/view-toggles";
 import { useSelection } from "../../state/selection-context";
 import { useOptionalDocument } from "../../state/document-context";
-import { applicationOf } from "../../state/documents/document-kind";
+import {
+  applicationOf,
+  textIsDocument,
+} from "../../state/documents/document-kind";
 import {
   PAGE_SELECTION,
   pagesPhrase,
@@ -126,8 +129,10 @@ function Breadcrumb({ status }: { status?: string }) {
   const page = useCurrentPage();
   const words = usePageWords();
   const { elementSelection, placedGeometry } = useSelection();
-  // A document that is what its context edits has no place beyond its name.
-  const whole = useContextStays();
+  // A document that is what its context edits, or a text one types in, has no
+  // place beyond its name.
+  const text = textIsDocument(useEditorScope());
+  const whole = useContextStays() || text;
   const selected = elementSelection.length;
   // The three concepts, each with its own mark: the viewed spread (an eye),
   // the page selection (a page) and the object selection (a frame).

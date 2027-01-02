@@ -11,6 +11,9 @@
 # tooling/rust/build-wasm.sh. The source hash is stamped into the wasm and
 # beside it, so packages/data-bundle/test/wasm-fresh.spec.ts can tell a wasm
 # built from these sources from one built from older ones.
+#
+# The ceiling is the manifest's `capabilities.wasm[].maxBytes`: a host that
+# honours it refuses a larger file, so the build fails past it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,4 +21,5 @@ exec bash ../../tooling/rust/build-wasm.sh \
   --manifest-path data-js/Cargo.toml \
   --package data-js --artifact data_js --profile wasm-data \
   --out packages/data-bundle/bin \
+  --manifest packages/data-bundle/manifest.json \
   --source-hash data --hash-env DATA_JS_SOURCE_HASH

@@ -118,6 +118,7 @@ describe("the element inspector (web ADR 416)", () => {
             severity: "error",
             message:
               "page JavaScript never executes in a web frame (platform policy) — remove <script>",
+            code: "script",
             source: "html",
             line: 1,
           },

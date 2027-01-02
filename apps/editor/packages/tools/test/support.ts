@@ -23,7 +23,11 @@
 
 import type { PagedEditor as ContractEditor } from "@paged-media/plugin-api";
 import type { Mutation } from "@paged-media/client";
-import type { CanvasPointerEvent, GestureHandler } from "@paged-media/shell";
+import {
+  detachedEditorScope,
+  type CanvasPointerEvent,
+  type GestureHandler,
+} from "@paged-media/shell";
 import {
   createFakeShellEditor,
   flattenMutation,
@@ -32,6 +36,9 @@ import {
   type ShellFakeEditor,
   type ShellFakeOptions,
 } from "@paged-media/test-kit";
+
+/** An editor no profile makes an application. */
+const PLAIN = { scope: detachedEditorScope() };
 
 export interface Harness {
   fake: ShellFakeEditor;
@@ -42,6 +49,7 @@ export interface Harness {
  *  otherwise) and the DSL over it. */
 export function harness(options: ShellFakeOptions = {}): Harness {
   const fake = createFakeShellEditor(options);
+  Object.assign(fake.shell, PLAIN);
   const g = gestures({
     // A built-in handler reads the shell's handle; the fake is structural.
     editor: fake.shell as unknown as ContractEditor,

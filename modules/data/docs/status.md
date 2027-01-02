@@ -82,6 +82,14 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
 
 ## Shipped
 
+- **A data template of its own** ([ADR 574](adr/574-a-template-is-a-document-its-pages-are-a-result.md),
+  2027-01-02). The editor's Data application begins with the choice of a template (two samples, a blank
+  page, a Paged project or an IDML document) and then of its data. A panel leads over the bindings and a
+  look at single records to the pages, which are made in a copy and shown beside it. They leave as a
+  project, a PDF or print, and the template keeps its pages, its bindings and its data. Other data is one
+  undo step and changes no page. Which column fills a field of another name is kept in the query, where
+  the full editor and `paged data merge` read it too. Not kept: how many records stand on a page and their
+  spacing. Only the first page with text fields is repeated.
 - **The workflow is legible (ADR 566, 2026-11-14).** The Bindings panel opens with six steps,
   Connect source → Choose records → Bind fields → Preview variants → Validate → Publish, each
   saying its state and going there. A record scrubber (Previous, Next, a slider, a record
@@ -440,6 +448,11 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   data carries one more op, the label. If the engine refuses the label op, the write goes
   again without it and the session stops labelling (then container parts take no part in
   undo: what a binding writes undoes as usual, the session part does not).
+- **Data that cannot be written is not left out in silence.** When the session part or the pictures
+  of the asset columns cannot go into the document, the will-save listener rejects with the reason
+  and the editor asks the person (editor ADR 1259): on a save, a copy and a switch to another
+  document. A PDF export is refused. The Data sources panel gives the same reason, and the next
+  save tries again.
 - **The Bindings panel binds over the query picked under "Records from"**: all rows of any
   source, or a query saved in the Data query panel. Until a source exists it shows an empty
   state that links to Data sources. The demo-binding buttons are gone.

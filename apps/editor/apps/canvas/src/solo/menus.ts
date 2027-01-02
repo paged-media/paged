@@ -69,6 +69,13 @@ export const fileMenu = (own: FileRows): ApplicationMenu =>
 
 /** Edit, for an application whose document is pages and objects. */
 export const editMenu = (...more: Rows[]): ApplicationMenu =>
+  editing(["paged.edit.pasteInPlace", "paged.edit.duplicate"], more);
+
+/** Edit, for one whose document is text. */
+export const textEditMenu = (...more: Rows[]): ApplicationMenu =>
+  editing([], more);
+
+const editing = (objects: Rows, more: readonly Rows[]): ApplicationMenu =>
   menu(
     "Edit",
     ["paged.editor.undo", "paged.editor.redo"],
@@ -76,8 +83,7 @@ export const editMenu = (...more: Rows[]): ApplicationMenu =>
       "paged.edit.cut",
       "paged.edit.copy",
       "paged.edit.paste",
-      "paged.edit.pasteInPlace",
-      "paged.edit.duplicate",
+      ...objects,
       "paged.edit.selectAll",
     ],
     [

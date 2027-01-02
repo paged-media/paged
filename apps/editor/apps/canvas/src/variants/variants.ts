@@ -35,6 +35,7 @@ import {
   currentLibraryDocument,
   currentLibraryRef,
   getLibrary,
+  libraryChanged,
   operationFeedbackOf,
   openLibraryDocument,
   saveDoorsOf,
@@ -110,6 +111,7 @@ export async function createVariant(
       name,
       await paged.client.exportPaged(),
     );
+    libraryChanged(paged.scope);
     feedback.report({
       action,
       outcome: "success",

@@ -44,7 +44,12 @@ describe("diagnoseHtml — policy", () => {
 
   it("empty source is an info, not an error", () => {
     expect(diagnoseHtml("  \n")).toEqual([
-      { severity: "info", message: "empty web frame", source: "html" },
+      {
+        severity: "info",
+        message: "empty web frame",
+        source: "html",
+        code: "empty",
+      },
     ]);
   });
 });
@@ -58,13 +63,23 @@ describe("diagnoseHtml — balance", () => {
   });
 
   it("reports never-closed tags with their open line", () => {
-    const d = diagnoseHtml("<div>\n<p>text");
+    const d = diagnoseHtml("<div>\n<h2>text");
     expect(d.map((x) => x.message)).toEqual([
       "<div> is never closed",
-      "<p> is never closed",
+      "<h2> is never closed",
     ]);
     expect(d[0].line).toBe(1);
-    expect(d[1].line).toBe(2);
+    expect(d[1]).toMatchObject({
+      line: 2,
+      code: "neverClosed",
+      values: { tag: "h2" },
+    });
+  });
+
+  it("misses no end tag HTML does without", () => {
+    expect(
+      diagnoseHtml("<table><tr><th>Item<th>Price</tr></table><p>One<p>Two"),
+    ).toEqual([]);
   });
 
   it("reports stray close tags", () => {

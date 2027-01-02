@@ -115,6 +115,7 @@ describe.skipIf(!docxPresent)(
           place: () => Promise.reject(new Error("not placed here")),
           exportWord: () => Promise.reject(new Error("not exported here")),
           saveAsDocx: () => Promise.reject(new Error("not exported here")),
+          originalFile: () => Promise.resolve(null),
         }),
         parts: bundleHost.parts,
       });

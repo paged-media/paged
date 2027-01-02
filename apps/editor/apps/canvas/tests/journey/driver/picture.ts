@@ -21,7 +21,7 @@ import { crc32 } from "@paged-media/helpers";
 import { expect } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 
-import { Application } from "./application";
+import { SoloWindow } from "./solo-window";
 
 export const RED = [255, 0, 0];
 export const GREEN = [0, 255, 0];
@@ -78,7 +78,7 @@ export function cornersPng(
   );
 }
 
-export class Picture extends Application {
+export class Picture extends SoloWindow {
   readonly size = () => this.page.locator("[data-picture-status=size]");
   readonly zoom = () => this.page.locator("[data-picture-status=zoom]");
   readonly layers = () => this.page.locator("[data-list-row]");

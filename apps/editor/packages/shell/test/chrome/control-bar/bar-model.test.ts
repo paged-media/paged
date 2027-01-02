@@ -22,6 +22,7 @@
 // arrangement.
 
 import { describe, expect, test } from "bun:test";
+import { createStrings } from "@paged-media/strings";
 import type {
   ControlBarGroupContribution,
   ControlContribution,
@@ -35,6 +36,7 @@ import {
   toolContext,
   type BarContextInput,
 } from "../../../src/chrome/control-bar/contexts";
+import { contextName } from "../../../src/chrome/control-bar/context-name";
 import {
   adaptLegacyGroup,
   applicableControls,
@@ -218,6 +220,25 @@ const offer = (over: Partial<BarOffer> = {}): BarOffer => ({
   legacy: [],
   prefs: { pins: [] },
   ...over,
+});
+
+describe("the name of a context", () => {
+  const strings = createStrings();
+  const name = (context: string) =>
+    contextName(strings, context, {
+      mode: (id) => (id === "design" ? "Design" : undefined),
+      module: (type) => (type === "wordDocument" ? "Word document" : undefined),
+    });
+  test.each(Object.entries(BAR_CONTEXT))("%s has one", (_, context) => {
+    expect(name(context)).not.toBe("");
+    expect(name(context)).not.toContain("paged.");
+  });
+  test("a workspace and a module's context go by their titles", () => {
+    expect(name(modeContext("design"))).toBe("Design workspace");
+    expect(name("wordDocument")).toBe("Word document");
+    expect(name(toolContext("paged.tool.pen"))).toBe("Tool");
+    expect(name("gone")).toBe("Document");
+  });
 });
 
 describe("the Type tool in hand", () => {

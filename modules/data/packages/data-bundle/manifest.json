@@ -7,7 +7,8 @@
   "capabilities": {
     "document": {
       "read": "broad",
-      "write": "scoped"
+      "write": "scoped",
+      "openNative": true
     },
     "rendering": ["hitTest"],
     "network": {
@@ -27,7 +28,7 @@
         "name": "data-engine",
         "path": "bin/data_js_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 16777216
+        "maxBytes": 17301504
       }
     ],
     "dataProviders": {
@@ -60,9 +61,16 @@
       "media.paged.data.command.captureDataSet",
       "media.paged.data.command.applyDataSet",
       "media.paged.data.command.editQuery",
-      "media.paged.data.bindProperty"
+      "media.paged.data.bindProperty",
+      "media.paged.data.command.replaceData",
+      "media.paged.data.command.showTemplate",
+      "media.paged.data.command.generatePages",
+      "media.paged.data.command.savePages",
+      "media.paged.data.command.exportPagesPdf"
     ],
     "importers": ["media.paged.data.importer.table"],
+    "documentKinds": ["media.paged.data.documentKind.template"],
+    "views": ["media.paged.data.view.start", "media.paged.data.view.pages"],
     "editContexts": [
       {
         "type": "dataBinding",

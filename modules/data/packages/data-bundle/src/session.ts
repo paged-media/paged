@@ -114,6 +114,7 @@ import {
   carriedHash,
   contentHash,
   decodeAssetIndex,
+  definitionHash,
   storeAssets,
   type AssetIndex,
   decodeSession,
@@ -126,7 +127,7 @@ import {
   storeAppliedValues,
   storeData,
   storeFile,
-  valuesPartOf,
+  namedParts,
   type PersistedData,
   type PersistedSession,
   type PersistedTargets,
@@ -316,6 +317,8 @@ export interface PersistenceState {
   status: "empty" | "pending" | "saved";
   /** The content hash of the last written session part, or null. */
   hash: string | null;
+  /** Why the last write left the change out of the document. */
+  failed?: string;
 }
 
 /** One visible diagnostic: a failure or a deliberate skip the user should see
@@ -941,6 +944,8 @@ export interface DataSourceSession
   /** Write any pending session change to the document now (the debounced
    *  write, and the will-save hook, call this). */
   flushPersist(): Promise<void>;
+  /** ADR 574: what changed here is a step `label`; answers its version. */
+  keepAsStep(label: string): Promise<string | null>;
   dispose(): void;
 }
 
@@ -963,6 +968,8 @@ export function createSession(
   let labelActive = true;
   let labelHash: string | null = null;
   let pendingLabel: string | null = null;
+  /** Data ADR 574: whether each change is a step of its own (`keepAsStep`). */
+  let asSteps = false;
   // `host.objects` writes the label of an object write and does not say here
   // whether the engine took it: the version before, until that is known.
   let labelBefore: { version: string | null } | null = null;
@@ -1408,7 +1415,10 @@ export function createSession(
       await confirmLabel();
       try {
         const built = await buildPersisted();
-        if (!built || epoch !== docEpoch) return;
+        if (epoch !== docEpoch) return;
+        const waits = !built && persistence.status === "pending";
+        persistence.failed = waits ? tr(STATUS.dataWaits) : undefined;
+        if (!built) return;
         const version = encodeSession(built);
         const labels = labelActive && epoch === docEpoch;
         // Protocol 69: the part records the version the label names (`base`).
@@ -1436,11 +1446,9 @@ export function createSession(
         }
         persistence.status = "saved";
       } catch (err) {
-        report({
-          level: "error",
-          source: "persist",
-          message: `the data session could not be saved with the document: ${errText(err)}`,
-        });
+        const message = tr(STATUS.dataNotSaved, { reason: errText(err) });
+        persistence.failed = message;
+        report({ level: "error", source: "persist", message });
       }
       emit();
     });
@@ -1477,16 +1485,7 @@ export function createSession(
     try {
       const built = await buildPersisted();
       if (!built) return;
-      const named = new Set([
-        ...built.data.flatMap((d) => {
-          const part = dataPartOf(d);
-          return part ? [part] : [];
-        }),
-        ...Object.values(built.appliedValues ?? {}).flatMap((v) => {
-          const part = valuesPartOf(v);
-          return part ? [part] : [];
-        }),
-      ]);
+      const named = namedParts(built);
       for (const rel of await host.parts.list(DATA_PART_DIR)) {
         const path = rel.startsWith(DATA_PART_DIR)
           ? rel
@@ -1544,6 +1543,11 @@ export function createSession(
     pendingLabel = null;
     // No label any more: the version that was live before the first label.
     const version = named ?? memory.current.unlabelledBase;
+    // Every change was a step: before the first there was no data.
+    if (!version && asSteps) {
+      await resetState();
+      return void (await host.parts.delete(SESSION_PART));
+    }
     if (!version || version === persistence.hash) return;
     let bytes: Uint8Array | null = null;
     try {
@@ -1589,7 +1593,7 @@ export function createSession(
     // copy instead of asking the engine for a second one.
     const stamp: LowerStamp = {
       binding,
-      def: await definitionHash(binding, lastPayload),
+      def: await definitionHash(engine, binding, lastPayload),
       session: persistence.hash,
     };
     // ADR 559: a table's frame carries its own recipe from the start, so
@@ -1598,25 +1602,6 @@ export function createSession(
       Object.assign(stamp, engine?.content_patch?.(binding) ?? {});
     }
     return stamp;
-  }
-
-  /** The content hash of one binding's definition and the query it reads, or
-   *  null when the engine does not know it. */
-  async function definitionHash(
-    binding: string,
-    recipe?: unknown,
-  ): Promise<string | null> {
-    if (!engine) return null;
-    const p = (recipe ?? engine.payload()) as {
-      bindings?: { id: string; query?: string }[];
-      queries?: { id: string }[];
-    } | null;
-    const def = p?.bindings?.find((b) => b.id === binding);
-    if (!def) return null;
-    const query = p?.queries?.find((q) => q.id === def.query) ?? null;
-    return contentHash(
-      new TextEncoder().encode(JSON.stringify({ def, query })),
-    );
   }
 
   /** Re-read which variable bindings have a field in the document (after a
@@ -2122,6 +2107,7 @@ export function createSession(
     lastWritten = null;
     persistence.status = "empty";
     persistence.hash = null;
+    persistence.failed = undefined;
     if (!opts.keepEngines) {
       engine?.free();
       engine = null;
@@ -2468,7 +2454,7 @@ export function createSession(
         });
         continue;
       }
-      const now = await definitionHash(id);
+      const now = await definitionHash(engine, id);
       if (label.data.def && now && label.data.def !== now) {
         report({
           level: "info",
@@ -2504,16 +2490,22 @@ export function createSession(
       // Only another document comes on screen: what runs here ends, what
       // waits is saved, and nothing else is written. The pictures fetched
       // stay in the document's memory.
+      let pictures: string | void = undefined;
       if (ev?.switching) {
         await held.settled();
-        return void (await savePending());
+        await savePending();
+      } else {
+        await (savePending() ?? flushPersistInternal());
+        // What the document holds of the session still names its parts.
+        if (!persistence.failed) await collectDataParts();
+        pictures = await persistAssets();
+        // ADR 559: the recipe also lives in the elements' labels (the first
+        // save of a session written before them adds them).
+        await props.syncLabels().catch(() => ({ written: 0 }));
       }
-      await flushPersistInternal();
-      await collectDataParts();
-      await persistAssets();
-      // ADR 559: the recipe also lives in the elements' labels (the first
-      // save of a session written before them adds them).
-      await props.syncLabels().catch(() => ({ written: 0 }));
+      // The host asks the person: nothing is saved without it in silence.
+      const reasons = [persistence.failed, pictures].filter(Boolean);
+      if (reasons.length > 0) throw new Error(reasons.join(" "));
     }),
     host.document.onDidChange((ev) => {
       docChanges += 1;
@@ -2894,8 +2886,8 @@ export function createSession(
   /** Data ADR 563 (amended 2026-10-28): on save, the assets the asset
    *  columns reference now go into the document as parts, with their index
    *  (`persist.ts` `storeAssets`). A column whose query has no records yet
-   *  keeps what the document carried for it. */
-  async function persistAssets(): Promise<void> {
+   *  keeps what the document carried for it. Answers why they did not. */
+  async function persistAssets(): Promise<string | void> {
     const epoch = docEpoch;
     try {
       const previous = await documentAssetIndex();
@@ -2938,11 +2930,9 @@ export function createSession(
         ),
       };
     } catch (err) {
-      report({
-        level: "warn",
-        source: "persist",
-        message: `the asset columns' pictures were not saved with the document: ${errText(err)}`,
-      });
+      const message = tr(STATUS.picturesNotSaved, { reason: errText(err) });
+      report({ level: "warn", source: "persist", message });
+      return message;
     }
   }
   /** The asset resolver of an image binding over an asset column, if any. */
@@ -5107,8 +5097,17 @@ export function createSession(
       return held.enter(async () => void (await restorePromise));
     },
 
-    flushPersist() {
-      return flushPersistInternal();
+    flushPersist: () => flushPersistInternal(),
+
+    async keepAsStep(label) {
+      asSteps = true;
+      await flushPersistInternal();
+      const { hash } = persistence;
+      if (!pendingLabel) return hash;
+      await host.document.mutate({ op: "batch", args: { ops: [] } }, { label });
+      // The part says which version the document names now.
+      await flushPersistInternal();
+      return hash;
     },
 
     dispose() {

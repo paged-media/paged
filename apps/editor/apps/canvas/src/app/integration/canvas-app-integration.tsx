@@ -31,6 +31,8 @@ import {
   useOptionalTableSelection,
   type Arrival,
   moduleDocumentOf,
+  prettyKey,
+  textIsDocument,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { problemsOf } from "../../panels/review/problems-store";
@@ -166,7 +168,14 @@ export function CanvasAppIntegration() {
     // ED-1 — Escape out of the text is InDesign's: the frame that held
     // the caret becomes the selection and the Selection tool is in hand,
     // so the next key is a shortcut again rather than more text.
+    staysInText: (at) =>
+      textIsDocument(instance.scope) &&
+      !at.cell &&
+      !registries.subContexts.current(),
+    macCaretKeys: () =>
+      textIsDocument(instance.scope) && prettyKey("cmd+x").startsWith("⌘"),
     onLeaveText: (left) => {
+      if (textIsDocument(instance.scope)) return;
       selection.setActiveTool("select");
       void (async () => {
         const frameId = await frameHoldingCaret(client, left);

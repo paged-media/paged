@@ -44,6 +44,7 @@ import {
   onKindDocument,
   type KindDocument,
 } from "./documents/document-kind";
+import { contextStoreOf } from "./edit-context-stack";
 import { useEditorScope } from "./editor-scope";
 import { purgeCheckpoints, resetEditBase, writeCheckpoint } from "./recovery";
 import { draftRevision, onDraftChange } from "./recovery-draft";
@@ -146,6 +147,12 @@ export function RecoveryController() {
       pending = 0;
       seen = client.editMark;
       resetEditBase(scope, client.editMark);
+      // Work begun while the file was written is in neither: the copy it had
+      // went with the save.
+      if (contextStoreOf(scope).unsaved()) {
+        pending = 1;
+        schedule();
+      }
     });
     const onVisibility = () => {
       if (document.visibilityState === "hidden" && pending > 0) write("hidden");

@@ -156,6 +156,7 @@ import type {
   TextSurface,
   TextSelection,
   TextPropertyRead,
+  TextPropertyWrite,
   TextFormatResult,
   TextFindSpec,
   TextFindHit,
@@ -176,6 +177,8 @@ import {
   contentToChar,
   paragraphAtContent,
   paragraphTexts,
+  type TextCaretBackend,
+  type TextSelectionBackend,
 } from "./text-selection.js";
 import { formatAddress } from "./object-address.js";
 import {
@@ -694,36 +697,6 @@ export interface ClipboardBackend {
   readonly svg?: boolean;
   /** `read` answers the clipboard's picture where it holds no text. */
   readonly picture?: boolean;
-}
-
-/**
- * The reader the editor injects to back `host.text.caret()` (C-9): a
- * synchronous read of the user's ACTIVE text caret from the editor's
- * text-editing/content-selection state (the caret lives in EDITOR
- * state, not the engine). The SDK adapter owns nothing here but the
- * pass-through + the honest no-backend default — `read()` answers the
- * caret in the engine text-op offset convention (`ContentSelection`
- * story-local offsets; see `TextCaret`), `null` when no caret is
- * active. The editor's backend also answers `null` for a
- * cell-qualified caret (cell-local offsets must not leak as
- * story-local — the documented v1 gap). When absent,
- * `host.text.caret()` is always `null` and `supports("text.caret@1")`
- * is false.
- */
-export interface TextCaretBackend {
-  read(): TextCaret | null;
-}
-
-/**
- * Extensions ADR 348 (C4) — the reader the editor injects to back
- * `host.text.selection()` / `onDidChangeSelection`: the user's text
- * selection in content offsets (`null` for none, and for a cell-qualified
- * one — the C-9 gap), and a change subscription. The SDK builds the
- * property reads and format writes on it over the document doors.
- */
-export interface TextSelectionBackend {
-  read(): TextSelection | null;
-  subscribe(listener: () => void): () => void;
 }
 
 /**
@@ -3525,13 +3498,13 @@ export function createBundleHost(
         "capabilities.document.write",
       );
       const editor = getEditor();
+      options?.textSelection?.clear?.();
       const applied = await editor.client.setElementSelection(ids, mode);
       editor.selection.setElementSelection(applied);
-      // The selection box is drawn from the host's geometry mirror, which
-      // a selection alone does not move: without this read the box stayed
-      // on the previous selection. The ids asked are the applied ones, as
-      // the host's click path asks; a group, for which the engine answers
-      // no geometry, clears the box just as clicking it does.
+      // The selection box is drawn from the host's geometry mirror, which a
+      // selection alone does not move. The ids asked are the applied ones, as
+      // the host's click path asks; a group, for which the engine answers no
+      // geometry, clears the box just as clicking it does.
       try {
         editor.selection.setElementGeometry(
           await editor.client.elementGeometry(applied),
@@ -4067,9 +4040,13 @@ export function createBundleHost(
           : {}),
       });
       const out: Partial<Record<PropertyPath, TextPropertyRead | null>> = {};
+      const held = textSelection?.held?.() ?? [];
       await Promise.all(
         paths.map(async (path) => {
-          out[path] = await readTextPath(address, path);
+          const next = held.find((h) => h.path === path);
+          out[path] = next
+            ? { value: next.value.value }
+            : await readTextPath(address, path);
         }),
       );
       return out;
@@ -4231,24 +4208,22 @@ export function createBundleHost(
 
   /** The writes on the selection as one operation, `formatText` (engine ADR
    *  1530): paragraph paths on every paragraph it touches, character paths
-   *  on its characters or the word a caret touches. */
+   *  on its characters or the word a caret stands in. Between words the
+   *  host holds them for the text typed next. */
   async function writeSelection(
-    properties: readonly {
-      path: PropertyPath;
-      value: Value;
-      extent?: "paragraphs";
-    }[],
+    properties: readonly TextPropertyWrite[],
   ): Promise<TextFormatResult> {
     const sel = textSelection?.read() ?? null;
     if (!sel) return { applied: false, error: "no text selection" };
-    if (properties.length === 0) return { applied: true };
+    const writes = (await textSelection?.hold?.(properties)) ?? properties;
+    if (writes.length === 0) return { applied: true };
     const outcome = await document.mutate({
       op: "formatText",
       args: {
         storyId: sel.storyId,
         start: sel.start,
         end: sel.end,
-        writes: [...properties],
+        writes: [...writes],
       },
     });
     return outcome.applied

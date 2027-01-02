@@ -40,6 +40,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 
 import { CMD, DECK_CONTEXT } from "../commands.js";
 import { CONTENT_CMD } from "../content-commands.js";
+import { goToSlide } from "../go-to-slide.js";
 import { DECK_BAR as M } from "../messages.js";
 import { SLIDE_SCHEMA, slideAddress } from "../object-model.js";
 import type { SlidesStore } from "../slides-model.js";
@@ -84,7 +85,7 @@ export function deckBar(
     const go = (by: number) => {
       if (at === null) return;
       const next = slides[at - 1 + by];
-      if (next) void host.viewport.goToPage(next.pageId);
+      if (next) void goToSlide(host, next.pageId);
     };
     return (
       <span style={row} data-deck-bar="position">

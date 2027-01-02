@@ -13,26 +13,55 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// An application of its own, as a person meets it: what it is called and
-// whether it is saved, its menus, and what is at a point of its document, read
-// off the screen. A hand that goes to such a point goes there on the screen,
-// so both hold whatever size the document is shown at.
+// What a person meets in the window of every application of its own: the
+// document's name and whether it is saved, Undo, the menus, search, and the
+// files that leave it. What is at a point of the document is read off the
+// screen, and a hand that goes there goes there on the screen, so both hold
+// whatever size the document is shown at.
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { PNG } from "pngjs";
 
 const KEY = process.platform === "darwin" ? "Meta" : "Control";
 
-export class Application {
+interface Canvas {
+  __canvas: {
+    client: {
+      camera: { read(): { scale: number; tx: number; ty: number } };
+      collection(name: string): Promise<unknown[]>;
+    };
+  };
+}
+
+export class SoloWindow {
   constructor(readonly page: Page) {}
 
   readonly name = () => this.page.locator("[data-document-chip]");
   readonly saved = () => this.page.locator("[data-save-status]");
   readonly start = () => this.page.locator("[data-application-start]");
+  readonly undo = (name: "Undo" | "Redo"): Locator =>
+    this.page.getByRole("button", { name: new RegExp(`^${name}`) }).first();
 
   chord(key: string): Promise<void> {
     return this.page.keyboard.press(`${KEY}+${key}`);
+  }
+
+  /** The person pauses: what comes next is an edit of its own. */
+  settled(): Promise<void> {
+    return this.page.waitForTimeout(1500);
+  }
+
+  /** How many pages the document has. */
+  pages(): Promise<number> {
+    return this.page.evaluate(
+      async () =>
+        (
+          await (globalThis as unknown as Canvas).__canvas.client.collection(
+            "pages",
+          )
+        ).length,
+    );
   }
 
   /** Where a point of the document is on the screen: in points, or in the
@@ -40,17 +69,7 @@ export class Application {
   async at(x: number, y: number): Promise<{ x: number; y: number }> {
     return this.page.evaluate(
       ([x, y]) => {
-        const { client } = (
-          globalThis as unknown as {
-            __canvas: {
-              client: {
-                camera: {
-                  read(): { scale: number; tx: number; ty: number };
-                };
-              };
-            };
-          }
-        ).__canvas;
+        const { client } = (globalThis as unknown as Canvas).__canvas;
         const camera = client.camera.read();
         const view = document
           .querySelector("[data-paged-viewport]")!
@@ -99,18 +118,6 @@ export class Application {
     await this.page.mouse.up();
   }
 
-  async menu(top: string, ...path: (string | RegExp)[]): Promise<void> {
-    await this.page
-      .locator('nav[aria-label="Main menu"]')
-      .getByRole("menuitem", { name: top, exact: true })
-      .click();
-    for (const name of path)
-      await this.page
-        .getByRole("menuitem", { name, exact: typeof name === "string" })
-        .first()
-        .click();
-  }
-
   /** What a row of the File menu hands over as a download. */
   async handedOver(
     ...path: (string | RegExp)[]
@@ -140,5 +147,17 @@ export class Application {
     const list = await this.page.getByRole("option").allTextContents();
     await this.page.keyboard.press("Escape");
     return list.join("\n");
+  }
+
+  async menu(top: string, ...path: (string | RegExp)[]): Promise<void> {
+    await this.page
+      .locator('nav[aria-label="Main menu"]')
+      .getByRole("menuitem", { name: top, exact: true })
+      .click();
+    for (const name of path)
+      await this.page
+        .getByRole("menuitem", { name, exact: typeof name === "string" })
+        .first()
+        .click();
   }
 }

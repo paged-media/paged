@@ -107,3 +107,6 @@ in the frame, so the missing picture shows as an empty frame with a status, not 
     consent or fetch, and kept; a part that is not its hash falls back to the fetch);
     `test/asset-columns-real-core.spec.ts` (save, reopen in another host, placed from the part
     with no network; the column removed, a save drops the parts and the index).
+- Amended 2027-01-02: **a save whose pictures could not be written is refused** with the reason, and
+  the editor asks the person (editor ADR 1259). Before, it was a diagnostic and the document was
+  saved without them.

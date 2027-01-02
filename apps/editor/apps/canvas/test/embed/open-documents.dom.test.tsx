@@ -234,7 +234,7 @@ describe("the job's document", () => {
     const job = c.documents.list()[0]!.id;
     const own = await c.open(c.a);
     const heard: DocumentChange[] = [];
-    c.jobDocument.watch((change) => heard.push(change));
+    c.jobDocument.watch((change) => heard.push(change!));
 
     const proof = await c.session.checkProof();
     expect(proof.ok).toBe(true);

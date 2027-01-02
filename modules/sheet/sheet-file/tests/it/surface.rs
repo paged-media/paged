@@ -109,6 +109,49 @@ fn a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface() {
     assert!(unknown.is_err());
 }
 
+/// A cell that holds its string itself is set in the runs the string has, as
+/// one whose string is shared.
+#[test]
+fn a_cells_own_rich_string_is_set_in_its_runs__feat__sheet_xlsx_shared_strings() {
+    let body = r##"<sheetData><row r="1"><c r="B1" s="1" t="inlineStr"><is><r><t xml:space="preserve">Total </t></r><r><rPr><b/><sz val="18"/><color rgb="FFC00000"/><rFont val="Verdana"/></rPr><t>net</t></r><r><t>, or</t></r><r><rPr><i/></rPr><t xml:space="preserve"> gross</t></r></is></c></row></sheetData>"##;
+    let font = r#"<font><sz val="20"/><color rgb="FF0000FF"/><name val="Arial"/></font></fonts>"#;
+    let styles = STYLES
+        .replace("</fonts>", font)
+        .replace("</cellXfs>", r#"<xf fontId="1"/></cellXfs>"#);
+    let runs = |s: &SheetSession| -> Vec<(String, f32, Rgba, String)> {
+        let scene = frame(s, json!({"firstRow": 0, "headings": false}));
+        let text = scene.items.iter().find_map(|i| match i {
+            ViewItem::Text(t) => Some(t.runs.clone()),
+            _ => None,
+        });
+        let of = |r: &paged_view_scene::TextRun| {
+            let face = &scene.faces[usize::from(r.face)];
+            (face.family.clone(), r.size, r.color, r.text.clone())
+        };
+        text.unwrap().iter().map(of).collect()
+    };
+    let run = |face: &str, size, color, text: &str| {
+        (face.to_string(), size, Rgba::rgb(color), text.to_string())
+    };
+    let mut s = SheetSession::load_xlsx(&package("", body, Some(&styles))).unwrap();
+    // The cell's font is the one the text begins in. After that, what a run
+    // does not say is the workbook's.
+    let want = [
+        run("Arial", 20.0, 0x0000FF, "Total "),
+        run("Verdana", 18.0, 0xC00000, "net"),
+        run("Georgia", 12.0, 0, ", or"),
+        run("Georgia", 12.0, 0, " gross"),
+    ];
+    assert_eq!(runs(&s), want);
+    // The file keeps them when something else was changed.
+    s.set_cell(0, 4, 4, "x").unwrap();
+    let again = SheetSession::load_xlsx(&s.save_xlsx().unwrap()).unwrap();
+    assert_eq!(runs(&again), want);
+    // Another text is plain.
+    s.set_cell(0, 0, 1, "Total gross").unwrap();
+    assert_eq!(runs(&s).len(), 1);
+}
+
 /// The tracks the surface's edge cuts are drawn, however wide they are.
 #[test]
 fn a_frame_reaches_to_the_edge_of_the_surface__feat__sheet_grid_surface() {

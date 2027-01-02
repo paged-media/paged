@@ -153,17 +153,30 @@ describe("the fit views", () => {
   test("a phone opens a page whole, or at its top where whole is a stamp", () => {
     // A business card above the form's sheet: whole, with a phone's margin.
     const card = layoutPages([[252, 144]]);
-    const whole = openingCamera(390, 270, card, true);
+    const whole = openingCamera(390, 270, card, { phone: true });
     expect(whole.scale * 252).toBeCloseTo(390 - 40);
     expect(whole.ty + (whole.scale * 144) / 2).toBeCloseTo(135);
     // A Letter page whole in 160 px of height would be 93 px wide.
-    const tall = openingCamera(390, 160, rects, true);
+    const tall = openingCamera(390, 160, rects, { phone: true });
     expect(tall.scale * 612).toBeCloseTo(390 - 40);
     expect(tall.tx).toBeCloseTo(20);
     expect(tall.ty).toBeCloseTo(20);
     // Anywhere else a document opens on its first page whole.
-    expect(openingCamera(390, 160, rects, false)).toEqual(
+    expect(openingCamera(390, 160, rects)).toEqual(
       fitCamera(390, 160, openingView(rects)),
+    );
+  });
+
+  test("a text opens at its top, as large as on paper or as wide as the window", () => {
+    const wide = openingCamera(1100, 700, rects, { text: true });
+    expect(wide.scale).toBeCloseTo(96 / 72);
+    expect(wide.ty).toBeCloseTo(24);
+    expect(wide.tx + (wide.scale * 612) / 2).toBeCloseTo(550);
+    const narrow = openingCamera(600, 700, rects, { text: true });
+    expect(narrow.scale * 612).toBeCloseTo(600 - 48);
+    // A phone keeps its own way.
+    expect(openingCamera(390, 160, rects, { phone: true, text: true })).toEqual(
+      openingCamera(390, 160, rects, { phone: true }),
     );
   });
 });

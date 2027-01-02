@@ -267,8 +267,9 @@ each published canary added is under [Releases](#releases).
   restored on re-import only while the concrete colour is unchanged. `get_cell_visual` and
   `named_styles` read the model. Both surfaces draw it from the same lowered style: the grid
   paints the 18 patterns, gradients, diagonals, rotated and stacked text, indent, shrink-to-fit,
-  strike-through, super- and subscript, double underlines and rich-text runs (each run in its
-  own font); the page table names a document swatch instead of minting one, applies the
+  strike-through, super- and subscript, double underlines and rich-text runs, of a shared string
+  and of a cell's own (`inlineStr`). Each run is in its own font; what it does not say is the
+  workbook's base font's, as in Excel. The page table names a document swatch instead of minting one, applies the
   document character, paragraph and cell styles as they are, writes the cells' own text
   formatting (face, size, colour, strike-through, super/subscript, alignment, indent, the
   repeat-fill tab) as direct properties on the cell's text and each rich-text run's range
@@ -375,6 +376,9 @@ each published canary added is under [Releases](#releases).
   kind and draw a secondary value axis. Markers, data labels, trendlines (with R² and
   equation, fitted as LINEST fits), error bars, logarithmic, reversed and date axes, axis
   crossings, gridlines, legend positions and the chart style's theme colours follow Excel.
+  Categories of several levels (a year over its quarters) are grouped below the axis, or beside
+  the bars, with lines between the groups; an axis that keeps them in one label stacks them
+  there.
   Colour and text roles carry document swatch and style references, which the page uses.
   Sparklines (line, column, win/loss) are read and drawn in the grid, not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
   its chart is listed, drawn and written back like any chart); 172 of 172 corpus charts

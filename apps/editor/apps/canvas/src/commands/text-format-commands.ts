@@ -204,10 +204,13 @@ async function insideWord(
   return !!at?.word && at.start < sel.start && sel.start < at.end;
 }
 
+/** A write on the selected text: a verb's, or a module's. */
+type CaretWrite = Pick<TextVerbWrite, "path" | "extent"> & { value: unknown };
+
 /** `writes` over what the caret already holds, the newer of a path. */
 function heldWith(
   held: TypingStyle | null,
-  writes: readonly TextVerbWrite[],
+  writes: readonly CaretWrite[],
 ): HeldFormat[] {
   const byPath = new Map((held?.formats ?? []).map((f) => [f.path, f]));
   for (const w of writes)
@@ -218,12 +221,62 @@ function heldWith(
   return [...byPath.values()];
 }
 
+/** Holds, of `writes`, what is for the text typed next: a caret outside a
+ *  word has no characters to format. Answers the writes that are left to
+ *  make now. */
+export async function holdForNext<W extends CaretWrite>(
+  deps: TextFormatDeps & { hold: (style: TypingStyle) => void },
+  writes: readonly W[],
+): Promise<readonly W[]> {
+  const sel = deps.getSelection();
+  const { forNext, now } = await splitAtCaret(deps.client, sel, writes);
+  if (!sel || forNext.length === 0) return now;
+  const held = heldTypingStyle(rawClient(deps.client), atCaret(sel));
+  deps.hold({
+    ...held,
+    storyId: sel.storyId,
+    offset: sel.start,
+    ...(sel.cell ? { cell: sel.cell } : {}),
+    formats: heldWith(held, forNext),
+  });
+  return now;
+}
+
+const atCaret = (
+  sel: NonNullable<ReturnType<TextFormatDeps["getSelection"]>>,
+): ContentSelection => ({
+  ...sel,
+  end: sel.end ?? sel.start,
+  affinity: false,
+});
+
+async function splitAtCaret<W extends CaretWrite>(
+  client: TextFormatDeps["client"],
+  at: ReturnType<TextFormatDeps["getSelection"]>,
+  writes: readonly W[],
+): Promise<{ forNext: readonly W[]; now: readonly W[] }> {
+  const typedNext = (w: CaretWrite) =>
+    isCharacterPath(w.path) && w.extent !== "paragraphs";
+  const sel = at ? atCaret(at) : null;
+  const holds =
+    sel !== null &&
+    sel.start === sel.end &&
+    writes.some(typedNext) &&
+    !(await insideWord(client, sel));
+  return holds
+    ? {
+        forNext: writes.filter(typedNext),
+        now: writes.filter((w) => !typedNext(w)),
+      }
+    : { forNext: [], now: writes };
+}
+
 /** The verbs' door over the live text selection: a story's body, or a table
  *  cell's own text. */
 export function textDoorOf(deps: TextFormatDeps): TextDoor {
   const selection = (): ContentSelection | null => {
     const sel = deps.getSelection();
-    return sel ? { ...sel, end: sel.end ?? sel.start, affinity: false } : null;
+    return sel ? atCaret(sel) : null;
   };
   const heldAt = (sel: ContentSelection) =>
     heldTypingStyle(rawClient(deps.client), sel);
@@ -263,30 +316,15 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
     async format(writes: readonly TextVerbWrite[]) {
       const sel = selection();
       if (!sel) return { applied: false, error: "no text selection" };
-      // Nothing for a caret outside a word to format: the text typed next.
-      const typedNext = (w: TextVerbWrite) =>
-        isCharacterPath(w.path) && w.extent !== "paragraphs";
-      const holds =
-        sel.start === sel.end &&
-        writes.some(typedNext) &&
-        !(await insideWord(deps.client, sel));
-      const forNext = holds ? writes.filter(typedNext) : [];
-      const now = writes.filter((w) => !forNext.includes(w));
-      if (forNext.length > 0) {
-        if (!deps.hold)
-          return {
-            applied: false,
-            error: "the caret stands between words: select the text to format",
-          };
-        const held = heldAt(sel);
-        deps.hold({
-          ...held,
-          storyId: sel.storyId,
-          offset: sel.start,
-          ...(sel.cell ? { cell: sel.cell } : {}),
-          formats: heldWith(held, forNext),
-        });
-      }
+      const { hold } = deps;
+      const now = hold
+        ? await holdForNext({ ...deps, hold }, writes)
+        : (await splitAtCaret(deps.client, sel, writes)).now;
+      if (!hold && now.length < writes.length)
+        return {
+          applied: false,
+          error: "the caret stands between words: select the text to format",
+        };
       if (now.length === 0) return { applied: true };
       const reply = await deps.client.mutate({
         op: "formatText",

@@ -18,19 +18,11 @@
 // the engine, so what the panel says of them is checked against both.
 
 import { unzip, zip } from "@paged-media/helpers";
-import { expect, type Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { Application } from "./application";
+import { SoloWindow } from "./solo-window";
 
-interface Canvas {
-  __canvas: {
-    client: {
-      collection(name: string): Promise<unknown[]>;
-    };
-  };
-}
-
-export class HtmlDocument extends Application {
+export class HtmlDocument extends SoloWindow {
   readonly html = () =>
     this.page.getByRole("textbox", { name: "HTML of the document" });
   readonly css = () =>
@@ -39,17 +31,10 @@ export class HtmlDocument extends Application {
     this.page.getByRole("tab", { name, exact: true });
   /** What the panel says of the pages. */
   readonly status = () => this.page.locator("[data-web-document-status]");
-  readonly undo = (name: "Undo" | "Redo"): Locator =>
-    this.page.getByRole("button", { name: new RegExp(`^${name}`) }).first();
 
   async open(): Promise<void> {
     await this.page.goto("/?solo=paged.web");
     await expect(this.status()).toHaveText(/page/, { timeout: 60_000 });
-  }
-
-  /** The person pauses: what comes next is an edit of its own. */
-  settled(): Promise<void> {
-    return this.page.waitForTimeout(1500);
   }
 
   /** Paste `text` at the end of the HTML. */
@@ -75,18 +60,6 @@ export class HtmlDocument extends Application {
     const css = await this.css().inputValue();
     await this.tab("HTML").click();
     return { html: await this.html().inputValue(), css };
-  }
-
-  /** How many pages the document has. */
-  pages(): Promise<number> {
-    return this.page.evaluate(
-      async () =>
-        (
-          await (globalThis as unknown as Canvas).__canvas.client.collection(
-            "pages",
-          )
-        ).length,
-    );
   }
 }
 

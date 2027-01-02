@@ -129,10 +129,10 @@ import {
   createBundleHost,
   createBindingProviderRegistry,
   type BindingProviderBackend,
-  type TextSelectionBackend,
   type DocumentContextBackend,
   type CreateBundleHostOptions,
 } from "./host-impl.js";
+import type { TextSelectionBackend } from "./text-selection.js";
 import {
   createActionRegistry,
   createDataRegistry,
@@ -897,7 +897,8 @@ export async function createHeadlessHost(
             ? worker.loadDocumentDirect(seq, bytes, defaultFont)
             : worker.loadDocumentDirect(seq, bytes),
     ) as WorkerToMain;
-    loads.end(reply, dropped);
+    // One opened beside the one on screen does not take its place.
+    if (!beside) loads.end(reply, dropped);
     if (reply.kind === "documentLoaded") {
       try {
         worker.runResolveJson();
@@ -949,12 +950,17 @@ export async function createHeadlessHost(
   // context a bundle holds, shared across the harness's hosts.
   let textSel: TextSelection | null = null;
   const textSelListeners = new Set<() => void>();
+  const selectText = (sel: TextSelection | null) => {
+    textSel = sel ? { ...sel } : null;
+    for (const fn of [...textSelListeners]) fn();
+  };
   const textSelection: TextSelectionBackend = {
     read: () => textSel,
     subscribe(listener) {
       textSelListeners.add(listener);
       return () => textSelListeners.delete(listener);
     },
+    clear: () => textSel && selectText(null),
   };
   let docContext: { pluginId: string; type: string } | null = null;
   const documentContext: DocumentContextBackend = {
@@ -1324,10 +1330,7 @@ export async function createHeadlessHost(
     exitSubContext() {
       return subContexts.exit();
     },
-    setTextSelection(sel) {
-      textSel = sel ? { ...sel } : null;
-      for (const fn of [...textSelListeners]) fn();
-    },
+    setTextSelection: selectText,
     documentContext() {
       return docContext;
     },

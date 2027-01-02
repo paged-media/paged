@@ -112,6 +112,9 @@ pub struct DataOut {
     /// A string cache (`c:strRef`/`c:strLit`).
     pub strings: Option<Vec<String>>,
     pub format: Option<String>,
+    /// The labels of categories of several levels (`c:multiLvlStrRef`), the
+    /// level next to the axis first; empty where a group goes on.
+    pub levels: Option<Vec<Vec<String>>>,
 }
 
 /// Data labels (`c:dLbls`).
@@ -250,6 +253,8 @@ pub struct AxisOut {
     pub base_time_unit: Option<String>,
     /// `between` / `midCat` (value axes).
     pub cross_between: Option<String>,
+    /// Categories of several levels are lines of one label.
+    pub no_multi_level: bool,
 }
 
 /// The legend.
@@ -496,6 +501,12 @@ pub fn labels_xml(d: &LabelsOut) -> String {
 pub fn data_xml(tag: &str, d: &DataOut) -> String {
     let mut s = format!("<c:{tag}>");
     let numeric = d.strings.is_none();
+    if let (Some(f), Some(levels)) = (&d.formula, &d.levels) {
+        let _ = write!(s, "<c:multiLvlStrRef><c:f>{}</c:f>", esc(f));
+        s.push_str(&levels_cache(levels));
+        let _ = write!(s, "</c:multiLvlStrRef></c:{tag}>");
+        return s;
+    }
     match (&d.formula, numeric) {
         (Some(f), true) => {
             let _ = write!(s, "<c:numRef><c:f>{}</c:f>", esc(f));
@@ -540,6 +551,20 @@ fn str_cache(tag: &str, d: &DataOut) -> String {
         let _ = write!(s, r#"<c:pt idx="{i}"><c:v>{}</c:v></c:pt>"#, esc(v));
     }
     let _ = write!(s, "</c:{tag}>");
+    s
+}
+
+fn levels_cache(levels: &[Vec<String>]) -> String {
+    let mut s = "<c:multiLvlStrCache>".to_string();
+    val(&mut s, "ptCount", levels.first().map_or(0, Vec::len));
+    for level in levels {
+        s.push_str("<c:lvl>");
+        for (i, v) in level.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+            let _ = write!(s, r#"<c:pt idx="{i}"><c:v>{}</c:v></c:pt>"#, esc(v));
+        }
+        s.push_str("</c:lvl>");
+    }
+    s.push_str("</c:multiLvlStrCache>");
     s
 }
 
@@ -876,7 +901,7 @@ pub fn axis_xml(a: &AxisOut) -> String {
             val(&mut x, "auto", 1);
             val(&mut x, "lblAlgn", "ctr");
             val(&mut x, "lblOffset", 100);
-            val(&mut x, "noMultiLvlLbl", 0);
+            val(&mut x, "noMultiLvlLbl", u8::from(a.no_multi_level));
         }
         "dateAx" => {
             val(&mut x, "auto", 1);

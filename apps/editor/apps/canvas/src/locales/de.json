@@ -5496,6 +5496,7 @@
   "app.savePaged.updateFile": "{name} aktualisieren",
   "app.savePaged.notWritten": "die Datei hat die Speicherung nicht angenommen; die Bibliothek dieses Browsers und das Dokument enthalten die Arbeit weiterhin",
   "app.savePaged.review": "Prüfen …",
+  "app.savePaged.replaced": "bevor es geschrieben war, wurde ein anderes Dokument geöffnet",
   "app.saveDoors.saveCopy": "Kopie speichern …",
   "app.saveDoors.save": "Speichern",
   "menu.Save a copy…": "Kopie speichern …",
@@ -6996,5 +6997,7 @@
   "menu.Texture": "Strukturierungsfilter",
   "menu.Image adjustments": "Bildkorrekturen",
   "menu.Fit picture in window": "Bild in Fenster einpassen",
-  "menu.New web document…": "Neues Webdokument …"
+  "menu.New web document…": "Neues Webdokument …",
+  "menu.New template…": "Neue Vorlage …",
+  "menu.Print the pages…": "Seiten drucken …"
 }

@@ -253,10 +253,11 @@ export async function documentMeta(core: ClientCore): Promise<DocumentMeta> {
     core.activePageHint && !meta.activePage
       ? { ...meta, activePage: core.activePageHint }
       : meta;
-  // The engine's `dirty` means "edited since the LOAD" — it has no save
-  // point. Fold the host's in: nothing edited since the last save reads
-  // clean.
-  return folded.dirty && core.savedAtEdit === core.editCount
-    ? { ...folded, dirty: false }
-    : folded;
+  // The engine's `dirty` means "differs from the LOAD": it has no save
+  // point. Fold the host's in: nothing edited since reads clean, and once
+  // the document was written somewhere, one taken back to how it was loaded
+  // is not what the file holds.
+  const edited = core.savedAtEdit !== core.editCount;
+  const dirty = edited && (folded.dirty || core.written);
+  return dirty === folded.dirty ? folded : { ...folded, dirty };
 }

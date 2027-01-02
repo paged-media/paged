@@ -37,6 +37,7 @@ import * as React from "react";
 import { color, FieldSelect } from "@paged-media/panel-kit";
 
 import { edit } from "../edit.js";
+import { goToSlide } from "../go-to-slide.js";
 import { MASTERS, SLIDES } from "../messages.js";
 import { pageOfSlide, type DeckModel } from "../model.js";
 import type { Slide, SlidesStore } from "../slides-model.js";
@@ -219,7 +220,7 @@ export function makeSlidesPanel(
             const after = store.activePage() ?? undefined;
             void run("newSlide", { after, layout }).then((made) => {
               if (made?.slide && stays())
-                void host.viewport.goToPage(pageOfSlide(made.slide));
+                void goToSlide(host, pageOfSlide(made.slide));
             });
           }}
         >
@@ -408,7 +409,7 @@ export function makeSlidesPanel(
                   type="button"
                   title={t(SLIDES.goTo, { number: slide.number })}
                   data-slide-thumb={slide.pageId}
-                  onClick={() => void host.viewport.goToPage(slide.pageId)}
+                  onClick={() => void goToSlide(host, slide.pageId)}
                   // Delete or Backspace on the focused thumbnail deletes
                   // its slide, as in PowerPoint's thumbnail pane; the
                   // canvas's Delete (the selected object) never sees it.
@@ -420,7 +421,7 @@ export function makeSlidesPanel(
                     if (slides.length < 2) return;
                     const next = slides[i + 1] ?? slides[i - 1];
                     deleteSlide(slide);
-                    if (next) void host.viewport.goToPage(next.pageId);
+                    if (next) void goToSlide(host, next.pageId);
                   }}
                   style={{
                     display: "block",

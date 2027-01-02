@@ -176,7 +176,7 @@ pub fn bind(chart_xml: &[u8]) -> Result<Vec<u8>, String> {
                     formula: Some(cat_f.clone()),
                     strings: numbers.is_none().then(|| cats.categories.clone()),
                     numbers,
-                    format: None,
+                    ..DataOut::default()
                 };
                 let el = dw::fragment(&dw::data_xml(cat_tag, &d))?;
                 dw::put_child(ser, Ns::C, cat_tag, Some(el), dw::ORDER_SER);
@@ -200,8 +200,8 @@ pub fn bind(chart_xml: &[u8]) -> Result<Vec<u8>, String> {
             let d = DataOut {
                 formula: Some(format!("{SHEET}!${col}$2:${col}${}", n + 1)),
                 numbers: Some(values),
-                strings: None,
                 format,
+                ..DataOut::default()
             };
             let el = dw::fragment(&dw::data_xml(val_tag, &d))?;
             dw::put_child(ser, Ns::C, val_tag, Some(el), dw::ORDER_SER);

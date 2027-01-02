@@ -20,7 +20,7 @@
 import { artboardNameOf } from "@paged-media/helpers";
 import { expect, type Locator } from "@playwright/test";
 
-import { Application } from "./application";
+import { SoloWindow } from "./solo-window";
 
 export interface Board {
   name: string | null;
@@ -41,7 +41,7 @@ interface Canvas {
   };
 }
 
-export class Drawing extends Application {
+export class Drawing extends SoloWindow {
   /** "Poster, 1 of 3" at the foot of the window. */
   readonly foot = () => this.page.locator("[data-bar-readout=artboard]");
   readonly zoom = () => this.page.locator("[data-status-zoom]");

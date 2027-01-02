@@ -322,6 +322,15 @@ pub struct Axis<S = (), T = ()> {
     pub major_unit: Option<f64>,
     /// `c:numFmt formatCode` (value axis), unless linked to the source.
     pub format: Option<String>,
+    /// `c:noMultiLvlLbl`: categories of several levels are lines of one
+    /// label and not rows of their own. An axis that does not say has it.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
+    pub no_multi_level: bool,
+}
+
+#[cfg(feature = "serde")]
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

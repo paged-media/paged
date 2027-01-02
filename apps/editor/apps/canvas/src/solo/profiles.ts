@@ -51,7 +51,8 @@ import type {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { DATA_APPLICATION, DATA_FEATURES, DATA_SUGGESTIONS } from "./data";
+import { DOC_APPLICATION, DOC_FEATURES, DOC_SUGGESTIONS } from "./doc";
 import { DRAW_APPLICATION, DRAW_FEATURES, DRAW_SUGGESTIONS } from "./draw";
 import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
@@ -387,6 +388,10 @@ const DOC_PROFILE: SoloProfile = {
   get blurb() {
     return t(M.docBlurb);
   },
+  features: DOC_FEATURES,
+  // The pointer types: there is no tool to choose.
+  regions: { "tool-rail": null },
+  canvas: { rulers: false, thumbnails: false },
   application: DOC_APPLICATION,
   paletteSuggestions: DOC_SUGGESTIONS,
 };
@@ -428,30 +433,26 @@ const WEB_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.data — data-driven publishing.
+ * paged.data — pages from a template and data (editor ADR 1271).
  *
- * Like paged.web, this one KEEPS pages, and for a sharper reason: its
- * headline verb GENERATES them. A catalog or a mail-merge is a document
- * whose page count is a function of the dataset, so a profile that hid
- * the Pages panel would hide the output.
- *
- * The weakest of the six as a standalone product, and worth saying so:
- * data BINDS to a template, and in solo you have almost nothing to
- * author a template WITH — the drawing tools are draw's. It earns a
- * profile because its three panels and seven commands are a coherent
- * workspace over an EXISTING document, not because "open paged.data" is
- * a way to start from nothing.
+ * Its documents are templates: a page or a few with fields in them, kept with
+ * the data that fills them. The panel leads from the data over the bindings
+ * and a look at single records to the pages, which are a result of their own
+ * and never part of the template. What it has for the page is what a template
+ * needs: text, a box, a picture, and the panels that style them, closed until
+ * they are asked for.
  */
 const DATA_PROFILE: SoloProfile = {
   bundleId: "media.paged.data",
   title: "paged.data",
-  documentSizePt: [612, 792],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
+  documentSizePt: [595.276, 841.89],
+  panelIds: withShared(SHARED_HOST_PANELS, [
     "paged.properties",
     "paged.pages",
-    "paged.stories",
     "paged.layers",
+    "paged.align",
     "paged.swatches",
+    "paged.color",
     "paged.character",
     "paged.paragraph",
     "paged.effects",
@@ -466,31 +467,18 @@ const DATA_PROFILE: SoloProfile = {
     "paged.tool.type",
     "paged.tool.rectangle",
   ]),
-  // `Data` stays — it is this application's own menu, and the host
-  // already curates three panel-raising rows into it.
-  menuTopLevels: [
-    "File",
-    "Edit",
-    "View",
-    "Layout",
-    "Object",
-    "Data",
-    "Window",
-    "Help",
-  ],
-  // Editor ADR 1245: the data workspace holds the sources, the bindings
-  // and the dataset as steps.
+  menuTopLevels: ["File", "Edit", "View", "Insert", "Data", "Window", "Help"],
   slots: {
-    left: "paged.pages",
-    tabs: ["media.paged.data.panel.workspace", "paged.properties"],
+    left: "media.paged.data.panel.workspace",
+    tabs: [],
   },
   get blurb() {
     return t(M.dataBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.data.command.resolveBindings",
-    "media.paged.data.command.lowerBinding",
-  ],
+  features: DATA_FEATURES,
+  canvas: { rulers: false, thumbnails: false },
+  application: DATA_APPLICATION,
+  paletteSuggestions: DATA_SUGGESTIONS,
 };
 
 /**

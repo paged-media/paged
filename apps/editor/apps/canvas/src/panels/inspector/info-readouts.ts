@@ -23,7 +23,7 @@
 // display pixel allows (sRGB → hex and CIE L*a*b*, D50 as ICC's PCS).
 
 import type { ElementGeometryItem } from "@paged-media/client";
-import { rgbToLab } from "@paged-media/helpers";
+import { countWords, rgbToLab } from "@paged-media/helpers";
 
 export interface SelectionReadout {
   /** Top-left of the selection's axis-aligned box, page space, pt. */
@@ -167,24 +167,6 @@ export function srgbToLab(
 }
 
 // ---- Text statistics (the Info panel's Text section) ----------------------
-
-const WORDS: Intl.Segmenter | null =
-  typeof Intl !== "undefined" && "Segmenter" in Intl
-    ? new Intl.Segmenter(undefined, { granularity: "word" })
-    : null;
-
-/** The words in `text`: what `Intl.Segmenter` calls word-like (letters or
- *  digits), so punctuation and spaces never count and CJK text counts as the
- *  segmenter splits it. */
-export function countWords(text: string): number {
-  if (text === "") return 0;
-  if (WORDS) {
-    let n = 0;
-    for (const s of WORDS.segment(text)) if (s.isWordLike) n++;
-    return n;
-  }
-  return (text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
-}
 
 /** A story as the engine reports it (`requestStoryContent`). */
 export interface StoryText {

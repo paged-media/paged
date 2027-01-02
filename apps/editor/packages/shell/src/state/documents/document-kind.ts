@@ -95,6 +95,12 @@ export function keepsKindFiles(scope: EditorScope): boolean {
   return !paged && spec?.documentKind !== undefined;
 }
 
+/** Is what one types in the document (`ApplicationSpec.text`), and not a text
+ *  in a frame on a page? */
+export function textIsDocument(scope: EditorScope): boolean {
+  return keepsKindFiles(scope) && applicationOf(scope)?.text === "document";
+}
+
 type WithKinds = {
   readonly scope: EditorScope;
   readonly registries: Pick<PagedEditor["registries"], "documentKinds">;
@@ -307,6 +313,32 @@ export function moduleDocumentOf(scope: EditorScope): KindDocument | null {
   return doc && holdsItsDocument(doc.kind) ? doc : null;
 }
 
+/** Hear the module's open document change; its opening is no change. */
+export function onModuleRevision(
+  scope: EditorScope,
+  listener: () => void,
+): () => void {
+  let last = moduleDocumentOf(scope);
+  return onKindDocument(scope, () => {
+    const before = last;
+    last = moduleDocumentOf(scope);
+    if (last && last.key === before?.key && last.revision !== before.revision)
+      listener();
+  });
+}
+
+/** The person agreed to leave `losses` out of `key`'s file: not asked
+ *  again. */
+export function acceptKindLosses(
+  scope: EditorScope,
+  key: string,
+  losses: readonly string[],
+): void {
+  const doc = scope.get(DOCUMENT).current;
+  if (doc?.key === key)
+    set(scope, { ...doc, accepted: [...doc.accepted, ...losses] });
+}
+
 /** A destination confirmed `revision` of `key`'s document, and what the
  *  person agreed to leave out of it. */
 export function kindDocumentSaved(
@@ -412,8 +444,8 @@ export interface KindRequest {
   readonly recovered?: boolean;
   /** What the person said the new document is to be (`newForm`). */
   readonly answers?: NewDocumentAnswers;
-  /** Give up when a document is open by its turn: the blank document an
-   *  editor starts with. */
+  /** Give up when a document is open by its turn, or when the kind begins
+   *  with a choice (`start`): the blank document an editor starts with. */
   readonly yields?: boolean;
 }
 
@@ -440,7 +472,10 @@ export async function openKindDocument(
   const before = state.work;
   const run = async (): Promise<boolean> => {
     await before.catch(() => undefined);
-    if (request.yields && (state.current || opensPages(scope, kind)))
+    if (
+      request.yields &&
+      (kind.start || state.current || opensPages(scope, kind))
+    )
       return false;
     await load(editor, kind, request);
     return true;

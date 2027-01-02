@@ -188,6 +188,12 @@ export interface ApplicationSpec {
    *  painted with, and changes it: an application one draws in. Default
    *  false. */
   readonly newObjects?: boolean;
+  /** `document`: what one types in is the document, as in a word processor.
+   *  The caret is never given up (by Escape, by a click beside the text),
+   *  a drag with the Type tool draws no frame, and a document opens at a
+   *  size to read it. Absent: text is in frames, and leaving it selects
+   *  its frame. */
+  readonly text?: "document";
 }
 
 /** The panels an application's docks open with: by side, the groups from
