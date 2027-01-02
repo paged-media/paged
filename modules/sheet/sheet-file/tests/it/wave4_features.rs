@@ -516,7 +516,7 @@ fn csv_import_types_by_locale_and_saves__feat__sheet_import_csv() {
     assert_eq!(s.get_cell_input(0, 1, 1), "1234,5");
     assert_eq!(s.get_cell_input(0, 1, 2), "46299");
     assert_eq!(s.get_cell_display(0, 1, 2), "04.10.2026");
-    assert_eq!(s.get_cell_input(0, 1, 3), "0.125");
+    assert_eq!(s.get_cell_input(0, 1, 3), "0,125");
     assert_eq!(s.get_cell_display(0, 2, 0), "S\u{fc}d; West");
     assert!(s.metadata().dirty, "an import is unsaved content");
     let s2 = SheetSession::load_xlsx(&s.save_xlsx().unwrap()).unwrap();
