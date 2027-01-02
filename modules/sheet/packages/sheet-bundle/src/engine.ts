@@ -34,7 +34,6 @@
 // Until the artifact exists the dynamic import REJECTS — bootEngine
 // surfaces that honestly so the panel can say "engine wasm not built".
 
-import type { RasterOp } from "@paged-media/plugin-api";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
 
 import {
@@ -256,7 +255,7 @@ export interface PictureInfo {
   sheet: number;
   name: string;
   descr?: string | null;
-  /** The media part (`pictureBytes` takes it). */
+  /** The media part. */
   media: string;
   contentType: string;
   x: number;
@@ -777,16 +776,8 @@ export interface SheetEngine
   agreedThreads?(rows: readonly unknown[]): AgreedThreads;
   /** The address a comment on this cell names: `Sheet1!B3`. */
   cellAddress?(sheet: number, row: number, col: number): string | undefined;
-  /** W2.3 — the pictures of a sheet and a picture's bytes. */
+  /** W2.3 — the pictures of a sheet. */
   listPictures?(sheet: number): PictureInfo[];
-  pictureBytes?(media: string): Uint8Array;
-  /** Engine ADR 1037 — straight RGBA pixels through a filter stack. */
-  adjustPictureRgba?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: readonly RasterOp[],
-  ): Uint8Array;
   /** W2.5 — the conditional-format rules of a sheet, highest priority
    *  first; `index` is the handle the other calls take until the next
    *  change. */
@@ -1478,13 +1469,6 @@ export interface SheetWasmEngine
   agreed_threads?(rows: string): string;
   cell_address?(sheet: number, row: number, col: number): string | undefined;
   list_pictures?(sheet: number): PictureInfo[];
-  picture_bytes?(media: string): Uint8Array;
-  adjust_picture_rgba?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: string,
-  ): Uint8Array;
   cf_rules?(sheet: number): CfRuleInfo[];
   add_cf_rule?(sheet: number, spec: CfRuleSpec): number;
   update_cf_rule?(sheet: number, index: number, spec: CfRuleSpec): void;
@@ -1770,14 +1754,6 @@ export function wrapEngine(
     cellAddress: (sheet, row, col) =>
       need("cell_address")(sheet, row, col) as string | undefined,
     listPictures: (sheet) => need("list_pictures")(sheet) as PictureInfo[],
-    pictureBytes: (media) => need("picture_bytes")(media) as Uint8Array,
-    adjustPictureRgba: (rgba, width, height, ops) =>
-      need("adjust_picture_rgba")(
-        rgba,
-        width,
-        height,
-        JSON.stringify(ops),
-      ) as Uint8Array,
     cfRules: (sheet) => need("cf_rules")(sheet) as CfRuleInfo[],
     addCfRule: (sheet, spec) => need("add_cf_rule")(sheet, spec) as number,
     updateCfRule: (sheet, index, spec) => {

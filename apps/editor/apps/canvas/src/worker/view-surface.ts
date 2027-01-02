@@ -39,6 +39,14 @@ export interface ViewEngine {
   ): Promise<boolean>;
   resizeView?(width: number, height: number): void;
   presentView?(scene: Uint8Array, zoom: number, dpr: number): boolean;
+  /** The frame as RGBA pixels, drawn without a GPU. */
+  paintView?(
+    scene: Uint8Array,
+    width: number,
+    height: number,
+    zoom: number,
+    dpr: number,
+  ): Uint8ClampedArray<ArrayBuffer>;
   viewPicturesWanted?(): string[];
   setViewPicture?(key: string, bytes: Uint8Array): boolean;
   forgetViewPicture?(key?: string): void;
@@ -70,6 +78,21 @@ export interface ServedView {
  *  and the next frame asks again for those it shows. */
 const PICTURES = 256 * 1024 * 1024;
 
+/** Draws frames the engine painted without a GPU; null where a canvas takes
+ *  no pixels: it was a lost device's. */
+function pixelsOn(
+  canvas: OffscreenCanvas,
+): ((engine: ViewEngine, frame: ViewFrame) => void) | null {
+  const to = canvas.getContext("2d", { alpha: false });
+  if (!to) return null;
+  return (engine, { scene, width, height, zoom, dpr }) => {
+    const rgba = engine.paintView!(scene, width, height, zoom, dpr);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    to.putImageData(new ImageData(rgba, width, height), 0, 0);
+  };
+}
+
 /** Serve one view surface until it is closed. */
 export async function serveView(
   attach: AttachView,
@@ -84,15 +107,20 @@ export async function serveView(
   };
   const engine = host.engine();
   if (!engine?.presentView || !engine.initView) return refuse("engine");
-  if (!(await host.adapter())) return refuse("unsupported");
   let size = [attach.width, attach.height];
-  try {
-    if (!(await engine.initView(attach.canvas, attach.width, attach.height)))
-      return refuse("unsupported");
-  } catch (err) {
-    host.threw(err);
-    return refuse("engine");
+  let onGpu = false;
+  if (attach.cpu !== "only" && (await host.adapter())) {
+    try {
+      const { canvas, width, height } = attach;
+      onGpu = await engine.initView(canvas, width, height);
+    } catch (err) {
+      host.threw(err);
+      return refuse("engine");
+    }
   }
+  const pixels =
+    !onGpu && attach.cpu && engine.paintView ? pixelsOn(attach.canvas) : null;
+  if (!onGpu && !pixels) return refuse("unsupported");
 
   let last: ViewFrame | null = null;
   let over = false;
@@ -158,6 +186,12 @@ export async function serveView(
     const now = host.engine();
     if (!last || over || lost || !now) return false;
     try {
+      if (pixels) {
+        pixels(now, last);
+        host.drawn();
+        askPictures(now);
+        return true;
+      }
       if (size[0] !== last.width || size[1] !== last.height) {
         size = [last.width, last.height];
         now.resizeView?.(last.width, last.height);

@@ -33,6 +33,8 @@ export interface ViewSurfaceOptions {
   /** The canvas's size in device pixels. */
   width: number;
   height: number;
+  /** Draw without a GPU where there is none, or ask for none. */
+  cpu?: boolean | "only";
   /** The device is gone and the browser grants no other for now. */
   onLost(why: string): void;
   /** The file's bytes of the picture a frame names `key`, which are handed
@@ -135,6 +137,7 @@ export function openView(
     port: port2,
     width: options.width,
     height: options.height,
+    cpu: options.cpu ?? false,
   };
   worker.postMessage(attach, [canvas, port2]);
 

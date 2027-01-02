@@ -50,6 +50,10 @@ function fakeEngine(adapters: { granted: boolean }) {
       if (adapters.granted) lost = false;
       return adapters.granted;
     },
+    paintView: (scene, width, height) => {
+      shown.push(scene[0]!);
+      return new Uint8ClampedArray(width * height * 4).fill(scene[0]!);
+    },
     closeView: () => shown.push(-1),
     simulateViewLoss: () => (lost = true),
   };
@@ -60,6 +64,8 @@ function open(
   engine: ViewEngine | null,
   options: {
     adapter?: boolean;
+    cpu?: boolean | "only";
+    canvas?: OffscreenCanvas;
     onLost?: (why: string) => void;
     picture?: (key: string) => Uint8Array | null;
   } = {},
@@ -81,7 +87,7 @@ function open(
   const openView = CanvasClient.prototype.openView;
   const surface = openView.call(
     { core: { worker } } as never,
-    {} as OffscreenCanvas,
+    options.canvas ?? ({} as OffscreenCanvas),
     { width: 800, height: 600, onLost: () => {}, ...options },
   );
   return { surface, threw, served: () => served, drawn: () => drawn };
@@ -191,6 +197,50 @@ test("it says why there is no surface", async () => {
   expect(await none.draw(frame(1))).toBe(false);
   expect(await open({}).surface.opened).toBe("engine");
   expect(await open(null).surface.opened).toBe("engine");
+});
+
+/** A canvas whose 2D context keeps what it was given. */
+function pixelCanvas() {
+  const put: ImageData[] = [];
+  const context = { putImageData: (image: ImageData) => put.push(image) };
+  const canvas = { width: 0, height: 0, getContext: () => context };
+  return { put, canvas: canvas as unknown as OffscreenCanvas };
+}
+
+test("without a GPU the engine paints the frame, where the owner wants that", async () => {
+  const before = globalThis.ImageData;
+  globalThis.ImageData = class {
+    constructor(
+      readonly data: Uint8ClampedArray,
+      readonly width: number,
+      readonly height: number,
+    ) {}
+  } as unknown as typeof ImageData;
+  try {
+    for (const how of [
+      { adapter: false, cpu: true },
+      { adapter: true, cpu: "only" },
+    ] as const) {
+      const { put, canvas } = pixelCanvas();
+      const engine = fakeEngine({ granted: true });
+      const { surface } = open(engine, { ...how, canvas });
+      expect(await surface.opened).toBe("ready");
+      expect(await surface.draw({ ...frame(7, 20), height: 10 })).toBe(true);
+      expect([put[0]!.width, put[0]!.height]).toEqual([20, 10]);
+      expect(put[0]!.data[0]).toBe(7);
+      expect([canvas.width, canvas.height]).toEqual([20, 10]);
+      surface.dispose();
+    }
+    // A canvas that was a lost device's takes no pixels.
+    const gone = { getContext: () => null } as unknown as OffscreenCanvas;
+    const { surface } = open(fakeEngine({ granted: true }), {
+      cpu: "only",
+      canvas: gone,
+    });
+    expect(await surface.opened).toBe("unsupported");
+  } finally {
+    globalThis.ImageData = before;
+  }
 });
 
 test("a frame the engine cannot draw is said, and a retry shows the newest one", async () => {

@@ -23,7 +23,6 @@ import type {
   DataProviderInfo,
   DataTableInfo,
   DocumentOpenedEvent,
-  RasterOp,
 } from "@paged-media/plugin-api";
 import type {
   FunctionEntry,
@@ -220,13 +219,6 @@ export interface WorkbookSession
    *  window onto a component): the grid moves to its A1, and a window
    *  frame's page shows that sheet when the frame is left. */
   setFrameSheet(sheetId: number): boolean;
-  /** The bytes of a font face the document holds (`host.assets`), so the
-   *  frame surface draws cell text in the faces the page uses. Null when
-   *  the host serves none (no asset door, a family the document lacks). */
-  documentFontFace(
-    family: string,
-    style?: string,
-  ): Promise<{ bytes: Uint8Array; family: string; style?: string } | null>;
   /** A document swatch as a cell colour reference (sheet ADR 518): its
    *  colour model and the sRGB the document shows it as, the fallback an
    *  xlsx reader sees. Null when the document has no such swatch. */
@@ -658,17 +650,8 @@ export interface WorkbookSession
   ): SessionResult;
   deleteNote(row: number, col: number): SessionResult;
   /** W2.3 — the active sheet's pictures (drawing pictures and images in
-   *  cells) and a picture's bytes. */
+   *  cells). */
   pictures(): PictureInfo[];
-  pictureBytes(media: string): Uint8Array | null;
-  /** Engine ADR 1037 — straight RGBA pixels through a picture's filter
-   *  stack, as the page draws it; null without an engine that can. */
-  adjustPicture?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: readonly RasterOp[],
-  ): Uint8Array | null;
   /** W2.5 — the active sheet's conditional-format rules (highest priority
    *  first); empty without a workbook. */
   cfRules(): CfRuleInfo[];

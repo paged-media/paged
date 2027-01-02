@@ -21,6 +21,7 @@
 
 import { useMemo, useSyncExternalStore, type ComponentType } from "react";
 import type {
+  BundleHost,
   FrameSurfaceProps,
   NumericFieldProps,
 } from "@paged-media/plugin-api";
@@ -39,9 +40,6 @@ export type FrameSurfaceSession = Pick<
   | "pasteAtSelection"
   | "frameView"
   | "setFrameSheet"
-  | "pictureBytes"
-  | "adjustPicture"
-  | "documentFontFace"
   | "documentTextDefault"
   | "documentSwatchColors"
   | "documentStyleChoices"
@@ -82,6 +80,7 @@ export type FrameSurfaceSession = Pick<
   | "showWorksheet"
   | "worksheetView"
   | "worksheetCells"
+  | "worksheetPicture"
   | keyof WorksheetObjects
   | "autoFit"
   | "sizeTracks"
@@ -135,6 +134,8 @@ export interface SurfaceLink {
   session: FrameSurfaceSession;
   /** The host's numeric field (editor ADR 1216) for the bar's cards. */
   NumericField: ComponentType<NumericFieldProps>;
+  /** Opens the canvas the engine draws the cells on. */
+  viewSurface: BundleHost["contribute"]["viewSurface"];
 }
 
 /** Each surface's text field, by link (so the bar can focus it). */

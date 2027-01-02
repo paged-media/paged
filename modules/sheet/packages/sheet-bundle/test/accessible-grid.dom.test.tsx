@@ -16,9 +16,9 @@ import {
   ACCESSIBLE_MAX_ROWS,
   accessibleGridOf,
 } from "../src/surface/accessible-grid";
-import { makeSheetFrameSurface } from "../src/surface/sheet-frame-surface";
 import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { dataToolsStub } from "./data-tools-stub";
+import { frameSurfaceOf } from "./fake-surfaces";
 
 afterEach(cleanup);
 
@@ -138,8 +138,6 @@ function fakeSession() {
     scrollInFrame: () => true,
     setStyle: () => ({ ok: true as const }),
     documentTextDefault: async () => null,
-    pictureBytes: () => null,
-    documentFontFace: async () => null,
     setFrameSheet: () => true,
   };
   /** The session moves its selection, as the grid's keys do. */
@@ -170,9 +168,7 @@ const attr = (el: Element, name: string) => el.getAttribute(name);
 describe("the sheet frame surface's accessible grid", () => {
   it("writes the shown cells out as a grid with the sheet's headers and counts", () => {
     const { session } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const root = r.getByTestId("sheet-frame-surface");
     // The surface is no grid itself, and the canvas is only the picture.
     expect(attr(root, "role")).toBe("group");
@@ -223,9 +219,7 @@ describe("the sheet frame surface's accessible grid", () => {
 
   it("the cell editor names the active cell, follows the selection and drops it while editing", () => {
     const { session, select } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const grid = r.getByTestId("sheet-accessible-grid");
     const editor = r.getByTestId("sheet-cell-editor");
     expect(attr(editor, "aria-controls")).toBe(grid.id);

@@ -27,13 +27,18 @@
 
 import type { ComponentType } from "react";
 
-import type { FrameSurfaceProps, WidgetSurface } from "@paged-media/plugin-api";
-import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import type { BundleHost, FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import { FullScreenSheet } from "./full-screen-sheet";
 import { SheetFrameSurfaceView } from "./grid-surface";
 import { SheetBarView } from "./sheet-bar";
 import type { FrameSurfaceSession, SurfaceLink } from "./surface-link";
+
+/** What the surface needs of the host. */
+export interface FrameSurfaceHost {
+  widgets: Pick<BundleHost["widgets"], "NumericField">;
+  contribute: Pick<BundleHost["contribute"], "viewSurface">;
+}
 
 export interface SheetFrameSurface {
   render: ComponentType<FrameSurfaceProps>;
@@ -42,9 +47,13 @@ export interface SheetFrameSurface {
 
 export function makeSheetFrameSurface(
   session: FrameSurfaceSession,
-  widgets: Pick<WidgetSurface, "NumericField"> = FALLBACK_WIDGETS,
+  host: FrameSurfaceHost,
 ): SheetFrameSurface {
-  const link: SurfaceLink = { session, NumericField: widgets.NumericField };
+  const link: SurfaceLink = {
+    session,
+    NumericField: host.widgets.NumericField,
+    viewSurface: host.contribute.viewSurface,
+  };
   // Named bindings the React Compiler can see; the components they render
   // are declared at module level.
   const SheetFrameSurface = (props: FrameSurfaceProps) =>

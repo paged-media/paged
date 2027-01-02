@@ -28,6 +28,8 @@ export interface AttachView {
   port: MessagePort;
   width: number;
   height: number;
+  /** Draw without a GPU where there is none, or ask for none. */
+  cpu: boolean | "only";
 }
 
 /** One frame: the scene, and the surface it is drawn on. */

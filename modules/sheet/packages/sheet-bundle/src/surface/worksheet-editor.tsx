@@ -53,7 +53,7 @@ import {
   useSessionView,
   type SurfaceLink,
 } from "./surface-link";
-import { useViewCanvas, type ViewCanvas } from "./view-canvas";
+import { useAreaSize, useViewCanvas, type ViewCanvas } from "./view-canvas";
 import { makeViewCells } from "./view-cells";
 import { useWorksheetUi, type WorksheetUi } from "./worksheet-ui";
 
@@ -116,6 +116,7 @@ export function makeWorksheetEditor({
   const link: SurfaceLink = {
     session,
     NumericField: host.widgets.NumericField,
+    viewSurface: host.contribute.viewSurface,
   };
   const Worksheet = ({ api }: PanelProps) => (
     <WorksheetView
@@ -140,9 +141,15 @@ function WorksheetView({
   mayFocus: (() => boolean) | undefined;
 }) {
   const areaRef = useRef<HTMLDivElement | null>(null);
-  const canvas = useViewCanvas(host, areaRef, session.worksheetPicture);
+  const size = useAreaSize(areaRef);
+  const canvas = useViewCanvas(
+    link.viewSurface,
+    areaRef,
+    size,
+    session.worksheetPicture,
+  );
   const [worksheet] = useState(() => ({
-    Cells: makeViewCells(canvas.draw, canvas.surfaces),
+    Cells: makeViewCells(canvas),
     aim: ui.aim,
     focusable: mayFocus ?? (() => false),
   }));
@@ -154,7 +161,6 @@ function WorksheetView({
   };
   const pxPerPt = PX_PER_PT * useZoom(ui.zoom);
   useWheelZoom(areaRef, ui.zoom);
-  const { size } = canvas;
   const { renaming } = useWorksheetUi(ui);
   const shows = canvas.state === "opening" || canvas.state === "ready";
 

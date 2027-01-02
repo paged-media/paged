@@ -25,8 +25,8 @@ export interface ViewSurfaceDoors {
    * Open a VIEW SURFACE: a canvas of the bundle's own on which the engine
    * draws the bundle's frames, text included, with no page in it (a
    * worksheet's grid). `canvas` comes from `transferControlToOffscreen()`
-   * and is the engine's from then on. It is drawn on the GPU or not at all;
-   * `opened` says which.
+   * and is the engine's from then on. It is drawn on the GPU or, without
+   * {@link ViewSurfaceOptions.cpu}, not at all; `opened` says which.
    *
    * Capability-gated: `capabilities.rendering` must include `"viewSurface"`.
    * Probe `supports("rendering.viewSurface@1")`; without it `opened` answers
@@ -44,6 +44,10 @@ export interface ViewSurfaceOptions {
   /** The canvas's size in device pixels. */
   width: number;
   height: number;
+  /** Draw without a GPU where the browser has none to give: slower, and the
+   *  same picture. `"only"` asks for none, as after a loss: a canvas the GPU
+   *  had takes no other drawing, so that is a new surface's. */
+  cpu?: boolean | "only";
   /** The GPU was lost and the browser grants no other for now, or the engine
    *  cannot draw a frame: nothing more shows until {@link ViewSurface.retry}
    *  succeeds. */
