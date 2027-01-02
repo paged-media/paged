@@ -79,8 +79,7 @@ The editor is a client-only Vite SPA: the Server Components and SSR features do 
    appends them to `PAGED_CSP_REPORT_LOG`). The markup and script the editor makes on purpose go
    through named policies, each running the function that makes the input safe
    (`paged-plugin-glyph`: the SVG sanitizer, `paged-code-highlight`: the escaping highlighter,
-   `paged-sheet-grid`: the engine's own grid render, `paged-web-preview`: the composed sandboxed
-   preview, `paged-demo-script`: a playground script); React 19.3 hands the trusted objects to
+   `paged-web-preview`: the composed sandboxed preview, `paged-demo-script`: a playground script); React 19.3 hands the trusted objects to
    `innerHTML` and to attributes intact. A worker's script URL goes through the `default` policy,
    installed before anything starts a worker, which admits the editor's own origin, its blobs and
    the module host only. Enforcement (the same value as `Content-Security-Policy`) followed in
