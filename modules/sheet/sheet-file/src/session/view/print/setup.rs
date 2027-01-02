@@ -20,6 +20,7 @@
 //! header and footer in their three sections, and with the print area and the
 //! titles, which the workbook keeps as names.
 
+use paged_fmt::units::PT_PER_MM;
 use sheet_core::{col_to_a1, CellRef, RangeRef, MAX_COL, MAX_ROW};
 use sheet_xlsx::parts::page_setup::{ErrorsAs, HeadFoot, Margins, PageSetup, SCALE};
 
@@ -352,7 +353,7 @@ fn set_texts(old: &mut Option<HeadFoot>, new: &Option<HeadFootText>) -> Result<(
 fn set_paper(setup: &mut PageSetup, paper: &Paper) -> Result<(), SessionError> {
     let size = paper.width.zip(paper.height);
     // A tenth of a millimetre is finer than any paper is cut.
-    let tenths = |pt: f64| (pt / papers::PT_PER_MM * 10.0).round() / 10.0;
+    let tenths = |pt: f64| (pt / PT_PER_MM * 10.0).round() / 10.0;
     let mm = size.map(|(w, h)| (tenths(w), tenths(h)));
     let known = match (&paper.id, &paper.name) {
         (Some(id), _) => Some(*id),

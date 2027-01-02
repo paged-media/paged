@@ -19,6 +19,8 @@
 //! Whether a scene draws something at a point: what a click on a drawing
 //! that leaves parts of its box empty hits.
 
+use paged_geom::flatten::sample_cubic;
+
 use crate::{PathSeg, ViewItem, ViewRect, ViewScene};
 
 /// The straight pieces a curve is looked at as.
@@ -70,17 +72,10 @@ fn pieces(path: &[PathSeg], closed: bool, mut piece: impl FnMut((f32, f32), (f32
                 at = (x, y);
             }
             PathSeg::Cubic([ax, ay, bx, by, x, y]) => {
-                let from = at;
-                for i in 1..=PIECES {
-                    let t = i as f32 / PIECES as f32;
-                    let u = 1.0 - t;
-                    let on = |p: f32, a: f32, b: f32, q: f32| {
-                        u * u * u * p + 3.0 * u * u * t * a + 3.0 * u * t * t * b + t * t * t * q
-                    };
-                    let next = (on(from.0, ax, bx, x), on(from.1, ay, by, y));
+                sample_cubic(at, (ax, ay), (bx, by), (x, y), PIECES, |next| {
                     piece(at, next);
                     at = next;
-                }
+                });
             }
             PathSeg::Close => {
                 piece(at, start);

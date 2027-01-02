@@ -20,12 +20,11 @@
 //! (ECMA-376 §18.3.1.63, `paperSize`; 12 and 13 are the Japanese sizes, as
 //! Excel prints them).
 
+use paged_fmt::units::PT_PER_MM;
 use sheet_xlsx::parts::page_setup::PageSetup;
 
 /// The paper of a sheet that names none.
 const LETTER: u32 = 1;
-
-pub(super) const PT_PER_MM: f64 = 72.0 / 25.4;
 
 /// Number, name, and the short and the long side in millimetres.
 #[rustfmt::skip]

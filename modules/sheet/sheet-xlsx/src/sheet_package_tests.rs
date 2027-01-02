@@ -16,6 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+use paged_ooxml::content_types::ContentTypes;
+
 use super::*;
 
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -32,12 +34,20 @@ fn package(sheets: &[(&str, &str)], before: &str, after: &str) -> Vec<u8> {
             .unwrap();
         zip.write_all(body.as_bytes()).unwrap();
     };
-    let mut types = String::new();
+    const KIND: &str = "application/vnd.openxmlformats-";
+    let of_sheets = format!("{KIND}officedocument.spreadsheetml");
+    let mut types = ContentTypes::new();
+    types.add_default("rels", &format!("{KIND}package.relationships+xml"));
+    types.add_default("xml", "application/xml");
+    types.add_override("/xl/workbook.xml", &format!("{of_sheets}.sheet.main+xml"));
     let mut rels = String::new();
     let mut rows = String::new();
     for (i, (name, body)) in sheets.iter().enumerate() {
         let n = i + 1;
-        types.push_str(&format!(r#"<Override PartName="/xl/worksheets/sheet{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#));
+        types.add_override(
+            &format!("/xl/worksheets/sheet{n}.xml"),
+            &format!("{of_sheets}.worksheet+xml"),
+        );
         rels.push_str(&format!(
             r#"<Relationship Id="rId{n}" Type="{REL}/worksheet" Target="worksheets/sheet{n}.xml"/>"#
         ));
@@ -49,12 +59,7 @@ fn package(sheets: &[(&str, &str)], before: &str, after: &str) -> Vec<u8> {
             format!(r#"<worksheet xmlns="{MAIN}"><sheetData>{body}</sheetData></worksheet>"#),
         );
     }
-    add(
-        "[Content_Types].xml",
-        format!(
-            r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>{types}</Types>"#
-        ),
-    );
+    add("[Content_Types].xml", types.render());
     add(
         "_rels/.rels",
         format!(

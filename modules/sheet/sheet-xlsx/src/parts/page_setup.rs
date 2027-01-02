@@ -27,6 +27,7 @@
 use crate::error::XlsxError;
 use crate::xtree::XNode;
 use crate::XlsxDocument;
+use paged_fmt::units;
 use sheet_core::SheetId;
 
 /// Excel's largest and smallest print scale, in percent.
@@ -171,20 +172,22 @@ fn flag(node: Option<&XNode>, attr: &str, default: bool) -> bool {
 
 /// A length with its unit (`210mm`), in millimetres.
 fn millimetres(text: &str) -> Option<f64> {
-    const UNITS: [(&str, f64); 6] = [
-        ("mm", 1.0),
-        ("cm", 10.0),
-        ("in", 25.4),
-        ("pt", 25.4 / 72.0),
-        ("pc", 25.4 / 6.0),
-        ("pi", 25.4 / 6.0),
+    // `pi` is another name for the pica.
+    const UNITS: [(&str, &str); 6] = [
+        ("mm", "mm"),
+        ("cm", "cm"),
+        ("in", "in"),
+        ("pt", "pt"),
+        ("pc", "pc"),
+        ("pi", "pc"),
     ];
     let text = text.trim();
     let (digits, unit) = UNITS
         .iter()
-        .find_map(|(name, mm)| Some((text.strip_suffix(name)?, mm)))?;
+        .find_map(|(name, unit)| Some((text.strip_suffix(name)?, unit)))?;
     let v: f64 = digits.trim().parse().ok()?;
-    (v.is_finite() && v > 0.0).then_some(v * unit)
+    let mm = v * units::points_per(unit)? / units::PT_PER_MM;
+    (v.is_finite() && v > 0.0).then_some((mm * 1e6).round() / 1e6)
 }
 
 fn breaks(node: Option<&XNode>, last: u32) -> Vec<u32> {

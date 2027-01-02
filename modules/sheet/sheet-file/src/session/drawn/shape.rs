@@ -327,7 +327,7 @@ pub(super) fn picture(
         let sides = d.blip.src_rect.map(dml_native::crop::fractions);
         picture.src = sides
             .filter(|s| dml_native::crop::is_plain(*s))
-            .map(|[l, t, r, b]| [l, t, 1.0 - l - r, 1.0 - t - b].map(|v| v as f32))
+            .map(|s| dml_native::crop::left_over(s).map(|v| v as f32))
             .map(|[x, y, w, h]| ViewRect::new(x, y, w, h));
     }
     out.items.push(ViewItem::Image(picture));

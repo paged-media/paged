@@ -726,9 +726,7 @@ mod tests {
     #[test]
     fn the_bytes_of_a_version_stay() {
         let bytes = every_item().encode();
-        let sum = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
-            (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
-        });
+        let sum = paged_pixel::fnv1a_64(&bytes);
         assert_eq!(
             (VERSION, bytes.len(), sum),
             (3, 1060, 3_464_619_734_037_888_725)
