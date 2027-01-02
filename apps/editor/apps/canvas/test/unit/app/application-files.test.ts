@@ -28,6 +28,7 @@ import {
   createDocumentKindRegistry,
   createEditorScope,
   documentRecordOf,
+  dropFileAs,
   getOpenFileHandle,
   kindDocumentDirty,
   kindDocumentOf,
@@ -238,6 +239,46 @@ describe("opening", () => {
     expect(await app.create()).toBe("kept");
     expect(app.book.opened).toEqual(["new"]);
     expect(app.said).toEqual(["the formula is not finished"]);
+  });
+
+  test("a file dropped for the open document goes into it, and into no other", async () => {
+    const app = application();
+    await app.create();
+    const took: string[] = [];
+    let refuses = false;
+    app.kind.takes = {
+      label: "Put the picture in",
+      accepts: () => true,
+      take: async (file, at) => {
+        if (refuses) throw new Error("this page is full");
+        took.push(`${file.name} ${file.bytes.length} at ${at.clientX}`);
+      },
+    };
+    const drop = (file: File) =>
+      dropFileAs(
+        app.editor,
+        file,
+        { clientX: 12, clientY: 8 },
+        { intent: "take", label: "", reason: null, provisional: false },
+        app.sinks,
+      );
+    await drop(fileOf("logo.png", "abc"));
+    expect(took).toEqual(["logo.png 3 at 12"]);
+    // A file of nothing, and a refusal, are said.
+    await drop(fileOf("empty.png", ""));
+    refuses = true;
+    await drop(fileOf("logo.png", "abc"));
+    expect(app.said).toEqual(["the file is empty", "this page is full"]);
+    // Another document comes while the file is read: it is not for that one.
+    refuses = false;
+    const slow = fileOf("logo.png", "abc");
+    const read = slow.arrayBuffer.bind(slow);
+    slow.arrayBuffer = async () => {
+      await app.create();
+      return read();
+    };
+    await drop(slow);
+    expect(took).toHaveLength(1);
   });
 
   test("a template makes an untitled document that saves as the kind's first format", async () => {

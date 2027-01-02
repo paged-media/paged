@@ -40,7 +40,11 @@
 //  · slide's Slides and Notes panels also need the page doors
 //    (`viewport.pages@1`), which no headless host has by default: the check
 //    DRIVES it by handing the harness a pages backend; its Insert ▸ Shapes…
-//    needs `shell.openPanel@1`, DRIVEN the same way with a shell backend;
+//    needs `shell.openPanel@1`, its Edit text `viewport.revealText@2`, and
+//    the export of the original file in doc and slide `shell.saveFile@1`,
+//    DRIVEN the same way;
+//  · a bundle that declares a document kind registers more where it is the
+//    application of it: the SDK's check activates it both ways;
 //  · nothing in the nine bundles registers a manifest category later than
 //    activation (sceneLayer surfaces, data providers and binding providers
 //    open lazily, but none of them is declared in `contributes`).
@@ -55,10 +59,10 @@ import {
   CONTRIBUTION_CATEGORIES,
   checkManifestConformance,
   type ManifestAllowance,
-  type ManifestConformanceOptions,
 } from "@paged-media/plugin-sdk";
 
 import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugins/plugin-bundle-table";
+import { BACKENDS } from "./host-backends";
 
 // The engine is this package's own @paged-media/canvas-wasm dependency.
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
@@ -72,9 +76,6 @@ interface Condition {
 
 interface BundleCheck {
   conditions: readonly Condition[];
-  /** Harness options that drive a trigger (a capability no headless host
-   *  has by default). */
-  options?: Pick<ManifestConformanceOptions, "pages" | "shell">;
   allow?: readonly ManifestAllowance[];
 }
 
@@ -84,22 +85,8 @@ const OBJECT_MODEL = "contribute.objectModel@1";
 const SCHEMA_PANEL = "contribute.schemaPanel@1";
 const EDIT_CONTEXT = "contribute.editContext@1";
 const OBJECT_TYPE = "contribute.objectType@1";
-
-/** An inert page backend: enough for `supports("viewport.pages@1")`. */
-const PAGES: NonNullable<ManifestConformanceOptions["pages"]> = {
-  goToPage: () => false,
-  activePage: () => null,
-  onDidChangeActivePage: () => () => {},
-};
-
-/** A shell backend for slide's Insert ▸ Shapes… (it opens the Shapes
- *  panel through `shell.openPanel@1`, which a headless host serves only
- *  when handed one). */
-const SHELL: NonNullable<ManifestConformanceOptions["shell"]> = {
-  openPanel: () => {},
-  closePanel: () => {},
-  pickFile: async () => [],
-};
+const SAVE_FILE = "shell.saveFile@1";
+const OPEN_NATIVE = "document.openNative@1";
 
 /** The nine built-ins, PINNED. The table is what the check iterates; this
  *  is the third party that notices a bundle leaving it (or a tenth joining
@@ -157,6 +144,11 @@ const CHECKS: Record<string, BundleCheck> = {
         feature: SCHEMA_PANEL,
         gates: "panel.properties (also needs the object model)",
       },
+      {
+        feature: "shell.enterEditContext@1",
+        gates: "documentKind.picture — DRIVEN",
+      },
+      { feature: OPEN_NATIVE, gates: "documentKind.picture" },
     ],
   },
   "media.paged.publish": {
@@ -187,6 +179,8 @@ const CHECKS: Record<string, BundleCheck> = {
         feature: SCHEMA_PANEL,
         gates: "panel.properties (also needs the object model)",
       },
+      { feature: SAVE_FILE, gates: "command.exportOriginal — DRIVEN" },
+      { feature: OPEN_NATIVE, gates: "the document kind" },
     ],
   },
   "media.paged.slide": {
@@ -219,8 +213,13 @@ const CHECKS: Record<string, BundleCheck> = {
         gates:
           "command.insertShapes (Insert ▸ Shapes…) — DRIVEN: the check passes a shell backend",
       },
+      {
+        feature: "viewport.revealText@2",
+        gates: "command.editText — DRIVEN",
+      },
+      { feature: SAVE_FILE, gates: "command.exportOriginal — DRIVEN" },
+      { feature: OPEN_NATIVE, gates: "documentKind.deck" },
     ],
-    options: { pages: PAGES, shell: SHELL },
   },
 };
 
@@ -243,7 +242,7 @@ describe("every bundle the editor ships registers what its manifest declares, an
         let unsupported: string[] = [];
         const report = await checkManifestConformance(bundle, {
           resolveFrom: ENGINE_ANCHOR,
-          ...check!.options,
+          ...BACKENDS[entry.id],
           allow: check!.allow ?? [],
           drive(_h, host: BundleHost) {
             unsupported = check!.conditions

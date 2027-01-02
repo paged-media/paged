@@ -23,6 +23,7 @@ import { PNG } from "pngjs";
 
 import { parts } from "../../headless/file-parts";
 import { pickNext, readFromDisk, withDisk } from "../driver/disk";
+import { dragFile } from "../driver/file-drop";
 import { Worksheet } from "../driver/worksheet";
 
 const RED = [220, 20, 20, 255];
@@ -269,5 +270,67 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await expect.poll(over).toBe("blue");
     await sheet.submenu("Format", "Arrange", "Bring to front");
     await expect.poll(over).toBe("red");
+  });
+
+  test("a copied picture is pasted onto the cells @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    await sheet.goTo("B3");
+    await page.evaluate(
+      async (bytes) => {
+        const png = new Blob([new Uint8Array(bytes)], { type: "image/png" });
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+      },
+      [...plain(RED, 120, 60)],
+    );
+    await sheet.chord("v");
+    await expect(chosen(page)).toHaveText(/^Picture .* selected$/);
+    await expect(page.getByRole("alert")).toHaveText("");
+    await sheet.menu("Edit", /^Undo/);
+    await expect(chosen(page)).toHaveText("");
+  });
+
+  test("a picture dropped on the cells goes to the cell under the pointer @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    const cell = await sheet.box("D8");
+    const at = { x: cell.x + 8, y: cell.y + 8 };
+    await sheet.goTo("A1");
+    await page.keyboard.type("kept");
+    const red = {
+      name: "red.png",
+      type: "image/png",
+      bytes: [...plain(RED, 120, 60)],
+    };
+    await dragFile(page, red, at, false);
+    await expect(page.locator("[data-drop-intent]")).toHaveText(
+      "Put the picture on the sheet",
+    );
+    await dragFile(page, red, at, true);
+    await expect(chosen(page)).toHaveText("Picture red selected");
+    await expect(sheet.address()).toHaveValue("D8");
+    await expect(sheet.cell("A1")).toHaveText("kept");
+    await expect
+      .poll(async () => {
+        const box = await redBox(page);
+        return box && Math.hypot(box.x - cell.x, box.y - cell.y) < 4;
+      })
+      .toBe(true);
+    // One step takes it back; a file of another kind is refused as before.
+    await sheet.menu("Edit", /^Undo/);
+    await expect(chosen(page)).toHaveText("");
+    const text = { name: "notes.txt", type: "text/plain", bytes: [104, 105] };
+    await dragFile(page, text, at, true);
+    await expect(
+      page.getByRole("group", { name: /cannot open notes\.txt/ }),
+    ).toBeVisible();
   });
 });

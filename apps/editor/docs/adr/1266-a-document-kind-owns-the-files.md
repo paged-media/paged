@@ -28,7 +28,10 @@ around it.
    - `revision` and `onDidChange`: a number that grows with every change, undone ones too;
    - `undo`, `redo` and `history()` (what each would take back or bring back), where the kind keeps
      its own history;
-   - `print()`, where it has pages of its own to show before they are printed.
+   - `print()`, where it has pages of its own to show before they are printed;
+   - `takes`, the files that go into the open document when they are dropped on it (a picture on a
+     worksheet), and the words the pointer shows for it (ADR 1205). What is dropped on pages, the
+     host places as before.
 
    A kind whose document is the editor's engine's (a Word file opened as a story) leaves out
    `revision` and what comes with it: the engine's own revision, save state and history stand.

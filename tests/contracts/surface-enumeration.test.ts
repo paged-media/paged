@@ -29,10 +29,11 @@
 // `contribute.tool` call (options included) through a recording host, and
 // asserts the two lists are EQUAL, both ways, per bundle.
 //
-// Host features: the harness answers what a headless host has; slide's
-// Slides / Notes panels need the page doors, so the check passes a pages
-// backend as bundle-registrations.test.ts does. Image's tool options are
-// gated on `tools.settings@1`, which the harness provides.
+// Host features: the harness answers what a headless host has, and
+// host-backends.ts the rest. Image's tool options are gated on
+// `tools.settings@1`, which the harness provides. A bundle with a document
+// kind is activated as the application of it too, so the keys and menu rows
+// it has only there are seen.
 
 import { describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
@@ -44,39 +45,14 @@ import type {
   PagedBundle,
   ToolContribution,
 } from "@paged-media/plugin-api";
-import {
-  checkManifestConformance,
-  type ManifestConformanceOptions,
-} from "@paged-media/plugin-sdk";
+import { checkManifestConformance } from "@paged-media/plugin-sdk";
 
 import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugins/plugin-bundle-table";
 import { enumerateSurface } from "../../apps/editor/scripts/surface/enumerate.mjs";
+import { BACKENDS } from "./host-backends";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-
-const PAGES: NonNullable<ManifestConformanceOptions["pages"]> = {
-  goToPage: () => false,
-  activePage: () => null,
-  onDidChangeActivePage: () => () => {},
-};
-
-/** A shell backend for slide's Insert ▸ Shapes… (it opens the Shapes
- *  panel through `shell.openPanel@1`, which a headless host serves only
- *  when handed one). */
-const SHELL: NonNullable<ManifestConformanceOptions["shell"]> = {
-  openPanel: () => {},
-  closePanel: () => {},
-  pickFile: async () => [],
-};
-
-/** Image's Back to frame is offered only on a host that can leave an edit
- *  context from a command (`shell.exitEditContext@1`, editor ADR 207's
- *  amendment: no row that does nothing), so image's check is handed one. */
-const IMAGE_SHELL: NonNullable<ManifestConformanceOptions["shell"]> = {
-  ...SHELL,
-  exitEditContext: async () => false,
-};
 
 /** Rows the static reader counts that a headless activation cannot place,
  *  because they follow the open DOCUMENT rather than a host capability:
@@ -184,11 +160,7 @@ describe("the surface gate enumerates exactly what each bundle registers", () =>
         const seen: Recorded = { menus: [], keybindings: [], toolOptions: [] };
         await checkManifestConformance(recording(bundle, seen), {
           resolveFrom: ENGINE_ANCHOR,
-          ...(entry.id === "media.paged.slide"
-            ? { pages: PAGES, shell: SHELL }
-            : entry.id === "media.paged.image"
-              ? { shell: IMAGE_SHELL }
-              : {}),
+          ...BACKENDS[entry.id],
         });
         const mine = surface.items.filter((i) => i.owner === entry.id);
         // A binding the host registers too (doc's Cmd+F names the host's

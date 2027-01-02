@@ -68,7 +68,15 @@ export interface WorksheetUi {
   /** The worksheet on screen takes them by `focus`; the returned call says
    *  that it is gone. */
   cells(focus: () => void): () => void;
+  /** The cell at a point of the window; null where none is. */
+  cellAt(clientX: number, clientY: number): CellAt;
+  /** The worksheet on screen answers it by `find`; the returned call says
+   *  that it is gone. */
+  finds(find: FindCell): () => void;
 }
+
+type CellAt = { row: number; col: number } | null;
+type FindCell = (clientX: number, clientY: number) => CellAt;
 
 export function worksheetUi(
   session: WorkbookSession,
@@ -82,6 +90,7 @@ export function worksheetUi(
   };
   let target: MenuTarget = "cells";
   let focus: (() => void) | null = null;
+  let find: FindCell | null = null;
   const listeners = new Set<() => void>();
   const say = (patch: Partial<Shown>) => {
     shown = { ...shown, ...patch };
@@ -144,6 +153,13 @@ export function worksheetUi(
       focus = take;
       return () => {
         if (focus === take) focus = null;
+      };
+    },
+    cellAt: (x, y) => find?.(x, y) ?? null,
+    finds(by) {
+      find = by;
+      return () => {
+        if (find === by) find = null;
       };
     },
   };

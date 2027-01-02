@@ -168,4 +168,21 @@ export class Worksheet {
       .grantPermissions(["clipboard-read", "clipboard-write"]);
     await this.page.evaluate((t) => navigator.clipboard.writeText(t), text);
   }
+
+  /** How many pages the engine holds: none, since a workbook lives in the
+   *  module. */
+  async enginePages(): Promise<number> {
+    return this.page.evaluate(
+      async () =>
+        (
+          await (
+            globalThis as unknown as {
+              __canvas: {
+                client: { documentMeta(): Promise<{ pageCount: number }> };
+              };
+            }
+          ).__canvas.client.documentMeta()
+        ).pageCount,
+    );
+  }
 }

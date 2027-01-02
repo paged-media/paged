@@ -874,6 +874,9 @@ dependencies = [
 [[package]]
 name = "paged-view-scene"
 version = "0.0.0"
+dependencies = [
+ "paged-geom",
+]
 
 [[package]]
 name = "paged-warp"
@@ -1159,6 +1162,7 @@ dependencies = [
  "dml-native",
  "paged-data-core",
  "paged-fmt",
+ "paged-geom",
  "paged-image-adjust",
  "paged-model",
  "paged-mutate",
@@ -1225,6 +1229,7 @@ dependencies = [
 name = "sheet-grid"
 version = "0.0.0"
 dependencies = [
+ "paged-geom",
  "paged-view-scene",
  "serde",
  "sheet-chart",

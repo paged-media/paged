@@ -203,6 +203,7 @@ export const SAVING = defineMessages("sheet.saving", {
   entryRefused: "the cell you are editing does not take this entry",
   nothingOpen: "no workbook is open",
   failed: "the workbook could not be written in this format",
+  takePicture: "Put the picture on the sheet",
 });
 
 /** The Sheet properties panel's sections. */
@@ -273,6 +274,8 @@ export const NOTICES = defineMessages("sheet.notice", {
     "Pasted {rows} × {cols}: {cells, plural, one {# cell} other {# cells}}.",
   cantCopy: "Can't copy: {reason}.",
   cantPaste: "Can't paste: {reason}.",
+  nothingToPaste: "there are no cells, text or picture on the clipboard",
+  pictureNotPasted: "a picture cannot be put here",
   placeRange: "place the range",
   refreshPages: "update the pages",
   textReplaced:

@@ -54,6 +54,10 @@ the document there is no frame. A page was made to have one, and a user who want
     selection and no zoom, and takes only the keys that go to another sheet or calculate. Commands on a sheet are offered
     there, commands on cells are not. On a page of a publication it still cannot be shown in a frame; its chart can be
     placed.
+12. **A picture comes onto the cells three ways**, and all three put it at a cell's corner and select it: Insert picture
+    and a paste at the active cell, a file dropped on the cells at the cell under the pointer, which becomes the active
+    one (`takes` of the document kind, editor ADR 1266). What is being typed is entered first. A dropped workbook still
+    opens in the place of the open one.
 
 ## Consequences
 

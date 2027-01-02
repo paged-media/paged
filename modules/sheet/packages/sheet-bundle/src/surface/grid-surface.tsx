@@ -67,6 +67,8 @@ import {
   IS_MAC,
 } from "./surface-link";
 
+import type { WorksheetUi } from "./worksheet-ui";
+
 /** How near the corner of a cell a click is on its comment's mark. */
 const MARKER_PT = 7;
 
@@ -156,6 +158,9 @@ export interface GridSurfaceProps extends FrameSurfaceProps {
     aim(part: "cells" | "rows" | "columns" | "object"): void;
     /** Whether the cells may take the keys as the sheet opens. */
     focusable(): boolean;
+    /** Takes what finds the cell at a point of the window; the returned call
+     *  takes it back. */
+    finds: WorksheetUi["finds"];
   };
 }
 
@@ -296,6 +301,17 @@ export function SheetFrameSurfaceView({
 
   const contentPoint = (clientX: number, clientY: number) =>
     props.toContentPt(clientX, clientY);
+
+  const cellAt = (clientX: number, clientY: number) => {
+    const p = contentPoint(clientX, clientY);
+    return p && scene && hitCell(scene, p[0] - headW, p[1] - headH);
+  };
+  const finding = useRef(cellAt);
+  useEffect(() => {
+    finding.current = cellAt;
+  });
+  const finds = worksheet?.finds;
+  useEffect(() => finds?.((x, y) => finding.current(x, y)), [finds]);
 
   const insertRef = (
     row: number,
@@ -883,9 +899,9 @@ export function SheetFrameSurfaceView({
         // The host opens the menu; like Excel, a right-click outside the
         // selection first selects the cell under the pointer.
         const p = props.toContentPt(e.clientX, e.clientY);
-        if (!p || !scene || p[0] < headW || p[1] < headH) return;
+        if (!p || p[0] < headW || p[1] < headH) return;
         if (standsAlone && session.objectCursor(...p) !== null) return;
-        const hit = hitCell(scene, p[0] - headW, p[1] - headH);
+        const hit = cellAt(e.clientX, e.clientY);
         const sel = session.state().gridSelection;
         const inside =
           hit &&

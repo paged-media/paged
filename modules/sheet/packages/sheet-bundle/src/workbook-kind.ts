@@ -44,8 +44,10 @@ import {
   XLSX_MIME,
 } from "./import-xlsx";
 import { FILES, SAVING } from "./messages";
+import { isWorkbookPicture, pictureName } from "./object-commands";
 import { takeRegionPaper } from "./printing";
 import type { WorkbookSession } from "./session";
+import { chartOnShow } from "./sheet-tabs";
 import type { WorksheetUi } from "./surface/worksheet-ui";
 
 export const WORKBOOK_KIND_ID = "media.paged.sheet.documentKind.workbook";
@@ -123,7 +125,8 @@ function lossLines(l: FormatLosses): string[] {
  *  makes after registering. */
 export function workbookKind(
   session: () => WorkbookSession,
-  screen: () => Pick<WorksheetUi, "print"> | null = () => null,
+  screen: () => Pick<WorksheetUi, "print" | "shown" | "cellAt"> | null = () =>
+    null,
 ): DocumentKindContribution {
   const formats = workbookFormats();
   /** The file as it was opened, for a save with nothing changed. */
@@ -214,6 +217,23 @@ export function workbookKind(
     },
 
     savedAs: (name) => session().nameWorkbook(name),
+
+    takes: {
+      label: t(SAVING.takePicture),
+      // The sheet of a chart and the printed pages have no cells to put it on.
+      accepts: ({ name, type }) =>
+        isWorkbookPicture(name, type) &&
+        chartOnShow(session()) === null &&
+        !screen()?.shown().printing,
+      async take(file, { clientX, clientY }) {
+        if (session().cellEditState() && !session().commitCellEdit())
+          throw new Error(t(SAVING.entryRefused));
+        const cell = screen()?.cellAt(clientX, clientY);
+        if (cell) session().selectCell(cell.row, cell.col);
+        // A picture that is refused, the session says itself.
+        session().addPicture(file.bytes, pictureName(file.name));
+      },
+    },
 
     print: async () => screen()?.print("print"),
 

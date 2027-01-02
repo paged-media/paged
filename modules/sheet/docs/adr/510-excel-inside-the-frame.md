@@ -1,6 +1,7 @@
 # ADR 510 — Excel inside the frame: a sheet frame is a window onto the sheet
 
-- **Status:** Accepted, 2026-10-22. Amends [ADR 505](505-native-table-and-edit-grid.md).
+- **Status:** Accepted, 2026-10-22. Amends [ADR 505](505-native-table-and-edit-grid.md). Drawn by the engine since
+  2027-01-02 ([ADR 546](546-the-worksheet-of-an-application.md)).
 - **Scope:** `sheet-grid` (`frame_window`), `sheet-js` (`get_frame_window`),
   `packages/sheet-host-model` (`binding.ts`, `grid.ts`), `packages/sheet-bundle` (`engine.ts`,
   `session.ts`), and later the host's frame surface.
@@ -167,3 +168,11 @@ that looks as the grid did.
   whether it fits, and leaves rows out in the same undo step until it does. It used to leave out one row
   for each change made to the document.
 - `packages/sheet-bundle/test/window-reopen.spec.ts` holds the four cases.
+
+## Amendment (2027-01-02): one grid for a frame and a worksheet, drawn by the engine
+
+- The window of a frame is one of two targets of the same grid; the other is the worksheet of an application, which
+  scrolls by points and is a part of no page (ADR 546). What this record says about a frame stands.
+- The scene-layer grid and the SVG of the Grid panel are gone: the frame, its full screen and the panel hand the engine
+  the same view scene a worksheet does, and the engine draws it on the CPU where there is no graphics device. The colours
+  of the paper (amendment of 2026-11-18) go with the scene.

@@ -27,6 +27,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
+import { dragFile } from "../journey/driver/file-drop";
 import { fixturePath } from "./harness/fixtures";
 import { screenPoint } from "./harness/viewport";
 
@@ -57,8 +58,6 @@ type Win = {
     registries: { commands: { invoke(id: string): Promise<unknown> } };
   };
 };
-
-const ZONE = "[data-cockpit-canvas]";
 
 async function ready(page: Page): Promise<void> {
   await expect
@@ -133,39 +132,6 @@ const facts = (page: Page) =>
     };
   });
 
-/** Drag a file over the canvas to `(x, y)`, optionally dropping it. */
-async function drag(
-  page: Page,
-  file: { name: string; type: string; bytes: number[] },
-  at: { x: number; y: number },
-  drop: boolean,
-): Promise<void> {
-  await page.evaluate(
-    ({ file, at, drop, zone }) => {
-      const target = document.querySelector(zone);
-      if (!target) throw new Error("no drop zone");
-      const transfer = new DataTransfer();
-      transfer.items.add(
-        new File([new Uint8Array(file.bytes)], file.name, { type: file.type }),
-      );
-      const fire = (type: string) =>
-        target.dispatchEvent(
-          new DragEvent(type, {
-            dataTransfer: transfer,
-            bubbles: true,
-            cancelable: true,
-            clientX: at.x,
-            clientY: at.y,
-          }),
-        );
-      fire("dragenter");
-      fire("dragover");
-      if (drop) fire("drop");
-    },
-    { file, at, drop, zone: ZONE },
-  );
-}
-
 const png = { name: "photo.png", type: "image/png", bytes: [...PNG] };
 const label = (page: Page) => page.locator("[data-drop-intent]");
 
@@ -176,10 +142,10 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
     await blankDocument(page);
     const before = await facts(page);
     const at = await screenPoint(page, 300, 400);
-    await drag(page, png, at, false);
+    await dragFile(page, png, at, false);
     await expect(label(page)).toHaveAttribute("data-drop-intent", "place");
     await expect(label(page)).toContainText("Place photo.png");
-    await drag(page, png, at, true);
+    await dragFile(page, png, at, true);
     await expect(label(page)).toHaveCount(0);
     await expect
       .poll(async () => (await facts(page)).items)
@@ -206,13 +172,13 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
     );
     const before = await facts(page);
     const at = await screenPoint(page, 380, 180);
-    await drag(page, png, at, false);
+    await dragFile(page, png, at, false);
     await expect(label(page)).toHaveAttribute(
       "data-drop-intent",
       "place-in-frame",
     );
     await expect(page.locator("[data-drop-target-frame]")).toBeVisible();
-    await drag(page, png, at, true);
+    await dragFile(page, png, at, true);
     await expect.poll(() => hasImage(page, under)).toBe(true);
     expect(await hasImage(page, selected)).toBe(false);
     const after = await facts(page);
@@ -233,11 +199,11 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
       bytes: [...readFileSync(fixturePath("geometry"))],
     };
     const at = await screenPoint(page, 300, 400);
-    await drag(page, idml, at, false);
+    await dragFile(page, idml, at, false);
     // It opens beside, and the label says nothing of replacing or asking.
     await expect(label(page)).toHaveAttribute("data-drop-intent", "open");
     await expect(page.locator("[data-drop-reason]")).toHaveCount(0);
-    await drag(page, idml, at, true);
+    await dragFile(page, idml, at, true);
     await documentTabs.expectOpenedBeside(page, 2);
     await documentTabs.showAt(page, 0);
     await expect.poll(() => facts(page)).toEqual(before);
@@ -255,13 +221,13 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
       bytes: [...Buffer.from("notes")],
     };
     const at = await screenPoint(page, 300, 400);
-    await drag(page, txt, at, false);
+    await dragFile(page, txt, at, false);
     await expect(label(page)).toHaveAttribute("data-drop-intent", "reject");
     await expect(label(page)).toContainText("Paged cannot open .txt files");
     await expect(page.locator("[data-drop-reason]")).toContainText(
       "It opens Paged and InDesign (IDML) documents",
     );
-    await drag(page, txt, at, true);
+    await dragFile(page, txt, at, true);
     await expect(page.locator("body")).toContainText(
       "Paged cannot open .txt files.",
     );

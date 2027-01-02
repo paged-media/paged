@@ -234,6 +234,22 @@ describe("sheet_grid_clipboard_paste_range: K-6 paste", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("a picture is pasted nowhere but on a worksheet, and cells come first", async () => {
+    const { engine, setCellCalls } = fakeEngine();
+    const { host, setClipboard } = fakeHost();
+    const session = bootedSession(host, engine);
+    const picture = { bytes: new Uint8Array([1]), mediaType: "image/png" };
+    session.setGridSelection(0, 0, 1, 1);
+    setClipboard({ picture });
+    expect(await session.pasteAtSelection()).toEqual({
+      ok: false,
+      message: "a picture cannot be put here",
+    });
+    setClipboard({ text: "x", picture });
+    expect((await session.pasteAtSelection()).ok).toBe(true);
+    expect(setCellCalls).toContainEqual([0, 0, 0, "x"]);
+  });
+
   it("refuses honestly with no selection (nowhere to anchor)", async () => {
     const { engine } = fakeEngine();
     const { host, setClipboard } = fakeHost();

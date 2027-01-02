@@ -46,6 +46,7 @@ import {
   closeKindDocument,
   holdsItsDocument,
   kindDocumentOf,
+  moduleDocumentOf,
 } from "../documents/document-kind";
 import {
   documentSessionOf,
@@ -584,6 +585,8 @@ export async function dropFileAs(
       await editor.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
       return;
     }
+    case "take":
+      return takeInto(editor, file, at, sinks);
     case "import":
     case "open":
     case "replace-document":
@@ -593,6 +596,35 @@ export async function dropFileAs(
       }
       await openFile(editor, file, sinks);
       return;
+  }
+}
+
+/** Hand a dropped file to the open document of an application, whose module
+ *  puts it in (editor ADR 1266). */
+async function takeInto(
+  editor: PagedEditor,
+  file: File,
+  at: { clientX: number; clientY: number },
+  sinks: { setStatus: (s: string) => void },
+): Promise<void> {
+  const into = moduleDocumentOf(editor.scope);
+  const takes = into?.kind.takes;
+  if (!takes || refusedEmpty(editor, file, FEEDBACK_ACTIONS.place, sinks))
+    return;
+  if (!(await headOf(editor, file, FEEDBACK_ACTIONS.place, sinks))) return;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Another document came on screen while the file was read.
+  if (moduleDocumentOf(editor.scope)?.key !== into.key) return;
+  try {
+    await takes.take({ name: file.name, bytes, mimeType: file.type }, at);
+  } catch (error) {
+    operationFeedbackOf(editor.scope).report({
+      action: t(FEEDBACK_ACTIONS.place, { name: file.name }),
+      outcome: "recoverable-failure",
+      reason: error instanceof Error ? error.message : String(error),
+      document: "unchanged",
+      source: "paged.drop",
+    });
   }
 }
 
