@@ -165,7 +165,7 @@ test.describe("journey · a worksheet and what is around it", () => {
     await expect(make).toBeVisible({ timeout: 60_000 });
     await expect(frame.getByTestId("sheet-worksheet")).toHaveCount(0);
     await make.click();
-    await expect(frame.getByRole("grid")).toBeVisible();
+    await expect(frame.getByRole("grid").first()).toBeVisible();
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(async () => (await asked()).length).toBe(1);
     // A `.paged`, which names no format.

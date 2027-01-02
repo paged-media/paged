@@ -52,7 +52,10 @@ import {
 } from "./render-flow-command";
 import { makeWebFrameEditContext, webFrameObjectType } from "./edit-context";
 import { sourceFromHtmlFile } from "../../web-model/src";
-import { contributeWebApplication } from "./document/application";
+import {
+  contributeDocumentCommands,
+  contributeWebApplication,
+} from "./document/application";
 import { createWebDocument } from "./document/web-document";
 import { contributeWebKind, type WebEditor } from "./document/web-kind";
 import { loadWebEngine } from "./engine-loader";
@@ -210,6 +213,7 @@ export function activate(host: BundleHost): BundleHandle {
     category: "Web",
     handler: (_paged, payload) => openSource(payload),
   });
+  contributeDocumentCommands(host);
   // W3.2 — register the webFrame OBJECT TYPE + its source EDIT CONTEXT
   // (closes W-03): a webFrame is a rectangle with attached source
   // metadata; double-clicking one now enters the source context (and

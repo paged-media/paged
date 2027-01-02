@@ -60,7 +60,28 @@ const M = defineMessages("web.application", {
   untitled: "Untitled",
 });
 
-const command = (name: string) => `media.paged.web.command.${name}`;
+const COMMANDS = {
+  redrawPages: M.redraw,
+  browserPreview: M.preview,
+  exportHtml: M.exportHtml,
+  saveFlattenedCopy: M.flatten,
+} as const;
+
+/** The application's commands. In a publication they are there and decline,
+ *  as those of the other applications do. */
+export function contributeDocumentCommands(
+  host: BundleHost,
+  runs?: Record<keyof typeof COMMANDS, () => unknown>,
+): void {
+  for (const name of Object.keys(COMMANDS) as (keyof typeof COMMANDS)[])
+    host.contribute.command({
+      id: `media.paged.web.command.${name}`,
+      title: t(COMMANDS[name]),
+      category: "Web",
+      when: () => runs !== undefined,
+      handler: async () => void (await runs?.[name]()),
+    });
+}
 
 /** The document's context: it stays as long as the document is open. What is
  *  typed is the document, so undo is the document's own. */
@@ -126,38 +147,31 @@ export function contributeWebApplication(
     }
   };
 
-  const contribute = (name: string, title: string, run: () => unknown) =>
-    host.contribute.command({
-      id: command(name),
-      title,
-      category: "Web",
-      handler: async () => void (await run()),
-    });
-  contribute("redrawPages", t(M.redraw), () => autoRendererFor(host)?.redraw());
-  contribute("browserPreview", t(M.preview), () => show("preview"));
-  contribute("exportHtml", t(M.exportHtml), () =>
-    deliver(t(M.exportingHtml), ".html", async () => {
-      const { html, css } = web.get();
-      return new TextEncoder().encode(
-        ask<string>("exportHtml", file.name || t(M.untitled), html, css),
-      );
-    }),
-  );
-  contribute("saveFlattenedCopy", t(M.flatten), () =>
-    deliver(
-      t(M.flattening),
-      ".paged",
-      async () => {
-        const { bytes, diagnostics } = await flattenedCopy(
-          host,
-          await loadWebEngine(host),
+  contributeDocumentCommands(host, {
+    redrawPages: () => autoRendererFor(host)?.redraw(),
+    browserPreview: () => show("preview"),
+    exportHtml: () =>
+      deliver(t(M.exportingHtml), ".html", async () => {
+        const { html, css } = web.get();
+        return new TextEncoder().encode(
+          ask<string>("exportHtml", file.name || t(M.untitled), html, css),
         );
-        for (const { message } of diagnostics) host.log.info(message);
-        return bytes;
-      },
-      t(M.flattenNote),
-    ),
-  );
+      }),
+    saveFlattenedCopy: () =>
+      deliver(
+        t(M.flattening),
+        ".paged",
+        async () => {
+          const { bytes, diagnostics } = await flattenedCopy(
+            host,
+            await loadWebEngine(host),
+          );
+          for (const { message } of diagnostics) host.log.info(message);
+          return bytes;
+        },
+        t(M.flattenNote),
+      ),
+  });
   return {
     openSource: (tab) =>
       show(DOCUMENT_TABS.find((known) => known === tab) ?? "html"),

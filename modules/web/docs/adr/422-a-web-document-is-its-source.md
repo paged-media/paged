@@ -38,7 +38,7 @@ document, and the pages are what it comes to.
    it, no mark and no change.
 8. **The module's other contributions are not made there**: no insert, thread, bake or frame command, no
    control bar, no editing of text on the page. In every other host they are as before, and the kind
-   does nothing there.
+   does nothing there; its four commands are registered and decline, as those of the other applications.
 
 ## Consequences
 
