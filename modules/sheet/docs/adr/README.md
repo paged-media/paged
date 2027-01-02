@@ -59,6 +59,7 @@ it stood, for decisions made earlier; their status says so.
 | [543](543-what-is-placed-stays-with-its-workbook.md) | What is placed stays with its workbook until it is relinked | Accepted 2027-01-01 |
 | [544](544-sheets-and-column-widths.md) | Sheets are moved and copied in the file; column widths are Excel's; a worksheet is a surface | Accepted 2027-01-02 |
 | [545](545-a-workbook-of-its-own-has-one-history.md) | A workbook of its own has one history | Accepted 2027-01-02 |
+| [546](546-the-worksheet-of-an-application.md) | The worksheet of an application is the sheet itself, drawn by the engine | Accepted 2027-01-02 |
 
 The measured comparison behind ADR 501 is [`DECIMAL-SPIKE.md`](../../DECIMAL-SPIKE.md) at the
 repo root. Decisions made in other repositories that this plugin's code rests on are listed
