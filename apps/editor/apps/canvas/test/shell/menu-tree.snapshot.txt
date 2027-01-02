@@ -938,7 +938,7 @@
     Textrahmen  (when)  {paged.panel.show.paged.text-frame-options, order 30, group Panels}
     Textvariablen  (when)  {paged.panel.show.paged.text-variables, order 30, group Panels}
   > Seiten und Layout  {order 40, group Panels}
-    Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
+    Zeichenflächen  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
     Anleitungen  (when)  {paged.panel.show.paged.guides, order 40, group Panels}
     Layout variants  (when)  {paged.panel.show.paged.variants, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}

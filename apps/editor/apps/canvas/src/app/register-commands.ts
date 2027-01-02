@@ -147,6 +147,7 @@ import {
 } from "../commands/pathfinder-commands";
 import { buildSvgCommands } from "../commands/svg-commands";
 import { buildAssetExportCommands } from "../asset-export/commands";
+import { buildArtboardCommands } from "../commands/artboards";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
@@ -975,6 +976,7 @@ export function registerCanvasCommands({
     ...svgCommands,
     // Editor ADR 288 — Asset Export.
     ...buildAssetExportCommands(),
+    ...buildArtboardCommands(),
     // Editor ADR 1242 — the verbs every object answers.
     ...buildVerbCommands(),
     CANVAS_CONTEXT_MENU_COMMAND,

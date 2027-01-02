@@ -1336,6 +1336,21 @@ export const CAPABILITIES: Capability[] = [
   },
   { op: "resizeArtboard", status: "supported", note: "ADR 1529; {page, rect}" },
   {
+    op: "nameArtboard",
+    status: "supported",
+    note: "draw ADR 385; {page, name}",
+  },
+  {
+    op: "addArtboard",
+    status: "supported",
+    note: "draw ADR 385; {after, size, at, name}",
+  },
+  {
+    op: "orderArtboard",
+    status: "supported",
+    note: "draw ADR 385; {page, after}",
+  },
+  {
     op: "setTemplateField",
     status: "supported",
     note: "ADR 1529; {item, policy}; the author role",

@@ -27,7 +27,10 @@
 //   AB-03  the Artboards panel names a board and exports each board as a
 //          file named after it.
 
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
+import { unzip } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
 
 import { openCanvas } from "../fidelity/canvas-driver";
@@ -161,24 +164,13 @@ test("AB-03 — the Artboards panel renames a board and exports one file per boa
     "Cover",
   );
 
-  // Record the files the export hands the browser (a burst of real
-  // downloads is throttled by the browser itself).
-  await page.evaluate(() => {
-    const names: string[] = [];
-    (globalThis as unknown as { __downloads: string[] }).__downloads = names;
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      if (this.download) names.push(this.download);
-    };
-  });
-  await panel.locator("[data-artboard-export-all]").click();
-  await expect(panel.locator("[data-artboard-export-status]")).toContainText(
-    `${pageIds.length} `,
-    { timeout: 60_000 },
+  await panel.locator("[data-artboard-export]").click();
+  const dialog = page.locator("[data-export-artboards]");
+  await dialog.locator('[data-export-format="png"]').click();
+  const downloaded = page.waitForEvent("download", { timeout: 60_000 });
+  await dialog.locator("[data-export-run]").click();
+  const files = await unzip(readFileSync(await (await downloaded).path()));
+  expect(files.map(([file]) => file)).toEqual(
+    pageIds.map((_, i) => (i === 0 ? "Cover.png" : `Artboard ${i + 1}.png`)),
   );
-  const downloads = await page.evaluate(
-    () => (globalThis as unknown as { __downloads: string[] }).__downloads,
-  );
-  expect(downloads).toHaveLength(pageIds.length);
-  expect(downloads[0]).toBe("Cover.png");
-  expect(downloads[1]).toBe("Artboard 2.png");
 });

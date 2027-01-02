@@ -76,11 +76,9 @@ export {
 } from "./artboards/selection";
 export {
   ARTBOARD_GAP_PT,
-  ARTBOARD_META_KEY,
   ARTBOARD_PRESETS,
   MIN_ARTBOARD_PT,
   artboardFileName,
-  artboardNameOf,
   artboardsOf,
   placeArtboardMutation,
   renameArtboardMutation,

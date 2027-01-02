@@ -24,7 +24,7 @@
 // others' edges, and the rearrange-all grid. Mutations are the engine's
 // `placePage` (where), `resizePage` (how big) and `movePage` (the order).
 
-import { pageSize } from "@paged-media/helpers";
+import { artboardNameOf, pageSize } from "@paged-media/helpers";
 import type { CursorSpec } from "@paged-media/shell";
 
 /** One artboard: a page with its place on the canvas. */
@@ -32,7 +32,7 @@ export interface Artboard {
   pageId: string;
   /** 1-based page index. */
   index: number;
-  /** The board's name: its own (`ARTBOARD_META_KEY`), else a default. */
+  /** The board's name: its own (`ARTBOARD_LABEL`), else a default. */
   name: string;
   /** Whether the name is the board's own. */
   named: boolean;
@@ -48,12 +48,6 @@ export interface Artboard {
   /** Placed on the canvas (false: the default stacked slot). */
   placed: boolean;
 }
-
-/** The page metadata entry an artboard's name lives in (a Label on the
- *  page: it travels with the page through move, duplicate, `.paged` and
- *  an IDML round trip). Value: the plugin-metadata envelope
- *  `{"v":1,"data":{"name":"…"}}`. */
-export const ARTBOARD_META_KEY = "x-paged:paged.artboard";
 
 /** The default gap between boards, pt (the canvas stack's). */
 export const ARTBOARD_GAP_PT = 24;
@@ -72,35 +66,12 @@ export interface PageSummaryLike {
   pluginMetadata?: ReadonlyArray<{ key: string; value: string }> | null;
 }
 
-/** The name stored in a page's metadata, or null. */
-export function artboardNameOf(page: PageSummaryLike): string | null {
-  const entry = page.pluginMetadata?.find((e) => e.key === ARTBOARD_META_KEY);
-  if (!entry) return null;
-  try {
-    const parsed = JSON.parse(entry.value) as { data?: { name?: unknown } };
-    const name = parsed?.data?.name;
-    return typeof name === "string" && name.trim() ? name : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The metadata envelope for a board's name. */
-export function artboardNameEnvelope(name: string): string {
-  return JSON.stringify({ v: 1, data: { name } });
-}
-
-/** The `setPageMetadata` mutation that names a board (an empty name
- *  removes the entry: the board takes its default name again). */
+/** The `nameArtboard` mutation (an empty name takes the name away: the board
+ *  takes its default name again). */
 export function renameArtboardMutation(pageId: string, name: string) {
-  const trimmed = name.trim();
   return {
-    op: "setPageMetadata" as const,
-    args: {
-      page: pageId,
-      key: ARTBOARD_META_KEY,
-      value: trimmed ? artboardNameEnvelope(trimmed) : null,
-    },
+    op: "nameArtboard" as const,
+    args: { page: pageId, name: name.trim() || null },
   };
 }
 
