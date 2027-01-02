@@ -117,6 +117,9 @@ mod vello_page;
 #[cfg(feature = "vello-backend")]
 pub mod vello_rs;
 pub mod view;
+/// The frames of a surface that shows no page: a worksheet, say.
+#[cfg(feature = "vello-backend")]
+pub mod view_frame;
 
 pub use view::RasterView;
 

@@ -295,15 +295,6 @@ fn pattern_image_data(raster: &crate::pattern_raster::PatternRaster) -> ImageDat
     })
 }
 
-/// The image's pixels as a peniko `ImageData` at `level` (engine ADR
-/// 1311): from the decoded-picture store both lanes share, decoded once per
-/// picture and level while the store holds it, so a later scene gets the
-/// same blob (no re-decode, no re-upload). `None` when the image has
-/// neither usable RGBA nor decodable encoded bytes.
-fn cached_image_data(img: &paged_compose::DecodedImage, level: u8) -> Option<ImageData> {
-    crate::image_store::image_data(img, level)
-}
-
 /// Render `scene` through `renderer`, the way every render in this crate
 /// goes to Vello.
 ///
@@ -333,6 +324,18 @@ pub(crate) fn render_scene(
     if !scene.encoding().resources.patches.is_empty() {
         return renderer.render_to_texture(device, queue, scene, target, params);
     }
+    let mut kept = Scene::new();
+    kept.append(scene, None);
+    keep_atlas(&mut kept);
+    renderer.render_to_texture(device, queue, &kept, target, params)
+}
+
+/// Add the image that keeps the atlas alive to a scene without one (see
+/// [`render_scene`]).
+pub(crate) fn keep_atlas(scene: &mut Scene) {
+    if !scene.encoding().resources.patches.is_empty() {
+        return;
+    }
     static ATLAS_KEEPALIVE: std::sync::OnceLock<ImageData> = std::sync::OnceLock::new();
     let keepalive = ATLAS_KEEPALIVE.get_or_init(|| ImageData {
         data: Blob::new(Arc::new([0u8; 4])),
@@ -341,13 +344,10 @@ pub(crate) fn render_scene(
         width: 1,
         height: 1,
     });
-    let mut kept = Scene::new();
-    kept.append(scene, None);
-    kept.draw_image(
+    scene.draw_image(
         &ImageBrush::new(keepalive.clone()),
         kurbo::Affine::translate((-4.0, -4.0)),
     );
-    renderer.render_to_texture(device, queue, &kept, target, params)
 }
 
 fn count_overprints(list: &DisplayList) -> usize {
@@ -530,22 +530,6 @@ impl VelloRasterizer {
         render_scene_to_buffer(state, &scene, options)
             .unwrap_or_else(|_| vec![0; (px_w * px_h * 4) as usize])
     }
-}
-
-/// Surface-presenter entrypoint. Same scene-building as `build_scene`
-/// but parameterised by the editor's `Viewport` (page → device-pixel
-/// transform). Lives behind the wasm32 cfg because `Viewport` is in
-/// `surface.rs` which only compiles for browser builds.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn build_scene_for_surface(
-    list: &DisplayList,
-    viewport: crate::surface::Viewport,
-) -> Scene {
-    let scale = (viewport.base_scale * viewport.zoom * viewport.dpr) as f64;
-    let pan_x = (viewport.pan_x * viewport.dpr) as f64;
-    let pan_y = (viewport.pan_y * viewport.dpr) as f64;
-    let page_to_surface = kurbo::Affine::translate((pan_x, pan_y)) * kurbo::Affine::scale(scale);
-    build_scene_with_transform(list, page_to_surface)
 }
 
 /// A page's scene in page space (pt), its placed pictures decoded for
@@ -1444,44 +1428,14 @@ fn build_scene_with_transform_filtered(
                 transform,
             } => {
                 let scene = scene_stack.last_mut().expect("scene_stack underflow");
-                let Some(img) = list.image(*image_id) else {
-                    continue;
-                };
-                if img.width == 0 || img.height == 0 {
-                    continue;
-                }
-                // Two paths: eager (rgba pre-decoded; native build)
-                // and lazy (rgba empty; wasm32 build defers decode
-                // to here to keep peak heap bounded). Either way the
-                // pixels come from `cached_image_data`, which decodes a
-                // lazy image once and hands back the SAME blob on every
-                // later scene build (no re-decode, no re-upload).
-                // Compose the placement transform: the display-list
-                // `transform` maps the unit rect (0..1, 0..1) → page
-                // coords. Vello's `draw_image` expects a transform
-                // that maps the source pixel rect (0..w, 0..h) → final
-                // device pixels. So: page_to_px ∘ unit_to_page ∘
-                // pixel_to_unit, the picture at the level its device
-                // extent needs (engine ADR 1311).
-                let [a, b, c, d, tx, ty] = transform.0;
-                let unit_to_page = kurbo::Affine::new([
-                    a as f64, b as f64, c as f64, d as f64, tx as f64, ty as f64,
-                ]);
-                let level = image_scale.map_or(0, |s| {
-                    crate::image_store::level_for_draw(
-                        img,
-                        (kurbo::Affine::scale(s) * page_to_px * unit_to_page).as_coeffs(),
-                    )
-                });
-                let Some(image_data) = cached_image_data(img, level) else {
-                    continue;
-                };
-                let inv_w = 1.0 / image_data.width as f64;
-                let inv_h = 1.0 / image_data.height as f64;
-                let brush = ImageBrush::new(image_data);
-                let pixel_to_unit = kurbo::Affine::scale_non_uniform(inv_w, inv_h);
-                let pixel_to_px = page_to_px * unit_to_page * pixel_to_unit;
-                scene.draw_image(&brush, pixel_to_px);
+                crate::vello_page::draw_picture(
+                    scene,
+                    list,
+                    *image_id,
+                    transform,
+                    page_to_px,
+                    image_scale,
+                );
             }
             DisplayCommand::MeshShade {
                 mesh_id, transform, ..
@@ -3117,12 +3071,12 @@ mod tests {
         let red = lazy(png([255, 0, 0, 255]));
         let blue = lazy(png([0, 0, 255, 255]));
 
-        let first = super::cached_image_data(&red, 0).expect("decodes");
-        let again = super::cached_image_data(&red, 0).expect("cached");
+        let first = crate::image_store::image_data(&red, 0).expect("decodes");
+        let again = crate::image_store::image_data(&red, 0).expect("cached");
         assert_eq!(first.data.id(), again.data.id(), "same image, same blob");
         assert_eq!(&first.data.data()[..4], &[255, 0, 0, 255]);
 
-        let other = super::cached_image_data(&blue, 0).expect("decodes");
+        let other = crate::image_store::image_data(&blue, 0).expect("decodes");
         assert_ne!(
             other.data.id(),
             first.data.id(),
@@ -3134,7 +3088,10 @@ mod tests {
         // on the next rebuild) shares the buffer, so it hits too.
         let rebuilt = red.clone();
         assert_eq!(
-            super::cached_image_data(&rebuilt, 0).unwrap().data.id(),
+            crate::image_store::image_data(&rebuilt, 0)
+                .unwrap()
+                .data
+                .id(),
             first.data.id()
         );
     }

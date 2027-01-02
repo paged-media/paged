@@ -19,9 +19,9 @@
 //! A page on its paper, as the GPU lane shows it beside its neighbours
 //! (engine ADR 1306; ADR 1011, amendment 2).
 
-use paged_compose::PageJoins;
+use paged_compose::{DisplayList, PageJoins};
 use vello::kurbo::{self, Shape as _};
-use vello::peniko::{Color, Fill};
+use vello::peniko::{Color, Fill, ImageBrush};
 use vello::Scene;
 
 /// A page's `content` on its paper, with the page edge when `border`,
@@ -135,4 +135,52 @@ fn page_edge(w: f64, h: f64, joins: PageJoins) -> kurbo::BezPath {
         }
     }
     path
+}
+
+/// Draw a placed picture: `transform` maps the unit square to the page.
+pub(crate) fn draw_picture(
+    scene: &mut Scene,
+    list: &DisplayList,
+    image_id: paged_compose::ImageId,
+    transform: &paged_compose::Transform,
+    page_to_px: kurbo::Affine,
+    image_scale: Option<f64>,
+) {
+    let Some(img) = list.image(image_id) else {
+        return;
+    };
+    if img.width == 0 || img.height == 0 {
+        return;
+    }
+    // Two paths: eager (rgba pre-decoded; native build)
+    // and lazy (rgba empty; wasm32 build defers decode
+    // to here to keep peak heap bounded). Either way the
+    // pixels come from the picture store, which decodes a
+    // lazy image once and hands back the SAME blob on every
+    // later scene build (no re-decode, no re-upload).
+    // Compose the placement transform: the display-list
+    // `transform` maps the unit rect (0..1, 0..1) → page
+    // coords. Vello's `draw_image` expects a transform
+    // that maps the source pixel rect (0..w, 0..h) → final
+    // device pixels. So: page_to_px ∘ unit_to_page ∘
+    // pixel_to_unit, the picture at the level its device
+    // extent needs (engine ADR 1311).
+    let [a, b, c, d, tx, ty] = transform.0;
+    let unit_to_page =
+        kurbo::Affine::new([a as f64, b as f64, c as f64, d as f64, tx as f64, ty as f64]);
+    let level = image_scale.map_or(0, |s| {
+        crate::image_store::level_for_draw(
+            img,
+            (kurbo::Affine::scale(s) * page_to_px * unit_to_page).as_coeffs(),
+        )
+    });
+    let Some(image_data) = crate::image_store::image_data(img, level) else {
+        return;
+    };
+    let inv_w = 1.0 / image_data.width as f64;
+    let inv_h = 1.0 / image_data.height as f64;
+    let brush = ImageBrush::new(image_data);
+    let pixel_to_unit = kurbo::Affine::scale_non_uniform(inv_w, inv_h);
+    let pixel_to_px = page_to_px * unit_to_page * pixel_to_unit;
+    scene.draw_image(&brush, pixel_to_px);
 }

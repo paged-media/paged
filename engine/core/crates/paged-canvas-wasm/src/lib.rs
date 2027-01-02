@@ -974,7 +974,8 @@ mod wasm {
                 pan_y: 0.0,
                 dpr,
             };
-            match presenter.present(&frame.list, viewport, frame.background) {
+            let texts: Vec<_> = frame.texts.iter().filter_map(stamp_of).collect();
+            match presenter.present_view(&frame.list, &texts, viewport, frame.background) {
                 Ok(()) => Ok(true),
                 Err(e) => {
                     web_sys::console::warn_1(&format!("presentView: {e}").into());
@@ -1342,6 +1343,20 @@ mod wasm {
             );
             presenter.submit_readback(&scene, width_px, height_px).ok()
         }
+    }
+
+    /// A frame's text, as the presenter keeps it.
+    #[cfg(feature = "gpu")]
+    fn stamp_of(
+        placed: &paged_canvas::view_surface::PlacedText,
+    ) -> Option<paged_gpu::view_frame::Stamp<'_>> {
+        Some(paged_gpu::view_frame::Stamp {
+            before: placed.before,
+            id: placed.text.id,
+            shape: placed.text.outline()?,
+            color: placed.color,
+            at: placed.at,
+        })
     }
 
     /// Build page `page`'s screen scene for `view` (editor ADR 287).

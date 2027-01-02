@@ -26,13 +26,14 @@
 //! most of their text, so shaped text is kept between frames for as long as
 //! frames use it.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use bytes::Bytes;
 use paged_compose::{
     emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FontRef,
-    LineCap, Paint, PathData, PathSegment, Rect, Stroke, Transform, TtfOutliner,
+    GlyphOutliner, LineCap, Paint, PathData, PathSegment, Rect, Stroke, Transform, TtfOutliner,
 };
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
@@ -56,9 +57,44 @@ pub struct ViewMisses {
 }
 
 /// A text shaped in one face at one size.
-struct Shaped {
+pub struct Shaped {
+    /// Names it for as long as its painter lives.
+    pub id: u64,
     glyphs: Vec<PositionedGlyph>,
     width: f32,
+    outline: OnceCell<PathData>,
+}
+
+impl Shaped {
+    /// Its letters as one shape: from the start of the baseline, y down.
+    /// Empty until a frame placed it beside its list.
+    pub fn outline(&self) -> Option<&PathData> {
+        self.outline.get()
+    }
+}
+
+/// A text a frame shows, beside the frame's display list: a presenter that
+/// keeps what it drew of a text places it again for the cost of a move.
+pub struct PlacedText {
+    /// The command of the list it is drawn before.
+    pub before: usize,
+    pub text: Rc<Shaped>,
+    pub color: Color,
+    /// Where its baseline starts, in view units.
+    pub at: (f32, f32),
+}
+
+/// A painted frame with its text beside it.
+pub struct ViewPaint {
+    pub list: DisplayList,
+    pub texts: Vec<PlacedText>,
+    pub misses: ViewMisses,
+}
+
+/// Where a frame is painted: letters go into the list, or the texts beside it.
+struct Out {
+    list: DisplayList,
+    texts: Option<Vec<PlacedText>>,
 }
 
 struct Kept {
@@ -74,6 +110,8 @@ type FaceSize = (u32, u32);
 pub struct ViewPainter {
     shaped: HashMap<FaceSize, HashMap<Box<str>, Kept>>,
     frame: u32,
+    /// How many texts it has shaped: the next one's id.
+    count: u64,
 }
 
 /// A face's bytes and the weight it is drawn at.
@@ -129,6 +167,34 @@ impl ViewPainter {
         fallback: &Bytes,
         image: &dyn Fn(&str) -> Option<DecodedImage>,
     ) -> (DisplayList, ViewMisses) {
+        let (out, misses) = self.paint_into(None, scene, fonts, fallback, image);
+        (out.list, misses)
+    }
+
+    /// [`Self::paint`] with the text beside the list instead of in it.
+    pub fn paint_apart(
+        &mut self,
+        scene: &ViewScene,
+        fonts: &dyn AssetResolver,
+        fallback: &Bytes,
+        image: &dyn Fn(&str) -> Option<DecodedImage>,
+    ) -> ViewPaint {
+        let (out, misses) = self.paint_into(Some(Vec::new()), scene, fonts, fallback, image);
+        ViewPaint {
+            list: out.list,
+            texts: out.texts.unwrap_or_default(),
+            misses,
+        }
+    }
+
+    fn paint_into(
+        &mut self,
+        texts: Option<Vec<PlacedText>>,
+        scene: &ViewScene,
+        fonts: &dyn AssetResolver,
+        fallback: &Bytes,
+        image: &dyn Fn(&str) -> Option<DecodedImage>,
+    ) -> (Out, ViewMisses) {
         self.frame = self.frame.wrapping_add(1);
         let mut misses = ViewMisses::default();
         let bytes: Vec<FaceBytes> = scene
@@ -137,17 +203,21 @@ impl ViewPainter {
             .map(|f| face_bytes(f, fonts, fallback, &mut misses))
             .collect();
         let faces: Vec<Option<Face<'_>>> = bytes.iter().map(open_face).collect();
-        let mut list = DisplayList::new();
+        let mut out = Out {
+            list: DisplayList::new(),
+            texts,
+        };
+        let list = &mut out.list;
         for item in &scene.items {
             match item {
-                ViewItem::PushClip(r) => push_clip(&mut list, *r),
+                ViewItem::PushClip(r) => push_clip(list, *r),
                 ViewItem::PopClip => list.push(DisplayCommand::PopClip(Transform::IDENTITY)),
-                ViewItem::FillRect(r, color) => fill(&mut list, rect_path(*r), *color),
-                ViewItem::FillPath(path, color) => fill(&mut list, path_data(path), *color),
-                ViewItem::Stroke(path, style) => stroke(&mut list, path, style),
-                ViewItem::Text(text) => self.text(&mut list, text, &faces),
+                ViewItem::FillRect(r, color) => fill(list, rect_path(*r), *color),
+                ViewItem::FillPath(path, color) => fill(list, path_data(path), *color),
+                ViewItem::Stroke(path, style) => stroke(list, path, style),
+                ViewItem::Text(text) => self.text(list, &mut out.texts, text, &faces),
                 ViewItem::Image { key, dest, src } => match image(key) {
-                    Some(picture) => draw_image(&mut list, picture, *dest, *src),
+                    Some(picture) => draw_image(list, picture, *dest, *src),
                     None => {
                         if !misses.images.contains(key) {
                             misses.images.push(key.clone());
@@ -157,7 +227,7 @@ impl ViewPainter {
             }
         }
         self.drop_unused();
-        (list, misses)
+        (out, misses)
     }
 
     /// How wide and how high `text` is when nothing limits it: what fits a
@@ -230,9 +300,12 @@ impl ViewPainter {
             })
             .collect();
         let shaped = Rc::new(Shaped {
+            id: self.count,
             glyphs,
             width: run.total_advance as f32 / ADVANCE_PRECISION,
+            outline: OnceCell::new(),
         });
+        self.count += 1;
         texts.insert(
             text.into(),
             Kept {
@@ -243,7 +316,13 @@ impl ViewPainter {
         shaped
     }
 
-    fn text(&mut self, list: &mut DisplayList, text: &TextBox, faces: &[Option<Face<'_>>]) {
+    fn text(
+        &mut self,
+        list: &mut DisplayList,
+        texts: &mut Option<Vec<PlacedText>>,
+        text: &TextBox,
+        faces: &[Option<Face<'_>>],
+    ) {
         let mut lines = self.lines(text, faces);
         let hashes;
         if text.too_wide == TooWide::Hashes && lines.iter().any(|l| l.width > text.rect.w) {
@@ -282,7 +361,7 @@ impl ViewPainter {
                 let Some(face) = faces.get(piece.run.face as usize).and_then(Option::as_ref) else {
                     continue;
                 };
-                draw_piece(list, piece, face, x + piece.x, baseline);
+                draw_piece(list, texts, piece, face, x + piece.x, baseline);
             }
             top += line.height();
         }
@@ -501,20 +580,45 @@ fn open_face(f: &FaceBytes) -> Option<Face<'_>> {
     })
 }
 
-fn draw_piece(list: &mut DisplayList, piece: &Piece<'_>, face: &Face<'_>, x: f32, baseline: f32) {
+fn draw_piece(
+    list: &mut DisplayList,
+    texts: &mut Option<Vec<PlacedText>>,
+    piece: &Piece<'_>,
+    face: &Face<'_>,
+    x: f32,
+    baseline: f32,
+) {
     let run = piece.run;
     let y = baseline - run.rise;
-    let paint = Paint::Solid(color(run.color));
-    emit_glyph_slice(
-        &piece.shaped.glyphs,
-        // No document holds these bytes, so nothing may embed them.
-        FontRef::outlines_only(face.id),
-        run.size,
-        |_| paint,
-        (x, y),
-        &TtfOutliner::new(&face.outline),
-        list,
-    );
+    let outliner = TtfOutliner::new(&face.outline);
+    match texts {
+        Some(_) if piece.shaped.glyphs.is_empty() => {}
+        Some(texts) => {
+            piece
+                .shaped
+                .outline
+                .get_or_init(|| text_outline(&piece.shaped.glyphs, run.size, &outliner));
+            texts.push(PlacedText {
+                before: list.commands.len(),
+                text: piece.shaped.clone(),
+                color: color(run.color),
+                at: (x, y),
+            });
+        }
+        None => {
+            let paint = Paint::Solid(color(run.color));
+            emit_glyph_slice(
+                &piece.shaped.glyphs,
+                // No document holds these bytes, so nothing may embed them.
+                FontRef::outlines_only(face.id),
+                run.size,
+                |_| paint,
+                (x, y),
+                &outliner,
+                list,
+            );
+        }
+    }
     let em = f32::from(face.outline.units_per_em());
     let mut rule = |position: i16, thickness: i16, shift: f32| {
         let h = (f32::from(thickness) / em * run.size).max(0.5);
@@ -535,6 +639,57 @@ fn draw_piece(list: &mut DisplayList, piece: &Piece<'_>, face: &Face<'_>, x: f32
             rule(m.position, m.thickness, 0.0);
         }
     }
+}
+
+/// The letters of a text as one shape from the start of its baseline.
+fn text_outline(glyphs: &[PositionedGlyph], size: f32, outliner: &TtfOutliner<'_>) -> PathData {
+    let scale = size / outliner.units_per_em();
+    let mut segments = Vec::new();
+    for g in glyphs {
+        let Some(letter) = outliner.outline(g.glyph_id) else {
+            continue;
+        };
+        let (gx, gy) = (
+            g.x as f32 / ADVANCE_PRECISION,
+            g.y as f32 / ADVANCE_PRECISION,
+        );
+        // A font's y goes up.
+        let at = |x: f32, y: f32| (gx + x * scale, gy - y * scale);
+        segments.extend(letter.segments.iter().map(|s| match *s {
+            PathSegment::MoveTo { x, y } => {
+                let (x, y) = at(x, y);
+                PathSegment::MoveTo { x, y }
+            }
+            PathSegment::LineTo { x, y } => {
+                let (x, y) = at(x, y);
+                PathSegment::LineTo { x, y }
+            }
+            PathSegment::QuadTo { cx, cy, x, y } => {
+                let ((cx, cy), (x, y)) = (at(cx, cy), at(x, y));
+                PathSegment::QuadTo { cx, cy, x, y }
+            }
+            PathSegment::CubicTo {
+                cx1,
+                cy1,
+                cx2,
+                cy2,
+                x,
+                y,
+            } => {
+                let ((cx1, cy1), (cx2, cy2), (x, y)) = (at(cx1, cy1), at(cx2, cy2), at(x, y));
+                PathSegment::CubicTo {
+                    cx1,
+                    cy1,
+                    cx2,
+                    cy2,
+                    x,
+                    y,
+                }
+            }
+            PathSegment::Close => PathSegment::Close,
+        }));
+    }
+    PathData::new(segments)
 }
 
 fn color(c: Rgba) -> Color {
@@ -844,6 +999,68 @@ mod tests {
         assert_eq!(origins(&list).len(), 5);
         assert_eq!(misses.faces, vec![s.faces[calibri as usize].clone()]);
         assert_eq!(misses.images, vec!["image1".to_string()]);
+    }
+
+    /// The corners of everything `list` fills, in view units.
+    fn bounds(paths: impl Iterator<Item = (PathData, [f32; 6])>) -> [f32; 4] {
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for (path, [a, _, _, d, tx, ty]) in paths {
+            for s in &path.segments {
+                let (x, y) = match *s {
+                    PathSegment::MoveTo { x, y }
+                    | PathSegment::LineTo { x, y }
+                    | PathSegment::QuadTo { x, y, .. }
+                    | PathSegment::CubicTo { x, y, .. } => (a * x + tx, d * y + ty),
+                    PathSegment::Close => continue,
+                };
+                b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+            }
+        }
+        b
+    }
+
+    #[test]
+    fn text_beside_the_list_is_where_the_letters_in_it_are() {
+        let (mut s, mut text) = scene(ViewRect::new(30.0, 40.0, 90.0, 20.0), "Hej Æg");
+        text.h_align = HAlign::Right;
+        let under = TextBox {
+            rect: ViewRect::new(30.0, 70.0, 90.0, 20.0),
+            ink: ViewRect::new(30.0, 70.0, 90.0, 20.0),
+            ..text.clone()
+        };
+        let line = ViewRect::new(0.0, 65.0, 200.0, 1.0);
+        s.items = vec![
+            ViewItem::Text(text),
+            ViewItem::FillRect(line, Rgba::BLACK),
+            ViewItem::Text(under),
+        ];
+        let (r, inter) = fonts();
+        let mut painter = ViewPainter::new();
+        let (within, _) = painter.paint(&s, &r, &inter, &|_| None);
+        let apart = painter.paint_apart(&s, &r, &inter, &|_| None);
+        // The line alone is in the list; a text's two words before it, the
+        // other's after.
+        assert_eq!(apart.list.commands.len(), 1);
+        let before: Vec<usize> = apart.texts.iter().map(|t| t.before).collect();
+        assert_eq!(before, [0, 0, 1, 1]);
+        // The same word at the same size is one thing to keep.
+        let ids: Vec<u64> = apart.texts.iter().map(|t| t.text.id).collect();
+        assert_eq!(ids[..2], ids[2..]);
+        let letters = within.commands.iter().filter_map(|c| match c {
+            DisplayCommand::FillPath {
+                path_id, transform, ..
+            } if transform.0 != Transform::IDENTITY.0 => {
+                Some((within.paths.get(*path_id)?.clone(), transform.0))
+            }
+            _ => None,
+        });
+        let placed = apart.texts.iter().filter_map(|t| {
+            let at = [1.0, 0.0, 0.0, 1.0, t.at.0, t.at.1];
+            Some((t.text.outline()?.clone(), at))
+        });
+        for (a, b) in bounds(letters).into_iter().zip(bounds(placed)) {
+            assert!((a - b).abs() < 0.01, "{a} and {b}");
+        }
     }
 
     #[test]

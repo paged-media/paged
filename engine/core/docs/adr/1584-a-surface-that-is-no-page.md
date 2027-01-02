@@ -2,7 +2,8 @@
 
 - **Status:** Accepted 2027-01-02.
 - **Scope:** the crate `paged-view-scene`, `view_scene.rs` of `paged-renderer`, `view_surface.rs` of
-  `paged-canvas`, `presentView` of `paged-canvas-wasm`. Its first producer is `sheet-grid`.
+  `paged-canvas`, `view_frame.rs` and `surface.rs` of `paged-gpu`, `presentView` of
+  `paged-canvas-wasm`. Its first producer is `sheet-grid`.
 
 ## Context
 
@@ -32,7 +33,10 @@ module.
    with the session's faces. It needs no document. It answers `false` when there is no device, as
    `presentFrame` does, and never draws in another way by itself.
 6. **Shaped text is kept between frames** for as long as frames use it: a scrolling grid shapes the
-   rows that come in and no others.
+   rows that come in and no others. The presenter keeps the drawn form too: a word in one colour is
+   encoded once (`Stamps`) and placed where the frame has it. A frame is so encoded without the page's
+   layers and without a copy of itself. A worksheet at half size on a large screen has 19,000
+   letters, and encoding each of them again took most of a frame's time.
 7. **What a frame lacks is named.** A face or a picture that is not there is reported
    (`ViewMisses`), and its text is set in the first face.
 

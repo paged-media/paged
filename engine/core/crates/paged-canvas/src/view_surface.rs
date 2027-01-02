@@ -24,15 +24,18 @@
 //! GPU presenter or the CPU rasteriser.
 
 use paged_compose::{Color, DisplayList};
-use paged_renderer::view_scene::{ViewMisses, ViewPainter};
+pub use paged_renderer::view_scene::PlacedText;
+use paged_renderer::view_scene::{ViewMisses, ViewPaint, ViewPainter};
 use paged_renderer::{AssetResolver, BytesResolver};
 use paged_view_scene::{ViewScene, ViewSceneError};
 
 use crate::model::FontEntry;
 
-/// One frame, ready to draw: its list is in view units.
+/// One frame, ready to draw: its list is in view units, with its text beside
+/// it, which a surface keeps from frame to frame.
 pub struct ViewFrame {
     pub list: DisplayList,
+    pub texts: Vec<PlacedText>,
     pub background: Color,
     /// The faces and pictures it asked for that are not here.
     pub misses: ViewMisses,
@@ -58,14 +61,19 @@ impl ViewSurface {
             resolver.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
         }
         let fallback = fonts.first().map(|f| f.bytes.clone()).unwrap_or_default();
-        let (list, misses) =
-            self.painter
-                .paint(&scene, &resolver as &dyn AssetResolver, &fallback, &|_| {
-                    None
-                });
+        let ViewPaint {
+            list,
+            texts,
+            misses,
+        } = self
+            .painter
+            .paint_apart(&scene, &resolver as &dyn AssetResolver, &fallback, &|_| {
+                None
+            });
         let [r, g, b, _] = scene.background.0;
         Ok(ViewFrame {
             list,
+            texts,
             background: Color::from_srgb8(r, g, b),
             misses,
         })
@@ -121,8 +129,9 @@ mod tests {
             .expect("a frame");
         assert_eq!(frame.misses, ViewMisses::default());
         assert_eq!(frame.background, Color::from_srgb8(0xF0, 0xF0, 0xF0));
-        // The cell, then its three letters.
-        assert!(frame.list.commands.len() >= 4);
+        // The cell, and its text beside the list.
+        assert_eq!(frame.list.commands.len(), 1);
+        assert_eq!(frame.texts.len(), 1);
     }
 
     #[test]
@@ -134,7 +143,7 @@ mod tests {
         let frame = surface.frame(&scene.encode(), &[inter()]).expect("a frame");
         assert_eq!(frame.misses.faces.len(), 1);
         assert_eq!(frame.misses.faces[0].family, "Calibri");
-        assert!(!frame.list.commands.is_empty());
+        assert!(frame.texts[0].text.outline().is_some());
     }
 
     #[test]
