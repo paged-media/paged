@@ -58,6 +58,9 @@ but not what was set on a paragraph: alignment, indents, spacing and lists were 
     none, so one written in a new document would have been lost.
 13. **After a heading comes the style Word names** (`w:next`): the importer reads it, and Enter at the end of
     the heading uses it (engine ADR 1018). A style that names none, or itself, goes on.
+14. **An empty line has its look in the file**, on its paragraph mark, as Word keeps it. The importer reads
+    the font and the size of a mark and nothing else, so what is typed there after opening the file anew
+    has those two.
 
 ## Consequences
 

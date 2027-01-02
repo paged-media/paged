@@ -187,6 +187,7 @@ pub(crate) fn body(xml: &[u8]) -> Body {
                 };
                 match out.paragraphs.last_mut() {
                     Some(last) if new => last.end = k.end,
+                    None if new => {}
                     _ => out.paragraphs.push(Paragraph {
                         start: k.start,
                         tag_end: k.tag_end,
@@ -278,6 +279,23 @@ fn with_section(ppr: Option<&[u8]>, section: &[u8]) -> Vec<u8> {
     out.extend_from_slice(change.unwrap_or_default());
     out.extend_from_slice(b"</w:pPr>");
     out
+}
+
+/// `ppr` with `look`, a `w:rPr`, for the paragraph's mark.
+fn with_mark_look(ppr: Option<&[u8]>, look: &[u8]) -> Vec<u8> {
+    let kids = ppr.and_then(|p| root_children(p).ok().map(|(kids, _)| (p, kids)));
+    let (mut before, mut after) = (b"<w:pPr>".to_vec(), Vec::new());
+    for (p, k) in kids
+        .iter()
+        .flat_map(|(p, kids)| kids.iter().map(move |k| (p, k)))
+    {
+        match k.local.as_str() {
+            "rPr" => {}
+            "sectPr" | "pPrChange" => after.extend_from_slice(&p[k.start..k.end]),
+            _ => before.extend_from_slice(&p[k.start..k.end]),
+        }
+    }
+    [&before, look, &after, b"</w:pPr>"].concat()
 }
 
 /// `ppr` without its number: a later part of a list item is none.
@@ -643,6 +661,18 @@ impl Render<'_> {
                 None => own,
             }
         });
+        let look = |style: Option<&str>| {
+            let (props, style) = effective_props(style, token, with.edited, with.bindings);
+            let plain = props == RunProps::default() && style.is_none();
+            (!plain).then(|| rpr::render_rpr(&props, style.as_deref()))
+        };
+        // A line without text has its look on its mark.
+        let own = match &p.runs[..] {
+            [run] if run.text.is_empty() => look(run.char_style_id.as_deref())
+                .map(|look| with_mark_look(own.as_deref().or(source), &look))
+                .or(own),
+            _ => own,
+        };
         let mut ppr = ppr_with_review(own.as_deref().or(source), mark, None, false);
         ppr = with.formats.added(k, ppr);
         if let Some(section) = with.sections.get(&k) {
@@ -662,11 +692,6 @@ impl Render<'_> {
             for id in self.comments((named, j), false) {
                 out.push_str(&format!("<w:commentRangeStart w:id=\"{id}\"/>"));
             }
-            let look = |style: Option<&str>| {
-                let (props, style) = effective_props(style, token, with.edited, with.bindings);
-                let plain = props == RunProps::default() && style.is_none();
-                (!plain).then(|| rpr::render_rpr(&props, style.as_deref()))
-            };
             let mut rpr = look(run.char_style_id.as_deref());
             if let Some(f) = &run.format_change {
                 let was = look(f.before_char_style_id.as_deref());
