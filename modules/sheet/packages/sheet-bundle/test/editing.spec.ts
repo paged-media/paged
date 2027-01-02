@@ -534,6 +534,9 @@ describe.skipIf(!built)("copy / paste [sheet.edit.clipboard]", () => {
     s.selectCell(0, 1);
     await s.pasteAtSelection({ operation: "add" });
     expect(input(s, 0, 1)).toBe("3,75");
+    // What a cell shows, pasted as a value, is its number.
+    await s.pasteAtSelection({ what: "values" });
+    expect(input(s, 0, 1)).toBe("1,5");
   });
 
   it("Ctrl+Shift+V opens paste special", async () => {

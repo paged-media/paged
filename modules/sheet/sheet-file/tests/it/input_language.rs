@@ -17,10 +17,12 @@
  */
 
 //! A cell's input in a workbook whose numbers have a decimal comma: what an
-//! operation enters again is the number it read (sheet ADR 511).
+//! operation enters again is the number it read, and a cell shows it with the
+//! same sign (sheet ADR 511).
 
 #![allow(non_snake_case)]
 
+use sheet_file::session::validation::ValidationRuleArg;
 use sheet_file::session::{FindOptions, SheetSession, StylePatchArg};
 
 /// 1.5, 1.234 and 1234.5 below each other in A, in a German workbook.
@@ -108,4 +110,40 @@ fn a_number_format_that_names_a_language_changes_no_number__feat__sheet_edit_typ
     assert_eq!(values(&s, 4), before);
     s.sort_range(0, "A1:A3", 0, false, false).unwrap();
     assert_eq!(values(&s, 4), "[[1234.5],[1.5],[1.234],[46000.0]]");
+}
+
+#[test]
+fn a_cell_shows_the_sign_its_input_has__feat__sheet_format_locale_separators() {
+    let mut s = german();
+    for row in 0..3 {
+        assert_eq!(s.get_cell_display(0, row, 0), s.get_cell_input(0, row, 0));
+    }
+    s.set_cell(0, 2, 0, "1500000000000").unwrap();
+    assert_eq!(s.get_cell_display(0, 2, 0), "1,5E+12");
+
+    // What a list of such cells offers is what its cell takes.
+    let rule = ValidationRuleArg {
+        kind: "list".into(),
+        formula1: Some("$A$1:$A$2".into()),
+        in_cell_dropdown: Some(true),
+        ..ValidationRuleArg::default()
+    };
+    s.set_validation(0, "C1", rule).unwrap();
+    let offered = s.validation_at(0, 0, 2).unwrap().unwrap().list_items;
+    assert_eq!(offered.unwrap(), ["1,5", "1,234"]);
+    s.set_cell(0, 0, 2, "1,5").unwrap();
+    assert!(s.invalid_cells(0).unwrap().is_empty());
+    s.set_cell(0, 0, 2, "1,6").unwrap();
+    assert_eq!(s.invalid_cells(0).unwrap().len(), 1);
+}
+
+#[test]
+fn a_charts_axis_has_the_sign_of_its_cells__feat__sheet_format_locale_separators() {
+    let text = "a;0,25\nb;0,5\nc;1\n";
+    let mut s = SheetSession::load_csv(text, Some(';'), "de-DE", "Zahlen", 0.0).unwrap();
+    let chart = s.add_chart(0, "B1:B3", "A1:A3", "column", "", "").unwrap();
+    let drawn = s.get_chart_geometry(chart, 300.0, 200.0).unwrap();
+    let drawn = format!("{:?}", drawn.prims);
+    assert!(drawn.contains("\"0,2\""), "{drawn}");
+    assert!(!drawn.contains("\"0.2\""), "{drawn}");
 }

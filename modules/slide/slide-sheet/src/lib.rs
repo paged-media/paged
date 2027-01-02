@@ -89,8 +89,8 @@ pub struct SeriesData {
     pub name: Option<String>,
     /// The category (or X) labels, when bound.
     pub categories: Option<Vec<String>>,
-    /// Whether every category cell holds a number.
-    pub numeric_categories: bool,
+    /// The numbers of the category cells, when every one holds a number.
+    pub category_values: Option<Vec<Option<f64>>>,
     /// The values (Y for scatter); a blank or error cell is `None`.
     pub values: Option<Vec<Option<f64>>>,
     /// The number format of the first value cell, when not `General`.
@@ -363,7 +363,7 @@ impl ChartBook {
         let ctx = FormatCtx::new(model.calc.date_system, model.calc.locale);
         match cache.get(model.styles.num_fmt_of(cell.style)) {
             Ok(fmt) => sheet_format::format_value(&cell.value, fmt, &ctx),
-            Err(_) => sheet_format::format_general(&cell.value),
+            Err(_) => sheet_format::format_general_in(&cell.value, ctx.locale),
         }
     }
 
@@ -398,12 +398,12 @@ impl ChartBook {
                     .and_then(|f| self.range(&f))
                     .map(|r| self.texts(&r, &mut cache).0.join(" "));
                 let cats = get("cat").or_else(|| get("xVal"));
-                let (categories, numeric_categories) = match cats.and_then(|f| self.range(&f)) {
+                let (categories, category_values) = match cats.and_then(|f| self.range(&f)) {
                     Some(r) => {
-                        let (t, n) = self.texts(&r, &mut cache);
-                        (Some(t), n)
+                        let (texts, numeric) = self.texts(&r, &mut cache);
+                        (Some(texts), numeric.then(|| self.values(&r)))
                     }
-                    None => (None, false),
+                    None => (None, None),
                 };
                 let vals = get("val")
                     .or_else(|| get("yVal"))
@@ -419,7 +419,7 @@ impl ChartBook {
                 SeriesData {
                     name,
                     categories,
-                    numeric_categories,
+                    category_values,
                     values: vals.map(|r| self.values(&r)),
                     format,
                 }
@@ -668,11 +668,7 @@ fn write_series(ser: &mut El, d: &SeriesData) -> Result<(), String> {
             continue;
         };
         let was_numeric = old.child(Ns::C, "numRef").is_some();
-        let numbers = (d.numeric_categories && was_numeric).then(|| {
-            cats.iter()
-                .map(|c| c.parse::<f64>().ok())
-                .collect::<Vec<_>>()
-        });
+        let numbers = d.category_values.clone().filter(|_| was_numeric);
         let format = old
             .path(&[
                 (Ns::C, "numRef"),

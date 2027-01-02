@@ -183,6 +183,19 @@ fn a_formula_cell_feeds_the_chart__feat__plugin_slide_charts() {
 }
 
 #[test]
+fn x_values_are_the_numbers_of_their_cells_however_they_show__feat__plugin_slide_charts() {
+    let mut charts = open(&fixture());
+    let book = charts.books.get_mut(SCATTER).unwrap();
+    book.enter("Sheet1", 1, 0, "1/2/2027").unwrap();
+    book.enter("Sheet1", 2, 0, "$1,234.50").unwrap();
+    let chart = String::from_utf8(book.chart_part(None).unwrap()).unwrap();
+    for (at, value) in [(0, "46389"), (1, "1234.5"), (2, "3")] {
+        let point = format!(r#"<c:pt idx="{at}"><c:v>{value}</c:v></c:pt>"#);
+        assert!(chart.contains(&point), "{point} in {chart}");
+    }
+}
+
+#[test]
 fn an_unedited_chart_deck_exports_its_own_bytes__feat__plugin_slide_charts() {
     let bytes = fixture();
     let charts = open(&bytes);

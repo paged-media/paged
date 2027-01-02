@@ -864,7 +864,7 @@ pub fn lower_cell(
     // never-panic posture.
     let text = match cache.get(code) {
         Ok(fmt) => sheet_format::format_value(&cell.value, fmt, ctx),
-        Err(_) => sheet_format::format_general(&cell.value),
+        Err(_) => sheet_format::format_general_in(&cell.value, ctx.locale),
     };
     let style_align = model.styles.style(cell.style).align;
     let align = resolve_align(style_align, &cell.value);
@@ -971,7 +971,10 @@ pub fn lower_cell_display_code(
                 None => (d.text, d.color, None),
             }
         }
-        Err(_) => (sheet_format::format_general(&cell.value), None, None),
+        Err(_) => {
+            let text = sheet_format::format_general_in(&cell.value, ctx.locale);
+            (text, None, None)
+        }
     };
     let style_align = model.styles.style(cell.style).align;
     CellDisplay {

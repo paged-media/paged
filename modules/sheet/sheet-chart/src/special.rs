@@ -362,11 +362,12 @@ pub(crate) fn bins(model: &ChartModel, data: &PlotData) -> Vec<(String, f64)> {
     let b = &p.ex.bins;
     let gi = 0;
     let n = group_count(data);
+    let decimal = sheet_format::locale_data(data.format_ctx.locale).decimal;
     let text_cats = !data.categories.is_empty()
         && data
             .categories
             .iter()
-            .any(|c| c.parse::<f64>().is_err() && !c.is_empty());
+            .any(|c| c.replace(decimal, ".").parse::<f64>().is_err() && !c.is_empty());
     if b.by_category || (text_cats && b.count.is_none() && b.width.is_none()) {
         let mut out: Vec<(String, f64)> = Vec::new();
         for i in 0..n {

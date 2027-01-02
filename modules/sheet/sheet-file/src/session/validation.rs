@@ -330,7 +330,7 @@ impl SheetSession {
             .into_iter()
             .flatten()
             .filter(|v| !matches!(v, CellValue::Empty))
-            .map(|v| sheet_format::format_general(&v))
+            .map(|v| sheet_format::format_general_in(&v, model.calc.locale))
             .collect()
     }
 
@@ -372,10 +372,8 @@ impl SheetSession {
             }
             DvType::List => {
                 let items = self.list_items_of(sheet, rule, row, col);
-                let shown = match value {
-                    CellValue::Text(t) => t.to_string(),
-                    other => sheet_format::format_general(other),
-                };
+                let locale = self.engine().model().calc.locale;
+                let shown = sheet_format::format_general_in(value, locale);
                 let num = number_of(value);
                 items.iter().any(|it| {
                     sheet_core::casefold::eq(it.trim(), shown.trim())

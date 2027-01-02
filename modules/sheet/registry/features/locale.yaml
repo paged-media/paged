@@ -24,7 +24,8 @@
   note: >
     number.rs reads ctx.locale's decimal + group from the locale-data table:
     de-DE renders "," decimal + "." group, en-US keeps "."/"," (output
-    byte-identical to M0). The locale-de.golden.tsv corpus drives the de
+    byte-identical to M0); a General number has the decimal sign too (1,5;
+    1,5E+12). The locale-de.golden.tsv corpus drives the de
     separators end-to-end; the list separator is display-only (the formula
     parser's argument separator stays the locale-NEUTRAL ",").
   provenance: ["ECMA-376 §18.8.31 (number format codes)", "CLDR decimal/group separators", "spec §9, D-8"]

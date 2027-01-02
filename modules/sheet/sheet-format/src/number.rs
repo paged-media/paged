@@ -156,7 +156,7 @@ pub fn render_number(x: f64, section: &Section, force_minus: bool, loc: &LocaleD
                 out.push(*c);
             }
             Token::Percent => out.push('%'),
-            Token::General => out.push_str(&crate::general::general_cell_number(x.abs())),
+            Token::General => out.push_str(&crate::general::general_cell_text(x.abs(), loc)),
             Token::DecimalPoint => {
                 seen_decimal = true;
                 // Emit the integer block right before the point if not yet.
@@ -414,11 +414,10 @@ fn group_thousands(s: &str, sep: &str) -> String {
     out
 }
 
-/// Replace the ASCII `.` produced by Rust's float formatter with the locale's
-/// decimal separator. For en-US (`.`) this is a no-op, keeping output
-/// byte-identical; only the scientific mantissa path uses Rust's formatter
-/// directly (the main numeric path emits the separator token by token).
-fn localize_point(s: &str, loc: &LocaleData) -> String {
+/// Replace the `.` of a number written in Rust with the locale's decimal
+/// separator: a scientific mantissa and a General number (the other formats
+/// emit the separator token by token).
+pub(crate) fn localize_point(s: &str, loc: &LocaleData) -> String {
     if loc.decimal == "." {
         s.to_string()
     } else {
