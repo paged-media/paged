@@ -46,6 +46,11 @@
 // leaves as a cancel does. Every exit is recorded in the snapshot's
 // `lastExit` with its cause, so the controller knows whether to put the
 // entry's view back (editor ADR 1256).
+//
+// A frame that STAYS (`EnterOptions.stays`, editor ADR 1268) is the whole
+// document: a picture open in the picture editor. Nothing but the document's
+// own going leaves it, every other way out reads as kept, and its unfinished
+// work is the document's unsaved work (`unsaved`).
 
 import type { ElementId } from "@paged-media/client";
 
@@ -101,12 +106,17 @@ export interface EditContextFrame {
    *  { tool })`), armed whatever the mode; null when none was asked for
    *  or the context does not offer it. */
   entryTool: string | null;
+  /** The document is what this context edits: only the document's going
+   *  ends it. */
+  stays: boolean;
 }
 
 /** What an entry may ask for beyond the plain push (extensions ADR 1116). */
 export interface EnterOptions {
   /** Arm this tool on entry, if the context offers it. */
   tool?: string;
+  /** The document is what the context edits (editor ADR 1268). */
+  stays?: boolean;
 }
 
 /** Why frames left the stack: an exit reason of the resolver, the
@@ -330,6 +340,8 @@ export interface EditContextStore {
   resolveForDocumentSwitch(): Promise<boolean>;
   isDirty(frame: EditContextFrame): boolean;
   isActiveDirty(): boolean;
+  /** Does the document hold work that is only in the context that stays? */
+  unsaved(): boolean;
   /** The module's unfinished adjustments of `frame` (`pendingWork`). */
   pendingWork(frame: EditContextFrame): readonly EditContextPendingWork[];
   isInScope(id: ElementId | null | undefined): boolean;
@@ -442,7 +454,7 @@ export function createEditContextStore(): EditContextStore {
 
   const exitTop = (mode: ExitMode): EditContextFrame | null => {
     const frame = top();
-    if (!frame) return null;
+    if (!frame || frame.stays) return null;
     dispatch({ kind: "exit", mode, frameId: frame.id, cause: "module" });
     return frame;
   };
@@ -548,6 +560,9 @@ export function createEditContextStore(): EditContextStore {
   const leave = (reason: ContextExitReason): ContextLeave => {
     const frame = top();
     if (!frame) return { outcome: "none", done: Promise.resolve(true) };
+    // As a question answered with Cancel: the caller's event is used up.
+    if (frame.stays && reason !== "document-switch")
+      return { outcome: "asking", done: Promise.resolve(false) };
     const open = asking.get(frame.id);
     if (open) return { outcome: "asking", done: open };
     const resolution = resolveContextExit(reason, {
@@ -651,6 +666,7 @@ export function createEditContextStore(): EditContextStore {
           asked !== null && (toolIds === null || toolIds.includes(asked))
             ? asked
             : null,
+        stays: options?.stays === true,
       };
       const entered: EnteredEditContext = {
         type: frame.type,
@@ -674,7 +690,7 @@ export function createEditContextStore(): EditContextStore {
     commit() {
       const frame = top();
       // A draft is applied first and leaves once the apply answers ok.
-      if (frame && appliesDraft(frame)) {
+      if (frame && !frame.stays && appliesDraft(frame)) {
         if (!asking.has(frame.id)) {
           const done = applyDraft(frame, "module").finally(() => {
             asking.delete(frame.id);
@@ -700,12 +716,13 @@ export function createEditContextStore(): EditContextStore {
       // Only unfinished work is asked about before the guard: a clean
       // context stays until the replacement really happens (the
       // controller pops it then), so Cancel in the replace question keeps
-      // it too (UXI-T43).
+      // it too (UXI-T43). One that stays is the document: the guard's own
+      // question is about its work.
       for (;;) {
         const frames = state.frames;
         let dirtyAt = -1;
         for (let i = frames.length - 1; i >= 0; i--) {
-          if (isDirty(frames[i]!)) {
+          if (!frames[i]!.stays && isDirty(frames[i]!)) {
             dirtyAt = i;
             break;
           }
@@ -719,6 +736,7 @@ export function createEditContextStore(): EditContextStore {
     },
     isDirty,
     pendingWork,
+    unsaved: () => state.frames.some((f) => f.stays && isDirty(f)),
     isActiveDirty() {
       const frame = top();
       return frame ? isDirty(frame) : false;

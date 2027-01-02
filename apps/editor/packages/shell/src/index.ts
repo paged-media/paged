@@ -756,6 +756,7 @@ export {
 export {
   EditContextStackProvider,
   useContextExit,
+  useContextStays,
   useEditContextStack,
   useOptionalEditContextStack,
   type ContextExit,
@@ -1934,6 +1935,7 @@ export {
   type CompactLayout,
   type ApplicationMenu,
   type ApplicationMenuRow,
+  type ApplicationDocks,
   type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,

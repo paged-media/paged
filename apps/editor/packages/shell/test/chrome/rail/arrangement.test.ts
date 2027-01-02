@@ -276,3 +276,21 @@ describe("familyCardOf", () => {
     expect(inv.planned.map((t) => t.id)).toEqual(["gap"]);
   });
 });
+
+describe("a slot with a tool that does not run here", () => {
+  const off = tool("move", "move", {
+    isGroupDefault: true,
+    unavailable: "Needs WebGPU",
+  });
+
+  test("shows one that runs, and the first where none does", () => {
+    const face = (of: SlotModel, lastUsed?: string) =>
+      railFaceOf(of, { lastUsed, usable: all }).id;
+    const both = slot(off, tool("ruler", "move"));
+    expect([face(both), face(both, "move"), face(slot(off))]).toEqual([
+      "ruler",
+      "ruler",
+      "move",
+    ]);
+  });
+});

@@ -366,6 +366,7 @@ export const S = defineMessages("image.status", {
   rotatedCanvas: "Rotated the canvas {degrees}° — now {width}×{height}.",
   rotateNoop: "A whole turn leaves the canvas as it is.",
   resolutionSet: "Resolution set to {ppi} ppi.",
+  resolutionStep: "Resolution",
   autoCurves: "Curves set to each channel's own contrast (0.1 % clipped).",
   autoCurvesFlat: "Auto found no contrast to stretch.",
   curvesPickArmed: "Click the image to set the {kind} point.",

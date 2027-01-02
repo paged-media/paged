@@ -19,12 +19,13 @@
 import { t } from "@paged-media/strings";
 
 import type { LayerInfo } from "./engine";
-import { S } from "./session-status";
+import type { S as Words } from "./session-status";
 
 /** What the status says of a finished crop: its size and angle, or the type
  *  layers it made pixels (a perspective crop does: no text can be laid out
  *  in perspective). */
 export function cropStatus(
+  words: typeof Words,
   size: { width: number; height: number },
   angle: number,
   before: readonly LayerInfo[],
@@ -36,8 +37,10 @@ export function cropStatus(
     (l) => l.kind === "type" && now.get(l.id) === "pixels",
   );
   if (pixels.length > 0)
-    return t(S.croppedType, { layers: pixels.map((l) => l.name).join(", ") });
+    return t(words.croppedType, {
+      layers: pixels.map((l) => l.name).join(", "),
+    });
   return angle !== 0
-    ? t(S.croppedStraightened, { width, height, angle })
-    : t(S.cropped, { width, height });
+    ? t(words.croppedStraightened, { width, height, angle })
+    : t(words.cropped, { width, height });
 }

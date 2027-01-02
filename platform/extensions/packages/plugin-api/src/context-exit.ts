@@ -67,4 +67,9 @@ export interface EnterEditContextOptions {
    *  request ("paint on this image") instead of the inspect-first start.
    *  A tool the context does not offer is ignored. */
   tool?: string;
+  /** The open document IS what the context edits (a picture opened in the
+   *  picture editor; editor ADR 1268): nothing but the document's own going
+   *  leaves the context, its unfinished work is the document's unsaved work,
+   *  and no way back to a layout is offered. Default false. */
+  stays?: boolean;
 }

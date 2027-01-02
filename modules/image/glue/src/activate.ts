@@ -46,6 +46,8 @@ import {
   publishPropertyLists,
 } from "./panels/properties-panel";
 import { openPicture } from "./open-picture";
+import { contributePictureApplication } from "./picture-app";
+import { contributePictureKind } from "./picture-kind";
 import { placeLayersAsFrames } from "./place-layers";
 import { contributeMenu } from "./menu";
 import { defineMessages, defineTranslations, t } from "@paged-media/strings";
@@ -367,6 +369,9 @@ const COLOR_REPLACE_TOOL_ID = "media.paged.image.tool.colorReplacement";
 
 export function activate(host: BundleHost): BundleHandle {
   const session = createImageSession(host);
+  // The picture as a document of its own (picture-kind.ts, ADR 498).
+  const taken = () => raster.taken();
+  const picture = contributePictureKind(host, { session, taken });
   // Every image tool offers a press to the dialog that draws on the
   // canvas first (the Blur Gallery's pins, Curves' targeted adjustment).
   const contributeTool: typeof placeTool = (h, spec) =>
@@ -2078,7 +2083,7 @@ export function activate(host: BundleHost): BundleHandle {
   // SAVING THE DOCUMENT keeps the image: edits not yet committed are
   // committed first (the host waits for this, bounded), so a save never
   // writes a document that drops what the frame shows.
-  const toolSettingsSub = bindToolSettings(host, session, {
+  const toolSettingsSub = bindToolSettings(host, session, toolFields, {
     [BRUSH_TOOL_ID]: "brush",
     [PENCIL_TOOL_ID]: "brush",
     [ERASER_TOOL_ID]: "brush",
@@ -2094,7 +2099,7 @@ export function activate(host: BundleHost): BundleHandle {
     [MAGIC_ERASER_TOOL_ID]: { paint: "magicEraser" },
     [COLOR_REPLACE_TOOL_ID]: { paint: "colorReplace" },
   });
-  const retouchSettingsSub = bindRetouchToolSettings(host, session, {
+  const retouchSub = bindRetouchToolSettings(host, session, retouchFields, {
     [CLONE_TOOL_ID]: "clone",
     [HEAL_TOOL_ID]: "heal",
     [SPOT_HEAL_TOOL_ID]: "spotHeal",
@@ -2200,21 +2205,12 @@ export function activate(host: BundleHost): BundleHandle {
     for (const h of providerHandles) h.invalidate?.();
   });
 
-  // The probe behind the save-back delivery seam (see the applyToFile
-  // command): `shell.pickFile@1` is the only file door the contract has,
-  // and it READS. Logged, not assumed — if a save door ever appears the
-  // log line is the first place the gap stops being true.
-  host.log.debug(
-    `save-back delivery: exporter registry only (shell.pickFile@1=${host.supports(
-      "shell.pickFile@1",
-    )} is a READ picker; no save-file door in the contract)`,
-  );
-
   host.log.info(`activated (apiVersion ${manifest.apiVersion})`);
 
-  // F1 — the menu bar. 23 commands and, before plugin-api 0.2.33, no
-  // route to one: a raster editor's whole vocabulary lived in Cmd+K.
+  // The menu bar: a route to every command beside the palette.
   const menuSub = contributeMenu(host, command, session);
+  const appOf = { host, session, active: picture.active, command };
+  const pictureApp = contributePictureApplication(appOf);
 
   // ADR 323 — the layer stacks as addressable, typed objects (headless:
   // no edit context, no GPU), plus a typed twin of every command above.
@@ -2245,6 +2241,8 @@ export function activate(host: BundleHost): BundleHandle {
   return {
     dispose() {
       actionsSub?.dispose();
+      pictureApp.dispose();
+      picture.dispose();
       editKindGroup?.dispose();
       imageBar?.dispose();
       // Providers first, then the subscription that feeds them, then
@@ -2258,7 +2256,7 @@ export function activate(host: BundleHost): BundleHandle {
       willSave?.dispose();
       raster.subscription.dispose();
       toolSettingsSub?.dispose();
-      retouchSettingsSub?.dispose();
+      retouchSub?.dispose();
       menuSub.dispose();
       maskingSub.dispose();
       mlSub.dispose();

@@ -50,7 +50,7 @@ import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { familyToolsOf, type RailFamilies } from "./arrangement";
-import { isPlanned, tooltipFor, type SlotModel } from "./model";
+import { isInert, toolStatusOf, tooltipFor, type SlotModel } from "./model";
 import { flyoutPlacement, popoverAnchor, type RailAnchor } from "./RailTooltip";
 import {
   slotStyle,
@@ -229,7 +229,7 @@ export function ToolSlot({
       const start = slot.members.findIndex((m) => m.id === face.id);
       for (let step = 1; step <= slot.members.length; step++) {
         const next = slot.members[(start + step) % slot.members.length];
-        if (isPlanned(next)) continue;
+        if (isInert(next)) continue;
         onPick(next);
         return;
       }
@@ -281,11 +281,11 @@ export function ToolSlot({
         // that one waits ~1 s and can say no more than the name.
         aria-label={tooltipFor(face)}
         aria-pressed={isActive}
-        aria-disabled={isPlanned(face) ? true : undefined}
+        aria-disabled={isInert(face) ? true : undefined}
         data-tool-slot={slot.group}
         data-tool={face.id}
         data-tool-temporary={temporary ? "" : undefined}
-        data-tool-status={isPlanned(face) ? "planned" : undefined}
+        data-tool-status={toolStatusOf(face)}
         data-active={isActive ? "true" : "false"}
         data-context-dimmed={
           restricted && !restricted.has(face.id) ? "true" : undefined
@@ -359,7 +359,7 @@ export function ToolSlot({
           ...(restricted && !restricted.has(face.id)
             ? { opacity: 0.35 }
             : null),
-          ...(isPlanned(face) ? plannedStyle : null),
+          ...(isInert(face) ? plannedStyle : null),
         }}
       >
         <SlotGlyph tool={face} />

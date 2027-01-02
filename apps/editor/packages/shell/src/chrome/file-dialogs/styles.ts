@@ -87,3 +87,9 @@ export const columnStyle: CSSProperties = {
   flexDirection: "column",
   gap: 8,
 };
+
+export const problemStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  color: "var(--status-error)",
+};

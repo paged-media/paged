@@ -168,6 +168,9 @@ export interface ContextResolver {
   resolve(): Promise<boolean>;
   /** Does one hold unfinished work? */
   dirty(): boolean;
+  /** Does one that stays (editor ADR 1268) hold work the document has not:
+   *  unsaved work, with nothing to resolve first? */
+  unsaved(): boolean;
   /** Is one entered at all? */
   open(): boolean;
   /** Leave them all, because another document comes on screen: false when
@@ -373,6 +376,7 @@ export async function documentDirty(
   // A module's own document (editor ADR 1266): the engine holds none of it.
   const own = moduleDocumentOf(scope);
   if (own) return kindDocumentDirty(own) || documentNeedsSave(scope);
+  if (contextsOf(scope)?.unsaved()) return true;
   try {
     if ((await client.documentMeta()).dirty) return true;
   } catch {
