@@ -13,6 +13,7 @@ mod page_drawn;
 mod page_edits;
 mod page_support;
 mod page_table;
+mod print;
 mod sheets;
 mod surface;
 mod w2_annotations;

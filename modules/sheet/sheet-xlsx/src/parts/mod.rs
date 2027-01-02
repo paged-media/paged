@@ -31,6 +31,7 @@ pub mod drawing;
 pub mod external_link;
 pub mod freeze;
 pub mod metadata;
+pub mod page_setup;
 pub mod pictures;
 pub mod protection;
 pub mod shape_text;

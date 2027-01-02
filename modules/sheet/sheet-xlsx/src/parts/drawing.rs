@@ -76,6 +76,8 @@ pub struct DrawingItem {
     pub item: Item,
     /// The sheet's protection covers it.
     pub locked: bool,
+    /// It is on the printed page too.
+    pub prints: bool,
     pub hidden: bool,
 }
 
@@ -303,16 +305,19 @@ impl XlsxDocument {
                     .iter()
                     .find(|c| c.local.starts_with("nv"))
                     .and_then(|nv| nv.children.iter().find(|c| c.local == "cNvPr"));
+                let with_sheet = |what: &str| {
+                    a.child("clientData")
+                        .and_then(|c| c.attr(what))
+                        .is_none_or(|v| v != "0" && v != "false")
+                };
                 out.push(DrawingItem {
                     name: props
                         .and_then(|p| p.attr("name"))
                         .unwrap_or_default()
                         .to_string(),
                     hidden: props.and_then(|p| p.attr_bool("hidden")).unwrap_or(false),
-                    locked: a
-                        .child("clientData")
-                        .and_then(|c| c.attr("fLocksWithSheet"))
-                        .is_none_or(|v| v != "0" && v != "false"),
+                    locked: with_sheet("fLocksWithSheet"),
+                    prints: with_sheet("fPrintsWithSheet"),
                     item: reader.item(item, 0),
                     anchor,
                     id,

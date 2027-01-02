@@ -1,0 +1,40 @@
+# sheet.print.*: how a sheet is printed, which pages that makes, and each page
+# as a scene a surface shows and the engine writes into a PDF (sheet ADR 548,
+# engine ADR 1586).
+
+- id: sheet.print.setup
+  title: The page setup of a sheet is read, changed and written back (paper, margins, scale or fit, titles, areas, breaks, headers and footers)
+  ruling: "Only what differs is written, in the elements Excel keeps it in; what the setup does not know stays. The answer of a change is the setup from before, which set again takes it back."
+  status: implemented
+  provenance: ["ECMA-376 §18.3.1.62 (pageMargins), §18.3.1.63 (pageSetup), §18.3.1.70 (printOptions), §18.3.1.46 (headerFooter), §18.3.1.74 (rowBreaks)", "sheet ADR 548"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/print.rs::a_page_setup_is_read_changed_and_kept__feat__sheet_print_setup"
+      - "sheet-file/tests/it/print.rs::what_a_page_setup_does_not_know_stays__feat__sheet_print_setup"
+      - "sheet-file/tests/it/print.rs::a_page_setup_that_cannot_be_is_refused__feat__sheet_print_setup"
+
+- id: sheet.print.pages
+  title: A sheet, some areas or a workbook is divided into pages where Excel divides it
+  ruling: "Whole tracks, manual breaks, one scale for all pages, titles after their own page, hidden tracks left out, no pages at the end that show nothing. The sizes of the tracks decide; no page is drawn for it."
+  status: implemented
+  provenance: ["Excel for Mac 16, the pages of its PDFs", "sheet ADR 548"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/print.rs::a_page_ends_where_excel_ends_it__feat__sheet_print_pages"
+      - "sheet-file/tests/it/print.rs::a_sheet_is_made_as_small_as_its_pages_need__feat__sheet_print_pages"
+      - "sheet-file/tests/it/print.rs::titles_are_on_every_page_after_their_own__feat__sheet_print_pages"
+      - "sheet-file/tests/it/print.rs::a_print_ends_with_the_last_page_that_shows_something__feat__sheet_print_pages"
+      - "sheet-file/tests/it/print.rs::a_selection_and_a_workbook_print__feat__sheet_print_pages"
+      - "sheet-file/tests/it/print.rs::a_print_that_never_ends_is_refused__feat__sheet_print_pages"
+
+- id: sheet.print.page-view
+  title: A printed page is drawn as the worksheet is, with its titles, grid lines, headings, header and footer
+  status: implemented
+  provenance: ["ECMA-376 §18.3.1.46 (header and footer codes)", "sheet ADR 548"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/print.rs::a_page_shows_its_cells_at_the_prints_scale__feat__sheet_print_page_view"
+      - "sheet-file/tests/it/print.rs::a_text_goes_on_over_the_next_page__feat__sheet_print_page_view"
+      - "sheet-file/tests/it/print.rs::headings_and_grid_lines_are_printed__feat__sheet_print_page_view"
+      - "sheet-file/tests/it/print.rs::a_header_and_a_footer_say_what_their_codes_mean__feat__sheet_print_page_view"
+      - "sheet-file/tests/it/print.rs::errors_and_objects_print_as_the_sheet_says__feat__sheet_print_page_view"

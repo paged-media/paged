@@ -115,6 +115,7 @@ struct Object {
     rect: [f64; 4],
     hidden: bool,
     locked: bool,
+    prints: bool,
     drawn: RefCell<Option<Rc<Drawn>>>,
 }
 
@@ -185,7 +186,7 @@ impl SheetSession {
         at.map(|i| i as u32)
     }
 
-    fn theme(&self) -> [u32; 12] {
+    pub(super) fn theme(&self) -> [u32; 12] {
         self.doc
             .chart_theme
             .unwrap_or(sheet_chart::colors::OFFICE_THEME)
@@ -231,9 +232,9 @@ impl SheetSession {
         let object = |id: String, kind, name, what, anchor: &PictureAnchor| {
             let AtCells { x, y, w, h, .. } = place_anchor(model, sheet, &source.tracks, anchor);
             let drawn = kept.get(id.as_str()).and_then(|o| o.drawn.borrow().clone());
-            let (hidden, locked) = match &what {
-                What::Item(item) => (item.hidden, item.locked),
-                _ => (false, true),
+            let (hidden, locked, prints) = match &what {
+                What::Item(item) => (item.hidden, item.locked, item.prints),
+                _ => (false, true, true),
             };
             Object {
                 id,
@@ -243,6 +244,7 @@ impl SheetSession {
                 rect: [x, y, w, h],
                 hidden,
                 locked,
+                prints,
                 drawn: RefCell::new(drawn),
             }
         };
@@ -447,6 +449,22 @@ impl SheetSession {
         })
     }
 
+    /// What lies on a sheet when it is printed.
+    pub(super) fn with_printed<T>(
+        &self,
+        sheet: SheetId,
+        font: &str,
+        show: impl FnOnce(&SheetObjects<'_>) -> T,
+    ) -> T {
+        let lying = self.lying_on(sheet);
+        let (at, list): (Vec<usize>, Vec<SheetObject>) = lying.printed().unzip();
+        let drawing = |i: usize| self.drawing(&lying, &lying.objects[at[i]], font);
+        show(&SheetObjects {
+            list: &list,
+            drawing: &drawing,
+        })
+    }
+
     /// A cell that holds a picture shows that and not its value, which is an
     /// error to programs that do not know such pictures.
     pub(super) fn clear_pictured(&self, sheet: SheetId, grid: &mut GridScene) {
@@ -615,6 +633,13 @@ impl Object {
 }
 
 impl Lying {
+    /// What shows of it on a printed page, each with its index.
+    pub(super) fn printed(&self) -> impl Iterator<Item = (usize, SheetObject)> + '_ {
+        let shown = self.at.iter().zip(&self.shown);
+        let prints = shown.filter(|(i, _)| self.objects[**i].prints);
+        prints.map(|(i, o)| (*i, o.clone()))
+    }
+
     fn of(source: Source, objects: Vec<Object>) -> Self {
         let shown = objects.iter().enumerate();
         let (at, shown) = shown.filter_map(|(i, o)| Some((i, o.shown()?))).unzip();
