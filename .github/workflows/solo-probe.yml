@@ -104,12 +104,12 @@ jobs:
         working-directory: apps/editor/apps/canvas
         env:
           CI: "1"
-        run: npx playwright test --project=worksheet --reporter=blob,list
+        run: npx playwright test --project=worksheet --reporter=list --retries=0 --trace=retain-on-failure solo-image
       - name: upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: blob-report-worksheet
-          path: apps/editor/apps/canvas/blob-report
+          name: image-results
+          path: apps/editor/apps/canvas/test-results
           retention-days: 7
 
