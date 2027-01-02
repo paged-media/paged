@@ -19,6 +19,7 @@
 // The text door, `host.text`.
 
 import type { Disposable } from "./editor.js";
+import type { BundleHost } from "./host.js";
 import type { PropertyPath, Value } from "./wire.js";
 
 /** Font advance + vertical metrics, in document points (pt). */
@@ -146,8 +147,14 @@ export interface TextSurface {
    * typist's next word comes between the two. Typing waits for `task`, so
    * ask nobody anything in it, and take no other turn in it. Runs at once
    * without `supports("text.inTurn@1")`.
+   *
+   * Use the host `task` is given: a task that waits some seconds for
+   * anything but the document is let go, typing goes on, and that host
+   * refuses what the task still asks of it. The answer is undefined for
+   * such a task, and for one whose document is no longer on screen when its
+   * turn comes: that one is not run.
    */
-  inTurn<T>(task: () => Promise<T>): Promise<T>;
+  inTurn<T>(task: (host: BundleHost) => Promise<T>): Promise<T | undefined>;
   /**
    * Apply a paragraph or character STYLE (its `Self` id) to the selected
    * text: the paragraph style to every paragraph the selection touches,

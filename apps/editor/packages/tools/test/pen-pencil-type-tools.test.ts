@@ -23,7 +23,11 @@
 import { describe, expect, it, spyOn, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
-import { createEditorScope, setApplication } from "@paged-media/shell";
+import {
+  createEditorScope,
+  setApplication,
+  TEXT_TURNS,
+} from "@paged-media/shell";
 import { covers, expectNoCommit, expectOneCommit } from "@paged-media/test-kit";
 
 import { createPencilHandler } from "../src/handlers/pencil-tool";
@@ -542,6 +546,44 @@ describe("Type tool (the drag)", () => {
         args: { pageId: "page-1", bounds: [100, 700, 200, 800] },
       },
     ]);
+  });
+
+  it("a key pressed right after the drag waits for the range it selects @level:gesture", async () => {
+    let answer = () => {};
+    const late = new Promise<void>((r) => (answer = r));
+    const { fake, g } = harness({ hitTest: () => TEXT });
+    const scope = createEditorScope();
+    const at: unknown[] = [];
+    Object.assign(fake.shell, {
+      scope,
+      contentSelection: {
+        contentSelection: null,
+        setContentSelection: (s: { start: number; end: number }) =>
+          void at.push([s.start, s.end]),
+      },
+    });
+    const send = fake.shell.client.send.bind(fake.shell.client);
+    fake.shell.client.send = (async (m: Parameters<typeof send>[0]) => {
+      const reply = await send(m);
+      if (m.kind !== "hitTest") return reply;
+      const [x] = (m.payload as { docPoint: [number, number] }).docPoint;
+      if (x === 300) await late;
+      return {
+        ...reply,
+        payload: {
+          ...(reply as { payload: object }).payload,
+          storyId: "s",
+          offsetWithinStory: x / 10,
+        },
+      };
+    }) as typeof send;
+    await g
+      .tool(createTypeHandler)
+      .drag({ from: [100, 100], to: [300, 100] })
+      .settle();
+    const atKey = scope.get(TEXT_TURNS).take(() => at.at(-1));
+    answer();
+    expect(await atKey).toEqual([10, 30]);
   });
 
   it("where the text is the document a drag pulls out no frame @level:gesture", async () => {

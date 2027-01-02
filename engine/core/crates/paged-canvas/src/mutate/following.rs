@@ -21,12 +21,12 @@
 use paged_model::{CharacterRun, Paragraph};
 
 /// The formatting of the paragraph after `para`, and of what is typed in it
-/// while it is empty: `para`'s and `run`'s own, or `next_style` and nothing
-/// else. What marks one place stays where it is: a drop cap, a break before
+/// while it is empty: `para`'s own and that of `typed`, its runs up to the
+/// caret's, or `next_style` and nothing else. What marks one place stays where it is: a drop cap, a break before
 /// the paragraph, a list's new count, a link, a comment.
 pub(super) fn following(
     para: &Paragraph,
-    run: Option<&CharacterRun>,
+    typed: &[CharacterRun],
     next_style: Option<String>,
 ) -> (Paragraph, Option<CharacterRun>) {
     if let Some(style) = next_style {
@@ -61,14 +61,20 @@ pub(super) fn following(
         equations: Vec::new(),
         ..para.clone()
     };
-    (format, run.and_then(typing_run))
+    (format, typing_run(typed))
 }
 
-/// An empty run formatted as `run`; `None` when that is no formatting.
-fn typing_run(run: &CharacterRun) -> Option<CharacterRun> {
+/// An empty run formatted as the last of `runs`; `None` when that is no
+/// formatting. A link's look is the link's: the text before it counts, or
+/// where there is none, the link's without its character style.
+pub(super) fn typing_run(runs: &[CharacterRun]) -> Option<CharacterRun> {
+    let last = runs.last()?;
+    let unlinked = runs.iter().rfind(|r| r.hyperlink_source.is_none());
+    let run = unlinked.unwrap_or(last);
     let plain = CharacterRun::default();
     let format = CharacterRun {
         text: String::new(),
+        character_style: unlinked.and_then(|r| r.character_style.clone()),
         nested_character_style: None,
         ruby_flag: None,
         ruby_type: None,

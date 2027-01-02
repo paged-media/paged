@@ -4,7 +4,7 @@
 - **Scope:** `apps/canvas/src/ui/useTextEditing.ts` and `ui/text-editing/`,
   `commands/text-format-commands.ts`, `commands/clipboard-commands.ts`,
   `app/integration/use-caret-in-view.ts`; `packages/shell/src/state/selection-ends.ts`,
-  `history-caret.ts`, `focus/key-ownership.ts`, `registries/keybinding.ts`;
+  `text-turns.ts`, `history-caret.ts`, `focus/key-ownership.ts`, `registries/keybinding.ts`;
   `platform/shared/panel-kit/src/field-keys.ts`; `modules/doc` (Word's keys). Engine:
   [ADR 1517](../../../../engine/core/docs/adr/1517-text-is-stepped-copied-and-undone-as-a-writer-sees-it.md).
   Amends [ADR 1232](1232-performance-budgets.md) decision 6,
@@ -46,9 +46,10 @@ work in a table cell.
    goes to the next cell and Shift+Tab to the one before; Tab in the last cell adds a row.
 7. **A format chosen at a caret is held for the text typed next.** Inside a word it formats the
    word, as before. What was pressed first takes effect first: a command on the caret's formatting
-   takes its turn among the keys (`ui/text-editing/text-turns.ts`, a module's through
-   `host.text.inTurn`), so ⌘B between two words typed quickly stands between them. Enter carries a
-   held format to the next line.
+   takes its turn among the keys (`text-turns.ts` of the shell, a module's through
+   `host.text.inTurn`), so ⌘B between two words typed quickly stands between them. So does a press
+   that puts the caret or ends a drag over text: what is typed next goes there. Enter carries a held
+   format to the next line. What was pressed in a document is not done to another one.
 8. **The view follows the caret** when a key takes it out of the window, just far enough. A press
    or a scroll on the canvas stops that until the next key.
 9. **A field keeps its own keys and lets the shortcuts through.** Save, Search and Find work with

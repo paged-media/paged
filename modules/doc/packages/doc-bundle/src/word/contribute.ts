@@ -218,10 +218,8 @@ export function contributeWord(
   };
   const hasText = () => host.text?.selection() != null;
   // What formats the text takes its turn among the keys.
-  const command = (name: WordCommandName) => {
-    const here = documentHere(host);
-    return host.text.inTurn(() => runWordCommand(here, name, state));
-  };
+  const command = (name: WordCommandName) =>
+    host.text.inTurn((turn) => runWordCommand(documentHere(turn), name, state));
   const run = (name: WordCommandName) =>
     command(name).catch((err: unknown) =>
       host.log.warn(`paged.doc: ${name} failed: ${String(err)}`),
@@ -267,7 +265,7 @@ export function contributeWord(
     );
   }
 
-  const inTurn = (task: () => Promise<unknown>) =>
+  const inTurn = (task: (turn: BundleHost) => Promise<unknown>) =>
     void host.text.inTurn(task).then(() => store.refreshFormat());
   const write = (
     path:
@@ -276,19 +274,19 @@ export function contributeWord(
       | { type: "text"; value: string }
       | { type: "length"; value: number }
       | { type: "colorRef"; value: string },
-  ) => inTurn(() => host.text.format([{ path, value }]));
+  ) => inTurn((turn) => turn.text.format([{ path, value }]));
   const home = makeHomeGroups(
     store,
     {
       run: (name) => void run(name).then(() => store.refreshFormat()),
       applyParagraphStyle: (id) =>
-        inTurn(() => host.text.applyStyle("paragraph", id)),
+        inTurn((turn) => turn.text.applyStyle("paragraph", id)),
       setFontFamily: (family) =>
         write("characterFontFamily", { type: "text", value: family }),
       setFontSize: (size) =>
         write("characterFontSize", { type: "length", value: size }),
       setTextColor: (swatch) =>
-        inTurn(() => setTextColor(host, store.get().swatches, swatch)),
+        inTurn((turn) => setTextColor(turn, store.get().swatches, swatch)),
       setHighlight: (swatch) => {
         if (swatch !== "Swatch/None") state.highlight = swatch;
         write("characterHighlightColor", {
@@ -298,8 +296,8 @@ export function contributeWord(
       },
       setShading: (swatch) => {
         state.shading = swatch;
-        inTurn(() =>
-          host.text.format([
+        inTurn((turn) =>
+          turn.text.format([
             {
               path: "paragraphShadingOn",
               value: { type: "bool", value: true },
