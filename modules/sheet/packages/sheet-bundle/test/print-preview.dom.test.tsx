@@ -325,10 +325,11 @@ describe("the print preview", () => {
       detail: "no room",
       documentChanged: false,
     });
-    expect(screen.getByRole("button", { name: "Print" })).toHaveProperty(
-      "disabled",
-      false,
-    );
+    expect(
+      screen
+        .getByRole("button", { name: "Print" })
+        .getAttribute("aria-disabled"),
+    ).toBeNull();
   });
 
   test("Esc brings the cells back", async () => {

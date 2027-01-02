@@ -156,6 +156,12 @@ export function PrintPreview({
       ?.focus({ preventScroll: true });
   }, [printing]);
 
+  /** The control a command opens the pages at: focus comes back to it. */
+  const aimed = (aim: typeof printing) => ({
+    "data-print-aim": aim,
+    "data-document-field": aim === printing ? "" : undefined,
+  });
+
   const scope = scopeOf(what, now.sheet, now.areas);
   const { pages, refused } = runOf(session, scope, now.revision);
   const index = Math.min(at, Math.max(0, pages.length - 1));
@@ -170,10 +176,13 @@ export function PrintPreview({
   };
   const go = (to: number) => setAt(Math.max(0, Math.min(pages.length - 1, to)));
   const writing = written !== null;
+  // Said, not switched off: a button that goes takes the focus with it.
+  const idle = writing || !page;
   const make = (
     action: string,
     use: (pdf: ViewPdfFile, name: string) => Promise<unknown>,
   ) => {
+    if (idle) return;
     stopped.current = false;
     setWritten(0);
     void deliver(host, session, scope, {
@@ -208,6 +217,8 @@ export function PrintPreview({
   return (
     <div
       ref={root}
+      // A press beside the controls keeps the keys here.
+      tabIndex={-1}
       role="region"
       aria-label={t(PRINT.title)}
       data-testid="sheet-print"
@@ -216,11 +227,12 @@ export function PrintPreview({
         position: "absolute",
         inset: 0,
         zIndex: 6,
-        display: "flex",
-        flexDirection: "column",
+        display: "grid",
+        gridTemplateRows: "auto minmax(0, 1fr)",
         background: "var(--pg-bg, #ffffff)",
         color: "var(--pg-fg, #1a1a1a)",
         font: "12px var(--font-sans, sans-serif)",
+        outline: "none",
       }}
     >
       <div style={bar}>
@@ -250,9 +262,9 @@ export function PrintPreview({
         ) : null}
         <button
           type="button"
-          data-print-aim="pdf"
+          {...aimed("pdf")}
           className={OUTLINE}
-          disabled={writing || !page}
+          aria-disabled={idle || undefined}
           onClick={() =>
             make(t(PRINT.actionPdf), ({ bytes }, suggestedName) =>
               host.shell.saveFile({
@@ -267,9 +279,9 @@ export function PrintPreview({
         </button>
         <button
           type="button"
-          data-print-aim="print"
+          {...aimed("print")}
           className={PRIMARY}
-          disabled={writing || !page}
+          aria-disabled={idle || undefined}
           onClick={() =>
             make(t(PRINT.actionPrint), ({ bytes }, suggestedName) =>
               host.shell.printPdf({ suggestedName, bytes }),
@@ -279,11 +291,15 @@ export function PrintPreview({
           {t(PRINT.print)}
         </button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) 272px",
+          gridTemplateRows: "minmax(0, 1fr)",
+        }}
+      >
         <div
           style={{
-            flex: 1,
-            minWidth: 0,
             display: "flex",
             flexDirection: "column",
             background: "var(--pg-muted, #e9e9e5)",
@@ -357,8 +373,6 @@ export function PrintPreview({
         </div>
         <div
           style={{
-            width: 272,
-            flexShrink: 0,
             overflowY: "auto",
             padding: 12,
             boxSizing: "border-box",
@@ -371,7 +385,7 @@ export function PrintPreview({
           <label style={settingRow}>
             {t(PRINT.what)}
             <select
-              data-print-aim="setup"
+              {...aimed("setup")}
               className="pg-select"
               value={what}
               onChange={(e) => {

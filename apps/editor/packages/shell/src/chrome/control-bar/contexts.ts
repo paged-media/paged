@@ -97,6 +97,7 @@ export const LAYOUT_CONTEXT = "paged.layout.";
 
 export const BAR_CONTEXT = {
   empty: "paged.layout.empty",
+  own: "paged.layout.own",
   opening: "paged.layout.opening",
   document: "paged.layout.document",
   object: "paged.layout.object",
@@ -203,8 +204,10 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   const out: string[] = [];
   if (input.editContext) out.push(input.editContext);
   if (input.loading) out.push(BAR_CONTEXT.opening);
-  else if (input.own && input.editContext) {
-    // Its module's context, above, is the whole bar.
+  else if (input.own) {
+    // Its module's context, above, is the whole bar; while the module has
+    // none (its pages before they are printed), nothing is.
+    if (!input.editContext) out.push(BAR_CONTEXT.own);
   } else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
   else if (input.thread) {
     // A loaded thread is the bar's whole business; Pages stays, so the

@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "bun:test";
 import type { ViewPdfOptions } from "@paged-media/plugin-api";
 
-import { printFileName, writePdf } from "../src/printing";
+import { printFileName, printsOnLetter, writePdf } from "../src/printing";
 import { createWorkbookSession } from "../src/session";
 import { fakeBundleHost } from "./fake-host";
 
@@ -79,6 +79,27 @@ describe("printing a workbook", () => {
     expect(printFileName("Costs 2027.xlsx")).toBe("Costs 2027.pdf");
     expect(printFileName("v1.2 draft.csv")).toBe("v1.2 draft.pdf");
     expect(printFileName(null)).toBe("Book1.pdf");
+  });
+
+  it("knows where paper is Letter", () => {
+    expect(["en-US", "en", "es-MX"].map(printsOnLetter)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(["de", "en-GB", "fr-FR", "ja"].map(printsOnLetter)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it.skipIf(!built)("gives a new sheet the paper of its workbook", async () => {
+    const { session } = await workbook();
+    session.setPageSetup(0, { paper: { name: "A3" } });
+    session.addSheet();
+    expect(session.pageSetup(1)!.paper.name).toBe("A3");
   });
 
   it.skipIf(!built)("changes a page setup in one undo step", async () => {

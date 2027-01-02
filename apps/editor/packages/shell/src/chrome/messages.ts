@@ -150,6 +150,8 @@ export const PALETTE = defineMessages("shell.palette", {
 
 export const HEADER = defineMessages("shell.header", {
   untitled: "Untitled document",
+  // Of an application: a workbook, a letter or a presentation.
+  untitledFile: "Untitled",
   noDocument: "No document",
   /** The browser tab's title while a document is open (F-24). */
   pageTitle: "{name} — Paged.",

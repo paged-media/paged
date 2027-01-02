@@ -158,6 +158,38 @@ export function printing(deps: PrintingDeps): Printing {
   };
 }
 
+/** Where paper is Letter, and lengths are in inches. */
+const LETTER_REGIONS = /^(US|CA|MX|PH|CL|CO|VE|GT|CR|PR|DO|SV|NI|PA|BZ|HN)$/;
+
+/** Does a language tag's region (its most likely one, without one) print on
+ *  Letter? The others do on A4. */
+export function printsOnLetter(
+  lang = (typeof navigator !== "undefined" && navigator.language) || "en",
+): boolean {
+  return LETTER_REGIONS.test(new Intl.Locale(lang).maximize().region ?? "");
+}
+
+/** Give a new workbook the paper of the region; without one a file means
+ *  Letter. */
+export function takeRegionPaper(engine: SheetEngine, sheet: number): void {
+  if (!printsOnLetter())
+    engine.setPageSetup?.(sheet, { paper: { name: "A4" } });
+}
+
+/** Give a new sheet the paper of another one of its workbook. */
+export function takePaperOf(
+  engine: SheetEngine,
+  from: number,
+  to: number,
+): void {
+  const paper = engine.pageSetup?.(from).paper;
+  if (!paper || paper.id === 1) return;
+  const { id, width, height } = paper;
+  engine.setPageSetup?.(to, {
+    paper: id === null ? { width, height } : { id },
+  });
+}
+
 /** The file a print is written to. */
 export function printFileName(workbook: string | null): string {
   return `${(workbook ?? "Book1").replace(/\.[^.]*$/, "")}.pdf`;

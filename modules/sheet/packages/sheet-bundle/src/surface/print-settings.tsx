@@ -30,6 +30,7 @@ import type {
   PageSetupChange,
 } from "../engine-print";
 import { PRINT } from "../messages";
+import { printsOnLetter } from "../printing";
 import type { WorkbookSession } from "../session";
 import { useSessionView } from "./surface-link";
 
@@ -255,6 +256,7 @@ export function PrintSettings({
               <NumericField
                 value={setup.margins[key]}
                 length
+                unit={printsOnLetter() ? "in" : "mm"}
                 min={0}
                 ariaLabel={t(PRINT[key])}
                 onCommit={(pt) =>

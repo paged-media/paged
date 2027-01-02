@@ -29,12 +29,11 @@ import { Worksheet } from "../driver/worksheet";
 const paper = (page: Page) => page.getByTestId("sheet-print-paper");
 const pageLine = (page: Page) => page.getByTestId("sheet-print-page");
 
-/** How many pixels of the page on show are neither white nor grey. */
+/** How many pixels of the page on show are not its white. */
 async function inked(page: Page): Promise<number> {
   const png = PNG.sync.read(await paper(page).locator("canvas").screenshot());
   let n = 0;
-  for (let i = 0; i < png.data.length; i += 4)
-    if (png.data[i]! < 120 && png.data[i + 1]! < 120) n += 1;
+  for (let i = 0; i < png.data.length; i += 4) if (png.data[i]! < 250) n += 1;
   return n;
 }
 

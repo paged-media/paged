@@ -44,6 +44,7 @@ import {
   XLSX_MIME,
 } from "./import-xlsx";
 import { FILES, SAVING } from "./messages";
+import { takeRegionPaper } from "./printing";
 import type { WorkbookSession } from "./session";
 import type { WorksheetUi } from "./surface/worksheet-ui";
 
@@ -167,8 +168,9 @@ export function workbookKind(
       if (template) await load(template, UNTITLED);
       else {
         await session().newWorkbook();
-        const { bootError } = session().state();
+        const { bootError, engine } = session().state();
         if (bootError) throw new Error(bootError);
+        if (engine) takeRegionPaper(engine, 0);
         screen()?.print(null);
       }
       // A file of this workbook is still to be written.

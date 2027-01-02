@@ -24,6 +24,7 @@
 import type { FormatStep } from "./document-memory";
 import type { SheetEngine, SheetInfo } from "./engine";
 import type { SheetRenumbered } from "./engine-objects";
+import { takePaperOf } from "./printing";
 import type { SessionResult } from "./session-state";
 
 export interface SheetTabs {
@@ -144,7 +145,9 @@ export function sheetTabs(deps: SheetTabsDeps): SheetTabs {
     addSheet(name) {
       let id = -1;
       const add = (e: SheetEngine) => {
+        const first = e.listSheets()[0];
         id = door(e, "addSheet")(name ?? "");
+        if (first) takePaperOf(e, first.id, id);
       };
       const undo = (e: SheetEngine) => door(e, "deleteSheet")(id);
       return then(change(add, { undo, redo: add }), () => deps.show(id));
