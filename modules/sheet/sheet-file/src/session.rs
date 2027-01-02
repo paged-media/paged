@@ -49,6 +49,8 @@ pub mod cf;
 mod chart_style;
 pub mod charts;
 pub mod csv;
+pub mod csv_file;
+mod csv_locale;
 mod docstyles;
 pub mod drawn;
 pub mod files;
@@ -189,6 +191,9 @@ pub struct SortResult {
     /// format) — the journal restores `before` over `range` on undo.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub styles: Option<StyleSwap>,
+    /// The texts of a CSV file a sort carried along (`move_texts` undoes it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub texts: Option<csv_file::TextMoves>,
 }
 
 /// The style ids of a range before and after an operation, row-major
@@ -469,21 +474,19 @@ pub struct SheetSession {
     formula_lang: sheet_parser::dialect::FormulaLang,
     /// Which of the document's workbooks this is (sheet ADR 543).
     workbook: Option<u32>,
+    /// The form of the delimited file it was read from.
+    csv: Option<Box<csv_file::CsvSource>>,
 }
 
-/// The T0 cap on cells materialized by a single [`SheetSession::get_range_lowered`]
-/// call (FREEZE AMENDMENT, audit finding 1).
+/// The T0 cap on cells materialized by a single
+/// [`SheetSession::get_range_lowered`] call.
 ///
 /// `lower_range` eagerly materializes `rows * cols` [`sheet_lower::LoweredCell`]s
 /// to cover the range positionally. A full-sheet range like `A1:XFD1048576`
-/// (1,048,576 rows × 16,384 cols ≈ 1.7e10 cells) would abort the wasm
-/// allocator and poison the wasm-bindgen borrow, bricking the session. We
-/// reject the lowering BEFORE materializing whenever the range area exceeds
-/// this cap. The cap is the Excel single-column row count (1,048,576) — exactly
-/// one full column lowers in well under a second (it is sparse/empty), while
-/// any genuinely huge rectangle is rejected. T1 virtualization (S-02 sheets
-/// grid) will lift this; until then a degraded-text frame over a million-cell
-/// rectangle is not a real publishing target.
+/// (≈ 1.7e10 cells) would abort the wasm allocator and poison the wasm-bindgen
+/// borrow, bricking the session, so a larger area is rejected BEFORE anything
+/// is materialized. The cap is Excel's row count (1,048,576): one full column
+/// lowers in well under a second (it is sparse/empty).
 const T0_LOWER_CELL_CAP: u64 = 1_048_576;
 
 /// Error type — a plain string the wasm shim maps to `JsValue::from_str`.
@@ -725,8 +728,7 @@ impl SheetSession {
 
     /// An empty workbook with one sheet "Sheet1" — lets the panel start without
     /// a file. The container is a fresh in-memory minimal XLSX so `save_xlsx`
-    /// stays total. We `mem::take` the model out (a `Default` placeholder is
-    /// left in the doc) and move it into the engine, same as `load_xlsx`.
+    /// stays total. The model moves into the engine, as in `load_xlsx`.
     pub fn new() -> SheetSession {
         let config = EngineConfig::default();
         let mut doc = XlsxDocument::open(&empty_workbook_bytes())
@@ -753,6 +755,7 @@ impl SheetSession {
             view: Default::default(),
             formula_lang: Default::default(),
             workbook: None,
+            csv: None,
         }
     }
 
@@ -792,10 +795,7 @@ impl SheetSession {
     ///
     /// The writer borrows the ENGINE's model ([`XlsxDocument::save_model`]):
     /// the engine, its dependency graph, dirty set and spill ledger survive
-    /// the save untouched. (Before 2026-10 the save moved the model out and
-    /// rebuilt the engine with `Engine::new`, which marked every formula
-    /// dirty — the next edit after a save re-evaluated the whole workbook —
-    /// and dropped the spill ledger.)
+    /// the save untouched.
     pub fn save_xlsx(&mut self) -> Result<Vec<u8>, SessionError> {
         let engine = self
             .engine

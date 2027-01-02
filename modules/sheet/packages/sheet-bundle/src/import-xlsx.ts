@@ -84,16 +84,15 @@ export function isDelimited(name: string): boolean {
   return /\.(csv|tsv|tab)$/i.test(name);
 }
 
-/** Import picked/dropped bytes by kind: CSV/TSV text (decoded as UTF-8,
- *  typed in Rust) or an XLSX package. False when the file did not open: the
+/** Import picked/dropped bytes by kind: CSV/TSV text (decoded and typed in
+ *  Rust) or an XLSX package. False when the file did not open: the
  *  workbook that was open stays, with its placements (Direct Layout 31.01). */
 export async function importBytes(
   session: WorkbookSession,
   bytes: Uint8Array,
   name: string,
 ): Promise<boolean> {
-  if (isDelimited(name))
-    return session.importCsv(new TextDecoder("utf-8").decode(bytes), name);
+  if (isDelimited(name)) return session.importCsv(bytes, name);
   if (isOpenDocument(name)) return session.importOds(bytes, name);
   return session.import(bytes, name);
 }

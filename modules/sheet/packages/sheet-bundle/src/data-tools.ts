@@ -44,6 +44,7 @@ import type {
 } from "./engine-w2";
 import { t as say } from "@paged-media/strings";
 import { DATA_TOOLS } from "./messages";
+import { carriedStep } from "./workbook-steps";
 import {
   a1OfRange,
   columnLetters,
@@ -407,14 +408,7 @@ export function createDataTools(ctx: DataToolsContext): {
     } catch (err) {
       return { ok: false, message: message(err) };
     }
-    const styles = res.styles;
-    const step: DataStep | null =
-      styles && e.setStyleIds
-        ? {
-            undo: (x) => x.setStyleIds!(sheet, styles.range, styles.before),
-            redo: (x) => x.setStyleIds!(sheet, styles.range, styles.after),
-          }
-        : null;
+    const step: DataStep | null = carriedStep(sheet, res);
     if (res.edits.length > 0 || step) ctx.journal(res.edits, step);
     dropMemo();
     ctx.repaint();

@@ -76,6 +76,7 @@ function fakeSession() {
     opens: true,
     chart: false,
     saves: null as Uint8Array | null,
+    stopped: false,
     typed: "123",
     edit: () => void (revision += 1),
     startTyping: () => void (editing = true),
@@ -89,8 +90,7 @@ function fakeSession() {
     state: () => ({
       engine: {
         lossesAs: () => fake.losses,
-        exportCsv: (sheet: number, o: { delimiter: string }) =>
-          `${sheet}${o.delimiter}x`,
+        hasStopped: () => fake.stopped,
       },
       activeSheet: 2,
       bootError: null,
@@ -244,9 +244,22 @@ describe("the workbook kind", () => {
     );
   });
 
-  it("writes the sheet on show as text", async () => {
-    const { kind } = fakeSession();
-    expect(textOf((await kind.serialize("tsv")).bytes)).toBe("2\tx");
+  it("writes a CSV file nobody changed as it came", async () => {
+    const { fake, kind } = fakeSession();
+    fake.losses = { ...NOTHING, formatting: true };
+    await kind.open(file("Lines.csv", "00123;x"));
+    const { bytes, losses } = await kind.serialize("csv");
+    expect(textOf(bytes)).toBe("00123;x");
+    expect(losses).toEqual([]);
+    fake.edit();
+    expect(textOf((await kind.serialize("csv")).bytes)).toBe("csv r2");
+  });
+
+  it("says what to do when the engine has stopped", async () => {
+    const { fake, kind } = fakeSession();
+    fake.saves = new Uint8Array();
+    fake.stopped = true;
+    await expect(kind.serialize("xlsx")).rejects.toThrow("Reload the page");
   });
 
   it("names what a format leaves out", async () => {
@@ -265,6 +278,15 @@ describe("the workbook kind", () => {
       "1 formula, saved as its value",
       "Formatting",
       "Charts, pictures and comments",
+    ]);
+    fake.losses = {
+      ...NOTHING,
+      encoding: { encoding: "Windows-1252", characters: "Ω ж" },
+      unreadable: 2,
+    };
+    expect((await kind.serialize("csv")).losses).toEqual([
+      "Windows-1252, which has no Ω ж: the file is written in UTF-8",
+      "2 characters that could not be read",
     ]);
   });
 

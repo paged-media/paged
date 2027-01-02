@@ -326,12 +326,13 @@ fn columns_past_the_edge_of_the_page_are_said() {
 }
 
 #[test]
-fn a_csv_opens_by_its_name_in_the_language_asked_for() {
+fn a_csv_opens_by_its_name_in_the_language_it_shows_or_the_one_asked_for() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("prices.csv");
-    std::fs::write(&file, "name;price\r\nLamp;1.234,50\r\n").unwrap();
-    let german = OpenOptions {
-        csv_locale: Some("de-DE".into()),
+    let prices = "name;price\r\nL\u{fc}ster;1.234,50\r\n";
+    std::fs::write(&file, prices).unwrap();
+    let english = OpenOptions {
+        csv_locale: Some("en-US".into()),
         ..OpenOptions::default()
     };
     let mut app = app();
@@ -342,14 +343,30 @@ fn a_csv_opens_by_its_name_in_the_language_asked_for() {
         let session = SheetSession::load_xlsx(&kept).unwrap();
         (session.get_cell_input(0, 1, 1), doc)
     };
-    assert_eq!(read(&mut app, &german).0, "1234.5");
-    let (text, doc) = read(&mut app, &OpenOptions::default());
+    assert_eq!(read(&mut app, &OpenOptions::default()).0, "1234.5");
+    let (text, doc) = read(&mut app, &english);
     assert_eq!(text, "1.234,50");
 
     let model = app.session(doc).unwrap().model().unwrap();
-    assert_eq!(tables(model)[0][1], ["Lamp", "1.234,50"]);
+    assert_eq!(tables(model)[0][1], ["L\u{fc}ster", "1.234,50"]);
     let out = export(&mut app, doc, ExportFormat::Tsv).unwrap();
-    assert_eq!(out, "\u{feff}name\tprice\r\nLamp\t1.234,50\r\n".as_bytes());
+    assert_eq!(
+        out,
+        "\u{feff}name\tprice\r\nL\u{fc}ster\t1.234,50\r\n".as_bytes()
+    );
+
+    // In the encodings a spreadsheet writes.
+    let latin = prices.chars().map(|c| c as u8).collect::<Vec<_>>();
+    let units = [0xFEFF].into_iter().chain(prices.encode_utf16());
+    let utf16 = units.flat_map(u16::to_le_bytes).collect::<Vec<_>>();
+    for bytes in [latin, utf16] {
+        std::fs::write(&file, bytes).unwrap();
+        let (price, doc) = read(&mut app, &OpenOptions::default());
+        assert_eq!(price, "1234.5");
+        let model = app.session(doc).unwrap().model().unwrap();
+        assert_eq!(tables(model)[0][1][0], "L\u{fc}ster");
+    }
+
     // The same text under another name is no table.
     let other = dir.path().join("prices.txt");
     std::fs::copy(&file, &other).unwrap();

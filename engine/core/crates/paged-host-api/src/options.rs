@@ -91,7 +91,7 @@ pub struct OpenOptions {
     /// file) only.
     pub pdf: PdfOpenOptions,
     /// The language the numbers and dates of a CSV file are read in when it
-    /// opens as a document (`de-DE`). Absent, `en-US`.
+    /// opens as a document (`de-DE`). Absent, the one the file shows.
     pub csv_locale: Option<String>,
     /// When set, the only folders a document's links are read from (engine
     /// ADR 1366): a link found anywhere else is missing. A server's host
@@ -1033,7 +1033,7 @@ pub struct PlaceOptions {
     /// The sheet's gridlines between them.
     pub gridlines: bool,
     /// The language the numbers and dates of a CSV file are read in (`de-DE`).
-    /// Absent, `en-US`.
+    /// Absent, the one the file shows.
     pub csv_locale: Option<String>,
 }
 

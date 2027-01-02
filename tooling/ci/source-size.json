@@ -8,7 +8,7 @@
     "modules/image/image-js/src/lib.rs": 8401,
     "modules/image/glue/src/session.ts": 8010,
     "modules/image/image-engine/src/layers.rs": 7496,
-    "modules/sheet/packages/sheet-bundle/src/session.ts": 6532,
+    "modules/sheet/packages/sheet-bundle/src/session.ts": 6490,
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6305,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6294,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6066,

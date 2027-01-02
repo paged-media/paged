@@ -151,6 +151,7 @@ impl SheetSession {
             view: Default::default(),
             formula_lang: Default::default(),
             workbook: None,
+            csv: None,
         };
         // A chart slot a save left empty (a deleted chart) stays deleted, so
         // every other chart keeps its index (ADR 519).

@@ -57,7 +57,7 @@ import type { DocStyleTarget } from "./engine-docstyles";
 import type {
   CsvExportOptions,
   FormulaDisplay,
-  WorkbookKind,
+  SavedFormat,
 } from "./engine-files";
 import type { Relinked } from "./former";
 import type { GridKeyAction, KeyLike } from "./grid-nav";
@@ -501,9 +501,11 @@ export interface WorkbookSession
   saveWorkbook(): { bytes: Uint8Array; fileName: string } | null;
   /** Sheet ADR 521 — the workbook as another package kind (`.xlsx` from a
    *  macro workbook leaves the VBA project out; the open workbook keeps
-   *  it). Null when there is no workbook or the engine refuses. */
+   *  it), or the active sheet as `"csv"` / `"tsv"`, in the form of the file
+   *  it was read from. Null when there is no workbook or the engine
+   *  refuses. */
   saveWorkbookAs(
-    kind: WorkbookKind,
+    kind: SavedFormat,
   ): { bytes: Uint8Array; fileName: string } | null;
   /** Sheet ADR 521 — the active sheet (or `opts.range`) as CSV, UTF-8
    *  encoded, with a suggested `.csv` name. Null when there is no workbook
@@ -607,10 +609,11 @@ export interface WorkbookSession
   closeWorkbook(): void;
   /** Replace the workbook with a new blank one (one sheet, "Book1"). */
   newWorkbook(): Promise<void>;
-  /** Import delimited text (CSV/TSV) as a one-sheet workbook. The host
-   *  language types numbers and dates; `name`'s extension picks the
-   *  delimiter (.tsv → tab), otherwise it is sniffed. */
-  importCsv(text: string, name: string): Promise<boolean>;
+  /** Import a CSV or TSV file, its bytes or its text, as a one-sheet
+   *  workbook. The file says its encoding and the language of its numbers
+   *  and dates; `name`'s extension picks the delimiter (.tsv, .tab → tab),
+   *  otherwise it is sniffed. */
+  importCsv(file: string | Uint8Array, name: string): Promise<boolean>;
   /** Sheet ADR 521 — import an OpenDocument spreadsheet (`.ods`, `.ots`) as
    *  a workbook (converted in Rust; saved as `.xlsx`). */
   importOds(bytes: Uint8Array, name: string): Promise<boolean>;

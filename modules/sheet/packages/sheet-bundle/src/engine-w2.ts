@@ -5,6 +5,7 @@
 // `wrapEngine`'s. All methods are optional on the facade so a test fake or an
 // older artifact without them stays a valid engine.
 
+import type { TextMoves } from "./engine-files";
 import type { CellChange } from "./engine";
 
 /** A changed-cells answer (the displays after the recalc). */
@@ -175,6 +176,8 @@ export interface SortOutcome extends ChangedCells {
     nextInput: string;
   }[];
   styles?: { range: string; before: number[]; after: number[] };
+  /** The texts of a CSV file that went along with its lines. */
+  texts?: TextMoves;
 }
 
 export interface DateGroup {

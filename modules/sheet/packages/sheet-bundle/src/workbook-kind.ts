@@ -29,12 +29,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
-import {
-  csvBytes,
-  defaultCsvOptions,
-  type FormatLosses,
-  type WorkbookKind,
-} from "./engine-files";
+import type { FormatLosses, SavedFormat } from "./engine-files";
 import {
   ODS_EXTENSIONS,
   ODS_MIMES,
@@ -118,6 +113,8 @@ function lossLines(l: FormatLosses): string[] {
     l.formulas > 0 && t(SAVING.formulas, { count: l.formulas }),
     l.formatting && t(SAVING.formatting),
     l.objects && t(SAVING.objects),
+    l.encoding && t(SAVING.encoding, l.encoding),
+    l.unreadable && t(SAVING.unreadable, { count: l.unreadable }),
   ].filter((line): line is string => !!line);
 }
 
@@ -199,31 +196,24 @@ export function workbookKind(
 
     async serialize(format) {
       const { engine, sheet } = open();
-      const losses = lossLines(
-        engine.lossesAs?.(format, sheet) ?? {
-          macros: false,
-          sheets: [],
-          formulas: 0,
-          formatting: false,
-          objects: false,
-        },
-      );
-      if (format === "csv" || format === "tsv") {
-        if (!engine.exportCsv) throw new Error(t(SAVING.failed));
-        const text = engine.exportCsv(sheet, {
-          ...defaultCsvOptions(),
-          ...(format === "tsv" ? { delimiter: "\t" } : {}),
-        });
-        return { bytes: csvBytes(text), losses };
-      }
       if (
         opened?.format === format &&
         opened.revision === session().editRevision()
       )
-        return { bytes: opened.bytes.slice(), losses };
-      const saved = session().saveWorkbookAs(format as WorkbookKind);
-      if (!saved?.bytes.length) throw new Error(t(SAVING.failed));
-      return { bytes: saved.bytes, losses };
+        return { bytes: opened.bytes.slice(), losses: [] };
+      let losses: FormatLosses | undefined;
+      let saved: { bytes: Uint8Array } | null = null;
+      try {
+        losses = engine.lossesAs?.(format, sheet);
+        saved = session().saveWorkbookAs(format as SavedFormat);
+      } catch {
+        // Said below, as the session says what it caught itself.
+      }
+      if (!saved?.bytes.length)
+        throw new Error(
+          t(engine.hasStopped?.() ? SAVING.stopped : SAVING.failed),
+        );
+      return { bytes: saved.bytes, losses: losses ? lossLines(losses) : [] };
     },
 
     savedAs: (name) => session().nameWorkbook(name),

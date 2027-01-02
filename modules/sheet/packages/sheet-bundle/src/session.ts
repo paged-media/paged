@@ -154,6 +154,7 @@ import { printing } from "./printing";
 import { sheetBeside, sheetTabs, type Renumbering } from "./sheet-tabs";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
 import {
+  carriedStep,
   placedStep,
   restyleStep,
   wholeChange,
@@ -188,7 +189,7 @@ import {
   createSheetComments,
   type SheetComments,
 } from "./comments-model";
-import { sheetAsCsv } from "./engine-files";
+import { defaultCsvOptions, sheetAsCsv } from "./engine-files";
 import {
   advance,
   collapsed,
@@ -1379,15 +1380,7 @@ export function createWorkbookSession(
     }
     // The formats the fill carried (the engine reports the style ids it
     // swapped) are part of the same step: one Cmd-Z undoes the whole fill.
-    const swap = res.styles;
-    const fmt: FormatStep | null =
-      swap && engine.setStyleIds
-        ? {
-            undo: (e) => e.setStyleIds!(sheet, swap.range, swap.before),
-            redo: (e) => e.setStyleIds!(sheet, swap.range, swap.after),
-          }
-        : null;
-    journalBatch(res.edits, fmt);
+    journalBatch(res.edits, carriedStep(sheet, res));
     emitter.emit({ kind: "cells", regions: regionsOf(res.edits) });
     applyModel(modelOfRect(select));
     return { ok: true };
@@ -4989,7 +4982,8 @@ export function createWorkbookSession(
           ascending,
           hasHeader,
         );
-        journalBatch(res.edits); // one grouped ADR-012 undo step
+        // One grouped ADR-012 undo step.
+        journalBatch(res.edits, carriedStep(state.activeSheet, res));
         emitter.emit({ kind: "cells", regions: regionsOf(res.edits) });
         void submitInFrameGrid();
         return { ok: true };
@@ -5404,8 +5398,17 @@ export function createWorkbookSession(
       const e = state.engine;
       if (!e) return null;
       try {
-        const own = e.workbookKind?.() === kind ? unedited() : null;
-        const bytes = own ?? (e.saveAs ? e.saveAs(kind) : e.saveXlsx());
+        let bytes: Uint8Array;
+        if (kind === "csv" || kind === "tsv")
+          bytes = e.saveDelimited!(
+            kind,
+            state.activeSheet ?? 0,
+            defaultCsvOptions().delimiter!,
+          );
+        else {
+          const own = e.workbookKind?.() === kind ? unedited() : null;
+          bytes = own ?? (e.saveAs ? e.saveAs(kind) : e.saveXlsx());
+        }
         return { bytes, fileName: `${baseName()}.${kind}` };
       } catch (err) {
         host.log.error(`saveWorkbookAs(${kind}) failed`, err);
@@ -5588,16 +5591,15 @@ export function createWorkbookSession(
       return true;
     },
 
-    async importCsv(text, name) {
+    async importCsv(file, name) {
       const engine = await bootFresh("importCsv");
       if (!engine) return false;
       const base = name.replace(/\.[^.]*$/, "");
-      const delimiter = /\.tsv$/i.test(name) ? "\t" : "";
-      const locale =
-        (typeof navigator !== "undefined" && navigator.language) || "en-US";
+      const tab = /\.(tsv|tab)$/i.test(name) ? "\t" : "";
       try {
-        if (!engine.loadCsv) throw new Error("engine wasm predates load_csv");
-        engine.loadCsv(text, delimiter, locale, base);
+        // The file itself says its encoding and the language of its numbers.
+        if (typeof file === "string") engine.loadCsv!(file, tab, "", base);
+        else engine.loadDelimited!(file, tab, "", base);
       } catch (err) {
         host.log.error("CSV import failed", err);
         engine.dispose();

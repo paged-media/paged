@@ -27,6 +27,7 @@ import type { GridSelection } from "../../sheet-host-model/src";
 
 import type { FormatStep } from "./document-memory";
 import type { Restyle, SheetEngine } from "./engine";
+import type { TextMoves } from "./engine-files";
 import type { SheetVersion } from "./engine-objects";
 import { selectionRangeA1 } from "./session-helpers";
 
@@ -62,22 +63,30 @@ export function wholeChange(
   const now = () => ({
     version: engine.versionSave!(book.name()),
     place: book.place(),
+    // What a workbook file does not hold of the CSV file it was read from.
+    file: engine.delimitedSource?.(),
   });
+  const put = (to: ReturnType<typeof now>) => {
+    book.put(to.version, to.place);
+    if (to.file !== undefined) engine.setDelimitedSource!(to.file);
+  };
+  const held = (v: ReturnType<typeof now> | null) =>
+    v ? v.version.xlsx.length + (v.file?.length ?? 0) : 0;
   const before = now();
   return {
-    back: () => book.put(before.version, before.place),
+    back: () => put(before),
     step() {
       let after: ReturnType<typeof now> | null = null;
       return {
         get bytes() {
-          return before.version.xlsx.length + (after?.version.xlsx.length ?? 0);
+          return held(before) + held(after);
         },
         undo() {
           after ??= now();
-          book.put(before.version, before.place);
+          put(before);
         },
         redo() {
-          if (after) book.put(after.version, after.place);
+          if (after) put(after);
         },
       };
     },
@@ -107,6 +116,24 @@ export function placedStep(
       };
     },
   };
+}
+
+/** The step of what a sort or a fill on `sheet` changed beside the inputs:
+ *  the styles it swapped, and the texts of a CSV file that went along. */
+export function carriedStep(
+  sheet: number,
+  res: {
+    styles?: { range: string; before: number[]; after: number[] };
+    texts?: TextMoves;
+  },
+): FormatStep | null {
+  const { styles, texts } = res;
+  if (!styles && !texts) return null;
+  const put = (e: SheetEngine, which: "before" | "after") => {
+    if (styles) e.setStyleIds?.(sheet, styles.range, styles[which]);
+    if (texts) e.moveTexts?.(texts, which === "before");
+  };
+  return { undo: (e) => put(e, "before"), redo: (e) => put(e, "after") };
 }
 
 /** The format step of a typed entry's restyle: each cell's style id
