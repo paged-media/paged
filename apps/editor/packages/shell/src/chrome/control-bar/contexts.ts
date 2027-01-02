@@ -77,6 +77,7 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import { useModuleDocument } from "../../state/documents/document-kind";
+import { useContextStays } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
 import { useOptionalPaged } from "../../state/paged-editor";
 import {
@@ -97,6 +98,7 @@ export const LAYOUT_CONTEXT = "paged.layout.";
 
 export const BAR_CONTEXT = {
   empty: "paged.layout.empty",
+  own: "paged.layout.own",
   opening: "paged.layout.opening",
   document: "paged.layout.document",
   object: "paged.layout.object",
@@ -183,6 +185,10 @@ export interface BarContextInput {
   /** An application's own document is open (editor ADR 1266): it has no
    *  pages, so its module's context is the whole bar. */
   own?: boolean;
+  /** The document is what its context edits (editor ADR 1268): there is no
+   *  page or frame to speak of, so the bar is the module's context and the
+   *  tool in hand. */
+  stays?: boolean;
 }
 
 export interface BarContexts {
@@ -203,8 +209,13 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   const out: string[] = [];
   if (input.editContext) out.push(input.editContext);
   if (input.loading) out.push(BAR_CONTEXT.opening);
-  else if (input.own && input.editContext) {
-    // Its module's context, above, is the whole bar.
+  else if (input.own) {
+    // Its module's context, above, is the whole bar; while the module has
+    // none (its pages before they are printed), nothing is.
+    if (!input.editContext) out.push(BAR_CONTEXT.own);
+  } else if (input.stays && input.editContext) {
+    if (input.tool && !SELECTION_TOOLS.has(input.tool))
+      out.push(toolContext(input.tool));
   } else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
   else if (input.thread) {
     // A loaded thread is the bar's whole business; Pages stays, so the
@@ -403,6 +414,7 @@ export function useBarContexts(): BarContexts {
   const mode = useOptionalWorkflowMode()?.mode ?? null;
   const editContext = activeScopeContext(paged);
   const own = useModuleDocument();
+  const stays = useContextStays();
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
     ...qualifiers,
@@ -413,6 +425,7 @@ export function useBarContexts(): BarContexts {
     mode,
     documentOpen: !!doc?.handle,
     own: own !== null,
+    stays,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,
     lockedElements: locked,

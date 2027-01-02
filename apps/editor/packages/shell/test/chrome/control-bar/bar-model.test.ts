@@ -102,6 +102,19 @@ describe("resolveBarContexts", () => {
     expect(cells.selectionCount).toBe(0);
   });
 
+  test("where the document is what a context edits, no object and no page is spoken of", () => {
+    const at = (more: Partial<BarContextInput>) =>
+      resolveBarContexts(
+        state({ editContext: "picture", elements: 1, ...more }),
+      ).contexts;
+    expect(at({})).toContain(BAR_CONTEXT.object);
+    expect(at({ stays: true })).toEqual(["picture"]);
+    expect(at({ stays: true, tool: "x.tool.brush" })).toEqual([
+      "picture",
+      toolContext("x.tool.brush"),
+    ]);
+  });
+
   test("a tool in hand adds its context; the selection tools do not", () => {
     expect(
       resolveBarContexts(state({ tool: "paged.tool.freeTransform" })).contexts,
@@ -205,6 +218,21 @@ const offer = (over: Partial<BarOffer> = {}): BarOffer => ({
   legacy: [],
   prefs: { pins: [] },
   ...over,
+});
+
+describe("an application's own document", () => {
+  const input = { documentOpen: true, loading: false, elements: 0 };
+  test("has its module's context as the whole bar, and nothing without one", () => {
+    const bar = (editContext: string | null) =>
+      resolveBarContexts({
+        ...input,
+        own: true,
+        editContext,
+      } as Parameters<typeof resolveBarContexts>[0]).contexts;
+    expect(bar("sheet")).toEqual(["sheet"]);
+    // Neither the page's controls nor those of an editor with nothing open.
+    expect(bar(null)).toEqual([BAR_CONTEXT.own]);
+  });
 });
 
 describe("barGroupViews", () => {

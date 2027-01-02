@@ -36,7 +36,9 @@ import {
   documentLoadsBegun,
   documentSessionsOf,
   editorScopeOf,
+  formatOfFile,
   getLibrary,
+  holdsItsDocument,
   keepsKindFiles,
   libraryVersion,
   openFile,
@@ -53,10 +55,12 @@ import {
   useDocumentSessions,
   useOwnEditorScope,
   usePaged,
+  writesBackTo,
   type EditorScope,
   type PagedEditor,
   type SettingCodec,
 } from "@paged-media/shell";
+import type { DocumentKindContribution } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { DocumentIdentity, RecentFile } from "./document-identity";
@@ -304,17 +308,38 @@ export type RecentDocument = {
     }
 );
 
-/** The library's documents and the files opened lately, newest first. */
+/** What Open recent lists in an application of `kind`: the files it opens,
+ *  and the library's documents unless its own are no Paged documents. Every
+ *  editor of this browser keeps one list. */
+function ownRecents(kind: DocumentKindContribution | null): {
+  file(name: string): boolean;
+  library: boolean;
+} {
+  if (!kind) return { file: () => true, library: true };
+  const pages = !holdsItsDocument(kind);
+  return {
+    file: (name) =>
+      formatOfFile(kind, name) !== null || (pages && writesBackTo(name)),
+    library: pages,
+  };
+}
+
+/** The library's documents and the files opened lately, newest first;
+ *  `kind`: an application's, of its own sort. */
 export async function recentDocuments(
   scope: EditorScope,
   identity: Pick<DocumentIdentity, "recentFiles"> | null,
+  kind: DocumentKindContribution | null = null,
   limit = 10,
 ): Promise<RecentDocument[]> {
-  const library = getLibrary(scope);
+  const own = ownRecents(kind);
+  const library = own.library ? getLibrary(scope) : null;
   const docs = library
     ? await library.list().catch(() => [] as DocumentEntry[])
     : [];
-  const files = identity ? await identity.recentFiles(limit) : [];
+  const files = (identity ? await identity.recentFiles(Infinity) : [])
+    .filter((f) => own.file(f.name))
+    .slice(0, limit);
   // Whether each file may still be read, asked without a prompt: one the
   // browser would ask about again is to be located (13.02).
   const access = await Promise.all(

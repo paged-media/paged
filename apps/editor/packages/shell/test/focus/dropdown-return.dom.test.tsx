@@ -86,6 +86,32 @@ describe("a dropdown picked from with the pointer", () => {
     expect(await choose("pick")).toBe("view");
   });
 
+  test("gives focus back to the field of a module's document on show", async () => {
+    const field = document.createElement("textarea");
+    field.id = "cells";
+    field.setAttribute("data-document-field", "");
+    root.append(field);
+    by("text").setAttribute("data-caret-active", "false");
+    for (const from of ["cells", "view"]) {
+      by(from).focus();
+      expect(await choose("pick")).toBe("cells");
+    }
+    // Under another view of the document, which marks its own.
+    const under = document.createElement("div");
+    under.toggleAttribute("inert", true);
+    root.append(under);
+    under.append(field);
+    const over = document.createElement("textarea");
+    over.id = "pages";
+    over.setAttribute("data-document-field", "");
+    root.append(over);
+    by("view").focus();
+    expect(await choose("pick")).toBe("pages");
+    over.style.display = "none";
+    by("view").focus();
+    expect(await choose("pick")).toBe("view");
+  });
+
   test("keeps focus when the user came from a field, chose with the keys, or is in a dialog", async () => {
     by("field").focus();
     expect(await choose("pick")).toBe("pick");

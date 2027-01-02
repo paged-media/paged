@@ -265,6 +265,18 @@ fn a_new_table_is_sized_filled_and_drawn() {
 }
 
 #[test]
+fn lines_shared_out_over_a_row_are_the_cells_vertical_justification() {
+    for (v_align, want) in [
+        ("center", "CenterAlign"),
+        ("justify", "JustifyAlign"),
+        ("distributed", "JustifyAlign"),
+    ] {
+        let ops = json_of(&pour_ops(&styled(json!({"vAlign": v_align})), &T, None));
+        assert!(props(&ops).contains(&("cellVerticalJustification", &json!(want))));
+    }
+}
+
+#[test]
 fn a_colour_is_made_once_and_only_when_the_document_lacks_it() {
     let c = styled(json!({"fillRgb": "#FFCC00"}));
     let none = Default::default();

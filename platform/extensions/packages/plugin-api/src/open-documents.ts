@@ -76,6 +76,23 @@ export interface ActiveDocumentSurface {
   onDidChangeActive(listener: (e: ActiveDocumentChange) => void): Disposable;
 }
 
+/** A copy of the document on screen that is never shown. */
+export interface DocumentCopies {
+  /**
+   * Work on a copy of the document on screen: what is delivered is made of
+   * the document without a step, a mark or a page of it changing (its pages
+   * flattened, a file with records merged in). The copy is this host with
+   * its document doors on the copy, `documents.exportPaged` and `exportPdf`
+   * included. It is not listed among the open documents, asks nothing about
+   * unsaved work, and is gone once `work` has settled; its doors refuse from
+   * then on, and so does everything after the document it was made in.
+   *
+   * Gated on `capabilities.documents.export`. Probe
+   * `supports("documents.copy@1")`; without it the promise rejects.
+   */
+  withCopy<T>(work: (copy: BundleHost) => Promise<T>): Promise<T>;
+}
+
 /** The host's door to one open document. */
 export interface DocumentsDoor {
   /**

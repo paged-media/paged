@@ -630,6 +630,9 @@ function StructFields({
 const iconButton =
   "h-[24px] min-w-[24px] rounded-[4px] border border-input px-1 text-note leading-none disabled:opacity-40";
 
+/** How many items a list shows at first, and adds each time it is asked. */
+const ITEMS_SHOWN = 50;
+
 /** A LIST value: its items (struct items as their fields, scalars as one
  *  widget), with add / remove / reorder. Every change is ONE edit = one
  *  batch = one undo step. */
@@ -680,7 +683,10 @@ function ItemsField({
   // and edited as items, written back as that text.
   const refText = collection !== undefined && typeof read === "string";
   const value = refText ? (read as string).split(/\s+/).filter(Boolean) : read;
-  const shown = value === null ? [] : listItems(value, items);
+  const all = value === null ? [] : listItems(value, items);
+  // A long list shows its beginning: each item is a row of controls.
+  const [most, setMost] = useState(ITEMS_SHOWN);
+  const shown = all.slice(0, most);
   const length = Array.isArray(value) ? value.length : 0;
   // Items that reference a collection's members are titled by the
   // member's name, not its id (R13, ADR 254).
@@ -754,7 +760,7 @@ function ItemsField({
       ) : (
         shown.map(({ index, item }, pos) => {
           const above = pos > 0 ? shown[pos - 1]!.index : null;
-          const below = pos < shown.length - 1 ? shown[pos + 1]!.index : null;
+          const below = pos < all.length - 1 ? all[pos + 1]!.index : null;
           return (
             <div
               key={keys[index] ?? index}
@@ -847,6 +853,16 @@ function ItemsField({
           );
         })
       )}
+      {all.length > shown.length ? (
+        <button
+          type="button"
+          className="bg-transparent text-left text-note underline"
+          data-list-more=""
+          onClick={() => setMost(most + ITEMS_SHOWN)}
+        >
+          {strings.t(LIST.moreItems, { count: all.length - shown.length })}
+        </button>
+      ) : null}
     </div>
   );
 }

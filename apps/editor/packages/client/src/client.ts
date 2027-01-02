@@ -124,6 +124,8 @@ import type {
   ColorComputeArgs,
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
+import { openView, type ViewSurfaceOptions } from "./client-impl/view";
+import { openViewPdf, type ViewPdfOptions } from "./client-impl/view-pdf";
 import {
   GESTURE_WAIT_MS,
   HISTORY_WAIT_MS,
@@ -150,6 +152,7 @@ export {
   type JournalDrain,
   type CanvasClientOptions,
   type DefaultFontFace,
+  type StandInsWanted,
   GestureInProgressError,
   gestureInProgressOf,
   TYPING_SETTLE_MS,
@@ -1163,12 +1166,15 @@ export class CanvasClient {
     return exportsImpl.packagePlan(this, query);
   }
 
-  /** Put the modules' open work into the document, as a PDF export does
+  /** Put the modules' open work into the document, and its text in the
+   *  faces on their way (`standInFace`), as a PDF export does
    *  before it begins (editor ADR 1259); rejects with the reason it cannot.
    *  Await it before judging whether an earlier PDF is still current;
    *  undefined when there is nothing to wait for. */
   settleForPdf(): Promise<void> | undefined {
-    return this.core.shared.beforePdfExport?.(this);
+    const { shared } = this.core;
+    const settle = () => shared.beforePdfExport?.(this);
+    return shared.standIns ? shared.standIns.then(settle) : settle();
   }
 
   /**
@@ -1944,12 +1950,8 @@ export class CanvasClient {
     this.camera.write(cam);
   }
 
-  /**
-   * Transfer an OffscreenCanvas to the worker. The worker takes
-   * ownership of the canvas's backing buffer and runs its render
-   * loop against it. Call once per canvas; after the transfer the
-   * main-thread `HTMLCanvasElement` cannot be drawn into directly.
-   */
+  /** Give the worker a canvas to draw the pages on. Call once per canvas:
+   *  nothing else draws on it afterwards. */
   attachCanvas(
     canvas: OffscreenCanvas,
     dpr: number,
@@ -1962,17 +1964,20 @@ export class CanvasClient {
     );
   }
 
-  /**
-   * Notify the worker of a host canvas resize. Worker re-allocates
-   * the OffscreenCanvas's backing pixel buffer to match.
-   */
+  /** The host canvas has another size. */
   resizeCanvas(dpr: number, cssWidth: number, cssHeight: number): void {
-    this.core.worker.postMessage({
-      kind: "resizeCanvas",
-      dpr,
-      cssWidth,
-      cssHeight,
-    });
+    const size = { dpr, cssWidth, cssHeight };
+    this.core.worker.postMessage({ kind: "resizeCanvas", ...size });
+  }
+
+  /** A canvas for a module's own frames, beside the pages'. */
+  openView(canvas: OffscreenCanvas, options: ViewSurfaceOptions) {
+    return openView(this.core.worker, canvas, options);
+  }
+
+  /** A PDF of a module's own pages, given one by one (engine ADR 1586). */
+  openViewPdf(options: ViewPdfOptions = {}) {
+    return openViewPdf(this.core, options);
   }
 
   /** The pasteboard's tone, `#rrggbb` (the editor's `--canvas-surround`):

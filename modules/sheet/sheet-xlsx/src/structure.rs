@@ -390,6 +390,23 @@ impl XlsxDocument {
         })
     }
 
+    /// Say what the parts with a file extension are, when nothing does yet.
+    pub(crate) fn add_default_type(
+        &mut self,
+        ext: &str,
+        content_type: &str,
+    ) -> Result<(), XlsxError> {
+        let defaults = &mut self.container.content_types.defaults;
+        if defaults.iter().any(|(e, _)| e.eq_ignore_ascii_case(ext)) {
+            return Ok(());
+        }
+        defaults.push((ext.to_string(), content_type.to_string()));
+        self.patch_content_types(&paged_ooxml::content_types::Patch {
+            add_defaults: vec![(ext, content_type)],
+            ..Default::default()
+        })
+    }
+
     /// Remove a `[Content_Types]` override (model + bytes).
     pub(crate) fn remove_override(&mut self, part: &str) -> Result<(), XlsxError> {
         let pn = format!("/{part}");
@@ -667,17 +684,8 @@ impl XlsxDocument {
                 self.set_part_bytes(&drawing_part, out);
             }
         }
-        // 2. The relationship.
-        let dr_rels = rels_part_name(&drawing_part);
-        self.remove_rel(&dr_rels, &rel_id)?;
-        // 3. The chart part and what only it reached, unless another
-        //    relationship still names it.
-        if !self.part_is_targeted(&chart_part)? {
-            for part in self.parts_only_reached_from(&chart_part)? {
-                self.container.parts.retain(|p| p.name() != part);
-                self.remove_override(&part)?;
-            }
-        }
+        // 2. The relationship and the parts.
+        self.drop_chart_part(&drawing_part, &rel_id, &chart_part)?;
         if let Some(c) = self.charts.get_mut(index) {
             c.part = None;
             c.drawing = None;
@@ -688,8 +696,27 @@ impl XlsxDocument {
         Ok(true)
     }
 
+    /// Take the relationship of a drawing to a chart out, with the chart's
+    /// part and what only it reached, unless another relationship still
+    /// names it.
+    pub(crate) fn drop_chart_part(
+        &mut self,
+        drawing: &str,
+        rel_id: &str,
+        chart: &str,
+    ) -> Result<(), XlsxError> {
+        self.remove_rel(&rels_part_name(drawing), rel_id)?;
+        if !self.part_is_targeted(chart)? {
+            for part in self.parts_only_reached_from(chart)? {
+                self.container.parts.retain(|p| p.name() != part);
+                self.remove_override(&part)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Whether any `.rels` part of the package resolves to `part`.
-    fn part_is_targeted(&self, part: &str) -> Result<bool, XlsxError> {
+    pub(crate) fn part_is_targeted(&self, part: &str) -> Result<bool, XlsxError> {
         for p in &self.container.parts {
             let name = p.name();
             let Some(dir_end) = name.find("_rels/") else {
@@ -714,7 +741,7 @@ impl XlsxDocument {
 
 /// Whether the XML fragment holds a `<…:chart>` element whose `…:id`
 /// attribute is `rel_id` (a drawing anchor's chart reference).
-fn names_chart(xml: &[u8], rel_id: &str) -> bool {
+pub(crate) fn names_chart(xml: &[u8], rel_id: &str) -> bool {
     use quick_xml::events::Event;
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();

@@ -21,13 +21,17 @@
 // ADR 1266). The doors of every editor (file-commands.ts) ask here first;
 // "paged" says this editor, or this file, is theirs.
 
-import type { DocumentKindContribution } from "@paged-media/plugin-api";
+import type {
+  DocumentKindContribution,
+  NewDocumentAnswers,
+} from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { ToolId } from "../../registries/tool";
 import { REPLACE } from "../messages";
 import {
   askingForDocument,
+  documentKindOf,
   formatOfFile,
   holdsItsDocument,
   keepsKindFiles,
@@ -37,21 +41,25 @@ import {
   whenDocumentKind,
 } from "../documents/document-kind";
 import { confirmOpen, type OpenSinks } from "../documents/open-target";
+import { documentRecordOf } from "../document-context";
 import type { EditorScope } from "../editor-scope";
+import { askKindNew } from "../kind-save-questions";
+import { setCurrentLibraryDocument } from "../library-document";
+import { setOpenFileHandle } from "../open-file-handle";
 import { operationFeedbackOf } from "../operation-feedback";
 import type { PagedEditor } from "../paged-editor";
 import { writesBackTo } from "../picker-types";
-import { isReplaceDeclined } from "../replace-guard";
+import { contextsOf, isReplaceDeclined } from "../replace-guard";
 
 const M = defineMessages("shell.applicationFiles", {
   moduleMissing:
     "This editor is not ready: a part of it did not load. Reload the page.",
   otherFormat:
     "{name} was not opened. This editor opens {formats}. The open document is unchanged.",
-  openFailed:
-    "{name} could not be opened: {reason} The open document is unchanged.",
-  newFailed:
-    "The new document could not be created: {reason} The open document is unchanged.",
+  openFailed: "{name} could not be opened: {reason}",
+  newFailed: "The new document could not be created: {reason}",
+  unchanged: "The open document is unchanged.",
+  noneOpen: "No document is open now.",
   finishEdit: "finish the entry",
 });
 
@@ -89,26 +97,69 @@ export async function finishKindEdit(
 }
 
 /**
- * New, or Open of `file`, in an application: the entry is finished, unsaved
- * work is asked about, and the kind puts its document on screen. `agreed`:
- * the question was asked already, or the caller (a host) decides.
+ * New, or Open of `file`, in an application: New asks what the document is
+ * to be where the kind has questions, the entry is finished, unsaved work is
+ * asked about, and the kind puts its document on screen. `agreed`: the
+ * question was asked already, or the caller (a host) decides.
  */
-export const openInApplication = (
+export function openInApplication(
   editor: PagedEditor,
   request: OpenRequest,
   sinks: OpenSinks,
-): Promise<KindOutcome> =>
-  keepsKindFiles(editor.scope)
-    ? askingForDocument(editor.scope, () => open(editor, request, sinks))
-    : Promise.resolve("paged");
+): Promise<KindOutcome> {
+  const { scope } = editor;
+  if (!keepsKindFiles(scope)) return Promise.resolve("paged");
+  const go = (asked: OpenRequest) =>
+    askingForDocument(
+      scope,
+      () => open(editor, asked, sinks),
+      !request.yields && !request.recovered,
+    );
+  const { file, agreed, yields, answers } = request;
+  const kind = documentKindOf(editor);
+  if (file || agreed || yields || answers || !kind?.newForm) return go(request);
+  const form = { kindId: kind.id, form: kind.newForm() };
+  return askKindNew(scope, form).then((said) =>
+    said ? go({ ...request, answers: said }) : "kept",
+  );
+}
 
 interface OpenRequest {
   readonly file?: File;
   readonly from?: string;
   readonly agreed?: boolean;
   readonly yields?: boolean;
+  /** What the new document is to be, said already: no form is shown. */
+  readonly answers?: NewDocumentAnswers;
   /** The file is a recovery copy. */
   readonly recovered?: boolean;
+}
+
+/** Take the one document off the screen. The engine holds it until the next
+ *  takes its place. */
+export function showNoDocument(editor: PagedEditor): void {
+  const { scope, document, selection, contentSelection } = editor;
+  // The context that stays with the document (editor ADR 1268) ends with it.
+  contextsOf(scope)?.clear();
+  document.resetForNewDocument();
+  document.setHandle(null);
+  setCurrentLibraryDocument(scope, null);
+  setOpenFileHandle(scope, null);
+  selection.setElementSelection([]);
+  selection.setElementGeometry([]);
+  contentSelection.setContentSelection(null);
+}
+
+/** What a script says the new document is to be (`{ width: 1600 }`), for an
+ *  application whose kind has a form; undefined: nothing, the form asks. */
+export function answersFromPayload(
+  payload: unknown,
+): NewDocumentAnswers | undefined {
+  if (typeof payload !== "object" || payload === null) return undefined;
+  const said = Object.entries(payload).filter(
+    ([, v]) => typeof v === "number" || typeof v === "string",
+  );
+  return said.length > 0 ? Object.fromEntries(said) : undefined;
 }
 
 async function open(
@@ -136,7 +187,11 @@ async function open(
     sinks.setStatus(`open failed: ${file.name} is no ${kind.title}`);
     return "failed";
   }
-  if (!request.agreed && !request.yields) {
+  // With none on screen (closed) there is nothing to ask about, though the
+  // engine still holds the last one until the next takes its place.
+  const before = documentRecordOf(scope).handle()?.docId;
+  const open = kindDocumentOf(scope) !== null || before !== undefined;
+  if (open && !request.agreed && !request.yields) {
     if (!(await finishKindEdit(scope))) return "kept";
     const go = await confirmOpen(scope, client, {
       action: file
@@ -150,6 +205,7 @@ async function open(
   try {
     const shown = await openKindDocument(editor, kind, {
       file,
+      answers: request.answers,
       yields: request.yields,
       recovered: request.recovered,
     });
@@ -160,11 +216,15 @@ async function open(
     if (isReplaceDeclined(err)) return "kept";
     console.error(err);
     const reason = reasonOf(err);
-    sinks.pushWarning(
-      file
-        ? t(M.openFailed, { name: file.name, reason })
-        : t(M.newFailed, { reason }),
-    );
+    // The engine took the file and the module could not go on with it: what
+    // is on screen is neither document.
+    const lost = documentRecordOf(scope).handle()?.docId !== before;
+    if (lost) showNoDocument(editor);
+    const failed = file
+      ? t(M.openFailed, { name: file.name, reason })
+      : t(M.newFailed, { reason });
+    const left = lost ? t(M.noneOpen) : open ? t(M.unchanged) : "";
+    sinks.pushWarning(`${failed} ${left}`.trim());
     sinks.setStatus(`open failed: ${file?.name ?? kind.title}`);
     return "failed";
   }

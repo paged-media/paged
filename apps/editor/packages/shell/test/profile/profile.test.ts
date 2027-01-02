@@ -571,4 +571,31 @@ describe("the application a profile names (ADR 1265)", () => {
     ]);
     expect(validateProfile({ application: {} }).profile).toEqual({});
   });
+
+  test("brings its exports and the arrangement of its docks", () => {
+    const docks = { right: [["a", "b"], ["c"]] };
+    const read = (application: unknown) => validateProfile({ application });
+    expect(
+      read({ id: "mine", exports: ["x"], docks }).profile.application,
+    ).toEqual({ id: "mine", exports: ["x"], docks });
+    expect(read({ id: "mine", docks: "closed" }).profile.application).toEqual({
+      id: "mine",
+      docks: "closed",
+    });
+    const wide = { left: [["a"]], width: { left: 520 } };
+    expect(
+      read({ id: "mine", docks: wide }).profile.application?.docks,
+    ).toEqual(wide);
+    expect(
+      read({ id: "mine", docks: { ...wide, width: { left: 0 } } }).problems.map(
+        (p) => p.path,
+      ),
+    ).toEqual(["application.docks"]);
+    const wrong = read({ id: "mine", exports: "x", docks: { left: ["a"] } });
+    expect(wrong.profile.application).toEqual({ id: "mine" });
+    expect(wrong.problems.map((p) => p.path)).toEqual([
+      "application.docks",
+      "application.exports",
+    ]);
+  });
 });

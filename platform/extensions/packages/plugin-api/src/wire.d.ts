@@ -11537,12 +11537,30 @@ export class CanvasWorker {
      */
     activeDocument(): string | undefined;
     /**
+     * Write a page: a module's frame (`paged-view-scene` bytes, in
+     * points) as large as the paper. Returns `false`, and writes no
+     * page, when it shows pictures or is set in stand-ins that are not
+     * here; the host sends it again when it has given them, or
+     * `anyway`.
+     */
+    addViewPdfPage(scene: Uint8Array | number[], anyway: boolean): boolean;
+    /**
      * v76 (engine ADR 1004 amendment) — `mutateWithBytesDirect` applied
      * INTO the undo step `appliedSeq` names, as `amendMutation` does
      * for a JSON mutation. Returns the `Mutate` reply envelope as JSON
      * (`notAmendable` when the step may no longer be joined).
      */
     amendWithBytesDirect(seq: number, applied_seq: number, mutation_json: string, bytes: Uint8Array | number[], doc?: string | null): string;
+    /**
+     * Start a PDF of pages that are no document's (engine ADR 1586):
+     * `addViewPdfPage` for each, then `finishViewPdf`. One that was
+     * under way is dropped. `title` is what a reader shows for the file.
+     */
+    beginViewPdf(title?: string | null): void;
+    /**
+     * Drop the PDF that is under way.
+     */
+    cancelViewPdf(): void;
     /**
      * Phase 3 — caret geometry for a JSON-encoded
      * `ContentSelection`. Returns a JSON-encoded `CaretGeometry`
@@ -11562,6 +11580,17 @@ export class CanvasWorker {
      * side `max_dim` pixels. A pure read: no document is touched.
      */
     decodeImageDirect(bytes: Uint8Array | number[], max_dim?: number | null, page?: number | null): object | undefined;
+    /**
+     * The file, as `{ bytes, pages, missingFaces, outlinedFaces }`:
+     * `bytes` a `Uint8Array`, and the faces that are not here (their
+     * text is set in another) and those that may not be embedded (their
+     * text is drawn), by name.
+     */
+    finishViewPdf(): object;
+    /**
+     * Let the pictures go; the next page names the ones it shows again.
+     */
+    forgetViewPdfPictures(): void;
     /**
      * Why the GPU device was lost (a GPU-process crash, a driver
      * reset), once it has been; `undefined` while it serves or when
@@ -11633,8 +11662,9 @@ export class CanvasWorker {
      * registry. Returns a plain JS object
      * `{ advance, ascender, descender }` (all in POINTS;
      * `descender` is negative per the OpenType convention) or
-     * `null` when no document is loaded / the family resolves to no
-     * face (and no default font is registered). `style` is IDML's
+     * `null` when the family resolves to no face (and no default font
+     * is registered). With no document loaded the session's faces
+     * measure, as a module's frame sets them. `style` is IDML's
      * `FontStyle` ("Bold", "Italic", …) or omitted. A READ — no
      * protocol / wire change, no mutation, no undo-log touch. The
      * face resolution uses the renderer's styled → bare-family →
@@ -11649,6 +11679,11 @@ export class CanvasWorker {
      * the `Mutate` reply envelope as JSON.
      */
     mutateWithBytesDirect(seq: number, mutation_json: string, bytes: Uint8Array | number[], doc?: string | null): string;
+    /**
+     * A canvas for a module's own frames, beside the pages'
+     * ([`ViewCanvas`]); `free` lets it go.
+     */
+    newView(): ViewCanvas;
     constructor();
     /**
      * v84 (engine ADR 1314) — whether page `index` is composed: a page
@@ -11841,11 +11876,23 @@ export class CanvasWorker {
      */
     setScriptDataBridge(bridge?: Function | null): void;
     /**
+     * Give the PDF a picture, as its file has it, under the key its
+     * pages name it with. Returns `false` when the engine cannot read
+     * it.
+     */
+    setViewPdfPicture(key: string, bytes: Uint8Array | number[]): boolean;
+    /**
      * Test hook: destroy the GPU device, as a GPU-process crash would
      * take it. The device's lost callback fires as it does for a real
      * loss. `false` without a presenter.
      */
     simulateGpuLoss(): boolean;
+    /**
+     * Engine ADR 1585 — the stand-in faces the open document would use
+     * and does not have: family and style by turns, an empty style for the regular. A host that ships them
+     * registers them.
+     */
+    standInsWanted(): string[];
     /**
      * v66 — binary sibling of `SubmitSceneLayer` for the one-image
      * case: the frame's scene layer becomes the RGBA8 image in `rgba`
@@ -11897,6 +11944,15 @@ export class CanvasWorker {
      */
     updateGestureRaw(handle_lo: number, handle_hi: number, dx: number, dy: number, modifier_bits: number, camera_scale: number): string;
     /**
+     * The keys of the pictures the last page lacks.
+     */
+    viewPdfPicturesWanted(): string[];
+    /**
+     * The stand-in faces the last page lacks, as `standInsWanted` names
+     * them.
+     */
+    viewPdfStandInsWanted(): string[];
+    /**
      * v66 — `WritePagedPart` with a `Uint8Array` body. Returns the
      * `pagedPartWritten` / `pagedPartFailed` envelope as JSON.
      */
@@ -11906,6 +11962,66 @@ export class CanvasWorker {
      * its bundled value before sending `LoadDocument`.
      */
     readonly protocolVersion: number;
+}
+
+/**
+ * One canvas and what it keeps between frames. Its device is its own: several
+ * show at once, and losing one leaves the others drawing. A frame is
+ * `paged-view-scene` bytes, in points; its text is set in the faces of the
+ * `engine` it is drawn with, which needs no document open.
+ */
+export class ViewCanvas {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Let every picture go.
+     */
+    forgetPictures(): void;
+    /**
+     * Draw on `canvas` with the GPU. Sizes are device pixels. Resolves
+     * `false` when the browser grants no device.
+     */
+    init(canvas: OffscreenCanvas, width: number, height: number): Promise<boolean>;
+    /**
+     * Why the GPU device was lost; `undefined` while it serves.
+     */
+    lostReason(): string | undefined;
+    /**
+     * [`Self::present`] where there is no GPU: the frame as `width` x
+     * `height` device pixels, opaque RGBA.
+     */
+    paint(engine: CanvasWorker, scene: Uint8Array | number[], width: number, height: number, zoom: number, dpr: number): Uint8ClampedArray;
+    /**
+     * The keys of the pictures the last frame shows and was never given.
+     */
+    picturesWanted(): string[];
+    /**
+     * Show a frame. `zoom` is 1 at 100 % (96 CSS pixels an inch). Returns
+     * `false` when there is no device to draw with.
+     */
+    present(engine: CanvasWorker, scene: Uint8Array | number[], zoom: number, dpr: number): boolean;
+    /**
+     * After a loss: a new device on the same canvas. Resolves `false` when
+     * the browser grants none now; the canvas is kept, so it can be asked
+     * again.
+     */
+    recover(): Promise<boolean>;
+    resize(width: number, height: number): void;
+    /**
+     * Give the canvas a picture, as its file has it, under the key its
+     * frames name it with. Returns `false` when the engine cannot read it;
+     * it is then not asked for again. It is kept until it is forgotten.
+     */
+    setPicture(key: string, bytes: Uint8Array | number[]): boolean;
+    /**
+     * Lose the device on purpose (tests).
+     */
+    simulateLoss(): boolean;
+    /**
+     * [`CanvasWorker::stand_ins_wanted`] of the last frame.
+     */
+    standInsWanted(): string[];
 }
 
 export function cameraSabBytes(): number;
@@ -11923,12 +12039,18 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_canvasworker_free: (a: number, b: number) => void;
+    readonly __wbg_viewcanvas_free: (a: number, b: number) => void;
     readonly cameraSabBytes: () => number;
     readonly cameraSabLayout: () => any;
     readonly canvasworker_activeDocument: (a: number) => [number, number];
+    readonly canvasworker_addViewPdfPage: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly canvasworker_amendWithBytesDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
+    readonly canvasworker_beginViewPdf: (a: number, b: number, c: number) => [number, number];
+    readonly canvasworker_cancelViewPdf: (a: number) => void;
     readonly canvasworker_caretGeometryJson: (a: number, b: number, c: number) => [number, number];
     readonly canvasworker_decodeImageDirect: (a: number, b: number, c: number, d: number, e: number) => any;
+    readonly canvasworker_finishViewPdf: (a: number) => [number, number, number];
+    readonly canvasworker_forgetViewPdfPictures: (a: number) => void;
     readonly canvasworker_gpuLostReason: (a: number) => [number, number];
     readonly canvasworker_gpuReady: (a: number) => number;
     readonly canvasworker_handleMessage: (a: number, b: number, c: number) => [number, number];
@@ -11938,6 +12060,7 @@ export interface InitOutput {
     readonly canvasworker_measureText: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => any;
     readonly canvasworker_mutateWithBytesDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly canvasworker_new: () => number;
+    readonly canvasworker_newView: (a: number) => number;
     readonly canvasworker_pageComposed: (a: number, b: number) => number;
     readonly canvasworker_pageCount: (a: number) => number;
     readonly canvasworker_pageInfo: (a: number, b: number) => any;
@@ -11960,15 +12083,30 @@ export interface InitOutput {
     readonly canvasworker_setPasteboard: (a: number, b: number, c: number, d: number) => void;
     readonly canvasworker_setSceneCacheBudget: (a: number, b: number) => void;
     readonly canvasworker_setScriptDataBridge: (a: number, b: number) => void;
+    readonly canvasworker_setViewPdfPicture: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly canvasworker_simulateGpuLoss: (a: number) => number;
+    readonly canvasworker_standInsWanted: (a: number) => [number, number];
     readonly canvasworker_submitSceneImageDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => [number, number];
     readonly canvasworker_submitSceneImageTilesDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number];
     readonly canvasworker_takeDetachedBytes: (a: number) => [number, number];
     readonly canvasworker_updateGestureRaw: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly canvasworker_viewPdfPicturesWanted: (a: number) => [number, number];
+    readonly canvasworker_viewPdfStandInsWanted: (a: number) => [number, number];
     readonly canvasworker_writePagedPartDirect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number];
     readonly gestureSabBytes: () => number;
     readonly gestureSabLayout: () => any;
     readonly on_start: () => void;
+    readonly viewcanvas_forgetPictures: (a: number) => void;
+    readonly viewcanvas_init: (a: number, b: any, c: number, d: number) => any;
+    readonly viewcanvas_lostReason: (a: number) => [number, number];
+    readonly viewcanvas_paint: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly viewcanvas_picturesWanted: (a: number) => [number, number];
+    readonly viewcanvas_present: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly viewcanvas_recover: (a: number) => any;
+    readonly viewcanvas_resize: (a: number, b: number, c: number) => void;
+    readonly viewcanvas_setPicture: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly viewcanvas_simulateLoss: (a: number) => number;
+    readonly viewcanvas_standInsWanted: (a: number) => [number, number];
     readonly dav1d_apply_grain: (a: number, b: number, c: number) => number;
     readonly dav1d_close: (a: number) => void;
     readonly dav1d_data_create: (a: number, b: number) => number;
@@ -11989,12 +12127,12 @@ export interface InitOutput {
     readonly dav1d_version: () => number;
     readonly dav1d_version_api: () => number;
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true__51: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDevice__GpuDevice__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__71: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__72: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
@@ -12003,6 +12141,7 @@ export interface InitOutput {
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

@@ -17,6 +17,50 @@
     rust: ["sheet-grid/src/tests.rs::sheet_grid_scene_windowing"]
     vitest: ["packages/sheet-host-model/test/grid.spec.ts"]
 
+- id: sheet.grid.col-width
+  title: Column widths follow Excel's rule in whole pixels of the default font's widest digit, with the sheet's own default width; what was placed before the rule is recognised by its recorded hash
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-core/src/width.rs", "ECMA-376 Part 1 §18.3.1.13"]
+  tests:
+    rust: ["sheet-file/tests/it/widths.rs::a_table_placed_before_the_rule_is_recognised__feat__sheet_grid_col_width"]
+    vitest: ["packages/sheet-bundle/test/headless/native-document.headless.test.ts"]
+
+- id: sheet.grid.fit-text
+  title: What AutoFit measures — the distinct texts a column or a row shows, in their fonts, with Excel's rules for merged, wrapped, hidden and conditionally formatted cells, and the width that fits a measured text
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-file/src/session/fit.rs"]
+  tests:
+    rust: ["sheet-file/tests/it/fit.rs::a_column_answers_what_it_shows__feat__sheet_grid_fit_text"]
+
+- id: sheet.grid.surface
+  title: A worksheet as a surface of its own — one frame the engine draws from a scrolled window with the host's marks, the same window for a pointer, a window moved by points over tracks of any size, and the charts, pictures, shapes and groups that lie on the sheet
+  status: implemented
+  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/view.rs", "sheet-file/src/session/view.rs", "sheet-file/src/session/drawn/mod.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"
+      - "sheet-file/tests/it/objects.rs::a_surface_shows_the_charts_and_pictures_of_its_part__feat__sheet_grid_surface"
+
+- id: sheet.grid.text-reach
+  title: How far a cell's text goes — over the empty cells on the sides its alignment leaves free, centred across a selection, repeated as a fill, and justified or distributed over the cell's width and height
+  status: implemented
+  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/reach.rs", "sheet-grid/src/view/cells.rs"]
+  tests:
+    rust:
+      - "sheet-grid/src/view/reach_tests.rs::a_text_goes_on_to_the_sides_its_alignment_leaves__feat__sheet_grid_text_reach"
+      - "sheet-grid/src/view/reach_tests.rs::a_value_is_centred_across_the_empty_cells_after_it__feat__sheet_grid_text_reach"
+      - "sheet-grid/src/view/reach_tests.rs::a_text_is_filled_justified_and_distributed__feat__sheet_grid_text_reach"
+
+- id: sheet.objects.edit
+  title: What lies on a sheet is changed — charts, pictures, shapes and groups moved, sized, deleted and ordered, a picture and a chart laid on a sheet, and the ranges a chart of a selection is made of
+  status: implemented
+  provenance: ["sheet ADR 547", "sheet-file/src/session/drawn/edit.rs", "sheet-file/src/session/charts/data.rs"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/objects.rs::an_object_goes_elsewhere_and_stays_fixed_as_it_was__feat__sheet_objects_edit"
+      - "sheet-file/tests/it/objects.rs::a_selection_is_split_into_series_as_in_excel__feat__sheet_objects_edit"
+      - "sheet-file/src/objects/tests.rs::commands_lay_charts_and_pictures_on_a_sheet__feat__sheet_objects_edit"
+
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet
   status: implemented

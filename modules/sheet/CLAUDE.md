@@ -43,19 +43,19 @@ UNSTYLED: the page calls `getRangeLowered` (the NoStyles door), not
 and exported as `lowerPaginatedToChain` / `subscribeChainReflow`; the
 palette's Paginate and the typed `place { chain }` reach it.
 The **in-frame grid renders + edits via K-1** (`sheet.grid.inframe`):
-`host.contribute.sceneLayer` paints the windowed grid (C-1 vector v0.39.0
-
-- text v0.40.0), and the modal edit session is wired end-to-end
-  (double-click entry → content-coord cell select → keystroke editor →
-  Enter/Esc, session-scoped Cmd-Z per ADR-012) — driven by the editor
-  journey `apps/canvas/tests/journey/plugins/sheet.journey.spec.ts` and the
-  e2e `sheet-modal-session.spec.ts`. Workbook **persistence** rides
-  `host.blob` (OPFS, S-08) + the `.paged` container part: written on
-  import AND re-saved after every committed edit (debounced
-  `PERSIST_DEBOUNCE_MS`, flushed on dispose / `flushPersist()`; before
-  2026-10-04 edits were lost on reload); the
-  **data-provider CONSUMER** (S-15, `sheetFromDataset`) sources a sheet from
-  a governed dataset.
+the engine draws the windowed grid on a surface over the frame
+(`host.contribute.frameSurface` + `viewSurface`, ADR 546), and the modal
+edit session is wired end-to-end
+(double-click entry → content-coord cell select → keystroke editor →
+Enter/Esc, session-scoped Cmd-Z per ADR-012) — driven by the editor
+journey `apps/canvas/tests/journey/plugins/sheet.journey.spec.ts` and the
+e2e `sheet-modal-session.spec.ts`. Workbook **persistence** rides
+`host.blob` (OPFS, S-08) + the `.paged` container part: written on
+import AND re-saved after every committed edit (debounced
+`PERSIST_DEBOUNCE_MS`, flushed on dispose / `flushPersist()`; before
+2026-10-04 edits were lost on reload); the
+**data-provider CONSUMER** (S-15, `sheetFromDataset`) sources a sheet from
+a governed dataset.
 
 ## Project State & Feature Matrix (cockpit)
 
@@ -171,9 +171,7 @@ Rules for every code change in this repo:
   DONE in core (C-14, v0.61.0; one rebuild per batch since v0.63.0), so
   the per-cell pour in `lower.ts` is a plugin-side leftover, not an engine
   limit. What is still open stays labelled, never faked: the §8.0
-  seamless-undo boundary is TBD; in-frame text v1 has caveats (default
-  face, upright glyphs); full sheets-MODE (S-01); the vector scene layer
-  invalidates every page cache per submit (core `CacheEffect::ClearAll`).
+  seamless-undo boundary is TBD.
   The manifest + UI must keep saying so for the unshipped pieces.
 - **CLEAN-ROOM (§3).** `references/` (LibreOffice/IronCalc, IF ever
   mounted) is read-only, analyst-only, gitignored, excluded from all
@@ -190,7 +188,8 @@ Rules for every code change in this repo:
   amendments, never drive-by edits. (So far: W1.0, ADR 513; `SheetModel::document_name`
   and `EvalCtx::locale`, ADR 516; the filter criteria `DateGroups`/`Custom`/`Dynamic`/
   `Color`/`Icon`, ADR 517; the cell visual model `sheet_core::visual`, ADR 518; the conditional-formatting model
-  `sheet_core::condfmt`, ADR 523.)
+  `sheet_core::condfmt`, ADR 523; the column widths `sheet_core::width`,
+  `Worksheet::{default_col_width, base_col_width}`, `StyleTable::digit_px` and `SheetModel::width_rule`, ADR 544.)
 
 ## Two-registry split
 

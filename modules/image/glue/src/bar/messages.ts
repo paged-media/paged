@@ -26,6 +26,7 @@ export const IMG_BAR = defineMessages("image.bar", {
   selectionGroup: "Selection",
   moveGroup: "Move",
   cropGroup: "Perspective crop",
+  cropPicture: "Crop",
   presetGroup: "Brush preset",
   maskGroup: "Mask",
   cloneGroup: "Clone source",

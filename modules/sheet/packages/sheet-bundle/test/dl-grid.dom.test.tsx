@@ -97,29 +97,29 @@ describe.skipIf(!ENGINE_BUILT)(
       const scene = env.session.gridScene(0, 0, 280, 320);
       const rect = scene && cellRect(scene.viewport, row, col);
       if (!rect) throw new Error(`no cell ${row}:${col} in the grid`);
-      const svg = q(root, "[data-grid-svg-root]");
+      const cells = q(root, "[data-grid-cells]");
       const at = {
         button: 0,
         clientX: rect[0] + rect[2] / 2,
         clientY: rect[1] + rect[3] / 2,
       };
-      fireEvent.mouseDown(svg, at);
-      fireEvent.mouseUp(svg, at);
-      fireEvent.click(svg, at);
+      fireEvent.mouseDown(cells, at);
+      fireEvent.mouseUp(cells, at);
+      fireEvent.click(cells, at);
     };
 
     it("a press selects the cell under the pointer, though the panel would scroll to the grid it focuses", async () => {
       const root = mount();
       await settle(env);
       const surface = q(root, "[data-grid-surface]");
-      const svg = q(root, "[data-grid-svg-root]");
+      const cells = q(root, "[data-grid-cells]");
       // A browser brings what it focuses into view unless told not to.
       let scrolled = 0;
       surface.focus = (options?: FocusOptions) => {
         if (!options?.preventScroll) scrolled = 80;
       };
-      const still = svg.getBoundingClientRect();
-      svg.getBoundingClientRect = () =>
+      const still = cells.getBoundingClientRect();
+      cells.getBoundingClientRect = () =>
         new DOMRect(still.x, still.y - scrolled, still.width, still.height);
       await act(async () => press(root, 1, 3));
       await settle(env);

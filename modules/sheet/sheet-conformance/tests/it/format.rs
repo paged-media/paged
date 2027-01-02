@@ -114,6 +114,73 @@ fn run_corpus(repo_relative: &str) {
 
 // ---- Registry-pointer test fns (one per `sheet.format.*` row). ----
 
+/// What Excel for Mac 16 answers to TEXT.
+#[test]
+fn general_stands_among_literals() {
+    for (code, value, want) in [
+        (r#"General" kg""#, "12.5", "12.5 kg"),
+        (r#"General" kg""#, "-12.5", "-12.5 kg"),
+        (r#"General" kg""#, "0", "0 kg"),
+        (r#"General" kg""#, "1234567.891234", "1234567.891 kg"),
+        (r#"General" kg""#, "0.000012345", "0.000012345 kg"),
+        (r#"General" kg""#, "123456789012345", "1.23457E+14 kg"),
+        (r#"General" kg""#, "text:abc", "abc"),
+        (r#"General" kg""#, "bool:true", "TRUE"),
+        (r#""kg "General"#, "-12.5", "-kg 12.5"),
+        (r"General\ \k\g", "12.5", "12.5 kg"),
+        ("General;(General)", "-12.5", "(12.5)"),
+        (
+            r#"General" a";General" b";"zero "General;General" t""#,
+            "-12.5",
+            "12.5 b",
+        ),
+        (
+            r#"General" a";General" b";"zero "General;General" t""#,
+            "0",
+            "zero 0",
+        ),
+        (
+            r#"General" a";General" b";"zero "General;General" t""#,
+            "text:abc",
+            "abc t",
+        ),
+        (
+            r#"[>100]General" big";General" small""#,
+            "1234567.891234",
+            "1234567.891 big",
+        ),
+        (
+            r#"[>100]General" big";General" small""#,
+            "-12.5",
+            "-12.5 small",
+        ),
+        ("General%", "12.5", "12.5%"),
+        ("General,", "12.5", "12.5,"),
+        ("General ", "12.5", "12.5 "),
+        ("[$€-407]General", "-12.5", "-€12.5"),
+        ("+General;-General", "12.5", "+12.5"),
+        (r#"GENERAL" kg""#, "12.5", "12.5 kg"),
+        (r#"General;;"z""#, "-12.5", ""),
+        ("0;0;0;General", "text:abc", "abc"),
+    ] {
+        let got = format_value(
+            &parse_value(value),
+            &compile(code).unwrap(),
+            &FormatCtx::default(),
+        );
+        assert_eq!(got, want, "{code:?} of {value}");
+    }
+    // A second value beside it is no format: TEXT answers #VALUE!.
+    for code in [
+        "General.00",
+        "0 General",
+        "General General",
+        r#"General" x "@"#,
+    ] {
+        assert!(compile(code).is_err(), "{code}");
+    }
+}
+
 #[test]
 fn sheet_format_general() {
     run_corpus("corpus/format-corpus/general.golden.tsv");

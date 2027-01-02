@@ -27,12 +27,13 @@ import { P, value, type SheetEnv } from "./conformance/env";
  *  XML and its styles. */
 export async function savedWorkbook(
   env: SheetEnv,
-): Promise<{ sheet: string; styles: string }> {
+): Promise<{ workbook: string; sheet: string; styles: string }> {
   const hash = await value(env, `${P}/workbook/main`, "version");
   const bytes = await env.host.parts.read(`versions/${String(hash)}.xlsx`);
   if (!bytes) throw new Error(`no stored version ${String(hash)}`);
   const out = xlsxEntries(bytes);
   return {
+    workbook: out.get("xl/workbook.xml") ?? "",
     sheet: out.get("xl/worksheets/sheet1.xml") ?? "",
     styles: out.get("xl/styles.xml") ?? "",
   };

@@ -44,7 +44,11 @@ import {
   XLSX_MIME,
 } from "./import-xlsx";
 import { FILES, SAVING } from "./messages";
+import { isWorkbookPicture, pictureName } from "./object-commands";
+import { takeRegionPaper } from "./printing";
 import type { WorkbookSession } from "./session";
+import { chartOnShow } from "./sheet-tabs";
+import type { WorksheetUi } from "./surface/worksheet-ui";
 
 export const WORKBOOK_KIND_ID = "media.paged.sheet.documentKind.workbook";
 
@@ -117,9 +121,12 @@ function lossLines(l: FormatLosses): string[] {
   ].filter((line): line is string => !!line);
 }
 
-/** The kind over `session`, which the module makes after registering. */
+/** The kind over `session` and the worksheet's `screen`, which the module
+ *  makes after registering. */
 export function workbookKind(
   session: () => WorkbookSession,
+  screen: () => Pick<WorksheetUi, "print" | "shown" | "cellAt"> | null = () =>
+    null,
 ): DocumentKindContribution {
   const formats = workbookFormats();
   /** The file as it was opened, for a save with nothing changed. */
@@ -140,6 +147,7 @@ export function workbookKind(
       ? name
       : `${name}${format.extensions[0]}`;
     await openWorkbook(session(), file.bytes, named);
+    screen()?.print(null);
     opened = {
       format: format.id,
       bytes: file.bytes,
@@ -163,8 +171,10 @@ export function workbookKind(
       if (template) await load(template, UNTITLED);
       else {
         await session().newWorkbook();
-        const { bootError } = session().state();
+        const { bootError, engine } = session().state();
         if (bootError) throw new Error(bootError);
+        if (engine) takeRegionPaper(engine, 0);
+        screen()?.print(null);
       }
       // A file of this workbook is still to be written.
       opened = null;
@@ -206,8 +216,30 @@ export function workbookKind(
       return { bytes: saved.bytes, losses };
     },
 
+    savedAs: (name) => session().nameWorkbook(name),
+
+    takes: {
+      label: t(SAVING.takePicture),
+      // The sheet of a chart and the printed pages have no cells to put it on.
+      accepts: ({ name, type }) =>
+        isWorkbookPicture(name, type) &&
+        chartOnShow(session()) === null &&
+        !screen()?.shown().printing,
+      async take(file, { clientX, clientY }) {
+        if (session().cellEditState() && !session().commitCellEdit())
+          throw new Error(t(SAVING.entryRefused));
+        const cell = screen()?.cellAt(clientX, clientY);
+        if (cell) session().selectCell(cell.row, cell.col);
+        // A picture that is refused, the session says itself.
+        session().addPicture(file.bytes, pictureName(file.name));
+      },
+    },
+
+    print: async () => screen()?.print("print"),
+
     async close() {
       opened = null;
+      screen()?.print(null);
       session().closeWorkbook();
     },
 
@@ -226,8 +258,9 @@ export function workbookKind(
 export function contributeWorkbookKind(
   host: BundleHost,
   session: () => WorkbookSession,
+  screen: () => WorksheetUi | null,
 ): { active: boolean; dispose(): void } {
   if (!host.supports("contribute.documentKind@1"))
     return { active: false, dispose() {} };
-  return host.contribute.documentKind(workbookKind(session));
+  return host.contribute.documentKind(workbookKind(session, screen));
 }

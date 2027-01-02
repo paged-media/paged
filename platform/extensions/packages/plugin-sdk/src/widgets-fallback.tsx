@@ -58,13 +58,15 @@ function TextareaCodeEditor(props: CodeEditorProps): ReturnType<CreateElement> {
     readOnly: props.readOnly,
     spellCheck: false,
     "aria-label": props.ariaLabel,
+    placeholder: props.placeholder,
     "data-code-editor-fallback": props.language ?? "text",
     onChange: (e: { target: { value: string } }) =>
       props.onChange(e.target.value),
     style: {
       width: "100%",
-      minHeight: props.minHeight ?? 96,
-      resize: "vertical",
+      ...(props.fill
+        ? { height: "100%", resize: "none" }
+        : { minHeight: props.minHeight ?? 96, resize: "vertical" }),
       font: "12px/1.5 var(--font-mono, monospace)",
       color: "var(--pg-fg)",
       background: "var(--pg-bg)",

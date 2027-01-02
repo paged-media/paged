@@ -172,6 +172,11 @@ fn parse_section(raw: &str, force_text: bool) -> Result<(Section, Option<Locale>
     while i < chars.len() {
         let c = chars[i];
         match c {
+            'g' | 'G' if is_general(&chars[i..]) => {
+                flush_lit!();
+                tokens.push(Token::General);
+                i += GENERAL.len();
+            }
             '"' => {
                 // Quoted literal run.
                 i += 1;
@@ -363,21 +368,20 @@ fn parse_section(raw: &str, force_text: bool) -> Result<(Section, Option<Locale>
     // `General` (case-insensitive) as the sole content — possibly wrapped in a
     // color/condition bracket (e.g. `[Red]General`, `[>0]General`) — compiles
     // to a general-flagged section that still carries its color/condition.
-    if tokens.len() == 1 {
-        if let Token::Literal(s) = &tokens[0] {
-            if s.trim().eq_ignore_ascii_case("general") {
-                return Ok((
-                    Section {
-                        tokens: vec![],
-                        kind: SectionKind::Number,
-                        general: true,
-                        color,
-                        condition,
-                    },
-                    locale,
-                ));
-            }
-        }
+    if tokens == [Token::General] {
+        return Ok((
+            Section {
+                tokens: vec![],
+                kind: SectionKind::Number,
+                general: true,
+                color,
+                condition,
+            },
+            locale,
+        ));
+    }
+    if tokens.contains(&Token::General) {
+        beside_general(&mut tokens)?;
     }
 
     resolve_month_minute(&mut tokens);
@@ -694,6 +698,39 @@ fn resolve_month_minute(tokens: &mut [Token]) {
 }
 
 /// Classify a token stream into a [`SectionKind`].
+const GENERAL: &str = "general";
+
+/// Whether the characters begin with the word General.
+fn is_general(chars: &[char]) -> bool {
+    let word = chars.get(..GENERAL.len());
+    word.is_some_and(|w| {
+        w.iter()
+            .zip(GENERAL.chars())
+            .all(|(a, b)| a.eq_ignore_ascii_case(&b))
+    })
+}
+
+/// Beside General a comma and a percent sign are characters like any other. A
+/// second General, a digit placeholder or `@` makes no format, as in Excel.
+fn beside_general(tokens: &mut [Token]) -> Result<(), FormatError> {
+    let mut seen = false;
+    for t in tokens {
+        match t {
+            Token::ThousandsSep => *t = Token::Literal(CompactString::new(",")),
+            Token::Percent => *t = Token::Literal(CompactString::new("%")),
+            Token::General if !seen => seen = true,
+            Token::General | Token::TextPlaceholder => {
+                return Err(FormatError::new("General stands with a second value"))
+            }
+            t if is_number_struct(t) => {
+                return Err(FormatError::new("General stands with digit placeholders"))
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn classify(tokens: &[Token], force_text: bool) -> SectionKind {
     let has_text = tokens.iter().any(|t| matches!(t, Token::TextPlaceholder));
     if force_text || has_text {

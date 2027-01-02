@@ -574,9 +574,8 @@ impl SheetSession {
 
     /// Delete chart `index`. Its slot stays, so every other chart keeps its
     /// index; it is no longer listed (`list_charts`, `chart_specs`), drawn or
-    /// patched. A chart read from the workbook leaves the package on the
-    /// next save (`save_xlsx` removes its anchor, relationship and parts);
-    /// its slot is then a tombstone ([`chart_tombstones`](Self::chart_tombstones))
+    /// patched. Its anchor, relationship and parts leave the package; the slot
+    /// of a chart read from the workbook is then a tombstone ([`chart_tombstones`](Self::chart_tombstones))
     /// that a caller reloading those bytes restores
     /// ([`restore_chart_slots`](Self::restore_chart_slots)), so the indices
     /// placements and journals name stay valid.
@@ -588,6 +587,9 @@ impl SheetSession {
             )));
         }
         self.live_chart(index)?;
+        self.doc
+            .remove_chart_parts(index as usize)
+            .map_err(|e| SessionError(e.to_string()))?;
         self.removed_charts.insert(index);
         Ok(())
     }

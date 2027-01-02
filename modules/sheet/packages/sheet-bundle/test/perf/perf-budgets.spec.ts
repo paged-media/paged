@@ -34,8 +34,8 @@
 // wasm`), the REAL sheet engine (bin/sheet_js_bg.wasm), the session the
 // bundle runs, and `countingHost` / `countingEngine` (./counting-host.ts)
 // counting every door call and every engine call into one tally. The one
-// stand-in is the scene channel the headless host does not wire
-// (`withSceneChannel`): it records what the in-frame grid submits.
+// stand-in is the surface an entered frame gets from the editor
+// (`shownGrid`): it keeps what the in-frame grid hands it.
 //
 // `PERF_SHOW=1 bun test test/perf` prints every scenario's full
 // work log — how a budget is found, and how a failing one is read.
@@ -94,9 +94,9 @@ import {
   settle,
   sheetHost,
   testClipboard,
-  withSceneChannel,
   type TestClipboard,
 } from "./workload";
+import { shownGrid, type ShownGrid } from "../shown-grid";
 
 // Every engine the session boots is wrapped, so its calls land in SHARED
 // as `engine.<method>`. With PERF_ENGINE=1 (and scripts/build-wasm-perf.sh
@@ -158,7 +158,6 @@ function measured(work: WorkLog): Budget {
     "=engineCalls": work.engineCalls(),
     "=reads": work.reads(),
     "=bytesWritten": work.bytesWritten,
-    "=sceneItems": work.sceneItems,
     "=rejected": work.rejected,
   };
 }
@@ -201,17 +200,17 @@ describe.skipIf(!ENGINE_BUILT)(
       h?.dispose();
     });
 
-    /** A session over the COUNTED host (with the recording scene channel),
+    /** A session over the COUNTED host, a recording surface mounted on it,
      *  holding `bytes`. Setup work is forgotten before it returns. */
-    let channel: ReturnType<typeof withSceneChannel>;
+    let shown: ShownGrid;
     async function open(
       bytes: Uint8Array,
       range: string,
       wrap: (host: BundleHost) => BundleHost = (x) => x,
     ): Promise<WorkbookSession> {
-      channel = withSceneChannel(raw);
-      const { host } = countingHost(wrap(channel.host), SHARED);
+      const { host } = countingHost(wrap(raw), SHARED);
       const s = createWorkbookSession(host);
+      shown = shownGrid(s);
       session = s;
       await s.import(bytes, "perf.xlsx");
       s.setRange(range);
@@ -280,7 +279,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 8,
         "=reads": 3, // no frame-chain read: `minted` names the frame
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -320,7 +318,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 5,
         "=reads": 0,
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -371,19 +368,16 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 2,
         "=reads": 0,
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
 
     // COVERS: the K-1 in-frame edit session (session.ts typeCellChar /
-    // commitCellEdit / submitInFrameGrid). Wave 2: the asks for a submit
+    // commitCellEdit / submitInFrameGrid). Wave 2: the asks for a draw
     // inside one animation frame (one microtask turn here — no rAF in the
-    // headless host) collapse into ONE window + submit of the final state,
+    // headless host) collapse into ONE window + draw of the final state,
     // and the engine window is memoised until the next change signal. Was
-    // 21 getGridScene / 21 submits / 5922 items. The scene contract replaces
-    // a frame's whole layer (no per-item patch), so a submit still carries
-    // the window — see the per-frame scenario below.
+    // 21 getGridScene / 21 draws.
     it("type 20 chars into one cell in-frame, then commit [sheet.grid.inframe]", async () => {
       const s = await open(
         await authorWorkbook(30, 8, (r, c) => String(r * 8 + c)),
@@ -396,7 +390,7 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(s.selectCellInFrame(4, 4)).toBe(true);
       await settle();
       resetWork();
-      channel.submits.length = 0;
+      shown.scenes.length = 0;
       const text = "abcdefghijklmnopqrst";
       for (const ch of text) expect(s.typeCellChar(ch)).toBe(true);
       expect(s.commitCellEdit()).toBe(true);
@@ -404,13 +398,13 @@ describe.skipIf(!ENGINE_BUILT)(
       await settle();
       const work = take("type 20 chars in-frame + commit");
       // Behaviour: the committed cell holds the typed text (A1 — the hit),
-      // and the LAST submit shows it (the final state is what landed).
+      // and the LAST draw shows it (the final state is what landed).
       expect(engineOf(s).getCellDisplay(0, 0, 0)).toBe(text);
-      expect(channel.submits.at(-1)?.texts).toContain(text);
+      expect(shown.texts()).toContain(text);
+      expect(shown.scenes).toHaveLength(1); // was 21: coalesced per frame
       expectBudget("type 20 chars in-frame + commit", work, {
         "engine.getGridScene": 1, // was 21: the whole window, per keystroke
-        "sceneLayer.submit": 1, // was 21: coalesced per frame
-        supports: 2,
+        supports: 1,
         // The commit is a typed entry through validation (sheet ADR 517):
         // the cell's protection (read once, memoised while typing), the
         // journal's prior input, and enterCell, which also grows a table
@@ -427,19 +421,14 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 5,
         "=reads": 0,
         "=bytesWritten": 5223,
-        // was 5922 (21 × the full grid). 282 → 283 in Wave 5: the selection
-        // now carries its fill-handle knob — one item per submit, new chrome
-        // the fill gesture needs, not new work per keystroke.
-        "=sceneItems": 283,
         "=rejected": 0,
       });
     });
 
     // COVERS: the same gesture with every keystroke in its OWN frame (the
-    // real cadence of typing): each keystroke still submits — the layer is
-    // replaced whole — but none re-windows the engine: the buffer is
-    // overlaid on the memoised window. Only the commit (a change signal)
-    // re-windows.
+    // real cadence of typing): each keystroke still draws, but none
+    // re-windows the engine: the buffer is overlaid on the memoised window.
+    // Only the commit (a change signal) re-windows.
     it("type 20 chars in-frame, one keystroke per frame [sheet.grid.inframe]", async () => {
       const s = await open(
         await authorWorkbook(30, 8, (r, c) => String(r * 8 + c)),
@@ -450,26 +439,24 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(s.selectCellInFrame(4, 4)).toBe(true);
       await settle();
       resetWork();
-      channel.submits.length = 0;
+      shown.scenes.length = 0;
       const text = "abcdefghijklmnopqrst";
       for (const ch of text) {
         expect(s.typeCellChar(ch)).toBe(true);
         await settle();
         // Each frame shows the buffer as typed so far.
-        expect(channel.submits.at(-1)?.texts).toContain(
-          text.slice(0, text.indexOf(ch) + 1),
-        );
+        expect(shown.texts()).toContain(text.slice(0, text.indexOf(ch) + 1));
       }
       expect(s.commitCellEdit()).toBe(true);
       await s.flushPersist();
       await settle();
       const work = take("type 20 chars in-frame, per frame");
       expect(engineOf(s).getCellDisplay(0, 0, 0)).toBe(text);
-      expect(channel.submits.at(-1)?.texts).toContain(text);
+      expect(shown.texts()).toContain(text);
+      expect(shown.scenes).toHaveLength(21); // one per frame
       expectBudget("type 20 chars in-frame, per frame", work, {
         "engine.getGridScene": 1, // the commit's re-window; keystrokes reuse the memo
-        "sceneLayer.submit": 21, // one per frame — the contract replaces the whole layer
-        supports: 22,
+        supports: 1,
         // A typed entry through validation (sheet ADR 517; see above).
         "engine.cellProtection": 1,
         "engine.getCellInput": 1,
@@ -482,7 +469,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 5,
         "=reads": 0,
         "=bytesWritten": 5223,
-        "=sceneItems": 5943, // 5922 + the fill-handle knob × 21 submits (Wave 5)
         "=rejected": 0,
       });
     });
@@ -519,7 +505,6 @@ describe.skipIf(!ENGINE_BUILT)(
         // The saved workbook now carries the sort as Excel writes it, a
         // `<sortState>` of ~100 bytes (sheet ADR 517) — content, not work.
         "=bytesWritten": 18763,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -564,7 +549,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 3, // was 2001; 2 + the selection (Wave 5)
         "=reads": 0,
         "=bytesWritten": 9735,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -607,7 +591,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 3, // fillRange + the selection + the persist save
         "=reads": 0,
         "=bytesWritten": 18653,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -644,7 +627,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 2, // one setCells + the persist save
         "=reads": 0,
         "=bytesWritten": 7265,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -694,7 +676,7 @@ describe.skipIf(!ENGINE_BUILT)(
         .find((id) => !before.has(id));
       expect(storyId).toBeDefined();
 
-      const { host } = countingHost(withSceneChannel(raw).host, SHARED);
+      const { host } = countingHost(raw, SHARED);
       const engine = engineOf(s);
       const first = await lowerPaginatedToChain(
         host,
@@ -758,7 +740,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 4,
         "=reads": 2,
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0, // against the real core engine: every reshape op applied
       });
     });
@@ -824,7 +805,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 3,
         "=reads": 0,
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });
@@ -869,7 +849,6 @@ describe.skipIf(!ENGINE_BUILT)(
         "=engineCalls": 0,
         "=reads": 0,
         "=bytesWritten": 0,
-        "=sceneItems": 0,
         "=rejected": 0,
       });
     });

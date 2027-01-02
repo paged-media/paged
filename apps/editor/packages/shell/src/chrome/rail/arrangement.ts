@@ -107,14 +107,18 @@ export function railFaceOf(
     opensWith?: RailOpensWith;
   },
 ): ToolContribution {
+  const offered = (t: ToolContribution) => !isPlanned(t) && options.usable(t);
+  // One this device cannot run is a slot's face only where no other is left.
   const ok = (t: ToolContribution | undefined): t is ToolContribution =>
-    t !== undefined && !isPlanned(t) && options.usable(t);
+    t !== undefined && offered(t) && t.unavailable === undefined;
   if (options.opensWith !== "default") {
     const last = slot.members.find((m) => m.id === options.lastUsed);
     if (ok(last)) return last;
   }
   if (ok(slot.defaultTool)) return slot.defaultTool;
-  return slot.members.find(ok) ?? slot.defaultTool;
+  const runs = slot.members.find(ok);
+  if (runs || offered(slot.defaultTool)) return runs ?? slot.defaultTool;
+  return slot.members.find(offered) ?? slot.defaultTool;
 }
 
 /** The slot of the Selection tool: a short rail keeps it. */

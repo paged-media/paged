@@ -350,11 +350,12 @@ impl SheetSession {
     /// Every shape of a sheet, lowered (sheet ADR 530).
     pub fn list_shapes(&self, sheet: u16) -> Result<Vec<PageShape>, SessionError> {
         self.validate_sheet(sheet)?;
-        let ws = self.engine().model().sheets.get(sheet as usize);
+        let model = self.engine().model();
         let theme = self
             .doc
             .chart_theme
             .unwrap_or(sheet_chart::colors::OFFICE_THEME);
+        let tracks = self.tracks_of(sheet);
         Ok(self
             .doc
             .shapes_of(sheet)
@@ -368,7 +369,7 @@ impl SheetSession {
                     dx,
                     dy,
                     ..
-                } = place_anchor(ws, &s.anchor);
+                } = place_anchor(model, sheet, &tracks, &s.anchor);
                 // A turned shape states its own size: its anchor is the box
                 // the turned shape fills.
                 let (w, h) = match s.ext {

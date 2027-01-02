@@ -170,11 +170,31 @@ export interface ApplicationSpec {
   /** The menu bar, in order. What it does not name is not on the bar.
    *  Absent: the editor's own menus, as the `menubar` region keeps them. */
   readonly menus?: readonly ApplicationMenu[];
+  /** The commands of the header's Export button: the first is the button
+   *  itself, the others its menu. None: no button. Absent: the PDF export,
+   *  and the exports registered for the File menu. */
+  readonly exports?: readonly string[];
   /** When the editor is the page: keep the local library. Default false. */
   readonly library?: boolean;
   /** When the editor is the page: keep a recovery journal (ADR 1204).
    *  Default false. */
   readonly recovery?: boolean;
+  /** `closed`: the side docks are closed the first time the application
+   *  starts, and open with the panel a command or the Window menu shows.
+   *  Its own arrangement: what the docks open with in place of the
+   *  editor's (editor ADR 1268). Absent: they show the mode's panels. */
+  readonly docks?: "closed" | ApplicationDocks;
+}
+
+/** The panels an application's docks open with: by side, the groups from
+ *  the top, each the panels of its tabs, the first one shown. A side that
+ *  is absent or empty has no dock until a panel opens there. */
+export interface ApplicationDocks {
+  readonly left?: readonly (readonly string[])[];
+  readonly right?: readonly (readonly string[])[];
+  /** How wide a dock opens (CSS px), until the person sizes it. Absent: as
+   *  the editor's. */
+  readonly width?: { readonly left?: number; readonly right?: number };
 }
 
 /** An editor profile as a host or a preset writes it. */

@@ -43,6 +43,7 @@ import {
   PopoverTrigger,
 } from "../components/ui/popover";
 import { useDocument } from "../state/document-context";
+import { useModuleDocument } from "../state/documents/document-kind";
 import { useEditorScope } from "../state/editor-scope";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { recoveryGap, type RecoveryGap } from "../state/recovery";
@@ -162,8 +163,9 @@ export function SaveStatus() {
   const scope = useEditorScope();
   const state = useSaveState();
   const { handle } = useDocument();
+  const own = useModuleDocument();
   const client = useOptionalCanvasClient();
-  if (!handle && state.kind !== "read-only") return null;
+  if (!handle && !own && state.kind !== "read-only") return null;
   const { label, tone } = saveStatusLabel(state, strings);
   const time = (at: number) =>
     new Date(at).toLocaleTimeString(strings.locale, {

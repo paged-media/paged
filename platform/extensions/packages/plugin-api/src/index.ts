@@ -140,6 +140,7 @@ export type {
 export type {
   ActiveDocumentChange,
   ActiveDocumentSurface,
+  DocumentCopies,
   DocumentOpenedEvent,
   DocumentsDoor,
 } from "./open-documents.js";
@@ -164,6 +165,7 @@ export type {
   ExitEditContextOptions,
 } from "./context-exit.js";
 
+export type * from "./view-surface.js";
 export type {
   BundleHost,
   StringsSurface,
@@ -265,6 +267,10 @@ export type {
   PickedFile,
   // K-10 — the save-file door's payload (the inverse of PickedFile).
   SaveFileOptions,
+  // Editor ADR 1266 — the print dialog on a PDF a module wrote.
+  PrintPdfOptions,
+  PrintPdfOutcome,
+  ShellFiles,
   StorageSurface,
   BlobSurface,
   BlobUsage,
@@ -273,6 +279,7 @@ export type {
   MediaRead,
   MediaStoreOptions,
   NativeDocumentSurface,
+  NewDocumentPages,
   DocumentsSurface,
   OpenDocumentOptions,
   OpenDocumentResult,
@@ -319,8 +326,8 @@ export type {
   PluginMetadataEnvelope,
   ObjectTypeBaker,
   BakeContext,
-  MenuContribution,
 } from "./host.js";
+export type { MenuContribution } from "./host-menu.js";
 export type {
   DataAssetColumn,
   DataAssetColumnDef,
@@ -420,6 +427,7 @@ export type {
   BindingPropertyRequest,
   BindingPropertyWrite,
   BindingCollectionRequest,
+  BindingRowRequest,
   BindingRead,
   BindingResolved,
   BindingDecline,
@@ -622,6 +630,7 @@ export type {
 export type {
   ClipboardSurface,
   ClipboardPayload,
+  ClipboardPicture,
   TabularClipboard,
 } from "./clipboard.js";
 

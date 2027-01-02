@@ -19,7 +19,7 @@
 
 // Journey: paged.sheet CALC ENGINE + FUNCTION LIBRARY through the UI —
 // type a formula into the grid panel's formula bar and assert the COMPUTED
-// value reaches the surface a designer reads (both the grid SVG DOM and the
+// value reaches the surface a designer reads (both the grid DOM and the
 // in-frame K-1 sceneLayer that composites onto the page).
 //
 // This is the "engine-backed capability tested THROUGH the panel" rule from
@@ -28,8 +28,8 @@
 // `=UPPER(...)` into the formula bar (data-formula-input), Enter commits via
 // session.editCell → the engine recomputes the dirty cut in Rust, and the
 // windowed grid scene re-renders with the formatted result. We assert:
-//   1. CALC + FN (HARD, DOM) — the computed value appears in the grid SVG
-//      text (data-grid-svg-root) after a formula commit → sheet.calc.engine
+//   1. CALC + FN (HARD, DOM) — the computed value appears in the grid
+//      text (data-grid-cells) after a formula commit → sheet.calc.engine
 //      + sheet.fn.library reached through the panel.
 //   2. IN-FRAME RENDER (HARD, pixels) — entering the K-1 modal session paints
 //      the recomputed grid through the C-1 sceneLayer onto the page; the
@@ -184,10 +184,10 @@ async function enterFormula(
   col: number,
   formula: string,
 ): Promise<void> {
-  const svg = page.locator("[data-grid-svg-root]");
-  await expect(svg).toBeVisible({ timeout: 10_000 });
+  const cells = page.locator("[data-grid-cells]");
+  await expect(cells).toBeVisible({ timeout: 10_000 });
   // Through the element, which scrolls the cell into a short panel's view.
-  await svg.click({
+  await cells.click({
     position: { x: GRID_X0 + col * GRID_COL, y: GRID_Y0 + row * GRID_ROW },
   });
   const fb = page.locator("[data-formula-input]");
@@ -221,10 +221,10 @@ test.describe("journey · paged.sheet calc + functions through the grid", () => 
     //    column C is empty (A1=2, A2=3, B labels; probe-verified). Select C1,
     //    type =SUM(A1:A2)+5 which the engine evaluates in Rust (sum=5 → 10),
     //    Enter commits, and the grid scene re-renders the formatted result.
-    //    We assert the computed value text reaches the grid SVG. ──
+    //    We assert the computed value text reaches the grid. ──
     await openPanel(page, GRID_PANEL);
-    const svg = page.locator("[data-grid-svg-root]");
-    await expect(svg).toBeVisible({ timeout: 10_000 });
+    const cells = page.locator("[data-grid-cells]");
+    await expect(cells).toBeVisible({ timeout: 10_000 });
 
     // C1 = SUM(A1:A2)+5 = (2+3)+5 = 10 — exercises agg dispatch + arithmetic.
     await enterFormula(page, 0, 2, "=SUM(A1:A2)+5");
@@ -232,13 +232,13 @@ test.describe("journey · paged.sheet calc + functions through the grid", () => 
     // committed as a formula not a literal — the calc engine ran.
     const fb = page.locator("[data-formula-input]");
     await expect(fb).toHaveValue("=SUM(A1:A2)+5", { timeout: 8_000 });
-    // The COMPUTED value (10) reaches the grid SVG text — calc result rendered.
-    await expect(svg).toContainText("10", { timeout: 8_000 });
+    // The COMPUTED value (10) reaches the grid text — calc result rendered.
+    await expect(cells).toContainText("10", { timeout: 8_000 });
 
     // A function-library call too (=UPPER reaches the text family dispatch);
     // the computed uppercase string renders in the grid.
     await enterFormula(page, 1, 2, '=UPPER("paged")');
-    await expect(svg).toContainText("PAGED", { timeout: 8_000 });
+    await expect(cells).toContainText("PAGED", { timeout: 8_000 });
 
     // The PLACED table follows the engine (HARD, value): the lowered A1:C6
     // refreshes after the edits, so column C carries the computed results,

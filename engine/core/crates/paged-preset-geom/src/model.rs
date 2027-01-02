@@ -457,7 +457,7 @@ pub enum ContourFill {
 }
 
 impl ContourFill {
-    fn of(s: &SubPath) -> ContourFill {
+    pub fn of(s: &SubPath) -> ContourFill {
         if !s.filled {
             return ContourFill::None;
         }

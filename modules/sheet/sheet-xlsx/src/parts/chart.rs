@@ -138,9 +138,8 @@ pub struct ParsedChart {
     pub chartsheet: bool,
     /// The model changed since the part was read (the writer splices it).
     pub dirty: bool,
-    /// Where an authored chart is anchored: (from col, from row, to col,
-    /// to row), zero-based cells.
-    pub anchor: Option<(u32, u32, u32, u32)>,
+    /// Its part was made since the last save: the next one makes it anew.
+    pub fresh: bool,
     /// A deleted chart's slot (its part is gone; the index stays taken).
     pub removed: bool,
 }
@@ -158,7 +157,7 @@ impl ParsedChart {
             chart_ex: false,
             chartsheet: false,
             dirty: true,
-            anchor: None,
+            fresh: false,
             removed: false,
         }
     }
@@ -370,7 +369,7 @@ pub fn parse(
         chart_ex: ex,
         chartsheet: false,
         dirty: false,
-        anchor: None,
+        fresh: false,
         removed: false,
     })
 }

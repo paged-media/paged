@@ -241,7 +241,6 @@ test("the policy names a host must allow are the ones the editor creates", () =>
     "packages/ui/src/code/CodeEditor.tsx",
     "packages/shell/src/icons/plugin-glyph.tsx",
     "packages/shell/src/demo/runner.ts",
-    "../../modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx",
     "../../modules/web/packages/web-bundle/src/panels/web-source-panel.tsx",
   ]
     .map((p) => readFileSync(resolve(here, "..", p), "utf8"))

@@ -29,11 +29,9 @@ import type {
   SortSpec,
   ValidationRuleArg,
 } from "../src/engine-w2";
-import {
-  makeSheetFrameSurface,
-  type FrameSurfaceSession,
-} from "../src/surface/sheet-frame-surface";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { dataToolsStub } from "./data-tools-stub";
+import { frameSurfaceOf } from "./fake-surfaces";
 
 afterEach(cleanup);
 
@@ -99,8 +97,6 @@ function fakeSession(
       changed();
     },
     extendSelection: () => {},
-    setColumnWidth: () => ({ ok: true as const }),
-    setRowHeight: () => ({ ok: true as const }),
     selectionStats: () => null,
     cellInputAt: () => "=SECRET()",
     functionList: () => [],
@@ -108,8 +104,6 @@ function fakeSession(
     state: () => ({ activeSheet: 0, gridSelection: scene.selection }) as never,
     setFrameSheet: () => true,
     documentTextDefault: async () => null,
-    pictureBytes: () => null,
-    documentFontFace: async () => null,
     documentSwatchColors: async () => new Map(),
     documentStyleRevision: () => 0,
     documentStyleLooks: async () => new Map(),
@@ -175,9 +169,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
       message: "1 to 10 only",
       protected: false,
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     const card = r.getByTestId("sheet-entry-alert");
     expect(card.textContent).toContain("1 to 10 only");
     expect(r.getByTestId("sheet-entry-alert-retry")).toBeTruthy();
@@ -194,9 +186,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
       message: "Unusual value",
       protected: false,
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     expect(r.getByTestId("sheet-entry-alert").textContent).toContain(
       "Keep this entry?",
     );
@@ -217,9 +207,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
         "This value doesn't match the data validation restrictions defined for this cell.",
       protected: false,
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     const card = r.getByTestId("sheet-entry-alert");
     expect(card.getAttribute("aria-label")).toBe("This entry is not allowed");
     expect(card.textContent).not.toContain("Microsoft");
@@ -236,7 +224,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
       createElement(
         StringsProvider,
         { strings: createStrings("de", BUILT_IN_LOCALES.de) },
-        createElement(makeSheetFrameSurface(session).bar, props()),
+        createElement(frameSurfaceOf(session).bar, props()),
       ),
     );
     expect(r.getByTestId("sheet-entry-alert").textContent).toContain(
@@ -252,9 +240,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
       message: "protected sheet",
       protected: true,
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     expect(r.queryByTestId("sheet-entry-alert-cancel")).toBeNull();
     fireEvent.click(r.getByTestId("sheet-entry-alert-ok"));
     expect(answers).toEqual(["ok"]);
@@ -292,9 +278,7 @@ describe("data validation card [sheet.validation.author]", () => {
         return { ok: true };
       },
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     const card = r.getByTestId("sheet-validation-card");
     expect(card.textContent).toContain("B2:B9");
     const f1 = r.getByTestId("sheet-validation-formula1") as HTMLInputElement;
@@ -325,9 +309,7 @@ describe("data validation card [sheet.validation.author]", () => {
       validationDraft: () => ({ range: "A1", rule: null }),
       applyValidation: () => ({ ok: false, message: "bad formula" }),
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     fireEvent.change(r.getByTestId("sheet-validation-type"), {
       target: { value: "custom" },
     });
@@ -360,7 +342,7 @@ describe("cell dropdown and input message [sheet.validation.list]", () => {
       },
     });
     const r = render(
-      createElement(makeSheetFrameSurface(fake.session).render, props()),
+      createElement(frameSurfaceOf(fake.session).render, props()),
     );
     expect(r.getByTestId("sheet-input-message").textContent).toBe(
       "PriorityPick one",
@@ -386,9 +368,7 @@ describe("cell dropdown and input message [sheet.validation.list]", () => {
         sheetProtected: true,
       }),
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     expect((r.getByTestId("sheet-bar-formula") as HTMLInputElement).value).toBe(
       "",
     );
@@ -398,7 +378,7 @@ describe("cell dropdown and input message [sheet.validation.list]", () => {
     const fake = fakeSession();
     fake.session.beginCellEdit = () => false;
     const r = render(
-      createElement(makeSheetFrameSurface(fake.session).render, props()),
+      createElement(frameSurfaceOf(fake.session).render, props()),
     );
     const editor = r.getByTestId("sheet-cell-editor") as HTMLTextAreaElement;
     act(() => {
@@ -459,9 +439,7 @@ function filterSession() {
 describe("AutoFilter buttons and menu [sheet.filter.dropdown]", () => {
   it("draws a button on each header cell; a filtered column shows the funnel", () => {
     const { session } = filterSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const buttons = r.getAllByTestId("sheet-filter-button");
     expect(buttons.map((b) => b.getAttribute("data-col"))).toEqual(["0", "1"]);
     expect(buttons[1]!.getAttribute("aria-label")).toContain("Filtered");
@@ -469,7 +447,7 @@ describe("AutoFilter buttons and menu [sheet.filter.dropdown]", () => {
 
   it("a header button opens the menu under the bar; unticking filters by value", () => {
     const fake = filterSession();
-    const surface = makeSheetFrameSurface(fake.session);
+    const surface = frameSurfaceOf(fake.session);
     const grid = render(createElement(surface.render, props()));
     const bar = render(createElement(surface.bar, props()));
     act(() => {
@@ -490,7 +468,7 @@ describe("AutoFilter buttons and menu [sheet.filter.dropdown]", () => {
     const fake = filterSession();
     fake.session.openDataCard({ kind: "filter", col: 0 });
     const bar = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
+      createElement(frameSurfaceOf(fake.session).bar, props()),
     );
     fireEvent.change(bar.getByTestId("sheet-filter-search"), {
       target: { value: "pe" },
@@ -507,7 +485,7 @@ describe("AutoFilter buttons and menu [sheet.filter.dropdown]", () => {
     const fake = filterSession();
     fake.session.openDataCard({ kind: "filter", col: 0 });
     const bar = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
+      createElement(frameSurfaceOf(fake.session).bar, props()),
     );
     fireEvent.click(bar.getByTestId("sheet-filter-conditions"));
     fireEvent.click(bar.getByText("Begins with…"));
@@ -531,7 +509,7 @@ describe("AutoFilter buttons and menu [sheet.filter.dropdown]", () => {
     const fake = filterSession();
     fake.session.openDataCard({ kind: "filter", col: 1 });
     const bar = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
+      createElement(frameSurfaceOf(fake.session).bar, props()),
     );
     fireEvent.click(bar.getByTestId("sheet-filter-sort-desc"));
     expect(fake.sorted).toEqual([[1, { descending: true }]]);
@@ -563,9 +541,7 @@ describe("Sort card [sheet.sort.multikey]", () => {
         return { ok: true };
       },
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     const keys = () =>
       r.getAllByTestId("sheet-sort-key") as HTMLSelectElement[];
     expect([...keys()[0]!.options].map((o) => o.textContent)).toEqual([
@@ -619,9 +595,7 @@ describe("Goal Seek card [sheet.whatif.goalseek]", () => {
         return { ok: true, found: true, value: 7, result: 49, iterations: 4 };
       },
     });
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     const set = r.getByTestId("sheet-goal-seek-set") as HTMLInputElement;
     expect(set.value).toBe("A1"); // the active cell
     fireEvent.change(set, { target: { value: "B1" } });
@@ -666,9 +640,7 @@ describe("New comment card [sheet.comments.threads]", () => {
         return { ok: true as const, threadId: "t1" };
       },
     );
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     // empty text: asks for it, starts nothing
     fireEvent.click(r.getByTestId("sheet-comment-ok"));
     expect(r.getByRole("alert").textContent).toContain("text");
@@ -688,9 +660,7 @@ describe("New comment card [sheet.comments.threads]", () => {
       { dataCard: () => ({ kind: "comment" }) },
       async () => ({ ok: false as const, reason: "no frame shows this sheet" }),
     );
-    const r = render(
-      createElement(makeSheetFrameSurface(fake.session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(fake.session).bar, props()));
     fireEvent.change(r.getByTestId("sheet-comment-text"), {
       target: { value: "x" },
     });

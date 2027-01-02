@@ -142,6 +142,8 @@ export interface EditorHostOptionDeps {
    *  `<input type=file>`, an anchor download). */
   pickFile?: ShellBackend["pickFile"];
   saveFile?: NonNullable<ShellBackend["saveFile"]>;
+  /** The print dialog on a PDF a module made. */
+  printPdf?: ShellBackend["printPdf"];
   /** The host widgets (React components main.tsx owns). */
   widgets: NonNullable<CreateBundleHostOptions["widgets"]>;
   /** The host's schema-panel renderer (main.tsx's `HostSchemaPanelRenderer`). */
@@ -208,6 +210,7 @@ export function createEditorHostOptions(
     // (shell-file-saver.ts owns that mechanism). Answers false rather than
     // throwing when delivery fails. Flips supports("shell.saveFile@1") true.
     saveFile: deps.saveFile ?? ((options) => saveFileBytes(options)),
+    ...(deps.printPdf ? { printPdf: deps.printPdf } : {}),
     // v66 — enter a bundle's own edit context without a double-click (an
     // "Adjust image" command, an importer that just placed one). The SDK
     // refuses a type the calling bundle did not register.

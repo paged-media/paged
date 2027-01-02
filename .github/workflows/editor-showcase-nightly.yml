@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       gpu_only:
-        description: "Only paged.image's GPU journeys, without the showcase (to check a fix to them)"
+        description: "Only the journeys that need a GPU, without the showcase (to check a fix to them)"
         type: boolean
         default: false
 
@@ -59,8 +59,9 @@ jobs:
     runs-on: macos-latest
     # A cold run (the engine and module wasm built here, about 75 minutes)
     # plus the build (about 90) and the image GPU and perf steps (about 10)
-    # comes to just over three hours; a warm one to under two.
-    timeout-minutes: 210
+    # comes to just over three hours; a warm one to under two. The
+    # worksheet's journeys add about 10.
+    timeout-minutes: 225
     steps:
       # One checkout of the repository: editor (apps/editor) and engine
       # (engine/core) are both in it.
@@ -211,6 +212,35 @@ jobs:
           name: image-families-traces-${{ github.run_number }}
           path: apps/editor/apps/canvas/test-results/
           retention-days: 7
+
+      # The worksheet and the picture editor on Metal: GATED, as the same
+      # project is on Linux with a software device (editor-tests.yml, job
+      # `worksheet`). A test that finds no WebGPU fails.
+      - name: worksheet and picture editor on Metal (gated)
+        if: always()
+        env:
+          PAGED_REQUIRE_GPU: "1"
+        run: npx playwright test --project=worksheet --retries=0
+        working-directory: apps/editor/apps/canvas
+
+      - name: upload worksheet traces
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: worksheet-traces-${{ github.run_number }}
+          path: apps/editor/apps/canvas/test-results/
+          retention-days: 7
+
+      # How fast a worksheet answers (sheet ADR 546): 95 of 100 keys within
+      # 50 ms, 95 of 100 scroll frames within 20 ms. REPORTED, NOT GATED: the
+      # runner shares its machine, and the numbers are a trend here.
+      - name: worksheet speed (reported, not gated)
+        if: always()
+        continue-on-error: true
+        env:
+          PAGED_MEASURE_SPEED: "1"
+        run: npx playwright test --project=worksheet tests/journey/focused/worksheet-speed.journey.spec.ts --retries=0
+        working-directory: apps/editor/apps/canvas
 
       # paged.image's performance trend lane: a 200-sample stroke, an Apply
       # and a 20-step opacity drag on a 4000x3000 image, printed to this log

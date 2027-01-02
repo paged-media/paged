@@ -5,13 +5,18 @@
 
 mod dataset_snapshot;
 mod doc_style_map;
+mod fit;
+mod object_places;
+mod objects;
 mod page_binding;
 mod page_doors;
 mod page_drawn;
 mod page_edits;
 mod page_support;
 mod page_table;
+mod print;
 mod sheets;
+mod surface;
 mod w2_annotations;
 mod w2_cf_authoring;
 mod w2_visual;
@@ -20,3 +25,4 @@ mod w5_files;
 mod wave4_features;
 mod wave6_format;
 mod wave9_colors;
+mod widths;

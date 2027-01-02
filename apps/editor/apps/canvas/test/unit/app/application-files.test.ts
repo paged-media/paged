@@ -28,6 +28,7 @@ import {
   createDocumentKindRegistry,
   createEditorScope,
   documentRecordOf,
+  dropFileAs,
   getOpenFileHandle,
   kindDocumentDirty,
   kindDocumentOf,
@@ -240,6 +241,46 @@ describe("opening", () => {
     expect(app.said).toEqual(["the formula is not finished"]);
   });
 
+  test("a file dropped for the open document goes into it, and into no other", async () => {
+    const app = application();
+    await app.create();
+    const took: string[] = [];
+    let refuses = false;
+    app.kind.takes = {
+      label: "Put the picture in",
+      accepts: () => true,
+      take: async (file, at) => {
+        if (refuses) throw new Error("this page is full");
+        took.push(`${file.name} ${file.bytes.length} at ${at.clientX}`);
+      },
+    };
+    const drop = (file: File) =>
+      dropFileAs(
+        app.editor,
+        file,
+        { clientX: 12, clientY: 8 },
+        { intent: "take", label: "", reason: null, provisional: false },
+        app.sinks,
+      );
+    await drop(fileOf("logo.png", "abc"));
+    expect(took).toEqual(["logo.png 3 at 12"]);
+    // A file of nothing, and a refusal, are said.
+    await drop(fileOf("empty.png", ""));
+    refuses = true;
+    await drop(fileOf("logo.png", "abc"));
+    expect(app.said).toEqual(["the file is empty", "this page is full"]);
+    // Another document comes while the file is read: it is not for that one.
+    refuses = false;
+    const slow = fileOf("logo.png", "abc");
+    const read = slow.arrayBuffer.bind(slow);
+    slow.arrayBuffer = async () => {
+      await app.create();
+      return read();
+    };
+    await drop(slow);
+    expect(took).toHaveLength(1);
+  });
+
   test("a template makes an untitled document that saves as the kind's first format", async () => {
     const app = application();
     await app.open(fileOf("invoice.tpl", "T", diskFile("invoice.tpl").handle));
@@ -405,10 +446,10 @@ describe("saving", () => {
     saving = savePagedCopy(app.save());
     await answerNext(app, {
       format: app.kind.formats[0],
-      fileName: "a copy.book",
+      fileName: "a-copy.book",
     });
     await saving;
-    expect(app.downloads).toEqual(["a copy.book=book:one"]);
+    expect(app.downloads).toEqual(["a-copy.book=book:one"]);
     expect(app.dirty()).toBe(true);
     expect(getOpenFileHandle(app.scope)).toBe(disk.handle);
     expect(saveStateOf(app.scope).get().saved).toBeNull();
@@ -554,6 +595,24 @@ describe("recovery", () => {
     await next.crash();
     const third = await started(fs);
     expect(recoveryOffers(third.scope).list()).toHaveLength(1);
+  });
+
+  test("a copy that is slow to come back never takes a file opened meanwhile", async () => {
+    const fs = memoryFs();
+    const first = await started(fs);
+    await first.open(fileOf("plan.txt", "P", diskFile("plan.txt").handle));
+    first.book.type("P, edited");
+    await first.keep();
+    await first.crash();
+    const next = await started(fs);
+    await next.create({ yields: true });
+    const offer = recoveryOffers(next.scope).current()!;
+    const late = restoreCheckpoint(next.editor, offer, next.sinks);
+    await next.open(fileOf("b.book", "B", diskFile("b.book").handle));
+    await late;
+    expect(next.book.text).toBe("B");
+    expect(kindDocumentOf(next.scope)?.name).toBe("b.book");
+    expect(next.dirty()).toBe(false);
   });
 
   test("another application is not offered it, and a save ends it", async () => {

@@ -75,12 +75,19 @@ pub mod json;
 pub mod lint;
 pub mod lower;
 pub mod objects;
+// What a stylesheet says about pages and breaks: `break-*`, `orphans`,
+// `widows`, `@page`.
+pub mod page_css;
 pub mod perf;
 pub mod sanitize;
+pub mod sheet;
 pub mod source;
 pub mod starters;
 pub mod template;
 
+// Text beside blocks gets an element around it before a flow is cut.
+#[cfg(feature = "blitz")]
+mod bare_text;
 // The exports' native bodies (boundary byte counting) + the perf exports.
 #[cfg(feature = "blitz")]
 mod boundary;
@@ -88,7 +95,7 @@ mod boundary;
 pub use boundary::{
     register_font_json, register_resource_bytes, render_web_flow_boundary_json,
     render_web_frame_fit_json, render_web_frame_json, take_effects_json, take_resource_misses_json,
-    take_text_advances_json,
+    take_text_advances_json, web_flow_pages_count,
 };
 pub mod wire;
 #[cfg(feature = "blitz")]
@@ -119,8 +126,8 @@ pub mod geometry;
 #[cfg(feature = "blitz")]
 pub mod inspect;
 
-// Fragmentation rules the pinned Stylo does not compute (`break-*`,
-// `orphans`, `widows`, `@page` margins), read from the document's CSS.
+// Those rules as the elements of a document have them: the pinned Stylo does
+// not compute them.
 #[cfg(feature = "blitz")]
 pub mod break_rules;
 
@@ -188,6 +195,14 @@ pub fn render_web_flow(html: &str, frames_json: &str, flow_root: &str) -> String
     // `flow_root` is a CSS `flow-into` selector (Regions syntax) or "" for the
     // whole body.
     render_web_flow_boundary_json(html, frames_json, flow_root)
+}
+
+/// How many frames of `width_px` by `height_px` the flow takes
+/// ([`flow::pages_needed`]); `flow_root` as in [`render_web_flow`].
+#[cfg(all(feature = "blitz", target_arch = "wasm32"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn web_flow_pages(html: &str, width_px: u32, height_px: u32, flow_root: &str) -> u32 {
+    web_flow_pages_count(html, width_px, height_px, flow_root)
 }
 
 /// Register a face with the engine (document fonts, `@font-face` faces): every

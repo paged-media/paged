@@ -24,17 +24,15 @@
 // engine's own `perf-counters` feature). It is the DOORS it goes through:
 // every `host.document.*` call is a request/reply to the engine worker in
 // the editor, every `mutate` is a document rebuild (and, outside a batch,
-// an undo step), every scene-layer submit is a repaint, every blob/part
-// write is bytes to storage. And every call into the sheet wasm is a
+// an undo step), every blob/part write is
+// bytes to storage. And every call into the sheet wasm is a
 // boundary crossing with serde on both sides. So the budgets count calls,
 // not milliseconds: a count is the same on a laptop and a CI runner, and
 // a fix that halves it halves it everywhere.
 //
 // `countingHost(h.host)` wraps a real `BundleHost` in a Proxy that counts
 // every function call by its dotted door name (`document.mutate`,
-// `blob.write`, …) and forwards it untouched. The scene-layer SURFACE the
-// session gets back from `contribute.sceneLayer()` is wrapped too, so
-// its `submit`s count as `sceneLayer.submit`. `countingEngine(engine)`
+// `blob.write`, …) and forwards it untouched. `countingEngine(engine)`
 // does the same for the `SheetEngine` facade (`engine.setCell`, …).
 // Nothing is mocked: core and the sheet engine still answer, so a budget
 // and a behaviour assertion can share one gesture.
@@ -56,16 +54,12 @@ export interface CountedMutation {
 
 export interface WorkLog {
   /** Calls per door, keyed by dotted path (`document.mutate`,
-   *  `sceneLayer.submit`, `engine.setCell`). */
+   *  `engine.setCell`). */
   readonly calls: Readonly<Record<string, number>>;
   /** Every `document.mutate`, in order. */
   readonly mutations: readonly CountedMutation[];
   /** Bytes handed to `blob.write` + `parts.write`. */
   readonly bytesWritten: number;
-  /** Items (rects/lines/text runs) across every scene-layer submit — a
-   *  keystroke that repaints the whole grid shows up here, not only as one
-   *  more submit. */
-  readonly sceneItems: number;
   /** `document.mutate` outcomes that came back `applied: false` — counted
    *  when the reply lands, so `settle()` first. A budget beside a
    *  rejected write is measuring nothing. */
@@ -103,7 +97,6 @@ interface Counts {
   calls: Record<string, number>;
   mutations: CountedMutation[];
   bytesWritten: number;
-  sceneItems: number;
   rejected: number;
 }
 
@@ -111,7 +104,6 @@ const fresh = (): Counts => ({
   calls: {},
   mutations: [],
   bytesWritten: 0,
-  sceneItems: 0,
   rejected: 0,
 });
 
@@ -136,9 +128,6 @@ export class Tally {
       });
     } else if (door === "blob.write" || door === "parts.write") {
       this.c.bytesWritten += byteLength(args[1]);
-    } else if (door === "sceneLayer.submit") {
-      const items = (args[1] as { items?: unknown[] } | undefined)?.items;
-      this.c.sceneItems += Array.isArray(items) ? items.length : 0;
     }
   }
 
@@ -177,9 +166,6 @@ function logOver(state: () => Counts, reset: () => void): WorkLog {
     get bytesWritten() {
       return state().bytesWritten;
     },
-    get sceneItems() {
-      return state().sceneItems;
-    },
     get rejected() {
       return state().rejected;
     },
@@ -199,7 +185,6 @@ function logOver(state: () => Counts, reset: () => void): WorkLog {
         calls: { ...s.calls },
         mutations: [...s.mutations],
         bytesWritten: s.bytesWritten,
-        sceneItems: s.sceneItems,
         rejected: s.rejected,
       };
       return logOver(
@@ -213,7 +198,7 @@ function logOver(state: () => Counts, reset: () => void): WorkLog {
 }
 
 /** Wrap `target` so every function reached through it counts by dotted
- *  path. Returned scene-layer surfaces are wrapped as `sceneLayer`. */
+ *  path. */
 function wrapCounting<T extends object>(
   target: T,
   path: string,
@@ -232,13 +217,6 @@ function wrapCounting<T extends object>(
           tally.note(door, args);
           const result = Reflect.apply(value, obj, args) as unknown;
           tally.observe(door, result);
-          if (
-            door === "contribute.sceneLayer" &&
-            result &&
-            typeof result === "object"
-          ) {
-            return wrapCounting(result, "sceneLayer", tally, wrapped);
-          }
           return result;
         };
       }
@@ -300,7 +278,6 @@ export function workSummary(work: WorkLog): Record<string, unknown> {
     engineCalls: work.engineCalls(),
     mutations: ops,
     bytesWritten: work.bytesWritten,
-    sceneItems: work.sceneItems,
     rejected: work.rejected,
   };
 }

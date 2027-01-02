@@ -41,6 +41,7 @@ export {
   type PdfExportResult,
   type UndoGroupResult,
   type DefaultFontFace,
+  type StandInsWanted,
   type HostObjectAnswerWire,
   type HostObjectCallWire,
   type HostObjectsAnswerer,
@@ -53,6 +54,8 @@ export {
 } from "./client";
 
 export type { PackageContents, PackageReport } from "./client-impl/api";
+export type { ClientViewSurface, ViewSurfaceOptions } from "./client-impl/view";
+export type { ClientViewPdf, ViewPdfOptions } from "./client-impl/view-pdf";
 export type {
   GestureGeometryNotice,
   GesturePush,
@@ -177,3 +180,6 @@ export {
   type BundlePlugin,
   type JournalBundle,
 } from "./journal/export";
+
+// A surface a module draws itself (engine ADR 1584).
+export type * from "./view-messages";

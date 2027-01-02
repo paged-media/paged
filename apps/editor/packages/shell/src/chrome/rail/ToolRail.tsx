@@ -36,6 +36,7 @@ import { useRegistryView } from "../../state/live";
 import { useEditContextStack } from "../../state/edit-context-stack";
 import {
   CONTEXT_SHARED_TOOL_IDS,
+  VIEW_TOOL_IDS,
   toolStaysInContext,
   useTool,
 } from "../../state/tool-context";
@@ -51,6 +52,7 @@ import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import {
   deriveClusters,
   deriveSections,
+  isInert,
   isPlanned,
   readLastUsed,
   TOOL_RAIL_LAST_USED_SETTING,
@@ -333,14 +335,19 @@ export function ToolRail({
     // list restricts to it, and a declared EMPTY list restricts to
     // nothing — every tool greys, and picking one is still the exit.
     const ids = editContexts.active?.toolIds;
-    // The host tools that work on the frame being edited stay (ADR 311).
-    return ids ? new Set([...ids, ...CONTEXT_SHARED_TOOL_IDS]) : null;
+    if (!ids) return null;
+    // The host tools that work on the frame being edited stay (ADR 311); a
+    // context that is the whole document has the view tools for its own.
+    const shared = editContexts.active?.stays
+      ? VIEW_TOOL_IDS
+      : CONTEXT_SHARED_TOOL_IDS;
+    return new Set([...ids, ...shared]);
   }, [editContexts.active]);
 
   const pick = (tool: ToolContribution) => {
     // Honest stub — the click is acknowledged by the disabled
     // affordance, never by a tool switch that then does nothing.
-    if (isPlanned(tool)) return;
+    if (isInert(tool)) return;
     // Hand and Zoom look at the context's content; they never leave it.
     // Another tool leaves through the exit resolver (ADR 1214): the work
     // is kept, or — a dirty context whose module asks to be asked — the

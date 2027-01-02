@@ -78,6 +78,7 @@ const DYNAMIC = [
   "storage.blob@1",
   "clipboard@1",
   "clipboard.svg@1",
+  "clipboard.picture@1",
   "text.caret@1",
   "text.selection@1",
   "text.format@1",
@@ -138,6 +139,7 @@ const EDITOR = [
   "storage.blob@1",
   "clipboard@1",
   "clipboard.svg@1",
+  "clipboard.picture@1",
   "text.caret@1",
   "text.selection@1",
   "text.format@1",
@@ -190,7 +192,8 @@ const HEADLESS = [
 
 /** What the editor answers and the harness does not, each for a stated
  *  reason: no UI or browser headlessly (shell, widgets, the renderer,
- *  consent, workers, modules, the caret, page navigation), no engine
+ *  consent, workers, modules, the caret, page navigation, a clipboard
+ *  another program put a picture on), no engine
  *  channel the harness client carries (scene layers, image resources,
  *  the binary lanes, the asset backend), and the
  *  engine shaper, which the harness wires only with `engineShaper: true`

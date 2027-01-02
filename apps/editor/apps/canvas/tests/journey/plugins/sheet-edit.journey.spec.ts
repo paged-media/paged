@@ -29,7 +29,7 @@
 //   1. FIND (HARD) — find a label string; the panel reports ≥1 hit and lists
 //      the hit cell.
 //   2. REPLACE ALL (HARD) — replace it; the panel reports the replaced count
-//      and the grid SVG now shows the replacement text (calc/format re-render).
+//      and the grid now shows the replacement text (calc/format re-render).
 //   3. SORT RANGE (HARD) — sort the selected range ascending; the panel
 //      reports "Sorted." and the grid re-renders.
 //   4. COPY / PASTE (best-effort) — copy a selected range, paste at another
@@ -80,10 +80,10 @@ async function selectGridCell(
   row: number,
   col: number,
 ): Promise<void> {
-  const svg = page.locator("[data-grid-svg-root]");
-  await expect(svg).toBeVisible({ timeout: 10_000 });
+  const cells = page.locator("[data-grid-cells]");
+  await expect(cells).toBeVisible({ timeout: 10_000 });
   // Through the element, which scrolls the cell into a short panel's view.
-  await svg.click({
+  await cells.click({
     position: { x: GRID_X0 + col * GRID_COL, y: GRID_Y0 + row * GRID_ROW },
   });
 }
@@ -119,13 +119,13 @@ test.describe("journey · paged.sheet edit ops", () => {
     });
 
     // ── 2. REPLACE ALL (HARD) — under "Replace and options", replace "Sum"
-    //    with "Total"; the panel reports the replaced count and the grid SVG
+    //    with "Total"; the panel reports the replaced count and the grid
     //    now renders "Total". ──
     await page.locator("[data-sheet-replace-section] > summary").click();
     await page.locator("[data-sheet-find-replacement]").fill("Total");
     await page.locator("[data-sheet-replace-all]").click();
     await expect(findMsg).toContainText("Replaced", { timeout: 8_000 });
-    await expect(page.locator("[data-grid-svg-root]")).toContainText("Total", {
+    await expect(page.locator("[data-grid-cells]")).toContainText("Total", {
       timeout: 10_000,
     });
 

@@ -44,19 +44,25 @@
 // than in the UI.
 
 import { CONTEXT_SHARED_TOOL_IDS } from "@paged-media/shell";
-import type { ApplicationSpec, ModeCockpitSlots } from "@paged-media/shell";
+import type {
+  ApplicationSpec,
+  EditorProfile,
+  ModeCockpitSlots,
+} from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
+import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
 
 /** Each solo app's one-line blurb (the workspace chooser's). */
 const M = defineMessages("app.soloProfiles", {
   drawBlurb: "Paths, shapes, appearance",
-  imageBlurb: "Adjustments, selections, layers",
-  sheetBlurb: "Workbooks, ranges, charts",
+  imageBlurb: "Pixels, layers, adjustments",
   docBlurb: "Text, styles, outline",
-  webBlurb: "HTML source, flow, bake",
+  sheetBlurb: "Workbooks, ranges, charts",
+  webBlurb: "HTML source, pages, PDF",
   dataBlurb: "Sources, bindings, generated pages",
   slideBlurb: "Slides, notes, comments",
 });
@@ -120,6 +126,10 @@ export interface SoloProfile {
   /** Feature switches (`EditorProfile.features`): what the editor offers
    *  elsewhere and this application does not. */
   features?: Readonly<Record<string, boolean>>;
+  /** The parts of the window and the canvas it does without, or has its own
+   *  way. */
+  regions?: EditorProfile["regions"];
+  canvas?: EditorProfile["canvas"];
   /** The program it is (editor ADR 1265): whose files it keeps, and its
    *  menus. Absent: the publishing editor's menus and `.paged` files. */
   application?: ApplicationSpec;
@@ -245,72 +255,57 @@ const DRAW_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.image — a photo editor.
+ * paged.image — a picture editor.
  *
- * A CANVAS, and the size is the honest difference from draw: a photo
- * editor's document is the image's own pixel box, not a square artboard.
- * 1600×1200 is a starting canvas and it STAYS that size: nothing resizes
- * the document to an image yet. paged.image's `openImage` command only
- * raises its panel, and placing an image fits it into a frame on this
- * canvas.
- *
- * Almost no HOST tools: unlike draw — whose 19 tools are all path
- * modifiers, so the host has to supply the pen and the shapes — paged.
- * image ships its own 13, INCLUDING selection, brush, clone, heal and
- * type. The host contributes the two frame primitives that hold a
- * placed image, and nothing else.
+ * Its document is a picture: New and Open answer with the pixel editor on it
+ * (image ADR 498), on a page of its size that nothing here mentions. So there
+ * are no HOST tools beyond navigation, not even the shared ones, which work on
+ * a picture's frame, and the host panels are the ones the picture's own layers,
+ * colors and history are shown in.
  */
 const IMAGE_PROFILE: SoloProfile = {
   bundleId: "media.paged.image",
   title: "paged.image",
   documentSizePt: [1600, 1200],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
-    "paged.properties",
-    "paged.object-transform",
+  panelIds: [
     "paged.layers",
-    "paged.swatches",
     "paged.color",
-    "paged.effects",
-    "paged.transparency",
-    "paged.appearance",
-    "paged.align",
+    "paged.history",
     "paged.info",
     "paged.problems",
     "paged.actions",
     "paged.keyboard-shortcuts",
-  ]),
-  toolIds: withShared(SHARED_HOST_TOOLS, [
-    "paged.tool.rectangle",
-    "paged.tool.ellipse",
-  ]),
-  menuTopLevels: ["File", "Edit", "View", "Object", "Window", "Help"],
+  ],
+  toolIds: [],
+  menuTopLevels: ["File", "Edit", "View", "Window", "Help"],
   slots: {
-    left: "media.paged.image.panel.adjustments",
-    tabs: ["paged.properties", "paged.layers", "paged.swatches"],
+    left: "",
+    tabs: [
+      "paged.layers",
+      "media.paged.image.panel.adjustments",
+      "paged.color",
+      "paged.history",
+    ],
   },
   get blurb() {
     return t(M.imageBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.image.command.adjustSelected",
-    "media.paged.image.command.autoEnhance",
-  ],
+  features: IMAGE_FEATURES,
+  application: IMAGE_APPLICATION,
+  paletteSuggestions: IMAGE_SUGGESTIONS,
 };
 
 /**
- * paged.sheet — a spreadsheet application.
+ * paged.sheet in a host that stores `.paged` files: a page that holds the
+ * workbook's table, landscape, because a sheet is wider than it is tall.
  *
- * The grid is the plugin's own Rust/WASM engine rendering IN a frame, so
- * the document is a page that holds one — landscape, because a sheet is
- * wider than it is tall. The host keeps the table and cell-style panels
- * because a spreadsheet placed on a page is still a paged table.
- *
- * paged.sheet contributes NO tools at all: everything happens inside the
- * grid's own modal session (K-1). So the tool rail here is the
- * navigation set and the two frame primitives — which is honest, not
- * impoverished: there is nothing to draw with in a spreadsheet.
+ * Where the files are the application's own, `solo:sheet` is a worksheet
+ * (`sheet.ts`). A workbook has no page, and a `.paged` keeps one only in a
+ * frame, so a host that has not asked for `files: "application"` keeps what
+ * it has (editor ADR 1266, decision 6). The module contributes no tools:
+ * the rail is the navigation set and the two frame primitives.
  */
-const SHEET_PROFILE: SoloProfile = {
+export const SHEET_ON_A_PAGE: SoloProfile = {
   bundleId: "media.paged.sheet",
   title: "paged.sheet",
   documentSizePt: [1400, 900],
@@ -398,56 +393,39 @@ const DOC_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.web — HTML as a page description.
+ * paged.web — HTML documents (editor ADR 1270).
  *
- * THE ONLY TWO PROFILES THAT KEEP PAGES are this one and paged.data, and
- * the reason is the same: their product IS pagination. paged.web's verbs
- * are render, thread a flow across frames, and bake to native — an
- * HTML-to-print tool whose output is a page run. Taking the pages away
- * would remove the thing it does, which is the opposite of what solo is
- * for.
- *
- * So this profile is not "the DTP app minus furniture". It is the DTP
- * app with a DIFFERENT SOURCE: you author in HTML and the pages are the
- * result. `Layout` stays for that reason.
+ * The one of the six whose pages are its result, not its canvas: the HTML
+ * source stands to the left, and the pages it makes follow it. Nothing is
+ * drawn or placed on them, so there is no page object, tool or frame here.
  */
 const WEB_PROFILE: SoloProfile = {
   bundleId: "media.paged.web",
   title: "paged.web",
-  documentSizePt: [612, 792],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
-    "paged.properties",
+  documentSizePt: [595.276, 841.89],
+  panelIds: [
     "paged.pages",
-    "paged.stories",
-    "paged.layers",
-    "paged.swatches",
-    "paged.color",
-    "paged.character",
-    "paged.paragraph",
-    "paged.effects",
-    "paged.transparency",
-    "paged.appearance",
     "paged.info",
     "paged.problems",
     "paged.actions",
     "paged.keyboard-shortcuts",
-  ]),
-  toolIds: withShared(SHARED_HOST_TOOLS, [
-    "paged.tool.type",
-    "paged.tool.rectangle",
-  ]),
-  menuTopLevels: ["File", "Edit", "View", "Layout", "Object", "Window", "Help"],
+  ],
+  toolIds: [],
+  menuTopLevels: ["File", "Edit", "View", "Window", "Help"],
   slots: {
     left: "media.paged.web.panel.source",
-    tabs: ["paged.properties", "paged.pages", "paged.stories"],
+    tabs: [],
   },
   get blurb() {
     return t(M.webBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.web.command.renderWebFrame",
-    "media.paged.web.command.bakeWebFrame",
-  ],
+  features: WEB_FEATURES,
+  // The pages are looked at: a drag moves them, and nothing on them is taken
+  // hold of.
+  regions: { "tool-rail": null, "context-toolbar": null },
+  canvas: { rulers: false, thumbnails: false, preview: true },
+  application: WEB_APPLICATION,
+  paletteSuggestions: WEB_SUGGESTIONS,
 };
 
 /**
@@ -588,18 +566,25 @@ const SLIDE_PROFILE: SoloProfile = {
   paletteSuggestions: SLIDE_SUGGESTIONS,
 };
 
-/** Every profile, keyed by the `?solo=` value a user types. The key is
- *  the SHORT name (`paged.draw`), not the manifest id — a URL is typed
- *  by a person. */
+/** The profiles of the applications whose document stands on pages, keyed
+ *  by the `?solo=` value a user types. The key is the SHORT name
+ *  (`paged.draw`), not the manifest id — a URL is typed by a person. A
+ *  workbook has no page, so `paged.sheet` is a preset of its own
+ *  (`sheet.ts`). */
 export const SOLO_PROFILES: Readonly<Record<string, SoloProfile>> = {
   "paged.draw": DRAW_PROFILE,
   "paged.image": IMAGE_PROFILE,
-  "paged.sheet": SHEET_PROFILE,
   "paged.doc": DOC_PROFILE,
   "paged.web": WEB_PROFILE,
   "paged.data": DATA_PROFILE,
   "paged.slide": SLIDE_PROFILE,
 };
+
+/** Every name `?solo=` takes. */
+export const SOLO_NAMES: readonly string[] = [
+  ...Object.keys(SOLO_PROFILES),
+  "paged.sheet",
+];
 
 // NO PROFILE FOR paged.pdf OR paged.publish, and the reason is measured
 // rather than aesthetic: between them they contribute ONE importer, one

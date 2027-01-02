@@ -34,7 +34,7 @@
 
 import { scoped, useScoped, type EditorScope } from "../state/editor-scope";
 import { editorRootOf, isActiveEditor } from "../state/editor-root";
-import { queryEditor } from "../state/editor-dom";
+import { queryAllEditor, queryEditor } from "../state/editor-dom";
 import { CANVAS_SURFACE_ATTR } from "./key-ownership";
 
 export interface FocusReturn {
@@ -65,6 +65,7 @@ export function canTakeFocus(
   const doc = el.ownerDocument;
   if (el === doc.body || el === doc.documentElement) return false;
   if ((el as HTMLButtonElement).disabled === true) return false;
+  if (el.closest("[inert]")) return false;
   // Not rendered (display: none on it or an ancestor). getClientRects is
   // empty for such an element in a browser; a DOM without layout (tests)
   // reports nothing either way, so only an explicit hidden style counts.
@@ -77,11 +78,18 @@ export function canTakeFocus(
   return true;
 }
 
-/** The canvas element focus falls back to in the editor whose root is
- *  `root`: the text input while a caret is live, else the viewport. */
+/** The element focus falls back to in the editor whose root is `root`: the
+ *  field of a module's document on show, which marks it
+ *  `data-document-field` (editor ADR 1266; what lies under another view of
+ *  the document is `inert`, and that view marks its own); else the canvas's: the text input
+ *  while a caret is live, or the viewport. */
 export function canvasFocusTarget(
   root: HTMLElement | null,
 ): HTMLElement | null {
+  const own = queryAllEditor<HTMLElement>(root, "[data-document-field]").find(
+    canTakeFocus,
+  );
+  if (own) return own;
   const text = queryEditor<HTMLElement>(
     root,
     `textarea[${CANVAS_SURFACE_ATTR}="text"][data-caret-active="true"]`,

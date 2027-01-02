@@ -99,6 +99,9 @@ tests the same way:
   The hosts it builds share one in-memory `host.storage` unless `storage` is given, so a
   re-activated bundle reads what it stored.
 - `checkManifestConformance(bundle, options)`: the manifest against what the bundle registers.
+  A bundle with `contributes.documentKinds` is activated once as a module of the page editor and
+  once per kind as its application (`application: "<document kind>"`, also an option of
+  `createHeadlessHost`), and what either registers counts.
 - The gesture kit (`@paged-media/plugin-sdk/gesture-kit`): `createFakeEditor()`, the DSL,
   pointer tapes, the invariants. `createFakeEditor()` is also the editor an activation test
   passes to `loadBundle`: `fake.ids("commands")`, `fake.registered("panels")`,

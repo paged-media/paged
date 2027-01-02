@@ -45,6 +45,7 @@ import type {
   ActiveBindingProvider,
   AssetSurface,
   BindingCollectionRequest,
+  BindingRowRequest,
   BindingCollectionResult,
   BindingGuideEdit,
   BindingReadoutRequest,
@@ -67,7 +68,6 @@ import type {
   PartsSurface,
   MediaSurface,
   MediaItem,
-  NativeDocumentSurface,
   BundleHost,
   CommandContribution,
   ClipboardSurface,
@@ -137,6 +137,7 @@ import type {
   PagedEditor,
   PanelContribution,
   PluginLogger,
+  PluginCapabilities,
   PluginManifest,
   PluginMetadataEnvelope,
   SceneTreeNode,
@@ -196,6 +197,8 @@ import { createDocumentOpening } from "./document-opening.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
 import { createFileDoors } from "./file-doors.js";
+import { shellFiles } from "./shell-files.js";
+import { createViewSurfaces } from "./view-surfaces.js";
 import {
   createToolDoors,
   type ToolSettingsBackend,
@@ -223,6 +226,10 @@ import {
   createDocumentsSurface,
   type DocumentsBackend,
 } from "./doors-documents.js";
+import {
+  createNativeDocumentSurface,
+  type NativeDocumentBackend,
+} from "./doors-native-document.js";
 import {
   createPublicationSurface,
   type PublicationBackend,
@@ -685,6 +692,8 @@ export interface ClipboardBackend {
    *  the clipboard's SVG back. Absent/false: the door strips `svg` from a
    *  write and a read, and `supports("clipboard.svg@1")` is false. */
   readonly svg?: boolean;
+  /** `read` answers the clipboard's picture where it holds no text. */
+  readonly picture?: boolean;
 }
 
 /**
@@ -715,24 +724,6 @@ export interface TextCaretBackend {
 export interface TextSelectionBackend {
   read(): TextSelection | null;
   subscribe(listener: () => void): () => void;
-}
-
-/**
- * The backend the editor injects to back `host.nativeDocument` (ADR-021 /
- * document-model direction): the isolate-safe replacement for an importer/
- * exporter reaching through `host.editor.client`. It exposes read access to
- * the document's CORE-OWNED native parts (the `paged/core/` MODEL + COMPOSITION
- * parts) plus a `open` that loads a plugin-produced native/importable package
- * as the active document. The SDK adapter owns the capability gate; this
- * backend only does the raw IO. A headless host injects no backend → the reads
- * answer `null`/`[]`, `open` rejects, and `supports("document.readNative@1")` /
- * `supports("document.openNative@1")` are false (the honest no-backend door).
- */
-export interface NativeDocumentBackend {
-  readModel(): Promise<Uint8Array | null>;
-  readComposition(): Promise<Uint8Array | null>;
-  listParts(prefix?: string): Promise<string[]>;
-  open(bytes: Uint8Array): Promise<void>;
 }
 
 /**
@@ -835,9 +826,11 @@ export interface BindingProviderBackend {
   /** Offer a structural mutation to the active providers before sending
    *  it to core (`layerMove`, `createSwatch`, …). */
   applyMutation(mutation: MutationInput): Promise<BindingWriteResult>;
-  /** Extensions ADR 340 — the active context's workspace (the frame the
-   *  rulers measure in, its guides, the grid's area), innermost claimer
-   *  first; `resolved: false` keeps the page rulers and guides. */
+  /** A row of a collection was chosen; `true`: its provider took it as the
+   *  one its edits go to. */
+  chooseRow(request: BindingRowRequest): boolean;
+  /** Extensions ADR 340 — the active context's workspace (rulers, guides,
+   *  grid area), innermost first; `resolved: false` keeps the page's. */
   readWorkspace(): Promise<BindingWorkspaceResult>;
   /** A guide edit from the host's guide machinery, to the provider whose
    *  workspace the host is showing (the innermost claimer). */
@@ -887,11 +880,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
       // A throwing provider must not break the host's view sync.
     }
   };
-  // The separator is the ESCAPE `\u0000`, not a literal NUL byte. A raw
-  // control character in the source makes every tool that sniffs content
-  // treat this 3k-line file as BINARY — `grep` silently matches nothing
-  // in it, `file(1)` reports "data", and diffs go opaque. Same value,
-  // same collision-proof key, readable file.
+  // The ESCAPE `\u0000`, not a literal NUL byte: with one in it, tools take
+  // this file for binary.
   const key = (plugin: string, contextType: string) =>
     `${plugin}\u0000${contextType}`;
   const emit = () => {
@@ -919,12 +909,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
 
   const declaresPath = (e: RegisteredBindingProvider, path: PropertyPath) =>
     e.provider.provides.paths?.includes(path) ?? false;
-  /** Does this provider accept WRITES for `path`? `writablePaths` is the
-   *  optional NARROWING of `paths`; omitted keeps the pre-existing
-   *  "everything declared is writable". A declared-but-not-writable path
-   *  is skipped here so the provider's `writeProperty` is never called
-   *  for it — the declaration is the gate on this lane exactly as it is
-   *  on the others. */
+  /** Does this provider accept WRITES for `path`? `writablePaths` narrows
+   *  `paths`; omitted, every declared path is writable. */
   const declaresWritablePath = (
     e: RegisteredBindingProvider,
     path: PropertyPath,
@@ -960,9 +946,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
         for (const entry of providers.get(key(plugin, contextType)) ?? [])
           deliverView(entry);
       } else {
-        // Pop the INNERMOST matching frame: the same context type can be
-        // entered twice (a frame inside a frame), and exiting must
-        // unwind the one the shell is unwinding, not the outer one.
+        // The innermost matching frame: one context type can be entered
+        // twice, and the shell unwinds the inner one first.
         for (let i = stack.length - 1; i >= 0; i--) {
           if (
             stack[i].plugin === plugin &&
@@ -987,13 +972,9 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
       }));
     },
     async readProperty(request) {
-      // A ROW target is special, and the special case is the whole
-      // reason the model is honest: a row this provider handed out does
-      // NOT exist in core, so an undeclared path over it must NOT fall
-      // through — the panel would then show the CORE selection's value
-      // for a row core has never heard of. Only providers owning that
-      // collection are consulted, and an owned-but-undeclared path is
-      // `absent` (blank the control), never `decline`.
+      // A row this provider handed out does not exist in core, so an
+      // undeclared path over it must not fall through: only providers
+      // owning the collection are asked, and such a path is `absent`.
       const rowScoped =
         request.target.kind === "row" ? request.target.collection : null;
       for (const { entry } of active()) {
@@ -1073,6 +1054,13 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
         handled: false,
         reason: `no active binding provider claimed the "${mutation.op}" op`,
       };
+    },
+    chooseRow(request) {
+      const owner = active().find(({ entry }) =>
+        entry.provider.provides.currentRows?.includes(request.collection),
+      );
+      owner?.entry.provider.chooseRow?.(request);
+      return owner !== undefined;
     },
     async readWorkspace() {
       for (const { frame, entry } of active()) {
@@ -1180,15 +1168,15 @@ export type BundleTrust = "first-party";
 /**
  * What the HOST APP injects as `shell` (K-10). Structurally the
  * bundle-facing {@link ShellSurface}, except that doors added AFTER a
- * host app adopted the option are optional here — today `saveFile`,
- * which the editor gained one release after `pickFile`. A host that
- * implements the full surface is assignable unchanged; a host that
- * omits `saveFile` still injects a valid backend and
- * `supports("shell.saveFile@1")` reports the truth.
+ * host app adopted the option are optional here (`saveFile`, `printPdf`).
+ * A host that implements the full surface is assignable unchanged; one
+ * that omits a door still injects a valid backend, and `supports` reports
+ * the truth.
  */
 export type ShellBackend = Omit<
   ShellSurface,
   | "saveFile"
+  | "printPdf"
   | "enterEditContext"
   | "exitEditContext"
   | "setDocumentContext"
@@ -1207,7 +1195,7 @@ export type ShellBackend = Omit<
   | "subContext"
   | "onDidChangeSubContext"
 > &
-  Partial<Pick<ShellSurface, "saveFile" | "enterEditContext">> & {
+  Partial<Pick<ShellSurface, "saveFile" | "printPdf" | "enterEditContext">> & {
     /** Leave the active context of `type` (ADR 334); false if not active. */
     exitEditContext?(type: string, o: ExitEditContextOptions): Promise<boolean>;
   };
@@ -1722,7 +1710,7 @@ export function createBundleHost(
   const hasNativeRead = (): boolean => caps?.document?.readNative === true;
   const hasNativeOpen = (): boolean => caps?.document?.openNative === true;
   const hasRendering = (
-    s: "sceneLayer" | "overlay" | "hitTest" | "resourceProvider",
+    s: NonNullable<PluginCapabilities["rendering"]>[number],
   ): boolean => caps?.rendering?.includes(s) ?? false;
   const hasAsset = (k: "fonts" | "images"): boolean =>
     caps?.assets?.includes(k) ?? false;
@@ -1887,6 +1875,8 @@ export function createBundleHost(
       gaps.push("provides.collections declared without readCollection()");
     if ((p.provides.ops?.length ?? 0) > 0 && !p.applyMutation)
       gaps.push("provides.ops declared without applyMutation()");
+    if ((p.provides.currentRows?.length ?? 0) > 0 && !p.chooseRow)
+      gaps.push("provides.currentRows declared without chooseRow()");
     if (p.provides.workspace && !p.readWorkspace)
       gaps.push("provides.workspace declared without readWorkspace()");
     if (p.provides.workspace && !p.editGuide)
@@ -2153,11 +2143,9 @@ export function createBundleHost(
           ...(c.formerPaths !== undefined
             ? { formerPaths: [...c.formerPaths] }
             : {}),
-          // The scope becomes a `when` predicate, which is the host's
-          // existing vocabulary for "does this apply where you are
-          // standing" — the same field the Insert items and the Window
-          // menu already use. A context-scoped entry is simply one whose
-          // predicate asks what context is active.
+          // The scope becomes a `when` predicate, the host's vocabulary
+          // for "does this apply where you are standing". A context-scoped
+          // entry is one whose predicate asks what context is active.
           when: (state: unknown) => {
             const st = state as {
               document?: { handle?: { pageCount?: number } | null } | null;
@@ -2165,13 +2153,14 @@ export function createBundleHost(
               documentContext?: string | null;
             } | null;
             if (
-              !st?.document?.handle ||
-              (st.document.handle.pageCount ?? 0) === 0
+              (st?.document?.handle?.pageCount ?? 0) === 0 &&
+              !st?.documentContext
             ) {
               return false;
             }
             if (editContext !== null && !contextScopeActive(st, editContext))
               return false;
+            if (c.when && !c.when()) return false;
             // The command's own `when` decides too (MNU-1): an entry onto
             // a command that cannot run where the user stands is greyed,
             // not offered for a click the registry then refuses silently.
@@ -2513,6 +2502,11 @@ export function createBundleHost(
       return handle;
     },
     ...fileDoors,
+    ...createViewSurfaces(
+      (door, hint) => requireDeclared(hasRendering("viewSurface"), door, hint),
+      getEditor,
+      store,
+    ),
     // C-1 — the in-frame scene-layer surface. Capability-gated on
     // `rendering ∋ sceneLayer`; routes submit/clear to the editor's scene
     // channel (`getEditor().sceneLayers` → canvas-wasm submit/clear). When
@@ -4689,31 +4683,7 @@ export function createBundleHost(
       /* same contract as openPanel — warn once is enough */
       shellBackend?.closePanel(panelId);
     },
-    async pickFile(pickOptions) {
-      // No picker wired (headless / not-yet-adopted host): the honest
-      // no-picker door resolves empty (probe supports("shell.pickFile@1")).
-      if (shellBackend) return shellBackend.pickFile(pickOptions);
-      log.warn(
-        `shell.pickFile() ignored — the host app provided no shell actions ` +
-          `(probe with supports("shell.pickFile@1"))`,
-      );
-      return [];
-    },
-    // K-10 — the write half. No saver wired (headless, or a host app
-    // older than the door) answers FALSE, never a throw: "the bytes were
-    // not delivered" is a result a bundle can act on (keep the Export
-    // Center path, disable the menu item), which a rejection would turn
-    // into an unhandled promise in a click handler.
-    async saveFile(saveOptions) {
-      if (shellBackend?.saveFile) {
-        return shellBackend.saveFile(saveOptions);
-      }
-      log.warn(
-        `shell.saveFile("${saveOptions.suggestedName}") ignored — the host ` +
-          `app wired no file saver (probe with supports("shell.saveFile@1"))`,
-      );
-      return false;
-    },
+    ...shellFiles(shellBackend, log),
     // Programmatic entry into one of THIS bundle's edit contexts — the
     // same stack push a double-click performs. A foreign or unregistered
     // type is a bug in the bundle, so it throws; a host that cannot enter
@@ -5476,40 +5446,11 @@ export function createBundleHost(
     },
   };
 
-  // ----------------------------------------------- nativeDocument
-  // The isolate-safe NATIVE-DOCUMENT door (ADR-021 / document-model direction):
-  // the isolate-safe replacement for an importer/exporter reaching through
-  // `host.editor.client`. It forwards to an EDITOR-INJECTED backend (like
-  // `assetSource`): the reads (readModel/readComposition/listParts) are gated on
-  // `capabilities.document.readNative`, `open` on `capabilities.document.openNative`
-  // — both READ-style gates that THROW in 'enforce' and warn+proceed in 'warn'.
-  // No backend injected → the reads answer the honest null/`[]`, `open` throws,
-  // and supports("document.readNative@1")/("document.openNative@1") are false.
-  const nativeDocBackend = options?.nativeDocument;
-  const nativeDocument: NativeDocumentSurface = {
-    async readModel() {
-      requireNativeRead("nativeDocument.readModel");
-      return nativeDocBackend ? nativeDocBackend.readModel() : null;
-    },
-    async readComposition() {
-      requireNativeRead("nativeDocument.readComposition");
-      return nativeDocBackend ? nativeDocBackend.readComposition() : null;
-    },
-    async listParts(prefix) {
-      requireNativeRead("nativeDocument.listParts");
-      return nativeDocBackend ? nativeDocBackend.listParts(prefix) : [];
-    },
-    async open(bytes) {
-      requireNativeOpen("nativeDocument.open");
-      if (!nativeDocBackend) {
-        throw new Error(
-          "host.nativeDocument.open: the host wired no nativeDocument backend " +
-            '(supports("document.openNative@1") is false; the editor injects one)',
-        );
-      }
-      return nativeDocBackend.open(bytes);
-    },
-  };
+  const nativeDocument = createNativeDocumentSurface(
+    options?.nativeDocument,
+    requireNativeRead,
+    requireNativeOpen,
+  );
 
   const documents = createDocumentsSurface(
     options?.documents,
@@ -5524,15 +5465,11 @@ export function createBundleHost(
   );
 
   // ----------------------------------------------------- clipboard
-  // The capability-gated SYSTEM-clipboard door (K-6 / S-14). Read/write a
-  // `{ text?, tabular?, svg? }` payload through the injected backend. The gate
-  // is a READ-AND-WRITE door: it THROWS in 'enforce' (a manifest bug —
-  // the bundle used a door it didn't declare), warns+proceeds in 'warn',
-  // like every other gated door. The TIER decides tabular: `"full"` ⇒
-  // both halves; `"vector"` ⇒ text only (a tabular WRITE is stripped + a
-  // tabular READ is never surfaced); `"none"`/absent ⇒ denied. No backend
-  // wired → read answers `null`, write no-ops (the honest no-clipboard
-  // door); supports("clipboard@1") is false.
+  // The SYSTEM clipboard (K-6 / S-14) through the injected backend, gated
+  // for reading and writing as every other door is. The tier decides what
+  // goes through: "full" everything, "vector" text and svg, "none" or
+  // absent nothing. Without a backend read answers null, write does
+  // nothing and supports("clipboard@1") is false.
   const clipboardBackend = options?.clipboard;
   const clipboardSvg = clipboardBackend?.svg === true;
   const clipboardGate = (door: string): "full" | "vector" => {
@@ -5565,9 +5502,9 @@ export function createBundleHost(
         const { svg: _dropped, ...rest } = payload;
         payload = rest;
       }
-      // A "vector" grant never receives the tabular half.
-      if (tier === "vector" && payload.tabular !== undefined) {
-        const { tabular: _dropped, ...rest } = payload;
+      // A "vector" grant receives neither the tabular half nor a picture.
+      if (tier === "vector") {
+        const { tabular: _cells, picture: _picture, ...rest } = payload;
         return rest;
       }
       return payload;
@@ -5888,32 +5825,26 @@ export function createBundleHost(
   if (options?.journal) {
     // ADR 025 — DYNAMIC, not static: the door always exists (it is inert
     // without a backend), so the flag means "a real ring is wired and your
-    // entries will actually be kept". Same static-door / dynamic-backing
-    // split as contribute.schemaPanel@1 vs schemaPanel.renderer@1.
+    // entries will actually be kept", as schemaPanel.renderer@1 does.
     featureSet.add("journal@1");
   }
   if (getEditor().text) {
-    // The door always exists (it falls back to an estimate); the FEATURE
-    // flag means "a real engine shaper is wired" — a bundle probes it to
-    // decide whether to trust measured widths for cross-surface fidelity.
+    // A real engine shaper is wired: measured widths are the page's. The
+    // door always exists, and estimates without one.
     featureSet.add("text.measure@1");
   }
   if (getEditor().text?.measureMany) {
-    // D-27 — the batch door always exists (it fans out without this); the
-    // flag means the host serves a batch in ONE round-trip to its shaper.
+    // D-27 — a batch is one round trip; the door fans out without this.
     featureSet.add("text.measureStrings@1");
   }
+  if (getEditor().viewSurfaces?.open) featureSet.add("rendering.viewSurface@1");
+  if (getEditor().viewSurfaces?.pdf) featureSet.add("rendering.viewPdf@1");
   if (getEditor().sceneLayers) {
-    // C-1 — a real scene channel is wired (the editor routes to the
-    // canvas-wasm submit/clear). The contribute.sceneLayer() door always
-    // exists (warns + no-ops without this); the flag tells a bundle the
-    // in-frame layer will actually render.
+    // C-1 — a real scene channel: the in-frame layer will render. The
+    // door always exists, and warns and does nothing without one.
     featureSet.add("rendering.sceneLayer@1");
     // v68 — on that channel a text item draws in the face it names
-    // (family / style / weight / italic) and `submit` reports the faces
-    // that fell back. Tied to the channel, not the engine: the worker
-    // handshake refuses an engine older than the pinned wire, so a wired
-    // channel talks to an engine that resolves faces.
+    // and `submit` reports the faces that fell back.
     featureSet.add("rendering.sceneLayer.faces@1");
   }
   // `?.` although the member is non-optional in the contract: a host
@@ -5962,13 +5893,10 @@ export function createBundleHost(
     // contract mandates pickFile); the flag tells a bundle a real picker
     // is reachable rather than the empty no-picker door (K-5 / S-11).
     featureSet.add("shell.pickFile@1");
-    if (typeof options.shell.saveFile === "function") {
-      // K-10 — PER-MEMBER, unlike pickFile above: `saveFile` joined the
-      // backend after hosts had already adopted the option, so its
-      // presence is the only truthful signal that bytes handed to
-      // `host.shell.saveFile` reach the user's filesystem.
-      featureSet.add("shell.saveFile@1");
-    }
+    // Per door, unlike the picker: these joined after hosts had taken the
+    // option up, so that the door is there is the only truthful sign.
+    if (options.shell.saveFile) featureSet.add("shell.saveFile@1");
+    if (options.shell.printPdf) featureSet.add("shell.printPdf@1");
   }
   if (options?.widgets?.CodeEditor) {
     featureSet.add("widgets.codeEditor@1");
@@ -6130,10 +6058,10 @@ export function createBundleHost(
     // adapter reports context activation into it.
     featureSet.add("bindings.provider@1");
     // Extensions ADR 340 — the same registry carries the workspace lane
-    // (the host rulers, guides and grid follow an active context's frame)
-    // and the readout lane (the Info panel shows a context's rows). The
-    // flags say the REGISTRY routes them; a host that reads them is the
-    // editor that wired it.
+    // (rulers, guides and grid follow an active context's frame), the
+    // readout lane (the Info panel shows a context's rows), and a
+    // collection's current row.
+    featureSet.add("bindings.currentRow@1");
     featureSet.add("bindings.workspace@1");
     featureSet.add("bindings.readouts@1");
     // Extensions ADR 1104 — and the eyedropper lane (the host Eyedropper
@@ -6154,6 +6082,8 @@ export function createBundleHost(
     // Extensions ADR 341 — the backend carries the `svg` half
     // (`image/svg+xml`, the vector interchange).
     if (options.clipboard.svg === true) featureSet.add("clipboard.svg@1");
+    if (options.clipboard.picture === true)
+      featureSet.add("clipboard.picture@1");
   }
   // Extensions ADR 348 amendment 1 — find and replace go to the engine
   // (`RequestFindText`, `findReplace`), which every host of this contract
@@ -6179,13 +6109,14 @@ export function createBundleHost(
     // a package as the active document (ADR-021).
     featureSet.add("document.readNative@1");
     featureSet.add("document.openNative@1");
+    if (options.nativeDocument.create)
+      featureSet.add("document.createNative@1");
   }
   if (options?.pages) {
     // v70 — page navigation and the active-page event are the editor's.
     featureSet.add("viewport.pages@1");
   }
   if (options?.text) {
-    // Taking the user to a piece of text (an outline entry, a find hit).
     featureSet.add("viewport.revealText@1").add("viewport.revealText@2");
   }
   if (options?.documents) {
@@ -6198,6 +6129,7 @@ export function createBundleHost(
   if (options?.openDocuments) {
     featureSet.add("document.active@1");
     featureSet.add("document.forDocument@1");
+    if (options.openDocuments.copy) featureSet.add("documents.copy@1");
   }
   if (options?.workers) {
     // The workers door always exists (no-worker fallback: spawn rejects);
@@ -6306,6 +6238,23 @@ export function createBundleHost(
     options?.strings ?? englishStrings(),
   );
 
+  const opened = createDocumentsDoor({
+    host: () => host,
+    backend: options?.openDocuments,
+    store,
+    build: (editor) =>
+      createBundleHost(editor, manifest, {
+        ...options,
+        openDocuments: undefined,
+        objects: objectRegistry,
+      }),
+    requireExport: (door) =>
+      requireDeclared(
+        hasDocuments("export"),
+        door,
+        "capabilities.documents.export",
+      ),
+  });
   const host: BundleHost = {
     manifest,
     strings,
@@ -6324,7 +6273,7 @@ export function createBundleHost(
     parts,
     media,
     nativeDocument,
-    documents,
+    documents: { ...documents, withCopy: opened.withCopy },
     publication,
     network,
     dataProviders,
@@ -6347,17 +6296,7 @@ export function createBundleHost(
     tools,
     objects,
     model,
-    forDocument: createDocumentsDoor({
-      host: () => host,
-      backend: options?.openDocuments,
-      store,
-      build: (editor) =>
-        createBundleHost(editor, manifest, {
-          ...options,
-          openDocuments: undefined,
-          objects: objectRegistry,
-        }),
-    }),
+    forDocument: opened.forDocument,
     supports: (feature) => {
       // `storage.blob@1` means bytes persist: a wired store that says it
       // cannot persist right now does not count (HOST-2).

@@ -49,7 +49,8 @@ export interface FileDoors {
    * Register a DOCUMENT KIND (editor ADR 1266): this module's documents are
    * files of their own, and an application whose profile names the kind
    * makes, opens, saves, closes and undoes them through it. The full editor
-   * keeps using the module's importer and exporter. The `id` must be listed
+   * keeps using the module's importer and exporter. Nothing is asked of a
+   * kind before the module's `activate` has returned. The `id` must be listed
    * in `contributes.documentKinds[]`. Probe
    * `supports("contribute.documentKind@1")`.
    */
@@ -102,6 +103,61 @@ export interface SerializedDocument {
   losses: readonly string[];
 }
 
+/** What New asks for, as the person fills it in: a number or a choice's
+ *  value, by field id. */
+export type NewDocumentAnswers = Readonly<Record<string, number | string>>;
+
+/** One question of `NewDocumentForm`. */
+export type NewDocumentField =
+  | {
+      kind: "number";
+      id: string;
+      label: string;
+      value: number;
+      min: number;
+      max: number;
+      /** Digits after the point; 0, the default: a whole number. */
+      decimals?: number;
+      /** What it counts, shown beside it: `"px"`. */
+      unit?: string;
+    }
+  | {
+      kind: "choice";
+      id: string;
+      label: string;
+      value: string;
+      options: readonly { value: string; label: string }[];
+    };
+
+/** What New asks before it makes a document (editor ADR 1268). */
+export interface NewDocumentForm {
+  /** `"New picture"`. */
+  title: string;
+  fields: readonly NewDocumentField[];
+  /** Common answers to begin with; each sets the fields it names. */
+  presets?: readonly {
+    id: string;
+    label: string;
+    answers: NewDocumentAnswers;
+  }[];
+  /** The person changed `field`: the answers that follow from it (lengths in
+   *  another unit). Absent: only that one changes. */
+  changed?(
+    answers: NewDocumentAnswers,
+    field: string,
+    before: NewDocumentAnswers,
+  ): NewDocumentAnswers;
+  /** What the answers make, in a line below the fields, and why it cannot
+   *  be made, which holds Create back. */
+  check?(answers: NewDocumentAnswers): { problem?: string; note?: string };
+}
+
+/**
+ * What an application opens, edits and saves. A kind that shows its document
+ * itself (it has a `revision`) marks the element that takes its keys with
+ * `data-document-field`: focus comes back there when a menu or a dialog
+ * closes.
+ */
 export interface DocumentKindContribution {
   /** Stable id, `<namespace>.<kind>`: namespace-checked at register. */
   id: string;
@@ -116,8 +172,14 @@ export interface DocumentKindContribution {
   savesAs?(format: string): boolean;
   /** Make a new document, or one from `template`. Resolves when it is on
    *  screen; rejects when it could not be made, and leaves the open one as
-   *  it was. */
-  newDocument(template?: DocumentFile): Promise<void>;
+   *  it was. `answers`: what the person said to `newForm`; absent, the kind
+   *  makes its usual one (the document an editor starts with). */
+  newDocument(
+    template?: DocumentFile,
+    answers?: NewDocumentAnswers,
+  ): Promise<void>;
+  /** What New asks first. Absent: nothing, New makes the usual document. */
+  newForm?(): NewDocumentForm;
   /** Open `file`. Resolves and rejects as `newDocument` does. */
   open(file: DocumentFile): Promise<void>;
   /** Where typing begins in the document `newDocument` or `open` has put on
@@ -133,6 +195,35 @@ export interface DocumentKindContribution {
   /** The document in `format` (a `DocumentFormat.id`), as it is now. It
    *  changes nothing: writing bytes is not saving them. */
   serialize(format: string): Promise<SerializedDocument>;
+  /** The document has a file of its own from now on, or another one: a first
+   *  save or Save as… wrote it to `name`. What names the document by its
+   *  file (a field, an export's suggested name) follows. */
+  savedAs?(name: string): void;
+  /** The pages on screen are one of the kind's documents that came by
+   *  another way than `open` (a recovery copy, kept as pages): do what `open`
+   *  does once they are there. Only for a document in the editor's engine. */
+  adopted?(): Promise<void>;
+  /** Files that go INTO the open document when they are dropped on it: a
+   *  picture on a worksheet. Only for a kind that shows its document itself;
+   *  what is dropped on pages, the host places. */
+  takes?: {
+    /** What the drop does, as it says at the pointer: "Put the picture on
+     *  the sheet". */
+    label: string;
+    /** Can the document, as it is now, take the file? Asked while it is
+     *  dragged too, when it has no name yet (null). `type` is `""` when the
+     *  system gives none. */
+    accepts(file: { name: string | null; type: string }): boolean;
+    /** Put it in, at that point of the window. Rejects with the reason. */
+    take(
+      file: DocumentFile,
+      at: { clientX: number; clientY: number },
+    ): Promise<void>;
+  };
+  /** Print…: show how the document comes onto paper, and print it from there
+   *  with `host.shell.printPdf`. Resolves when that is on screen. Absent: the
+   *  host prints the pages the editor's engine holds. */
+  print?(): Promise<void>;
   /** Let the document go. The host asked about unsaved work already. */
   close?(): Promise<void>;
   /** Grows with every change, an undone one too. Absent: the document is in

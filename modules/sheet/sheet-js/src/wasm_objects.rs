@@ -63,6 +63,13 @@ impl StoredVersion {
 
 #[wasm_bindgen]
 impl SheetEngine {
+    /// One change to the comments of a sheet, `{op: "say" | "reword" |
+    /// "delete" | "resolve", …}`; `false` when what it names is not there.
+    pub fn edit_thread(&mut self, sheet: u16, edit: &str) -> Result<bool, JsValue> {
+        let done = self.session.edit_thread(sheet, &read(edit)?);
+        done.map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     /// Save the workbook, the file `name`, as a version.
     pub fn version_save(&mut self, name: &str) -> Result<StoredVersion, JsValue> {
         let saved = version::save(&mut self.session, name).map_err(said)?;

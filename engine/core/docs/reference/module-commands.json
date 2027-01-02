@@ -625,6 +625,9 @@
       "media.paged.image.command.curvesTarget": {
         "editorOnly": "it acts on the image open in the editor, and none is open"
       },
+      "media.paged.image.command.defaultColors": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
       "media.paged.image.command.defineBrushPreset": {
         "editorOnly": "it asks in a dialog, for the image open in the editor"
       },
@@ -1446,11 +1449,14 @@
   },
   "media.paged.sheet": {
     "commands": {
+      "media.paged.sheet.command.addChart": "everywhere",
+      "media.paged.sheet.command.addPicture": "everywhere",
       "media.paged.sheet.command.addSheet": "everywhere",
       "media.paged.sheet.command.circleInvalid": {
         "editorOnly": "it marks cells in the grid on screen"
       },
       "media.paged.sheet.command.clearCells": "everywhere",
+      "media.paged.sheet.command.clearPrintArea": "everywhere",
       "media.paged.sheet.command.cutSelection": {
         "editorOnly": "it acts on the cells selected in the grid"
       },
@@ -1459,8 +1465,11 @@
       },
       "media.paged.sheet.command.deleteChart": "everywhere",
       "media.paged.sheet.command.deleteColumns": "everywhere",
+      "media.paged.sheet.command.deleteObject": "everywhere",
       "media.paged.sheet.command.deleteRows": "everywhere",
+      "media.paged.sheet.command.duplicateSheet": "everywhere",
       "media.paged.sheet.command.exportCsv": "everywhere",
+      "media.paged.sheet.command.exportPdf": "everywhere",
       "media.paged.sheet.command.fillDown": "everywhere",
       "media.paged.sheet.command.fillRight": "everywhere",
       "media.paged.sheet.command.findInSheet": "everywhere",
@@ -1482,23 +1491,31 @@
       "media.paged.sheet.command.importXlsx": "everywhere",
       "media.paged.sheet.command.insertColumns": "everywhere",
       "media.paged.sheet.command.insertRows": "everywhere",
+      "media.paged.sheet.command.listObjects": "everywhere",
       "media.paged.sheet.command.lowerChartToFrame": "everywhere",
       "media.paged.sheet.command.lowerToFrame": "everywhere",
       "media.paged.sheet.command.mergeCells": "everywhere",
+      "media.paged.sheet.command.moveSheet": "everywhere",
       "media.paged.sheet.command.newComment": {
         "editorOnly": "it opens a card of the grid"
       },
       "media.paged.sheet.command.newWorkbook": "everywhere",
+      "media.paged.sheet.command.orderObject": "everywhere",
+      "media.paged.sheet.command.pageSetup": "everywhere",
       "media.paged.sheet.command.pasteSpecial": {
         "editorOnly": "it opens a card of the grid"
       },
       "media.paged.sheet.command.place": "everywhere",
+      "media.paged.sheet.command.printPages": "everywhere",
       "media.paged.sheet.command.publishDataset": {
         "editorOnly": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
       },
       "media.paged.sheet.command.relink": "everywhere",
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
+      "media.paged.sheet.command.setObjectBox": "everywhere",
+      "media.paged.sheet.command.setPageSetup": "everywhere",
+      "media.paged.sheet.command.setPrintArea": "everywhere",
       "media.paged.sheet.command.setRowHeight": "everywhere",
       "media.paged.sheet.command.sheetFromDataset": {
         "editorOnly": "the datasets it reads are those the modules of an open editor offer"

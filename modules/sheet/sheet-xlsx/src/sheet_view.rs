@@ -27,6 +27,9 @@
 //! a `<sheetViews>` gets one, captured after `<sheetPr>` so the writer emits
 //! it in schema position. The worksheet re-encodes on the next save (the
 //! consumer marks it dirty).
+//!
+//! [`XlsxDocument::shows_gridlines`] reads the other setting of that view a
+//! surface needs.
 
 use sheet_core::SheetId;
 
@@ -57,7 +60,39 @@ fn frozen_pane(prefix: &str, rows: u32, cols: u32) -> Elem {
         .with_attr("state", "frozen")
 }
 
+/// Whether the first view in a captured `<sheetViews>` shows the gridlines;
+/// `None` when it says nothing.
+fn gridlines(views: &[u8]) -> Option<bool> {
+    use quick_xml::events::Event;
+    let mut reader = quick_xml::Reader::from_reader(views);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf).ok()? {
+            Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == b"sheetView" => {
+                let value = crate::opc::attr(&e, b"showGridLines").ok()??;
+                return Some(!matches!(value.as_str(), "0" | "false"));
+            }
+            Event::Eof => return None,
+            _ => {}
+        }
+        buf.clear();
+    }
+}
+
 impl XlsxDocument {
+    /// Whether `sheet` shows its gridlines on the screen
+    /// (`<sheetView showGridLines>`).
+    pub fn shows_gridlines(&self, sheet: SheetId) -> bool {
+        let Some(binding) = self.bindings.iter().find(|b| b.sheet_id == sheet) else {
+            return true;
+        };
+        let mut before = binding.captured.before();
+        before
+            .find(|c| captured_local(&c.bytes) == "sheetViews")
+            .and_then(|c| gridlines(&c.bytes))
+            .unwrap_or(true)
+    }
+
     /// Freeze the first `rows` rows and `cols` columns of `sheet` (`0, 0`
     /// clears the freeze). Updates the captured `<sheetViews>` and the
     /// read-side freeze map; the caller marks the sheet dirty.
@@ -132,5 +167,25 @@ impl XlsxDocument {
             self.freeze_panes.insert(sheet, fp);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gridlines;
+
+    #[test]
+    fn a_view_says_whether_its_gridlines_show() {
+        let view = |attrs: &str| {
+            format!(
+                r#"<x:sheetViews xmlns:x="u"><x:sheetView {attrs} workbookViewId="0"><x:pane/></x:sheetView></x:sheetViews>"#
+            )
+        };
+        let read = |attrs: &str| gridlines(view(attrs).as_bytes());
+        assert_eq!(read(r#"showGridLines="0""#), Some(false));
+        assert_eq!(read(r#"showGridLines="false""#), Some(false));
+        assert_eq!(read(r#"showGridLines="1""#), Some(true));
+        assert_eq!(read(""), None);
+        assert_eq!(gridlines(b"<sheetViews/>"), None);
     }
 }

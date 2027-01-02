@@ -98,6 +98,7 @@ mod snap_pages;
 pub mod snap_point;
 pub mod snapshot;
 mod snapshot_story;
+pub mod stand_ins;
 pub mod svg_io;
 pub mod template;
 mod text_clip;
@@ -105,6 +106,7 @@ mod text_snapshot;
 pub mod undo_label;
 mod unheld_stories;
 pub mod view;
+pub mod view_print;
 pub mod view_surface;
 pub mod xml_edit;
 pub mod xml_view;
@@ -287,10 +289,10 @@ pub struct SelectionRect {
 pub use idml_export::{ExportedLink, FontFace};
 pub use model::virtual_set::ReadError;
 pub use model::{
-    font_face_lookup, font_postscript_name, push_color_profile, push_font_entry, registry_faces,
-    sniff_font_format, AppliedRecord, CanvasModel, CanvasOptions, ColorProfileEntry,
-    ColorSettingsState, CompositionStep, DocumentHandle, DocumentStats, FontEntry,
-    FrameMutationOutcome, LoggedMutation, RebuildStats, ScriptCaller, ITEM_LABEL_KEY,
+    font_face_lookup, font_postscript_name, measure_without_document, push_color_profile,
+    push_font_entry, registry_faces, sniff_font_format, AppliedRecord, CanvasModel, CanvasOptions,
+    ColorProfileEntry, ColorSettingsState, CompositionStep, DocumentHandle, DocumentStats,
+    FontEntry, FrameMutationOutcome, LoggedMutation, RebuildStats, ScriptCaller, ITEM_LABEL_KEY,
     MAX_APPLIED_LOG,
 };
 /// Reads faces off the filesystem, so it exists only where there is one.

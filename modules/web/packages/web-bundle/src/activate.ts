@@ -52,6 +52,13 @@ import {
 } from "./render-flow-command";
 import { makeWebFrameEditContext, webFrameObjectType } from "./edit-context";
 import { sourceFromHtmlFile } from "../../web-model/src";
+import {
+  contributeDocumentCommands,
+  contributeWebApplication,
+} from "./document/application";
+import { createWebDocument } from "./document/web-document";
+import { contributeWebKind, type WebEditor } from "./document/web-kind";
+import { loadWebEngine } from "./engine-loader";
 import { createInFrameEditSession } from "./in-frame-edit";
 import { createDraftSession } from "./panels/draft-store";
 import { sourceRequests } from "./panels/source-requests";
@@ -93,6 +100,21 @@ const M = defineMessages("web.commands", {
 });
 
 export function activate(host: BundleHost): BundleHandle {
+  // The application of web documents (ADR 422), and the editor of web frames
+  // on a page everywhere else.
+  const editor: WebEditor = {
+    document: createWebDocument(host, { engine: () => loadWebEngine(host) }),
+    file: { name: "" },
+    engine: () => loadWebEngine(host),
+  };
+  if (contributeWebKind(host, editor).active) {
+    const application = contributeWebApplication(host, editor, PANEL_ID);
+    return serveDocuments(host, {
+      openSource: ({ tab }) => application.openSource(tab),
+      dispose: () => editor.document.dispose(),
+    });
+  }
+  editor.document.dispose();
   // The panel's drafts and their undo history, shared with the edit context
   // so the host's Cmd+Z reaches source edits (ADR 012).
   const drafts = createDraftSession();
@@ -191,6 +213,7 @@ export function activate(host: BundleHost): BundleHandle {
     category: "Web",
     handler: (_paged, payload) => openSource(payload),
   });
+  contributeDocumentCommands(host);
   // W3.2 — register the webFrame OBJECT TYPE + its source EDIT CONTEXT
   // (closes W-03): a webFrame is a rectangle with attached source
   // metadata; double-clicking one now enters the source context (and
@@ -229,10 +252,6 @@ export function activate(host: BundleHost): BundleHandle {
       await insertWebFrame(host, PANEL_ID, source);
     },
   });
-  // ADR 323 — the object model: web frames, bound template values and CSS
-  // variables addressable from scripts, the CLI, bindings and schema-driven
-  // fields through `host.objects`, plus the seven commands typed. Headless.
-  const objectModel = contributeObjectModel(host, { openSource });
   // ADR 323 — the object properties as host-rendered PropertyFields (a
   // schema panel of property rows; needs the object model + bindings).
   const propertiesPanel = webPropertiesPanel();
@@ -244,11 +263,33 @@ export function activate(host: BundleHost): BundleHandle {
     schema: propertiesPanel,
   });
   const propertyLists = publishPropertyLists(host, drafts.drafts);
-  host.log.info(`activated (apiVersion ${manifest.apiVersion})`);
-
   // F1 — the menu bar. Before plugin-api 0.2.33 there was no menu door,
   // so every command in this bundle lived behind Cmd+K and nowhere else.
   const menuSub = contributeMenu(host);
+  return serveDocuments(host, {
+    openSource,
+    dispose() {
+      frameBarHandle.dispose();
+      typed.dispose();
+      propertyLists.dispose();
+      menuSub.dispose();
+    },
+  });
+}
+
+/** What the bundle does for the web frames of any document, whatever shows
+ *  their source: `own` is what that one has and ends. */
+function serveDocuments(
+  host: BundleHost,
+  own: {
+    openSource(args: { tab?: string; review?: boolean }): void;
+    dispose(): void;
+  },
+): BundleHandle {
+  // ADR 323 — the object model: web frames, bound template values and CSS
+  // variables addressable from scripts, the CLI, bindings and schema-driven
+  // fields through `host.objects`, plus the commands typed. Headless.
+  const objectModel = contributeObjectModel(host, own);
   // The canvas follows the document: web frames render on activation, on
   // document open and after changes (auto-render.ts).
   const auto = startAutoRender(host);
@@ -256,16 +297,14 @@ export function activate(host: BundleHost): BundleHandle {
   const collector = startPartsCollector(host);
   // The faces a bake gave a document come back each time it opens (ADR 414).
   const faces = startDocumentFaces(host);
+  host.log.info(`activated (apiVersion ${manifest.apiVersion})`);
   return {
     dispose() {
-      frameBarHandle.dispose();
-      typed.dispose();
+      own.dispose();
       faces.dispose();
       collector.dispose();
       auto.dispose();
-      propertyLists.dispose();
       objectModel.dispose();
-      menuSub.dispose();
       releaseOverlayLayers(host);
       void releaseSceneFaces(host);
     },

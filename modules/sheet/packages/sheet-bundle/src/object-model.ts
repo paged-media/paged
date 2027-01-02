@@ -62,7 +62,7 @@ import type {
   ProviderRecordSet,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { labelKey } from "@paged-media/helpers";
+import { bytesToBase64, labelKey } from "@paged-media/helpers";
 
 import { a1OfCell, columnLetters } from "../../sheet-host-model/src";
 
@@ -90,8 +90,10 @@ import {
   placedChartsOnPage,
   type ChartElements,
 } from "./lower-chart";
+import { printFileName, writePdf } from "./printing";
 import { publishRanges, type PublishedRange } from "./published-ranges";
 import type { ObjectBridge, WorkbookSession } from "./session";
+import { betweenVersions, renumbering } from "./sheet-tabs";
 import { commitVersion, readVersion, versionParts } from "./version-commit";
 import { trackVersions } from "./version-track";
 
@@ -305,7 +307,7 @@ export function contributeObjectModel(
   /** What the session keeps by a sheet's id or name follows the write. */
   function followed(done: SheetWritten): void {
     for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
-    for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
+    for (const r of done.renumbered) bridge.sheetsRenumbered(renumbering(r));
     if (done.name !== null) bridge.setName(done.name);
   }
 
@@ -472,14 +474,35 @@ export function contributeObjectModel(
     return true;
   }
 
-  async function loadVersion(hash: string | null): Promise<boolean> {
+  /** Put the version an undo or a redo went to into the engine. Its sheets
+   *  may stand in another order, or be others: what the session keeps by a
+   *  sheet's id follows. */
+  function loadMoved(v: SheetVersion): boolean {
+    const engine = engineOrThrow();
+    const names = () => engine.listSheets().map((x) => x.name);
+    const [was, book] = [names(), engine.workbook?.()];
+    const active = session.state().activeSheet;
+    if (!load(v)) return false;
+    const to = betweenVersions(was, names());
+    if (!to || engine.workbook?.() !== book) return true;
+    bridge.sheetsRenumbered(to);
+    const shown = active === null ? null : to(active);
+    if (shown !== null && shown !== session.state().activeSheet)
+      session.setActiveSheet(shown);
+    return true;
+  }
+
+  async function loadVersion(
+    hash: string | null,
+    put: (v: SheetVersion) => boolean = load,
+  ): Promise<boolean> {
     if (!hash) return false;
     const v = await readVersion(host, hash).catch(() => null);
     if (!v) {
       host.log.warn(`object model: workbook version ${hash} is not stored`);
       return false;
     }
-    if (!load(v)) return false;
+    if (!put(v)) return false;
     versions.loaded(hash);
     return true;
   }
@@ -505,7 +528,8 @@ export function contributeObjectModel(
         versions.sync();
         if (!bridge.engine()) return;
         const h = await labelHash();
-        if (h !== undefined) await loadVersion(versions.toLoad(h, force));
+        if (h !== undefined)
+          await loadVersion(versions.toLoad(h, force), loadMoved);
       })
       // Plan G4 — art the undo or redo brought back (a deleted chart's
       // copies) is tracked again, and art it took away no longer is.
@@ -626,6 +650,53 @@ export function contributeObjectModel(
     const active = session.state().activeSheet;
     return engineOrThrow().objectCommand(name, args, active).value;
   };
+  /** One that deletes: the charts that go take every placed copy along, in
+   *  one workbook version and one document undo step; answers how many
+   *  copies went (plan G4). */
+  const deleting = (name: string) =>
+    command(name, async (args) => {
+      let removed = 0;
+      await commandWrite(name, args, async (done) => {
+        const copies: ChartElements[] = [];
+        for (const index of done.deletedCharts)
+          copies.push(...(await chartPageRemovals(index)));
+        removed = copies.length;
+        return copies.flatMap((c) => chartRemovalOps(c));
+      });
+      return removed;
+    });
+  /** The printed pages in a PDF, written by the host's engine. */
+  async function exportPdf(args: {
+    sheet?: string;
+    ranges?: string[];
+    title?: string;
+  }) {
+    const { sheet: named, ranges } = args;
+    // What cannot be printed is refused as `printPages` refuses it.
+    const all = (await reading("printPages", { sheet: named, ranges })) as [];
+    if (all.length === 0) throw new Error("There is nothing to print.");
+    const of = named && escapeId(named);
+    const sheet =
+      of && engineOrThrow().objectRead(book(), "sheet", of, "index");
+    const file = session.state().fileName;
+    const fileName = printFileName(file);
+    const pdf = await writePdf(
+      host,
+      session,
+      {
+        sheet:
+          sheet && sheet.kind === "value" ? Number(sheet.value) : undefined,
+        ranges,
+      },
+      {
+        title: args.title || fileName.replace(/\.pdf$/, ""),
+        file: file ?? undefined,
+        written: () => true,
+      },
+    );
+    const { bytes, pages, missingFaces } = pdf!;
+    return { bytes, fileName, pages, missingFaces };
+  }
   /** One that opens what it needs on screen. */
   const onScreen = (name: string, open: () => unknown) =>
     command(name, async () => {
@@ -662,19 +733,8 @@ export function contributeObjectModel(
     command("lowerChartToFrame", async ({ chart }: { chart: number }) =>
       session.lowerChart(chart),
     ),
-    // Plan G4 — the chart and every placed copy, one workbook version and
-    // one document undo step; answers how many copies went.
-    command("deleteChart", async (args: { chart: number }) => {
-      let removed = 0;
-      await commandWrite("deleteChart", args, async (done) => {
-        const copies: ChartElements[] = [];
-        for (const index of done.deletedCharts)
-          copies.push(...(await chartPageRemovals(index)));
-        removed = copies.length;
-        return copies.flatMap((c) => chartRemovalOps(c));
-      });
-      return removed;
-    }),
+    deleting("deleteChart"),
+    deleting("deleteObject"),
     command(
       "sheetFromDataset",
       async ({ providerId, live }: { providerId: string; live: boolean }) => {
@@ -696,8 +756,10 @@ export function contributeObjectModel(
       "unpublishDataset",
       async ({ name }: { name: string }) => published.withdraw(name).length > 0,
     ),
-    command("addSheet", async (args: { name?: string }) =>
-      addressOf("sheet", String(await commandWrite("addSheet", args))),
+    ...["addSheet", "duplicateSheet"].map((name) =>
+      command(name, async (args) =>
+        addressOf("sheet", String(await commandWrite(name, args))),
+      ),
     ),
     ...[
       "insertRows",
@@ -714,13 +776,26 @@ export function contributeObjectModel(
       "setBorders",
       "setColumnWidth",
       "setRowHeight",
+      "moveSheet",
+      "setPrintArea",
+      "clearPrintArea",
+      "setPageSetup",
+      "addChart",
+      "setObjectBox",
+      "orderObject",
     ].map(ofEngine),
+    command("addPicture", ({ bytes, ...args }: { bytes: Uint8Array }) =>
+      commandWrite("addPicture", { ...args, bytes: bytesToBase64(bytes) }),
+    ),
+    command("exportPdf", exportPdf),
     command("findInSheet", async (args) =>
       ((await reading("findInSheet", args)) as string[]).map((id) =>
         addressOf("cell", id),
       ),
     ),
-    command("exportCsv", (args) => reading("exportCsv", args)),
+    ...["exportCsv", "listObjects", "pageSetup", "printPages"].map((name) =>
+      command(name, (args) => reading(name, args)),
+    ),
     // Sheet ADR 510 — the grid's own: cut its selection, open the cell
     // format panel, open paste special on the sheet bar.
     onScreen("cutSelection", () => session.cutSelection()),

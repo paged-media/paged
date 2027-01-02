@@ -306,7 +306,7 @@ impl SheetSession {
     }
 
     /// Reject an out-of-range sheet id (finding-2 discipline).
-    fn check_sheet(&self, sheet: u16) -> Result<(), SessionError> {
+    pub(super) fn check_sheet(&self, sheet: u16) -> Result<(), SessionError> {
         let sheet_count = self.engine().model().sheets.len();
         if (sheet as usize) >= sheet_count {
             return Err(SessionError(format!(
@@ -490,10 +490,11 @@ impl SheetSession {
         out
     }
 
-    /// The first free default name `SheetN`.
+    /// The default name `SheetN` of the next sheet: its number counts the
+    /// sheets, renamed ones too, as Excel's does.
     fn default_sheet_name(&self) -> String {
         let model = self.engine().model();
-        (1..)
+        (model.sheets.len() + 1..)
             .map(|n| format!("Sheet{n}"))
             .find(|cand| model.sheet_id(cand).is_none())
             .expect("an unbounded range finds a free name")

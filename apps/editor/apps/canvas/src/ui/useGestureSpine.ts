@@ -63,7 +63,8 @@ import { useStrings } from "@paged-media/strings";
 // state between presses (a Pen path) answers in the transient tier, §12.1
 // case 4, and the press a dirty context's sub-edit hands to the tool in
 // hand (the arbiter's `context-dirty` deferral: a bundle's transform box,
-// ADR 1214) reaches the handler here.
+// ADR 1214), or a context that is the document (its `context` deferral, ADR
+// 1268), reaches the handler here.
 //
 // A tool whose code throws is dropped by the spine; this hook puts the tool
 // the editor starts on in its place and says which one failed.
@@ -186,7 +187,8 @@ export function useGestureSpine(): {
       if (!spine.hasActive()) return;
       if (isEscapeKey(e)) {
         const r = arbiter.resolutionOf(e);
-        if (r?.tier === "context-dirty" && r.outcome === "defer") spine.key(e);
+        if (r?.tier.startsWith("context") && r.outcome === "defer")
+          spine.key(e);
         return;
       }
       if (canvasKeyYields(e)) return;

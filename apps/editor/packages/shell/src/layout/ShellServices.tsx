@@ -58,6 +58,7 @@ import {
   OpenDocumentServices,
   PerDocument,
 } from "../state/documents/per-document";
+import { KindHistoryKeys } from "../state/documents/kind-history-keys";
 import { SaveStateController } from "../state/save-state-controller";
 import { SubContextController } from "../state/sub-context-controller";
 import { DeferredSettingsDirectory } from "../settings/settings-command";
@@ -162,6 +163,7 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
        *   crashed session's back. */}
       <OpenDocumentServices>
         <SaveStateController />
+        <KindHistoryKeys />
         <RecoveryController />
       </OpenDocumentServices>
       <DialogErrorBoundary

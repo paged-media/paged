@@ -172,6 +172,7 @@ fn frame_page_door_shows_the_grid_window__feat__sheet_lower_page() {
                 include_gridlines: Some(true),
                 freeze_rows: Some(1),
                 freeze_cols: Some(0),
+                ..GridSceneOptions::default()
             },
         )
         .unwrap();
@@ -315,6 +316,19 @@ fn calc_pr_toggle_writes_back__feat__sheet_calc_iterative() {
 
 // ── 5. worksheets ────────────────────────────────────────────────────────
 
+/// A new sheet's number counts the sheets, renamed ones too, and passes over
+/// a name that is taken.
+#[test]
+fn a_new_sheet_is_numbered_as_excel_does__feat__sheet_workbook_sheets() {
+    let mut s = SheetSession::new();
+    s.rename_sheet(0, "Costs").unwrap();
+    s.add_sheet("").unwrap();
+    s.add_sheet("Sheet4").unwrap();
+    s.add_sheet("").unwrap();
+    let names: Vec<String> = s.list_sheets().into_iter().map(|i| i.name).collect();
+    assert_eq!(names, ["Costs", "Sheet2", "Sheet4", "Sheet5"]);
+}
+
 /// Add → write → rename (formulas follow) → save → reload.
 #[test]
 fn add_and_rename_sheet_round_trip__feat__sheet_workbook_sheets() {
@@ -390,6 +404,17 @@ fn delete_sheet_refs_become_ref_error__feat__sheet_workbook_sheets() {
 }
 
 // ── 6. rows and columns ──────────────────────────────────────────────────
+
+/// A conditional format follows an inserted row at once: the rule list and
+/// what a cell shows read the new range before any save.
+#[test]
+fn a_conditional_format_follows_an_inserted_row__feat__sheet_calc_rewrite_structural_door() {
+    let mut s = SheetSession::load_xlsx(&fixture("16-structure.xlsx")).unwrap();
+    assert_eq!(s.cf_rules(0).unwrap()[0].ranges, ["B2:B5"]);
+    s.structural_edit(0, StructuralEdit::InsertRows, 0, 1)
+        .unwrap();
+    assert_eq!(s.cf_rules(0).unwrap()[0].ranges, ["B3:B6"]);
+}
 
 /// Insert a row inside a SUM's range: values shift, references widen, a
 /// cross-sheet reference follows, and the saved package reloads to the same

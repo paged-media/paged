@@ -33,15 +33,30 @@
 //! columns wide (or rows tall, for a row-wise series) is a hierarchy, its
 //! first column the outermost level (treemap, sunburst).
 
+mod data;
+mod place;
+pub use data::ChartData;
+
 use sheet_chart::model::{
     ChartKind, ChartModel, ErrorValue, Grouping, Legend, LineStyle, Marker, MarkerSymbol, Series,
 };
 use sheet_chart::{generate as generate_chart, ChartGeometry, PlotData, Primitive};
 use sheet_core::{CellRef, CellValue, RangeRef, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
-use sheet_xlsx::XlsxChart;
+use sheet_grid::SheetRect;
 
 use super::{cell_display, parse_range, SessionError, SheetSession};
+
+/// The cells a chart is made of.
+pub(super) struct ChartRanges<'a> {
+    pub values: &'a str,
+    /// Empty: none.
+    pub categories: &'a str,
+    /// `columns`, `rows` or empty (columns).
+    pub series_in: &'a str,
+    /// The cells that name the series, one each; empty: none.
+    pub names: &'a str,
+}
 
 /// One chart in the workbook, for the panel's list.
 #[derive(serde::Serialize, Debug, Clone, PartialEq)]
@@ -216,6 +231,30 @@ impl SheetSession {
         title: &str,
         series_in: &str,
     ) -> Result<u32, SessionError> {
+        let ranges = ChartRanges {
+            values,
+            categories,
+            series_in,
+            names: "",
+        };
+        self.author_chart(sheet, &ranges, kind, title, None)
+    }
+
+    /// Make a chart and lay it at `rect`, beside its data without.
+    pub(super) fn author_chart(
+        &mut self,
+        sheet: u16,
+        ranges: &ChartRanges<'_>,
+        kind: &str,
+        title: &str,
+        rect: Option<SheetRect>,
+    ) -> Result<u32, SessionError> {
+        let &ChartRanges {
+            values,
+            categories,
+            series_in,
+            names,
+        } = ranges;
         self.validate_sheet(sheet)?;
         let (kind, grouping) = chart_kind_from_tag(kind).ok_or_else(|| {
             SessionError(format!(
@@ -266,6 +305,34 @@ impl SheetSession {
                 })
                 .collect()
         };
+        let names: Vec<RangeRef> = match names {
+            "" => Vec::new(),
+            names => {
+                let n = parse_range(names)?;
+                let (rows, cols) = (
+                    n.r0.min(n.r1)..=n.r0.max(n.r1),
+                    n.c0.min(n.c1)..=n.c0.max(n.c1),
+                );
+                let count = (rows.end() - rows.start() + 1) as usize
+                    * (cols.end() - cols.start() + 1) as usize;
+                if count != lanes.len() {
+                    return Err(SessionError(format!(
+                        "There are {count} names for {} series.",
+                        lanes.len()
+                    )));
+                }
+                rows.flat_map(|row| cols.clone().map(move |col| (row, col)))
+                    .map(|(row, col)| RangeRef {
+                        start: cell(row, col),
+                        end: cell(row, col),
+                    })
+                    .collect()
+            }
+        };
+        let series_of = |lane: usize| Series {
+            name_ref: names.get(lane).copied(),
+            ..Series::of(lanes[lane])
+        };
         let mut series: Vec<Series> = Vec::new();
         match kind {
             ChartKind::Scatter | ChartKind::Bubble if lanes.len() >= 2 => {
@@ -273,7 +340,7 @@ impl SheetSession {
                 let step = if kind == ChartKind::Bubble { 2 } else { 1 };
                 let mut i = 1;
                 while i < lanes.len() {
-                    let mut s = Series::of(lanes[i]);
+                    let mut s = series_of(i);
                     s.x_values = Some(x);
                     if kind == ChartKind::Bubble {
                         s.sizes = lanes.get(i + 1).copied();
@@ -289,8 +356,8 @@ impl SheetSession {
                 }
             }
             _ => {
-                for l in lanes {
-                    let mut s = Series::of(l);
+                for lane in 0..lanes.len() {
+                    let mut s = series_of(lane);
                     s.categories = cat_ref;
                     if kind == ChartKind::Line {
                         s.marker = Some(Marker {
@@ -332,10 +399,9 @@ impl SheetSession {
         if model.kind().is_xy() {
             model.cat_axis.kind = sheet_chart::model::AxisKind::Value;
         }
-        self.doc
-            .charts
-            .push(XlsxChart::authored(sheet as SheetId, model));
-        Ok((self.doc.charts.len() - 1) as u32)
+        let cells = lanes.into_iter().chain(cat_ref).chain(names);
+        let rect = rect.unwrap_or_else(|| self.beside(sheet, cells, None));
+        self.lay_chart(sheet, model, &rect)
     }
 
     /// Every chart: index (the geometry handle), host sheet, kind, title,
@@ -459,7 +525,7 @@ impl SheetSession {
         w_pt: f64,
         h_pt: f64,
     ) -> Result<ChartGeometry, SessionError> {
-        let chart: &XlsxChart = self.doc.charts.get(chart_index as usize).ok_or_else(|| {
+        let chart = self.doc.charts.get(chart_index as usize).ok_or_else(|| {
             SessionError(format!(
                 "chart index {chart_index} out of range ({} charts)",
                 self.doc.charts.len()

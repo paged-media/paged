@@ -28,7 +28,8 @@
 //   selection: the page the selected objects lie on (Direct Layout 07.08,
 //   "Issue 04 → Page 7 → Paper fold"), or without a selection the page in
 //   view, with its eye. The pages picked in the Pages panel follow the
-//   trail apart from it: they are not where the selection is.
+//   trail apart from it: they are not where the selection is. A document
+//   that is what its context edits (ADR 1268) is named only.
 // · The save status is the editor's one SaveStatus (editor ADR 1203); the
 //   publication's readiness follows it when the document carries a
 //   contract (editor ADR 1236).
@@ -64,6 +65,7 @@ import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
+import { useContextStays } from "../../state/edit-context-stack";
 import { useRegistries } from "../../state/registries-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { SCREEN_MODE } from "../../state/messages";
@@ -118,6 +120,8 @@ function Breadcrumb({ status }: { status?: string }) {
   const strings = useStrings();
   const page = useCurrentPage();
   const { elementSelection, placedGeometry } = useSelection();
+  // A document that is what its context edits has no place beyond its name.
+  const whole = useContextStays();
   const selected = elementSelection.length;
   // The three concepts, each with its own mark: the viewed spread (an eye),
   // the page selection (a page) and the object selection (a frame).
@@ -140,7 +144,7 @@ function Breadcrumb({ status }: { status?: string }) {
         <li style={crumbStyle} data-dl-crumb="name">
           <DocumentName status={status} />
         </li>
-        {holding.length > 0 ? (
+        {whole ? null : holding.length > 0 ? (
           <li
             style={crumbStyle}
             data-dl-crumb="page"
@@ -172,7 +176,7 @@ function Breadcrumb({ status }: { status?: string }) {
             </li>
           )
         )}
-        {selected > 0 && (
+        {!whole && selected > 0 && (
           <li style={crumbStyle} data-dl-crumb="selection">
             <Separator />
             <Icon

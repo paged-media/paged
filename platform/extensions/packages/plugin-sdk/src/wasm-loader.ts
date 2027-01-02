@@ -58,6 +58,8 @@
 
 import type { PictureInfo } from "@paged-media/plugin-api";
 
+import type { ViewPdfWorker } from "./harness-view-pdf.js";
+
 /** The engine's workspace package: the vendored wire is stamped with it. */
 export const CANVAS_WASM_PKG = "@paged-media/canvas-wasm";
 
@@ -101,7 +103,7 @@ async function nodeBuiltins() {
  * the 8× `number[]` JSON inflation, and it is the only load path that
  * does not require a `LoadDocument` envelope round-trip).
  */
-export interface HeadlessCanvasWorker {
+export interface HeadlessCanvasWorker extends ViewPdfWorker {
   readonly protocolVersion: number;
   handleMessage(input: string): string;
   loadDocumentDirect(

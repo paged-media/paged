@@ -634,11 +634,15 @@ export function makeSheetBar(
 /** Register the bar where the host draws controls; the teardown. */
 export function contributeSheetBar(
   host: BundleHost,
-  session: WorkbookSession,
-  gridPanelId: string,
+  {
+    groups,
+    controls,
+  }: {
+    groups: ControlGroupContribution[];
+    controls: ControlContribution[];
+  },
 ): () => void {
   if (!host.supports("contribute.control@1")) return () => {};
-  const { groups, controls } = makeSheetBar(host, session, gridPanelId);
   const disposables = [
     ...groups.map((g) => host.contribute.controlGroup(g)),
     ...controls.map((c) => host.contribute.control(c)),

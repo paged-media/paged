@@ -85,6 +85,7 @@ function dropKindOf(editor: PagedEditor | null): DropKind | null {
     open: moduleDocumentOf(editor.scope) !== null,
     opens: (name) => formatOfFile(kind, name) !== null,
     formats: openExtensions(kind),
+    takes: kind.takes,
   };
 }
 

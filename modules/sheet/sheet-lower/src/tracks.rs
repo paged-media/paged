@@ -25,9 +25,9 @@
 //! scene is built on the same window, so the page table and the grid show
 //! the same cells with the same sizes and styles:
 //!
-//! - **Sizes** are the sheet's own: column widths in character units times
-//!   [`crate::CHAR_TO_PT`], row heights in pt ([`col_width_pt`] /
-//!   [`row_height_pt`], which `sheet-grid` uses too). Nothing is measured.
+//! - **Sizes** are the sheet's own: column widths by the one rule of
+//!   `sheet_core::width`, row heights in pt ([`row_height_pt`]), which
+//!   `sheet-grid` uses too. Nothing is measured.
 //! - **Indices** are SHEET indices: `LoweredRow::index`, `LoweredCol::index`,
 //!   `LoweredCell::col`, the merges' `row`/`col` and the data bars'
 //!   `row`/`col`. A refresh after a scroll aligns tracks by them. The printed
@@ -50,7 +50,7 @@ use crate::style::{NoStyles, VisualStyleSource};
 use crate::{
     bar_rect, lower_cell_cf, lower_cell_display, place_icon, BorderLines, CellStyler, DataBarRect,
     LoweredCell, LoweredCol, LoweredContent, LoweredRow, LoweredStyle, MergeSpan, Rule, RuleSet,
-    CHAR_TO_PT, DEFAULT_COL_CHARS, DEFAULT_ROW_PT,
+    DEFAULT_ROW_PT,
 };
 use sheet_core::{Align, SheetId, SheetModel, Worksheet};
 use sheet_format::{FormatCache, FormatCtx};
@@ -77,27 +77,21 @@ pub struct TrackOptions {
     pub frozen_cols: u32,
 }
 
-/// Column width in pt: the sheet's width in character units (or the xlsx
-/// default) times [`CHAR_TO_PT`]. The grid scene and the page use this one
-/// rule, so a column is equally wide on both surfaces.
-pub fn col_width_pt(ws: Option<&Worksheet>, col: u32) -> f64 {
-    ws.and_then(|w| w.col_widths.get(&col).copied())
-        .unwrap_or(DEFAULT_COL_CHARS)
-        * CHAR_TO_PT
-}
-
 /// Row height in pt: the sheet's height (already pt) or the default.
 pub fn row_height_pt(ws: Option<&Worksheet>, row: u32) -> f64 {
     ws.and_then(|w| w.row_heights.get(&row).copied())
         .unwrap_or(DEFAULT_ROW_PT)
 }
 
+/// A digit of the printed headings: 7 px.
+const HEADING_DIGIT_PT: f64 = 5.25;
+
 /// The width of the printed heading column when the largest row number it
 /// shows is `max_row_number` (1-based): room for its digits plus a margin,
 /// never narrower than three digits.
 pub fn heading_col_width_pt(max_row_number: u32) -> f64 {
     let digits = max_row_number.max(1).to_string().len().max(3);
-    6.0 + digits as f64 * CHAR_TO_PT
+    6.0 + digits as f64 * HEADING_DIGIT_PT
 }
 
 /// The style of the printed heading cells: boxed on every edge, no fill
@@ -205,7 +199,7 @@ pub fn lower_tracks_cf(
     // The heading track (if printed) leads each axis: display index 0.
     let hd = usize::from(opts.print_headings);
     let heights: Vec<f64> = rows.iter().map(|&r| row_height_pt(ws, r)).collect();
-    let widths: Vec<f64> = cols.iter().map(|&c| col_width_pt(ws, c)).collect();
+    let widths: Vec<f64> = cols.iter().map(|&c| model.col_width_pt(sheet, c)).collect();
     let heading_w = heading_col_width_pt(rows.iter().map(|r| r + 1).max().unwrap_or(1));
     let heading_h = DEFAULT_ROW_PT;
 
@@ -276,7 +270,15 @@ pub fn lower_tracks_cf(
     let mut styler = CellStyler::new(visual, cf, ws).with_cf_source(src);
     let mut databars: Vec<DataBarRect> = Vec::new();
     let mut icons: Vec<crate::IconRect> = Vec::new();
-    let mut anchors: HashMap<usize, (String, Align, u32, Option<String>)> = HashMap::new();
+    let mut anchors: HashMap<usize, LoweredCell> = HashMap::new();
+    let anchor = |d: crate::CellDisplay, style_key: u32| LoweredCell {
+        col: 0,
+        text: d.text,
+        align: d.align,
+        style_key,
+        fill: d.fill.map(String::from),
+        runs: None,
+    };
     let mut grid: Vec<Vec<LoweredCell>> = Vec::with_capacity(n_rows);
     for (dr, &r) in rows.iter().enumerate() {
         let mut line = Vec::with_capacity(n_cols);
@@ -304,23 +306,19 @@ pub fn lower_tracks_cf(
                 if let Some(icon) = styler.icon(r, c, cell) {
                     icons.push(place_icon(r, c, &icon, x0, y0, h0, crate::DATABAR_INSET_PT));
                 }
-                let fill = d.fill.map(String::from);
                 match covered.get(&(dr, dc)).map(|&fi| frags[fi]) {
                     Some(f) => {
                         if (r, c) == (f.area.0, f.area.1) {
-                            anchors.insert(f.merge, (d.text, d.align, key, fill));
+                            anchors.insert(f.merge, anchor(d, key));
                         }
                     }
                     None => {
-                        out.runs = styler.runs(sheet, r, c, cell, &d.text).map(|rs| {
-                            rs.into_iter()
-                                .map(|(text, style_key)| crate::LoweredRun { text, style_key })
-                                .collect()
-                        });
-                        out.text = d.text;
-                        out.align = d.align;
-                        out.style_key = key;
-                        out.fill = fill;
+                        let runs = styler.runs(sheet, (r, c), cell, &d.text);
+                        out = LoweredCell {
+                            col: c,
+                            runs,
+                            ..anchor(d, key)
+                        };
                     }
                 }
             }
@@ -328,32 +326,32 @@ pub fn lower_tracks_cf(
         }
         grid.push(line);
     }
-    // Anchors outside the window: resolved after the walk (append-only to
-    // the styles table), in fragment order — as the grid does.
-    if let Some(ws) = ws {
-        for f in &frags {
-            if anchors.contains_key(&f.merge) {
-                continue;
-            }
-            let entry = match ws.cell(f.area.0, f.area.1) {
-                Some(cell) => {
-                    let d = lower_cell_display(model, cell, &mut cache, &ctx);
-                    let key = styler.key_for_display(f.area.0, f.area.1, cell, d.color);
-                    (d.text, d.align, key, d.fill.map(String::from))
-                }
-                None => (String::new(), Align::General, 0, None),
-            };
-            anchors.insert(f.merge, entry);
+    // Anchors outside the window, and the runs of all of them: resolved
+    // after the walk (append-only to the styles table), in fragment order,
+    // as the grid does.
+    for f in &frags {
+        let at = (f.area.0, f.area.1);
+        let Some(cell) = ws.and_then(|ws| ws.cell(at.0, at.1)) else {
+            continue;
+        };
+        let shown = anchors.entry(f.merge).or_insert_with(|| {
+            let d = lower_cell_display(model, cell, &mut cache, &ctx);
+            let key = styler.key_for_display(at.0, at.1, cell, d.color);
+            anchor(d, key)
+        });
+        if shown.runs.is_none() {
+            shown.runs = styler.runs(sheet, at, cell, &shown.text);
         }
     }
     // Every fragment's shown corner carries its anchor.
     for f in &frags {
-        if let Some((text, align, key, fill)) = anchors.get(&f.merge) {
+        if let Some(anchor) = anchors.get(&f.merge) {
             let cell = &mut grid[f.dr0][f.dc0];
-            cell.text = text.clone();
-            cell.align = *align;
-            cell.style_key = *key;
-            cell.fill = fill.clone();
+            let col = cell.col;
+            *cell = LoweredCell {
+                col,
+                ..anchor.clone()
+            };
         }
     }
     let mut styles = styler.into_styles();
@@ -552,7 +550,7 @@ mod tests {
         assert!(lc.rules.h.is_empty() && lc.rules.v.is_empty());
         assert_eq!(lc.header_rows, 0);
         // Widths are the sheet's own pt sizes, never measured.
-        assert!((lc.cols[0].width_pt - DEFAULT_COL_CHARS * CHAR_TO_PT).abs() < 1e-9);
+        assert!((lc.cols[0].width_pt - 48.0).abs() < 1e-9);
     }
 
     #[test]

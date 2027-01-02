@@ -191,13 +191,14 @@ test.describe("journey · solo mode (paged.draw)", () => {
 
   // ── EVERY PROFILE ──────────────────────────────────────────────────
   //
-  // Table-driven, and the table is the point: the seven profiles are NOT
-  // one shape with seven names. Their document sizes differ because their
+  // Table-driven, and the table is the point: the profiles are NOT
+  // one shape with many names. Their document sizes differ because their
   // applications differ — draw wants a square artboard, image a landscape
   // canvas, doc a LETTER PAGE (a word processor is page-shaped, and
   // giving it an artboard would be applying a template instead of asking
   // what the thing is), web/data keep pages because their product IS
-  // pagination, and slide is a 16:9 slide.
+  // pagination, and slide is a 16:9 slide. paged.sheet has no page at all:
+  // worksheet.journey.spec.ts is its own.
   //
   // Each row asserts the identity that makes that profile itself, plus
   // the two invariants every profile must hold.
@@ -216,14 +217,6 @@ test.describe("journey · solo mode (paged.draw)", () => {
       menusAbsent: ["Layout", "Type", "Draw"],
     },
     {
-      name: "paged.sheet",
-      sizePt: [1400, 900],
-      ownPanel: "media.paged.sheet.panel.workbook",
-      // The module's menu, in the brief's word for its work.
-      menusPresent: ["Spreadsheets", "File", "Edit"],
-      menusAbsent: ["Layout", "Type", "Draw"],
-    },
-    {
       name: "paged.doc",
       // A word processor is PAGE-shaped. This row is the one that proves
       // the profiles are not a template.
@@ -234,11 +227,12 @@ test.describe("journey · solo mode (paged.draw)", () => {
     },
     {
       name: "paged.web",
-      sizePt: [612, 792],
+      // A4: the paper of a source that names none.
+      sizePt: [595.27563, 841.8898],
       ownPanel: "media.paged.web.panel.source",
-      // KEEPS Layout: paged.web's output is a page run.
-      menusPresent: ["Web", "File", "Layout"],
-      menusAbsent: ["Draw", "Spreadsheets"],
+      // Its pages follow the source (web ADR 422): nothing to lay out.
+      menusPresent: ["File", "Edit", "View"],
+      menusAbsent: ["Web", "Layout", "Type", "Object"],
     },
     {
       name: "paged.data",

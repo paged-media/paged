@@ -57,6 +57,7 @@ import {
   commentPinsContribution,
   fetchDefaultFont,
   fetchDefaultFontFaces,
+  standInFace,
   useCanvasClient,
   usePaged,
   useRegistries,
@@ -360,6 +361,7 @@ export function CanvasAppRoot() {
       // Inter's italic beside the roman default face: registered after
       // every load, so Inter Italic runs set in a slanted face.
       defaultFontFaces: fetchDefaultFontFaces,
+      standInFace,
     });
     instance.services.willSave.followEngine(() => engineAnswers(c));
     setBeforePdfExport(c, async (asked) => {
@@ -385,6 +387,7 @@ export function CanvasAppRoot() {
           },
           defaultFontProvider: fetchDefaultFont,
           defaultFontFaces: fetchDefaultFontFaces,
+          standInFace,
         }),
     );
     return () => {

@@ -16,11 +16,7 @@ import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "bun:test";
 
-import type {
-  ClipboardPayload,
-  ElementId,
-  SceneLayer,
-} from "@paged-media/plugin-api";
+import type { ClipboardPayload, ElementId } from "@paged-media/plugin-api";
 
 import {
   advance,
@@ -37,6 +33,7 @@ import {
 import { makeGridPanel } from "../src/panels/grid-panel";
 
 import { fakeBundleHost } from "./fake-host";
+import { shownGrid, type ShownGrid } from "./shown-grid";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WASM = join(HERE, "..", "bin", "sheet_js_bg.wasm");
 const built = existsSync(WASM);
@@ -135,6 +132,9 @@ describe("grid key map [sheet.grid.keyboard]", () => {
       dir: "down",
     });
     expect(gridKeyAction({ key: "F2" }, null)).toEqual({ kind: "edit" });
+    expect(gridKeyAction({ key: "F2", shiftKey: true }, null)).toEqual({
+      kind: "none",
+    });
     expect(gridKeyAction({ key: "Delete" }, null)).toEqual({ kind: "clear" });
     expect(gridKeyAction({ key: "Backspace" }, null)).toEqual({
       kind: "clear",
@@ -181,27 +181,15 @@ describe("grid key map [sheet.grid.keyboard]", () => {
 
 // ─────────────────────────────────────────────── the session, real engine
 
-/** A host with a scene channel (captures submits), a frame geometry read
+/** A host with a frame geometry read
  *  (an 80×40 pt content box — four 40×20 cells… the engine decides) and an
  *  in-memory clipboard. */
 function fakeHost(opts: { box?: [number, number, number, number] } = {}) {
-  const submits: SceneLayer[] = [];
   const clip: { payload: ClipboardPayload | null } = { payload: null };
   const host = fakeBundleHost({
     log: { debug() {}, info() {}, warn() {}, error() {} },
-    supports: (f: string) => f === "rendering.sceneLayer@1",
-    contribute: {
-      sceneLayer: () => ({
-        async submit(_id: string, layer: SceneLayer) {
-          submits.push(layer);
-          return { fontFallbacks: [] };
-        },
-        async clear() {},
-        async submitImage() {},
-        async submitImageTiles() {},
-        dispose() {},
-      }),
-    },
+    supports: () => false,
+    contribute: {},
     document: {
       elementGeometry: async (ids: ElementId[]) => [
         { id: ids[0]!, bounds: opts.box ?? [0, 0, 200, 400] },
@@ -218,7 +206,7 @@ function fakeHost(opts: { box?: [number, number, number, number] } = {}) {
     },
     shell: { openPanel() {} },
   });
-  return { host, submits, clip };
+  return { host, clip };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -227,9 +215,17 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 async function open(
   cells: [number, number, string][],
   hostOpts?: { box?: [number, number, number, number] },
-): Promise<{ s: WorkbookSession; fake: ReturnType<typeof fakeHost> }> {
-  const fake = fakeHost(hostOpts);
-  const s = createWorkbookSession(fake.host);
+): Promise<{
+  s: WorkbookSession;
+  fake: ReturnType<typeof fakeHost> & { shown: ShownGrid };
+}> {
+  const made = fakeHost(hostOpts);
+  const s = createWorkbookSession(made.host);
+  const [top, left, bottom, right] = hostOpts?.box ?? [0, 0, 200, 400];
+  const fake = {
+    ...made,
+    shown: shownGrid(s, { wPt: right - left, hPt: bottom - top }),
+  };
   await s.newWorkbook();
   for (const [r, c, v] of cells) expect(s.editCell(0, r, c, v)).toBe(true);
   return { s, fake };
@@ -434,12 +430,10 @@ describe.skipIf(!built)("in-frame keys [sheet.grid.keyboard]", () => {
     s.selectCell(0, 0);
     for (let i = 0; i < 40; i++) s.handleGridKey({ key: "ArrowDown" });
     await tick();
-    const texts = (l: SceneLayer) =>
-      l.items.flatMap((i) => (i.kind === "text" ? [i.text] : []));
-    expect(texts(fake.submits.at(-1)!)).toContain("deep");
+    expect(fake.shown.texts()).toContain("deep");
     expect(s.scrollInFrame(-100, 0)).toBe(true); // clamps at row 1
     await tick();
-    expect(texts(fake.submits.at(-1)!)).not.toContain("deep");
+    expect(fake.shown.texts()).not.toContain("deep");
     expect(s.scrollInFrame(-1, 0)).toBe(false);
   });
 });
@@ -622,10 +616,7 @@ describe.skipIf(!built)("find in sheet [sheet.grid.find]", () => {
     expect(s.findNext("apple")).toMatchObject({ row: 30, col: 1 });
     expect(s.activeCell()).toEqual({ row: 30, col: 1 });
     await tick();
-    const texts = fake.submits
-      .at(-1)!
-      .items.flatMap((i) => (i.kind === "text" ? [i.text] : []));
-    expect(texts).toContain("Apple pie");
+    expect(fake.shown.texts()).toContain("Apple pie");
     expect(s.findAgain()).toMatchObject({ row: 0, col: 0 }); // wrapped
     expect(s.findNext("apple", undefined, true)).toMatchObject({
       row: 30,

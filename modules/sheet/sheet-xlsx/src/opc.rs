@@ -113,6 +113,8 @@ pub struct OpcContainer {
     /// scan per call). `parts` is public, so every lookup verifies the hit
     /// and falls back to the scan if the vector was reshaped behind it.
     index: HashMap<String, usize>,
+    /// How often a part was handed out to be written.
+    revision: u64,
 }
 
 impl OpcContainer {
@@ -170,6 +172,7 @@ impl OpcContainer {
             content_types,
             dirty: false,
             index: HashMap::new(),
+            revision: 0,
         };
         container.reindex();
         Ok(container)
@@ -198,8 +201,14 @@ impl OpcContainer {
         self.position(name).map(|i| &self.parts[i])
     }
 
+    /// Goes up with every part that is written.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// Find a part by exact name, mutably.
     pub fn part_mut(&mut self, name: &str) -> Option<&mut PartEntry> {
+        self.revision += 1;
         self.position(name).map(|i| &mut self.parts[i])
     }
 

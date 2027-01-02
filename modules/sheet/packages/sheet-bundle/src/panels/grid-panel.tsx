@@ -16,29 +16,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The grid panel — the INTERIM sheets-mode grid (spec §8.1, S-02). This is
-// the panel-hosted grid, NOT sheets-mode-in-frame (still SDK-blocked: S-01
-// editContext/objectType throw; S-02 the in-frame Vello surface is a gap).
-// The panel paints the engine's already-windowed GridScene as an SVG over
-// the active sheet, scrolls by re-requesting a window, click-selects a
-// cell, and overlays an <input> editor that commits on Enter.
+// The grid in a dock panel: the active sheet's cells from a cell on, drawn by
+// the engine (surface/panel-cells.tsx), with the cell's formula above and a
+// text field over the cell that is typed into. The workbook editor of other
+// bundles (a chart's data) is the same grid with their ranges tinted.
 //
-// A React expert-leaf factory closing over BundleHost + the session, built
-// from host surfaces + React ONLY (no @paged-media/shell). ALL spreadsheet
-// work is the engine's (windowing, formatting, recalc happen in Rust); the
-// panel reads the session's scene snapshot and the PURE geometry helpers
-// (gridSceneToSvg / hitCell / cellEditorRect) from sheet-host-model and
-// triggers session actions (setGridSelection, editCell). Token-layer
-// styling (--pg-*, --space-*, --font-mono, --radius-*) mirrors the
-// workbook panel so it reads native in both themes.
+// The panel has a window of its own: a sheet entered on the page scrolls by
+// itself. Windowing, formats and results are the engine's; the panel reads the
+// scene for where things are (hitCell / cellEditorRect) and calls the
+// session's operations (setGridSelection, editCell).
 //
 // The cells are the workbook's own: the scene carries the fills and font
 // colours the workbook stores (ADR 510, ADR 518), so the grid surface is
 // paper (`--paper-*`, the same in every theme), as the frame's grid is
-// drawn on the page. A stored dark ink (an Excel workbook's default font
-// is "Text 1", black) on the dark panel could not be read; what has no
-// colour of its own (text, gridlines, the selection, the cell editor)
-// takes the paper's ink, rule and selection.
+// drawn on the page. The cell editor takes the paper's ink and selection.
 
 import {
   useCallback,
@@ -49,12 +40,9 @@ import {
   type ReactElement,
 } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
-import { trustedHtml } from "@paged-media/helpers";
 import {
   About,
-  Checkbox,
   color,
-  Disclosure,
   font,
   paper,
   radius,
@@ -68,13 +56,11 @@ import type {
   WorkbookRange,
 } from "@paged-media/plugin-api";
 import {
-  DEFAULT_GRID_SVG_OPTIONS,
   applyCompletion,
   arityHint,
   cellEditorRect,
   cellRect,
   completionTokenAt,
-  gridSceneToSvg,
   hitCell,
   hitFillHandle,
   matchFunctions,
@@ -83,7 +69,8 @@ import {
   type GridSelection,
 } from "../../../sheet-host-model/src";
 
-import type { FindMatch } from "../engine";
+import { FindReplace } from "../surface/find-replace";
+import { PanelCells } from "../surface/panel-cells";
 import { GRID as M } from "../messages";
 import { isReadOnlySource } from "../source-relationship";
 import {
@@ -96,11 +83,7 @@ import {
   type CellDraft,
 } from "./grid-draft";
 import { SourceLine } from "./source-line";
-import {
-  columnLabel,
-  type SessionNotice,
-  type WorkbookSession,
-} from "../session";
+import { type SessionNotice, type WorkbookSession } from "../session";
 import {
   fillTarget,
   fullyVisible,
@@ -182,8 +165,7 @@ const VIEWPORT_H_PT = 320;
 /** The surface's left + right border, inside the measured content box. */
 const SURFACE_BORDER_PX = 2;
 
-/** The pixel size the SVG renders at (1 pt = 1 px in the interim panel; the
- *  in-frame surface honours the document zoom). */
+/** CSS pixels for each point of the cells. */
 const PX_PER_PT = 1;
 
 /** What the grid shows when another bundle's workbook is edited in it
@@ -194,10 +176,10 @@ interface EmbeddedGrid {
 
 /** The grid panel: the workbook's grid in a dock panel. */
 export function makeGridPanel(
-  _host: BundleHost,
+  host: BundleHost,
   session: WorkbookSession,
 ): () => ReactElement {
-  const View = makeGridView(session, null);
+  const View = makeGridView(host, session, null);
   // A declaration, so the React Compiler sees the component (editor ADR 229).
   function GridPanel(): ReactElement {
     return <View />;
@@ -210,10 +192,11 @@ export function makeGridPanel(
  *  and the consumer's ranges tinted. Find, the empty state's "New
  *  workbook" and the panel's notes are left out. */
 export function makeWorkbookGrid(
+  host: BundleHost,
   session: WorkbookSession,
   ranges: readonly WorkbookRange[] = [],
 ): (props: WorkbookEditorProps) => ReactElement {
-  return makeGridView(session, { ranges });
+  return makeGridView(host, session, { ranges });
 }
 
 /** The chrome of the embedded grid above and below the cells (px): the
@@ -229,6 +212,7 @@ const ROLE_TINT: Record<NonNullable<WorkbookRange["role"]>, string> = {
 };
 
 function makeGridView(
+  host: BundleHost,
   session: WorkbookSession,
   embedded: EmbeddedGrid | null,
 ): (props: Partial<WorkbookEditorProps>) => ReactElement {
@@ -294,55 +278,6 @@ function makeGridView(
     }, []);
     const showError = (text: string) =>
       setNotice((prev) => ({ text, tone: "error", seq: (prev?.seq ?? 0) + 1 }));
-
-    // Find and replace in the sheet (the one home for find): Cmd+F, "Find in
-    // sheet…" and "Find & replace…" focus the field (they bump
-    // `findRequest`); Enter / Next select + reveal the next match after the
-    // active cell (in this grid AND in-frame). Replace, the match toggles
-    // and the full hit list sit under "Replace and options".
-    const [findText, setFindText] = useState("");
-    const [findStatus, setFindStatus] = useState<string | null>(null);
-    const [replacement, setReplacement] = useState("");
-    const [matchCase, setMatchCase] = useState(false);
-    const [entireCell, setEntireCell] = useState(false);
-    const [inFormulas, setInFormulas] = useState(false);
-    const [hits, setHits] = useState<FindMatch[] | null>(null);
-    const [findMsg, setFindMsg] = useState<string | null>(null);
-    const findInputRef = useRef<HTMLInputElement | null>(null);
-    useEffect(() => {
-      if (st.findRequest > 0) findInputRef.current?.focus();
-    }, [st.findRequest]);
-    const findOpts = { matchCase, entireCell, inFormulas };
-    const runFind = (backwards: boolean) => {
-      const hit = session.findNext(findText, findOpts, backwards);
-      setFindStatus(
-        hit
-          ? `${columnLabel(hit.col)}${hit.row + 1}`
-          : findText
-            ? t(M.noMatch)
-            : null,
-      );
-    };
-    const onFindAll = () => {
-      if (!findText) return;
-      const found = session.findAll(findText, findOpts, "sheet");
-      setHits(found);
-      setFindMsg(t(M.matches, { count: found.length }));
-    };
-    const onReplaceAll = () => {
-      if (!findText) return;
-      const res = session.replaceAll(findText, replacement, findOpts, "sheet");
-      setHits(null); // stale after a replace
-      setFindMsg(
-        "error" in res
-          ? res.error
-          : t(res.skipped > 0 ? M.replacedSkipped : M.replaced, {
-              occurrences: res.occurrences,
-              cells: res.replacedCells,
-              skipped: res.skipped,
-            }),
-      );
-    };
 
     // ── Formula bar (S-04) — bound to the selected cell. The bar shows the
     // cell's re-enterable INPUT (formula or literal) and commits through the
@@ -506,10 +441,10 @@ function makeGridView(
     const selectDrag = useRef(false);
     const lastDragCell = useRef("");
     const pressed = useRef(false);
-    const toPt = (e: React.MouseEvent<SVGSVGElement>): [number, number] =>
-      svgPoint(e);
+    const toPt = (e: React.MouseEvent<HTMLElement>): [number, number] =>
+      pointIn(e);
 
-    const onSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsDown = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || e.button !== 0) return;
       pressed.current = true;
       // No scroll: in a short panel it would move the cells under the pointer
@@ -528,7 +463,7 @@ function makeGridView(
       lastDragCell.current = `${hit.row}:${hit.col}`;
     };
 
-    const onSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsMove = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || (!fillDrag && !selectDrag.current)) return;
       const [xPt, yPt] = toPt(e);
       const hit = hitCell(scene, xPt, yPt);
@@ -556,7 +491,7 @@ function makeGridView(
     };
 
     // A click with no press before it (keyboard-less harnesses) still selects.
-    const onSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsClick = (e: React.MouseEvent<HTMLElement>) => {
       if (pressed.current) {
         pressed.current = false;
         return;
@@ -625,9 +560,9 @@ function makeGridView(
       }
     };
 
-    const onSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || st.activeSheet === null) return;
-      const [xPt, yPt] = svgPoint(e);
+      const [xPt, yPt] = pointIn(e);
       const hit = hitCell(scene, xPt, yPt);
       if (!hit) return;
       session.setGridSelection(hit.row, hit.col, 1, 1);
@@ -699,9 +634,6 @@ function makeGridView(
       );
     }
 
-    const svg = svgOf(
-      fillDrag?.target ? { ...scene, fillPreview: fillDrag.target } : scene,
-    );
     const wPx = (scene.viewport.xOffsets.at(-1) ?? 0) * PX_PER_PT;
     const hPx = (scene.viewport.yOffsets.at(-1) ?? 0) * PX_PER_PT;
 
@@ -826,228 +758,12 @@ function makeGridView(
           />
         )}
 
-        {/* Find and replace in the sheet (Wave 5; the one home for find). */}
         {!embedded && (
-          <>
-            <div
-              data-grid-find
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: space[1],
-              }}
-            >
-              <input
-                ref={findInputRef}
-                data-find-input
-                data-sheet-find-needle
-                type="text"
-                value={findText}
-                placeholder={t(M.findPlaceholder)}
-                aria-label={t(M.findPlaceholder)}
-                onChange={(e) => {
-                  setFindText(e.target.value);
-                  setFindStatus(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    runFind(e.shiftKey);
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    surfaceRef.current?.focus();
-                  }
-                }}
-                className="pg-input font-mono"
-                style={{ flex: "1 1 120px", minWidth: 0 }}
-              />
-              <button
-                type="button"
-                data-find-prev
-                disabled={!findText}
-                title={findText ? t(M.prevTitle) : t(M.typeFirst)}
-                onClick={() => runFind(true)}
-                className="pg-outline-button"
-              >
-                {t(M.prev)}
-              </button>
-              <button
-                type="button"
-                data-find-next
-                disabled={!findText}
-                title={findText ? t(M.nextTitle) : t(M.typeFirst)}
-                onClick={() => runFind(false)}
-                className="pg-outline-button"
-              >
-                {t(M.next)}
-              </button>
-              <button
-                type="button"
-                data-sheet-find
-                disabled={!findText}
-                title={findText ? t(M.findAllTitle) : t(M.typeFirst)}
-                onClick={onFindAll}
-                className="pg-outline-button"
-              >
-                {t(M.findAll)}
-              </button>
-              {findStatus && (
-                <span
-                  data-find-status
-                  style={{
-                    alignSelf: "center",
-                    font: `var(--dock-text-2, 13px) ${font.sans}`,
-                    color: "var(--pg-muted-fg)",
-                  }}
-                >
-                  {findStatus}
-                </span>
-              )}
-            </div>
-            <Disclosure
-              summary={t(M.replaceOptions)}
-              data-sheet-replace-section
-              style={{ font: `var(--dock-text, 14px) ${font.sans}` }}
-              summaryStyle={{ color: color.mutedFg }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: space[1],
-                  marginTop: space[1],
-                }}
-              >
-                <input
-                  data-sheet-find-replacement
-                  type="text"
-                  value={replacement}
-                  onChange={(e) => setReplacement(e.target.value)}
-                  placeholder={t(M.replaceWith)}
-                  aria-label={t(M.replaceWith)}
-                  className="pg-input font-mono"
-                  style={{ flex: "1 1 120px", minWidth: 0 }}
-                />
-                <button
-                  type="button"
-                  data-sheet-replace-all
-                  disabled={!findText}
-                  title={findText ? t(M.replaceAllTitle) : t(M.typeFirst)}
-                  onClick={onReplaceAll}
-                  className="pg-outline-button"
-                >
-                  {t(M.replaceAll)}
-                </button>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: space[2],
-                  marginTop: space[1],
-                }}
-              >
-                {(
-                  [
-                    [
-                      "data-sheet-find-case",
-                      t(M.matchCase),
-                      matchCase,
-                      setMatchCase,
-                    ],
-                    [
-                      "data-sheet-find-entire",
-                      t(M.entireCell),
-                      entireCell,
-                      setEntireCell,
-                    ],
-                    [
-                      "data-sheet-find-formulas",
-                      t(M.inFormulas),
-                      inFormulas,
-                      setInFormulas,
-                    ],
-                  ] as const
-                ).map(([attr, label, checked, set]) => (
-                  <Checkbox
-                    key={attr}
-                    label={label}
-                    checked={checked}
-                    onChange={set}
-                    labelProps={{
-                      style: {
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 4,
-                        color: "var(--pg-fg)",
-                      },
-                    }}
-                    inputProps={{ [attr]: true }}
-                  />
-                ))}
-              </div>
-            </Disclosure>
-            {findMsg && (
-              <p
-                data-sheet-find-msg
-                role="status"
-                style={{
-                  ...note,
-                  marginTop: 0,
-                  color: "var(--pg-fg)",
-                  fontSize: "var(--dock-text, 14px)",
-                }}
-              >
-                {findMsg}
-              </p>
-            )}
-            {hits && hits.length > 0 && (
-              <ul
-                data-sheet-find-hits
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  maxHeight: 160,
-                  overflowY: "auto",
-                  border: "1px solid var(--pg-border)",
-                  borderRadius: radius.sm,
-                }}
-              >
-                {hits.map((h, i) => (
-                  <li key={`${h.sheet}:${h.row}:${h.col}:${i}`}>
-                    <button
-                      type="button"
-                      data-sheet-find-hit={`${h.row}:${h.col}`}
-                      onClick={() => session.goToCell(h.sheet, h.row, h.col)}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        textAlign: "left",
-                        font: `var(--dock-text, 14px) ${font.sans}`,
-                        color: "var(--pg-fg)",
-                        background: "none",
-                        border: "none",
-                        padding: "3px 6px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: font.mono,
-                          fontSize: "var(--dock-text-2, 13px)",
-                        }}
-                      >
-                        {columnLabel(h.col)}
-                        {h.row + 1}
-                      </span>{" "}
-                      {h.excerpt}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <FindReplace
+            session={session}
+            request={st.findRequest}
+            onLeave={() => surfaceRef.current?.focus()}
+          />
         )}
 
         {/* Scroll controls — one row/col per step; the engine re-windows. */}
@@ -1164,8 +880,8 @@ function makeGridView(
           </p>
         )}
 
-        {/* The grid surface: the engine-windowed SVG + the cell editor,
-            on paper (the cells keep the workbook's colours). */}
+        {/* The cells and the cell editor, on paper (the cells keep the
+            workbook's colours). */}
         <div
           data-grid-surface
           ref={surfaceRef}
@@ -1183,29 +899,37 @@ function makeGridView(
             overflow: "hidden",
           }}
         >
-          <svg
-            data-grid-svg-root
-            width={wPx}
-            height={hPx}
-            viewBox={`0 0 ${scene.viewport.xOffsets.at(-1) ?? 0} ${
-              scene.viewport.yOffsets.at(-1) ?? 0
-            }`}
-            onClick={onSvgClick}
-            onMouseDown={onSvgMouseDown}
-            onMouseMove={onSvgMouseMove}
+          <div
+            data-grid-cells
+            // Where its columns and rows begin and end, pt (tests and films
+            // find a cell by them).
+            data-grid-edges={`${scene.viewport.xOffsets};${scene.viewport.yOffsets}`}
+            onClick={onCellsClick}
+            onMouseDown={onCellsDown}
+            onMouseMove={onCellsMove}
             onMouseUp={endGesture}
             onMouseLeave={endGesture}
-            onDoubleClick={onSvgDoubleClick}
-            style={{ display: "block", cursor: "cell" }}
-            // The pure helper already produced the inner SVG; we re-host its
-            // body so the React handlers attach. dangerouslySetInnerHTML is
-            // the body the engine+helper produced (already XML-escaped).
-            // Trusted Types (editor ADR 240): the engine's own render is
-            // the policy's input, re-hosted as is.
-            dangerouslySetInnerHTML={{
-              __html: trustedHtml("paged-sheet-grid", innerOf, svg),
+            onDoubleClick={onCellsDoubleClick}
+            style={{
+              position: "relative",
+              width: wPx,
+              height: hPx,
+              cursor: "cell",
             }}
-          />
+          >
+            <PanelCells
+              session={session}
+              viewSurface={host.contribute.viewSurface}
+              scene={scene}
+              from={{ firstRow, firstCol }}
+              width={wPx}
+              height={hPx}
+              magnified={props.magnified}
+              label={activeName ?? t(M.kicker)}
+              fill={fillDrag?.target ?? null}
+              editing={editor && { row: editor.row, col: editor.col }}
+            />
+          </div>
           {tints.length > 0 && (
             <svg
               data-grid-ranges
@@ -1286,13 +1010,13 @@ function makeGridView(
   return GridPanel;
 }
 
-/** A pointer position over the grid's SVG in content-space pt. The SVG
- *  renders at PX_PER_PT; when an ancestor scales it (the workbook editor
- *  inside a frame surface, which the host transforms by the zoom), the
- *  rendered width over the CSS width undoes that scale too. */
-function svgPoint(e: React.MouseEvent<SVGSVGElement>): [number, number] {
+/** A pointer position over the cells in content-space pt. When an ancestor
+ *  scales them (the workbook editor inside a frame surface, which the host
+ *  transforms by the zoom), the rendered width over the CSS width undoes that
+ *  scale too. */
+function pointIn(e: React.MouseEvent<HTMLElement>): [number, number] {
   const rect = e.currentTarget.getBoundingClientRect();
-  const css = Number(e.currentTarget.getAttribute?.("width"));
+  const css = e.currentTarget.offsetWidth;
   const scale = rect.width > 0 && css > 0 ? css / rect.width : 1;
   return [
     ((e.clientX - rect.left) * scale) / PX_PER_PT,
@@ -1309,42 +1033,3 @@ const scrollBtn: CSSProperties = {
   padding: "2px 8px",
   cursor: "pointer",
 };
-
-/** The paper's colours for what has no colour of its own; a cell's stored
- *  font colour and fill still win (the scene's styles). */
-const GRID_SVG_OPTIONS = {
-  ...DEFAULT_GRID_SVG_OPTIONS,
-  gridColor: paper.rule,
-  textColor: paper.ink,
-  selectionColor: paper.selection,
-  selectionFill: paper.selectionWash,
-};
-
-/** The SVG string of a scene, built once per scene. The session memoises
- *  the scene until the next change signal, so a re-render that changed
- *  nothing in the grid (a formula-bar keystroke, a completion move)
- *  reuses the string instead of re-serialising every cell. */
-const svgCache = new WeakMap<GridScene, string>();
-function svgOf(scene: GridScene): string {
-  let svg = svgCache.get(scene);
-  if (svg === undefined) {
-    svg = gridSceneToSvg(scene, GRID_SVG_OPTIONS);
-    svgCache.set(scene, svg);
-  }
-  return svg;
-}
-
-/** Strip the outer `<svg …>…</svg>` wrapper produced by `gridSceneToSvg`,
- *  yielding just the body so the panel can re-host it inside a React-owned
- *  `<svg>` that carries the click handlers. Pure string surgery on the
- *  helper's own output (always `<svg …>BODY</svg>`). */
-function innerOf(svg: string): string {
-  const start = svg.indexOf(">");
-  const end = svg.lastIndexOf("</svg>");
-  if (start < 0 || end < 0 || end <= start) return "";
-  // The body takes no pointer events: the outer <svg> is the target of
-  // every press. The body is rebuilt on each selection change, and a
-  // browser counts a double-click only when both presses hit the same
-  // node, so a press on a cell's replaced <rect> never made a dblclick.
-  return `<g pointer-events="none">${svg.slice(start + 1, end)}</g>`;
-}

@@ -25,12 +25,16 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
+import type { Refused } from "./application";
 import type { GridKeyAction } from "./grid-nav";
 import { COMMANDS } from "./messages";
+import { areaA1 } from "./printing";
 import type { SessionResult, WorkbookSession } from "./session";
 import { sheetBeside } from "./sheet-tabs";
 
-type Run = (session: WorkbookSession) => SessionResult | void;
+type Run = (
+  session: WorkbookSession,
+) => SessionResult | void | Promise<SessionResult>;
 
 /** Runs what a key in the grid does. */
 const key =
@@ -48,13 +52,28 @@ const moved =
     if (to !== null) return session.moveSheet(activeSheet!, to);
   };
 
-const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
+/** The selected areas, as the workbook names them. */
+const chosen = (session: WorkbookSession): string[] =>
+  session.selectionAreas().map(areaA1);
+
+type Entry = readonly [id: keyof typeof COMMANDS, run: Run];
+
+/** What acts on cells, and has nothing to do on a chart sheet. */
+const CELL_COMMANDS: readonly Entry[] = [
   ["toggleBold", key({ kind: "toggleStyle", style: "bold" })],
   ["toggleItalic", key({ kind: "toggleStyle", style: "italic" })],
   ["toggleUnderline", key({ kind: "toggleStyle", style: "underline" })],
   ["mergeSelection", (s) => s.mergeTarget()],
   ["unmergeSelection", (s) => s.unmergeTarget()],
   ["toggleFreeze", (s) => s.toggleFreeze()],
+  ["fitColumns", (s) => s.autoFit("col")],
+  ["fitRows", (s) => s.autoFit("row")],
+  ["printSelection", (s) => s.setPrintAreas(s.state().activeSheet!, chosen(s))],
+  ["printWholeSheet", (s) => s.setPrintAreas(s.state().activeSheet!, [])],
+  ["insertPageBreak", (s) => s.insertPageBreaks()],
+  ["removePageBreaks", (s) => s.removePageBreaks()],
+];
+const SHEET_COMMANDS: readonly Entry[] = [
   ["nextSheet", key({ kind: "sheet", dir: 1 })],
   ["previousSheet", key({ kind: "sheet", dir: -1 })],
   ["duplicateSheet", (s) => s.duplicateSheet(s.state().activeSheet!)],
@@ -67,20 +86,27 @@ const GRID_COMMANDS: readonly [id: keyof typeof COMMANDS, run: Run][] = [
 export function contributeGridCommands(
   host: BundleHost,
   session: WorkbookSession,
-  workbookIsOpen: () => boolean,
+  when: { cells: () => boolean; sheet: () => boolean },
+  refused: Refused,
 ): Disposable {
-  const handles = GRID_COMMANDS.map(([id, run]) =>
+  const contribute = (on: () => boolean, [id, run]: Entry) =>
     host.contribute.command({
       id: `media.paged.sheet.command.${id}`,
       title: t(COMMANDS[id]),
       category: "Sheet",
-      when: workbookIsOpen,
-      handler: () => {
-        const r = run(session);
-        if (r && !r.ok) host.log.warn(`${id}: ${r.message}`);
+      when: on,
+      handler: async () => {
+        // What is being typed is kept first; a cell that refuses it keeps
+        // the person there.
+        if (session.isCellEditing() && !session.commitCellEdit()) return;
+        const r = await run(session);
+        if (r && !r.ok) refused(id, r.message);
       },
-    }),
-  );
+    });
+  const handles = [
+    ...CELL_COMMANDS.map((entry) => contribute(when.cells, entry)),
+    ...SHEET_COMMANDS.map((entry) => contribute(when.sheet, entry)),
+  ];
   return {
     dispose() {
       for (const h of handles) h.dispose();

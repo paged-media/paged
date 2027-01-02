@@ -247,7 +247,7 @@ test("stills · sheet", async ({ page }) => {
     })
     .toBeGreaterThan(3);
   await page.getByText("Grid panel", { exact: true }).first().click();
-  await expect(page.locator("[data-grid-svg-root]")).toBeVisible({
+  await expect(page.locator("[data-grid-cells]")).toBeVisible({
     timeout: 10_000,
   });
   await deselect(page);

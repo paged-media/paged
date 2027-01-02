@@ -146,6 +146,7 @@ function fakeHost(): BundleHost {
   return fakeBundleHost({
     log: { debug() {}, info() {}, warn() {}, error() {} },
     supports: () => false,
+    contribute: {},
     // The document doors every host has; nothing here fires them.
     document: {
       onDidChange: () => ({ dispose() {} }),
@@ -203,20 +204,22 @@ function mountPanel() {
 }
 
 describe("sheet_grid_panel_edit_contract: render", () => {
-  it("renders the engine-windowed scene as an SVG (cells + gridlines)", () => {
+  it("renders the engine-windowed cells, whole ones only", () => {
     const { tree } = mountPanel();
-    const svgRoots = byData(tree, "data-grid-svg-root");
-    expect(svgRoots).toHaveLength(1);
-    const inner = svgRoots[0].props.dangerouslySetInnerHTML.__html as string;
-    // The formatted cell text the engine produced is painted.
-    expect(inner).toContain(">Name</text>");
-    expect(inner).toContain(">100</text>");
-    // Gridlines from the scene's rule sets.
-    expect(inner).toContain("<line ");
-    // The surface is present and sized to the viewport extent (80×40 pt).
-    const svgProps = svgRoots[0].props;
-    expect(svgProps.width).toBe(80);
-    expect(svgProps.height).toBe(40);
+    const [cells, ...more] = byData(tree, "data-grid-cells");
+    expect(more).toHaveLength(0);
+    // The formatted text the engine produced is there to be read.
+    const texts = tree.root
+      .findAll((n) => n.type === "div" && n.props.role === "gridcell")
+      .map((n) => n.props.children);
+    expect(texts).toEqual([
+      "Name",
+      "100",
+      expect.anything(),
+      expect.anything(),
+    ]);
+    // As large as the whole cells of the window (80×40 pt).
+    expect(cells.props.style).toMatchObject({ width: 80, height: 40 });
   });
 
   it("shows the how-to notice (the grid also edits in-frame since Wave 5)", () => {
@@ -237,7 +240,7 @@ describe("sheet_grid_panel_edit_contract: render", () => {
       tree = create(createElement(Panel));
     });
     // No grid surface, just the import prompt.
-    expect(byData(tree, "data-grid-svg-root")).toHaveLength(0);
+    expect(byData(tree, "data-grid-cells")).toHaveLength(0);
     expect(byData(tree, "data-sheet-panel", "grid")).toHaveLength(1);
   });
 });
@@ -245,10 +248,10 @@ describe("sheet_grid_panel_edit_contract: render", () => {
 describe("sheet_grid_panel_edit_contract: select", () => {
   it("click on a cell records the selection via the session", () => {
     const { tree, session, setSelCalls } = mountPanel();
-    const svg = byData(tree, "data-grid-svg-root")[0];
+    const cells = byData(tree, "data-grid-cells")[0];
     // Click in col 1 / row 0 (x in [40,80), y in [0,20)).
     act(() => {
-      svg.props.onClick(clickAt(50, 10));
+      cells.props.onClick(clickAt(50, 10));
     });
     // The session forwarded the selection to the engine…
     expect(setSelCalls).toContainEqual([0, 0, 1, 1, 1]);
@@ -263,9 +266,9 @@ describe("sheet_grid_panel_edit_contract: select", () => {
 
   it("the re-rendered scene paints the selection rectangle", () => {
     const { tree, session } = mountPanel();
-    const svg = byData(tree, "data-grid-svg-root")[0];
+    const cells = byData(tree, "data-grid-cells")[0];
     act(() => {
-      svg.props.onClick(clickAt(50, 10));
+      cells.props.onClick(clickAt(50, 10));
     });
     // After selection the session overlays it on the scene the panel paints.
     const scene = session.gridScene(0, 0, 480, 320);
@@ -281,9 +284,9 @@ describe("sheet_grid_panel_edit_contract: select", () => {
 describe("sheet_grid_panel_edit_contract: edit-commit", () => {
   it("double-click opens the editor seeded with the cell's re-enterable input", () => {
     const { tree } = mountPanel();
-    const svg = byData(tree, "data-grid-svg-root")[0];
+    const cells = byData(tree, "data-grid-cells")[0];
     act(() => {
-      svg.props.onDoubleClick(clickAt(50, 10)); // col1/row0 = "100"
+      cells.props.onDoubleClick(clickAt(50, 10)); // col1/row0 = "100"
     });
     const editors = byData(tree, "data-grid-editor");
     expect(editors).toHaveLength(1);
@@ -292,9 +295,9 @@ describe("sheet_grid_panel_edit_contract: edit-commit", () => {
 
   it("Enter commits the edited value through session.editCell → engine.setCell", () => {
     const { tree, setCellCalls } = mountPanel();
-    const svg = byData(tree, "data-grid-svg-root")[0];
+    const cells = byData(tree, "data-grid-cells")[0];
     act(() => {
-      svg.props.onDoubleClick(clickAt(10, 10)); // col0/row0 = "Name"
+      cells.props.onDoubleClick(clickAt(10, 10)); // col0/row0 = "Name"
     });
     let editor = byData(tree, "data-grid-editor")[0];
     // Type a new value, then press Enter.
@@ -313,9 +316,9 @@ describe("sheet_grid_panel_edit_contract: edit-commit", () => {
 
   it("Escape abandons the edit (no setCell)", () => {
     const { tree, setCellCalls } = mountPanel();
-    const svg = byData(tree, "data-grid-svg-root")[0];
+    const cells = byData(tree, "data-grid-cells")[0];
     act(() => {
-      svg.props.onDoubleClick(clickAt(10, 10));
+      cells.props.onDoubleClick(clickAt(10, 10));
     });
     const editor = byData(tree, "data-grid-editor")[0];
     act(() => {
@@ -399,7 +402,11 @@ describe("sheet_grid_panel_edit_contract: panel UX", () => {
       const Panel = makeGridPanel(host, session);
       let tree!: ReactTestRenderer;
       act(() => {
-        tree = create(createElement(Panel), { createNodeMock: () => ({}) });
+        tree = create(createElement(Panel), {
+          // The panel is measured; its cells have nowhere to be drawn.
+          createNodeMock: ({ props }) =>
+            (props as Record<string, unknown>)["data-sheet-panel"] ? {} : null,
+        });
       });
       // Before a measurement: the standard dock's width, never 480.
       expect(widths.at(-1)).toBe(280);

@@ -34,7 +34,6 @@
 // Until the artifact exists the dynamic import REJECTS — bootEngine
 // surfaces that honestly so the panel can say "engine wasm not built".
 
-import type { RasterOp } from "@paged-media/plugin-api";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
 
 import {
@@ -57,6 +56,14 @@ import {
   type SheetEngineSheets,
   type SheetWasmEngineSheets,
 } from "./engine-sheets";
+import type { SheetEngineCharts, SheetRect } from "./engine-drawn";
+import {
+  wrapView,
+  type GridSceneOptions,
+  type SheetEngineView,
+  type SheetWasmEngineView,
+} from "./engine-view";
+export type { GridSceneOptions };
 import {
   wrapSnapshot,
   type SheetEngineSnapshot,
@@ -129,16 +136,6 @@ export interface CellChange {
 export interface LowerOptions {
   includeGridRules?: boolean;
   headerRows?: number;
-}
-
-/** Options the grid-scene windowing honours (forwarded verbatim to wasm —
- *  the engine windows in Rust, spec §8.1). `freezeRows`/`freezeCols` OVERRIDE
- *  the workbook's stored frozen-pane split for this scene; omit them to use
- *  the workbook's own `<sheetViews><pane>` split (the engine reads it). */
-export interface GridSceneOptions {
-  includeGridlines?: boolean;
-  freezeRows?: number;
-  freezeCols?: number;
 }
 
 /** One worksheet's frozen-pane split (spec §8.1) — read-only derived state
@@ -258,7 +255,7 @@ export interface PictureInfo {
   sheet: number;
   name: string;
   descr?: string | null;
-  /** The media part (`pictureBytes` takes it). */
+  /** The media part. */
   media: string;
   contentType: string;
   x: number;
@@ -449,6 +446,8 @@ export interface SheetEngine
     SheetEngineW2,
     SheetEngineFiles,
     SheetEngineSheets,
+    SheetEngineCharts,
+    SheetEngineView,
     SheetEngineDocStyles,
     Partial<SheetEngineObjects>,
     SheetEngineSnapshot {
@@ -620,25 +619,6 @@ export interface SheetEngine
   /** Enumerate the workbook's charts (M2 charts track, spec §8.4). Parsed
    *  from the XLSX chart parts on load; empty for a chartless workbook. */
   listCharts(): ChartInfo[];
-  /** The chart-kind tags `addChart` accepts, in panel order. READ from the
-   *  engine, never hard-coded in TS: all chart semantics (including which
-   *  kinds exist) live in Rust, so the UI cannot offer a kind the engine
-   *  refuses. */
-  chartKinds(): string[];
-  /** AUTHOR a chart over live data. `kind` ∈ [`chartKinds`]; `seriesIn` is
-   *  the transpose control — `"columns"` (the default) reads one series per
-   *  values COLUMN, `"rows"` one per ROW, re-reading the SAME cells the other
-   *  way round (never a rewrite of the user's data). Returns the new chart
-   *  index (same handle the geometry/lowering lanes take). Publishing-first:
-   *  the chart is written into the xlsx on save. */
-  addChart(
-    sheet: number,
-    values: string,
-    categories: string,
-    kind: string,
-    title: string,
-    seriesIn?: string,
-  ): number;
   /** Enumerate the worksheets with a FROZEN PANE (spec §8.1). Read-only
    *  derived state parsed from the workbook's `<sheetViews><pane>` on load
    *  (the view round-trips byte-identical); empty when none are frozen. */
@@ -796,16 +776,8 @@ export interface SheetEngine
   agreedThreads?(rows: readonly unknown[]): AgreedThreads;
   /** The address a comment on this cell names: `Sheet1!B3`. */
   cellAddress?(sheet: number, row: number, col: number): string | undefined;
-  /** W2.3 — the pictures of a sheet and a picture's bytes. */
+  /** W2.3 — the pictures of a sheet. */
   listPictures?(sheet: number): PictureInfo[];
-  pictureBytes?(media: string): Uint8Array;
-  /** Engine ADR 1037 — straight RGBA pixels through a filter stack. */
-  adjustPictureRgba?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: readonly RasterOp[],
-  ): Uint8Array;
   /** W2.5 — the conditional-format rules of a sheet, highest priority
    *  first; `index` is the handle the other calls take until the next
    *  change. */
@@ -1313,6 +1285,7 @@ export interface SheetWasmEngine
     SheetWasmEngineW2,
     SheetWasmEngineFiles,
     SheetWasmEngineSheets,
+    SheetWasmEngineView,
     SheetWasmEngineDocStyles,
     SheetWasmEngineObjects,
     SheetWasmEngineSnapshot {
@@ -1402,6 +1375,7 @@ export interface SheetWasmEngine
     kind: string,
     title: string,
     series_in: string,
+    more?: { rect?: SheetRect; names?: string },
   ): number;
   list_freeze_panes(): FreezeInfo[];
   list_data_validations(): DataValidationInfo[];
@@ -1495,13 +1469,6 @@ export interface SheetWasmEngine
   agreed_threads?(rows: string): string;
   cell_address?(sheet: number, row: number, col: number): string | undefined;
   list_pictures?(sheet: number): PictureInfo[];
-  picture_bytes?(media: string): Uint8Array;
-  adjust_picture_rgba?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: string,
-  ): Uint8Array;
   cf_rules?(sheet: number): CfRuleInfo[];
   add_cf_rule?(sheet: number, spec: CfRuleSpec): number;
   update_cf_rule?(sheet: number, index: number, spec: CfRuleSpec): void;
@@ -1671,8 +1638,16 @@ export function wrapEngine(
     chartKinds: () => wasm.chart_kinds(),
     // An omitted `seriesIn` is the engine's own default ("" => columns), so
     // the older 5-argument call keeps its exact meaning.
-    addChart: (sheet, values, categories, kind, title, seriesIn) =>
-      wasm.add_chart(sheet, values, categories, kind, title, seriesIn ?? ""),
+    addChart: (sheet, values, categories, kind, title, seriesIn, more) =>
+      wasm.add_chart(
+        sheet,
+        values,
+        categories,
+        kind,
+        title,
+        seriesIn ?? "",
+        more,
+      ),
     listFreezePanes: () => wasm.list_freeze_panes(),
     listDataValidations: () => wasm.list_data_validations(),
     listComments: () => wasm.list_comments(),
@@ -1779,14 +1754,6 @@ export function wrapEngine(
     cellAddress: (sheet, row, col) =>
       need("cell_address")(sheet, row, col) as string | undefined,
     listPictures: (sheet) => need("list_pictures")(sheet) as PictureInfo[],
-    pictureBytes: (media) => need("picture_bytes")(media) as Uint8Array,
-    adjustPictureRgba: (rgba, width, height, ops) =>
-      need("adjust_picture_rgba")(
-        rgba,
-        width,
-        height,
-        JSON.stringify(ops),
-      ) as Uint8Array,
     cfRules: (sheet) => need("cf_rules")(sheet) as CfRuleInfo[],
     addCfRule: (sheet, spec) => need("add_cf_rule")(sheet, spec) as number,
     updateCfRule: (sheet, index, spec) => {
@@ -1878,6 +1845,7 @@ export function wrapEngine(
     ...wrapFiles(need as Parameters<typeof wrapFiles>[0], tick),
     // Sheet ADR 544 — sheets moved and copied (src/engine-sheets.ts).
     ...wrapSheets(need as Parameters<typeof wrapSheets>[0], tick),
+    ...wrapView(need as Parameters<typeof wrapView>[0]),
     // Sheet ADR 524 — the document-style mapping (src/engine-docstyles.ts).
     ...wrapDocStyles(need as Parameters<typeof wrapDocStyles>[0]),
     // Sheet ADR 539 — the object model (src/engine-objects.ts).

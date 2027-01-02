@@ -128,7 +128,8 @@ export const BUILT_IN_TOOL_CLUSTERS: ReadonlyArray<{
  * dead key.
  *
  * There is deliberately no third state: a tool that neither works nor
- * says so is the bug this type exists to prevent.
+ * says so is the bug this type exists to prevent. (A tool that exists but
+ * cannot run on this device says so in the contract's `unavailable`.)
  */
 export type ToolStatus = "ready" | "planned";
 

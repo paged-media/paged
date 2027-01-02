@@ -3,10 +3,10 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1087,
-    "keybinding": 261,
-    "menu": 747,
-    "panel": 141,
+    "command": 1122,
+    "keybinding": 287,
+    "menu": 760,
+    "panel": 142,
     "tool": 123
   },
   "features": [
@@ -1616,6 +1616,11 @@
       "owner": "media.paged.image"
     },
     {
+      "id": "command:media.paged.image.command.defaultColors",
+      "kind": "command",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "command:media.paged.image.command.defineBrushPreset",
       "kind": "command",
       "owner": "media.paged.image"
@@ -3006,6 +3011,16 @@
       "owner": "media.paged.publish"
     },
     {
+      "id": "command:media.paged.sheet.command.addChart",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.addPicture",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.addSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3022,6 +3037,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.clearCells",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.clearPrintArea",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3051,6 +3071,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.deleteObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.deleteRows",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3067,6 +3092,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.exportCsv",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.exportPdf",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3092,6 +3122,16 @@
     },
     {
       "id": "command:media.paged.sheet.command.findReplace",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.fitColumns",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.fitRows",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3136,12 +3176,32 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.insertChart",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.insertColumns",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.insertPageBreak",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.insertPicture",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.insertRows",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.listObjects",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3166,6 +3226,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.moveSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.moveSheetLeft",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3186,12 +3251,47 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.nextObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.nextSheet",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.objectBackward",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectForward",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectToBack",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.objectToFront",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.openGrid",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.orderObject",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.pageSetup",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3221,6 +3321,21 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.printPages",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.printSelection",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.printWholeSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.publishDataset",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3231,12 +3346,37 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.removePageBreaks",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.renameSheet",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.setBorders",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
     {
       "id": "command:media.paged.sheet.command.setColumnWidth",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setObjectBox",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setPageSetup",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.setPrintArea",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3317,6 +3457,21 @@
     },
     {
       "id": "command:media.paged.sheet.command.unpublishDataset",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.zoom100",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.zoomIn",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.zoomOut",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3711,6 +3866,16 @@
       "owner": "media.paged.web"
     },
     {
+      "id": "command:media.paged.web.command.browserPreview",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "command:media.paged.web.command.exportHtml",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
       "id": "command:media.paged.web.command.importHtml",
       "kind": "command",
       "owner": "media.paged.web"
@@ -3731,12 +3896,22 @@
       "owner": "media.paged.web"
     },
     {
+      "id": "command:media.paged.web.command.redrawPages",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
       "id": "command:media.paged.web.command.renderWebFlow",
       "kind": "command",
       "owner": "media.paged.web"
     },
     {
       "id": "command:media.paged.web.command.renderWebFrame",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "command:media.paged.web.command.saveFlattenedCopy",
       "kind": "command",
       "owner": "media.paged.web"
     },
@@ -5636,9 +5811,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd++→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+,→paged.settings.open",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+-→media.paged.sheet.command.zoomOut",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+-→paged.view.zoomOut",
@@ -5656,9 +5841,19 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+0→media.paged.sheet.command.zoom100",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+0→paged.view.fitPage",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+1→media.paged.sheet.command.formatCells",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+1→paged.view.zoom100",
@@ -5669,6 +5864,11 @@
       "id": "keybinding:cmd+=→media.paged.doc.command.word.subscript",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+=→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+=→paged.view.zoomIn",
@@ -5781,6 +5981,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+b→media.paged.sheet.command.toggleBold",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+b→paged.text.bold",
       "kind": "keybinding",
       "owner": "editor"
@@ -5836,6 +6041,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+g→media.paged.sheet.command.findNext",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:cmd+g→paged.edit.goTo",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -5854,6 +6064,11 @@
       "id": "keybinding:cmd+i→media.paged.doc.command.word.italic",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+i→media.paged.sheet.command.toggleItalic",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+i→paged.text.italic",
@@ -5891,6 +6106,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:cmd+o→paged.file.openIdml",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+pagedown→paged.view.navigateForward",
       "kind": "keybinding",
       "owner": "editor"
@@ -5902,6 +6122,11 @@
     },
     {
       "id": "keybinding:cmd+plus→paged.view.zoomIn",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:cmd+p→paged.file.print",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -5986,6 +6211,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+shift+s→paged.file.saveAs",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+shift+s→paged.file.saveCopy",
       "kind": "keybinding",
       "owner": "editor"
@@ -6019,6 +6249,11 @@
       "id": "keybinding:cmd+u→media.paged.doc.command.word.underline",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+u→media.paged.sheet.command.toggleUnderline",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:cmd+u→paged.text.underline",
@@ -6061,9 +6296,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl++→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+,→paged.settings.open",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+-→media.paged.sheet.command.zoomOut",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+-→paged.view.zoomOut",
@@ -6081,9 +6326,19 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+0→media.paged.sheet.command.zoom100",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+0→paged.view.fitPage",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+1→media.paged.sheet.command.formatCells",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+1→paged.view.zoom100",
@@ -6094,6 +6349,11 @@
       "id": "keybinding:ctrl+=→media.paged.doc.command.word.subscript",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+=→media.paged.sheet.command.zoomIn",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+=→paged.view.zoomIn",
@@ -6129,6 +6389,11 @@
       "id": "keybinding:ctrl+alt+3→media.paged.doc.command.word.heading3",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+5→media.paged.sheet.command.nextObject",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+alt+[→paged.edit.selectBelow",
@@ -6201,6 +6466,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+b→media.paged.sheet.command.toggleBold",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+b→paged.text.bold",
       "kind": "keybinding",
       "owner": "editor"
@@ -6256,6 +6526,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+g→media.paged.sheet.command.findNext",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:ctrl+g→paged.edit.goTo",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -6274,6 +6549,11 @@
       "id": "keybinding:ctrl+i→media.paged.doc.command.word.italic",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+i→media.paged.sheet.command.toggleItalic",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+i→paged.text.italic",
@@ -6316,6 +6596,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:ctrl+o→paged.file.openIdml",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:ctrl+pagedown→paged.view.navigateForward",
       "kind": "keybinding",
       "owner": "editor"
@@ -6327,6 +6612,11 @@
     },
     {
       "id": "keybinding:ctrl+plus→paged.view.zoomIn",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+p→paged.file.print",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6416,6 +6706,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:ctrl+shift+s→paged.file.saveAs",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:ctrl+shift+s→paged.file.saveCopy",
       "kind": "keybinding",
       "owner": "editor"
@@ -6449,6 +6744,11 @@
       "id": "keybinding:ctrl+u→media.paged.doc.command.word.underline",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+u→media.paged.sheet.command.toggleUnderline",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+u→paged.text.underline",
@@ -6741,6 +7041,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:shift+f2→media.paged.sheet.command.newComment",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "keybinding:shift+f5→media.paged.slide.command.slideShowFromCurrent",
       "kind": "keybinding",
       "owner": "media.paged.slide"
@@ -6781,6 +7086,31 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Context/Add sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/AutoFit column width",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/AutoFit row height",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Bring forward",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Bring to front",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/Circle invalid data",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6806,12 +7136,27 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "menu:Context/Delete",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/Delete columns",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
     {
       "id": "menu:Context/Delete rows",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Delete sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Duplicate sheet",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
@@ -6851,6 +7196,16 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "menu:Context/Move sheet left",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Move sheet right",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "menu:Context/New comment…",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6862,6 +7217,21 @@
     },
     {
       "id": "menu:Context/Paste special…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Rename sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Send backward",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/Send to back",
       "kind": "menu",
       "owner": "media.paged.sheet"
     },
@@ -10667,6 +11037,11 @@
     },
     {
       "id": "panel:media.paged.sheet.panel.workbook",
+      "kind": "panel",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "panel:media.paged.sheet.panel.worksheet",
       "kind": "panel",
       "owner": "media.paged.sheet"
     },

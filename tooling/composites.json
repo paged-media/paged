@@ -719,6 +719,12 @@
       "why": "a preset's values on the field's adjustment layer"
     },
     {
+      "file": "modules/image/glue/src/page-follow.ts",
+      "in": "resized",
+      "kind": "ui",
+      "why": "in the picture application: the page the picture lies on, and its frame, take the picture's new size in one step"
+    },
+    {
       "file": "modules/image/glue/src/session-store.ts",
       "in": "commitRevision",
       "kind": "ui",

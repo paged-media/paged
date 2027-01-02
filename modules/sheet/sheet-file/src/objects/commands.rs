@@ -23,12 +23,13 @@
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
-use super::write::Pending;
+use super::write::{Pending, Renumbered};
 use super::{
-    a1, cell_id, chart, count, escape_id, failed, flag, invalid, resolve, sheet_id, sheet_name,
-    split_sheet, text_of, Answer, Written,
+    a1, cell_id, chart, count, drawn, escape_id, failed, flag, invalid, resolve, sheet_id,
+    sheet_name, split_sheet, text_of, Answer, Written,
 };
 use crate::session::files::CsvExportOptions;
+use crate::session::print::{PageSetupPatch, PrintPage, PrintScope};
 use crate::session::ResolvedRange;
 use crate::session::{FindOptions, SheetSession, StructuralEdit};
 
@@ -44,11 +45,16 @@ type Args = Map<String, Value>;
 
 /// The commands [`command`] runs.
 const COMMANDS: &[&str] = &[
+    "addChart",
+    "addPicture",
     "addSheet",
     "clearCells",
+    "clearPrintArea",
     "deleteChart",
     "deleteColumns",
+    "deleteObject",
     "deleteRows",
+    "duplicateSheet",
     "exportCsv",
     "fillDown",
     "fillRight",
@@ -56,9 +62,17 @@ const COMMANDS: &[&str] = &[
     "findReplace",
     "insertColumns",
     "insertRows",
+    "listObjects",
     "mergeCells",
+    "moveSheet",
+    "orderObject",
+    "pageSetup",
+    "printPages",
     "setBorders",
     "setColumnWidth",
+    "setObjectBox",
+    "setPageSetup",
+    "setPrintArea",
     "setRowHeight",
     "sortRange",
     "toggleR1C1",
@@ -74,17 +88,54 @@ pub fn is_command(name: &str) -> bool {
 /// defaults filled in. The active sheet, where the host has one, is the one a
 /// command without a sheet means.
 ///
-/// `deleteChart` answers null: how many placed copies went is the host's.
+/// `deleteChart` and `deleteObject` answer null: how many placed copies went
+/// is the host's.
 pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16>) -> Answer<Ran> {
     let mut p = Pending::default();
     let value = match name {
         "findInSheet" => return find(s, args).map(read),
         "exportCsv" => return csv(s, args, active).map(read),
+        "pageSetup" => {
+            let setup = s.page_setup(sheet_of(s, args)?)?;
+            return Ok(read(json!(setup)));
+        }
+        "printPages" => return pages(s, args).map(read),
+        "listObjects" => return drawn::list(s, sheet_of(s, args)?).map(read),
         "addSheet" => {
             let made = s.add_sheet(text_of(args, "name").unwrap_or_default())?;
             let id = escape_id(&sheet_name(s, made)?);
             p.done.created.push(id.clone());
             json!(id)
+        }
+        "duplicateSheet" => {
+            let made = s.duplicate_sheet(sheet_of(s, args)?)?;
+            p.renumber(Renumbered::Inserted { sheet: made });
+            let id = escape_id(&sheet_name(s, made)?);
+            p.done.created.push(id.clone());
+            json!(id)
+        }
+        "moveSheet" => {
+            let from = sheet_of(s, args)?;
+            let to = tab(s, args)?;
+            s.move_sheet(from, to)?;
+            if from != to {
+                p.renumber(Renumbered::Moved { from, to });
+            }
+            Value::Null
+        }
+        "setPrintArea" => {
+            let sheet = sheet_of(s, args)?;
+            s.set_print_areas(sheet, &areas(args)?)?;
+            Value::Null
+        }
+        "clearPrintArea" => {
+            s.set_print_areas(sheet_of(s, args)?, &[])?;
+            Value::Null
+        }
+        "setPageSetup" => {
+            let sheet = sheet_of(s, args)?;
+            s.set_page_setup(sheet, setup(args)?)?;
+            Value::Null
         }
         "insertRows" => edit(s, args, StructuralEdit::InsertRows)?,
         "deleteRows" => edit(s, args, StructuralEdit::DeleteRows)?,
@@ -153,6 +204,11 @@ pub fn command(s: &mut SheetSession, name: &str, args: &Args, active: Option<u16
             p.done.deleted_charts.push(index);
             Value::Null
         }
+        "addChart" => drawn::add_chart(s, sheet_of(s, args)?, args)?,
+        "addPicture" => drawn::add_picture(s, sheet_of(s, args)?, args)?,
+        "setObjectBox" => drawn::set_box(s, sheet_of(s, args)?, args)?,
+        "orderObject" => drawn::order(s, sheet_of(s, args)?, args)?,
+        "deleteObject" => drawn::delete(s, sheet_of(s, args)?, args, &mut p)?,
         "toggleR1C1" => {
             let now = s.formula_display();
             let r1c1 = args.get("r1c1").and_then(Value::as_bool);
@@ -198,8 +254,74 @@ pub(super) fn named(s: &SheetSession, name: &str) -> Answer<u16> {
     sheet_id(s, name).map_err(|e| invalid(e.reason))
 }
 
+/// The sheet the argument `sheet` names.
+fn sheet_of(s: &SheetSession, args: &Args) -> Answer<u16> {
+    named(s, text_of(args, "sheet").unwrap_or_default())
+}
+
+/// The place among the tabs the argument `to` names, the first one 0.
+fn tab(s: &SheetSession, args: &Args) -> Answer<u16> {
+    let to = count(args, "to")?.ok_or_else(|| invalid("to is missing"))?;
+    let sheets = s.list_sheets().len();
+    u16::try_from(to)
+        .ok()
+        .filter(|&to| usize::from(to) < sheets)
+        .ok_or_else(|| {
+            invalid(format!(
+                "to {to}: the last of {sheets} sheets is {}",
+                sheets - 1
+            ))
+        })
+}
+
+/// The ranges the argument `ranges` lists; none when it is not there.
+fn ranges(args: &Args) -> Answer<Option<Vec<String>>> {
+    let range = |r: &Value| match r {
+        Value::String(r) => Ok(r.clone()),
+        r => Err(invalid(format!("ranges: {r} is not a range"))),
+    };
+    let ranges = args.get("ranges").and_then(Value::as_array);
+    ranges.map(|r| r.iter().map(range).collect()).transpose()
+}
+
+/// The ranges a print area is set to.
+fn areas(args: &Args) -> Answer<Vec<String>> {
+    ranges(args)?
+        .filter(|ranges| !ranges.is_empty())
+        .ok_or_else(|| invalid("ranges names no range; clearPrintArea clears one"))
+}
+
+/// What the argument `setup` changes of a page setup.
+fn setup(args: &Args) -> Answer<PageSetupPatch> {
+    let setup = args
+        .get("setup")
+        .ok_or_else(|| invalid("setup is missing"))?;
+    serde_json::from_value(setup.clone()).map_err(|e| invalid(format!("setup: {e}")))
+}
+
+/// The pages of a print, each with its sheet's name.
+/// What the arguments of `printPages` and `exportPdf` print: the whole
+/// workbook, its sheet `sheet`, or the `ranges` of it.
+pub fn print_scope(s: &SheetSession, args: &Args) -> Answer<PrintScope> {
+    let sheet = text_of(args, "sheet").map(|name| named(s, name));
+    Ok(PrintScope {
+        sheet: sheet.transpose()?,
+        ranges: ranges(args)?,
+    })
+}
+
+fn pages(s: &SheetSession, args: &Args) -> Answer<Value> {
+    let scope = print_scope(s, args)?;
+    let page = |p: &PrintPage| {
+        let mut page = json!(p);
+        page["sheet"] = json!(sheet_name(s, p.sheet)?);
+        Ok(page)
+    };
+    s.print_pages(&scope)?.iter().map(page).collect()
+}
+
 fn edit(s: &mut SheetSession, args: &Args, kind: StructuralEdit) -> Answer<Value> {
-    let sheet = named(s, text_of(args, "sheet").unwrap_or_default())?;
+    let sheet = sheet_of(s, args)?;
     let at = count(args, "at")?.unwrap_or(0);
     let n = count(args, "count")?.unwrap_or(1);
     s.structural_edit(sheet, kind, at, n)?;
@@ -300,7 +422,7 @@ fn size(s: &mut SheetSession, args: &Args, columns: bool) -> Answer<()> {
     if size.is_some_and(|size| size <= 0.0) {
         return Err(invalid(format!("a {what} size must be above 0")));
     }
-    let sheet = named(s, text_of(args, "sheet").unwrap_or_default())?;
+    let sheet = sheet_of(s, args)?;
     if columns {
         s.set_col_width(sheet, first, last, size)?;
     } else {

@@ -159,8 +159,8 @@ describe.skipIf(!built)("the workbook door in the editor", () => {
     await settle();
     // Slide's frame around the sheet's grid, with slide's range tinted.
     const frame = view.container.querySelector("[data-slide-chart-surface]")!;
-    const svg = frame.querySelector("[data-grid-svg-root]") as SVGElement;
-    expect(svg).not.toBeNull();
+    const cells = frame.querySelector("[data-grid-cells]")!;
+    expect(cells).not.toBeNull();
     const tint = frame.querySelector("[data-grid-ranges] rect")!;
     expect(tint).not.toBeNull();
     expect(session.changed()).toBe(false);
@@ -169,7 +169,7 @@ describe.skipIf(!built)("the workbook door in the editor", () => {
     // Double-click B2 (the tinted cell) and type into it.
     const x = Number(tint.getAttribute("x")) + 4;
     const y = Number(tint.getAttribute("y")) + 4;
-    fireEvent.doubleClick(svg, { clientX: x, clientY: y });
+    fireEvent.doubleClick(cells, { clientX: x, clientY: y });
     await settle();
     const input = frame.querySelector("[data-grid-editor]") as HTMLInputElement;
     expect(input).not.toBeNull();
@@ -186,10 +186,8 @@ describe.skipIf(!built)("the workbook door in the editor", () => {
     const again = await slide.workbooks.open({ xlsx: edited });
     const view2 = mountChartSheet(again);
     await settle();
-    const html = view2.container.querySelector(
-      "[data-grid-svg-root]",
-    )!.innerHTML;
-    expect(html).toContain(">9.25</text>");
+    const shown = view2.container.querySelector("[data-grid-cells]")!;
+    expect(shown.textContent).toContain("9.25");
     view2.unmount();
     again.close();
   });

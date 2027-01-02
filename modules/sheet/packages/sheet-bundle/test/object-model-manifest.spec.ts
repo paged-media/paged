@@ -85,6 +85,20 @@ function declaration() {
   };
 }
 
+/** Commands on what the person has selected or looks at (sheet ADR 546): the
+ *  validator's list, which says what a script uses instead. */
+const BY_HAND = Object.keys(
+  JSON.parse(
+    readFileSync(
+      join(
+        PKG,
+        "../../../../platform/extensions/packages/plugin-sdk/untyped-commands.baseline.json",
+      ),
+      "utf8",
+    ),
+  ).byHand["media.paged.sheet"],
+);
+
 describe("the manifest declares the object model the bundle registers [sheet.objects]", () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
 
@@ -104,7 +118,7 @@ describe("the manifest declares the object model the bundle registers [sheet.obj
       (id) =>
         !manifest.contributes.objectModel.commands.some(
           (c: { id: string }) => c.id === id,
-        ),
+        ) && !BY_HAND.includes(id),
     );
     // Shrink-only: 24 untyped at the object-model baseline (2026-10-06).
     expect(untyped.sort()).toEqual([

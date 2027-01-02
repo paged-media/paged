@@ -72,7 +72,7 @@ import {
   type HostActions,
   type HostServices,
 } from "./instance";
-import { PRESETS } from "../profiles/presets";
+import { PAGED_FILE_PRESETS, PRESETS } from "../profiles/presets";
 import {
   hostPermissions,
   permissionDenials,
@@ -174,8 +174,14 @@ export function createEditorInstance(
   // development URL stays lenient and says so (ProfileNotice).
   const host =
     options.profile === undefined ? null : hostProfile(options.profile);
+  // A host stores `.paged` until it asks for the application's own files.
+  const pagedFiles =
+    (options.files ?? (options.ownsPage ? "application" : "paged")) === "paged";
   const resolved = host
-    ? resolveProfile(migrateProfileIds(host.profile, idAliases), PRESETS)
+    ? resolveProfile(
+        migrateProfileIds(host.profile, idAliases),
+        pagedFiles ? PAGED_FILE_PRESETS : PRESETS,
+      )
     : profileFromSearch(options.search ?? "");
   const profile = resolved.profile;
   // Namespace the chrome's localStorage before the first read. A solo
@@ -194,10 +200,7 @@ export function createEditorInstance(
   const surfaces = registeredSurfaces(profile, options.devTools === true);
   const services = createEditorServices(scope);
   setApplication(scope, profile.application, {
-    // A host stores `.paged` until it asks for the application's own files.
-    pagedFiles:
-      (options.files ?? (options.ownsPage ? "application" : "paged")) ===
-      "paged",
+    pagedFiles,
     ready: () => services.boot.settled(),
   });
   const problems = [

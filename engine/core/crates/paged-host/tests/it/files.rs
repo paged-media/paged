@@ -171,7 +171,11 @@ fn an_older_deck_document_gets_its_faces_back() {
     let source = std::fs::read(deck("fonts.pptx")).unwrap();
     let whole = slide_file::open(&source, "fonts").unwrap().paged;
     let old = dir.path().join("old.paged");
-    std::fs::write(&old, without_fonts(&whole)).unwrap();
+    std::fs::write(
+        &old,
+        without_parts(&whole, paged_store::fonts::FONT_PART_PREFIX),
+    )
+    .unwrap();
     assert!(slide_file::embedded_faces(&std::fs::read(&old).unwrap()).len() > 1);
 
     let mut app = app();
@@ -190,17 +194,13 @@ fn an_older_deck_document_gets_its_faces_back() {
         .unwrap();
 }
 
-/// The container without the fonts it carries.
-fn without_fonts(paged: &[u8]) -> Vec<u8> {
+/// The container without the parts whose names start with `prefix`.
+pub(super) fn without_parts(paged: &[u8], prefix: &str) -> Vec<u8> {
     let mut from = zip::ZipArchive::new(std::io::Cursor::new(paged)).unwrap();
     let mut to = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for i in 0..from.len() {
         let entry = from.by_index_raw(i).unwrap();
-        let font = entry
-            .name()
-            .unwrap()
-            .starts_with(paged_store::fonts::FONT_PART_PREFIX);
-        if !font {
+        if !entry.name().unwrap().starts_with(prefix) {
             to.raw_copy_file(entry).unwrap();
         }
     }

@@ -57,7 +57,8 @@ function useHeadings(doors: HeadingsDoors): readonly LiveHeading[] | null {
   React.useEffect(() => {
     let newest = 0;
     const read = () => {
-      const asked = ++newest;
+      newest += 1;
+      const asked = newest;
       doors.read().then(
         (found) => asked === newest && setHeadings(found),
         // Another document is opening: its own event reads again.

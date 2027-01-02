@@ -33,6 +33,9 @@
 // trail offers Return to layout, which leaves every level through the
 // breadcrumb's exit and puts the layout back as it was, and it says what
 // leaving does with the context's work (state/context-exit-hint.ts).
+//
+// A context that is the whole document (editor ADR 1268) has nowhere to go
+// back to: it is no level of the trail.
 
 import { useStrings } from "@paged-media/strings";
 
@@ -47,6 +50,7 @@ import {
   useContextWorkVersion,
   type ExitHint,
 } from "../state/context-exit-hint";
+import { useChromeRegions } from "../state/chrome-regions";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import { EDIT_CONTEXT } from "./messages";
@@ -54,6 +58,8 @@ import { chrome, radius, space } from "@paged-media/panel-kit";
 
 /** The trail, over the work area, taking no layout (F-48). */
 export function EditContextBreadcrumb() {
+  const regions = useChromeRegions();
+  if (!regions.editingStrip) return null;
   return (
     <div style={floatWrapStyle}>
       <ContextTrail />
@@ -73,7 +79,9 @@ interface Level {
 function ContextTrail() {
   const strings = useStrings();
   const stack = useEditContextStack();
-  const { breadcrumb, leaveTo, leave } = stack;
+  const { leaveTo, leave } = stack;
+  const ground = stack.breadcrumb.filter((frame) => frame.stays).length;
+  const breadcrumb = stack.breadcrumb.slice(ground);
   const workVersion = useContextWorkVersion(stack.activeContribution);
   const {
     activeGroupPath,
@@ -114,7 +122,7 @@ function ContextTrail() {
   // contexts leave first; the last group, with nothing above it, is left.
   const toGroup = async (g: number) => {
     const hadContexts = breadcrumb.length > 0;
-    if (!(await leaveTo(0, "breadcrumb"))) return;
+    if (!(await leaveTo(ground, "breadcrumb"))) return;
     const isLast = g === activeGroupPath.length - 1;
     if (isLast && hadContexts) return;
     if (isLast) {
@@ -132,7 +140,7 @@ function ContextTrail() {
       void toGroup(i);
       return;
     }
-    const depth = i - activeGroupPath.length;
+    const depth = ground + i - activeGroupPath.length;
     // The last crumb leaves its level; an ancestor is gone back to.
     const isLast = i === levels.length - 1;
     void leaveTo(isLast ? depth : depth + 1, "breadcrumb");
@@ -199,7 +207,7 @@ function ContextTrail() {
         <button
           type="button"
           data-edit-context-return
-          onClick={() => void leaveTo(0, "breadcrumb")}
+          onClick={() => void leaveTo(ground, "breadcrumb")}
           title={strings.t(EDIT_CONTEXT.returnToLayoutTitle)}
           style={exitStyle}
         >

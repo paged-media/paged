@@ -187,7 +187,12 @@ export function Dock({ side, stripHidden = false, hidden = false }: DockProps) {
     />
   );
   const column = (
-    <DockColumn side={side} groups={groups} stripHidden={stripHidden} />
+    <DockColumn
+      side={side}
+      groups={groups}
+      stripHidden={stripHidden}
+      shown={!hidden && ((!closed && !drawer) || drawerOpen)}
+    />
   );
   const region = side === "left" ? "left-dock" : "right-dock";
 
@@ -282,10 +287,13 @@ function DockColumn({
   side,
   groups,
   stripHidden,
+  shown,
 }: {
   side: DockSide;
   groups: readonly LayoutGroup[];
   stripHidden: boolean;
+  /** Is the dock on show? The panels of one that is not follow nothing. */
+  shown: boolean;
 }) {
   const { layout, keptOpen, workspace, leftBehind } = useDirectLayout();
   const parked = parkedPanels(workspace, leftBehind, side);
@@ -306,6 +314,7 @@ function DockColumn({
         side={side}
         group={g}
         stripHidden={stripHidden}
+        shown={shown}
         collapsed={collapsed}
         parked={parked.get(g.id)}
       />,
@@ -320,6 +329,7 @@ function DockColumn({
           side={side}
           group={{ id, active: null, tabs: [] }}
           stripHidden
+          shown={shown}
           collapsed={false}
           parked={panels}
         />,
@@ -330,12 +340,14 @@ function DockColumn({
 function PanelGroup({
   group,
   stripHidden,
+  shown,
   collapsed,
   parked = [],
 }: {
   side: DockSide;
   group: LayoutGroup;
   stripHidden: boolean;
+  shown: boolean;
   collapsed: boolean;
   /** Panels another workspace shows here, kept mounted and hidden. */
   parked?: readonly string[];
@@ -392,7 +404,7 @@ function PanelGroup({
         {mounted.map((id) => (
           <Activity
             key={id}
-            mode={id === active && !collapsed ? "visible" : "hidden"}
+            mode={shown && id === active && !collapsed ? "visible" : "hidden"}
             name={id}
           >
             <div

@@ -27,6 +27,9 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 
+import { parseBinding } from "@paged-media/sheet-host-model";
+
+import { stampedItems } from "../../src/page-reads";
 import { headlessEnv } from "../conformance/env";
 import { ENGINE_BUILT, exportedTableCells } from "../perf/workload";
 
@@ -106,6 +109,39 @@ describe.skipIf(!ENGINE_BUILT)(
       expect((await cells())[0]?.get("1:3")).toBe("60");
       expect(await items()).toBe(before);
     });
+
+    // The same three documents as the host made them with the column widths
+    // it had before sheet ADR 544.
+    for (const [name, col] of [
+      ["chart", 1],
+      ["edited", 0],
+      ["list", 0],
+    ] as const)
+      it(`a table keeps the earlier column widths until an edit: ${name}`, async () => {
+        const { env, s, cells } = await open(`earlier-${name}.paged`);
+        const width = async () => {
+          const items = await stampedItems(env.host);
+          const tables = items.flatMap(
+            (i) => parseBinding(JSON.parse(i.value))?.data.table ?? [],
+          );
+          return tables[0]?.widths[col];
+        };
+        const before = await cells();
+        expect(await width()).toBe(44.2575);
+        await s.refreshPlacements();
+        await env.settle();
+        expect(await width()).toBe(44.2575);
+        const meta = await env.host.editor.client.documentMeta();
+        expect(meta.dirty).toBe(false);
+
+        expect(s.editCell(0, 1, 1, "77")).toBe(true);
+        await s.refreshPlacements();
+        await env.settle();
+        const after = await cells();
+        expect(after).toHaveLength(before.length);
+        expect(after[0]?.get("1:1")).toBe("77");
+        expect(await width()).toBe(48);
+      });
 
     it("a sheet over several pages is one chain", async () => {
       const { env, s, cells } = await open("native-list.paged");

@@ -31,6 +31,7 @@ export { categoryLabel, menuLabel } from "./chrome/messages";
 // ── State contexts ─────────────────────────────────────────────
 // One editor's own stores (plan task E1).
 export {
+  createDocumentScope,
   createEditorScope,
   createEmitter,
   createValueStore,
@@ -756,6 +757,7 @@ export {
 export {
   EditContextStackProvider,
   useContextExit,
+  useContextStays,
   useEditContextStack,
   useOptionalEditContextStack,
   type ContextExit,
@@ -1121,18 +1123,10 @@ export {
   type DocumentLoadLosses,
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
-export {
-  allowImportReplace,
-  currentImportName,
-  importReplaceAllowed,
-  importsForKind,
-  setPendingImportSource,
-  takePendingImportSource,
-} from "./state/import-source";
+export { standInFace } from "./state/stand-in-fonts";
 
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
-export { ApplicationStart } from "./cockpit/ApplicationStart";
 
 // ── Direct Layout workspace (editor ADR 1251) ──────────────────
 export {
@@ -1942,6 +1936,7 @@ export {
   type CompactLayout,
   type ApplicationMenu,
   type ApplicationMenuRow,
+  type ApplicationDocks,
   type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,

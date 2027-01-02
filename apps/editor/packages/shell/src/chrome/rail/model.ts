@@ -49,12 +49,31 @@ export function isPlanned(tool: ToolContribution): boolean {
   return tool.status === "planned";
 }
 
+/** Whether a pick of `tool` does nothing: it is planned, or this device
+ *  cannot run it. */
+export function isInert(tool: ToolContribution): boolean {
+  return isPlanned(tool) || tool.unavailable !== undefined;
+}
+
+/** What an inert tool's controls carry (`data-tool-status`). */
+export function toolStatusOf(
+  tool: ToolContribution,
+): "planned" | "unavailable" | undefined {
+  if (isPlanned(tool)) return "planned";
+  return tool.unavailable !== undefined ? "unavailable" : undefined;
+}
+
 /** Tooltip text. A planned tool says so and does NOT advertise its
  *  reserved key — the key is held for the real implementation, not
  *  bound (see `ToolStatus`), so showing it would promise a keystroke
  *  that does nothing. */
 export function tooltipFor(tool: ToolContribution): string {
   if (isPlanned(tool)) return t(TOOL_RAIL.toolComingSoon, { tool: tool.title });
+  if (tool.unavailable !== undefined)
+    return t(TOOL_RAIL.toolUnavailable, {
+      tool: tool.title,
+      reason: tool.unavailable,
+    });
   return tool.shortcut
     ? `${tool.title} (${formatShortcut(tool.shortcut)})`
     : tool.title;

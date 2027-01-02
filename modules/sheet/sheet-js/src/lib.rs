@@ -43,11 +43,15 @@
 //! panel uses them).
 
 #[cfg(target_arch = "wasm32")]
+mod wasm_drawn;
+#[cfg(target_arch = "wasm32")]
 mod wasm_files;
 #[cfg(target_arch = "wasm32")]
 mod wasm_objects;
 #[cfg(target_arch = "wasm32")]
 mod wasm_page;
+#[cfg(target_arch = "wasm32")]
+mod wasm_print;
 #[cfg(target_arch = "wasm32")]
 mod wasm_sheets;
 #[cfg(target_arch = "wasm32")]
@@ -451,59 +455,55 @@ mod wasm {
             h_pt: f64,
             opts: JsValue,
         ) -> Result<JsValue, JsValue> {
-            // Accept undefined/null/partial — serde defaults fill the rest.
-            let opts: GridSceneOptions = if opts.is_undefined() || opts.is_null() {
-                GridSceneOptions::default()
-            } else {
-                serde_wasm_bindgen::from_value(opts)
-                    .map_err(|e| JsValue::from_str(&e.to_string()))?
-            };
+            let opts: Option<GridSceneOptions> = from_js(opts)?;
             let scene = self
                 .session
-                .get_grid_scene(sheet, first_row, first_col, w_pt, h_pt, opts)
+                .get_grid_scene(
+                    sheet,
+                    first_row,
+                    first_col,
+                    w_pt,
+                    h_pt,
+                    opts.unwrap_or_default(),
+                )
                 .map_err(map_err)?;
             to_js(&scene)
         }
 
         /// One frame of a worksheet that is its own surface: the bytes of a
         /// view scene (`paged-view-scene`) the engine shapes and presents.
-        /// The window starts at `firstRow` / `firstCol`, scrolled
-        /// `scrollX` / `scrollY` points into it.
-        #[allow(clippy::too_many_arguments)]
+        /// `window` is `{firstRow, firstCol, scrollX, scrollY, widthPt,
+        /// heightPt, font?, sizePt?, headings?, gridlines?, scale?}`, `marks`
+        /// what is marked on the cells (`sheet_grid::Marks`).
         pub fn get_grid_view(
             &self,
             sheet: u16,
-            first_row: u32,
-            first_col: u32,
-            scroll_x: f64,
-            scroll_y: f64,
-            w_pt: f64,
-            h_pt: f64,
-            font: String,
-            size_pt: f64,
+            window: JsValue,
+            marks: JsValue,
         ) -> Result<Vec<u8>, JsValue> {
-            // The window lists whole tracks only: ask for more than shows,
-            // so the tracks the surface cuts are in it.
-            let grid = self
+            let window: sheet_grid::ViewWindow = from_js(window)?;
+            let marks: Option<sheet_grid::Marks> = from_js(marks)?;
+            let scene = self
                 .session
-                .get_grid_scene(
-                    sheet,
-                    first_row,
-                    first_col,
-                    w_pt + scroll_x + 200.0,
-                    h_pt + scroll_y + 60.0,
-                    GridSceneOptions::default(),
-                )
+                .get_grid_view(sheet, &window, &marks.unwrap_or_default())
                 .map_err(map_err)?;
-            let view = sheet_grid::SheetView {
-                width_pt: w_pt as f32,
-                height_pt: h_pt as f32,
-                scroll: (scroll_x as f32, scroll_y as f32),
-                headings: true,
-                font,
-                size_pt: size_pt as f32,
-            };
-            Ok(sheet_grid::view_scene(&grid, &view).encode())
+            Ok(scene.encode())
+        }
+
+        /// A window `{firstRow, firstCol, scrollX, scrollY}` moved by `dx`,
+        /// `dy` points: the same four.
+        pub fn scroll_grid(
+            &self,
+            sheet: u16,
+            at: JsValue,
+            dx: f64,
+            dy: f64,
+        ) -> Result<JsValue, JsValue> {
+            let at = self
+                .session
+                .scroll_grid(sheet, from_js(at)?, dx, dy)
+                .map_err(map_err)?;
+            to_js(&at)
         }
 
         /// The tracks a sheet frame shows (ADR 510) for
@@ -585,7 +585,10 @@ mod wasm {
         /// values COLUMN, `"rows"` one per ROW — the same cells read the
         /// other way round, never a rewrite of the user's data. Returns
         /// the new chart index — the same handle the geometry/lowering
-        /// lanes take. The chart is written into the xlsx on save.
+        /// lanes take. The chart is written into the xlsx on save. `more`
+        /// is `{rect?: {x, y, w, h}, names?}`: where it goes (beside its
+        /// data without), and the cells that name its series.
+        #[allow(clippy::too_many_arguments)]
         pub fn add_chart(
             &mut self,
             sheet: u16,
@@ -594,9 +597,12 @@ mod wasm {
             kind: &str,
             title: &str,
             series_in: &str,
+            more: JsValue,
         ) -> Result<u32, JsValue> {
+            let more: Option<sheet_file::session::drawn::ChartOptions> = from_js(more)?;
+            let more = more.unwrap_or_default();
             self.session
-                .add_chart(sheet, values, categories, kind, title, series_in)
+                .add_chart_at(sheet, values, categories, kind, title, series_in, &more)
                 .map_err(map_err)
         }
 
@@ -879,33 +885,6 @@ mod wasm {
         /// media, contentType, x, y, w, h, inCell, row, col}]`.
         pub fn list_pictures(&self, sheet: u16) -> Result<JsValue, JsValue> {
             to_js(&self.session.list_pictures(sheet).map_err(map_err)?)
-        }
-
-        /// The bytes of a picture's media part.
-        pub fn picture_bytes(&self, media: &str) -> Result<Vec<u8>, JsValue> {
-            self.session.picture_bytes(media).map_err(map_err)
-        }
-
-        /// Engine ADR 1037 — straight RGBA pixels (`width` × `height`)
-        /// through a picture's filter stack (`ops`, the JSON list of
-        /// `RasterOp`), evaluated by the engine's one evaluator
-        /// (`paged-image-adjust`): the grid draws a corrected picture as
-        /// the page does.
-        pub fn adjust_picture_rgba(
-            &self,
-            rgba: &[u8],
-            width: u32,
-            height: u32,
-            ops: &str,
-        ) -> Result<Vec<u8>, JsValue> {
-            let ops = paged_model::image_adjust::adjustments_from_json(ops)
-                .ok_or_else(|| JsValue::from_str("not a filter stack"))?;
-            if rgba.len() != (width as usize) * (height as usize) * 4 {
-                return Err(JsValue::from_str("the pixels are not width × height RGBA"));
-            }
-            Ok(paged_image_adjust::apply_rgba8(
-                rgba, width, height, &ops, 1.0,
-            ))
         }
 
         // ── W2.5: conditional-format authoring (sheet ADR 523) ──────────
@@ -1313,6 +1292,11 @@ mod wasm {
     /// NOT boundary errors — they are display strings, never reach here.
     pub(crate) fn map_err(e: sheet_file::session::SessionError) -> JsValue {
         JsValue::from_str(&e.to_string())
+    }
+
+    /// What a caller sends, read as `T`; `undefined` and `null` are `None`.
+    pub(crate) fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
+        serde_wasm_bindgen::from_value(value).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
     /// A placed table's content: its cells are flattened into it, so it

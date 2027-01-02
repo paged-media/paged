@@ -30,18 +30,15 @@ import { createElement } from "react";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import {
-  DEFAULT_HEADING_STYLE,
+  COL_HEADING_HEIGHT_PT,
   rowHeadingWidthPt,
   type GridScene,
 } from "../../sheet-host-model/src";
-import {
-  FOOTER_PT,
-  makeSheetFrameSurface,
-  stepZoom,
-  type FrameSurfaceSession,
-  withSwatchColors,
-} from "../src/surface/sheet-frame-surface";
+import { FOOTER_PT } from "../src/surface/full-screen-sheet";
+import { stepZoom } from "../src/surface/sheet-zoom";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { dataToolsStub } from "./data-tools-stub";
+import { fakeHost, frameSurfaceOf } from "./fake-surfaces";
 import { previewOf, type PublicationPreview } from "../src/publication-preview";
 
 afterEach(cleanup);
@@ -149,8 +146,11 @@ function fakeSession(shown: GridScene = scene) {
     activeCell: () => ({ row: 0, col: 0 }),
     selectCell: (r, c) => void calls.push(["select", r, c]),
     extendSelection: (r, c) => void calls.push(["extend", r, c]),
-    setColumnWidth: (w) => (calls.push(["width", w]), { ok: true as const }),
-    setRowHeight: (h) => (calls.push(["height", h]), { ok: true as const }),
+    sizeTracks: (...at) => (calls.push(["size", ...at]), { ok: true as const }),
+    autoFit: async (...at) => (
+      calls.push(["fit", ...at]),
+      { ok: true as const }
+    ),
     selectionStats: () => null,
     cellInputAt: () => "12",
     functionList: () => [
@@ -192,11 +192,6 @@ function fakeSession(shown: GridScene = scene) {
       style: null,
       sizePt: 9,
     }),
-    pictureBytes: () => null,
-    documentFontFace: async (family, style) => {
-      calls.push(["face", family, style]);
-      return null;
-    },
     setFrameSheet: (id) => {
       calls.push(["sheet", id]);
       activeSheet = id;
@@ -232,20 +227,18 @@ function props(over: Partial<FrameSurfaceProps> = {}): FrameSurfaceProps {
 }
 
 const hw = rowHeadingWidthPt(0);
-const hh = DEFAULT_HEADING_STYLE.colHeightPt;
+const hh = COL_HEADING_HEIGHT_PT;
 
 describe("sheet frame surface", () => {
   it("windows the grid to the content box minus the heading strips", () => {
     const { session, calls } = fakeSession();
-    render(createElement(makeSheetFrameSurface(session).render, props()));
+    render(createElement(frameSurfaceOf(session).render, props()));
     expect(calls[0]).toEqual(["attach", { wPt: 300 - hw, hPt: 200 - hh }]);
   });
 
   it("a click on the cells reaches the session in cell-area points", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const root = r.getByTestId("sheet-frame-surface");
     fireEvent.pointerDown(root, {
       button: 0,
@@ -265,9 +258,7 @@ describe("sheet frame surface", () => {
 
   it("a column heading selects its whole column; the corner selects all", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const root = r.getByTestId("sheet-frame-surface");
     fireEvent.pointerDown(root, { button: 0, clientX: hw + 60, clientY: 4 });
     expect(calls).toContainEqual(["select", 0, 1]);
@@ -279,15 +270,24 @@ describe("sheet frame surface", () => {
 
   it("dragging a column heading's border sets the column width", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const root = r.getByTestId("sheet-frame-surface");
     fireEvent.pointerDown(root, { button: 0, clientX: hw + 44, clientY: 4 });
     fireEvent.pointerMove(root, { clientX: hw + 65, clientY: 4 });
     fireEvent.pointerUp(root, { button: 0, clientX: hw + 65, clientY: 4 });
-    expect(calls).toContainEqual(["select", 0, 0]);
-    expect(calls).toContainEqual(["width", 12.38]); // the column now ends at 65 pt: 65 / 5.25
+    // The column now ends at 65 pt; what is selected stays selected.
+    expect(calls).toContainEqual(["size", "col", 0, 0, 65]);
+    expect(calls.some(([what]) => what === "select")).toBe(false);
+  });
+
+  it("a double-click on a heading's edge fits the column or the row", () => {
+    const { session, calls } = fakeSession();
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
+    const root = r.getByTestId("sheet-frame-surface");
+    fireEvent.doubleClick(root, { clientX: hw + 44, clientY: 4 });
+    expect(calls).toContainEqual(["fit", "col", 0, 0]);
+    fireEvent.doubleClick(root, { clientX: 4, clientY: 14 + 15 });
+    expect(calls).toContainEqual(["fit", "row", 0, 0]);
   });
 
   it("typing starts an edit; Enter goes to the grid's key map; Esc then leaves the frame", () => {
@@ -295,7 +295,7 @@ describe("sheet frame surface", () => {
     const exits: boolean[] = [];
     const r = render(
       createElement(
-        makeSheetFrameSurface(session).render,
+        frameSurfaceOf(session).render,
         props({ exit: ({ commit }) => exits.push(commit) }),
       ),
     );
@@ -313,9 +313,7 @@ describe("sheet frame surface", () => {
 
   it("F4 cycles the reference at the caret", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const editor = r.getByTestId("sheet-cell-editor") as HTMLTextAreaElement;
     act(() => {
       session.beginCellEdit("=A1", "edit");
@@ -328,9 +326,7 @@ describe("sheet frame surface", () => {
 
   it("the bar shows the cell and commits the formula on Enter", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     expect(r.getByTestId("sheet-bar-name").textContent).toBe("A1");
     const formula = r.getByTestId("sheet-bar-formula") as HTMLInputElement;
     expect(formula.value).toBe("12");
@@ -345,9 +341,7 @@ describe("sheet frame surface", () => {
 
   it("the bar's lock button pins the frame's view", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     const lockButton = r.getByTestId("sheet-bar-lock");
     expect(lockButton.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(lockButton);
@@ -359,9 +353,7 @@ describe("sheet frame surface", () => {
 
   it("paste special's card pastes with the chosen options", () => {
     const { session, calls, openPaste } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     expect(r.queryByTestId("sheet-paste-special")).toBeNull();
     act(() => openPaste());
     const card = r.getByTestId("sheet-paste-special");
@@ -379,9 +371,7 @@ describe("sheet frame surface", () => {
 
   it("the bar's sheet menu switches the frame to another sheet", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     const select = r.getByTestId("sheet-bar-sheet") as HTMLSelectElement;
     expect(select.value).toBe("0");
     fireEvent.change(select, { target: { value: "1" } });
@@ -391,96 +381,66 @@ describe("sheet frame surface", () => {
     );
   });
 
-  it("asks the document for the faces the cells use", async () => {
-    const g = globalThis as { FontFace?: unknown };
-    const hadFontFace = g.FontFace !== undefined;
-    if (!hadFontFace)
-      g.FontFace = class {
-        load() {
-          return Promise.resolve(this);
-        }
-      };
-    const doc = document as unknown as { fonts?: unknown };
-    const hadFonts = "fonts" in document;
-    if (!hadFonts)
-      Object.defineProperty(document, "fonts", {
-        configurable: true,
-        value: { add() {} },
-      });
-    try {
-      const styled: GridScene = {
-        ...scene,
-        styles: [
-          {
-            key: 1,
-            bold: true,
-            italic: false,
-            borderTop: false,
-            borderRight: false,
-            borderBottom: false,
-            borderLeft: false,
-            fontName: "Minion Pro",
-          },
-        ],
-      };
-      const { session, calls } = fakeSession(styled);
-      render(createElement(makeSheetFrameSurface(session).render, props()));
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(calls).toContainEqual(["face", "Minion Pro", "Bold"]);
-      // The document's default face is asked for too (un-styled cells).
-      expect(calls).toContainEqual(["face", "Minion Pro", "Regular"]);
-    } finally {
-      if (!hadFontFace) delete g.FontFace;
-      if (!hadFonts) delete doc.fonts;
-    }
-  });
-
-  it("draws referenced document swatches in the document's current colours", () => {
-    const styled: GridScene = {
+  it("the engine draws the cells, in the document's look", async () => {
+    const styled = {
       ...scene,
       styles: [
         {
           key: 1,
-          bold: false,
-          italic: false,
-          borderTop: false,
-          borderRight: false,
-          borderBottom: true,
-          borderLeft: false,
-          fillRgb: "#FF0000",
+          docParaStyle: "ParagraphStyle/Cells",
           fillSwatch: "Color/Brand",
-          textRgb: "#000000",
-          borderLines: {
-            bottom: {
-              style: "thin",
-              weightPt: 0.5,
-              rgb: "#000000",
-              swatch: "Color/Ink",
-            },
-          },
+          fillRgb: "#000000",
         },
       ],
+    } as unknown as GridScene;
+    const fake = fakeSession(styled);
+    const asked: Parameters<FrameSurfaceSession["worksheetView"]>[] = [];
+    const session: FrameSurfaceSession = {
+      ...fake.session,
+      documentTextDefault: async () => ({
+        family: "Minion Pro",
+        style: null,
+        sizePt: 9,
+      }),
+      documentStyleLooks: async () =>
+        new Map([["ParagraphStyle/Cells", { style: "Bold" }]]),
+      documentSwatchColors: async () => new Map([["Color/Brand", "#c8102e"]]),
+      worksheetView: (...args) => (asked.push(args), new Uint8Array(1)),
     };
-    const shown = withSwatchColors(
-      styled,
-      new Map([
-        ["Color/Brand", "#c8102e"],
-        ["Color/Ink", "#222222"],
-      ]),
+    const engine = fakeHost();
+    const r = render(
+      createElement(frameSurfaceOf(session, engine).render, props()),
     );
-    expect(shown.styles[0]?.fillRgb).toBe("#c8102e");
-    // A plain colour (no reference) stays as the workbook has it.
-    expect(shown.styles[0]?.textRgb).toBe("#000000");
-    expect(shown.styles[0]?.borderLines?.bottom?.rgb).toBe("#222222");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const [size, marks, look] = asked.at(-1)!;
+    expect(size).toEqual({ widthPt: 300, heightPt: 200, scale: 1 });
+    expect(marks.page).toBeUndefined();
+    expect(look).toEqual({
+      font: "Minion Pro",
+      sizePt: 9,
+      look: {
+        styles: { "ParagraphStyle/Cells": { style: "Bold" } },
+        swatches: { "Color/Brand": "#c8102e" },
+      },
+    });
+    const [canvas] = engine.surfaces;
+    expect(canvas!.cpu).toBe(true);
+    expect(canvas!.frames.at(-1)).toMatchObject({ width: 300, height: 200 });
+    expect(r.container.querySelectorAll("canvas")).toHaveLength(1);
+
+    // The GPU goes: the cells are drawn without one, on another canvas.
+    await act(async () => canvas!.lose("sleep"));
+    expect(engine.surfaces).toHaveLength(2);
+    expect(engine.surfaces[1]!.cpu).toBe("only");
+    expect(engine.surfaces[1]!.frames.length).toBeGreaterThan(0);
+    expect(canvas!.disposed).toBe(true);
   });
 
   it("the bar applies a document paragraph style and a document swatch", async () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar, props()));
     await act(async () => {
       await Promise.resolve();
     });
@@ -500,9 +460,7 @@ describe("sheet frame surface", () => {
 
   it("overlay scrollbars show the window and a thumb drag scrolls it", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     const thumb = r.getByTestId("sheet-scrollbar-row");
     expect(thumb.getAttribute("aria-valuenow")).toBe("0");
     fireEvent.pointerDown(thumb, { button: 0, clientX: 0, clientY: 0 });
@@ -517,9 +475,7 @@ describe("sheet frame surface", () => {
 
   it("detaches on unmount", () => {
     const { session, calls } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).render, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).render, props()));
     act(() => r.unmount());
     expect(calls.at(-1)).toEqual(["detach"]);
   });
@@ -527,7 +483,7 @@ describe("sheet frame surface", () => {
   it("full screen: sheet tabs switch the sheet, the zoom scales the grid, the header goes back to the page", () => {
     const { session, calls } = fakeSession();
     const asked: string[] = [];
-    const surface = makeSheetFrameSurface(session);
+    const surface = frameSurfaceOf(session);
     const fs = props({
       presentation: "fullscreen",
       widthPt: 800,
@@ -587,7 +543,7 @@ describe("editing cells: the mode, Done and the print preview", () => {
     const exits: boolean[] = [];
     const r = render(
       createElement(
-        makeSheetFrameSurface(session).bar!,
+        frameSurfaceOf(session).bar!,
         props({ exit: ({ commit }) => exits.push(commit) }),
       ),
     );
@@ -603,9 +559,7 @@ describe("editing cells: the mode, Done and the print preview", () => {
 
   it("says the selection prints, and warns with counts when rows and columns overflow the frame", () => {
     const { session, setPreview } = fakeSession();
-    const r = render(
-      createElement(makeSheetFrameSurface(session).bar!, props()),
-    );
+    const r = render(createElement(frameSurfaceOf(session).bar!, props()));
     // No placed frame: no status.
     expect(r.queryByTestId("sheet-print-status")).toBeNull();
     act(() =>

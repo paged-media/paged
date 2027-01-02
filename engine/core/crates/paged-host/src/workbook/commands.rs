@@ -199,12 +199,12 @@ fn put(doc: &mut DocSession, live: &Live, what: &What) -> Answer<Vec<ElementId>>
 /// `head` runs through, in place of what a range laid out there before.
 fn in_chain(
     doc: &mut DocSession,
-    live: &Live,
+    live: &mut Live,
     place: &objects::Place,
     head: &str,
     repeat_header_rows: u32,
 ) -> Answer<Vec<String>> {
-    let session = &live.book.session;
+    let session = &mut live.book.session;
     let model = doc.model().map_err(failed)?;
     let story = at(model, &text_frame(head)).and_then(|a| a.story);
     let story = story.ok_or_else(|| invalid(format!("no text frame {head} with a story")))?;
@@ -226,7 +226,7 @@ fn in_chain(
             ..Binding::new(name, range, content_version(model))
         },
         sheet: place.sheet,
-        tables: Page::of(model, session, |_, _| true).tables_of_chain(&story),
+        tables: Page::of(model, session, |_, _, _| true).tables_of_chain(&story),
         story,
     };
     chain.refresh(doc, session, name).map_err(failed)?;
@@ -290,7 +290,7 @@ pub(crate) struct Relinked {
 /// the same number on it. All of it, or the `named` items.
 pub(crate) fn relink(doc: &mut DocSession, named: Option<&[ElementId]>) -> Answer<Relinked> {
     let done = live::read(doc, |doc, live| {
-        let session = &live.book.session;
+        let session = &mut live.book.session;
         let model = doc.model().map_err(failed)?;
         let placed = place::found(model);
         let is = |f: &Stamped, id: &ElementId| f.element() == id || f.item.element == *id;
@@ -317,7 +317,7 @@ pub(crate) fn relink(doc: &mut DocSession, named: Option<&[ElementId]>) -> Answe
                 done.left.push((f.element().clone(), former));
             }
         }
-        let page = Page::of(model, session, |f, b| {
+        let page = Page::of(model, session, |session, f, b| {
             asked(f) && session.former(b).is_some_and(|former| former.there)
         });
         page.refresh(doc, session, &Written::default())

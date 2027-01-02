@@ -27,7 +27,7 @@ use std::io::{Read, Write};
 use sheet_file::session::annotations::HyperlinkArg;
 use sheet_file::session::{GridSceneOptions, SheetSession};
 
-fn part(bytes: &[u8], name: &str) -> Option<String> {
+pub fn part(bytes: &[u8], name: &str) -> Option<String> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut f = z.by_name(name).ok()?;
     let mut s = String::new();
@@ -35,7 +35,7 @@ fn part(bytes: &[u8], name: &str) -> Option<String> {
     Some(s)
 }
 
-fn fixture(name: &str) -> Vec<u8> {
+pub fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../corpus/xlsx-corpus")
@@ -45,7 +45,7 @@ fn fixture(name: &str) -> Vec<u8> {
 }
 
 /// A package with `edits` applied: parts replaced or added by name.
-fn rezip(bytes: &[u8], edits: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub fn rezip(bytes: &[u8], edits: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut out = Vec::new();
     {
@@ -242,7 +242,7 @@ fn drawing_pictures_are_placed_in_sheet_points__feat__sheet_xlsx_pictures() {
     assert_eq!(p.content_type, "image/png");
     assert_eq!(p.media, "xl/media/image1.png");
     // L2:M4 at the default sizes.
-    let colw = 8.43 * 5.25;
+    let colw = 48.0;
     assert!((p.x - 11.0 * colw).abs() < 1e-6, "{}", p.x);
     assert!((p.y - 15.0).abs() < 1e-6);
     assert!((p.w - colw).abs() < 1e-6 && (p.h - 30.0).abs() < 1e-6);
@@ -261,7 +261,7 @@ fn drawing_pictures_are_placed_in_sheet_points__feat__sheet_xlsx_pictures() {
     assert!(far.pictures.is_empty());
 }
 
-const PNG_1X1: &[u8] = &[
+pub const PNG_1X1: &[u8] = &[
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
     0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
     0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
@@ -271,7 +271,7 @@ const PNG_1X1: &[u8] = &[
 
 /// A workbook with an image placed in B3, written the way Excel writes one
 /// (value metadata → rich value → rich value relationship → media).
-fn in_cell_workbook() -> Vec<u8> {
+pub fn in_cell_workbook() -> Vec<u8> {
     let mut s = SheetSession::new();
     s.set_cell(0, 0, 0, "x").unwrap();
     let base = s.save_xlsx().unwrap();

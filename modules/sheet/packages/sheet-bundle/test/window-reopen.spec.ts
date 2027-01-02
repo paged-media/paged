@@ -45,7 +45,6 @@ import {
   openHost,
   settle,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 /** Wait out the debounces a document change starts and the writes after. */
@@ -65,7 +64,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       for (const s of sessions.splice(0)) s.dispose();

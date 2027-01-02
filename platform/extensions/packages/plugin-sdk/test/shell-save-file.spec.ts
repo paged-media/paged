@@ -122,3 +122,35 @@ describe("shell.saveFile — the write half of the file door (K-10)", () => {
     ).resolves.toBe(false);
   });
 });
+
+describe("shell.printPdf — the print dialog on a PDF a bundle wrote", () => {
+  it("hands the PDF to the host and answers what became of it", async () => {
+    const asked: string[] = [];
+    const { host } = makeHost({
+      ...legacyShell(),
+      async printPdf({ suggestedName }) {
+        asked.push(suggestedName);
+        return "downloaded";
+      },
+    });
+    expect(host.supports("shell.printPdf@1")).toBe(true);
+    await expect(
+      host.shell.printPdf({
+        suggestedName: "Costs.pdf",
+        bytes: new Uint8Array([37]),
+      }),
+    ).resolves.toBe("downloaded");
+    expect(asked).toEqual(["Costs.pdf"]);
+  });
+
+  it("refuses, without a throw, where the host app has no such door", async () => {
+    const { host } = makeHost(legacyShell());
+    expect(host.supports("shell.printPdf@1")).toBe(false);
+    await expect(
+      host.shell.printPdf({
+        suggestedName: "Costs.pdf",
+        bytes: new Uint8Array(),
+      }),
+    ).resolves.toBe("refused");
+  });
+});

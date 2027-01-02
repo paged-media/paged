@@ -40,6 +40,12 @@
 //    same review as any other surface change.
 
 import type { DocumentKindRegistry } from "./host-files.js";
+import type {
+  ViewPdfOptions,
+  ViewPdfWriter,
+  ViewSurface,
+  ViewSurfaceOptions,
+} from "./view-surface.js";
 import type { ComponentType } from "react";
 
 import type {
@@ -383,12 +389,25 @@ export interface ToolContribution {
    * Absent: the card has no note.
    */
   familyHint?: string;
+  /**
+   * Extensions ADR 348, amendment 9 — why the tool cannot be used on this
+   * device, in a few words ("Needs WebGPU"). The rail and its cards show the
+   * tool disabled with them, and the host derives no command and no key for
+   * it. A bundle that learns this later takes the tool back and contributes
+   * it again. Absent: the tool can be used.
+   */
+  unavailable?: string;
 }
 
 // --------------------------------------------------------------- panels
 
 export interface PanelApi {
   id: string;
+  /** Whether the panel may take the keyboard as it opens: the editor is the
+   *  page, or the focus is in the editor already. An embedded editor leaves
+   *  it with its host's page until it is used. Absent: an older host, whose
+   *  panels wait to be focused. */
+  mayTakeFocus?(): boolean;
 }
 
 export interface PanelProps {
@@ -1652,6 +1671,14 @@ export interface PagedEditor {
       texts: readonly string[],
       sizePt: number,
     ): Promise<Array<{ advance: number; ascender: number; descender: number }>>;
+  };
+  /** The canvases the engine draws a bundle's own frames on
+   *  (`host.contribute.viewSurface`). Absent when the host has none; without
+   *  `open`, as in a headless host, it only prints them. */
+  viewSurfaces?: {
+    open?(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
+    /** A PDF of such frames (`host.contribute.viewPdf`). */
+    pdf?(options: ViewPdfOptions): ViewPdfWriter;
   };
   /** C-1 — in-frame plugin scene layers. The editor routes these to the
    *  canvas-wasm `submitSceneLayer` / `clearSceneLayer` channel (async,

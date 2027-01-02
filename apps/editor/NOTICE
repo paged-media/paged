@@ -33,6 +33,14 @@ can register their own profiles via Document Colour Settings.
    Copyright (c) The Inter Project Authors
    Licence: SIL Open Font License 1.1 — apps/canvas/public/fonts/OFL-inter.txt
 
+   Carlito and Arimo (set in place of Calibri and Arial, loaded only when a
+   document names one of the two)
+   apps/canvas/public/fonts/Carlito-*.ttf, Arimo*.ttf
+   Copyright 2013 The Carlito Project Authors, with Reserved Font Name "Carlito"
+   Copyright 2026 The Arimo Project Authors
+   Licence: SIL Open Font License 1.1 — apps/canvas/public/fonts/OFL-carlito.txt,
+   OFL-arimo.txt
+
 4. ONNX Runtime Web (onnxruntime-web 1.30.0, the ML worker's runtime)
    Copyright (c) Microsoft Corporation
    Licence: MIT — https://github.com/microsoft/onnxruntime/blob/main/LICENSE

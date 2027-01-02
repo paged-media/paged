@@ -99,5 +99,7 @@ paged-gen = { path = "../paged-gen" }
 paged-compose = { path = "../paged-compose" }
 # What a written Word file says.
 docx-lower.workspace = true
+# The text and the pages of a PDF it wrote.
+lopdf = { version = "0.48", default-features = false }
 # The application host's tests: a sandbox of temporary folders.
 tempfile = "3"

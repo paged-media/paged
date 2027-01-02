@@ -89,10 +89,12 @@ pub struct SheetPicture {
 pub struct PictureDml {
     pub blip: paged_ooxml::drawingml::Blip,
     pub effects: paged_ooxml::drawingml::Effects,
+    /// The line around it.
+    pub line: Option<paged_ooxml::drawingml::Line>,
 }
 
 /// The DrawingML look of an `xdr:pic` (its `xdr:blipFill` and `xdr:spPr`).
-fn picture_dml(pic: &paged_ooxml::tree::El) -> Option<Box<PictureDml>> {
+pub(super) fn picture_dml(pic: &paged_ooxml::tree::El) -> Option<Box<PictureDml>> {
     let rels = |_: &str| None;
     let blip = pic
         .children
@@ -106,11 +108,23 @@ fn picture_dml(pic: &paged_ooxml::tree::El) -> Option<Box<PictureDml>> {
         .find(|c| c.local == "spPr")
         .map(|sp| paged_ooxml::drawingml::effects_in(sp, &rels))
         .unwrap_or_default();
-    let plain = blip.alpha.is_none()
+    let line = pic
+        .children
+        .iter()
+        .find(|c| c.local == "spPr")
+        .and_then(|sp| paged_ooxml::drawingml::shape_properties(sp, &rels).line);
+    let plain = line.is_none()
+        && blip.alpha.is_none()
         && blip.src_rect.is_none()
         && blip.effects.is_empty()
         && effects.is_empty();
-    (!plain).then(|| Box::new(PictureDml { blip, effects }))
+    (!plain).then(|| {
+        Box::new(PictureDml {
+            blip,
+            effects,
+            line,
+        })
+    })
 }
 
 /// The placement an `xdr:twoCellAnchor` / `oneCellAnchor` / `absoluteAnchor`
@@ -183,11 +197,14 @@ impl XlsxDocument {
     }
 
     /// The bytes of a media part (a picture's image).
+    pub fn media(&self, part: &str) -> Option<&[u8]> {
+        let part = part.starts_with("xl/media/").then_some(part)?;
+        self.container.part(part).map(crate::opc::PartEntry::bytes)
+    }
+
+    /// [`Self::media`], to keep.
     pub fn media_bytes(&self, part: &str) -> Option<Vec<u8>> {
-        if !part.starts_with("xl/media/") {
-            return None;
-        }
-        self.part_bytes(part)
+        self.media(part).map(<[u8]>::to_vec)
     }
 
     fn drawing_pictures(&self, sheet: SheetId) -> Vec<SheetPicture> {
@@ -299,14 +316,13 @@ impl XlsxDocument {
         out
     }
 
-    fn in_cell_pictures(&self, sheet: SheetId) -> Vec<SheetPicture> {
-        let cells = self.vm_cells(sheet);
-        if cells.is_empty() {
-            return Vec::new();
-        }
+    /// The pictures in the cells of a sheet, row by row.
+    pub fn in_cell_pictures(&self, sheet: SheetId) -> Vec<SheetPicture> {
+        // The chain first: without one no cell of the sheet is looked at.
         let Some(chain) = RichImages::read(self) else {
             return Vec::new();
         };
+        let cells = self.vm_cells(sheet);
         cells
             .into_iter()
             .filter_map(|(row, col, vm)| {

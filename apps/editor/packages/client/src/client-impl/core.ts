@@ -40,6 +40,7 @@ import {
   type JournalDrain,
   type CanvasClientOptions,
   type DefaultFontFace,
+  type StandInsWanted,
   TYPING_SETTLE_MS,
   TYPING_HOLD_MAX_MS,
   type HostObjectsAnswerer,
@@ -53,6 +54,7 @@ import {
   sameBytes,
 } from "./support";
 import { UndoGroupState } from "./undo-group";
+import { registerStandIns } from "./fonts";
 import type { GestureGeometryNotice } from "./gestures";
 
 /** Messages about the session rather than one document (editor ADR 1250,
@@ -97,6 +99,10 @@ export class EditorShared {
   readonly colorProfiles: string[] = [];
   defaultFontProvider?: () => Promise<Uint8Array | undefined>;
   defaultFontFaces?: () => Promise<readonly DefaultFontFace[]>;
+  standInFace?: CanvasClientOptions["standInFace"];
+  /** While stand-in faces asked for are on their way: settles once each is
+   *  registered, or could not be had. */
+  standIns: Promise<void> | null = null;
   fatal: Error | null = null;
   /** The worker answered something other than a warning: its engine ran. */
   answered = false;
@@ -274,6 +280,7 @@ export class ClientCore {
     this.shared.root = this;
     this.shared.defaultFontProvider = options.defaultFontProvider;
     this.shared.defaultFontFaces = options.defaultFontFaces;
+    this.shared.standInFace = options.standInFace;
     if (options.workerFactory) {
       this.shared.worker = options.workerFactory();
     } else if (options.workerUrl) {
@@ -881,6 +888,10 @@ export class ClientCore {
       } catch {
         // already handled
       }
+      return;
+    }
+    if (raw && raw.kind === "standInsWanted") {
+      registerStandIns(this.shared, (event.data as StandInsWanted).faces);
       return;
     }
     // Sub-phase D side-channel: vello PNG readback replies bypass

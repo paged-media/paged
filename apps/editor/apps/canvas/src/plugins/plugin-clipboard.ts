@@ -64,6 +64,7 @@ import {
 import type { ClipboardBackend } from "@paged-media/plugin-sdk";
 import type {
   ClipboardPayload,
+  ClipboardPicture,
   TabularClipboard,
 } from "@paged-media/plugin-api";
 
@@ -93,6 +94,18 @@ function hasRichWrite(): boolean {
   );
 }
 
+async function pictureOf(
+  items: ClipboardItems,
+): Promise<ClipboardPicture | undefined> {
+  for (const item of items) {
+    const mediaType = item.types.find((type) => type.startsWith("image/"));
+    if (!mediaType) continue;
+    const blob = await item.getType(mediaType);
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), mediaType };
+  }
+  return undefined;
+}
+
 /** Rows → a minimal `<table>` HTML fragment. Excel/Sheets/Word read this
  *  as a real grid on paste (cells become cells, not tab text). */
 function rowsToHtmlTable(rows: readonly (readonly string[])[]): string {
@@ -115,6 +128,7 @@ function rowsToHtmlTable(rows: readonly (readonly string[])[]): string {
 export function createEditorClipboardBackend(): ClipboardBackend {
   const backend: ClipboardBackend = {
     svg: true,
+    picture: true,
     async read(): Promise<ClipboardPayload | null> {
       if (!hasClipboard()) return null;
       await copyDone();
@@ -122,13 +136,17 @@ export function createEditorClipboardBackend(): ClipboardBackend {
       // propagate; the SDK door turns a thrown read into `null`.
       let text = "";
       let svgFlavour = "";
+      let picture: ClipboardPicture | undefined;
       if (typeof navigator.clipboard.read === "function") {
-        for (const item of await navigator.clipboard.read()) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
           if (!text && item.types.includes("text/plain"))
             text = await (await item.getType("text/plain")).text();
           if (!svgFlavour && item.types.includes(SVG_MIME))
             svgFlavour = await (await item.getType(SVG_MIME)).text();
         }
+        // Copied cells and words bring a picture of themselves as well.
+        if (!text && !svgFlavour) picture = await pictureOf(items);
       } else if (typeof navigator.clipboard.readText === "function") {
         text = await navigator.clipboard.readText();
       } else {
@@ -136,7 +154,7 @@ export function createEditorClipboardBackend(): ClipboardBackend {
       }
       const svgText = svgDocumentOf(text);
       const svg = svgText ?? svgDocumentOf(svgFlavour);
-      if (text === "" && !svg) return null;
+      if (text === "" && !svg) return picture ? { picture } : null;
       // SVG code is not a grid.
       const rows = svgText ? [] : clipboardRows(text);
       const tabular: TabularClipboard | undefined =

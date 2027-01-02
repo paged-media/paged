@@ -30,10 +30,14 @@ paged-model = { path = "../../../engine/core/crates/paged-model" }
 paged-ooxml = { path = "../../../platform/shared/ooxml" }
 # A drawing shape's outline (the 187 presets and custom geometry, sheet ADR 530).
 dml-geom = { path = "../../../platform/shared/dml-geom" }
+# The curves of an arc (a pie chart's slices).
+paged-geom = { path = "../../../engine/core/crates/paged-geom" }
 # Engine ADR 1096 — a preset item's anchors as the engine draws its live preset.
 paged-preset-geom = { path = "../../../engine/core/crates/paged-preset-geom" }
 sheet-lower = { path = "../sheet-lower" }
 sheet-grid = { path = "../sheet-grid" }
+# The frame of a worksheet as the engine draws it (engine ADR 1584).
+paged-view-scene = { path = "../../../engine/core/crates/paged-view-scene" }
 # The M2 charts track (spec §8.4): sheet-js resolves a parsed chart's series
 # RangeRefs to PlotData and calls the pure `sheet_chart::generate` to produce
 # the geometry IR that crosses the wasm door (the lowering / grid view consume

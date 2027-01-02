@@ -163,3 +163,22 @@ export function defaultCsvOptions(
   );
   return { delimiter: decimalComma ? ";" : ",", formatted: true, bom: true };
 }
+
+/** A sheet as a CSV file, named after the workbook, and the sheet where it
+ *  has others. */
+export function sheetAsCsv(
+  engine: Pick<SheetEngineFiles, "exportCsv"> & {
+    listSheets(): readonly { id: number; name: string }[];
+  },
+  sheet: number,
+  workbook: string,
+  opts?: CsvExportOptions,
+): { bytes: Uint8Array; fileName: string } | null {
+  if (!engine.exportCsv) return null;
+  const sheets = engine.listSheets();
+  const { name } = sheets.find((s) => s.id === sheet) ?? { name: "Sheet1" };
+  return {
+    bytes: csvBytes(engine.exportCsv(sheet, opts)),
+    fileName: `${sheets.length > 1 ? `${workbook} - ${name}` : workbook}.csv`,
+  };
+}

@@ -33,6 +33,8 @@
 //   import                 a file an importer claims, with a document open:
 //                          the importer decides what it adds (one that opens
 //                          a document asks the replace question itself)
+//   take                   the open document of an application takes the
+//                          file in, as its module says (editor ADR 1266)
 //   open                   nothing is open: the file becomes the document
 //   replace-document       a document file with a document open: it opens
 //                          in place of this one, after the replace question
@@ -53,6 +55,7 @@ export type DropIntentKind =
   | "place-in-frame"
   | "replace-frame-content"
   | "import"
+  | "take"
   | "open"
   | "replace-document"
   | "reject";
@@ -112,6 +115,11 @@ export interface DropKind {
   readonly opens: (fileName: string) => boolean;
   /** What it opens, as a person reads it: ".xlsx, .csv". */
   readonly formats: string;
+  /** What goes into its open document (`DocumentKindContribution.takes`). */
+  readonly takes?: {
+    readonly label: string;
+    accepts(file: DropFile): boolean;
+  };
 }
 
 /** What `kind` does with a dropped file: open it, or say what it opens.
@@ -203,6 +211,13 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
   const named = file.name !== null;
   const name = file.name ?? "";
 
+  if (input.kind?.open && input.kind.takes?.accepts(file))
+    return {
+      intent: "take",
+      label: input.kind.takes.label,
+      reason: null,
+      provisional: !named,
+    };
   if (input.kind)
     return opens
       ? resolveKindDrop(input.kind, file.name, input.needsSave)

@@ -34,8 +34,8 @@
 //!   changed cell, which a recalculation engine does not track). `contents`
 //!   of a blank is 0; `type` is `b`/`l`/`v`; `format` is Excel's code
 //!   (`G`, `F2`, `,0`, `C2-`, `P0`, `S2`, `D1`…`D9`, `()` for parenthesised
-//!   positives); `width` spills `{width, is_default}` (whole characters,
-//!   8 for the default 8.43); `filename` is `[document]sheet` when the host
+//!   positives); `width` spills `{width, is_default}` (the characters
+//!   the column shows, rounded: 8 for the default 8.43, 0 for a hidden one); `filename` is `[document]sheet` when the host
 //!   named the document, `""` otherwise (Excel: an unsaved workbook);
 //!   `protect` is 1 (cells are locked by default and the engine has no
 //!   unlocked style). An unknown type is `#VALUE!`.
@@ -331,9 +331,6 @@ fn strip_literals(s: &str) -> String {
     out
 }
 
-/// The default column width (characters) of a sheet without a stored one.
-const DEFAULT_WIDTH: f64 = 8.43;
-
 /// `CELL(info_type, [reference])` through the rich door (`width` spills).
 pub(super) fn cell_rich(
     model: &SheetModel,
@@ -413,11 +410,15 @@ pub(super) fn cell_rich(
         }),
         "protect" => num(1),
         "width" => {
-            let stored = ws.and_then(|w| w.col_widths.get(&target.col).copied());
-            let w = stored.unwrap_or(DEFAULT_WIDTH);
+            let stored = ws.is_some_and(|w| w.col_widths.contains_key(&target.col));
+            let px = match ws {
+                Some(w) if w.col_hidden(target.col) => 0.0,
+                _ => model.col_width_px(target.sheet, target.col),
+            };
+            let chars = sheet_core::width::shown_chars(px, model.styles.digit_px);
             FnResult::Array(vec![vec![
-                CellValue::Number(w.trunc()),
-                CellValue::Bool(stored.is_none()),
+                CellValue::Number(chars.round()),
+                CellValue::Bool(!stored),
             ]])
         }
         "filename" => text(match (&model.document_name, ws) {

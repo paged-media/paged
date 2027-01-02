@@ -32,6 +32,7 @@ import type {
   DocumentFile,
   DocumentFormat,
   DocumentKindContribution,
+  NewDocumentAnswers,
 } from "@paged-media/plugin-api";
 import { useSyncExternalStore } from "react";
 
@@ -201,6 +202,7 @@ const DOCUMENT = documentScoped("kindDocument", () => ({
   opened: 0,
   /** Requests at work, and whether the first was answered. */
   busy: 0,
+  asked: 0,
   started: false,
 }));
 
@@ -253,12 +255,20 @@ export function useApplicationStage(): ApplicationStage {
   return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
 }
 
-/** Run a request for a document, which is what the stage says meanwhile. */
+/** Counts the documents the person asked for: what was asked for before the
+ *  last one must not take its place. */
+export const documentsAsked = (scope: EditorScope): number =>
+  scope.get(DOCUMENT).asked;
+
+/** Run a request for a document, which is what the stage says meanwhile.
+ *  `own`: the person asked for it, now. */
 export async function askingForDocument<T>(
   scope: EditorScope,
   request: () => Promise<T>,
+  own = true,
 ): Promise<T> {
   const state = scope.get(DOCUMENT);
+  if (own) state.asked += 1;
   state.busy += 1;
   state.changed.emit();
   try {
@@ -309,8 +319,10 @@ export function kindDocumentSaved(
     format: saved.format,
     accepted: saved.accepted,
   });
-  if (saved.name !== undefined)
+  if (saved.name !== undefined) {
     documentRecordOf(scope).setSourceName(nameOfFile(saved.name));
+    doc.kind.savedAs?.(saved.name);
+  }
 }
 
 // ── formats ─────────────────────────────────────────────────────────
@@ -389,6 +401,8 @@ export interface KindRequest {
   /** The file is a recovery copy: the document has no destination, and is
    *  unsaved work from the start. */
   readonly recovered?: boolean;
+  /** What the person said the new document is to be (`newForm`). */
+  readonly answers?: NewDocumentAnswers;
   /** Give up when a document is open by its turn: the blank document an
    *  editor starts with. */
   readonly yields?: boolean;
@@ -456,14 +470,20 @@ async function load(
   allowImportReplace(scope);
   try {
     if (given && !template) await kind.open(given);
-    else await kind.newDocument(given);
+    else await kind.newDocument(given, request.answers);
   } finally {
     setPendingImportSource(scope, null);
   }
   const state = scope.get(DOCUMENT);
   let key = `${kind.id}#${state.opened + 1}`;
-  if (holdsItsDocument(kind)) state.opened += 1;
-  else {
+  if (holdsItsDocument(kind)) {
+    state.opened += 1;
+    declareDocumentSource(
+      scope,
+      key,
+      named ? sourceOfFile(named) : { kind: "transient" },
+    );
+  } else {
     const docId = documentRecordOf(scope).handle()?.docId;
     // The one that was open is not what was asked for.
     if (docId === undefined || docId === before)
@@ -501,13 +521,14 @@ async function load(
  * The pages on screen are a document of `kind` with no file: a recovery
  * copy of one, which the editor keeps as pages (they hold all of it, and a
  * copy is wanted most when the module could not write its own file). Its
- * first save asks where, and writes `format`.
+ * first save asks where, and writes `format`. The kind then does what it
+ * does with a file it opened; where it cannot, the pages stay.
  */
-export function adoptKindDocument(
+export async function adoptKindDocument(
   scope: EditorScope,
   kind: DocumentKindContribution,
   format: string,
-): void {
+): Promise<void> {
   const docId = documentRecordOf(scope).handle()?.docId;
   if (docId === undefined || holdsItsDocument(kind)) return;
   const formats = saveFormats(kind);
@@ -522,6 +543,7 @@ export function adoptKindDocument(
     accepted: [],
   });
   follow(scope, docId);
+  await kind.adopted?.();
 }
 
 /** Let the open document go: nothing of it is on screen afterwards. The

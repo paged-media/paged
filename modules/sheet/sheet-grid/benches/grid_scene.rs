@@ -64,7 +64,7 @@ fn bench_window(c: &mut Criterion) {
     let spec = FrameWindowSpec {
         top_row: 10_000,
         left_col: 30,
-        width_pt: 50.0 * 44.2575 + 1.0,
+        width_pt: 50.0 * 48.0 + 1.0,
         height_pt: 200.0 * 15.0 + 1.0,
         freeze_rows: 1,
         freeze_cols: 1,

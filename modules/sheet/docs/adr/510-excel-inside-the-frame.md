@@ -1,6 +1,7 @@
 # ADR 510 — Excel inside the frame: a sheet frame is a window onto the sheet
 
-- **Status:** Accepted, 2026-10-22. Amends [ADR 505](505-native-table-and-edit-grid.md).
+- **Status:** Accepted, 2026-10-22. Amends [ADR 505](505-native-table-and-edit-grid.md). Drawn by the engine since
+  2027-01-02 ([ADR 546](546-the-worksheet-of-an-application.md)).
 - **Scope:** `sheet-grid` (`frame_window`), `sheet-js` (`get_frame_window`),
   `packages/sheet-host-model` (`binding.ts`, `grid.ts`), `packages/sheet-bundle` (`engine.ts`,
   `session.ts`), and later the host's frame surface.
@@ -48,9 +49,8 @@ leaves, the window that fits the frame is written into the page as a native tabl
 
 - The page lowering moves to `frame_window` with `sizing: "window"` frames; until then new
   frames are placed with `sizing: "fit"`.
-- Column widths in character units need Excel's max-digit-width rule measured with the
-  document's default face to match Excel exactly; until then the 5.25 pt per character constant
-  stays.
+- Column widths in character units need Excel's max-digit-width rule with the workbook's
+  default font to match Excel exactly (done in ADR 544).
 - Frozen rows on the page become table header rows, which needs a lowering over
   non-contiguous tracks.
 - Later work replaces the scene-layer grid with a host frame surface; the window model above
@@ -71,7 +71,7 @@ that looks as the grid did.
   columns it is given, in display order: frozen tracks first, gaps allowed. A frame's page is
   `sheet_grid::frame_page` = `frame_window` + `lower_tracks` (wasm `get_frame_page`,
   `get_tracks_page`; TS `getFramePage`, `getTracksPage`). Widths and heights are the sheet's own
-  pt sizes (`sheet_lower::col_width_pt` / `row_height_pt`, which the grid uses too); text
+  pt sizes (`SheetModel::col_width_pt` / `sheet_lower::row_height_pt`, which the grid uses too); text
   measurement stays only for `sizing: "fit"` frames.
 - **Sheet indices on the page.** A frame page's rows, columns, cells, merges and data bars carry
   sheet indices (a range lowering keeps its range-relative ones). The printed heading row and
@@ -168,3 +168,11 @@ that looks as the grid did.
   whether it fits, and leaves rows out in the same undo step until it does. It used to leave out one row
   for each change made to the document.
 - `packages/sheet-bundle/test/window-reopen.spec.ts` holds the four cases.
+
+## Amendment (2027-01-02): one grid for a frame and a worksheet, drawn by the engine
+
+- The window of a frame is one of two targets of the same grid; the other is the worksheet of an application, which
+  scrolls by points and is a part of no page (ADR 546). What this record says about a frame stands.
+- The scene-layer grid and the SVG of the Grid panel are gone: the frame, its full screen and the panel hand the engine
+  the same view scene a worksheet does, and the engine draws it on the CPU where there is no graphics device. The colours
+  of the paper (amendment of 2026-11-18) go with the scene.

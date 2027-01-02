@@ -3,9 +3,9 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 139,
+    "clientMembers": 141,
     "wireKinds": 85,
-    "exports": 118
+    "exports": 123
   },
   "wireKinds": [
     "activateDocument",
@@ -567,7 +567,7 @@
           "name": "CanvasClient.settleForPdf",
           "kind": "method",
           "signature": "settleForPdf(): Promise<void> | undefined",
-          "summary": "Put the modules' open work into the document, as a PDF export does before it begins (editor ADR 1259); rejects with the reason it cannot."
+          "summary": "Put the modules' open work into the document, and its text in the faces on their way (`standInFace`), as a PDF export does before it begins (editor ADR 1259); rejects with the reason it cannot."
         },
         {
           "name": "CanvasClient.beginPdfExport",
@@ -927,13 +927,25 @@
           "name": "CanvasClient.attachCanvas",
           "kind": "method",
           "signature": "attachCanvas(canvas: OffscreenCanvas, dpr: number, cssWidth: number, cssHeight: number): void",
-          "summary": "Transfer an OffscreenCanvas to the worker."
+          "summary": "Give the worker a canvas to draw the pages on."
         },
         {
           "name": "CanvasClient.resizeCanvas",
           "kind": "method",
           "signature": "resizeCanvas(dpr: number, cssWidth: number, cssHeight: number): void",
-          "summary": "Notify the worker of a host canvas resize."
+          "summary": "The host canvas has another size."
+        },
+        {
+          "name": "CanvasClient.openView",
+          "kind": "method",
+          "signature": "openView(canvas: OffscreenCanvas, options: ViewSurfaceOptions)",
+          "summary": "A canvas for a module's own frames, beside the pages'."
+        },
+        {
+          "name": "CanvasClient.openViewPdf",
+          "kind": "method",
+          "signature": "openViewPdf(options: ViewPdfOptions",
+          "summary": "A PDF of a module's own pages, given one by one (engine ADR 1586)."
         },
         {
           "name": "CanvasClient.setPasteboard",
@@ -1038,6 +1050,12 @@
           "summary": null
         },
         {
+          "name": "StandInsWanted",
+          "kind": "type",
+          "signature": "StandInsWanted",
+          "summary": null
+        },
+        {
           "name": "HostObjectAnswerWire",
           "kind": "type",
           "signature": "HostObjectAnswerWire",
@@ -1101,6 +1119,30 @@
           "name": "PackageReport",
           "kind": "type",
           "signature": "PackageReport",
+          "summary": null
+        },
+        {
+          "name": "ClientViewSurface",
+          "kind": "type",
+          "signature": "ClientViewSurface",
+          "summary": null
+        },
+        {
+          "name": "ViewSurfaceOptions",
+          "kind": "type",
+          "signature": "ViewSurfaceOptions",
+          "summary": null
+        },
+        {
+          "name": "ClientViewPdf",
+          "kind": "type",
+          "signature": "ClientViewPdf",
+          "summary": null
+        },
+        {
+          "name": "ViewPdfOptions",
+          "kind": "type",
+          "signature": "ViewPdfOptions",
           "summary": null
         },
         {

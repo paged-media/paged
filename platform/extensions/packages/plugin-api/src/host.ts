@@ -111,10 +111,13 @@ import type {
 } from "./workbooks.js";
 
 import type { DocumentSurface } from "./host-document.js";
-import type { DocumentsDoor } from "./open-documents.js";
+import type { DocumentCopies, DocumentsDoor } from "./open-documents.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
 import type { FileDoors } from "./host-files.js";
-import type { OpenPanelOptions } from "./host-shell.js";
+import type { NativeDocumentSurface } from "./host-native-document.js";
+import type { MenuContribution } from "./host-menu.js";
+import type { ViewSurfaceDoors } from "./view-surface.js";
+import type { OpenPanelOptions, ShellFiles } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
 import type { WidgetSurface } from "./widgets.js";
@@ -206,105 +209,8 @@ export type ObjectTypeDescriptor = ObjectTypeContribution;
  * (ids start with `<manifest.id>.`) and tracks the registration for
  * automatic teardown on deactivate.
  */
-/** A menu entry a plugin places in the host's menu bar.
- *
- *  WHY THIS EXISTS. Until it did, the contract had eleven contribution
- *  types and no way to reach the menu bar, so a plugin command's only
- *  host-wide home was the command palette — where the row shows the raw
- *  command id where every other application puts the key, and where
- *  nobody ever sees two creation verbs side by side. That is how six
- *  content types came to teach six different creation idioms (Insert /
- *  Place / Import, plus a `lowerToFrame` that is compiler vocabulary for
- *  the step that puts the sheet on the page). The host had begun
- *  hand-curating entries on plugins' behalf, which works and does not
- *  scale: the host has to know each plugin by name.
- *
- *  TWO SCOPES, because there are two different problems and either one
- *  alone leaves the other standing.
- *
- *  `"document"` is the front door: the entry is in the bar whenever a
- *  document is open, which is what makes a content type discoverable to
- *  someone who has not met it yet.
- *
- *  `{ editContext }` is the in-context surface: the entry exists only
- *  while that edit context is active. This is the larger gap. Inside a
- *  `vectorGraphic` the draw plugin has ~92 relevant commands; inside a
- *  `sheet` the tool rail is deliberately EMPTY and the plugin still has
- *  sort, find-and-replace and cell-style verbs — and in both the menu
- *  bar shows the host's own menus, about the document the user stepped
- *  out of. The shell already scopes the tool rail (`toolIds`) and the
- *  Window menu (`panelIds`) to the active context; this is the same
- *  idea applied to the third surface, and it lands on machinery that
- *  already exists.
- */
-export interface MenuContribution {
-  /** Slash-separated path, as the host's own menu items use.
-   *  `"Object/Insert web frame…"`, `"Sheet/Sort range…"`. A path whose
-   *  first segment names an existing menu merges into it; a new first
-   *  segment inserts a new top-level menu. Its last segment is the row's
-   *  label, and the whole path is the row's public `menu:` id.
-   *
-   *  `Context/<label>` is a row of the active frame surface's right-click
-   *  menu (extensions ADR 334). `Context/<target>/…`, where `<target>` is
-   *  one of `text`, `picture`, `objects`, `cell`, `page` or `pasteboard`,
-   *  is RESERVED for the target-typed context menus that come later
-   *  (editor ADR 1248): a host that does not serve them leaves such a row
-   *  out rather than showing it in the frame surface's menu. */
-  path: string;
-  /** Command id this entry invokes. Must be a command the bundle has
-   *  registered — the host refuses an entry pointing at nothing, on the
-   *  same principle the tool rail refuses a dead slot: an affordance
-   *  that accepts a click and silently does nothing is worse than an
-   *  absent one, because the user reads it as their own mistake. */
-  command: string;
-  /** Lower floats up within the group. Default 100. */
-  order?: number;
-  /** Separator group; items sharing one cluster together. */
-  group?: string;
-  /** When the entry is in the bar.
-   *
-   *  `"document"` — whenever a document is open.
-   *  `{ editContext }` — only while that context is active.
-   *
-   *  Defaults to `"document"`, because an entry nobody can find is the
-   *  problem this exists to solve. */
-  scope?: "document" | { editContext: string };
-  /** How a context-scoped menu meets the host's own menus.
-   *
-   *  `"augment"` (the default) leaves every host menu live alongside it.
-   *  `"replace"` hides the host's document-level menus that the context
-   *  cannot serve.
-   *
-   *  paged.doc is the case that forces this to exist: it hands the tool
-   *  rail back to the HOST's type and select tools, because a DOCX
-   *  lowers to real text frames and real stories, so the host's Type and
-   *  Edit menus genuinely still apply inside it. A door that only knew
-   *  how to replace would be right for `sheet` and `webFrame` and wrong
-   *  for precisely the one plugin whose content is native. */
-  mode?: "augment" | "replace";
-  /** A heading for this entry's `group`, shown above the group's first
-   *  row when the menu has more than one group. Without it a group is
-   *  divided from its neighbour by a separator only. */
-  groupLabel?: string;
-  /** Makes the row a toggle that shows its state: a tick (`true`), none
-   *  (`false`), or a dash (`"mixed"`, where only part of the target has
-   *  it). A function is read each time the menu renders; a throw shows
-   *  the row unticked. Choosing the row still just runs `command`. */
-  checked?: boolean | "mixed" | (() => boolean | "mixed");
-  /** A label computed each time the menu renders ("Undo brush stroke");
-   *  `null` shows the path's own label, and so does a throw. */
-  labelFor?: () => string | null;
-  /** More words search finds this entry by, in English, beside its label
-   *  and its path ("Sheet" for a row the path calls "Spreadsheets"). */
-  aliases?: readonly string[];
-  /** The paths this entry had before it moved, slash-separated as `path`.
-   *  Each stays a search alias, and a host profile or feature set that
-   *  names the old `menu:` id is read as this entry for the deprecation
-   *  window the host publishes. */
-  formerPaths?: readonly string[];
-}
-
-export interface ContributionSurface extends ControlBarDoors, FileDoors {
+export interface ContributionSurface
+  extends ControlBarDoors, FileDoors, ViewSurfaceDoors {
   tool(contribution: ToolContribution): Disposable;
   panel(contribution: PanelContribution): Disposable;
   /**
@@ -1161,6 +1067,10 @@ export type { DocumentSurface } from "./host-document.js";
 export type { DocumentOpenedEvent } from "./open-documents.js";
 export type { ControlBarDoors } from "./host-control-bar.js";
 export type { FileDoors } from "./host-files.js";
+export type {
+  NativeDocumentSurface,
+  NewDocumentPages,
+} from "./host-native-document.js";
 
 /**
  * The schema'd value of one `x-paged:*` Label entry (facility design
@@ -1206,8 +1116,7 @@ export interface SelectionSurface {
   /** Select as a click does: the host's selection AND the selection box
    *  drawn around it follow. Resolves the ids the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
-  /** Hear each change of the selection, also the one another document
-   *  brings as it comes on screen (extensions ADR 1117). */
+  /** Each change, also when another document comes on screen (ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
 }
 
@@ -2117,21 +2026,26 @@ export interface OverlayLayer extends Disposable {
 
 // ---------------------------------------------------------------- shell
 
-export type { OpenPanelOptions, PanelFocus } from "./host-shell.js";
+export type {
+  FilePickerOptions,
+  OpenPanelOptions,
+  PanelFocus,
+  PickedFile,
+  PrintPdfOptions,
+  PrintPdfOutcome,
+  SaveFileOptions,
+  ShellFiles,
+} from "./host-shell.js";
 
 /**
  * Shell actions the HOST APP injects at `loadBundle` time (the
  * cockpit owns panel placement; the SDK's adapter stays a pure
  * function over the editor handle). When the host app provides no
  * implementation, calls warn and no-op — probe with
- * `host.supports("shell.openPanel@1")`.
- *
- * The two FILE doors are a pair: `pickFile` reads bytes IN (K-5 / S-11),
- * `saveFile` hands bytes OUT (K-10). Both are byte-level by design —
- * no DOM `File`/`Blob` ever crosses the contract — and both answer an
- * honest "nothing happened" value rather than throwing.
+ * `host.supports("shell.openPanel@1")`. Its doors to files are
+ * {@link ShellFiles}.
  */
-export interface ShellSurface {
+export interface ShellSurface extends ShellFiles {
   /** Open a REGISTERED panel as the active dock tab (the
    *  Window-menu / panel-rail path). Extensions ADR 348 amendment 1:
    *  `options.target` first points a panel that edits one object at it —
@@ -2142,34 +2056,6 @@ export interface ShellSurface {
    *  panel opened); a host that does not move the focus opens the panel. */
   openPanel(panelId: string, options?: OpenPanelOptions): void;
   closePanel(panelId: string): void;
-  /** Open the host's file picker and resolve to the chosen files' bytes
-   *  (read at the host boundary — the contract never leaks a DOM `File`,
-   *  so a bundle stays isolate-ready, K-5 / S-11). Resolves to `[]` when
-   *  the user cancels OR no picker is wired (the honest no-picker door);
-   *  probe `host.supports("shell.pickFile@1")` for the latter. */
-  pickFile(options?: FilePickerOptions): Promise<readonly PickedFile[]>;
-  /**
-   * K-10 — the WRITE half of the picker door: hand the host bytes to
-   * deliver to the user's filesystem under `suggestedName`.
-   * The mirror of `pickFile`: bytes cross, never a DOM `File`
-   * or a `Blob`, so a bundle stays isolate-ready.
-   *
-   * Consumer: **paged.image**, which can compute an adjusted
-   * PSD/PNG/JPEG but — with `pickFile` READ-only — could only deliver it
-   * through the Export Center's exporter registry, so "Save adjusted
-   * copy…" was unofferable from the bundle's own panel.
-   *
-   * Answers `true` when the host ACCEPTED the bytes and handed them to
-   * its save path, `false` when it did not — no saver wired (probe
-   * `supports("shell.saveFile@1")` to know that up front), the user
-   * declined, or the host refused. Never throws: a refused save is a
-   * result, like a refused mutation. Honest ceiling: a host backed by
-   * the browser's anchor-download cannot observe a user cancel, so
-   * `true` means "delivered to the browser's download path", not "a file
-   * exists on disk"; a File System Access backing can answer a real
-   * `false`.
-   */
-  saveFile(options: SaveFileOptions): Promise<boolean>;
   /**
    * Enter one of THIS bundle's registered edit contexts on `elementId`
    * programmatically (a panel button, an importer that just placed a
@@ -2258,40 +2144,6 @@ export interface ShellSurface {
   onDidChangeSubContext(
     handler: (state: SubContextState | null) => void,
   ): Disposable;
-}
-
-/** What `ShellSurface.saveFile` delivers (K-10) — the inverse of
- *  {@link PickedFile}, field-for-field, so bytes picked from disk can be
- *  handed straight back after an edit. */
-export interface SaveFileOptions {
-  /** File name incl. extension the host proposes to the user (it may
-   *  sanitize or de-duplicate it — the name is a suggestion, not a
-   *  path; a bundle can never target a location). */
-  suggestedName: string;
-  /** The bytes to write. */
-  bytes: Uint8Array;
-  /** MIME type for the saved file (same field name as `PickedFile`).
-   *  Absent ⇒ the host uses `application/octet-stream`. */
-  mimeType?: string;
-}
-
-/** Filter + multiplicity for `ShellSurface.pickFile` (K-5 / S-11). */
-export interface FilePickerOptions {
-  /** Accept filter — extensions (leading dot) and/or MIME types, passed
-   *  straight to the picker's `accept` (e.g. `[".xlsx"]`). Absent = any. */
-  accept?: readonly string[];
-  /** Allow choosing more than one file. Default `false`. */
-  multiple?: boolean;
-}
-
-/** A file the user chose through `pickFile`, bytes already read. */
-export interface PickedFile {
-  /** File name incl. extension. */
-  name: string;
-  /** The file's raw bytes. */
-  bytes: Uint8Array;
-  /** MIME type the browser reported (may be `""`). */
-  mimeType: string;
 }
 
 // -------------------------------------------------------------- storage
@@ -2426,41 +2278,6 @@ export interface MediaStoreOptions {
   kind?: MediaKind;
 }
 
-// ------------------------------------------------------- nativeDocument
-//
-// The isolate-safe NATIVE-DOCUMENT door (ADR-021 / document-model direction):
-// capability-gated read access to the host document's CORE-OWNED native parts
-// (the `paged/core/` subtree — the native MODEL + COMPOSITION parts, which a
-// plugin can neither write nor namespace under `host.parts`) PLUS the ability
-// to LOAD a plugin-produced native/importable package as the active document.
-// It forwards to an EDITOR-INJECTED backend (exactly like `host.assets` /
-// `assetSource`), replacing the non-isolate `host.editor.client` escape hatch
-// for importers/exporters.
-//
-// Always present — when the host injects no backend, `readModel`/`readComposition`
-// answer `null`, `listParts` is `[]`, `open` REJECTS (the honest no-backend
-// door), and `supports("document.readNative@1")` /
-// `supports("document.openNative@1")` are false. Capability-gated: the reads
-// require `capabilities.document.readNative`; `open` requires
-// `capabilities.document.openNative`.
-export interface NativeDocumentSurface {
-  /** Read the core-owned native MODEL part (`paged/core/model/document.pgm`)
-   *  bytes, or null if the document carries no native model part. */
-  readModel(): Promise<Uint8Array | null>;
-  /** Read the core-owned COMPOSITION part (`paged/core/composition/document.pgd`)
-   *  bytes, or null if absent. */
-  readComposition(): Promise<Uint8Array | null>;
-  /** List the container's `paged/core/` native part paths (optionally under a
-   *  relative prefix). Empty when the host wires no backend. */
-  listParts(prefix?: string): Promise<string[]>;
-  /** Replace the active document by loading a native/importable package
-   *  (an importer plugin produces these bytes, e.g. from IDML). When the
-   *  active document has unsaved edits the host asks the user first (save,
-   *  don't save, cancel); when they keep it, nothing changes and the
-   *  promise rejects with an error named `AbortError`. */
-  open(bytes: Uint8Array): Promise<void>;
-}
-
 // ------------------------------------------------------------ documents
 //
 // D-26 — the capability-gated DOCUMENTS door: serialize the active document
@@ -2514,7 +2331,7 @@ export interface PdfExportHooks {
   signal?: AbortSignal;
 }
 
-export interface DocumentsSurface {
+export interface DocumentsSurface extends DocumentCopies {
   /** Export the ACTIVE document to PDF: the host's one export door over
    *  the engine's session (begin, one page per call, finish; the session
    *  is cancelled on a failure or an abort). `options` are the engine's

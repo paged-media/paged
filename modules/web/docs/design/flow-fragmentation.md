@@ -220,7 +220,7 @@ Counts are as recorded on the dates given (2026-07-18/19); the suites have grown
   (no bottom-repeat); a row taller than a frame moves whole.
 - **Fragmentation rules (2026-10-05).** `break-before`, `break-after`, `break-inside`,
   `orphans`, `widows` and `@page` margins are honoured by the cut planner: the pinned style
-  engine does not compute them, so `break_rules.rs` reads them from the source CSS. A forced
+  engine does not compute them, so `page_css.rs` reads them from the source CSS. A forced
   break ends the frame (inside a block that fits too, and in the last frame as overset), an
   avoid box moves whole unless it is the first thing in the frame, `break-after: avoid` pulls
   the block above along, and a line split keeps `orphans` lines behind and `widows` lines

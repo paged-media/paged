@@ -755,46 +755,12 @@ impl SheetSession {
     /// Excel prints it. An error when the sheet has no print area, an area is
     /// not a reference, or an area lies on another sheet.
     pub fn print_areas(&self, sheet: u16) -> Result<Vec<ResolvedRange>, SessionError> {
-        self.validate_sheet(sheet)?;
-        let model = self.engine().model();
-        let none = || SessionError(format!("sheet {sheet} has no print area"));
-        let id = model.names.resolve(PRINT_AREA, sheet).ok_or_else(none)?;
-        let def = model.names.get(id).ok_or_else(none)?;
-        let ranges: Vec<sheet_core::RangeRef> = match &def.target {
-            sheet_core::NameTarget::Range(r) => vec![*r],
-            sheet_core::NameTarget::Formula(text) => {
-                let ctx = super::ModelParseCtx {
-                    model,
-                    current: sheet,
-                };
-                let mut out = Vec::new();
-                for area in split_areas(text) {
-                    use sheet_core::ast::Expr;
-                    match sheet_parser::parse(area, &ctx).map(|f| f.root) {
-                        Ok(Expr::Range(r)) => out.push(r),
-                        Ok(Expr::Ref(c)) => out.push(sheet_core::RangeRef { start: c, end: c }),
-                        _ => {
-                            return Err(SessionError(format!(
-                                "print area {area:?} is not a reference"
-                            )))
-                        }
-                    }
-                }
-                out
-            }
-        };
-        if ranges.is_empty() {
-            return Err(none());
-        }
-        let used = model.sheet(sheet).and_then(|ws| ws.used_range());
+        let ranges = self.ranges_of(sheet, PRINT_AREA)?;
+        let used = self.engine().model().sheet(sheet);
+        let used = used.and_then(|ws| ws.used_range());
         let mut out = Vec::with_capacity(ranges.len());
         for r in ranges {
             let n = r.normalized();
-            if n.start.sheet != sheet || n.end.sheet != sheet {
-                return Err(SessionError(format!(
-                    "a print area of sheet {sheet} lies on another sheet"
-                )));
-            }
             let (mut r0, mut c0, mut r1, mut c1) = (n.start.row, n.start.col, n.end.row, n.end.col);
             // A whole band: cut to the used cells (an empty sheet keeps one).
             if r0 == 0 && r1 == sheet_core::MAX_ROW {
@@ -816,10 +782,65 @@ impl SheetSession {
         }
         Ok(out)
     }
+
+    /// The ranges the built-in name `name` of `sheet` lists, as it has them.
+    /// An error when the sheet has no such name, or one that is not a list of
+    /// ranges on it.
+    pub(super) fn ranges_of(
+        &self,
+        sheet: u16,
+        name: &str,
+    ) -> Result<Vec<sheet_core::RangeRef>, SessionError> {
+        self.validate_sheet(sheet)?;
+        let what = match name {
+            PRINT_TITLES => "print titles",
+            _ => "print area",
+        };
+        let model = self.engine().model();
+        let none = || SessionError(format!("sheet {sheet} has no {what}"));
+        let id = model.names.resolve(name, sheet).ok_or_else(none)?;
+        let def = model.names.get(id).ok_or_else(none)?;
+        let ranges: Vec<sheet_core::RangeRef> = match &def.target {
+            sheet_core::NameTarget::Range(r) => vec![*r],
+            sheet_core::NameTarget::Formula(text) => {
+                let ctx = super::ModelParseCtx {
+                    model,
+                    current: sheet,
+                };
+                let mut out = Vec::new();
+                for area in split_areas(text) {
+                    use sheet_core::ast::Expr;
+                    match sheet_parser::parse(area, &ctx).map(|f| f.root) {
+                        Ok(Expr::Range(r)) => out.push(r),
+                        Ok(Expr::Ref(c)) => out.push(sheet_core::RangeRef { start: c, end: c }),
+                        _ => {
+                            return Err(SessionError(format!("{what} {area:?} is not a reference")))
+                        }
+                    }
+                }
+                out
+            }
+        };
+        if ranges.is_empty() {
+            return Err(none());
+        }
+        if ranges
+            .iter()
+            .any(|r| r.start.sheet != sheet || r.end.sheet != sheet)
+        {
+            return Err(SessionError(format!(
+                "a {what} of sheet {sheet} lies on another sheet"
+            )));
+        }
+        Ok(ranges)
+    }
 }
 
 /// The built-in defined name a sheet's print area is stored under.
 pub(crate) const PRINT_AREA: &str = "_xlnm.Print_Area";
+
+/// The one the rows and columns that are on every page are stored under.
+pub(crate) const PRINT_TITLES: &str = "_xlnm.Print_Titles";
 
 /// The areas of a multi-area reference (`A!$A$1:$B$2,'B c'!$C$1`), split at
 /// the commas outside quoted sheet names; an outer pair of parentheses (the
@@ -996,6 +1017,40 @@ impl SheetSession {
             self.extra_dirty.insert(sheet);
         }
         Ok(removed)
+    }
+
+    // ── the print area ──────────────────────────────────────────────────
+
+    /// Set what of `sheet` is printed: one or more areas on it, in the order
+    /// they are printed; none prints the whole sheet again. Each is an A1
+    /// range or a name for one. Kept in the workbook as `_xlnm.Print_Area`.
+    pub fn set_print_areas(&mut self, sheet: u16, areas: &[String]) -> Result<(), SessionError> {
+        self.validate_sheet(sheet)?;
+        if areas.is_empty() {
+            return self.clear_name(sheet, PRINT_AREA);
+        }
+        for area in areas {
+            let (on, _) = self.resolve_range(sheet, area)?;
+            if on != sheet {
+                return Err(SessionError(format!(
+                    "a sheet prints areas of its own only: {area:?} is on another sheet"
+                )));
+            }
+        }
+        self.define_name(sheet, PRINT_AREA, &areas.join(","), Some(sheet))
+    }
+
+    /// Take a built-in name of a sheet away, when it has it.
+    pub(super) fn clear_name(&mut self, sheet: u16, name: &str) -> Result<(), SessionError> {
+        let own = sheet_core::NameScope::Sheet(sheet);
+        let names = &self.engine().model().names;
+        let set = names
+            .iter()
+            .any(|(_, d)| d.scope == own && sheet_core::casefold::eq(&d.name, name));
+        match set {
+            true => self.delete_name(sheet, name, Some(sheet)),
+            false => Ok(()),
+        }
     }
 
     // ── column widths / row heights ─────────────────────────────────────
@@ -1233,7 +1288,12 @@ fn range_text(model: &sheet_core::SheetModel, r: &sheet_core::RangeRef) -> Strin
         .map(|w| sheet_xlsx::structure::quote_sheet(&w.name))
         .unwrap_or_else(|| "#REF".into());
     let abs = |row: u32, col: u32| format!("${}${}", sheet_core::col_to_a1(col), row + 1);
-    if n.start.row == n.end.row && n.start.col == n.end.col {
+    if (n.start.row, n.end.row) == (0, sheet_core::MAX_ROW) {
+        let col = sheet_core::col_to_a1;
+        format!("{sheet}!${}:${}", col(n.start.col), col(n.end.col))
+    } else if (n.start.col, n.end.col) == (0, sheet_core::MAX_COL) {
+        format!("{sheet}!${}:${}", n.start.row + 1, n.end.row + 1)
+    } else if n.start.row == n.end.row && n.start.col == n.end.col {
         format!("{sheet}!{}", abs(n.start.row, n.start.col))
     } else {
         format!(
@@ -1292,7 +1352,20 @@ impl SheetSession {
                 "invalid range: every area of a print area is on one sheet".into(),
             ));
         }
-        let range = ranges[0];
+        self.define_ranges(name, &ranges, scope)
+    }
+
+    /// Define the name `name` as `ranges`, one or several.
+    pub(super) fn define_ranges(
+        &mut self,
+        name: &str,
+        ranges: &[sheet_core::RangeRef],
+        scope: Option<u16>,
+    ) -> Result<(), SessionError> {
+        let Some(&range) = ranges.first() else {
+            return Err(SessionError(format!("{name:?} names no range")));
+        };
+        let multi = ranges.len() > 1;
         let text = ranges
             .iter()
             .map(|r| range_text(self.engine().model(), r))

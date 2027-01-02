@@ -47,6 +47,7 @@ mod rich_black;
 pub mod scene_layer;
 mod spot_ink;
 pub mod stroke_marks;
+pub mod sweep;
 pub mod text;
 
 pub use display_list::{

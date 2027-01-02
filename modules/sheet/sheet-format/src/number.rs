@@ -156,6 +156,7 @@ pub fn render_number(x: f64, section: &Section, force_minus: bool, loc: &LocaleD
                 out.push(*c);
             }
             Token::Percent => out.push('%'),
+            Token::General => out.push_str(&crate::general::general_cell_number(x.abs())),
             Token::DecimalPoint => {
                 seen_decimal = true;
                 // Emit the integer block right before the point if not yet.

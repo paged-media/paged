@@ -15,6 +15,8 @@
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
+import type { MenuTarget } from "./surface/worksheet-ui";
+
 const C = "media.paged.sheet.command";
 
 /** A row: `[path, command suffix, group, formerPaths]`. The sheet's own
@@ -165,33 +167,70 @@ const HOST_MENU_ROWS: [
 /** The directory's former name, a word search finds its rows by. */
 const FORMER_DIRECTORY = ["Sheet"];
 
-/** The right-click rows of the sheet's frame surface (`Context/…`, shown
- *  only while the sheet context is active; extensions ADR 334). */
-const CONTEXT_ENTRIES: [path: string, suffix: string, group: string][] = [
-  ["Context/Cut", "cutSelection", "clipboard"],
-  ["Context/Copy", "copySelection", "clipboard"],
-  ["Context/Paste", "pasteSelection", "clipboard"],
-  ["Context/Paste special…", "pasteSpecial", "clipboard"],
-  ["Context/Insert rows", "insertRows", "structure"],
-  ["Context/Insert columns", "insertColumns", "structure"],
-  ["Context/Delete rows", "deleteRows", "structure"],
-  ["Context/Delete columns", "deleteColumns", "structure"],
-  ["Context/Clear contents", "clearCells", "clear"],
-  ["Context/Sort…", "sortRange", "data"],
-  ["Context/Format cells…", "formatCells", "format"],
-  ["Context/Data validation…", "dataValidation", "data"],
-  ["Context/Circle invalid data", "circleInvalid", "data"],
-  ["Context/Filter", "toggleFilter", "data"],
-  ["Context/Hide", "hideSelection", "outline"],
-  ["Context/Unhide", "unhideSelection", "outline"],
-  ["Context/Group", "groupSelection", "outline"],
-  ["Context/Ungroup", "ungroupSelection", "outline"],
-  ["Context/Goal Seek…", "goalSeek", "data"],
-  ["Context/New comment…", "newComment", "review"],
+const ON_CELLS = ["cells", "rows", "columns"] as const;
+const ON_TRACKS = ["rows", "columns", "frame"] as const;
+
+/** The right-click rows of a sheet (`Context/…`, shown only while the sheet
+ *  context is active; extensions ADR 334). In a worksheet a menu is for what
+ *  was clicked: `on` names where the row shows there. A sheet in a frame has
+ *  one menu, of the rows for its cells and those of `frame`. */
+const CONTEXT_ENTRIES: [
+  path: string,
+  suffix: string,
+  group: string,
+  on: readonly (MenuTarget | "frame")[],
+][] = [
+  ["Context/Cut", "cutSelection", "clipboard", ON_CELLS],
+  ["Context/Copy", "copySelection", "clipboard", ON_CELLS],
+  ["Context/Paste", "pasteSelection", "clipboard", ON_CELLS],
+  ["Context/Paste special…", "pasteSpecial", "clipboard", ON_CELLS],
+  ["Context/Insert rows", "insertRows", "structure", ["cells", "rows"]],
+  [
+    "Context/Insert columns",
+    "insertColumns",
+    "structure",
+    ["cells", "columns"],
+  ],
+  ["Context/Delete rows", "deleteRows", "structure", ["cells", "rows"]],
+  [
+    "Context/Delete columns",
+    "deleteColumns",
+    "structure",
+    ["cells", "columns"],
+  ],
+  ["Context/Clear contents", "clearCells", "clear", ON_CELLS],
+  ["Context/AutoFit column width", "fitColumns", "size", ["columns"]],
+  ["Context/AutoFit row height", "fitRows", "size", ["rows"]],
+  ["Context/Sort…", "sortRange", "data", ["cells", "columns"]],
+  ["Context/Format cells…", "formatCells", "format", ON_CELLS],
+  ["Context/Data validation…", "dataValidation", "data", ["cells"]],
+  ["Context/Circle invalid data", "circleInvalid", "data", ["cells"]],
+  ["Context/Filter", "toggleFilter", "data", ["cells", "columns"]],
+  ["Context/Hide", "hideSelection", "outline", ON_TRACKS],
+  ["Context/Unhide", "unhideSelection", "outline", ON_TRACKS],
+  ["Context/Group", "groupSelection", "outline", ON_TRACKS],
+  ["Context/Ungroup", "ungroupSelection", "outline", ON_TRACKS],
+  ["Context/Goal Seek…", "goalSeek", "data", ["cells"]],
+  ["Context/New comment…", "newComment", "review", ["cells"]],
+  ["Context/Bring to front", "objectToFront", "order", ["object"]],
+  ["Context/Bring forward", "objectForward", "order", ["object"]],
+  ["Context/Send backward", "objectBackward", "order", ["object"]],
+  ["Context/Send to back", "objectToBack", "order", ["object"]],
+  ["Context/Delete", "deleteObject", "object-delete", ["object"]],
+  ["Context/Add sheet", "addSheet", "sheet", ["tab"]],
+  ["Context/Rename sheet", "renameSheet", "sheet", ["tab"]],
+  ["Context/Duplicate sheet", "duplicateSheet", "sheet", ["tab"]],
+  ["Context/Move sheet left", "moveSheetLeft", "sheet-place", ["tab"]],
+  ["Context/Move sheet right", "moveSheetRight", "sheet-place", ["tab"]],
+  ["Context/Delete sheet", "deleteSheet", "sheet-delete", ["tab"]],
 ];
 
-/** Register every entry; one Disposable drops them all. */
-export function contributeMenu(host: BundleHost): Disposable {
+/** Register every entry; one Disposable drops them all. `worksheet` says what
+ *  the menu of a worksheet is opened on; null where sheets are on pages. */
+export function contributeMenu(
+  host: BundleHost,
+  worksheet: { target(): MenuTarget } | null = null,
+): Disposable {
   const handles: Disposable[] = [];
   const perGroup = new Map<string, number>();
   for (const [path, suffix, group, formerPaths] of ENTRIES) {
@@ -220,7 +259,8 @@ export function contributeMenu(host: BundleHost): Disposable {
       }),
     );
   }
-  CONTEXT_ENTRIES.forEach(([path, suffix, group], i) => {
+  CONTEXT_ENTRIES.forEach(([path, suffix, group, on], i) => {
+    if (!worksheet && !on.includes("cells") && !on.includes("frame")) return;
     handles.push(
       host.contribute.menu({
         path,
@@ -228,6 +268,7 @@ export function contributeMenu(host: BundleHost): Disposable {
         group,
         order: (i + 1) * 10,
         scope: { editContext: "sheet" },
+        ...(worksheet && { when: () => on.includes(worksheet.target()) }),
       }),
     );
   });

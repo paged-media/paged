@@ -60,6 +60,9 @@ export interface ChromeRegions {
   /** The application's own menu bar (editor ADR 1265); null for the
    *  general editor's menus. */
   readonly menus: readonly ApplicationMenu[] | null;
+  /** Whether the "Editing …" strip stands over the canvas. Off only while
+   *  an override says that what fills the screen has its own way out. */
+  readonly editingStrip: boolean;
 }
 
 const EVERYTHING: ResolvedRegion = { kind: "all", exclude: [], append: [] };
@@ -74,6 +77,7 @@ const DEFAULT_REGIONS: ChromeRegions = {
   canvas: { titleBar: true, rulers: true, thumbnails: true, preview: false },
   compact: null,
   menus: null,
+  editingStrip: true,
 };
 
 const ChromeRegionsContext = createContext<ChromeRegions>(DEFAULT_REGIONS);
@@ -99,6 +103,7 @@ export function chromeRegionsOf(
     canvas: { ...DEFAULT_REGIONS.canvas, ...canvas },
     compact,
     menus,
+    editingStrip: true,
   };
 }
 
@@ -111,6 +116,8 @@ export function chromeRegionsOf(
 export interface ChromeOverride {
   keep: readonly RegionId[];
   canvas: CanvasFurniture;
+  /** False: what fills the screen says what is edited, and leads out. */
+  editingStrip?: boolean;
 }
 
 type PushOverride = (override: ChromeOverride) => () => void;
@@ -131,6 +138,7 @@ function withOverride(base: ChromeRegions, o: ChromeOverride): ChromeRegions {
     },
     compact: base.compact,
     menus: base.menus,
+    editingStrip: (o.editingStrip ?? true) && base.editingStrip,
   };
 }
 

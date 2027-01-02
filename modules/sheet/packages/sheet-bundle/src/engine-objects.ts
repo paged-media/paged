@@ -41,6 +41,24 @@ export interface SheetBook {
   dataSource: string | null;
 }
 
+/** One change to the comments of a sheet. */
+export type ThreadEdit =
+  | {
+      /** Start the cell's thread, or answer it: a cell has one. */
+      op: "say";
+      row: number;
+      col: number;
+      text: string;
+      author: string;
+      /** The time, in ms since 1970. */
+      now: number;
+      /** Where the comment's id starts from. */
+      seed: number;
+    }
+  | { op: "reword"; id: string; text: string }
+  | { op: "delete"; id: string }
+  | { op: "resolve"; row: number; col: number; done: boolean };
+
 /** Cells a write changed. */
 export interface TouchedCells {
   sheet: number;
@@ -50,15 +68,23 @@ export interface TouchedCells {
   lastCol: number;
 }
 
+/** A change after which sheets have other ids: an id is a sheet's place
+ *  among the tabs. */
+export type SheetRenumbered =
+  | { change: "deleted" | "inserted"; sheet: number }
+  | { change: "moved"; from: number; to: number };
+
 /** What a write did, for what the host keeps besides the workbook. */
 export interface SheetWritten {
   /** The cells it changed by name; empty for a write with another reach. */
   touched: TouchedCells[];
+  /** Each with the id its sheet had before the write. */
   renamed: { sheet: number; was: string }[];
   /** The workbook's name, where the write gave it one. */
   name: string | null;
   deletedCharts: number[];
-  deletedSheets: number[];
+  /** What gave sheets other ids, in its order. */
+  renumbered: SheetRenumbered[];
   /** The id of what each `create` made, in their order. */
   created: string[];
 }
@@ -122,6 +148,8 @@ export interface SheetEngineObjects {
   objectCommand(name: string, args: unknown, activeSheet: number | null): Ran;
   /** Which sheet and ranges the `place` command's arguments mean. */
   objectPlace(args: unknown): SheetPlace;
+  /** Change the comments of a sheet; false when what it names is gone. */
+  editThread(sheet: number, edit: ThreadEdit): boolean;
   /** Save the workbook, the file `name`, as a version. */
   versionSave(name: string): SheetVersion;
   /** Bring the workbook just read from a version's file to what the version
@@ -142,6 +170,7 @@ export interface SheetWasmEngineObjects {
   object_write?(ops: string, refs: string): string;
   object_command?(name: string, args: string, activeSheet?: number): string;
   object_place?(args: string): string;
+  edit_thread?(sheet: number, edit: string): boolean;
   version_save?(name: string): WasmVersion;
   version_restore?(meta: string): string;
 }
@@ -225,6 +254,10 @@ export function wrapObjects(need: Need, tick: () => void): SheetEngineObjects {
       );
     },
     objectPlace: (args) => ask("object_place", JSON.stringify(args)),
+    editThread(sheet, edit) {
+      tick();
+      return call("edit_thread", sheet, JSON.stringify(edit));
+    },
     versionSave(name) {
       const v = call<WasmVersion>("version_save", name);
       const { hash, meta } = v;

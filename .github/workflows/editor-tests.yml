@@ -1300,9 +1300,86 @@ jobs:
           path: apps/editor/apps/canvas/blob-report
           retention-days: 7
 
+  # The worksheet, which only WebGPU draws (sheet ADR 546). The shards' browser
+  # has no adapter, so its journeys have a job and a browser of their own:
+  # the full Chromium in its new headless, WebGPU over SwiftShader. Required:
+  # PAGED_REQUIRE_GPU=1, and the `worksheet` project has no way to skip, so a
+  # runner without an adapter fails here.
+  worksheet:
+    name: worksheet (WebGPU, required)
+    runs-on: ubuntu-latest
+    # Minutes when the engines' wasm is in the cache; a cold build otherwise.
+    timeout-minutes: 75
+    env:
+      PAGED_E2E_SERVER: preview
+      PAGED_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: cache Bun's package cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - name: install (root workspace)
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: engine wasm packages
+        uses: ./.github/actions/engine-wasm
+        with: { artifact: "false" }
+      - name: module wasm (doc)
+        uses: ./.github/actions/module-wasm
+        with: { module: doc }
+      - name: module wasm (slide)
+        uses: ./.github/actions/module-wasm
+        with: { module: slide }
+      - name: module wasm (sheet)
+        uses: ./.github/actions/module-wasm
+        with: { module: sheet }
+      - name: module wasm (data)
+        uses: ./.github/actions/module-wasm
+        with: { module: data }
+      - name: module wasm (web)
+        uses: ./.github/actions/module-wasm
+        with: { module: web }
+      - name: module wasm (draw)
+        uses: ./.github/actions/module-wasm
+        with: { module: draw }
+      - name: module wasm (image)
+        uses: ./.github/actions/module-wasm
+        with: { module: image }
+      - name: module wasm (publish)
+        uses: ./.github/actions/module-wasm
+        with: { module: publish }
+      - name: install chromium
+        timeout-minutes: 10
+        working-directory: apps/editor/apps/canvas
+        run: bunx --no-install playwright install chromium
+      - name: build the editor (e2e mode)
+        timeout-minutes: 15
+        working-directory: apps/editor/apps/canvas
+        run: bun run build:e2e
+      - name: playwright (worksheet)
+        timeout-minutes: 20
+        working-directory: apps/editor/apps/canvas
+        env:
+          CI: "1"
+        run: npx playwright test --project=worksheet --reporter=blob,list
+      - name: upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: blob-report-worksheet
+          path: apps/editor/apps/canvas/blob-report
+          retention-days: 7
+
   publish:
     name: merge reports + publish evidence
-    needs: playwright
+    needs: [playwright, worksheet]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # A bound on a hang (the default is six hours); generous for a cold cache.
@@ -1432,7 +1509,7 @@ jobs:
   # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
   notify:
     name: issue on a failing scheduled run
-    needs: [paged-cli, checks, surface, playwright, publish]
+    needs: [paged-cli, checks, surface, playwright, worksheet, publish]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
       actions: read

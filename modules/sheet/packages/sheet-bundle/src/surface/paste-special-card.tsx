@@ -23,7 +23,7 @@ import { useStrings } from "@paged-media/strings";
 import { useState, type CSSProperties } from "react";
 
 import { CARDS } from "../messages";
-import type { FrameSurfaceSession } from "./sheet-frame-surface";
+import type { FrameSurfaceSession } from "./surface-link";
 
 type PasteWhat = "all" | "formulas" | "values";
 type PasteOperation = "none" | "add" | "subtract" | "multiply" | "divide";

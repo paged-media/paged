@@ -30,7 +30,7 @@ import type {
 import { contentHash } from "../../sheet-host-model/src";
 
 import type { SheetEngine } from "./engine";
-import { applyBatch, readFor, sheetNameOf } from "./lower";
+import { applyBatch, asRecorded, readFor, sheetNameOf } from "./lower";
 import type { ChainArg } from "./page-doors";
 import {
   resolveChain,
@@ -63,6 +63,9 @@ export interface ChainLowerResult {
    *  written, or they show texts typed over the workbook's (sheet ADR 542):
    *  the next pass reads them first. */
   unverified?: boolean;
+  /** Whether an earlier session wrote the tables and none since: the widths
+   *  they show may be those of the earlier rule (sheet ADR 544). */
+  reopened?: boolean;
 }
 
 export interface ChainOptions {
@@ -124,10 +127,21 @@ export async function paginatePass(
   range: Range,
   storyId: string,
   chain: ChainFrame[],
-  last: Pick<ChainLowerResult, "tables" | "recordKey" | "unverified"> | null,
+  last: Pick<
+    ChainLowerResult,
+    "tables" | "recordKey" | "unverified" | "reopened"
+  > | null,
   opts: ChainOptions = {},
 ): Promise<ChainLowerResult | null> {
-  const pages = paginated(engine, sheet, range, chain, opts);
+  const ask = () => paginated(engine, sheet, range, chain, opts);
+  const showsStill = (pages: readonly Page[]) =>
+    pages.length === last?.tables.length &&
+    pages.every((p, i) => {
+      const shown = last.tables[i]!.shown?.content;
+      return !!shown && contentHash(shown) === contentHash(p.content);
+    });
+  const pages = last?.reopened ? asRecorded(engine, ask, showsStill) : ask();
+  const reopened = last?.reopened === true && showsStill(pages);
   const { known, metrics } = await readFor(
     host,
     engine,
@@ -173,6 +187,7 @@ export async function paginatePass(
     })),
     ...(recordKey ? { recordKey } : {}),
     ...(outcome.kept.length > 0 ? { unverified: true } : {}),
+    ...(reopened ? { reopened } : {}),
   });
   const ids = owned.map((t) => t.tableId);
   if (recorded) {
@@ -277,8 +292,16 @@ export async function adoptChain(
   if (chain.length === 0) return null;
   const repeatedHeaderRows = record.repeatHeaderRows;
   let pages: Page[] = [];
+  const recorded = (pages: readonly Page[]) => {
+    const hashes = new Set(pages.map((p) => contentHash(p.content)));
+    return record.tables.every((t) => hashes.has(t.hash));
+  };
   try {
-    pages = paginated(engine, sheet, range, chain, { repeatedHeaderRows });
+    pages = asRecorded(
+      engine,
+      () => paginated(engine, sheet, range, chain, { repeatedHeaderRows }),
+      recorded,
+    );
   } catch (err) {
     host.log.debug("chain: the range could not be laid out", err);
   }
@@ -294,5 +317,5 @@ export async function adoptChain(
     sheetName,
     (hash) => contents.get(hash),
   );
-  return { storyId, chain, pages, tables, ...known };
+  return { storyId, chain, pages, tables, reopened: true, ...known };
 }

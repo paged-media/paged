@@ -205,8 +205,8 @@ each published canary added is under [Releases](#releases).
   binding written before reads as locked at its range. Entering a frame opens its bound sheet at
   that cell. `get_frame_window` decides which rows and columns a frame shows, for the live grid
   and the page alike. On a host with frame surfaces (extensions ADR 334) the entered frame shows
-  a grid drawn on the main thread over the frame, with row and column headings inside it,
-  instead of the scene layer; pointer, wheel and keys go straight to it. The page table does not
+  a grid over the frame, with row and column headings inside it, its cells drawn by the engine
+  (ADR 546); pointer, wheel and keys go straight to it. The page table does not
   follow the scrolled window yet: it still shows the placed range.
 - **The live grid looks like the page (ADR 510).** `get_grid_scene` builds on `frame_window`:
   the frozen rows and columns stay pinned while the body scrolls, hidden and filtered rows are
@@ -217,9 +217,14 @@ each published canary added is under [Releases](#releases).
   and conditional formatting (dxf rules, colour scales, data bars) — so a cell has the same style
   key and style on both surfaces (pinned by a property test over random sheets). Merged areas
   come as rects with the anchor's text and style, split at the frozen band, with the gridlines
-  inside them left out; text cells name the empty neighbours they may overflow into. The
-  painter (`paintGridScene`) and the SVG/scene-layer views draw all of it. Hidden columns are skipped
+  inside them left out. The
+  view painter (`get_grid_view`, `sheet-grid`) draws all of it. Hidden columns are skipped
   like hidden rows.
+- **Text reaches as far as in Excel** (ADR 544, `sheet-grid/src/reach.rs`). On a worksheet, in a frame's
+  grid and in print, text runs over the empty cells to the right, to the left or both ways, as it is
+  aligned; centre across selection, fill, justify and distributed alignment are drawn as Excel does,
+  across the width and the height. A table on a page has the justified paragraphs and the shared-out
+  lines; its texts stay in their cells.
 - **The page side of the window (ADR 510 amendment).** `get_frame_page` (TS `getFramePage`)
   lowers the window a frame shows into the page table: `frame_window` for the frame's spec, then
   `lower_tracks` over its rows and columns (`get_tracks_page` / `getTracksPage` takes explicit
@@ -371,8 +376,7 @@ each published canary added is under [Releases](#releases).
   equation, fitted as LINEST fits), error bars, logarithmic, reversed and date axes, axis
   crossings, gridlines, legend positions and the chart style's theme colours follow Excel.
   Colour and text roles carry document swatch and style references, which the page uses.
-  Sparklines (line, column, win/loss) are read and drawn in the grid (the frame surface and the
-  scene layer), not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
+  Sparklines (line, column, win/loss) are read and drawn in the grid, not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
   its chart is listed, drawn and written back like any chart); 172 of 172 corpus charts
   render with their real kind. Charts are written back into the xlsx: an edited chart is
   spliced into its part, an authored one generated (with its drawing anchor, relationships and,
@@ -425,7 +429,7 @@ each published canary added is under [Releases](#releases).
   kinds under `plugin:media.paged.sheet/…`: `workbook/main`, `sheet/<name>`,
   `cell/<sheet>!<A1>` (value, formula, input, display, number format, font, fill, alignment,
   wrap), `range/<sheet>!<A1:B2>` (values, inputs, formula fill, display and the same format
-  rows), `namedRange/<name>`, `table/<name>` and `chart/<index>` (type, title, legend, series
+  rows; the contents of at most 250,000 cells are read at once), `namedRange/<name>`, `table/<name>` and `chart/<index>` (type, title, legend, series
   ranges, axis titles and bounds). The rows are in `packages/sheet-bundle/object-model/`. A
   `host.objects` batch reaches ONE plugin-level planner (every kind's ops, in batch order),
   applies to the engine, stores the workbook as a content-addressed version
@@ -467,6 +471,50 @@ each published canary added is under [Releases](#releases).
   `mergeCells`, `unmergeCells`, `setBorders { range, edges: all | outline | top | right |
 bottom | left, style, color? }`, `setColumnWidth` and `setRowHeight { sheet, first, last?,
 size? }` (no size clears it), each one workbook version and one undo step.
+- **Sheet commands** (ADR 544). Typed `duplicateSheet { sheet }` (answers the copy),
+  `moveSheet { sheet, to }` (`to`: the place among the tabs, the first one 0),
+  `setPrintArea { sheet, ranges }` and `clearPrintArea { sheet }`, in the same way; a sheet is
+  deleted as an object.
+- **Printing commands** (ADR 548). `pageSetup { sheet }` answers how a sheet is printed: `paper`
+  (`id`, `name`, `width`, `height`), `orientation`, `margins`, `scale` or `fit { wide, tall }`,
+  `titles { rows, cols }`, `areas`, `gridlines`, `headings`, `centered { h, v }`, `order`,
+  `firstPage`, `errors`, `header` and `footer` (`left`, `center`, `right`, in Excel's codes),
+  `evenPages`, `firstPageText`, `scaleWithSheet`, `alignWithMargins` and `breaks { rows, cols }`;
+  lengths are in points. `setPageSetup { sheet, setup }` changes the ones `setup` has, in one
+  undo step; null takes `fit`, `firstPage`, `evenPages` and `firstPageText` away, and what
+  `pageSetup` answered can be set as it is. `printPages { sheet?, ranges? }` lists the pages of a
+  print (every sheet that is not hidden, one sheet, or ranges of it), each with its `sheet`, its
+  `number`, the `rows` and `cols` it shows (first and last, zero-based), the titles it repeats
+  and the size of its paper; no page is drawn for it. `exportPdf { sheet?, ranges?, title? }`
+  writes the same pages into a PDF and answers `bytes`, `fileName`, `pages` and `missingFaces`:
+  the engine writes the file, in the editor, in a headless host and in `paged`.
+- **Commands on what lies on a sheet** (ADR 547). `listObjects { sheet }` lists the charts,
+  pictures and shapes, the lowest first: `id`, `kind`, `name`, `box { x, y, width, height }`,
+  `order`, `hidden`, `inCell`, `canPlace`, `canDelete` and `why` not. `addChart { sheet, values,
+categories?, names?, kind, title?, seriesIn?, box? }` and `addPicture { sheet, bytes, name?,
+cell, width?, height? }` answer the id of what they put there; `setObjectBox { sheet, object, x,
+y, width, height }` places it; `orderObject { sheet, object, to }` (`front`, `forward`,
+  `backward`, `back`) answers its id, which changes with the order; `deleteObject { sheet, object }`
+  answers how many copies placed on pages went with a chart. Lengths are in points from the
+  sheet's corner. Each is one undo step. A chart without a `box` lies beside its data: level with
+  its top, an empty column to the right, and under what lies there already.
+- **A worksheet's own surface** (ADR 544, engine ADR 1584; `src/engine-view.ts`). `getGridView`
+  answers one frame of a scrolled window with the host's marks, as the bytes a view surface draws;
+  `scrollGrid` moves a window by points; `getGridScene` takes `scrollX`, `scrollY` and
+  `cells: false` for the pointer over such a surface.
+- **What lies on a worksheet** (ADR 546; `src/worksheet-objects.ts`). The surface shows charts,
+  pictures, shapes and groups where their anchors say. In a workbook's own editor one is selected
+  with a click or with Ctrl+Alt+5, moved and sized by its box, its handles and the arrow keys,
+  ordered, and deleted, each one undo step; a chart is made of the selected cells on a card and
+  lies beside them, a picture comes from a file (PNG, JPEG, GIF, BMP, TIFF) and goes to the active
+  cell. The sheet scrolls just far enough to show a new chart and the next object. Notes and
+  comments open from their mark. Shadows, glows, reflections and pattern fills of shapes are not
+  drawn. A script changes pictures and shapes with the commands above; only charts are objects
+  with an address.
+- **Printing** (ADR 548, ADR 546; `src/printing.ts`). `pageSetup`, `setPageSetup`, `paperSizes`,
+  `printPages` and `pageView` of the engine; in a workbook's own editor Print… shows the pages
+  with their settings, prints them or writes them as a PDF. A PDF of a sheet has no links,
+  bookmarks or tags, and its colours are sRGB. Chart sheets open, print and are kept.
 - **Placement and chart delete** (plan G4, ADR 522). Typed `place { source: range | name |
 printArea, ref, chain?, repeatHeaderRows, sizing, box?, view?, print? }` puts an A1 range, a
   defined name or table (the placement keeps the name, as the panel's Place does) or a sheet's

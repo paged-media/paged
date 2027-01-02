@@ -68,7 +68,6 @@ import {
   exportedIdmlParts,
   settle,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -135,7 +134,7 @@ describe.skipIf(!ENGINE_BUILT)(
         engineShaper: true,
       });
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();

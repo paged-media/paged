@@ -135,7 +135,7 @@ fn workbook_name(path: &Path, kind: Option<DocumentFile>) -> String {
 
 /// The clock, in ms since 1970. A workbook's `TODAY()` is the day in UTC, as
 /// the data language's is.
-fn clock_ms() -> f64 {
+pub(crate) fn clock_ms() -> f64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     now.unwrap_or_default().as_secs_f64() * 1000.0
 }

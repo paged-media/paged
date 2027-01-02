@@ -148,6 +148,7 @@ impl SheetSession {
             removed_charts: BTreeSet::new(),
             filter_views: Vec::new(),
             cf_caches: cf::CfCaches::default(),
+            view: Default::default(),
             formula_lang: Default::default(),
             workbook: None,
         };

@@ -37,6 +37,10 @@ import { BOOK_CSV, C, openBook } from "./conformance/scenarios";
 import { ENGINE_BUILT } from "./perf/workload";
 import { savedWorkbook } from "./saved-workbook";
 
+/** A red square, as a file. */
+const DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 const invoke = (env: SheetEnv, id: string, args: unknown) =>
   env.objects.invoke(`${C}.${id}` as never, args);
 
@@ -82,6 +86,178 @@ describe.skipIf(!ENGINE_BUILT)(
       await expect(
         invoke(env, "mergeCells", { range: "nosheet!A1:B1" }),
       ).rejects.toThrow(/no sheet/);
+    });
+
+    it("duplicateSheet / moveSheet — the copy is named and stands beside; one version each", async () => {
+      covers(
+        "command:media.paged.sheet.command.duplicateSheet",
+        "command:media.paged.sheet.command.moveSheet",
+      );
+      await openBook(env);
+      const sheets = () => value(env, `${P}/workbook/main`, "sheets");
+      const m = env.mark();
+      expect(await invoke(env, "duplicateSheet", { sheet: "book" })).toBe(
+        `${P}/sheet/book%20(2)`,
+      );
+      expect(env.mutationsSince(m).map((x) => x.op)).toEqual([
+        "setDocumentMetadata",
+      ]);
+      expect(await sheets()).toEqual(["book", "book (2)"]);
+      expect(await value(env, `${P}/cell/book%20(2)!A2`, "value")).toBe(
+        "Apples",
+      );
+      await invoke(env, "moveSheet", { sheet: "book", to: 1 });
+      expect(await sheets()).toEqual(["book (2)", "book"]);
+      await expect(
+        invoke(env, "moveSheet", { sheet: "book", to: 2 }),
+      ).rejects.toThrow(/the last of 2 sheets is 1/);
+      await expect(
+        invoke(env, "duplicateSheet", { sheet: "nosheet" }),
+      ).rejects.toThrow(/no sheet named "nosheet"/);
+    });
+
+    it("setPrintArea / clearPrintArea — what the sheet prints, a name of the file", async () => {
+      covers(
+        "command:media.paged.sheet.command.setPrintArea",
+        "command:media.paged.sheet.command.clearPrintArea",
+      );
+      await openBook(env);
+      await invoke(env, "setPrintArea", {
+        sheet: "book",
+        ranges: ["A1:A4", "book!B1:B4"],
+      });
+      expect((await savedWorkbook(env)).workbook).toMatch(
+        /<definedName name="_xlnm\.Print_Area" localSheetId="0"[^>]*>book!\$A\$1:\$A\$4,book!\$B\$1:\$B\$4</,
+      );
+      await expect(
+        invoke(env, "setPrintArea", { sheet: "book", ranges: [] }),
+      ).rejects.toThrow(/ranges names no range/);
+      await invoke(env, "clearPrintArea", { sheet: "book" });
+      expect((await savedWorkbook(env)).workbook).not.toContain("Print_Area");
+      await expect(
+        invoke(env, "place", { source: "printArea", ref: "book" }),
+      ).rejects.toThrow(/has no print area/);
+    });
+
+    it("setPageSetup / pageSetup / printPages — how the sheet prints, and its pages", async () => {
+      covers(
+        "command:media.paged.sheet.command.setPageSetup",
+        "command:media.paged.sheet.command.pageSetup",
+        "command:media.paged.sheet.command.printPages",
+      );
+      await openBook(env);
+      const sheet = "book";
+      const before = await invoke(env, "pageSetup", { sheet });
+      expect(before).toMatchObject({ orientation: "portrait", fit: null });
+      const m = env.mark();
+      await invoke(env, "setPageSetup", {
+        sheet,
+        setup: {
+          orientation: "landscape",
+          fit: { wide: 1, tall: 0 },
+          titles: { rows: "1:1" },
+        },
+      });
+      expect(env.mutationsSince(m).map((x) => x.op)).toEqual([
+        "setDocumentMetadata",
+      ]);
+      const saved = await savedWorkbook(env);
+      expect(saved.sheet).toMatch(/<pageSetup [^>]*orientation="landscape"/);
+      expect(saved.workbook).toContain("book!$1:$1");
+      const pages = (await invoke(env, "printPages", {
+        sheet,
+        ranges: ["A1:B2"],
+      })) as { width: number; height: number }[];
+      expect(pages).toMatchObject([{ sheet, rows: [0, 1], cols: [0, 1] }]);
+      expect(pages[0]!.width).toBeGreaterThan(pages[0]!.height);
+      await expect(
+        invoke(env, "setPageSetup", { sheet, setup: { scale: 5 } }),
+      ).rejects.toThrow(/10/);
+      await expect(
+        invoke(env, "setPageSetup", { sheet, setup: { scael: 50 } }),
+      ).rejects.toThrow(/unknown field `scael`/);
+      await expect(
+        invoke(env, "pageSetup", { sheet: "nosheet" }),
+      ).rejects.toThrow(/no sheet named "nosheet"/);
+      // What is read can be set.
+      await invoke(env, "setPageSetup", { sheet, setup: before });
+      expect(await invoke(env, "pageSetup", { sheet })).toEqual(before);
+    });
+
+    it("addChart / addPicture / setObjectBox / orderObject / deleteObject / listObjects — one version each", async () => {
+      covers(
+        "command:media.paged.sheet.command.addChart",
+        "command:media.paged.sheet.command.addPicture",
+        "command:media.paged.sheet.command.setObjectBox",
+        "command:media.paged.sheet.command.orderObject",
+        "command:media.paged.sheet.command.deleteObject",
+        "command:media.paged.sheet.command.listObjects",
+      );
+      await openBook(env);
+      const sheet = "book";
+      const on = () => invoke(env, "listObjects", { sheet });
+      expect(await on()).toEqual([]);
+      const m = env.mark();
+      const box = { x: 200, y: 20, width: 240, height: 160 };
+      const chart = await invoke(env, "addChart", {
+        sheet,
+        values: "B2:B3",
+        categories: "A2:A3",
+        kind: "column",
+        box,
+      });
+      expect(chart).toBe("chart:0");
+      const dot = await invoke(env, "addPicture", {
+        sheet,
+        bytes: DOT,
+        name: "Dot",
+        cell: "B2",
+        width: 12,
+      });
+      await invoke(env, "setObjectBox", {
+        sheet,
+        object: dot,
+        x: 10,
+        y: 12,
+        width: 30,
+        height: 40,
+      });
+      const back = await invoke(env, "orderObject", {
+        sheet,
+        object: dot,
+        to: "back",
+      });
+      expect(env.mutationsSince(m).map((x) => x.op)).toEqual(
+        Array(4).fill("setDocumentMetadata"),
+      );
+      expect(await on()).toMatchObject([
+        { id: back, kind: "picture", name: "Dot", order: 0 },
+        { id: chart, kind: "chart", order: 1 },
+      ]);
+      expect((await savedWorkbook(env)).sheet).toContain("<drawing ");
+      for (const object of [back, chart])
+        expect(await invoke(env, "deleteObject", { sheet, object })).toBe(0);
+      expect(await on()).toEqual([]);
+      await expect(
+        invoke(env, "deleteObject", { sheet, object: chart }),
+      ).rejects.toThrow(/chart:0/);
+      await expect(
+        invoke(env, "addPicture", { sheet, bytes: "AAAA", cell: "A1" }),
+      ).rejects.toThrow(/picture/);
+    });
+
+    it("exportPdf — refused as printPages is, and without an engine that writes one", async () => {
+      covers("command:media.paged.sheet.command.exportPdf");
+      await openBook(env);
+      await expect(
+        invoke(env, "exportPdf", { sheet: "nosheet" }),
+      ).rejects.toThrow(/no sheet named "nosheet"/);
+      await expect(
+        invoke(env, "exportPdf", { ranges: ["A1:B2"] }),
+      ).rejects.toThrow(/say which/);
+      await expect(invoke(env, "exportPdf", {})).rejects.toThrow(
+        /writes no PDF/,
+      );
     });
 
     it("setBorders — every cell's edges, or the outline only", async () => {

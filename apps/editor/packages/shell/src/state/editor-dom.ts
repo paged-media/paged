@@ -36,6 +36,15 @@ export function queryEditor<E extends Element = Element>(
     : document.querySelector<E>(selector);
 }
 
+/** Every element inside `root` matching `selector`, as `queryEditor`. */
+export function queryAllEditor<E extends Element = Element>(
+  root: ParentNode | null,
+  selector: string,
+): E[] {
+  const within = root ?? (typeof document === "undefined" ? null : document);
+  return within ? [...within.querySelectorAll<E>(selector)] : [];
+}
+
 /**
  * Let the field the user types in, inside `root`, write what was typed: it
  * loses the focus, as it would to a click. A field that writes on blur says

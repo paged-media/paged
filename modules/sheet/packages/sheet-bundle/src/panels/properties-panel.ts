@@ -145,6 +145,8 @@ export const BIND = {
   chart: "sheet.properties.chart",
   tables: "sheet.properties.tables",
   table: "sheet.properties.table",
+  /** The chart that is selected on the sheet. */
+  chosenChart: "sheet.properties.chosenChart",
   /** The header: the sheet's name, what the rows edit. */
   title: "sheet.properties.title",
   headerDetail: "sheet.properties.headerDetail",
@@ -260,8 +262,13 @@ export const sheetPropertiesPanel = (): PanelSchema => ({
     visible: { bind: BIND.title },
   },
   sections: [
-    // By scope, the narrowest first: the selection while there is one,
-    // then the active cell.
+    // By scope, the narrowest first: what is selected on the sheet, the
+    // selection while there is one, then the active cell.
+    {
+      ...section("Chart", { bind: BIND.chosenChart }),
+      id: "chosenChart",
+      visible: { bind: BIND.chosenChart },
+    },
     {
       ...section("Selected range", { bind: BIND.range }),
       id: "range",
@@ -272,6 +279,7 @@ export const sheetPropertiesPanel = (): PanelSchema => ({
       ...section("Cell", { bind: BIND.cell }),
       id: "cell",
       detail: { bind: BIND.cellLabel },
+      visible: { bind: BIND.cell },
     },
     section("Sheet", { bind: BIND.sheet }, [list(BIND.sheets, BIND.sheet)]),
     section("Workbook", { addresses: [WORKBOOK_ADDRESS] }),
@@ -298,6 +306,18 @@ export const sheetPropertiesPanel = (): PanelSchema => ({
 
 /** The panel in the active locale at load (the bundle's tests read it). */
 export const SHEET_PROPERTIES_PANEL: PanelSchema = sheetPropertiesPanel();
+
+const sheetName = (session: WorkbookSession): string | null => {
+  const { activeSheet } = session.state();
+  return session.sheets().find((s) => s.id === activeSheet)?.name ?? null;
+};
+
+/** The address of the chart an object of a sheet is; null for another
+ *  object. */
+const chartAddressOf = (id: string): Address | null => {
+  const index = /^chart:(\d+)$/.exec(id)?.[1];
+  return index ? (`${qualified("chart")}/${index}` as Address) : null;
+};
 
 /** The grid's active cell as an address, or null. */
 export function activeCellAddress(session: WorkbookSession): Address | null {
@@ -328,17 +348,27 @@ export function publishPropertyBindings(
   session: WorkbookSession,
 ): Disposable {
   const publishCell = () => {
-    const a = activeCellAddress(session);
+    // A chart, a picture or a shape on a worksheet is selected instead of
+    // the cells: their rows would change something else.
+    const object = session.selectedObject();
+    const chart = object && chartAddressOf(object.id);
+    if (!chart) host.bindings.delete(BIND.chosenChart);
+    else if (host.bindings.get(BIND.chosenChart) !== chart)
+      host.bindings.publish(BIND.chosenChart, chart);
+    const a = object ? null : activeCellAddress(session);
     if (a === null) host.bindings.delete(BIND.cell);
     else if (host.bindings.get(BIND.cell) !== a)
       host.bindings.publish(BIND.cell, a);
-    const r = selectedRangeAddress(session);
+    const r = object ? null : selectedRangeAddress(session);
     if (r === null) host.bindings.delete(BIND.range);
     else if (host.bindings.get(BIND.range) !== r)
       host.bindings.publish(BIND.range, r);
   };
   publishCell();
-  const sub = session.onDidChange(publishCell);
+  const sub = session.onDidChange(() => {
+    publishCell();
+    publishLabels();
+  });
   // The header and the sections' details, from the published addresses
   // (whoever published them: the grid's selection, a script).
   const publishLabels = () => {
@@ -353,8 +383,12 @@ export function publishPropertyBindings(
       : null;
     set(BIND.rangeLabel, rangeText);
     set(BIND.cellLabel, cell?.a1 ?? null);
-    set(BIND.title, range?.sheet ?? cell?.sheet ?? null);
-    set(BIND.headerDetail, rangeText ?? cell?.a1 ?? null);
+    const object = session.selectedObject();
+    set(
+      BIND.title,
+      object ? sheetName(session) : (range?.sheet ?? cell?.sheet ?? null),
+    );
+    set(BIND.headerDetail, object?.name ?? rangeText ?? cell?.a1 ?? null);
   };
   publishLabels();
   const labelSub = host.bindings.onDidChange((name) => {

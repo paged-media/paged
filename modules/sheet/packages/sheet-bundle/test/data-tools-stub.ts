@@ -1,9 +1,18 @@
-// A do-nothing DataToolsApi for surface tests that do not exercise the data
-// tools (sheet ADR 517); tests that do pass their own members over it.
+// Do-nothing data tools (sheet ADR 517), sizes (ADR 544) and worksheet (ADR
+// 546) for the surface tests that exercise none of them; tests that do pass
+// their own members over it.
 
+import type { AutoFit } from "../src/autofit";
 import type { DataToolsApi } from "../src/data-tools";
+import type { WorkbookSession } from "../src/session";
+import type { Worksheets } from "../src/worksheet";
 
-export function dataToolsStub(over: Partial<DataToolsApi> = {}): DataToolsApi {
+type Stubbed = DataToolsApi &
+  AutoFit &
+  Worksheets &
+  Pick<WorkbookSession, "cellComments">;
+
+export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
   const fail = { ok: false as const, message: "stub" };
   return {
     entryAlert: () => null,
@@ -25,6 +34,7 @@ export function dataToolsStub(over: Partial<DataToolsApi> = {}): DataToolsApi {
     filterValues: () => null,
     applyFilter: () => fail,
     toggleAutofilter: () => fail,
+    isFiltered: () => false,
     sortFilterColumn: () => fail,
     sortDialogInfo: () => null,
     sortWith: () => fail,
@@ -32,6 +42,28 @@ export function dataToolsStub(over: Partial<DataToolsApi> = {}): DataToolsApi {
     groupSelection: () => fail,
     canGoalSeek: () => false,
     goalSeek: () => fail,
+    autoFit: async () => fail,
+    sizeTracks: () => fail,
+    showWorksheet: () => () => {},
+    worksheetView: () => null,
+    gridView: () => null,
+    worksheetCells: () => null,
+    worksheetPicture: () => null,
+    selectedObject: () => null,
+    selectObject: () => {},
+    nextObject: () => {},
+    chartData: () => ({ ok: false, message: "stub" }),
+    addChart: () => false,
+    addPicture: () => false,
+    deleteObject: () => false,
+    orderObject: () => false,
+    placeObject: () => false,
+    objectCursor: () => null,
+    objectDown: () => false,
+    objectMove: () => {},
+    objectUp: () => {},
+    goToAddress: () => false,
+    cellComments: null,
     ...over,
   };
 }

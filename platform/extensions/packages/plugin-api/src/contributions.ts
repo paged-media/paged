@@ -157,5 +157,8 @@ export type {
   DocumentKindContribution,
   DocumentKindRegistration,
   DocumentKindRegistry,
+  NewDocumentAnswers,
+  NewDocumentField,
+  NewDocumentForm,
   SerializedDocument,
 } from "./host-files.js";

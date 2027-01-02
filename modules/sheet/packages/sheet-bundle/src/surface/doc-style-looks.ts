@@ -41,34 +41,6 @@ export function docStyleIdsOf(
   );
 }
 
-/** `scene` with every document-styled cell's unset facets taken from its
- *  document styles. */
-export function withDocumentStyles(
-  scene: GridScene,
-  looks: ReadonlyMap<string, DocStyleLook>,
-): GridScene {
-  if (looks.size === 0) return scene;
-  return {
-    ...scene,
-    styles: scene.styles.map((st) => {
-      if (!st.docParaStyle && !st.docCharStyle) return st;
-      const para = st.docParaStyle ? looks.get(st.docParaStyle) : undefined;
-      const char = st.docCharStyle ? looks.get(st.docCharStyle) : undefined;
-      if (!para && !char) return st;
-      const look: DocStyleLook = { ...para, ...char };
-      const face = look.style ?? "";
-      return {
-        ...st,
-        fontName: st.fontName ?? look.family ?? null,
-        fontSizePt: st.fontSizePt ?? look.sizePt ?? null,
-        bold: st.bold || /bold|black|heavy|semibold/i.test(face),
-        italic: st.italic || /italic|oblique/i.test(face),
-        textRgb: st.textRgb ?? (st.textSwatch ? null : (look.color ?? null)),
-      };
-    }),
-  };
-}
-
 /** The looks of the document styles `scene` names, re-read when the
  *  document's styles may have changed. */
 export function useDocStyleLooks(

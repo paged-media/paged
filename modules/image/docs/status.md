@@ -10,6 +10,14 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
 
 ## Shipped
 
+- **The picture editor** (`?solo=paged.image`, the profile `solo:image`;
+  [ADR 498](adr/498-a-picture-is-a-document.md)). The picture is the document: New asks for its pixels,
+  its resolution and its background, Open takes every format the module reads, and both are in the
+  pixels at once. Save writes a PSD (a PSB above 30,000 pixels a side) or a `.paged` project, and says
+  before it writes what the file would not hold. The flat formats are exports. Not there: printing,
+  adding a file as a layer, keys for the brush size, and a checkerboard behind transparency (it shows
+  as white). A project with more than one picture is refused with the words that it belongs in the full
+  editor.
 - **Ingest.** "Adjust image" reads the original bytes of the one selected placed image; an
   importer takes every picture format made of pixels that the engine knows (`glue/src/picture-files.ts`,
   from the engine's one table), Photoshop files and EPS. PNG and JPEG, including

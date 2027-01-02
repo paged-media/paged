@@ -29,7 +29,7 @@ import {
 } from "@paged-media/shell";
 
 import { PRESETS, soloPresetId } from "./presets";
-import { SOLO_PROFILES } from "../solo/profiles";
+import { SOLO_NAMES } from "../solo/profiles";
 
 export function profileFromSearch(search: string): {
   profile: ResolvedProfile;
@@ -46,6 +46,6 @@ export function profileFromSearch(search: string): {
   // `?solo=` takes exactly the names ADR 213 declared (`paged.draw`, …);
   // anything else is unknown, as it always was.
   const soloPreset =
-    solo && Object.hasOwn(SOLO_PROFILES, solo) ? soloPresetId(solo) : solo;
+    solo && SOLO_NAMES.includes(solo) ? soloPresetId(solo) : solo;
   return resolveProfile({ extends: named || soloPreset || "full" }, PRESETS);
 }

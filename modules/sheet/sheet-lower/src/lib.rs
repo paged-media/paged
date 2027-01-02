@@ -36,9 +36,9 @@
 //!
 //! ## T0 rulings (each documented at its use site)
 //!
-//! - **Column width** (spec §8.2): model `col_widths` are xlsx character
-//!   units; `width_pt = chars * `[`CHAR_TO_PT`]. Absent => the xlsx default
-//!   [`DEFAULT_COL_CHARS`] (8.43 ch => 44.2575 pt).
+//! - **Column width** (sheet ADR 544): the model's `col_widths` are the
+//!   widths the workbook stores; `sheet_core::width` turns them into points
+//!   as Excel does (a column nobody sized is 64 px = 48 pt for Calibri 11).
 //! - **Row height** (spec §8.2): model `row_heights` are already points;
 //!   absent => [`DEFAULT_ROW_PT`] (15.0 pt).
 //! - **Cell text** (spec §8.3): "the lowered text *is* the formatted
@@ -117,21 +117,11 @@ pub use condfmt::{
     CfBlock, CfOperator, CfRule, CfRuleKind, ColorScale, DataBar, ScaleStop, SheetCondFmt,
 };
 pub use tracks::{
-    col_width_pt, heading_col_width_pt, lower_tracks, lower_tracks_cf, lower_tracks_styled,
-    row_height_pt, TrackOptions, HEADING_INDEX,
+    heading_col_width_pt, lower_tracks, lower_tracks_cf, lower_tracks_styled, row_height_pt,
+    TrackOptions, HEADING_INDEX,
 };
 
 // ---- T0 geometry rulings (spec §8.2). ----
-
-/// xlsx character-unit -> point conversion for column widths (T0 ruling,
-/// spec §8.2). One xlsx "character" ~= 7 px at 96 dpi; in points
-/// `7 px * 72/96 = 5.25 pt`.
-pub const CHAR_TO_PT: f64 = 5.25;
-
-/// The xlsx default column width in characters (`<sheetFormatPr
-/// defaultColWidth>` absent => Excel's 8.43). Used when a column has no
-/// explicit width — `8.43 * 5.25 = 44.2575 pt`.
-pub const DEFAULT_COL_CHARS: f64 = 8.43;
 
 /// The default row height in points (Excel's 15 pt for the default font).
 /// Model `row_heights` are already points, so this is a direct fallback.
@@ -246,7 +236,7 @@ pub struct LoweredCell {
 
 /// One run of a rich-text cell: its text and its style (a key into the same
 /// styles table).
-#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq, Hash, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredRun {
     pub text: String,
@@ -288,8 +278,8 @@ pub struct LoweredStyle {
     /// Underlined text (Wave 6; omitted on the wire when false).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub underline: bool,
-    /// Vertical alignment (`"top"` / `"center"` / `"bottom"`); omitted when
-    /// the default.
+    /// Vertical alignment (`"top"` / `"center"` / `"justify"` /
+    /// `"distributed"` / `"bottom"`); omitted when the default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v_align: Option<String>,
     /// Wrap text inside the cell (omitted when false).
@@ -647,10 +637,7 @@ pub fn lower_range_cf(
         if ws.is_some_and(|w| w.col_hidden(c)) {
             continue;
         }
-        let chars = ws
-            .and_then(|w| w.col_widths.get(&c).copied())
-            .unwrap_or(DEFAULT_COL_CHARS);
-        let width_pt = chars * CHAR_TO_PT;
+        let width_pt = model.col_width_pt(sheet, c);
         cols.push(LoweredCol {
             index: c - left,
             width_pt,
@@ -692,11 +679,7 @@ pub fn lower_range_cf(
                     let d = lower_cell_cf(&mut styler, model, r, c, cell, &mut cache, &ctx);
                     // cf evaluates at the cell's MODEL (absolute) coordinates.
                     let key = styler.key_for_display(r, c, cell, d.color);
-                    let runs = styler.runs(sheet, r, c, cell, &d.text).map(|rs| {
-                        rs.into_iter()
-                            .map(|(text, style_key)| LoweredRun { text, style_key })
-                            .collect()
-                    });
+                    let runs = styler.runs(sheet, (r, c), cell, &d.text);
                     // Data-bar geometry (the page-draw lane): a separate pass
                     // from the style override — a cell can carry both a dxf
                     // style and a drawn bar (Excel layers them).
@@ -888,6 +871,56 @@ pub fn lower_cell(
     (text, align)
 }
 
+/// What a cell shows of a value it is too narrow for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Narrow {
+    /// As much of the text as there is room for.
+    #[default]
+    Text,
+    /// `#` from side to side.
+    Hashes,
+    /// The number at these bytes of the text with fewer decimals or an
+    /// exponent, and `#` when that does not fit either.
+    Number { start: usize, end: usize },
+}
+
+impl Narrow {
+    /// Only General rounds to the cell; any other format says its digits.
+    fn of(
+        value: &CellValue,
+        code: &str,
+        text: &str,
+        cache: &mut FormatCache,
+        ctx: &FormatCtx,
+    ) -> Self {
+        let number = match value {
+            CellValue::Text(_) | CellValue::Empty => return Self::Text,
+            CellValue::Bool(_) | CellValue::Error(_) => return Self::Hashes,
+            CellValue::Number(n) => *n,
+        };
+        if code.eq_ignore_ascii_case("general") {
+            let start = text.len() - text.trim_start_matches('-').len();
+            let end = text.len();
+            return Self::Number { start, end };
+        }
+        if !code.to_ascii_lowercase().contains("general") {
+            return Self::Hashes;
+        }
+        let written = cache.get("General").ok().and_then(|general| {
+            let value = CellValue::Number(number.abs());
+            let number = sheet_format::format_value_display(&value, general, ctx).text;
+            Some((text.find(&number)?, number.len()))
+        });
+        match written {
+            Some((start, n)) => Self::Number {
+                start,
+                end: start + n,
+            },
+            None => Self::Hashes,
+        }
+    }
+}
+
 /// One cell as it displays: its text (a TAB where a repeat fill stands), its
 /// alignment, the number format's colour and the fill character. What both
 /// surfaces render a cell's text from ([`lower_cell`] is its text and
@@ -898,6 +931,9 @@ pub struct CellDisplay {
     pub align: Align,
     pub color: Option<sheet_format::FormatColor>,
     pub fill: Option<char>,
+    pub narrow: Narrow,
+    /// The style names no alignment: `align` is the value's own.
+    pub general: bool,
 }
 
 /// [`lower_cell`] with the number format's colour and repeat fill
@@ -939,8 +975,10 @@ pub fn lower_cell_display_code(
     };
     let style_align = model.styles.style(cell.style).align;
     CellDisplay {
+        narrow: Narrow::of(&cell.value, code, &text, cache, ctx),
         text,
         align: resolve_align(style_align, &cell.value),
+        general: style_align == Align::General,
         color,
         fill,
     }
@@ -1042,6 +1080,28 @@ mod tests {
     }
 
     #[test]
+    fn only_a_general_number_is_shortened() {
+        let ctx = FormatCtx::new(Default::default(), Default::default());
+        let mut cache = FormatCache::default();
+        let mut of =
+            |v: CellValue, code: &str, text: &str| Narrow::of(&v, code, text, &mut cache, &ctx);
+        let number = |start, end| Narrow::Number { start, end };
+        let n = CellValue::Number;
+        assert_eq!(of(n(-1234.5), "General", "-1234.5"), number(1, 7));
+        // Eleven digits are all it shows.
+        assert_eq!(
+            of(n(123456789.123), "General", "123456789.1"),
+            number(0, 11)
+        );
+        let unit = "\"Q1 \"General\" kg\"";
+        assert_eq!(of(n(0.1), unit, "Q1 0.1 kg"), number(3, 6));
+        assert_eq!(of(n(0.5), "0.0", "0.5"), Narrow::Hashes);
+        let text = CellValue::Text("1234.5".into());
+        assert_eq!(of(text, "General", "1234.5"), Narrow::Text);
+        assert_eq!(of(CellValue::Bool(true), "General", "TRUE"), Narrow::Hashes);
+    }
+
+    #[test]
     fn cols_rows_geometry_defaults() {
         let (m, s) = model_with(&[]);
         let lc = lower_range(
@@ -1057,8 +1117,8 @@ mod tests {
         );
         assert_eq!(lc.cols.len(), 2);
         assert_eq!(lc.rows.len(), 2);
-        // Default col width 8.43 ch * 5.25 = 44.2575 pt.
-        assert!((lc.cols[0].width_pt - 44.2575).abs() < 1e-9);
+        // A default column is 64 px wide.
+        assert!((lc.cols[0].width_pt - 48.0).abs() < 1e-9);
         assert_eq!(lc.cols[1].index, 1);
         // Default row height 15 pt.
         assert!((lc.rows[0].height_pt - 15.0).abs() < 1e-9);
@@ -1306,8 +1366,8 @@ mod tests {
         // First h-rule at y=0, last at total height (2 * 15 = 30).
         assert_eq!(lc.rules.h[0].at, 0.0);
         assert!((lc.rules.h[2].at - 30.0).abs() < 1e-9);
-        // h-rules span the full width (2 * 44.2575).
-        let w = 2.0 * 44.2575;
+        // h-rules span the full width (2 * 48 pt).
+        let w = 2.0 * 48.0;
         assert!((lc.rules.h[0].to - w).abs() < 1e-9);
         // v-rules span the full height.
         assert!((lc.rules.v[0].to - 30.0).abs() < 1e-9);

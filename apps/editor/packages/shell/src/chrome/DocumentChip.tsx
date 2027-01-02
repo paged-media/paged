@@ -28,7 +28,10 @@ import { useStrings } from "@paged-media/strings";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { loadingWords } from "../cockpit/canvas-frame/LoadingStatus";
 import { useDocument } from "../state/document-context";
-import { useModuleDocument } from "../state/documents/document-kind";
+import {
+  useKindDocument,
+  useModuleDocument,
+} from "../state/documents/document-kind";
 import { editorOwnsPage } from "../state/editor-root";
 import { useEditorScope } from "../state/editor-scope";
 import { HEADER } from "./messages";
@@ -56,11 +59,12 @@ export function DocumentChip({ status }: { status?: string }) {
   const ready = engine === "settled";
   // An application's own document has no pages in the engine (ADR 1266).
   const own = useModuleDocument();
+  const kind = useKindDocument();
   const open = own !== null || handle !== null;
   const name = open
     ? (own ? null : meta?.documentName) ||
       sourceName ||
-      strings.t(HEADER.untitled)
+      strings.t(kind ? HEADER.untitledFile : HEADER.untitled)
     : loading
       ? loading.name || strings.t(HEADER.untitled)
       : strings.t(HEADER.noDocument);

@@ -19,12 +19,11 @@
 // GridScene — the TS MIRROR of the Rust grid-scene IR (sheet-grid, spec
 // §8.1, S-02). The Rust side serialises camelCase (serde
 // rename_all="camelCase"); this file is the host-side CONTRACT for the
-// already-windowed viewport the engine hands across the wasm door, PLUS
-// the PURE geometry translation the grid panel draws — `gridSceneToSvg`
-// and the click/selection helpers. It is rendering-geometry ONLY: zero
-// spreadsheet semantics (CLAUDE.md hard rule — parse/eval/format/window
-// all happen in the Rust crates; this is the shape the panel consumes and
-// the SVG it paints over the active sheet).
+// already-windowed viewport the engine hands across the wasm door, PLUS the
+// PURE geometry a pointer needs: hit tests, the editor's rectangle, the
+// selection's. It is geometry ONLY: zero spreadsheet semantics (CLAUDE.md
+// hard rule — parse/eval/format/window all happen in the Rust crates), and
+// it draws nothing: the engine draws a grid's cells (sheet ADR 546).
 //
 // Coordinates: the scene's `xOffsets`/`yOffsets` are VIEWPORT-LOCAL
 // content-space points (the first displayed track starts at 0), carrying
@@ -34,23 +33,13 @@
 // cell at `(row, col)` sits at display index `rowPos(vp, row)` /
 // `colPos(vp, col)` — never `row - firstRow` (that holds only without a
 // frozen band or hidden tracks, the fallback for hand-written scenes).
-// The translation is the same geometry the page lowering uses for its
-// rules — one geometry, two surfaces (spec §8.1).
 //
 // The styles table mirrors `LoweredStyle` (re-exported from ./lowered):
 // the grid and the page lowering share ONE style wire shape so a cell
 // reads identically on both surfaces (spec §8.3). `styleKey` on a cell
 // indexes into `styles`.
 
-import type {
-  RasterOp,
-  SceneItem,
-  SceneLayer,
-  ScenePaint,
-  ScenePathSeg,
-} from "@paged-media/plugin-api";
-
-import { escapeXmlAttr } from "@paged-media/helpers";
+import type { RasterOp } from "@paged-media/plugin-api";
 
 import type { ChartPrimitive } from "./chart";
 import type {
@@ -108,12 +97,8 @@ export interface GridCell {
   styleKey?: number;
   /** The text wraps inside the cell (from the style). */
   wrap?: boolean;
-  /** `"top"` / `"center"` / `"bottom"`; absent = bottom. */
+  /** `"top"`, `"center"`, `"justify"`, `"distributed"` or `"bottom"`; absent = bottom. */
   vAlign?: string;
-  /** For a left/right-aligned, non-wrapping text cell: the farthest sheet
-   *  column its text may spill into (empty neighbours, within the window
-   *  and the pane). The painter clips the text there. */
-  overflowTo?: number;
   /** The number format's repeat-fill character; `text` then holds a TAB
    *  where it stands (see `LoweredCell.fill`). */
   fill?: string;
@@ -204,8 +189,8 @@ export interface GridSparkline {
  *  geometry, the visible populated cells, the style table, the gridlines
  *  (viewport-local content-space rules, h/v), the optional selection
  *  rectangle, the optional frozen-pane split, the cell-comment markers, and
- *  the conditional-formatting data bars. The panel turns this into an SVG it
- *  overlays the sheet frame with; it never computes any of it. */
+ *  the conditional-formatting data bars. A pointer and the accessible grid
+ *  read it; the engine draws the cells from its own view. */
 export interface GridScene {
   viewport: GridViewport;
   cells: GridCell[];
@@ -272,17 +257,6 @@ export interface GridPicture {
   adjustments?: RasterOp[];
 }
 
-/** The key a picture's decoded image is kept under: its media part, and
- *  its filter stack when it has one (the same part corrected twice is two
- *  images). */
-export function pictureKey(
-  p: Pick<GridPicture, "media" | "adjustments">,
-): string {
-  return p.adjustments && p.adjustments.length > 0
-    ? `${p.media}#${JSON.stringify(p.adjustments)}`
-    : p.media;
-}
-
 /** The hyperlink under a viewport-local point, or null. */
 export function linkAt(
   scene: Pick<GridScene, "links">,
@@ -294,20 +268,6 @@ export function linkAt(
       (l) => x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h,
     ) ?? null
   );
-}
-
-/** The box a picture is drawn in: its own, or for an image in a cell the
- *  largest box of the image's aspect ratio centred in the cell. */
-export function pictureBox(
-  p: GridPicture,
-  natural?: { width: number; height: number },
-): [number, number, number, number] {
-  if (!p.inCell || !natural || natural.width <= 0 || natural.height <= 0)
-    return [p.x, p.y, p.w, p.h];
-  const k = Math.min(p.w / natural.width, p.h / natural.height);
-  const w = natural.width * k;
-  const h = natural.height * k;
-  return [p.x + (p.w - w) / 2, p.y + (p.h - h) / 2, w, h];
 }
 
 /** What a sheet frame asks the engine for (ADR 510; mirrors Rust
@@ -340,66 +300,18 @@ export interface FrameWindow {
   partialCol: number | null;
 }
 
-/** Tunable geometry for `gridSceneToSvg` — paint-time constants the panel
- *  picks (token-resolved colours, text padding/baseline). All defaults
- *  are sober publishing values for paper; the panel passes the paper
- *  tokens (`--paper-*`). */
-export interface GridSvgOptions {
-  /** Left inset of cell text from its column's leading edge (pt). */
-  pad: number;
-  /** Baseline offset of cell text from its row's top edge (pt). */
-  baseline: number;
-  /** Cell text font-size (pt). */
-  fontSizePt: number;
-  /** Cell text font-family (CSS value; the panel passes `--font-*`). */
-  fontFamily: string;
-  /** Default text colour when a style carries none. */
-  textColor: string;
-  /** Gridline stroke colour. */
-  gridColor: string;
-  /** Gridline stroke width (pt). */
-  gridWidth: number;
-  /** Selection rectangle stroke colour. */
-  selectionColor: string;
-  /** Selection rectangle fill (a translucent wash). */
-  selectionFill: string;
-  /** Selection stroke width (pt). */
-  selectionWidth: number;
-  /** Frozen-pane split-line colour (spec §8.1). */
-  freezeColor: string;
-  /** Frozen-pane split-line width (pt) — heavier than a gridline. */
-  freezeWidth: number;
-  /** Cell-comment indicator (corner triangle) colour (spec §10.2). */
-  commentColor: string;
-  /** Cell-comment indicator triangle leg length (pt). */
-  commentSize: number;
-  /** Conditional-formatting data-bar opacity wash (0–1) — the bar is drawn
-   *  behind the cell value, so a light alpha keeps the text legible (spec
-   *  §8.2/§10.4). The bar's hue comes from the rule (`GridDataBar.fill`). */
-  dataBarOpacity: number;
-}
+/** The column-heading strip's height, pt. */
+export const COL_HEADING_HEIGHT_PT = 16;
+/** The size of the heading's numbers and letters, pt. */
+const HEADING_FONT_PT = 8.5;
 
-/** Sober defaults, drawn for paper: the cells carry the workbook's own
- *  fills and font colours, so the grid is always drawn on a paper ground
- *  (the page, or the Grid panel's paper surface), never on the chrome.
- *  The panel passes the paper tokens (`--paper-*`) for these colours. */
-export const DEFAULT_GRID_SVG_OPTIONS: GridSvgOptions = {
-  pad: 3,
-  baseline: 11,
-  fontSizePt: 10,
-  fontFamily: "sans-serif",
-  textColor: "#1a1a1a",
-  gridColor: "#d0d0d0",
-  gridWidth: 0.5,
-  selectionColor: "#2b6cb0",
-  selectionFill: "rgba(43,108,176,0.12)",
-  selectionWidth: 1.5,
-  freezeColor: "#808080",
-  freezeWidth: 1.25,
-  commentColor: "#d93636",
-  commentSize: 4,
-  dataBarOpacity: 0.85,
-};
+/** The row-heading strip's width for a window starting at `topRow`
+ *  (0-based): wide enough for the row numbers a few screens further down, so
+ *  it does not change width on every scroll step. */
+export function rowHeadingWidthPt(topRow: number): number {
+  const digits = String(topRow + 200).length;
+  return Math.max(26, 8 + digits * HEADING_FONT_PT * 0.62);
+}
 
 /** Total viewport width (pt) — the trailing x boundary (0 when empty). */
 export function viewportWidthPt(scene: GridScene): number {
@@ -491,8 +403,8 @@ export function colBand(
   return bandOf(vp.colIndices, vp.firstCol, vp.cols, start, count);
 }
 
-/** A cell's text with its repeat fill written once (the views that do not
- *  measure text: the SVG and scene-layer renderers). `text` carries a TAB
+/** A cell's text with its repeat fill written once (a view that does not
+ *  measure text: the accessible grid). `text` carries a TAB
  *  where the fill stands (`GridCell.fill`). */
 export function fillOnce(text: string, fill: string | undefined): string {
   return fill === undefined ? text : text.replace("\t", fill);
@@ -511,165 +423,6 @@ export function cellRect(
   const x = vp.xOffsets[ci];
   const y = vp.yOffsets[ri];
   return [x, y, vp.xOffsets[ci + 1] - x, vp.yOffsets[ri + 1] - y];
-}
-
-/** The text-anchor SVG attribute value for an alignment. `"general"` is
- *  resolved upstream in Rust (the engine emits a concrete left/right/
- *  center for general cells), so it is treated as left here — a defensive
- *  default the panel never actually hits. */
-function anchorFor(align: Align): "start" | "middle" | "end" {
-  switch (align) {
-    case "right":
-      return "end";
-    case "center":
-      return "middle";
-    default:
-      return "start";
-  }
-}
-
-/** The x text position for a cell, honouring its alignment within its
- *  column band (`[x0, x1]` viewport-local pt). */
-function textX(align: Align, x0: number, x1: number, pad: number): number {
-  switch (align) {
-    case "right":
-      return x1 - pad;
-    case "center":
-      return (x0 + x1) / 2;
-    default:
-      return x0 + pad;
-  }
-}
-
-/** Escape the five XML-significant characters for safe embedding in SVG
- *  text / attribute values. The cell text is ALREADY the formatted value
- *  (Rust); this only makes it XML-safe. */
-function xmlEscape(s: string): string {
-  return escapeXmlAttr(s).replace(/'/g, "&apos;");
-}
-
-/** Look up a style by key in the scene's table (the default key-0 style
- *  when absent — matching the engine's IR-v2 default). */
-function styleOf(
-  scene: GridScene,
-  key: number | undefined,
-): LoweredStyle | undefined {
-  if (key === undefined) return scene.styles.find((s) => s.key === 0);
-  return (
-    scene.styles.find((s) => s.key === key) ??
-    scene.styles.find((s) => s.key === 0)
-  );
-}
-
-/** Build the `<rect>` fills for every cell carrying a `fillRgb` style.
- *  Drawn FIRST (under text + gridlines). Viewport-local pt geometry. */
-function fillRects(scene: GridScene, vp: GridViewport): string {
-  const parts: string[] = [];
-  for (const cell of scene.cells) {
-    const r = cellRect(vp, cell.row, cell.col);
-    if (!r) continue;
-    const fill = styleOf(scene, cell.styleKey)?.fillRgb;
-    if (!fill) continue;
-    parts.push(
-      `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" ` +
-        `fill="${xmlEscape(fill)}"/>`,
-    );
-  }
-  for (const m of scene.merges ?? []) {
-    const fill = styleOf(scene, m.styleKey)?.fillRgb;
-    if (!fill) continue;
-    parts.push(
-      `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" ` +
-        `fill="${xmlEscape(fill)}"/>`,
-    );
-  }
-  return parts.join("");
-}
-
-/** Build the gridline `<line>` elements from the scene's rule sets
- *  (viewport-local pt). H-rules run along x at a given y (`at`); v-rules
- *  run along y at a given x. */
-function gridLines(rules: Rules, o: GridSvgOptions): string {
-  const line = (x1: number, y1: number, x2: number, y2: number): string =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ` +
-    `stroke="${o.gridColor}" stroke-width="${o.gridWidth}"/>`;
-  const parts: string[] = [];
-  for (const r of rules.h) parts.push(line(r.from, r.at, r.to, r.at));
-  for (const r of rules.v) parts.push(line(r.at, r.from, r.at, r.to));
-  return parts.join("");
-}
-
-/** Build the per-cell border `<line>` elements from style flags
- *  (top/right/bottom/left). Drawn over the gridlines so an explicit
- *  border wins visually. */
-function cellBorders(
-  scene: GridScene,
-  vp: GridViewport,
-  o: GridSvgOptions,
-): string {
-  const parts: string[] = [];
-  const seg = (x1: number, y1: number, x2: number, y2: number): string =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ` +
-    `stroke="${o.textColor}" stroke-width="${o.gridWidth * 2}"/>`;
-  for (const cell of scene.cells) {
-    const r = cellRect(vp, cell.row, cell.col);
-    if (!r) continue;
-    const style = styleOf(scene, cell.styleKey);
-    if (!style) continue;
-    const x0 = r[0];
-    const x1 = r[0] + r[2];
-    const y0 = r[1];
-    const y1 = r[1] + r[3];
-    if (style.borderTop) parts.push(seg(x0, y0, x1, y0));
-    if (style.borderBottom) parts.push(seg(x0, y1, x1, y1));
-    if (style.borderLeft) parts.push(seg(x0, y0, x0, y1));
-    if (style.borderRight) parts.push(seg(x1, y0, x1, y1));
-  }
-  return parts.join("");
-}
-
-/** Build the cell `<text>` elements (already-formatted text, alignment,
- *  per-style colour/weight/italic/size). Viewport-local pt geometry. */
-function cellTexts(
-  scene: GridScene,
-  vp: GridViewport,
-  o: GridSvgOptions,
-): string {
-  const parts: string[] = [];
-  const texts: {
-    text: string;
-    fill?: string;
-    align: Align;
-    styleKey?: number;
-    r: number[];
-  }[] = [];
-  for (const cell of scene.cells) {
-    const r = cellRect(vp, cell.row, cell.col);
-    if (r && cell.text.length > 0) texts.push({ ...cell, r });
-  }
-  for (const m of scene.merges ?? []) {
-    if (m.text.length > 0) texts.push({ ...m, r: [m.x, m.y, m.w, m.h] });
-  }
-  for (const cell of texts) {
-    const style = styleOf(scene, cell.styleKey);
-    const x0 = cell.r[0];
-    const x1 = cell.r[0] + cell.r[2];
-    const y0 = cell.r[1];
-    const x = textX(cell.align, x0, x1, o.pad);
-    const y = y0 + o.baseline;
-    const size = style?.fontSizePt ?? o.fontSizePt;
-    const family = style?.fontName ?? o.fontFamily;
-    const color = style?.textRgb ?? o.textColor;
-    const weight = style?.bold ? ' font-weight="700"' : "";
-    const italic = style?.italic ? ' font-style="italic"' : "";
-    parts.push(
-      `<text x="${x}" y="${y}" font-size="${size}" ` +
-        `font-family="${xmlEscape(family)}" fill="${xmlEscape(color)}" ` +
-        `text-anchor="${anchorFor(cell.align)}"${weight}${italic}>` +
-        `${xmlEscape(fillOnce(cell.text, cell.fill))}</text>`,
-    );
-  }
-  return parts.join("");
 }
 
 /** The viewport-local pt rectangle of the selection (clamped to the
@@ -745,404 +498,6 @@ export function hitSelectionBorder(
   const nearV = Math.abs(x - rx) <= tol || Math.abs(x - (rx + rw)) <= tol;
   const nearH = Math.abs(y - ry) <= tol || Math.abs(y - (ry + rh)) <= tol;
   return nearV || nearH;
-}
-
-/** The fill-drag target outline rect (clamped to the window), or null. */
-function fillPreviewRect(
-  scene: GridScene,
-): [number, number, number, number] | null {
-  if (!scene.fillPreview) return null;
-  return selectionRect({ ...scene, selection: scene.fillPreview });
-}
-
-/** Build the frozen-pane split `<line>`s (spec §8.1): a heavier rule at the
- *  bottom edge of the frozen row band and the right edge of the frozen column
- *  band. The engine pins the frozen tracks at the top/left of every window,
- *  so the split is always on screen while a pane is frozen; a hand-written
- *  scene without `frozenRows`/`frozenCols` keeps the old rule (drawn only
- *  when the window starts at the sheet origin). "" when nothing is frozen. */
-function freezeSplitSvg(scene: GridScene, o: GridSvgOptions): string {
-  const fz = scene.freeze;
-  if (!fz) return "";
-  const vp = scene.viewport;
-  const w = viewportWidthPt(scene);
-  const h = viewportHeightPt(scene);
-  const line = (x1: number, y1: number, x2: number, y2: number): string =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ` +
-    `stroke="${o.freezeColor}" stroke-width="${o.freezeWidth}"/>`;
-  const parts: string[] = [];
-  // Horizontal split at the frozen row band's bottom edge (only when the
-  // origin row is on screen and the band fits in the viewport).
-  const pinnedRows = vp.frozenRows !== undefined;
-  const pinnedCols = vp.frozenCols !== undefined;
-  if (
-    fz.rows > 0 &&
-    (pinnedRows || vp.firstRow === 0) &&
-    fz.frozenHeightPt <= h
-  ) {
-    parts.push(line(0, fz.frozenHeightPt, w, fz.frozenHeightPt));
-  }
-  // Vertical split at the frozen column band's right edge.
-  if (
-    fz.cols > 0 &&
-    (pinnedCols || vp.firstCol === 0) &&
-    fz.frozenWidthPt <= w
-  ) {
-    parts.push(line(fz.frozenWidthPt, 0, fz.frozenWidthPt, h));
-  }
-  return parts.join("");
-}
-
-/** Build the cell-comment indicator `<polygon>`s (spec §10.2, preserve-first):
- *  a small filled triangle in each commented cell's top-right corner — the
- *  classic comment-note marker. The engine already gave each marker's top-right
- *  corner `(x, y)` (viewport-local pt); the triangle hangs down-and-left from
- *  it. "" when no cell carries a comment. */
-function commentMarkersSvg(scene: GridScene, o: GridSvgOptions): string {
-  const markers = scene.comments ?? [];
-  if (markers.length === 0) return "";
-  const s = o.commentSize;
-  return markers
-    .map((m) => {
-      // Triangle: corner, corner-left, corner-down (a right triangle hugging
-      // the cell's top-right corner).
-      const pts = `${m.x - s},${m.y} ${m.x},${m.y} ${m.x},${m.y + s}`;
-      return `<polygon points="${pts}" fill="${o.commentColor}"/>`;
-    })
-    .join("");
-}
-
-/** Build the conditional-formatting data-bar `<rect>`s (spec §8.2/§10.4): one
- *  filled rect per visible data bar, in viewport-local pt with the engine-given
- *  geometry (already inset + proportional). Drawn UNDER the cell text (so the
- *  value reads over the bar, like Excel) with a light opacity wash. "" when the
- *  scene carries no data bars. Each bar's `(row, col)` is absolute; only those
- *  inside the window draw (the engine already windowed them, but we re-check
- *  defensively against a hand-built scene). PURE geometry — zero spreadsheet
- *  semantics (the engine computed the proportion). */
-function dataBarsSvg(scene: GridScene, o: GridSvgOptions): string {
-  const bars = scene.databars ?? [];
-  if (bars.length === 0) return "";
-  const vp = scene.viewport;
-  const parts: string[] = [];
-  for (const b of bars) {
-    if (!cellRect(vp, b.row, b.col)) continue;
-    if (b.w <= 0 || b.h <= 0) continue; // a zero-fraction bar draws nothing
-    parts.push(
-      `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" ` +
-        `fill="${xmlEscape(b.fill)}" fill-opacity="${o.dataBarOpacity}"/>`,
-    );
-  }
-  return parts.join("");
-}
-
-/** Build the selection `<rect>` (fill wash + stroke), or "" when there is
- *  no visible selection. */
-function selectionSvg(scene: GridScene, o: GridSvgOptions): string {
-  const rect = selectionRect(scene);
-  if (!rect) return "";
-  const [x, y, w, h] = rect;
-  return (
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" ` +
-    `fill="${o.selectionFill}" stroke="${o.selectionColor}" ` +
-    `stroke-width="${o.selectionWidth}"/>` +
-    fillChromeSvg(scene, o)
-  );
-}
-
-/** The fill handle square + a fill drag's target outline (Wave 5). */
-function fillChromeSvg(scene: GridScene, o: GridSvgOptions): string {
-  let out = "";
-  const p = fillPreviewRect(scene);
-  if (p) {
-    out +=
-      `<rect data-fill-preview x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}" ` +
-      `fill="none" stroke="${o.selectionColor}" stroke-width="${o.selectionWidth}" ` +
-      `stroke-dasharray="3 2"/>`;
-  }
-  const h = fillHandleRect(scene);
-  if (h) {
-    out +=
-      `<rect data-fill-handle x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" ` +
-      `fill="${o.selectionColor}"/>`;
-  }
-  return out;
-}
-
-/**
- * Translate a [`GridScene`] into a self-contained SVG string the panel
- * overlays the active sheet with (spec §8.1). PURE rendering geometry:
- * fills (under), gridlines, cell borders, cell text (already formatted in
- * Rust), and the selection rectangle (over). The SVG `viewBox` is the
- * viewport's total content-space pt extent so the panel can size it to the
- * frame at any zoom (vector-crisp by construction).
- *
- * Layer order (back to front): cell fills → gridlines → cell borders →
- * data bars → cell text → frozen-pane split → comment markers → selection
- * chrome. (Data bars sit behind the value text, like Excel.)
- */
-export function gridSceneToSvg(
-  scene: GridScene,
-  opts: Partial<GridSvgOptions> = {},
-): string {
-  const o: GridSvgOptions = { ...DEFAULT_GRID_SVG_OPTIONS, ...opts };
-  const vp = scene.viewport;
-  const w = viewportWidthPt(scene);
-  const h = viewportHeightPt(scene);
-  const body =
-    fillRects(scene, vp) +
-    gridLines(scene.gridlines, o) +
-    cellBorders(scene, vp, o) +
-    dataBarsSvg(scene, o) +
-    cellTexts(scene, vp, o) +
-    freezeSplitSvg(scene, o) +
-    commentMarkersSvg(scene, o) +
-    selectionSvg(scene, o);
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ` +
-    `width="${w}" height="${h}" data-grid-svg>${body}</svg>`
-  );
-}
-
-// ── in-frame grid (C-1 sceneLayer, S-02) ────────────────────────────────────
-// The SAME windowed geometry `gridSceneToSvg` paints in the panel, lowered to
-// the engine's `SceneLayer` IR so the grid renders INSIDE a frame on the
-// canvas through `host.contribute.sceneLayer()` — one geometry, two surfaces
-// (the panel SVG + the in-frame vector layer). Coordinates are viewport-local
-// content points (the engine already windowed them); core applies the frame's
-// ItemTransform + content-box clip. v1: cell text is positioned at the cell's
-// leading edge (left); right/centre alignment in the in-frame grid is a
-// follow-on (the print lowering already aligns natively, §8.3). Colours are
-// the concrete RGB the engine/style table carry (or the sober defaults); CSS
-// `var(--…)` tokens don't parse and fall back to the default.
-
-/** Parse a CSS colour string (`#rgb`, `#rrggbb`, `rgb(...)`, `rgba(...)`) to a
- *  sRGB [`ScenePaint`]. Falls back to opaque black on anything else (e.g. a
- *  `var(--…)` token), so the layer is never silently invisible. */
-export function cssColorToScenePaint(css: string): ScenePaint {
-  const s = css.trim();
-  const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(s);
-  if (hex) {
-    const h = hex[1];
-    const full =
-      h.length === 3
-        ? h
-            .split("")
-            .map((c) => c + c)
-            .join("")
-        : h;
-    return {
-      r: parseInt(full.slice(0, 2), 16) / 255,
-      g: parseInt(full.slice(2, 4), 16) / 255,
-      b: parseInt(full.slice(4, 6), 16) / 255,
-      a: 1,
-    };
-  }
-  const rgb = /^rgba?\(([^)]+)\)$/.exec(s);
-  if (rgb) {
-    const p = rgb[1].split(",").map((v) => parseFloat(v.trim()));
-    if (p.length >= 3 && p.every((v) => Number.isFinite(v))) {
-      return {
-        r: p[0] / 255,
-        g: p[1] / 255,
-        b: p[2] / 255,
-        a: p.length >= 4 ? p[3] : 1,
-      };
-    }
-  }
-  return { r: 0, g: 0, b: 0, a: 1 };
-}
-
-function rectPath(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): ScenePathSeg[] {
-  return [
-    { op: "moveTo", x: x0, y: y0 },
-    { op: "lineTo", x: x1, y: y0 },
-    { op: "lineTo", x: x1, y: y1 },
-    { op: "lineTo", x: x0, y: y1 },
-    { op: "close" },
-  ];
-}
-
-/** Lower a [`GridScene`] to a [`SceneLayer`] (cell fills + gridlines + cell
- *  text) for in-frame rendering via `host.contribute.sceneLayer()` (C-1 /
- *  S-02). The submission order — fills, then lines, then text — paints text
- *  over fills over lines. */
-export function gridSceneToSceneLayer(
-  scene: GridScene,
-  opts: Partial<GridSvgOptions> = {},
-): SceneLayer {
-  const o: GridSvgOptions = { ...DEFAULT_GRID_SVG_OPTIONS, ...opts };
-  const vp = scene.viewport;
-  const items: SceneItem[] = [];
-  // Cells and merged areas as `[rect, text, styleKey]` boxes.
-  const boxes: {
-    r: [number, number, number, number];
-    text: string;
-    styleKey?: number;
-  }[] = [];
-  for (const cell of scene.cells) {
-    const r = cellRect(vp, cell.row, cell.col);
-    if (r)
-      boxes.push({
-        r,
-        text: fillOnce(cell.text, cell.fill),
-        styleKey: cell.styleKey,
-      });
-  }
-  for (const m of scene.merges ?? []) {
-    boxes.push({
-      r: [m.x, m.y, m.w, m.h],
-      text: fillOnce(m.text, m.fill),
-      styleKey: m.styleKey,
-    });
-  }
-
-  // 1 — cell background fills.
-  for (const b of boxes) {
-    const fill = styleOf(scene, b.styleKey)?.fillRgb;
-    if (!fill) continue;
-    const [x, y, w, h] = b.r;
-    items.push({
-      kind: "fillPath",
-      path: rectPath(x, y, x + w, y + h),
-      paint: cssColorToScenePaint(fill),
-    });
-  }
-
-  // 2 — gridlines (h run along x at `at`; v run along y at `at`).
-  const gridPaint = cssColorToScenePaint(o.gridColor);
-  for (const r of scene.gridlines.h) {
-    items.push({
-      kind: "strokePath",
-      path: [
-        { op: "moveTo", x: r.from, y: r.at },
-        { op: "lineTo", x: r.to, y: r.at },
-      ],
-      paint: gridPaint,
-      width: o.gridWidth,
-    });
-  }
-  for (const r of scene.gridlines.v) {
-    items.push({
-      kind: "strokePath",
-      path: [
-        { op: "moveTo", x: r.at, y: r.from },
-        { op: "lineTo", x: r.at, y: r.to },
-      ],
-      paint: gridPaint,
-      width: o.gridWidth,
-    });
-  }
-
-  // 2.5 — conditional-formatting data bars (spec §8.2/§10.4): one filled rect
-  //       per visible bar, drawn over fills + gridlines but UNDER the cell text
-  //       (so the value reads over the bar). The geometry is engine-computed
-  //       (inset + proportional); a light opacity keeps text legible.
-  for (const b of scene.databars ?? []) {
-    if (!cellRect(vp, b.row, b.col)) continue;
-    if (b.w <= 0 || b.h <= 0) continue;
-    const paint = cssColorToScenePaint(b.fill);
-    items.push({
-      kind: "fillPath",
-      path: rectPath(b.x, b.y, b.x + b.w, b.y + b.h),
-      paint: { ...paint, a: paint.a * o.dataBarOpacity },
-    });
-  }
-
-  // 2.6 — sparklines (sheet ADR 519): the engine drew them in each cell's
-  //       box; placed at the box.
-  for (const sp of scene.sparklines ?? []) {
-    if (!cellRect(vp, sp.row, sp.col)) continue;
-    for (const p of sp.prims) {
-      if (p.kind === "rect" && p.fill) {
-        items.push({
-          kind: "fillPath",
-          path: rectPath(
-            sp.x + p.x,
-            sp.y + p.y,
-            sp.x + p.x + p.w,
-            sp.y + p.y + p.h,
-          ),
-          paint: cssColorToScenePaint(p.fill),
-        });
-      } else if (p.kind === "line" && p.pts.length >= 2) {
-        items.push({
-          kind: "strokePath",
-          path: p.pts.map(([x, y], i) => ({
-            op: i === 0 ? ("moveTo" as const) : ("lineTo" as const),
-            x: sp.x + x,
-            y: sp.y + y,
-          })),
-          paint: cssColorToScenePaint(p.stroke),
-          width: p.strokeW,
-        });
-      }
-    }
-  }
-
-  // 3 — cell text (v1: leading-edge / left).
-  for (const b of boxes) {
-    if (b.text.length === 0) continue;
-    const style = styleOf(scene, b.styleKey);
-    items.push({
-      kind: "text",
-      x: b.r[0] + o.pad,
-      y: b.r[1] + o.baseline,
-      text: b.text,
-      size: style?.fontSizePt ?? o.fontSizePt,
-      paint: cssColorToScenePaint(style?.textRgb ?? o.textColor),
-    });
-  }
-
-  // 4 — selection rectangle (K-1: click-to-select reads in-frame). A
-  //     translucent wash + stroke, drawn LAST so it reads over the cell
-  //     content. Same geometry the SVG `selectionSvg` draws; the in-frame
-  //     scene-layer path expresses it as a filled + stroked rect.
-  const sel = selectionRect(scene);
-  if (sel) {
-    const [sx, sy, sw, sh] = sel;
-    const seg = rectPath(sx, sy, sx + sw, sy + sh);
-    items.push({
-      kind: "fillPath",
-      path: seg,
-      paint: cssColorToScenePaint(o.selectionFill),
-    });
-    items.push({
-      kind: "strokePath",
-      path: seg,
-      paint: cssColorToScenePaint(o.selectionColor),
-      width: o.selectionWidth,
-    });
-  }
-
-  // 5 — Wave 5: a fill drag's target outline, then the fill handle knob.
-  const fp = fillPreviewRect(scene);
-  if (fp) {
-    const [px, py, pw, ph] = fp;
-    const paint = cssColorToScenePaint(o.selectionColor);
-    items.push({
-      kind: "strokePath",
-      path: rectPath(px, py, px + pw, py + ph),
-      paint: { ...paint, a: paint.a * 0.6 },
-      width: o.selectionWidth,
-    });
-  }
-  const knob = sel ? fillHandleRect(scene) : null;
-  if (knob) {
-    const [kx, ky, kw, kh] = knob;
-    items.push({
-      kind: "fillPath",
-      path: rectPath(kx, ky, kx + kw, ky + kh),
-      paint: cssColorToScenePaint(o.selectionColor),
-    });
-  }
-
-  return { items };
 }
 
 /**

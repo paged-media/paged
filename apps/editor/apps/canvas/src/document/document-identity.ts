@@ -227,21 +227,22 @@ export function createDocumentIdentity(options: {
       const docId = of ?? documentId();
       const k = docId === null ? null : byDoc.get(docId);
       queue(async () => {
-        const records = await options.store.list();
-        for (const r of records) {
+        let own: HandleRecord | null = null;
+        for (const r of await options.store.list()) {
           if (!(await sameEntry(r.handle, handle))) continue;
           // The open document is the one this file was recognised as:
           // it reads as it does now. Any other document written over it
-          // makes the file a new document — forget the record.
-          if (k && r.key === k.key)
-            await options.store.put({
-              ...r,
-              ...file,
-              handle: r.handle,
-              seenAt: Date.now(),
-            });
+          // makes the file a new document: forget the record.
+          if (k && r.key === k.key) own = r;
           else await options.store.remove(r.key);
         }
+        // A file written for the first time is listed in Open recent too.
+        await options.store.put({
+          key: own?.key ?? `fh:${mint()}`,
+          handle: own?.handle ?? handle,
+          ...file,
+          seenAt: Date.now(),
+        });
       }, "recording a save");
     },
   };

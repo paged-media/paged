@@ -7,8 +7,13 @@
   "capabilities": {
     "document": {
       "read": "broad",
-      "write": "scoped"
+      "write": "scoped",
+      "openNative": true
     },
+    "documents": {
+      "export": true
+    },
+    "keybindings": true,
     "rendering": ["sceneLayer", "hitTest", "resourceProvider", "overlay"],
     "assets": ["images", "fonts"],
     "network": false,
@@ -83,6 +88,7 @@
       "media.paged.image.command.maximum",
       "media.paged.image.command.minimum",
       "media.paged.image.command.fillForeground",
+      "media.paged.image.command.defaultColors",
       "media.paged.image.command.rotateCw",
       "media.paged.image.command.rotateCcw",
       "media.paged.image.command.rotate180",
@@ -410,6 +416,7 @@
       "media.paged.image.tool.slice"
     ],
     "importers": ["media.paged.image.importer.raster"],
+    "documentKinds": ["media.paged.image.documentKind.picture"],
     "exporters": [
       "media.paged.image.exporter.psd",
       "media.paged.image.exporter.png",
@@ -2915,6 +2922,14 @@
         {
           "id": "media.paged.image.command.backToFrame",
           "title": "Back to frame",
+          "args": {
+            "kind": "struct",
+            "fields": {}
+          }
+        },
+        {
+          "id": "media.paged.image.command.defaultColors",
+          "title": "Default colors: black and white",
           "args": {
             "kind": "struct",
             "fields": {}

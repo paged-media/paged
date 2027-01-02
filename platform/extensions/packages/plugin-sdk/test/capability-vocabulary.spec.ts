@@ -123,7 +123,13 @@ type Vocab = {
 };
 const VOCAB: Record<string, Vocab> = {
   rendering: {
-    values: ["sceneLayer", "overlay", "hitTest", "resourceProvider"],
+    values: [
+      "sceneLayer",
+      "overlay",
+      "hitTest",
+      "resourceProvider",
+      "viewSurface",
+    ],
     cliSet: "RENDERING",
   },
   assets: {

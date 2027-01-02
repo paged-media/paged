@@ -565,7 +565,7 @@ pub(crate) fn build_device_scene(list: &DisplayList, dpi: f32) -> Scene {
     )
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(test)]
 pub(crate) fn build_scene_with_transform(list: &DisplayList, page_to_px: kurbo::Affine) -> Scene {
     build_scene_with_transform_filtered(
         list,
@@ -3031,7 +3031,7 @@ fn build_overprint_batch_scene(
 }
 
 /// A resolved paint as the brush `Scene::fill` / `Scene::stroke` take.
-fn brush_of(b: &PaintBrush) -> vello::peniko::Brush {
+pub(crate) fn brush_of(b: &PaintBrush) -> vello::peniko::Brush {
     match b {
         PaintBrush::Solid(c) => vello::peniko::Brush::Solid(*c),
         PaintBrush::Gradient(g) => vello::peniko::Brush::Gradient(g.clone()),

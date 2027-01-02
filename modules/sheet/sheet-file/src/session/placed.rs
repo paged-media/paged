@@ -20,6 +20,7 @@
 //! range, or the window of the sheet that fits its frames, with the
 //! pictures, shapes and sparklines in the cells.
 
+use sheet_core::width::WidthRule;
 use sheet_lower::LoweredContent;
 
 use super::ops::{FramePageSpec, TracksSpec};
@@ -29,7 +30,7 @@ use crate::page::content::{PageContent, PageSparkline};
 
 /// The grid's own padding of a cell's text (pt), which a frame page sets the
 /// text with.
-const TEXT_PAD_PT: f64 = 3.0;
+pub(super) const TEXT_PAD_PT: f64 = 3.0;
 
 /// The height (pt) printed headings take from a frame.
 const HEADING_ROW_PT: f64 = 15.0;
@@ -87,6 +88,35 @@ fn covered(content: &LoweredContent) -> Option<String> {
 }
 
 impl SheetSession {
+    /// What `ask` answers; or what it answered under the earlier width rule,
+    /// when that is what the page shows (`shown`) and the present answer is
+    /// not. Nothing but the rule has changed then, and a placed table keeps
+    /// its widths until the workbook changes what it shows (sheet ADR 544).
+    pub fn as_shown<T>(
+        &mut self,
+        ask: impl Fn(&SheetSession) -> T,
+        shown: impl Fn(&T) -> bool,
+    ) -> T {
+        let now = ask(self);
+        if shown(&now) {
+            return now;
+        }
+        self.set_width_rule(WidthRule::Earlier);
+        let earlier = ask(self);
+        self.set_width_rule(WidthRule::Excel);
+        if shown(&earlier) {
+            earlier
+        } else {
+            now
+        }
+    }
+
+    /// Which rule column widths follow. Everything but the comparison with
+    /// what a document recorded asks under [`WidthRule::Excel`].
+    pub fn set_width_rule(&mut self, rule: WidthRule) {
+        self.engine_mut().set_width_rule(rule);
+    }
+
     /// A frame page with what sits over its cells. One lowered without
     /// gridlines says so to the table writer.
     fn frame_page(&self, sheet: u16, cells: LoweredContent) -> PageContent {

@@ -142,9 +142,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   await page.locator("[data-sheet-find-replacement]").fill("Total");
   await page.locator("[data-sheet-replace-all]").click();
   await expect(findMsg).toContainText("Replaced", { timeout: 8_000 });
-  const svg = page.locator("[data-grid-svg-root]");
+  const cells = page.locator("[data-grid-cells]");
   await expect(
-    svg,
+    cells,
     "the concatenation recalculated from the replaced input",
   ).toContainText("TotalProduct", { timeout: 120_000 });
   receipts.push(

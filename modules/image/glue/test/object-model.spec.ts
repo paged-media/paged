@@ -169,7 +169,7 @@ lane("the object model on the real plugin, headless", () => {
       (await h.objects.commands()).filter(
         (c) => c.owner === "media.paged.image",
       ),
-    ).toHaveLength(305); // 300 twins (Back to frame since the Image menu of Direct Layout) + replaceLayerPixels, cropImage, canvasSize, applyAdjustment, filterRegion
+    ).toHaveLength(306); // 301 twins (Back to frame since the Image menu of Direct Layout, Default colors since the picture application) + replaceLayerPixels, cropImage, canvasSize, applyAdjustment, filterRegion
   });
 
   it("an unedited frame reads as its one Background layer", async () => {

@@ -38,9 +38,29 @@ pub mod dispatch;
 pub mod scene_cache;
 pub mod script_data;
 
+#[cfg(all(target_arch = "wasm32", feature = "gpu"))]
+mod gpu_slot;
+#[cfg(all(target_arch = "wasm32", feature = "gpu"))]
+mod view_canvas;
+
+/// Faces for JavaScript: family and style by turns, an empty style for the
+/// regular.
+#[cfg(target_arch = "wasm32")]
+fn by_turns(faces: &[paged_canvas::stand_ins::StandInFace]) -> Vec<String> {
+    let names = |f: &paged_canvas::stand_ins::StandInFace| {
+        [f.family.to_string(), f.style.clone().unwrap_or_default()]
+    };
+    faces.iter().flat_map(names).collect()
+}
+
 #[cfg(target_arch = "wasm32")]
 mod wasm {
+    use crate::by_turns;
     use crate::dispatch::{CacheEffect, WorkerCore};
+    #[cfg(feature = "gpu")]
+    use crate::gpu_slot::{destroy_device_of, open_presenter, GpuSlot};
+    #[cfg(feature = "gpu")]
+    use crate::view_canvas::ViewCanvas;
     use paged_canvas::{
         snap::SnapLine, LoadError, PageId, ProtocolVersion, WorkerToMain, WorkerToMainKind,
         PROTOCOL_VERSION,
@@ -88,7 +108,9 @@ mod wasm {
         /// colour-profile registries, and PDF export sessions. The
         /// per-kind message handling lives on this; the wasm shell only
         /// adds the GPU presenter + scene cache below.
-        core: WorkerCore,
+        pub(crate) core: WorkerCore,
+        /// The PDF of a module's pages that is under way (`beginViewPdf`).
+        view_pdf: Option<paged_canvas::view_print::ViewPrint>,
         /// The WebGPU presenter, shared with the `initGpu` future that
         /// creates it. Every method that touches it borrows it only for
         /// its own synchronous body; see [`GpuSlot`].
@@ -104,10 +126,6 @@ mod wasm {
         /// The tone around the pages of a presented frame (`setPasteboard`).
         #[cfg(feature = "gpu")]
         pasteboard: paged_compose::Color,
-        /// What a surface that shows no page keeps between frames
-        /// (`presentView`).
-        #[cfg(feature = "gpu")]
-        view: paged_canvas::view_surface::ViewSurface,
     }
 
     /// The page-scene cache, keyed by page and view (editor ADR 287;
@@ -118,36 +136,19 @@ mod wasm {
     #[cfg(feature = "gpu")]
     const DEFAULT_SCENE_CACHE_PAGES: usize = 200;
 
-    /// Where `initGpu` puts the presenter once the browser has answered.
-    ///
-    /// No exported method may be an `async fn`: wasm-bindgen takes the
-    /// method's `&self` / `&mut self` borrow inside the future, on its first
-    /// poll, and holds it until the future settles. Every other call on the
-    /// worker in that window — a render tick, the gesture drain, the
-    /// editor's debounced resolver — then throws "recursive use of an object
-    /// detected which would lead to unsafe aliasing in rust", and the worker
-    /// dies. So the methods that wait on the browser return a
-    /// `js_sys::Promise` whose future owns this `Rc` (or a
-    /// [`paged_gpu::PendingReadback`]) and no borrow of the worker, and the
-    /// `RefCell` is only ever borrowed synchronously.
-    /// (`tests/it/no_async_exports.rs` keeps it that way.)
-    #[cfg(feature = "gpu")]
-    type GpuSlot = std::rc::Rc<std::cell::RefCell<Option<paged_gpu::SurfacePresenter>>>;
-
     #[wasm_bindgen]
     impl CanvasWorker {
         #[wasm_bindgen(constructor)]
         pub fn new() -> Self {
             Self {
                 core: WorkerCore::new(),
+                view_pdf: None,
                 #[cfg(feature = "gpu")]
                 presenter: GpuSlot::default(),
                 #[cfg(feature = "gpu")]
                 scene_cache: SceneCache::new(DEFAULT_SCENE_CACHE_PAGES),
                 #[cfg(feature = "gpu")]
                 pasteboard: paged_compose::Color::rgba(0.831, 0.851, 0.871, 1.0),
-                #[cfg(feature = "gpu")]
-                view: Default::default(),
             }
         }
 
@@ -215,6 +216,112 @@ mod wasm {
         #[wasm_bindgen(js_name = activeDocument)]
         pub fn active_document(&self) -> Option<String> {
             self.core.active_document().map(str::to_string)
+        }
+
+        /// Engine ADR 1585 — the stand-in faces the open document would use
+        /// and does not have: family and style by turns, an empty style for the regular. A host that ships them
+        /// registers them.
+        #[wasm_bindgen(js_name = standInsWanted)]
+        pub fn stand_ins_wanted(&self) -> Vec<String> {
+            match &self.core.model {
+                Some(model) => by_turns(&model.stand_ins_wanted()),
+                None => Vec::new(),
+            }
+        }
+
+        /// Start a PDF of pages that are no document's (engine ADR 1586):
+        /// `addViewPdfPage` for each, then `finishViewPdf`. One that was
+        /// under way is dropped. `title` is what a reader shows for the file.
+        #[wasm_bindgen(js_name = beginViewPdf)]
+        pub fn begin_view_pdf(&mut self, title: Option<String>) -> Result<(), JsValue> {
+            let print = paged_canvas::view_print::ViewPrint::begin(title);
+            let mut print = print.map_err(|e| JsValue::from_str(&e))?;
+            let own = self.core.model.as_ref();
+            print.fall_back_on(own.and_then(|m| m.default_font_bytes()).cloned());
+            self.view_pdf = Some(print);
+            Ok(())
+        }
+
+        /// Write a page: a module's frame (`paged-view-scene` bytes, in
+        /// points) as large as the paper. Returns `false`, and writes no
+        /// page, when it shows pictures or is set in stand-ins that are not
+        /// here; the host sends it again when it has given them, or
+        /// `anyway`.
+        #[wasm_bindgen(js_name = addViewPdfPage)]
+        pub fn add_view_pdf_page(&mut self, scene: &[u8], anyway: bool) -> Result<bool, JsValue> {
+            let Some(print) = self.view_pdf.as_mut() else {
+                return Err(JsValue::from_str("no PDF is under way"));
+            };
+            print
+                .add(scene, self.core.view_fonts(), anyway)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// The keys of the pictures the last page lacks.
+        #[wasm_bindgen(js_name = viewPdfPicturesWanted)]
+        pub fn view_pdf_pictures_wanted(&self) -> Vec<String> {
+            let print = self.view_pdf.as_ref();
+            print.map_or_else(Vec::new, |p| p.pictures_wanted().to_vec())
+        }
+
+        /// The stand-in faces the last page lacks, as `standInsWanted` names
+        /// them.
+        #[wasm_bindgen(js_name = viewPdfStandInsWanted)]
+        pub fn view_pdf_stand_ins_wanted(&self) -> Vec<String> {
+            let print = self.view_pdf.as_ref();
+            print.map_or_else(Vec::new, |p| by_turns(p.stand_ins_wanted()))
+        }
+
+        /// Give the PDF a picture, as its file has it, under the key its
+        /// pages name it with. Returns `false` when the engine cannot read
+        /// it.
+        #[wasm_bindgen(js_name = setViewPdfPicture)]
+        pub fn set_view_pdf_picture(&mut self, key: &str, bytes: &[u8]) -> bool {
+            self.view_pdf
+                .as_mut()
+                .is_some_and(|p| p.set_picture(key, bytes))
+        }
+
+        /// Let the pictures go; the next page names the ones it shows again.
+        #[wasm_bindgen(js_name = forgetViewPdfPictures)]
+        pub fn forget_view_pdf_pictures(&mut self) {
+            if let Some(print) = self.view_pdf.as_mut() {
+                print.forget_pictures();
+            }
+        }
+
+        /// The file, as `{ bytes, pages, missingFaces, outlinedFaces }`:
+        /// `bytes` a `Uint8Array`, and the faces that are not here (their
+        /// text is set in another) and those that may not be embedded (their
+        /// text is drawn), by name.
+        #[wasm_bindgen(js_name = finishViewPdf)]
+        pub fn finish_view_pdf(&mut self) -> Result<js_sys::Object, JsValue> {
+            let Some(print) = self.view_pdf.take() else {
+                return Err(JsValue::from_str("no PDF is under way"));
+            };
+            let pdf = print.finish().map_err(|e| JsValue::from_str(&e))?;
+            let names = |faces: &[String]| -> js_sys::Array {
+                faces.iter().map(|f| JsValue::from_str(f)).collect()
+            };
+            let out = js_sys::Object::new();
+            for (key, value) in [
+                (
+                    "bytes",
+                    js_sys::Uint8Array::from(pdf.bytes.as_slice()).into(),
+                ),
+                ("pages", JsValue::from_f64(pdf.pages as f64)),
+                ("missingFaces", names(&pdf.missing).into()),
+                ("outlinedFaces", names(&pdf.outlined).into()),
+            ] {
+                js_sys::Reflect::set(&out, &key.into(), &value)?;
+            }
+            Ok(out)
+        }
+
+        /// Drop the PDF that is under way.
+        #[wasm_bindgen(js_name = cancelViewPdf)]
+        pub fn cancel_view_pdf(&mut self) {
+            self.view_pdf = None;
         }
 
         /// v93 (editor ADR 1250, decision 5) — `RegisterFont` with the face
@@ -675,8 +782,9 @@ mod wasm {
         /// registry. Returns a plain JS object
         /// `{ advance, ascender, descender }` (all in POINTS;
         /// `descender` is negative per the OpenType convention) or
-        /// `null` when no document is loaded / the family resolves to no
-        /// face (and no default font is registered). `style` is IDML's
+        /// `null` when the family resolves to no face (and no default font
+        /// is registered). With no document loaded the session's faces
+        /// measure, as a module's frame sets them. `style` is IDML's
         /// `FontStyle` ("Bold", "Italic", …) or omitted. A READ — no
         /// protocol / wire change, no mutation, no undo-log touch. The
         /// face resolution uses the renderer's styled → bare-family →
@@ -690,10 +798,15 @@ mod wasm {
             text: &str,
             size_pt: f32,
         ) -> JsValue {
-            let Some(model) = self.core.model.as_ref() else {
-                return JsValue::NULL;
+            let style = style.as_deref();
+            let metrics = match self.core.model.as_ref() {
+                Some(model) => model.measure_text(family, style, text, size_pt),
+                None => {
+                    let fonts = self.core.view_fonts();
+                    paged_canvas::measure_without_document(fonts, family, style, text, size_pt)
+                }
             };
-            let Some(metrics) = model.measure_text(family, style.as_deref(), text, size_pt) else {
+            let Some(metrics) = metrics else {
                 return JsValue::NULL;
             };
             let obj = js_sys::Object::new();
@@ -737,19 +850,7 @@ mod wasm {
             width: u32,
             height: u32,
         ) -> js_sys::Promise {
-            let slot = self.presenter.clone();
-            wasm_bindgen_futures::future_to_promise(async move {
-                match paged_gpu::SurfacePresenter::new_offscreen(canvas, width, height).await {
-                    Ok(p) => {
-                        *slot.borrow_mut() = Some(p);
-                        Ok(JsValue::TRUE)
-                    }
-                    Err(e) => {
-                        web_sys::console::warn_1(&format!("initGpu: {e}").into());
-                        Ok(JsValue::FALSE)
-                    }
-                }
-            })
+            open_presenter(self.presenter.clone(), canvas, width, height)
         }
 
         /// Resize the GPU surface. Worker calls this from a
@@ -947,41 +1048,12 @@ mod wasm {
             }
         }
 
-        /// Show a module's frame (`paged-view-scene` bytes, in points) in the
-        /// bound surface instead of pages. No document is needed: the text
-        /// is set in the session's faces. `zoom` is 1 at 100 % (96 CSS
-        /// pixels an inch). Returns `false` when there is no device to draw
-        /// with, as [`Self::present_frame`] does.
+        /// A canvas for a module's own frames, beside the pages'
+        /// ([`ViewCanvas`]); `free` lets it go.
         #[cfg(feature = "gpu")]
-        #[wasm_bindgen(js_name = presentView)]
-        pub fn present_view(&mut self, scene: &[u8], zoom: f32, dpr: f32) -> Result<bool, JsValue> {
-            let mut presenter = self.presenter.borrow_mut();
-            let Some(presenter) = presenter.as_mut().filter(|p| p.lost_reason().is_none()) else {
-                return Ok(false);
-            };
-            let fonts = match self.core.scene_font_registry.as_slice() {
-                [] => &self.core.font_registry,
-                _ => &self.core.scene_font_registry,
-            };
-            let frame = self
-                .view
-                .frame(scene, fonts)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let viewport = paged_gpu::Viewport {
-                base_scale: 96.0 / 72.0,
-                zoom,
-                pan_x: 0.0,
-                pan_y: 0.0,
-                dpr,
-            };
-            let texts: Vec<_> = frame.texts.iter().filter_map(stamp_of).collect();
-            match presenter.present_view(&frame.list, &texts, viewport, frame.background) {
-                Ok(()) => Ok(true),
-                Err(e) => {
-                    web_sys::console::warn_1(&format!("presentView: {e}").into());
-                    Ok(false)
-                }
-            }
+        #[wasm_bindgen(js_name = newView)]
+        pub fn new_view(&self) -> ViewCanvas {
+            ViewCanvas::default()
         }
 
         /// Whether the GPU can draw: a presenter exists and its device
@@ -1044,13 +1116,7 @@ mod wasm {
         #[cfg(feature = "gpu")]
         #[wasm_bindgen(js_name = simulateGpuLoss)]
         pub fn simulate_gpu_loss(&self) -> bool {
-            match self.presenter.borrow().as_ref() {
-                Some(p) => {
-                    p.destroy_device();
-                    true
-                }
-                None => false,
-            }
+            destroy_device_of(&self.presenter)
         }
 
         /// Sub-phase D — render `page_id` to a PNG via the Vello GPU
@@ -1343,20 +1409,6 @@ mod wasm {
             );
             presenter.submit_readback(&scene, width_px, height_px).ok()
         }
-    }
-
-    /// A frame's text, as the presenter keeps it.
-    #[cfg(feature = "gpu")]
-    fn stamp_of(
-        placed: &paged_canvas::view_surface::PlacedText,
-    ) -> Option<paged_gpu::view_frame::Stamp<'_>> {
-        Some(paged_gpu::view_frame::Stamp {
-            before: placed.before,
-            id: placed.text.id,
-            shape: placed.text.outline()?,
-            color: placed.color,
-            at: placed.at,
-        })
     }
 
     /// Build page `page`'s screen scene for `view` (editor ADR 287).

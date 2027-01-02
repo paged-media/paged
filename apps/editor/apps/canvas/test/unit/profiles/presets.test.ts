@@ -36,7 +36,11 @@ import {
 } from "@paged-media/shell";
 
 import { profileFromSearch } from "../../../src/profiles/from-url";
-import { PRESETS, soloPresetId } from "../../../src/profiles/presets";
+import {
+  PAGED_FILE_PRESETS,
+  PRESETS,
+  soloPresetId,
+} from "../../../src/profiles/presets";
 import { SOLO_PROFILES } from "../../../src/solo/profiles";
 
 describe("solo presets", () => {
@@ -53,10 +57,15 @@ describe("solo presets", () => {
         ...(solo.alsoBundles ?? []),
       ]);
       expect(profile.panels).toEqual([...solo.panelIds]);
-      expect(profile.regions["tool-rail"]).toEqual({
-        kind: "list",
-        items: [...ALWAYS_IN_PALETTE, ...solo.toolIds, BUNDLES_ENTRY],
-      });
+      // An application without tools has no rail (ADR 1270).
+      expect(profile.regions["tool-rail"]).toEqual(
+        solo.regions?.["tool-rail"] === null
+          ? null
+          : {
+              kind: "list",
+              items: [...ALWAYS_IN_PALETTE, ...solo.toolIds, BUNDLES_ENTRY],
+            },
+      );
       expect(profile.regions.menubar).toEqual({
         kind: "list",
         items: [...solo.menuTopLevels, BUNDLES_ENTRY],
@@ -76,6 +85,24 @@ describe("solo presets", () => {
       expect(profile.storageScope).toBe(`.solo.${solo.bundleId}`);
     });
   }
+});
+
+test("Solo Sheet is a worksheet, and a page for a host that stores .paged files", () => {
+  const sheet = (presets: typeof PRESETS) =>
+    resolveProfile({ extends: "solo:sheet" }, presets).profile;
+  const own = sheet(PRESETS);
+  expect(own.application?.documentKind).toBe(
+    "media.paged.sheet.documentKind.workbook",
+  );
+  expect(own.documentSizePt).toBeNull();
+  const paged = sheet(PAGED_FILE_PRESETS);
+  expect(paged.application).toBeNull();
+  expect(paged.documentSizePt).toEqual([1400, 900]);
+  expect(paged.bundles).toEqual(own.bundles);
+  // Panels arranged around a page are not a worksheet's.
+  expect(paged.storageScope).not.toBe(own.storageScope);
+  const names = (presets: typeof PRESETS) => Object.keys(presets).sort();
+  expect(names(PAGED_FILE_PRESETS)).toEqual(names(PRESETS));
 });
 
 test("Solo Sheet does not place pictures, so Ctrl+D is Fill down's alone", () => {
