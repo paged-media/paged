@@ -56,10 +56,10 @@ export async function standInFace(
 
 /** The face as the page's own fields can use it: text being typed over a
  *  drawing stands in the face the drawing has. */
-function forFields(family: string, style: string, bytes: ArrayBuffer): void {
+function forFields(family: string, style: string, bytes: Uint8Array): void {
   if (typeof FontFace === "undefined" || typeof document === "undefined")
     return;
-  const face = new FontFace(family, bytes, {
+  const face = new FontFace(family, Uint8Array.from(bytes), {
     style: /italic/i.test(style) ? "italic" : "normal",
     weight:
       family === "Arimo" ? "400 700" : /bold/i.test(style) ? "bold" : "normal",

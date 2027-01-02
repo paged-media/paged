@@ -24,7 +24,7 @@
 use paged_view_scene::{LineCap, PathSeg, Rgba, StrokeStyle, ViewItem, ViewRect, ViewScene};
 use serde::Deserialize;
 
-use super::{color, outline, polygon, Edges, Pane, SELECTION};
+use super::{color, outline, polygon, Edges, ObjectMark, Pane, SELECTION};
 use crate::{GridScene, GridSelection};
 
 /// How far past a pane's edge the outline of an area goes that continues
@@ -124,6 +124,8 @@ pub struct Marks {
     /// The areas that land on the pages.
     #[serde(deserialize_with = "or_default")]
     pub page: Vec<Area>,
+    /// The selected chart, picture or shape.
+    pub object: Option<ObjectMark>,
 }
 
 fn or_default<'de, D, T>(d: D) -> Result<T, D::Error>

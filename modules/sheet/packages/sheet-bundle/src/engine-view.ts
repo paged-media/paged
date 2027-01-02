@@ -23,6 +23,13 @@
 // older artifact without them stays a valid engine.
 import type { GridSelection } from "@paged-media/sheet-host-model";
 
+import {
+  wrapDrawn,
+  type SheetEngineDrawn,
+  type SheetRect,
+  type SheetWasmEngineDrawn,
+} from "./engine-drawn";
+
 /** What a grid scene is asked for (`getGridScene`). */
 export interface GridSceneOptions {
   /** Shown unless `false`. */
@@ -108,9 +115,12 @@ export interface ViewMarks {
   filters?: readonly (ViewCell & { on: boolean })[];
   /** The areas that land on the pages. */
   page?: readonly ViewArea[];
+  /** The selected chart, picture or shape, with its handles, and where a
+   *  drag would put it, in points from the sheet's corner. */
+  object?: { id: string; to?: SheetRect | null } | null;
 }
 
-export interface SheetEngineView {
+export interface SheetEngineView extends SheetEngineDrawn {
   /** One frame of a surface that shows `window` of a sheet with `marks` on
    *  it: the bytes `draw` of a view surface takes. The marks are the
    *  caller's own; `setGridSelection` is not read. */
@@ -129,7 +139,7 @@ export interface SheetEngineView {
   colWidthOfPt?(pt: number): number;
 }
 
-export interface SheetWasmEngineView {
+export interface SheetWasmEngineView extends SheetWasmEngineDrawn {
   get_grid_view?(
     sheet: number,
     window: ViewWindow,
@@ -147,6 +157,7 @@ type Need = <K extends keyof SheetWasmEngineView>(
  *  the wasm" error for a door the loaded artifact predates. */
 export function wrapView(need: Need): Required<SheetEngineView> {
   return {
+    ...wrapDrawn(need),
     getGridView: (sheet, window, marks) =>
       need("get_grid_view")(sheet, window, marks) as Uint8Array,
     scrollGrid: (sheet, at, dx, dy) =>

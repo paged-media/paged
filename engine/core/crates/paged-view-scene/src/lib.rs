@@ -30,6 +30,7 @@
 //! from the surface's top-left corner, x right, y down; the presenter scales
 //! them (zoom and device pixels). Colours are 8-bit sRGB with straight alpha.
 
+mod hit;
 mod place;
 mod wire;
 
@@ -198,6 +199,9 @@ pub struct TextBox {
     /// sides of `rect` lean with the text, from its bottom corners, and the
     /// text is aligned between them, as a spreadsheet slants a heading.
     pub turn: f32,
+    /// Degrees the box is turned clockwise about the middle of `rect`, its
+    /// text set in it first. Nothing cuts such a text off.
+    pub spin: f32,
     /// What a TAB in a text of one run stands for: this character, as often
     /// as it takes to fill the box. What follows ends at the right edge.
     pub fill: Option<char>,
@@ -225,6 +229,13 @@ pub struct Gradient {
     pub stops: Vec<(f32, Rgba)>,
 }
 
+/// What a [`ViewItem::FillShape`] is filled with.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ShapeFill {
+    Solid(Rgba),
+    Gradient(Gradient),
+}
+
 /// Marks that repeat in both directions. Nothing is drawn between them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pattern {
@@ -248,6 +259,10 @@ pub struct ViewPicture {
     pub src: Option<ViewRect>,
     /// It keeps its proportions, in the middle of `dest`.
     pub contain: bool,
+    /// Degrees it is turned clockwise about the middle of `dest`, after it
+    /// was mirrored from left to right and from top to bottom.
+    pub spin: f32,
+    pub flip: (bool, bool),
     /// 0 to 1.
     pub opacity: f32,
     /// The engine's filter stack for it, as JSON; none when empty.
@@ -262,6 +277,8 @@ impl ViewPicture {
             dest,
             src: None,
             contain: false,
+            spin: 0.0,
+            flip: (false, false),
             opacity: 1.0,
             filters: String::new(),
         }
@@ -280,6 +297,8 @@ pub enum ViewItem {
     FillPath(Vec<PathSeg>, Rgba),
     FillGradient(Vec<PathSeg>, Gradient),
     FillPattern(Vec<PathSeg>, Pattern),
+    /// Filled by the even-odd rule: a contour inside another is a hole.
+    FillShape(Vec<PathSeg>, ShapeFill),
     Stroke(Vec<PathSeg>, StrokeStyle),
     Text(TextBox),
     Image(ViewPicture),

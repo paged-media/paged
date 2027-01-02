@@ -34,14 +34,19 @@ use super::{charts, SessionError, SheetSession};
 /// The size of text when neither the host nor the workbook names one.
 const SIZE_PT: f64 = 11.0;
 
-/// Where the tracks of the sheets that were shown start. Cleared on every
-/// engine write.
+/// What is kept between the frames of a surface.
 #[derive(Debug, Default)]
-pub(super) struct TrackCache(RefCell<HashMap<SheetId, Rc<SheetTracks>>>);
+pub(super) struct ViewCache {
+    /// Where the tracks of the sheets that were shown start. Cleared on every
+    /// engine write.
+    tracks: RefCell<HashMap<SheetId, Rc<SheetTracks>>>,
+    pub(super) objects: super::drawn::ObjectCache,
+}
 
-impl TrackCache {
-    pub(super) fn clear(&self) {
-        self.0.borrow_mut().clear();
+impl ViewCache {
+    /// The engine was written to.
+    pub(super) fn written(&self) {
+        self.tracks.borrow_mut().clear();
     }
 }
 
@@ -89,7 +94,7 @@ fn offset(scroll: f64) -> f64 {
 impl SheetSession {
     /// Where the tracks of a sheet start, kept until the next engine write.
     pub(super) fn tracks_of(&self, sheet: SheetId) -> Rc<SheetTracks> {
-        let mut kept = self.tracks.0.borrow_mut();
+        let mut kept = self.view.tracks.borrow_mut();
         let tracks = kept
             .entry(sheet)
             .or_insert_with(|| Rc::new(SheetTracks::of(self.engine().model(), sheet)));
@@ -190,7 +195,7 @@ impl SheetSession {
     }
 
     /// One frame of a surface that shows `window` of `sheet`, with `marks` on
-    /// its cells. The marks are the host's own: the selection recorded by
+    /// it. The marks are the host's own: the selection recorded by
     /// `set_grid_selection` is not read.
     pub fn get_grid_view(
         &self,
@@ -198,6 +203,21 @@ impl SheetSession {
         window: &ViewWindow,
         marks: &Marks,
     ) -> Result<ViewScene, SessionError> {
+        let (mut grid, view) = self.view_of(sheet, window, true)?;
+        self.clear_pictured(sheet, &mut grid);
+        Ok(self.with_objects(sheet, &view.font, |objects| {
+            sheet_grid::view_scene(&grid, &view, marks, objects)
+        }))
+    }
+
+    /// The scene a surface's window shows, with its cells or without, and how
+    /// the surface shows it.
+    pub(super) fn view_of(
+        &self,
+        sheet: u16,
+        window: &ViewWindow,
+        cells: bool,
+    ) -> Result<(GridScene, SheetView), SessionError> {
         self.check_sheet(sheet)?;
         let stored = self.doc.freeze_panes_of(sheet);
         let scroll = (offset(window.scroll_x), offset(window.scroll_y));
@@ -214,7 +234,7 @@ impl SheetSession {
             },
             scroll: (0.0, 0.0),
             cut: true,
-            cells: true,
+            cells,
             gridlines: window
                 .gridlines
                 .unwrap_or_else(|| self.doc.shows_gridlines(sheet)),
@@ -236,7 +256,7 @@ impl SheetSession {
                 tracks.rows.start(scene.viewport.first_row),
             ),
         };
-        Ok(sheet_grid::view_scene(&scene, &view, marks))
+        Ok((scene, view))
     }
 
     /// The window `at` moved by `dx`, `dy` points, over tracks of any size

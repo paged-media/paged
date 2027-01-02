@@ -135,6 +135,9 @@ describe("grid key map [sheet.grid.keyboard]", () => {
       dir: "down",
     });
     expect(gridKeyAction({ key: "F2" }, null)).toEqual({ kind: "edit" });
+    expect(gridKeyAction({ key: "F2", shiftKey: true }, null)).toEqual({
+      kind: "none",
+    });
     expect(gridKeyAction({ key: "Delete" }, null)).toEqual({ kind: "clear" });
     expect(gridKeyAction({ key: "Backspace" }, null)).toEqual({
       kind: "clear",

@@ -45,6 +45,9 @@ export interface ViewFrame {
 /** To the engine. */
 export type ToView =
   | { kind: "frame"; id: number; frame: ViewFrame }
+  /** A picture `pictures` asked for, as its file has it; null: there is none.
+   *  Every key that was asked for is answered. */
+  | { kind: "picture"; key: string; bytes: Uint8Array | null }
   /** Ask for a device again, after `lost`. */
   | { kind: "retry" }
   /** Test hook: destroy the device as a GPU-process crash would; `forGood`
@@ -65,6 +68,8 @@ export type FromView =
   | { kind: "refused"; why: ViewRefusal }
   /** Frame `id` was handed to the display; `ok` false: it was not drawn. */
   | { kind: "shown"; id: number; ok: boolean }
+  /** The frame names these pictures, which the engine does not have. */
+  | { kind: "pictures"; keys: string[] }
   /** The device is gone and no other was granted; the surface waits for
    *  `retry`. */
   | { kind: "lost"; why: string }

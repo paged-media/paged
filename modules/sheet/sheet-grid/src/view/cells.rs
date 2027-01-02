@@ -583,6 +583,7 @@ fn cell_text(
         wrap: c.wrap && c.narrow == Narrow::Text,
         too_wide,
         turn,
+        spin: 0.0,
         fill: c.fill,
         runs,
     }

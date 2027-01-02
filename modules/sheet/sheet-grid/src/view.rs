@@ -28,12 +28,16 @@
 mod cells;
 mod headings;
 mod marks;
+mod objects;
 mod patterns;
 
 use paged_view_scene::{PathSeg, Rgba, ViewItem, ViewRect, ViewScene};
 
 pub use headings::row_heading_width_pt;
 pub use marks::{Area, CellAt, FilterButton, Guide, GuideAxis, Marks, Reference};
+pub use objects::{
+    object_at, object_box, ObjectAt, ObjectKind, ObjectMark, SheetObject, SheetObjects, SheetRect,
+};
 
 use crate::GridScene;
 use headings::COLUMN_HEADING_PT;
@@ -179,22 +183,37 @@ impl Pane<'_> {
     }
 }
 
-/// One frame of `grid` with `marks` on it.
-pub fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScene {
-    let mut out = ViewScene::new(view.width_pt, view.height_pt, Rgba::WHITE);
-    let (left, top) = match view.headings {
+/// Where the cells start on the surface: after the headings.
+fn corner(grid: &GridScene, view: &SheetView) -> (f64, f64) {
+    match view.headings {
         true => (
             view.whole(f64::from(row_heading_width_pt(grid.viewport.first_row))),
             view.whole(f64::from(COLUMN_HEADING_PT)),
         ),
         false => (0.0, 0.0),
-    };
+    }
+}
+
+/// One frame of `grid` with what lies on the sheet and `marks` on it.
+pub fn view_scene(
+    grid: &GridScene,
+    view: &SheetView,
+    marks: &Marks,
+    objects: &SheetObjects<'_>,
+) -> ViewScene {
+    let mut out = ViewScene::new(view.width_pt, view.height_pt, Rgba::WHITE);
+    let (left, top) = corner(grid, view);
     let panes = panes(grid, view, left, top);
     for pane in &panes {
         out.items.push(ViewItem::PushClip(pane.clip));
         cells::paint(&mut out, grid, view, pane, marks.editing);
+        objects::paint(&mut out, view, pane, objects, true);
         cells::comments(&mut out, grid, view, pane);
         marks::paint(&mut out, grid, pane, marks);
+        objects::paint(&mut out, view, pane, objects, false);
+        if let Some(mark) = &marks.object {
+            objects::paint_mark(&mut out, view, pane, objects, mark);
+        }
         out.items.push(ViewItem::PopClip);
     }
     if view.headings {
@@ -322,5 +341,7 @@ fn color(hex: Option<&str>) -> Option<Rgba> {
 
 #[cfg(test)]
 mod cell_tests;
+#[cfg(test)]
+mod object_tests;
 #[cfg(test)]
 mod tests;

@@ -21,14 +21,19 @@
 // points, every sheet keeps its own window and selection, and the surface
 // asks for what it shows as a view scene the host's engine draws.
 
-import { rectOf, type SelectionModel } from "./grid-nav";
+import { rectOf, type KeyLike, type SelectionModel } from "./grid-nav";
 import type { ResolvedRange, SheetEngine } from "./engine";
 import type { ViewMarks, GridAt, SheetEngineView } from "./engine-view";
 import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
+import {
+  worksheetObjects,
+  type WorksheetObjectDeps,
+  type WorksheetObjects,
+} from "./worksheet-objects";
 import type { Renumbering } from "./sheet-tabs";
 import type { GridScene, GridSelection } from "../../sheet-host-model/src";
 
-export interface Worksheets {
+export interface Worksheets extends WorksheetObjects {
   /** Show the workbook on `sink` from now on; answers its undo. */
   showWorksheet(sink: (scene: GridScene) => void, area: GridArea): () => void;
   /** What the surface shows, drawn: a view scene of `widthPt` by `heightPt`
@@ -38,6 +43,8 @@ export interface Worksheets {
     size: { widthPt: number; heightPt: number; scale: number },
     marks: ViewMarks,
   ): Uint8Array | null;
+  /** The file's bytes of the picture a view names `key`; null without it. */
+  worksheetPicture(key: string): Uint8Array | null;
   /** The cells the surface shows, for what reads them aloud. */
   worksheetCells(): GridScene | null;
   /** Select what an address names, on its sheet: a cell, a range, a defined
@@ -47,7 +54,8 @@ export interface Worksheets {
 
 export interface WorksheetDeps {
   grid: GridViewport;
-  engine(): (SheetEngineView & Pick<SheetEngine, "resolveRange">) | null;
+  engine():
+    (SheetEngineView & Pick<SheetEngine, "resolveRange" | "addChart">) | null;
   sheet(): number | null;
   /** Counts the workbooks: what was remembered is the last one's. */
   epoch(): number;
@@ -59,16 +67,25 @@ export interface WorksheetDeps {
   cells(window: GridOrigin & GridArea): GridScene | null;
   /** Select on a sheet, which is then on show, and bring it into view. */
   go(sheet: number, model: SelectionModel): void;
+  /** Make a change of the workbook that is one undo step, and say when it is
+   *  refused. */
+  change: WorksheetObjectDeps["change"];
+  /** Another object of the sheet is selected. */
+  marked(): void;
   failed(what: string, err: unknown): void;
 }
 
-export interface WorksheetTarget extends Worksheets {
+export interface WorksheetTarget {
+  /** What the session offers of it. */
+  readonly doors: Worksheets;
   readonly shown: boolean;
   /** After every change: the window follows the active sheet. */
   follow(): void;
   /** The sheets have other ids. */
   renumber(to: Renumbering): void;
   moved(from: GridOrigin, dxPt: number, dyPt: number): GridAt | null;
+  /** A key on the cells. True: it was the selected object's. */
+  key(e: KeyLike): boolean;
 }
 
 /** Where a sheet was left. */
@@ -97,6 +114,8 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
   /** The sheet the window is over, and the workbook it is of. */
   let over: number | null = null;
   let epoch = -1;
+  /** The surface as it was last drawn. */
+  let drawn: { widthPt: number; heightPt: number; scale: number } | null = null;
 
   const originOf = (at: GridOrigin): GridAt => ({
     firstRow: at.firstRow,
@@ -117,10 +136,20 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
     else deps.select(left?.model ?? A1, left?.areas ?? []);
   };
 
-  const target: WorksheetTarget = {
-    get shown() {
-      return area !== null;
-    },
+  const objects = worksheetObjects({
+    engine: () => (area ? deps.engine() : null),
+    sheet: deps.sheet,
+    window: () =>
+      grid.window && drawn && { ...originOf(grid.window), ...drawn },
+    selection: () => deps.selection()?.model ?? null,
+    change: deps.change,
+    changed: deps.marked,
+    draw: () => void grid.draw(),
+  });
+
+  const { mark, key, ...taken } = objects;
+  const doors: Worksheets = {
+    ...taken,
 
     showWorksheet(sink, size) {
       area = { ...size };
@@ -132,6 +161,61 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
         area = null;
         unmount();
       };
+    },
+
+    worksheetView(size, marks) {
+      const sheet = deps.sheet();
+      const draw = deps.engine()?.getGridView;
+      if (!draw || sheet === null || !grid.window) return null;
+      drawn = { ...size };
+      try {
+        return draw(
+          sheet,
+          { ...originOf(grid.window), ...size },
+          { ...marks, object: mark() },
+        );
+      } catch (err) {
+        deps.failed("the worksheet's view", err);
+        return null;
+      }
+    },
+
+    worksheetPicture: (key) => deps.engine()?.viewPicture?.(key) ?? null,
+
+    worksheetCells() {
+      if (!grid.window) return null;
+      const scene = deps.cells(grid.window);
+      const now = deps.selection();
+      return scene && now ? { ...scene, selection: rectOf(now.model) } : scene;
+    },
+
+    goToAddress(address) {
+      const sheet = deps.sheet();
+      const resolve = deps.engine()?.resolveRange;
+      if (sheet === null || !resolve || address.trim() === "") return false;
+      let at: ResolvedRange;
+      try {
+        // Excel's address box takes $A$1 as it takes A1.
+        at = resolve(sheet, address.replace(/\$(?=[^!]*$)/g, ""));
+      } catch {
+        return false;
+      }
+      const from = { row: at.top, col: at.left };
+      deps.go(at.sheet, {
+        anchor: from,
+        focus: { row: at.bottom, col: at.right },
+        active: from,
+      });
+      return true;
+    },
+  };
+
+  const target: WorksheetTarget = {
+    doors,
+    key,
+
+    get shown() {
+      return area !== null;
     },
 
     follow() {
@@ -168,45 +252,6 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
       const scroll = deps.engine()?.scrollGrid;
       if (sheet === null || !scroll) return null;
       return scroll(sheet, originOf(from), dxPt, dyPt);
-    },
-
-    worksheetView(size, marks) {
-      const sheet = deps.sheet();
-      const draw = deps.engine()?.getGridView;
-      if (!draw || sheet === null || !grid.window) return null;
-      try {
-        return draw(sheet, { ...originOf(grid.window), ...size }, marks);
-      } catch (err) {
-        deps.failed("the worksheet's view", err);
-        return null;
-      }
-    },
-
-    worksheetCells() {
-      if (!grid.window) return null;
-      const scene = deps.cells(grid.window);
-      const now = deps.selection();
-      return scene && now ? { ...scene, selection: rectOf(now.model) } : scene;
-    },
-
-    goToAddress(address) {
-      const sheet = deps.sheet();
-      const resolve = deps.engine()?.resolveRange;
-      if (sheet === null || !resolve || address.trim() === "") return false;
-      let at: ResolvedRange;
-      try {
-        // Excel's address box takes $A$1 as it takes A1.
-        at = resolve(sheet, address.replace(/\$(?=[^!]*$)/g, ""));
-      } catch {
-        return false;
-      }
-      const from = { row: at.top, col: at.left };
-      deps.go(at.sheet, {
-        anchor: from,
-        focus: { row: at.bottom, col: at.right },
-        active: from,
-      });
-      return true;
     },
   };
   return target;

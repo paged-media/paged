@@ -93,6 +93,13 @@ const BY_HAND = [
   "zoomIn",
   "zoomOut",
   "zoom100",
+  "insertChart",
+  "insertPicture",
+  "deleteObject",
+  "objectToFront",
+  "objectForward",
+  "objectBackward",
+  "objectToBack",
   "nextSheet",
   "previousSheet",
   // sheet: delete, `name`, `freeze`; moveSheet.

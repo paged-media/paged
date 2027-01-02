@@ -34,15 +34,15 @@ use std::sync::Arc;
 use bytes::Bytes;
 use paged_compose::sweep::Sweep;
 use paged_compose::{
-    emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FontRef,
-    GlyphOutliner, GradientStop, LineCap, LinearGradient, Paint, PathData, PathSegment,
+    emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FillRule,
+    FontRef, GlyphOutliner, GradientStop, LineCap, LinearGradient, Paint, PathData, PathSegment,
     PatternPaint, PatternShape, PatternTile, RadialGradient, Rect, Stroke, Transform, TtfOutliner,
 };
 use paged_text::{shape::ADVANCE_PRECISION, PositionedGlyph, Variation};
 use paged_view_scene::{
-    Gradient, GradientShape, HAlign, LineCap as ViewCap, PathSeg, Pattern, Rgba, StrokeStyle,
-    TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture, ViewRect,
-    ViewScene,
+    Gradient, GradientShape, HAlign, LineCap as ViewCap, PathSeg, Pattern, Rgba, ShapeFill,
+    StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture,
+    ViewRect, ViewScene,
 };
 
 use crate::pipeline::font_id;
@@ -105,6 +105,39 @@ pub struct ViewPaint {
 struct Out {
     list: DisplayList,
     texts: Option<Vec<PlacedText>>,
+}
+
+impl Out {
+    /// How many commands and texts there are.
+    fn len(&self) -> (usize, usize) {
+        let texts = self.texts.as_ref().map_or(0, Vec::len);
+        (self.list.commands.len(), texts)
+    }
+
+    /// Turn what was drawn since `from` by `turn`, which is `degrees`
+    /// clockwise.
+    fn turn(&mut self, from: (usize, usize), turn: &Transform, degrees: f32) {
+        for command in &mut self.list.commands[from.0..] {
+            if let DisplayCommand::FillPath { transform, .. } = command {
+                *transform = turn.compose(transform);
+            }
+        }
+        for placed in self.texts.iter_mut().flat_map(|t| &mut t[from.1..]) {
+            placed.at = turn.apply(placed.at.0, placed.at.1);
+            placed.turn += degrees;
+        }
+    }
+}
+
+/// A box no text leaves.
+const EVERYWHERE: ViewRect = ViewRect::new(-1e6, -1e6, 2e6, 2e6);
+
+/// A turn by `degrees` clockwise about the middle of `r`.
+fn about_middle(r: ViewRect, degrees: f32) -> Transform {
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+    Transform::translate(x, y)
+        .compose(&Transform::rotate_deg(degrees))
+        .compose(&Transform::translate(-x, -y))
 }
 
 struct Kept {
@@ -240,6 +273,14 @@ impl ViewPainter {
                         to_local: Transform::translate(x, y),
                     });
                     fill_with(list, path_data(path), Paint::Pattern(id));
+                }
+                ViewItem::FillShape(path, with) => {
+                    let paint = match with {
+                        ShapeFill::Solid(c) => Paint::Solid(color(*c)),
+                        ShapeFill::Gradient(gradient) => gradient_paint(list, gradient),
+                    };
+                    let path = path_data(path).with_fill_rule(FillRule::EvenOdd);
+                    fill_with(list, path, paint);
                 }
                 ViewItem::Stroke(path, style) => stroke(list, path, style),
                 ViewItem::Text(text) => self.text(&mut out, text, &faces),
@@ -377,6 +418,16 @@ impl ViewPainter {
     }
 
     fn text(&mut self, out: &mut Out, text: &TextBox, faces: &[Option<Face<'_>>]) {
+        if text.spin != 0.0 {
+            let flat = TextBox {
+                spin: 0.0,
+                ink: EVERYWHERE,
+                ..text.clone()
+            };
+            let from = out.len();
+            self.text(out, &flat, faces);
+            return out.turn(from, &about_middle(text.rect, text.spin), text.spin);
+        }
         let length = room(text);
         let (mut lines, mut width) = measured(self.lines(text, length, faces));
         let given;
@@ -451,10 +502,7 @@ impl ViewPainter {
         if clipped {
             push_clip(&mut out.list, ink);
         }
-        let from = (
-            out.list.commands.len(),
-            out.texts.as_ref().map_or(0, Vec::len),
-        );
+        let from = out.len();
         draw_lines(out, lines, faces, -height / 2.0, |line| {
             match text.h_align {
                 HAlign::Left => -width / 2.0,
@@ -464,15 +512,7 @@ impl ViewPainter {
         });
         let turn = Transform::translate(x + w / 2.0, y + h / 2.0)
             .compose(&Transform::rotate_deg(-text.turn));
-        for command in &mut out.list.commands[from.0..] {
-            if let DisplayCommand::FillPath { transform, .. } = command {
-                *transform = turn.compose(transform);
-            }
-        }
-        for placed in out.texts.iter_mut().flat_map(|t| &mut t[from.1..]) {
-            placed.at = turn.apply(placed.at.0, placed.at.1);
-            placed.turn = -text.turn;
-        }
+        out.turn(from, &turn, -text.turn);
         if clipped {
             out.list.push(DisplayCommand::PopClip(Transform::IDENTITY));
         }
@@ -1067,16 +1107,37 @@ fn draw_image(list: &mut DisplayList, image: DecodedImage, picture: &ViewPicture
         w: kx,
         h: ky,
     };
+    let turn = placement(dest, picture);
     if src.is_some() {
-        push_clip(list, dest);
+        let path_id = list.paths.push_anon(rect_path(dest));
+        list.push(DisplayCommand::PushClip {
+            path_id,
+            transform: turn,
+        });
     }
     list.push(DisplayCommand::Image {
         image_id,
-        transform: Transform::for_rect_in(whole, Transform::IDENTITY),
+        transform: Transform::for_rect_in(whole, turn),
     });
     if src.is_some() {
-        list.push(DisplayCommand::PopClip(Transform::IDENTITY));
+        list.push(DisplayCommand::PopClip(turn));
     }
+}
+
+/// How a picture is mirrored and turned about the middle of its box.
+fn placement(dest: ViewRect, picture: &ViewPicture) -> Transform {
+    if picture.spin == 0.0 && picture.flip == (false, false) {
+        return Transform::IDENTITY;
+    }
+    let (x, y) = (dest.x + dest.w / 2.0, dest.y + dest.h / 2.0);
+    let sign = |mirrored: bool| if mirrored { -1.0 } else { 1.0 };
+    Transform::translate(x, y)
+        .compose(&Transform::rotate_deg(picture.spin))
+        .compose(&Transform::scale(
+            sign(picture.flip.0),
+            sign(picture.flip.1),
+        ))
+        .compose(&Transform::translate(-x, -y))
 }
 
 #[cfg(test)]
@@ -1593,6 +1654,61 @@ mod tests {
         let (_, t) = &placed[0];
         assert!((t.at.1 - 60.0).abs() < 1e-3, "{}", t.at.1);
         assert!(t.at.0 < 50.0 && t.at.0 > 40.0, "{}", t.at.0);
+    }
+
+    #[test]
+    fn a_turned_boxs_text_is_set_flat_and_turned_about_its_middle() {
+        let (mut s, text) = scene(ViewRect::new(50.0, 40.0, 100.0, 20.0), "Q1");
+        let flat = shown(&mut s, text.clone())[0].1.at;
+        // Its ink may not cut it: the box it was set in is not where it is.
+        let placed = shown(&mut s, TextBox { spin: 90.0, ..text });
+        let (_, t) = &placed[0];
+        assert_eq!(t.turn, 90.0);
+        // About (100, 50): what is left of the middle is above it.
+        let (x, y) = (100.0 - (flat.1 - 50.0), 50.0 + (flat.0 - 100.0));
+        assert!((t.at.0 - x).abs() < 1e-3 && (t.at.1 - y).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_contour_inside_another_is_a_hole_of_a_shape() {
+        let mut s = ViewScene::new(40.0, 40.0, Rgba::WHITE);
+        let square = |a: f32, b: f32| {
+            [
+                PathSeg::Move(a, a),
+                PathSeg::Line(b, a),
+                PathSeg::Line(b, b),
+                PathSeg::Line(a, b),
+                PathSeg::Close,
+            ]
+        };
+        let path = [square(0.0, 40.0), square(10.0, 30.0)].concat();
+        s.items = vec![ViewItem::FillShape(path, ShapeFill::Solid(Rgba::BLACK))];
+        let (r, inter) = fonts();
+        let (list, _) = ViewPainter::new().paint(&s, &r, &inter, &|_| None);
+        let [DisplayCommand::FillPath { path_id, .. }] = list.commands.as_slice() else {
+            panic!("one fill");
+        };
+        let rule = list.paths.get(*path_id).map(|p| p.fill_rule);
+        assert_eq!(rule, Some(FillRule::EvenOdd));
+    }
+
+    #[test]
+    fn a_picture_is_mirrored_and_then_turned() {
+        let dest = ViewRect::new(10.0, 10.0, 40.0, 20.0);
+        let at = |spin: f32, flip: (bool, bool), x: f32, y: f32| {
+            let picture = ViewPicture {
+                spin,
+                flip,
+                ..ViewPicture::new("a", dest)
+            };
+            let (x, y) = placement(dest, &picture).apply(x, y);
+            (x.round(), y.round())
+        };
+        assert_eq!(at(0.0, (false, false), 10.0, 10.0), (10.0, 10.0));
+        assert_eq!(at(0.0, (true, false), 10.0, 10.0), (50.0, 10.0));
+        // The top left corner goes to the right of the middle, above it.
+        assert_eq!(at(90.0, (false, false), 10.0, 10.0), (40.0, 0.0));
+        assert_eq!(at(90.0, (true, false), 10.0, 10.0), (40.0, 40.0));
     }
 
     /// The corners of everything that is filled, in view units.

@@ -38,6 +38,7 @@ import { useStrings } from "@paged-media/strings";
 
 import { WORKSHEET } from "../messages";
 import type { WorkbookSession } from "../session";
+import { ChartCard } from "./chart-card";
 import { DataCards } from "./data-cards";
 import { FindReplace } from "./find-replace";
 import { entryOf, FormulaField } from "./formula-row";
@@ -138,7 +139,7 @@ function WorksheetView({
   mayFocus: (() => boolean) | undefined;
 }) {
   const areaRef = useRef<HTMLDivElement | null>(null);
-  const canvas = useViewCanvas(host, areaRef);
+  const canvas = useViewCanvas(host, areaRef, session.worksheetPicture);
   const [worksheet] = useState(() => ({
     Cells: makeViewCells(canvas.draw),
     aim: ui.aim,
@@ -345,7 +346,7 @@ function Cards({
   focusGrid: () => void;
 }) {
   const { t } = useStrings();
-  const { finding } = useWorksheetUi(ui);
+  const { finding, charting } = useWorksheetUi(ui);
   const view = useSessionView(session, () => ({
     card: session.dataCard(),
     alert: session.entryAlert(),
@@ -383,6 +384,18 @@ function Cards({
           style={card}
           button={button}
           done={done}
+        />
+      ) : null}
+      {charting ? (
+        <ChartCard
+          session={session}
+          chrome={{
+            style: card,
+            button,
+            done,
+            NumericField: link.NumericField,
+          }}
+          close={() => ui.chart(false)}
         />
       ) : null}
       {finding > 0 ? (

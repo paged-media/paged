@@ -24,8 +24,9 @@
 //! that are not finite, and refuses clips that do not pair up.
 
 use crate::{
-    Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, StrokeStyle, TextBox,
-    TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture, ViewRect, ViewScene,
+    Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, ShapeFill, StrokeStyle,
+    TextBox, TextRun, TooWide, Underline, VAlign, ViewFace, ViewItem, ViewPicture, ViewRect,
+    ViewScene,
 };
 
 const MAGIC: &[u8; 4] = b"PVS1";
@@ -76,6 +77,7 @@ mod tag {
     pub const IMAGE: u8 = 7;
     pub const FILL_GRADIENT: u8 = 8;
     pub const FILL_PATTERN: u8 = 9;
+    pub const FILL_SHAPE: u8 = 10;
 
     pub const MOVE: u8 = 0;
     pub const LINE: u8 = 1;
@@ -140,6 +142,21 @@ impl Writer {
             }
         }
     }
+    fn gradient(&mut self, gradient: &Gradient) {
+        let (tag, points) = match gradient.shape {
+            GradientShape::Linear { from, to } => (tag::LINEAR, [from.0, from.1, to.0, to.1]),
+            GradientShape::Radial { center, radius } => {
+                (tag::RADIAL, [center.0, center.1, radius, 0.0])
+            }
+        };
+        self.u8(tag);
+        points.iter().for_each(|v| self.f32(*v));
+        self.u32(gradient.stops.len() as u32);
+        for (at, color) in &gradient.stops {
+            self.f32(*at);
+            self.rgba(*color);
+        }
+    }
     fn item(&mut self, item: &ViewItem) {
         match item {
             ViewItem::PushClip(r) => {
@@ -160,20 +177,15 @@ impl Writer {
             ViewItem::FillGradient(path, gradient) => {
                 self.u8(tag::FILL_GRADIENT);
                 self.path(path);
-                let (tag, points) = match gradient.shape {
-                    GradientShape::Linear { from, to } => {
-                        (tag::LINEAR, [from.0, from.1, to.0, to.1])
-                    }
-                    GradientShape::Radial { center, radius } => {
-                        (tag::RADIAL, [center.0, center.1, radius, 0.0])
-                    }
-                };
-                self.u8(tag);
-                points.iter().for_each(|v| self.f32(*v));
-                self.u32(gradient.stops.len() as u32);
-                for (at, color) in &gradient.stops {
-                    self.f32(*at);
-                    self.rgba(*color);
+                self.gradient(gradient);
+            }
+            ViewItem::FillShape(path, fill) => {
+                self.u8(tag::FILL_SHAPE);
+                self.path(path);
+                self.u8(u8::from(matches!(fill, ShapeFill::Gradient(_))));
+                match fill {
+                    ShapeFill::Solid(color) => self.rgba(*color),
+                    ShapeFill::Gradient(gradient) => self.gradient(gradient),
                 }
             }
             ViewItem::FillPattern(path, pattern) => {
@@ -214,6 +226,7 @@ impl Writer {
                     TooWide::Shrink => self.u8(tag::SHRINK),
                 }
                 self.f32(t.turn);
+                self.f32(t.spin);
                 self.u32(t.fill.map_or(0, u32::from));
                 self.u16(t.runs.len().min(u16::MAX as usize) as u16);
                 for run in t.runs.iter().take(u16::MAX as usize) {
@@ -235,6 +248,9 @@ impl Writer {
                     self.rect(src);
                 }
                 self.u8(u8::from(p.contain));
+                self.f32(p.spin);
+                self.u8(u8::from(p.flip.0));
+                self.u8(u8::from(p.flip.1));
                 self.f32(p.opacity);
                 self.text(&p.filters);
             }
@@ -430,6 +446,14 @@ impl<'a> Reader<'a> {
             tag::FILL_PATH => ViewItem::FillPath(self.path()?, self.rgba()?),
             tag::FILL_GRADIENT => ViewItem::FillGradient(self.path()?, self.gradient()?),
             tag::FILL_PATTERN => ViewItem::FillPattern(self.path()?, self.pattern()?),
+            tag::FILL_SHAPE => {
+                let path = self.path()?;
+                let fill = match self.flag()? {
+                    false => ShapeFill::Solid(self.rgba()?),
+                    true => ShapeFill::Gradient(self.gradient()?),
+                };
+                ViewItem::FillShape(path, fill)
+            }
             tag::STROKE => ViewItem::Stroke(self.path()?, self.stroke()?),
             tag::TEXT => ViewItem::Text(TextBox {
                 rect: self.rect()?,
@@ -444,6 +468,7 @@ impl<'a> Reader<'a> {
                 wrap: self.flag()?,
                 too_wide: self.too_wide()?,
                 turn: self.f32()?,
+                spin: self.f32()?,
                 fill: {
                     let at = self.at;
                     match self.u32()? {
@@ -464,6 +489,8 @@ impl<'a> Reader<'a> {
                     false => None,
                 },
                 contain: self.flag()?,
+                spin: self.f32()?,
+                flip: (self.flag()?, self.flag()?),
                 opacity: self.f32()?,
                 filters: self.text()?,
             }),
@@ -589,6 +616,7 @@ mod tests {
                 wrap: true,
                 too_wide: TooWide::Number { start: 9, end: 13 },
                 turn: -45.0,
+                spin: 30.0,
                 fill: Some('€'),
                 runs: vec![run(body, "Umsätze 2027 €"), run(bold, "")],
             }),
@@ -616,6 +644,17 @@ mod tests {
                     color: Rgba::BLACK,
                 },
             ),
+            ViewItem::FillShape(path.clone(), ShapeFill::Solid(Rgba::BLACK)),
+            ViewItem::FillShape(
+                path.clone(),
+                ShapeFill::Gradient(Gradient {
+                    shape: GradientShape::Linear {
+                        from: (0.0, 0.0),
+                        to: (1.0, 1.0),
+                    },
+                    stops: vec![(0.0, Rgba::BLACK), (1.0, Rgba::WHITE)],
+                }),
+            ),
             ViewItem::FillGradient(
                 path,
                 Gradient {
@@ -630,6 +669,8 @@ mod tests {
             ViewItem::Image(ViewPicture {
                 src: Some(ViewRect::new(0.25, 0.0, 0.5, 1.0)),
                 contain: true,
+                spin: 90.0,
+                flip: (true, false),
                 opacity: 0.5,
                 filters: r#"[{"op":"invert"}]"#.to_string(),
                 ..ViewPicture::new("image2", rect)

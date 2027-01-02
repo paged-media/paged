@@ -28,6 +28,7 @@
 //! (`dml-native`), the same two crates paged.slide lowers its shapes with.
 
 use crate::parts::pictures::{anchor_of, item_link, PictureAnchor};
+use crate::parts::shape_text::{self, ShapeText};
 use crate::rels::{part_dir, resolve_target, REL_DRAWING};
 use crate::xtree::XNode;
 use crate::XlsxDocument;
@@ -69,25 +70,47 @@ pub struct SheetShape {
     pub props: ShapeProperties,
     /// The text of the shape's `xdr:txBody`, paragraphs joined by a newline.
     pub text: String,
+    /// The same text as authored: runs, alignment and insets.
+    pub body: Option<ShapeText>,
     /// The outline has arrowheads (`a:headEnd` / `a:tailEnd`).
     pub arrowheads: bool,
     /// The external URL its `a:hlinkClick` names (sheet ADR 531).
     pub link: Option<String>,
 }
 
-/// `a:lnRef idx` to the width of the line style it names (EMU): the Office
-/// theme's three line styles.
-fn style_line_width(idx: i64) -> i64 {
-    match idx {
-        1 => 6_350,
-        2 => 12_700,
-        _ => 19_050,
+impl SheetShape {
+    /// A line, which may be as flat as it likes.
+    pub fn is_line(&self) -> bool {
+        let named = |name: &str| name == "line" || name.contains("Connector");
+        self.connector
+            || matches!(&self.geometry, ShapeGeometry::Preset { name, .. } if named(name))
     }
+}
+
+/// The widths (EMU) of a theme's three line styles (`a:lnStyleLst`), which
+/// `a:lnRef idx` names from 1 on.
+pub(super) type LineWidths = [i64; 3];
+
+/// The Office theme's.
+const OFFICE_LINES: LineWidths = [6_350, 12_700, 19_050];
+
+fn line_widths(theme: &[u8]) -> Option<LineWidths> {
+    let theme = paged_ooxml::tree::parse(theme).ok()?;
+    let list = theme
+        .child(Ns::A, "themeElements")?
+        .child(Ns::A, "fmtScheme")?
+        .child(Ns::A, "lnStyleLst")?;
+    let mut out = OFFICE_LINES;
+    for (width, line) in out.iter_mut().zip(list.children_named(Ns::A, "ln")) {
+        // A line that states none is three quarters of a point wide.
+        *width = line.attr_i64("w").unwrap_or(9_525);
+    }
+    Some(out)
 }
 
 /// The `xdr:style` references fill in what `spPr` does not state: the fill
 /// (`a:fillRef`) and the outline (`a:lnRef`). A reference of index 0 is none.
-fn apply_style(props: &mut ShapeProperties, style: Option<&El>) {
+fn apply_style(props: &mut ShapeProperties, style: Option<&El>, widths: &LineWidths) {
     let Some(style) = style else {
         return;
     };
@@ -100,6 +123,7 @@ fn apply_style(props: &mut ShapeProperties, style: Option<&El>) {
     }
     let ln = style.child(Ns::A, "lnRef");
     let idx = ln.and_then(|l| l.attr_i64("idx")).unwrap_or(0);
+    let width = widths[(idx.clamp(1, 3) - 1) as usize];
     let from_style = || -> Option<Fill> {
         (idx > 0)
             .then(|| paged_ooxml::drawingml::color_in(ln?))
@@ -110,7 +134,7 @@ fn apply_style(props: &mut ShapeProperties, style: Option<&El>) {
         None => {
             if let Some(fill) = from_style() {
                 props.line = Some(Line {
-                    width: Some(style_line_width(idx)),
+                    width: Some(width),
                     fill: Some(fill),
                     ..Line::default()
                 });
@@ -121,7 +145,7 @@ fn apply_style(props: &mut ShapeProperties, style: Option<&El>) {
                 l.fill = from_style();
             }
             if l.width.is_none() && idx > 0 {
-                l.width = Some(style_line_width(idx));
+                l.width = Some(width);
             }
         }
     }
@@ -167,7 +191,63 @@ fn text_of(body: Option<&El>) -> String {
         .to_string()
 }
 
+/// An `xdr:sp` or `xdr:cxnSp`, its link left out; `None` for one without a
+/// geometry.
+pub(super) fn read(
+    el: &El,
+    id: String,
+    anchor: PictureAnchor,
+    widths: &LineWidths,
+) -> Option<SheetShape> {
+    let child = |name: &str| el.children.iter().find(|c| c.local == name);
+    let sp_pr = child("spPr")?;
+    let geometry = geometry_of(sp_pr)?;
+    let mut props = paged_ooxml::drawingml::shape_properties(sp_pr, &|_| None);
+    apply_style(&mut props, child("style"), widths);
+    let xfrm = sp_pr.child(Ns::A, "xfrm");
+    let c_nv = child("nvSpPr")
+        .or_else(|| child("nvCxnSpPr"))
+        .and_then(|n| n.children.iter().find(|c| c.local == "cNvPr"));
+    let arrowheads = props.line.as_ref().is_some_and(|l| {
+        [&l.head, &l.tail]
+            .iter()
+            .any(|e| e.as_ref().is_some_and(|e| e.kind != "none"))
+    });
+    Some(SheetShape {
+        id,
+        name: c_nv
+            .and_then(|c| c.attr("name"))
+            .unwrap_or_default()
+            .to_string(),
+        anchor,
+        connector: el.local == "cxnSp",
+        geometry,
+        flip_h: xfrm.and_then(|x| x.attr_bool("flipH")).unwrap_or(false),
+        flip_v: xfrm.and_then(|x| x.attr_bool("flipV")).unwrap_or(false),
+        rot: xfrm.and_then(|x| x.attr_i64("rot")).unwrap_or(0),
+        ext: xfrm
+            .and_then(|x| x.child(Ns::A, "ext"))
+            .and_then(|e| Some((e.attr_i64("cx")?, e.attr_i64("cy")?))),
+        props,
+        text: text_of(child("txBody")),
+        body: shape_text::read(child("txBody"), child("style")).filter(|t| !t.is_empty()),
+        arrowheads,
+        link: None,
+    })
+}
+
 impl XlsxDocument {
+    /// How wide the lines are that a shape's style names.
+    pub(super) fn line_widths(&self) -> LineWidths {
+        let theme = || {
+            let rels = self.rels_of_part(&self.workbook_part)?;
+            let rel = rels.by_type_suffix("/theme")?;
+            let part = resolve_target(part_dir(&self.workbook_part), &rel.target);
+            line_widths(&self.part_bytes(&part)?)
+        };
+        theme().unwrap_or(OFFICE_LINES)
+    }
+
     /// Every shape and connector of a sheet's drawings, in anchor order.
     pub fn shapes_of(&self, sheet: SheetId) -> Vec<SheetShape> {
         let mut out = Vec::new();
@@ -177,6 +257,7 @@ impl XlsxDocument {
         let Some(rels) = self.rels_of_part(ws) else {
             return out;
         };
+        let widths = self.line_widths();
         for rel in rels.all_of_type(REL_DRAWING) {
             let drawing = resolve_target(part_dir(ws), &rel.target);
             let Some(bytes) = self.part_bytes(&drawing) else {
@@ -207,52 +288,18 @@ impl XlsxDocument {
                 else {
                     continue;
                 };
-                let Some(sp_pr) = el.children.iter().find(|c| c.local == "spPr") else {
+                let Some(mut shape) = read(el, format!("{drawing}#{i}"), anchor, &widths) else {
                     continue;
                 };
-                let Some(geometry) = geometry_of(sp_pr) else {
-                    continue;
-                };
-                let mut props = paged_ooxml::drawingml::shape_properties(sp_pr, &|_| None);
-                apply_style(&mut props, el.children.iter().find(|c| c.local == "style"));
-                let xfrm = sp_pr.child(Ns::A, "xfrm");
-                let c_nv = el
-                    .children
-                    .iter()
-                    .find(|c| c.local == "nvSpPr" || c.local == "nvCxnSpPr")
-                    .and_then(|n| n.children.iter().find(|c| c.local == "cNvPr"));
-                let arrowheads = props.line.as_ref().is_some_and(|l| {
-                    [&l.head, &l.tail]
-                        .iter()
-                        .any(|e| e.as_ref().is_some_and(|e| e.kind != "none"))
+                shape.link = drels.as_ref().and_then(|r| {
+                    let nv = a
+                        .child("sp")
+                        .or_else(|| a.child("cxnSp"))
+                        .and_then(|n| n.child("nvSpPr").or_else(|| n.child("nvCxnSpPr")))
+                        .and_then(|n| n.child("cNvPr"));
+                    item_link(nv, r)
                 });
-                out.push(SheetShape {
-                    id: format!("{drawing}#{i}"),
-                    name: c_nv
-                        .and_then(|c| c.attr("name"))
-                        .unwrap_or_default()
-                        .to_string(),
-                    anchor,
-                    connector,
-                    geometry,
-                    flip_h: xfrm.and_then(|x| x.attr_bool("flipH")).unwrap_or(false),
-                    flip_v: xfrm.and_then(|x| x.attr_bool("flipV")).unwrap_or(false),
-                    rot: xfrm.and_then(|x| x.attr_i64("rot")).unwrap_or(0),
-                    ext: xfrm
-                        .and_then(|x| x.child(Ns::A, "ext"))
-                        .and_then(|e| Some((e.attr_i64("cx")?, e.attr_i64("cy")?))),
-                    props,
-                    text: text_of(el.children.iter().find(|c| c.local == "txBody")),
-                    arrowheads,
-                    link: drels.as_ref().and_then(|r| {
-                        let nv = a
-                            .child("sp")
-                            .or_else(|| a.child("cxnSp"))
-                            .and_then(|n| n.child("nvSpPr").or_else(|| n.child("nvCxnSpPr")))
-                            .and_then(|n| n.child("cNvPr"));
-                        item_link(nv, r)
-                    }),
-                });
+                out.push(shape);
             }
         }
         out

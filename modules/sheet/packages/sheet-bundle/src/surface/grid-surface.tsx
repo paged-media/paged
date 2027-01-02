@@ -147,7 +147,7 @@ export interface GridSurfaceProps extends FrameSurfaceProps {
     /** What draws its cells. */
     Cells: ComponentType<CellsProps>;
     /** A right-click says what its menu is for. */
-    aim(part: "cells" | "rows" | "columns"): void;
+    aim(part: "cells" | "rows" | "columns" | "object"): void;
     /** Whether the cells may take the keys as the sheet opens. */
     focusable(): boolean;
   };
@@ -216,9 +216,10 @@ export function SheetFrameSurfaceView({
       }
     | { kind: "heading-col"; anchor: number }
     | { kind: "heading-row"; anchor: number }
+    | { kind: "object" }
     | null
   >(null);
-  const [cursor, setCursor] = useState<"cell" | "move" | "crosshair">("cell");
+  const [cursor, setCursor] = useState("cell");
   const lastDrag = useRef<[number, number] | null>(null);
   const autoScroll = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopAutoScroll = () => {
@@ -337,6 +338,12 @@ export function SheetFrameSurfaceView({
     const p = contentPoint(e.clientX, e.clientY);
     if (!worksheet || !p || !scene) return;
     const [x, y] = p;
+    if (session.objectCursor(x, y) !== null) {
+      if (edit && !session.commitCellEdit()) return;
+      session.objectDown(x, y);
+      session.objectUp(true);
+      return worksheet.aim("object");
+    }
     const axis =
       y < headH && x >= headW ? "col" : x < headW && y >= headH ? "row" : null;
     worksheet.aim(
@@ -439,6 +446,14 @@ export function SheetFrameSurfaceView({
         return;
       }
     }
+    if (standsAlone && session.objectCursor(x, y) !== null) {
+      // An entry the cell refuses keeps the person there.
+      if (edit && !session.commitCellEdit()) return;
+      session.objectDown(x, y);
+      gesture.current = { kind: "object" };
+      return;
+    }
+    if (standsAlone) session.selectObject(null);
     gesture.current = { kind: "cells" };
     // Excel: Ctrl (Option on a Mac) while dragging the border copies.
     session.pointerDownInFrame(cx, cy, {
@@ -455,13 +470,16 @@ export function SheetFrameSurfaceView({
     if (!g && p && scene && p[0] >= headW && p[1] >= headH) {
       // The pointer says what a press would grab (Excel's move grip on
       // the selection border, the fill handle's crosshair).
+      const object = standsAlone ? session.objectCursor(...p) : null;
       const grab = session.grabAt(p[0] - headW, p[1] - headH);
       const next =
-        grab === "move" ? "move" : grab === "fill" ? "crosshair" : "cell";
+        object ??
+        (grab === "move" ? "move" : grab === "fill" ? "crosshair" : "cell");
       if (next !== cursor) setCursor(next);
     }
     if (!g || !p || !scene) return;
     const [x, y] = p;
+    if (g.kind === "object") return session.objectMove(x, y, e.shiftKey);
     const vp = scene.viewport;
     if (g.kind === "resize-col") {
       setResizeGhost({ axis: "col", at: Math.max(headW + g.from + 2, x) });
@@ -529,6 +547,7 @@ export function SheetFrameSurfaceView({
       session.sizeTracks("row", ...at, heightPt);
       return;
     }
+    if (g.kind === "object") session.objectUp();
     if (g.kind === "cells" && p)
       session.pointerUpInFrame(p[0] - headW, p[1] - headH);
   };
@@ -555,6 +574,7 @@ export function SheetFrameSurfaceView({
       return;
     }
     if (x < headW || y < headH) return;
+    if (standsAlone && session.objectCursor(x, y) !== null) return;
     // A double-click on a cell edits it in place, from its input.
     if (!edit) session.beginCellEdit(null, "edit");
     requestAnimationFrame(() => {
@@ -700,6 +720,10 @@ export function SheetFrameSurfaceView({
       return;
     }
     // A printable key starts an edit through the text field (input event).
+    if (standsAlone && session.selectedObject()) {
+      if (session.handleGridKey(e)) e.preventDefault();
+      return;
+    }
     if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) return;
     if (e.key === "F2" && !e.shiftKey) {
       e.preventDefault();
@@ -813,6 +837,7 @@ export function SheetFrameSurfaceView({
         // selection first selects the cell under the pointer.
         const p = props.toContentPt(e.clientX, e.clientY);
         if (!p || !scene || p[0] < headW || p[1] < headH) return;
+        if (standsAlone && session.objectCursor(...p) !== null) return;
         const hit = hitCell(scene, p[0] - headW, p[1] - headH);
         const sel = session.state().gridSelection;
         const inside =

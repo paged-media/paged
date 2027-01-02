@@ -261,7 +261,7 @@ impl DmlFx {
 // ── the chart ───────────────────────────────────────────────────────────────
 
 /// One chart.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartModel {
     /// The plots, in drawing order; never empty for a drawable chart. A
     /// combo chart has several (e.g. a column plot and a line plot on the

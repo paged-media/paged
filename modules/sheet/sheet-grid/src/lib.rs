@@ -58,8 +58,9 @@ mod view;
 
 pub use tracks::{SheetTracks, Tracks};
 pub use view::{
-    row_heading_width_pt, view_scene, Area, CellAt, FilterButton, Guide, GuideAxis, Marks,
-    Reference, SheetView, ViewWindow,
+    object_at, object_box, row_heading_width_pt, view_scene, Area, CellAt, FilterButton, Guide,
+    GuideAxis, Marks, ObjectAt, ObjectKind, ObjectMark, Reference, SheetObject, SheetObjects,
+    SheetRect, SheetView, ViewWindow,
 };
 
 use sheet_core::{Align, CellValue, SheetId, SheetModel};
