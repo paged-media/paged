@@ -156,11 +156,14 @@ export function contributeDeckKind(
     title: null,
   }));
   const parts: Array<{ dispose(): void }> = [open];
+  let active = false;
   if (host.supports("shell.saveFile@1"))
     parts.push(
       host.contribute.command({
         id: EXPORT_ORIGINAL_COMMAND,
         title: t(KIND.exportOriginal),
+        category: "Slide",
+        when: () => active,
         handler: async () => {
           const kept = open.current.blank ? null : await files.original();
           if (kept)
@@ -178,7 +181,6 @@ export function contributeDeckKind(
         },
       }),
     );
-  let active = false;
   if (
     host.supports("contribute.documentKind@1") &&
     host.supports("document.openNative@1")

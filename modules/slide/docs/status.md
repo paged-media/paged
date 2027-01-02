@@ -170,8 +170,8 @@ Read from the code on 2026-10-30.
   program: the Slides rail on the left, the slide at the deck's size,
   Slide, Transition, Placeholder, Deck, Comments and Notes in the right dock. A deck holds the
   `slideDeck` document context, and PowerPoint's keys are scoped to it: Cmd/Ctrl+M new slide,
-  Cmd/Ctrl+D duplicate slide while nothing is selected and the object when one is, PageUp and
-  PageDown the previous and next slide, in text too; Delete on a focused thumbnail deletes its slide. Previous slide, Next slide and New
+  Cmd/Ctrl+D duplicate slide while nothing is selected (in the Slide application the selected
+  object otherwise), PageUp and PageDown the previous and next slide, in text too; Delete on a focused thumbnail deletes its slide. Previous slide, Next slide and New
   comment are palette commands with typed twins and Slide menu entries.
 
 - **Slide show and presenter view** (ADR 716). Presentations ▸ From Beginning (F5) and From Current

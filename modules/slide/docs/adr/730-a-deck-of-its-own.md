@@ -31,8 +31,9 @@ would have opened as an empty page.
    (`viewport.revealText` with `move: false`, editor ADR 1267).
 6. **The Normal-view keys are PowerPoint's in text too.** PageUp and PageDown change the slide wherever the
    caret is, and the caret and the selection stay behind: every way to another slide goes through
-   `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected and the object when one is
-   (the host's Duplicate); in a text it does nothing.
+   `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected. In the application it also
+   duplicates the selected object (the host's Duplicate) and does nothing in a text; for a deck in the full
+   editor a selected object keeps the host's key, Place (editor ADR 307).
 
 ## Consequences
 

@@ -634,6 +634,7 @@ export function activate(host: BundleHost): BundleHandle {
     openDeck,
     exportDeck,
     scopedKeys: deckContext,
+    application: kind.active,
     ...(host.supports("shell.openPanel@1")
       ? { openComments: () => host.shell.openPanel(COMMENTS_PANEL_ID) }
       : {}),

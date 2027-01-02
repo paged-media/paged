@@ -216,6 +216,7 @@ function setup(
     features?: readonly string[];
     withStore?: boolean;
     scopedKeys?: boolean;
+    application?: boolean;
     openComments?: () => void;
     exportDeck?: () => Promise<{
       bytes: Uint8Array;
@@ -241,6 +242,7 @@ function setup(
     }),
     objectModel: true,
     ...(opts.scopedKeys ? { scopedKeys: true } : {}),
+    ...(opts.application ? { application: true } : {}),
     ...(opts.openComments ? { openComments: opts.openComments } : {}),
     shapesPanel: SHAPES_PANEL_ID,
     async openDeck(name) {
@@ -381,12 +383,23 @@ describe("paged.slide palette commands", () => {
       slides: 3,
       active: 2,
       scopedKeys: true,
+      application: true,
       features: [
         ...ALL,
         "contribute.keybinding.scope@1",
         "viewport.revealText@2",
       ],
     });
+    // A deck in the full editor: with an object selected Cmd+D is Place.
+    const inPaged = setup({
+      scopedKeys: true,
+      features: [...ALL, "contribute.keybinding.scope@1"],
+    });
+    expect(inPaged.keys.filter((k) => k.key === "cmd+d")).toHaveLength(1);
+    inPaged.select(["u12"]);
+    const placed = inPaged.keys.find((k) => k.key === "cmd+d")!.when;
+    expect(typeof placed === "function" && placed(null)).toBe(false);
+
     const scoped = s.keys.filter((k) => k.scope);
     expect(scoped.map((k) => `${k.key}→${k.command}`)).toEqual(
       SLIDE_NORMAL_VIEW_KEYS.map((k) => `${k.key}→${k.command}`),

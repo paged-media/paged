@@ -82,9 +82,10 @@ const HOST_DUPLICATE = "paged.edit.duplicate";
  *   wherever the caret is). A browser keeps Cmd+M on macOS (minimise) and
  *   never hands it to the page, so there Ctrl+M is the key that arrives,
  *   as PowerPoint for Windows has it.
- * - Cmd/Ctrl+D: Duplicate slide while nothing is selected on the slide,
- *   and the host's Duplicate for a selected object. In a text it does
- *   nothing.
+ * - Cmd/Ctrl+D: Duplicate slide while nothing is selected on the slide.
+ *   For a selected object it is the host's Duplicate in the Slide
+ *   application, where it does nothing in a text; elsewhere it stays the
+ *   host's key (Place).
  * - PageUp / PageDown: the previous / next slide, in text too; the caret
  *   stays behind.
  * - Enter and F2: the selected placeholder's or text box's text, as
@@ -97,7 +98,8 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   noSelection?: true;
   /** Bound only while no text caret is active. */
   noCaret?: true;
-  /** Bound only while an object is selected or a text caret is active. */
+  /** Bound only while an object is selected or a text caret is active, in
+   *  the application of decks. */
   busy?: true;
 }> = [
   { key: "cmd+m", command: CMD.newSlide },
@@ -173,6 +175,8 @@ export interface SlideCommandDeps {
   /** The deck holds the `slideDeck` document context: the Normal-view
    *  keys are bound, scoped to it. */
   scopedKeys?: boolean;
+  /** This editor is the application of decks (slide ADR 730). */
+  application?: boolean;
   /** Raise the Comments panel (New comment from the palette or the menu). */
   openComments?: () => void;
 }
@@ -491,6 +495,7 @@ export function contributeSlideCommands(
       }
     };
     for (const k of SLIDE_NORMAL_VIEW_KEYS) {
+      if (k.busy && !deps.application) continue;
       const when =
         k.command === HOST_DUPLICATE ? deckOpen : whens.get(k.command);
       if (!when) continue;
