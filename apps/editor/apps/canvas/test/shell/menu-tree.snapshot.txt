@@ -293,6 +293,10 @@
     Line spacing 2  {paged.text.lineSpacing2, order 31.09, group spacing}
     Increase leading  {paged.text.increaseLeading, order 31.1, group spacing}
     Decrease leading  {paged.text.decreaseLeading, order 31.11, group spacing}
+    ---
+    ## Lists
+    Bullets  [ ]  {paged.text.bullets, order 31.091, group lists}
+    Numbering  [ ]  {paged.text.numbering, order 31.092, group lists}
   ---
   Glyphs  {paged.panel.show.paged.glyphs, order 40, group insert}
   Text variables  {paged.panel.show.paged.text-variables, order 41, group insert}
@@ -798,6 +802,10 @@
     Zeilenabstand 2  {paged.text.lineSpacing2, order 31.09, group spacing}
     Zeilenabstand vergrößern  {paged.text.increaseLeading, order 31.1, group spacing}
     Zeilenabstand verkleinern  {paged.text.decreaseLeading, order 31.11, group spacing}
+    ---
+    ## Listen
+    Aufzählungszeichen  [ ]  {paged.text.bullets, order 31.091, group lists}
+    Nummerierung  [ ]  {paged.text.numbering, order 31.092, group lists}
   ---
   Glyphen  {paged.panel.show.paged.glyphs, order 40, group insert}
   Textvariablen  {paged.panel.show.paged.text-variables, order 41, group insert}

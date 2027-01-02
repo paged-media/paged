@@ -27,6 +27,7 @@ mod deck;
 mod layouts;
 mod objects;
 mod output;
+mod prompts;
 mod slides;
 mod themes;
 
@@ -45,8 +46,8 @@ pub use themes::read_themes;
 const SLIDE: Module = Module(paged_deck::MODULE);
 
 /// The deck's objects and commands. Besides the module's commands it answers
-/// `design`, `masters`, `mediaType`, `insertMedia`, `editAnimations`,
-/// `pdfPlan` and `filePlan`, which the bundle's panels and the hosts' own
+/// `design`, `masters`, `prompts`, `mediaType`, `insertMedia`,
+/// `editAnimations`, `pdfPlan` and `filePlan`, which the bundle's panels and the hosts' own
 /// commands stand on. `around.themes`: the themes read from files in this
 /// session.
 pub fn model(from: &module_model::From, ask: &Ask) -> Answer<Step> {
@@ -108,6 +109,7 @@ fn run(from: &From, command: &str, args: &Args) -> Answer<Step> {
         "remapThemeReference" => themes::remap(from, args),
         "design" => done(themes::design(from)?),
         "masters" => done(layouts::masters(from)?),
+        "prompts" => done(prompts::prompts(from, args)?),
         "mediaType" => done(content::media_type(args)?),
         "insertMedia" => write(content::insert_media(from, args)),
         "editAnimations" => write(animations::author(from, args)),

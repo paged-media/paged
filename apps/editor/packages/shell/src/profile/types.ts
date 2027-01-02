@@ -198,6 +198,10 @@ export interface ApplicationSpec {
    *  size to read it. Absent: text is in frames, and leaving it selects
    *  its frame. */
   readonly text?: "document";
+  /** `system`: on a Mac Option and an arrow move the caret a word, Command
+   *  and an arrow to the line's ends, as everywhere on the system. Absent:
+   *  InDesign's keys. `text: "document"` brings them along. */
+  readonly caretKeys?: "system";
 }
 
 /** The panels an application's docks open with: by side, the groups from

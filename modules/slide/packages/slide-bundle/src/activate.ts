@@ -89,6 +89,8 @@ import {
 import { NotesDrafts } from "./panels/notes-drafts.js";
 import { makeNotesPanel } from "./panels/notes-panel.js";
 import { makeSlidesPanel } from "./panels/slides-panel.js";
+import { PanelShown } from "./panel-shown.js";
+import { Prompts, promptsOverlay } from "./prompts.js";
 import { SlidesStore } from "./slides-model.js";
 import {
   contributeShow,
@@ -97,6 +99,8 @@ import {
   SORTER_VIEW,
 } from "./show/contribute.js";
 import { contributeDeckBar } from "./bar/deck-bar.js";
+import { contributeDeckStatus } from "./bar/status-items.js";
+import { contributeTextBar } from "./bar/text-bar.js";
 import { SHOW } from "./messages.js";
 import { makeSlideSorter } from "./views/slide-sorter.js";
 import { makeSlideMaster } from "./views/slide-master.js";
@@ -550,6 +554,14 @@ export function activate(host: BundleHost): BundleHandle {
     },
   });
   disposers.push(() => kind.dispose());
+  if (kind.active && host.supports("contribute.overlay@1")) {
+    const prompts = new Prompts(host, deck);
+    const drawn = host.contribute.overlay(promptsOverlay(host, prompts));
+    disposers.push(
+      () => drawn.dispose(),
+      () => prompts.dispose(),
+    );
+  }
 
   // The slide panels and the palette commands share one store: the pages,
   // their state, thumbnails and the active slide. It needs the v70 page
@@ -656,6 +668,8 @@ export function activate(host: BundleHost): BundleHandle {
     () => designCommands.dispose(),
   );
 
+  const notesShown = new PanelShown();
+
   // Slide ADR 716 — Slide Show, Presenter View, Rehearse Timings (one
   // presentation, extensions ADR 345) and Presentations ▸ Slide sorter (a module
   // view in place of the canvas).
@@ -689,8 +703,22 @@ export function activate(host: BundleHost): BundleHandle {
         previewTransition: () => show.previewTransition(),
         showFromCurrent: () => show.run(SHOW_CMD.fromCurrent),
         notesPanel: host.supports("shell.openPanel@1") ? NOTES_PANEL_ID : null,
+        application: kind.active,
       });
       disposers.push(() => bar.dispose());
+      if (kind.active) {
+        const own = [
+          contributeTextBar(host),
+          contributeDeckStatus(
+            host,
+            store,
+            host.supports("shell.openPanel@1")
+              ? { panel: NOTES_PANEL_ID, shown: notesShown }
+              : null,
+          ),
+        ];
+        disposers.push(() => own.forEach((o) => o.dispose()));
+      }
     }
   }
 
@@ -854,7 +882,7 @@ export function activate(host: BundleHost): BundleHandle {
           title: t(NOTES.title),
           // Its title before Direct Layout 28.02: search still finds it so.
           aliases: ["Notes"],
-          component: makeNotesPanel(host, s, notes),
+          component: notesShown.track(makeNotesPanel(host, s, notes)),
           defaultDock: "bottom",
           rail,
           // A slide with lines of notes under it.
@@ -904,7 +932,7 @@ export function activate(host: BundleHost): BundleHandle {
   if (objects) {
     // DL-28.03–28.06: what the panels say beyond a value, and their two
     // commands (Move to position; the deck's fonts in Fonts).
-    const published = publishSlidePanelBindings(host);
+    const published = publishSlidePanelBindings(host, deck, store);
     disposers.push(() => published.dispose());
     const commands = contributeSlidePanelCommands(
       host,

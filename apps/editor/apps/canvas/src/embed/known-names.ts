@@ -179,8 +179,9 @@ export async function unknownFeatures(
   return (
     patterns
       .filter((p) => !features.some((id) => globMatches(listed(p), id)))
-      // The list holds no overlay (ADR 275): one cannot be told a mistake.
-      .filter((p) => !p.startsWith("overlay:"))
+      // The list holds no overlay (ADR 275) and no control of the bar: one
+      // cannot be told a mistake.
+      .filter((p) => !/^(overlay|control):/.test(p))
       .map((p) =>
         report(
           option,

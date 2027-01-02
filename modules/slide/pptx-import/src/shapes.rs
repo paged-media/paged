@@ -132,6 +132,7 @@ fn nv_props(el: &El, ctx: &Ctx) -> NvProps {
             idx: p.attr_u32("idx"),
             orient: p.attr("orient").map(str::to_string),
             size: p.attr("sz").map(str::to_string),
+            custom_prompt: p.attr_bool("hasCustomPrompt").unwrap_or(false),
         }),
         hyperlink: c
             .and_then(|c| c.child(Ns::A, "hlinkClick"))

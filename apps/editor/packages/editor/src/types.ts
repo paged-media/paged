@@ -175,7 +175,14 @@ export interface EditorProfile {
 // ── Features (docs/composable-editor.md §6) ─────────────────────────────
 
 export type FeatureKind =
-  "command" | "panel" | "tool" | "menu" | "keybinding" | "overlay" | "chrome";
+  | "command"
+  | "panel"
+  | "tool"
+  | "menu"
+  | "keybinding"
+  | "overlay"
+  | "control"
+  | "chrome";
 
 /** `command:paged.object.lock`, `menu:Window/*`, `chrome:rulers`, … */
 export type FeatureId = `${FeatureKind}:${string}`;

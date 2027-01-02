@@ -183,3 +183,4 @@ export {
   type MenuItem,
 } from "./menu";
 export { keepFieldKeys } from "./field-keys";
+export { useZoomPercent } from "./zoom";

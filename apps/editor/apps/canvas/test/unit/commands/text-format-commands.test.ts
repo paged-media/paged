@@ -322,6 +322,8 @@ describe("the host text-format verbs", () => {
       "command:paged.text.justify",
       "command:paged.text.increaseIndent",
       "command:paged.text.decreaseIndent",
+      "command:paged.text.bullets",
+      "command:paged.text.numbering",
       "command:paged.text.lineSpacing1",
       "command:paged.text.lineSpacing15",
       "command:paged.text.lineSpacing2",
@@ -363,6 +365,8 @@ describe("the host text-format verbs", () => {
       ],
       increaseIndent: ["paragraphLeftIndent", { type: "length", value: 36 }],
       decreaseIndent: ["paragraphLeftIndent", { type: "length", value: 0 }],
+      bullets: ["paragraphListType", { type: "text", value: "BulletList" }],
+      numbering: ["paragraphListType", { type: "text", value: "NumberedList" }],
       lineSpacing1: ["characterLeading", { type: "length", value: 12 }],
       lineSpacing15: ["characterLeading", { type: "length", value: 18 }],
       lineSpacing2: ["characterLeading", { type: "length", value: 24 }],
@@ -372,6 +376,15 @@ describe("the host text-format verbs", () => {
       // F-34: tracking from 0 by InDesign's 20/1000 em.
       increaseTracking: ["characterTracking", { type: "length", value: 20 }],
       decreaseTracking: ["characterTracking", { type: "length", value: -20 }],
+    };
+    // A list sets its text in from the bullet.
+    const listIndents: [string, unknown][] = [
+      ["paragraphLeftIndent", { type: "length", value: 18 }],
+      ["paragraphFirstLineIndent", { type: "length", value: -18 }],
+    ];
+    const more: Record<string, [string, unknown][]> = {
+      bullets: listIndents,
+      numbering: listIndents,
     };
     for (const verb of TEXT_FORMAT_VERBS) {
       const { deps, mutations } = fake(
@@ -400,7 +413,7 @@ describe("the host text-format verbs", () => {
         writes: mutations.flatMap((m) =>
           written(m).writes.map((w) => [w.path, w.value]),
         ),
-      }).toEqual({ verb, writes: [expected[verb]!] });
+      }).toEqual({ verb, writes: [expected[verb]!, ...(more[verb] ?? [])] });
     }
   });
 });

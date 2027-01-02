@@ -27,8 +27,9 @@
 //
 // Option with an arrow is leading and tracking (F-34), bound elsewhere.
 //
-// Where the text is the document (Word files), a Mac has the Mac's keys:
-// ⌥← ⌥→ a word, ⌘← ⌘→ the line's ends, ⌥↑ ⌥↓ a paragraph.
+// In an application of Word files or decks (`ApplicationSpec.caretKeys`) a
+// Mac has the Mac's keys: ⌥← ⌥→ a word, ⌘← ⌘→ the line's ends, ⌥↑ ⌥↓ a
+// paragraph.
 
 import type { CaretDirection } from "@paged-media/client";
 

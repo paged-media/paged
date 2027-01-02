@@ -308,6 +308,8 @@ pub(crate) struct Placeholder {
     pub idx: Option<u64>,
     pub name: String,
     shape: String,
+    /// Its text is the layout's own prompt.
+    pub own_prompt: bool,
     /// The first item it is drawn as.
     pub item: Value,
 }
@@ -389,6 +391,7 @@ fn placeholders(items: &Value) -> Vec<Placeholder> {
             idx,
             name: row["label"].as_str().unwrap_or(kind).to_string(),
             shape: shape.to_string(),
+            own_prompt: label["placeholder"]["prompt"] == true,
             item: row["id"].clone(),
         });
     }

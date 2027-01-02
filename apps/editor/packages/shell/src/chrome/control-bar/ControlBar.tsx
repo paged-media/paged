@@ -819,12 +819,14 @@ function useBarOffer() {
     contexts: bar.contexts,
     controls: controls.list().filter(
       (c) =>
-        !c.availability ||
-        c.availability({
-          contexts: bar.contexts,
-          selectionCount: bar.selectionCount,
-          editContext: bar.editContext,
-        }).available,
+        gate.isEnabled(`control:${c.id}`) &&
+        gate.isEnabled(`control:${c.group}`) &&
+        (!c.availability ||
+          c.availability({
+            contexts: bar.contexts,
+            selectionCount: bar.selectionCount,
+            editContext: bar.editContext,
+          }).available),
     ),
     groups: groups.list(),
     legacy: legacy.forContext(bar.editContext),

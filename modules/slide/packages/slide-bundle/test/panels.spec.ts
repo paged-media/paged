@@ -107,21 +107,23 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
     const said = async (query: (s: string) => string[], ids: unknown[]) => {
       const values = new Map<string, unknown>();
       const none = { dispose() {} };
-      const sub = publishSlidePanelBindings({
-        objects: {
-          query: async (s: string) => query(s),
-          get: async () => ({ kind: "absent" }),
-          invoke: async () => ({ layouts: [] }),
-          onDidChange: () => none,
-        },
-        bindings: {
-          publish: (n: string, x: unknown) => values.set(n, x),
-          delete: (n: string) => values.delete(n),
-        },
-        selection: { get: () => ids, onDidChange: () => none },
-        document: { onDidOpen: () => none, onDidChange: () => none },
-        supports: () => false,
-      } as never);
+      const sub = publishSlidePanelBindings(
+        {
+          objects: {
+            query: async (s: string) => query(s),
+            get: async () => ({ kind: "absent" }),
+            onDidChange: () => none,
+          },
+          bindings: {
+            publish: (n: string, x: unknown) => values.set(n, x),
+            delete: (n: string) => values.delete(n),
+          },
+          selection: { get: () => ids, onDidChange: () => none },
+          document: { onDidOpen: () => none, onDidChange: () => none },
+          supports: () => false,
+        } as never,
+        { run: async () => ({ masters: [] }) as never },
+      );
       for (let i = 0; i < 50 && !values.has(SLIDE_BIND.noPlaceholder); i++)
         await new Promise((r) => setTimeout(r, 1));
       sub.dispose();
@@ -158,56 +160,68 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
     let caretMoved = () => {};
     let pageChanged = () => {};
     let reads = 0;
-    const sub = publishSlidePanelBindings({
-      supports: (f: string) =>
-        ["viewport.pages@1", "text.selection@1"].includes(f),
-      objects: {
-        query: async (s: string) => {
-          if (s === `${P}/deck`) reads++;
-          if (s === `${P}/deck`) return [`${P}/deck/d`];
-          return s === `${slide} > ${P}/placeholder` ? [title, body] : [];
+    // The master the layouts are based on is no choice.
+    const masters = [
+      { id: "M1", pageId: "pM1", name: "Slide Master", kind: "master" },
+      { id: "m2", pageId: "pm2", name: "Title Slide", kind: "layout" },
+    ];
+    const model = { run: async () => ({ masters }) };
+    let drawn = () => {};
+    let picture: string | null = null;
+    const pictures = {
+      thumbnail: (page: string) => (page === "pm2" ? picture : null),
+      subscribe(listener: () => void) {
+        drawn = listener;
+        return () => {};
+      },
+    };
+    const sub = publishSlidePanelBindings(
+      {
+        supports: (f: string) =>
+          ["viewport.pages@1", "text.selection@1"].includes(f),
+        objects: {
+          query: async (s: string) => {
+            if (s === `${P}/deck`) reads++;
+            if (s === `${P}/deck`) return [`${P}/deck/d`];
+            return s === `${slide} > ${P}/placeholder` ? [title, body] : [];
+          },
+          get: async (a: string, path: string) => {
+            const value = facts[`${a}.${path}`];
+            return value === undefined
+              ? { kind: "absent" }
+              : { kind: "value", value };
+          },
+          onDidChange: () => none,
         },
-        get: async (a: string, path: string) => {
-          const value = facts[`${a}.${path}`];
-          return value === undefined
-            ? { kind: "absent" }
-            : { kind: "value", value };
+        bindings: {
+          publish: (n: string, x: unknown) => values.set(n, x),
+          delete: (n: string) => values.delete(n),
         },
-        // The master the layouts are based on is no choice.
-        invoke: async () => ({
-          layouts: [
-            { kind: "master", layout: "M1", name: "Slide Master" },
-            { kind: "layout", layout: "m2", name: "Title Slide" },
+        selection: { get: () => [], onDidChange: () => none },
+        viewport: {
+          activePage: () => page,
+          onDidChangeActivePage(f: () => void) {
+            pageChanged = f;
+            return none;
+          },
+        },
+        text: {
+          selection: () => story && { storyId: story, start: 0, end: 0 },
+          onDidChangeSelection(f: () => void) {
+            caretMoved = f;
+            return none;
+          },
+        },
+        document: {
+          onDidOpen: () => none,
+          elementGeometry: async ([id]: ElementId[]) => [
+            { storyId: stories[String(id!.id)] },
           ],
-        }),
-        onDidChange: () => none,
-      },
-      bindings: {
-        publish: (n: string, x: unknown) => values.set(n, x),
-        delete: (n: string) => values.delete(n),
-      },
-      selection: { get: () => [], onDidChange: () => none },
-      viewport: {
-        activePage: () => page,
-        onDidChangeActivePage(f: () => void) {
-          pageChanged = f;
-          return none;
         },
-      },
-      text: {
-        selection: () => story && { storyId: story, start: 0, end: 0 },
-        onDidChangeSelection(f: () => void) {
-          caretMoved = f;
-          return none;
-        },
-      },
-      document: {
-        onDidOpen: () => none,
-        elementGeometry: async ([id]: ElementId[]) => [
-          { storyId: stories[String(id!.id)] },
-        ],
-      },
-    } as never);
+      } as never,
+      model as never,
+      pictures,
+    );
     const settle = () => new Promise((r) => setTimeout(r, 10));
     const said = () => [
       values.get(SLIDE_BIND.slide),
@@ -216,8 +230,12 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
     ];
     await settle();
     expect(said()).toEqual([slide, undefined, true]);
+    const title2 = { value: `${P}/layout/m2`, label: "Title Slide" };
+    expect(values.get(SLIDE_BIND.layouts)).toEqual([title2]);
+    picture = "blob:2";
+    drawn();
     expect(values.get(SLIDE_BIND.layouts)).toEqual([
-      { value: "m2", label: "Title Slide" },
+      { ...title2, image: "blob:2" },
     ]);
     story = "s2";
     caretMoved();
@@ -258,7 +276,10 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
         .map((r) => `${kind}.${r.path}`),
     );
     expect(writable.length).toBeGreaterThan(0);
-    expect(writable.filter((w) => !declared.has(w))).toEqual([]);
+    // The slide's place is set by its own command row, Move to position.
+    expect(writable.filter((w) => !declared.has(w))).toEqual([
+      "plugin:media.paged.slide/slide.index",
+    ]);
   });
 
   it("the manifest declares every panel", () => {

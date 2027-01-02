@@ -153,6 +153,15 @@ jobs:
       - uses: ./.github/actions/wasm-tools
       - name: build the engine wasm (120 MB app-wide budget gate)
         run: bash scripts/build-wasm.sh
+      # A dispatched run hands its build to a machine that does not build it.
+      - name: upload the slide wasm
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: slide-wasm
+          path: modules/slide/packages/slide-bundle/bin/slide_js*
+          if-no-files-found: error
+          retention-days: 7
       # Bun and Node at the versions in /.prototools, installed by proto.
       - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
         with:

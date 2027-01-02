@@ -423,6 +423,10 @@ pub struct Placeholder {
     pub idx: Option<u32>,
     pub orient: Option<String>,
     pub size: Option<String>,
+    /// `hasCustomPrompt` (on a layout): its own text is what an empty
+    /// placeholder on a slide asks for, in place of PowerPoint's words.
+    #[serde(default)]
+    pub custom_prompt: bool,
 }
 
 /// `a:xfrm` / `p:xfrm`: the shared one of `platform/shared/dml-geom`

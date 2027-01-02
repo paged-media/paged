@@ -32,6 +32,7 @@ import {
   type Arrival,
   moduleDocumentOf,
   prettyKey,
+  caretKeysAreSystem,
   textIsDocument,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
@@ -178,7 +179,7 @@ export function CanvasAppIntegration() {
       !registries.subContexts.current(),
     holdTypingStyle: setTypingStyle,
     macCaretKeys: () =>
-      textIsDocument(instance.scope) && prettyKey("cmd+x").startsWith("⌘"),
+      caretKeysAreSystem(instance.scope) && prettyKey("cmd+x").startsWith("⌘"),
     onLeaveText: (left) => {
       if (textIsDocument(instance.scope)) return;
       selection.setActiveTool("select");

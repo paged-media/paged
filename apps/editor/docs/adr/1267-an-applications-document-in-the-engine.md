@@ -64,6 +64,8 @@ was written down and not used. With the Word and the deck kind it is, and these 
       the caret goes back to where it was; in the text itself Escape is not the text's.
     - The page opens at its top, as large as it is on paper where the window is wide enough.
     - On a Mac the caret has the Mac's keys: Option and an arrow a word, Command and an arrow the line's end.
+      An application whose text is in frames asks for them alone (`caretKeys: "system"`; Slide), and switches
+      off the editor's leading and tracking on the same keys.
 13. **A profile without a tool rail keeps the tools it names.** `"tool:<id>": true` keeps a tool registered
     where the rail is off: Doc has no tool to choose and still types and selects with the Type tool.
 14. **The pages of an application's own files carry no marks of production.** They are drawn as a proof is:

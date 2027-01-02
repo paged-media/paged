@@ -81,6 +81,23 @@ export interface DeckOptions {
   shell?: NonNullable<Parameters<typeof createHeadlessHost>[0]>["shell"];
   /** The deck's bytes, when it is not a conformance fixture named `name`. */
   bytes?: Uint8Array;
+  /** The editor is an application of decks (slide ADR 730). */
+  application?: boolean;
+}
+
+/** `host` in an application of decks. */
+function inApplication(host: BundleHost): BundleHost {
+  const contribute = Object.create(host.contribute, {
+    documentKind: { value: () => ({ active: true, dispose() {} }) },
+  });
+  const doors = ["contribute.documentKind@1", "document.openNative@1"];
+  return Object.create(host, {
+    contribute: { value: contribute },
+    supports: {
+      value: (f: Parameters<BundleHost["supports"]>[0]) =>
+        doors.includes(f) || host.supports(f),
+    },
+  });
 }
 
 export async function openDeck(
@@ -115,8 +132,8 @@ export async function openDeck(
   h.loadBundle({
     manifest: slideBundle.manifest,
     activate(x) {
-      host = x;
-      return slideBundle.activate(x);
+      host = options.application ? inApplication(x) : x;
+      return slideBundle.activate(host);
     },
   });
   const out = (await h.objects.invoke(IMPORT_PPTX_COMMAND, {

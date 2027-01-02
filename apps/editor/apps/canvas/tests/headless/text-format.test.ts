@@ -167,6 +167,8 @@ describe("paged.text.* on a selected word", () => {
       "command:paged.text.justify",
       "command:paged.text.increaseIndent",
       "command:paged.text.decreaseIndent",
+      "command:paged.text.bullets",
+      "command:paged.text.numbering",
       "command:paged.text.lineSpacing1",
       "command:paged.text.lineSpacing15",
       "command:paged.text.lineSpacing2",
@@ -229,6 +231,27 @@ describe("paged.text.* on a selected word", () => {
       "decreaseIndent",
       "paragraphLeftIndent",
       (v) => v === 0,
+    );
+    await expectVerb(
+      e,
+      read,
+      "bullets",
+      "paragraphListType",
+      (v) => v === "BulletList",
+    );
+    await expectVerb(
+      e,
+      read,
+      "numbering",
+      "paragraphListType",
+      (v) => v === "NumberedList",
+    );
+    await expectVerb(
+      e,
+      read,
+      "numbering",
+      "paragraphListType",
+      (v) => v === "NoList",
     );
     const leading = (m: number) => Math.round(size * 1.2 * m * 100) / 100;
     await expectVerb(

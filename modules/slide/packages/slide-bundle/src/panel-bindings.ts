@@ -23,7 +23,7 @@
 //     as in PowerPoint — its position and the deck's slide count: the Slide
 //     panel's read-only position and its Move to position command (1 to the
 //     count, refused outside it);
-//   · the deck's layouts as named choices — the Layout thumbnails;
+//   · the deck's layouts as named pictures — the Layout thumbnails;
 //   · the placeholder — the selected one, else the one the caret is in —
 //     its role, its source layout and what it holds (text, a picture): the
 //     Placeholder panel leads with them and shows the text editor only for
@@ -48,15 +48,19 @@ import {
 } from "@paged-media/plugin-sdk";
 import { t, formatFixed } from "@paged-media/strings";
 
-import { MASTER_TYPED } from "./masters-commands.js";
 import { PANEL_TEXT } from "./messages.js";
-import { slideAddress } from "./object-model.js";
+import type { DeckModel } from "./model.js";
+import { layoutAddress, slideAddress } from "./object-model.js";
+import type { SlidesStore } from "./slides-model.js";
 
 const P = "plugin:media.paged.slide";
 
-/** What the command that lists the layouts answers, as far as read here. */
-interface ListedLayouts {
-  layouts: readonly { kind: string; layout: Address; name: string }[];
+/** A slide master or a layout, as the model's `masters` lists them. */
+interface ListedMaster {
+  id: string;
+  pageId: string;
+  name: string;
+  kind: string;
 }
 
 /** Move the selected slide to a 1-based position (payload `{ slide,
@@ -158,7 +162,13 @@ const TEXT_TYPES = new Set([
   "hdr",
 ]);
 
-export function publishSlidePanelBindings(host: BundleHost): Disposable {
+/** Publish them. `pictures` draws the layouts' pages; without it they are
+ *  their names. */
+export function publishSlidePanelBindings(
+  host: BundleHost,
+  model: Pick<DeckModel, "run">,
+  pictures: Pick<SlidesStore, "thumbnail" | "subscribe"> | null = null,
+): Disposable {
   // Without the object model or the bindings door there is nothing to read
   // or to say.
   if (!host.objects || !host.bindings) return { dispose() {} };
@@ -174,6 +184,20 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     );
   const query = (selector: string) =>
     objects.query(selector).catch(() => [] as Address[]);
+
+  let layouts: readonly ListedMaster[] = [];
+  const publishLayouts = () =>
+    host.bindings.publish(
+      SLIDE_BIND.layouts,
+      layouts.map((l) => {
+        const image = pictures?.thumbnail(l.pageId);
+        return {
+          value: layoutAddress(l.id),
+          label: l.name,
+          ...(image ? { image } : {}),
+        };
+      }),
+    );
 
   const shownSlide = (): Address | null => {
     const page = host.supports("viewport.pages@1")
@@ -226,16 +250,10 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     // The layouts, in the deck's order; the slide masters they are based on
     // are of the same kind of object and no slide's layout.
     const listed = deck
-      ? ((await objects
-          .invoke(MASTER_TYPED.layouts, {})
-          .catch(() => null)) as ListedLayouts | null)
+      ? await model
+          .run<{ masters: ListedMaster[] }>("masters", {}, host)
+          .catch(() => null)
       : null;
-    out.set(
-      SLIDE_BIND.layouts,
-      (listed?.layouts ?? [])
-        .filter((l) => l.kind === "layout")
-        .map((l) => ({ value: l.layout, label: l.name })),
-    );
 
     // The slide every selected object sits on, else the one shown.
     const slides = new Set<Address>();
@@ -290,6 +308,8 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     );
 
     if (disposed || mine !== generation) return;
+    layouts = (listed?.masters ?? []).filter((l) => l.kind === "layout");
+    publishLayouts();
     for (const [name, v] of out) {
       if (v === null) host.bindings.delete(name);
       else host.bindings.publish(name, v);
@@ -331,12 +351,17 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
       schedule();
     }),
   ];
+  // A picture drawn or changed since.
+  const drawn = pictures?.subscribe(() => {
+    if (layouts.length > 0) publishLayouts();
+  });
   void read();
   return {
     dispose() {
       disposed = true;
       if (pending !== null) clearTimeout(pending);
       for (const s of subs) s.dispose();
+      drawn?.();
     },
   };
 }

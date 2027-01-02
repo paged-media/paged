@@ -64,6 +64,52 @@ describe("runTextVerb", () => {
     ]);
   });
 
+  test("a list hangs its bullet by the size of the text, and gives the indents back", async () => {
+    const plain = door({ characterFontSize: 28 });
+    await runTextVerb(plain.d, "bullets");
+    const shown = plain.writes[0]!.map((w) => [w.path, w.value]);
+    expect(shown).toEqual([
+      ["paragraphListType", { type: "text", value: "BulletList" }],
+      ["paragraphLeftIndent", { type: "length", value: 35 }],
+      ["paragraphFirstLineIndent", { type: "length", value: -35 }],
+    ]);
+    const listed = {
+      paragraphListType: "BulletList",
+      paragraphLeftIndent: 35,
+      paragraphFirstLineIndent: -35,
+    };
+    // The other list keeps the indents; the same one again ends it.
+    const other = door(listed);
+    await runTextVerb(other.d, "numbering");
+    await runTextVerb(other.d, "bullets");
+    expect(other.writes).toEqual([
+      [
+        {
+          path: "paragraphListType",
+          value: { type: "text", value: "NumberedList" },
+        },
+      ],
+      [
+        { path: "paragraphListType", value: { type: "text", value: "NoList" } },
+        { path: "paragraphLeftIndent", value: { type: "length", value: 0 } },
+        {
+          path: "paragraphFirstLineIndent",
+          value: { type: "length", value: 0 },
+        },
+      ],
+    ]);
+  });
+
+  test("a file that says where a list stands is taken at its word", async () => {
+    const list = { left: 36, hanging: 18, off: null };
+    const on = door({});
+    await runTextVerb({ ...on.d, list }, "numbering");
+    expect(on.writes[0]!.slice(1).map((w) => w.value)).toEqual([
+      { type: "length", value: 36 },
+      { type: "length", value: -18 },
+    ]);
+  });
+
   test("font size steps along the list and needs a readable size", async () => {
     const a = door({ characterFontSize: 11 });
     await runTextVerb(a.d, "growFont");
