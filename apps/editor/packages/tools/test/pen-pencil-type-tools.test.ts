@@ -54,7 +54,7 @@ const insertedAnchors = (fake: ReturnType<typeof harness>["fake"]) =>
 const A: [number, number] = [100, 100];
 const B: [number, number] = [220, 160];
 const C: [number, number] = [150, 260];
-const TEXT = { kind: "textFrame", id: "t" };
+const TEXT = { kind: "textFrame" as const, id: "t" };
 
 describe("Pen tool", () => {
   it("three clicks and Enter commit ONE open insertPath of three corner anchors (painted, selected) @level:gesture", async () => {

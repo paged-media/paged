@@ -321,6 +321,20 @@ jobs:
       - name: module wasm (publish)
         uses: ./.github/actions/module-wasm
         with: { module: publish }
+      # A work branch's modules for the machine it is worked on, as the engine
+      # action keeps the engine's packages.
+      - name: keep the modules' wasm
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: module-wasm
+          path: |
+            modules/*/packages/*/bin
+            modules/draw/packages/draw-bundle/wasm
+            modules/image/glue/wasm
+            modules/image/manifest/wasm
+          if-no-files-found: error
+          retention-days: 3
 
       # The editor's typecheck. It ran only in the Playwright job, after the
       # private corpus checkout, which a missing repository secret stops;
