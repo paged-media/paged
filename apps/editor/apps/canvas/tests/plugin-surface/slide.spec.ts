@@ -378,6 +378,10 @@ const DECLARED = {
     ...Object.keys(PALETTE),
     // Esc's command, which puts the Format Painter down: no menu entry.
     "media.paged.slide.command.formatPainterOff",
+    // Enter's command on a selected placeholder, and the Slide application's
+    // File ▸ Export the original file… (slide ADR 730): no menu entry here.
+    "media.paged.slide.command.editText",
+    "media.paged.slide.command.exportOriginal",
     // The property panels' two commands (Direct Layout 28.03, 28.06): the
     // Slide panel's Move to position, the Deck panel's fonts. No menu entry.
     ...Object.keys(PANEL_COMMANDS),
@@ -1506,6 +1510,9 @@ test.describe("plugin surface · paged.slide", () => {
       "media.paged.slide.command.moveSlideDown": "Move slide down",
       "media.paged.slide.command.importPptx": "Open PowerPoint deck…",
       "media.paged.slide.command.exportPptx": "Export PowerPoint deck…",
+      // The Slide application's (slide ADR 730); declined in a publication.
+      "media.paged.slide.command.exportOriginal": "Export the original file…",
+      "media.paged.slide.command.editText": "Edit text",
       "media.paged.slide.command.insertShapes": "Insert shape…",
       "media.paged.slide.command.insertPicture": "Insert picture…",
       "media.paged.slide.command.insertIcon": "Insert icon…",
@@ -1610,6 +1617,8 @@ test.describe("plugin surface · paged.slide", () => {
         "ctrl+d@slideDeck→media.paged.slide.command.duplicateSlide",
         "pageup@slideDeck→media.paged.slide.command.previousSlide",
         "pagedown@slideDeck→media.paged.slide.command.nextSlide",
+        "enter@slideDeck→media.paged.slide.command.editText",
+        "f2@slideDeck→media.paged.slide.command.editText",
         // The format painter (slide W4); Esc puts it down (ADR 723).
         "escape@slideDeck→media.paged.slide.command.formatPainterOff",
         "cmd+shift+c@slideDeck→media.paged.slide.command.copyFormat",

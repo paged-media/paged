@@ -449,26 +449,36 @@ describe("the tables as a whole", () => {
   // Editor ADR 307: inside a deck (the slide bundle's document context)
   // PowerPoint's Normal-view keys outrank the host's binding on the same
   // key; outside one the host's keys are untouched.
-  test("in a deck, Cmd/Ctrl+M, Cmd/Ctrl+D and PageUp/PageDown are the slide verbs; outside one they stay the host's", () => {
+  test("in a deck, Cmd/Ctrl+M, Cmd/Ctrl+D and PageUp/PageDown are PowerPoint's; outside one they stay the host's", () => {
     covers(
       "keybinding:cmd+m→media.paged.slide.command.newSlide",
       "keybinding:cmd+d→media.paged.slide.command.duplicateSlide",
+      "keybinding:cmd+d→paged.edit.duplicate",
       "keybinding:pageup→media.paged.slide.command.previousSlide",
       "keybinding:pagedown→media.paged.slide.command.nextSlide",
     );
-    const deck: KeybindingContribution[] = SLIDE_NORMAL_VIEW_KEYS.map((k) => ({
-      key: k.key,
-      command: k.command,
-      scope: { editContext: DECK_CONTEXT },
-      when: () => true,
-    }));
-    const all = [...TABLES, ...deck];
+    // `busy`: an object is selected, or a caret stands in a text.
+    const tables = (busy: boolean): KeybindingContribution[] =>
+      SLIDE_NORMAL_VIEW_KEYS.map((k) => ({
+        key: k.key,
+        command: k.command,
+        scope: { editContext: DECK_CONTEXT },
+        when: () => (busy ? !k.noSelection : !k.busy),
+      }));
+    const all = [...TABLES, ...tables(false)];
     const inDeck = at({ documentContext: DECK_CONTEXT } as never);
-    for (const k of deck)
-      expect(
-        resolveBinding(all, press(k.key), () => inDeck)?.command,
-        k.key,
-      ).toBe(k.command);
+    const runs = (key: string, busy: boolean) =>
+      resolveBinding([...TABLES, ...tables(busy)], press(key), () => inDeck)
+        ?.command;
+    for (const k of SLIDE_NORMAL_VIEW_KEYS) {
+      if (!k.busy) expect(runs(k.key, false), k.key).toBe(k.command);
+      if (!k.noSelection) expect(runs(k.key, true), k.key).toBe(k.command);
+    }
+    // Cmd+D copies the slide, or the selected object.
+    for (const key of ["cmd+d", "ctrl+d"]) {
+      expect(runs(key, false)).toBe("media.paged.slide.command.duplicateSlide");
+      expect(runs(key, true)).toBe("paged.edit.duplicate");
+    }
     // Outside a deck: Place keeps Cmd+D, the page keys page.
     expect(resolveBinding(all, press("cmd+d"), () => AT_ROOT)?.command).toBe(
       "paged.insert.placeImage",

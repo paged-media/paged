@@ -38,6 +38,7 @@ import * as React from "react";
 import { color, FieldSelect } from "@paged-media/panel-kit";
 
 import { edit } from "../edit.js";
+import { goToSlide } from "../go-to-slide.js";
 import { OUTPUT, SHOW } from "../messages.js";
 import type { DeckModel } from "../model.js";
 import { sectionsOf, type Section } from "../sections.js";
@@ -268,7 +269,7 @@ export function makeSlideSorter(
     }
 
     const open = (pageId: string) => {
-      void host.viewport.goToPage(pageId);
+      void goToSlide(host, pageId);
       close();
     };
 

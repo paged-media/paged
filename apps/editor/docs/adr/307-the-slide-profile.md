@@ -46,7 +46,8 @@ that outrank the host's while that context is active.
   - Cmd/Ctrl+M: New slide after the current one, on its layout, in text too.
   - Cmd/Ctrl+D: Duplicate slide, only while nothing is selected and no caret is active. With a
     selection the key stays the host's (Place).
-  - PageUp and PageDown: the previous and next slide, while no caret is active.
+  - PageUp and PageDown: the previous and next slide, in text too; the caret and the selection
+    stay behind (slide ADR 730).
   Outside a deck these keys are the host's, unchanged. A frame-level edit context above the
   deck (a sheet entered on a slide) takes the scope away, as ADR 299 defines.
 - **Delete on a thumbnail.** Delete or Backspace on the focused thumbnail in the Slides panel

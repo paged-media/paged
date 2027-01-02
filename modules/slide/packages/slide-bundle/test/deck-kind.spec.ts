@@ -56,7 +56,7 @@ const gone = { dispose() {} };
 const loss = (severity: string): LossEntry =>
   ({ code: "slide.x", severity, message: "a part" }) as unknown as LossEntry;
 
-function setUp(features: string[]) {
+function setUp(features: string[], active = true) {
   const fake = {
     opened: [] as string[],
     wrote: [] as string[],
@@ -68,16 +68,22 @@ function setUp(features: string[]) {
   };
   const kinds: DocumentKindContribution[] = [];
   const commands = new Map<string, () => Promise<unknown>>();
+  const offered = new Map<string, () => boolean>();
   const host = {
     supports: (f: string) => features.includes(f),
     document: { onDidOpen: () => gone },
     contribute: {
       documentKind(kind: DocumentKindContribution) {
         kinds.push(kind);
-        return { active: true, ...gone };
+        return { active, ...gone };
       },
-      command(c: { id: string; handler: () => Promise<unknown> }) {
+      command(c: {
+        id: string;
+        handler: () => Promise<unknown>;
+        when: () => boolean;
+      }) {
         commands.set(c.id, c.handler);
+        offered.set(c.id, c.when);
         return gone;
       },
     },
@@ -100,7 +106,7 @@ function setUp(features: string[]) {
     },
     original: async () => fake.kept,
   });
-  return { fake, kind: kinds[0]!, commands, handle };
+  return { fake, kind: kinds[0]!, commands, offered, handle };
 }
 
 const ALL = [
@@ -167,6 +173,12 @@ describe("the deck kind", () => {
     fake.kept = null;
     expect(await run()).toBe(false);
     expect(fake.notices).toHaveLength(1);
+  });
+
+  it("offers that file in the application of decks, not in the full editor", () => {
+    const offers = (active: boolean) =>
+      setUp(ALL, active).offered.get(EXPORT_ORIGINAL_COMMAND)!();
+    expect([offers(true), offers(false)]).toEqual([true, false]);
   });
 });
 

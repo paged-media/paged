@@ -724,6 +724,9 @@ export interface TextCaretBackend {
 export interface TextSelectionBackend {
   read(): TextSelection | null;
   subscribe(listener: () => void): () => void;
+  /** Take the caret out of the text: `host.selection.set` selects as a
+   *  click does, and a click leaves the text. */
+  clear?(): void;
 }
 
 /**
@@ -3525,6 +3528,7 @@ export function createBundleHost(
         "capabilities.document.write",
       );
       const editor = getEditor();
+      options?.textSelection?.clear?.();
       const applied = await editor.client.setElementSelection(ids, mode);
       editor.selection.setElementSelection(applied);
       // The selection box is drawn from the host's geometry mirror, which
