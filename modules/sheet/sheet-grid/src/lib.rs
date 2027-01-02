@@ -63,7 +63,7 @@ pub use look::{DocumentLook, StyleLook};
 pub use reach::{last_across, wraps, Extent, Reach};
 pub use tracks::{SheetTracks, Tracks};
 pub use view::{
-    object_at, object_box, page_scene, row_heading_width_pt, view_scene, Area, CellAt,
+    object_at, object_box, page_scene, row_heading_width_pt, to_show, view_scene, Area, CellAt,
     FilterButton, Guide, GuideAxis, Marks, ObjectAt, ObjectKind, ObjectMark, Reference,
     SheetObject, SheetObjects, SheetRect, SheetView, Strip, Strips, ViewWindow,
 };

@@ -27,6 +27,8 @@ import { cursorOf, draggedTo, handleAt } from "../src/object-drag";
 import { worksheetObjects } from "../src/worksheet-objects";
 
 const BOX: SheetRect = { x: 100, y: 50, w: 200, h: 100 };
+/** Where the engine here puts a chart nobody gives a place. */
+const BESIDE: SheetRect = { x: 192, y: 0, w: 360, h: 216 };
 
 describe("the handles", () => {
   test("eight of them, and none inside", () => {
@@ -147,7 +149,7 @@ function open() {
   let sheet = 0;
   let model: SelectionModel = collapsed({ row: 0, col: 0 });
   let refuse: string | null = null;
-  const told = { changed: 0, drawn: 0, steps: 0 };
+  const told = { changed: 0, drawn: 0, steps: 0, revealed: [] as string[] };
   // The surface shows the sheet from its corner, headings 20 by 10.
   const engine = {
     listObjects: (at: number) => sheets[at]!,
@@ -202,9 +204,8 @@ function open() {
       more?: { rect?: SheetRect; names?: string },
     ) {
       const index = sheets[at]!.filter((o) => o.kind === "chart").length;
-      sheets[at]!.push(
-        object(`chart:${index}`, "chart", more!.rect!, { name: title }),
-      );
+      const box = more?.rect ?? BESIDE;
+      sheets[at]!.push(object(`chart:${index}`, "chart", box, { name: title }));
       return index;
     },
     addPicture(
@@ -242,6 +243,7 @@ function open() {
       told.steps += 1;
       return true;
     },
+    reveal: (id) => void told.revealed.push(id),
     changed: () => (told.changed += 1),
     draw: () => (told.drawn += 1),
   });
@@ -373,6 +375,8 @@ describe("an object of the sheet", () => {
     w.objects.key({ key: "Tab", shiftKey: true });
     // The picture in a cell is passed over.
     expect(w.selected()).toBe("slicer");
+    // Each is brought into view.
+    expect(w.told.revealed).toEqual(["logo", "chart:0", "slicer"]);
   });
 
   test("what cannot be moved is selected and stays", () => {
@@ -392,7 +396,7 @@ describe("an object of the sheet", () => {
     expect(w.objects.objectDown(30, 215)).toBe(false);
   });
 
-  test("a new chart is of the selection, at the active cell, and selected", () => {
+  test("a new chart is of the selection, where the engine puts it, selected and in view", () => {
     const w = open();
     expect(w.objects.chartData()).toEqual({
       ok: false,
@@ -409,7 +413,8 @@ describe("an object of the sheet", () => {
       w.objects.addChart({ ...found.data, kind: "bar", title: "Costs" }),
     ).toBe(true);
     expect(w.selected()).toBe("chart:1");
-    expect(w.box("chart:1")).toEqual({ x: 48, y: 30, w: 360, h: 216 });
+    expect(w.box("chart:1")).toEqual(BESIDE);
+    expect(w.told.revealed).toEqual(["chart:1"]);
     expect(w.told.steps).toBe(1);
   });
 

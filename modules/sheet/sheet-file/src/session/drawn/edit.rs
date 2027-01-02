@@ -130,30 +130,50 @@ impl SheetSession {
         Ok((lying, at))
     }
 
-    /// What the drawing part calls an object that may be placed. A chart that
-    /// is in no drawing yet is put into one.
-    fn item_to_place(&mut self, sheet: u16, id: &str) -> Result<(String, bool), SessionError> {
-        for placed in [false, true] {
-            let (lying, at) = self.object_named(sheet, id)?;
-            let object = &lying.objects[at];
-            let may = self.allowed(sheet, object);
-            if let Some(why) = may.why.filter(|_| !may.place) {
-                return Err(SessionError(why));
-            }
-            match &object.what {
-                What::Item(item) => return Ok((item.id.clone(), object.is_line())),
-                What::Authored(_) if !placed => self.place_charts()?,
-                _ => break,
-            }
+    /// What the drawing part calls an object that may be placed.
+    fn item_to_place(&self, sheet: u16, id: &str) -> Result<(String, bool), SessionError> {
+        let (lying, at) = self.object_named(sheet, id)?;
+        let object = &lying.objects[at];
+        let may = self.allowed(sheet, object);
+        if let Some(why) = may.why.filter(|_| !may.place) {
+            return Err(SessionError(why));
         }
-        Err(SessionError(format!("{id:?} has no place of its own.")))
+        match &object.what {
+            What::Item(item) => Ok((item.id.clone(), object.is_line())),
+            What::InCell(_) => Err(SessionError(format!("{id:?} has no place of its own."))),
+        }
     }
 
-    fn place_charts(&mut self) -> Result<(), SessionError> {
+    /// Lay a new chart on its sheet; answers its index.
+    pub(in crate::session) fn lay_chart(
+        &mut self,
+        sheet: SheetId,
+        chart: ChartModel,
+        rect: &SheetRect,
+    ) -> Result<u32, SessionError> {
+        let to = self.item_place(sheet, rect, SMALLEST)?;
         let engine = self.engine.as_ref().expect("the engine is there");
-        self.doc
-            .place_charts(engine.model(), &self.removed_charts)
-            .map_err(failed)
+        let (model, removed) = (engine.model(), &self.removed_charts);
+        let made = self.doc.add_chart(sheet, chart, &to, model, removed);
+        let index = made.map_err(failed)?;
+        self.structure_changed = true;
+        Ok(index)
+    }
+
+    /// Put the chart of a part elsewhere on its sheet.
+    pub(in crate::session) fn put_chart(
+        &mut self,
+        sheet: SheetId,
+        part: Option<&str>,
+        rect: &SheetRect,
+    ) -> Result<(), SessionError> {
+        let items = self.doc.drawing_items(sheet);
+        let shows = |i: &&DrawingItem| matches!(&i.item.content, Content::Chart(p) if Some(p.as_str()) == part);
+        let Some(item) = items.iter().find(shows) else {
+            return Ok(());
+        };
+        let to = self.item_place(sheet, rect, SMALLEST)?;
+        self.doc.place_drawing_item(&item.id, &to).map_err(failed)
     }
 
     /// Put an object at `rect`, in points from the sheet's corner. How it is
@@ -187,7 +207,6 @@ impl SheetSession {
                 let charts = self.doc.remove_drawing_item(&item.id).map_err(failed)?;
                 self.removed_charts.extend(charts);
             }
-            What::Authored(i) => self.delete_chart(*i)?,
             What::InCell(_) => {}
         }
         self.structure_changed = true;
@@ -210,8 +229,6 @@ impl SheetSession {
             }
         };
         let (item, _) = self.item_to_place(sheet, id)?;
-        // Every chart is among the objects it is moved over.
-        self.place_charts()?;
         let moved = self.doc.order_drawing_item(&item, order).map_err(failed)?;
         self.structure_changed = true;
         Ok(match id.starts_with("chart:") {
@@ -266,7 +283,6 @@ impl SheetSession {
             h,
         };
         let to = self.item_place(sheet, &rect, SMALLEST)?;
-        self.place_charts()?;
         let id = self
             .doc
             .add_drawing_picture(sheet, bytes, name, &to)
@@ -289,20 +305,12 @@ impl SheetSession {
         options: &ChartOptions,
     ) -> Result<u32, SessionError> {
         self.guard_new_object(sheet)?;
-        // A wrong place is refused before there is a chart.
-        if let Some(rect) = &options.rect {
-            self.item_place(sheet, rect, SMALLEST)?;
-        }
         let ranges = ChartRanges {
             values,
             categories,
             series_in,
             names: options.names.as_deref().unwrap_or_default(),
         };
-        let index = self.author_chart(sheet, &ranges, kind, title)?;
-        if let Some(rect) = &options.rect {
-            self.set_object_rect(sheet, &chart_id(index), rect)?;
-        }
-        Ok(index)
+        self.author_chart(sheet, &ranges, kind, title, options.rect)
     }
 }

@@ -708,7 +708,7 @@ fn a_version_brings_back_what_its_file_does_not_hold() {
     assert_eq!(version::save(&mut s, "prices.xlsx").unwrap(), first);
     // It is made of the parts, not of how a surface packs them (the hash of a
     // packed file would be another one in the browser).
-    assert_eq!(first.hash, "75fad696f97b6ca3046bfa189f363045");
+    assert_eq!(first.hash, "521a8a3e65254f2e99fb81ff78e5c140");
     // The name is part of it.
     assert_ne!(
         version::save(&mut s, "costs.xlsx").unwrap().hash,
@@ -741,6 +741,23 @@ fn a_version_brings_back_what_its_file_does_not_hold() {
     assert_eq!(was.refused.len(), 1, "{was:?}");
     assert_eq!(at(&s, "chart", "0", "title"), "Old");
     assert!(version::restore(&mut s, "{").is_err());
+}
+
+#[test]
+#[allow(non_snake_case)] // `__feat__<id>` test-name links (cockpit rule)
+fn a_chart_of_several_series_lies_beside_all_of_them__feat__sheet_objects_edit() {
+    let mut s = book();
+    let series = |values: &str| json!({"values": values, "categories": "Sheet1!A2:A4"});
+    let two = [series("Sheet1!B2:B4"), series("Sheet1!E2:E4")];
+    let chart = json!({"op": "create", "kind": "chart", "props": {"kind": "bar", "series": two}});
+    done(&mut s, &[chart.clone(), chart]);
+    let boxes: Vec<_> = lying(&mut s).iter().map(|o| o["box"].clone()).collect();
+    // From column G and row 2 on, the second under the first.
+    let corner = s.cell_box(0, 1, 6).unwrap();
+    for (at, y) in boxes.iter().zip([corner.y, corner.y + 240.0]) {
+        assert_eq!((&at["x"], &at["y"]), (&json!(corner.x), &json!(y)));
+        assert_eq!(at["width"], 360.0);
+    }
 }
 
 /// What `listObjects` says of Sheet1.

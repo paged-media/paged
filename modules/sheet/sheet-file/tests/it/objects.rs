@@ -649,9 +649,7 @@ fn a_chart_is_made_where_the_host_wants_it__feat__sheet_objects_edit() {
     assert!(add(&mut s, Some(rect(0.0, 0.0, -1.0, 0.0))).is_err());
     assert!(s.list_charts().is_empty());
     assert_eq!(add(&mut s, Some(at)).unwrap(), 0);
-    // Without a place it is beside its data, until it is moved.
     assert_eq!(add(&mut s, None).unwrap(), 1);
-    assert_eq!(listed(&s)[1].2, [96.0, 0.0, 384.0, 225.0]);
     s.set_object_rect(0, "chart:1", &rect(10.0, 10.0, 50.0, 50.0))
         .unwrap();
     let places = |s: &SheetSession| listed(s).into_iter().map(|o| o.2).collect::<Vec<_>>();

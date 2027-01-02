@@ -51,7 +51,7 @@ use sheet_xlsx::parts::pictures::{CellOffset, PictureAnchor, SheetPicture};
 
 use super::annotations::{place_anchor, Placed as AtCells};
 use super::protect::Allow;
-use super::{SessionError, SheetSession};
+use super::{GridAt, SessionError, SheetSession};
 
 /// How far a line, its ends and its corners may leave a shape's box.
 const LINE_ROOM: f64 = 24.0;
@@ -65,8 +65,6 @@ pub(super) struct ObjectCache(RefCell<HashMap<SheetId, Rc<Lying>>>);
 struct Source {
     revision: u64,
     theme: [u32; 12],
-    /// The charts that are in no drawing yet.
-    authored: Vec<(u32, (CellOffset, CellOffset))>,
     removed: BTreeSet<u32>,
     tracks: Rc<SheetTracks>,
 }
@@ -80,7 +78,7 @@ impl Source {
     fn is(&self, other: &Source) -> bool {
         self.draws_as(other)
             && Rc::ptr_eq(&self.tracks, &other.tracks)
-            && (&self.authored, &self.removed) == (&other.authored, &other.removed)
+            && self.removed == other.removed
     }
 }
 
@@ -100,8 +98,6 @@ pub(super) struct Lying {
 #[derive(Debug)]
 enum What {
     Item(DrawingItem),
-    /// A chart that is in no drawing yet.
-    Authored(u32),
     InCell(SheetPicture),
 }
 
@@ -194,15 +190,9 @@ impl SheetSession {
 
     /// What lies on a sheet, placed by its tracks.
     pub(super) fn lying_on(&self, sheet: SheetId) -> Rc<Lying> {
-        let charts = self.doc.charts.iter().enumerate();
         let source = Source {
             revision: self.doc.parts_revision(),
             theme: self.theme(),
-            authored: charts
-                .filter(|(_, c)| c.host_sheet == sheet && c.part.is_none() && !c.chartsheet)
-                .map(|(i, c)| (i as u32, c.corners()))
-                .filter(|(i, _)| !self.removed_charts.contains(i))
-                .collect(),
             removed: self.removed_charts.clone(),
             tracks: self.tracks_of(sheet),
         };
@@ -276,15 +266,6 @@ impl SheetSession {
             };
             out.push(object(id, kind, name, What::Item(item), &anchor));
         }
-        for (i, (from, to)) in &source.authored {
-            let anchor = PictureAnchor::TwoCell {
-                from: *from,
-                to: *to,
-            };
-            let name = format!("Chart {}", i + 1);
-            let what = What::Authored(*i);
-            out.push(object(chart_id(*i), ObjectKind::Chart, name, what, &anchor));
-        }
         out
     }
 
@@ -341,13 +322,7 @@ impl SheetSession {
             font,
         };
         let mut charts = Vec::new();
-        let whole = Placed {
-            map: dml_geom::place::IDENTITY,
-            w,
-            h,
-        };
         match &object.what {
-            What::Authored(i) => self.draw_chart(&mut scene, *i, &whole, &ink, &mut charts),
             What::InCell(p) => {
                 if let Some(bytes) = self.doc.media(&p.media) {
                     let key = picture_key(&p.media, bytes);
@@ -544,6 +519,30 @@ impl SheetSession {
         }))
     }
 
+    /// The window of `sheet` scrolled just far enough to show an object
+    /// whole with its handles, from its corner on when the surface is too
+    /// small for it. None without the object.
+    pub fn show_object(
+        &self,
+        sheet: u16,
+        window: &ViewWindow,
+        id: &str,
+    ) -> Result<Option<GridAt>, SessionError> {
+        let (grid, view) = self.view_of(sheet, window, false)?;
+        let lying = self.lying_on(sheet);
+        let Some(object) = lying.shown.iter().find(|o| o.id == id) else {
+            return Ok(None);
+        };
+        let (dx, dy) = sheet_grid::to_show(&grid, &view, object);
+        let at = GridAt {
+            first_row: window.first_row,
+            first_col: window.first_col,
+            scroll_x: window.scroll_x,
+            scroll_y: window.scroll_y,
+        };
+        self.scroll_grid(sheet, at, dx, dy).map(Some)
+    }
+
     /// Everything that lies on a sheet, the lowest first, with what may be
     /// done to it.
     pub fn list_objects(&self, sheet: u16) -> Result<Vec<ObjectInfo>, SessionError> {
@@ -586,7 +585,6 @@ impl SheetSession {
         }
         let item = match &object.what {
             What::InCell(_) => return none(IN_CELL.to_string()),
-            What::Authored(_) => None,
             What::Item(item) => Some(&item.item.content),
         };
         let why = item.and_then(filter_in).map(|what| {
@@ -612,7 +610,7 @@ fn filter_in(content: &Content) -> Option<&'static str> {
 const IN_CELL: &str =
     "The picture is placed in its cell. It goes where the cell goes and is as large as the cell.";
 
-fn chart_id(index: u32) -> String {
+pub(super) fn chart_id(index: u32) -> String {
     format!("chart:{index}")
 }
 
@@ -655,6 +653,15 @@ impl Lying {
         let shown = self.at.iter().zip(&self.shown);
         let prints = shown.filter(|(i, _)| self.objects[**i].prints);
         prints.map(|(i, o)| (*i, o.clone()))
+    }
+
+    /// What shows of it over the cells, but for the object `but`.
+    pub(super) fn over_cells<'a>(
+        &'a self,
+        but: Option<&'a str>,
+    ) -> impl Iterator<Item = &'a SheetObject> {
+        let other = move |o: &&SheetObject| !o.in_cell && Some(o.id.as_str()) != but;
+        self.shown.iter().filter(other)
     }
 
     fn of(source: Source, objects: Vec<Object>) -> Self {

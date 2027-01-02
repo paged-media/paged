@@ -115,11 +115,15 @@ test.describe("journey · what lies on the cells of a worksheet", () => {
     await expect(chosen(page)).toHaveText(/^Chart .* selected$/);
     await expect(sheet.field()).toBeFocused();
 
-    // The chart is over the cells: a click there is its own, and where it
-    // was before a drag it is the cells' again.
+    // The chart is beside the cells it was made from: a click on those is
+    // theirs.
     const b2 = await sheet.box("B2");
+    await page.mouse.click(b2.x + 20, b2.y + 10);
     await expect(chosen(page)).toHaveText("");
-    const on: [number, number] = [b2.x + 60, b2.y + 40];
+    // It is over other cells: a click there is its own, and where it was
+    // before a drag it is the cells' again.
+    const e3 = await sheet.box("E3");
+    const on: [number, number] = [e3.x + 20, e3.y + 10];
     await page.mouse.click(...on);
     await expect(chosen(page)).toHaveText(/selected/);
     await drag(page, on, [260, 120]);

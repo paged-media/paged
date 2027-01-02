@@ -56,8 +56,7 @@ use crate::parts::chart::{
     color_roles, concrete_rgb, parse, text_roles, ParsedChart, SheetResolver, PAGED_EXT_NS,
     PAGED_EXT_URI,
 };
-use crate::parts::drawing::{corner, next_item_number};
-use crate::parts::pictures::CellOffset;
+use crate::parts::drawing::{corner, next_item_number, ItemPlace};
 use crate::preserve::{Anchor, CapturedSubtree};
 use crate::rels::{parse_rels, part_dir, rels_part_name, resolve_target, REL_DRAWING};
 use crate::splice::{children_of, render_tag, root_children, splice, Span};
@@ -112,39 +111,46 @@ impl XlsxDocument {
             let c = &self.charts[i];
             let kind = c.model.kind();
             let another = c.chart_ex != kind.is_chart_ex() && kind != ChartKind::Unsupported;
-            match c.part.clone() {
-                None => self.generate_chart(i, model, &tomb)?,
-                Some(_) if c.dirty && another => self.replace_chart(i, model, &tomb)?,
-                Some(part) if c.fresh => {
+            // Every chart is given its part when it is made.
+            let Some(part) = c.part.clone() else {
+                continue;
+            };
+            match part {
+                _ if c.dirty && another => self.replace_chart(i, model, &tomb)?,
+                part if c.fresh => {
                     if let Some(bytes) = self.chart_bytes(i, model, &tomb) {
                         self.set_part_bytes(&part, bytes);
                     }
                     let c = &mut self.charts[i];
                     (c.dirty, c.fresh) = (false, false);
                 }
-                Some(_) if c.dirty => self.splice_chart(i, model, &tomb)?,
-                Some(_) => {}
+                _ if c.dirty => self.splice_chart(i, model, &tomb)?,
+                _ => {}
             }
         }
         Ok(())
     }
 
-    /// Put the charts that are in no drawing yet into theirs. The next save
-    /// writes them again, with the values their cells have then.
-    pub fn place_charts(
+    /// Put a new chart into its sheet's drawing, at `to`; answers its index.
+    /// The next save writes it again, with the values its cells have then.
+    pub fn add_chart(
         &mut self,
+        sheet: SheetId,
+        chart: ChartModel,
+        to: &ItemPlace,
         model: &SheetModel,
         removed: &BTreeSet<u32>,
-    ) -> Result<(), XlsxError> {
+    ) -> Result<u32, XlsxError> {
+        let i = self.charts.len();
+        self.charts.push(ParsedChart::authored(sheet, chart));
         let tomb: Vec<u32> = removed.iter().copied().collect();
-        for i in 0..self.charts.len() {
-            if self.charts[i].part.is_none() && !removed.contains(&(i as u32)) {
-                self.generate_chart(i, model, &tomb)?;
-                let c = &mut self.charts[i];
-                (c.dirty, c.fresh) = (true, true);
-            }
+        if let Err(e) = self.generate_chart(i, to, model, &tomb) {
+            self.charts.pop();
+            return Err(e);
         }
-        Ok(())
+        let c = &mut self.charts[i];
+        (c.dirty, c.fresh) = (true, true);
+        Ok(i as u32)
     }
 
     /// Record in every chart's part the index it has now and the slots that
@@ -314,6 +320,7 @@ impl XlsxDocument {
     fn generate_chart(
         &mut self,
         i: usize,
+        to: &ItemPlace,
         model: &SheetModel,
         tomb: &[u32],
     ) -> Result<(), XlsxError> {
@@ -321,13 +328,12 @@ impl XlsxDocument {
             return Ok(());
         };
         let (drawing, frame) = self.add_chart_part(i, bytes)?;
-        let (from, to) = self.charts[i].corners();
         let raw = self.part_bytes(&drawing).unwrap_or_default();
         let anchor = format!(
             r#"<xdr:twoCellAnchor xmlns:xdr="{NS_XDR}" xmlns:a="{}" editAs="oneCell">{}{}{frame}<xdr:clientData/></xdr:twoCellAnchor>"#,
             w::NS_A,
-            corner("xdr:from", &from),
-            corner("xdr:to", &to),
+            corner("xdr:from", &to.from),
+            corner("xdr:to", &to.to),
         );
         let (_, close) = root_children(&raw)?;
         self.set_part_bytes(&drawing, splice(&raw, close, close, anchor.as_bytes()));
@@ -598,38 +604,6 @@ pub(crate) fn relative(base_dir: &str, part: &str) -> String {
         out.push((*t).to_string());
     }
     out.join("/")
-}
-
-impl ParsedChart {
-    /// The corners of a chart that is not in a drawing yet.
-    pub fn corners(&self) -> (CellOffset, CellOffset) {
-        default_anchor(&self.model)
-    }
-}
-
-/// Where an authored chart goes: right of its data, 8 columns × 15 rows.
-fn default_anchor(m: &ChartModel) -> (CellOffset, CellOffset) {
-    let (mut right, mut top) = (0u32, u32::MAX);
-    for s in m.series() {
-        let n = s.values.normalized();
-        right = right.max(n.end.col);
-        top = top.min(n.start.row);
-        if let Some(c) = s.categories.or(s.x_values) {
-            right = right.max(c.normalized().end.col);
-        }
-    }
-    let top = if top == u32::MAX {
-        0
-    } else {
-        top.saturating_sub(1)
-    };
-    let c0 = right + 2;
-    let at = |col, row| CellOffset {
-        col,
-        row,
-        ..CellOffset::default()
-    };
-    (at(c0, top), at(c0 + 8, top + 15))
 }
 
 // ── the model as written ────────────────────────────────────────────────────
