@@ -2,7 +2,8 @@
 
 - **Status:** Accepted 2027-01-02. Extends ADRs 510, 513 and 517.
 - **Scope:** `sheet-xlsx/src/{sheet_package,sheet_refs,structure}.rs`, `sheet-file/src/session/{sheets,open,placed}.rs`,
-  `sheet-file/src/session/{fit,view}.rs`, `sheet-core/src/width.rs`, `sheet-grid/src/{tracks,view}.rs`.
+  `sheet-file/src/session/{fit,view}.rs`, `sheet-file/src/session/drawn/`, `sheet-xlsx/src/parts/drawing.rs`,
+  `sheet-core/src/width.rs`, `sheet-grid/src/{tracks,view}.rs`, `sheet-grid/src/view/`.
 
 ## Context
 
@@ -80,6 +81,21 @@ the pixel, over a million rows, in less time than a frame has.
     - A merged area's text stands in the whole area, so it stays where it is as the area leaves the window. Text of a cell
       scrolled away on the left still reaches in.
     - The 17 patterns are Excel's bitmaps, 8 by 4 pixels at 96 to the inch, counted from the sheet's corner.
+15. **What lies on a sheet is drawn in every pane that shows a part of it**: charts, pictures, shapes and groups, the
+    lowest first, over the cells, and the pictures in cells under the marks. Each is a view scene of its own, made when a
+    frame first shows it and placed in the frames after it. The list of them is read from the drawing part until a part
+    of the package is written. A chart is drawn again after any write to the engine, as any cell may be its data, and
+    when its look changes. Paint and geometry come from what the pages use (`dml-geom`, `dml-native`, `sheet-chart`).
+16. **An anchor says where an object is and how large** (checked against Excel for Mac 16). It holds a turned object as if
+    it were upright, and from 45 to 135 degrees as if turned by a quarter; the size the object states of itself is not
+    read. A chart that names no background covers the cells with the theme's and has a line around it; on a page it has
+    neither.
+17. **An object's id** is `chart:<index>`, `<drawing part>#<place in it>`, or `cell:<A1>` for a picture in a cell.
+    `object_at` finds the topmost one at a point of a surface: a shape where it draws something, anything else in its
+    whole box. `object_box` says where a surface has one, and `marks.object` draws its handles and where a drag would put
+    it. Pictures go to the engine by a key that holds their media part and a mark of its bytes (`view_picture`).
+18. **Not drawn on a surface**: shadows, glows, soft edges and reflections, each of which would cost the presenter a layer
+    in every frame. Slicers, timelines, SmartArt and ink are a grey box with their name.
 
 ## Consequences
 
@@ -90,6 +106,7 @@ the pixel, over a million rows, in less time than a frame has.
 - A document placed before the rule costs a second lowering of each table when it is opened. Its tables change their
   widths with the first refresh after an edit, all of them at once.
 - A fitted column is 1 px wider than Excel's, which leaves 7 px beside the text where the grid needs 3 pt on each side.
+- The text of a shape is aligned as its first paragraph is, and a pattern that fills a shape is one mixed colour.
 - A default font that is not in the table may make columns a pixel or more per character too narrow or too wide.
 
 ## Evidence
@@ -101,3 +118,5 @@ the pixel, over a million rows, in less time than a frame has.
   place after an edit.
 - `sheet-file/tests/it/surface.rs` and the tests of `sheet-grid/src/{tracks,view}.rs`: the window, the marks and the
   scroll of a surface.
+- `sheet-file/tests/it/objects.rs`, the tests of `sheet-file/src/session/drawn/` and
+  `sheet-grid/src/view/object_tests.rs`: what lies on a sheet, its panes, its handles and the point that finds it.

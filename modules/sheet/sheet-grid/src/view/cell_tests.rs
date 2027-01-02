@@ -28,6 +28,11 @@ use sheet_lower::{
     LoweredStyle, NoStyles,
 };
 
+/// A frame of a sheet nothing lies on.
+fn view_scene(grid: &GridScene, view: &SheetView, marks: &Marks) -> ViewScene {
+    super::view_scene(grid, view, marks, &SheetObjects::NONE)
+}
+
 /// The view of A1:… with A1, which says 1000, in `style`.
 fn styled(style: LoweredStyle) -> ViewScene {
     let mut g = grid(0, (0, 0));

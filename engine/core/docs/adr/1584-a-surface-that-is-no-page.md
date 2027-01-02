@@ -21,7 +21,8 @@ module.
 1. **A module describes one frame, the engine draws it.** `ViewScene` holds a size, a background, the
    faces its text names and a list of items in paint order: clips, filled and stroked paths,
    rectangles, text boxes and pictures. A fill is a colour, a gradient or a pattern whose tile is
-   made once and repeated. It says nothing of cells, rows or sheets.
+   made once and repeated. Where the contours of a shape overlap, the shape has a hole. A picture and
+   a text box can be turned about their middle, and a picture mirrored. It says nothing of cells, rows or sheets.
 2. **The scene says what, the engine measures.** A text box carries its rectangle, how far its ink may
    reach, its alignment, whether it wraps, what a line too wide does, and its runs. It never carries
    glyph positions. So text on such a surface is shaped as text on a page is. What depends on a width
@@ -53,6 +54,7 @@ module.
    canvas takes part.
 9. **A drawing is placed, not drawn again.** `ViewScene::place` puts one scene into another. A chart is
    described once in a box of its own, and each frame places it where the sheet has it.
+   `ViewScene::draws_at` says whether a drawing has ink near a point, for a pointer over a shape.
 10. **`measureText` needs no document either.** Without one it measures in the session's faces, as
    `presentView` sets them, so a module can size a column to its texts.
 
@@ -63,4 +65,4 @@ module.
   GPU's.
 - The engine's wasm grew by 36 KB and the sheet module's by 23 KB.
 - The key is the module's: when it gives other bytes under a key it used before, the host has to give
-  them again. `sheet-grid` has the content's hash in its keys.
+  them again. `sheet-file` has the content's hash in its keys.

@@ -33,11 +33,13 @@
     rust: ["sheet-file/tests/it/fit.rs::a_column_answers_what_it_shows__feat__sheet_grid_fit_text"]
 
 - id: sheet.grid.surface
-  title: A worksheet as a surface of its own — one frame the engine draws from a scrolled window with the host's marks, the same window for a pointer, and a window moved by points over tracks of any size
+  title: A worksheet as a surface of its own — one frame the engine draws from a scrolled window with the host's marks, the same window for a pointer, a window moved by points over tracks of any size, and the charts, pictures, shapes and groups that lie on the sheet
   status: implemented
-  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/view.rs", "sheet-file/src/session/view.rs"]
+  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/view.rs", "sheet-file/src/session/view.rs", "sheet-file/src/session/drawn/mod.rs"]
   tests:
-    rust: ["sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"]
+    rust:
+      - "sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"
+      - "sheet-file/tests/it/objects.rs::a_surface_shows_the_charts_and_pictures_of_its_part__feat__sheet_grid_surface"
 
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet
