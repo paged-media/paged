@@ -124,6 +124,7 @@ import type {
   ColorComputeArgs,
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
+import { openView, type ViewSurfaceOptions } from "./client-impl/view";
 import {
   GESTURE_WAIT_MS,
   HISTORY_WAIT_MS,
@@ -1948,12 +1949,8 @@ export class CanvasClient {
     this.camera.write(cam);
   }
 
-  /**
-   * Transfer an OffscreenCanvas to the worker. The worker takes
-   * ownership of the canvas's backing buffer and runs its render
-   * loop against it. Call once per canvas; after the transfer the
-   * main-thread `HTMLCanvasElement` cannot be drawn into directly.
-   */
+  /** Give the worker a canvas to draw the pages on. Call once per canvas:
+   *  nothing else draws on it afterwards. */
   attachCanvas(
     canvas: OffscreenCanvas,
     dpr: number,
@@ -1977,6 +1974,11 @@ export class CanvasClient {
       cssWidth,
       cssHeight,
     });
+  }
+
+  /** A canvas for a module's own frames, beside the pages'. */
+  openView(canvas: OffscreenCanvas, options: ViewSurfaceOptions) {
+    return openView(this.core.worker, canvas, options);
   }
 
   /** The pasteboard's tone, `#rrggbb` (the editor's `--canvas-surround`):

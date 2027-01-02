@@ -1,0 +1,78 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The view surface: a canvas of a bundle's own that the engine draws on.
+
+import type { Disposable } from "./editor.js";
+
+export interface ViewSurfaceDoors {
+  /**
+   * Open a VIEW SURFACE: a canvas of the bundle's own on which the engine
+   * draws the bundle's frames, text included, with no page in it (a
+   * worksheet's grid). `canvas` comes from `transferControlToOffscreen()`
+   * and is the engine's from then on. It is drawn on the GPU or not at all;
+   * `opened` says which.
+   *
+   * Capability-gated: `capabilities.rendering` must include `"viewSurface"`.
+   * Probe `supports("rendering.viewSurface@1")`; without it `opened` answers
+   * `"engine"`. An editor has one view surface: opening another ends the
+   * first.
+   */
+  viewSurface(
+    canvas: OffscreenCanvas,
+    options: ViewSurfaceOptions,
+  ): ViewSurface;
+}
+
+/** What {@link ViewSurfaceDoors.viewSurface} needs to start. */
+export interface ViewSurfaceOptions {
+  /** The canvas's size in device pixels. */
+  width: number;
+  height: number;
+  /** The GPU was lost and the browser grants no other for now: nothing more
+   *  shows until {@link ViewSurface.retry} succeeds. */
+  onLost(why: string): void;
+}
+
+/** One frame of a {@link ViewSurface}. */
+export interface ViewSurfaceFrame {
+  /** The engine's view scene, in points. Its bytes are handed over: the
+   *  array is empty afterwards. */
+  scene: Uint8Array;
+  /** The canvas's size in device pixels; a new size resizes it. */
+  width: number;
+  height: number;
+  /** 1 is 96 CSS pixels an inch. */
+  zoom: number;
+  /** Device pixels per CSS pixel. */
+  dpr: number;
+}
+
+/** A canvas the engine draws a bundle's frames on. */
+export interface ViewSurface extends Disposable {
+  /** `"ready"` once the engine draws on the canvas; else why it does not:
+   *  the browser has no WebGPU device to give, or the engine stopped or
+   *  draws no such surface. */
+  readonly opened: Promise<"ready" | "unsupported" | "engine">;
+  /** Show a frame. One is under way at a time and only the newest waits.
+   *  True once the display has it; false when a newer one took its place or
+   *  nothing could draw it. */
+  draw(frame: ViewSurfaceFrame): Promise<boolean>;
+  /** After a loss: ask for a device again. True: the last frame shows. */
+  retry(): Promise<boolean>;
+}

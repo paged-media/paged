@@ -78,6 +78,7 @@ const RENDERING = new Set([
   "overlay",
   "hitTest",
   "resourceProvider",
+  "viewSurface",
 ]);
 const CLIPBOARD = new Set(["none", "vector", "full"]);
 const ML_CAPABILITIES = new Set([
@@ -572,7 +573,7 @@ function validateManifest(manifest, manifestDir) {
           !caps.rendering.every((r) => RENDERING.has(r))
         ) {
           err(
-            `"capabilities.rendering" entries must be sceneLayer|overlay|hitTest|resourceProvider`,
+            `"capabilities.rendering" entries must be ${[...RENDERING].join("|")}`,
           );
         }
       }

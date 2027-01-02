@@ -30,6 +30,7 @@ export type EngineDoors = Pick<
   PagedEditor,
   | "text"
   | "sceneLayers"
+  | "viewSurfaces"
   | "parts"
   | "decodeImage"
   | "pictureInfo"
@@ -61,6 +62,9 @@ export function engineDoorsOf(client: CanvasClient): EngineDoors {
           transfer,
         );
       },
+    },
+    viewSurfaces: {
+      open: (canvas, options) => client.openView(canvas, options),
     },
     parts: {
       write: (path, bytes, caller) =>
