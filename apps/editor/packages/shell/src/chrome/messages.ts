@@ -672,6 +672,7 @@ export const TOOL_RAIL = defineMessages("shell.toolRail", {
   tearOffTitle: "Tear off into a floating palette",
   comingSoon: "Coming soon",
   toolComingSoon: "{tool} — coming soon",
+  toolUnavailable: "{tool} ({reason})",
   more: "Hold or right-click for {count, plural, one {# more tool} other {# more tools}}",
   familyCard: "{family} · {count, plural, one {# tool} other {# tools}}",
   editTools: "Edit tools…",

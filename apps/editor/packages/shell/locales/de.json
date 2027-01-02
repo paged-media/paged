@@ -980,6 +980,7 @@
   "shell.toolRail.tearOff": "Abreißen",
   "shell.toolRail.tearOffTitle": "Als schwebende Palette abreißen",
   "shell.toolRail.toolComingSoon": "{tool} – folgt in Kürze",
+  "shell.toolRail.toolUnavailable": "{tool} ({reason})",
   "shell.toolRail.tools": "Werkzeuge",
   "shell.toolRail.familyCard": "{family} · {count, plural, one {# Werkzeug} other {# Werkzeuge}}",
   "shell.toolRail.editTools": "Werkzeuge bearbeiten …",
@@ -2095,8 +2096,8 @@
   "shell.libraryMoved.keepBoth": "Beide behalten",
   "shell.applicationFiles.finishEdit": "die Eingabe abschließen",
   "shell.applicationFiles.moduleMissing": "Dieser Editor ist nicht bereit: Ein Teil davon wurde nicht geladen. Laden Sie die Seite neu.",
-  "shell.applicationFiles.newFailed": "Das neue Dokument konnte nicht angelegt werden: {reason} Das geöffnete Dokument bleibt unverändert.",
-  "shell.applicationFiles.openFailed": "{name} konnte nicht geöffnet werden: {reason} Das geöffnete Dokument bleibt unverändert.",
+  "shell.applicationFiles.newFailed": "Das neue Dokument konnte nicht angelegt werden: {reason}",
+  "shell.applicationFiles.openFailed": "{name} konnte nicht geöffnet werden: {reason}",
   "shell.applicationFiles.otherFormat": "{name} wurde nicht geöffnet. Dieser Editor öffnet {formats}. Das geöffnete Dokument bleibt unverändert.",
   "shell.kindSave.cancel": "Abbrechen",
   "shell.kindSave.copyBody": "Die Kopie wird heruntergeladen. Das geöffnete Dokument behält seine Datei.",
@@ -2116,5 +2117,11 @@
   "shell.applicationStart.newDocument": "Neu",
   "shell.applicationStart.open": "Öffnen …",
   "shell.applicationStart.formats": "Öffnet {formats}. Ziehen Sie eine Datei hierher oder wählen Sie eine aus.",
-  "shell.applicationStart.missing": "Ein Teil dieses Editors wurde nicht geladen. Laden Sie die Seite neu, um ihn zu verwenden. Es ist nichts verloren gegangen."
+  "shell.applicationStart.missing": "Ein Teil dieses Editors wurde nicht geladen. Laden Sie die Seite neu, um ihn zu verwenden. Es ist nichts verloren gegangen.",
+  "shell.kindNew.between": "{label}: zwischen {min} und {max}.",
+  "shell.kindNew.betweenUnit": "{label}: zwischen {min} und {max} {unit}.",
+  "shell.kindNew.cancel": "Abbrechen",
+  "shell.kindNew.create": "Erstellen",
+  "shell.applicationFiles.unchanged": "Das geöffnete Dokument bleibt unverändert.",
+  "shell.applicationFiles.noneOpen": "Jetzt ist kein Dokument geöffnet."
 }

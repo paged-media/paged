@@ -172,15 +172,23 @@ export async function unknownFeatures(
 ): Promise<Diagnostic[]> {
   if (patterns.length === 0) return [];
   const { features } = await loadNames();
-  return patterns
-    .filter((p) => !features.some((id) => globMatches(p, id)))
-    .map((p) =>
-      report(
-        option,
-        `No feature is "${p}"`,
-        p.includes("*") ? null : closestName(p, features),
-      ),
-    );
+  // A tool's activation command follows the tool and is not listed itself.
+  const activates = "command:paged.tool.activate.";
+  const listed = (p: string) =>
+    p.startsWith(activates) ? `tool:${p.slice(activates.length)}` : p;
+  return (
+    patterns
+      .filter((p) => !features.some((id) => globMatches(listed(p), id)))
+      // The list holds no overlay (ADR 275): one cannot be told a mistake.
+      .filter((p) => !p.startsWith("overlay:"))
+      .map((p) =>
+        report(
+          option,
+          `No feature is "${p}"`,
+          p.includes("*") ? null : closestName(p, features),
+        ),
+      )
+  );
 }
 
 /** The design tokens the editor does not paint with

@@ -35,6 +35,8 @@ import type {
 import { contributeTool as sdkContributeTool } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { ownPicture } from "./own-picture";
+import { contributeWhereItRuns, needsGpu, pictureTool } from "./picture-tools";
 import { IMAGE_TOOL_GLYPHS } from "./tool-glyphs";
 
 const T = "media.paged.image.tool";
@@ -270,16 +272,20 @@ function keptWhileSuspended(make: () => ImageGesture): () => GestureHandler {
   };
 }
 
-/** Contribute an image tool, placed in its family. */
+/** Contribute an image tool, placed in its family. In the application one
+ *  that only the GPU runs says so once the engine has found none. */
 export function contributeTool(
   host: BundleHost,
   spec: ImageToolSpec,
 ): Disposable {
   const { gesture } = spec;
-  return sdkContributeTool(
-    host,
-    placeImageTool(
-      gesture ? { ...spec, gesture: keptWhileSuspended(gesture) } : spec,
-    ),
+  const own = ownPicture(host);
+  const placed = placeImageTool({
+    ...(own ? pictureTool(spec) : spec),
+    ...(gesture ? { gesture: keptWhileSuspended(gesture) } : {}),
+  });
+  if (!own || !needsGpu(spec.id)) return sdkContributeTool(host, placed);
+  return contributeWhereItRuns(host, placed, (tool) =>
+    sdkContributeTool(host, tool),
   );
 }

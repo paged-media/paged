@@ -65,6 +65,7 @@ import {
   useEditorScope,
   type EditorScope,
 } from "../../state/editor-scope";
+import { applicationOf } from "../../state/documents/document-kind";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import type { ModeContribution } from "../../registries/mode";
 import { useRegistryView } from "../../state/live";
@@ -242,8 +243,14 @@ function reportStorageFailure(scope: EditorScope): void {
 }
 
 /** The panels a mode's workspace opens with, beside the reference docks:
- *  its slots, unless it is the reference arrangement itself. */
-function panelsOf(mode: ModeContribution | undefined): ModePanels {
+ *  its slots, unless it is the reference arrangement itself. An application
+ *  may have an arrangement of its own. */
+function panelsOf(
+  scope: EditorScope,
+  mode: ModeContribution | undefined,
+): ModePanels {
+  const docks = applicationOf(scope)?.docks;
+  if (typeof docks === "object") return { docks };
   const slots = mode?.referenceDocks ? undefined : mode?.slots;
   if (!slots) return {};
   return {
@@ -260,9 +267,10 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   // register in an effect of the shell, which has run when this module has
   // loaded; a later one is read as it registers).
   const modes = useRegistryView(registries.modes);
-  const opensWith = (key: string) => modeWorkspace(panelsOf(modes.get(key)));
+  const opensWith = (key: string) =>
+    modeWorkspace(panelsOf(scope, modes.get(key)));
   const [loaded] = useState(() =>
-    loadLayout(scope, (key) => panelsOf(registries.modes.get(key))),
+    loadLayout(scope, (key) => panelsOf(scope, registries.modes.get(key))),
   );
   const [layout, setLayout] = useState<LayoutV2>(loaded.layout);
   const [labels, setLabels] = useState<{

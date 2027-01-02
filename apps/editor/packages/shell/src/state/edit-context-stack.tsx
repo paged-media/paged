@@ -204,6 +204,7 @@ const CONTEXTS = documentScoped("editContexts", (scope): DocumentContexts => {
     resolve: () => store.resolveForDocumentSwitch(),
     dirty: () =>
       store.getSnapshot().stack.some((frame) => store.isDirty(frame)),
+    unsaved: () => store.unsaved(),
     open: () => store.getSnapshot().active !== null,
     leave: () => store.leaveAll("document-switch"),
     clear: () => store.exitAll(),
@@ -226,7 +227,7 @@ const CONTEXTS = documentScoped("editContexts", (scope): DocumentContexts => {
  *  copy's draft). */
 export function contextStoreOf(
   scope: EditorScope,
-): Pick<EditContextStore, "getSnapshot" | "subscribe"> {
+): Pick<EditContextStore, "getSnapshot" | "subscribe" | "unsaved"> {
   return scope.get(CONTEXTS).store;
 }
 
@@ -300,6 +301,14 @@ export function useContextExit(): ContextExit {
 /** Non-throwing variant for consumers that may mount standalone. */
 export function useOptionalEditContextStack(): EditContextStackValue | null {
   return useContext(Context);
+}
+
+/** Is the open document what its context edits (editor ADR 1268)? Then the
+ *  page and the frame it stands in are nothing the person works on, and the
+ *  chrome speaks of neither. */
+export function useContextStays(): boolean {
+  const stack = useOptionalEditContextStack();
+  return stack?.breadcrumb.some((frame) => frame.stays) ?? false;
 }
 
 /** Is an edit context of the document around this entered? For what mounts

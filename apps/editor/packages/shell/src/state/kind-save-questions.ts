@@ -17,12 +17,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The two questions an application's own save asks (editor ADR 1266), per
+// The questions an application's own files ask (editor ADR 1266), per
 // editor: what the file is called and in which format, where the browser
-// has no save picker to ask it with; and whether a format may leave
-// something out. `KindSaveDialog` renders them, one at a time.
+// has no save picker to ask it with; whether a format may leave something
+// out; and what a new document is to be (ADR 1268). `KindSaveDialog` renders
+// them, one at a time.
 
-import type { DocumentFormat } from "@paged-media/plugin-api";
+import type {
+  DocumentFormat,
+  NewDocumentAnswers,
+  NewDocumentForm,
+} from "@paged-media/plugin-api";
 
 import { createEmitter, scoped, type EditorScope } from "./editor-scope";
 import type { WritableFileHandle } from "./open-file-handle";
@@ -55,6 +60,13 @@ export interface LossRequest {
 
 export type LossAnswer = "write" | "other-format" | "cancel";
 
+export interface NewRequest {
+  readonly question: "new";
+  /** The kind that asks. */
+  readonly kindId: string;
+  readonly form: NewDocumentForm;
+}
+
 interface Pending<Q, A> {
   readonly id: number;
   readonly request: Q;
@@ -63,7 +75,8 @@ interface Pending<Q, A> {
 
 export type PendingKindQuestion =
   | Pending<NameRequest, KindDestination | null>
-  | Pending<LossRequest, LossAnswer>;
+  | Pending<LossRequest, LossAnswer>
+  | Pending<NewRequest, NewDocumentAnswers | null>;
 
 const QUESTIONS = scoped("kindSaveQuestions", () => ({
   seq: 0,
@@ -71,7 +84,7 @@ const QUESTIONS = scoped("kindSaveQuestions", () => ({
   changed: createEmitter<void>(),
 }));
 
-function ask<Q extends NameRequest | LossRequest, A>(
+function ask<Q extends NameRequest | LossRequest | NewRequest, A>(
   scope: EditorScope,
   request: Q,
 ): Promise<A> {
@@ -109,6 +122,16 @@ export const askKindLosses = (
   scope: EditorScope,
   request: Omit<LossRequest, "question">,
 ) => ask<LossRequest, LossAnswer>(scope, { question: "losses", ...request });
+
+/** Ask what the new document is to be; null: called off. */
+export const askKindNew = (
+  scope: EditorScope,
+  request: Omit<NewRequest, "question">,
+) =>
+  ask<NewRequest, NewDocumentAnswers | null>(scope, {
+    question: "new",
+    ...request,
+  });
 
 export const kindQuestions = (scope: EditorScope) => {
   const state = scope.get(QUESTIONS);

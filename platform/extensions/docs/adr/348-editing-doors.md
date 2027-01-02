@@ -232,3 +232,19 @@ host when the answer landed, so the menu bar kept the PDF menu for any selected 
   whose rows all stopped applying leaves the bar. The host subscribes while the command is
   registered. A command whose answer follows only the selection, the edit context or the document
   needs none: the host redraws on those.
+
+## Amendment 9 (2027-01-02): a tool this device cannot run
+
+Most of paged.image's brushes are GPU kernels. Without WebGPU each was offered as any other and
+refused its first stroke in the status line, far from the rail.
+
+- **`ToolContribution.unavailable?: string`** says in a few words why the tool cannot be used on this
+  device ("Needs WebGPU"). The rail, its family cards and torn-off palettes show it disabled with the
+  reason in its tooltip and card row, and the host derives neither an activation command nor a key
+  for it. It is not `status: "planned"`, which is a tool that does not exist yet.
+- It is static, as the rest of a contribution: a bundle that learns the answer later (the engine
+  boots with the first picture) disposes the tool and contributes it again, and the rail follows the
+  registry. paged.image does so where it runs as the application (image ADR 498); in the page editor
+  its tools behave as before.
+- A host without the field offers the tool and the bundle's own refusal answers, so no flag is needed
+  (plugin-sdk and plugin-api 0.74.3-canary.238).

@@ -48,12 +48,13 @@ import type { ApplicationSpec, ModeCockpitSlots } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
+import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
 
 /** Each solo app's one-line blurb (the workspace chooser's). */
 const M = defineMessages("app.soloProfiles", {
   drawBlurb: "Paths, shapes, appearance",
-  imageBlurb: "Adjustments, selections, layers",
+  imageBlurb: "Pixels, layers, adjustments",
   sheetBlurb: "Workbooks, ranges, charts",
   docBlurb: "Text, styles, outline",
   webBlurb: "HTML source, flow, bake",
@@ -245,56 +246,44 @@ const DRAW_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.image — a photo editor.
+ * paged.image — a picture editor.
  *
- * A CANVAS, and the size is the honest difference from draw: a photo
- * editor's document is the image's own pixel box, not a square artboard.
- * 1600×1200 is a starting canvas and it STAYS that size: nothing resizes
- * the document to an image yet. paged.image's `openImage` command only
- * raises its panel, and placing an image fits it into a frame on this
- * canvas.
- *
- * Almost no HOST tools: unlike draw — whose 19 tools are all path
- * modifiers, so the host has to supply the pen and the shapes — paged.
- * image ships its own 13, INCLUDING selection, brush, clone, heal and
- * type. The host contributes the two frame primitives that hold a
- * placed image, and nothing else.
+ * Its document is a picture: New and Open answer with the pixel editor on it
+ * (image ADR 498), on a page of its size that nothing here mentions. So there
+ * are no HOST tools beyond navigation, not even the shared ones, which work on
+ * a picture's frame, and the host panels are the ones the picture's own layers,
+ * colors and history are shown in.
  */
 const IMAGE_PROFILE: SoloProfile = {
   bundleId: "media.paged.image",
   title: "paged.image",
   documentSizePt: [1600, 1200],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
-    "paged.properties",
-    "paged.object-transform",
+  panelIds: [
     "paged.layers",
-    "paged.swatches",
     "paged.color",
-    "paged.effects",
-    "paged.transparency",
-    "paged.appearance",
-    "paged.align",
+    "paged.history",
     "paged.info",
     "paged.problems",
     "paged.actions",
     "paged.keyboard-shortcuts",
-  ]),
-  toolIds: withShared(SHARED_HOST_TOOLS, [
-    "paged.tool.rectangle",
-    "paged.tool.ellipse",
-  ]),
-  menuTopLevels: ["File", "Edit", "View", "Object", "Window", "Help"],
+  ],
+  toolIds: [],
+  menuTopLevels: ["File", "Edit", "View", "Window", "Help"],
   slots: {
-    left: "media.paged.image.panel.adjustments",
-    tabs: ["paged.properties", "paged.layers", "paged.swatches"],
+    left: "",
+    tabs: [
+      "paged.layers",
+      "media.paged.image.panel.adjustments",
+      "paged.color",
+      "paged.history",
+    ],
   },
   get blurb() {
     return t(M.imageBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.image.command.adjustSelected",
-    "media.paged.image.command.autoEnhance",
-  ],
+  features: IMAGE_FEATURES,
+  application: IMAGE_APPLICATION,
+  paletteSuggestions: IMAGE_SUGGESTIONS,
 };
 
 /**

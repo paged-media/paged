@@ -124,10 +124,11 @@ describe("the ADR-023 providers reach the registry at all", () => {
     expect(layers, "a provider claims the layers collection").toBeDefined();
     expect(layers!.ops).toContain("layerMove");
     expect(layers!.ops).toContain("layerSetVisible");
-    // The layers provider claims NO property paths — its whole surface
-    // is rows + structural ops. Claiming paths it does not serve would
-    // silence the character provider registered beside it.
-    expect(layers!.paths ?? []).toHaveLength(0);
+    // What the panel may edit on a row, and no character path: one it does
+    // not serve would silence the character provider beside it.
+    expect(layers!.paths).toEqual(["layerName", "layerVisible", "layerLocked"]);
+    expect(layers!.writablePaths).toEqual([]);
+    expect(layers!.currentRows).toEqual(["layers"]);
 
     const text = provides.find((p) => p.paths?.includes("characterFontFamily"));
     expect(text, "a provider claims the character paths").toBeDefined();

@@ -378,15 +378,15 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     maxDelta: number,
   ): CanvasPointerEvent => {
     const [docX, docY] = docAt(e);
-    const containing = findContainingPage(rects, props.pageIds, docX, docY);
     const near = nearestPage(rects, props.pageIds, docX, docY);
-    // B-08 — carry Pointer-Events pressure/tilt/pointerType straight
-    // off the DOM event onto the tool pointer so stylus input reaches
-    // draw tools (variable-width strokes, §13.12 Tier B). We read the
-    // browser's values verbatim to preserve its semantics (mouse:
-    // pressure 0 with no button, 0.5 while held; pen: physical
-    // pressure). `??` guards only the synthetic-event case where a
-    // field is absent — never overrides a real 0. NOTE: these ride
+    // A document that is what its context edits (editor ADR 1268) has no
+    // pasteboard: a stroke that begins beside the picture is one on it.
+    const containing = editContextStack?.active?.stays
+      ? near
+      : findContainingPage(rects, props.pageIds, docX, docY);
+    // B-08 — the DOM event's pressure, tilt and pointer type reach the
+    // tool verbatim (mouse: pressure 0 with no button, 0.5 while held).
+    // `??` guards only a synthetic event without them. NOTE: these ride
     // the event OBJECT, not the gesture SAB, which is a wasm-coupled
     // fixed-layout contract (see sab/gesture.ts + B-08 closure).
     const pointerType: "mouse" | "pen" | "touch" =

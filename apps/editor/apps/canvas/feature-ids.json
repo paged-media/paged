@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1105,
-    "keybinding": 284,
+    "command": 1107,
+    "keybinding": 285,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -1616,6 +1616,11 @@
       "owner": "media.paged.image"
     },
     {
+      "id": "command:media.paged.image.command.defaultColors",
+      "kind": "command",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "command:media.paged.image.command.defineBrushPreset",
       "kind": "command",
       "owner": "media.paged.image"
@@ -3217,6 +3222,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.newWorkbook",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.nextObject",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -6299,6 +6309,11 @@
       "id": "keybinding:ctrl+alt+3→media.paged.doc.command.word.heading3",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+5→media.paged.sheet.command.nextObject",
+      "kind": "keybinding",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "keybinding:ctrl+alt+[→paged.edit.selectBelow",

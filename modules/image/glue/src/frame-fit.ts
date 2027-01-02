@@ -151,6 +151,23 @@ export function refitHeld(
   }
 }
 
+/** Frame `elementId` has a new size: the fits handed out for the picture in
+ *  it are measured again. */
+export async function remeasureHeld(
+  host: BundleHost,
+  elementId: string,
+  width: number,
+  height: number,
+): Promise<void> {
+  const [geom] = await host.document.elementGeometry([
+    { kind: "rectangle", id: elementId } as never,
+  ]);
+  if (!geom) return;
+  for (const h of held.get(host) ?? [])
+    if (h.elementId === elementId) h.geom = geom;
+  refitHeld(host, elementId, width, height);
+}
+
 /** The composited frame's fit transform for the session's live source,
  *  read through `host.document.elementGeometry`. Null when nothing is
  *  ingested, no frame is targeted, or the geometry read fails (logged

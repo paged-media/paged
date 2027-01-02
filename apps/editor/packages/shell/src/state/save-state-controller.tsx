@@ -21,10 +21,11 @@
 // document (its `docId`) is `opened`, from the origin a restore declared,
 // else from its file name, else blank; nothing open is `closed`; the dirty
 // flag and the session's role follow. An application's own document counts
-// as the engine's does.
+// as the engine's does, and so does the work of an edit context that is the
+// whole document (a picture's strokes, editor ADR 1268).
 
 import type { DocumentOrigin } from "@paged-media/repository";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useDocument } from "./document-context";
@@ -33,6 +34,8 @@ import {
   useModuleDocument,
 } from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
+import { contextStoreOf } from "./edit-context-stack";
+import { onDraftChange } from "./recovery-draft";
 import { saveStateOf, takeNextOrigin } from "./save-status";
 import { useSessionRole } from "./session-role";
 
@@ -45,7 +48,15 @@ export function SaveStateController() {
   // A module's own document (editor ADR 1266) has no pages in the engine.
   const own = useModuleDocument();
   const docId = own?.key ?? handle?.docId ?? null;
-  const dirty = own ? kindDocumentDirty(own) : (meta?.dirty ?? false);
+  const unsavedHere = () => contextStoreOf(scope).unsaved();
+  const unsaved = useSyncExternalStore(
+    (listener) => onDraftChange(scope, listener),
+    unsavedHere,
+    unsavedHere,
+  );
+  const dirty = own
+    ? kindDocumentDirty(own)
+    : (meta?.dirty ?? false) || unsaved;
   const fileName = own ? own.name : sourceName;
 
   const originNow = useEffectEvent(

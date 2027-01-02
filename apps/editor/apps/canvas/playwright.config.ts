@@ -95,8 +95,12 @@ const LEAN_DROP = LEAN_CI ? ["e2e/extensive-corpus.spec.ts"] : [];
 // tests/headless is the headless editor's `bun test` tier, not Playwright's.
 const HEADLESS = "headless/**";
 
-// The journeys of the worksheet, a project of their own.
-const WORKSHEET = "**/worksheet*.journey.spec.ts";
+// The journeys of the worksheet and of the picture editor, whose strokes are
+// the GPU's: a project of their own.
+const WORKSHEET = [
+  "**/worksheet*.journey.spec.ts",
+  "**/solo-image.journey.spec.ts",
+];
 
 // The behaviour suite's browser: bundled Chromium, headed only for the
 // WebGPU backend.
@@ -268,7 +272,8 @@ export default defineConfig({
       },
     },
     {
-      // The worksheet, which only WebGPU draws (sheet ADR 546): a project
+      // The worksheet, which only WebGPU draws (sheet ADR 546), and the
+      // picture editor, which only paints with it (image ADR 498): a project
       // that runs wherever there is an adapter and fails where there is
       // none. On Linux the full Chromium in its new headless draws with
       // SwiftShader (editor-tests.yml, job `worksheet`); on a Mac, Chrome
@@ -314,7 +319,7 @@ export default defineConfig({
         "**/gpu-reentrancy.journey.spec.ts",
         "**/snapshot-backends.journey.spec.ts",
         "**/gpu-device-loss.journey.spec.ts",
-        WORKSHEET,
+        ...WORKSHEET,
       ],
       snapshotPathTemplate:
         "{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}-{platform}{ext}",

@@ -161,6 +161,7 @@ describe("the reducer and the effect queue (CM1)", () => {
       exitPolicy: null,
       entryMode: "inspect" as const,
       entryTool: null,
+      stays: false,
     };
     const entered = reduceEditContexts(EMPTY_STATE, {
       kind: "enter",

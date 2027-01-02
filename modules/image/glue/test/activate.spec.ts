@@ -383,6 +383,8 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.clearRuler",
       // Back to frame, the Image menu's own (menu.ts; editor ADR 1248).
       "media.paged.image.command.backToFrame",
+      // The picture application's own (picture-app.tsx).
+      "media.paged.image.command.defaultColors",
     ]);
     expect(fake.tools.ids()).toEqual([
       "media.paged.image.tool.crop",

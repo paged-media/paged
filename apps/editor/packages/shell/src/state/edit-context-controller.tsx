@@ -150,7 +150,8 @@ export function EditContextController() {
   });
   const wantsCommitRef = useRef<boolean>(false);
   useLayoutEffect(() => {
-    wantsCommitRef.current = !!activeContribution?.onCommit;
+    // One that stays (ADR 1268) has nowhere to go: Enter is the tool's.
+    wantsCommitRef.current = !!activeContribution?.onCommit && !active?.stays;
   });
   const isDirtyRef = useRef(isActiveDirty);
   useLayoutEffect(() => {
@@ -279,6 +280,8 @@ export function EditContextController() {
     tier: "context",
     isActive: () => !!active && !subContexts?.current(),
     resolve: () => {
+      // One that stays (ADR 1268) has nothing to leave: the tool hears it.
+      if (active?.stays) return "defer";
       leave("escape");
     },
   });
