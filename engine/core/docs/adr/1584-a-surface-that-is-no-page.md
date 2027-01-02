@@ -20,10 +20,14 @@ module.
 
 1. **A module describes one frame, the engine draws it.** `ViewScene` holds a size, a background, the
    faces its text names and a list of items in paint order: clips, filled and stroked paths,
-   rectangles, text boxes and pictures. It says nothing of cells, rows or sheets.
+   rectangles, text boxes and pictures. A fill is a colour, a gradient or a pattern whose tile is
+   made once and repeated. It says nothing of cells, rows or sheets.
 2. **The scene says what, the engine measures.** A text box carries its rectangle, how far its ink may
    reach, its alignment, whether it wraps, what a line too wide does, and its runs. It never carries
-   glyph positions. So text on such a surface is shaped as text on a page is.
+   glyph positions. So text on such a surface is shaped as text on a page is. What depends on a width
+   is the scene's wish and the engine's work: a number that gives up decimals, then takes an exponent,
+   then is `#` (`TooWide::Number`), text set smaller until it fits, a character repeated up to the
+   box's end, and text turned in its box.
 3. **Coordinates are points from the surface's corner.** The presenter applies zoom and device pixels,
    so a scene is the same at every zoom.
 4. **The scene crosses as bytes.** The module's wasm encodes it (`ViewScene::encode`), and the

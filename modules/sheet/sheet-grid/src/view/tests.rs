@@ -25,7 +25,7 @@ use sheet_core::{Cell, CellValue, SheetModel};
 use sheet_lower::{condfmt::SheetCondFmt, NoStyles};
 
 /// Forty rows of ten numbers from 1000 up, a hundred to the row.
-fn sheet() -> (SheetModel, u16) {
+pub(super) fn sheet() -> (SheetModel, u16) {
     let mut m = SheetModel::new();
     let s = m.add_sheet("Data");
     let ws = m.sheet_mut(s).unwrap();
@@ -45,7 +45,7 @@ fn sheet() -> (SheetModel, u16) {
     (m, s)
 }
 
-fn grid(top: u32, freeze: (u32, u32)) -> GridScene {
+pub(super) fn grid(top: u32, freeze: (u32, u32)) -> GridScene {
     let (m, s) = sheet();
     let spec = FrameWindowSpec {
         top_row: top,
@@ -67,7 +67,7 @@ fn grid(top: u32, freeze: (u32, u32)) -> GridScene {
     )
 }
 
-fn view(scroll: (f32, f32)) -> SheetView {
+pub(super) fn view(scroll: (f32, f32)) -> SheetView {
     SheetView {
         width_pt: 300.0,
         height_pt: 200.0,
@@ -80,7 +80,7 @@ fn view(scroll: (f32, f32)) -> SheetView {
     }
 }
 
-fn at(scene: &ViewScene, text: &str) -> Option<ViewRect> {
+pub(super) fn at(scene: &ViewScene, text: &str) -> Option<ViewRect> {
     scene.items.iter().find_map(|i| match i {
         ViewItem::Text(t) if t.runs[0].text == text => Some(t.rect),
         _ => None,

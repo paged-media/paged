@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, HashSet};
 use serde::Serialize;
 use sheet_core::visual::FontSpec;
 use sheet_core::{RangeRef, StyleId, MAX_COL, MAX_ROW};
-use sheet_lower::{CellCfSource, CellStyler, LoweredStyle, VisualStyleSource};
+use sheet_lower::{CellCfSource, CellStyler, LoweredRun, LoweredStyle, VisualStyleSource};
 
 use super::outline::Axis;
 use super::placed::TEXT_PAD_PT;
@@ -91,7 +91,7 @@ pub struct FitTrack {
 struct Found {
     text: String,
     style: u32,
-    runs: Option<Vec<(String, u32)>>,
+    runs: Option<Vec<LoweredRun>>,
     icon: bool,
     /// Merged over columns: one line, whatever its style says.
     one_line: bool,
@@ -178,7 +178,7 @@ impl Fonts<'_> {
         let indent_pt = s.indent_pt.unwrap_or(0.0) + icon;
         let runs = found.runs.map(|runs| {
             let runs = runs.into_iter();
-            runs.map(|(text, key)| self.styled(line(text), style_of(key)))
+            runs.map(|r| self.styled(line(r.text), style_of(r.style_key)))
                 .collect()
         });
         FitText {
@@ -265,7 +265,7 @@ impl SheetSession {
             }
             let found = Found {
                 style: styler.key_for_display(row, col, cell, shown.color),
-                runs: styler.runs(sheet, row, col, cell, &shown.text),
+                runs: styler.runs(sheet, (row, col), cell, &shown.text),
                 // A number format's repeat fill needs no room of its own.
                 text: match shown.fill {
                     Some(_) => shown.text.replace('\t', ""),

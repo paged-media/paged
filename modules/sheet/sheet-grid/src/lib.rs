@@ -65,7 +65,9 @@ pub use view::{
 use sheet_core::{Align, CellValue, SheetId, SheetModel};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_lower::condfmt::SheetCondFmt;
-use sheet_lower::{CellStyler, LoweredStyle, NoStyles, Rule, RuleSet, VisualStyleSource};
+use sheet_lower::{
+    CellStyler, LoweredRun, LoweredStyle, Narrow, NoStyles, Rule, RuleSet, VisualStyleSource,
+};
 
 // Re-use the page-lowering geometry rulings so a column is the same width on
 // both surfaces (spec §8.2 — character-unit columns, point rows).
@@ -129,6 +131,10 @@ pub struct GridScene {
     /// caller supplies them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<GridPicture>,
+    /// Text that reaches in from cells scrolled out on the left, when the
+    /// scene lists the tracks its box cuts ([`SceneSpec::cut`]).
+    #[serde(skip)]
+    pub spilled: Vec<GridSpill>,
 }
 
 /// One clickable hyperlink rect in a grid viewport (viewport-local pt).
@@ -309,7 +315,23 @@ pub struct GridCell {
     pub fill: Option<String>,
     /// A rich-text cell's runs (see `sheet_lower::LoweredCell::runs`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub runs: Option<Vec<sheet_lower::LoweredRun>>,
+    pub runs: Option<Vec<LoweredRun>>,
+    /// What shows when the cell is too narrow, for the view that measures.
+    #[serde(skip)]
+    pub narrow: Narrow,
+    /// The style names no alignment, so turned text has its own.
+    #[serde(skip)]
+    pub general: bool,
+}
+
+/// A cell scrolled out of the window on the left whose text reaches into it.
+#[derive(Debug, PartialEq)]
+pub struct GridSpill {
+    /// Its `overflow_to` is the last column the text may show in.
+    pub cell: GridCell,
+    /// Where the cell's sides are, in points from the sheet's left edge.
+    pub left: f64,
+    pub right: f64,
 }
 
 /// One merged area as shown in a viewport pane. `row` / `col` /
@@ -340,6 +362,17 @@ pub struct GridMerge {
     /// The anchor's repeat-fill character (see [`GridCell::fill`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
+    /// The anchor's rich-text runs (see [`GridCell::runs`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runs: Option<Vec<LoweredRun>>,
+    #[serde(skip)]
+    pub narrow: Narrow,
+    #[serde(skip)]
+    pub general: bool,
+    /// The whole area, shown or not: left, top, right and bottom in points
+    /// from the sheet's corner.
+    #[serde(skip)]
+    pub on_sheet: [f64; 4],
 }
 
 /// A selection rectangle, anchored at `(anchor_row, anchor_col)` and
@@ -730,6 +763,23 @@ pub struct SceneSpec {
     pub gridlines: bool,
 }
 
+/// How many cells back a row is searched for text that reaches into the
+/// window, and how far away that text may start.
+const SPILL_CELLS: usize = 64;
+const SPILL_PT: f64 = 3000.0;
+
+/// What a merged area shows: its first cell, lowered.
+#[derive(Clone, Default)]
+struct Anchor {
+    text: String,
+    align: Align,
+    key: u32,
+    fill: Option<String>,
+    narrow: Narrow,
+    general: bool,
+    runs: Option<Vec<LoweredRun>>,
+}
+
 /// [`grid_scene_cf`] over a sheet whose tracks are known.
 #[allow(clippy::too_many_arguments)]
 pub fn grid_scene_in(
@@ -826,10 +876,8 @@ pub fn grid_scene_in(
     let mut meta: Vec<(usize, usize, bool)> = Vec::new();
     let mut databars: Vec<GridDataBar> = Vec::new();
     let mut icons: Vec<sheet_lower::IconRect> = Vec::new();
-    // merge index -> (text, align, style key) of its anchor, once seen.
-    #[allow(clippy::type_complexity)]
-    let mut anchors: std::collections::HashMap<usize, (String, Align, u32, Option<String>)> =
-        std::collections::HashMap::new();
+    // merge index -> its anchor, once seen.
+    let mut anchors: std::collections::HashMap<usize, Anchor> = std::collections::HashMap::new();
     let empties = styler.styles_empty_cells();
     if let Some(ws) = ws.filter(|_| ask.cells) {
         for (dr, &r) in win.rows.iter().enumerate() {
@@ -873,6 +921,8 @@ pub fn grid_scene_in(
                             overflow_to: None,
                             fill: None,
                             runs: None,
+                            narrow: Narrow::Text,
+                            general: false,
                         });
                         continue;
                     };
@@ -918,19 +968,24 @@ pub fn grid_scene_in(
                         .find(|f| dc >= f.dc0 && dc < f.dc1);
                     if let Some(f) = covering {
                         if (r, c) == (f.area.0, f.area.1) {
-                            anchors.insert(f.merge, (text, align, key, fill));
+                            let anchor = Anchor {
+                                text,
+                                align,
+                                key,
+                                fill,
+                                narrow: d.narrow,
+                                general: d.general,
+                                runs: None,
+                            };
+                            anchors.insert(f.merge, anchor);
                         }
                         continue;
                     }
                     if text.is_empty() && key == 0 {
                         continue; // nothing to draw beyond the blank grid
                     }
-                    // Rich-text runs (a merged area shows its anchor plain).
-                    let runs = styler.runs(sheet, r, c, cell, &text).map(|rs| {
-                        rs.into_iter()
-                            .map(|(text, style_key)| sheet_lower::LoweredRun { text, style_key })
-                            .collect::<Vec<_>>()
-                    });
+                    // Rich-text runs (a merged area's come after the walk).
+                    let runs = styler.runs(sheet, (r, c), cell, &text);
                     meta.push((dr, dc, matches!(cell.value, CellValue::Text(_))));
                     cells.push(GridCell {
                         row: r,
@@ -943,25 +998,81 @@ pub fn grid_scene_in(
                         overflow_to: None,
                         fill,
                         runs,
+                        narrow: d.narrow,
+                        general: d.general,
                     });
                 }
             }
         }
-        // Anchors outside the window (scrolled away, or hidden): resolved
-        // after the walk so they only append to the styles table.
+        // Anchors outside the window (scrolled away, or hidden), and the runs
+        // of all of them: resolved after the walk so they only append to the
+        // styles table.
         for f in &frags {
-            if anchors.contains_key(&f.merge) {
+            let (r, c) = (f.area.0, f.area.1);
+            let Some(cell) = ws.cell(r, c) else {
+                continue;
+            };
+            let anchor = anchors.entry(f.merge).or_insert_with(|| {
+                let d = sheet_lower::lower_cell_display(model, cell, &mut cache, &ctx);
+                Anchor {
+                    key: styler.key_for_display(r, c, cell, d.color),
+                    text: d.text,
+                    align: d.align,
+                    fill: d.fill.map(String::from),
+                    narrow: d.narrow,
+                    general: d.general,
+                    runs: None,
+                }
+            });
+            if anchor.runs.is_none() {
+                anchor.runs = styler.runs(sheet, (r, c), cell, &anchor.text);
+            }
+        }
+    }
+    let mut spilled: Vec<(usize, GridSpill)> = Vec::new();
+    if let Some(ws) = ws.filter(|_| ask.cells && ask.cut && fc < n_cols) {
+        // The columns between the frozen ones and the body's first.
+        let passed = ask.window.freeze_cols..win.cols[fc];
+        for (dr, &r) in win.rows.iter().enumerate() {
+            let reaching = ws
+                .cells
+                .range((r, passed.start)..(r, passed.end.max(passed.start)))
+                .rev()
+                .take(SPILL_CELLS)
+                .find(|(_, cell)| cell.value != CellValue::Empty);
+            let Some((&(_, c), cell)) = reaching else {
+                continue;
+            };
+            let CellValue::Text(_) = cell.value else {
+                continue;
+            };
+            let (left, right) = (tracks.cols.start(c), tracks.cols.start(c + 1));
+            if tracks.cols.start(passed.end) - right > SPILL_PT || left == right {
                 continue;
             }
-            let entry = match ws.cell(f.area.0, f.area.1) {
-                Some(cell) => {
-                    let d = sheet_lower::lower_cell_display(model, cell, &mut cache, &ctx);
-                    let key = styler.key_for_display(f.area.0, f.area.1, cell, d.color);
-                    (d.text, d.align, key, d.fill.map(String::from))
-                }
-                None => (String::new(), Align::General, 0, None),
+            let d = sheet_lower::lower_cell_cf(&mut styler, model, r, c, cell, &mut cache, &ctx);
+            let merged = |m: &sheet_core::RangeRef| {
+                let n = m.normalized();
+                (n.start.row..=n.end.row).contains(&r) && (n.start.col..=n.end.col).contains(&c)
             };
-            anchors.insert(f.merge, entry);
+            if !matches!(d.align, Align::Left | Align::General) || ws.merges.iter().any(merged) {
+                continue;
+            }
+            let cell = GridCell {
+                row: r,
+                col: c,
+                style_key: styler.key_for_display(r, c, cell, d.color),
+                runs: styler.runs(sheet, (r, c), cell, &d.text),
+                text: d.text,
+                align: d.align,
+                wrap: false,
+                v_align: None,
+                overflow_to: None,
+                fill: None,
+                narrow: Narrow::Text,
+                general: false,
+            };
+            spilled.push((dr, GridSpill { cell, left, right }));
         }
     }
     let styles = styler.into_styles();
@@ -977,6 +1088,7 @@ pub fn grid_scene_in(
             cell.text = sheet_lower::stack_text(&cell.text);
             cell.runs = None;
             cell.fill = None;
+            cell.narrow = Narrow::Text;
         }
     }
     let mut start = 0;
@@ -1023,23 +1135,48 @@ pub fn grid_scene_in(
         }
         start = end;
     }
+    // The first body column of each row that text from before the body
+    // cannot go into.
+    let mut taken = vec![n_cols; n_rows];
+    if !spilled.is_empty() {
+        let texts = meta.iter().zip(&cells);
+        let texts = texts.filter(|(_, cell)| !cell.text.is_empty());
+        let texts = texts.map(|((dr, dc, _), _)| (*dr, *dc));
+        let merged = frags
+            .iter()
+            .flat_map(|f| (f.dr0..f.dr1).map(|dr| (dr, f.dc0)));
+        for (dr, dc) in texts.chain(merged).filter(|(_, dc)| *dc >= fc) {
+            taken[dr] = taken[dr].min(dc);
+        }
+    }
+    let spilled = spilled
+        .into_iter()
+        .filter_map(|(dr, mut spill)| {
+            let style = style_of(spill.cell.style_key);
+            if taken[dr] == fc || style.wrap || style.shrink || style.rotation.is_some() {
+                return None;
+            }
+            spill.cell.v_align = style.v_align.clone();
+            spill.cell.overflow_to = Some(win.cols[taken[dr] - 1]);
+            Some(spill)
+        })
+        .collect();
 
     // ---- Merge rectangles. ----
     let merges: Vec<GridMerge> = frags
         .iter()
         .map(|f| {
-            let (text, align, key, fill) =
-                anchors
-                    .get(&f.merge)
-                    .cloned()
-                    .unwrap_or((String::new(), Align::General, 0, None));
-            let s = style_of(key);
-            let stacked = s.rotation == Some(sheet_core::visual::ROTATION_STACKED);
-            let (text, fill) = if stacked {
-                (sheet_lower::stack_text(&text), None)
-            } else {
-                (text, fill)
-            };
+            let mut anchor = anchors.get(&f.merge).cloned().unwrap_or_default();
+            let s = style_of(anchor.key);
+            if s.rotation == Some(sheet_core::visual::ROTATION_STACKED) {
+                anchor = Anchor {
+                    text: sheet_lower::stack_text(&anchor.text),
+                    align: anchor.align,
+                    key: anchor.key,
+                    ..Default::default()
+                };
+            }
+            let (rows, cols) = (&tracks.rows, &tracks.cols);
             GridMerge {
                 row: f.area.0,
                 col: f.area.1,
@@ -1049,12 +1186,21 @@ pub fn grid_scene_in(
                 y: y_offsets[f.dr0],
                 w: x_offsets[f.dc1] - x_offsets[f.dc0],
                 h: y_offsets[f.dr1] - y_offsets[f.dr0],
-                text,
-                align,
-                style_key: key,
+                text: anchor.text,
+                align: anchor.align,
+                style_key: anchor.key,
                 wrap: s.wrap,
                 v_align: s.v_align.clone(),
-                fill,
+                fill: anchor.fill,
+                runs: anchor.runs,
+                narrow: anchor.narrow,
+                general: anchor.general,
+                on_sheet: [
+                    cols.start(f.area.1),
+                    rows.start(f.area.0),
+                    cols.start(f.area.3 + 1),
+                    rows.start(f.area.2 + 1),
+                ],
             }
         })
         .collect();
@@ -1140,6 +1286,7 @@ pub fn grid_scene_in(
         sparklines: Vec::new(),
         links: Vec::new(),
         pictures: Vec::new(),
+        spilled,
         icons,
         merges,
     }

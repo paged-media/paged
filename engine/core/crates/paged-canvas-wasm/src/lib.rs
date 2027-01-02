@@ -1463,6 +1463,7 @@ mod wasm {
             shape: placed.text.outline()?,
             color: placed.color,
             at: placed.at,
+            turn: placed.turn,
         })
     }
 

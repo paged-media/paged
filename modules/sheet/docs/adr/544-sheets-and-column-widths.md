@@ -69,6 +69,17 @@ the pixel, over a million rows, in less time than a frame has.
     and each rectangle by itself, so a fill and the line beside it could part by a pixel. The view rounds where the tracks'
     edges are, once, from the sheet's corner: what shares an edge shares the pixel, and a column keeps its width while the
     surface scrolls. A pointer's boxes stay unrounded and are at most a pixel off.
+14. **A cell looks as it does in Excel** (checked against Excel for Mac 16: what its cells show in columns of every width,
+    and its PDF of the same sheet). The grid says what each value is, the engine measures it:
+    - A General number that does not fit gives up decimals, then takes an exponent, and is `#` only when that does not fit
+      either; any other number, a logical value and an error are `#` at once. It may use the padding beside it, because
+      Excel fits a number by its font's whole pixels, which are narrower than the letters drawn here.
+    - Turned text leans with its cell: at any angle but 90 degrees the cell's sides run along the text, from their lower
+      ends, and the text stands between them. Without an alignment of its own, rising text is at the left and falling text
+      at the right, and upright text the other way round, numbers too.
+    - A merged area's text stands in the whole area, so it stays where it is as the area leaves the window. Text of a cell
+      scrolled away on the left still reaches in.
+    - The 17 patterns are Excel's bitmaps, 8 by 4 pixels at 96 to the inch, counted from the sheet's corner.
 
 ## Consequences
 

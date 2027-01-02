@@ -19,11 +19,11 @@
 //! The column letters and row numbers around the cells.
 
 use paged_view_scene::{
-    HAlign, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign, ViewItem,
-    ViewRect, ViewScene,
+    HAlign, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, Underline, VAlign, ViewItem, ViewRect,
+    ViewScene,
 };
 
-use super::{Marks, Pane, SheetView};
+use super::{Edges, Marks, Pane, SheetView};
 use crate::GridScene;
 
 const HEADING_PT: f32 = 8.5;
@@ -65,8 +65,6 @@ pub(super) fn paint(
             ink: rect,
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
-            wrap: false,
-            too_wide: TooWide::Clip,
             runs: vec![TextRun {
                 face,
                 size: HEADING_PT,
@@ -79,6 +77,7 @@ pub(super) fn paint(
                 rise: 0.0,
                 text,
             }],
+            ..Default::default()
         }));
         let edge = [
             PathSeg::Move(rect.right(), rect.y),
@@ -91,6 +90,7 @@ pub(super) fn paint(
             StrokeStyle::solid(0.5, HEADING_RULE),
         ));
     };
+    let apart = view.whole(1.0) as f32;
     for pane in panes {
         // The column letters above each pane that reaches the top, and the
         // row numbers beside each that reaches the left side.
@@ -109,6 +109,13 @@ pub(super) fn paint(
                     sheet_core::refs::col_to_a1(*col).to_string(),
                 );
             }
+            let mut gaps = Vec::new();
+            for x in hidden(&vp.col_indices, &pane.x) {
+                for x in [x - apart, x + apart] {
+                    gaps.extend([PathSeg::Move(x, 1.0), PathSeg::Line(x, top - 1.0)]);
+                }
+            }
+            mark_hidden(out, gaps);
             out.items.push(ViewItem::PopClip);
         }
         if pane.clip.x == left {
@@ -121,6 +128,13 @@ pub(super) fn paint(
                 let active = marks.selected().any(|a| (a.top..=a.bottom).contains(row));
                 heading(out, rect, active, (row + 1).to_string());
             }
+            let mut gaps = Vec::new();
+            for y in hidden(&vp.row_indices, &pane.y) {
+                for y in [y - apart, y + apart] {
+                    gaps.extend([PathSeg::Move(1.0, y), PathSeg::Line(left - 1.0, y)]);
+                }
+            }
+            mark_hidden(out, gaps);
             out.items.push(ViewItem::PopClip);
         }
     }
@@ -128,4 +142,21 @@ pub(super) fn paint(
         ViewRect::new(0.0, 0.0, left, top),
         HEADING,
     ));
+}
+
+/// The edges between two of a pane's tracks with hidden ones between them.
+fn hidden<'a>(indices: &'a [u32], pane: &'a Edges<'_>) -> impl Iterator<Item = f32> + 'a {
+    let tracks = pane.tracks();
+    let after = tracks.start + 1..tracks.end;
+    after
+        .filter(|i| indices[*i] - indices[i - 1] > 1)
+        .map(|i| pane.edge(i))
+}
+
+/// The double rules that say where hidden tracks are.
+fn mark_hidden(out: &mut ViewScene, rules: Vec<PathSeg>) {
+    if !rules.is_empty() {
+        let line = StrokeStyle::solid(0.75, HEADING_TEXT);
+        out.items.push(ViewItem::Stroke(rules, line));
+    }
 }

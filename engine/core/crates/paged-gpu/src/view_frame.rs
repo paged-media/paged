@@ -31,9 +31,10 @@ use paged_compose::{Color, DisplayCommand, DisplayList, Paint, PathData, Transfo
 use vello::{kurbo, peniko, Scene};
 
 use crate::vello_map::{
-    fill_of, kurbo_stroke, linear_to_peniko, path_fill, path_to_bez, stroke_geometry, Fills,
-    StrokeGeometry,
+    fill_of, kurbo_stroke, linear_to_peniko, path_fill, path_to_bez, resolve_paint,
+    stroke_geometry, Fills, StrokeGeometry,
 };
+use crate::vello_rs::brush_of;
 
 /// How many frames a text stays after the last one that showed it.
 const KEEP_FRAMES: u32 = 10;
@@ -49,6 +50,8 @@ pub struct Stamp<'a> {
     pub color: Color,
     /// Where the shape's origin goes, in the list's units.
     pub at: (f32, f32),
+    /// How far the shape is turned about its origin: degrees, clockwise.
+    pub turn: f32,
 }
 
 struct Kept {
@@ -114,9 +117,10 @@ impl Stamps {
         });
         kept.frame = self.frame;
         let (x, y) = stamp.at;
+        let to = to_px * kurbo::Affine::translate((f64::from(x), f64::from(y)));
         scene.append(
             &kept.scene,
-            Some(to_px * kurbo::Affine::translate((f64::from(x), f64::from(y)))),
+            Some(to * kurbo::Affine::rotate(f64::from(stamp.turn).to_radians())),
         );
     }
 }
@@ -144,7 +148,7 @@ pub fn view_frame_scene(
                 paint,
                 transform,
             } => {
-                let Paint::Solid(color) = *paint else {
+                let Some(brush) = resolve_paint(paint, list, transform, to_px) else {
                     continue;
                 };
                 // Rectangles land on whole device pixels, as a page's do.
@@ -152,7 +156,13 @@ pub fn view_frame_scene(
                     continue;
                 };
                 let rule = path_fill(list, *path_id);
-                scene.fill(rule, to_px, linear_to_peniko(color), None, &path);
+                scene.fill(
+                    rule,
+                    to_px,
+                    &brush_of(&brush),
+                    brush.brush_transform(),
+                    &path,
+                );
             }
             DisplayCommand::StrokePath {
                 path_id,
@@ -240,6 +250,7 @@ mod tests {
             shape,
             color: Color::BLACK,
             at: (x, 4.0),
+            turn: 0.0,
         }
     }
 
@@ -281,6 +292,47 @@ mod tests {
             show(&[stamp(&shape, 1, 8, 1.0)], &mut stamps);
         }
         assert_eq!(stamps.len(), 1);
+    }
+
+    #[test]
+    fn a_turned_text_is_the_same_text_placed_otherwise() {
+        let (list, shape, mut stamps) = (list(), square(2.0), Stamps::default());
+        let turned = Stamp {
+            turn: 90.0,
+            ..stamp(&shape, 1, 7, 1.0)
+        };
+        let texts = [stamp(&shape, 1, 7, 1.0), turned];
+        let scene = view_frame_scene(&list, &texts, &mut stamps, kurbo::Affine::IDENTITY);
+        assert_eq!(stamps.len(), 1);
+        let quarter = scene.encoding().transforms.iter().any(|t| {
+            let [a, b, c, d] = t.matrix;
+            a.abs() < 1e-6 && (b - 1.0).abs() < 1e-6 && (c + 1.0).abs() < 1e-6 && d.abs() < 1e-6
+        });
+        assert!(quarter, "{:?}", scene.encoding().transforms);
+    }
+
+    #[test]
+    fn a_gradient_is_filled() {
+        let mut list = list();
+        let (path_id, color) = (list.paths.push_anon(square(4.0)), Color::WHITE);
+        let stop = |offset| paged_compose::GradientStop {
+            offset,
+            color,
+            ink: None,
+        };
+        let gradient = list.push_linear_gradient(paged_compose::LinearGradient {
+            start: (0.0, 0.0),
+            end: (4.0, 0.0),
+            stops: vec![stop(0.0), stop(1.0)],
+        });
+        list.push(DisplayCommand::FillPath {
+            path_id,
+            paint: Paint::LinearGradient(gradient),
+            transform: Transform::IDENTITY,
+        });
+        let mut stamps = Stamps::default();
+        let scene = view_frame_scene(&list, &[], &mut stamps, kurbo::Affine::IDENTITY);
+        assert_eq!(scene.encoding().resources.color_stops.len(), 2);
     }
 
     #[test]

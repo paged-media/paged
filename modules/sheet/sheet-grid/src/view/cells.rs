@@ -19,21 +19,28 @@
 //! What the cells of a pane draw, and the rule of the frozen split.
 
 use paged_view_scene::{
-    HAlign, LineCap, PathSeg, Rgba, StrokeStyle, TextBox, TextRun, TooWide, Underline, VAlign,
-    ViewItem, ViewRect, ViewScene,
+    Gradient, GradientShape, HAlign, LineCap, PathSeg, Pattern, Rgba, StrokeStyle, TextBox,
+    TextRun, TooWide, Underline, VAlign, ViewItem, ViewRect, ViewScene,
 };
 use sheet_chart::Primitive;
 use sheet_core::Align;
-use sheet_lower::{BorderLine, LoweredStyle};
+use sheet_lower::{BorderLine, FillGradient, LoweredRun, LoweredStyle, Narrow};
 
-use super::{color, polygon, polyline, CellAt, Pane, SheetView, TEXT};
+use super::{color, patterns, polygon, polyline, rect_path, CellAt, Pane, SheetView, TEXT};
 use crate::GridScene;
 
 /// The space between a cell's edge and its text.
 pub(super) const PAD_PT: f32 = 2.25;
 
+/// The same above and below text that is turned.
+const TURNED_PAD_PT: f32 = 1.5;
+
 const GRID: Rgba = Rgba::rgb(0xD4D4D4);
 const FREEZE: Rgba = Rgba::rgb(0x808080);
+const COMMENT: Rgba = Rgba::rgb(0xD93636);
+const COMMENT_PT: f32 = 4.0;
+/// Between the middles of a double border's two lines and of the border.
+const DOUBLE_PT: f64 = 0.75;
 
 /// A cell or a merged area.
 struct Cell<'a> {
@@ -43,10 +50,35 @@ struct Cell<'a> {
     ink: (f32, f32),
     style: Option<&'a LoweredStyle>,
     text: &'a str,
-    runs: &'a [sheet_lower::LoweredRun],
+    runs: &'a [LoweredRun],
     align: Align,
     v_align: Option<&'a str>,
     wrap: bool,
+    fill: Option<char>,
+    narrow: Narrow,
+    general: bool,
+}
+
+impl Cell<'_> {
+    /// Degrees the text is turned counter-clockwise.
+    fn turn(&self) -> f32 {
+        // Up to 90 that is what a style says, what is above it is clockwise.
+        match self.style.and_then(|s| s.rotation) {
+            Some(up @ 1..=90) => up as f32,
+            Some(down @ 91..=180) => 90.0 - down as f32,
+            _ => 0.0,
+        }
+    }
+
+    /// Where the text goes when it is turned and no alignment is named: any
+    /// value to the side it starts or ends at below.
+    fn align(&self) -> Align {
+        match self.turn() {
+            turn if turn == 0.0 || !self.general => self.align,
+            turn if turn == 90.0 || (turn < 0.0 && turn > -90.0) => Align::Right,
+            _ => Align::Left,
+        }
+    }
 }
 
 /// Draw a pane's cells. `hidden` is the one a text field covers.
@@ -57,19 +89,19 @@ pub(super) fn paint(
     pane: &Pane<'_>,
     hidden: Option<CellAt>,
 ) {
-    let cells = cells(grid, pane);
+    let cells = cells(grid, view, pane);
     let at = |x: f64, y: f64| (pane.x.place(x), pane.y.place(y));
 
-    for c in &cells {
-        if let Some(fill) = c.style.and_then(|s| color(s.fill_rgb.as_deref())) {
-            out.items.push(ViewItem::FillRect(c.rect, fill));
-        }
-    }
+    fills(
+        out,
+        &cells,
+        (pane.x.on_sheet(view, 0.0), pane.y.on_sheet(view, 0.0)),
+    );
     for bar in &grid.databars {
         let (x, y) = at(bar.x, bar.y);
         let rect = ViewRect::new(x, y, bar.w as f32, bar.h as f32);
-        if let (true, Some(fill)) = (pane.shows(&rect), color(Some(&bar.fill))) {
-            out.items.push(ViewItem::FillRect(rect, fill));
+        if pane.shows(&ViewRect::new(pane.clip.x, y, pane.clip.w, rect.h)) {
+            data_bar(out, bar, rect, |x| pane.x.place(x));
         }
     }
     for shape in grid.icons.iter().flat_map(|i| &i.shapes) {
@@ -103,11 +135,11 @@ pub(super) fn paint(
     }
 
     for c in &cells {
-        borders(out, c);
+        borders(out, c, view);
     }
-    for c in &cells {
+    for c in spilled(grid, view, pane).iter().chain(&cells) {
         if !c.text.is_empty() && hidden != Some(c.at) {
-            let text = cell_text(out, grid, view, c);
+            let text = cell_text(out, grid, view, pane, c);
             out.items.push(ViewItem::Text(text));
         }
     }
@@ -134,13 +166,83 @@ pub(super) fn paint(
     }
 }
 
-/// The cells and merged areas of a pane, where the surface shows them.
-fn cells<'a>(grid: &'a GridScene, pane: &Pane<'_>) -> Vec<Cell<'a>> {
+/// A triangle in the corner of each cell with a comment.
+pub(super) fn comments(out: &mut ViewScene, grid: &GridScene, view: &SheetView, pane: &Pane<'_>) {
     let vp = &grid.viewport;
-    let style = |key: u32| match grid.styles.get(key as usize) {
+    for c in &grid.comments {
+        let at = (
+            vp.col_indices.binary_search(&c.col),
+            vp.row_indices.binary_search(&c.row),
+        );
+        let (Ok(col), Ok(row)) = at else { continue };
+        if !pane.x.holds(col) || !pane.y.holds(row) {
+            continue;
+        }
+        let merged = grid
+            .merges
+            .iter()
+            .find(|m| (m.row, m.col) == (c.row, c.col));
+        let x = match merged {
+            Some(m) => pane.x.on_sheet(view, m.on_sheet[2]),
+            None => pane.x.edge(col + 1),
+        };
+        let y = pane.y.edge(row);
+        out.items.push(ViewItem::FillPath(
+            polygon(&[(x - COMMENT_PT, y), (x, y), (x, y + COMMENT_PT)]),
+            COMMENT,
+        ));
+    }
+}
+
+fn style_of(grid: &GridScene, key: u32) -> Option<&LoweredStyle> {
+    match grid.styles.get(key as usize) {
         Some(s) if s.key == key => Some(s),
         _ => grid.styles.iter().find(|s| s.key == key),
+    }
+}
+
+/// Cells before the body whose text reaches into it.
+fn spilled<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell<'a>> {
+    if pane.frozen_cols {
+        return Vec::new();
+    }
+    let vp = &grid.viewport;
+    let cell = |s: &'a crate::GridSpill| {
+        let (c, row) = (&s.cell, vp.row_indices.binary_search(&s.cell.row).ok()?);
+        let last = vp.col_indices.binary_search(&c.overflow_to?).ok()?;
+        if !pane.y.holds(row) {
+            return None;
+        }
+        let (x0, x1) = (
+            pane.x.on_sheet(view, s.left),
+            pane.x.on_sheet(view, s.right),
+        );
+        let (y0, y1) = (pane.y.edge(row), pane.y.edge(row + 1));
+        Some(Cell {
+            at: CellAt {
+                row: c.row,
+                col: c.col,
+            },
+            rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
+            ink: (x0, pane.x.edge(last + 1)),
+            style: style_of(grid, c.style_key),
+            text: &c.text,
+            runs: c.runs.as_deref().unwrap_or_default(),
+            align: c.align,
+            v_align: c.v_align.as_deref(),
+            wrap: false,
+            fill: None,
+            narrow: Narrow::Text,
+            general: false,
+        })
     };
+    grid.spilled.iter().filter_map(cell).collect()
+}
+
+/// The cells and merged areas of a pane, where the surface shows them.
+fn cells<'a>(grid: &'a GridScene, view: &SheetView, pane: &Pane<'_>) -> Vec<Cell<'a>> {
+    let vp = &grid.viewport;
+    let fill = |fill: &Option<String>| fill.as_deref().and_then(|f| f.chars().next());
     let plain = grid.cells.iter().filter_map(|c| {
         let r = vp.row_indices.binary_search(&c.row).ok()?;
         let k = vp.col_indices.binary_search(&c.col).ok()?;
@@ -161,12 +263,15 @@ fn cells<'a>(grid: &'a GridScene, pane: &Pane<'_>) -> Vec<Cell<'a>> {
             },
             rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
             ink: (ink0, ink1),
-            style: style(c.style_key),
+            style: style_of(grid, c.style_key),
             text: &c.text,
             runs: c.runs.as_deref().unwrap_or_default(),
             align: c.align,
             v_align: c.v_align.as_deref(),
             wrap: c.wrap,
+            fill: fill(&c.fill),
+            narrow: c.narrow,
+            general: c.general,
         })
     });
     let split_x = vp.x_offsets[vp.frozen_cols as usize];
@@ -175,8 +280,10 @@ fn cells<'a>(grid: &'a GridScene, pane: &Pane<'_>) -> Vec<Cell<'a>> {
         if (m.y < split_y) != pane.frozen_rows || (m.x < split_x) != pane.frozen_cols {
             return None;
         }
-        let (x0, x1) = (pane.x.place(m.x), pane.x.place(m.x + m.w));
-        let (y0, y1) = (pane.y.place(m.y), pane.y.place(m.y + m.h));
+        // All of it: what shows of an area must not change as it is scrolled.
+        let [x0, y0, x1, y1] = m.on_sheet;
+        let (x0, x1) = (pane.x.on_sheet(view, x0), pane.x.on_sheet(view, x1));
+        let (y0, y1) = (pane.y.on_sheet(view, y0), pane.y.on_sheet(view, y1));
         let rect = ViewRect::new(x0, y0, x1 - x0, y1 - y0);
         Some(Cell {
             at: CellAt {
@@ -185,27 +292,175 @@ fn cells<'a>(grid: &'a GridScene, pane: &Pane<'_>) -> Vec<Cell<'a>> {
             },
             rect,
             ink: (rect.x, rect.right()),
-            style: style(m.style_key),
+            style: style_of(grid, m.style_key),
             text: &m.text,
-            runs: &[],
+            runs: m.runs.as_deref().unwrap_or_default(),
             align: m.align,
             v_align: m.v_align.as_deref(),
             wrap: m.wrap,
+            fill: fill(&m.fill),
+            narrow: m.narrow,
+            general: m.general,
         })
     });
     plain.chain(merged).collect()
 }
 
-fn borders(out: &mut ViewScene, c: &Cell<'_>) {
+/// The cells' fills: colours and gradients, and a pattern over its colour.
+/// `origin` is where the sheet's corner is, from which patterns count.
+fn fills(out: &mut ViewScene, cells: &[Cell<'_>], origin: (f32, f32)) {
+    let mut patterned: Vec<(u32, Vec<PathSeg>, Pattern)> = Vec::new();
+    for c in cells {
+        let Some(style) = c.style else { continue };
+        let Some(fill) = color(style.fill_rgb.as_deref()) else {
+            continue;
+        };
+        if let Some(gradient) = &style.fill_gradient {
+            out.items.push(ViewItem::FillRect(c.rect, fill));
+            gradients(out, gradient, c.rect);
+            continue;
+        }
+        let pattern = style.fill_pattern.as_ref().and_then(|p| {
+            let marks = color(p.fg_rgb.as_deref()).unwrap_or(Rgba::BLACK);
+            let below = color(p.bg_rgb.as_deref()).unwrap_or(Rgba::WHITE);
+            Some((patterns::pattern(&p.pattern, marks, origin)?, below))
+        });
+        let Some((pattern, below)) = pattern else {
+            out.items.push(ViewItem::FillRect(c.rect, fill));
+            continue;
+        };
+        out.items.push(ViewItem::FillRect(c.rect, below));
+        // One item for all the cells of a style.
+        match patterned.iter_mut().find(|(key, ..)| *key == style.key) {
+            Some((_, path, _)) => path.extend(rect_path(c.rect)),
+            None => patterned.push((style.key, rect_path(c.rect).to_vec(), pattern)),
+        }
+    }
+    let patterned = patterned.into_iter();
+    out.items
+        .extend(patterned.map(|(_, path, pattern)| ViewItem::FillPattern(path, pattern)));
+}
+
+fn gradients(out: &mut ViewScene, g: &FillGradient, r: ViewRect) {
+    let stops: Vec<(f32, Rgba)> = g
+        .stops
+        .iter()
+        .filter_map(|s| Some((s.position as f32, color(Some(&s.rgb))?)))
+        .collect();
+    if stops.len() < 2 {
+        return;
+    }
+    let mut fill = |path: Vec<PathSeg>, from: (f32, f32), to: (f32, f32)| {
+        if from != to {
+            let gradient = Gradient {
+                shape: GradientShape::Linear { from, to },
+                stops: stops.clone(),
+            };
+            out.items.push(ViewItem::FillGradient(path, gradient));
+        }
+    };
+    if g.kind == "path" {
+        // Rectangles from the inner one to the cell: each of its sides is
+        // one way the colours run.
+        let part = |v: f64| v.clamp(0.0, 1.0) as f32;
+        let (x0, x1) = (r.x + r.w * part(g.left), r.right() - r.w * part(g.right));
+        let (y0, y1) = (r.y + r.h * part(g.top), r.bottom() - r.h * part(g.bottom));
+        let inner = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+        let outer = [
+            (r.x, r.y),
+            (r.right(), r.y),
+            (r.right(), r.bottom()),
+            (r.x, r.bottom()),
+        ];
+        let ways = [
+            ((x0, y0), (x0, r.y)),
+            ((x1, y0), (r.right(), y0)),
+            ((x0, y1), (x0, r.bottom())),
+            ((x0, y0), (r.x, y0)),
+        ];
+        for (i, (from, to)) in ways.into_iter().enumerate() {
+            let next = (i + 1) % 4;
+            fill(
+                polygon(&[outer[i], outer[next], inner[next], inner[i]]),
+                from,
+                to,
+            );
+        }
+        if x1 > x0 && y1 > y0 {
+            let middle = ViewRect::new(x0, y0, x1 - x0, y1 - y0);
+            out.items.push(ViewItem::FillRect(middle, stops[0].1));
+        }
+        return;
+    }
+    // Degrees run clockwise from "left to right", in a cell as wide as it is
+    // high: at 45 from corner to corner.
+    let (sin, cos) = (g.degree as f32).to_radians().sin_cos();
+    let reach = cos.abs() + sin.abs();
+    let (a, b) = (cos / (reach * r.w), sin / (reach * r.h));
+    let by = 2.0 * (a * a + b * b);
+    let (dx, dy) = (a / by, b / by);
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+    fill(rect_path(r).to_vec(), (x - dx, y - dy), (x + dx, y + dy));
+}
+
+/// A data bar with its border, and the axis negative bars start from.
+fn data_bar(
+    out: &mut ViewScene,
+    bar: &crate::GridDataBar,
+    rect: ViewRect,
+    place: impl Fn(f64) -> f32,
+) {
+    if let (true, Some(fill)) = (rect.w > 0.0, color(Some(&bar.fill))) {
+        let (from, to) = match bar.negative {
+            true => (rect.right(), rect.x),
+            false => (rect.x, rect.right()),
+        };
+        out.items.push(match bar.gradient {
+            true => ViewItem::FillGradient(
+                rect_path(rect).to_vec(),
+                Gradient {
+                    shape: GradientShape::Linear {
+                        from: (from, rect.y),
+                        to: (to, rect.y),
+                    },
+                    stops: vec![(0.0, fill), (1.0, Rgba::WHITE)],
+                },
+            ),
+            false => ViewItem::FillRect(rect, fill),
+        });
+        if let Some(line) = color(bar.border.as_deref()) {
+            let path = rect_path(rect).to_vec();
+            out.items
+                .push(ViewItem::Stroke(path, StrokeStyle::solid(0.5, line)));
+        }
+    }
+    if let Some(axis) = bar.axis_x {
+        let x = place(axis);
+        out.items.push(ViewItem::Stroke(
+            vec![PathSeg::Move(x, rect.y), PathSeg::Line(x, rect.bottom())],
+            StrokeStyle {
+                dash: vec![1.0, 1.0],
+                ..StrokeStyle::solid(0.5, color(bar.axis_color.as_deref()).unwrap_or(TEXT))
+            },
+        ));
+    }
+}
+
+fn borders(out: &mut ViewScene, c: &Cell<'_>, view: &SheetView) {
     let Some(s) = c.style else { return };
     let r = c.rect;
     let (x0, y0, x1, y1) = (r.x, r.y, r.right(), r.bottom());
     let b = &s.border_lines;
+    // The sides of a slanted text lean with it, from their lower ends.
+    let lean = match c.turn() {
+        turn if turn == 0.0 || turn.abs() == 90.0 => 0.0,
+        turn => r.h / turn.to_radians().tan(),
+    };
     let edges = [
         (&b.top, s.border_top, (x0, y0), (x1, y0)),
         (&b.bottom, s.border_bottom, (x0, y1), (x1, y1)),
-        (&b.left, s.border_left, (x0, y0), (x0, y1)),
-        (&b.right, s.border_right, (x1, y0), (x1, y1)),
+        (&b.left, s.border_left, (x0 + lean, y0), (x0, y1)),
+        (&b.right, s.border_right, (x1 + lean, y0), (x1, y1)),
         (&b.diagonal_up, false, (x0, y1), (x1, y0)),
         (&b.diagonal_down, false, (x0, y0), (x1, y1)),
     ];
@@ -215,10 +470,24 @@ fn borders(out: &mut ViewScene, c: &Cell<'_>) {
             None if flag => StrokeStyle::solid(0.75, TEXT),
             None => continue,
         };
-        out.items.push(ViewItem::Stroke(
-            vec![PathSeg::Move(from.0, from.1), PathSeg::Line(to.0, to.1)],
-            style,
-        ));
+        let double = line.as_ref().is_some_and(|l| l.style == "double");
+        let line = |by: f32| {
+            let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+            let by = by / dx.hypot(dy).max(1e-3);
+            let (dx, dy) = (-dy * by, dx * by);
+            [
+                PathSeg::Move(from.0 + dx, from.1 + dy),
+                PathSeg::Line(to.0 + dx, to.1 + dy),
+            ]
+        };
+        let path = match double {
+            true => {
+                let by = view.whole(DOUBLE_PT) as f32;
+                [line(-by), line(by)].concat()
+            }
+            false => line(0.0).to_vec(),
+        };
+        out.items.push(ViewItem::Stroke(path, style));
     }
 }
 
@@ -231,42 +500,112 @@ fn border_style(line: &BorderLine) -> StrokeStyle {
         _ => &[],
     };
     StrokeStyle {
-        width: line.weight_pt as f32,
+        width: match line.style.as_str() {
+            "double" => 0.75,
+            _ => line.weight_pt as f32,
+        },
         color: color(line.rgb.as_deref()).unwrap_or(TEXT),
         dash: dash.to_vec(),
         cap: LineCap::Butt,
     }
 }
 
-fn cell_text(out: &mut ViewScene, grid: &GridScene, view: &SheetView, c: &Cell<'_>) -> TextBox {
+fn cell_text(
+    out: &mut ViewScene,
+    grid: &GridScene,
+    view: &SheetView,
+    pane: &Pane<'_>,
+    c: &Cell<'_>,
+) -> TextBox {
     let indent = c.style.and_then(|s| s.indent_pt).unwrap_or(0.0) as f32;
-    let (lead, trail) = match c.align {
+    let (align, turn) = (c.align(), c.turn());
+    let (lead, trail) = match align {
         Align::Right => (0.0, indent),
         Align::Center => (0.0, 0.0),
         Align::General | Align::Left => (indent, 0.0),
     };
     let r = c.rect;
-    let rect = ViewRect::new(
+    let mut rect = ViewRect::new(
         r.x + PAD_PT + lead,
         r.y,
         (r.w - 2.0 * PAD_PT - lead - trail).max(1.0),
         r.h,
     );
-    let mut run = |style: Option<&LoweredStyle>, text: &str| TextRun {
+    let mut ink = ViewRect::new(c.ink.0, r.y, c.ink.1 - c.ink.0, r.h);
+    if turn != 0.0 {
+        rect.y += TURNED_PAD_PT;
+        rect.h = (rect.h - 2.0 * TURNED_PAD_PT).max(1.0);
+        if turn.abs() < 90.0 {
+            // A slanted text goes on over its neighbours.
+            (ink.x, ink.w) = (pane.clip.x, pane.clip.w);
+        }
+    }
+    let shrink = c.style.is_some_and(|s| s.shrink) && !c.wrap;
+    let too_wide = match c.narrow {
+        _ if shrink => TooWide::Shrink,
+        _ if turn != 0.0 => TooWide::Clip,
+        Narrow::Text => TooWide::Clip,
+        Narrow::Hashes => TooWide::Hashes,
+        Narrow::Number { start, end } => TooWide::Number {
+            start: start as u32,
+            end: end as u32,
+        },
+    };
+    let mut runs = match c.runs {
+        [] => vec![run(out, view, c.style, c.text)],
+        runs => runs
+            .iter()
+            .map(|r| run(out, view, style_of(grid, r.style_key), &r.text))
+            .collect(),
+    };
+    if runs.iter().all(|r| r.rise != 0.0) {
+        // Raised text is above the line it would be on by itself.
+        let line = LoweredStyle {
+            vert_align: None,
+            ..c.style.cloned().unwrap_or_else(LoweredStyle::default_key0)
+        };
+        runs.push(run(out, view, Some(&line), ""));
+    }
+    TextBox {
+        rect,
+        ink,
+        h_align: match align {
+            Align::General | Align::Left => HAlign::Left,
+            Align::Center => HAlign::Center,
+            Align::Right => HAlign::Right,
+        },
+        v_align: match c.v_align {
+            Some("top") => VAlign::Top,
+            Some("center") => VAlign::Middle,
+            _ => VAlign::Bottom,
+        },
+        // A value that is no text stays on one line.
+        wrap: c.wrap && c.narrow == Narrow::Text,
+        too_wide,
+        turn,
+        fill: c.fill,
+        runs,
+    }
+}
+
+/// `text` as `style` sets it.
+fn run(out: &mut ViewScene, view: &SheetView, style: Option<&LoweredStyle>, text: &str) -> TextRun {
+    let family = style.and_then(|s| s.font_name.as_deref());
+    let bold = style.is_some_and(|s| s.bold);
+    let size = style.and_then(|s| s.font_size_pt);
+    let size = size.map_or(view.size_pt, |s| s as f32);
+    let (part, rise) = match style.and_then(|s| s.vert_align.as_deref()) {
+        Some("superscript") => (0.65, 0.33),
+        Some("subscript") => (0.65, -0.14),
+        _ => (1.0, 0.0),
+    };
+    TextRun {
         face: out.face(
-            style
-                .and_then(|s| s.font_name.as_deref())
-                .unwrap_or(&view.font),
-            if style.is_some_and(|s| s.bold) {
-                700
-            } else {
-                400
-            },
+            family.unwrap_or(&view.font),
+            if bold { 700 } else { 400 },
             style.is_some_and(|s| s.italic),
         ),
-        size: style
-            .and_then(|s| s.font_size_pt)
-            .map_or(view.size_pt, |s| s as f32),
+        size: size * part,
         color: style
             .and_then(|s| color(s.text_rgb.as_deref()))
             .unwrap_or(TEXT),
@@ -278,35 +617,8 @@ fn cell_text(out: &mut ViewScene, grid: &GridScene, view: &SheetView, c: &Cell<'
             _ => Underline::None,
         },
         strikethrough: style.is_some_and(|s| s.strike),
-        rise: 0.0,
+        rise: size * rise,
         text: text.to_string(),
-    };
-    let runs = match c.runs {
-        [] => vec![run(c.style, c.text)],
-        runs => runs
-            .iter()
-            .map(|r| {
-                let style = grid.styles.iter().find(|s| s.key == r.style_key);
-                run(style, &r.text)
-            })
-            .collect(),
-    };
-    TextBox {
-        rect,
-        ink: ViewRect::new(c.ink.0, r.y, c.ink.1 - c.ink.0, r.h),
-        h_align: match c.align {
-            Align::General | Align::Left => HAlign::Left,
-            Align::Center => HAlign::Center,
-            Align::Right => HAlign::Right,
-        },
-        v_align: match c.v_align {
-            Some("top") => VAlign::Top,
-            Some("center") => VAlign::Middle,
-            _ => VAlign::Bottom,
-        },
-        wrap: c.wrap,
-        too_wide: TooWide::Clip,
-        runs,
     }
 }
 

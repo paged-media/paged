@@ -270,7 +270,15 @@ pub fn lower_tracks_cf(
     let mut styler = CellStyler::new(visual, cf, ws).with_cf_source(src);
     let mut databars: Vec<DataBarRect> = Vec::new();
     let mut icons: Vec<crate::IconRect> = Vec::new();
-    let mut anchors: HashMap<usize, (String, Align, u32, Option<String>)> = HashMap::new();
+    let mut anchors: HashMap<usize, LoweredCell> = HashMap::new();
+    let anchor = |d: crate::CellDisplay, style_key: u32| LoweredCell {
+        col: 0,
+        text: d.text,
+        align: d.align,
+        style_key,
+        fill: d.fill.map(String::from),
+        runs: None,
+    };
     let mut grid: Vec<Vec<LoweredCell>> = Vec::with_capacity(n_rows);
     for (dr, &r) in rows.iter().enumerate() {
         let mut line = Vec::with_capacity(n_cols);
@@ -298,23 +306,19 @@ pub fn lower_tracks_cf(
                 if let Some(icon) = styler.icon(r, c, cell) {
                     icons.push(place_icon(r, c, &icon, x0, y0, h0, crate::DATABAR_INSET_PT));
                 }
-                let fill = d.fill.map(String::from);
                 match covered.get(&(dr, dc)).map(|&fi| frags[fi]) {
                     Some(f) => {
                         if (r, c) == (f.area.0, f.area.1) {
-                            anchors.insert(f.merge, (d.text, d.align, key, fill));
+                            anchors.insert(f.merge, anchor(d, key));
                         }
                     }
                     None => {
-                        out.runs = styler.runs(sheet, r, c, cell, &d.text).map(|rs| {
-                            rs.into_iter()
-                                .map(|(text, style_key)| crate::LoweredRun { text, style_key })
-                                .collect()
-                        });
-                        out.text = d.text;
-                        out.align = d.align;
-                        out.style_key = key;
-                        out.fill = fill;
+                        let runs = styler.runs(sheet, (r, c), cell, &d.text);
+                        out = LoweredCell {
+                            col: c,
+                            runs,
+                            ..anchor(d, key)
+                        };
                     }
                 }
             }
@@ -322,32 +326,32 @@ pub fn lower_tracks_cf(
         }
         grid.push(line);
     }
-    // Anchors outside the window: resolved after the walk (append-only to
-    // the styles table), in fragment order — as the grid does.
-    if let Some(ws) = ws {
-        for f in &frags {
-            if anchors.contains_key(&f.merge) {
-                continue;
-            }
-            let entry = match ws.cell(f.area.0, f.area.1) {
-                Some(cell) => {
-                    let d = lower_cell_display(model, cell, &mut cache, &ctx);
-                    let key = styler.key_for_display(f.area.0, f.area.1, cell, d.color);
-                    (d.text, d.align, key, d.fill.map(String::from))
-                }
-                None => (String::new(), Align::General, 0, None),
-            };
-            anchors.insert(f.merge, entry);
+    // Anchors outside the window, and the runs of all of them: resolved
+    // after the walk (append-only to the styles table), in fragment order,
+    // as the grid does.
+    for f in &frags {
+        let at = (f.area.0, f.area.1);
+        let Some(cell) = ws.and_then(|ws| ws.cell(at.0, at.1)) else {
+            continue;
+        };
+        let shown = anchors.entry(f.merge).or_insert_with(|| {
+            let d = lower_cell_display(model, cell, &mut cache, &ctx);
+            let key = styler.key_for_display(at.0, at.1, cell, d.color);
+            anchor(d, key)
+        });
+        if shown.runs.is_none() {
+            shown.runs = styler.runs(sheet, at, cell, &shown.text);
         }
     }
     // Every fragment's shown corner carries its anchor.
     for f in &frags {
-        if let Some((text, align, key, fill)) = anchors.get(&f.merge) {
+        if let Some(anchor) = anchors.get(&f.merge) {
             let cell = &mut grid[f.dr0][f.dc0];
-            cell.text = text.clone();
-            cell.align = *align;
-            cell.style_key = *key;
-            cell.fill = fill.clone();
+            let col = cell.col;
+            *cell = LoweredCell {
+                col,
+                ..anchor.clone()
+            };
         }
     }
     let mut styles = styler.into_styles();
