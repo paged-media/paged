@@ -76,6 +76,7 @@ import type {
   VisibilityTargetKind,
 } from "../../data-host-model/src";
 import type { CatalogueDef, TemplateFieldBinding } from "./catalogue";
+import type { DataEngineLike } from "./engine";
 import type { ImportFormat } from "./query/import";
 import type { AssetColumnDef } from "./assets";
 import type { RefreshPolicy } from "./refresh";
@@ -671,4 +672,23 @@ export async function storeAssets(
     }
   }
   return { index, written, deleted };
+}
+
+/** The content hash of one binding's definition and the query it reads, or
+ *  null when the engine does not know it. `recipe`: the engine's payload,
+ *  when it was just read. */
+export async function definitionHash(
+  engine: Pick<DataEngineLike, "payload"> | null,
+  binding: string,
+  recipe?: unknown,
+): Promise<string | null> {
+  if (!engine) return null;
+  const p = (recipe ?? engine.payload()) as {
+    bindings?: { id: string; query?: string }[];
+    queries?: { id: string }[];
+  } | null;
+  const def = p?.bindings?.find((b) => b.id === binding);
+  if (!def) return null;
+  const query = p?.queries?.find((q) => q.id === def.query) ?? null;
+  return contentHash(new TextEncoder().encode(JSON.stringify({ def, query })));
 }

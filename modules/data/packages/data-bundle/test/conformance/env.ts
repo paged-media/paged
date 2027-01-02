@@ -366,6 +366,8 @@ export async function headlessEnv(
     defaultFont?: Uint8Array;
     /** The page in view (the harness has no camera). */
     activePage?: string;
+    /** The doors of an application's window, which the harness has not. */
+    window?: (host: BundleHost) => BundleHost;
   } = {},
 ): Promise<DataEnv & { h: HeadlessHost }> {
   const mod = await loadDataModule();
@@ -384,7 +386,8 @@ export async function headlessEnv(
   const bundle = h.loadBundle({
     ...mod.dataBundle,
     activate: (bh: BundleHost) => {
-      captured = recorded(bh, opened, writes, picks, options.activePage);
+      const given = options.window?.(bh) ?? bh;
+      captured = recorded(given, opened, writes, picks, options.activePage);
       return mod.dataBundle.activate(captured);
     },
   } as typeof mod.dataBundle);

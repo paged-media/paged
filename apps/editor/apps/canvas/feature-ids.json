@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1122,
+    "command": 1127,
     "keybinding": 287,
     "menu": 760,
     "panel": 142,
@@ -96,6 +96,16 @@
       "owner": "media.paged.data"
     },
     {
+      "id": "command:media.paged.data.command.exportPagesPdf",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.generatePages",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
       "id": "command:media.paged.data.command.importData",
       "kind": "command",
       "owner": "media.paged.data"
@@ -121,7 +131,22 @@
       "owner": "media.paged.data"
     },
     {
+      "id": "command:media.paged.data.command.replaceData",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
       "id": "command:media.paged.data.command.resolveBindings",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.savePages",
+      "kind": "command",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "command:media.paged.data.command.showTemplate",
       "kind": "command",
       "owner": "media.paged.data"
     },

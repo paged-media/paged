@@ -114,6 +114,7 @@ import {
   carriedHash,
   contentHash,
   decodeAssetIndex,
+  definitionHash,
   storeAssets,
   type AssetIndex,
   decodeSession,
@@ -941,6 +942,8 @@ export interface DataSourceSession
   /** Write any pending session change to the document now (the debounced
    *  write, and the will-save hook, call this). */
   flushPersist(): Promise<void>;
+  /** ADR 574: what changed here is a step `label`; answers its version. */
+  keepAsStep(label: string): Promise<string | null>;
   dispose(): void;
 }
 
@@ -963,6 +966,8 @@ export function createSession(
   let labelActive = true;
   let labelHash: string | null = null;
   let pendingLabel: string | null = null;
+  /** Data ADR 574: whether each change is a step of its own (`keepAsStep`). */
+  let asSteps = false;
   // `host.objects` writes the label of an object write and does not say here
   // whether the engine took it: the version before, until that is known.
   let labelBefore: { version: string | null } | null = null;
@@ -1544,6 +1549,11 @@ export function createSession(
     pendingLabel = null;
     // No label any more: the version that was live before the first label.
     const version = named ?? memory.current.unlabelledBase;
+    // Every change was a step: before the first there was no data.
+    if (!version && asSteps) {
+      await resetState();
+      return void (await host.parts.delete(SESSION_PART));
+    }
     if (!version || version === persistence.hash) return;
     let bytes: Uint8Array | null = null;
     try {
@@ -1589,7 +1599,7 @@ export function createSession(
     // copy instead of asking the engine for a second one.
     const stamp: LowerStamp = {
       binding,
-      def: await definitionHash(binding, lastPayload),
+      def: await definitionHash(engine, binding, lastPayload),
       session: persistence.hash,
     };
     // ADR 559: a table's frame carries its own recipe from the start, so
@@ -1598,25 +1608,6 @@ export function createSession(
       Object.assign(stamp, engine?.content_patch?.(binding) ?? {});
     }
     return stamp;
-  }
-
-  /** The content hash of one binding's definition and the query it reads, or
-   *  null when the engine does not know it. */
-  async function definitionHash(
-    binding: string,
-    recipe?: unknown,
-  ): Promise<string | null> {
-    if (!engine) return null;
-    const p = (recipe ?? engine.payload()) as {
-      bindings?: { id: string; query?: string }[];
-      queries?: { id: string }[];
-    } | null;
-    const def = p?.bindings?.find((b) => b.id === binding);
-    if (!def) return null;
-    const query = p?.queries?.find((q) => q.id === def.query) ?? null;
-    return contentHash(
-      new TextEncoder().encode(JSON.stringify({ def, query })),
-    );
   }
 
   /** Re-read which variable bindings have a field in the document (after a
@@ -2468,7 +2459,7 @@ export function createSession(
         });
         continue;
       }
-      const now = await definitionHash(id);
+      const now = await definitionHash(engine, id);
       if (label.data.def && now && label.data.def !== now) {
         report({
           level: "info",
@@ -5107,8 +5098,17 @@ export function createSession(
       return held.enter(async () => void (await restorePromise));
     },
 
-    flushPersist() {
-      return flushPersistInternal();
+    flushPersist: () => flushPersistInternal(),
+
+    async keepAsStep(label) {
+      asSteps = true;
+      await flushPersistInternal();
+      const { hash } = persistence;
+      if (!pendingLabel) return hash;
+      await host.document.mutate({ op: "batch", args: { ops: [] } }, { label });
+      // The part says which version the document names now.
+      await flushPersistInternal();
+      return hash;
     },
 
     dispose() {

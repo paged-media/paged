@@ -6944,5 +6944,7 @@
   "menu.Texture": "Strukturierungsfilter",
   "menu.Image adjustments": "Bildkorrekturen",
   "menu.Fit picture in window": "Bild in Fenster einpassen",
-  "menu.New web document…": "Neues Webdokument …"
+  "menu.New web document…": "Neues Webdokument …",
+  "menu.New template…": "Neue Vorlage …",
+  "menu.Print the pages…": "Seiten drucken …"
 }

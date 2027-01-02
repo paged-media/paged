@@ -3,6 +3,13 @@
   "note": "Shrink-only: untyped commands (no typed twin in contributes.objectModel.commands) per plugin. Remove an id once it is typed; never add one. Generated with `paged-plugin untyped <manifest...>` from each plugin's origin/main on 2026-10-06 (draw 6d8722e, image 7dc9363, sheets e5fb96c, data fac47a1, web e83f412, doc 02076ec). Shrunk 2026-10-06 from the om/object-model branches: image 39→0 (be2a506), draw 107→10 (68ca93e), sheet 24→8 (08a4c4a). Shrunk 2026-10-07 from the om/object-model branches: web 7→0 (155ddd7), doc 1→0 (509afca); verified draw 10 (99d403f), image 0 (ceb855a), sheet 8 (f3760bc), data 9 (om/universal-binding 22b08a1).",
   "byHandNote": "Commands on what a person has selected or looks at, per plugin. They take no arguments and need none: a script names what it means instead, and each entry says with what.",
   "byHand": {
+    "media.paged.data": {
+      "media.paged.data.command.exportPagesPdf": "merge, then the document's PDF, in a copy of the file",
+      "media.paged.data.command.generatePages": "merge, with the query",
+      "media.paged.data.command.replaceData": "importSource, with the source's name",
+      "media.paged.data.command.savePages": "merge, in a copy of the file",
+      "media.paged.data.command.showTemplate": "What stands in the centre of the screen."
+    },
     "media.paged.sheet": {
       "media.paged.sheet.command.calculateNow": "Every write calculates.",
       "media.paged.sheet.command.deleteSheet": "Deleting the sheet.",

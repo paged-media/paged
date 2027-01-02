@@ -897,7 +897,8 @@ export async function createHeadlessHost(
             ? worker.loadDocumentDirect(seq, bytes, defaultFont)
             : worker.loadDocumentDirect(seq, bytes),
     ) as WorkerToMain;
-    loads.end(reply, dropped);
+    // One opened beside the one on screen does not take its place.
+    if (!beside) loads.end(reply, dropped);
     if (reply.kind === "documentLoaded") {
       try {
         worker.runResolveJson();
