@@ -153,6 +153,20 @@ async function place(
   today: number,
 ): Promise<{ session: DataSourceSession; notes: string[] }> {
   const session = createSession(copy, today);
+  try {
+    return { session, notes: await placed(session, own, catalogue) };
+  } catch (err) {
+    session.dispose();
+    throw err;
+  }
+}
+
+/** What went wrong while `session` placed what it binds. */
+async function placed(
+  session: DataSourceSession,
+  own: DataSourceSession,
+  catalogue: boolean,
+): Promise<string[]> {
   await session.restore();
   await session.whenRestored();
   // What was fetched for the template is fetched for its copy: the person
@@ -163,12 +177,11 @@ async function place(
   await session.refreshData();
   if (!catalogue || session.getState().bindings.length > 0)
     await session.lowerAll();
-  const notes = session
+  return session
     .getState()
     .diagnostics.slice(before)
     .filter((d) => d.level !== "info")
     .map((d) => d.message);
-  return { session, notes };
 }
 
 /** The work on the copy; `closed` resolves when it may go. */

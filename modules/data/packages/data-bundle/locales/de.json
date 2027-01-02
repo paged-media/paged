@@ -814,7 +814,7 @@
   "data.pagesView.noPreview": "Noch nichts zu sehen",
   "data.pagesView.noPreviewNote": "Die Vorschau braucht eine Vorlage mit Feldern und ihre Daten.",
   "data.pagesView.making": "Die Seiten werden erzeugt …",
-  "data.pagesView.stale": "Die Vorlage oder ihre Daten haben sich geändert. Diese Seiten sind noch die von vorher.",
+  "data.pagesView.stale": "Diese Seiten sind noch die von vorher. Erzeugen Sie sie neu, um die Vorlage und ihre Daten im jetzigen Stand zu sehen.",
   "data.pagesView.all": "Alle Seiten",
   "data.pagesView.previous": "Vorherige Seite",
   "data.pagesView.next": "Nächste Seite",
@@ -896,7 +896,7 @@
   "data.stepsPanel.making": "Die Seiten werden erzeugt …",
   "data.stepsPanel.made": "{pages, plural, one {# Seite} other {# Seiten}} aus {records, plural, one {# Datensatz} other {# Datensätzen}}",
   "data.stepsPanel.madeOnce": "{pages, plural, one {# Seite} other {# Seiten}}",
-  "data.stepsPanel.stale": "Die Vorlage oder ihre Daten haben sich geändert. Erzeugen Sie die Seiten neu.",
+  "data.stepsPanel.stale": "Die Seiten sind noch die von vorher. Erzeugen Sie sie neu.",
   "data.stepsPanel.tooLong": "{count, plural, one {Bei # Datensatz} other {Bei # Datensätzen}} passt ein Text nicht in seinen Rahmen:",
   "data.stepsPanel.look": "Datensatz {n} ansehen",
   "data.stepsPanel.deliver": "Die Seiten",
@@ -921,5 +921,6 @@
   "data.templateKind.idml": "InDesign-Dokument (IDML)",
   "data.templateKind.newTitle": "Neue Vorlage",
   "data.templateKind.begin": "Beginnen mit",
-  "data.templateKind.unreadable": "Sie ist beschädigt, oder sie ist weder ein Paged-Projekt noch ein IDML-Dokument"
+  "data.templateKind.unreadable": "Sie ist beschädigt, oder sie ist weder ein Paged-Projekt noch ein IDML-Dokument",
+  "data.studio.notKept": "Die Daten konnten nicht in die Vorlage übernommen werden. Speichern Sie die Vorlage, um es noch einmal zu versuchen."
 }

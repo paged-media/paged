@@ -47,7 +47,7 @@ const M = defineMessages("data.pagesView", {
   noPreviewNote: "The preview needs a template with fields and its data.",
   making: "Making the pages…",
   stale:
-    "The template or its data changed. These pages are the ones from before.",
+    "These pages are the ones from before: generate them again to see the template and its data as they are now.",
   all: "All pages",
   previous: "Previous page",
   next: "Next page",
