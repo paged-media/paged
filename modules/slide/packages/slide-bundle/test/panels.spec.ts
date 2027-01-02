@@ -36,7 +36,11 @@ import {
   validatePanelSchema,
   type HeadlessHost,
 } from "@paged-media/plugin-sdk";
-import type { ObjectValue, PropertySchema } from "@paged-media/plugin-api";
+import type {
+  ElementId,
+  ObjectValue,
+  PropertySchema,
+} from "@paged-media/plugin-api";
 
 import manifest from "../manifest.json";
 import slideBundle from "../src/index";
@@ -107,6 +111,7 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
         objects: {
           query: async (s: string) => query(s),
           get: async () => ({ kind: "absent" }),
+          invoke: async () => ({ layouts: [] }),
           onDidChange: () => none,
         },
         bindings: {
@@ -115,6 +120,7 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
         },
         selection: { get: () => ids, onDidChange: () => none },
         document: { onDidOpen: () => none, onDidChange: () => none },
+        supports: () => false,
       } as never);
       for (let i = 0; i < 50 && !values.has(SLIDE_BIND.noPlaceholder); i++)
         await new Promise((r) => setTimeout(r, 1));
@@ -131,7 +137,106 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
       true,
       true,
     ]);
-    // Every panel holds the sentence for a missing deck.
+  });
+
+  it("shows the slide on screen and the caret's placeholder with nothing selected", async () => {
+    const slide = `${P}/slide/p2`;
+    const title = `${P}/placeholder/t`;
+    const body = `${P}/placeholder/b`;
+    const facts: Record<string, unknown> = {
+      [`${slide}.index`]: 2,
+      [`${title}.target`]: "textFrame:u1",
+      [`${title}.type`]: "title",
+      [`${body}.target`]: "textFrame:u2",
+      [`${body}.type`]: "body",
+    };
+    const stories: Record<string, string> = { u1: "s1", u2: "s2" };
+    const values = new Map<string, unknown>();
+    const none = { dispose() {} };
+    let page = "p2";
+    let story: string | null = null;
+    let caretMoved = () => {};
+    let pageChanged = () => {};
+    let reads = 0;
+    const sub = publishSlidePanelBindings({
+      supports: (f: string) =>
+        ["viewport.pages@1", "text.selection@1"].includes(f),
+      objects: {
+        query: async (s: string) => {
+          if (s === `${P}/deck`) reads++;
+          if (s === `${P}/deck`) return [`${P}/deck/d`];
+          return s === `${slide} > ${P}/placeholder` ? [title, body] : [];
+        },
+        get: async (a: string, path: string) => {
+          const value = facts[`${a}.${path}`];
+          return value === undefined
+            ? { kind: "absent" }
+            : { kind: "value", value };
+        },
+        // The master the layouts are based on is no choice.
+        invoke: async () => ({
+          layouts: [
+            { kind: "master", layout: "M1", name: "Slide Master" },
+            { kind: "layout", layout: "m2", name: "Title Slide" },
+          ],
+        }),
+        onDidChange: () => none,
+      },
+      bindings: {
+        publish: (n: string, x: unknown) => values.set(n, x),
+        delete: (n: string) => values.delete(n),
+      },
+      selection: { get: () => [], onDidChange: () => none },
+      viewport: {
+        activePage: () => page,
+        onDidChangeActivePage(f: () => void) {
+          pageChanged = f;
+          return none;
+        },
+      },
+      text: {
+        selection: () => story && { storyId: story, start: 0, end: 0 },
+        onDidChangeSelection(f: () => void) {
+          caretMoved = f;
+          return none;
+        },
+      },
+      document: {
+        onDidOpen: () => none,
+        elementGeometry: async ([id]: ElementId[]) => [
+          { storyId: stories[String(id!.id)] },
+        ],
+      },
+    } as never);
+    const settle = () => new Promise((r) => setTimeout(r, 10));
+    const said = () => [
+      values.get(SLIDE_BIND.slide),
+      values.get(SLIDE_BIND.placeholder),
+      values.get(SLIDE_BIND.noPlaceholder),
+    ];
+    await settle();
+    expect(said()).toEqual([slide, undefined, true]);
+    expect(values.get(SLIDE_BIND.layouts)).toEqual([
+      { value: "m2", label: "Title Slide" },
+    ]);
+    story = "s2";
+    caretMoved();
+    await settle();
+    expect(said()).toEqual([slide, body, false]);
+    const before = reads;
+    caretMoved();
+    await settle();
+    expect(reads).toBe(before);
+    // Another page: one that is no slide.
+    page = "p9";
+    story = null;
+    pageChanged();
+    await settle();
+    expect(said()).toEqual([undefined, undefined, true]);
+    sub.dispose();
+  });
+
+  it("every panel holds the sentence for a missing deck", () => {
     for (const schema of slidePanels())
       expect(
         schema.sections.some(

@@ -132,6 +132,10 @@ describe("the shared host panels and Free Transform in every edit context [edito
       // file (editor ADR 1267).
       if (profile.bundleId === "media.paged.doc")
         expect(profile.toolIds).toEqual(["paged.tool.type"]);
+      // A presentation program has text, shapes and the line, and no set of
+      // tools for drawing paths (slide ADR 730).
+      else if (profile.bundleId === "media.paged.slide")
+        expect(profile.toolIds).not.toContain("paged.tool.pen");
       else
         for (const id of SHARED_TOOLS)
           expect(profile.toolIds, profile.bundleId).toContain(id);

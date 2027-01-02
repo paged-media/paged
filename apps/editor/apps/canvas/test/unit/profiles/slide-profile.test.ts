@@ -48,16 +48,20 @@ describe("the slide profile", () => {
     expect(slide.documentSizePt[0]).toBeGreaterThan(slide.documentSizePt[1]);
   });
 
-  test("Normal view: the Slides rail on the left, the slide's panels and Comments in the right dock", () => {
-    expect(slide.slots.left).toBe("media.paged.slide.panel.slides");
-    expect(slide.slots.tabs).toEqual([
-      "media.paged.slide.panel.slide",
-      "media.paged.slide.panel.transition",
-      "media.paged.slide.panel.placeholder",
-      "media.paged.slide.panel.deck",
-      "paged.comments",
-      "media.paged.slide.panel.notes",
+  test("Normal view: the thumbnails on the left, the slide's panels above its notes and Comments on the right", () => {
+    const docks = slide.application?.docks;
+    if (!docks || docks === "closed") throw new Error("no docks");
+    expect(docks.left).toEqual([["media.paged.slide.panel.slides"]]);
+    expect(docks.right).toEqual([
+      ["media.paged.slide.panel.slide", "media.paged.slide.panel.transition"],
+      ["media.paged.slide.panel.notes", "paged.comments"],
     ]);
+    // In a window of 1,280 px both stay open: the rail has 54 px, and a dock
+    // becomes a drawer when the canvas keeps less than 700 (allocator.ts).
+    const { left = 0, right = 0 } = docks.width ?? {};
+    expect(left + right + 54 + 700).toBeLessThanOrEqual(1280);
+    expect([slide.slots.left]).toEqual([...docks.left![0]!]);
+    expect(slide.slots.tabs).toEqual(docks.right!.flat());
     const named = [slide.slots.left, ...(slide.slots.tabs ?? [])].filter((id) =>
       id.startsWith("media.paged.slide."),
     );
@@ -65,6 +69,21 @@ describe("the slide profile", () => {
     // No host panel id is a plugin id in disguise.
     for (const id of slide.panelIds)
       expect(id.startsWith("paged."), id).toBe(true);
+  });
+
+  test("the rail has text, shapes and the line, and Present stands in the header", () => {
+    expect([...slide.toolIds].sort()).toEqual([
+      "paged.tool.ellipse",
+      "paged.tool.line",
+      "paged.tool.polygon",
+      "paged.tool.rectangle",
+      "paged.tool.type",
+    ]);
+    const commands = new Set(manifest.contributes?.commands ?? []);
+    const { actions = [], exports = [] } = slide.application ?? {};
+    expect(actions.map((a) => a.label)).toEqual(["Present"]);
+    for (const id of [...actions.map((a) => a.command), ...exports])
+      expect(commands.has(id), id).toBe(true);
   });
 
   test("menus as PowerPoint needs them, its own; no page-layout surfaces", () => {

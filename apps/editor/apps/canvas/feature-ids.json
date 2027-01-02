@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 6,
     "command": 1127,
-    "keybinding": 316,
+    "keybinding": 318,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -6076,6 +6076,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "keybinding:cmd+d→paged.edit.duplicate",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "keybinding:cmd+d→paged.insert.placeImage",
       "kind": "keybinding",
       "owner": "editor"
@@ -6617,6 +6622,11 @@
     },
     {
       "id": "keybinding:ctrl+d→media.paged.slide.command.duplicateSlide",
+      "kind": "keybinding",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:ctrl+d→paged.edit.duplicate",
       "kind": "keybinding",
       "owner": "media.paged.slide"
     },

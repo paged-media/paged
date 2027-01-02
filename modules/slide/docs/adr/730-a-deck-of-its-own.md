@@ -34,9 +34,18 @@ would have opened as an empty page.
    `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected. In the application it also
    duplicates the selected object (the host's Duplicate) and does nothing in a text; for a deck in the full
    editor a selected object keeps the host's key, Place (editor ADR 307).
+7. **The window is a presentation program's** (`apps/canvas/src/solo/slide.ts`). The thumbnails are open at
+   the left, the slide's settings and its transition stand above its notes and comments at the right, and
+   *Present* is a button in the header. The rail is Select, Type, the shapes and the line. Swatches, text
+   panels, rulers and the path tools are not there at the start: the bar has the text, and the Window menu
+   the panels.
+8. **The Slide and the Placeholder panel need no selection.** They are about the selected object's slide
+   and placeholder, else about the slide on screen and the placeholder the caret is in. The Slide panel
+   begins with the layouts, which no longer list the slide master. All of it in the full editor too.
 
 ## Consequences
 
+- Notes are in the right dock: the editor has no bottom dock (editor ADR 307).
 - A deck opened in the full editor shows its empty text placeholders too, as frames without text.
 - No prompt ("Click to add title") is drawn in an empty placeholder. Its frame shows when it is selected.
 

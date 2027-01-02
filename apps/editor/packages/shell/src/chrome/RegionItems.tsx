@@ -57,7 +57,9 @@ export function endsOnly(items: readonly RegionItem[]): boolean {
   return spacer(items[0]) && !items.slice(1).some(spacer);
 }
 
-export function RegionItems({ items }: { items: readonly RegionItem[] }) {
+/** A command as a button. `label`: its name here, in place of its title,
+ *  which is then the tooltip. */
+export function CommandButton({ id, label }: { id: string; label?: string }) {
   const registries = useRegistries();
   const commands = useRegistryView(registries.commands);
   const menus = useRegistryView(registries.menus);
@@ -67,50 +69,54 @@ export function RegionItems({ items }: { items: readonly RegionItem[] }) {
   const touch = touchTargetStyle(useTouchSized());
   // On a phone the header's commands and Submit fit one row of 360 px.
   const tight = useCompactLayout() !== null ? { paddingInline: 8 } : null;
-  const uid = useId();
+  const whyId = whyIdOf("region", useId());
 
+  const command = commands.get(id);
+  if (!command || commands.offered?.(id) === false) return null;
+  const route = menus.route(id);
+  const verdict = entryApplicability(
+    route?.when,
+    id,
+    commands,
+    () => paged,
+    route?.applicability,
+  );
+  const here = verdict.state === "here";
+  const reason = here ? undefined : verdict.reason;
+  const primary = id === PRIMARY;
+  return (
+    <Fragment>
+      <Button
+        size="sm"
+        variant={primary ? "default" : label ? "outline" : "ghost"}
+        data-region-command={id}
+        data-region-primary={primary ? "" : undefined}
+        style={primary ? touch : { ...touch, ...tight }}
+        disabled={!here && reason === undefined}
+        className="aria-disabled:cursor-default aria-disabled:opacity-50"
+        {...(reason === undefined
+          ? label
+            ? { title: command.title }
+            : {}
+          : {
+              "aria-disabled": true,
+              "aria-describedby": whyId,
+              title: reason,
+            })}
+        onClick={() => {
+          if (here) void commands.invoke(id);
+        }}
+      >
+        {label ?? command.title}
+      </Button>
+      {reason === undefined ? null : <WhyNote id={whyId} text={reason} />}
+    </Fragment>
+  );
+}
+
+export function RegionItems({ items }: { items: readonly RegionItem[] }) {
   const render = (item: RegionItem, key: string) => {
-    if (typeof item === "string") {
-      const command = commands.get(item);
-      if (!command || commands.offered?.(item) === false) return null;
-      const route = menus.route(item);
-      const verdict = entryApplicability(
-        route?.when,
-        item,
-        commands,
-        () => paged,
-        route?.applicability,
-      );
-      const here = verdict.state === "here";
-      const reason = here ? undefined : verdict.reason;
-      const whyId = whyIdOf("region", `${uid}/${key}`);
-      return (
-        <Fragment key={key}>
-          <Button
-            size="sm"
-            variant={item === PRIMARY ? "default" : "ghost"}
-            data-region-command={item}
-            data-region-primary={item === PRIMARY ? "" : undefined}
-            style={item === PRIMARY ? touch : { ...touch, ...tight }}
-            disabled={!here && reason === undefined}
-            className="aria-disabled:cursor-default aria-disabled:opacity-50"
-            {...(reason === undefined
-              ? {}
-              : {
-                  "aria-disabled": true,
-                  "aria-describedby": whyId,
-                  title: reason,
-                })}
-            onClick={() => {
-              if (here) void commands.invoke(item);
-            }}
-          >
-            {command.title}
-          </Button>
-          {reason === undefined ? null : <WhyNote id={whyId} text={reason} />}
-        </Fragment>
-      );
-    }
+    if (typeof item === "string") return <CommandButton key={key} id={item} />;
     switch (item.kind) {
       case "separator":
         return (

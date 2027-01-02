@@ -48,22 +48,45 @@ defineMessages("menu", {
   "Export slides…": "Export slides…",
   "From the beginning": "From the beginning",
   "From the current slide": "From the current slide",
+  Present: "Present",
 });
 
 const SLIDE = "media.paged.slide.command";
-const slide = (...names: string[]): Rows =>
-  names.map((name) => `${SLIDE}.${name}`);
+const PANEL = "media.paged.slide.panel";
+const slide = (...names: string[]) => names.map((name) => `${SLIDE}.${name}`);
 const text = (...names: string[]): Rows =>
   names.map((name) => `paged.text.${name}`);
 const object = (...names: string[]): Rows =>
   names.map((name) => `paged.object.${name}`);
 const named = (command: string, label: string) => ({ command, label });
 
+/** What a presentation program does without: the page designer's tools. The
+ *  rail is select, type, the shapes and the line; space and the trackpad
+ *  move the view, and zoom has its control. */
+export const SLIDE_FEATURES: Readonly<Record<string, boolean>> = {
+  "chrome:all-tools": false,
+  "tool:paged.tool.directSelect": false,
+  "tool:paged.tool.hand": false,
+  "tool:paged.tool.zoom": false,
+};
+
 export const SLIDE_APPLICATION: ApplicationSpec = {
   id: "slide",
   documentKind: "media.paged.slide.documentKind.deck",
   library: true,
   recovery: true,
+  actions: [named(`${SLIDE}.slideShowFromCurrent`, "Present")],
+  exports: slide("export", "saveAsTemplate"),
+  // The slides beside the slide, its settings above its notes. Narrow
+  // enough that the thumbnails stay open in a window of 1,280 px.
+  docks: {
+    left: [[`${PANEL}.slides`]],
+    right: [
+      [`${PANEL}.slide`, `${PANEL}.transition`],
+      [`${PANEL}.notes`, "paged.comments"],
+    ],
+    width: { left: 240, right: 280 },
+  },
   menus: [
     fileMenu({
       make: "New presentation",
@@ -147,9 +170,9 @@ export const SLIDE_APPLICATION: ApplicationSpec = {
       slide("previousSlide", "nextSlide"),
       slide("addSection", "resetSlide"),
       [
-        panel("media.paged.slide.panel.slide"),
-        panel("media.paged.slide.panel.transition"),
-        panel("media.paged.slide.panel.notes"),
+        panel(`${PANEL}.slide`),
+        panel(`${PANEL}.transition`),
+        panel(`${PANEL}.notes`),
       ],
     ),
     menu(
@@ -164,9 +187,9 @@ export const SLIDE_APPLICATION: ApplicationSpec = {
     ),
     windowMenu(
       [
-        panel("media.paged.slide.panel.slides"),
-        panel("media.paged.slide.panel.deck"),
-        panel("media.paged.slide.panel.placeholder"),
+        panel(`${PANEL}.slides`),
+        panel(`${PANEL}.deck`),
+        panel(`${PANEL}.placeholder`),
         panel("paged.comments"),
       ],
       [

@@ -144,10 +144,14 @@ export type BundleSelection = "all" | readonly string[];
  * (its registered menu row's, else its title); `label` renames it here.
  */
 export type ApplicationMenuRow =
-  | string
-  | { readonly kind: "separator" }
-  | { readonly command: string; readonly label: string }
-  | ApplicationMenu;
+  string | { readonly kind: "separator" } | NamedCommand | ApplicationMenu;
+
+/** A command under the name it has here, English; shown translated
+ *  (`menuLabel`). */
+export interface NamedCommand {
+  readonly command: string;
+  readonly label: string;
+}
 
 /** A menu of an application's bar, or a submenu in one. */
 export interface ApplicationMenu {
@@ -174,6 +178,10 @@ export interface ApplicationSpec {
    *  itself, the others its menu. None: no button. Absent: the PDF export,
    *  and the exports registered for the File menu. */
   readonly exports?: readonly string[];
+  /** Commands with a button of their own in the header, before Export:
+   *  what the program is opened for beside editing (a presentation's
+   *  Present). Absent: none. */
+  readonly actions?: readonly NamedCommand[];
   /** When the editor is the page: keep the local library. Default false. */
   readonly library?: boolean;
   /** When the editor is the page: keep a recovery journal (ADR 1204).

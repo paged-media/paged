@@ -54,7 +54,7 @@ import { defineMessages, t } from "@paged-media/strings";
 import { DATA_APPLICATION, DATA_FEATURES, DATA_SUGGESTIONS } from "./data";
 import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
 import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
-import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
+import { SLIDE_APPLICATION, SLIDE_FEATURES, SLIDE_SUGGESTIONS } from "./slide";
 import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
 
 /** Each solo app's one-line blurb (the workspace chooser's). */
@@ -483,15 +483,15 @@ const DATA_PROFILE: SoloProfile = {
  *
  * PowerPoint's Normal view: the slide in the middle at the deck's size,
  * the Slides rail on the left (thumbnails, sections, drag to reorder,
- * Delete on a thumbnail), and the slide's own panels in the right dock:
- * Slide, Transition, Placeholder, Deck, Comments and Notes. A new document
+ * Delete on a thumbnail), and in the right dock the slide's settings and
+ * transition above its notes and comments (`slide.ts`, `docks`). A new document
  * is a 16:9 slide at PowerPoint's default size (13.333 × 7.5 in, 960 ×
  * 540 pt); an opened deck brings its own size.
  *
- * NOTES ARE A DOCK TAB, not a pane under the slide: the editor has no
- * bottom dock (`ModeCockpitSlots` is left / right / canvas), and the
- * panel's `defaultDock: "bottom"` is a wish the host does not honour yet.
- * ADR 307 records the gap.
+ * NOTES ARE IN THE RIGHT DOCK, under the slide's settings, not under the
+ * slide: the editor has no bottom dock (`ModeCockpitSlots` is left / right /
+ * canvas), and the panel's `defaultDock: "bottom"` is a wish the host does
+ * not honour yet. ADR 307 records the gap.
  *
  * Its menus are its own (`slide.ts`; editor ADR 1265), and its document is
  * a PowerPoint file, which its module makes, opens and saves.
@@ -523,29 +523,30 @@ const SLIDE_PROFILE: SoloProfile = {
     "paged.keyboard-shortcuts",
   ]),
   // PowerPoint's Insert ▸ Text Box and Shapes: the host's type tool and its
-  // shape primitives. The slide bundle contributes no tools of its own.
-  toolIds: withShared(SHARED_HOST_TOOLS, [
+  // shape primitives, and nothing else to draw with. The slide bundle
+  // contributes no tools of its own.
+  toolIds: [
     "paged.tool.type",
     "paged.tool.rectangle",
     "paged.tool.ellipse",
     "paged.tool.line",
     "paged.tool.polygon",
-  ]),
+  ],
   menuTopLevels: ["File", "Edit", "View", "Type", "Object", "Window", "Help"],
   slots: {
     left: "media.paged.slide.panel.slides",
     tabs: [
       "media.paged.slide.panel.slide",
       "media.paged.slide.panel.transition",
-      "media.paged.slide.panel.placeholder",
-      "media.paged.slide.panel.deck",
-      "paged.comments",
       "media.paged.slide.panel.notes",
+      "paged.comments",
     ],
   },
   get blurb() {
     return t(M.slideBlurb);
   },
+  features: SLIDE_FEATURES,
+  canvas: { rulers: false },
   application: SLIDE_APPLICATION,
   paletteSuggestions: SLIDE_SUGGESTIONS,
 };

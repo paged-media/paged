@@ -1940,6 +1940,7 @@ export {
   type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,
+  type NamedCommand,
   type ProfileMode,
   type ProfileProblem,
   type RegionEdit,

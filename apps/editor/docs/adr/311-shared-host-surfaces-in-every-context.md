@@ -61,6 +61,9 @@ page item were not, or only by accident:
   profiles keep them through `SHARED_HOST_TOOLS`). Each acts on the page items beside the context's
   content, the context's pointer bypassed while it is in hand. The e2e picks each from its rail slot in
   every context and checks the context holds.
+- **Amended 2027-01-02: an application names its own tools.** The tools stay shared inside every
+  context of the full editor. Solo Slide no longer takes them over from `SHARED_HOST_TOOLS`: its rail
+  is Select, Type, the shapes and the line (slide ADR 730), as Solo Doc's is Select and Type.
 - A further shared tool joins `CONTEXT_SHARED_TOOL_IDS`; a further shared panel joins
   `SHARED_HOST_PANELS` (ADR 309's three can move there when both land).
 - **Amended 2026-12-18 by Direct Layout track PN-2e (Direct Layout 19.07), see ADR 1248.** The

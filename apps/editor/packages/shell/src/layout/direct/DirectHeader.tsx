@@ -40,7 +40,7 @@ import { WhyNote, whyIdOf } from "../../chrome/menu/why";
 import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
 import { useMenuBarZoneStyle } from "../../chrome/menu/more";
 import { menuLabel } from "../../chrome/messages";
-import { RegionItems } from "../../chrome/RegionItems";
+import { CommandButton, RegionItems } from "../../chrome/RegionItems";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,6 +121,7 @@ export function DirectHeader({
             )}
             <span style={dividerStyle} aria-hidden />
             <WorkspaceSelector />
+            <ApplicationActions />
             <ExportSplitButton />
             {headerRegion && headerRegion.append.length > 0 && (
               <RegionItems items={headerRegion.append} />
@@ -241,6 +242,19 @@ function WorkspaceSelector() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** What an application has a button of its own for. */
+function ApplicationActions() {
+  const strings = useStrings();
+  const actions = applicationOf(useEditorScope())?.actions ?? [];
+  return actions.map(({ command, label }) => (
+    <CommandButton
+      key={command}
+      id={command}
+      label={menuLabel(strings, label)}
+    />
+  ));
 }
 
 /** Export: the face runs the PDF export; the menu lists the File menu's
