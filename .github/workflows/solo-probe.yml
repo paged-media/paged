@@ -1,0 +1,115 @@
+name: solo-probe
+on:
+  push:
+    branches: ["wip/solo-gpu-probe"]
+
+permissions:
+  contents: read
+  # .github/actions/engine-wasm asks for the `engine / wasm` run of the commit
+  # (it waits for that build instead of building the engine a second time).
+  actions: read
+
+defaults:
+  run:
+    working-directory: apps/editor
+
+env:
+  # proto and moon load their plugins from ghcr.io; the tools' organization is
+  # now `titon`, and the pinned versions still ask for the old name.
+  PROTO_BUILTIN_REGISTRY_NAMESPACE: titon
+  MOON_BUILTIN_REGISTRY_NAMESPACE: titon
+  # Six since 2026-10-28: with five, shard 1 (gesture-matrix alone 17.5 min)
+  # reached Playwright's 55-minute --global-timeout and left 11 tests unrun.
+  # Seven since 2026-10-29: with six, shard 2 (gesture-matrix 16.8 min and
+  # object-commands 6.0 min) reached it with 322 green and 2 unrun.
+  # Ten since 2026-11-15: the interaction programme's specs (the UXI
+  # journeys, the module conformance and the Phase 3 panels) took shards
+  # 2, 3 and 7 to the 55-minute --global-timeout, leaving 79 and 83 tests
+  # unrun, while shard 6 finished in 18 minutes.
+  # Six since 2026-11-28, with two workers each and the split by duration:
+  # the suite measured 272 test minutes on one worker against the dev
+  # server, so a shard holds about 45 of them and its two workers about 23
+  # each, before what the production build saves. The matrix below lists the
+  # same six: change both.
+  SHARDS: 6
+  # The scheduled run, or a dispatch that asks for it: the nightly sweeps.
+  FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
+
+jobs:
+  # The worksheet, which only WebGPU draws (sheet ADR 546). The shards' browser
+  # has no adapter, so its journeys have a job and a browser of their own:
+  # the full Chromium in its new headless, WebGPU over SwiftShader. Required:
+  # PAGED_REQUIRE_GPU=1, and the `worksheet` project has no way to skip, so a
+  # runner without an adapter fails here.
+  worksheet:
+    name: worksheet (WebGPU, required)
+    runs-on: ubuntu-latest
+    # Minutes when the engines' wasm is in the cache; a cold build otherwise.
+    timeout-minutes: 75
+    env:
+      PAGED_E2E_SERVER: preview
+      PAGED_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: titon/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: cache Bun's package cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - name: install (root workspace)
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: engine wasm packages
+        uses: ./.github/actions/engine-wasm
+        with: { artifact: "false" }
+      - name: module wasm (doc)
+        uses: ./.github/actions/module-wasm
+        with: { module: doc }
+      - name: module wasm (slide)
+        uses: ./.github/actions/module-wasm
+        with: { module: slide }
+      - name: module wasm (sheet)
+        uses: ./.github/actions/module-wasm
+        with: { module: sheet }
+      - name: module wasm (data)
+        uses: ./.github/actions/module-wasm
+        with: { module: data }
+      - name: module wasm (web)
+        uses: ./.github/actions/module-wasm
+        with: { module: web }
+      - name: module wasm (draw)
+        uses: ./.github/actions/module-wasm
+        with: { module: draw }
+      - name: module wasm (image)
+        uses: ./.github/actions/module-wasm
+        with: { module: image }
+      - name: module wasm (publish)
+        uses: ./.github/actions/module-wasm
+        with: { module: publish }
+      - name: install chromium
+        timeout-minutes: 10
+        working-directory: apps/editor/apps/canvas
+        run: bunx --no-install playwright install chromium
+      - name: build the editor (e2e mode)
+        timeout-minutes: 15
+        working-directory: apps/editor/apps/canvas
+        run: bun run build:e2e
+      - name: playwright (worksheet)
+        timeout-minutes: 20
+        working-directory: apps/editor/apps/canvas
+        env:
+          CI: "1"
+        run: npx playwright test --project=worksheet --reporter=blob,list
+      - name: upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: blob-report-worksheet
+          path: apps/editor/apps/canvas/blob-report
+          retention-days: 7
+
