@@ -190,7 +190,8 @@ Rules for every code change in this repo:
   amendments, never drive-by edits. (So far: W1.0, ADR 513; `SheetModel::document_name`
   and `EvalCtx::locale`, ADR 516; the filter criteria `DateGroups`/`Custom`/`Dynamic`/
   `Color`/`Icon`, ADR 517; the cell visual model `sheet_core::visual`, ADR 518; the conditional-formatting model
-  `sheet_core::condfmt`, ADR 523.)
+  `sheet_core::condfmt`, ADR 523; the column widths `sheet_core::width`,
+  `Worksheet::{default_col_width, base_col_width}`, `StyleTable::digit_px` and `SheetModel::width_rule`, ADR 544.)
 
 ## Two-registry split
 

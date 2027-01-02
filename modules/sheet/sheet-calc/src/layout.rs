@@ -104,6 +104,11 @@ impl Engine {
         true
     }
 
+    /// Say which rule turns stored column widths into points.
+    pub fn set_width_rule(&mut self, rule: sheet_core::width::WidthRule) {
+        self.model.width_rule = rule;
+    }
+
     /// Mutable access to a sheet's merges and sizes (`None` for an unknown
     /// sheet).
     pub fn sheet_layout_mut(&mut self, sheet: SheetId) -> Option<SheetLayoutMut<'_>> {

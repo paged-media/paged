@@ -499,6 +499,18 @@ impl XlsxDocument {
                 if !parsed_ws.data_tables.is_empty() {
                     data_tables.insert(sid, parsed_ws.data_tables.clone());
                 }
+                let format = parsed_ws
+                    .captured
+                    .before()
+                    .find(|c| write::captured_local(&c.bytes) == "sheetFormatPr")
+                    .and_then(|c| xtree::XNode::parse(&c.bytes).ok());
+                if let Some(f) = format {
+                    let width = f.attr("defaultColWidth").and_then(|w| w.parse().ok());
+                    ws.default_col_width =
+                        width.filter(|w| (0.0..=sheet_core::width::MAX_COL_WIDTH).contains(w));
+                    let base = f.attr("baseColWidth").and_then(|w| w.parse().ok());
+                    ws.base_col_width = base.filter(|b| *b <= 255);
+                }
                 // The sheet-level `<autoFilter>` is a captured (verbatim)
                 // worksheet child; read its criteria into the model too.
                 ws.filters = parsed_ws

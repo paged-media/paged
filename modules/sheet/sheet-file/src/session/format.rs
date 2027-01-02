@@ -998,6 +998,36 @@ impl SheetSession {
         Ok(removed)
     }
 
+    // ── the print area ──────────────────────────────────────────────────
+
+    /// Set what of `sheet` is printed: one or more areas on it, in the order
+    /// they are printed; none prints the whole sheet again. Each is an A1
+    /// range or a name for one. Kept in the workbook as `_xlnm.Print_Area`.
+    pub fn set_print_areas(&mut self, sheet: u16, areas: &[String]) -> Result<(), SessionError> {
+        self.validate_sheet(sheet)?;
+        if areas.is_empty() {
+            let own = sheet_core::NameScope::Sheet(sheet);
+            let names = &self.engine().model().names;
+            let set = names
+                .iter()
+                .any(|(_, d)| d.scope == own && sheet_core::casefold::eq(&d.name, PRINT_AREA));
+            return if set {
+                self.delete_name(sheet, PRINT_AREA, Some(sheet))
+            } else {
+                Ok(())
+            };
+        }
+        for area in areas {
+            let (on, _) = self.resolve_range(sheet, area)?;
+            if on != sheet {
+                return Err(SessionError(format!(
+                    "a sheet prints areas of its own only: {area:?} is on another sheet"
+                )));
+            }
+        }
+        self.define_name(sheet, PRINT_AREA, &areas.join(","), Some(sheet))
+    }
+
     // ── column widths / row heights ─────────────────────────────────────
 
     /// Set (or with `None`, clear back to the default) the width of columns

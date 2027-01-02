@@ -45,7 +45,7 @@ fn fixture(name: &str) -> Vec<u8> {
 }
 
 /// A package with `edits` applied: parts replaced or added by name.
-fn rezip(bytes: &[u8], edits: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub fn rezip(bytes: &[u8], edits: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut out = Vec::new();
     {
@@ -242,7 +242,7 @@ fn drawing_pictures_are_placed_in_sheet_points__feat__sheet_xlsx_pictures() {
     assert_eq!(p.content_type, "image/png");
     assert_eq!(p.media, "xl/media/image1.png");
     // L2:M4 at the default sizes.
-    let colw = 8.43 * 5.25;
+    let colw = 48.0;
     assert!((p.x - 11.0 * colw).abs() < 1e-6, "{}", p.x);
     assert!((p.y - 15.0).abs() < 1e-6);
     assert!((p.w - colw).abs() < 1e-6 && (p.h - 30.0).abs() < 1e-6);

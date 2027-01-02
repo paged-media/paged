@@ -27,14 +27,14 @@ use std::path::PathBuf;
 
 use sheet_file::session::{ChartPatch, ChartSpec, SeriesArg, SheetSession};
 
-fn fixture(name: &str) -> Vec<u8> {
+pub fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../corpus/xlsx-corpus")
         .join(name);
     std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()))
 }
 
-fn parts(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
+pub fn parts(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut out = BTreeMap::new();
     for i in 0..zip.len() {
@@ -614,4 +614,56 @@ fn a_protected_structure_refuses__feat__sheet_workbook_move() {
     ] {
         assert!(refused.unwrap().to_string().contains("protected"));
     }
+}
+
+// ── print areas ──────────────────────────────────────────────────────────
+
+#[test]
+fn print_areas_are_set_replaced_and_cleared__feat__sheet_workbook_print_areas() {
+    let mut s = SheetSession::load_xlsx(&fixture("16-structure.xlsx")).unwrap();
+    s.rename_sheet(1, "Q1, all").unwrap();
+    let set = |s: &mut SheetSession, sheet: u16, areas: &[&str]| {
+        let areas: Vec<String> = areas.iter().map(|a| a.to_string()).collect();
+        s.set_print_areas(sheet, &areas)
+    };
+    let shown = |s: &SheetSession, sheet: u16| -> Vec<String> {
+        let areas = s.print_areas(sheet).unwrap_or_default();
+        areas.into_iter().map(|a| a.range).collect()
+    };
+    assert_eq!(shown(&s, 0), ["A1:D6"]);
+    set(&mut s, 0, &["A1:B6"]).unwrap();
+    // Several areas, on a sheet whose name holds the separator.
+    set(&mut s, 1, &["C1:D4", "a1"]).unwrap();
+    assert_eq!(shown(&s, 1), ["C1:D4", "A1:A1"]);
+
+    // Refused as a whole: nothing changes.
+    assert!(set(&mut s, 0, &["A1:A2", "'Q1, all'!B2"]).is_err());
+    assert!(set(&mut s, 0, &["A1:A2", "nonsense!"]).is_err());
+    assert!(set(&mut s, 9, &["A1"]).is_err());
+    assert_eq!(shown(&s, 0), ["A1:B6"]);
+
+    let bytes = s.save_xlsx().unwrap();
+    let wb = text(&parts(&bytes), "xl/workbook.xml");
+    for want in [
+        r#"<definedName name="_xlnm.Print_Area" localSheetId="0">Data!$A$1:$B$6</definedName>"#,
+        r#"<definedName name="_xlnm.Print_Area" localSheetId="1">'Q1, all'!$C$1:$D$4,'Q1, all'!$A$1</definedName>"#,
+    ] {
+        assert!(wb.contains(want), "{want}\n{wb}");
+    }
+    let mut back = SheetSession::load_xlsx(&bytes).unwrap();
+    assert_eq!(shown(&back, 0), ["A1:B6"]);
+    assert_eq!(shown(&back, 1), ["C1:D4", "A1:A1"]);
+
+    // Cleared, and cleared again; set once more afterwards.
+    set(&mut back, 0, &[]).unwrap();
+    set(&mut back, 0, &[]).unwrap();
+    assert!(back.print_areas(0).is_err());
+    let wb = text(&parts(&back.save_xlsx().unwrap()), "xl/workbook.xml");
+    assert!(!wb.contains(r#"Print_Area" localSheetId="0""#), "{wb}");
+    set(&mut back, 0, &["B2"]).unwrap();
+    assert_eq!(shown(&back, 0), ["B2:B2"]);
+    // The area belongs to its sheet and goes where it goes.
+    back.move_sheet(1, 0).unwrap();
+    assert_eq!(shown(&back, 0), ["C1:D4", "A1:A1"]);
+    assert_eq!(shown(&back, 1), ["B2:B2"]);
 }

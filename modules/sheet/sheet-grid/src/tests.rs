@@ -86,7 +86,7 @@ fn sheet_grid_scene_windowing_touches_only_viewport_on_sparse_million_rows() {
 #[test]
 fn sheet_grid_scene_offsets_are_cumulative_with_trailing_edge() {
     let (m, s) = model_with(&[]);
-    // Default cols (44.2575 pt) and rows (15 pt).
+    // Default cols (48 pt) and rows (15 pt).
     let scene = grid_scene(&m, s, 0, 0, 100.0, 35.0, &GridOptions::default());
     let vp = &scene.viewport;
     // x_offsets carries cols+1 entries, cumulative from 0.
@@ -97,13 +97,13 @@ fn sheet_grid_scene_offsets_are_cumulative_with_trailing_edge() {
     for w in vp.x_offsets.windows(2) {
         assert!(w[1] > w[0], "x offsets strictly increasing");
     }
-    // 100pt / 44.2575 ≈ 2 cols fit (the 3rd would overflow).
+    // 100 pt / 48 ≈ 2 cols fit (the 3rd would overflow).
     assert_eq!(vp.cols, 2);
     // 35pt / 15 ≈ 2 rows fit.
     assert_eq!(vp.rows, 2);
     // Trailing x edge equals the summed widths.
     let last = *vp.x_offsets.last().unwrap();
-    assert!((last - 2.0 * 44.2575).abs() < 1e-9);
+    assert!((last - 2.0 * 48.0).abs() < 1e-9);
 }
 
 #[test]
@@ -223,8 +223,8 @@ fn sheet_grid_scene_freeze_panes_band_geometry() {
     let fz = scene.freeze.expect("freeze present");
     assert_eq!(fz.rows, 2);
     assert_eq!(fz.cols, 1);
-    // 1 default col = 44.2575 pt; 2 default rows = 30 pt.
-    assert!((fz.frozen_width_pt - 44.2575).abs() < 1e-9);
+    // 1 default col = 48 pt; 2 default rows = 30 pt.
+    assert!((fz.frozen_width_pt - 48.0).abs() < 1e-9);
     assert!((fz.frozen_height_pt - 30.0).abs() < 1e-9);
 }
 
@@ -284,8 +284,8 @@ fn sheet_grid_scene_comment_markers_visible_only() {
     assert_eq!(scene.comments.len(), 1, "only the visible comment marks");
     let mk = &scene.comments[0];
     assert_eq!((mk.row, mk.col), (0, 0));
-    // Top-right corner of A1: x = col 0 right edge (44.2575), y = row 0 top (0).
-    assert!((mk.x - 44.2575).abs() < 1e-9);
+    // Top-right corner of A1: x = col 0 right edge (48), y = row 0 top (0).
+    assert!((mk.x - 48.0).abs() < 1e-9);
     assert!((mk.y - 0.0).abs() < 1e-9);
 }
 
@@ -361,7 +361,7 @@ fn sheet_grid_scene_databars_proportional_per_visible_cell() {
     assert!((frac(4) - 1.0).abs() < 1e-9);
     // Geometry: inset, positive height, width never exceeds the cell, and the
     // colour is the rule colour. Cell A3's bar starts at its row's top edge.
-    let cell_w = 44.2575_f64; // one default column
+    let cell_w = 48.0_f64; // one default column
     for b in &scene.databars {
         assert_eq!(b.fill, "#638EC6");
         assert!(b.h > 0.0);
@@ -430,13 +430,13 @@ fn spec(top_row: u32, left_col: u32, w: f64, h: f64) -> FrameWindowSpec {
 fn sheet_frame_window_lists_whole_tracks_and_names_the_partial_one() {
     let (m, s) = model_with(&[]);
     let w = frame_window(&m, s, &spec(0, 0, 200.0, 60.0));
-    // Default column 8.43 chars x 5.25 pt = 44.2575 pt: four fit in 200.
+    // A default column is 48 pt wide: four fit in 200.
     assert_eq!(w.cols, vec![0, 1, 2, 3]);
     assert_eq!(w.partial_col, Some(4));
     // Default row 15 pt: exactly four fit in 60, nothing partial.
     assert_eq!(w.rows, vec![0, 1, 2, 3]);
     assert_eq!(w.partial_row, None);
-    assert!((w.width_pt - 4.0 * 44.2575).abs() < 1e-9);
+    assert!((w.width_pt - 4.0 * 48.0).abs() < 1e-9);
     assert_eq!(w.height_pt, 60.0);
     assert_eq!((w.frozen_rows, w.frozen_cols), (0, 0));
 }
@@ -954,7 +954,7 @@ fn sheet_grid_scene_text_overflow_hints__feat__sheet_grid_inframe() {
     let (rc, rm) = right("right side");
     m.styles = rm.styles;
     m.sheet_mut(s).unwrap().set_cell(4, 3, rc);
-    let scene = grid_scene(&m, s, 0, 0, 230.0, 90.0, &GridOptions::default());
+    let scene = grid_scene(&m, s, 0, 0, 250.0, 90.0, &GridOptions::default());
     let ov = |r: u32, c: u32| {
         scene
             .cells
@@ -1004,7 +1004,7 @@ fn sheet_grid_scene_work_is_visible_cells_only__feat__sheet_grid_inframe() {
         visual(id)
     };
     // 50 default columns × 200 default rows, plus a frozen band.
-    let (w, h) = (50.0 * 44.2575 + 1.0, 200.0 * 15.0 + 1.0);
+    let (w, h) = (50.0 * 48.0 + 1.0, 200.0 * 15.0 + 1.0);
     for (top, left) in [(0, 0), (1400, 20), (2790, 30)] {
         calls.set(0);
         let scene = grid_scene_styled(

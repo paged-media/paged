@@ -40,3 +40,11 @@
     rust:
       - "sheet-file/tests/it/sheets.rs::a_deleted_sheet_takes_its_charts_and_leaves_ref_errors"
       - "sheet-file/tests/it/sheets.rs::a_deleted_sheet_leaves_no_parts_behind"
+
+- id: sheet.workbook.print-areas
+  title: The print area of a sheet is set to one or more ranges, replaced and cleared; kept as _xlnm.Print_Area
+  status: implemented
+  provenance: ["sheet-file/src/session/format.rs::set_print_areas", "ECMA-376 Part 1 §18.2.5"]
+  tests:
+    rust:
+      - "sheet-file/tests/it/sheets.rs::print_areas_are_set_replaced_and_cleared"

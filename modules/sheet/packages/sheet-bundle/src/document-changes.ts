@@ -40,6 +40,7 @@ import {
 
 import type { SheetEngine } from "./engine";
 import {
+  asRecorded,
   placementWindow,
   type LoweredTableInfo,
   type TableOnPage,
@@ -479,8 +480,10 @@ export function followDocumentChanges(
     if (moved) deps.rewindowed(frameId, box);
     let current = false;
     try {
-      const win = placementWindow(engine, next);
-      current = !!shown && !!win && contentHash(win.content) === rec.hash;
+      const shows = (win: ReturnType<typeof placementWindow>) =>
+        !!win && contentHash(win.content) === rec.hash;
+      const ask = () => placementWindow(engine, next);
+      current = !!shown && shows(asRecorded(engine, ask, shows));
     } catch {
       // Unknown: the next refresh lowers the window afresh.
     }
