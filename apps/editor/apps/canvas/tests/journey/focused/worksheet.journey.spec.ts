@@ -81,6 +81,11 @@ test.describe("journey · a workbook of its own", () => {
     await again.tab("Inputs").click();
     await again.goTo("A2");
     await expect(again.formula()).toHaveValue("=A1*2");
+    // Opening and editing a workbook makes no page: the engine has none to
+    // lay out.
+    await again.enter("=A1*3");
+    await expect(again.cell("A2")).toHaveText("15");
+    expect(await again.enginePages()).toBe(0);
     await other.close();
 
     // 3. One paste, one inserted row, one formula: three steps.
