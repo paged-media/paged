@@ -607,6 +607,7 @@ export function activate(host: BundleHost): BundleHandle {
     reviewCommand: (id, args) =>
       word ? word.runReview(id, args) : Promise.resolve(undefined),
     saveAsDocx: () => exportDocx(),
+    originalFile: () => kind.original(),
     storyCommand: (id) => (story ? story.run(id) : Promise.resolve(false)),
   });
 
