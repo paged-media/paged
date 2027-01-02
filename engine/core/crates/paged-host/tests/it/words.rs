@@ -140,6 +140,26 @@ say(await run("exportDocx", { document: doc }));
 }
 
 #[test]
+fn the_file_a_document_was_opened_from_is_kept() {
+    let mut word = Word::open("price-table.docx");
+    let out = word.run(
+        r#"
+const [title] = await all(W + "block");
+await paged.batch([{ op: "set", address: title, path: "text", value: "Preise" }]);
+say(await run("exportOriginal"));
+"#,
+    );
+    let kept = json!({ "bytes": file("price-table.docx"), "fileName": "price-table.docx" });
+    assert!(out[0] == kept, "byte for byte");
+
+    let plain = word.app.create_document(&Default::default()).unwrap();
+    word.app.activate(Some(plain));
+    let out = word.run(r#"say(await why("exportOriginal"));"#);
+    let refused = json!(["failed", "this document was not opened from a file"]);
+    assert_eq!(out[0], refused);
+}
+
+#[test]
 fn text_edited_on_the_page_is_not_written_over() {
     let mut word = Word::open("merge-letter.docx");
     let out = word.run(

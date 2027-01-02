@@ -56,6 +56,16 @@ pub fn is_word(paged: &[u8]) -> bool {
     read_document(paged).is_ok_and(|doc| !WordDocument::all(&doc).is_empty())
 }
 
+/// The Word file the container `paged` was opened from, or the first one
+/// placed in it, as it was then, with its name.
+pub fn original(paged: &[u8]) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
+    let words = WordDocument::all(&read_document(paged)?);
+    Ok(words.into_iter().next().and_then(|word| {
+        let file = parts_below(paged, parts::PREFIX).remove(&word.label.source_part())?;
+        Some((file.to_vec(), word.label.file_name))
+    }))
+}
+
 /// Write the Word document in the container `paged`: the package it came
 /// from with what changed since. It is the one the container was opened
 /// from, else the first one placed in it, or the one the frame `of` holds. A

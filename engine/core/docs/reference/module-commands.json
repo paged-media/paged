@@ -41,6 +41,7 @@
   "media.paged.doc": {
     "commands": {
       "media.paged.doc.command.exportDocx": "everywhere",
+      "media.paged.doc.command.exportOriginal": "everywhere",
       "media.paged.doc.command.fillMergeFields": "everywhere",
       "media.paged.doc.command.nextOverset": {
         "editorOnly": "it opens or moves a view of the editor"
