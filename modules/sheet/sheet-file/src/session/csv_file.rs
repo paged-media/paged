@@ -29,7 +29,9 @@ use std::collections::BTreeMap;
 use paged_fmt::delimited::{self, unquoted, Line};
 use paged_fmt::text_file::{self, Encoding, TextFile};
 use serde::{Deserialize, Serialize};
+use sheet_chart::native::{LossEntry, LossSeverity};
 use sheet_core::{Cell, CellValue, Locale, SheetId, SheetModel};
+use sheet_format::locale::locale_data;
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_parser::{edit_is_rows, shift_index, Edit};
 
@@ -50,14 +52,11 @@ pub struct CsvReadOptions<'a> {
     pub now_serial: f64,
 }
 
-/// What a file's own encoding cannot hold of the text to write.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct EncodingLoss {
-    /// `"Windows-1252"`; the file is written in UTF-8.
-    pub encoding: &'static str,
-    /// The characters it does not have, each once.
-    pub characters: String,
-}
+/// Characters the file's own encoding does not have, each an item of the
+/// entry: the file is written in UTF-8.
+pub const LOSS_ENCODING: &str = "csv.encoding";
+/// Characters of the file that could not be read, counted.
+pub const LOSS_UNREADABLE: &str = "csv.unreadable";
 
 /// Texts that moved with their cells, line by line: line `first + order[i]`
 /// went to line `first + i`, in the positions `from..=to` across.
@@ -169,7 +168,7 @@ impl Quotes {
     }
 }
 
-/// What the cells of a model show.
+/// What the cells of a model show in the language of a file.
 struct Shown<'a> {
     model: &'a SheetModel,
     sheet: SheetId,
@@ -178,12 +177,12 @@ struct Shown<'a> {
 }
 
 impl<'a> Shown<'a> {
-    fn new(model: &'a SheetModel, sheet: SheetId) -> Self {
+    fn new(model: &'a SheetModel, sheet: SheetId, locale: Locale) -> Self {
         Shown {
             model,
             sheet,
             cache: FormatCache::default(),
-            ctx: FormatCtx::new(model.calc.date_system, model.calc.locale),
+            ctx: FormatCtx::new(model.calc.date_system, locale),
         }
     }
 
@@ -192,7 +191,17 @@ impl<'a> Shown<'a> {
     }
 
     fn text(&mut self, row: u32, col: u32) -> String {
-        cell_display(self.model, self.sheet, row, col, &mut self.cache, &self.ctx)
+        let text = cell_display(self.model, self.sheet, row, col, &mut self.cache, &self.ctx);
+        // General shows a decimal point in every language.
+        let general = self.cell(row, col).is_some_and(|c| {
+            matches!(c.value, CellValue::Number(_))
+                && self.model.styles.num_fmt_of(c.style) == "General"
+        });
+        if general {
+            text.replace('.', locale_data(self.ctx.locale).decimal)
+        } else {
+            text
+        }
     }
 }
 
@@ -206,7 +215,7 @@ impl CsvSource {
         locale: Locale,
         opts: &CsvReadOptions,
     ) -> Self {
-        let mut shown = Shown::new(model, 0);
+        let mut shown = Shown::new(model, 0, locale);
         let lines = || delimited::lines(&file.text, separator);
 
         const ENDS: [&str; 3] = ["\r\n", "\n", "\r"];
@@ -393,7 +402,7 @@ impl CsvSource {
     /// The sheet as the text of such a file, its fields parted by
     /// `separator`.
     fn text(&self, model: &SheetModel, sheet: SheetId, separator: char) -> String {
-        let mut shown = Shown::new(model, sheet);
+        let mut shown = Shown::new(model, sheet, locale_from_tag(&self.locale));
         let none = BTreeMap::new();
         let its_own = self.sheet == Some(sheet);
         let rows = if its_own { &self.rows } else { &none };
@@ -469,34 +478,37 @@ impl CsvSource {
     /// encoding does not have every character.
     fn bytes(&self, model: &SheetModel, sheet: SheetId, ext: &str) -> Written {
         let text = self.text(model, sheet, self.separator_as(ext));
+        let mut losses = Vec::new();
+        let bytes = text_file::encode(&text, self.encoding, self.mark).unwrap_or_else(|missing| {
+            let name = self.encoding.name();
+            let all = missing.chars().map(String::from).collect::<Vec<_>>();
+            losses.push(LossEntry {
+                count: all.len(),
+                items: all,
+                ..LossEntry::new(
+                    LOSS_ENCODING,
+                    LossSeverity::Approximated,
+                    format!("{name} does not have them: the file is written in UTF-8"),
+                )
+            });
+            // With the mark: who read the file as it was reads it again.
+            [text_file::UTF8_MARK, text.as_bytes()].concat()
+        });
         let unreadable = match self.unreadable {
             0 => 0,
-            _ => text.matches(char::REPLACEMENT_CHARACTER).count() as u32,
+            _ => text.matches(char::REPLACEMENT_CHARACTER).count(),
         };
-        let (bytes, encoding) = match text_file::encode(&text, self.encoding, self.mark) {
-            Ok(bytes) => (bytes, None),
-            // With the mark: who read the file as it was reads it again.
-            Err(characters) => (
-                [text_file::UTF8_MARK, text.as_bytes()].concat(),
-                Some(EncodingLoss {
-                    encoding: self.encoding.name(),
-                    characters,
-                }),
-            ),
-        };
-        Written {
-            bytes,
-            encoding,
-            unreadable,
+        if unreadable > 0 {
+            losses.push(LossEntry::counted(LOSS_UNREADABLE, unreadable));
         }
+        Written { bytes, losses }
     }
 }
 
 /// A delimited file to write, and what it loses.
 struct Written {
     bytes: Vec<u8>,
-    encoding: Option<EncodingLoss>,
-    unreadable: u32,
+    losses: Vec<LossEntry>,
 }
 
 impl SheetSession {
@@ -573,15 +585,14 @@ impl SheetSession {
 
     /// What the file's own encoding costs a save as `ext`: the characters it
     /// has not, and how many could not be read and are written as U+FFFD.
-    pub(super) fn text_losses(&self, ext: &str, sheet: SheetId) -> (Option<EncodingLoss>, u32) {
-        let Some(source) = &self.csv else {
-            return (None, 0);
-        };
-        if source.encoding != Encoding::Windows1252 && source.unreadable == 0 {
-            return (None, 0);
+    pub(super) fn text_losses(&self, ext: &str, sheet: SheetId) -> Vec<LossEntry> {
+        let whole = |s: &CsvSource| s.encoding != Encoding::Windows1252 && s.unreadable == 0;
+        match &self.csv {
+            Some(source) if !whole(source) => {
+                source.bytes(self.engine().model(), sheet, ext).losses
+            }
+            _ => Vec::new(),
         }
-        let written = source.bytes(self.engine().model(), sheet, ext);
-        (written.encoding, written.unreadable)
     }
 
     /// The form of the delimited file the workbook was read from, as JSON

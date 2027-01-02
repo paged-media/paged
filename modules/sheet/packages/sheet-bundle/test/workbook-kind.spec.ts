@@ -281,8 +281,15 @@ describe("the workbook kind", () => {
     ]);
     fake.losses = {
       ...NOTHING,
-      encoding: { encoding: "Windows-1252", characters: "Ω ж" },
-      unreadable: 2,
+      text: [
+        {
+          code: "csv.encoding",
+          count: 2,
+          severity: "approximated",
+          items: ["Ω", "ж"],
+        },
+        { code: "csv.unreadable", count: 2, severity: "dropped" },
+      ],
     };
     expect((await kind.serialize("csv")).losses).toEqual([
       "Windows-1252, which has no Ω ж: the file is written in UTF-8",

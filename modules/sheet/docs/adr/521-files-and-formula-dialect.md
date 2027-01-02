@@ -71,9 +71,9 @@ one fixed form; saving keeps the file's own.
 - *A field nobody touched keeps its text.* A cell is a value, and `00123`, `1.50` or a number of
   nineteen digits is not the text its value would be written as. The session keeps the text of
   each such field beside the cell and writes it while the cell still holds the value that text
-  reads as. Any other cell is written as it is shown. The texts go along with inserted and
-  deleted rows and columns, with sorts and with undo; a cell that is moved or pasted is a changed
-  one.
+  reads as. Any other cell is written as it is shown, with the decimal sign and the dates of the
+  file's language. The texts go along with inserted and deleted rows and columns, with sorts and
+  with undo; a cell that is moved or pasted is a changed one.
 - *What a field reads as follows the file,* never the language of the interface: a decimal point,
   unless the fields are parted by semicolons and hold decimal commas (or hold more of them than
   points under another separator). `1.5` is therefore a number on every machine.
