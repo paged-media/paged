@@ -188,6 +188,8 @@ describe.skipIf(!built)(
       const session = createWorkbookSession(
         fakeBundleHost({
           supports: (f: string) => f === "storage.blob@1",
+          document: {},
+          log: { debug() {}, info() {}, warn() {}, error() {} },
           blob: {
             read: async () => null,
             write: async (key: string) => void written.push(key),

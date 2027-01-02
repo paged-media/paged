@@ -24,7 +24,8 @@
 
 import type { FontScope, WorkerToMain } from "../protocol";
 import type { CanvasClient } from "../client";
-import type { ClientCore } from "./core";
+import type { StandInsWanted } from "./api";
+import type { ClientCore, EditorShared } from "./core";
 
 /** `CanvasClient.registerFont`. */
 export async function registerFont(
@@ -94,6 +95,25 @@ function postFace(
     },
     [copy.buffer],
   );
+}
+
+/** Register the stand-in faces the engine asked for (engine ADR 1585), as
+ *  faces of the session: the text that wants them is set again. One that
+ *  cannot be had leaves it in the default face. */
+export function registerStandIns(
+  shared: EditorShared,
+  faces: StandInsWanted["faces"],
+): void {
+  const { standInFace, root } = shared;
+  if (!standInFace) return;
+  const arriving = faces.map(async ({ family, style }) => {
+    const face = await standInFace(family, style);
+    if (face) await registerFont(root, family, face.bytes, face.style);
+  });
+  const all = Promise.allSettled([shared.standIns, ...arriving]).then(() => {
+    if (shared.standIns === all) shared.standIns = null;
+  });
+  shared.standIns = all;
 }
 
 /** `CanvasClient.clearFontRegistry`. */

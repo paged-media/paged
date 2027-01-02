@@ -44,11 +44,13 @@ import {
   type PagedEditor,
   type WritableFileHandle,
 } from "@paged-media/shell";
+import { covers } from "@paged-media/test-kit";
 import { takeNextOrigin } from "../../../../../packages/shell/src/state/save-status";
 import { kindQuestions } from "../../../../../packages/shell/src/state/kind-save-questions";
 
 import { BOOK_KIND, bookKind } from "../../support/book-kind";
 import { startRecovery } from "../../../src/app/recovery-start";
+import { saveCopyCommands } from "../../../src/app/save-doors";
 import {
   savePagedAs,
   savePagedCopy,
@@ -410,6 +412,38 @@ describe("saving", () => {
     expect(app.dirty()).toBe(true);
     expect(getOpenFileHandle(app.scope)).toBe(disk.handle);
     expect(saveStateOf(app.scope).get().saved).toBeNull();
+  });
+
+  test("File ▸ Save as… is an application's command, and a host that stores the document has none", async () => {
+    covers("command:paged.file.saveAs");
+    const app = application();
+    const disk = diskFile("a.book");
+    await app.open(fileOf("a.book", "A", disk.handle));
+    app.book.type("one");
+    const commands = (scope: unknown, actions = {}) =>
+      saveCopyCommands({
+        instance: {
+          scope,
+          actions,
+          services: { willSave: app.save().willSave },
+        },
+        client: app.save().client,
+        sourceName: "a.book",
+        failed: (_what: string, err: unknown) => {
+          throw err;
+        },
+      } as never).filter((c) => c.id === "paged.file.saveAs");
+    expect(commands(createEditorScope())).toEqual([]);
+    const [saveAs] = commands(app.scope);
+    const offered = (c: typeof saveAs) => (c.when as () => boolean)();
+    expect(offered(saveAs)).toBe(true);
+    const [stored] = commands(app.scope, { save: () => {} });
+    expect(offered(stored)).toBe(false);
+    const saving = saveAs.handler(null as never, undefined);
+    await answerNext(app, null);
+    await saving;
+    expect(disk.text).toBeNull();
+    expect(app.dirty()).toBe(true);
   });
 
   test("a host that asked for the files gets the file, its format and its revision", async () => {

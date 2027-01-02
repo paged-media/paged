@@ -208,7 +208,7 @@ function dataBin(): Plugin {
 }
 
 /** The default faces (the editor app serves them from public/fonts/):
- *  shipped in dist/fonts/ under their own names, with the licence. */
+ *  shipped in dist/fonts/ under their own names, with their licences. */
 function fonts(): Plugin {
   const ID = "virtual:paged-editor/fonts";
   const DIR = join(CANVAS, "public", "fonts");
@@ -226,7 +226,14 @@ function fonts(): Plugin {
       const roman = ref("Inter.ttf");
       const italic = ref("Inter-Italic.ttf");
       ref("OFL-inter.txt");
-      return `export default { roman: import.meta.ROLLUP_FILE_URL_${roman}, italic: import.meta.ROLLUP_FILE_URL_${italic} };`;
+      // The stand-ins for Calibri and Arial, fetched when a document names
+      // one of the two.
+      const standIns = readdirSync(DIR)
+        .filter((name) => /^(Carlito|Arimo).*\.ttf$/.test(name))
+        .map((n) => `"${n}": import.meta.ROLLUP_FILE_URL_${ref(n)}`);
+      ref("OFL-carlito.txt");
+      ref("OFL-arimo.txt");
+      return `export default { roman: import.meta.ROLLUP_FILE_URL_${roman}, italic: import.meta.ROLLUP_FILE_URL_${italic}, standIns: { ${standIns.join(", ")} } };`;
     },
   };
 }

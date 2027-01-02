@@ -68,6 +68,7 @@ import { subscribeProviderInvalidation } from "./binding-provider/invalidation";
 import { makeTextBindingProvider } from "./binding-provider/text-provider";
 import { createWorkbookSession } from "./session";
 import { contributeObjectModel } from "./object-model";
+import { contributeGridCommands } from "./grid-commands";
 import { contributeLayoutCommands } from "./layout-commands";
 import { contributeSheetTemplateFields } from "./template-fields";
 import { makeWorkbookPanel } from "./panels/workbook-panel";
@@ -657,6 +658,7 @@ export function activate(host: BundleHost): BundleHandle {
     when: workbookIsOpen,
     handler: () => void session.openDataCard({ kind: "comment" }),
   });
+  const gridCommands = contributeGridCommands(host, session, workbookIsOpen);
   // Where a comment thread's cell address points on the page (the host pins
   // the thread there instead of at the frame's top-left).
   const commentAnchorSub = host.supports("contribute.commentAnchor@1")
@@ -987,6 +989,7 @@ export function activate(host: BundleHost): BundleHandle {
       propertyBindings?.dispose();
       templateFields.dispose();
       layoutCommands.dispose();
+      gridCommands.dispose();
       objectModel.dispose();
       for (const d of workbookEditorDisposers) d();
       session.dispose();

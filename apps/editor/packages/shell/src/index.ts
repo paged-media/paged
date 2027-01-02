@@ -1121,6 +1121,7 @@ export {
   type DocumentLoadLosses,
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
+export { standInFace } from "./state/stand-in-fonts";
 export {
   allowImportReplace,
   currentImportName,
@@ -1938,6 +1939,9 @@ export {
   type BundleSelection,
   type CanvasFurniture,
   type CompactLayout,
+  type ApplicationMenu,
+  type ApplicationMenuRow,
+  type ApplicationSpec,
   type EditorProfile,
   type ItemMatcher,
   type ProfileMode,

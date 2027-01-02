@@ -259,8 +259,14 @@ export function contributeObjectModel(
     changed: boolean;
     done: SheetWritten;
   }> {
-    versions.sync();
     const engine = engineOrThrow();
+    if (bridge.ownStep) {
+      const made = bridge.ownStep(() => change(engine));
+      followed(made);
+      bridge.repaint(made.touched);
+      return { hash: "", parts: [], changed: false, done: made };
+    }
+    versions.sync();
     const parts: PartChange[] = [];
     const first = versions.loadedHash === null;
     const now =
@@ -285,9 +291,7 @@ export function contributeObjectModel(
       }
       throw err;
     }
-    for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
-    for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
-    if (done.name !== null) bridge.setName(done.name);
+    followed(done);
     const next = snapshot(engine);
     parts.push(...versionParts(next));
     versions.loaded(next.hash);
@@ -296,6 +300,13 @@ export function contributeObjectModel(
     editsAtVersion = session.editRevision();
     // The same content hash is the same workbook: the write changed nothing.
     return { hash: next.hash, parts, changed: next.hash !== before, done };
+  }
+
+  /** What the session keeps by a sheet's id or name follows the write. */
+  function followed(done: SheetWritten): void {
+    for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
+    for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
+    if (done.name !== null) bridge.setName(done.name);
   }
 
   /** The document envelope with `data.wb = hash`, other sub-keys kept
@@ -388,6 +399,8 @@ export function contributeObjectModel(
         return { kind: "rejected", reason: messageOf(err) };
       return { kind: "rejected", code: err.code, reason: err.reason };
     }
+    // Nothing of it is the page's.
+    if (bridge.ownStep) return { kind: "mutations", mutations: [], created };
     const mutations: Mutation[] = [];
     for (const index of r.done.deletedCharts)
       for (const c of await chartPageRemovals(index))
@@ -427,6 +440,7 @@ export function contributeObjectModel(
         value = ran.value;
         return ran.written!;
       });
+      if (bridge.ownStep) return;
       const refresh = {
         refreshInStep: (s?: number) => refreshCommitted(s, since),
       };

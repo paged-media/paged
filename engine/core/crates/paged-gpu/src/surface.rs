@@ -42,7 +42,8 @@ use paged_compose::{Color, DisplayList, PageJoins};
 use vello::kurbo;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
-use crate::vello_rs::{build_scene_for_surface, linear_to_peniko};
+use crate::vello_rs::linear_to_peniko;
+use crate::view_frame::{view_frame_scene, Stamp, Stamps};
 
 /// Viewport transform applied on top of the page → px scale before
 /// presenting. The editor uses this for zoom/pan/dpr — the renderer
@@ -61,6 +62,18 @@ pub struct Viewport {
     /// coordinates are scaled by this factor before being baked into
     /// the affine.
     pub dpr: f32,
+}
+
+impl Viewport {
+    /// From the frame's units to device pixels.
+    fn to_surface(self) -> kurbo::Affine {
+        let scale = f64::from(self.base_scale * self.zoom * self.dpr);
+        let pan = (
+            f64::from(self.pan_x * self.dpr),
+            f64::from(self.pan_y * self.dpr),
+        );
+        kurbo::Affine::translate(pan) * kurbo::Affine::scale(scale)
+    }
 }
 
 impl Viewport {
@@ -269,6 +282,8 @@ pub struct SurfacePresenter {
     /// Pixel Preview's nearest-neighbour enlarger and its low-resolution
     /// target (editor ADR 287), made on first use.
     pixel_blit: Option<PixelBlit>,
+    /// The texts of a surface that shows no page (`present_view`).
+    stamps: Stamps,
     width: u32,
     height: u32,
 }
@@ -486,6 +501,7 @@ impl SurfacePresenter {
             target,
             blitter,
             pixel_blit: None,
+            stamps: Stamps::default(),
             width,
             height,
         };
@@ -881,34 +897,7 @@ impl SurfacePresenter {
             combined.append(scene, Some(affine));
         }
 
-        crate::vello_rs::render_scene(
-            &mut self.renderer,
-            &self.device,
-            &self.queue,
-            &combined,
-            &self.target.view,
-            &RenderParams {
-                base_color: linear_to_peniko(background),
-                width: self.width,
-                height: self.height,
-                antialiasing_method: AaConfig::Area,
-            },
-        )
-        .map_err(|e| SurfaceError::Render(format!("{e:?}")))?;
-
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("paged-gpu surface blit scenes"),
-            });
-        let surface_view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        self.blitter
-            .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
-        self.queue.submit([encoder.finish()]);
-        self.queue.present(frame);
-        Ok(())
+        self.show(frame, combined, background)
     }
 
     /// Present multiple display lists in one frame, each with its
@@ -947,69 +936,49 @@ impl SurfacePresenter {
             combined.append(&scene, Some(affine));
         }
 
-        crate::vello_rs::render_scene(
-            &mut self.renderer,
-            &self.device,
-            &self.queue,
-            &combined,
-            &self.target.view,
-            &RenderParams {
-                base_color: linear_to_peniko(background),
-                width: self.width,
-                height: self.height,
-                antialiasing_method: AaConfig::Area,
-            },
-        )
-        .map_err(|e| SurfaceError::Render(format!("{e:?}")))?;
-
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("paged-gpu surface blit multi"),
-            });
-        let surface_view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        self.blitter
-            .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
-        self.queue.submit([encoder.finish()]);
-        self.queue.present(frame);
-        Ok(())
+        self.show(frame, combined, background)
     }
 
-    /// Render `list` and present onto the bound canvas. The viewport
-    /// composes the page → surface transform; `background` is the
-    /// canvas clear color (linear RGB, per display-list convention).
-    ///
-    /// Vello main no longer exposes `render_to_surface`; we render to
-    /// an intermediate offscreen texture and blit it onto the surface.
-    /// The editor's hot path stays GPU-only — no CPU readback.
-    pub fn present(
+    /// Present a frame that shows no page: `list` with `texts` beside it
+    /// ([`crate::view_frame`]), in the units `viewport` scales to the
+    /// surface. What a text looks like is kept for the frames after it.
+    pub fn present_view(
         &mut self,
         list: &DisplayList,
+        texts: &[Stamp<'_>],
         viewport: Viewport,
         background: Color,
     ) -> Result<(), SurfaceError> {
         let frame = self.acquire()?;
+        let to_px = viewport.to_surface();
+        let scene = view_frame_scene(list, texts, &mut self.stamps, to_px);
+        self.show(frame, scene, background)
+    }
 
-        let scene = build_scene_for_surface(list, viewport);
-
-        // Vello renders into the intermediate Rgba8Unorm storage
-        // texture (`target`); we then blit it onto the surface.
-        crate::vello_rs::render_scene(
-            &mut self.renderer,
-            &self.device,
-            &self.queue,
-            &scene,
-            &self.target.view,
-            &RenderParams {
-                base_color: linear_to_peniko(background),
-                width: self.width,
-                height: self.height,
-                antialiasing_method: AaConfig::Area,
-            },
-        )
-        .map_err(|e| SurfaceError::Render(format!("{e:?}")))?;
+    /// Draw `scene` and put it on the canvas. Vello renders into the
+    /// intermediate target, which is then copied onto the surface: no
+    /// readback, and no copy of the scene.
+    fn show(
+        &mut self,
+        frame: wgpu::SurfaceTexture,
+        mut scene: Scene,
+        background: Color,
+    ) -> Result<(), SurfaceError> {
+        crate::vello_rs::keep_atlas(&mut scene);
+        self.renderer
+            .render_to_texture(
+                &self.device,
+                &self.queue,
+                &scene,
+                &self.target.view,
+                &RenderParams {
+                    base_color: linear_to_peniko(background),
+                    width: self.width,
+                    height: self.height,
+                    antialiasing_method: AaConfig::Area,
+                },
+            )
+            .map_err(|e| SurfaceError::Render(format!("{e:?}")))?;
 
         let mut encoder = self
             .device
@@ -1022,7 +991,6 @@ impl SurfacePresenter {
         self.blitter
             .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
         self.queue.submit([encoder.finish()]);
-
         self.queue.present(frame);
         Ok(())
     }

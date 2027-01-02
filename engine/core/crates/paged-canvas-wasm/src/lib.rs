@@ -217,6 +217,25 @@ mod wasm {
             self.core.active_document().map(str::to_string)
         }
 
+        /// Engine ADR 1585 — the stand-in faces the open document and the
+        /// view surface would use and do not have: family and style by
+        /// turns, an empty style for the regular. A host that ships them
+        /// registers them.
+        #[wasm_bindgen(js_name = standInsWanted)]
+        pub fn stand_ins_wanted(&self) -> Vec<String> {
+            #[allow(unused_mut)]
+            let mut faces = match &self.core.model {
+                Some(model) => model.stand_ins_wanted(),
+                None => Vec::new(),
+            };
+            #[cfg(feature = "gpu")]
+            faces.extend_from_slice(self.view.stand_ins_wanted());
+            faces
+                .into_iter()
+                .flat_map(|f| [f.family.to_string(), f.style.unwrap_or_default()])
+                .collect()
+        }
+
         /// v93 (editor ADR 1250, decision 5) — `RegisterFont` with the face
         /// as bytes, without the JSON envelope's peak (about 30 times the
         /// face's size). `scope` is `"document"` (absent) or `"sceneLayer"`;
@@ -974,7 +993,8 @@ mod wasm {
                 pan_y: 0.0,
                 dpr,
             };
-            match presenter.present(&frame.list, viewport, frame.background) {
+            let texts: Vec<_> = frame.texts.iter().filter_map(stamp_of).collect();
+            match presenter.present_view(&frame.list, &texts, viewport, frame.background) {
                 Ok(()) => Ok(true),
                 Err(e) => {
                     web_sys::console::warn_1(&format!("presentView: {e}").into());
@@ -1342,6 +1362,20 @@ mod wasm {
             );
             presenter.submit_readback(&scene, width_px, height_px).ok()
         }
+    }
+
+    /// A frame's text, as the presenter keeps it.
+    #[cfg(feature = "gpu")]
+    fn stamp_of(
+        placed: &paged_canvas::view_surface::PlacedText,
+    ) -> Option<paged_gpu::view_frame::Stamp<'_>> {
+        Some(paged_gpu::view_frame::Stamp {
+            before: placed.before,
+            id: placed.text.id,
+            shape: placed.text.outline()?,
+            color: placed.color,
+            at: placed.at,
+        })
     }
 
     /// Build page `page`'s screen scene for `view` (editor ADR 287).

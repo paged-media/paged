@@ -234,6 +234,19 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.command.ungroupSelection",
       "media.paged.sheet.command.goalSeek",
       "media.paged.sheet.command.newComment",
+      "media.paged.sheet.command.toggleBold",
+      "media.paged.sheet.command.toggleItalic",
+      "media.paged.sheet.command.toggleUnderline",
+      "media.paged.sheet.command.mergeSelection",
+      "media.paged.sheet.command.unmergeSelection",
+      "media.paged.sheet.command.toggleFreeze",
+      "media.paged.sheet.command.nextSheet",
+      "media.paged.sheet.command.previousSheet",
+      "media.paged.sheet.command.duplicateSheet",
+      "media.paged.sheet.command.moveSheetLeft",
+      "media.paged.sheet.command.moveSheetRight",
+      "media.paged.sheet.command.deleteSheet",
+      "media.paged.sheet.command.calculateNow",
     ]);
   });
 
@@ -351,6 +364,7 @@ describe("sheet_plugin_bundle_activate", () => {
     expect(fake.kinds.map((k) => k.id)).toEqual(
       sheetBundle.manifest.contributes?.documentKinds,
     );
+    expect(fake.kinds[0]?.id).toBe("media.paged.sheet.documentKind.workbook");
     expect(offered(fake, ".importXlsx")).toBe(true);
     expect(offered(fake, ".newWorkbook")).toBe(true);
   });

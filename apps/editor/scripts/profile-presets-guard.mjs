@@ -25,6 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // By path: this script is not a workspace package of its own.
+import { commandsOfTable } from "../packages/shell/src/profile/menu-table.ts";
 import { CORE_MENUS } from "../packages/shell/src/chrome/menu/tree.ts";
 import {
   BUNDLES_ENTRY,
@@ -54,6 +55,9 @@ const known = {
     ]),
   ],
   bundle: surface.bundles.map((b) => b.id),
+  documentKind: surface.plumbing
+    .filter((p) => p.kind === "documentKind")
+    .map((p) => p.id),
 };
 
 const failures = [];
@@ -111,6 +115,26 @@ for (const name of Object.keys(PRESETS)) {
     for (const id of named(r[region]))
       check(name, `regions.${region}`, "command", id);
   }
+  // An application's menu table (ADR 1265): every row's command exists, and
+  // a command of its own module that no row names is a choice, listed.
+  const menus = profile.application?.menus;
+  if (menus) {
+    const rows = commandsOfTable(menus);
+    for (const id of rows) check(name, "application.menus", "command", id);
+    const twice = rows.filter((id, i) => rows.indexOf(id) !== i);
+    for (const id of twice)
+      failures.push(`${name}: application.menus names "${id}" twice`);
+    const own = profile.bundles === "all" ? [] : profile.bundles.slice(0, 1);
+    const absent = known.command.filter(
+      (id) => own.some((b) => id.startsWith(`${b}.`)) && !rows.includes(id),
+    );
+    if (absent.length > 0)
+      console.log(
+        `  · ${name}: on no menu: ${absent.map((id) => id.split(".").at(-1)).join(", ")}`,
+      );
+  }
+  const kind = profile.application?.documentKind;
+  if (kind) check(name, "application.documentKind", "documentKind", kind);
   console.log(
     `  ✓ ${name.padEnd(12)} ${profile.chain.join(" → ") || "(base)"}`,
   );

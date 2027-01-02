@@ -23,11 +23,11 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  commandsOfTable,
   resolveMenus,
   type MenuSources,
 } from "../../../src/chrome/menu/resolve";
 import type { MenuNode } from "../../../src/chrome/menu/tree";
+import { commandsOfTable } from "../../../src/profile/menu-table";
 import { baseProfile } from "../../../src/profile/resolve";
 import type { ApplicationMenu } from "../../../src/profile/types";
 import type { MenuItemContribution } from "../../../src/registries";

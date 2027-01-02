@@ -170,11 +170,22 @@ import {
 import type { DocStyleTarget } from "./engine-docstyles";
 import type { ModelKeeper, ObjectBridge } from "./object-bridge";
 import { documentMemory, type FormatStep } from "./document-memory";
-import type {
-  DocumentMemory,
-  JournalEntry,
-  WorkbookAside,
-} from "./document-memory";
+import type { DocumentMemory, WorkbookAside } from "./document-memory";
+import { editJournal } from "./edit-journal";
+import {
+  sheetBeside,
+  sheetTabs,
+  withoutSheet,
+  type Renumbering,
+  type SheetTabs,
+} from "./sheet-tabs";
+import { SheetRefusal, type SheetVersion } from "./engine-objects";
+import {
+  placedStep,
+  restyleStep,
+  wholeChange,
+  type Place,
+} from "./workbook-steps";
 import {
   clipboardRows,
   clipboardText,
@@ -258,7 +269,7 @@ const PLACE_GAP_PT = 12;
 export type { ObjectBridge } from "./object-bridge";
 export type * from "./session-state";
 
-export interface WorkbookSession extends DataToolsApi {
+export interface WorkbookSession extends DataToolsApi, SheetTabs {
   /** Read the current state snapshot. */
   state(): SessionState;
   /** Subscribe to state changes (the panel's render trigger). The
@@ -791,12 +802,6 @@ export interface WorkbookSession extends DataToolsApi {
   /** Sheet ADR 521 — import an OpenDocument spreadsheet (`.ods`, `.ots`) as
    *  a workbook (converted in Rust; saved as `.xlsx`). */
   importOds(bytes: Uint8Array, name: string): Promise<boolean>;
-  /** Add a worksheet (empty name = next free `SheetN`) and make it active. */
-  addSheet(name?: string): SessionResult;
-  /** Rename a worksheet. */
-  renameSheet(id: number, name: string): SessionResult;
-  /** Delete a worksheet (references to it become #REF!). */
-  deleteSheet(id: number): SessionResult;
   /** Insert/delete rows or columns at the grid selection (its rows / cols
    *  are the count). Clears the cell-edit journal (its addresses moved). */
   structuralEdit(kind: StructuralEditKind): SessionResult;
@@ -903,6 +908,8 @@ export interface WorkbookSession extends DataToolsApi {
    *  clipboard, fill, clear, find, undo. Whether the grid took it. With
    *  `keep`, an open edit is not entered by a move (the panel asks). */
   handleGridKey(e: KeyLike, keep?: "keepEdit"): boolean;
+  /** Do what a key in the grid does (a menu's command). */
+  act(action: GridKeyAction): boolean;
   /** K-1 pointer in FRAME-CONTENT coordinates: a press selects (shift
    *  extends) or grabs the fill handle; a move drags; a release ends the
    *  gesture (a fill-handle release fills). Whether the grid took it. */
@@ -1133,15 +1140,35 @@ export function createWorkbookSession(
   function sheetRenamed(id: number, was: string): void {
     if (!boundSheetNames.has(id)) boundSheetNames.set(id, was);
   }
-  /** The ids after a deleted sheet moved up: the journal is moot. */
-  function sheetDeleted(id: number): void {
+  /** The sheets have other ids now: what is kept by one follows. In a
+   *  document's workbook the journal, whose entries name them, is moot. */
+  function sheetsRenumbered(to: Renumbering): void {
+    if (!detached) journal.clear();
+    const bound = [...boundSheetNames];
     boundSheetNames.clear();
-    [editJournal, journalCursor] = [[], 0];
-    loweredTables.sheetDeleted(id);
-    if (state.activeSheet === null || state.activeSheet < id) return;
-    state.activeSheet = 0;
-    state.gridSelection = null;
-    defaultRangeForActive();
+    for (const [id, name] of bound) {
+      const at = to(id);
+      if (at !== null) boundSheetNames.set(at, name);
+    }
+    loweredTables.renumber(to);
+    for (const [storyId, chain] of [...chains]) {
+      const at = to(chain.sheet);
+      if (at !== null) chain.sheet = at;
+      else {
+        chain.sub.dispose();
+        chains.delete(storyId);
+      }
+    }
+    const was = state.activeSheet;
+    if (was === null) return;
+    const now = to(was);
+    if (now !== null) state.activeSheet = now;
+    // The sheet on show is gone: the one that has its place, or the last.
+    else {
+      const last = (state.engine?.listSheets().length ?? 1) - 1;
+      api.setActiveSheet(Math.min(was, last));
+    }
+    emitter.emit();
   }
   // Wave 4 — the charts this session placed (their elements, so a refresh
   // can replace them) and the live paginated chains (storyId → handle).
@@ -1381,9 +1408,7 @@ export function createWorkbookSession(
   // (style-id snapshots, the layout, the names). It shares a `batch` with
   // the cell rewrites it belongs to (a fill, a merge's cleared cells), so
   // one Cmd-Z undoes the whole operation.
-  let editJournal: JournalEntry[] = [];
-  let journalCursor = 0;
-  let nextJournalBatch = 1;
+  const journal = editJournal();
   // ADR-012 Tier 1 — while a sheet frame is entered, Cmd-Z stops at the
   // journal position the session began at (the modal boundary); the
   // entries before it belong to the document's history.
@@ -1420,29 +1445,24 @@ export function createWorkbookSession(
       host.log.error("setCell failed", err);
       return false;
     }
-    const { prev, restyled } = written;
-    editJournal.length = journalCursor; // drop any redo tail
-    if (restyled.length > 0) {
-      // Typed entry: the value AND the format it implied (`45%` → `0%`) are
-      // ONE step — one Cmd-Z puts back both the input and the style.
-      const batch = nextJournalBatch++;
-      editJournal.push({
-        sheet,
-        row,
-        col,
-        prev: "",
-        next: "",
-        batch,
-        fmt: restyleStep(restyled),
-      });
-      editJournal.push({ sheet, row, col, prev, next: input, batch });
-    } else {
-      editJournal.push({ sheet, row, col, prev, next: input });
-    }
-    journalCursor = editJournal.length;
-    markEdited();
-    stampRev();
+    journalEntered(sheet, row, col, written.prev, input, written.restyled);
     return true;
+  }
+
+  /** Journal a typed entry: the value AND the format it implied (`45%` →
+   *  `0%`) are ONE step — one Cmd-Z puts back both the input and the style. */
+  function journalEntered(
+    sheet: number,
+    row: number,
+    col: number,
+    prevInput: string,
+    nextInput: string,
+    restyled: readonly Restyle[] = [],
+  ): void {
+    journalBatch(
+      [{ sheet, row, col, prevInput, nextInput }],
+      restyled.length > 0 ? restyleStep(restyled) : null,
+    );
   }
 
   /** A typed entry through the engine's validation (`enterCell`, sheet ADR
@@ -1479,22 +1499,7 @@ export function createWorkbookSession(
     if (!res.applied) return res;
     const restyled = (res.result as { restyled?: readonly Restyle[] } | null)
       ?.restyled;
-    editJournal.length = journalCursor; // drop any redo tail
-    const batch = nextJournalBatch++;
-    if (restyled && restyled.length > 0)
-      editJournal.push({
-        sheet,
-        row,
-        col,
-        prev: "",
-        next: "",
-        batch,
-        fmt: restyleStep(restyled),
-      });
-    editJournal.push({ sheet, row, col, prev, next: input, batch });
-    journalCursor = editJournal.length;
-    markEdited();
-    stampRev();
+    journalEntered(sheet, row, col, prev, input, restyled);
     return res;
   }
 
@@ -1542,37 +1547,6 @@ export function createWorkbookSession(
     return { prev, restyled: res?.restyled ?? [] };
   }
 
-  /** The format step of a typed entry's restyle: each cell's style id
-   *  before / after (one-cell `setStyleIds` writes). Undone after the cell
-   *  writes, so the prior style wins over what re-typing the prior input
-   *  implies. */
-  function restyleStep(restyled: readonly Restyle[]): FormatStep {
-    const put = (e: SheetEngine, which: "before" | "after") => {
-      if (!e.setStyleIds) return;
-      for (const r of restyled) {
-        e.setStyleIds(r.sheet, selectionRangeA1(r.row, r.col, 1, 1), [
-          r[which],
-        ]);
-      }
-    };
-    return {
-      undo: (e) => put(e, "before"),
-      redo: (e) => put(e, "after"),
-      undoAfterCells: true,
-    };
-  }
-
-  /** Stamp the content version on the entries a commit just pushed. */
-  function stampRev(): void {
-    for (
-      let i = journalCursor - 1;
-      i >= 0 && editJournal[i].rev === undefined;
-      i--
-    ) {
-      editJournal[i].rev = revision;
-    }
-  }
-
   /** Un/re-apply ONE journal step (a batched group whole) through one
    *  batch write when the engine has the door. False when exhausted or the
    *  write fails. Emits + re-renders. */
@@ -1580,24 +1554,9 @@ export function createWorkbookSession(
     const engine = state.engine;
     if (!engine) return false;
     const undo = dir === "undo";
-    if (undo ? journalCursor === 0 : journalCursor >= editJournal.length)
-      return false;
-    const first = undo ? journalCursor - 1 : journalCursor;
-    const group = editJournal[first].batch;
-    let last = first;
-    if (group !== undefined) {
-      while (
-        undo
-          ? last > 0 && editJournal[last - 1].batch === group
-          : last + 1 < editJournal.length &&
-            editJournal[last + 1].batch === group
-      ) {
-        last += undo ? -1 : 1;
-      }
-    }
-    const entries = undo
-      ? editJournal.slice(last, first + 1).reverse()
-      : editJournal.slice(first, last + 1);
+    const next = journal.next(dir);
+    if (!next) return false;
+    const { entries } = next;
     // Format steps run in journal order (reversed for undo), before the
     // cell writes on undo (a merge's anchor must be unmerged before its
     // cleared cells get their inputs back) and after them on redo. A typed
@@ -1644,7 +1603,7 @@ export function createWorkbookSession(
       }
     }
     if (!runSteps(true)) return false;
-    journalCursor = undo ? last : last + 1;
+    next.done();
     markEdited();
     emitter.emit(
       steps.length > 0
@@ -1664,31 +1623,8 @@ export function createWorkbookSession(
     fmt?: FormatStep | null,
   ): void {
     if (edits.length === 0 && !fmt) return;
-    editJournal.length = journalCursor; // drop any redo tail
-    const batch = nextJournalBatch++;
-    if (fmt)
-      editJournal.push({
-        sheet: 0,
-        row: 0,
-        col: 0,
-        prev: "",
-        next: "",
-        batch,
-        fmt,
-      });
-    for (const e of edits) {
-      editJournal.push({
-        sheet: e.sheet,
-        row: e.row,
-        col: e.col,
-        prev: e.prevInput,
-        next: e.nextInput,
-        batch,
-      });
-    }
-    journalCursor = editJournal.length;
     markEdited();
-    stampRev();
+    journal.keep(edits, fmt, revision);
   }
 
   /** Run a FORMAT change and journal it as ONE undo step (Wave 9): `capture`
@@ -2050,15 +1986,10 @@ export function createWorkbookSession(
     suppressRefresh = true;
     try {
       if (target < from) {
-        while (
-          journalCursor > 0 &&
-          (editJournal[journalCursor - 1].rev ?? 0) > target &&
-          stepJournal("undo")
-        );
+        while ((journal.nextRev("undo") ?? 0) > target && stepJournal("undo"));
       } else {
         while (
-          journalCursor < editJournal.length &&
-          (editJournal[journalCursor].rev ?? Infinity) <= target &&
+          (journal.nextRev("redo") ?? Infinity) <= target &&
           stepJournal("redo")
         );
       }
@@ -2555,6 +2486,10 @@ export function createWorkbookSession(
       case "pasteSpecial":
         api.openPasteSpecial();
         return true;
+      case "sheet": {
+        const to = sheetBeside(api.sheets(), state.activeSheet, a.dir);
+        return to !== null && api.setFrameSheet(to);
+      }
       case "calculate": {
         try {
           state.engine?.calculateNow?.();
@@ -3314,8 +3249,7 @@ export function createWorkbookSession(
     if (!state.engine?.setDocStyleMap) return;
     const r = await enableDocStyles();
     if (r.ok) {
-      editJournal = [];
-      journalCursor = 0;
+      journal.clear();
     }
   }
 
@@ -4013,15 +3947,13 @@ export function createWorkbookSession(
     state.fileName = name;
     state.gridSelection = null;
     state.dataSource = null;
-    editJournal = [];
-    journalCursor = 0;
+    journal.clear();
     state.activeSheet = firstSheet(engine.listSheets())?.id ?? null;
     defaultRangeForActive();
     markEdited();
     emitter.emit();
   }
 
-  /** Run a workbook-structure verb; a throw becomes `{ok:false}`. */
   /** Wave 6 — the cells the format verbs act on (see `formatTarget`). */
   function formatTarget(): FormatTarget | null {
     const e = state.engine;
@@ -4043,19 +3975,64 @@ export function createWorkbookSession(
     });
   }
 
-  function structureVerb(fn: (engine: SheetEngine) => void): SessionResult {
+  /** Run a workbook-structure verb; a throw becomes `{ok:false}`.
+   *  `inverse`: how it is taken back, when that needs no whole workbook. */
+  function structureVerb(
+    fn: (engine: SheetEngine) => void,
+    inverse?: Pick<FormatStep, "undo" | "redo">,
+  ): SessionResult {
     if (!state.engine) return { ok: false, message: "no workbook open" };
     try {
-      fn(state.engine);
+      changeBook(fn, inverse);
     } catch (err) {
       return {
         ok: false,
         message: err instanceof Error ? err.message : String(err),
       };
     }
-    markEdited();
     emitter.emit();
     return { ok: true };
+  }
+
+  /** Where the person is in the workbook, and back there. */
+  const book = {
+    name: () => state.fileName ?? "workbook.xlsx",
+    place: (): Place => ({
+      activeSheet: state.activeSheet,
+      gridSelection: state.gridSelection,
+    }),
+    go({ activeSheet, gridSelection }: Place) {
+      extraAreas = [];
+      state.activeSheet = activeSheet;
+      state.gridSelection = gridSelection;
+      if (!gridSelection) defaultRangeForActive();
+    },
+    put(version: SheetVersion, place: Place) {
+      if (!putVersion(version)) throw new Error("the workbook cannot be read");
+      book.go(place);
+    },
+  };
+
+  /** Make a change that moves cells, sheets or objects. In a workbook that
+   *  is a document of its own it is one undo step (sheet ADR 545); a placed
+   *  one has its document's history. Throws what `change` throws. */
+  function changeBook<T>(
+    change: (engine: SheetEngine) => T,
+    inverse?: Pick<FormatStep, "undo" | "redo">,
+  ): T {
+    const engine = state.engine!;
+    const whole = detached && !inverse ? wholeChange(engine, book) : null;
+    const step = detached && inverse ? placedStep(book, inverse) : whole;
+    let value: T;
+    try {
+      value = change(engine);
+    } catch (err) {
+      if (err instanceof SheetRefusal && err.halfDone) whole?.back();
+      throw err;
+    }
+    if (step) journalBatch([], step.step());
+    else markEdited();
+    return value;
   }
 
   /** Boot (if needed) + load bytes into the engine + default sheet/range.
@@ -4130,8 +4107,7 @@ export function createWorkbookSession(
       state.fileName = name;
       state.gridSelection = null;
       leavePlacements();
-      editJournal = [];
-      journalCursor = 0;
+      journal.clear();
       state.activeSheet = firstSheet(state.engine.listSheets())?.id ?? null;
       defaultRangeForActive();
     } catch (err) {
@@ -4175,8 +4151,7 @@ export function createWorkbookSession(
       unsaved: persistDirty,
       engine,
       shown: { fileName, activeSheet, selectedRange, gridSelection },
-      journal: editJournal,
-      cursor: journalCursor,
+      ...journal.aside(),
       chartSlotsTracked,
       hadFilterViews,
       model: kept,
@@ -4198,8 +4173,7 @@ export function createWorkbookSession(
     state.engine = aside.engine;
     dialectEngine(); // the language may have changed meanwhile
     Object.assign(state, aside.shown);
-    editJournal = aside.journal;
-    journalCursor = aside.cursor;
+    journal.restore(aside);
     ({ chartSlotsTracked, hadFilterViews } = aside);
     saved = aside.bytes;
     if (aside.unsaved) {
@@ -4331,8 +4305,7 @@ export function createWorkbookSession(
       if (timer !== null) clearTimeout(timer);
     shapePresetTimer = null;
     styleNoticeTimer = null;
-    editJournal = [];
-    journalCursor = 0;
+    journal.clear();
     readCache.clear();
     revision += 1;
     if (state.engine) {
@@ -4356,8 +4329,44 @@ export function createWorkbookSession(
   /** The version loaded is of another workbook: its placements are found
    *  with its charts. */
   let relocate = false;
+  /** Put a stored version's workbook into the engine. False (logged) when
+   *  it cannot be read. */
+  function putVersion({ xlsx, meta }: SheetVersion): boolean {
+    const engine = state.engine;
+    if (!engine?.versionRestore) return false;
+    const number = engine.workbook?.();
+    try {
+      engine.loadXlsx(xlsx);
+      const was = engine.versionRestore(meta);
+      // A version of a workbook the document had before: what the pages
+      // show of it is the document's again.
+      const now = engine.workbook?.();
+      if (now !== number) {
+        former.renumbered(now ?? null);
+        leavePlacements();
+        relocate = true;
+      }
+      if (was.refused.length > 0)
+        host.log.warn("object model: a chart op did not replay", was.refused);
+      chartSlotsTracked ||= was.deletedCharts;
+      state.fileName = was.name;
+    } catch (err) {
+      host.log.error(
+        "object model: stored workbook version failed to load",
+        err,
+      );
+      return false;
+    }
+    readCache.clear();
+    dialectSeen = null; // the load reset the engine's formula language
+    dialectEngine();
+    revision += 1;
+    return true;
+  }
+
   const bridge: ObjectBridge = {
     host,
+    ownStep: detached ? changeBook : null,
     run: held.run,
     keep: (m) => void (model = m),
     engine: () => state.engine,
@@ -4370,7 +4379,7 @@ export function createWorkbookSession(
       return taken;
     },
     sheetRenamed,
-    sheetDeleted,
+    sheetDeleted: (id) => sheetsRenumbered(withoutSheet(id)),
     rediscoverCharts() {
       const found = relocate ? rediscoverPlacements() : rediscoverCharts();
       relocate = false;
@@ -4393,45 +4402,19 @@ export function createWorkbookSession(
     },
     afterWrite(regions, stepped) {
       markEdited(stepped);
+      bridge.repaint(regions);
+    },
+    repaint(regions) {
       emitter.emit(
         regions && regions.length > 0
           ? { kind: "cells", regions }
           : OTHER_CHANGE,
       );
     },
-    loadVersion({ xlsx, meta }) {
-      const engine = state.engine;
-      if (!engine?.versionRestore) return false;
-      const number = engine.workbook?.();
-      try {
-        engine.loadXlsx(xlsx);
-        const was = engine.versionRestore(meta);
-        // A version of a workbook the document had before: what the pages
-        // show of it is the document's again.
-        const now = engine.workbook?.();
-        if (now !== number) {
-          former.renumbered(now ?? null);
-          leavePlacements();
-          relocate = true;
-        }
-        if (was.refused.length > 0)
-          host.log.warn("object model: a chart op did not replay", was.refused);
-        chartSlotsTracked ||= was.deletedCharts;
-        state.fileName = was.name;
-      } catch (err) {
-        host.log.error(
-          "object model: stored workbook version failed to load",
-          err,
-        );
-        return false;
-      }
-      readCache.clear();
-      dialectSeen = null; // the load reset the engine's formula language
-      dialectEngine();
-      revision += 1;
-      editJournal = [];
-      journalCursor = 0;
-      const sheets = engine.listSheets();
+    loadVersion(version) {
+      if (!putVersion(version)) return false;
+      journal.clear();
+      const sheets = state.engine!.listSheets();
       if (!sheets.some((x) => x.id === state.activeSheet)) {
         state.activeSheet = firstSheet(sheets)?.id ?? null;
         state.gridSelection = null;
@@ -4489,8 +4472,8 @@ export function createWorkbookSession(
       void submitInFrameGrid();
     },
     journal: (edits, step) => journalBatch(edits, step),
-    edited: () => {
-      markEdited();
+    change(run) {
+      changeBook(run);
       emitter.emit();
       void submitInFrameGrid();
     },
@@ -4694,7 +4677,7 @@ export function createWorkbookSession(
         wPt: grid.area?.wPt ?? wPt,
         hPt: grid.area?.hPt ?? hPt,
       };
-      if (!inFrameActive) sessionFloor = journalCursor; // the modal boundary
+      if (!inFrameActive) sessionFloor = journal.cursor; // the modal boundary
       inFrameActive = true;
       // Excel always has an active cell: entered without one (the keyboard,
       // a frame entered for the first time), the grid starts on its view's
@@ -4969,12 +4952,11 @@ export function createWorkbookSession(
       if (!e?.saveFilterView || sheet === null)
         return { ok: false as const, message: "no workbook / filter views" };
       try {
-        e.saveFilterView(sheet, name);
+        changeBook(() => e.saveFilterView!(sheet, name));
       } catch (err) {
         return { ok: false as const, message: String(err) };
       }
       filterViewsTouched = true;
-      markEdited();
       emitter.emit();
       return { ok: true as const };
     },
@@ -4985,12 +4967,11 @@ export function createWorkbookSession(
       if (!e?.applyFilterView || sheet === null)
         return { ok: false as const, message: "no workbook / filter views" };
       try {
-        e.applyFilterView(sheet, name);
+        changeBook(() => e.applyFilterView!(sheet, name));
       } catch (err) {
         return { ok: false as const, message: String(err) };
       }
       filterViewsTouched = true;
-      markEdited();
       emitter.emit();
       void submitInFrameGrid();
       return { ok: true as const };
@@ -5002,12 +4983,11 @@ export function createWorkbookSession(
       if (!e?.deleteFilterView || sheet === null)
         return { ok: false as const, message: "no workbook / filter views" };
       try {
-        e.deleteFilterView(sheet, name);
+        changeBook(() => e.deleteFilterView!(sheet, name));
       } catch (err) {
         return { ok: false as const, message: String(err) };
       }
       filterViewsTouched = true;
-      markEdited();
       emitter.emit();
       return { ok: true as const };
     },
@@ -5387,13 +5367,16 @@ export function createWorkbookSession(
         return { ok: false as const, message: "no workbook loaded" };
       }
       try {
-        const index = state.engine.addChart(
-          state.activeSheet,
-          values,
-          categories,
-          kind,
-          title,
-          seriesIn ?? "columns",
+        const sheet = state.activeSheet;
+        const index = changeBook((e) =>
+          e.addChart(
+            sheet,
+            values,
+            categories,
+            kind,
+            title,
+            seriesIn ?? "columns",
+          ),
         );
         emitter.emit();
         return { ok: true as const, index };
@@ -5780,7 +5763,7 @@ export function createWorkbookSession(
       // A batched group (sort / replace-all / paste / fill / clear) unwinds
       // WHOLE — one undo step, one batch write. In an entered frame the
       // session's start is the floor (ADR-012: the modal boundary).
-      if (inFrameActive && journalCursor <= sessionFloor) return false;
+      if (inFrameActive && journal.cursor <= sessionFloor) return false;
       return stepJournal("undo");
     },
 
@@ -5791,17 +5774,16 @@ export function createWorkbookSession(
 
     canUndoCellEdit() {
       return (
-        cellEdit !== null || journalCursor > (inFrameActive ? sessionFloor : 0)
+        cellEdit !== null || journal.cursor > (inFrameActive ? sessionFloor : 0)
       );
     },
 
     canRedoCellEdit() {
-      return cellEdit === null && journalCursor < editJournal.length;
+      return cellEdit === null && journal.canRedo;
     },
 
     clearCellEditJournal() {
-      editJournal = [];
-      journalCursor = 0;
+      journal.clear();
     },
 
     sortRange(keyCol, ascending, hasHeader) {
@@ -6438,43 +6420,14 @@ export function createWorkbookSession(
       return true;
     },
 
-    addSheet(name) {
-      let id = -1;
-      const r = structureVerb((e) => {
-        if (!e.addSheet) throw new Error("engine wasm predates add_sheet");
-        id = e.addSheet(name ?? "");
-      });
-      if (r.ok) {
-        state.activeSheet = id;
-        state.gridSelection = null;
-        defaultRangeForActive();
-        emitter.emit();
-      }
-      return r;
-    },
-
-    renameSheet(id, name) {
-      return structureVerb((e) => {
-        if (!e.renameSheet)
-          throw new Error("engine wasm predates rename_sheet");
-        const was = e.listSheets().find((x) => x.id === id)?.name;
-        e.renameSheet(id, name);
-        if (was !== undefined) sheetRenamed(id, was);
-      });
-    },
-
-    deleteSheet(id) {
-      const r = structureVerb((e) => {
-        if (!e.deleteSheet)
-          throw new Error("engine wasm predates delete_sheet");
-        e.deleteSheet(id);
-      });
-      if (r.ok) {
-        sheetDeleted(id);
-        emitter.emit();
-      }
-      return r;
-    },
+    ...sheetTabs({
+      change: structureVerb,
+      renamed: sheetRenamed,
+      renumber: sheetsRenumbered,
+      show(id) {
+        api.setActiveSheet(id);
+      },
+    }),
 
     structuralEdit(kind) {
       const sel = state.gridSelection;
@@ -6498,8 +6451,7 @@ export function createWorkbookSession(
       });
       if (r.ok) {
         // The undo journal addresses cells by position — they moved.
-        editJournal = [];
-        journalCursor = 0;
+        if (!detached) journal.clear();
         defaultRangeForActive();
         emitter.emit();
       }
@@ -6519,12 +6471,14 @@ export function createWorkbookSession(
     },
 
     setIterative(on) {
-      return structureVerb((e) => {
+      const set = (to: boolean) => (e: SheetEngine) => {
         const cur = e.calcSettings?.();
         if (!e.setIterative || !cur)
           throw new Error("engine wasm predates set_iterative");
-        e.setIterative(on, cur.maxIter, cur.maxChange);
-      });
+        e.setIterative(to, cur.maxIter, cur.maxChange);
+      };
+      const was = state.engine?.calcSettings?.()?.iterative ?? false;
+      return structureVerb(set(on), { undo: set(was), redo: set(on) });
     },
 
     contentVersion() {
@@ -6984,6 +6938,8 @@ export function createWorkbookSession(
       const m = currentModel();
       applyModel(m ? extendTo(m, { row, col }) : collapsed({ row, col }));
     },
+
+    act: runGridAction,
 
     handleGridKey(e, keep) {
       const mode = cellEdit && !keep ? cellEditMode : null;

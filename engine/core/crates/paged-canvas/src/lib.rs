@@ -98,6 +98,7 @@ mod snap_pages;
 pub mod snap_point;
 pub mod snapshot;
 mod snapshot_story;
+pub mod stand_ins;
 pub mod svg_io;
 pub mod template;
 mod text_clip;

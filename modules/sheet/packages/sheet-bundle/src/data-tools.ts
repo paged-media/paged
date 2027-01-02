@@ -210,9 +210,10 @@ export interface DataToolsContext {
   reopenEdit(row: number, col: number, text: string): void;
   /** Journal cell rewrites and an engine step as one undo step. */
   journal(edits: readonly CellEditRecord[], step: DataStep | null): void;
-  /** Engine state changed without a journal entry: bump the version,
-   *  schedule the page refresh and persist, re-render. */
-  edited(): void;
+  /** Change engine state no journal entry of cells describes, then bump the
+   *  version, schedule the page refresh and persist, re-render. Throws what
+   *  `run` throws, nothing changed. */
+  change(run: (engine: SheetEngine) => unknown): void;
   /** Cells changed through `enter` / `journal`: re-render. */
   repaint(): void;
   /** UI state changed (an alert or a card): re-render. */
@@ -383,12 +384,13 @@ export function createDataTools(ctx: DataToolsContext): {
     if (!e || sheet === null)
       return { ok: false, message: say(DATA_TOOLS.noWorkbook) };
     try {
-      run(e, sheet);
+      ctx.change(() => {
+        run(e, sheet);
+        dropMemo();
+      });
     } catch (err) {
       return { ok: false, message: message(err) };
     }
-    dropMemo();
-    ctx.edited();
     return { ok: true };
   }
 
@@ -579,14 +581,15 @@ export function createDataTools(ctx: DataToolsContext): {
         !rule.promptTitle &&
         !rule.prompt;
       try {
-        if (clearsOnly) e.clearValidation(t.sheet, range);
-        else e.setValidation(t.sheet, range, rule);
+        ctx.change(() => {
+          if (clearsOnly) e.clearValidation!(t.sheet, range);
+          else e.setValidation!(t.sheet, range, rule);
+          card = null;
+          dropMemo();
+        });
       } catch (err) {
         return { ok: false, message: message(err) };
       }
-      card = null;
-      dropMemo();
-      ctx.edited();
       return { ok: true };
     },
 
@@ -596,12 +599,16 @@ export function createDataTools(ctx: DataToolsContext): {
       if (!t || !e?.clearValidation)
         return { ok: false, message: say(DATA_TOOLS.cannotValidate) };
       try {
-        e.clearValidation(t.sheet, a1OfRange(t.top, t.left, t.bottom, t.right));
+        ctx.change(() => {
+          e.clearValidation!(
+            t.sheet,
+            a1OfRange(t.top, t.left, t.bottom, t.right),
+          );
+          dropMemo();
+        });
       } catch (err) {
         return { ok: false, message: message(err) };
       }
-      dropMemo();
-      ctx.edited();
       return { ok: true };
     },
 
