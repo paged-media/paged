@@ -949,12 +949,17 @@ export async function createHeadlessHost(
   // context a bundle holds, shared across the harness's hosts.
   let textSel: TextSelection | null = null;
   const textSelListeners = new Set<() => void>();
+  const selectText = (sel: TextSelection | null) => {
+    textSel = sel ? { ...sel } : null;
+    for (const fn of [...textSelListeners]) fn();
+  };
   const textSelection: TextSelectionBackend = {
     read: () => textSel,
     subscribe(listener) {
       textSelListeners.add(listener);
       return () => textSelListeners.delete(listener);
     },
+    clear: () => textSel && selectText(null),
   };
   let docContext: { pluginId: string; type: string } | null = null;
   const documentContext: DocumentContextBackend = {
@@ -1324,10 +1329,7 @@ export async function createHeadlessHost(
     exitSubContext() {
       return subContexts.exit();
     },
-    setTextSelection(sel) {
-      textSel = sel ? { ...sel } : null;
-      for (const fn of [...textSelListeners]) fn();
-    },
+    setTextSelection: selectText,
     documentContext() {
       return docContext;
     },

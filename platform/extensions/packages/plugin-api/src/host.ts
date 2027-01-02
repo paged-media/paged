@@ -1114,7 +1114,8 @@ export interface BakeContext {
 export interface SelectionSurface {
   get(): ElementId[];
   /** Select as a click does: the host's selection AND the selection box
-   *  drawn around it follow. Resolves the ids the engine applied. */
+   *  drawn around it follow, and a caret leaves its text. Resolves the ids
+   *  the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
   /** Each change, also when another document comes on screen (ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
