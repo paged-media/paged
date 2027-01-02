@@ -29,6 +29,7 @@ export const PAGED_FILE_SAVE_PAGED = "paged.file.savePaged";
 /** File ▸ Save a copy… (Direct Layout 13.11; the command is
  *  `app/save-doors.ts`'s). */
 export const PAGED_FILE_SAVE_COPY = "paged.file.saveCopy";
+export const PAGED_FILE_SAVE_AS = "paged.file.saveAs";
 /** UX audit F-06 — File ▸ Open recent… and File ▸ Close. */
 export const PAGED_FILE_OPEN_RECENT = "paged.file.openRecent";
 export const PAGED_FILE_CLOSE = "paged.file.close";

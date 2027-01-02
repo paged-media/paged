@@ -34,9 +34,15 @@ import { t } from "@paged-media/strings";
 
 import type { CommandApplicability } from "../chrome/applicability";
 import { APPLICABILITY } from "../chrome/messages";
+import { kindDocumentOf } from "../state/documents/document-kind";
+import type { EditorScope } from "../state/editor-scope";
 
 export type CommandNeed =
+  /** Pages in the engine. */
   | "document"
+  /** Something to save and close: pages, or the application's own
+   *  document (editor ADR 1266). */
+  | "file"
   | "outsideContext"
   | "noText"
   | "noPathEdit"
@@ -47,6 +53,7 @@ export type CommandNeed =
 /** The editor handle's slices the needs read, structurally (a partial
  *  handle — a standalone mount, a test — is fine). */
 interface NeedState {
+  scope?: EditorScope;
   document?: { handle?: { pageCount?: number } | null } | null;
   editContext?: { type?: string } | null;
   contentSelection?: { contentSelection?: unknown } | null;
@@ -74,7 +81,9 @@ export function unmetNeed(
 ): CommandApplicability | null {
   const s = (state ?? {}) as NeedState;
   for (const need of needs) {
+    if (need === "file" && s.scope && kindDocumentOf(s.scope)) continue;
     switch (need) {
+      case "file":
       case "document": {
         const handle = s.document?.handle;
         if (!handle || (handle.pageCount ?? 1) === 0)

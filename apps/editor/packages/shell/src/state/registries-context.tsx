@@ -33,6 +33,7 @@ import {
 import {
   createCommandRegistry,
   createEditContextRegistry,
+  createDocumentKindRegistry,
   createExporterRegistry,
   createFrameSurfaceRegistry,
   createPresentationRegistry,
@@ -56,6 +57,7 @@ import {
   createSearchProviderRegistry,
   type CommandRegistry,
   type EditContextRegistry,
+  type DocumentKindRegistry,
   type ExporterRegistry,
   type FrameSurfaceRegistry,
   type PresentationRegistry,
@@ -107,6 +109,9 @@ export interface ShellRegistries {
   /** K-2 / S-06 — document exporters (plugin → file). The export panel
    *  lists these and pulls bytes on save. */
   exporters: ExporterRegistry;
+  /** The modules' own documents (editor ADR 1266): an application's
+   *  profile names the one it opens and saves. */
+  documentKinds: DocumentKindRegistry;
   /** Frame surfaces (extensions ADR 334): a bundle's live editing surface
    *  for one of its edit contexts, mounted over the active frame. */
   frameSurfaces: FrameSurfaceRegistry;
@@ -193,6 +198,7 @@ export function createShellRegistries(
     objectTypes: createObjectTypeRegistry(),
     importers: createImporterRegistry(),
     exporters: createExporterRegistry(),
+    documentKinds: createDocumentKindRegistry(),
     frameSurfaces: createFrameSurfaceRegistry(),
     presentations: createPresentationRegistry(),
     views: createViewRegistry(),

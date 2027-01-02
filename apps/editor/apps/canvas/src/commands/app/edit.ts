@@ -24,7 +24,7 @@ import type {
   CommandContribution,
   RouteContribution,
 } from "@paged-media/shell";
-import { commandNeeds, placed } from "@paged-media/shell";
+import { commandNeeds, historyKindOf, placed } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import { PAGED_EDITOR_REDO, PAGED_EDITOR_UNDO } from "./ids";
@@ -55,6 +55,15 @@ function undoOwner(state: unknown): UndoOwner | null {
   return c?.onUndo ? c : null;
 }
 
+/** The steps of an application's own document (editor ADR 1266), where its
+ *  module keeps the history; null where the engine does. */
+function kindSteps(state: unknown) {
+  const s = state as Partial<Parameters<typeof historyKindOf>[0]> | null;
+  if (!s?.scope || !s.registries?.documentKinds) return null;
+  const kind = historyKindOf({ scope: s.scope, registries: s.registries });
+  return kind ? (kind.history?.() ?? { undo: {}, redo: {} }) : null;
+}
+
 /** Whether there is a step to take: while a context owns undo, its
  *  `onCanUndo` / `onCanRedo` (absent ⇒ yes, ADR-012); otherwise the
  *  document's timeline as last read. It greys the rows and the document
@@ -64,10 +73,13 @@ function stepApplies(which: "undo" | "redo") {
   return (state: unknown): CommandApplicability => {
     const owner = undoOwner(state);
     const probe = which === "undo" ? owner?.onCanUndo : owner?.onCanRedo;
+    const own = owner ? null : kindSteps(state);
     const client = (state as { client?: UndoStepClient } | null)?.client;
     const none = owner
       ? probe?.call(owner) === false
-      : !!client && nothingTo(client, which);
+      : own
+        ? own[which] === null
+        : !!client && nothingTo(client, which);
     if (!none) return { state: "here" };
     return {
       state: "disabled",
@@ -95,6 +107,8 @@ function documentStepName(
   state: unknown,
   which: "undo" | "redo",
 ): string | null {
+  const own = kindSteps(state);
+  if (own) return own[which]?.label ?? null;
   const s = state as {
     client?: UndoStepClient;
     document?: { handle?: unknown } | null;
@@ -113,7 +127,7 @@ export function editCommands(
       id: PAGED_EDITOR_UNDO,
       title: t(M.undo),
       category: "Edit",
-      applicability: commandNeeds("document"),
+      applicability: commandNeeds("file"),
       // Its row and its button follow the timeline.
       onDidChangeApplicability: handlers.onUndoStepsChange,
       handler: () => handlers.undo(),
@@ -122,7 +136,7 @@ export function editCommands(
       id: PAGED_EDITOR_REDO,
       title: t(M.redo),
       category: "Edit",
-      applicability: commandNeeds("document"),
+      applicability: commandNeeds("file"),
       handler: () => handlers.redo(),
     },
   ];

@@ -23,10 +23,12 @@
 import {
   closeDocument,
   commandNeeds,
+  kindDocumentOf,
   placed,
   saveTargetOf,
   scopeOf,
   whenNeeds,
+  type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
 import { openRecentDialog } from "../../panels/review/open-recent-dialog";
@@ -69,7 +71,7 @@ export function fileCommands(
       id: PAGED_FILE_SAVE_PAGED,
       title: t(M.savePaged),
       category: "File",
-      applicability: commandNeeds("document"),
+      applicability: commandNeeds("file"),
       handler: () => handlers.savePaged(),
     },
     // UX audit F-06 — the library's and the recent files, and Close.
@@ -83,8 +85,8 @@ export function fileCommands(
       id: PAGED_FILE_CLOSE,
       title: t(M.close),
       category: "File",
-      when: whenNeeds("document"),
-      applicability: commandNeeds("document"),
+      when: whenNeeds("file"),
+      applicability: commandNeeds("file"),
       handler: async (paged) => {
         await closeDocument(paged as PagedEditor);
       },
@@ -122,8 +124,13 @@ export const FILE_MENU_ITEMS: RouteContribution[] = [
 export function saveLabel(state: unknown): string | null {
   const open = (state as { document?: { handle?: unknown } | null } | null)
     ?.document?.handle;
-  if (!open) return null;
+  const own = (state as { scope?: EditorScope } | null)?.scope
+    ? kindDocumentOf(scopeOf(state))
+    : null;
+  if (!open && !own) return null;
   const target = saveTargetOf(scopeOf(state));
+  // A first save of an application's document asks for its own format.
+  if (own && target.kind === "ask") return null;
   switch (target.kind) {
     case "file":
       return t(M.saveTo, { name: target.name });

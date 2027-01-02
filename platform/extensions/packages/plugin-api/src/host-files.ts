@@ -1,0 +1,140 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The doors to files: `contribute.importer` and `contribute.exporter`, which
+// act on the document that is open, and `contribute.documentKind`, which
+// brings the document itself.
+
+import type {
+  Disposable,
+  ExporterContribution,
+  ImporterContribution,
+} from "./editor.js";
+
+export interface FileDoors {
+  /**
+   * Register a document IMPORTER (K-2 / S-06): claim file extensions /
+   * MIME types so an opened file (File menu, drag-drop, or
+   * `host.shell.pickFile`) routes its bytes to THIS plugin's `import()`
+   * instead of the default IDML loader — the plugin owns what the file
+   * becomes (load into its own engine, lower a range, …; it does not
+   * replace the document unless it chooses to). Capability-gated: the
+   * `id` must be listed in `contributes.importers[]`. Probe
+   * `supports("contribute.importer@1")`.
+   */
+  importer(contribution: ImporterContribution): Disposable;
+  /**
+   * Register a document EXPORTER (K-2 / S-06): produce bytes for a file
+   * type on demand (the export UI lists it and pulls on save).
+   * Capability-gated: the `id` must be listed in
+   * `contributes.exporters[]`.
+   */
+  exporter(contribution: ExporterContribution): Disposable;
+  /**
+   * Register a DOCUMENT KIND (editor ADR 1266): this module's documents are
+   * files of their own, and an application whose profile names the kind
+   * makes, opens, saves, closes and undoes them through it. The full editor
+   * keeps using the module's importer and exporter. The `id` must be listed
+   * in `contributes.documentKinds[]`. Probe
+   * `supports("contribute.documentKind@1")`.
+   */
+  documentKind(contribution: DocumentKindContribution): Disposable;
+}
+
+// --------------------------------------------------------- document kinds
+// What an importer and an exporter are not (editor ADR 1266): the DOCUMENT.
+// An application whose files are no Paged documents names a kind in its
+// profile, and every door that makes, opens, saves, closes or undoes asks
+// it. In the full editor the same module's importer and exporter serve.
+
+/** A file format a document kind reads, writes, or both. */
+export interface DocumentFormat {
+  /** A short stable name, unique in the kind: `"xlsx"`. */
+  id: string;
+  /** What the person reads: `"Excel workbook"`. */
+  label: string;
+  /** Leading dot, lower case; the first one is what a new file gets. */
+  extensions: readonly string[];
+  mimeType: string;
+  /** Opens files of this format. Default true. */
+  open?: boolean;
+  /** Saves in this format. Default true. A file opened in a format that
+   *  does not save (a template) is a new, untitled document. */
+  save?: boolean;
+}
+
+/** A file as a document kind opens it. */
+export interface DocumentFile {
+  /** The file's name with its extension. */
+  name: string;
+  bytes: Uint8Array;
+  /** `""` when the system gave none. */
+  mimeType: string;
+}
+
+/** A document written in one format. */
+export interface SerializedDocument {
+  bytes: Uint8Array;
+  /** What this format cannot hold of the document, each in the person's
+   *  words ("Macros", "The other 2 sheets"). Empty: nothing is lost. The
+   *  host asks before it writes a file that loses something. */
+  losses: readonly string[];
+}
+
+export interface DocumentKindContribution {
+  /** Stable id, `<namespace>.<kind>`: namespace-checked at register. */
+  id: string;
+  /** What one of its documents is called: `"Workbook"`. */
+  title: string;
+  /** What it opens and saves. The first one that saves is what a new
+   *  document is saved as. */
+  formats: readonly DocumentFormat[];
+  /** Make a new document, or one from `template`. Resolves when it is on
+   *  screen; rejects when it could not be made, and leaves the open one as
+   *  it was. */
+  newDocument(template?: DocumentFile): Promise<void>;
+  /** Open `file`. Resolves and rejects as `newDocument` does. */
+  open(file: DocumentFile): Promise<void>;
+  /** Put the edit in progress (a cell being typed) into the document.
+   *  Rejects with the reason when it cannot go in; then nothing is saved. */
+  finishEdit(): Promise<void>;
+  /** The document in `format` (a `DocumentFormat.id`), as it is now. It
+   *  changes nothing: writing bytes is not saving them. */
+  serialize(format: string): Promise<SerializedDocument>;
+  /** Let the document go. The host asked about unsaved work already. */
+  close?(): Promise<void>;
+  /** Grows with every change, an undone one too. Absent: the document is in
+   *  the editor's engine, and the host reads the engine's own. The next
+   *  four members come with it. */
+  revision?(): number;
+  /** Hear the document, its revision or its history change. */
+  onDidChange?(listener: () => void): Disposable;
+  undo?(): void | Promise<void>;
+  redo?(): void | Promise<void>;
+  /** What undo and redo would take back and bring back, for the menu to
+   *  name; null: nothing. Absent: both always answer. */
+  history?(): {
+    undo: { label?: string } | null;
+    redo: { label?: string } | null;
+  };
+}
+
+/** The registry an application's document kind is found in. */
+export interface DocumentKindRegistry {
+  register(contribution: DocumentKindContribution): Disposable;
+}

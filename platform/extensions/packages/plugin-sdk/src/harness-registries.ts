@@ -25,6 +25,7 @@ import type {
   ControlContribution,
   ControlGroupContribution,
   EditContextContribution,
+  DocumentKindContribution,
   ExporterContribution,
   ImporterContribution,
   KeybindingContribution,
@@ -56,6 +57,7 @@ export interface RecordedContribution {
     | "objectType"
     | "importer"
     | "exporter"
+    | "documentKind"
     | "controlBarGroup"
     | "control"
     | "controlGroup"
@@ -76,6 +78,7 @@ export interface RecordedContribution {
     | ObjectTypeContribution
     | ImporterContribution
     | ExporterContribution
+    | DocumentKindContribution
     | ControlBarGroupContribution
     | ControlContribution
     | ControlGroupContribution

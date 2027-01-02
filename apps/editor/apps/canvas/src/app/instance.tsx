@@ -128,6 +128,9 @@ export interface HostActions {
     jobId?: string;
     revision?: number;
     document?: string;
+    /** The file's format, of an application's own document (editor ADR
+     *  1266). Absent: `.paged`. */
+    format?: { id: string; extension: string; mimeType: string };
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`) and the
    *  review's basket action: the customer's request for the approved

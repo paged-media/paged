@@ -20,13 +20,19 @@
 // Tells the save state (editor ADR 1203) what the shell knows. A new
 // document (its `docId`) is `opened`, from the origin a restore declared,
 // else from its file name, else blank; nothing open is `closed`; the dirty
-// flag and the session's role follow.
+// flag and the session's role follow. An application's own document counts
+// as the engine's does.
 
 import type { DocumentOrigin } from "@paged-media/repository";
 import { useEffect, useEffectEvent } from "react";
 
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useDocument } from "./document-context";
+import {
+  holdsItsDocument,
+  kindDocumentDirty,
+  useKindDocument,
+} from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
 import { saveStateOf, takeNextOrigin } from "./save-status";
 import { useSessionRole } from "./session-role";
@@ -37,13 +43,18 @@ export function SaveStateController() {
   const { handle, sourceName } = useDocument();
   const meta = useDocumentMeta();
   const role = useSessionRole();
-  const docId = handle?.docId ?? null;
-  const dirty = meta?.dirty ?? false;
+  // A module's own document (editor ADR 1266) has no pages in the engine.
+  const kindDocument = useKindDocument();
+  const own =
+    kindDocument && holdsItsDocument(kindDocument.kind) ? kindDocument : null;
+  const docId = own?.key ?? handle?.docId ?? null;
+  const dirty = own ? kindDocumentDirty(own) : (meta?.dirty ?? false);
+  const fileName = own ? own.name : sourceName;
 
   const originNow = useEffectEvent(
     (): DocumentOrigin =>
       takeNextOrigin(scope) ??
-      (sourceName ? { kind: "opened", name: sourceName } : { kind: "blank" }),
+      (fileName ? { kind: "opened", name: fileName } : { kind: "blank" }),
   );
 
   useEffect(() => {

@@ -178,6 +178,7 @@ export {
 // K-2 / S-06 — document importer + exporter registries (Wave 3 IO).
 export {
   createImporterRegistry,
+  createDocumentKindRegistry,
   createExporterRegistry,
   fileExtension,
   type ImporterContribution,
@@ -185,6 +186,7 @@ export {
   type ExporterContribution,
   type ExportResult,
   type ImporterRegistry,
+  type DocumentKindRegistry,
   type ExporterRegistry,
   type ImporterRegistryEvent,
   type ExporterRegistryEvent,

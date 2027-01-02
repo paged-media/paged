@@ -269,6 +269,9 @@ export interface HostActions {
     jobId?: string;
     revision?: number;
     document?: string;
+    /** The file's format, with `EditorConfig.files: "application"`. Absent:
+     *  a `.paged`. */
+    format?: { id: string; extension: string; mimeType: string };
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`). With a job,
    *  the request the customer approved: answer with its acknowledgement,
@@ -329,6 +332,13 @@ export interface EditorConfig {
   /** The sample catalog's URL; `https://modules.paged.media/samples/catalog.json`
    *  by default. */
   samplesUrl?: string;
+  /**
+   * Whose files the host keeps, where the profile is an application with
+   * files of its own (Sheet: a workbook). `paged`, the default: `load` and
+   * `save` carry a `.paged`. `application`: they carry the application's own
+   * file (`.xlsx`), whose format `save` names.
+   */
+  files?: "paged" | "application";
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
   /** Field values to set once the document is open. One the template

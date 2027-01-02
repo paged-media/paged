@@ -413,6 +413,32 @@ describe("contribution recording + dispose honesty", () => {
     ]);
   });
 
+  it("contribute.documentKind records a module's own document (editor ADR 1266)", async () => {
+    live = await open();
+    const host = (await loaded()).host;
+    const kind = {
+      id: "media.paged.harness.documentKind.workbook",
+      title: "Workbook",
+      formats: [
+        {
+          id: "xlsx",
+          label: "Excel workbook",
+          extensions: [".xlsx"],
+          mimeType: "application/vnd.ms-excel",
+        },
+      ],
+      newDocument: async () => {},
+      open: async () => {},
+      finishEdit: async () => {},
+      serialize: async () => ({ bytes: new Uint8Array([1]), losses: [] }),
+    };
+    expect(host.supports("contribute.documentKind@1")).toBe(true);
+    const registered = host.contribute.documentKind(kind);
+    expect(live!.documentKindsContributed()).toEqual([kind]);
+    registered.dispose();
+    expect(live!.documentKindsContributed()).toEqual([]);
+  });
+
   it("pickFile resolves empty + warns when no shell is wired (K-5 / S-11)", async () => {
     live = await open();
     const host = (await loaded()).host;

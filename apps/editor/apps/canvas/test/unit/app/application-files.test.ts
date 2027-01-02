@@ -1,0 +1,509 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// An application's own document through the file doors (editor ADR 1266):
+// New, Open, Save, Save as, a copy and a host's save, over a module that
+// keeps its document itself. "Saved" is the revision a destination took.
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+import type { DocumentKindContribution } from "@paged-media/plugin-api";
+import {
+  createDocumentKindRegistry,
+  createEditorScope,
+  documentRecordOf,
+  getOpenFileHandle,
+  kindDocumentDirty,
+  kindDocumentOf,
+  openInApplication,
+  operationFeedbackOf,
+  pendWriteBackHandle,
+  saveStateOf,
+  saveTargetOf,
+  setApplication,
+  type PagedEditor,
+  type WritableFileHandle,
+} from "@paged-media/shell";
+import { kindQuestions } from "../../../../../packages/shell/src/state/kind-save-questions";
+
+import {
+  savePagedAs,
+  savePagedCopy,
+  savePagedFile,
+  type SavePagedContext,
+} from "../../../src/app/save-paged";
+
+const KIND = "media.paged.test.documentKind.book";
+
+/** A book: one text. `.book` holds it, `.txt` loses its bold, `.tpl` is a
+ *  template. */
+function bookKind() {
+  const listeners = new Set<() => void>();
+  let revision = 0;
+  const book = {
+    text: "",
+    typing: null as string | null,
+    refuses: null as string | null,
+    opened: [] as string[],
+    type(text: string) {
+      book.text = text;
+      revision += 1;
+      for (const l of listeners) l();
+    },
+  };
+  const kind: DocumentKindContribution = {
+    id: KIND,
+    title: "Book",
+    formats: [
+      {
+        id: "book",
+        label: "Book",
+        extensions: [".book"],
+        mimeType: "application/x-book",
+      },
+      {
+        id: "txt",
+        label: "Text",
+        extensions: [".txt"],
+        mimeType: "text/plain",
+      },
+      {
+        id: "tpl",
+        label: "Book template",
+        extensions: [".tpl"],
+        mimeType: "application/x-book-template",
+        save: false,
+      },
+    ],
+    async newDocument(template) {
+      book.opened.push(template ? `new from ${template.name}` : "new");
+      book.text = template ? new TextDecoder().decode(template.bytes) : "";
+    },
+    async open(file) {
+      const text = new TextDecoder().decode(file.bytes);
+      if (text.startsWith("damaged")) throw new Error("the file is damaged");
+      book.opened.push(file.name);
+      book.text = text;
+    },
+    async finishEdit() {
+      if (book.refuses) throw new Error(book.refuses);
+      if (book.typing !== null) book.type(book.typing);
+      book.typing = null;
+    },
+    serialize: async (format) => ({
+      bytes: new TextEncoder().encode(`${format}:${book.text}`),
+      losses: format === "txt" ? ["Bold text"] : [],
+    }),
+    revision: () => revision,
+    onDidChange(listener) {
+      listeners.add(listener);
+      return { dispose: () => void listeners.delete(listener) };
+    },
+  };
+  return { book, kind };
+}
+
+/** A file on disk that keeps what is written to it. */
+function diskFile(name: string, during?: () => void) {
+  const file = { text: null as string | null, fails: false };
+  const handle: WritableFileHandle = {
+    name,
+    queryPermission: async () => "granted",
+    createWritable: async () => ({
+      async write(data) {
+        if (file.fails) throw new DOMException("gone", "NotFoundError");
+        during?.();
+        file.text = await new Response(data as BodyInit).text();
+      },
+      close: async () => undefined,
+    }),
+  };
+  return Object.assign(file, { handle });
+}
+
+const fileOf = (name: string, text: string, on?: WritableFileHandle) => {
+  const file = new File([text], name);
+  return on ? pendWriteBackHandle(file, on) : file;
+};
+
+function application(options: { registered?: boolean } = {}) {
+  const scope = createEditorScope();
+  setApplication(scope, { id: "book", documentKind: KIND });
+  const documentKinds = createDocumentKindRegistry();
+  const { book, kind } = bookKind();
+  if (options.registered !== false) documentKinds.register(kind);
+  const client = {
+    documentMeta: async () => {
+      throw new Error("no document");
+    },
+    editMark: 0,
+    markSaved() {},
+  };
+  const editor = {
+    scope,
+    client,
+    registries: { documentKinds },
+  } as unknown as PagedEditor;
+  const warnings: string[] = [];
+  const sinks = {
+    setStatus: () => {},
+    pushWarning: (w: string) => void warnings.push(w),
+  };
+  const downloads: string[] = [];
+  const said: string[] = [];
+  const feedback = operationFeedbackOf(scope);
+  const { report } = feedback;
+  feedback.report = (r) => {
+    if (r.reason) said.push(r.reason);
+    return report(r);
+  };
+  const save = (extra: Partial<SavePagedContext> = {}): SavePagedContext => ({
+    scope,
+    client: client as unknown as SavePagedContext["client"],
+    willSave: { run: async () => ({ failed: [], timedOut: [] }) },
+    sourceName: documentRecordOf(scope).sourceName(),
+    download: (bytes, name) =>
+      void downloads.push(`${name}=${new TextDecoder().decode(bytes)}`),
+    ...extra,
+  });
+  return {
+    scope,
+    book,
+    kind,
+    documentKinds,
+    warnings,
+    downloads,
+    said,
+    save,
+    create: (request = {}) => openInApplication(editor, request, sinks),
+    open: (file: File, request = {}) =>
+      openInApplication(editor, { file, ...request }, sinks),
+    dirty: () => kindDocumentDirty(kindDocumentOf(scope)),
+    questions: kindQuestions(scope),
+  };
+}
+
+type App = ReturnType<typeof application>;
+
+/** Answer the next question once it is asked. */
+async function answerNext(app: App, answer: unknown) {
+  for (let i = 0; i < 50 && !app.questions.current(); i++)
+    await new Promise((r) => setTimeout(r, 1));
+  const pending = app.questions.current();
+  if (!pending) throw new Error("nothing was asked");
+  (pending.answer as (a: unknown) => void)(answer);
+  return pending.request;
+}
+
+const confirmed: string[] = [];
+let agree = true;
+const platformConfirm = globalThis.confirm;
+beforeEach(() => {
+  confirmed.length = 0;
+  agree = true;
+  globalThis.confirm = (text) => {
+    confirmed.push(String(text));
+    return agree;
+  };
+});
+afterEach(() => {
+  globalThis.confirm = platformConfirm;
+});
+
+describe("opening", () => {
+  test("an application starts with a new, clean document that has no file", async () => {
+    const app = application();
+    expect(await app.create({ yields: true })).toBe("opened");
+    expect(app.book.opened).toEqual(["new"]);
+    expect(kindDocumentOf(app.scope)).toMatchObject({
+      name: null,
+      format: { id: "book" },
+    });
+    expect(app.dirty()).toBe(false);
+    expect(saveTargetOf(app.scope)).toEqual({ kind: "ask", source: null });
+  });
+
+  test("the start's blank document never takes the place of an open one", async () => {
+    const app = application();
+    const opened = app.open(fileOf("a.book", "A"));
+    await opened;
+    expect(await app.create({ yields: true })).toBe("yielded");
+    expect(app.book.opened).toEqual(["a.book"]);
+    const early = application();
+    await Promise.all([
+      early.create({ yields: true }),
+      early.open(fileOf("a.book", "A")),
+    ]);
+    expect(kindDocumentOf(early.scope)?.name).toBe("a.book");
+    expect(confirmed).toEqual([]);
+  });
+
+  test("files open one after the other: the last one asked for stays", async () => {
+    const app = application();
+    await Promise.all([
+      app.open(fileOf("a.book", "A")),
+      app.open(fileOf("b.book", "B")),
+    ]);
+    expect(kindDocumentOf(app.scope)?.name).toBe("b.book");
+    expect(app.book.text).toBe("B");
+    expect(documentRecordOf(app.scope).sourceName()).toBe("b");
+  });
+
+  test("another format and a damaged file leave the open document", async () => {
+    const app = application();
+    await app.open(fileOf("a.book", "A"));
+    app.book.type("A, edited");
+    expect(await app.open(fileOf("photo.png", "x"))).toBe("failed");
+    expect(app.warnings[0]).toContain(".book, .txt, .tpl");
+    expect(await app.open(fileOf("b.book", "damaged"))).toBe("failed");
+    expect(app.warnings[1]).toContain("the file is damaged.");
+    expect(kindDocumentOf(app.scope)?.name).toBe("a.book");
+    expect(app.dirty()).toBe(true);
+    // Only the file that could open asked about the unsaved edit.
+    expect(confirmed).toHaveLength(1);
+  });
+
+  test("unsaved work is asked about, and kept when the answer is no", async () => {
+    const app = application();
+    await app.create();
+    app.book.typing = "typed, not entered";
+    agree = false;
+    expect(await app.open(fileOf("b.book", "B"))).toBe("kept");
+    expect(app.book.text).toBe("typed, not entered");
+  });
+
+  test("an entry that cannot go in keeps the document, and says why", async () => {
+    const app = application();
+    await app.create();
+    app.book.refuses = "the formula is not finished";
+    expect(await app.create()).toBe("kept");
+    expect(app.book.opened).toEqual(["new"]);
+    expect(app.said).toEqual(["the formula is not finished"]);
+  });
+
+  test("a template makes an untitled document that saves as the kind's first format", async () => {
+    const app = application();
+    await app.open(fileOf("invoice.tpl", "T", diskFile("invoice.tpl").handle));
+    expect(app.book.opened).toEqual(["new from invoice.tpl"]);
+    expect(kindDocumentOf(app.scope)).toMatchObject({
+      name: null,
+      format: { id: "book" },
+    });
+    expect(getOpenFileHandle(app.scope)).toBeNull();
+  });
+
+  test("the module's document opens once the module is there; without it, that is said", async () => {
+    const app = application({ registered: false });
+    setApplication(
+      app.scope,
+      { id: "book", documentKind: KIND },
+      { ready: async () => void app.documentKinds.register(app.kind) },
+    );
+    expect(await app.create()).toBe("opened");
+    const without = application({ registered: false });
+    expect(await without.create()).toBe("failed");
+    expect(without.warnings[0]).toContain("not ready");
+  });
+
+  test("an editor whose host keeps .paged files leaves them to the editor", async () => {
+    const app = application();
+    setApplication(
+      app.scope,
+      { id: "book", documentKind: KIND },
+      { pagedFiles: true },
+    );
+    expect(await app.create()).toBe("paged");
+  });
+});
+
+describe("saving", () => {
+  test("a file is written back, and only the revision it took is saved", async () => {
+    const app = application();
+    const disk = diskFile("a.book", () => app.book.type("typed meanwhile"));
+    await app.open(fileOf("a.book", "A", disk.handle));
+    app.book.type("first");
+    expect(app.dirty()).toBe(true);
+    await savePagedFile(app.save());
+    expect(disk.text).toBe("book:first");
+    expect(saveStateOf(app.scope).get().saved?.where).toEqual([
+      { kind: "file", name: "a.book" },
+    ]);
+    expect(app.dirty()).toBe(true);
+    expect(saveStateOf(app.scope).get().dirty).toBe(true);
+  });
+
+  test("what is being typed is saved with it; what cannot go in saves nothing", async () => {
+    const app = application();
+    const disk = diskFile("a.book");
+    await app.open(fileOf("a.book", "A", disk.handle));
+    app.book.typing = "entered by the save";
+    await savePagedFile(app.save());
+    expect(disk.text).toBe("book:entered by the save");
+    expect(app.dirty()).toBe(false);
+    app.book.type("more");
+    app.book.refuses = "the formula is not finished";
+    await savePagedFile(app.save());
+    expect(disk.text).toBe("book:entered by the save");
+    expect(app.dirty()).toBe(true);
+  });
+
+  test("a file that does not take the bytes leaves the document unsaved", async () => {
+    const app = application();
+    const disk = diskFile("a.book");
+    await app.open(fileOf("a.book", "A", disk.handle));
+    app.book.type("work");
+    disk.fails = true;
+    await savePagedFile(app.save());
+    expect(app.dirty()).toBe(true);
+    expect(app.downloads).toEqual([]);
+    disk.fails = false;
+    await savePagedFile(app.save({ mode: "retry" }));
+    expect(disk.text).toBe("book:work");
+    expect(app.dirty()).toBe(false);
+  });
+
+  test("a new document's first save asks; called off, it stays unsaved", async () => {
+    const app = application();
+    await app.create();
+    app.book.type("work");
+    let saving = savePagedFile(app.save());
+    expect(await answerNext(app, null)).toMatchObject({
+      question: "name",
+      purpose: "save",
+      formats: [{ id: "book" }],
+    });
+    await saving;
+    expect(app.dirty()).toBe(true);
+    saving = savePagedFile(app.save());
+    await answerNext(app, {
+      format: app.kind.formats[0],
+      fileName: "Novel.book",
+    });
+    await saving;
+    expect(app.downloads).toEqual(["Novel.book=book:work"]);
+    expect(app.dirty()).toBe(false);
+    expect(kindDocumentOf(app.scope)?.name).toBe("Novel.book");
+    // The browser can only download: later saves ask nothing.
+    app.book.type("more");
+    await savePagedFile(app.save());
+    expect(app.downloads[1]).toBe("Novel.book=book:more");
+  });
+
+  test("a format that loses something says what before it is written, once", async () => {
+    const app = application();
+    const disk = diskFile("a.txt");
+    await app.open(fileOf("a.txt", "A", disk.handle));
+    app.book.type("one");
+    let saving = savePagedFile(app.save());
+    expect(await answerNext(app, "cancel")).toMatchObject({
+      question: "losses",
+      losses: ["Bold text"],
+    });
+    await saving;
+    expect(disk.text).toBeNull();
+    expect(app.dirty()).toBe(true);
+    expect(saveStateOf(app.scope).get().running).toBeNull();
+    saving = savePagedFile(app.save());
+    await answerNext(app, "write");
+    await saving;
+    expect(disk.text).toBe("txt:one");
+    app.book.type("two");
+    await savePagedFile(app.save());
+    expect(disk.text).toBe("txt:two");
+  });
+
+  test("Choose another format asks for a name and keeps the file as it was", async () => {
+    const app = application();
+    const disk = diskFile("a.txt");
+    await app.open(fileOf("a.txt", "A", disk.handle));
+    app.book.type("one");
+    const saving = savePagedFile(app.save());
+    await answerNext(app, "other-format");
+    expect(
+      await answerNext(app, {
+        format: app.kind.formats[0],
+        fileName: "a.book",
+      }),
+    ).toMatchObject({ purpose: "save-as" });
+    await saving;
+    expect(disk.text).toBeNull();
+    expect(app.downloads).toEqual(["a.book=book:one"]);
+    expect(kindDocumentOf(app.scope)).toMatchObject({
+      name: "a.book",
+      format: { id: "book" },
+    });
+  });
+
+  test("Save as, called off, keeps the file; Save a copy changes nothing", async () => {
+    const app = application();
+    const disk = diskFile("a.book");
+    await app.open(fileOf("a.book", "A", disk.handle));
+    app.book.type("one");
+    let saving = savePagedAs(app.save());
+    await answerNext(app, null);
+    await saving;
+    expect(getOpenFileHandle(app.scope)).toBe(disk.handle);
+    saving = savePagedCopy(app.save());
+    await answerNext(app, {
+      format: app.kind.formats[0],
+      fileName: "a copy.book",
+    });
+    await saving;
+    expect(app.downloads).toEqual(["a copy.book=book:one"]);
+    expect(app.dirty()).toBe(true);
+    expect(getOpenFileHandle(app.scope)).toBe(disk.handle);
+    expect(saveStateOf(app.scope).get().saved).toBeNull();
+  });
+
+  test("a host that asked for the files gets the file, its format and its revision", async () => {
+    const app = application();
+    await app.open(fileOf("a.book", "A"));
+    app.book.type("one");
+    const got: unknown[] = [];
+    await savePagedFile(
+      app.save({
+        hostSave: ({ bytes, ...rest }) =>
+          void got.push({ text: new TextDecoder().decode(bytes), ...rest }),
+      }),
+    );
+    expect(got).toEqual([
+      {
+        text: "book:one",
+        name: "a",
+        revision: 1,
+        format: {
+          id: "book",
+          extension: ".book",
+          mimeType: "application/x-book",
+        },
+      },
+    ]);
+    expect(app.dirty()).toBe(false);
+    app.book.type("two");
+    const refused = savePagedFile(
+      app.save({
+        hostSave: () => {
+          throw new Error("offline");
+        },
+      }),
+    );
+    await expect(refused).rejects.toThrow("offline");
+    expect(app.dirty()).toBe(true);
+  });
+});

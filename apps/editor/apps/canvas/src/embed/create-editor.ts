@@ -163,6 +163,13 @@ export interface EditorConfig {
   /** The sample catalog's URL; the module host's
    *  (`https://modules.paged.media/samples/catalog.json`) by default. */
   samplesUrl?: string;
+  /**
+   * Whose files the host keeps, where the profile is an application with
+   * files of its own (Sheet: a workbook). `paged`, the default: `load` and
+   * `save` carry a `.paged`. `application`: they carry the application's own
+   * file (`.xlsx`), whose format `save` names.
+   */
+  files?: "paged" | "application";
   /** What the host decides: save, submit, close, back. */
   actions?: HostActions;
   /** Field values to set once the document is open. One the template
@@ -547,6 +554,7 @@ async function start(
       }),
     ),
     library: false,
+    ...(config.files ? { files: config.files } : {}),
     strings,
     ...(config.permissions ? { permissions: config.permissions } : {}),
     services: config.services ?? {},

@@ -22,6 +22,9 @@
 
 import {
   documentTitleOf,
+  historyKindOf,
+  kindDocumentOf,
+  onKindHistory,
   scopeOf,
   isActiveDocumentScope,
   selectionOfDocument,
@@ -287,6 +290,8 @@ export function registerCanvasCommands({
         owner.onUndo();
         return;
       }
+      const own = historyKindOf({ scope, registries });
+      if (own) return own.undo?.();
       void client.undo();
     },
     redo: () => {
@@ -295,11 +300,17 @@ export function registerCanvasCommands({
         owner.onRedo?.();
         return;
       }
+      const own = historyKindOf({ scope, registries });
+      if (own) return own.redo?.();
       void client.redo();
     },
-    onUndoStepsChange: (listener) => ({
-      dispose: onDocumentStepsChange(client, listener),
-    }),
+    onUndoStepsChange: (listener) => {
+      const stops = [
+        onDocumentStepsChange(client, listener),
+        onKindHistory({ scope, registries }, listener),
+      ];
+      return { dispose: () => stops.forEach((stop) => stop()) };
+    },
     // File ▸ Open PDF… — pick a PDF or Illustrator file and route it to the
     // paged.pdf importer (the PDF reader → host.nativeDocument.open). The
     // menu-driven counterpart to drag-drop; resolves the importer by the
@@ -362,7 +373,7 @@ export function registerCanvasCommands({
     // a sheet's workbook, a web frame's source, a Word file's
     // original OPC — none of which an IDML export can carry.
     savePaged: async () => {
-      if (!handle || handle.pageCount === 0) return;
+      if (!kindDocumentOf(scope) && !handle?.pageCount) return;
       await savePagedFile(savePagedContext(saveDoors)).catch((err: unknown) => {
         // A failed save that reaches only the devtools console is a
         // failed save the user believes succeeded — and with no

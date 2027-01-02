@@ -84,6 +84,7 @@ import type {
   EditContextContribution,
   ElementId,
   ElementGeometryItem,
+  DocumentKindContribution,
   ExporterContribution,
   ControlBarGroupContribution,
   ControlContribution,
@@ -292,6 +293,9 @@ export interface HeadlessHost {
   /** Document exporters registered through `contribute.exporter` (K-2 /
    *  S-06), recorded verbatim. */
   exportersContributed(): ExporterContribution[];
+  /** Document kinds registered through `contribute.documentKind` (editor
+   *  ADR 1266), recorded verbatim. */
+  documentKindsContributed(): DocumentKindContribution[];
   /** Control-bar groups registered through `contribute.controlBarGroup`
    *  (extensions ADR 348), recorded verbatim. The harness wires the
    *  registry, so `supports("controlBar.groups@1")` is true headlessly. */
@@ -700,6 +704,10 @@ function makeEngineEditor(
       exporters: recordingRegistry<ExporterContribution, "exporter">(
         "exporter",
       ),
+      documentKinds: recordingRegistry<
+        DocumentKindContribution,
+        "documentKind"
+      >("documentKind"),
       controlBarGroups: recordingRegistry<
         ControlBarGroupContribution,
         "controlBarGroup"
@@ -1221,6 +1229,7 @@ export async function createHeadlessHost(
       objectTypes: [{ type: "webFrame", bakedFallback: "rectangle" }],
       importers: ["media.paged.harness.importer.xlsx"],
       exporters: ["media.paged.harness.exporter.xlsx"],
+      documentKinds: ["media.paged.harness.documentKind.workbook"],
     },
   };
   let { host, dispose: disposeHostFacades } = buildHost(NEUTRAL, "warn");
@@ -1253,6 +1262,8 @@ export async function createHeadlessHost(
       recorded<ObjectTypeContribution>("objectType"),
     importersContributed: () => recorded<ImporterContribution>("importer"),
     exportersContributed: () => recorded<ExporterContribution>("exporter"),
+    documentKindsContributed: () =>
+      recorded<DocumentKindContribution>("documentKind"),
     controlBarGroupsContributed: () =>
       recorded<ControlBarGroupContribution>("controlBarGroup"),
     controlsContributed: () => recorded<ControlContribution>("control"),
@@ -1509,6 +1520,7 @@ export type ContributionCategory =
   | "objectTypes"
   | "importers"
   | "exporters"
+  | "documentKinds"
   | "presentations"
   | "views"
   | "objectModelKinds"
@@ -1523,6 +1535,7 @@ export const CONTRIBUTION_CATEGORIES: readonly ContributionCategory[] = [
   "objectTypes",
   "importers",
   "exporters",
+  "documentKinds",
   "presentations",
   "views",
   "objectModelKinds",
@@ -1620,6 +1633,7 @@ export function diffManifestContributions(
     objectTypes: (c.objectTypes ?? []).map((e) => e.type),
     importers: c.importers ?? [],
     exporters: c.exporters ?? [],
+    documentKinds: c.documentKinds ?? [],
     presentations: c.presentations ?? [],
     views: c.views ?? [],
     objectModelKinds: (c.objectModel?.kinds ?? []).map((k) => k.kind),
@@ -1756,6 +1770,7 @@ export async function checkManifestConformance(
       objectTypes: ids("objectType"),
       importers: ids("importer"),
       exporters: ids("exporter"),
+      documentKinds: ids("documentKind"),
       presentations: ids("presentation"),
       views: ids("view"),
       objectModelKinds: [...new Set(kinds)],

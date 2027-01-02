@@ -70,6 +70,7 @@ import {
   documentTitleOf,
   getOpenFileHandle,
   importedSourceName,
+  kindDocumentOf,
   noteDownloadRequested,
   openFileConflict,
   operationFeedbackOf,
@@ -94,6 +95,7 @@ import { defineMessages, t } from "@paged-media/strings";
 import { documentRevision } from "../embed/revision";
 import { commitToLibrary, copyBaseName } from "./library-save";
 import { prepareDocument, type Preparer } from "./prepare-document";
+import { saveKindDocument } from "./save-kind";
 
 const M = defineMessages("app.savePaged", {
   pagedDocument: "Paged document",
@@ -143,11 +145,14 @@ export interface SavePagedContext {
     name: string;
     revision: number;
     document?: string;
+    /** The file's format, of an application's own document (editor ADR
+     *  1266). Absent: `.paged`. */
+    format?: { id: string; extension: string; mimeType: string };
   }) => unknown;
   sourceName: string | null | undefined;
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
    *  in the app). */
-  download?: (bytes: Uint8Array, fileName: string) => void;
+  download?: (bytes: Uint8Array, fileName: string, type?: string) => void;
   /** Asks where a document's first save goes when no Save a
    *  working copy dialog is mounted (the app: `chooseSaveDestination`).
    *  Absent: no way to ask, and that save downloads. */
@@ -173,8 +178,12 @@ export const copyName = (fileName: string): string =>
 
 const MIME = "application/x-paged+zip";
 
-function browserDownload(bytes: Uint8Array, fileName: string): void {
-  const blob = new Blob([bytes.slice()], { type: MIME });
+export function browserDownload(
+  bytes: Uint8Array,
+  fileName: string,
+  type = MIME,
+): void {
+  const blob = new Blob([bytes.slice()], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -183,13 +192,13 @@ function browserDownload(bytes: Uint8Array, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-const detailOf = (err: unknown): string | null =>
+export const detailOf = (err: unknown): string | null =>
   err instanceof Error ? err.message : err == null ? null : String(err);
 
 /** Where this save writes, when it is not the document's own destination:
  *  a file just chosen (committed as the destination only once written),
  *  the library, or a named download. */
-type Chosen =
+export type Chosen =
   | { kind: "file"; handle: WritableFileHandle; commit: boolean }
   | { kind: "library"; name?: string }
   | { kind: "download"; name: string };
@@ -283,7 +292,7 @@ function resolveFileConflict(scope: EditorScope): void {
 
 /** A save the person called off: said once, the document unchanged (the
  *  open follow-up of A5: a cancelled question used to report nothing). */
-function reportCancelled(
+export function reportCancelled(
   scope: EditorScope,
   action: string,
   reason = t(M.noLocation),
@@ -318,6 +327,8 @@ const ofItsDocument = (ctx: SavePagedContext): SavePagedContext => ({
  *  whose destination question was cancelled stores nothing and says so. */
 export async function savePagedFile(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
+  const own = kindDocumentOf(ctx.scope);
+  if (own) return saveKindDocument(ctx, own, "save");
   const { scope } = ctx;
   // Editor ADRs 1203 and 1248 (A5) — the first save of a document with no
   // destination asks for one, which every later save writes to. An
@@ -360,6 +371,8 @@ export async function savePagedFile(asked: SavePagedContext): Promise<void> {
  */
 export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
+  const own = kindDocumentOf(ctx.scope);
+  if (own) return saveKindDocument(ctx, own, "copy");
   const prepared = await prepareDocument(ctx.scope, ctx.willSave, "copy");
   if (prepared !== "keep") await writeCopy(ctx, prepared === "ready");
 }
@@ -426,6 +439,17 @@ async function writeCopy(ctx: SavePagedContext, whole = false): Promise<void> {
   throw new Error(
     `${written.kind === "failed" ? written.code : "no-target"}: the copy was not written`,
   );
+}
+
+/**
+ * File ▸ Save as…: ask where the document goes from now on. Of a Paged
+ * document that is a copy the person makes its destination; an
+ * application's own document also chooses its format.
+ */
+export async function savePagedAs(asked: SavePagedContext): Promise<void> {
+  const ctx = ofItsDocument(asked);
+  const own = kindDocumentOf(ctx.scope);
+  return own ? saveKindDocument(ctx, own, "save-as") : savePagedCopy(ctx);
 }
 
 /** The first save of a document into this browser's library, as `name`
@@ -562,6 +586,38 @@ async function runSave(
     return;
   }
 
+  await deliver(ctx, report, now, {
+    bytes,
+    fileName,
+    mimeType: MIME,
+    revision,
+    chosen,
+    saved,
+  });
+}
+
+/** One document's bytes on their way out. */
+export interface Delivery {
+  readonly bytes: Uint8Array;
+  /** The name a download gets. */
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly revision: number | null;
+  readonly chosen: Extract<Chosen, { kind: "file" | "download" }> | null;
+  /** The bytes are where the document is kept: it is saved as of them. */
+  saved(): void;
+}
+
+/** Write a running save's bytes to the document's file, or hand them to the
+ *  browser as a download, and say which. Ends the running save. */
+export async function deliver(
+  ctx: Pick<SavePagedContext, "scope" | "download" | "mode">,
+  report: SaveStateStore,
+  now: () => number,
+  { bytes, fileName, mimeType, revision, chosen, saved }: Delivery,
+): Promise<void> {
+  const { scope } = ctx;
+  const finished = () => report.dispatch({ type: "save-finished", at: now() });
   // The document's file: the one just chosen (13.11), committed as the
   // destination only once it took the bytes, or the one it saves to (A5).
   // A save that did not reach the file must not look like one that did:
@@ -582,11 +638,11 @@ async function runSave(
     };
     const written: WriteBackResult =
       chosen?.kind === "file"
-        ? await writeToChosenFile(scope, chosen.handle, bytes, MIME, {
+        ? await writeToChosenFile(scope, chosen.handle, bytes, mimeType, {
             ...options,
             commit: chosen.commit,
           })
-        : await writeBackToOpenFile(scope, bytes, MIME, options);
+        : await writeBackToOpenFile(scope, bytes, mimeType, options);
     if (written.kind === "written") {
       report.dispatch({
         type: "stored",
@@ -618,7 +674,7 @@ async function runSave(
   // No file: a download, so the work is on this device either way. It is
   // a request to the browser, never a file written (ADR 1221, amended).
   const downloadName = chosen?.kind === "download" ? chosen.name : fileName;
-  (ctx.download ?? browserDownload)(bytes, downloadName);
+  (ctx.download ?? browserDownload)(bytes, downloadName, mimeType);
   noteDownloadRequested(scope, downloadName, now());
   // Asked and answered: a browser that can only download is not asked
   // about on every save.

@@ -17,6 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+import { needsSave } from "@paged-media/repository";
 import { useEffect } from "react";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useContextEntered } from "../state/edit-context-stack";
@@ -53,10 +54,7 @@ export function UnsavedChangesGuard() {
   const entered = useContextEntered();
   const meta = useDocumentMeta();
   const saveState = useSaveState();
-  const dirty =
-    (meta?.dirty ?? false) ||
-    (saveState.document?.origin.kind === "recovered" &&
-      saveState.saved === null);
+  const dirty = (meta?.dirty ?? false) || needsSave(saveState);
   useEffect(() => {
     if (!dirty && !entered) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

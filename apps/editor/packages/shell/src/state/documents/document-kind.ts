@@ -1,0 +1,426 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The document an application has (editor ADR 1266): the kind its profile
+// names, and the one document of it that is open. Every door (New, Open, a
+// drop, Save, Close, the unload question, Undo) asks here first; an editor
+// without a kind has Paged documents, as before.
+//
+// Two sorts of kind. One keeps its document in its module (a workbook): it
+// counts revisions and has its own history, and the engine holds no page
+// for it. The other's document is the engine's (a Word document is pages):
+// it says how such a file is read and written, and the engine's revision,
+// dirty flag and undo stand.
+
+import type {
+  DocumentFile,
+  DocumentFormat,
+  DocumentKindContribution,
+} from "@paged-media/plugin-api";
+import { useSyncExternalStore } from "react";
+
+import type { ApplicationSpec } from "../../profile/types";
+import { fileExtension } from "../../registries/document-io";
+import { documentRecordOf } from "../document-context";
+import { nameOfFile } from "../document-loader";
+import {
+  createEmitter,
+  documentScoped,
+  scoped,
+  useEditorScope,
+  type EditorScope,
+} from "../editor-scope";
+import { allowImportReplace, setPendingImportSource } from "../import-source";
+import { commitOpenedFile } from "../open-file-handle";
+import type { PagedEditor } from "../paged-editor";
+
+// ── the application ─────────────────────────────────────────────────
+
+const APPLICATION = scoped("application", () => ({
+  spec: null as ApplicationSpec | null,
+  paged: false,
+  ready: (() => Promise.resolve()) as () => Promise<unknown>,
+}));
+
+export interface ApplicationSetup {
+  /** Keep Paged documents though the profile names a kind: an embedding
+   *  host stores `.paged` until it asks for the kind's own files. */
+  readonly pagedFiles?: boolean;
+  /** Settles once the modules of the profile are there. */
+  readonly ready?: () => Promise<unknown>;
+}
+
+/** Say which program `scope`'s editor is, once, as it is made. */
+export function setApplication(
+  scope: EditorScope,
+  spec: ApplicationSpec | null,
+  setup: ApplicationSetup = {},
+): void {
+  const state = scope.get(APPLICATION);
+  state.spec = spec;
+  state.paged = setup.pagedFiles === true;
+  if (setup.ready) state.ready = setup.ready;
+}
+
+export function applicationOf(scope: EditorScope): ApplicationSpec | null {
+  return scope.get(APPLICATION).spec;
+}
+
+/** Does the profile name a document kind whose files this editor keeps? */
+export function keepsKindFiles(scope: EditorScope): boolean {
+  const { spec, paged } = scope.get(APPLICATION);
+  return !paged && spec?.documentKind !== undefined;
+}
+
+type WithKinds = {
+  readonly scope: EditorScope;
+  readonly registries: Pick<PagedEditor["registries"], "documentKinds">;
+};
+
+/** The kind the application is about, if its module is there: whose Undo
+ *  this is, whatever files the editor keeps. */
+export function applicationKindOf(
+  editor: WithKinds,
+): DocumentKindContribution | null {
+  const id = applicationOf(editor.scope)?.documentKind;
+  return (id && editor.registries.documentKinds.get(id)) || null;
+}
+
+/** The kind that answers this editor's file doors, if it is there. */
+export const documentKindOf = (
+  editor: WithKinds,
+): DocumentKindContribution | null =>
+  keepsKindFiles(editor.scope) ? applicationKindOf(editor) : null;
+
+/** The module that keeps the application's history, or null: the engine
+ *  does (or an edit context, which is asked before either). */
+export function historyKindOf(
+  editor: WithKinds,
+): DocumentKindContribution | null {
+  const kind = applicationKindOf(editor);
+  return kind && holdsItsDocument(kind) ? kind : null;
+}
+
+/** Hear the history of the application's own document change, from now on
+ *  and whenever its module comes in. */
+export function onKindHistory(
+  editor: WithKinds,
+  listener: () => void,
+): () => void {
+  const kinds = editor.registries.documentKinds;
+  let heard: { dispose(): void } | undefined;
+  const follow = () => {
+    heard?.dispose();
+    heard = historyKindOf(editor)?.onDidChange?.(listener);
+  };
+  const registered = kinds.onChange(() => {
+    follow();
+    listener();
+  });
+  follow();
+  return () => {
+    registered.dispose();
+    heard?.dispose();
+  };
+}
+
+/** The module that should answer is not there. */
+export class DocumentKindMissing extends Error {
+  constructor(readonly kindId: string) {
+    super(`the document kind "${kindId}" is not registered`);
+    this.name = "DocumentKindMissing";
+  }
+}
+
+/** As `documentKindOf`, once the profile's modules are in. Null for an
+ *  editor of Paged documents. */
+export async function whenDocumentKind(
+  editor: WithKinds,
+): Promise<DocumentKindContribution | null> {
+  if (!keepsKindFiles(editor.scope)) return null;
+  const state = editor.scope.get(APPLICATION);
+  if (!documentKindOf(editor)) await state.ready();
+  const kind = documentKindOf(editor);
+  if (!kind) throw new DocumentKindMissing(state.spec!.documentKind!);
+  return kind;
+}
+
+/** Is the document in the module, and no page of the engine's? */
+export function holdsItsDocument(kind: DocumentKindContribution): boolean {
+  return kind.revision !== undefined;
+}
+
+// ── the open document ───────────────────────────────────────────────
+
+/** The application's open document. */
+export interface KindDocument {
+  /** Its own name for as long as it is open. */
+  readonly key: string;
+  readonly kind: DocumentKindContribution;
+  /** The name of its file, or null for a new one. */
+  readonly name: string | null;
+  /** What Save writes. */
+  readonly format: DocumentFormat;
+  /** The number of its latest change, and of the one a destination holds
+   *  (0 and 0 where the engine counts). */
+  readonly revision: number;
+  readonly saved: number;
+  /** What the person agreed to lose in the file it saves to. */
+  readonly accepted: readonly string[];
+}
+
+const DOCUMENT = documentScoped("kindDocument", () => ({
+  current: null as KindDocument | null,
+  changed: createEmitter<void>(),
+  /** Stops listening to the kind. */
+  off: null as (() => void) | null,
+  /** The last document asked for: they open one after the other. */
+  work: Promise.resolve() as Promise<unknown>,
+  /** How many this document's place has held: their keys. */
+  opened: 0,
+}));
+
+const set = (scope: EditorScope, next: KindDocument | null): void => {
+  const state = scope.get(DOCUMENT);
+  state.current = next;
+  state.changed.emit();
+};
+
+/** The application's open document; null when none is, or the editor's
+ *  documents are Paged ones. */
+export function kindDocumentOf(scope: EditorScope): KindDocument | null {
+  const { current } = scope.get(DOCUMENT);
+  if (!current || holdsItsDocument(current.kind)) return current;
+  // The engine's document: another one may have taken its place since.
+  return documentRecordOf(scope).handle()?.docId === current.key
+    ? current
+    : null;
+}
+
+export function onKindDocument(
+  scope: EditorScope,
+  listener: () => void,
+): () => void {
+  return scope.get(DOCUMENT).changed.subscribe(listener);
+}
+
+/** The application's open document, re-read as it changes. */
+export function useKindDocument(): KindDocument | null {
+  const scope = useEditorScope();
+  const read = () => kindDocumentOf(scope);
+  return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
+}
+
+/** Has the module's document changes no destination holds? */
+export function kindDocumentDirty(doc: KindDocument | null): boolean {
+  return doc !== null && doc.revision !== doc.saved;
+}
+
+/** Is a module's own document open: one the engine has no page of? */
+export function moduleDocumentOf(scope: EditorScope): KindDocument | null {
+  const doc = kindDocumentOf(scope);
+  return doc && holdsItsDocument(doc.kind) ? doc : null;
+}
+
+/** A destination confirmed `revision` of `key`'s document, and what the
+ *  person agreed to leave out of it. */
+export function kindDocumentSaved(
+  scope: EditorScope,
+  key: string,
+  saved: {
+    revision: number;
+    format: DocumentFormat;
+    accepted: readonly string[];
+    name?: string;
+  },
+): void {
+  const doc = scope.get(DOCUMENT).current;
+  if (doc?.key !== key) return;
+  set(scope, {
+    ...doc,
+    name: saved.name ?? doc.name,
+    saved: saved.revision,
+    format: saved.format,
+    accepted: saved.accepted,
+  });
+  if (saved.name !== undefined)
+    documentRecordOf(scope).setSourceName(nameOfFile(saved.name));
+}
+
+// ── formats ─────────────────────────────────────────────────────────
+
+const opens = (f: DocumentFormat) => f.open !== false;
+const saves = (f: DocumentFormat) => f.save !== false;
+
+/** The format a file is in by its name, among those `kind` opens. */
+export function formatOfFile(
+  kind: DocumentKindContribution,
+  fileName: string,
+  may: "open" | "save" = "open",
+): DocumentFormat | null {
+  const ext = fileExtension(fileName);
+  return (
+    kind.formats.find(
+      (f) =>
+        (may === "open" ? opens(f) : saves(f)) && f.extensions.includes(ext),
+    ) ?? null
+  );
+}
+
+export const openFormats = (kind: DocumentKindContribution) =>
+  kind.formats.filter(opens);
+export const saveFormats = (kind: DocumentKindContribution) =>
+  kind.formats.filter(saves);
+
+/** The extensions `kind` opens, as a person reads them: ".xlsx, .csv". */
+export const openExtensions = (kind: DocumentKindContribution): string =>
+  [...new Set(openFormats(kind).flatMap((f) => f.extensions))].join(", ");
+
+/** What a document opened from `file` is saved as: its own format, or the
+ *  kind's first where that one is not written (a template). */
+function savedAs(
+  kind: DocumentKindContribution,
+  fileName: string | null,
+): { format: DocumentFormat; untitled: boolean } {
+  const own = fileName === null ? null : formatOfFile(kind, fileName, "save");
+  const format = own ?? saveFormats(kind)[0];
+  if (!format)
+    throw new Error(`the document kind "${kind.id}" saves in no format`);
+  return { format, untitled: own === null };
+}
+
+// ── opening, making and closing one ─────────────────────────────────
+
+/** Hear the module's document change: its revision is the dirty flag. */
+function follow(scope: EditorScope, key: string): void {
+  const state = scope.get(DOCUMENT);
+  state.off?.();
+  const { kind } = state.current!;
+  const heard = kind.onDidChange?.(() => {
+    const doc = state.current;
+    if (doc?.key !== key) return;
+    const revision = kind.revision?.() ?? 0;
+    if (revision === doc.revision) state.changed.emit();
+    else set(scope, { ...doc, revision });
+  });
+  state.off = heard ? () => heard.dispose() : null;
+}
+
+/** What to put on screen. */
+export interface KindRequest {
+  /** The file to open, or the template of a new document; absent: a blank
+   *  one. */
+  readonly file?: File;
+  /** The file is a template: the document has no name and no destination. */
+  readonly template?: boolean;
+  /** Give up when a document is open by its turn: the blank document an
+   *  editor starts with. */
+  readonly yields?: boolean;
+}
+
+/** Bytes of a file as a kind takes them. */
+const readFile = async (file: File): Promise<DocumentFile> => ({
+  name: file.name,
+  bytes: new Uint8Array(await file.arrayBuffer()),
+  mimeType: file.type,
+});
+
+/**
+ * Put a document of `kind` on screen: a new one, or `file`'s. They are made
+ * one after the other, so the last one asked for is the one that stays. A
+ * request that fails leaves the open document as it was and rejects.
+ * Resolves false when it yielded to one that is open.
+ */
+export async function openKindDocument(
+  editor: Pick<PagedEditor, "scope" | "client">,
+  kind: DocumentKindContribution,
+  request: KindRequest = {},
+): Promise<boolean> {
+  const { scope } = editor;
+  const state = scope.get(DOCUMENT);
+  const before = state.work;
+  const run = async (): Promise<boolean> => {
+    await before.catch(() => undefined);
+    if (request.yields && state.current) return false;
+    await load(editor, kind, request);
+    return true;
+  };
+  const work = run();
+  state.work = work;
+  return work;
+}
+
+async function load(
+  editor: Pick<PagedEditor, "scope" | "client">,
+  kind: DocumentKindContribution,
+  request: KindRequest,
+): Promise<void> {
+  const { scope, client } = editor;
+  const state = scope.get(DOCUMENT);
+  const { file } = request;
+  const given = file ? await readFile(file) : undefined;
+  const { format, untitled } = savedAs(kind, file?.name ?? null);
+  const template =
+    request.template === true || (file !== undefined && untitled);
+  // A module whose document is the engine's opens it through the host's own
+  // doors: the question was asked, and the file names the document.
+  setPendingImportSource(scope, file?.name ?? kind.title);
+  allowImportReplace(scope);
+  try {
+    if (given && !template) await kind.open(given);
+    else await kind.newDocument(given);
+  } finally {
+    setPendingImportSource(scope, null);
+  }
+  const inModule = holdsItsDocument(kind);
+  const docId = documentRecordOf(scope).handle()?.docId;
+  if (!inModule) {
+    if (docId === undefined)
+      throw new Error(`"${kind.id}" opened no document in the editor`);
+    client.markSaved();
+  }
+  const key = inModule ? `${kind.id}#${++state.opened}` : docId!;
+  const named = file && !template ? file : null;
+  commitOpenedFile(scope, { file: named, own: true });
+  documentRecordOf(scope).setSourceName(named && nameOfFile(named.name));
+  const revision = kind.revision?.() ?? 0;
+  set(scope, {
+    key,
+    kind,
+    name: named?.name ?? null,
+    format,
+    revision,
+    saved: revision,
+    accepted: [],
+  });
+  follow(scope, key);
+}
+
+/** Let the open document go: nothing of it is on screen afterwards. The
+ *  caller asked about unsaved work. */
+export async function closeKindDocument(scope: EditorScope): Promise<void> {
+  const state = scope.get(DOCUMENT);
+  const doc = state.current;
+  state.off?.();
+  state.off = null;
+  set(scope, null);
+  commitOpenedFile(scope, { file: null });
+  documentRecordOf(scope).setSourceName(null);
+  await doc?.kind.close?.();
+}

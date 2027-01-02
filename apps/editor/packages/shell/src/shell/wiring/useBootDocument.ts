@@ -19,14 +19,18 @@
 
 import { t } from "@paged-media/strings";
 import { useEffect, useRef } from "react";
+import { openInApplication } from "../../state/commands/application-files";
 import { mintBlankDocument } from "../../state/commands/file-commands";
 import { useDocument } from "../../state/document-context";
+import { keepsKindFiles } from "../../state/documents/document-kind";
 import { LOAD } from "../../state/messages";
 import { useOperationFeedback } from "../../state/operation-feedback";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { shellWarning } from "../shell-warning";
 
-/** Solo mode — the boot artboard (`PagedShell`'s `initialDocumentSizePt`).
+/** Solo mode — the boot artboard (`PagedShell`'s `initialDocumentSizePt`),
+ *  or a new document of the application's own kind (editor ADR 1266),
+ *  which gives way to anything asked for meanwhile.
  *
  *  Fires ONCE, and only when there is genuinely no document. Guarded by a
  *  ref rather than by `handle` alone because `handle` transitions null →
@@ -41,14 +45,19 @@ export function useBootDocument(
   const feedback = useOperationFeedback();
   const bootDocRef = useRef(false);
   useEffect(() => {
-    if (!initialDocumentSizePt) return;
-    if (bootDocRef.current) return;
-    if (!paged || handle) return;
-    bootDocRef.current = true;
-    void mintBlankDocument(paged, initialDocumentSizePt, {
+    if (bootDocRef.current || !paged || handle) return;
+    const sinks = {
       setStatus,
-      pushWarning: (w) => feedback.report(shellWarning(w)),
-    }).catch((err) => {
+      pushWarning: (w: string) => feedback.report(shellWarning(w)),
+    };
+    if (keepsKindFiles(paged.scope)) {
+      bootDocRef.current = true;
+      void openInApplication(paged, { yields: true }, sinks);
+      return;
+    }
+    if (!initialDocumentSizePt) return;
+    bootDocRef.current = true;
+    void mintBlankDocument(paged, initialDocumentSizePt, sinks).catch((err) => {
       // A boot document that fails must SAY so. Silently continuing
       // leaves an app whose every plugin menu entry is greyed for a
       // reason the user cannot see.

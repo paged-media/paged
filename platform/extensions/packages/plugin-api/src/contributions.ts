@@ -149,3 +149,12 @@ export type {
   HostHandleRouter,
   MarqueeRectPageLocal,
 } from "./editor.js";
+
+// Document kinds (editor ADR 1266).
+export type {
+  DocumentFile,
+  DocumentFormat,
+  DocumentKindContribution,
+  DocumentKindRegistry,
+  SerializedDocument,
+} from "./host-files.js";

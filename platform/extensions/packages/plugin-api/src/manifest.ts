@@ -423,6 +423,9 @@ export interface PluginContributions {
   /** Exporter ids the bundle registers (K-2 / S-06). Must be namespaced
    *  by `id`. */
   exporters?: string[];
+  /** Document kind ids the bundle registers (editor ADR 1266). Must be
+   *  namespaced by `id`. */
+  documentKinds?: string[];
   /** Presentation ids the bundle registers (extensions ADR 345). Must be
    *  namespaced by `id`. */
   presentations?: string[];

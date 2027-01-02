@@ -43,6 +43,11 @@ import {
   type OpenSinks,
 } from "../documents/open-target";
 import {
+  closeKindDocument,
+  holdsItsDocument,
+  kindDocumentOf,
+} from "../documents/document-kind";
+import {
   documentSessionOf,
   documentSessionsOf,
   liveDocumentOf,
@@ -61,6 +66,7 @@ import {
 import { setCurrentLibraryDocument } from "../library-document";
 import { commitOpenedFile, setOpenFileHandle } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
+import { finishKindEdit, openInApplication } from "./application-files";
 import { pageSetupOf } from "./new-document";
 
 export { confirmDiscard };
@@ -98,6 +104,7 @@ export function buildNewDocumentCommand(options: {
       // dialog's Create, a script's `{ widthPt, heightPt, pages, … }`)
       // makes that document; none makes the quick blank page.
       const setup = setupFromPayload(payload);
+      if ((await openInApplication(editor, {}, options)) !== "paged") return;
       if (
         !(await confirmOpen(editor.scope, editor.client, {
           action: t(REPLACE.creatingNew),
@@ -225,6 +232,12 @@ export async function openFile(
   if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.open, sinks)) return;
   const head = await headOf(editor, file, FEEDBACK_ACTIONS.open, sinks);
   if (!head) return;
+  const inKind = await openInApplication(
+    editor,
+    { file, from: sinks.from },
+    sinks,
+  );
+  if (inKind !== "paged") return;
   const nothingOpen = !hasDocument(editor);
   // Open already (editor ADR 1250, decision 9): its tab is shown.
   const open = sinks.again ? null : await sessionOfFile(editor.scope, file);
@@ -362,6 +375,14 @@ export async function openDocumentFile(
   sinks: OpenSinks,
   options: { replace?: boolean } = {},
 ): Promise<OpenOutcome<void>> {
+  const inKind = await openInApplication(editor, { file, agreed: true }, sinks);
+  if (inKind !== "paged")
+    return {
+      result: undefined,
+      client: editor.client,
+      scope: editor.scope,
+      landed: inKind === "opened",
+    };
   return openDocumentIn(
     editor,
     (target) => loadDocumentFile(target.client, file, target.callbacks(sinks)),
@@ -740,6 +761,16 @@ export function buildNewFromBriefCommand(
  * when it closed.
  */
 export async function closeDocument(editor: PagedEditor): Promise<boolean> {
+  const own = kindDocumentOf(editor.scope);
+  if (own) {
+    if (!(await finishKindEdit(editor.scope))) return false;
+    if (holdsItsDocument(own.kind)) {
+      const name = own.name ?? t(REPLACE.aDocument);
+      if (!(await confirmClose(editor, name))) return false;
+      await closeKindDocument(editor.scope);
+      return true;
+    }
+  }
   if (!hasDocument(editor)) return false;
   const sessions = documentSessionsOf(editor.scope);
   // What was typed and not entered yet, or is still with a plugin, is an
@@ -754,6 +785,7 @@ export async function closeDocument(editor: PagedEditor): Promise<boolean> {
     await sessions.drop(session.key);
     return true;
   }
+  if (own) await closeKindDocument(editor.scope);
   editor.document.resetForNewDocument();
   editor.document.setHandle(null);
   setCurrentLibraryDocument(editor.scope, null);
@@ -777,6 +809,7 @@ export async function confirmLeave(
   // What was typed and not entered yet, or is still with a plugin, is an
   // edit too (as for a close).
   if (!(await sessions.finish())) return false;
+  if (!(await finishKindEdit(editor.scope))) return false;
   if (!sessions.attached() || !sessions.multiple())
     return confirmReplace(editor.scope, editor.client, { action });
   for (const session of sessions.snapshot().open) {

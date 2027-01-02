@@ -65,6 +65,10 @@ const TAKES: {
   seed: [isString, "a seed's name"],
   sample: [isString, "a sample's id"],
   samplesUrl: [isString, "the catalog's address"],
+  files: [
+    (v) => v === "paged" || v === "application",
+    '"paged" or "application"',
+  ],
   actions: [isObject, "an object of functions (save, submit, …)"],
   values: [isObject, "an object of field names and values"],
   jobId: [isString, "a text"],

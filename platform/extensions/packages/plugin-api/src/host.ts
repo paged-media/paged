@@ -47,9 +47,7 @@ import type {
   StatusItemContribution,
   MarginBandContribution,
   CursorSpec,
-  ExporterContribution,
   FrameSurfaceContribution,
-  ImporterContribution,
   KeybindingContribution,
   OverlayContribution,
   PagedEditor,
@@ -115,6 +113,7 @@ import type {
 import type { DocumentSurface } from "./host-document.js";
 import type { DocumentsDoor } from "./open-documents.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
+import type { FileDoors } from "./host-files.js";
 import type { OpenPanelOptions } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
@@ -305,7 +304,7 @@ export interface MenuContribution {
   formerPaths?: readonly string[];
 }
 
-export interface ContributionSurface extends ControlBarDoors {
+export interface ContributionSurface extends ControlBarDoors, FileDoors {
   tool(contribution: ToolContribution): Disposable;
   panel(contribution: PanelContribution): Disposable;
   /**
@@ -415,24 +414,6 @@ export interface ContributionSurface extends ControlBarDoors {
    * carrier).
    */
   objectType(contribution: ObjectTypeContribution): Disposable;
-  /**
-   * Register a document IMPORTER (K-2 / S-06): claim file extensions /
-   * MIME types so an opened file (File menu, drag-drop, or
-   * `host.shell.pickFile`) routes its bytes to THIS plugin's `import()`
-   * instead of the default IDML loader — the plugin owns what the file
-   * becomes (load into its own engine, lower a range, …; it does not
-   * replace the document unless it chooses to). Capability-gated: the
-   * `id` must be listed in `contributes.importers[]`. Probe
-   * `supports("contribute.importer@1")`.
-   */
-  importer(contribution: ImporterContribution): Disposable;
-  /**
-   * Register a document EXPORTER (K-2 / S-06): produce bytes for a file
-   * type on demand (the export UI lists it and pulls on save).
-   * Capability-gated: the `id` must be listed in
-   * `contributes.exporters[]`.
-   */
-  exporter(contribution: ExporterContribution): Disposable;
   /**
    * Register a BINDING PROVIDER (ADR-023 phase A): while the edit
    * context named by `contextType` is ACTIVE, this bundle resolves what
@@ -1179,6 +1160,7 @@ export interface SvgExportResult {
 export type { DocumentSurface } from "./host-document.js";
 export type { DocumentOpenedEvent } from "./open-documents.js";
 export type { ControlBarDoors } from "./host-control-bar.js";
+export type { FileDoors } from "./host-files.js";
 
 /**
  * The schema'd value of one `x-paged:*` Label entry (facility design

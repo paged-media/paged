@@ -39,6 +39,7 @@
 //    Widening a handle type here is an API addition and gets the
 //    same review as any other surface change.
 
+import type { DocumentKindRegistry } from "./host-files.js";
 import type { ComponentType } from "react";
 
 import type {
@@ -1364,6 +1365,8 @@ export interface ShellRegistries {
   importers?: ImporterRegistry;
   /** K-2 / S-06 — document exporters (plugin → file). Optional likewise. */
   exporters?: ExporterRegistry;
+  /** Document kinds (editor ADR 1266). Optional likewise. */
+  documentKinds?: DocumentKindRegistry;
   /** Frame surfaces (extensions ADR 334). Optional likewise: without it
    *  the SDK warns and `supports("editContext.frameSurface@1")` is false. */
   frameSurfaces?: FrameSurfaceRegistry;

@@ -77,6 +77,7 @@ export type FakeRegistryName =
   | "objectTypes"
   | "importers"
   | "exporters"
+  | "documentKinds"
   | "frameSurfaces"
   | "controlBarGroups"
   | "controls"
@@ -774,6 +775,7 @@ export function createFakeEditor(options: FakeEditorOptions = {}): FakeEditor {
       objectTypes: registry("objectTypes", byId),
       importers: registry("importers", byId),
       exporters: registry("exporters", byId),
+      documentKinds: registry("documentKinds", byId),
       frameSurfaces: registry("frameSurfaces", (c) =>
         String(c.contextType ?? ""),
       ),

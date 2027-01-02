@@ -2088,5 +2088,22 @@
   "shell.libraryMoved.note": "„Beide behalten“ speichert Ihre Arbeit als eigenes Dokument, {copy}. „Trotzdem speichern“ macht sie zur neuesten Version; die andere bleibt im Verlauf.",
   "shell.libraryMoved.cancel": "Abbrechen",
   "shell.libraryMoved.saveAnyway": "Trotzdem speichern",
-  "shell.libraryMoved.keepBoth": "Beide behalten"
+  "shell.libraryMoved.keepBoth": "Beide behalten",
+  "shell.applicationFiles.finishEdit": "die Eingabe abschließen",
+  "shell.applicationFiles.moduleMissing": "Dieser Editor ist nicht bereit: Ein Teil davon wurde nicht geladen. Laden Sie die Seite neu.",
+  "shell.applicationFiles.newFailed": "Das neue Dokument konnte nicht angelegt werden: {reason} Das geöffnete Dokument bleibt unverändert.",
+  "shell.applicationFiles.openFailed": "{name} konnte nicht geöffnet werden: {reason} Das geöffnete Dokument bleibt unverändert.",
+  "shell.applicationFiles.otherFormat": "{name} wurde nicht geöffnet. Dieser Editor öffnet {formats}. Das geöffnete Dokument bleibt unverändert.",
+  "shell.kindSave.cancel": "Abbrechen",
+  "shell.kindSave.copyBody": "Die Kopie wird heruntergeladen. Das geöffnete Dokument behält seine Datei.",
+  "shell.kindSave.download": "Herunterladen",
+  "shell.kindSave.fileName": "Dateiname",
+  "shell.kindSave.format": "Format",
+  "shell.kindSave.lossBody": "Diese Teile des Dokuments fehlen in einer {format}-Datei. Im geöffneten Dokument bleiben sie, bis Sie es schließen.",
+  "shell.kindSave.lossTitle": "{name} kann nicht alles aufnehmen",
+  "shell.kindSave.nameBody": "Dieser Browser speichert Dateien als Download. Auch spätere Speichervorgänge laden die Datei herunter.",
+  "shell.kindSave.otherFormat": "Anderes Format wählen …",
+  "shell.kindSave.saveAs": "Speichern unter",
+  "shell.kindSave.saveCopy": "Kopie speichern",
+  "shell.kindSave.write": "Ohne sie speichern"
 }

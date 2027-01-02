@@ -343,6 +343,13 @@
             "type": "string"
           }
         },
+        "documentKinds": {
+          "description": "Document kind ids the bundle registers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "objectModel": {
           "description": "ADR 323 — the object model contributed through host.contribute.objectModel. schema/args are inline or a bundle-relative path to a JSON file.",
           "type": "object",

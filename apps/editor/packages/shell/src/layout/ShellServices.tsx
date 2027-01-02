@@ -40,6 +40,7 @@ import {
   LibraryMovedDialog,
 } from "../chrome/file-dialogs/conflict-dialogs";
 import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
+import { KindSaveDialog } from "../chrome/file-dialogs/KindSaveDialog";
 import { UnpreparedDialog } from "../chrome/file-dialogs/UnpreparedDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
 import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
@@ -142,6 +143,7 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       >
         <UnpreparedDialog />
         <SaveWorkingCopyDialog />
+        <KindSaveDialog />
         <LibraryMovedDialog />
         <FileConflictDialog />
       </DialogErrorBoundary>

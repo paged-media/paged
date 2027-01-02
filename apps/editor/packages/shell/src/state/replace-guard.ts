@@ -45,6 +45,7 @@
 
 import { t } from "@paged-media/strings";
 import { REPLACE } from "./messages";
+import { kindDocumentDirty, moduleDocumentOf } from "./documents/document-kind";
 import { cancelPendingPlacement } from "./pending-placement";
 import {
   documentScoped,
@@ -369,6 +370,9 @@ export async function documentDirty(
   scope: EditorScope,
   client: DirtySource,
 ): Promise<boolean> {
+  // A module's own document (editor ADR 1266): the engine holds none of it.
+  const own = moduleDocumentOf(scope);
+  if (own) return kindDocumentDirty(own) || documentNeedsSave(scope);
   try {
     if ((await client.documentMeta()).dirty) return true;
   } catch {
@@ -410,7 +414,9 @@ export async function confirmReplace(
   if (!(await documentDirty(scope, client))) return true;
   await runBeforeReplace(scope);
   if (g.surfaces === 0) return globalThis.confirm(replaceConfirmText(request));
-  const log = await Promise.resolve(client.undoLog?.()).catch(() => undefined);
+  const log = moduleDocumentOf(scope)
+    ? undefined
+    : await Promise.resolve(client.undoLog?.()).catch(() => undefined);
   const edits = log
     ? unsavedSteps(log, saveStateOf(scope).get().saved?.at ?? null)
     : null;
@@ -426,6 +432,8 @@ export async function confirmReplace(
     // problem); here it only means the document is kept.
     return false;
   }
+  const own = moduleDocumentOf(scope);
+  if (own) return !kindDocumentDirty(own);
   try {
     return !(await client.documentMeta()).dirty && !documentNeedsSave(scope);
   } catch {

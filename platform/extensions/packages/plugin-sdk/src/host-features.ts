@@ -79,6 +79,8 @@ export const HOST_FEATURES: readonly string[] = [
   "model@1",
   "contribute.importer@1",
   "contribute.exporter@1",
+  // Editor ADR 1266 — a module's own document in an application.
+  "contribute.documentKind@1",
   "document.mutate@1",
   // Engine ADR 1004 — `mutate(…, { amend })` joins the undo step a change
   // committed, and `onDidChange` events carry that step's `appliedSeq`.

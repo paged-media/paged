@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import {
   admitAiService,
   withholdAiService,
+  setApplication,
   setLibrary,
   setChromeStorageScope,
   recoveryCloseFor,
@@ -134,6 +135,10 @@ export interface MountOptions {
   onShell?: (shell: ShellAccess) => void;
   /** The words the editor shows (a locale's catalogue); else English. */
   strings?: Strings;
+  /** Whose files an application keeps (editor ADR 1266): its own, or
+   *  `.paged`. Default: its own where the editor is the page, `.paged` in an
+   *  embedding host, which stores those today. */
+  files?: "paged" | "application";
   /** Where the engine's wasm is served; else this build's own asset. */
   engineWasm?: string;
   /** The page's dev and demo tools: the live-demo playground and the docs'
@@ -187,6 +192,14 @@ export function createEditorInstance(
   // development build's page entry (or with `?debug=panels`), and only
   // under a profile that permits them (the brief's §23).
   const surfaces = registeredSurfaces(profile, options.devTools === true);
+  const services = createEditorServices(scope);
+  setApplication(scope, profile.application, {
+    // A host stores `.paged` until it asks for the application's own files.
+    pagedFiles:
+      (options.files ?? (options.ownsPage ? "application" : "paged")) ===
+      "paged",
+    ready: () => services.boot.settled(),
+  });
   const problems = [
     ...(host?.problems ?? []),
     ...resolved.problems,
@@ -214,7 +227,7 @@ export function createEditorInstance(
     ownsPage: options.ownsPage === true,
     guardUnload: options.guardUnload === true,
     scope,
-    services: createEditorServices(scope),
+    services,
     idAliases,
     ...(options.engineWasm ? { engineWasm: options.engineWasm } : {}),
   };
@@ -279,11 +292,14 @@ export function mountEditor(
       options.onClient?.(c);
     },
   });
-  const library = options.library ?? instance.surfaces.plain;
+  const { application } = instance.profile;
+  // An application says what it keeps by itself, where it is the page.
+  const own = options.ownsPage === true ? application : null;
+  const library = options.library ?? own?.library ?? instance.surfaces.plain;
   if (library) startLibrary(instance.scope);
   // Editor ADR 1204 — the recovery journal, this editor's own session.
   const recovery =
-    (options.recovery ?? library)
+    (options.recovery ?? own?.recovery ?? library)
       ? startRecovery(instance.scope, (docId) =>
           instance.services.documentIdentity.of(docId),
         )

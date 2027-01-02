@@ -165,13 +165,14 @@ const pending = new WeakMap<File, WritableFileHandle>();
 
 /** `file` was picked through `handle` (File ▸ Open…, Open recent). Save
  *  writes back to it once the file's load lands (`commitOpenedFile`), and
- *  only when it is a `.paged`; until then the open document keeps its own
- *  destination. Returns `file`. */
+ *  only when it is a `.paged` or a file of the application's own kind;
+ *  until then the open document keeps its own destination. Returns
+ *  `file`. */
 export function pendWriteBackHandle(
   file: File,
   handle: WritableFileHandle,
 ): File {
-  if (writesBackTo(file.name)) pending.set(file, handle);
+  pending.set(file, handle);
   return file;
 }
 
@@ -182,6 +183,9 @@ export interface OpenedFile {
   /** A document of the local library: its saves go there, asking nothing,
    *  and it is no imported source. */
   library?: boolean;
+  /** A file of the application's document kind (editor ADR 1266), which
+   *  Save writes in its own format. */
+  own?: boolean;
 }
 
 /**
@@ -195,9 +199,10 @@ export interface OpenedFile {
 export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
   const state = scope.get(HANDLE);
   const file = opened.file;
-  state.current = file && !opened.library ? (pending.get(file) ?? null) : null;
-  state.imported =
-    file && !opened.library && !writesBackTo(file.name) ? file.name : null;
+  const ours = file !== null && (opened.own || writesBackTo(file.name));
+  state.current =
+    file && ours && !opened.library ? (pending.get(file) ?? null) : null;
+  state.imported = file && !opened.library && !ours ? file.name : null;
   state.library = opened.library === true;
   state.download = false;
   // The file as it was read: the revision it holds is the one opened.
@@ -262,14 +267,15 @@ export async function pickPagedDestination(
 }
 
 /**
- * Ask the user where a file of one kind goes (`showSaveFilePicker`): an
- * exported PDF, say (Direct Layout 13.19). The same rules as
+ * Ask the user where a file goes (`showSaveFilePicker`): an exported PDF,
+ * say (Direct Layout 13.19), or a document in one of several formats, the
+ * first one suggested. The same rules as
  * `pickPagedDestination`: from the gesture, never under automation, and a
  * cancel is an answer (nothing is written), not a failure.
  */
 export async function pickFileDestination(
   suggestedName: string,
-  kind: { description: string; mimeType: string; extension: string },
+  ...kinds: { description: string; mimeType: string; extension: string }[]
 ): Promise<DestinationChoice> {
   const picker = (
     globalThis as {
@@ -281,12 +287,10 @@ export async function pickFileDestination(
   return picker({
     suggestedName,
     excludeAcceptAllOption: true,
-    types: [
-      {
-        description: kind.description,
-        accept: { [kind.mimeType]: [kind.extension] },
-      },
-    ],
+    types: kinds.map((kind) => ({
+      description: kind.description,
+      accept: { [kind.mimeType]: [kind.extension] },
+    })),
   }).then(
     (handle): DestinationChoice => ({ kind: "picked", handle }),
     (err: unknown): DestinationChoice =>

@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1070,
+    "command": 1071,
     "keybinding": 259,
     "menu": 747,
     "panel": 141,
@@ -4152,6 +4152,11 @@
     },
     {
       "id": "command:paged.file.publicationSetup",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.file.saveAs",
       "kind": "command",
       "owner": "editor"
     },

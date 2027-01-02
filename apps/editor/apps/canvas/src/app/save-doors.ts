@@ -25,6 +25,8 @@
 
 import type { CanvasClient } from "@paged-media/client";
 import {
+  applicationOf,
+  commandNeeds,
   documentRecordOf,
   liveDocumentOf,
   setSaveDoors,
@@ -36,6 +38,7 @@ import type { EditorInstance } from "./instance";
 import type { Registries } from "./integration/types";
 import {
   chooseSaveDestination,
+  savePagedAs,
   savePagedCopy,
   savePagedFile,
   savePagedToLibrary,
@@ -43,10 +46,11 @@ import {
   type SavePagedContext,
 } from "./save-paged";
 
-import { PAGED_FILE_SAVE_COPY } from "../commands/app/ids";
+import { PAGED_FILE_SAVE_AS, PAGED_FILE_SAVE_COPY } from "../commands/app/ids";
 
 const M = defineMessages("app.saveDoors", {
   saveCopy: "Save a copy…",
+  saveAs: "Save as…",
   save: "Save",
 });
 
@@ -87,9 +91,26 @@ export function savePagedContext(
   };
 }
 
-/** File ▸ Save a copy…: the command and its menu row. */
+/** File ▸ Save a copy…, and Save as… in an application: its menus name
+ *  both (editor ADR 1265). In the general editor Save a copy… can make the
+ *  copy the document's file. */
 export function saveCopyCommands(c: SaveDoorsContext): CommandContribution[] {
   return [
+    ...(applicationOf(c.instance.scope)
+      ? [
+          {
+            id: PAGED_FILE_SAVE_AS,
+            title: t(M.saveAs),
+            category: "File",
+            when: () => !c.instance.actions.save,
+            applicability: commandNeeds("file"),
+            handler: () =>
+              savePagedAs(savePagedContext(c)).catch((err: unknown) =>
+                c.failed(t(M.saveAs), err),
+              ),
+          },
+        ]
+      : []),
     {
       id: PAGED_FILE_SAVE_COPY,
       title: t(M.saveCopy),

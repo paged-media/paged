@@ -55,6 +55,40 @@ export {
   type LeaveReason,
 } from "./sessions";
 export { onEachDocument, onShownDocument } from "./follow";
+export {
+  applicationKindOf,
+  applicationOf,
+  documentKindOf,
+  formatOfFile,
+  historyKindOf,
+  holdsItsDocument,
+  keepsKindFiles,
+  kindDocumentDirty,
+  kindDocumentOf,
+  kindDocumentSaved,
+  moduleDocumentOf,
+  onKindDocument,
+  onKindHistory,
+  openFormats,
+  openKindDocument,
+  saveFormats,
+  setApplication,
+  useKindDocument,
+  whenDocumentKind,
+  type ApplicationSetup,
+  type KindDocument,
+} from "./document-kind";
+export {
+  finishKindEdit,
+  openInApplication,
+  type KindOutcome,
+} from "../commands/application-files";
+export {
+  askKindLosses,
+  askKindName,
+  type KindDestination,
+  type KindSavePurpose,
+} from "../kind-save-questions";
 export { sessionOfFileHandle, sessionOfLibraryDocument } from "./already-open";
 export { editorOfSession, editorShown } from "./editor-of";
 export { selectionOfDocument } from "../selection-context";

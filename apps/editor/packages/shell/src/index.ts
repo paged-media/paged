@@ -740,6 +740,7 @@ export {
 // ── K-2 / S-06 — document importer + exporter registries (Wave 3 IO) ──
 export {
   createImporterRegistry,
+  createDocumentKindRegistry,
   createExporterRegistry,
   fileExtension,
   type ImporterContribution,
@@ -747,6 +748,7 @@ export {
   type ExporterContribution,
   type ExportResult,
   type ImporterRegistry,
+  type DocumentKindRegistry,
   type ExporterRegistry,
   type ImporterRegistryEvent,
   type ExporterRegistryEvent,
@@ -1269,14 +1271,7 @@ export {
   type MenuNode,
   type MenuSubmenu,
 } from "./chrome/menu/tree";
-export {
-  commandsOfTable,
-  resolveMenus,
-  useResolvedMenus,
-  type MenuPlace,
-  type MenuSources,
-  type ResolvedMenus,
-} from "./chrome/menu/resolve";
+export * from "./chrome/menu/resolve";
 export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
@@ -1734,6 +1729,7 @@ export {
   getOpenFileHandle,
   importedSourceName,
   pendWriteBackHandle,
+  pickFileDestination,
   pickPagedDestination,
   savesToLibraryOnly,
   setDownloadDestination,

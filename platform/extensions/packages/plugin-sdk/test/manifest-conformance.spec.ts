@@ -50,6 +50,7 @@ const nothing = (): RegisteredContributions => ({
   objectTypes: [],
   importers: [],
   exporters: [],
+  documentKinds: [],
   presentations: [],
   views: [],
   objectModelKinds: [],

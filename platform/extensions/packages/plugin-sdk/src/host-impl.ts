@@ -195,6 +195,7 @@ import { documentReads } from "./document-reads.js";
 import { createDocumentOpening } from "./document-opening.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
+import { createFileDoors } from "./file-doors.js";
 import {
   createToolDoors,
   type ToolSettingsBackend,
@@ -1961,6 +1962,14 @@ export function createBundleHost(
     }
     return store.add(toDisposable(() => {}));
   };
+  const fileDoors = createFileDoors({
+    declared,
+    assertNamespaced,
+    requireDeclared,
+    registries: () => getEditor().registries,
+    add: (d) => store.add(d),
+    registersNothing,
+  });
   const contribute: ContributionSurface = {
     tool(c) {
       assertNamespaced(c.id, "tool");
@@ -2504,39 +2513,7 @@ export function createBundleHost(
       };
       return handle;
     },
-    // K-2 / S-06 — document IO. Mirrors `command`: namespaced id the
-    // manifest must list, routed to the shell registry. The registry is
-    // OPTIONAL on the handle (a host that hasn't wired it stays
-    // assignable) — when absent the door warns and registers nothing; the headless
-    // harness injects a recording registry so conformance can assert it.
-    importer(c) {
-      assertNamespaced(c.id, "importer");
-      requireDeclared(
-        lists(declared?.importers, c.id),
-        "contribute.importer",
-        `contributes.importers[] must include "${c.id}"`,
-      );
-      const reg = getEditor().registries.importers;
-      if (reg) return store.add(reg.register(c));
-      return registersNothing(
-        "contribute.importer",
-        "the host opens no files through plugins",
-      );
-    },
-    exporter(c) {
-      assertNamespaced(c.id, "exporter");
-      requireDeclared(
-        lists(declared?.exporters, c.id),
-        "contribute.exporter",
-        `contributes.exporters[] must include "${c.id}"`,
-      );
-      const reg = getEditor().registries.exporters;
-      if (reg) return store.add(reg.register(c));
-      return registersNothing(
-        "contribute.exporter",
-        "the host exports no files through plugins",
-      );
-    },
+    ...fileDoors,
     // C-1 — the in-frame scene-layer surface. Capability-gated on
     // `rendering ∋ sceneLayer`; routes submit/clear to the editor's scene
     // channel (`getEditor().sceneLayers` → canvas-wasm submit/clear). When

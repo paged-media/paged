@@ -58,6 +58,7 @@ const MANIFEST: PluginManifest = {
     commands: [`${ID}.command.go`],
     importers: [`${ID}.importer.a`, `${ID}.importer.b`],
     exporters: [`${ID}.exporter.a`, `${ID}.exporter.b`],
+    documentKinds: [`${ID}.documentKind.a`, `${ID}.documentKind.b`],
   },
 };
 
@@ -326,6 +327,22 @@ describe("a contribution the host has no place for", () => {
             title: x,
             extension: `.${x}`,
             export: async () => null,
+          });
+      },
+    ],
+    [
+      "contribute.documentKind",
+      "documentKinds",
+      (host: BundleHost) => {
+        for (const x of ["a", "b"])
+          host.contribute.documentKind({
+            id: `${ID}.documentKind.${x}`,
+            title: x,
+            formats: [],
+            newDocument: async () => {},
+            open: async () => {},
+            finishEdit: async () => {},
+            serialize: async () => ({ bytes: new Uint8Array(), losses: [] }),
           });
       },
     ],
