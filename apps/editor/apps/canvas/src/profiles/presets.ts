@@ -82,6 +82,7 @@ export function soloPreset(profile: SoloProfile): EditorProfile {
       "mode-bar": null,
     },
     ...(profile.features ? { features: profile.features } : {}),
+    ...(profile.application ? { application: profile.application } : {}),
     documentSizePt: profile.documentSizePt,
     storageScope: `.solo.${profile.bundleId}`,
   };
