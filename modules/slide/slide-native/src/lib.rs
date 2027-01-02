@@ -1899,7 +1899,7 @@ impl Builder<'_> {
                 } else {
                     clean_text(&r.text)
                 };
-                if text.is_empty() {
+                if text.is_empty() && !slot::untyped(paras) {
                     continue;
                 }
                 chars += text.chars().count() as u32;

@@ -1333,7 +1333,7 @@ fn referenced_comments(xml: &[u8]) -> BTreeSet<i64> {
 
 /// Make a part with its relationship from the main part and its content
 /// type, when it is not there; its name either way.
-fn ensure_part(
+pub(crate) fn ensure_part(
     pkg: &mut OpcPackage,
     main_part: &str,
     existing: Option<String>,

@@ -68,9 +68,16 @@ describe("host effect panels apply in every edit context [editor-shell.shared-pa
     });
   }
 
-  test("every module's solo profile keeps them", () => {
-    for (const profile of Object.values(SOLO_PROFILES))
+  test("every module's solo profile keeps them, but a word processor's", () => {
+    for (const profile of Object.values(SOLO_PROFILES)) {
+      // What they set has no place in a Word file (editor ADR 1267).
+      if (profile.bundleId === "media.paged.doc") {
+        for (const id of HOST_FX_PANELS)
+          expect(profile.panelIds).not.toContain(id);
+        continue;
+      }
       for (const id of HOST_FX_PANELS)
         expect(profile.panelIds, profile.bundleId).toContain(id);
+    }
   });
 });

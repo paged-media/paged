@@ -452,6 +452,16 @@ impl DocSession {
             &structure.anchors,
             &created,
         );
+        // Doc ADR 633: the formatting set on the paragraphs.
+        let numbering = st::related_part(&package, &self.main_part, "/numbering");
+        let formats = docx_export::para_format::changes(
+            &structure.formats,
+            &lined,
+            &added,
+            &marked,
+            layout,
+            numbering.and_then(|name| package.part(&name)),
+        );
         // What the canvas put into the text that is not text: notes kept,
         // added and removed; new fields (taken out of the edited runs).
         let changes = st::extract_structure(&marked, &mut edited_marked, &lined, &mut added);
@@ -532,6 +542,7 @@ impl DocSession {
             ranges: &ranges,
             bookmark,
             sections: &sections,
+            formats: &formats,
         };
         skips.extend(
             paragraphs::write(&mut package, &self.main_part, &lined, &added, &writing)
@@ -618,6 +629,11 @@ impl DocSession {
             package.set_part(&self.main_part, xml);
             skips.extend(control_skips);
         }
+        skips.extend(
+            formats
+                .write(&mut package, &self.main_part, &bindings)
+                .map_err(|e| e.to_string())?,
+        );
         // The removed paragraphs go now: until here they kept every pass's
         // place in the part.
         paragraphs::finish(&mut package, &self.main_part).map_err(|e| e.to_string())?;

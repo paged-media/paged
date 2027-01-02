@@ -143,7 +143,8 @@ vendored from `@paged-media/canvas-wasm` and `@paged-media/introspect-wasm` 0.73
   `activePage` and `onDidChangeActivePage` over a host `pages` backend (`viewport.pages@1`);
   `host.render.snapshot` renders a page to a PNG through the engine, optionally with items
   hidden (`render.snapshot@1`). `host.viewport.revealText` takes the user to a range of text
-  where the host wires it (`viewport.revealText@1`).
+  where the host wires it (`viewport.revealText@1`), and with `move: false` selects it where it stands
+  (`viewport.revealText@2`).
 - **Items render to pixels (0.74.3-canary.17,
   [ADR 338](adr/338-items-render-to-pixels.md)).** `host.render.snapshot` draws a region
   (`clip`), the named items alone (`only`), raw straight-alpha pixels (`format: "rgba"`), on a

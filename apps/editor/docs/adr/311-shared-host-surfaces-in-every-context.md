@@ -1,6 +1,7 @@
 # ADR 311 — Gradients, Picture adjustments, History and Free Transform in every edit context
 
-- **Status:** Accepted 2026-10-30.
+- **Status:** Accepted 2026-10-30. Amended by
+  [ADR 1267](1267-an-applications-document-in-the-engine.md): the Doc application draws nothing.
 - **Scope:** `packages/shell/src/state/tool-context.tsx` (`CONTEXT_SHARED_TOOL_IDS`,
   `toolStaysInContext`), the leaving-by-tool rule of `state/edit-context-controller.tsx`, the
   rail's restriction in `chrome/ToolRail.tsx`, `apps/canvas/src/ui/ViewportCanvas.tsx` and

@@ -39,6 +39,7 @@
     ],
     "commands": [
       "media.paged.doc.command.placeDoc",
+      "media.paged.doc.command.exportOriginal",
       "media.paged.doc.command.word.bold",
       "media.paged.doc.command.word.italic",
       "media.paged.doc.command.word.underline",
@@ -139,6 +140,7 @@
       "media.paged.doc.importer.docx",
       "media.paged.doc.importer.odt"
     ],
+    "documentKinds": ["media.paged.doc.documentKind.word"],
     "exporters": ["media.paged.doc.exporter.docx"],
     "editContexts": [
       {

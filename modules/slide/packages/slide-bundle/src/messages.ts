@@ -241,6 +241,7 @@ export const COMMANDS = defineMessages("slide.commands", {
   previousSlide: "Previous slide",
   nextSlide: "Next slide",
   addComment: "New comment",
+  editText: "Edit text",
 });
 
 /** The slide show, the presenter view and the slide sorter (show/,
@@ -418,7 +419,7 @@ export const DECK = defineMessages("slide.deck", {
   templateFormat: "PowerPoint template (.potx)",
   untitled: "Presentation",
   fromTemplate:
-    "Opened the template “{name}” as a new presentation. Export it as a deck, or save it as a template again with File ▸ Save as template.",
+    "Opened the template “{name}” as a new presentation. The template itself stays as it is.",
   cannotOpen:
     "This host cannot open a native document, so a PowerPoint deck cannot be opened.",
   unreadable: "the file is damaged or is not a PowerPoint presentation",
@@ -437,6 +438,20 @@ export const DECK = defineMessages("slide.deck", {
   fontRefused:
     "The embedded font “{family}” ({style}" +
     ") was not loaded: {reason}. Text set in it is drawn in a substitute.",
+});
+
+/** The PowerPoint file as the document of an application (slide ADR 730). */
+export const KIND = defineMessages("slide.deckKind", {
+  title: "PowerPoint presentation",
+  blankName: "Untitled.pptx",
+  pptx: "PowerPoint presentation",
+  potx: "PowerPoint template",
+  ppsx: "PowerPoint slide show",
+  changesLost:
+    "{count, plural, one {# change that could not be written into the PowerPoint file. Activity and errors names it.} other {# changes that could not be written into the PowerPoint file. Activity and errors names them.}}",
+  exportOriginal: "Export the original file…",
+  exportingOriginal: "export the original file",
+  noOriginal: "This presentation was not opened from a PowerPoint file.",
 });
 
 export const CHARTS = defineMessages("slide.charts", {

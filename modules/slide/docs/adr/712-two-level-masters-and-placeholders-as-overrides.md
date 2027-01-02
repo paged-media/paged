@@ -100,6 +100,6 @@ with `p:ph type="pic"`) imported as a picture with no placeholder label, and an 
 - On a slide, an empty picture placeholder is kept at its layout's place and written as an empty
   graphic frame (no fill, no stroke, no picture): the slot a picture goes into, selectable and
   named as PowerPoint names it while editing. An empty placeholder of another type is still
-  dropped, as before.
+  dropped, as before (since [ADR 730](730-a-deck-of-its-own.md) only one that takes no text).
 - Export is unchanged: an unedited deck keeps its bytes; a moved picture placeholder, filled or
   empty, is written back as the element it was, with its `p:ph` (`pptx-export/tests/pictures.rs`).

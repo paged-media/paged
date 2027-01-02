@@ -59,10 +59,18 @@ import {
 import { ChartEditing, contributeCharts } from "./charts.js";
 import { CommentsLift } from "./comments-model.js";
 import { contributeSlideCommands, DECK_CONTEXT } from "./commands.js";
-import { documentBytes, exportDiagnostics } from "./deck-export.js";
+import {
+  documentBytes,
+  exportDiagnostics,
+  POTX_MIME,
+  PPTX_MIME,
+} from "./deck-export.js";
+import { contributeDeckKind } from "./deck-kind.js";
 import {
   readImportReport,
   slideEngine,
+  type DeckFormat,
+  type ExportedDeck,
   type Imported,
   type ImportReport,
 } from "./engine.js";
@@ -141,8 +149,6 @@ export const SLIDES_PANEL_ID = "media.paged.slide.panel.slides";
 export const NOTES_PANEL_ID = "media.paged.slide.panel.notes";
 /** The host's Comments panel (engine ADR 1055): slide has none of its own. */
 export const COMMENTS_PANEL_ID = "paged.comments";
-export const PPTX_MIME =
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 /** Diagnostics key for what an import met and could not render. */
 export const IMPORT_DIAGNOSTICS = "media.paged.slide/import";
 /** Diagnostics key for the embedded fonts of a reopened deck. */
@@ -153,8 +159,6 @@ export const REPORT_PART = "import/report.json";
 export const EXPORTER_ID = "media.paged.slide.exporter.pptx";
 export const EXPORT_DIAGNOSTICS = "media.paged.slide/export";
 export const TEMPLATE_EXPORTER_ID = "media.paged.slide.exporter.potx";
-export const POTX_MIME =
-  "application/vnd.openxmlformats-officedocument.presentationml.template";
 
 /** The file name without its extension: the document's name. */
 export function documentName(fileName: string): string {
@@ -249,16 +253,21 @@ export function activate(host: BundleHost): BundleHandle {
     name: string,
     bytes: Uint8Array,
   ): Promise<ImportReport | null> {
+    if (openDoor()) return becomeDeck(name, bytes);
+    host.diagnostics.set(IMPORT_DIAGNOSTICS, [
+      { severity: "error", message: t(DECK.cannotOpen) },
+    ]);
+    return null;
+  }
+
+  /** Put a deck on screen as the document. Rejects with the reason, and the
+   *  open document stays. */
+  async function becomeDeck(
+    name: string,
+    bytes: Uint8Array,
+  ): Promise<ImportReport> {
     const open = openDoor();
-    if (!open) {
-      host.diagnostics.set(IMPORT_DIAGNOSTICS, [
-        {
-          severity: "error",
-          message: t(DECK.cannotOpen),
-        },
-      ]);
-      return null;
-    }
+    if (!open) throw new Error(t(DECK.cannotOpen));
     const engine = await slideEngine();
     // A template opens as a new, untitled presentation built on it (slide
     // ADR 720; editor ADR 293's "a template says so").
@@ -451,30 +460,14 @@ export function activate(host: BundleHost): BundleHandle {
   // the document's slides (order, duplicates, deletions, hidden, notes) and
   // what is on them (ADR 704, ADR 711).
   async function exportDeck(format: "pptx" | "potx" = "pptx") {
-    // One deck from its first read to its last, whichever is on screen by
-    // then. The container is serialized for the document on screen, so it is
-    // asked for before anything is awaited.
     const here = hostHere(host);
     const stays = documentStays(host);
-    const serialized = documentBytes(host);
-    const refuse = (message: string) => {
+    const out = await writeDeck(format);
+    if (typeof out === "string") {
       host.diagnostics.set(EXPORT_DIAGNOSTICS, [
-        { severity: "error", message },
+        { severity: "error", message: out },
       ]);
       return null;
-    };
-    if (!(await here.parts.read(SOURCE_PART)))
-      return refuse(t(DECK.notFromDeck));
-    const document = await serialized;
-    if (!document) return refuse(t(DECK.cannotWrite));
-    const engine = await slideEngine();
-    let out = engine.exportPptx(document, format);
-    // Pictures PowerPoint cannot hold as they are (an SVG's fallback, a
-    // WebP, …): the host renders them, and the deck is written again.
-    if (out.rastersNeeded.length > 0) {
-      const rasters = await renderRasters(here, out.rastersNeeded);
-      if (Object.keys(rasters).length > 0)
-        out = engine.exportPptx(document, format, rasters);
     }
     if (stays())
       host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));
@@ -489,6 +482,28 @@ export function activate(host: BundleHost): BundleHandle {
       diagnostics: lossLines([...out.diagnostics, ...out.notExported]),
       notExported: lossLines(out.notExported),
     };
+  }
+
+  /** The deck on screen in `format`, or why it is none. */
+  async function writeDeck(format: DeckFormat): Promise<ExportedDeck | string> {
+    // One deck from its first read to its last, whichever is on screen by
+    // then. The container is serialized for the document on screen, so it is
+    // asked for before anything is awaited.
+    const here = hostHere(host);
+    const serialized = documentBytes(host);
+    if (!(await here.parts.read(SOURCE_PART))) return t(DECK.notFromDeck);
+    const document = await serialized;
+    if (typeof document === "string") return document;
+    const engine = await slideEngine();
+    let out = engine.exportPptx(document, format);
+    // Pictures PowerPoint cannot hold as they are (an SVG's fallback, a
+    // WebP, …): the host renders them, and the deck is written again.
+    if (out.rastersNeeded.length > 0) {
+      const rasters = await renderRasters(here, out.rastersNeeded);
+      if (Object.keys(rasters).length > 0)
+        out = engine.exportPptx(document, format, rasters);
+    }
+    return out;
   }
 
   disposers.push(
@@ -508,6 +523,30 @@ export function activate(host: BundleHost): BundleHandle {
       export: () => exportDeck("potx"),
     }).dispose,
   );
+
+  // Slide ADR 730 — the PowerPoint file as the document of an application.
+  const kind = contributeDeckKind(host, {
+    open: becomeDeck,
+    async write(format) {
+      const stays = documentStays(host);
+      const out = await writeDeck(format);
+      if (typeof out === "string") throw new Error(out);
+      if (stays())
+        host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));
+      return {
+        bytes: out.bytes,
+        losses: [...out.diagnostics, ...out.notExported],
+      };
+    },
+    async original() {
+      const here = hostHere(host);
+      const bytes = await here.parts.read(SOURCE_PART).catch(() => null);
+      if (!bytes) return null;
+      const title = (await documentTitle(here)) || t(DECK.untitled);
+      return { bytes, fileName: `${title}.pptx` };
+    },
+  });
+  disposers.push(() => kind.dispose());
 
   // The slide panels and the palette commands share one store: the pages,
   // their state, thumbnails and the active slide. It needs the v70 page

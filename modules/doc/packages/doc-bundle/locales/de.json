@@ -401,5 +401,21 @@
   "doc.bundle.image": "Bild",
   "doc.bundle.noteReference": "Notenverweis",
   "doc.word.documentDefaults": "Dokumentstandard",
-  "doc.outline.insertStep": "Word-Dokument einfügen"
+  "doc.outline.insertStep": "Word-Dokument einfügen",
+  "doc.outline.headingsHow": "Dieses Dokument hat noch keine Überschriften. Geben Sie einem Absatz eine Überschrift-Formatvorlage, dann steht er hier.",
+  "doc.wordKind.title": "Word-Dokument",
+  "doc.wordKind.blankName": "Unbenannt.docx",
+  "doc.wordKind.docx": "Word-Dokument",
+  "doc.wordKind.docm": "Word-Dokument mit Makros",
+  "doc.wordKind.dotx": "Word-Vorlage",
+  "doc.wordKind.dotm": "Word-Vorlage mit Makros",
+  "doc.wordKind.rtf": "Rich Text",
+  "doc.wordKind.odt": "OpenDocument-Text",
+  "doc.wordKind.ott": "OpenDocument-Textvorlage",
+  "doc.wordKind.changesLost": "{count, plural, one {# Änderung konnte nicht in die Word-Datei geschrieben werden. „Aktivität und Fehler“ nennt sie.} other {# Änderungen konnten nicht in die Word-Datei geschrieben werden. „Aktivität und Fehler“ nennt sie.}}",
+  "doc.wordKind.hasMacros": "Dieses Dokument enthält Makros. Speichern Sie es als Word-Dokument mit Makros (.docm).",
+  "doc.wordKind.noMacros": "Dieses Dokument enthält keine Makros. Speichern Sie es als Word-Dokument (.docx).",
+  "doc.wordKind.exportOriginal": "Originaldatei exportieren …",
+  "doc.wordKind.exportingOriginal": "die Originaldatei exportieren",
+  "doc.wordKind.noOriginal": "Dieses Dokument wurde nicht aus einer Word-Datei geöffnet."
 }

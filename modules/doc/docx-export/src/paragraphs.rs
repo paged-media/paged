@@ -150,24 +150,24 @@ pub fn facts(xml: &[u8]) -> Vec<ParagraphFacts> {
 
 /// A body paragraph of the file, with the ones a tracked Enter in it made.
 #[derive(Debug, Clone, Copy)]
-struct Paragraph {
-    start: usize,
+pub(crate) struct Paragraph {
+    pub(crate) start: usize,
     /// Where its own start tag ends.
-    tag_end: usize,
-    empty: bool,
-    end: usize,
+    pub(crate) tag_end: usize,
+    pub(crate) empty: bool,
+    pub(crate) end: usize,
 }
 
 /// Where the body's paragraphs and tables stand, in the order the bindings
 /// count them; and where its content ends.
 #[derive(Debug, Default)]
-struct Body {
-    paragraphs: Vec<Paragraph>,
+pub(crate) struct Body {
+    pub(crate) paragraphs: Vec<Paragraph>,
     /// None for one inside a content control.
     tables: Vec<Option<(usize, usize)>>,
 }
 
-fn body(xml: &[u8]) -> Body {
+pub(crate) fn body(xml: &[u8]) -> Body {
     let roots = root_children(xml)
         .map(|(roots, _)| roots)
         .unwrap_or_default();
@@ -235,9 +235,9 @@ fn tables_in_control(xml: &[u8]) -> usize {
 }
 
 /// Replacements in a part: (from, to, with), written in order.
-type Cuts = Vec<(usize, usize, Vec<u8>)>;
+pub(crate) type Cuts = Vec<(usize, usize, Vec<u8>)>;
 
-fn apply(xml: &[u8], mut cuts: Cuts) -> Vec<u8> {
+pub(crate) fn apply(xml: &[u8], mut cuts: Cuts) -> Vec<u8> {
     cuts.sort_by_key(|(from, to, _)| (*from, *to));
     let mut out = Vec::with_capacity(xml.len());
     let mut at = 0;
@@ -254,7 +254,7 @@ fn apply(xml: &[u8], mut cuts: Cuts) -> Vec<u8> {
 }
 
 /// The `w:pPr` of the paragraph `xml` starts with.
-fn ppr_of(xml: &[u8]) -> Option<(usize, usize)> {
+pub(crate) fn ppr_of(xml: &[u8]) -> Option<(usize, usize)> {
     let (kids, _) = root_children(xml).ok()?;
     let first = kids.first().filter(|k| k.local == "pPr")?;
     Some((first.start, first.end))
@@ -372,6 +372,13 @@ pub struct AddedParagraph {
     bookmarks: Vec<(usize, String)>,
 }
 
+impl AddedParagraph {
+    /// The block of the paragraph whose properties it takes.
+    pub(crate) fn like(&self) -> Option<usize> {
+        self.like
+    }
+}
+
 /// The added paragraphs as the lowering holds them: their styles added to
 /// `edited`, the anchors in them as bookmarks. `created` answers for the
 /// paragraph styles made on the canvas.
@@ -485,6 +492,8 @@ pub struct Writing<'a> {
     pub bookmark: i64,
     /// The section ends of [`move_sections`].
     pub sections: &'a BTreeMap<usize, Vec<u8>>,
+    /// What was set on the paragraphs (doc ADR 633).
+    pub formats: &'a crate::para_format::Changes,
 }
 
 /// Put the added paragraphs in, and mark the removed ones.
@@ -635,6 +644,7 @@ impl Render<'_> {
             }
         });
         let mut ppr = ppr_with_review(own.as_deref().or(source), mark, None, false);
+        ppr = with.formats.added(k, ppr);
         if let Some(section) = with.sections.get(&k) {
             ppr = Some(with_section(ppr.as_deref(), section));
         }

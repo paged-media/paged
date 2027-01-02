@@ -25,13 +25,15 @@
 //! whoever edited it, as a targeted patch of the package it came from; a
 //! document that came from no Word file is written as a new one. [`place`]
 //! makes a Word file page items of another document, [`text_copy`] text at
-//! its caret. The editor
-//! calls both through the wasm surface (`docx-js`), every headless surface
-//! through `paged-host`.
+//! its caret; [`blank()`] makes the Word file a new document starts from. The
+//! editor calls them through the wasm surface (`docx-js`), every headless
+//! surface through `paged-host`.
 
+mod blank;
 mod export;
 pub mod files;
 pub mod fonts;
+mod formats;
 mod open;
 pub mod parts;
 mod place;
@@ -39,6 +41,7 @@ mod read;
 pub mod session;
 pub mod tables;
 
+pub use blank::{blank, Paper};
 pub use export::{export, is_word, Exported, Format};
 pub use files::{FileFormat, OpenReport};
 pub use open::{embedded_faces, open, Opened, Report};

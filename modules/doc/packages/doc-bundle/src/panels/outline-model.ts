@@ -30,6 +30,7 @@ import { lossRank } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { OUTLINE } from "../messages.js";
+import { storyBlocks, type StoryParagraphs } from "../story/story-model.js";
 
 /** One outline row: a heading-styled paragraph or a table marker. */
 export type OutlineEntry =
@@ -128,6 +129,40 @@ export function outlineEntries(ir: LoweredDoc): OutlineEntry[] {
     }
   });
   return out;
+}
+
+/** A heading of the document as it is now, and where its text is. */
+export interface LiveHeading {
+  level: number;
+  text: string;
+  storyId: string;
+  /** Story offsets, as `viewport.revealText` takes them. */
+  start: number;
+  end: number;
+}
+
+/** The headings of `stories`, in order: the paragraphs in a heading style,
+ *  or in one made for direct formatting on top of one. An empty one is
+ *  about to be typed and is not listed yet. */
+export function liveHeadings(
+  stories: ReadonlyArray<{ storyId: string; content: StoryParagraphs }>,
+  styles: ReadonlyArray<{
+    selfId: string;
+    name?: string | null;
+    basedOn?: string | null;
+  }>,
+): LiveHeading[] {
+  const names = new Map(styles.map((s) => [s.selfId, s.name ?? ""]));
+  const basedOn = new Map(styles.map((s) => [s.selfId, s.basedOn]));
+  return stories.flatMap(({ storyId, content }) =>
+    storyBlocks(content).flatMap((b) => {
+      const level = headingLevel(b.style, names, basedOn);
+      const text = paragraphText([b]);
+      return level === null || text.trim() === ""
+        ? []
+        : [{ level, text, storyId, start: b.start, end: b.end }];
+    }),
+  );
 }
 
 export function summarize(ir: LoweredDoc): DocSummary {

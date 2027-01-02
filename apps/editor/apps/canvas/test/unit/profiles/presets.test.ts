@@ -30,6 +30,7 @@ import {
   BUNDLES_ENTRY,
   createFeatureStore,
   resolveProfile,
+  type ApplicationMenu,
   type EditorProfile,
   type FeatureId,
 } from "@paged-media/shell";
@@ -81,6 +82,70 @@ test("Solo Sheet does not place pictures, so Ctrl+D is Fill down's alone", () =>
   const place: FeatureId = "command:paged.insert.placeImage";
   expect(featuresOf({ extends: "solo:sheet" }).isEnabled(place)).toBe(false);
   expect(featuresOf({ extends: "solo:doc" }).isEnabled(place)).toBe(true);
+});
+
+describe("the applications with files of their own", () => {
+  const of = (name: string) => SOLO_PROFILES[name]!.application!;
+  /** Every row of `menus`, by what it says or runs. */
+  const rows = (menus: readonly ApplicationMenu[]): string[] =>
+    menus.flatMap((m) => [
+      m.menu,
+      ...m.rows.flatMap((row) => {
+        if (typeof row === "string") return [row];
+        if ("kind" in row) return [];
+        return "menu" in row ? rows([row]) : [row.command, row.label];
+      }),
+    ]);
+
+  for (const [name, make, kind] of [
+    ["paged.doc", "New document", "media.paged.doc.documentKind.word"],
+    ["paged.slide", "New presentation", "media.paged.slide.documentKind.deck"],
+  ] as const) {
+    test(`${name} keeps its own files, and says so in its menus`, () => {
+      const app = of(name);
+      expect(app).toMatchObject({
+        documentKind: kind,
+        library: true,
+        recovery: true,
+      });
+      expect(app.menus![0]!.rows[0]).toEqual({
+        command: "paged.file.new",
+        label: make,
+      });
+      expect(SOLO_PROFILES[name]!.paletteSuggestions[0]).toBe("paged.file.new");
+      const { profile } = resolveProfile(
+        { extends: soloPresetId(name) },
+        PRESETS,
+      );
+      expect(profile.application).toEqual(app);
+    });
+
+    test(`${name}: no row is the publishing editor's`, () => {
+      const all = rows(of(name).menus!);
+      expect(
+        all.filter((row) =>
+          /spread|IDML|separation|package|publication|overset|\bstory/i.test(
+            row.replace("paged.file.openIdml", ""),
+          ),
+        ),
+      ).toEqual([]);
+    });
+  }
+
+  test("Doc's bar is a word processor's", () => {
+    expect(of("paged.doc").menus!.map((m) => m.menu)).toEqual([
+      "File",
+      "Edit",
+      "View",
+      "Insert",
+      "Format",
+      "Layout",
+      "References",
+      "Review",
+      "Window",
+      "Help",
+    ]);
+  });
 });
 
 /** What an editor offers with `profile`'s feature switches. */

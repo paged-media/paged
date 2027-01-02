@@ -32,6 +32,7 @@ import {
   editorStorage,
   loadDocumentFile,
   memoryStorage,
+  setApplication,
   setEditorStorage,
   setLibrary,
 } from "@paged-media/shell";
@@ -91,6 +92,18 @@ describe("the document open last", () => {
     const open = { scope, document: { handle: { docId: "x" } } } as never;
     expect(await reopenLastDocument(open)).toBe(false);
     expect(readLastDocument(scope)).toBe("d1");
+  });
+});
+
+describe("an application with files of its own", () => {
+  test("starts with a new document, and leaves what the editor remembers", async () => {
+    const scope = scopeWith([entry("d1", 1)]);
+    setApplication(scope, { id: "letters", documentKind: "test.letter" });
+    const kept = JSON.stringify({ id: "d1" });
+    editorStorage(scope).setItem(LAST_DOCUMENT_KEY, kept);
+    const paged = { scope, document: { handle: null } } as never;
+    expect(await reopenLastDocument(paged)).toBe(false);
+    expect(editorStorage(scope).getItem(LAST_DOCUMENT_KEY)).toBe(kept);
   });
 });
 

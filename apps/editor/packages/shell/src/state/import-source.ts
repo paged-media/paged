@@ -45,19 +45,35 @@ const IMPORT = scoped("importSource", () => ({
   // half-built document. The session lives from
   // `setPendingImportSource(name)` to `setPendingImportSource(null)`,
   // independent of the single-shot name.
-  session: null as { name: string; replaceAllowed: boolean } | null,
+  session: null as {
+    name: string;
+    replaceAllowed: boolean;
+    ofKind: boolean;
+  } | null,
 }));
 
 /** Park (or clear, with `null`) the file name of the import being
  *  dispatched to a plugin importer. A name starts the import's session,
- *  `null` ends it. */
+ *  `null` ends it. `ofKind`: an application's document kind opens it
+ *  (editor ADR 1266). */
 export function setPendingImportSource(
   scope: EditorScope,
   name: string | null,
+  options: { ofKind?: boolean } = {},
 ): void {
   const st = scope.get(IMPORT);
   st.pending = name;
-  st.session = name === null ? null : { name, replaceAllowed: false };
+  st.session =
+    name === null
+      ? null
+      : { name, replaceAllowed: false, ofKind: options.ofKind === true };
+}
+
+/** Is an application's document kind opening its document? Its pages are
+ *  then no file of their own: they live in the kind's file, and the library
+ *  takes no copy of them. */
+export function importsForKind(scope: EditorScope): boolean {
+  return scope.get(IMPORT).session?.ofKind ?? false;
 }
 
 /** The file of the import in progress (its session's name), or null. */

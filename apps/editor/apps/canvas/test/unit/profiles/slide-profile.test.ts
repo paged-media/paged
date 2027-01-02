@@ -67,13 +67,16 @@ describe("the slide profile", () => {
       expect(id.startsWith("paged."), id).toBe(true);
   });
 
-  test("menus as PowerPoint needs them, from the host's own; no page-layout surfaces", () => {
-    expect(slide.menuTopLevels).toEqual([
+  test("menus as PowerPoint needs them, its own; no page-layout surfaces", () => {
+    expect(slide.application?.menus?.map((m) => m.menu)).toEqual([
       "File",
       "Edit",
       "View",
-      "Type",
-      "Object",
+      "Insert",
+      "Format",
+      "Arrange",
+      "Slide",
+      "Slide Show",
       "Window",
       "Help",
     ]);
@@ -84,15 +87,16 @@ describe("the slide profile", () => {
       "paged.preflight",
       "paged.separations",
       "paged.stories",
+      "paged.layers",
     ])
       expect(slide.panelIds).not.toContain(gone);
-    expect(slide.menuTopLevels).not.toContain("Layout");
   });
 
-  test("the palette suggests slide commands the bundle declares", () => {
+  test("the palette offers a new presentation first, then commands the bundle declares", () => {
     const commands = new Set(manifest.contributes?.commands ?? []);
-    expect(slide.paletteSuggestions.length).toBeGreaterThan(0);
-    for (const id of slide.paletteSuggestions)
-      expect(commands.has(id), id).toBe(true);
+    const [first, open, ...own] = slide.paletteSuggestions;
+    expect([first, open]).toEqual(["paged.file.new", "paged.file.openIdml"]);
+    expect(own.length).toBeGreaterThan(0);
+    for (const id of own) expect(commands.has(id), id).toBe(true);
   });
 });

@@ -301,11 +301,14 @@ describe.skipIf(!docxPresent)(
       covers("command:media.paged.doc.command.word.listLevelDown");
       await run("listLevelDown", THANK);
       expect(await read("paragraphNumberingLevel")).toBe(2);
+      expect(await read("paragraphLeftIndent")).toBe(72);
       covers("command:media.paged.doc.command.word.listLevelUp");
       await run("listLevelUp", THANK);
       expect(await read("paragraphNumberingLevel")).toBe(1);
+      expect(await read("paragraphLeftIndent")).toBe(36);
       await run("numbering", THANK);
       expect(await read("paragraphListType")).toBe("NoList");
+      expect((await read("paragraphLeftIndent")) ?? 0).toBe(0);
     });
 
     it("styles: the headings and Normal by the document's own names", async () => {

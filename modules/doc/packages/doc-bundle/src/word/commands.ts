@@ -303,18 +303,6 @@ async function toggleBool(host: BundleHost, path: string): Promise<unknown> {
   return host.text.format([{ path: path as never, value: bool(now !== true) }]);
 }
 
-async function toggleEnum(
-  host: BundleHost,
-  path: string,
-  on: string,
-  off: string,
-): Promise<unknown> {
-  const now = await readOne<string>(host, path);
-  return host.text.format([
-    { path: path as never, value: text(now === on ? off : on) },
-  ]);
-}
-
 async function styleByName(
   host: BundleHost,
   names: readonly string[],
@@ -341,12 +329,68 @@ async function applyNamedStyle(
   return host.text.applyStyle("paragraph", style.selfId);
 }
 
+/** Word's list indents, in points: half an inch per level, the marker a
+ *  quarter inch before the text. */
+const LIST_INDENT = 36;
+const LIST_HANGING = -18;
+
+/** The list of the selected paragraphs, with its indents and its level. */
+async function listOf(host: BundleHost) {
+  const read = <T>(path: string) => readOne<T>(host, path);
+  return {
+    type: await read<string>("paragraphListType"),
+    left: (await read<number>("paragraphLeftIndent")) ?? 0,
+    first: (await read<number>("paragraphFirstLineIndent")) ?? 0,
+    level: (await read<number>("paragraphNumberingLevel")) ?? 1,
+  };
+}
+
+/** Bullets and Numbering: the list, with Word's hanging indent where the
+ *  text has no indent; turned off, that indent goes with it. */
+async function toggleList(
+  host: BundleHost,
+  type: "BulletList" | "NumberedList",
+): Promise<unknown> {
+  const now = await listOf(host);
+  const indents = (
+    left: number | null,
+    first: number | null,
+  ): TextPropertyWrite[] => [
+    { path: "paragraphLeftIndent", value: length(left) },
+    { path: "paragraphFirstLineIndent", value: length(first) },
+  ];
+  if (now.type === type)
+    return host.text.format([
+      { path: "paragraphListType", value: text("NoList") },
+      ...(now.first === LIST_HANGING ? indents(null, null) : []),
+    ]);
+  return host.text.format([
+    { path: "paragraphListType", value: text(type) },
+    ...(now.left === 0 && now.first === 0
+      ? indents(LIST_INDENT, LIST_HANGING)
+      : []),
+  ]);
+}
+
 /** Tab / Shift+Tab in a list: the engine's `setListLevel` by a delta on
  *  every paragraph the selection touches (engine ADR 1018), one undo step;
- *  the level clamps to 1–9 there. */
+ *  the level clamps to 1–9 there. Items with Word's own indents move to the
+ *  new level's. */
 async function listLevel(host: BundleHost, delta: 1 | -1) {
   const r = await host.text.characterRange();
   if (!r) return { applied: false };
+  const now = await listOf(host);
+  if (
+    typeof now.level === "number" &&
+    now.first === LIST_HANGING &&
+    now.left === now.level * LIST_INDENT
+  ) {
+    const level = Math.min(9, Math.max(1, now.level + delta));
+    return host.text.format([
+      { path: "paragraphNumberingLevel", value: length(level) },
+      { path: "paragraphLeftIndent", value: length(level * LIST_INDENT) },
+    ]);
+  }
   return mutateOutcome(host, {
     op: "setListLevel",
     args: { storyId: r.storyId, start: r.start, end: r.end, delta },
@@ -515,9 +559,9 @@ export async function runWordCommand(
     case "normal":
       return applyNamedStyle(host, ["Normal", "[Basic Paragraph]"]);
     case "bullets":
-      return toggleEnum(host, "paragraphListType", "BulletList", "NoList");
+      return toggleList(host, "BulletList");
     case "numbering":
-      return toggleEnum(host, "paragraphListType", "NumberedList", "NoList");
+      return toggleList(host, "NumberedList");
     case "listLevelDown":
       return listLevel(host, 1);
     case "listLevelUp":
