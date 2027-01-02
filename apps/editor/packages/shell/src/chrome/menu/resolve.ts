@@ -191,19 +191,6 @@ function tableMenus(
     .filter(([, rows]) => rows.length > 0);
 }
 
-/** The commands a table names, in order: what the preset guard checks. */
-export function commandsOfTable(
-  menus: readonly ApplicationMenu[],
-): readonly string[] {
-  const of = (rows: readonly ApplicationMenuRow[]): string[] =>
-    rows.flatMap((row) => {
-      if (typeof row === "string") return [row];
-      if ("kind" in row) return [];
-      return "menu" in row ? of(row.rows) : [row.command];
-    });
-  return menus.flatMap((m) => of(m.rows));
-}
-
 /**
  * This editor's menus. Each registry is read through a view, so the menus
  * follow the bundles as they load. `at` names the edit contexts the user is

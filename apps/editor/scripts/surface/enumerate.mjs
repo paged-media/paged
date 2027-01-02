@@ -923,6 +923,7 @@ export function enumerateSurface(root) {
       ["editContext", c.editContexts],
       ["objectType", c.objectTypes],
       ["partType", c.partTypes],
+      ["documentKind", c.documentKinds],
     ])
       for (const id of ids(list))
         plumbing.push({
