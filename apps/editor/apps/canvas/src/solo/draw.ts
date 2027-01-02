@@ -110,7 +110,10 @@ export const DRAW_APPLICATION: ApplicationSpec = {
   menus: [
     fileMenu({
       make: "New drawing…",
-      place: [named("paged.insert.placeImage", "Place picture…")],
+      place: [
+        named("paged.insert.placeImage", "Place picture…"),
+        "paged.file.importSvg",
+      ],
       deliver: [
         "paged.artboard.export",
         named("paged.file.exportSvgSelection", "Export selection as SVG…"),
@@ -470,7 +473,6 @@ export const DRAW_FEATURES: Readonly<Record<string, boolean>> = {
   "command:paged.file.publicationSetup": false,
   "command:paged.file.package": false,
   "command:paged.file.saveAsIdml": false,
-  "command:paged.file.importSvg": false,
   ...Object.fromEntries(
     [
       "insert.footnote",

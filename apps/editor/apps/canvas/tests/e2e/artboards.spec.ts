@@ -26,6 +26,8 @@
 //          put on the canvas; one undo.
 //   AB-03  the Artboards panel names a board and exports each board as a
 //          file named after it.
+//   AB-04  its buttons add, duplicate, reorder and delete boards; another
+//          place in the order moves none on the canvas.
 
 import { readFileSync } from "node:fs";
 
@@ -149,7 +151,7 @@ test("AB-02 — a corner handle resizes the board, the content staying put; one 
 test("AB-03 — the Artboards panel renames a board and exports one file per board, named after it @feat:layout-model.artboards @level:happy", async ({
   page,
 }) => {
-  covers("panel:paged.artboards");
+  covers("panel:paged.artboards", "command:paged.artboard.export");
   await openCanvas(page);
   await loadViaReactPath(page, "geometry");
   const { pageIds } = await handle(page);
@@ -173,4 +175,47 @@ test("AB-03 — the Artboards panel renames a board and exports one file per boa
   expect(files.map(([file]) => file)).toEqual(
     pageIds.map((_, i) => (i === 0 ? "Cover.png" : `Artboard ${i + 1}.png`)),
   );
+});
+
+test("AB-04 — the panel's buttons add, duplicate, reorder and delete boards; none moves with the order @feat:layout-model.artboards @level:happy", async ({
+  page,
+}) => {
+  covers(
+    "command:paged.artboard.add",
+    "command:paged.artboard.duplicate",
+    "command:paged.artboard.moveEarlier",
+    "command:paged.artboard.moveLater",
+    "command:paged.artboard.delete",
+  );
+  await openCanvas(page);
+  await loadViaReactPath(page, "geometry");
+  const places = async () => {
+    const { pageIds, pageOriginsPt } = await handle(page);
+    return Object.fromEntries(pageIds.map((id, i) => [id, pageOriginsPt![i]]));
+  };
+  const order = async () => (await handle(page)).pageIds;
+  const before = await order();
+  await openPanel(page, "paged.artboards");
+  const panel = page.locator('[data-artboards-panel="ready"]');
+  const press = (verb: string) =>
+    panel.locator(`[data-toolbar-btn="artboard-${verb}"]`).click();
+
+  await press("new");
+  await expect.poll(order).toHaveLength(before.length + 1);
+  const added = (await order()).at(-1)!;
+  await panel.locator(`[data-list-row="${added}"]`).click();
+  const placed = await places();
+  await press("earlier");
+  await expect.poll(async () => (await order()).at(-2)).toBe(added);
+  expect(await places()).toEqual(placed);
+  await press("later");
+  await expect.poll(async () => (await order()).at(-1)).toBe(added);
+
+  await press("duplicate");
+  await expect.poll(order).toHaveLength(before.length + 2);
+  await panel.locator(`[data-list-row="${added}"]`).click();
+  await press("delete");
+  await expect.poll(order).not.toContain(added);
+  await undo(page);
+  await expect.poll(order).toContain(added);
 });

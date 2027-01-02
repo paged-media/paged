@@ -104,6 +104,10 @@ const file = (name: string, content: Uint8Array = bytes(name)) => ({
 });
 
 describe("which project is a drawing", () => {
+  it("is the kind the application names", () => {
+    expect(setUp().kind.id).toBe("media.paged.draw.documentKind.drawing");
+  });
+
   it("pages that stand alone are artboards, whatever the masters hold", async () => {
     expect(await isDrawingProject(project(BOARD, BOARD))).toBe(true);
     expect(
