@@ -24,7 +24,7 @@
 use paged_view_scene::{LineCap, PathSeg, Rgba, StrokeStyle, ViewItem, ViewRect, ViewScene};
 use serde::Deserialize;
 
-use super::{color, offset, outline, polygon, Pane, SELECTION};
+use super::{color, outline, polygon, Edges, Pane, SELECTION};
 use crate::{GridScene, GridSelection};
 
 /// How far past a pane's edge the outline of an area goes that continues
@@ -145,7 +145,7 @@ impl Marks {
 }
 
 /// Draw the marks a pane shows.
-pub(super) fn paint(out: &mut ViewScene, grid: &GridScene, pane: &Pane, marks: &Marks) {
+pub(super) fn paint(out: &mut ViewScene, grid: &GridScene, pane: &Pane<'_>, marks: &Marks) {
     let shown = |area: Area| area_box(grid, pane, area).filter(|b| pane.shows(&b.rect));
     let line = |out: &mut ViewScene, rect: ViewRect, style: StrokeStyle| {
         out.items.push(ViewItem::Stroke(outline(rect), style));
@@ -242,42 +242,32 @@ struct AreaBox {
 
 /// The box of `area` in a pane. Where the area goes on past the pane, so
 /// does the box.
-fn area_box(grid: &GridScene, pane: &Pane, area: Area) -> Option<AreaBox> {
+fn area_box(grid: &GridScene, pane: &Pane<'_>, area: Area) -> Option<AreaBox> {
     let vp = &grid.viewport;
-    let split = |frozen: bool, n: u32, all: usize| match frozen {
-        true => (0, n as usize),
-        false => (n as usize, all),
-    };
-    let cols = split(pane.frozen_cols, vp.frozen_cols, vp.col_indices.len());
-    let rows = split(pane.frozen_rows, vp.frozen_rows, vp.row_indices.len());
-    let (x0, x1, last_col) = span(&vp.col_indices, &vp.x_offsets, cols, area.left, area.right)?;
-    let (y0, y1, last_row) = span(&vp.row_indices, &vp.y_offsets, rows, area.top, area.bottom)?;
+    let (x0, x1, last_col) = span(&vp.col_indices, &pane.x, area.left, area.right)?;
+    let (y0, y1, last_row) = span(&vp.row_indices, &pane.y, area.top, area.bottom)?;
     Some(AreaBox {
-        rect: ViewRect::new(x0 + pane.dx, y0 + pane.dy, x1 - x0, y1 - y0),
+        rect: ViewRect::new(x0, y0, x1 - x0, y1 - y0),
         corner: last_col && last_row,
     })
 }
 
 /// From where to where the tracks `first..=last` reach among the pane's, and
 /// whether the last of them is there.
-fn span(
-    indices: &[u32],
-    offsets: &[f64],
-    pane: (usize, usize),
-    first: u32,
-    last: u32,
-) -> Option<(f32, f32, bool)> {
-    let shown = indices.get(pane.0..pane.1)?;
-    let from = pane.0 + shown.partition_point(|i| *i < first);
-    let to = pane.0 + shown.partition_point(|i| *i <= last);
+fn span(indices: &[u32], pane: &Edges<'_>, first: u32, last: u32) -> Option<(f32, f32, bool)> {
+    let tracks = pane.tracks();
+    let shown = indices.get(tracks.clone())?;
+    let from = shown.partition_point(|i| *i < first);
+    let to = shown.partition_point(|i| *i <= last);
     if from >= to {
         return None;
     }
-    let (mut x0, mut x1) = (offset(offsets, from), offset(offsets, to));
-    if from == pane.0 && first < indices[from] {
+    let edge = |i: usize| pane.edge(tracks.start + i);
+    let (mut x0, mut x1) = (edge(from), edge(to));
+    if from == 0 && first < shown[from] {
         x0 -= BEYOND;
     }
-    let ends = to < pane.1 || last == indices[to - 1];
+    let ends = to < shown.len() || last == shown[to - 1];
     if !ends {
         x1 += BEYOND;
     }
@@ -285,7 +275,7 @@ fn span(
 }
 
 /// The box of a cell, or of the merged area it is the first cell of.
-fn cell_box(grid: &GridScene, pane: &Pane, at: CellAt) -> Option<ViewRect> {
+fn cell_box(grid: &GridScene, pane: &Pane<'_>, at: CellAt) -> Option<ViewRect> {
     let merged = grid
         .merges
         .iter()

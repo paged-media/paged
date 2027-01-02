@@ -158,6 +158,12 @@ impl SheetModel {
         }
     }
 
+    /// The width to store for a column `pt` wide: the nearest whole pixel,
+    /// none for less than half of one.
+    pub fn col_width_of_pt(&self, pt: f64) -> f64 {
+        px_to_width((pt.max(0.0) / PT_PER_PX).round(), self.styles.digit_px)
+    }
+
     /// The width to store for a column that fits a text `text_pt` wide.
     pub fn fit_col_width(&self, text_pt: f64) -> f64 {
         let px = (text_pt.max(0.0) / PT_PER_PX).ceil() + FIT_PADDING_PX;
@@ -236,5 +242,21 @@ mod tests {
         assert_eq!(m.fit_col_width(52.5), px_to_width(78.0, 7));
         assert_eq!(m.fit_col_width(0.0), px_to_width(8.0, 7));
         assert_eq!(m.fit_col_width(1e9), MAX_COL_WIDTH);
+    }
+
+    #[test]
+    fn a_dragged_column_is_as_wide_as_it_was_dragged__feat__sheet_grid_col_width() {
+        let mut m = SheetModel::new();
+        m.add_sheet("S");
+        for digit in [5, 7, 8, 12] {
+            m.styles.digit_px = digit;
+            for px in 0..1200 {
+                let width = m.col_width_of_pt(f64::from(px) * PT_PER_PX + 0.3);
+                m.sheets[0].col_widths.insert(0, width);
+                assert_eq!(m.col_width_px(0, 0), f64::from(px), "{px} px of {digit}");
+            }
+        }
+        assert_eq!(m.col_width_of_pt(-4.0), 0.0);
+        assert_eq!(m.col_width_of_pt(1e9), MAX_COL_WIDTH);
     }
 }

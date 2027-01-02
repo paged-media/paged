@@ -2090,7 +2090,7 @@ export function createWorkbookSession(
         try {
           scene = engine.getGridScene(sheet, firstRow, firstCol, wPt, hPt, {
             includeGridlines: true,
-            ...(worksheet.shown ? { scrollX, scrollY, cells } : {}),
+            ...(worksheet.shown ? { scrollX, scrollY, cells, cut: true } : {}),
           });
         } catch (err) {
           host.log.warn("gridScene: engine windowing failed", err);

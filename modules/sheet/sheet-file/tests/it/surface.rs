@@ -205,3 +205,55 @@ fn a_window_scrolls_by_points__feat__sheet_grid_surface() {
     );
     assert!(s.scroll_grid(7, at(0, 0, 0.0, 0.0), 0.0, 0.0).is_err());
 }
+
+/// With `cut` a pointer reads the tracks a frame draws.
+#[test]
+fn a_scene_lists_the_tracks_its_box_cuts_when_asked__feat__sheet_grid_surface() {
+    let s = book("");
+    let tracks = |cut: bool, scroll: f64| {
+        let opts = GridSceneOptions {
+            cut: Some(cut),
+            scroll_x: Some(scroll),
+            scroll_y: Some(scroll),
+            ..Default::default()
+        };
+        s.get_grid_scene(0, 1, 1, 300.0, 200.0, opts).unwrap()
+    };
+    let (whole, cut) = (tracks(false, 4.0).viewport, tracks(true, 4.0).viewport);
+    assert_eq!(cut.cols, whole.cols + 1);
+    assert_eq!(cut.rows, whole.rows + 1);
+    assert_eq!(whole.partial_col, cut.col_indices.last().copied());
+    assert_eq!((cut.partial_row, cut.partial_col), (None, None));
+    // The last ones in their full size, past the box.
+    let n = cut.cols as usize;
+    assert!(cut.x_offsets[n] > 300.0 && cut.x_offsets[n - 1] < 300.0);
+    let width = cut.x_offsets[n] - cut.x_offsets[n - 1];
+    assert_eq!(width, cut.x_offsets[1]);
+    // The cells of the cut column are there, as the frame draws them.
+    let scene = tracks(true, 4.0);
+    let last = *cut.col_indices.last().unwrap();
+    assert!(scene.cells.iter().any(|c| c.col == last));
+}
+
+#[test]
+fn a_frame_on_whole_pixels_shows_the_same_cells__feat__sheet_grid_surface() {
+    let s = book("");
+    // 125 % on a screen of two pixels a point.
+    let at = json!({"firstRow": 3, "scrollX": 10.3, "scrollY": 4.7, "scale": 10.0 / 3.0});
+    let mut plain = at.clone();
+    plain.as_object_mut().unwrap().remove("scale");
+    let (sharp, plain) = (frame(&s, at), frame(&s, plain));
+    assert_eq!(sharp.items.len(), plain.items.len());
+    for (a, b) in sharp.items.iter().zip(&plain.items) {
+        if let (ViewItem::Text(a), ViewItem::Text(b)) = (a, b) {
+            assert_eq!(a.runs, b.runs);
+            assert!(
+                (a.rect.x - b.rect.x).abs() < 0.5,
+                "{:?} {:?}",
+                a.rect,
+                b.rect
+            );
+            assert!((a.rect.y - b.rect.y).abs() < 0.5);
+        }
+    }
+}

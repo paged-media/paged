@@ -32,9 +32,10 @@ export interface Worksheets {
   /** Show the workbook on `sink` from now on; answers its undo. */
   showWorksheet(sink: (scene: GridScene) => void, area: GridArea): () => void;
   /** What the surface shows, drawn: a view scene of `widthPt` by `heightPt`
-   *  points, headings included. Null without a workbook. */
+   *  points, headings included, its lines on whole pixels of a display with
+   *  `scale` of them to a point. Null without a workbook. */
   worksheetView(
-    size: { widthPt: number; heightPt: number },
+    size: { widthPt: number; heightPt: number; scale: number },
     marks: ViewMarks,
   ): Uint8Array | null;
   /** The cells the surface shows, for what reads them aloud. */

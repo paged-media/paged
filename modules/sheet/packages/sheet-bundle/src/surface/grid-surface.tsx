@@ -243,8 +243,14 @@ export function SheetFrameSurfaceView({
     axis: "col" | "row";
     at: number;
   } | null>(null);
-  const headW = rowHeadingWidthPt(scene?.viewport.firstRow ?? 0);
-  const headH = DEFAULT_HEADING_STYLE.colHeightPt;
+  // The engine draws a worksheet's lines on whole pixels, headings too.
+  const scale = standsAlone
+    ? props.pxPerPt * (window.devicePixelRatio || 1)
+    : null;
+  const onPixels = (pt: number) =>
+    scale === null ? pt : Math.round(pt * scale) / scale;
+  const headW = onPixels(rowHeadingWidthPt(scene?.viewport.firstRow ?? 0));
+  const headH = onPixels(DEFAULT_HEADING_STYLE.colHeightPt);
 
   useEffect(() => {
     const area = { wPt: props.widthPt - headW, hPt: props.heightPt - headH };

@@ -324,4 +324,9 @@ impl SheetSession {
     pub fn fit_col_width(&self, text_pt: f64) -> f64 {
         self.engine().model().fit_col_width(text_pt)
     }
+
+    /// The width to store for a column `pt` wide.
+    pub fn col_width_of_pt(&self, pt: f64) -> f64 {
+        self.engine().model().col_width_of_pt(pt)
+    }
 }

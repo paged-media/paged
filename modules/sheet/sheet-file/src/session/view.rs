@@ -61,6 +61,9 @@ pub struct GridSceneOptions {
     /// `false` leaves the cells out: the scene holds the window, the boxes of
     /// the merged areas, the frozen split and the links.
     pub cells: Option<bool>,
+    /// `true` lists the last row and column too when the box cuts them, in
+    /// their full size, as a surface that is not a page shows them.
+    pub cut: Option<bool>,
 }
 
 /// Where a scrolled window of a sheet starts: its first row and column after
@@ -171,7 +174,7 @@ impl SheetSession {
                 offset(opts.scroll_x.unwrap_or(0.0)),
                 offset(opts.scroll_y.unwrap_or(0.0)),
             ),
-            cut: false,
+            cut: opts.cut.unwrap_or(false),
             cells: opts.cells.unwrap_or(true),
             gridlines: opts.include_gridlines.unwrap_or(true),
         };
@@ -219,6 +222,7 @@ impl SheetSession {
         let scene = self.scene(sheet, &ask);
         let normal = self.doc.visual_styles.default_font();
         let font = window.font.clone().or_else(|| normal.name.clone());
+        let tracks = self.tracks_of(sheet);
         let view = SheetView {
             width_pt: window.width_pt as f32,
             height_pt: window.height_pt as f32,
@@ -226,6 +230,11 @@ impl SheetSession {
             headings: window.headings.unwrap_or(true),
             font: font.unwrap_or_else(|| "Calibri".to_string()),
             size_pt: window.size_pt.or(normal.size).unwrap_or(SIZE_PT) as f32,
+            scale: window.scale,
+            origin: (
+                tracks.cols.start(scene.viewport.first_col),
+                tracks.rows.start(scene.viewport.first_row),
+            ),
         };
         Ok(sheet_grid::view_scene(&scene, &view, marks))
     }

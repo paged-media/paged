@@ -78,7 +78,8 @@ export function makeViewCells(draw: (frame: DrawnCells) => void) {
     const { widthPt, heightPt, pxPerPt } = props;
     useLayoutEffect(() => {
       const marks = marksOf({ session, scene, edit, guide, circles, filter });
-      const view = session.worksheetView({ widthPt, heightPt }, marks);
+      const scale = pxPerPt * (window.devicePixelRatio || 1);
+      const view = session.worksheetView({ widthPt, heightPt, scale }, marks);
       if (view) draw({ view, pxPerPt });
     }, [
       session,
