@@ -833,6 +833,7 @@ fn axis_of(a: &DAxis) -> Axis {
             "none" => TickLabels::None,
             _ => TickLabels::NextTo,
         },
+        no_multi_level: a.no_multi_level,
     }
 }
 

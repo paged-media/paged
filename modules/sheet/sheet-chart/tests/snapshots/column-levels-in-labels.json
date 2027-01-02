@@ -1,0 +1,453 @@
+{
+  "heightPt": 240.0,
+  "prims": [
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          199.8
+        ],
+        [
+          350.0,
+          199.8
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          180.82
+        ],
+        [
+          350.0,
+          180.82
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          161.84
+        ],
+        [
+          350.0,
+          161.84
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          142.86
+        ],
+        [
+          350.0,
+          142.86
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          123.88
+        ],
+        [
+          350.0,
+          123.88
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          104.9
+        ],
+        [
+          350.0,
+          104.9
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          85.92
+        ],
+        [
+          350.0,
+          85.92
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          66.94
+        ],
+        [
+          350.0,
+          66.94
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          47.96
+        ],
+        [
+          350.0,
+          47.96
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          28.98
+        ],
+        [
+          350.0,
+          28.98
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          10.0
+        ],
+        [
+          350.0,
+          10.0
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          21.9,
+          199.8
+        ],
+        [
+          350.0,
+          199.8
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "0",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 202.95
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "1",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 183.97
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "2",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 164.99
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "3",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 146.01
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "4",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 127.03
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "5",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 108.05
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "6",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 89.07
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "7",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 70.09
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "8",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 51.11
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "9",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 32.13
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "10",
+      "sizePt": 9.0,
+      "x": 17.9,
+      "y": 13.15
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Market",
+      "sizePt": 9.0,
+      "x": 49.242,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Salzburg",
+      "sizePt": 9.0,
+      "x": 49.242,
+      "y": 221.4
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Austria",
+      "sizePt": 9.0,
+      "x": 49.242,
+      "y": 232.2
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Station",
+      "sizePt": 9.0,
+      "x": 103.925,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Square",
+      "sizePt": 9.0,
+      "x": 158.608,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Linz",
+      "sizePt": 9.0,
+      "x": 158.608,
+      "y": 221.4
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "North",
+      "sizePt": 9.0,
+      "x": 213.292,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Munich",
+      "sizePt": 9.0,
+      "x": 213.292,
+      "y": 221.4
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Germany",
+      "sizePt": 9.0,
+      "x": 213.292,
+      "y": 232.2
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "South",
+      "sizePt": 9.0,
+      "x": 267.975,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Mitte",
+      "sizePt": 9.0,
+      "x": 322.658,
+      "y": 210.6
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Berlin",
+      "sizePt": 9.0,
+      "x": 322.658,
+      "y": 221.4
+    },
+    {
+      "fill": "#4472C4",
+      "h": 94.9,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 38.305,
+      "y": 104.9
+    },
+    {
+      "fill": "#4472C4",
+      "h": 132.86,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 92.988,
+      "y": 66.94
+    },
+    {
+      "fill": "#4472C4",
+      "h": 56.94,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 147.672,
+      "y": 142.86
+    },
+    {
+      "fill": "#4472C4",
+      "h": 170.82,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 202.355,
+      "y": 28.98
+    },
+    {
+      "fill": "#4472C4",
+      "h": 75.92,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 257.038,
+      "y": 123.88
+    },
+    {
+      "fill": "#4472C4",
+      "h": 113.88,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 21.873,
+      "x": 311.722,
+      "y": 85.92
+    }
+  ],
+  "widthPt": 360.0
+}

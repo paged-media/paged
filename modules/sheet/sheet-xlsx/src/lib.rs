@@ -543,7 +543,8 @@ impl XlsxDocument {
                 if let Some(ftext) = pc.formula {
                     formula_texts.insert((sid, pc.row, pc.col), ftext);
                 }
-                if let Some(rich) = pc.shared_index.and_then(|i| rich_strings.get(&i)) {
+                let shared = || rich_strings.get(&pc.shared_index?);
+                if let Some(rich) = pc.rich.as_ref().or_else(shared) {
                     rich_cells.insert(
                         (sid, pc.row, pc.col),
                         parts::style_model::rich_runs_visual(rich),

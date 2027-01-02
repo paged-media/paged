@@ -173,6 +173,7 @@ fn label(out: &mut ViewScene, text: &Primitive, font: &str) {
         bold,
         italic,
         font: own,
+        upward,
         ..
     } = text
     else {
@@ -197,6 +198,7 @@ fn label(out: &mut ViewScene, text: &Primitive, font: &str) {
             TextAnchor::End => HAlign::Right,
         },
         v_align: VAlign::Baseline,
+        spin: if *upward { -90.0 } else { 0.0 },
         runs: vec![run],
         ..Default::default()
     }));
@@ -255,6 +257,23 @@ mod tests {
                 PathSeg::Close => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_label_read_from_the_bottom_up_is_turned_to_the_left() {
+        let mut out = ViewScene::new(60.0, 60.0, rgba("#FFFFFF", 1.0));
+        let mut text = Primitive::text(20.0, 30.0, "2024".into(), 9.0, TextAnchor::Middle);
+        label(&mut out, &text, "Arial");
+        if let Primitive::Text { upward, .. } = &mut text {
+            *upward = true;
+        }
+        label(&mut out, &text, "Arial");
+        let turns = out.items.iter().filter_map(|i| match i {
+            ViewItem::Text(t) => Some((t.spin, t.rect.x, t.rect.y)),
+            _ => None,
+        });
+        let turns: Vec<_> = turns.collect();
+        assert_eq!(turns, [(0.0, 20.0, 30.0), (-90.0, 20.0, 30.0)]);
     }
 
     #[test]

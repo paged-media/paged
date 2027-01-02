@@ -332,6 +332,7 @@ pub fn chart_ex<P: Props>(root: &El, props: &P) -> Chart<P::Shape, P::Text> {
                     .unwrap_or_default(),
                 text: None,
                 reversed: cat.and_then(|c| c.attr("orientation")) == Some("maxMin"),
+                no_multi_level: false,
             };
             if axis.element == "valAx" && out.val_axis.is_none() {
                 out.val_axis = Some(axis.clone());

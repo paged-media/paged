@@ -23,11 +23,13 @@ use std::collections::HashSet;
 use dml_native::ops::TableRef;
 use serde_json::{json, Value};
 use sheet_file::page::art::{bar_ops, diagonal_ops, losses, picture_ops, Place};
-use sheet_file::page::binding::BINDING_KEY;
+use sheet_file::page::binding::{Binding, BINDING_KEY};
 use sheet_file::page::cell_text::{
     cells_to_realign, cells_to_restyle, character_ops, paragraph_ops,
 };
+use sheet_file::page::chart::{draw_chart, ChartGeometry};
 use sheet_file::page::content::PageContent;
+use sheet_file::page::measure::TextMetrics;
 use sheet_file::page::orientation::{rotation_ops, table_angle};
 use sheet_file::page::shapes::{
     placed_shapes, preset_write, shape_ops, Over, PlacedShape, Stamp, StampedItem,
@@ -444,6 +446,53 @@ fn a_preset_and_its_turn_are_written_in_the_spreads_coordinates() {
         of("frameTransform"),
         &json!([0.0, 1.0, -1.0, 0.0, 712.0, -648.0])
     );
+}
+
+#[test]
+#[allow(non_snake_case)]
+fn a_label_read_from_the_bottom_up_is_turned_on_its_page__feat__sheet_chart_category_levels() {
+    let label = json!({"kind": "text", "x": 20.0, "y": 50.0, "s": "2024", "sizePt": 10.0,
+        "anchor": "middle", "upward": true});
+    let chart: ChartGeometry =
+        serde_json::from_value(json!({"widthPt": 200.0, "heightPt": 100.0, "prims": [label]}))
+            .unwrap();
+    let right_page = Place {
+        page_origin: (612.0, 0.0),
+        ..at(30.0, 10.0)
+    };
+    let metrics = [Some(TextMetrics {
+        advance: 38.0,
+        ascender: 8.0,
+        descender: -2.0,
+    })];
+    let of = |spread_known| {
+        let d = draw_chart(
+            &chart,
+            &right_page,
+            spread_known,
+            &Binding::new("Data", "", 1),
+            None,
+            &metrics,
+        );
+        json_of(&d.ops)
+    };
+    // The upright frame, 40 by 10.5 pt, has the middle the turned one keeps:
+    // its line lies left of the anchor at (30, 80).
+    let ops = of(true);
+    let frame = args(&ops, "insertTextFrame")[0]["bounds"].clone();
+    assert_eq!(frame, json!([74.75, 5.25, 85.25, 45.25]));
+    let p = props(&ops);
+    let m = p.iter().find(|(p, _)| *p == "frameTransform").unwrap().1;
+    let m: [f64; 6] = serde_json::from_value(m.clone()).unwrap();
+    let on = |x: f64, y: f64| (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+    // Its bottom left corner goes to the bottom right, its top left below it
+    // on the left.
+    assert_eq!(on(612.0 + 5.25, 85.25), (612.0 + 30.5, 100.0));
+    assert_eq!(on(612.0 + 5.25, 74.75), (612.0 + 20.0, 100.0));
+    // Where the page lies in its spread is not known, the label stays level.
+    assert!(!props(&of(false))
+        .iter()
+        .any(|(p, _)| *p == "frameTransform"));
 }
 
 #[test]

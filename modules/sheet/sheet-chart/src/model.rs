@@ -943,6 +943,27 @@ pub struct Axis {
     pub line: Option<LineStyle>,
     pub labels: TextStyleRef,
     pub tick_labels: TickLabels,
+    /// Categories of several levels are lines of one label and not rows of
+    /// their own (`c:noMultiLvlLbl`).
+    pub no_multi_level: bool,
+}
+
+/// The ranges of a category range's levels, the outermost first: a column
+/// each, or a row each when the range is wider than it is high.
+pub fn level_ranges(range: &RangeRef) -> Vec<RangeRef> {
+    let r = range.normalized();
+    let level = |rows: (u32, u32), cols: (u32, u32)| {
+        let (mut r, (row, end_row), (col, end_col)) = (r, rows, cols);
+        (r.start.row, r.start.col) = (row, col);
+        (r.end.row, r.end.col) = (end_row, end_col);
+        r
+    };
+    let (rows, cols) = ((r.start.row, r.end.row), (r.start.col, r.end.col));
+    if rows.1 - rows.0 >= cols.1 - cols.0 {
+        (cols.0..=cols.1).map(|c| level(rows, (c, c))).collect()
+    } else {
+        (rows.0..=rows.1).map(|r| level((r, r), cols)).collect()
+    }
 }
 
 /// `c:legendPos`.

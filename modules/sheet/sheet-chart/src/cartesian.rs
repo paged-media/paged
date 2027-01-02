@@ -31,6 +31,8 @@
 //! `overlap`); bars grow from where the category axis crosses the value
 //! axis (`crosses`), so an axis crossing at 10 draws bars from 10.
 
+use std::borrow::Cow;
+
 use crate::colors::Paint;
 use crate::extras::{self, LabelParts};
 use crate::frame::{self, Entry, Glyph, Rect};
@@ -38,6 +40,7 @@ use crate::geometry::{
     group_count, series_name, text_width, value_at, Pen, PlotData, TextAnchor, TextSpec,
     AXIS_STROKE, AXIS_STROKE_W, GRID_STROKE, LABEL_PT, SERIES_STROKE_W,
 };
+use crate::levels::{self, Levels, Side};
 use crate::model::{
     Axis, AxisKind, Blanks, ChartKind, ChartModel, DmlFx, Grouping, LabelPosition, MarkerSymbol,
     Plot, Series, TickLabels, TimeUnit, TrendKind,
@@ -338,6 +341,44 @@ struct Cats {
     labels: Vec<String>,
     /// Points sit on slot edges (area alone) rather than centres.
     on_edges: bool,
+    /// The levels outside the labels.
+    outer: Levels,
+    /// These are further lines of the labels, and not rows of their own.
+    in_labels: bool,
+}
+
+impl Cats {
+    /// The width of a label, its further lines included.
+    fn label_width(&self, i: usize, text: &TextSpec) -> f64 {
+        let own = self.labels.get(i).map_or(0.0, |l| text.width(l));
+        let further = self.further(i);
+        further.iter().map(|l| text.width(l)).fold(own, f64::max)
+    }
+    fn widest(&self, text: &TextSpec) -> f64 {
+        let widths = (0..self.labels.len()).map(|i| self.label_width(i, text));
+        widths.fold(0.0, f64::max)
+    }
+    /// The lines below a label's first.
+    fn further(&self, i: usize) -> Vec<Cow<'_, str>> {
+        match self.in_labels {
+            true => self.outer.lines(i),
+            false => Vec::new(),
+        }
+    }
+    /// The height a label has below its first line.
+    fn further_height(&self, text: &TextSpec) -> f64 {
+        match self.in_labels {
+            true => self.outer.most_lines(self.slots) as f64 * text.size * levels::LINE,
+            false => 0.0,
+        }
+    }
+    /// What the rows of the outer levels take up.
+    fn rows_depth(&self, text: &TextSpec) -> f64 {
+        match self.in_labels {
+            true => 0.0,
+            false => self.outer.depth(text.size),
+        }
+    }
 }
 
 fn date_unit(serial: f64, unit: TimeUnit, data: &PlotData) -> f64 {
@@ -395,6 +436,8 @@ fn categories(model: &ChartModel, data: &PlotData, n: usize) -> Cats {
                 at: us.iter().map(|u| u - umin).collect(),
                 labels,
                 on_edges,
+                outer: Levels::default(),
+                in_labels: false,
             };
         }
     }
@@ -408,6 +451,8 @@ fn categories(model: &ChartModel, data: &PlotData, n: usize) -> Cats {
         at: (0..n).map(|i| i as f64).collect(),
         labels,
         on_edges,
+        outer: Levels::of(&data.category_levels, n),
+        in_labels: model.cat_axis.no_multi_level,
     }
 }
 
@@ -439,6 +484,11 @@ impl CatMap {
         let f = if self.reversed { 1.0 - f } else { f };
         self.a + (self.b - self.a) * f
     }
+    /// The boundary before slot `i`, within the axis.
+    fn edge(&self, i: usize) -> f64 {
+        let at = self.center(i as f64 - 0.5);
+        at.clamp(self.a.min(self.b), self.a.max(self.b))
+    }
 }
 
 /// The plot geometry shared by every series of a cartesian chart.
@@ -451,6 +501,9 @@ struct Geo {
     val: Scale,
     val2: Option<Scale>,
     cats: Cats,
+    /// What the category labels take up beside the axis, without the outer
+    /// levels' rows.
+    label_room: f64,
 }
 
 impl Geo {
@@ -517,7 +570,7 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
         }
         Scale::auto(lo, hi, &model.cat_axis, false)
     });
-    let cats = categories(model, data, n);
+    let mut cats = categories(model, data, n);
     let val_fmt = |s: &Scale, axis: &Axis| -> Box<dyn Fn(f64) -> String> {
         let fmt = axis
             .format
@@ -551,6 +604,8 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
         "tick",
         &pen.theme,
     );
+    cats.outer
+        .fit(if horizontal { area.w } else { area.h }, ctick.size);
     let show_val = !model.val_axis.deleted && model.val_axis.tick_labels != TickLabels::None;
     let show_cat = !model.cat_axis.deleted && model.cat_axis.tick_labels != TickLabels::None;
     let val_label_w = |s: &Scale, f: &dyn Fn(f64) -> String| {
@@ -566,16 +621,17 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
             .map(|v| ctick.width(&f(*v)))
             .fold(0.0, f64::max)
     } else {
-        cats.labels
-            .iter()
-            .map(|l| ctick.width(l))
-            .fold(0.0, f64::max)
+        cats.widest(&ctick)
     };
     let title_h = |a: &Axis| {
         a.title
             .as_ref()
             .filter(|t| !t.is_empty())
             .map_or(0.0, |_| LABEL_PT * 1.4)
+    };
+    let label_room = match horizontal {
+        true => cat_label_w.min(area.w * 0.35) + 6.0,
+        false => ctick.size * 1.4 + cats.further_height(&ctick),
     };
     let (mut left, mut right, mut top, mut bottom) = (0.0, 0.0, 0.0, 0.0);
     let primary_axis_right = model.val_axis.crosses == crate::model::Crosses::Max;
@@ -585,7 +641,7 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
             bottom += tick.size * 1.4;
         }
         if show_cat {
-            left += cat_label_w.min(area.w * 0.35) + 6.0;
+            left += label_room + cats.rows_depth(&ctick);
         }
         bottom += title_h(&model.val_axis);
         top += title_h(&model.cat_axis);
@@ -606,7 +662,7 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
             right += val_label_w(s2, &**f2) + 6.0;
         }
         if show_cat {
-            bottom += ctick.size * 1.4;
+            bottom += label_room + cats.rows_depth(&ctick);
         }
         bottom += title_h(&model.cat_axis);
         top += title_h(&model.val_axis);
@@ -654,6 +710,7 @@ pub(crate) fn cartesian(pen: &Pen, model: &ChartModel, data: &PlotData) {
         val,
         val2,
         cats,
+        label_room,
     };
 
     // Plot area, gridlines, axes.
@@ -917,45 +974,58 @@ fn axes(
             }
         } else {
             let w = g.cat.width();
-            let widest = g
-                .cats
-                .labels
-                .iter()
-                .map(|l| ctick.width(l))
-                .fold(0.0, f64::max);
             let step = if g.horizontal {
                 ((ctick.size * 1.2) / w).ceil().max(1.0) as usize
             } else {
-                ((widest + 4.0) / w).ceil().max(1.0) as usize
+                ((g.cats.widest(ctick) + 4.0) / w).ceil().max(1.0) as usize
             };
+            // The rows of outer levels lie outside the plot, and the labels
+            // they belong to beside them.
+            let rows = g.cats.rows_depth(ctick) > 0.0;
             for (i, l) in g.cats.labels.iter().enumerate() {
-                if l.is_empty() || i % step != 0 {
+                if i % step != 0 {
                     continue;
                 }
                 let c = g.cat.center(i as f64);
-                if g.horizontal {
-                    let x = label_side(&model.cat_axis, p.x - 4.0, p.right() + 4.0, p.x - 4.0);
-                    pen.text(
-                        x,
-                        c + ctick.size * 0.35,
-                        l,
-                        &ctick.anchored(TextAnchor::End),
-                    );
+                let down = ctick.size * levels::LINE;
+                let room = match g.horizontal {
+                    true => (w * step as f64 / down) as usize,
+                    false => usize::MAX,
+                };
+                let (l, further) = levels::cut(l, g.cats.further(i), room);
+                let (x, y, anchor) = if g.horizontal {
+                    let high = if rows { p.x - 4.0 } else { p.right() + 4.0 };
+                    let x = label_side(&model.cat_axis, p.x - 4.0, high, p.x - 4.0);
+                    let up = down * further.len() as f64 / 2.0;
+                    (x, c + ctick.size * 0.35 - up, TextAnchor::End)
                 } else {
-                    let y = label_side(&model.cat_axis, p.bottom(), p.y, p.bottom());
-                    pen.text(
-                        c,
-                        y + ctick.size * 1.2,
-                        l,
-                        &ctick.anchored(TextAnchor::Middle),
-                    );
+                    let high = if rows { p.bottom() } else { p.y };
+                    let y = label_side(&model.cat_axis, p.bottom(), high, p.bottom());
+                    (c, y + ctick.size * 1.2, TextAnchor::Middle)
+                };
+                for (k, line) in std::iter::once(l).chain(further).enumerate() {
+                    pen.text(x, y + down * k as f64, &line, &ctick.anchored(anchor));
                 }
+            }
+            if rows {
+                let (axis, out) = match g.horizontal {
+                    true => (p.x, -g.label_room),
+                    false => (p.bottom(), g.label_room),
+                };
+                let side = Side {
+                    upright: g.horizontal,
+                    axis,
+                    labels_end: axis + out,
+                    edge: &|i| g.cat.edge(i),
+                };
+                let line = axis_paint(&model.cat_axis);
+                g.cats.outer.draw(pen, &side, ctick, line.as_ref());
             }
         }
     }
-    // Axis titles (RULING `sheet.chart.axis-titles`: the IR has no rotation,
-    // so the value-axis title sits horizontally above its axis and the
-    // category-axis title is centred under the labels).
+    // Axis titles (RULING `sheet.chart.axis-titles`: the value-axis title
+    // sits horizontally above its axis and the category-axis title is
+    // centred under the labels).
     let (bottom_axis, top_axis) = if g.horizontal {
         (&model.val_axis, &model.cat_axis)
     } else {

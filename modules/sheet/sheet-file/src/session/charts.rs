@@ -30,15 +30,17 @@
 //! LIVE DATA. A value cell gives its number (a boolean 1/0, text 0); an
 //! empty or error cell is a gap (Excel draws `#N/A` and blanks as gaps).
 //! Categories are the cells' display text; a category range several
-//! columns wide (or rows tall, for a row-wise series) is a hierarchy, its
-//! first column the outermost level (treemap, sunburst).
+//! columns wide (or rows tall, for a row-wise series) has levels, its
+//! first column the outermost: the rings of a sunburst, the groups of an
+//! axis.
 
 mod data;
 mod place;
 pub use data::ChartData;
 
 use sheet_chart::model::{
-    ChartKind, ChartModel, ErrorValue, Grouping, Legend, LineStyle, Marker, MarkerSymbol, Series,
+    level_ranges, ChartKind, ChartModel, ErrorValue, Grouping, Legend, LineStyle, Marker,
+    MarkerSymbol, Series,
 };
 use sheet_chart::{generate as generate_chart, ChartGeometry, PlotData, Primitive};
 use sheet_core::{CellRef, CellValue, RangeRef, SheetId, SheetModel};
@@ -630,48 +632,19 @@ fn resolve_levels(
     cache: &mut FormatCache,
     ctx: &FormatCtx,
 ) -> (Vec<Vec<String>>, Option<Vec<f64>>) {
-    let r = range.normalized();
-    let sheet = r.start.sheet;
-    let rows = r.end.row - r.start.row + 1;
-    let cols = r.end.col - r.start.col + 1;
-    let tall = rows >= cols;
-    let mut levels: Vec<Vec<String>> = Vec::new();
-    if tall {
-        for col in r.start.col..=r.end.col {
-            levels.push(
-                (r.start.row..=r.end.row)
-                    .map(|row| cell_display(model, sheet, row, col, cache, ctx))
-                    .collect(),
-            );
-        }
-    } else {
-        for row in r.start.row..=r.end.row {
-            levels.push(
-                (r.start.col..=r.end.col)
-                    .map(|col| cell_display(model, sheet, row, col, cache, ctx))
-                    .collect(),
-            );
-        }
-    }
-    let inner = if tall {
-        RangeRef {
-            start: CellRef {
-                col: r.end.col,
-                ..r.start
-            },
-            end: r.end,
-        }
-    } else {
-        RangeRef {
-            start: CellRef {
-                row: r.end.row,
-                ..r.start
-            },
-            end: r.end,
-        }
+    let ranges = level_ranges(range);
+    let mut display = |r: &RangeRef| {
+        let rows = r.start.row..=r.end.row;
+        let cells = rows.flat_map(|row| (r.start.col..=r.end.col).map(move |col| (row, col)));
+        cells
+            .map(|(row, col)| cell_display(model, r.start.sheet, row, col, cache, ctx))
+            .collect::<Vec<_>>()
     };
-    let ws = model.sheet(sheet);
-    let n = inner.normalized();
+    let levels = ranges.iter().map(&mut display).collect();
+    let Some(n) = ranges.last() else {
+        return (levels, None);
+    };
+    let ws = model.sheet(n.start.sheet);
     let mut serials = Vec::new();
     let mut all_numbers = true;
     for row in n.start.row..=n.end.row {

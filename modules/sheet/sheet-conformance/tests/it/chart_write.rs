@@ -105,6 +105,50 @@ fn every_authored_kind_is_written_and_reads_back__feat__sheet_chart_writer() {
 }
 
 #[test]
+fn categories_of_two_levels_are_written_and_read__feat__sheet_chart_category_levels() {
+    let mut s = SheetSession::new();
+    for (r, row) in [["2024", "Q1"], ["", "Q2"], ["2025", "Q1"], ["", "Q2"]]
+        .iter()
+        .enumerate()
+    {
+        for (c, v) in row.iter().enumerate() {
+            s.set_cell(0, r as u32, c as u32, v).unwrap();
+        }
+        s.set_cell(0, r as u32, 2, "7").unwrap();
+    }
+    s.add_chart(0, "C1:C4", "A1:B4", "column", "", "").unwrap();
+    let out = s.save_xlsx().unwrap();
+    let x = part(&out, "xl/charts/chart1.xml").unwrap();
+    let (_, cache) = x.split_once("<c:multiLvlStrCache>").unwrap();
+    let (cache, _) = cache.split_once("</c:multiLvlStrCache>").unwrap();
+    // The level next to the axis first; a year stands once, over its first.
+    assert_eq!(
+        cache,
+        concat!(
+            r#"<c:ptCount val="4"/><c:lvl><c:pt idx="0"><c:v>Q1</c:v></c:pt>"#,
+            r#"<c:pt idx="1"><c:v>Q2</c:v></c:pt><c:pt idx="2"><c:v>Q1</c:v></c:pt>"#,
+            r#"<c:pt idx="3"><c:v>Q2</c:v></c:pt></c:lvl>"#,
+            r#"<c:lvl><c:pt idx="0"><c:v>2024</c:v></c:pt>"#,
+            r#"<c:pt idx="2"><c:v>2025</c:v></c:pt></c:lvl>"#
+        )
+    );
+    assert!(x.contains(r#"<c:noMultiLvlLbl val="0"/>"#));
+    let r = SheetSession::load_xlsx(&out).unwrap();
+    assert_eq!(
+        r.get_chart_geometry(0, 300.0, 200.0).unwrap(),
+        s.get_chart_geometry(0, 300.0, 200.0).unwrap()
+    );
+    // An axis that says so keeps its levels in one label.
+    let x = x.replace(r#"<c:noMultiLvlLbl val="0"/>"#, "");
+    let bytes = with_part(&out, "xl/charts/chart1.xml", &x);
+    let one = SheetSession::load_xlsx(&bytes).unwrap();
+    assert_ne!(
+        one.get_chart_geometry(0, 300.0, 200.0).unwrap(),
+        r.get_chart_geometry(0, 300.0, 200.0).unwrap()
+    );
+}
+
+#[test]
 fn an_edited_chart_is_spliced__feat__sheet_chart_writer() {
     let bytes = corpus("09-chart.xlsx");
     let orig = part(&bytes, "xl/charts/chart1.xml").unwrap();

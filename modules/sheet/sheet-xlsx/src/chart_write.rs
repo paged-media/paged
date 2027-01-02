@@ -722,8 +722,8 @@ fn num_data(model: &SheetModel, r: &RangeRef) -> DataOut {
                 })
                 .collect(),
         ),
-        strings: None,
         format,
+        ..DataOut::default()
     }
 }
 
@@ -731,7 +731,6 @@ fn num_data(model: &SheetModel, r: &RangeRef) -> DataOut {
 fn str_data(model: &SheetModel, r: &RangeRef) -> DataOut {
     DataOut {
         formula: Some(range_f(model, r)),
-        numbers: None,
         strings: Some(
             cells(model, r)
                 .into_iter()
@@ -745,13 +744,24 @@ fn str_data(model: &SheetModel, r: &RangeRef) -> DataOut {
                 })
                 .collect(),
         ),
-        format: None,
+        ..DataOut::default()
     }
 }
 
 /// Categories are a number reference when every cell is a number (Excel
-/// writes `c:numRef` for numeric or date categories).
+/// writes `c:numRef` for numeric or date categories), and of several levels
+/// when the range has them.
 fn cat_data(model: &SheetModel, r: &RangeRef) -> DataOut {
+    let levels = level_ranges(r);
+    if levels.len() > 1 {
+        let inner_first = levels.iter().rev();
+        let texts = inner_first.map(|l| str_data(model, l).strings.unwrap_or_default());
+        return DataOut {
+            formula: Some(range_f(model, r)),
+            levels: Some(texts.collect()),
+            ..DataOut::default()
+        };
+    }
     let all_numbers = cells(model, r)
         .iter()
         .all(|v| matches!(v, Some(CellValue::Number(_))));
@@ -1085,6 +1095,7 @@ fn axis_out(a: &Axis, element: &str, id: u32, cross: u32, pos: &str) -> w::AxisO
             .into()
         }),
         cross_between: None,
+        no_multi_level: a.no_multi_level,
     }
 }
 
