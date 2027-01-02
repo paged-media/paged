@@ -374,7 +374,8 @@ export function gridKeyAction(
     case "Enter":
       return { kind: "advance", dir: shift ? "up" : "down" };
     case "F2":
-      return { kind: "edit" };
+      // With Shift it is the comment's key.
+      return shift ? null : { kind: "edit" };
     case "Delete":
     case "Backspace":
       return { kind: "clear" };
