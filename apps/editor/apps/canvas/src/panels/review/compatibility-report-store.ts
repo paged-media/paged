@@ -38,6 +38,7 @@ import type { LossEntry } from "@paged-media/plugin-api";
 import {
   operationFeedbackOf,
   documentScoped,
+  keepsKindFiles,
   useEditorScope,
   type EditorScope,
 } from "@paged-media/shell";
@@ -45,6 +46,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import {
   operationOfKey,
+  severityOfLoss,
   summaryLine,
   type CompatReport,
 } from "./compatibility-report";
@@ -152,10 +154,15 @@ function announce(scope: EditorScope, report: CompatReport): void {
     !report.missingFonts?.length
   )
     return;
+  // An application opens its own files (editor ADR 1267): what its reader
+  // notes is in the report, and a notice is for what it left out.
+  const own = report.direction === "import" && keepsKindFiles(scope);
+  const leftOut = report.losses.some((l) => severityOfLoss(l) === "dropped");
+  if (own && !leftOut) return;
   operationFeedbackOf(scope).report({
     action: t(M.importAction, { name: report.name ?? report.format }),
     outcome: "success",
-    title: summaryLine(report),
+    title: summaryLine(report, t, own),
     prominent: true,
     actions: [
       {

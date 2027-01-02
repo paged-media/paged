@@ -46,8 +46,9 @@ export const EXPORT_ORIGINAL_COMMAND =
 /** What the kind asks of the bundle it belongs to. */
 export interface DeckFiles {
   /** Put a deck on screen as the document. Rejects with the reason, and the
-   *  open document stays. */
-  open(name: string, bytes: Uint8Array): Promise<ImportReport>;
+   *  open document stays. Of a `blank` one nothing is reported: it is
+   *  nobody's file. */
+  open(name: string, bytes: Uint8Array, blank: boolean): Promise<ImportReport>;
   /** The deck on screen as a file, with its edits. Rejects when it cannot be
    *  written: it never answers the file as it was opened. */
   write(
@@ -103,7 +104,7 @@ function deckKind(
   files: DeckFiles,
 ): DocumentKindContribution {
   async function show(file: DocumentFile, blank = false): Promise<void> {
-    const report = await files.open(file.name, file.bytes);
+    const report = await files.open(file.name, file.bytes, blank);
     const title = blank ? titleFrame(report) : null;
     Object.assign(open.current, { blank, name: file.name, title });
   }

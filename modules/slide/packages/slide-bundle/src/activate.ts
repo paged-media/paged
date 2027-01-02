@@ -261,10 +261,11 @@ export function activate(host: BundleHost): BundleHandle {
   }
 
   /** Put a deck on screen as the document. Rejects with the reason, and the
-   *  open document stays. */
+   *  open document stays. Of a `blank` one there is nothing to report. */
   async function becomeDeck(
     name: string,
     bytes: Uint8Array,
+    blank = false,
   ): Promise<ImportReport> {
     const open = openDoor();
     if (!open) throw new Error(t(DECK.cannotOpen));
@@ -303,7 +304,7 @@ export function activate(host: BundleHost): BundleHandle {
             },
           ]
         : []),
-      ...reportDiagnostics(report),
+      ...(blank ? [] : reportDiagnostics(report)),
     ];
     if (stays()) host.diagnostics.set(IMPORT_DIAGNOSTICS, diagnostics);
     host.log.info(
