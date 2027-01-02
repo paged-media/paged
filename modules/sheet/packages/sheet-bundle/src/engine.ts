@@ -447,6 +447,7 @@ export interface SheetEngine
     SheetEngineW2,
     SheetEngineFiles,
     SheetEngineSheets,
+    SheetEngineCharts,
     SheetEngineView,
     SheetEngineDocStyles,
     Partial<SheetEngineObjects>,
