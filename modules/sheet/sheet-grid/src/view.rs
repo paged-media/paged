@@ -76,15 +76,10 @@ pub struct ViewWindow {
     /// ones. Without it they are where their sizes put them.
     #[serde(default)]
     pub scale: Option<f64>,
-    /// `false` leaves out a track the surface's edge cuts, as a frame of a
-    /// page shows its cells.
+    /// As a frame of a page shows the cells: whole tracks only, and of what
+    /// lies on them the pictures only.
     #[serde(default)]
-    pub cut: Option<bool>,
-    /// The frozen split, instead of the workbook's own.
-    #[serde(default)]
-    pub freeze_rows: Option<u32>,
-    #[serde(default)]
-    pub freeze_cols: Option<u32>,
+    pub page: bool,
     /// How the document the cells lie in shows its styles and swatches.
     #[serde(default)]
     pub look: Option<DocumentLook>,
@@ -93,6 +88,8 @@ pub struct ViewWindow {
 /// How a surface shows a [`GridScene`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SheetView {
+    /// [`ViewWindow::page`].
+    pub page: bool,
     /// The surface's size in points, headings included.
     pub width_pt: f32,
     pub height_pt: f32,

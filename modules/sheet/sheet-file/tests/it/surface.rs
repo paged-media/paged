@@ -121,16 +121,14 @@ fn a_frame_reaches_to_the_edge_of_the_surface__feat__sheet_grid_surface() {
 }
 
 /// The grid over a frame of a page shows what the page does: whole tracks,
-/// the frame's own frozen split, and the document's styles and swatches.
+/// and the colours the document's swatches have now.
 #[test]
 fn a_frame_of_a_page_shows_whole_tracks_in_the_documents_look__feat__sheet_grid_surface() {
     let mut s = book("");
-    let whole = frame(&s, json!({"cut": false}));
+    let whole = frame(&s, json!({"page": true}));
     let (cut, first) = (text(&frame(&s, json!({})), "405"), text(&whole, "404"));
     assert!(first.is_some());
     assert!(cut.is_some() && text(&whole, "405").is_none());
-    let loose = frame(&s, json!({"freezeRows": 0, "freezeCols": 0}));
-    assert!(text(&whole, "101").is_some() && text(&loose, "101").is_none());
 
     let sand = DocSwatchArg {
         id: "Color/Sand".into(),

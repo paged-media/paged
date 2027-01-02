@@ -232,11 +232,11 @@ impl SheetSession {
                 // the view moves the scene by the scroll itself.
                 width_pt: window.width_pt + scroll.0,
                 height_pt: window.height_pt + scroll.1,
-                freeze_rows: window.freeze_rows.unwrap_or(stored.rows),
-                freeze_cols: window.freeze_cols.unwrap_or(stored.cols),
+                freeze_rows: stored.rows,
+                freeze_cols: stored.cols,
             },
             scroll: (0.0, 0.0),
-            cut: window.cut.unwrap_or(true),
+            cut: !window.page,
             cells,
             gridlines: window
                 .gridlines
@@ -247,6 +247,7 @@ impl SheetSession {
         let font = window.font.clone().or_else(|| normal.name.clone());
         let tracks = self.tracks_of(sheet);
         let view = SheetView {
+            page: window.page,
             width_pt: window.width_pt as f32,
             height_pt: window.height_pt as f32,
             scroll: (scroll.0 as f32, scroll.1 as f32),

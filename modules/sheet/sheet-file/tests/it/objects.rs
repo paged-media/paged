@@ -336,6 +336,21 @@ fn a_chart_covers_the_cells_under_it__feat__sheet_grid_surface() {
     assert!(scene.items.iter().any(edge));
 }
 
+/// A chart is a frame of its own there.
+#[test]
+fn a_page_has_only_the_pictures_on_its_cells__feat__sheet_grid_surface() {
+    let s = session_with("");
+    let window = ViewWindow {
+        page: true,
+        ..window(0, 0)
+    };
+    let page = s.get_grid_view(0, &window, &Marks::default()).unwrap();
+    let sheet = frame(&s, 0, 0);
+    assert!(!pictures(&page).is_empty());
+    assert_eq!(pictures(&page), pictures(&sheet));
+    assert!(page.items.len() < sheet.items.len());
+}
+
 #[test]
 fn a_shapes_style_names_a_line_of_the_theme__feat__sheet_grid_surface() {
     let style = r#"<xdr:style><a:lnRef idx="2"><a:srgbClr val="0000FF"/></a:lnRef><a:fillRef idx="0"/><a:effectRef idx="0"/><a:fontRef idx="minor"/></xdr:style>"#;
