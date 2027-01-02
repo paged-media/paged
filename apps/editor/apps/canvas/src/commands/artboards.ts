@@ -24,6 +24,7 @@
 
 import type { Mutation } from "@paged-media/client";
 import {
+  finishToolWork,
   scopeOf,
   type CommandContribution,
   type PagedEditor,
@@ -169,7 +170,11 @@ export function buildArtboardCommands(): CommandContribution[] {
       category: "File",
       when: (state) =>
         ((state as PagedEditor | null)?.document?.handle?.pageCount ?? 0) > 0,
-      handler: (paged) => openBoardExport(scopeOf(paged as PagedEditor)),
+      // A path still being drawn is in the files too.
+      handler: async (paged) => {
+        const scope = scopeOf(paged as PagedEditor);
+        if (await finishToolWork(scope)) openBoardExport(scope);
+      },
     },
   ];
 }
