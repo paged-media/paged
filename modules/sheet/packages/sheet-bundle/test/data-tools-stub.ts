@@ -4,9 +4,13 @@
 
 import type { AutoFit } from "../src/autofit";
 import type { DataToolsApi } from "../src/data-tools";
+import type { WorkbookSession } from "../src/session";
 import type { Worksheets } from "../src/worksheet";
 
-type Stubbed = DataToolsApi & AutoFit & Worksheets;
+type Stubbed = DataToolsApi &
+  AutoFit &
+  Worksheets &
+  Pick<WorkbookSession, "cellComments">;
 
 export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
   const fail = { ok: false as const, message: "stub" };
@@ -43,6 +47,7 @@ export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
     worksheetView: () => null,
     worksheetCells: () => null,
     goToAddress: () => false,
+    cellComments: null,
     ...over,
   };
 }

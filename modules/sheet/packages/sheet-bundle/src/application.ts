@@ -109,6 +109,13 @@ export function contributeApplication(
 
   const subs: { dispose(): void }[] = [];
   if (active) {
+    // What the cells do not take from the keyboard, a paste above all, has no
+    // panel here that would say so.
+    subs.push(
+      session.onNotice((n) => {
+        if (n.tone === "error") refused("", n.text);
+      }),
+    );
     for (const [key, id] of KEYS)
       for (const mod of ["cmd", "ctrl"])
         host.contribute.keybinding({
@@ -116,6 +123,11 @@ export function contributeApplication(
           command: `${C}.${id}`,
           scope: { editContext: "sheet" },
         });
+    host.contribute.keybinding({
+      key: "shift+f2",
+      command: `${C}.newComment`,
+      scope: { editContext: "sheet" },
+    });
     // The workbook is the document: its menus, bar, keys and the panels that
     // answer for its cells apply wherever the focus is.
     let held = false;

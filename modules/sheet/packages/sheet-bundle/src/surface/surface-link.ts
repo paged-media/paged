@@ -77,6 +77,7 @@ export type FrameSurfaceSession = Pick<
   | "state"
   | "undoCellEdit"
   | "startCellComment"
+  | "cellComments"
   | "showWorksheet"
   | "worksheetView"
   | "worksheetCells"

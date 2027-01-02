@@ -259,7 +259,7 @@ fn initials(name: &str) -> String {
 
 /// A time as Excel writes it (`2026-11-01T10:11:12.34`, in UTC); one that is
 /// written so already stays as it is.
-fn excel_time(date: Option<&str>, now: f64) -> String {
+pub(crate) fn excel_time(date: Option<&str>, now: f64) -> String {
     let given = date.and_then(|d| Some((d, moment(d)?)));
     if let Some((date, Moment { zoned: false, .. })) = given {
         return date.to_string();
@@ -796,7 +796,7 @@ struct Writer {
     time: String,
 }
 
-const NO_PROVIDER: &str = "None";
+pub(crate) const NO_PROVIDER: &str = "None";
 
 impl Writer {
     fn of(row: &Row, now: f64) -> Writer {
