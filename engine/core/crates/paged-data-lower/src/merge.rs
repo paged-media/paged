@@ -98,7 +98,13 @@ pub enum MergeArrange {
 pub enum MergeFrameContent {
     /// A text frame; `text` is its story, `<<field>>` placeholders included,
     /// paragraphs (and forced line breaks) separated by `\n`.
-    Text { text: String },
+    Text {
+        text: String,
+        /// Places in `text` (bytes, rising) the plan finds again in every
+        /// merged text: where its formatting changes.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cuts: Vec<usize>,
+    },
     /// An image frame filled from `field` (with or without its leading `@`).
     Image { field: String },
 }
@@ -142,6 +148,9 @@ pub struct MergedFrame {
     /// The pictures standing in [`MergedFrame::text`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<MergedPicture>,
+    /// Where each cut of the template text stands in [`MergedFrame::text`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cuts: Vec<usize>,
 }
 
 /// A picture standing in a merged text: a `<<@field>>` of the template.
@@ -364,6 +373,8 @@ fn string_literal(text: &str) -> String {
 pub struct MergedText {
     pub text: String,
     pub pictures: Vec<MergedPicture>,
+    /// Where each cut of the template stands in `text`.
+    pub cuts: Vec<usize>,
 }
 
 /// Merge one template text: every `<<field>>` becomes `value(field)`
@@ -371,8 +382,13 @@ pub struct MergedText {
 /// standing where it was (none when the field is empty). With `remove_blank_lines`, a line whose
 /// only content is fields that are all empty disappears (Data Merge's Remove
 /// Blank Lines for Empty Fields: a label beside an empty field keeps its line).
+///
+/// `cuts` are places in `template`, rising, and are found again in the
+/// merged text: one inside a field stands after its value, one in a line
+/// that disappears where the next line begins.
 pub fn merge_text(
     template: &str,
+    cuts: &[usize],
     value: &dyn Fn(&str) -> Option<String>,
     remove_blank_lines: bool,
 ) -> MergedText {
@@ -380,8 +396,13 @@ pub fn merge_text(
     let mut pictures = Vec::new();
     // Where the next kept line starts, and the next picture placeholder.
     let (mut from, mut mark) = (0, 0);
+    // The cuts still to be found, those found, and where the line starts.
+    let mut cuts = cuts.iter().copied().peekable();
+    let mut found: Vec<usize> = Vec::new();
+    let mut line_at = 0;
     for line in template.split('\n') {
         let spans = placeholders(line);
+        let first = found.len();
         let mut out = String::with_capacity(line.len());
         let mut at = 0;
         let mut only_fields = !spans.is_empty();
@@ -389,6 +410,9 @@ pub fn merge_text(
         for (start, name, end) in &spans {
             if !line[at..*start].trim().is_empty() {
                 only_fields = false;
+            }
+            while let Some(cut) = cuts.next_if(|c| *c <= line_at + start) {
+                found.push(out.len() + cut - line_at - at);
             }
             out.push_str(&line[at..*start]);
             let v = value(name).unwrap_or_default();
@@ -407,21 +431,37 @@ pub fn merge_text(
                 }
                 mark += 1;
             }
+            while cuts.next_if(|c| *c < line_at + end).is_some() {
+                found.push(out.len());
+            }
             at = *end;
         }
+        while let Some(cut) = cuts.next_if(|c| *c <= line_at + line.len()) {
+            found.push(out.len() + cut - line_at - at);
+        }
+        line_at += line.len() + 1;
         if !line[at..].trim().is_empty() {
             only_fields = false;
         }
         out.push_str(&line[at..]);
-        if remove_blank_lines && only_fields && all_empty {
+        let gone = remove_blank_lines && only_fields && all_empty;
+        for cut in &mut found[first..] {
+            *cut = if gone { from } else { from + *cut };
+        }
+        if gone {
             continue;
         }
         from += out.len() + 1;
         lines.push(out);
     }
+    let text = lines.join("\n");
+    for cut in &mut found {
+        *cut = (*cut).min(text.len());
+    }
     MergedText {
-        text: lines.join("\n"),
+        text,
         pictures,
+        cuts: found,
     }
 }
 
@@ -526,7 +566,7 @@ pub fn plan_merge(spec: &MergeSpec, records: &RecordSet) -> MergePlan {
     let mut fields: Vec<String> = Vec::new();
     for f in &spec.frames {
         let names = match &f.content {
-            MergeFrameContent::Text { text } => placeholder_fields(text),
+            MergeFrameContent::Text { text, .. } => placeholder_fields(text),
             MergeFrameContent::Image { field } => vec![field.clone()],
         };
         for n in names {
@@ -588,14 +628,15 @@ pub fn plan_merge(spec: &MergeSpec, records: &RecordSet) -> MergePlan {
                 let b = f.bounds;
                 let bounds = [b[0] + dy, b[1] + dx, b[2] + dy, b[3] + dx];
                 match &f.content {
-                    MergeFrameContent::Text { text } => {
-                        let merged = merge_text(text, &value, spec.remove_blank_lines);
+                    MergeFrameContent::Text { text, cuts } => {
+                        let merged = merge_text(text, cuts, &value, spec.remove_blank_lines);
                         MergedFrame {
                             template: i,
                             bounds,
                             text: Some(merged.text),
                             image: None,
                             pictures: merged.pictures,
+                            cuts: merged.cuts,
                         }
                     }
                     MergeFrameContent::Image { field } => MergedFrame {
@@ -604,6 +645,7 @@ pub fn plan_merge(spec: &MergeSpec, records: &RecordSet) -> MergePlan {
                         text: None,
                         image: value(field).filter(|v| !v.is_empty()),
                         pictures: Vec::new(),
+                        cuts: Vec::new(),
                     },
                 }
             })
@@ -1047,11 +1089,49 @@ mod tests {
         MergeTemplateFrame {
             id: "t".into(),
             bounds,
-            content: MergeFrameContent::Text { text: text.into() },
+            content: MergeFrameContent::Text {
+                text: text.into(),
+                cuts: Vec::new(),
+            },
         }
     }
 
     const LETTER_MARGINS: Bounds = [36.0, 36.0, 756.0, 576.0];
+
+    #[test]
+    fn a_cut_of_the_template_is_found_in_the_merged_text() {
+        let value = |name: &str| match name {
+            "name" => Some("Ann\nLee".to_string()),
+            "sku" => Some("7".to_string()),
+            _ => None,
+        };
+        // Before and after each field, and inside one.
+        let t = "No <<sku>>\n<<none>>\nby <<name>>.";
+        let at = |s: &str| t.find(s).unwrap();
+        let cuts = [
+            at("<<sku>>"),
+            at("sku"),
+            at("\n<<none"),
+            at("<<none>>"),
+            at("\nby"),
+            at("<<name>>"),
+            at("."),
+            t.len(),
+        ];
+        let kept = merge_text(t, &cuts, &value, false);
+        assert_eq!(kept.text, "No 7\n\nby Ann\nLee.");
+        assert_eq!(kept.cuts, [3, 4, 4, 5, 5, 9, 16, 17]);
+        // A line that disappears gives its place to the next one.
+        let closed = merge_text(t, &cuts, &value, true);
+        assert_eq!(closed.text, "No 7\nby Ann\nLee.");
+        assert_eq!(closed.cuts, [3, 4, 4, 5, 5, 8, 15, 16]);
+        // And at the end of the text, its end.
+        let last = merge_text("a\n<<none>>", &[0, 1, 2, 10], &value, true);
+        assert_eq!(
+            (last.text.as_str(), &last.cuts[..]),
+            ("a", &[0, 1, 1, 1][..])
+        );
+    }
 
     #[test]
     #[allow(non_snake_case)] // the `__feat__<id>` suffix links the test to its cockpit feature
@@ -1301,13 +1381,22 @@ mod tests {
             _ => Some(String::new()),
         };
         let t = "<<name>>\n<<subtitle>>\nPrice: <<price>>\nNote: <<subtitle>>";
-        assert_eq!(merge_text(t, &v, false).text, "Beta\n\nPrice: 1.00\nNote: ");
-        assert_eq!(merge_text(t, &v, true).text, "Beta\nPrice: 1.00\nNote: ");
+        assert_eq!(
+            merge_text(t, &[], &v, false).text,
+            "Beta\n\nPrice: 1.00\nNote: "
+        );
+        assert_eq!(
+            merge_text(t, &[], &v, true).text,
+            "Beta\nPrice: 1.00\nNote: "
+        );
         // Two fields on one line: dropped only when BOTH are empty.
-        assert_eq!(merge_text("<<a>> <<name>>", &v, true).text, " Beta");
-        assert_eq!(merge_text("<<a>> <<b>>", &v, true).text, "");
+        assert_eq!(merge_text("<<a>> <<name>>", &[], &v, true).text, " Beta");
+        assert_eq!(merge_text("<<a>> <<b>>", &[], &v, true).text, "");
         // A literal `<<` that never closes stays as text.
-        assert_eq!(merge_text("a << b <<name>>", &v, false).text, "a << b Beta");
+        assert_eq!(
+            merge_text("a << b <<name>>", &[], &v, false).text,
+            "a << b Beta"
+        );
     }
 
     #[test]
@@ -1319,7 +1408,12 @@ mod tests {
             "@photo" | "@Data Sheet" => Some("red.png".to_string()),
             _ => None,
         };
-        let m = merge_text("<<@none>>\n<<name>> <<@photo>>!\n<<@Data Sheet>>", &v, true);
+        let m = merge_text(
+            "<<@none>>\n<<name>> <<@photo>>!\n<<@Data Sheet>>",
+            &[],
+            &v,
+            true,
+        );
         // The empty picture's line goes, the others keep their number.
         assert_eq!(m.text, "Größe !\n");
         let got: Vec<_> = m

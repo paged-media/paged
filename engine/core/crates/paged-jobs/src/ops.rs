@@ -972,7 +972,7 @@ fn merge_fields(app: &mut App, doc: DocHandle) -> Result<Value, JobError> {
     let mut fields = Vec::new();
     for frame in &template.spec.frames {
         match &frame.content {
-            data_lower::merge::MergeFrameContent::Text { text } => {
+            data_lower::merge::MergeFrameContent::Text { text, .. } => {
                 for span in data_lower::merge::placeholder_spans(text) {
                     fields.push(json!({
                         "field": span.field,

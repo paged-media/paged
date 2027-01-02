@@ -167,3 +167,106 @@ fn a_script_merges_a_data_source_from_the_sandbox() {
     assert_eq!(result.output, ["[log] 2 2,3", "[log] notFound"]);
     assert!(dir.path().join("merged.pdf").exists());
 }
+
+/// A frame whose text has several looks: a bold, centred name over a small
+/// line with a bold field in it, and a red stretch from that line's last
+/// field over the paragraph's end into the next.
+const LOOKS: &str = r#"
+const page = JSON.parse(paged.pages())[0].selfId;
+const box = String(paged.insertTextFrame(page, [400, 40, 600, 300]));
+const [story] = JSON.parse(paged.stories()).slice(-1);
+paged.insertText(story.selfId, 0, "<<name>>\nArt. <<sku>>, <<size>>\n<<note>>");
+const look = (from, to, set) => {
+  for (const [path, value] of Object.entries(set))
+    paged.set(`storyRange:${story.selfId}@${from}..${to}`, path, value);
+};
+look(0, 8, { characterFontStyle: "Bold", characterFontSize: 18, characterUnderline: true,
+  paragraphJustification: "CenterAlign", paragraphSpaceAfter: 6 });
+look(8, 30, { characterFontSize: 7 });
+look(13, 20, { characterFontStyle: "Bold" });
+look(22, 38, { characterFillColor: "Color/Black" });
+const records = { fields: ["name", "sku", "size", "note"],
+  rows: [["Lamp", "L-1", "M", "One\nTwo"], ["", "", "S", ""]] };
+const made = paged.dataMerge({ records }, { frames: [box], template: "keep", ...OPTIONS });
+console.log(JSON.stringify(made.records.map((r) => r.frames[0].storyId)));
+"#;
+
+/// What each merged text of [`LOOKS`] holds, a paragraph a line: its
+/// justification and space after, and its stretches with their look.
+fn looks(options: &str) -> Vec<Vec<String>> {
+    let dir = tempfile::tempdir().unwrap();
+    lay_out(dir.path(), "single-record");
+    let mut app = host(dir.path());
+    let doc = app
+        .open(
+            &VPath::parse("/template.idml").unwrap(),
+            &Default::default(),
+        )
+        .unwrap();
+    app.activate(Some(doc));
+    let made = app.run_script(
+        &LOOKS.replace("OPTIONS", options),
+        paged_script::ScriptBudget {
+            wall_clock_ms: None,
+            ..Default::default()
+        },
+    );
+    assert_eq!(made.error, None, "{:?}", made.output);
+    let stories: Vec<String> =
+        serde_json::from_str(made.output[0].trim_start_matches("[log] ")).unwrap();
+    let model = app.model(doc).unwrap();
+    let paragraph = |p: &paged_model::Paragraph| {
+        let mut runs: Vec<(String, String)> = Vec::new();
+        for r in p.runs.iter().filter(|r| !r.text.is_empty()) {
+            let set = [
+                r.point_size.map(|s| s.to_string()),
+                r.font_style.clone(),
+                r.underline.map(|_| "line".to_string()),
+                r.fill_color.clone().map(|_| "ink".to_string()),
+            ];
+            let look = set.into_iter().flatten().collect::<Vec<_>>().join(" ");
+            match runs.last_mut() {
+                Some(last) if last.1 == look => last.0.push_str(&r.text),
+                _ => runs.push((r.text.clone(), look)),
+            }
+        }
+        let of = p.justification.map(|j| j.as_idml().to_string());
+        let after = p.space_after.map(|s| s.to_string());
+        let own = [of, after].into_iter().flatten().collect::<Vec<_>>();
+        let runs = runs.iter().map(|(text, look)| format!("{text} ({look})"));
+        own.into_iter().chain(runs).collect::<Vec<_>>().join(" | ")
+    };
+    stories
+        .iter()
+        .map(|id| {
+            let scene = model.scene();
+            let held = scene.stories.iter().find(|s| s.self_id == *id).unwrap();
+            held.story.paragraphs.iter().map(paragraph).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_merged_text_keeps_the_looks_of_its_template() {
+    let first = [
+        "CenterAlign | 6 | Lamp (18 Bold line)",
+        "Art.  (7) | L-1 (7 Bold) | ,  (7) | M (7 ink)",
+        // The value's own line break: both paragraphs have the field's look.
+        "One (ink)",
+        "Two (ink)",
+    ];
+    // An empty field leaves its neighbours' looks where they are, and an
+    // empty line its paragraph's.
+    assert_eq!(
+        looks("{}"),
+        [
+            first.to_vec(),
+            vec!["CenterAlign | 6", "Art. ,  (7) | S (7 ink)", ""],
+        ]
+    );
+    // Lines of empty fields taken out take nothing of the others with them.
+    assert_eq!(
+        looks("{ removeBlankLines: true }"),
+        [first.to_vec(), vec!["Art. ,  (7) | S (7 ink)"]]
+    );
+}

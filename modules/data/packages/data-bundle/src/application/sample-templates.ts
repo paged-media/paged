@@ -57,7 +57,7 @@ export const templateWords = (id: TemplateId): { name: string; note: string } =>
 type Box = [top: number, left: number, bottom: number, right: number];
 type Style = "name" | "price" | "detail";
 
-/** One text in one style: a merge gives a frame one look (data ADR 567). */
+/** One text in one style, so that each part of a card moves on its own. */
 interface TextBox {
   bounds: Box;
   style: Style;

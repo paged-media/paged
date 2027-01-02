@@ -488,6 +488,7 @@ fn merge_layout(fx: &Fixture) -> Layout {
         bounds: fx.text_bounds,
         content: MergeFrameContent::Text {
             text: fx.lines.join("\n"),
+            cuts: Vec::new(),
         },
     }];
     if let (Some(field), Some(bounds)) = (&fx.image_field, fx.image_bounds) {

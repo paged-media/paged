@@ -25,7 +25,7 @@
 //! image placeholder (InDesign's: a hyperlink from the frame to the URL
 //! destination `IMG_<field>`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use data_lower::merge::{image_marks, Bounds, MergeFrameContent, MergeTemplateFrame};
 use paged_canvas::element_selection::ElementId;
@@ -42,6 +42,17 @@ use crate::inline_picture;
 pub struct CopiedProperty {
     pub path: PropertyPath,
     pub value: Value,
+}
+
+/// A property a stretch of a template text sets in a way of its own, and
+/// the stretch: `[start, end)`, bytes of the template text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaryingProperty {
+    pub path: PropertyPath,
+    pub value: Value,
+    pub start: usize,
+    pub end: usize,
 }
 
 /// The font a template text frame sets in, for the overset measure.
@@ -74,6 +85,9 @@ pub struct TemplateFrame {
     pub story_id: Option<String>,
     /// The story's formatting, styles first.
     pub format: Vec<CopiedProperty>,
+    /// What varies inside the story, in the order it stands there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub varying: Vec<VaryingProperty>,
     /// The frame's own formatting (fill, stroke, inset, text frame
     /// options, corners, effects), its object style first.
     #[serde(default)]
@@ -310,12 +324,14 @@ pub fn story_text(model: &CanvasModel, story_id: &str) -> String {
 
 /// A template story's text with each inline picture placeholder of the
 /// document (a graphic frame standing in the text) written where it stands
-/// as `<<@field>>`, and the size of every `<<@field>>` of it, in order.
+/// as `<<@field>>`, the size of every `<<@field>>` of it, in order, and the
+/// ones written here: `(start, length)`, rising.
+#[allow(clippy::type_complexity)]
 fn template_text(
     model: &CanvasModel,
     story_id: &str,
     image_fields: &BTreeMap<String, String>,
-) -> (String, Vec<Option<[f64; 2]>>) {
+) -> (String, Vec<Option<[f64; 2]>>, Vec<(usize, usize)>) {
     let text = story_text(model, story_id);
     let marked: Vec<_> = inline_picture::frames(model, story_id)
         .into_iter()
@@ -327,10 +343,10 @@ fn template_text(
             .iter()
             .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect())
             .collect(),
-        None => return (text, Vec::new()),
+        None => return (text, Vec::new(), Vec::new()),
     };
     // Back to front, so that a mark moves none still to be written.
-    let mut drawn: Vec<(usize, usize, [f64; 2])> = Vec::new();
+    let mut drawn: Vec<(usize, usize, usize, [f64; 2])> = Vec::new();
     for (field, f) in marked.iter().rev() {
         let Some(line) = lines.get_mut(f.paragraph) else {
             continue;
@@ -344,7 +360,7 @@ fn template_text(
         for d in drawn.iter_mut().filter(|d| d.0 == f.paragraph) {
             d.1 += mark.len();
         }
-        drawn.push((f.paragraph, at, f.size));
+        drawn.push((f.paragraph, at, mark.len(), f.size));
     }
     let starts: Vec<usize> = lines
         .iter()
@@ -360,11 +376,16 @@ fn template_text(
         .map(|at| {
             drawn
                 .iter()
-                .find(|(p, local, _)| starts[*p] + local == at)
-                .map(|(_, _, size)| *size)
+                .find(|(p, local, ..)| starts[*p] + local == at)
+                .map(|(.., size)| *size)
         })
         .collect();
-    (text, sizes)
+    let mut marks: Vec<(usize, usize)> = drawn
+        .iter()
+        .map(|(p, local, len, _)| (starts[*p] + local, *len))
+        .collect();
+    marks.sort_unstable();
+    (text, sizes, marks)
 }
 
 /// Apply an item transform `[a b c d e f]` to bounds (their box).
@@ -516,7 +537,7 @@ pub fn read_template(
         match &g.id {
             ElementId::TextFrame(id) => {
                 let story_id = g.story_id.clone();
-                let (text, pictures) = story_id
+                let (text, pictures, marks) = story_id
                     .as_deref()
                     .map(|s| template_text(model, s, &image_fields))
                     .unwrap_or_default();
@@ -527,16 +548,24 @@ pub fn read_template(
                     .as_deref()
                     .map(|s| copied_text_properties(model, s, &story_text(model, s)))
                     .unwrap_or_default();
+                let varying = story_id
+                    .as_deref()
+                    .map(|s| varying_text_properties(model, s, &text, &marks))
+                    .unwrap_or_default();
                 frames.push(MergeTemplateFrame {
                     id: id.clone(),
                     bounds,
-                    content: MergeFrameContent::Text { text },
+                    content: MergeFrameContent::Text {
+                        text,
+                        cuts: cuts_of(&varying),
+                    },
                 });
                 infos.push(TemplateFrame {
                     element: g.id.clone(),
                     story_id,
                     font: font_of(&format),
                     format,
+                    varying,
                     frame,
                     pictures,
                 });
@@ -552,6 +581,7 @@ pub fn read_template(
                     element: g.id.clone(),
                     story_id: None,
                     format: Vec::new(),
+                    varying: Vec::new(),
                     frame,
                     font: FrameFont::default(),
                     pictures: Vec::new(),
@@ -623,6 +653,131 @@ fn copied_text_properties(model: &CanvasModel, story_id: &str, text: &str) -> Ve
             }
         })
         .collect()
+}
+
+/// Whether a merged text takes over what varies inside its template along
+/// `path`: all the formatting of a text. A content control is no formatting.
+fn is_copied_text_path(path: &str) -> bool {
+    path != "characterContentControl"
+        && ["applied", "character", "paragraph"]
+            .iter()
+            .any(|kind| path.starts_with(kind))
+}
+
+/// Whether `path` formats whole paragraphs.
+pub(crate) fn is_paragraph_path(path: &PropertyPath) -> bool {
+    let name = path_name(path);
+    name.starts_with("paragraph") || name == "appliedParagraphStyle"
+}
+
+/// Whether a stretch of text sets `value`. These flags and counts read the
+/// same whether nothing sets them or their default is set.
+fn is_set_in_text(value: &Value, path: &str) -> bool {
+    let unset: Json = match path {
+        "characterLigatures" | "paragraphHyphenation" => true.into(),
+        "characterUnderline"
+        | "characterStrikethru"
+        | "characterNoBreak"
+        | "paragraphKeepLinesTogether"
+        | "paragraphKeepAllLinesTogether" => false.into(),
+        "paragraphDropCapCharacters" | "paragraphDropCapLines" => 0.into(),
+        _ => Json::Null,
+    };
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.get("value").cloned())
+        .is_some_and(|x| !is_empty_structure(&x) && !same(&x, &unset))
+}
+
+/// What varies inside a template story, run by run: every property its
+/// runs do not agree on, with the stretch of `text` each value stands on.
+/// `marks` are the picture placeholders `text` has beyond the story's own.
+/// Empty when the story has one look.
+fn varying_text_properties(
+    model: &CanvasModel,
+    story_id: &str,
+    text: &str,
+    marks: &[(usize, usize)],
+) -> Vec<VaryingProperty> {
+    let Some(content) = model.story_content(story_id) else {
+        return Vec::new();
+    };
+    let read = |start: u32, end: u32| {
+        let range = ElementId::StoryRange {
+            story_id: story_id.to_string(),
+            start,
+            end,
+            cell: None,
+            paragraph: None,
+        };
+        model
+            .element_properties(&range)
+            .map_or_else(Vec::new, |p| p.entries)
+    };
+    let runs: Vec<(u32, usize)> = content
+        .paragraphs
+        .iter()
+        .flat_map(|p| {
+            let line = p.runs.iter().map(|r| r.text.as_str());
+            // The break after the paragraph is a byte of the text and no
+            // character of the story.
+            line.map(|t| (t.chars().count() as u32, t.len()))
+                .chain([(0, 1)])
+        })
+        .collect();
+    let all = read(0, runs.iter().map(|r| r.0).sum());
+    let mixed: Vec<PropertyPath> = all
+        .into_iter()
+        .filter(|e| e.value.is_none() && is_copied_text_path(&path_name(&e.path)))
+        .map(|e| e.path)
+        .collect();
+    if mixed.is_empty() {
+        return Vec::new();
+    }
+    // A place of the story in `text`, behind the pictures written before it.
+    let place = |at: usize| {
+        marks.iter().fold(at, |at, (start, len)| {
+            at + if *start <= at { *len } else { 0 }
+        })
+    };
+    let mut out: Vec<VaryingProperty> = Vec::new();
+    let (mut chars, mut bytes) = (0, 0);
+    for (count, len) in runs {
+        if count > 0 {
+            let (start, end) = (place(bytes), place(bytes + len));
+            for e in read(chars, chars + count) {
+                let Some(value) = e.value.filter(|_| mixed.contains(&e.path)) else {
+                    continue;
+                };
+                if !is_set_in_text(&value, &path_name(&e.path)) {
+                    continue;
+                }
+                // Runs that agree are one stretch, over a paragraph's end too.
+                match out.iter_mut().rev().find(|v| v.path == e.path) {
+                    Some(v)
+                        if v.value == value && text[v.end..start].chars().all(|c| c == '\n') =>
+                    {
+                        v.end = end;
+                    }
+                    _ => out.push(VaryingProperty {
+                        path: e.path,
+                        value,
+                        start,
+                        end,
+                    }),
+                }
+            }
+        }
+        chars += count;
+        bytes += len;
+    }
+    out
+}
+
+/// The places where what varies begins and ends, each once, rising.
+pub(crate) fn cuts_of(varying: &[VaryingProperty]) -> Vec<usize> {
+    let places: BTreeSet<usize> = varying.iter().flat_map(|v| [v.start, v.end]).collect();
+    places.into_iter().collect()
 }
 
 /// The frame-level formatting of a template frame: every property it sets
@@ -724,6 +879,68 @@ mod tests {
             let made = m.apply_mutation(&op).unwrap().created_id.expect("a frame");
             let copied = copied_frame_properties(&m, &made);
             assert!(copied.is_empty(), "{made:?} copies {copied:?}");
+        }
+    }
+
+    /// And a text nobody formatted sets nothing of its own, whatever the
+    /// engine learns to read of one.
+    #[test]
+    fn a_fresh_text_sets_nothing_of_its_own() {
+        use paged_canvas::channel::Mutation;
+        let mut m =
+            CanvasModel::new_blank("t", 612.0, 792.0, paged_canvas::CanvasOptions::default())
+                .unwrap();
+        let made = m
+            .apply_mutation(&Mutation::InsertTextFrame {
+                page_id: paged_wire::PageId(m.pages()[0].self_id.clone()),
+                bounds: (72.0, 72.0, 144.0, 216.0),
+            })
+            .unwrap();
+        let Some(ElementId::TextFrame(frame)) = made.created_id else {
+            panic!("a text frame, got {:?}", made.created_id);
+        };
+        let story_id = m.element_geometry(&[ElementId::TextFrame(frame)])[0]
+            .story_id
+            .clone()
+            .expect("a story");
+        m.apply_mutation(&Mutation::InsertText {
+            story_id: story_id.clone(),
+            offset: 0,
+            text: "plain".into(),
+            cell: None,
+        })
+        .unwrap();
+        let range = ElementId::StoryRange {
+            story_id,
+            start: 0,
+            end: 5,
+            cell: None,
+            paragraph: None,
+        };
+        let entries = m.element_properties(&range).unwrap().entries;
+        let set: Vec<_> = entries
+            .iter()
+            .filter(|e| is_copied_text_path(&path_name(&e.path)))
+            .filter(|e| {
+                e.value
+                    .as_ref()
+                    .is_some_and(|v| is_set_in_text(v, &path_name(&e.path)))
+            })
+            .collect();
+        assert!(set.is_empty(), "{set:?}");
+        // What is read can be written back where it was read: a copy
+        // refuses no property of its template.
+        for e in entries {
+            let (path, value) = (e.path, e.value.expect("one run agrees with itself"));
+            if !is_copied_text_path(&path_name(&path)) {
+                continue;
+            }
+            m.apply_mutation(&Mutation::SetElementProperty {
+                element_id: range.clone(),
+                path,
+                value: value.clone(),
+            })
+            .unwrap_or_else(|e| panic!("{} {value:?}: {e:?}", path_name(&path)));
         }
     }
 
