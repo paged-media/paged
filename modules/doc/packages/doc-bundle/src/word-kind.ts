@@ -150,24 +150,35 @@ function wordKind(
   };
 }
 
+/** The kind as the bundle has it. */
+export interface WordKind {
+  /** This editor is an application of Word files. */
+  active: boolean;
+  /** The file the document was opened from, as it was; null: from none. */
+  original(): Promise<WordFile | null>;
+  dispose(): void;
+}
+
 /** Offer the kind, and the file a document was opened from as a file of its
- *  own. `active`: this editor is an application of Word files. */
+ *  own. */
 export function contributeWordKind(
   host: BundleHost,
   files: WordFiles,
-): { active: boolean; dispose(): void } {
+): WordKind {
   const open = perDocument(host, (): Opened => ({
     macros: null,
     blank: false,
   }));
   const parts: Array<{ dispose(): void }> = [open];
+  const original = async () =>
+    open.current.blank ? null : await files.original();
   if (host.supports("shell.saveFile@1"))
     parts.push(
       host.contribute.command({
         id: EXPORT_ORIGINAL_COMMAND,
         title: t(KIND.exportOriginal),
         handler: async () => {
-          const kept = open.current.blank ? null : await files.original();
+          const kept = await original();
           if (kept)
             return host.shell.saveFile({
               suggestedName: kept.fileName,
@@ -194,6 +205,7 @@ export function contributeWordKind(
   }
   return {
     active,
+    original,
     dispose() {
       for (const part of parts) part.dispose();
     },

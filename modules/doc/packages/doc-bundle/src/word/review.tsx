@@ -151,6 +151,9 @@ export interface ReviewDeps {
   model: WordModel;
   /** The Word document's stories in order (navigation order). */
   docStories(): Promise<string[]>;
+  /** The editor is an application of Word files (doc ADR 633): what one
+   *  reviews with is there once there is something to review. */
+  application?: boolean;
 }
 
 /** What `contributeReview` hands back. */
@@ -618,10 +621,15 @@ function splitOnce(id: string): [string, string] {
   return i < 0 ? [id, ""] : [id.slice(0, i), id.slice(i + 1)];
 }
 
-export function makeTrackStatus(store: ReviewStore, commands: Commands) {
+export function makeTrackStatus(
+  store: ReviewStore,
+  commands: Commands,
+  whenOn = false,
+) {
   function TrackStatus(_props: StatusItemProps) {
     const strings = useStrings();
     const on = useLive(store, subscribeOf).get().tracking;
+    if (whenOn && !on) return null;
     return (
       <button
         type="button"
@@ -1013,6 +1021,30 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** `contribute` while the document is under review: its changes are tracked,
+ *  or it has some. */
+function whileReviewing(
+  store: ReviewStore,
+  contribute: () => () => void,
+): () => void {
+  let withdraw: (() => void) | null = null;
+  const sync = () => {
+    const { tracking, changes } = store.get();
+    const under = tracking || changes.length > 0;
+    if (under) withdraw ??= contribute();
+    else {
+      withdraw?.();
+      withdraw = null;
+    }
+  };
+  sync();
+  const off = store.subscribe(sync);
+  return () => {
+    off();
+    withdraw?.();
+  };
+}
+
 /**
  * Contribute the review chrome. The `wordDocument` edit context must already
  * be registered; each door is probed, so a host without the margin band
@@ -1069,19 +1101,19 @@ export function contributeReview(
       scope: { editContext: deps.editContext },
       align: "start",
       order: 35,
-      render: makeTrackStatus(store, commands),
+      render: makeTrackStatus(store, commands, deps.application),
     }).dispose,
   );
   // Direct Layout 09.61 — the Review group of the host's control bar.
-  disposers.push(
+  const bar = () =>
     contributeReviewBar(
       host,
       store,
       filters,
       { run, reveal: commands.reveal },
       deps.editContext,
-    ),
-  );
+    );
+  disposers.push(deps.application ? whileReviewing(store, bar) : bar());
   const listeners = new Set<() => void>();
   const off = store.subscribe(() => {
     for (const l of [...listeners]) l();

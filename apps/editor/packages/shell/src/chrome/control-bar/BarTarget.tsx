@@ -26,6 +26,7 @@
 // one types in and works on is the document.
 
 import type { ElementId } from "@paged-media/client";
+import { countWords } from "@paged-media/helpers";
 import { useStrings } from "@paged-media/strings";
 import { useEffect, useState } from "react";
 
@@ -59,22 +60,6 @@ const EDIT_CELL_TEXT = "paged.table.editCellText";
 
 interface StoryText {
   paragraphs: Array<{ runs: Array<{ text: string }> }>;
-}
-
-const WORDS =
-  typeof Intl !== "undefined" && "Segmenter" in Intl
-    ? new Intl.Segmenter(undefined, { granularity: "word" })
-    : null;
-
-/** Words in a text, as the Info panel counts them. */
-export function countWords(text: string): number {
-  if (text === "") return 0;
-  if (WORDS) {
-    let n = 0;
-    for (const s of WORDS.segment(text)) if (s.isWordLike) n++;
-    return n;
-  }
-  return (text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
 }
 
 const utf8 = new TextEncoder();

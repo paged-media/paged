@@ -195,8 +195,6 @@ export {
   type TextRevealBackend,
   type BlobStore,
   type ClipboardBackend,
-  type TextCaretBackend,
-  type TextSelectionBackend,
   type DocumentContextBackend,
   type WorkerBackend,
   type SpawnedWorker,
@@ -210,6 +208,10 @@ export {
   type WillSaveBackend,
   type ToolSettingsBackend,
 } from "./host-impl.js";
+export type {
+  TextCaretBackend,
+  TextSelectionBackend,
+} from "./text-selection.js";
 // ADR 323 — the object model: the address/selector grammar mirror (ADR
 // 131), the value-type checks (ADR 132), the shared registry and its core
 // seam over today's wire.

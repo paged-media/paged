@@ -129,10 +129,10 @@ import {
   createBundleHost,
   createBindingProviderRegistry,
   type BindingProviderBackend,
-  type TextSelectionBackend,
   type DocumentContextBackend,
   type CreateBundleHostOptions,
 } from "./host-impl.js";
+import type { TextSelectionBackend } from "./text-selection.js";
 import {
   createActionRegistry,
   createDataRegistry,

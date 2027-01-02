@@ -656,6 +656,25 @@
           }
         },
         {
+          "id": "media.paged.doc.command.exportOriginal",
+          "title": "Export the original file",
+          "args": {
+            "kind": "struct",
+            "fields": {}
+          },
+          "result": {
+            "kind": "struct",
+            "fields": {
+              "bytes": {
+                "kind": "bytes"
+              },
+              "fileName": {
+                "kind": "text"
+              }
+            }
+          }
+        },
+        {
           "id": "media.paged.doc.command.pasteRtf",
           "title": "Paste rich text (RTF)",
           "args": {

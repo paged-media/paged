@@ -955,11 +955,7 @@ export class CanvasClient {
    * neither.
    */
   markSaved(mark?: number): void {
-    // A mark of the document before this one says nothing about it.
-    if (mark !== undefined && mark < this.core.openedAtEdit) return;
-    this.core.savedAtEdit = mark ?? this.core.editCount;
-    this.core.written ||= mark !== undefined;
-    for (const l of this.core.savedListeners) this.core.call(l, "saved");
+    this.core.markSaved(mark);
   }
 
   /** Notified after {@link markSaved}: the dirty flag may have flipped

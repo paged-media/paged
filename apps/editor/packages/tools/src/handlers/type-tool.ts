@@ -40,12 +40,17 @@
 // order across lines and threaded frames, and it creates nothing. (It
 // used to do nothing at all: a frame pulled out on top of the one the
 // user aimed at would have been worse.)
+//
+// Where the text is the document (editor ADR 1267) no drag pulls out a
+// frame: one that starts in the margin selects from the line beside it.
 
 import {
   pressSelection,
   sameStream,
   selectionEnds,
   selectionFrom,
+  pressHit,
+  textIsDocument,
   textPlaceOf,
   type CanvasPointerEvent,
   type GestureHandler,
@@ -144,14 +149,10 @@ export function createTypeHandler(): GestureHandler {
     rangeBusy = true;
     const from = anchor;
     const editor = paged;
-    void editor.client
-      .send({
-        kind: "hitTest",
-        payload: { pageId: e.pageId, docPoint: e.pagePoint, filter: "text" },
-      })
-      .then((reply) => {
-        if (anchor !== from || reply.kind !== "hitResult") return;
-        const to = textPlaceOf(reply.payload);
+    void pressHit(editor.client, editor.scope, e.pageId, e.pagePoint, "text")
+      .then((hit) => {
+        if (anchor !== from || !hit) return;
+        const to = textPlaceOf(hit);
         if (!to || !sameStream(from, to)) return;
         editor.contentSelection.setContentSelection(
           selectionFrom(from, from.offset, to.offset),
@@ -192,26 +193,24 @@ export function createTypeHandler(): GestureHandler {
       // Ask whether a text frame is already here. Filter "text" because
       // dragging across a rectangle to make a text frame is legitimate —
       // only an existing TEXT frame is the case we decline.
-      const { client } = paged;
+      const { client, scope } = paged;
       const mine = turn;
       const extend = e.modifiers.shift;
       const held = paged.contentSelection.contentSelection;
       onText = (async () => {
         try {
-          const reply = await client.send({
-            kind: "hitTest",
-            payload: {
-              pageId: at.pageId,
-              docPoint: at.pagePoint,
-              filter: "text",
-            },
-          });
-          if (reply.kind !== "hitResult" || !reply.payload.element)
-            return false;
+          const hit = await pressHit(
+            client,
+            scope,
+            at.pageId,
+            at.pagePoint,
+            "text",
+          );
+          if (!hit?.element) return false;
           if (turn !== mine) return true;
           overExistingText = true;
           press.cancel();
-          const place = textPlaceOf(reply.payload);
+          const place = textPlaceOf(hit);
           if (place) {
             const from = selectionEnds(pressSelection(held, place, extend));
             anchor = { ...place, offset: from.anchor };
@@ -226,8 +225,9 @@ export function createTypeHandler(): GestureHandler {
       })();
     },
     onPointerMove(e: CanvasPointerEvent) {
-      if (!overExistingText) press.move(e);
-      else if (onText && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) extendRange(e);
+      if (overExistingText) {
+        if (onText && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) extendRange(e);
+      } else if (!paged || !textIsDocument(paged.scope)) press.move(e);
     },
     async onPointerUp(e: CanvasPointerEvent) {
       const editor = paged;
@@ -250,7 +250,7 @@ export function createTypeHandler(): GestureHandler {
       }
       if (turn === mine) onText = null;
       // Null for a click: the caret's, never a frame.
-      if (!sample) return;
+      if (!sample || textIsDocument(editor.scope)) return;
       const bounds = drawnBox(sample, null);
       const [width, height] = sizeOf(bounds);
       if (height < MIN_TEXT_FRAME_PT || width < MIN_TEXT_FRAME_PT) return;

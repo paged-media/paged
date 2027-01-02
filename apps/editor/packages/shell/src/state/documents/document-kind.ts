@@ -95,6 +95,12 @@ export function keepsKindFiles(scope: EditorScope): boolean {
   return !paged && spec?.documentKind !== undefined;
 }
 
+/** Is what one types in the document (`ApplicationSpec.text`), and not a text
+ *  in a frame on a page? */
+export function textIsDocument(scope: EditorScope): boolean {
+  return keepsKindFiles(scope) && applicationOf(scope)?.text === "document";
+}
+
 type WithKinds = {
   readonly scope: EditorScope;
   readonly registries: Pick<PagedEditor["registries"], "documentKinds">;

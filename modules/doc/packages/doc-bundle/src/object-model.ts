@@ -190,6 +190,14 @@ function typedCommands(deps: DocObjectModelDeps): TypedCommandContribution[] {
     command("media.paged.doc.command.saveAsDocx", async () =>
       written(deps.saveAsDocx()),
     ),
+    command("media.paged.doc.command.exportOriginal", async () => {
+      const kept = await deps.originalFile();
+      if (!kept)
+        throw new Error(
+          "unavailable: this document was not opened from a file",
+        );
+      return { bytes: kept.bytes, fileName: kept.fileName };
+    }),
     // Doc ADR 616 — RTF (Word's clipboard format) with its styles, at the
     // place it names, else at the caret. The system clipboard does not carry
     // RTF to bundles yet (contract C8), so the RTF comes as the argument.
@@ -285,6 +293,9 @@ export interface DocObjectModelDeps {
   /** Doc ADR 616 — the open document as a .docx (save-back, or a new
    *  package for a document that did not come from Word). */
   saveAsDocx(): Promise<WordFile>;
+  /** Doc ADR 633 — the file the open document was opened from, as it was;
+   *  null when it came from none. */
+  originalFile(): Promise<WordFile | null>;
   /** Run a Word command by id (the Word chrome, ADR 608); false when the
    *  chrome is not contributed or the id is not a Word command. */
   wordCommand?(id: string): Promise<boolean>;

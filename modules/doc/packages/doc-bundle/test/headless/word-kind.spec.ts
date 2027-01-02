@@ -186,6 +186,11 @@ describe.skipIf(!docxPresent)(
       given.length = 0;
       await command.handler(null);
       expect(given).toEqual([{ suggestedName: "Given.docx", bytes: file }]);
+      const typed = () =>
+        h.host.objects.invoke(EXPORT_ORIGINAL_COMMAND, {}) as Promise<unknown>;
+      expect(await typed()).toEqual({ bytes: file, fileName: "Given.docx" });
+      await kind.newDocument();
+      await expect(typed()).rejects.toThrow("not opened from a file");
     });
 
     it("a damaged file leaves the document on screen", async () => {

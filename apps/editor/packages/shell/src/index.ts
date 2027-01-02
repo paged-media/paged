@@ -462,6 +462,7 @@ export {
   textPlaceOf,
   type TextPlace,
 } from "./state/selection-ends";
+export { pressHit } from "./state/text-hit";
 export {
   StoryRangeProvider,
   unconvertedStoryRange,

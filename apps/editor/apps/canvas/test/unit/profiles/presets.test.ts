@@ -108,7 +108,20 @@ test("Solo Sheet is a worksheet, and a page for a host that stores .paged files"
 test("Solo Sheet does not place pictures, so Ctrl+D is Fill down's alone", () => {
   const place: FeatureId = "command:paged.insert.placeImage";
   expect(featuresOf({ extends: "solo:sheet" }).isEnabled(place)).toBe(false);
-  expect(featuresOf({ extends: "solo:doc" }).isEnabled(place)).toBe(true);
+  expect(featuresOf({ extends: "solo:slide" }).isEnabled(place)).toBe(true);
+});
+
+test("Solo Doc's keys are a word processor's", () => {
+  const { isEnabled } = featuresOf({ extends: "solo:doc" });
+  // A saved Word file would not have the picture.
+  expect(isEnabled("command:paged.insert.placeImage")).toBe(false);
+  // Option and an arrow move the caret; the command stays in reach.
+  expect(
+    isEnabled("keybinding:alt+arrowleft→paged.text.decreaseTracking"),
+  ).toBe(false);
+  expect(isEnabled("command:paged.text.decreaseTracking")).toBe(true);
+  expect(isEnabled("tool:paged.tool.type")).toBe(true);
+  expect(isEnabled("tool:paged.tool.select")).toBe(false);
 });
 
 describe("the applications with files of their own", () => {

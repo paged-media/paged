@@ -56,6 +56,21 @@ was written down and not used. With the Word and the deck kind it is, and these 
 11. **Such a document says where it came from as any other does.** A new one, and one from a template, reads
     "Not saved yet"; an opened file reads "No changes". The pages carry a name either way, and the name was
     taken for a file.
+12. **The text can be the document** (`ApplicationSpec.text: "document"`; Doc). What one types in is then
+    not a text in a frame on a page:
+    - A press beside the text, in the margin or off the page, is the nearest line's (`pressHit`). A drag
+      with the Type tool selects and never pulls out a frame.
+    - A click enters no context and selects no frame. Escape leaves a header, a note or a table cell, and
+      the caret goes back to where it was; in the text itself Escape is not the text's.
+    - The page opens at its top, as large as it is on paper where the window is wide enough.
+    - On a Mac the caret has the Mac's keys: Option and an arrow a word, Command and an arrow the line's end.
+13. **A profile without a tool rail keeps the tools it names.** `"tool:<id>": true` keeps a tool registered
+    where the rail is off: Doc has no tool to choose and still types and selects with the Type tool.
+14. **The pages of an application's own files carry no marks of production.** They are drawn as a proof is:
+    no edge, and no colour behind a text whose font is replaced. Activity and errors names the font.
+    Nonprinting items have their own switch and still show.
+15. **A module's bar formats at a caret as the editor's own does.** What is chosen between words is held for
+    the text typed next (ADR 1262), and the module's controls read it back (`TextSelectionBackend.hold`).
 
 ## Consequences
 
@@ -66,7 +81,8 @@ found under Open recent and in the recovery list, never in the publishing editor
 
 `test/unit/app/application-pages.test.ts`, `test/unit/app/session-continuity.test.ts`,
 `test/embed/nothing-open.dom.test.tsx`, `test/shell/application-shell.dom.test.tsx`, the shell's
-`test/chrome/control-bar/bar-model.test.ts`, plugin-sdk's `test/reveal-text.spec.ts`; over the real engine,
+`test/chrome/control-bar/bar-model.test.ts`, `test/state/{text-hit.test.ts,sub-context.dom.test.tsx,
+view-settings-sync.dom.test.tsx}`, the tools' `test/pen-pencil-type-tools.test.ts`, plugin-sdk's `test/reveal-text.spec.ts`; over the real engine,
 the headless tests of the Word and the deck kind and the two journeys
 `tests/journey/focused/solo-{doc,slide}.journey.spec.ts`.
 

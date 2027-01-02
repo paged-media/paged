@@ -66,6 +66,7 @@ export {
   holdsItsDocument,
   keepsKindFiles,
   acceptKindLosses,
+  textIsDocument,
   kindDocumentDirty,
   kindDocumentOf,
   kindDocumentSaved,

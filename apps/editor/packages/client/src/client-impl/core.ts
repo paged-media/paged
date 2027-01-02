@@ -365,6 +365,15 @@ export class ClientCore {
     for (const wake of waiters) wake();
   }
 
+  /** See `CanvasClient.markSaved`. */
+  markSaved(mark?: number): void {
+    // A mark of the document before this one says nothing about it.
+    if (mark !== undefined && mark < this.openedAtEdit) return;
+    this.savedAtEdit = mark ?? this.editCount;
+    this.written ||= mark !== undefined;
+    for (const l of this.savedListeners) this.call(l, "saved");
+  }
+
   /** The subscribers that threw, so each is reported once. */
   readonly threw = new WeakSet<object>();
 
