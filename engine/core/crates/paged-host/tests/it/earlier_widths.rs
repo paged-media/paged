@@ -24,6 +24,7 @@ use std::path::Path;
 use paged_host::App;
 use paged_host_api::DocHandle;
 
+use super::files::without_parts;
 use super::sheet::{bound, log, shown};
 use super::workbooks::{app, open};
 
@@ -48,6 +49,7 @@ fn width(app: &mut App, doc: DocHandle, col: usize) -> f64 {
 fn a_table_placed_before_the_width_rule_follows_the_workbook_in_place() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../modules/sheet/packages/sheet-bundle/test/fixtures");
+    let dir = tempfile::tempdir().unwrap();
     for (name, cell, col) in [
         ("earlier-chart.paged", "Data!B2", 1),
         ("earlier-edited.paged", "Sheet1!D2", 0),
@@ -55,14 +57,14 @@ fn a_table_placed_before_the_width_rule_follows_the_workbook_in_place() {
     ] {
         // What a table shows is kept beside it, or only the record knows it.
         for kept in [true, false] {
-            let mut app = app();
-            let doc = open(&mut app, &fixtures.join(name));
+            let mut file = fixtures.join(name);
             if !kept {
-                let model = app.session(doc).unwrap().model_mut().unwrap();
-                for part in model.list_paged_parts(CONTENTS) {
-                    assert!(model.delete_paged_part_as(None, &part).unwrap());
-                }
+                let package = std::fs::read(&file).unwrap();
+                file = dir.path().join(name);
+                std::fs::write(&file, without_parts(&package, CONTENTS)).unwrap();
             }
+            let mut app = app();
+            let doc = open(&mut app, &file);
             let (ids, was) = (tables(&mut app, doc), shown(&mut app, doc));
             let read = format!("console.log(await value('cell/{cell}', 'value') !== null);");
             assert_eq!(log(&mut app, doc, &read), ["true"]);
