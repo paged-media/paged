@@ -47,6 +47,7 @@ import {
   useContextWorkVersion,
   type ExitHint,
 } from "../state/context-exit-hint";
+import { useChromeRegions } from "../state/chrome-regions";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import { EDIT_CONTEXT } from "./messages";
@@ -54,6 +55,8 @@ import { chrome, radius, space } from "@paged-media/panel-kit";
 
 /** The trail, over the work area, taking no layout (F-48). */
 export function EditContextBreadcrumb() {
+  const regions = useChromeRegions();
+  if (!regions.editingStrip) return null;
   return (
     <div style={floatWrapStyle}>
       <ContextTrail />

@@ -62,6 +62,24 @@ test.describe("journey · paged.sheet — Excel inside the frame", () => {
     const surface = page.locator('[data-testid="sheet-frame-surface"]');
     await expect(surface).toBeVisible({ timeout: 10_000 });
 
+    // ── Full screen: the grid starts below the bar, and the bar's buttons
+    //    have nothing over them. ──
+    await page.getByRole("button", { name: "Full screen" }).first().click();
+    const bar = page.getByTestId("frame-surface-bar");
+    await expect(bar).toHaveAttribute("data-presentation", "fullscreen");
+    await expect
+      .poll(async () => {
+        const [above, below] = [
+          await bar.boundingBox(),
+          await surface.boundingBox(),
+        ];
+        return below!.y - (above!.y + above!.height);
+      })
+      .toBeGreaterThanOrEqual(-0.5);
+    await page.getByTestId("sheet-back-to-page").click();
+    await expect(bar).toHaveAttribute("data-presentation", "frame");
+    await surface.getByRole("grid").focus();
+
     // ── Page through the sheet, well past what the page shows. ──
     for (let i = 0; i < 6; i++) await page.keyboard.press("PageDown");
     await page.waitForTimeout(300);

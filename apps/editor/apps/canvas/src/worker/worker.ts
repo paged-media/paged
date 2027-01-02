@@ -1354,7 +1354,12 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     await initPromise;
     const host = {
       ...viewHost,
-      adapter: () => webgpuAdapterAvailable("a worksheet cannot be shown"),
+      adapter: () =>
+        webgpuAdapterAvailable(
+          data.cpu
+            ? "the cells of a frame are drawn on the CPU"
+            : "a worksheet cannot be shown",
+        ),
       drawn: standIns.ask,
     };
     const served = await serveView(data, host, (v) => views.delete(v));
