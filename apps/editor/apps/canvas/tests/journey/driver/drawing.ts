@@ -51,6 +51,9 @@ export class Drawing extends SoloWindow {
   readonly exportForm = () => this.page.locator("[data-export-artboards]");
   readonly boardRows = () =>
     this.page.locator("[data-artboard-list] [data-list-row]");
+  /** The line under the artboard at that place in the order. */
+  readonly caption = (board: number) =>
+    this.page.locator(`[data-page-caption="${board}"]`);
   /** The objects of that name in the Layers panel. */
   readonly objects = (name: string): Locator =>
     this.page.getByRole("treeitem", { name: new RegExp(`^${name}`) });

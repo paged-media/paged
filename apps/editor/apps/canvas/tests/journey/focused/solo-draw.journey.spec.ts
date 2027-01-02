@@ -114,6 +114,7 @@ test.describe("journey · a drawing of its own", () => {
     await expect(drawing.saved()).toHaveText("Not saved yet");
     await expect(drawing.crumb()).toHaveText(/Artboard 1/);
     await expect(drawing.foot()).toHaveCount(0);
+    await expect(drawing.caption(1)).toHaveText("Artboard 1");
 
     // Nothing was clicked before: the rectangle tool is in hand.
     await drawing.drag([100, 100], [300, 250]);
@@ -160,6 +161,7 @@ test.describe("journey · a drawing of its own", () => {
     await page.keyboard.press("Escape");
     for (const [i, name] of ["Front", "Back", "Flap"].entries())
       await drawing.nameBoard(i, name);
+    await expect(drawing.caption(3)).toHaveText("Flap");
 
     // Moved on the canvas: its artwork goes along, its turn does not change.
     await page.keyboard.press("Shift+O");
