@@ -58,17 +58,29 @@ function setUp(features = [...ENGINE_HELD, "shell.saveFile@1"]) {
   };
   const kinds: DocumentKindContribution[] = [];
   const commands = new Map<string, () => Promise<unknown>>();
+  const offered = new Map<string, () => boolean>();
+  const onOpen: Array<() => void> = [];
   const gone = { dispose() {} };
   const host = {
     supports: (f: string) => features.includes(f),
-    document: { onDidOpen: () => gone },
+    document: {
+      onDidOpen(listener: () => void) {
+        onOpen.push(listener);
+        return gone;
+      },
+    },
     contribute: {
       documentKind(kind: DocumentKindContribution) {
         kinds.push(kind);
         return { active: true, ...gone };
       },
-      command(c: { id: string; handler: () => Promise<unknown> }) {
+      command(c: {
+        id: string;
+        handler: () => Promise<unknown>;
+        when(): boolean;
+      }) {
         commands.set(c.id, c.handler);
+        offered.set(c.id, c.when);
         return gone;
       },
     },
@@ -82,6 +94,7 @@ function setUp(features = [...ENGINE_HELD, "shell.saveFile@1"]) {
     async open(name) {
       if (fake.refusal) throw new Error(fake.refusal);
       fake.opened.push(name);
+      for (const tell of onOpen) tell();
       return { macros: fake.macros } as FileReport;
     },
     async write() {
@@ -90,8 +103,11 @@ function setUp(features = [...ENGINE_HELD, "shell.saveFile@1"]) {
     },
     firstStory: () => "docx_s0",
     original: async () => fake.kept,
+    keepsOriginal: async () => fake.kept !== null,
   });
-  return { fake, kind: kinds[0]!, commands, handle };
+  /** Another document comes on screen. */
+  const comesOn = () => onOpen.forEach((tell) => tell());
+  return { fake, kind: kinds[0]!, commands, offered, comesOn, handle };
 }
 
 describe("the Word document kind", () => {
@@ -198,5 +214,25 @@ describe("the Word document kind", () => {
     expect(fake.notices).toEqual([
       "This document was not opened from a Word file.",
     ]);
+  });
+
+  it("offers that export only where a Word file is kept", async () => {
+    const { fake, kind, offered, comesOn, handle } = setUp();
+    const isOffered = async () => {
+      await new Promise((r) => setTimeout(r));
+      return offered.get(EXPORT_ORIGINAL_COMMAND)!();
+    };
+    // A publication, and one a Word file is placed in.
+    expect(await isOffered()).toBe(false);
+    handle.placed();
+    expect(await isOffered()).toBe(true);
+    comesOn();
+    expect(await isOffered()).toBe(false);
+    // A document that was opened from one, and a new one.
+    fake.kept = fake.written;
+    await kind.open(file("Report.docx"));
+    expect(await isOffered()).toBe(true);
+    await kind.newDocument();
+    expect(await isOffered()).toBe(false);
   });
 });
