@@ -31,6 +31,7 @@ import { useObjectModel } from "../../catalog/object-model";
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
+import { useModuleDocument } from "../../state/documents/document-kind";
 import { frameTextRange } from "../../state/frame-text";
 import { useOptionalRegistries } from "../../state/registries-context";
 import { useOptionalSelection } from "../../state/selection-context";
@@ -144,6 +145,7 @@ function useTargetText(): string {
   const client = useOptionalCanvasClient();
   const model = useObjectModel();
   const doc = useOptionalDocument();
+  const own = useModuleDocument();
   const selection = useOptionalSelection();
   const text = useOptionalContentSelection();
   const ids = selection?.elementSelection ?? [];
@@ -209,7 +211,7 @@ function useTargetText(): string {
     };
   }, [key, client, model, strings]);
   if (doc?.loading) return strings.t(M.targetOpening);
-  if (!doc?.handle) return strings.t(M.targetNone);
+  if (!doc?.handle) return strings.t(own ? M.targetDocument : M.targetNone);
   return said || strings.t(M.targetDocument);
 }
 

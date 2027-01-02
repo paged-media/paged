@@ -419,6 +419,8 @@
   "shell.drop.changed": "Das Dokument hat sich beim Ziehen geändert",
   "shell.drop.changedReason": "Es wurde nichts abgelegt. Ziehen Sie die Datei erneut.",
   "shell.drop.decideOnDrop": "Ablegen, um diese Datei zu öffnen oder zu importieren",
+  "shell.drop.kindNotOpened": "Dieser Editor kann {name} nicht öffnen",
+  "shell.drop.kindOpens": "Er öffnet {formats}.",
   "shell.drop.fillerRole": "Beim Ausfüllen einer Vorlage werden keine abgelegten Dateien angenommen.",
   "shell.drop.importMayAsk": "Öffnet sie sich als Dokument, werden Sie zuerst gefragt, ob Ihre Änderungen gespeichert werden sollen.",
   "shell.drop.importUnnamed": "Diese Datei importieren",
@@ -2106,5 +2108,12 @@
   "shell.kindSave.otherFormat": "Anderes Format wählen …",
   "shell.kindSave.saveAs": "Speichern unter",
   "shell.kindSave.saveCopy": "Kopie speichern",
-  "shell.kindSave.write": "Ohne sie speichern"
+  "shell.kindSave.write": "Ohne sie speichern",
+  "shell.applicationStart.title": "Es ist kein Dokument geöffnet",
+  "shell.applicationStart.starting": "Wird gestartet …",
+  "shell.applicationStart.opening": "Wird geöffnet …",
+  "shell.applicationStart.newDocument": "Neu",
+  "shell.applicationStart.open": "Öffnen …",
+  "shell.applicationStart.formats": "Öffnet {formats}. Ziehen Sie eine Datei hierher oder wählen Sie eine aus.",
+  "shell.applicationStart.missing": "Ein Teil dieses Editors wurde nicht geladen. Laden Sie die Seite neu, um ihn zu verwenden. Es ist nichts verloren gegangen."
 }

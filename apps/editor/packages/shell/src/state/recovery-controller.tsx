@@ -42,6 +42,7 @@ import {
   kindDocumentDirty,
   moduleDocumentOf,
   onKindDocument,
+  type KindDocument,
 } from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
 import { purgeCheckpoints, resetEditBase, writeCheckpoint } from "./recovery";
@@ -51,6 +52,20 @@ import { documentDirty, setBeforeReplace } from "./replace-guard";
 export const IDLE_MS = 3_000;
 export const EVERY_OPS = 40;
 export const MIN_INTERVAL_MS = 15_000;
+
+/** The number of the latest change: an application's own document counts
+ *  its own (editor ADR 1266), the engine the pages'. */
+const markOf = (own: KindDocument | null, client: { editMark: number }) =>
+  own ? own.revision : client.editMark;
+
+/** Another document opened, or this one was saved: edits count from here. */
+function startsAfresh(
+  before: KindDocument | null,
+  own: KindDocument | null,
+): boolean {
+  if (own?.key !== before?.key) return true;
+  return own !== null && !kindDocumentDirty(own);
+}
 
 export function RecoveryController() {
   const scope = useEditorScope();
@@ -69,7 +84,7 @@ export function RecoveryController() {
 
   useEffect(() => {
     let own = moduleDocumentOf(scope);
-    const markNow = () => own?.revision ?? client.editMark;
+    const markNow = () => markOf(own, client);
     let seen = markNow();
     let pending = 0;
     let lastWrite = 0;
@@ -102,12 +117,10 @@ export function RecoveryController() {
       else schedule();
     };
     const off = client.subscribe(edited);
-    // An application's own document (editor ADR 1266): another one opened,
-    // this one was saved, or it changed.
     const offOwn = onKindDocument(scope, () => {
       const before = own;
       own = moduleDocumentOf(scope);
-      if (own?.key !== before?.key || (own && !kindDocumentDirty(own))) {
+      if (startsAfresh(before, own)) {
         clear();
         pending = 0;
         seen = markNow();

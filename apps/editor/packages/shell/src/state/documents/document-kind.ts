@@ -194,6 +194,9 @@ const DOCUMENT = documentScoped("kindDocument", () => ({
   work: Promise.resolve() as Promise<unknown>,
   /** How many this document's place has held: their keys. */
   opened: 0,
+  /** Requests at work, and whether the first was answered. */
+  busy: 0,
+  started: false,
 }));
 
 const set = (scope: EditorScope, next: KindDocument | null): void => {
@@ -224,6 +227,48 @@ export function onKindDocument(
 export function useKindDocument(): KindDocument | null {
   const scope = useEditorScope();
   const read = () => kindDocumentOf(scope);
+  return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
+}
+
+/** Where an application with documents of its own stands: its first one is
+ *  on its way, one is being opened and nothing else is there, one is open,
+ *  or none is (closed, or it could not be made). */
+export type ApplicationStage = "starting" | "opening" | "open" | "none";
+
+export function applicationStage(scope: EditorScope): ApplicationStage {
+  if (kindDocumentOf(scope)) return "open";
+  const { busy, started } = scope.get(DOCUMENT);
+  if (!started) return "starting";
+  return busy > 0 ? "opening" : "none";
+}
+
+export function useApplicationStage(): ApplicationStage {
+  const scope = useEditorScope();
+  const read = () => applicationStage(scope);
+  return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
+}
+
+/** Run a request for a document, which is what the stage says meanwhile. */
+export async function askingForDocument<T>(
+  scope: EditorScope,
+  request: () => Promise<T>,
+): Promise<T> {
+  const state = scope.get(DOCUMENT);
+  state.busy += 1;
+  state.changed.emit();
+  try {
+    return await request();
+  } finally {
+    state.busy -= 1;
+    state.started = true;
+    state.changed.emit();
+  }
+}
+
+/** `moduleDocumentOf`, re-read as it changes. */
+export function useModuleDocument(): KindDocument | null {
+  const scope = useEditorScope();
+  const read = () => moduleDocumentOf(scope);
   return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
 }
 

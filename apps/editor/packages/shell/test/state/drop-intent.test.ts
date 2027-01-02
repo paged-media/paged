@@ -249,3 +249,48 @@ describe("revalidateDrop (UXI-DND-004)", () => {
     ).toBe("reject");
   });
 });
+
+describe("an application whose documents are its module's", () => {
+  const kind = (open: boolean) => ({
+    open,
+    opens: (name: string) => name.endsWith(".xlsx"),
+    formats: ".xlsx, .csv",
+  });
+  const drop = (name: string | null, type = "", open = true, extra = {}) =>
+    resolveDropIntent({
+      files: [{ name, type }],
+      target: { kind: "empty" },
+      needsSave: true,
+      role: "author",
+      importer: () => ({ title: "Workbook" }),
+      canPlace: true,
+      kind: kind(open),
+      ...extra,
+    });
+
+  test("its own file opens in place of the open one, which is asked about", () => {
+    expect(drop("plan.xlsx")).toMatchObject({
+      intent: "replace-document",
+      reason: "You will be asked to save your changes first.",
+    });
+    expect(drop("plan.xlsx", "", false)).toMatchObject({
+      intent: "open",
+      reason: null,
+    });
+  });
+
+  test("a picture has no page to go on: it is refused, with what opens", () => {
+    expect(drop("photo.png", "image/png")).toMatchObject({
+      intent: "reject",
+      label: "This editor cannot open photo.png",
+      reason: "It opens .xlsx, .csv.",
+    });
+  });
+
+  test("before the name is known the drop decides; a host that withholds Open closes it", () => {
+    expect(drop(null, "image/png").provisional).toBe(true);
+    expect(drop("plan.xlsx", "", true, { canOpen: false }).intent).toBe(
+      "reject",
+    );
+  });
+});

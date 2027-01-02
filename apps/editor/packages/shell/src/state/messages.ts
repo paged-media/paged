@@ -86,6 +86,8 @@ export const DROP = defineMessages("shell.drop", {
   importMayAsk:
     "If it opens as a document, you will be asked to save your changes first.",
   decideOnDrop: "Drop to open or import this file",
+  kindNotOpened: "This editor cannot open {name}",
+  kindOpens: "It opens {formats}.",
   unsupported: "Paged cannot open {ext} files",
   unsupportedNamed: "Paged cannot open {name}",
   unsupportedType: "Paged cannot open this kind of file",

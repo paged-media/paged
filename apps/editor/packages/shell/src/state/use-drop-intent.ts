@@ -33,6 +33,13 @@ import {
   PAGED_FILE_OPEN_IDML,
   PLACE_DROPPED_COMMAND,
 } from "./commands/file-commands";
+import {
+  documentKindOf,
+  formatOfFile,
+  holdsItsDocument,
+  moduleDocumentOf,
+  openExtensions,
+} from "./documents/document-kind";
 import { documentSessionsOf } from "./documents/sessions";
 import {
   resolveDropIntent,
@@ -40,6 +47,7 @@ import {
   type DropEpoch,
   type DropFile,
   type DropIntent,
+  type DropKind,
 } from "./drop-intent";
 import { dropTargetAt } from "./drop-target";
 import { useEditorScope } from "./editor-scope";
@@ -59,11 +67,24 @@ const MOVE_PX = 3;
 
 function epochOf(editor: PagedEditor | null): DropEpoch {
   const context = editor?.editContext ?? null;
+  const own = editor && moduleDocumentOf(editor.scope);
   return {
-    docId: editor?.document.handle?.docId ?? null,
+    docId: own?.key ?? editor?.document.handle?.docId ?? null,
     context: context
       ? `${context.type}:${JSON.stringify(context.scopeRoot)}`
       : null,
+  };
+}
+
+/** The application's kind, where its documents are its module's: no page
+ *  takes a drop (editor ADR 1266). */
+function dropKindOf(editor: PagedEditor | null): DropKind | null {
+  const kind = editor && documentKindOf(editor);
+  if (!kind || !holdsItsDocument(kind)) return null;
+  return {
+    open: moduleDocumentOf(editor.scope) !== null,
+    opens: (name) => formatOfFile(kind, name) !== null,
+    formats: openExtensions(kind),
   };
 }
 
@@ -120,14 +141,17 @@ export function useDropIntent(
     x: number,
     y: number,
   ): Promise<DropIntentDrag> => {
-    const { target, frame } = editor
-      ? await dropTargetAt(editor, x, y)
-      : { target: { kind: "empty" as const }, frame: null };
+    const kind = dropKindOf(editor);
+    const { target, frame } =
+      editor && !kind
+        ? await dropTargetAt(editor, x, y)
+        : { target: { kind: "empty" as const }, frame: null };
     const importers = editor?.registries.importers ?? null;
     const beside = documentSessionsOf(scope).multiple();
     const intent = resolveDropIntent({
       files,
       target,
+      kind,
       beside,
       needsSave: !beside && documentNeedsSave(scope),
       role,

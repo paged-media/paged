@@ -26,6 +26,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { REPLACE } from "../messages";
 import {
+  askingForDocument,
   formatOfFile,
   holdsItsDocument,
   keepsKindFiles,
@@ -91,19 +92,30 @@ export async function finishKindEdit(
  * work is asked about, and the kind puts its document on screen. `agreed`:
  * the question was asked already, or the caller (a host) decides.
  */
-export async function openInApplication(
+export const openInApplication = (
   editor: PagedEditor,
-  request: {
-    file?: File;
-    from?: string;
-    agreed?: boolean;
-    yields?: boolean;
-    recovered?: boolean;
-  },
+  request: OpenRequest,
+  sinks: OpenSinks,
+): Promise<KindOutcome> =>
+  keepsKindFiles(editor.scope)
+    ? askingForDocument(editor.scope, () => open(editor, request, sinks))
+    : Promise.resolve("paged");
+
+interface OpenRequest {
+  readonly file?: File;
+  readonly from?: string;
+  readonly agreed?: boolean;
+  readonly yields?: boolean;
+  /** The file is a recovery copy. */
+  readonly recovered?: boolean;
+}
+
+async function open(
+  editor: PagedEditor,
+  request: OpenRequest,
   sinks: OpenSinks,
 ): Promise<KindOutcome> {
   const { scope, client } = editor;
-  if (!keepsKindFiles(scope)) return "paged";
   let kind: DocumentKindContribution | null;
   try {
     kind = await whenDocumentKind(editor);

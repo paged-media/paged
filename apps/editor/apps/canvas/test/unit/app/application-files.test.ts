@@ -23,7 +23,6 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import type { DocumentKindContribution } from "@paged-media/plugin-api";
 import { memoryFs, memoryLiveness, type RepoFs } from "@paged-media/repository";
 import {
   createDocumentKindRegistry,
@@ -48,6 +47,7 @@ import {
 import { takeNextOrigin } from "../../../../../packages/shell/src/state/save-status";
 import { kindQuestions } from "../../../../../packages/shell/src/state/kind-save-questions";
 
+import { BOOK_KIND, bookKind } from "../../support/book-kind";
 import { startRecovery } from "../../../src/app/recovery-start";
 import {
   savePagedAs,
@@ -56,75 +56,7 @@ import {
   type SavePagedContext,
 } from "../../../src/app/save-paged";
 
-const KIND = "media.paged.test.documentKind.book";
-
-/** A book: one text. `.book` holds it, `.txt` loses its bold, `.tpl` is a
- *  template. */
-function bookKind() {
-  const listeners = new Set<() => void>();
-  let revision = 0;
-  const book = {
-    text: "",
-    typing: null as string | null,
-    refuses: null as string | null,
-    opened: [] as string[],
-    type(text: string) {
-      book.text = text;
-      revision += 1;
-      for (const l of listeners) l();
-    },
-  };
-  const kind: DocumentKindContribution = {
-    id: KIND,
-    title: "Book",
-    formats: [
-      {
-        id: "book",
-        label: "Book",
-        extensions: [".book"],
-        mimeType: "application/x-book",
-      },
-      {
-        id: "txt",
-        label: "Text",
-        extensions: [".txt"],
-        mimeType: "text/plain",
-      },
-      {
-        id: "tpl",
-        label: "Book template",
-        extensions: [".tpl"],
-        mimeType: "application/x-book-template",
-        save: false,
-      },
-    ],
-    async newDocument(template) {
-      book.opened.push(template ? `new from ${template.name}` : "new");
-      book.text = template ? new TextDecoder().decode(template.bytes) : "";
-    },
-    async open(file) {
-      const text = new TextDecoder().decode(file.bytes);
-      if (text.startsWith("damaged")) throw new Error("the file is damaged");
-      book.opened.push(file.name);
-      book.text = text;
-    },
-    async finishEdit() {
-      if (book.refuses) throw new Error(book.refuses);
-      if (book.typing !== null) book.type(book.typing);
-      book.typing = null;
-    },
-    serialize: async (format) => ({
-      bytes: new TextEncoder().encode(`${format}:${book.text}`),
-      losses: format === "txt" ? ["Bold text"] : [],
-    }),
-    revision: () => revision,
-    onDidChange(listener) {
-      listeners.add(listener);
-      return { dispose: () => void listeners.delete(listener) };
-    },
-  };
-  return { book, kind };
-}
+const KIND = BOOK_KIND;
 
 /** A file on disk that keeps what is written to it. */
 function diskFile(name: string, during?: () => void) {

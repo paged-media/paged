@@ -76,6 +76,7 @@ import { useObjectModel } from "../../catalog/object-model";
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
+import { useModuleDocument } from "../../state/documents/document-kind";
 import { useEditorScope } from "../../state/editor-scope";
 import { useOptionalPaged } from "../../state/paged-editor";
 import {
@@ -179,6 +180,9 @@ export interface BarContextInput {
    *  that strip was the whole toolbar of its context, its type controls
    *  included, so a caret there adds no host text context. */
   moduleStrip?: boolean;
+  /** An application's own document is open (editor ADR 1266): it has no
+   *  pages, so its module's context is the whole bar. */
+  own?: boolean;
 }
 
 export interface BarContexts {
@@ -199,7 +203,9 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   const out: string[] = [];
   if (input.editContext) out.push(input.editContext);
   if (input.loading) out.push(BAR_CONTEXT.opening);
-  else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
+  else if (input.own && input.editContext) {
+    // Its module's context, above, is the whole bar.
+  } else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
   else if (input.thread) {
     // A loaded thread is the bar's whole business; Pages stays, so the
     // user can go to the page the story continues on (09.15).
@@ -396,6 +402,7 @@ export function useBarContexts(): BarContexts {
   const sel = content?.contentSelection ?? null;
   const mode = useOptionalWorkflowMode()?.mode ?? null;
   const editContext = activeScopeContext(paged);
+  const own = useModuleDocument();
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
     ...qualifiers,
@@ -405,6 +412,7 @@ export function useBarContexts(): BarContexts {
     thread: !!threading?.loaded,
     mode,
     documentOpen: !!doc?.handle,
+    own: own !== null,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,
     lockedElements: locked,

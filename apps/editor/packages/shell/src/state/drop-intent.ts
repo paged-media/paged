@@ -101,6 +101,42 @@ export interface DropIntentInput {
    *  host that withholds it closes this door too (editor ADR 1253).
    *  Absent: it may. */
   readonly canOpen?: boolean;
+  /** An application whose documents are its module's (editor ADR 1266):
+   *  there is no page to place anything on, and it opens its own files. */
+  readonly kind?: DropKind | null;
+}
+
+export interface DropKind {
+  /** A document of it is open. */
+  readonly open: boolean;
+  readonly opens: (fileName: string) => boolean;
+  /** What it opens, as a person reads it: ".xlsx, .csv". */
+  readonly formats: string;
+}
+
+/** What `kind` does with a dropped file: open it, or say what it opens.
+ *  Without the file's name the drop decides. */
+function resolveKindDrop(
+  kind: DropKind,
+  name: string | null,
+  needsSave: boolean,
+): DropIntent {
+  const replaces = {
+    intent: kind.open ? ("replace-document" as const) : ("open" as const),
+    reason: kind.open && needsSave ? t(DROP.askFirst) : null,
+  };
+  if (name === null)
+    return { ...replaces, label: t(DROP.openUnnamed), provisional: true };
+  if (kind.opens(name))
+    return {
+      ...replaces,
+      label: t(kind.open ? DROP.replace : DROP.open, { name }),
+      provisional: false,
+    };
+  return reject(
+    t(DROP.kindNotOpened, { name }),
+    t(DROP.kindOpens, { formats: kind.formats }),
+  );
 }
 
 export interface DropIntent {
@@ -166,6 +202,11 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
   const open = target.kind !== "empty";
   const named = file.name !== null;
   const name = file.name ?? "";
+
+  if (input.kind)
+    return opens
+      ? resolveKindDrop(input.kind, file.name, input.needsSave)
+      : closed();
 
   if (isPicture(file, input.placing)) {
     if (!open && !opens) return closed();

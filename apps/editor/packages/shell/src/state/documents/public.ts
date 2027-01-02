@@ -58,6 +58,7 @@ export { onEachDocument, onShownDocument } from "./follow";
 export {
   applicationKindOf,
   applicationOf,
+  applicationStage,
   documentKindOf,
   formatOfFile,
   historyKindOf,

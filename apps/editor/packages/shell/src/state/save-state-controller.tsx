@@ -29,9 +29,8 @@ import { useEffect, useEffectEvent } from "react";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useDocument } from "./document-context";
 import {
-  holdsItsDocument,
   kindDocumentDirty,
-  useKindDocument,
+  useModuleDocument,
 } from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
 import { saveStateOf, takeNextOrigin } from "./save-status";
@@ -44,9 +43,7 @@ export function SaveStateController() {
   const meta = useDocumentMeta();
   const role = useSessionRole();
   // A module's own document (editor ADR 1266) has no pages in the engine.
-  const kindDocument = useKindDocument();
-  const own =
-    kindDocument && holdsItsDocument(kindDocument.kind) ? kindDocument : null;
+  const own = useModuleDocument();
   const docId = own?.key ?? handle?.docId ?? null;
   const dirty = own ? kindDocumentDirty(own) : (meta?.dirty ?? false);
   const fileName = own ? own.name : sourceName;

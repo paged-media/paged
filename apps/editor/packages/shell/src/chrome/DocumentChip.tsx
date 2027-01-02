@@ -28,6 +28,7 @@ import { useStrings } from "@paged-media/strings";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { loadingWords } from "../cockpit/canvas-frame/LoadingStatus";
 import { useDocument } from "../state/document-context";
+import { useModuleDocument } from "../state/documents/document-kind";
 import { editorOwnsPage } from "../state/editor-root";
 import { useEditorScope } from "../state/editor-scope";
 import { HEADER } from "./messages";
@@ -53,12 +54,17 @@ export function DocumentChip({ status }: { status?: string }) {
   const meta = useDocumentMeta();
   const engine = engineStatusOf(status);
   const ready = engine === "settled";
-  const name = handle
-    ? meta?.documentName || sourceName || strings.t(HEADER.untitled)
+  // An application's own document has no pages in the engine (ADR 1266).
+  const own = useModuleDocument();
+  const open = own !== null || handle !== null;
+  const name = open
+    ? (own ? null : meta?.documentName) ||
+      sourceName ||
+      strings.t(HEADER.untitled)
     : loading
       ? loading.name || strings.t(HEADER.untitled)
       : strings.t(HEADER.noDocument);
-  usePageTitle(handle ? name : null);
+  usePageTitle(open ? name : null);
   // UXI-PRF-003 — while a document opens, its stage in words.
   const stage = loading ? loadingWords(strings, loading, "long") : null;
   return (
@@ -73,7 +79,7 @@ export function DocumentChip({ status }: { status?: string }) {
         gap: 7,
         minWidth: 0,
         maxWidth: "clamp(160px, 14vw, 220px)",
-        color: handle ? "var(--pg-fg)" : "var(--pg-muted-fg)",
+        color: open ? "var(--pg-fg)" : "var(--pg-muted-fg)",
         fontSize: "var(--dock-text-2)",
       }}
     >

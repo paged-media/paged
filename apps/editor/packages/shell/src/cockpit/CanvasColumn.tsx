@@ -38,12 +38,17 @@ import type { PanelProps } from "../registries/panel";
 import { useChromeRegions } from "../state/chrome-regions";
 import { useTouchSized } from "../state/compact";
 import { useOptionalDocument } from "../state/document-context";
+import {
+  keepsKindFiles,
+  useApplicationStage,
+} from "../state/documents/document-kind";
 import { PerDocument } from "../state/documents/per-document";
 import { useEditorScope } from "../state/editor-scope";
 import { useRegistryView } from "../state/live";
 import { usePaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { useWorkflowMode } from "../state/workflow-mode-context";
+import { ApplicationStart } from "./ApplicationStart";
 import { GuideDragController } from "./canvas-frame/GuideDragController";
 import { LoadedThreadHint } from "./canvas-frame/LoadedThreadHint";
 import { CanvasLoadingStatus } from "./canvas-frame/LoadingStatus";
@@ -116,6 +121,12 @@ export function CanvasColumn({
   // Export-style modes replace the document viewport with a centred
   // work surface — no rulers / filmstrip around it (kit canvas.jsx).
   const isOverride = canvasOverride != null || moduleView !== undefined;
+  // An application with documents of its own shows them in the mode's panel
+  // (editor ADR 1266): the row under it stays, and with nothing open its
+  // start screen takes the panel's place.
+  const application =
+    canvasOverride !== undefined && keepsKindFiles(scope) && !moduleView;
+  const stage = useApplicationStage();
   // Zoom buttons under the canvas are for a fill shape and for a profile
   // without the shelf (a viewer): a whole editor has its zoom there,
   // touch-sized itself.
@@ -130,11 +141,15 @@ export function CanvasColumn({
     !sheet &&
     !focus &&
     (doc?.handle?.pageIds.length ?? 0) > 1;
-  const loadingStage = doc?.loading
-    ? (doc.loading.stage ?? "recognized")
-    : doc?.handle
+  const loadingStage = application
+    ? stage === "open"
       ? "ready"
-      : undefined;
+      : stage
+    : doc?.loading
+      ? (doc.loading.stage ?? "recognized")
+      : doc?.handle
+        ? "ready"
+        : undefined;
   const focusWords = focusWorkspaceStrings();
   // The brief's 07.12: the exit names the shortcut this platform runs.
   const focusKey = useFocusWorkspaceKey();
@@ -204,7 +219,12 @@ export function CanvasColumn({
               <ModuleViewHost view={moduleView} />
             </PerDocument>
           ) : (
-            canvasOverride != null && <PanelHost id={canvasOverride} />
+            canvasOverride != null &&
+            (application && stage !== "open" ? (
+              <ApplicationStart />
+            ) : (
+              <PanelHost id={canvasOverride} />
+            ))
           )}
         </div>
         {focus && (
@@ -267,7 +287,7 @@ export function CanvasColumn({
       )}
       {/* Editor ADR 298 — the status items of the active context (a Word
           document's page and word counts); absent when none apply. */}
-      {!isOverride && !focus && <StatusBar />}
+      {(!isOverride || application) && !focus && <StatusBar />}
     </main>
   );
 }
