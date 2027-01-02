@@ -161,16 +161,24 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
     }
   };
 
+  const windowNow = () =>
+    grid.window && drawn && { ...originOf(grid.window), ...drawn };
+
   const objects = worksheetObjects({
     engine: () => (area ? deps.engine() : null),
     sheet: deps.sheet,
-    window: () =>
-      grid.window && drawn && { ...originOf(grid.window), ...drawn },
+    window: windowNow,
     selection: () => deps.selection()?.model ?? null,
     change(make) {
       const r = deps.change(make);
       if (!r.ok) deps.refused(r.message);
       return r.ok;
+    },
+    reveal(id) {
+      const [sheet, window] = [deps.sheet(), windowNow()];
+      if (sheet === null || !window) return;
+      const to = deps.engine()?.showObject?.(sheet, window, id);
+      if (to) grid.window = { ...grid.window!, ...to };
     },
     changed: deps.marked,
     draw: () => void grid.draw(),

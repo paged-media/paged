@@ -37,7 +37,8 @@ use paged_view_scene::{PathSeg, Rgba, ViewItem, ViewRect, ViewScene};
 pub use headings::row_heading_width_pt;
 pub use marks::{Area, CellAt, FilterButton, Guide, GuideAxis, Marks, Reference};
 pub use objects::{
-    object_at, object_box, ObjectAt, ObjectKind, ObjectMark, SheetObject, SheetObjects, SheetRect,
+    object_at, object_box, to_show, ObjectAt, ObjectKind, ObjectMark, SheetObject, SheetObjects,
+    SheetRect,
 };
 pub use page::{page_scene, Strip, Strips};
 

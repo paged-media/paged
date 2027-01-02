@@ -259,6 +259,54 @@ describe("a workbook's application", () => {
   );
 
   it.skipIf(!built)(
+    "lays a chart beside its data and brings it, and the next object, into view",
+    async () => {
+      covers("command:media.paged.sheet.command.nextObject");
+      const { session, run, refusals } = await application();
+      await session.newWorkbook();
+      session.showWorksheet(() => {}, { wPt: 400, hPt: 300 });
+      const view = { widthPt: 400, heightPt: 300, scale: 1 };
+      const at = () => {
+        session.worksheetView(view, {});
+        const { firstRow, firstCol } = session.worksheetCells()!.viewport;
+        return { firstRow, firstCol };
+      };
+      // A4 to C8.
+      for (let row = 3; row < 8; row += 1)
+        for (let col = 0; col < 3; col += 1) {
+          session.selectCell(row, col);
+          session.beginCellEdit(String(row * 3 + col), "enter");
+          session.commitCellEdit();
+        }
+      session.selectCell(3, 0);
+      session.extendSelection(7, 2);
+      expect(at()).toEqual({ firstRow: 0, firstCol: 0 });
+      const made = session.chartData();
+      if (!made.ok) throw new Error(made.message);
+      const add = () =>
+        session.addChart({ ...made.data, kind: "bar", title: "" });
+      expect(add()).toBe(true);
+      // Level with the data, an empty column between: 192 to 552 points.
+      expect(session.selectedObject()).toMatchObject({ x: 192, y: 45 });
+      expect(at().firstCol).toBe(3);
+      expect(at().firstRow).toBe(0);
+      // The next one of the same cells lies under it.
+      expect(add()).toBe(true);
+      expect(session.selectedObject()).toMatchObject({ x: 192, y: 285 });
+      expect(at().firstRow).toBeGreaterThan(0);
+
+      session.goToAddress("Z200");
+      expect(at().firstRow).toBeGreaterThan(100);
+      await run("nextObject");
+      expect(session.selectedObject()).toMatchObject({ x: 192, y: 45 });
+      // From its corner on: row 4 is the first, and what its knob takes of
+      // the one above.
+      expect(at()).toEqual({ firstRow: 2, firstCol: 3 });
+      expect(refusals).toEqual([]);
+    },
+  );
+
+  it.skipIf(!built)(
     "puts a picture and a chart on the sheet, orders and deletes them",
     async () => {
       covers(

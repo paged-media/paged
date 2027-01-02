@@ -638,6 +638,7 @@ fn create_chart<'a>(
         for patch in patches {
             s.update_chart(index, patch)?;
         }
+        s.put_beside_data(index)?;
         p.done.created.push(index.to_string());
         Ok(())
     }))

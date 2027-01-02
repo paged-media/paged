@@ -197,6 +197,12 @@ impl Tracks {
         (i <= self.last).then_some(i)
     }
 
+    /// Where the tracks start that leave one shown track free after `i`.
+    pub fn after_one(&self, i: u32) -> f64 {
+        let next = |i: u32| self.shown_from(i.saturating_add(1)).unwrap_or(self.last);
+        self.start(next(next(i)))
+    }
+
     /// The last track that is not hidden; the first when all are.
     fn last_shown(&self) -> u32 {
         match self.runs.last() {

@@ -15,9 +15,8 @@ save writes back as it was. Charts are in the model, and got their place in the 
 1. **The drawing part is edited, and nothing else knows a place.** `set_object_rect` writes new corners, a new position or
    a new size into the anchor an object has, so an object stays fixed to the cells the way it was. The size an object
    states of itself is written too, upright for an object that is turned by about a quarter (ADR 544, point 16).
-2. **A chart gets its part as soon as it has a place.** One that a host puts somewhere is written into the drawing at once,
-   so an inserted row moves it like any other object. The next save writes its part again, with the values its cells have
-   then. A chart nobody placed stays beside its data until the save.
+2. **A chart gets its part and its place when it is made.** It is written into the drawing at once, so an inserted row
+   moves it like any other object. The next save writes its part again, with the values its cells have then.
 3. **A chart changes its sort of part where it stands.** The kinds of Office 2016 have parts of their own. When a chart goes
    from one sort of kind to the other, the new part takes the old one's place in the drawing.
 4. **Deleting takes out what only that object used**: the relationship, the picture's file, a chart's parts, and the charts
@@ -35,6 +34,10 @@ save writes back as it was. Charts are in the model, and got their place in the 
    than columns. Excel decides by the last row and the last column alone. With one text among the values it takes the
    rows above it for labels, or no labels at all; here a column labels when most of it is no number. The series are named
    by cells, so a chart follows a heading that changes.
+8. **Where a chart goes that nobody places is the engine's answer too**, so the editor, `addChart` and `paged` put it in the
+   same cells: level with the top of its data, labels and names included, with one empty column between. What lies there
+   already it goes under, with one empty row between. It is 5 by 3 inches, Excel's size. Excel puts it in the middle of
+   the window, often over the cells it shows; a host without a window has no such place.
 
 ## Consequences
 
@@ -47,3 +50,4 @@ save writes back as it was. Charts are in the model, and got their place in the 
 ## Evidence
 
 `sheet-file/tests/it/objects.rs`: each change through a save and a reload, and the selections Excel was asked with.
+`sheet-file/tests/it/object_places.rs`: where a new chart goes, and how far a surface scrolls to show an object.

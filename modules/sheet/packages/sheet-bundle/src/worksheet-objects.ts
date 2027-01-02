@@ -38,13 +38,14 @@ export interface WorksheetObjects {
   selectedObject(): SheetObjectInfo | null;
   /** Select an object of the sheet on show, or none. */
   selectObject(id: string | null): void;
-  /** Select the one after the selected object, or the one before it; the
-   *  first when none is selected. */
+  /** Select the one after the selected object, or the one before it, and
+   *  bring it into view; the first when none is selected. */
   nextObject(dir: 1 | -1): void;
   /** What a chart of the selected cells shows, or why there is none. */
   chartData(): { ok: true; data: ChartData } | { ok: false; message: string };
-  /** Put a chart, or a picture, at the active cell and select it. */
+  /** Put a chart beside its data, select it and bring it into view. */
   addChart(chart: NewChart): boolean;
+  /** Put a picture at the active cell and select it. */
   addPicture(bytes: Uint8Array, name: string): boolean;
   /** Delete the selected object. False when it cannot be. */
   deleteObject(): boolean;
@@ -78,6 +79,8 @@ export interface WorksheetObjectDeps {
   /** Make a change that is one undo step. False when it was refused, which
    *  `change` says. */
   change(make: (engine: Engine) => void): boolean;
+  /** Scroll the surface just far enough to show an object. */
+  reveal(id: string): void;
   /** Another object is selected, or none. */
   changed(): void;
   /** Draw the surface again: the selected one is dragged. */
@@ -108,8 +111,6 @@ const ARROWS: Record<string, readonly [number, number]> = {
 };
 /** How far a key moves an object, in points; less with Ctrl or Cmd. */
 const NUDGE = 7.5;
-/** A new chart's size in points: Excel's five inches by three. */
-const CHART = { w: 360, h: 216 };
 const NUDGE_FINE = 0.75;
 
 export function worksheetObjects(
@@ -155,7 +156,7 @@ export function worksheetObjects(
     };
   };
 
-  /** Where something new goes: the active cell's corner. */
+  /** Where a picture goes: the active cell's corner. */
   const corner = (): { x: number; y: number } => {
     const sheet = deps.sheet();
     const cell = deps.selection()?.active;
@@ -201,7 +202,9 @@ export function worksheetObjects(
       const now = selected();
       const at = all.findIndex((o) => o.id === now?.id);
       const to = now ? at + dir + all.length : dir === 1 ? 0 : all.length - 1;
-      target.selectObject(all[to % all.length]?.id ?? null);
+      const next = all[to % all.length]?.id ?? null;
+      if (next !== null) deps.reveal(next);
+      target.selectObject(next);
     },
 
     chartData() {
@@ -229,10 +232,8 @@ export function worksheetObjects(
     addChart({ values, categories, names, kind, title, seriesIn }) {
       const sheet = deps.sheet();
       if (sheet === null) return false;
-      const rect = { ...corner(), ...CHART };
       let index = -1;
       const done = deps.change((engine) => {
-        const more = { rect, ...(names && { names }) };
         index = engine.addChart(
           sheet,
           values,
@@ -240,10 +241,13 @@ export function worksheetObjects(
           kind,
           title,
           seriesIn,
-          more,
+          names ? { names } : undefined,
         );
       });
-      if (done) target.selectObject(`chart:${index}`);
+      if (done) {
+        deps.reveal(`chart:${index}`);
+        target.selectObject(`chart:${index}`);
+      }
       return done;
     },
 
