@@ -40,8 +40,8 @@ use sheet_xlsx::xtree::XNode;
 
 use super::csv_file::TextMoves;
 use super::{
-    a1_of, cell_input_text, ci_text_cmp, typed_value_cmp, CellEdit, ModelParseCtx, ModelSheetNames,
-    SessionError, SheetSession, SortResult, StyleSwap, T0_LOWER_CELL_CAP,
+    a1_of, ci_text_cmp, typed_value_cmp, CellEdit, ModelParseCtx, ModelSheetNames, SessionError,
+    SheetSession, SortResult, StyleSwap, T0_LOWER_CELL_CAP,
 };
 
 /// Excel's limit of sort levels.
@@ -376,7 +376,7 @@ impl SheetSession {
                     let mut styles = Vec::new();
                     for p in x0..=x1 {
                         let (r, c) = cell_at(line, p);
-                        inputs.push(cell_input_text(model, sheet, r, c));
+                        inputs.push(self.get_cell_input(sheet, r, c));
                         let cell = ws.and_then(|w| w.cell(r, c));
                         forms.push(
                             cell.and_then(|c| c.formula)

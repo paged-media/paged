@@ -260,6 +260,11 @@ describe("the workbook kind", () => {
     fake.saves = new Uint8Array();
     fake.stopped = true;
     await expect(kind.serialize("xlsx")).rejects.toThrow("Reload the page");
+    // A file it does not read then is not a damaged one.
+    fake.opens = false;
+    await expect(kind.open(file("Lines.xlsx"))).rejects.toThrow(
+      "Reload the page",
+    );
   });
 
   it("names what a format leaves out", async () => {
