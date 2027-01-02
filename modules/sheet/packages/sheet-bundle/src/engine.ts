@@ -111,6 +111,16 @@ export function firstSheet(sheets: readonly SheetInfo[]): SheetInfo | null {
   return shown ?? sheets[0] ?? null;
 }
 
+/** The shown sheet before (-1) or after (1) `id`; null at the end. */
+export function sheetBeside(
+  sheets: readonly SheetInfo[],
+  id: number | null,
+  dir: 1 | -1,
+): number | null {
+  const shown = sheets.filter((s) => (s.state ?? "visible") === "visible");
+  return shown[shown.findIndex((s) => s.id === id) + dir]?.id ?? null;
+}
+
 /** One changed cell after an edit — the engine returns the recomputed
  *  DISPLAY string (already number-formatted in Rust, spec §9). */
 export interface CellChange {

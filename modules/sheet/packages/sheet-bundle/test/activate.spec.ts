@@ -234,6 +234,16 @@ describe("sheet_plugin_bundle_activate", () => {
       "media.paged.sheet.command.ungroupSelection",
       "media.paged.sheet.command.goalSeek",
       "media.paged.sheet.command.newComment",
+      "media.paged.sheet.command.toggleBold",
+      "media.paged.sheet.command.toggleItalic",
+      "media.paged.sheet.command.toggleUnderline",
+      "media.paged.sheet.command.mergeSelection",
+      "media.paged.sheet.command.unmergeSelection",
+      "media.paged.sheet.command.toggleFreeze",
+      "media.paged.sheet.command.nextSheet",
+      "media.paged.sheet.command.previousSheet",
+      "media.paged.sheet.command.deleteSheet",
+      "media.paged.sheet.command.calculateNow",
     ]);
   });
 

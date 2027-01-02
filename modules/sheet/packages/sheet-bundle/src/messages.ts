@@ -79,6 +79,16 @@ export const COMMANDS = defineMessages("sheet.command", {
   exportCsv: "Export sheet as CSV…",
   toggleR1C1: "R1C1 reference style",
   relink: "Relink to this workbook",
+  toggleBold: "Bold cells",
+  toggleItalic: "Italic cells",
+  toggleUnderline: "Underline cells",
+  mergeSelection: "Merge cells",
+  unmergeSelection: "Unmerge cells",
+  toggleFreeze: "Freeze or unfreeze panes",
+  nextSheet: "Next sheet",
+  previousSheet: "Previous sheet",
+  deleteSheet: "Delete sheet",
+  calculateNow: "Calculate now",
   defaultStyleName: "Cell style",
 });
 

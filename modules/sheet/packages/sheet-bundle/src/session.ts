@@ -60,6 +60,7 @@ import {
   bootEngine,
   ENGINE_NOT_BUILT,
   firstSheet,
+  sheetBeside,
   type CalcSettingsInfo,
   type CellEditRecord,
   type CellStylePatch,
@@ -173,7 +174,12 @@ import { documentMemory, type FormatStep } from "./document-memory";
 import type { DocumentMemory, WorkbookAside } from "./document-memory";
 import { editJournal } from "./edit-journal";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
-import { placedStep, wholeChange, type Place } from "./workbook-steps";
+import {
+  placedStep,
+  restyleStep,
+  wholeChange,
+  type Place,
+} from "./workbook-steps";
 import {
   clipboardRows,
   clipboardText,
@@ -902,6 +908,8 @@ export interface WorkbookSession extends DataToolsApi {
    *  clipboard, fill, clear, find, undo. Whether the grid took it. With
    *  `keep`, an open edit is not entered by a move (the panel asks). */
   handleGridKey(e: KeyLike, keep?: "keepEdit"): boolean;
+  /** Do what a key in the grid does (a menu's command). */
+  act(action: GridKeyAction): boolean;
   /** K-1 pointer in FRAME-CONTENT coordinates: a press selects (shift
    *  extends) or grabs the fill handle; a move drags; a release ends the
    *  gesture (a fill-handle release fills). Whether the grid took it. */
@@ -1517,26 +1525,6 @@ export function createWorkbookSession(
     const prev = readPrev();
     const res = engine.setCell(sheet, row, col, input);
     return { prev, restyled: res?.restyled ?? [] };
-  }
-
-  /** The format step of a typed entry's restyle: each cell's style id
-   *  before / after (one-cell `setStyleIds` writes). Undone after the cell
-   *  writes, so the prior style wins over what re-typing the prior input
-   *  implies. */
-  function restyleStep(restyled: readonly Restyle[]): FormatStep {
-    const put = (e: SheetEngine, which: "before" | "after") => {
-      if (!e.setStyleIds) return;
-      for (const r of restyled) {
-        e.setStyleIds(r.sheet, selectionRangeA1(r.row, r.col, 1, 1), [
-          r[which],
-        ]);
-      }
-    };
-    return {
-      undo: (e) => put(e, "before"),
-      redo: (e) => put(e, "after"),
-      undoAfterCells: true,
-    };
   }
 
   /** Un/re-apply ONE journal step (a batched group whole) through one
@@ -2478,6 +2466,10 @@ export function createWorkbookSession(
       case "pasteSpecial":
         api.openPasteSpecial();
         return true;
+      case "sheet": {
+        const to = sheetBeside(api.sheets(), state.activeSheet, a.dir);
+        return to !== null && api.setFrameSheet(to);
+      }
       case "calculate": {
         try {
           state.engine?.calculateNow?.();
@@ -6964,6 +6956,8 @@ export function createWorkbookSession(
       const m = currentModel();
       applyModel(m ? extendTo(m, { row, col }) : collapsed({ row, col }));
     },
+
+    act: runGridAction,
 
     handleGridKey(e, keep) {
       const mode = cellEdit && !keep ? cellEditMode : null;

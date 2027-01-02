@@ -26,8 +26,9 @@
 import type { GridSelection } from "../../sheet-host-model/src";
 
 import type { FormatStep } from "./document-memory";
-import type { SheetEngine } from "./engine";
+import type { Restyle, SheetEngine } from "./engine";
 import type { SheetVersion } from "./engine-objects";
+import { selectionRangeA1 } from "./session-helpers";
 
 /** Where the person was in the workbook. */
 export interface Place {
@@ -105,5 +106,23 @@ export function placedStep(
         },
       };
     },
+  };
+}
+
+/** The format step of a typed entry's restyle: each cell's style id
+ *  before / after (one-cell `setStyleIds` writes). Undone after the cell
+ *  writes, so the prior style wins over what re-typing the prior input
+ *  implies. */
+export function restyleStep(restyled: readonly Restyle[]): FormatStep {
+  const put = (e: SheetEngine, which: "before" | "after") => {
+    if (!e.setStyleIds) return;
+    for (const r of restyled) {
+      e.setStyleIds(r.sheet, selectionRangeA1(r.row, r.col, 1, 1), [r[which]]);
+    }
+  };
+  return {
+    undo: (e) => put(e, "before"),
+    redo: (e) => put(e, "after"),
+    undoAfterCells: true,
   };
 }
